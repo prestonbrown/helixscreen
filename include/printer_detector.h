@@ -74,6 +74,10 @@ struct PrinterDetectionResult {
     /// preselected. Empty when the winner clears the bar or nothing scored.
     std::vector<std::string> shortlist;
 
+    /// The database's `pattern` of the winner's strongest matching hostname_match
+    /// rule, never the hostname itself. Empty when no hostname rule matched.
+    std::string hostname_rule;
+
     /**
      * @brief Check if detection succeeded
      * @return true if confidence > 0, false otherwise
@@ -604,6 +608,25 @@ class PrinterDetector {
                                      helix::Config* config);
 
     /**
+     * @brief Store the active printer's type and who chose it
+     *
+     * A change records @p source under wizard::kTypeSource and reports the old
+     * and new type to telemetry. Storing the type already saved changes neither.
+     *
+     * @param source "auto", "preset", "wizard", "printer_manager" or "mismatch_prompt"
+     */
+    static void save_type(helix::Config* config, const std::string& type_name, const char* source);
+
+    /// @p name as telemetry may send it: a model of the shipped database,
+    /// "Custom/Other", "Unknown" or "". Any other name is the user's own text
+    /// and reads "user_defined".
+    static std::string telemetry_name(const std::string& name);
+
+    /// Whether the shipped database's entry @p name carries a hostname_match
+    /// rule with @p pattern, so the pattern is ours and not the user's text.
+    static bool is_shipped_hostname_rule(const std::string& name, const std::string& pattern);
+
+    /**
      * @brief Persist a printer type the USER chose, and merge its preset.
      *
      * The deliberate counterpart to auto_detect_and_save(): detection declines
@@ -622,7 +645,8 @@ class PrinterDetector {
      * @return Name of the preset applied, or empty if the type has none
      */
     static std::string apply_type_choice(helix::Config* config, const std::string& type_name,
-                                         const helix::PrinterDiscovery& discovery);
+                                         const helix::PrinterDiscovery& discovery,
+                                         const char* source = "wizard");
 
     /**
      * @brief Get the native toolhead style for a printer from the database

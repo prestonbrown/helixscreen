@@ -560,7 +560,7 @@ void WizardPrinterIdentifyStep::cleanup() {
         } else {
             // No Moonraker yet: still record the pick so the summary and the
             // next boot agree with what the user selected.
-            config->set<std::string>(config->df() + helix::wizard::PRINTER_TYPE, type_name);
+            PrinterDetector::save_type(config, type_name, "wizard");
         }
 
         // Display/backlight hardware settings are the responsibility of the

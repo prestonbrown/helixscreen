@@ -152,6 +152,7 @@ In addition to the three categories above, HelixScreen records the following dia
 The Hardware Profile event (Section 4.4) includes **firmware-defined object names** from your Klipper configuration, so we can accurately detect printer models and understand which hardware and features are in use. Specifically, it may include:
 
 - The auto-detected printer model (e.g., `"Voron 2.4"`)
+- How detection reads the printer now: the model and alternatives it names, its score, who set the saved model, your answer to a printer type warning, which of HelixScreen's own hostname patterns matched (never the hostname), and axis limits and bed size
 - G-code macro names (e.g., `"PRINT_START"`, `"CLEAN_NOZZLE"`) — up to 200
 - Stepper motor names (e.g., `"stepper_x"`)
 - Temperature sensor and filament sensor names

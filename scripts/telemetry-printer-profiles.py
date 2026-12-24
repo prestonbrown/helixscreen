@@ -92,10 +92,13 @@ def extract_printer_objects(profile: dict) -> list[str]:
 
 
 def get_detected_model(profile: dict) -> str:
-    """Get detected model name, or '' if undetected."""
+    """The saved printer model, or '' when the printer has none: unset, or saved
+    as one of the two entries that name no model."""
     printer = profile.get("printer", {})
     model = printer.get("detected_model", "")
-    return model if isinstance(model, str) else ""
+    if not isinstance(model, str) or model in ("Custom/Other", "Unknown"):
+        return ""
+    return model
 
 
 def get_kinematics(profile: dict) -> str:

@@ -149,6 +149,14 @@ Recorded once per session. Helps us prioritize feature development and hardware 
 | `macros.names` | G-code macro names | `["PRINT_START", "CLEAN_NOZZLE"]` |
 | `printer_objects` | Klipper object list | `["toolhead", "bed_mesh"]` |
 | `capabilities.*` | Boolean feature flags | `true`/`false` |
+| `detection.detected_now`, `runner_up`, `contenders` | The model HelixScreen's detection names now, the next best, and the ones it cannot tell apart | `"Voron 2.4"` |
+| `detection.confidence`, `margin` | That detection's score, and its lead over the next best | `85`, `9` |
+| `detection.type_source` | Who set the saved model: `auto`, `preset` (installed package), `wizard`, `printer_manager`, `mismatch_prompt` or `unknown` | `"wizard"` |
+| `detection.mismatch_decision`, `mismatch_answer` | Whether the "wrong printer type?" warning applies, and how you answered it (`keep`, `choose_model`, `closed`) | `"warn"`, `"keep"` |
+| `detection.hostname_rule` | Which of our own hostname patterns matched. The hostname itself is never sent | `"voron"` |
+| `detection.travel`, `declared_bed` | Axis limits and bed size in whole millimeters | `{"x_min": 0, "x_max": 350}` |
+
+A model name you added yourself (a custom printer database entry) is sent in `detection` as `user_defined`.
 
 Hardware names (fans, sensors, macros, etc.) are firmware-defined identifiers from your Klipper configuration — not personally identifiable. No serial numbers, hostnames, or unique identifiers are collected.
 
@@ -277,6 +285,8 @@ Recorded when you change a setting, batched over a 30-second window. Helps us un
 | `new_value` | New value | `"light"` |
 
 Only enumerated category values are recorded (e.g., theme names, brightness percentages). No free-text or user-entered content.
+
+A change of printer model, whether chosen or detected, is recorded as `printer_type` with the model names; a model you added yourself reads `user_defined`.
 
 ### Connection Stability
 

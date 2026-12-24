@@ -173,3 +173,10 @@ def test_dry_run_prints_and_writes_nothing(monkeypatch, tmp_path, capsys):
     assert run_main(monkeypatch, tmp_path, fake, analysis(), "--dry-run") == 0
     assert fake.writes == []
     assert "telemetry-fp: printer:corexy" in capsys.readouterr().out
+
+
+def test_a_printer_saved_as_no_model_is_clustered_as_unrecognized():
+    profiles = _load("telemetry-printer-profiles.py", "telemetry_printer_profiles")
+    saved = ["Custom/Other", "Unknown", "", "Voron 2.4"]
+    got = [profiles.get_detected_model({"printer": {"detected_model": m}}) for m in saved]
+    assert got == ["", "", "", "Voron 2.4"]

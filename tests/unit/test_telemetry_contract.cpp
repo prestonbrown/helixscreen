@@ -28,9 +28,11 @@
 #include "memory_utils.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "printer_detector.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/mock_client_subclass.h"
+#include "wizard_config_paths.h"
 
 #include <atomic>
 #include <cstdio>
@@ -103,7 +105,11 @@ helix::PrinterDiscovery contract_printer() {
     volume.x_max = 350.0f;
     volume.y_max = 350.0f;
     volume.z_max = 340.0f;
+    volume.declared_bed_x = 350.0f;
+    volume.declared_bed_y = 350.0f;
     hw.set_build_volume(volume);
+    // Names a model, and carries a part no event may repeat.
+    hw.set_hostname("voron24-kitchen");
     return hw;
 }
 
@@ -303,6 +309,14 @@ const std::vector<Pinned>& pinned_values() {
         {"hardware_profile", "tools.is_multi_tool", false, false},
         {"hardware_profile", "ams.unit_count", 0, false},
         {"hardware_profile", "ams.total_slots", 0, false},
+        // Whatever the printer database scores today.
+        {"hardware_profile", "detection.detected_now", "<model>", false},
+        {"hardware_profile", "detection.runner_up", "<model>", false},
+        {"hardware_profile", "detection.contenders", json::array({"<model>"}), false},
+        {"hardware_profile", "detection.confidence", 0, false},
+        {"hardware_profile", "detection.margin", 0, false},
+        {"hardware_profile", "detection.mismatch_decision", "<decision>", false},
+        {"hardware_profile", "detection.hostname_rule", "<rule>", false},
     };
     return pins;
 }
@@ -383,12 +397,30 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Contract: every event matches its golden
     helix::writable_hardware(api) = contract_printer();
     ScopedMoonrakerApi installed_api(&api);
     ScopedContractDisplay display;
+    // A saved type, and a mismatch warning answered for it.
+    auto* cfg = helix::Config::get_instance();
+    const std::map<const char*, const char*> saved = {
+        {helix::wizard::PRINTER_TYPE, "Voron 2.4"},
+        {helix::wizard::kTypeSource, "wizard"},
+        {helix::wizard::TYPE_MISMATCH_SHOWN_FOR, "Voron 2.4"},
+        {helix::wizard::kTypeMismatchShownForDetected, "Voron Trident"},
+        {helix::wizard::kTypeMismatchAnswer, "keep"}};
+    for (const auto& [key, value] : saved) {
+        cfg->set<std::string>(cfg->df() + key, value);
+    }
 
     auto& tm = TelemetryManager::instance();
     tm.set_enabled(true);
     tm.clear_queue();
     const auto events = record_one_of_every_event(tm, *this);
+    for (const auto& [key, value] : saved) {
+        cfg->set<std::string>(cfg->df() + key, "");
+    }
     REQUIRE(events.size() == 20);
+    for (const auto& [name, event] : events) {
+        INFO("event: " << name);
+        CHECK(event.dump().find("kitchen") == std::string::npos);
+    }
 
     const bool update = std::getenv("HELIX_UPDATE_GOLDENS") != nullptr;
     for (const auto& [name, raw] : events) {
@@ -410,6 +442,33 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Contract: every event matches its golden
         INFO("golden -> actual patch: " << diff.dump());
         CHECK(diff.empty());
     }
+}
+
+// A change of printer type is reported with who made it, and a model the user
+// named themselves never leaves the machine.
+TEST_CASE_METHOD(TelemetryTestFixture, "a printer type change reports only shipped model names",
+                 "[telemetry][printer_detector]") {
+    lv_init_safe();
+    auto* cfg = helix::Config::get_instance();
+    const std::string type_key = cfg->df() + helix::wizard::PRINTER_TYPE;
+    const std::string source_key = cfg->df() + helix::wizard::kTypeSource;
+    cfg->set<std::string>(type_key, "Shed Printer of Sam");
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    tm.clear_queue();
+
+    PrinterDetector::save_type(cfg, "Voron 2.4", "printer_manager");
+    PrinterDetector::save_type(cfg, "Voron 2.4", "wizard"); // no change, same chooser
+    tm.flush_settings_changes();
+
+    CHECK(cfg->get<std::string>(source_key, "") == "printer_manager");
+    const json events = tm.get_queue_snapshot();
+    REQUIRE(events.size() == 1);
+    CHECK(events[0]["changes"] == json::array({{{"setting", "printer_type"},
+                                                {"old_value", "user_defined"},
+                                                {"new_value", "Voron 2.4"}}}));
+    cfg->set<std::string>(type_key, "");
+    cfg->set<std::string>(source_key, "");
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
