@@ -1038,8 +1038,8 @@ history parser reads the entry into `PrintHistoryJob::photos`. The detail view a
 record too and shows `merge_photo_lists(linked, record)`: one photo per kind, the record's on
 conflict, so a photo shows whichever side took it. It opens on the End photo when a job has
 one (`default_photo_view`); Preview / Layer 2 / End tabs switch. Photos are decoded with the
-camera's flip and rotation (`camera_view_transform`: the camera widget's, when it shows that
-camera, else Moonraker's); the bytes on disk stay as the camera sent them.
+camera's flip and rotation (`CameraStream::transform_for`, as every view of that camera turns
+it); the bytes on disk stay as the camera sent them.
 
 **When.** Layer 2: `print_stats.info.current_layer` seen moving from 1 or 2 to above 2 in a job
 history `added` (plugin: subscribed `print_stats.info`; app: the print-layer subject, then

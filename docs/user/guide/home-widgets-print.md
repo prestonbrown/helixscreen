@@ -136,7 +136,7 @@ The Camera widget shows a live view from your webcam. It works with any MJPEG st
 4. Add the **Camera** widget
 5. Resize to your preferred size (up to 4x3)
 
-Tap the camera feed to open a **fullscreen view**. Tap again or press back to return.
+Tap the camera feed to open a **fullscreen view** on the same camera. Tap **X** or press back to return. A camera switched there is not kept by the widget: see [Switching cameras](camera.md#switching-cameras).
 
 ### Rotation & Flip
 
@@ -151,10 +151,10 @@ If your camera is mounted at an angle or its image comes in mirrored, you can co
 The panel offers:
 
 - **Source** - which webcam the widget shows: **Automatic** (the printer's preferred camera), or one of your printer's named webcams. The choice is saved per widget, so two Camera widgets can show two different feeds. If the named camera disappears from Moonraker, the widget falls back to the automatic choice until it returns. See [Camera](camera.md) for details.
-- **Rotation**: rotate the feed by **0°, 90°, 180°, or 270°**. The current rotation is highlighted.
+- **Rotation**: rotate the camera by **0°, 90°, 180°, or 270°**. The current rotation is highlighted.
 - **Flip**: toggle **Horizontal** and/or **Vertical** mirroring. Each can be on or off independently.
 
-Your rotation and flip choices are applied on top of (combined with) any flip Moonraker is already doing, so if Moonraker already mirrors the image, toggling the matching flip here cancels it back out.
+Rotation and flip belong to the camera the panel names, and apply everywhere HelixScreen shows it. Your flips are combined with any flip Moonraker already does, so toggling the matching flip cancels it out. A rotation chosen here replaces Moonraker's.
 
 ### Stream Status
 

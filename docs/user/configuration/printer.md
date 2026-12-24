@@ -63,6 +63,17 @@ How HelixScreen finds and maps chamber heaters and sensors, including the add-on
 
 ---
 
+## Cameras
+
+| Key | Default | What it does |
+|-----|---------|--------------|
+| `camera_views.<webcam name>` | none | How one camera is shown everywhere: `rotation` (`0`, `90`, `180` or `270`), `flip_h` and `flip_v`. Without an entry, Moonraker's rotation and flips apply. With one, `rotation` replaces Moonraker's and the flips reverse Moonraker's. |
+| `print_status_camera` | `""` | The webcam the print screen was last switched to. Empty picks one automatically. |
+
+Set both from the screen: see [Camera](../guide/camera.md).
+
+---
+
 ## Motion
 
 Set these from **Settings > Printing > Motion**, or the cog icon in the Motion screen's header. They back the jog pad and live in the `motion` section of the printer entry.
