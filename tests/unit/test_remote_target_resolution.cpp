@@ -788,7 +788,7 @@ namespace {
 
 lv_obj_t* plain_box(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h) {
     lv_obj_t* box = lv_obj_create(parent);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(box, false);
     lv_obj_set_style_pad_all(box, 0, 0);
     lv_obj_set_style_border_width(box, 0, 0);
     lv_obj_set_pos(box, x, y);
@@ -835,7 +835,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl text: no target lists the visible labels 
     label_at(viewport, "scrolled out", 0, 60);
 
     lv_obj_t* modal = plain_box(lv_layer_top(), 0, 0, 400, 300);
-    label_at(modal, "in modal", 300, 280);
+    label_at(modal, "in modal", 300, 240);
 
     const nlohmann::json reply = rig.request("text", nlohmann::json::object());
     lv_obj_delete(modal);
