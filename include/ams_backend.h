@@ -525,6 +525,12 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] virtual AmsAction get_current_action() const = 0;
 
+    /// Whether a tool or lane change is running, whoever started it. The mounted head and its
+    /// offsets can be about to change while the last report still names the old ones.
+    [[nodiscard]] virtual bool tool_change_running() const {
+        return ams_action_is_busy(get_current_action());
+    }
+
     /**
      * @brief Get currently selected tool number
      * @return Tool number (-1 if none, -2 for bypass on Happy Hare)

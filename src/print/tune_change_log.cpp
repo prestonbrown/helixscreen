@@ -2,13 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "tune_change_log.h"
 
+#include "ams_backend.h"
+#include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "json_utils.h"
 #include "pa_tuning.h"
+#include "print_control_buttons.h"
+#include "print_control_view.h"
 #include "print_lifecycle_state.h"
+#include "printer_calibration_state.h"
 #include "printer_motion_state.h"
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
@@ -18,6 +23,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -53,14 +59,30 @@ int reported_flow() {
     return lv_subject_get_int(motion().get_flow_factor_subject());
 }
 
-bool holds_k(const std::string& extruder, float k) {
+std::optional<float> reported_k(const std::string& extruder) {
     // The mounted extruder's K is the one on screen, which steps start from.
     auto& temps = get_printer_state().temperature_state();
-    const auto now = extruder == temps.active_extruder_name()
-                         ? pressure_advance_from_subject(lv_subject_get_int(
-                               temps.get_active_extruder_pressure_advance_subject()))
-                         : temps.extruder_pressure_advance(extruder);
-    return now && std::abs(*now - k) < kSameK;
+    return extruder == temps.active_extruder_name()
+               ? pressure_advance_from_subject(
+                     lv_subject_get_int(temps.get_active_extruder_pressure_advance_subject()))
+               : temps.extruder_pressure_advance(extruder);
+}
+
+/// Whether the offset may be about to change under a command sent now: a tool change picks
+/// another head, and RESUME restores the offset from before the pause. Both report it only
+/// once they are through. While a print is paused, a busy Klipper is running such a macro.
+bool z_about_to_change() {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    if (backend && backend->tool_change_running()) {
+        return true;
+    }
+    auto& state = get_printer_state();
+    if (state.print_state().get_print_lifecycle() != PrintState::Paused) {
+        return false;
+    }
+    auto* pending = helix::ui::PrintControlButtons::instance().pending_action_subject();
+    return lv_subject_get_int(state.calibration_state().get_idle_timeout_printing_subject()) != 0 ||
+           lv_subject_get_int(pending) == static_cast<int>(helix::ui::PendingAction::Resuming);
 }
 
 /// The mounted head, where heads have Z offsets of their own.
@@ -184,6 +206,21 @@ SendReply ChangeTracker::expect(Value value) {
     };
 }
 
+SendReply ChangeTracker::expect(Value value, float reported, float to) {
+    std::vector<float>& ours = sent(value).ours;
+    if (settled(value)) {
+        ours.assign(1, reported);
+    }
+    ours.push_back(to);
+    return expect(value);
+}
+
+bool ChangeTracker::set_elsewhere(Value value, float now, float left) const {
+    const auto same = [now](float mine) { return std::abs(mine - now) < kSameK; };
+    const std::vector<float>& ours = sent(value).ours;
+    return settled(value) ? !same(left) : std::none_of(ours.begin(), ours.end(), same);
+}
+
 void ChangeTracker::on_reply(Value value, uint32_t serial, SendResult result) {
     Sent& last = sent(value);
     if (serial != last.serial || last.stage != Sent::Stage::Queued) {
@@ -276,7 +313,7 @@ int ChangeTracker::flow_now() const {
 
 void ChangeTracker::change_speed(IMoonrakerAPI* api, int from, int to) {
     review();
-    SendReply reply = expect(Value::Speed);
+    SendReply reply = expect(Value::Speed, reported_speed(), to);
     sent(Value::Speed).percent = to;
     follow(log_.speed, from, to);
     changed();
@@ -285,7 +322,7 @@ void ChangeTracker::change_speed(IMoonrakerAPI* api, int from, int to) {
 
 void ChangeTracker::change_flow(IMoonrakerAPI* api, int from, int to) {
     review();
-    SendReply reply = expect(Value::Flow);
+    SendReply reply = expect(Value::Flow, reported_flow(), to);
     sent(Value::Flow).percent = to;
     follow(log_.flow, from, to);
     changed();
@@ -295,8 +332,9 @@ void ChangeTracker::change_flow(IMoonrakerAPI* api, int from, int to) {
 void ChangeTracker::change_pressure_advance(IMoonrakerAPI* api, const std::string& extruder,
                                             float from, float to) {
     review();
-    SendReply reply = expect(Value::PressureAdvance);
     const float left = pa::clamp_k(to);
+    SendReply reply = expect(Value::PressureAdvance, reported_k(extruder).value_or(from), left);
+    pa_sent_to_ = extruder;
     const auto known = log_.pressure_advance.find(extruder);
     const float before = known == log_.pressure_advance.end() ? from : known->second.before;
     if (std::abs(before - left) < kSameK) {
@@ -345,7 +383,7 @@ void ChangeTracker::review() {
     const auto check = [&](auto& record, Value value, int now) {
         // With no record a value can still be on its way: a Reset's own.
         settle_if_reported(value, now == sent(value).percent);
-        if (record && settled(value) && record->left != now) {
+        if (record && set_elsewhere(value, now, record->left)) {
             record.reset();
             dropped = true;
         }
@@ -354,9 +392,13 @@ void ChangeTracker::review() {
     check(log_.flow, Value::Flow, reported_flow());
 
     for (auto it = log_.pressure_advance.begin(); it != log_.pressure_advance.end();) {
-        const bool holds = holds_k(it->first, it->second.left);
-        settle_if_reported(Value::PressureAdvance, holds);
-        const bool gone = !holds && settled(Value::PressureAdvance);
+        const auto now = reported_k(it->first);
+        settle_if_reported(Value::PressureAdvance,
+                           now && std::abs(*now - it->second.left) < kSameK);
+        // A command on its way says nothing about another extruder's K.
+        const bool waits = !settled(Value::PressureAdvance) && (!now || it->first != pa_sent_to_);
+        const bool gone =
+            !waits && (!now || set_elsewhere(Value::PressureAdvance, *now, it->second.left));
         dropped |= gone;
         it = gone ? log_.pressure_advance.erase(it) : std::next(it);
     }
@@ -405,7 +447,7 @@ ChangeTracker::pressure_advance_to_restore(const std::string& extruder) {
 
 int ChangeTracker::z_to_undo() {
     review();
-    return log_.z && settled(Value::Z) ? log_.z->moved : 0;
+    return log_.z && settled(Value::Z) && !z_about_to_change() ? log_.z->moved : 0;
 }
 
 int ChangeTracker::tool_z_to_undo(int offset_tool) {

@@ -15,6 +15,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace helix::tune {
 
@@ -137,6 +138,9 @@ class ChangeTracker {
         Stage stage = Stage::Settled;
         uint32_t serial = 0;
         int percent = 0; ///< speed and flow only
+        /// What a report may read until this settles, for speed, flow and pressure advance: the
+        /// value before the first send, and each one sent since. Anything else set it later.
+        std::vector<float> ours;
         helix::ui::LvglTimerGuard timer;
     };
 
@@ -150,6 +154,8 @@ class ChangeTracker {
         return sent(value).stage == Sent::Stage::Settled;
     }
     [[nodiscard]] SendReply expect(Value value);
+    [[nodiscard]] SendReply expect(Value value, float reported, float to);
+    [[nodiscard]] bool set_elsewhere(Value value, float now, float left) const;
     void on_reply(Value value, uint32_t serial, SendResult result);
     void on_timer(Value value);
     void start_timer(Value value);
@@ -164,6 +170,7 @@ class ChangeTracker {
     [[nodiscard]] JobStamp stamp() const;
 
     ChangeLog log_;
+    std::string pa_sent_to_; ///< the extruder the last pressure advance went to
     std::array<Sent, static_cast<size_t>(Value::Count)> sent_;
     std::function<void()> listener_;
     ObserverGuard lifecycle_observer_;

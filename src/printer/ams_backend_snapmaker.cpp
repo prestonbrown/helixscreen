@@ -1896,6 +1896,14 @@ void AmsBackendSnapmaker::apply_extruders_locked(const snapmaker::StatusDelta& d
     }
 }
 
+bool AmsBackendSnapmaker::tool_change_running() const {
+    if (AmsBackend::tool_change_running()) {
+        return true;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    return tool_change_in_flight_locked();
+}
+
 bool AmsBackendSnapmaker::tool_change_in_flight_locked() const {
     const bool pending = pending_tool_ >= 0 && std::chrono::steady_clock::now() < pending_until_;
     return pending || system_info_.action == AmsAction::SELECTING ||
