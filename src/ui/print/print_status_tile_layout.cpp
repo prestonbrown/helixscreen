@@ -48,14 +48,16 @@ constexpr int32_t kPrinterFloorPct = 100;
 constexpr int32_t kReadoutsFloorPct = 75;
 constexpr int32_t kPreviewFloorPct = 60;
 
-// The stacked lane tray strip: its natural height, and the smallest that
-// still reads as lanes.
-constexpr int32_t kLaneTrayMaxHeight = 120;
-constexpr int32_t kLaneTrayMinHeight = 48;
+// The stacked lane tray strip's height.
+constexpr int32_t kLaneTrayHeight = 120;
+
+// The stacked printer tile's most height, as percent of its width: the printer
+// picture is about as tall as the tile is wide, and more only pads it.
+constexpr int32_t kPrinterTileMaxPct = 105;
 
 // The stacked preview's picture area: a wide camera's shape at the full width.
-// The extras that have another home (Tune's button) or a short form (the tray)
-// give way to it.
+// The extras give way to it: Tune has its button, the lane tray its bars in the
+// strip's lines.
 constexpr int32_t kPictureAspectW = 16;
 constexpr int32_t kPictureAspectH = 9;
 
@@ -78,28 +80,30 @@ PrintStatusTileLayout decide_print_status_tile_layout(int32_t content_w, int32_t
 
     // Carve order, top to bottom of the decision:
     //  1. the strip and its gap come off the content height;
-    //  2. the tiles split what is left, 236:196 stacked or halves side by side;
-    //  3. extras come out of the job tile only. The printer tile keeps its
-    //     step-2 height: the picture is never squeezed to make room. The lane
-    //     tray goes first: its natural height while the preview keeps its full
-    //     picture area over its text, else its smallest while the job tile
-    //     keeps the height its checklist goes compact at, or the height what
-    //     it shows now needs. The inline Tune section shows only where the
-    //     full picture area stays; elsewhere the Tune button opens it.
+    //  2. the tiles split what is left, 236:196 stacked or halves side by side.
+    //     The stacked printer tile stops where its picture does, and the job
+    //     tile takes the rest;
+    //  3. extras come out of the job tile only, and only while it keeps the
+    //     picture area over its text and the height what it shows now needs.
+    //     The printer picture is never squeezed to make room. The lane tray
+    //     goes first, then the inline Tune section.
     const int32_t area_h = std::max<int32_t>(0, content_h - out.strip_h - gap);
     if (stacked) {
         const int32_t usable = std::max<int32_t>(0, area_h - gap);
         out.job_w = out.printer_w = content_w;
-        out.job_h = usable * kJobTileWeight / (kJobTileWeight + kPrinterTileWeight);
-        out.printer_h = usable - out.job_h;
-        const int32_t compact_floor = std::max(kCompactMinJobHeight, job_content_h);
+        out.printer_h =
+            std::min(usable - usable * kJobTileWeight / (kJobTileWeight + kPrinterTileWeight),
+                     content_w * kPrinterTileMaxPct / 100);
+        out.job_h = usable - out.printer_h;
         const int32_t picture_floor =
-            std::max(compact_floor, job_text_h + content_w * kPictureAspectH / kPictureAspectW);
-        if (lane_tray && out.job_h - gap - kLaneTrayMinHeight >= compact_floor) {
+            std::max({kCompactMinJobHeight, job_content_h,
+                      job_text_h + content_w * kPictureAspectH / kPictureAspectW});
+        if (lane_tray && out.job_h - gap - kLaneTrayHeight >= picture_floor) {
             out.lane_tray = PrintStatusLaneTray::Strip;
-            out.lane_tray_h =
-                std::clamp(out.job_h - gap - picture_floor, kLaneTrayMinHeight, kLaneTrayMaxHeight);
-            out.job_h -= out.lane_tray_h + gap;
+            out.lane_tray_h = kLaneTrayHeight;
+            out.job_h -= kLaneTrayHeight + gap;
+        } else if (lane_tray) {
+            out.lane_tray = PrintStatusLaneTray::Lines;
         }
         if (tune_natural_h > 0 && out.job_h - gap - tune_natural_h >= picture_floor) {
             out.job_h -= tune_natural_h + gap;

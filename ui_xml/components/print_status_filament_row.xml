@@ -12,8 +12,9 @@
         flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false">
     <!-- The whole line goes when it would hold only a sensor glyph reading
          loaded: no lane with a named filament, no runout or disabled
-         sensor, no tool changes. -->
-    <bind_flag_if cond="(ams_slot_count eq 0 or ams_current_tool lt 0 or ams_current_has_material eq 0) and (filament_sensor_count eq 0 or filament_runout_scoped eq 1 or filament_runout_scoped lt 0) and ((toolchange_visible eq 0 and toolchange_next_shown eq 0) or ui_breakpoint le 1)"
+         sensor, no tool changes. It stays, empty, where the strip's lane
+         bars stand beside it (ps_lane_tray 3). -->
+    <bind_flag_if cond="ps_lane_tray ne 3 and (ams_slot_count eq 0 or ams_current_tool lt 0 or ams_current_has_material eq 0) and (filament_sensor_count eq 0 or filament_runout_scoped eq 1 or filament_runout_scoped lt 0) and ((toolchange_visible eq 0 and toolchange_next_shown eq 0) or ui_breakpoint le 1)"
                   flag="hidden"/>
     <!-- Stands down whenever ams_status_row shows, which carries the same
          glyph beside its lane; otherwise it shows here only while the sensor

@@ -11,6 +11,12 @@
      add up these same rows; change both together. -->
 <component>
   <styles>
+    <!-- Beside the lane bars: a margin, since the lines' own padding is local.
+         The filament line keeps its height even when empty, and alone stands
+         as tall as the bars. -->
+    <style name="beside_lanes" margin_right="#ps_strip_lanes_w"/>
+    <style name="lanes_two_lines" min_height="#ps_strip_lanes_line"/>
+    <style name="lanes_one_line" min_height="#ps_strip_lanes_h"/>
     <style name="strip_row" layout="flex" flex_flow="row" flex_cross_place="center"/>
     <style name="strip_stacked" layout="flex" flex_flow="column"/>
     <style name="buttons_row" width="55%" height="100%"/>
@@ -93,10 +99,23 @@
         <bind_flag_if_eq subject="preparing_visible" flag="hidden" ref_value="0"/>
       </progress_bar_estimate>
       <!-- Filament: the runout glyph, or the active lane with an AMS, and tool changes. -->
-      <print_status_filament_row width="100%"/>
+      <print_status_filament_row width="100%">
+        <bind_style_if_eq name="beside_lanes" subject="ps_lane_tray" ref_value="3"/>
+        <bind_style_if name="lanes_two_lines" cond="ps_lane_tray eq 3 and job_queue_count gt 0"/>
+        <bind_style_if name="lanes_one_line" cond="ps_lane_tray eq 3 and job_queue_count eq 0"/>
+      </print_status_filament_row>
       <print_status_up_next name="up_next_row" width="100%">
         <bind_flag_if cond="job_queue_count eq 0 or (ui_breakpoint eq 0 and ps_strip_stacked eq 0)" flag="hidden"/>
+        <bind_style_if_eq name="beside_lanes" subject="ps_lane_tray" ref_value="3"/>
       </print_status_up_next>
+      <!-- Every lane as a bar beside those two lines, on stacked tiles with no
+           room for the lane tray. A tap opens the filament system's panel. -->
+      <lv_obj name="ps_strip_lanes"
+              width="#ps_strip_lanes_w" height="#ps_strip_lanes_h" align="bottom_right" ignore_layout="true"
+              style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false" hidden="true">
+        <bind_flag_if_not_eq subject="ps_lane_tray" flag="hidden" ref_value="3"/>
+        <ams_mini_status name="ps_strip_lanes_status" width="100%" height="100%" card="false"/>
+      </lv_obj>
     </lv_obj>
 
     <!-- Pause, Tune, More, Cancel / Reprint. -->
