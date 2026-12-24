@@ -290,7 +290,7 @@ PY
     done
 }
 
-@test "the release bucket's write token is read only inside a signing environment" {
+@test "the release bucket's write token is read only inside a signing environment, and only main's warm jobs write a toolchain cache" {
     run python3 - <<'PY'
 import glob, yaml
 bad = []
@@ -299,6 +299,8 @@ for path in glob.glob(".github/workflows/*.yml"):
     for jname, job in jobs.items():
         text = yaml.safe_dump(job)
         env = str(job.get("environment", ""))
+        if "type=gha" in text or "--cache-to" in text or ("TOOLCHAIN_CACHE_WRITE" in text and not path.endswith(("ccache-warm.yml", "toolchain-warm.yml"))):
+            bad.append(f"{path}:{jname}: a toolchain cache write outside the main warm workflows")
         if "secrets.R2_ACCESS_KEY_ID" in text and "release-signing" not in env:
             bad.append(f"{path}:{jname}: reads the release R2 token outside a signing environment")
         if jname == "dry-run-verify" and ("secrets.R2_ACCESS_KEY_ID" in text
@@ -310,8 +312,7 @@ for path in glob.glob(".github/workflows/*.yml"):
 print("\n".join(bad))
 raise SystemExit(1 if bad else 0)
 PY
-    [ "$status" -eq 0 ] || echo "$output"
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
 }
 
 @test "a dry run never checks what the public URL serves" {
@@ -338,6 +339,5 @@ for jname in ("upload-r2", "dry-run-verify", "homeserver-image"):
 print("\n".join(bad))
 raise SystemExit(1 if bad else 0)
 PY
-    [ "$status" -eq 0 ] || echo "$output"
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
 }
