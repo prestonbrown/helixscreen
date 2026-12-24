@@ -33,7 +33,7 @@ const ToolheadArt kToolheadArt[] = {
     {ToolheadStyle::CREALITY_CR10, "creality_cr10", 1.0523f, 0.4012f, 0.9924f, 0.8424f, 0.5802f, 0.0278f},
     {ToolheadStyle::EVA3, "eva3", 0.6204f, 0.3820f, 0.9945f, 1.1329f, 0.4086f, 0.0799f, 0x01, {0x8aff1d, 0x000000, 0x000000}},
     {ToolheadStyle::RATRIG_VCORE4, "ratrig_vcore4", 0.5050f, 0.3726f, 0.9948f, 1.2954f, 0.4033f, 0.1573f, 0x01, {0x75e212, 0x000000, 0x000000}},
-    {ToolheadStyle::PRUSA_MK4, "prusa_mk4", 0.7778f, 0.4797f, 0.9942f, 1.0320f, 0.4888f, 0.0362f},
+    {ToolheadStyle::PRUSA_MK4, "prusa_mk4", 0.5527f, 0.5234f, 0.9932f, 0.8793f, 0.5164f, 0.0143f},
     {ToolheadStyle::DEFAULT, "default", 0.6612f, 0.3890f, 0.9935f, 0.9224f, 0.4962f, 0.0739f},
 };
 const int kToolheadArtCount = 28;
