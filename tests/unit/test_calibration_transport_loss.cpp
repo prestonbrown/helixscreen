@@ -401,6 +401,55 @@ TEST_CASE_METHOD(TransportLossFixture,
     CHECK_FALSE(success_.load());
 }
 
+TEST_CASE_METHOD(TransportLossFixture,
+                 "A mesh that keeps probing outlives its RPC and the backstop",
+                 "[calibration][transport][2440]") {
+    // A printer whose busy status never reaches us reads idle for the whole mesh.
+    const bool busy_reported = GENERATE(true, false);
+    CAPTURE(busy_reported);
+    lv_subject_set_int(busy_printer(), busy_reported ? 1 : 0);
+
+    const auto before = live_timers();
+    mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "Request timed out",
+                                        "BED_MESH_CALIBRATE");
+    start_mesh();
+    // The panel shows a failure; the timeout toast would call a running mesh failed.
+    CHECK(mock_client_.last_send_silent());
+    settle();
+    // An idle report on a live socket starts no countdown.
+    REQUIRE(helix::calibration::armed_idle_grace() == nullptr);
+    pause_timers_since(before);
+    constexpr uint32_t kGapMs = IAdvancedAPI::kSelfPreparedCalibrationTimeoutMs / 5 * 2;
+    const auto run_timers_after = [this](uint32_t ms) {
+        lv_tick_inc(ms);
+        lv_timer_handler();
+        settle();
+    };
+
+    // The Snapmaker U1's lines, for longer in all than the backstop's window.
+    for (const char* line : {"// probe at x: 3.000, y: 3.000 is z=-0.330833",
+                             "// probe at x: 25.000, y: 3.000 is z=-0.202500",
+                             "// probe at x: 47.000, y: 3.000 is z=-0.152500"}) {
+        mock_client_.dispatch_gcode_response(line);
+        settle();
+        run_timers_after(kGapMs);
+        REQUIRE(captured_error_.empty());
+        REQUIRE_FALSE(success_.load());
+    }
+
+    SECTION("it completes from its own line") {
+        mock_client_.dispatch_gcode_response("// Mesh Bed Leveling Complete");
+        settle();
+        CHECK(success_.load());
+        CHECK_FALSE(error_.load());
+    }
+    SECTION("a printer that stops answering is reported") {
+        run_timers_after(kGapMs * 3);
+        CHECK(error_.load());
+        CHECK_FALSE(success_.load());
+    }
+}
+
 TEST_CASE_METHOD(TransportLossFixture, "The backstop completes a run whose idle edge was missed",
                  "[calibration][transport][1543]") {
     lv_subject_t* idle = busy_printer(); // probing, so the follow-up sees the run start
