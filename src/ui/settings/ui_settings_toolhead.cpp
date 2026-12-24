@@ -220,8 +220,10 @@ void ToolheadSettingsOverlay::on_activate() {
 
 void ToolheadSettingsOverlay::on_deactivating(DeactivateReason reason) {
     nozzle_size::set_size_command_listener({});
-    // Under its own color page the page is still open: Custom and the scroll spot stay.
-    if (reason == DeactivateReason::NavigateAway && color_picker_.is_visible()) {
+    // Under its own color page, or a view that opened by itself, the page is still open: Custom and
+    // the scroll spot stay.
+    if (reason == DeactivateReason::Suspended ||
+        (reason == DeactivateReason::NavigateAway && color_picker_.is_visible())) {
         OverlayBase::on_deactivating(reason);
         return;
     }

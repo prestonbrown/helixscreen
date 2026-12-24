@@ -259,8 +259,10 @@ void SpoolmanPanel::on_ui_destroyed() {
 void SpoolmanPanel::on_deactivating(DeactivateReason reason) {
     SpoolmanManager::instance().stop_spoolman_polling();
     helix::set_registry_session_listener({});
-    // The editor over the list will hand back to it: the rows stay put under it.
-    if (covered_by_edit_ && reason == DeactivateReason::NavigateAway) {
+    // Under the editor, or a view that opened by itself, the list will be handed back: the
+    // rows stay put under it.
+    if (reason == DeactivateReason::Suspended ||
+        (covered_by_edit_ && reason == DeactivateReason::NavigateAway)) {
         return;
     }
     if (source_) {

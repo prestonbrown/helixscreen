@@ -1735,16 +1735,24 @@ void NavigationManager::close_overlay(lv_obj_t* overlay_panel) {
 }
 
 bool NavigationManager::hold_user_navigation(int panel_id) {
-    if (panel_stack_.empty()) {
-        return false;
+    // From the top down: a view that opened by itself (a fault) sits over the form that
+    // holds the edits, and the tap is that form's to ask about.
+    for (size_t index = panel_stack_.size(); index-- > 0;) {
+        if (panels_.is_main_panel(panel_stack_[index])) {
+            return false;
+        }
+        IPanelLifecycle* view = lifecycle_at(index);
+        if (!view) {
+            return false;
+        }
+        if (view->hold_user_navigation(panel_id)) {
+            return true;
+        }
+        if (!view->opens_unasked()) {
+            return false;
+        }
     }
-    lv_obj_t* top = panel_stack_.back();
-    if (panels_.is_main_panel(top)) {
-        return false;
-    }
-    const auto held = overlay_instances_.find(top);
-    return held != overlay_instances_.end() && held->second &&
-           held->second->hold_user_navigation(panel_id);
+    return false;
 }
 
 void NavigationManager::go_back_now(lv_obj_t* user_target) {

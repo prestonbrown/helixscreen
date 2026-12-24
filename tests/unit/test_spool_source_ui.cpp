@@ -533,6 +533,72 @@ TEST_CASE_METHOD(SpoolEditPanelFixture,
     CHECK(source->edits.empty());
 }
 
+namespace {
+
+/// A panel that opens by itself (a fault), as the navigation manager sees one.
+class UnaskedCover : public IPanelLifecycle {
+  public:
+    void on_activate() override {}
+    void on_deactivate(DeactivateReason) override {}
+    const char* get_name() const override {
+        return "unasked_cover";
+    }
+    bool opens_unasked() const override {
+        return true;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(
+    SpoolEditPanelFixture,
+    "Spool edit: a panel that opened by itself leaves the discard question to its form",
+    "[spool_source][edit_modal]") {
+    UnaskedCover fault;
+    const auto cover_form = [&] {
+        lv_obj_t* cover = lv_obj_create(test_screen());
+        NavigationManager::instance().register_overlay_instance(cover, &fault);
+        NavigationManager::instance().push_overlay(cover);
+        settle(*this);
+        return cover;
+    };
+    const auto press = [&](const char* name) {
+        lv_obj_t* w = lv_obj_find_by_name(lv_screen_active(), name);
+        REQUIRE(w != nullptr);
+        lv_obj_send_event(w, LV_EVENT_CLICKED, nullptr);
+        settle(*this);
+    };
+
+    SECTION("Discard closes the form, not the fault above it") {
+        open(4);
+        type("field_location", "Shelf B");
+        lv_obj_t* editor = panel.get_root();
+        NavigationManager::instance().mark_user_back();
+        NavigationManager::instance().go_back();
+        settle(*this);
+        lv_obj_t* cover = cover_form();
+        press("btn_primary"); // Discard
+        CHECK_FALSE(helix::nav::is_in_stack(editor));
+        CHECK(helix::nav::is_in_stack(cover));
+    }
+
+    SECTION("a navigation bar tap over the fault asks about the form below it") {
+        lv_obj_t* tab = lv_button_create(test_screen());
+        static const char kHome[] = "0"; // NOLINT: LVGL keeps the pointer
+        lv_obj_add_event_cb(tab, lv_xml_get_event_cb(nullptr, "on_nav_clicked"), LV_EVENT_CLICKED,
+                            const_cast<char*>(kHome));
+        open(4);
+        type("field_location", "Shelf B");
+        lv_obj_t* editor = panel.get_root();
+        cover_form();
+        lv_obj_send_event(tab, LV_EVENT_CLICKED, nullptr);
+        settle(*this);
+        CHECK(helix::nav::is_in_stack(editor)); // the question is up, nothing moved
+        press("btn_primary");
+        CHECK_FALSE(helix::nav::is_in_stack(editor));
+    }
+}
+
 TEST_CASE_METHOD(SpoolEditPanelFixture,
                  "Spool edit: Back with edits asks first, and without edits ends the edit unsaved",
                  "[spool_source][edit_modal]") {
