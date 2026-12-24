@@ -18,7 +18,9 @@
     </overlay_panel-overlay_content>
     <overlay_panel-footer_actions>
       <page_action name="btn_primary"
-                   bind_text="head_picker_action_text" moves_machine="true" callback="head_picker_confirm_cb"/>
+                   bind_text="head_picker_action_text" moves_machine="true" callback="head_picker_confirm_cb">
+        <bind_state_if_eq subject="head_picker_has_selection" state="disabled" ref_value="0"/>
+      </page_action>
     </overlay_panel-footer_actions>
   </view>
 </component>

@@ -36,6 +36,7 @@ namespace {
 // binding.
 helix::Subject s_title_text{};
 helix::Subject s_action_text{};
+helix::Subject s_has_selection{}; ///< 1 while any row is ticked: enables the button
 std::string s_title_owned;
 std::string s_action_owned;
 bool s_direction_subjects_initialized = false;
@@ -49,6 +50,8 @@ void init_direction_subjects() {
     s_action_text.init_pointer(nullptr);
     s_subjects.publish("head_picker_title_text", &s_title_text);
     s_subjects.publish("head_picker_action_text", &s_action_text);
+    s_has_selection.init_int(0);
+    s_subjects.publish("head_picker_has_selection", &s_has_selection);
     s_direction_subjects_initialized = true;
 
     StaticSubjectRegistry::instance().register_deinit("HeadPickerOverlayDirection", []() {
@@ -269,6 +272,12 @@ void HeadPickerOverlay::before_show() {
     multiselect_.attach(container);
     multiselect_.set_max_selected(cap);
     multiselect_.set_items(items);
+    const auto publish_selection = [this]() {
+        lv_subject_set_int(&s_has_selection, multiselect_.get_selected_count() > 0 ? 1 : 0);
+    };
+    multiselect_.set_on_change(
+        [publish_selection](const std::string&, bool) { publish_selection(); });
+    publish_selection();
     spdlog::debug("[HeadPicker] {} row(s) populated", items.size());
 }
 
@@ -306,7 +315,6 @@ void HeadPickerOverlay::on_ok() {
     }
     const std::vector<HeadPickRow> chosen = chosen_rows(rows_, multiselect_.get_selected_keys());
     if (chosen.empty()) {
-        NOTIFY_WARNING("{}", lv_tr("Select at least one"));
         return; // keep the picker open: nothing was chosen
     }
     // Moved out first, so a second tap cannot answer twice. The answer runs after the
