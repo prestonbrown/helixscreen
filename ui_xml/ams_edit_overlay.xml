@@ -251,17 +251,6 @@
               scrollable="false" hidden="true">
         <bind_flag_if_not_eq subject="ams_edit_page" flag="hidden" ref_value="0"/>
 
-        <!-- The draft is not written yet. -->
-        <text_small name="draft_note_new"
-                    width="100%" text="Not saved until you tap Save" long_mode="dots" style_text_color="#text_muted"
-                    hidden="true">
-          <bind_flag_if_eq subject="ams_edit_adding" flag="hidden" ref_value="0"/>
-        </text_small>
-        <text_small name="draft_note_changed"
-                    width="100%" text="Changes not saved" long_mode="dots" style_text_color="#text_muted" hidden="true">
-          <bind_flag_if_eq subject="ams_edit_dirty" flag="hidden" ref_value="0"/>
-        </text_small>
-
         <!-- The lane holds one filament and its linked spool says another:
              the note names the spool's and offers both ways to settle it. -->
         <lv_obj name="spool_disagreement_note"
@@ -328,6 +317,20 @@
 
         <!-- The spool, as three fields: what it is, its color, what is left.
              Each opens its own panel. -->
+        <!-- The draft is not written yet. -->
+        <text_small name="draft_note_new"
+                    width="100%" text="Not saved until you tap Save" long_mode="dots" style_text_color="#text_muted"
+                    style_pad_bottom="#space_md" hidden="true">
+          <bind_flag_if_eq subject="ams_edit_adding" flag="hidden" ref_value="0"/>
+        </text_small>
+        <text_small name="draft_note_changed"
+                    width="100%" text="Changes not saved" long_mode="dots" style_text_color="#text_muted"
+                    style_pad_bottom="#space_md">
+          <!-- Holds its line while clean, so a first change moves nothing. -->
+          <bind_flag_if_eq subject="ams_edit_adding" flag="hidden" ref_value="1"/>
+          <bind_style_if_eq name="styles.invisible" subject="ams_edit_dirty" ref_value="0"/>
+        </text_small>
+
         <lv_obj name="edit_row"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="end" style_pad_all="0"
                 style_pad_gap="#space_sm" scrollable="false">
@@ -482,8 +485,8 @@
         <!-- Change Spool and Print Label at left, then one status slot, then Remove. While
              the summary holds a draft, its checkboxes take the buttons' place. -->
         <lv_obj name="summary_actions"
-                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
-                style_pad_gap="#space_md" scrollable="false">
+                width="100%" height="content" style_min_height="#ams_edit_row_h" flex_flow="row"
+                style_flex_cross_place="center" style_pad_all="0" style_pad_gap="#space_md" scrollable="false">
           <ui_button name="btn_my_spools"
                      width="content" height="#ams_edit_row_h" icon="swap_horizontal" text="Change Spool"
                      variant="secondary">
