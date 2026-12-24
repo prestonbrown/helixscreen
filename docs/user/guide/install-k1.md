@@ -96,7 +96,7 @@ sh /usr/data/install.sh --local /usr/data/helixscreen-k1.zip
 
 - Recognizes the K1 and which community firmware it runs.
 - Stops the screen program that was running (Creality's own screen, GuppyScreen, or GrumpyScreen on Simple AF) and keeps it from starting at boot. On Simple AF, GrumpyScreen's boot script `/etc/init.d/S99grumpyscreen` stays on the printer but is no longer executable.
-- Keeps Creality's backend services running and starts them at every boot, so Creality Print and Creality Cloud keep working. On Simple AF those services were already removed by Simple AF.
+- Asks whether to keep Creality Print and Creality Cloud working. Both need Creality's own background services, which use about 25 MB of the printer's memory. Press Enter to leave them as they are now. If nobody can answer (a run without a terminal), they stay as they are. Updates never ask and keep your choice. On Simple AF there is no question: Simple AF already removed those services.
 - Keeps SSH working: on stock firmware, SSH was started by the screen program the installer turns off, so the installer starts it on its own.
 - Installs HelixScreen to `/usr/data/helixscreen` with the boot service `/etc/init.d/S99helixscreen`, and adds HelixScreen to Moonraker's update manager so Fluidd or Mainsail can update it on the Stable channel.
 
@@ -163,6 +163,10 @@ tail -100 /usr/data/helixscreen-state/logs/launcher.log  # startup and crash out
 Both logs are kept outside the HelixScreen folder, so an update does not delete them, and off `/var/log`, which the K1 holds in memory and clears at every restart. Until HelixScreen has created `/usr/data/helixscreen-state`, the startup log is in `/usr/data/.helixscreen/logs/`.
 
 **If SSH stops working after an update.** Every time HelixScreen starts or stops on a K1, it adds a timestamped line to `helixscreen-ssh.log` saying whether the SSH server (`dropbear`) is running and whether anything is listening on port 22. The file is in Moonraker's logs folder, so you can download it from Mainsail or Fluidd without SSH: find it in the `logs` folder of the file browser (the **Machine** page in Mainsail, the **Configure** page in Fluidd). Over SSH it is `/usr/data/printer_data/logs/helixscreen-ssh.log`. On a K1 without that folder it is `/usr/data/helixscreen-state/logs/helixscreen-ssh.log`. The file is trimmed to about 64 KB. Include it when you report the problem, and debug bundles pick it up as well.
+
+## Creality Print and Creality Cloud
+
+Turn Creality's background services on or off at any time in **Settings > System**, under **CREALITY**: the **Creality Print and Cloud** switch. It takes effect at once, stays that way after a restart and after updates, and can't be changed while a print is running. See [Settings: System](settings/system.md#your-printers-maker).
 
 ## Updating
 

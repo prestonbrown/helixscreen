@@ -87,7 +87,7 @@ Runs on the K1's built-in screen. The K1C and K1 Max are the most thoroughly tes
 - Temperature, motion, bed mesh, fan and macro control on the printer's own screen. The on-printer build has no camera view; see [Camera](camera.md#printers-without-a-camera-view)
 - **Chamber heater control** on the K1 Max
 - **Optional CFS**: with Creality's CFS upgrade kit and its firmware (v2.3.5.33 or newer), HelixScreen detects and drives the CFS on the K1 series (see [Creality Filament System](filament.md#creality-filament-system-cfs))
-- **Creality Print keeps working**: installing HelixScreen replaces only the stock screen, not Creality's background services
+- **Creality Print can keep working**: the installer asks whether to keep Creality's background services, and **Settings > System** turns them on or off later
 
 **Requirements:** community firmware that adds Moonraker (stock K1 firmware has none), such as Guilouz, Simple AF or Guppy Mod, plus root access. See [Creality K1 Series setup](creality-k1c-setup.md); the [K1 series page](install-k1.md) covers the easy installer.
 

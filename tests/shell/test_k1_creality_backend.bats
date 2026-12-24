@@ -149,6 +149,89 @@ display-server" ] || fail "killed: $(cat "$kills")"
     [ ! -f "$DISABLED_SERVICES_FILE" ]
 }
 
+# answer: what the terminal gives ("-" is no terminal). found: whether the stock
+# script would start the servers. want: the choice the install leaves; asked: whether
+# a person made it, which is what gets written down.
+@test "k1 install: asks once on a terminal, else keeps the services as found; an update never asks" {
+    mock_command_script "pidof" "exit 1"
+    redirected_init_script > "$INSTALL_DIR/config/creality-backend.init"
+    local env="$INSTALL_DIR/config/helixscreen.env" stock="$MOCK_ROOT/etc/init.d/S99start_app"
+    local prompt="$BATS_TEST_TMPDIR/prompt" answer found mode want asked shown
+    while read -r answer found mode want asked shown; do
+        rm -f "$env" "$DISABLED_SERVICES_FILE" "$MOCK_ROOT/etc/init.d/S99creality-backend"
+        unset K1_CREALITY_BACKEND_ENABLED K1_CREALITY_BACKEND_ASKED
+        update_mode=false ASSUME_YES=false DRY_RUN=false
+        write_stock_start_app
+        [ "$found" = on ] || chmod -x "$stock"
+        HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/tty"
+        printf '%b' "$answer" > "$HELIX_TTY_DEVICE"
+        case "$answer" in
+            -) HELIX_TTY_DEVICE="$BATS_TEST_TMPDIR/no-tty" ;;
+            eof) : > "$HELIX_TTY_DEVICE" ;;
+        esac
+        case "$mode" in
+            update) update_mode=true ;;
+            yes) ASSUME_YES=true ;;
+            dry) DRY_RUN=true ;;
+            saved) printf 'K1_CREALITY_BACKEND_ENABLED=1\n' > "$env" ;;
+        esac
+
+        ask_k1_creality_backend 2> "$prompt" < /dev/null
+        local row="answer=$answer found=$found mode=$mode"
+        [ "$(grep -c 'Keep Creality Print' "$prompt")" = "$shown" ] || fail "$row: prompt $(cat "$prompt")"
+        [ "${K1_CREALITY_BACKEND_ENABLED:-none}" = "$want" ] || fail "$row: ${K1_CREALITY_BACKEND_ENABLED:-none}"
+        [ "${K1_CREALITY_BACKEND_ASKED:-0}" = "$asked" ] || fail "$row: asked"
+        [ "$asked" = 1 ] || continue
+        install_k1_creality_backend
+        grep -qx "K1_CREALITY_BACKEND_ENABLED=$want" "$env" || fail "$row: answer not saved"
+    done <<'EOF'
+\n on new 1 1 1
+\n off new 0 1 1
+n\n on new 0 1 1
+y\n off new 1 1 1
+eof on new 1 0 1
+- on new 1 0 0
+- off new 0 0 0
+n\n on yes 1 0 0
+n\n on dry 1 0 0
+n\n on saved none 0 0
+n\n on update none 0 0
+EOF
+}
+
+# What Settings > System runs. The exit status is what the machine does afterwards,
+# so a server that will not stop, or none that starts, is a failure.
+@test "k1 settings script: on and off apply and save the choice, and fail when the servers do not follow" {
+    write_fake_servers
+    redirected_init_script > "$INSTALL_DIR/config/creality-backend.init"
+    mkdir -p "$INSTALL_DIR/scripts"
+    local script="$INSTALL_DIR/scripts/k1-creality-services.sh" dest="$MOCK_ROOT/etc/init.d/S99creality-backend"
+    local env="$INSTALL_DIR/config/helixscreen.env" servers="$BATS_TEST_TMPDIR/servers.log"
+    sed "s|/usr/sbin:/usr/bin:/sbin:/bin:||" "$WORKTREE_ROOT/scripts/k1-creality-services.sh" > "$script"
+    cp "$WORKTREE_ROOT/scripts/lib/installer/common.sh" "$BATS_TEST_TMPDIR/competing_uis.sh" "$INSTALL_DIR/scripts/"
+    mock_command_script "sleep" "exec /bin/sleep 0.1"
+
+    # A launch in the log is a server running; no process has this PID.
+    mock_command_script "pidof" "[ -e '$servers' ] && echo 99999999"
+    run sh "$script" on
+    [ "$status" -eq 0 ] || fail "$output"
+    [ -x "$dest" ]
+    grep -qx 'K1_CREALITY_BACKEND_ENABLED=1' "$env"
+
+    run sh "$script" off
+    [ "$status" -ne 0 ] || fail "servers still running reported as off"
+    mock_command_script "pidof" "exit 1"
+    run sh "$script" off
+    [ "$status" -eq 0 ] || fail "$output"
+    [ ! -x "$dest" ]
+    grep -qx 'K1_CREALITY_BACKEND_ENABLED=0' "$env"
+
+    run sh "$script" on
+    [ "$status" -ne 0 ] || fail "no server running reported as on"
+    run sh "$script" "on; off"
+    [ "$status" -eq 2 ]
+}
+
 # An update runs the same install step again. What the user did to the script
 # after the first install (turned it off by hand, or wrote the setting) decides
 # whether the update brings the backend back; only an explicit 1 overrides it.
@@ -239,8 +322,9 @@ display-server" ] || fail "killed: $(cat "$kills")"
 }
 
 @test "k1 install: reached from the install flow on platform k1" {
-    # The function is worthless if nothing invokes it. Pin the call site.
+    # The functions are worthless if nothing invokes them. Pin the call sites.
     grep -q 'install_k1_creality_backend' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
+    grep -q 'ask_k1_creality_backend' "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
 }
 
 # A firmware variant without one of the trio still gets the other two.

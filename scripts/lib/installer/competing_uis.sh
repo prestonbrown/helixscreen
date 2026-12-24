@@ -350,7 +350,7 @@ stop_kmod_competing_uis() {
 #     Creality Print / Creality Cloud keep reaching the printer.
 # 0 = leave the whole stock stack down (the backend ports stay closed).
 # resolve_k1_creality_backend settles the choice and leaves it in
-# K1_CREALITY_BACKEND_ENABLED; a new install that chose nothing gets 1.
+# K1_CREALITY_BACKEND_ENABLED. A new install asks first (ask_k1_creality_backend).
 
 # Where the backend init script is deployed. S99creality-backend sorts before
 # S99helixscreen and S99start_app, so the backend is up before the UI takes
@@ -373,6 +373,9 @@ _k1_backend_saved_choice() {
 # Args: $1 = 0 or 1
 _k1_backend_save_choice() {
     local f="${INSTALL_DIR}/config/helixscreen.env" tmp
+    # Before the files land there is nowhere to keep it; the step that installs
+    # the backend saves it then.
+    [ -d "${INSTALL_DIR}/config" ] || return 0
     [ "$(_k1_backend_saved_choice)" = "$1" ] && return 0
     if [ -f "$f" ] && grep -q '^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=' "$f" 2>/dev/null; then
         tmp="${TMP_DIR:-/tmp}/k1-backend-env.$$"
@@ -387,21 +390,14 @@ _k1_backend_save_choice() {
     fi
 }
 
-# Decide whether the Creality backend is wanted; sets
-# K1_CREALITY_BACKEND_ENABLED to 0 or 1. In order:
+# The choice already made, 1 or 0, empty when there is none. In order:
 #   1. K1_CREALITY_BACKEND_ENABLED already set (the installer's environment).
 #   2. K1_CREALITY_BACKEND_ENABLED=0|1 in config/helixscreen.env.
 #   3. An init script we installed (it has a ledger entry) that is now missing
 #      or not executable: the user turned it off by hand.
-#   4. On.
-# A 0 is saved to helixscreen.env, so later updates, the init script at boot
-# and a reinstall that keeps the config see the same answer. A 1 replaces a
-# saved 0 and otherwise leaves the file alone.
-resolve_k1_creality_backend() {
-    local want="${K1_CREALITY_BACKEND_ENABLED:-}" saved ledger
-    case "$want" in 0|1) ;; *) want="" ;; esac
-    saved="$(_k1_backend_saved_choice)"
-    [ -n "$want" ] || want="$saved"
+_k1_backend_known_choice() {
+    local want="${K1_CREALITY_BACKEND_ENABLED:-}" ledger
+    case "$want" in 0|1) ;; *) want="$(_k1_backend_saved_choice)" ;; esac
     if [ -z "$want" ]; then
         ledger="$(_ledger_path .disabled_services)"
         if [ -f "$ledger" ] && grep -qxF "sysv-created:${K1_CREALITY_BACKEND_INIT}" "$ledger" 2>/dev/null \
@@ -410,6 +406,78 @@ resolve_k1_creality_backend() {
             want=0
         fi
     fi
+    printf '%s' "$want"
+}
+
+# Whether Creality's servers were on when the installer arrived, 1 or 0: running
+# now, or started at boot by our script or the stock one. Reads only.
+_k1_backend_as_found() {
+    local proc
+    for proc in master-server app-server web-server; do
+        if pidof "$proc" >/dev/null 2>&1; then
+            echo 1
+            return 0
+        fi
+    done
+    if [ -x "$K1_CREALITY_BACKEND_INIT" ] || [ -x /etc/init.d/S99start_app ]; then
+        echo 1
+    else
+        echo 0
+    fi
+}
+
+# A new install on a K1 whose firmware still has Creality's servers, with
+# nothing chosen yet: ask once whether to keep them, Enter keeping them as they
+# were found. With no terminal, --yes or --dry-run they stay as found, unasked.
+# An update never asks and never comes to a different answer. Runs before the
+# confirm point, so it reads and asks and changes nothing: it leaves the answer
+# in K1_CREALITY_BACKEND_ENABLED, and K1_CREALITY_BACKEND_ASKED=1 when a person
+# gave it, for install_k1_creality_backend to save.
+ask_k1_creality_backend() {
+    local found default rc=0
+    case "${platform:-}:${K1_FIRMWARE:-}" in
+        k1:stock_klipper|k1:guilouz) ;;
+        *) return 0 ;;
+    esac
+    if [ "${update_mode:-false}" = true ] || _is_self_update \
+        || [ -n "$(_k1_backend_known_choice)" ]; then
+        return 0
+    fi
+
+    found=$(_k1_backend_as_found)
+    K1_CREALITY_BACKEND_ENABLED="$found"
+    if [ "${DRY_RUN:-false}" = true ] || [ "${ASSUME_YES:-false}" = true ] || ! tty_can_ask; then
+        return 0
+    fi
+
+    printf '%s\n' "Creality Print and the Creality Cloud app reach this printer through Creality's" >&2
+    printf '%s\n' "own background services. HelixScreen does not need them, and they use about 25 MB" >&2
+    if [ "$found" = 1 ]; then
+        default=y
+        printf '%s\n' "of the printer's memory. They are on now." >&2
+    else
+        default=n
+        printf '%s\n' "of the printer's memory. They are off now." >&2
+    fi
+    printf '%s\n' "You can change this later in Settings > System." >&2
+    tty_confirm "Keep Creality Print and Creality Cloud working?" "$default" abort || rc=$?
+    case "$rc" in
+        0) K1_CREALITY_BACKEND_ENABLED=1 ;;
+        1) K1_CREALITY_BACKEND_ENABLED=0 ;;
+        *) return 0 ;; # end of input is no answer
+    esac
+    K1_CREALITY_BACKEND_ASKED=1
+}
+
+# Decide whether the Creality backend is wanted; sets
+# K1_CREALITY_BACKEND_ENABLED to 0 or 1: the choice already made, else on.
+# A 0 is saved to helixscreen.env, so later updates, the init script at boot
+# and a reinstall that keeps the config see the same answer. A 1 replaces a
+# saved 0 and otherwise leaves the file alone.
+resolve_k1_creality_backend() {
+    local want saved
+    saved="$(_k1_backend_saved_choice)"
+    want="$(_k1_backend_known_choice)"
     K1_CREALITY_BACKEND_ENABLED="${want:-1}"
     if [ "$K1_CREALITY_BACKEND_ENABLED" = "0" ] || [ -n "$saved" ]; then
         _k1_backend_save_choice "$K1_CREALITY_BACKEND_ENABLED"
@@ -486,7 +554,8 @@ install_k1_creality_backend() {
     esac
 
     resolve_k1_creality_backend
-    apply_k1_creality_backend "$K1_CREALITY_BACKEND_ENABLED"
+    apply_k1_creality_backend "$K1_CREALITY_BACKEND_ENABLED" \
+        "${K1_CREALITY_BACKEND_ASKED:+save}"
 }
 
 # Put the Creality backend into the state a choice names, on the running
