@@ -36,10 +36,10 @@ A lane (or the external holder) is in one of three states, and each has one scre
 | State | Screen | Actions |
 |---|---|---|
 | Empty | Empty holder | Choose Spool, New Spool, "Same as last: Sunlu ASA Black" |
-| Holds a spool | Spool summary | Edit, Change Spool, Print Label, Remove |
-| Editing | Spool form (new or existing) | Product, Color, Weight, checkboxes, **Save** |
+| Holds a spool | The summary, which is also the form | Tap a field to change it; Change Spool, Print Label, Remove |
+| Editing (a change made, or a new spool) | The same screen with **Save** in the header | Fields, checkboxes, Save; Back asks to discard |
 
-Every route that makes or changes a spool goes through the one form and ends at its Save. There
+Every route that makes or changes a spool goes through that one screen and ends at its Save. There
 is no other path that writes: "Same Filament, New Spool", "Edit Filament", "Not Listed? Add New
 Spool" and the one-tap "Add to Spoolman" row all go away.
 
@@ -49,40 +49,40 @@ Sizes measured with `ctl geom`: at 480x272 (CC1) the editor page is 426x~220 bel
 at 800x480 it is 704x402. Rows below are 40 px at micro and tiny (a new editor token, not
 `button_height_micro`, which stays 26 for the rest of the app), and 52 px from small up.
 
-### Spool summary (holds a spool)
+### The summary is the form
+
+One screen shows the spool and edits it, keeping today's side-by-side fields (Preston, 12-24:
+"made good use of horizontal space"). There is no separate Edit screen.
 
 ```
-< External Spool                         #156
- [swatch]  Polymaker PolyLite PETG Clear
-           Clear · 1000 g of 1 kg · Spoolman #156
- [ Edit                                   > ]
- [ Change Spool                           > ]
- [ Print Label ]                  [ Remove ]
+< External Spool                               [scan]
+                (space)
+ Filament                  Color         Remaining
+ [ Polymaker PolyLite PETG >] [(o) Clear >] [ 1000 g of 1 kg >]
+ Nozzle 245 °C · Bed 80 °C · Spoolman #156
+ [ Spoolman Details  Price, location, lot, notes   > ]
+                (space)
+ [ Change Spool ] [ Print Label ]               Remove
 ```
 
-- The card is the spool: big swatch (translucent checkerboard, multicolor bands), name, what is
-  left, and where it is tracked ("Spoolman #156", "This printer only").
-- Print Label shows when a label printer is set up, for any spool.
-- Lane Settings stays as its own row on a real lane; the external holder has none.
-
-### Spool form (new, or editing one that is present)
-
-```
-< New Spool                              [Save]
- Product  [ Polymaker PolyLite PETG       > ]
- Color    [ (swatch) Clear, translucent   > ]
- Weight   [ 1 kg spool · 1000 g left      > ]
- [ ] Add to Spoolman        [ ] Print label
-```
-
-- Four rows fit 220 px at 40 px each. Save sits in the header (the overlay's confirm slot) and
-  stays disabled until product and color are set; Back with changes asks "Discard changes?".
-- Editing a present spool opens the same form, filled in, titled "Edit Spool". A Spoolman spool
-  says so under the title ("Changes save to Spoolman #156"), and its Spoolman-only fields (price,
-  location, lot, notes) are a fifth row, "More details", on a page of their own.
-- "Add to Spoolman" shows only where Spoolman is set up (the local spool registry names itself
-  instead), unchecked by default, and hidden when editing a spool Spoolman already tracks.
-- "Print label" is unchecked by default. The setting is not remembered.
+- Labels sit above the tiles, never inside them (the app's pattern). Each tile holds one line of
+  data and opens its page: product picker, color page, weight page.
+- The fields are centered vertically; empty space is fine as long as rows are comfortable.
+  Tiles, rows and buttons are 40 px at micro (`ams_edit_row_h`, this page only), the app's
+  button height above.
+- **A change brings Save.** Once anything differs from the stored spool, Save appears in the
+  header, the subtitle reads "Changes not saved", the changed tile's label says "· changed" and
+  the tile gets an accent ring, and the bottom row becomes the "Print label" checkbox. Back
+  asks "Discard changes?". Nothing writes before Save.
+- **A new spool uses the same screen**, titled "New Spool" with "Not saved until you tap Save";
+  the bottom row holds "Add to Spoolman" (where Spoolman is set up, unchecked) and "Print label"
+  (unchecked, not remembered). Save stays disabled until product and color are set.
+- Spoolman Details shows for a tracked spool; its page edits price, location, lot and notes
+  into the same draft.
+- Print Label shows when a label printer is set up, for any spool. Lane Settings stays a row on
+  a real lane; the external holder has none.
+- Mockups: canvas row "Option B" (HTML) and the real XML in this branch's
+  `ui_xml/ams_edit_overlay.xml` summary page.
 
 ### Product picker
 
@@ -182,7 +182,7 @@ is not read: the app has no V4L2 path. Out of scope unless Preston wants it.
 
 1. **Fixes that stand alone** (one commit each): "lane -1" in the match dialog; the label
    timeout message; no unasked label on a new spool.
-2. **The form**: one draft, one Save, Back asks to discard; Edit and New open it; the three old
+2. **The form**: one draft, one Save on the summary itself, Back asks to discard; New opens it blank; the three old
    new-spool routes go. Product picker search and filter. Editor row height token.
 3. **Colors for every spool**: mode and Translucent on untracked spools; Spoolman's colors for the
    product as chips.
