@@ -3966,7 +3966,7 @@ void AmsEditOverlay::ask_identity() {
         if (editor.session_ != session) {
             return;
         }
-        editor.identity_dialog_ = nullptr;
+        editor.identity_dialog_.reset();
         if (!editor.closed_ && editor.editor_.state.question == EditorQuestion::DifferentFilament) {
             EditorEvent event;
             event.kind = kind;
@@ -3988,7 +3988,8 @@ void AmsEditOverlay::ask_identity() {
 }
 
 void AmsEditOverlay::close_identity_dialog() {
-    if (lv_obj_t* dialog = std::exchange(identity_dialog_, nullptr)) {
+    if (lv_obj_t* dialog = identity_dialog_.get()) {
+        identity_dialog_.reset();
         Modal::hide(dialog);
     }
 }

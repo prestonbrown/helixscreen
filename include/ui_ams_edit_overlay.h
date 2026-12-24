@@ -807,7 +807,7 @@ class AmsEditOverlay : public OverlayBase {
     void ask_identity();
     void show_clear_modal();
     /// The open "Different filament?" dialog, while the editor asks it.
-    lv_obj_t* identity_dialog_ = nullptr;
+    helix::ui::WidgetRef identity_dialog_;
     void close_identity_dialog();
     /// The Remove question closed without a yes.
     void drop_clear_question();
