@@ -17,6 +17,9 @@
 //   GET  /releases/{version}/helixscreen-esp32-*.bin - An ESP32 board's over-the-air app or
 //                                                      storage image (by version)
 //   HEAD (same paths) - Metadata without body
+//
+// A GET with one plain byte range (Range: bytes=N- or bytes=N-M) gets that part, so a K-Touch
+// on weak WiFi continues a file where it stopped. Any other Range header gets the whole file.
 
 /** Valid release channels. */
 const VALID_CHANNELS = new Set(["stable", "beta", "dev"]);
@@ -100,37 +103,74 @@ export default {
 
     const { r2Key, contentType, cacheControl } = resolved;
 
-    // Fetch from R2
+    const headers = (object: R2Object) => ({
+      "Content-Type": contentType,
+      "Content-Length": object.size.toString(),
+      "Cache-Control": cacheControl,
+      "ETag": object.httpEtag,
+      "Accept-Ranges": "bytes",
+    });
+
+    // HEAD: return metadata without body
+    if (request.method === "HEAD") {
+      const object = await env.RELEASES_BUCKET.head(r2Key);
+      return object
+        ? new Response(null, { status: 200, headers: headers(object) })
+        : jsonResponse(404, { error: "Not found" });
+    }
+
+    const part = await rangeResponse(request, env, r2Key, headers);
+    if (part) return part;
+
+    // GET: return full response
     const object = await env.RELEASES_BUCKET.get(r2Key);
     if (!object) {
       return jsonResponse(404, { error: "Not found" });
     }
-
-    // HEAD: return metadata without body
-    if (request.method === "HEAD") {
-      return new Response(null, {
-        status: 200,
-        headers: {
-          "Content-Type": contentType,
-          "Content-Length": object.size.toString(),
-          "Cache-Control": cacheControl,
-          "ETag": object.httpEtag,
-        },
-      });
-    }
-
-    // GET: return full response
-    return new Response(object.body, {
-      status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Content-Length": object.size.toString(),
-        "Cache-Control": cacheControl,
-        "ETag": object.httpEtag,
-      },
-    });
+    return new Response(object.body, { status: 200, headers: headers(object) });
   },
 } satisfies ExportedHandler<Env>;
+
+/**
+ * The 206 or 416 answer to a request for one plain byte range, or null when the whole file is
+ * the right answer: no such header, a form this does not serve, or an If-Range that names
+ * another version of the file.
+ */
+async function rangeResponse(
+  request: Request,
+  env: Env,
+  r2Key: string,
+  headers: (object: R2Object) => Record<string, string>,
+): Promise<Response | null> {
+  const match = /^bytes=(\d{1,15})-(\d{1,15})?$/.exec(request.headers.get("Range") ?? "");
+  if (!match) return null;
+  const current = await env.RELEASES_BUCKET.head(r2Key);
+  if (!current) return null;
+  const ifRange = request.headers.get("If-Range");
+  if (ifRange !== null && ifRange !== current.httpEtag) return null;
+
+  const first = Number(match[1]);
+  const last = Math.min(match[2] ? Number(match[2]) : Infinity, current.size - 1);
+  if (last < first) {
+    if (first < current.size) return null; // bytes=5-2 is no range at all
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": `bytes */${current.size}` },
+    });
+  }
+  const length = last - first + 1;
+  const object = await env.RELEASES_BUCKET.get(r2Key, { range: { offset: first, length } });
+  // Replaced between the two reads: its parts must not be mixed.
+  if (!object || object.httpEtag !== current.httpEtag) return null;
+  return new Response(object.body, {
+    status: 206,
+    headers: {
+      ...headers(object),
+      "Content-Length": length.toString(),
+      "Content-Range": `bytes ${first}-${last}/${object.size}`,
+    },
+  });
+}
 
 /** Result of resolving a URL path to an R2 key. */
 interface ResolvedPath {
