@@ -403,9 +403,14 @@ images:
     source: captured by hand before the manifest existed
     recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
   - path: docs/images/user/home-job-queue.png
-    kind: manual
-    source: captured by hand before the manifest existed
-    recapture: turn into an app entry in its docs-sweep wave, or describe the capture here
+    kind: app
+    steps:
+      - navigate home
+      - home remove temp_graph
+      - home place job_queue 4 1 2 1
+      - wait_idle
+      - click job_queue
+      - wait_idle
   - path: docs/images/user/home-led-control.png
     kind: manual
     source: captured by hand before the manifest existed

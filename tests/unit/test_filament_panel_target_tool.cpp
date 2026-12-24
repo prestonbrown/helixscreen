@@ -357,8 +357,10 @@ int sent_index(const TargetToolHarness& h, const std::string& needle) {
 
 /// A macro the printer does not describe opens the Run Macro prompt; run it.
 void run_macro_prompt(TargetToolHarness& h) {
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    helix::test::answer_top_modal("btn_primary");
+    settle(h, 50); // the push settles and the panel answers taps
+    lv_obj_t* prompt = lv_obj_find_by_name(lv_screen_active(), "macro_param_overlay");
+    REQUIRE(prompt != nullptr);
+    lv_obj_send_event(lv_obj_find_by_name(prompt, "btn_run"), LV_EVENT_CLICKED, nullptr);
     settle(h, 200);
 }
 

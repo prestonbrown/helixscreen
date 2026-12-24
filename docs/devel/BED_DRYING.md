@@ -12,10 +12,10 @@ plate under a box, flip them midway, let the bed cool before removing them.
 |---|---|
 | `include/bed_drying.h` | Every decision as a pure function: enclosure, availability, clearance Z, the material table and its cap, the unload offer, run timing, the cool-down gate, the persisted `RunRecord` |
 | `include/bed_drying_controller.h`, `src/ui/filament/bed_drying_controller.cpp` | `BedDryingController`: the run itself (prepare, confirm_placed, tick, stop, confirm_removed, restore) and its subjects |
-| `include/ui_bed_drying_modal.h`, `src/ui/filament/ui_bed_drying_modal.cpp` | The start modal and the prompts around it (unload offer, place, stop, remove) |
+| `include/ui_bed_drying_modal.h`, `src/ui/filament/ui_bed_drying_modal.cpp` | The start panel and the prompts around it (unload offer, place, stop, remove) |
 | `include/spool_latch_gate.h` | The send-layer allowlist |
 | `src/api/moonraker_gcode_guards.cpp` | `reject_motion_while_spools_on_bed`, `reject_job_while_spools_on_bed` |
-| `ui_xml/bed_drying_modal.xml`, `ui_xml/components/bed_drying_banner.xml` | Start modal; the banner above every panel |
+| `ui_xml/bed_drying_overlay.xml`, `ui_xml/components/bed_drying_banner.xml` | Start panel; the banner above every panel |
 
 ## Who may run it
 
@@ -117,7 +117,7 @@ guarantee; the disabled buttons are the courtesy.
 **What the latch cannot stop**: Mainsail, a macro run from elsewhere, a print sent from a
 slicer. Stock Klipper has no runtime command that refuses a Z move or homing:
 `SET_KINEMATIC_POSITION` lies about the position, `SET_STEPPER_ENABLE` refuses nothing,
-`force_move` only enables moves, and `rename_existing` is config-only. The start modal
+`force_move` only enables moves, and `rename_existing` is config-only. The start panel
 says so. An opt-in `[gcode_macro G28]` guard in `helix_macros.cfg` would cover homing
 only and collides with vendor `G28` wrappers; it is future work.
 

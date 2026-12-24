@@ -5684,6 +5684,7 @@
   <translation tag="Textured PEI Plate" ru="Текстурная PEI Plate"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ru="Спасибо! Анонимные данные использования помогают улучшить HelixScreen."/>
   <translation tag="That file command cannot run here." ru="Эту файловую команду здесь выполнить нельзя."/>
+  <translation tag="That job is no longer in the queue." ru="Этого задания больше нет в очереди."/>
   <translation tag="That lane is not known" ru="Этот канал неизвестен"/>
   <translation tag="That print is no longer paused" ru="Эта печать больше не приостановлена"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." ru="Это показание скакнуло слишком сильно, чтобы ему доверять. Измерьте снова, не вращая."/>
@@ -5883,7 +5884,7 @@
   <translation tag="The head&apos;s extruder never gripped the filament: after several tries, with the nozzle cleaned between them, no movement registered at the nozzle." ru="Экструдер головки так и не захватил филамент: после нескольких попыток с очисткой сопла между ними движение у сопла не зафиксировано."/>
   <translation tag="The head&apos;s filament sensor sees no filament: the spool ran out, or the filament broke before the head." ru="Датчик филамента головки не видит филамент: катушка закончилась или филамент оборвался до головки."/>
   <translation tag="The head&apos;s nozzle sensor gives no reading, or one outside its normal range." ru="Датчик сопла головки не даёт показаний или они вне нормального диапазона."/>
-  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog." ru="Подогреваемый стол и корпус могут сушить катушки, лежащие на столе. Запустите цикл из диалога сушки на столе."/>
+  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen." ru="Подогреваемый стол и корпус могут сушить катушки, лежащие на столе. Запустите цикл из экрана сушки на столе."/>
   <translation tag="The heater can&apos;t be changed while the printer is waiting." ru="Нагреватель нельзя изменить, пока принтер ожидает."/>
   <translation tag="The heater did not accept the printer&apos;s credentials." ru="Нагреватель не принял учётные данные принтера."/>
   <translation tag="The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it." ru="Нагреватель грелся медленнее ожидаемого, или его температура слишком долго оставалась ниже заданной. Причиной может быть ослабленный нагреватель или термистор, вентилятор, дующий на нагревательный блок, или отсутствие силиконового чехла."/>

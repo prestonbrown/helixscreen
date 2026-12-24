@@ -401,7 +401,7 @@ class IdleRunoutDispatchFixture : public LVGLTestFixture {
 } // namespace
 
 // The dialog stays up while it loads: navigating would tear the dashboard out from under it,
-// and a MacroParamModal (the UNKNOWN-params branch) would stack on it.
+// and a MacroParamOverlay (the UNKNOWN-params branch) would cover it.
 TEST_CASE_METHOD(IdleRunoutDispatchFixture,
                  "Idle runout load sends the macro with no prompt and no navigation",
                  "[print_status_widget][dispatch][runout][params]") {

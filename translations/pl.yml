@@ -86,6 +86,7 @@ translations:
   'Printing label on {}...': 'Drukowanie etykiety na {}...'
   'Save LED macros from a browser?': 'Zapisać makra LED z przeglądarki?'
   'Spool {}': 'Szpula {}'
+  That job is no longer in the queue.: 'To zadanie nie jest już w kolejce.'
   'The dryer''s spools could not be saved': 'Nie udało się zapisać szpul suszarki'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Drukarka nie podała jeszcze, jak pobrać tę głowicę. Spróbuj ponownie, gdy jej system filamentu zakończy łączenie.
   'This address is not one the printer can use. Enter an IP address or a host name.': 'Drukarka nie może użyć tego adresu. Wpisz adres IP lub nazwę hosta.'
@@ -6069,7 +6070,7 @@ translations:
   : 'Ekstruder głowicy nie chwycił filamentu: po kilku próbach, z czyszczeniem dyszy pomiędzy nimi, nie wykryto ruchu przy dyszy.'
   'The head''s filament sensor sees no filament: the spool ran out, or the filament broke before the head.': 'Czujnik filamentu głowicy nie widzi filamentu: szpula się skończyła albo filament pękł przed głowicą.'
   The head's nozzle sensor gives no reading, or one outside its normal range.: Czujnik dyszy głowicy nie daje odczytu albo daje odczyt poza normalnym zakresem.
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: Podgrzewany stół i obudowa mogą suszyć szpule położone na stole. Uruchom cykl z okna suszenia na stole.
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: Podgrzewany stół i obudowa mogą suszyć szpule położone na stole. Uruchom cykl z ekranu suszenia na stole.
   The heater can't be changed while the printer is waiting.: Nie można zmienić grzałki, gdy drukarka czeka.
   The heater did not accept the printer's credentials.: Grzałka nie przyjęła danych uwierzytelniających drukarki.
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

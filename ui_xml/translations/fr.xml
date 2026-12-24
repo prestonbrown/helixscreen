@@ -5620,6 +5620,7 @@
   <translation tag="Textured PEI Plate" fr="Plaque PEI texturée"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." fr="Merci ! Les données d&apos;utilisation anonymes aident à améliorer HelixScreen."/>
   <translation tag="That file command cannot run here." fr="Cette commande de fichier ne peut pas s&apos;exécuter ici."/>
+  <translation tag="That job is no longer in the queue." fr="Ce travail n&apos;est plus dans la file d&apos;attente."/>
   <translation tag="That lane is not known" fr="Cette voie est inconnue"/>
   <translation tag="That print is no longer paused" fr="Cette impression n&apos;est plus en pause"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." fr="Cette mesure a trop sauté pour être fiable. Remesurez sans tourner."/>
@@ -5819,7 +5820,7 @@
   <translation tag="The head&apos;s extruder never gripped the filament: after several tries, with the nozzle cleaned between them, no movement registered at the nozzle." fr="L&apos;extrudeur de la tête n&apos;a jamais saisi le filament : après plusieurs essais, buse nettoyée entre chacun, aucun mouvement n&apos;a été détecté à la buse."/>
   <translation tag="The head&apos;s filament sensor sees no filament: the spool ran out, or the filament broke before the head." fr="Le capteur de filament de la tête ne détecte aucun filament : la bobine est vide, ou le filament s&apos;est cassé avant la tête."/>
   <translation tag="The head&apos;s nozzle sensor gives no reading, or one outside its normal range." fr="Le capteur de buse de la tête ne donne aucune mesure, ou une mesure hors de sa plage normale."/>
-  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog." fr="Le plateau chauffant et l&apos;enceinte peuvent sécher des bobines posées sur le plateau. Démarrez un cycle depuis la boîte de dialogue de séchage du plateau."/>
+  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen." fr="Le plateau chauffant et l&apos;enceinte peuvent sécher des bobines posées sur le plateau. Démarrez un cycle depuis l&apos;écran de séchage du plateau."/>
   <translation tag="The heater can&apos;t be changed while the printer is waiting." fr="Le chauffage ne peut pas être modifié pendant que l&apos;imprimante attend."/>
   <translation tag="The heater did not accept the printer&apos;s credentials." fr="Le chauffage n&apos;a pas accepté les identifiants de l&apos;imprimante."/>
   <translation tag="The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it." fr="Le chauffage n&apos;a pas chauffé aussi vite que prévu, ou sa température est restée trop longtemps sous la consigne. Un chauffage ou une thermistance desserré, un ventilateur soufflant sur le bloc de chauffe ou une chaussette silicone manquante peuvent en être la cause."/>

@@ -17,7 +17,7 @@
 #pragma once
 
 #include "macro_param_cache.h"
-#include "macro_param_modal.h"
+#include "macro_param_overlay.h"
 
 #include <functional>
 #include <map>
@@ -32,7 +32,7 @@ namespace helix::ui {
 
 /// Whether a tier-2 dispatch may interrupt the user to collect parameters.
 enum class ParamPolicy {
-    /// Raise MacroParamModal when the macro takes (or may take) parameters.
+    /// Raise MacroParamOverlay when the macro takes (or may take) parameters.
     Prompt,
     /// Never raise a modal, and send only the tool and the saved defaults. Required for any surface
     /// that already owns a dialog — a second modal would stack on top of a live
@@ -47,7 +47,7 @@ enum class ParamPolicy {
 /**
  * @brief How a parameter prompt is raised.
  *
- * The default raises helix::get_macro_param_modal() on lv_screen_active(). It is
+ * The default raises helix::get_macro_param_overlay() on lv_screen_active(). It is
  * an injection point so the prompt branch is reachable in a test binary with no
  * screen, and so a future surface can present parameters its own way without
  * forking dispatch_filament_macro().
@@ -78,10 +78,11 @@ void set_filament_param_prompter(ParamPrompter prompter);
  * @param known_values Values the surface already knows, keyed by parameter name.
  *        Names the macro does not read are never sent.
  *
- * @warning When a prompt is raised, @p run outlives this call and is retained
- *          by the shared modal past dismissal. Callers that are not immortal
- *          must capture an AsyncLifetimeGuard token in @p run, not a bare
- *          `this`.
+ * @warning When a prompt is raised, @p run outlives this call: the param panel
+ *          covers the asking surface, and Run answers it later. Callers that are
+ *          not immortal must capture an AsyncLifetimeGuard token in @p run, not a
+ *          bare `this`; a screen-scoped token expires when the panel covers its
+ *          screen, so the token is the object-scoped one.
  *
  * @param on_refused Runs, after a toast, instead of @p run when the macro picks a tool,
  *        @p tool_index names none and no prompt may be raised: left out, the macro would

@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
-  <!-- One queued job in the job queue modal: [filename / queued-for .... ] [trash].
+  <!-- One queued job in the job queue panel: [filename / queued-for .... ] [trash].
        Tapping the row starts the job; the trash icon intercepts its own tap
        (clickable, no event_bubble) and removes it. C++ hangs the job id and
        filename on the row's user_data, which both callbacks read, and sets the

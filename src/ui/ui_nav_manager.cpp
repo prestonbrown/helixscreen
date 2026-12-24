@@ -2070,6 +2070,12 @@ bool go_back() {
     return NavigationManager::instance().go_back();
 }
 
+bool go_back_then(const char* tag, std::function<void()> answer) {
+    const bool popped = go_back();
+    helix::ui::queue_update(tag, std::move(answer)); // QUEUE_TAG_OK: the caller's literal tag
+    return popped;
+}
+
 bool go_back_by_user() {
     NavigationManager::instance().mark_user_back();
     return NavigationManager::instance().go_back();

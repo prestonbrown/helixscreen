@@ -1,7 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_batch_filament_modal.h"
+#include "ui_head_picker_overlay.h"
 #include "ui_insert_notice.h"
 
 #include "../test_helpers/backend_user_edit.h"

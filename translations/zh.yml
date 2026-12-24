@@ -86,6 +86,7 @@ translations:
   'Printing label on {}...': '正在 {} 上打印标签...'
   'Save LED macros from a browser?': '保存来自浏览器的 LED 宏？'
   'Spool {}': '料盘 {}'
+  That job is no longer in the queue.: '该任务已不在队列中。'
   'The dryer''s spools could not be saved': '无法保存烘干机的料盘'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: 打印机尚未告知如何切换到此打印头。请在其耗材系统完成连接后重试。
   'This address is not one the printer can use. Enter an IP address or a host name.': '打印机无法使用此地址。请输入 IP 地址或主机名。'
@@ -5982,7 +5983,7 @@ translations:
   : '工具头的挤出机始终未咬住耗材：多次尝试并在其间清洁喷嘴后，喷嘴处仍未检测到移动。'
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": '工具头的耗材传感器未检测到耗材：料盘已用尽，或耗材在工具头前断裂。'
   The head's nozzle sensor gives no reading, or one outside its normal range.: '工具头的喷嘴传感器无读数，或读数超出正常范围。'
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: '热床和机箱可以烘干放在热床上的料盘。在热床烘干对话框中启动周期。'
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: '热床和机箱可以烘干放在热床上的料盘。在热床烘干界面中启动周期。'
   The heater can't be changed while the printer is waiting.: '打印机等待期间无法更改加热器。'
   The heater did not accept the printer's credentials.: '加热器不接受打印机的凭据。'
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

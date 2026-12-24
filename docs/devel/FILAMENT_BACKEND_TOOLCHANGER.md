@@ -542,7 +542,7 @@ builds `CALIBRATE_EXTRUDERS T0=1 T1=0 T2=1 T3=1` for a chosen subset, the bare m
 every head is chosen. No other row takes a head list: OpenCreator's wizard picks its own
 tool. Its rpc answers before anything moves, so the
 panel cannot follow it: its completion and result rows would claim a finish that has not
-happened. The entry first opens the head picker (`BatchFilamentModal` with
+happened. The entry first opens the head picker (`HeadPickerOverlay` with
 `HeadPickOp::CalibrateOffsets`: every head enabled and ticked) when the procedure has
 `subset_heads` and a filament backend supplies the heads, and sends the picked subset;
 otherwise it sends the bare macro. `ActionPromptManager` renders the printer's prompt, and

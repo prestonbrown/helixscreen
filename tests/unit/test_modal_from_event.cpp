@@ -13,7 +13,6 @@
 #include "ui_crash_report_modal.h"
 #include "ui_debug_bundle_modal.h"
 #include "ui_guided_load_modal.h"
-#include "ui_job_queue_modal.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_nav_manager.h"
@@ -26,7 +25,6 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "lvgl/src/misc/lv_event_private.h"
-#include "macro_param_modal.h"
 #include "overlay_base.h"
 #include "panel_widget_registry.h"
 #include "print_control_buttons.h"
@@ -140,21 +138,10 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
     init_widget_registrations();
     lv_obj_t* screen = test_screen();
 
-    SECTION("JobQueueModal") {
-        JobQueueModal a;
-        JobQueueModal b;
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) { m.show(screen); });
-    }
     SECTION("PluginInstallModal") {
         PluginInstallModal a;
         PluginInstallModal b;
         check_widget_closes_own_modal(a, b, "btn_done", [&](auto& m) { m.show(screen); });
-    }
-    SECTION("MacroParamModal") {
-        MacroParamModal a;
-        MacroParamModal b;
-        check_widget_closes_own_modal(a, b, "btn_close",
-                                      [&](auto& m) { m.show_for_macro(screen, "M", {}, nullptr); });
     }
     SECTION("DebugBundleModal") {
         DebugBundleModal a;

@@ -766,7 +766,7 @@ after `lv_obj_update_layout()` instead of repeating it. The rule is tested in
 helix-xml's suite (`tests/cases/test_responsive_grid.c`); where children land
 on this app's display config, in `tests/unit/test_ui_layout_helpers.cpp`.
 
-Users: `macro_param_modal.xml` (fields; the card widens once there are two),
+Users: `macro_param_overlay.xml` (fields, as many columns as fit),
 `timelapse_videos_overlay.xml` (video cards, 140-230px), `belt_names_modal.xml`
 (the four layout choices, two to a row).
 

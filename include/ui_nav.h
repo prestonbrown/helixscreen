@@ -65,6 +65,10 @@ void push_overlay(lv_obj_t* overlay, bool hide_previous = true);
 /// Pop the top overlay. Queued; see NavigationManager::go_back().
 bool go_back();
 
+/// go_back(), then @p answer once the pop has run: the panel beneath is active again
+/// by then, so an answer that starts work is not undone by that panel's on_activate().
+bool go_back_then(const char* tag, std::function<void()> answer);
+
 /// go_back() for a pop the user asked for (Escape, a back control): a form that holds
 /// edits asks before it goes. See NavigationManager::mark_user_back().
 bool go_back_by_user();

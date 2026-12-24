@@ -14,10 +14,10 @@
 // not) and the print-active refusal. The gate tests here pin that inheritance.
 
 #include "ui_ams_sidebar.h"
-#include "ui_modal.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/head_picker_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/snapmaker_test_access.h"
 #include "ams_backend.h"
@@ -179,13 +179,13 @@ struct BatchMockHarness {
 struct BatchFixture : public LVGLTestFixture, public BatchMockHarness {};
 
 /// Full production XML registration (LVGLUITestFixture registers every
-/// component), so BatchFilamentModal::show_owned() builds its picker from
-/// batch_filament_modal.xml on the same mock plumbing.
+/// component), so HeadPickerOverlay::show_owned() builds its picker from
+/// head_picker_overlay.xml on the same mock plumbing.
 struct BatchModalFixture : public LVGLUITestFixture, public BatchMockHarness {};
 
-/// The picker's dialog on the modal stack, or fail naming what is missing.
+/// The picker's panel, or fail naming what is missing.
 lv_obj_t* picker_dialog() {
-    lv_obj_t* dialog = Modal::get_top();
+    lv_obj_t* dialog = helix::test::open_head_picker();
     REQUIRE(dialog != nullptr);
     return dialog;
 }
@@ -496,7 +496,7 @@ TEST_CASE_METHOD(BatchModalFixture,
     // drives the real sidebar XML because that wiring is the regression.
     REQUIRE(backend().start().success());
     PickerSidebar ui(test_screen(), BatchMockHarness::state);
-    REQUIRE(Modal::get_top() == nullptr);
+    REQUIRE(helix::test::open_head_picker() == nullptr);
 
     // Busy with the gating subjects still settled idle: the tap arrives in
     // that window, so the handler's own re-check is the only refusal left.
@@ -505,11 +505,9 @@ TEST_CASE_METHOD(BatchModalFixture,
 
     auto tap_expects_no_picker = [this](lv_obj_t* btn) {
         lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
-        lv_obj_t* top = Modal::get_top();
-        CHECK(top == nullptr);
-        if (top) {
-            Modal::hide(top);
-            process_lvgl(200); // free the one-shot instance
+        CHECK(helix::test::open_head_picker() == nullptr);
+        if (helix::test::open_head_picker()) {
+            helix::test::back_out_of_head_picker();
         }
     };
 
@@ -564,8 +562,9 @@ TEST_CASE_METHOD(BatchModalFixture,
             }
         }
         click(dialog, "btn_primary");
+        CHECK(mock_client.last_send_script() != row.script); // waits for the pop
+        UITest::advance_ms(200);
         CHECK(mock_client.last_send_script() == row.script);
-        process_lvgl(200); // free the one-shot instance
     }
     SECTION("empty feeders are not preselected, and Cancel sends nothing") {
         for (int slot = 0; slot < 4; ++slot) {
@@ -578,8 +577,7 @@ TEST_CASE_METHOD(BatchModalFixture,
         for (int slot = 0; slot < 4; ++slot) {
             CHECK_FALSE(row_checked(dialog, std::to_string(slot).c_str()));
         }
-        click(dialog, "btn_secondary");
+        helix::test::back_out_of_head_picker();
         CHECK(sent_gcodes().empty());
-        process_lvgl(200);
     }
 }

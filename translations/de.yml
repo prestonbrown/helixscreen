@@ -86,6 +86,7 @@ translations:
   'Printing label on {}...': 'Etikett wird auf {} gedruckt...'
   'Save LED macros from a browser?': 'LED-Makros aus einem Browser speichern?'
   'Spool {}': 'Spule {}'
+  That job is no longer in the queue.: 'Dieser Auftrag ist nicht mehr in der Warteschlange.'
   'The dryer''s spools could not be saved': 'Die Spulen des Trockners konnten nicht gespeichert werden'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Der Drucker hat noch nicht mitgeteilt, wie dieser Druckkopf aufgenommen wird. Versuche es erneut, sobald sein Filamentsystem fertig verbunden ist.
   'This address is not one the printer can use. Enter an IP address or a host name.': 'Diese Adresse kann der Drucker nicht verwenden. Gib eine IP-Adresse oder einen Hostnamen ein.'
@@ -5982,7 +5983,7 @@ translations:
   : 'Der Extruder des Kopfs hat das Filament nie gegriffen: nach mehreren Versuchen mit Düsenreinigung dazwischen wurde an der Düse keine Bewegung erkannt.'
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": 'Der Filamentsensor des Kopfs erkennt kein Filament: die Spule ist leer oder das Filament ist vor dem Kopf gebrochen.'
   The head's nozzle sensor gives no reading, or one outside its normal range.: 'Der Düsensensor des Kopfs liefert keinen Wert oder einen außerhalb seines normalen Bereichs.'
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: 'Heizbett und Gehäuse können Spulen trocknen, die auf dem Heizbett liegen. Starte einen Zyklus im Heizbett-Trocknungsdialog.'
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: 'Heizbett und Gehäuse können Spulen trocknen, die auf dem Heizbett liegen. Starte einen Zyklus im Heizbett-Trocknungsbildschirm.'
   The heater can't be changed while the printer is waiting.: 'Die Heizung kann nicht geändert werden, während der Drucker wartet.'
   The heater did not accept the printer's credentials.: 'Die Heizung hat die Zugangsdaten des Druckers nicht akzeptiert.'
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

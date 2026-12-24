@@ -505,7 +505,7 @@ std::map<std::string, std::string> known_with_tool(const CachedMacroInfo& cached
     return known;
 }
 
-/// Params a plain run (no param modal) sends: the saved values overlaid by the
+/// Params a plain run (no param panel) sends: the saved values overlaid by the
 /// caller's known_values — the computed one wins where both name a parameter —
 /// each filtered to the names this macro declares. Saved and known keys are
 /// spelled the way the macro declares them, so an exact-name match is the
@@ -544,7 +544,7 @@ MacroRunDecision decide_macro_run(const CachedMacroInfo& cached, const MacroRunR
         return {MacroRunAction::ConfirmHeldJob, {}};
     }
 
-    // A click that will raise no param modal - the caller never allows one, or
+    // A click that will raise no param panel - the caller never allows one, or
     // the macro takes no parameters. A saved record rides along with the
     // caller's known_values overlaid on it (both filtered to the declared
     // names), so an ask-off filament load still heats with the temp the

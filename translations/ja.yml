@@ -86,6 +86,7 @@ translations:
   'Printing label on {}...': '{} でラベルを印刷中...'
   'Save LED macros from a browser?': 'ブラウザーからのLEDマクロを保存しますか？'
   'Spool {}': 'スプール {}'
+  That job is no longer in the queue.: 'そのジョブはもうキューにありません。'
   'The dryer''s spools could not be saved': 'ドライヤーのスプールを保存できませんでした'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: このツールヘッドを取り付ける方法がまだプリンターから送られていません。フィラメントシステムの接続が完了してから、もう一度お試しください。
   'This address is not one the printer can use. Enter an IP address or a host name.': 'このアドレスはプリンターで使用できません。IPアドレスまたはホスト名を入力してください。'
@@ -5982,7 +5983,7 @@ translations:
   : 'ヘッドのエクストルーダーがフィラメントをつかみませんでした: ノズルを清掃しながら数回試しましたが、ノズルで動きが検出されませんでした。'
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": 'ヘッドのフィラメントセンサーがフィラメントを検出しません: スプールが空か、ヘッドの手前でフィラメントが切れています。'
   The head's nozzle sensor gives no reading, or one outside its normal range.: 'ヘッドのノズルセンサーの値が読み取れないか、正常範囲外です。'
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: 'ヒートベッドとエンクロージャーで、ベッドに置いたスプールを乾燥できます。ベッド乾燥ダイアログからサイクルを開始してください。'
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: 'ヒートベッドとエンクロージャーで、ベッドに置いたスプールを乾燥できます。ベッド乾燥画面からサイクルを開始してください。'
   The heater can't be changed while the printer is waiting.: 'プリンターの待機中はヒーターを変更できません。'
   The heater did not accept the printer's credentials.: 'ヒーターがプリンターの認証情報を受け付けませんでした。'
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

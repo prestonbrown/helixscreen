@@ -5612,6 +5612,7 @@
   <translation tag="Textured PEI Plate" de="Textur-PEI-Platte"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." de="Danke! Anonyme Nutzungsdaten helfen, HelixScreen zu verbessern."/>
   <translation tag="That file command cannot run here." de="Dieser Dateibefehl kann hier nicht ausgeführt werden."/>
+  <translation tag="That job is no longer in the queue." de="Dieser Auftrag ist nicht mehr in der Warteschlange."/>
   <translation tag="That lane is not known" de="Diese Spur ist unbekannt"/>
   <translation tag="That print is no longer paused" de="Dieser Druck ist nicht mehr pausiert"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." de="Dieser Messwert ist zu weit gesprungen, um ihm zu trauen. Ohne Drehen erneut messen."/>
@@ -5811,7 +5812,7 @@
   <translation tag="The head&apos;s extruder never gripped the filament: after several tries, with the nozzle cleaned between them, no movement registered at the nozzle." de="Der Extruder des Kopfs hat das Filament nie gegriffen: nach mehreren Versuchen mit Düsenreinigung dazwischen wurde an der Düse keine Bewegung erkannt."/>
   <translation tag="The head&apos;s filament sensor sees no filament: the spool ran out, or the filament broke before the head." de="Der Filamentsensor des Kopfs erkennt kein Filament: die Spule ist leer oder das Filament ist vor dem Kopf gebrochen."/>
   <translation tag="The head&apos;s nozzle sensor gives no reading, or one outside its normal range." de="Der Düsensensor des Kopfs liefert keinen Wert oder einen außerhalb seines normalen Bereichs."/>
-  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog." de="Heizbett und Gehäuse können Spulen trocknen, die auf dem Heizbett liegen. Starte einen Zyklus im Heizbett-Trocknungsdialog."/>
+  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen." de="Heizbett und Gehäuse können Spulen trocknen, die auf dem Heizbett liegen. Starte einen Zyklus im Heizbett-Trocknungsbildschirm."/>
   <translation tag="The heater can&apos;t be changed while the printer is waiting." de="Die Heizung kann nicht geändert werden, während der Drucker wartet."/>
   <translation tag="The heater did not accept the printer&apos;s credentials." de="Die Heizung hat die Zugangsdaten des Druckers nicht akzeptiert."/>
   <translation tag="The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it." de="Die Heizung hat sich nicht so schnell wie erwartet erwärmt, oder ihre Temperatur blieb zu lange unter dem Ziel. Ursache können eine lockere Heizung oder ein lockerer Thermistor, ein Lüfter, der auf den Heizblock bläst, oder eine fehlende Silikonsocke sein."/>

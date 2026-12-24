@@ -86,6 +86,7 @@ translations:
   'Printing label on {}...': 'Imprimiendo etiqueta en {}...'
   'Save LED macros from a browser?': '¿Guardar macros LED desde un navegador?'
   'Spool {}': 'Bobina {}'
+  That job is no longer in the queue.: 'Ese trabajo ya no está en la cola.'
   'The dryer''s spools could not be saved': 'No se pudieron guardar las bobinas del secador'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: La impresora aún no ha indicado cómo recoger este cabezal. Inténtalo de nuevo cuando su sistema de filamento termine de conectarse.
   'This address is not one the printer can use. Enter an IP address or a host name.': 'La impresora no puede usar esta dirección. Introduce una dirección IP o un nombre de host.'
@@ -5982,7 +5983,7 @@ translations:
   : 'El extrusor del cabezal nunca agarró el filamento: tras varios intentos, limpiando la boquilla entre ellos, no se registró movimiento en la boquilla.'
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": 'El sensor de filamento del cabezal no detecta filamento: la bobina se agotó o el filamento se rompió antes del cabezal.'
   The head's nozzle sensor gives no reading, or one outside its normal range.: 'El sensor de la boquilla del cabezal no da lectura, o da una fuera de su rango normal.'
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: 'La cama caliente y la cámara pueden secar bobinas colocadas sobre la cama. Inicia un ciclo desde el diálogo de secado de la cama.'
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: 'La cama caliente y la cámara pueden secar bobinas colocadas sobre la cama. Inicia un ciclo desde la pantalla de secado de la cama.'
   The heater can't be changed while the printer is waiting.: 'No se puede cambiar el calentador mientras la impresora espera.'
   The heater did not accept the printer's credentials.: 'El calentador no aceptó las credenciales de la impresora.'
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

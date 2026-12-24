@@ -5612,6 +5612,7 @@
   <translation tag="Textured PEI Plate" ja="テクスチャPEIプレート"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ja="ご協力ありがとうございます！匿名の使用データが HelixScreen の改善に役立ちます。"/>
   <translation tag="That file command cannot run here." ja="そのファイルコマンドはここでは実行できません。"/>
+  <translation tag="That job is no longer in the queue." ja="そのジョブはもうキューにありません。"/>
   <translation tag="That lane is not known" ja="そのレーンは不明です"/>
   <translation tag="That print is no longer paused" ja="その印刷はもう一時停止中ではありません"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." ja="この測定値は大きく跳びすぎて信頼できません。回さずに再測定してください。"/>
@@ -5811,7 +5812,7 @@
   <translation tag="The head&apos;s extruder never gripped the filament: after several tries, with the nozzle cleaned between them, no movement registered at the nozzle." ja="ヘッドのエクストルーダーがフィラメントをつかみませんでした: ノズルを清掃しながら数回試しましたが、ノズルで動きが検出されませんでした。"/>
   <translation tag="The head&apos;s filament sensor sees no filament: the spool ran out, or the filament broke before the head." ja="ヘッドのフィラメントセンサーがフィラメントを検出しません: スプールが空か、ヘッドの手前でフィラメントが切れています。"/>
   <translation tag="The head&apos;s nozzle sensor gives no reading, or one outside its normal range." ja="ヘッドのノズルセンサーの値が読み取れないか、正常範囲外です。"/>
-  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog." ja="ヒートベッドとエンクロージャーで、ベッドに置いたスプールを乾燥できます。ベッド乾燥ダイアログからサイクルを開始してください。"/>
+  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen." ja="ヒートベッドとエンクロージャーで、ベッドに置いたスプールを乾燥できます。ベッド乾燥画面からサイクルを開始してください。"/>
   <translation tag="The heater can&apos;t be changed while the printer is waiting." ja="プリンターの待機中はヒーターを変更できません。"/>
   <translation tag="The heater did not accept the printer&apos;s credentials." ja="ヒーターがプリンターの認証情報を受け付けませんでした。"/>
   <translation tag="The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it." ja="ヒーターが想定どおりの速さで温まらなかったか、温度が目標を下回ったままの時間が長すぎました。ヒーターやサーミスターの緩み、ヒーターブロックに当たるファンの風、シリコンソックスの欠落が原因として考えられます。"/>

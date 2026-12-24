@@ -8,11 +8,11 @@
  */
 
 #include "ui_ams_device_operations_overlay.h"
-#include "ui_batch_filament_modal.h"
-#include "ui_modal.h"
+#include "ui_head_picker_overlay.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/afc_test_fixtures.h"
+#include "../test_helpers/head_picker_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/seeded_override.h"
 #include "../test_helpers/toolchanger_mount_feed_fixtures.h"
@@ -178,24 +178,22 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     }
     ui::UpdateQueue::instance().drain();
 
-    REQUIRE(ui::BatchFilamentModal::show_owned(ui::HeadPickOp::Unload,
-                                               [](const std::vector<ui::HeadPickRow>&) {}));
-    lv_obj_t* unload_dialog = Modal::get_top();
+    REQUIRE(ui::HeadPickerOverlay::show_owned(ui::HeadPickOp::Unload,
+                                              [](const std::vector<ui::HeadPickRow>&) {}));
+    lv_obj_t* unload_dialog = helix::test::open_head_picker();
     REQUIRE(unload_dialog != nullptr);
     CHECK(row_text(unload_dialog, "2").find("ABS - loaded") != std::string::npos);
     CHECK(row_text(unload_dialog, "1").find("ABS - ready to load") != std::string::npos);
-    Modal::hide(unload_dialog);
-    process_lvgl(200);
+    helix::test::back_out_of_head_picker();
 
     // Mount picks one head, so it never offers All.
     for (auto [op, offers_all] :
          {std::pair{ui::HeadPickOp::Load, true}, std::pair{ui::HeadPickOp::Mount, false}}) {
-        REQUIRE(ui::BatchFilamentModal::show_owned(op, [](const std::vector<ui::HeadPickRow>&) {}));
-        lv_obj_t* dialog = Modal::get_top();
+        REQUIRE(ui::HeadPickerOverlay::show_owned(op, [](const std::vector<ui::HeadPickRow>&) {}));
+        lv_obj_t* dialog = helix::test::open_head_picker();
         REQUIRE(dialog != nullptr);
         CHECK((lv_obj_find_by_name(dialog, "item_all") != nullptr) == offers_all);
-        Modal::hide(dialog);
-        process_lvgl(200);
+        helix::test::back_out_of_head_picker();
     }
 }
 

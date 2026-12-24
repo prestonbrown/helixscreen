@@ -8,7 +8,7 @@
 // here.
 #pragma once
 
-#include "ui_batch_filament_modal.h"
+#include "ui_head_picker_overlay.h"
 #include "ui_insert_notice.h"
 
 #include "../helix_test_fixture.h"

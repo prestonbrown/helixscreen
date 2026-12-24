@@ -244,7 +244,7 @@ void run_macro_button(StandardMacroSlot slot, IMoonrakerAPI* api, const Lifetime
         return;
     }
 
-    // A button never raises the param modal, so the decision weighs the Safety
+    // A button never raises the param panel, so the decision weighs the Safety
     // setting and the macro's saved defaults: a saved record rides along on the
     // run, filtered to the declared names.
     const CachedMacroInfo cached = MacroParamCache::instance().get(info.get_macro());

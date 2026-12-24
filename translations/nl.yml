@@ -83,6 +83,7 @@ translations:
   'PRESETS: {}': 'PRESETS: {}'
   Printing label on {}...: Label printen op {}...
   Save LED macros from a browser?: LED-macro's uit een browser opslaan?
+  That job is no longer in the queue.: 'Die taak staat niet meer in de wachtrij.'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: De printer heeft nog niet doorgegeven hoe deze printkop moet worden opgepakt. Probeer het opnieuw zodra het filamentsysteem verbonden is.
   This address is not one the printer can use. Enter an IP address or a host name.: Dit adres kan de printer niet gebruiken. Voer een IP-adres of hostnaam in.
   X belt: X-riem
@@ -6077,7 +6078,7 @@ translations:
   : 'De extruder van de kop pakte het filament nooit: na meerdere pogingen, met de nozzle tussendoor gereinigd, werd er geen beweging bij de nozzle geregistreerd.'
   'The head''s filament sensor sees no filament: the spool ran out, or the filament broke before the head.': 'De filamentsensor van de kop ziet geen filament: de spoel is op, of het filament is vóór de kop gebroken.'
   The head's nozzle sensor gives no reading, or one outside its normal range.: De nozzlesensor van de kop geeft geen waarde, of een buiten het normale bereik.
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: Het verwarmde bed en de behuizing kunnen spoelen op het bed drogen. Start een cyclus vanuit het bed-droogvenster.
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: Het verwarmde bed en de behuizing kunnen spoelen op het bed drogen. Start een cyclus vanuit het bed-droogscherm.
   The heater can't be changed while the printer is waiting.: De verwarming kan niet worden gewijzigd terwijl de printer wacht.
   The heater did not accept the printer's credentials.: De verwarming accepteerde de inloggegevens van de printer niet.
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

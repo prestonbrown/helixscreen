@@ -171,7 +171,7 @@ class QueuedJobStarter {
 };
 
 /// The process-wide starter the home tile uses, bound to the current API.
-/// Never destructed, like the shared job queue modal.
+/// Never destructed: its controller would tear down after lv_deinit().
 QueuedJobStarter& queued_job_starter();
 
 /// QueuedJobStarter::abandon() on the process-wide starter, for printer-scope

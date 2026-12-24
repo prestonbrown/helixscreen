@@ -47,9 +47,9 @@ Jobs queued from HelixScreen's file view carry their saved options; jobs queued 
 
 **Delete a job:** Tap the **trash icon** on the right side of any job row. The job is immediately removed from the queue.
 
-**Close:** Tap the **X** button in the top-right corner to close the modal.
+**Close:** Tap the **back arrow** in the top-left corner to return to Home.
 
-![Job Queue modal, queue state, Start button, job list](../../images/user/home-job-queue.png)
+![Job Queue panel, queue state, Pause button, job list](../../images/user/home-job-queue.png)
 
 ### Sync with Other Interfaces
 

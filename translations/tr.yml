@@ -12,6 +12,7 @@ translations:
   'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': '{} üzerindeki etiket Spoolman makarası #{} ile eşleştirilsin mi? Yazıcı etiketi okuduğunda makarayı tanır.'
   'Link to a {}': '{} ile bağla'
   'Spool {}': 'Makara {}'
+  That job is no longer in the queue.: 'Bu iş artık kuyrukta değil.'
   'The dryer''s spools could not be saved': 'Kurutucunun makaraları kaydedilemedi'
   "\"%s\" failed to load": "\"%s\" yüklenemedi"
   "\"After\" is compensation as your printer applies it, with its factory settings.": "\"Sonra\", yazıcının fabrika ayarlarıyla uyguladığı düzeltmeyi gösterir."
@@ -5891,7 +5892,7 @@ translations:
   : "Baskı kafasının ekstrüderi filamenti kavrayamadı: her deneme arasında nozul temizlenmesine rağmen birkaç denemede de nozulda hareket algılanmadı."
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": "Baskı kafası filament sensörü filament algılamıyor: makara bitmiş veya filament kafaya ulaşmadan kopmuş olabilir."
   "The head's nozzle sensor gives no reading, or one outside its normal range.": "Baskı kafasının nozul sensörü ölçüm vermiyor veya normal aralığın dışında değer bildiriyor."
-  "The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.": "Isıtmalı tabla ve kabin, tabla üzerine yerleştirilen makaraları kurutabilir. Tabla kurutma penceresinden döngü başlatın."
+  "The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.": "Isıtmalı tabla ve kabin, tabla üzerine yerleştirilen makaraları kurutabilir. Tabla kurutma ekranından döngü başlatın."
   "The heater can't be changed while the printer is waiting.": "Yazıcı bekleme durumundayken ısıtıcı değiştirilemez."
   "The heater did not accept the printer's credentials.": "Isıtıcı yazıcının kimlik bilgilerini kabul etmedi."
   ? "The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it."

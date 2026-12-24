@@ -52,7 +52,7 @@ parse_raw_macro_params(const std::string& raw_text, std::vector<std::string>* re
 /// pairs joined by single spaces, in key order.
 [[nodiscard]] std::string format_raw_macro_params(const std::map<std::string, std::string>& values);
 
-/// Result from macro parameter modal: inline params and variable overrides
+/// Result from macro parameter panel: inline params and variable overrides
 struct MacroParamResult {
     std::map<std::string, std::string> params;    ///< Inline params (MACRO KEY=VALUE)
     std::map<std::string, std::string> variables; ///< Variable overrides (SET_GCODE_VARIABLE)

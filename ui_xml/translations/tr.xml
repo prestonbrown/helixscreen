@@ -5612,6 +5612,7 @@
   <translation tag="Textured PEI Plate" tr="Dokulu PEI plaka"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." tr="Teşekkürler! Anonim kullanım verileri HelixScreen&apos;in geliştirilmesine yardımcı olur."/>
   <translation tag="That file command cannot run here." tr="Bu dosya komutu burada çalıştırılamaz."/>
+  <translation tag="That job is no longer in the queue." tr="Bu iş artık kuyrukta değil."/>
   <translation tag="That lane is not known" tr="Bu kanal tanınmıyor"/>
   <translation tag="That print is no longer paused" tr="Baskı artık duraklatılmış değil"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." tr="Ölçüm değeri güvenilemeyecek kadar sıçradı. Ayarı çevirmeden yeniden ölçün."/>
@@ -5811,7 +5812,7 @@
   <translation tag="The head&apos;s extruder never gripped the filament: after several tries, with the nozzle cleaned between them, no movement registered at the nozzle." tr="Baskı kafasının ekstrüderi filamenti kavrayamadı: her deneme arasında nozul temizlenmesine rağmen birkaç denemede de nozulda hareket algılanmadı."/>
   <translation tag="The head&apos;s filament sensor sees no filament: the spool ran out, or the filament broke before the head." tr="Baskı kafası filament sensörü filament algılamıyor: makara bitmiş veya filament kafaya ulaşmadan kopmuş olabilir."/>
   <translation tag="The head&apos;s nozzle sensor gives no reading, or one outside its normal range." tr="Baskı kafasının nozul sensörü ölçüm vermiyor veya normal aralığın dışında değer bildiriyor."/>
-  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog." tr="Isıtmalı tabla ve kabin, tabla üzerine yerleştirilen makaraları kurutabilir. Tabla kurutma penceresinden döngü başlatın."/>
+  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen." tr="Isıtmalı tabla ve kabin, tabla üzerine yerleştirilen makaraları kurutabilir. Tabla kurutma ekranından döngü başlatın."/>
   <translation tag="The heater can&apos;t be changed while the printer is waiting." tr="Yazıcı bekleme durumundayken ısıtıcı değiştirilemez."/>
   <translation tag="The heater did not accept the printer&apos;s credentials." tr="Isıtıcı yazıcının kimlik bilgilerini kabul etmedi."/>
   <translation tag="The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it." tr="Isıtıcı beklenen hızda ısınmadı veya sıcaklığı hedefin altında çok uzun süre kaldı. Gevşek ısıtıcı veya termistör, ısıtıcı bloğa üfleyen fan ya da eksik silikon kılıf buna neden olabilir."/>

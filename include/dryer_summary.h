@@ -228,7 +228,7 @@ constexpr int progress_pct_from(int remaining_min, int duration_min) {
     return best;
 }
 
-enum class DryerTapTarget : int { None = 0, Environment = 1, ChamberModal = 2, BedModal = 3 };
+enum class DryerTapTarget : int { None = 0, Environment = 1, ChamberModal = 2, BedPanel = 3 };
 
 struct DryerTap {
     DryerTapTarget target = DryerTapTarget::None;
@@ -244,7 +244,7 @@ struct DryerTap {
     case DryerSourceKind::Chamber:
         return {DryerTapTarget::ChamberModal, -1, printer::ZoneHostKind::FilamentSystem};
     case DryerSourceKind::Bed:
-        return {DryerTapTarget::BedModal, -1, printer::ZoneHostKind::FilamentSystem};
+        return {DryerTapTarget::BedPanel, -1, printer::ZoneHostKind::FilamentSystem};
     }
     return {};
 }

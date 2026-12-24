@@ -428,13 +428,13 @@ TEST_CASE_METHOD(DryerTapFixture,
     };
     const Row rows[] = {
         {"tile, the box that is drying", boxes, 113, nullptr, DryerTapTarget::Environment, 3},
-        {"tile, bed only", bed_only, 113, nullptr, DryerTapTarget::BedModal, -1},
+        {"tile, bed only", bed_only, 113, nullptr, DryerTapTarget::BedPanel, -1},
         {"tile, chamber before bed", chamber_and_bed, 113, nullptr, DryerTapTarget::ChamberModal,
          -1},
         {"second row, not the tile's source", everything, 232, "dryer_row_1",
          DryerTapTarget::Environment, 2},
         {"chamber row", everything, 232, "dryer_row_2", DryerTapTarget::ChamberModal, -1},
-        {"bed row", everything, 232, "dryer_row_3", DryerTapTarget::BedModal, -1},
+        {"bed row", everything, 232, "dryer_row_3", DryerTapTarget::BedPanel, -1},
         {"a row that is not listed", idle, 232, "dryer_row_5", std::nullopt, -1},
     };
     for (const Row& row : rows) {
