@@ -122,6 +122,10 @@ class CameraView {
     /// resolves to the feed this view shows.
     bool feed_changed(const std::string& source) const;
 
+    /// Hand the last picture to the frame callback again, for an owner whose image is
+    /// new. Nothing without a stream or a picture.
+    void redraw();
+
     /// Re-apply rotation/flip from @p transform_config to this view's frames. The
     /// picture on screen turns at once; nothing is fetched for it.
     void apply_transform(const nlohmann::json& transform_config);

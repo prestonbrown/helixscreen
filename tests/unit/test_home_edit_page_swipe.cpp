@@ -298,7 +298,9 @@ constexpr const char* kFocusControl = "focus_control";
 class StandInWidget : public helix::PanelWidget {
   public:
     StandInWidget(std::string id, const char* component) : PanelWidget(id), component_(component) {}
-    void attach(lv_obj_t* /*widget_obj*/, lv_obj_t* /*parent_screen*/) override {}
+    void attach(lv_obj_t* /*widget_obj*/, lv_obj_t* /*parent_screen*/) override {
+        attached_config = last_config;
+    }
     void detach() override {}
     void on_edit_mode_exited() override {
         ++edit_mode_exits;
@@ -320,8 +322,9 @@ class StandInWidget : public helix::PanelWidget {
     /// The span the last on_size_changed() carried.
     int last_colspan = 0;
     int last_rowspan = 0;
-    /// The config the last set_config() carried.
+    /// The config the last set_config() carried, and the one the tile was last built with.
     nlohmann::json last_config;
+    nlohmann::json attached_config;
     /// The settings panel its gear opens, if any.
     OverlayBase* settings = nullptr;
     /// Times on_edit_mode_exited() ran.
@@ -2889,6 +2892,16 @@ TEST_CASE_METHOD(EditHomeFixture,
         CHECK_FALSE(grid().is_overlay_open());
         CHECK(grid().selected_widget() == widget_on(0, "temperature"));
     }
+    SECTION("leaving while the panel still slides out ends the session") {
+        helix::ui::ScopedAnimationsEnabled animations(true);
+        nav.go_back();
+        ScopedWidgetCatalog::settle_queue();
+        REQUIRE(grid().is_active());
+        NavigationManagerTestAccess::switch_to_panel(nav, PanelId::Settings);
+        ScopedWidgetCatalog::settle_queue();
+        CHECK_FALSE(grid().is_active());
+        settle();
+    }
     SECTION("leaving for another panel ends the session") {
         NavigationManagerTestAccess::switch_to_panel(nav, PanelId::Settings);
         settle();
@@ -2902,7 +2915,7 @@ TEST_CASE_METHOD(EditHomeFixture,
         settle();
     }
     CHECK_FALSE(settings.is_visible());
-    CHECK(tile()->last_config.value("set", 0) == 7);
+    CHECK(tile()->attached_config.value("set", 0) == 7); // built again from what was saved
     CHECK(config().get_widget_config("temperature").value("set", 0) == 7);
 }
 

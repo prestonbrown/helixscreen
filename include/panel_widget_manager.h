@@ -193,7 +193,9 @@ class PanelWidgetManager {
     static std::optional<std::vector<GateFlip>>
     gate_flips_only(const std::vector<std::string>& before, const std::vector<std::string>& after);
 
-    /// Re-create only the flipped tiles of a populated page, each in the grid
+    /// Re-create only the flipped tiles of a populated page (or, named as a flip to
+    /// the state it is in, one whose config changed: its instance is reused as
+    /// populate_widgets() reuses it), each in the grid
     /// cell it already holds; every other tile and instance is untouched. A tile
     /// that gates loses its instance from @p widgets; one that un-gates gains a
     /// fresh instance there. Returns the newly attached instances for the caller

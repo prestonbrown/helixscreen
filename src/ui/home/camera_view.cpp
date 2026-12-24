@@ -348,6 +348,12 @@ bool CameraView::feed_changed(const std::string& source) const {
            feed->snapshot_url != feed_.snapshot_url;
 }
 
+void CameraView::redraw() {
+    if (sink_) {
+        shared_->fan_out->redraw(sink_);
+    }
+}
+
 void CameraView::apply_transform(const nlohmann::json& transform_config) {
     if (!sink_) {
         return;

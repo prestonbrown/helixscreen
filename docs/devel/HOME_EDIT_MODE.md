@@ -223,8 +223,9 @@ swipeable: a swipe that starts on a widget must still flip the page.
   opening.
 - **Configure on a tile with a settings panel** (`PanelWidget::edit_settings_overlay()`) opens it
   as an overlay and holds the session as the catalog does: `is_overlay_open()` is true for both.
-  The selection stays, so back lands on the same tile. `HomePanel::on_activate()` hands the tile
-  its saved config first. Leaving for another main panel ends the session, since
+  The selection stays, so back lands on the same tile. The hold ends as Home activates, while the
+  panel still slides out, and the tile is built again from its saved config on the next tick
+  (`src/ui/home/ui_panel_home.cpp#recreate_tile`). Leaving for another main panel ends the session, since
   `on_deactivating()` then runs a second time under the open overlay. Done and the + button close
   the panel. See [MODAL_SYSTEM.md](MODAL_SYSTEM.md#a-home-tiles-settings-panel).
 - **A callout row ignores a tap whose press lands within `TapLockout::kDefaultMs` (300 ms) of the

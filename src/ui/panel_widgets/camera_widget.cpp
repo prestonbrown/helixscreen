@@ -146,8 +146,9 @@ void CameraWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     install_delete_hook(widget_obj);
 
     camera_image_ = lv_obj_find_by_name(widget_obj_, "camera_image");
-    // A fresh tile has no frame yet, even when the stream outlived the old one.
+    // A fresh tile has no frame yet. A stream that outlived the old one has its last.
     set_camera_subject(overlay_shown_subject_, 1);
+    view_.redraw();
 
     language_observer_ = helix::ui::observe_language_change(this, [](CameraWidget* self) {
         if (self->status_key_) {

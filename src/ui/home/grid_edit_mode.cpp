@@ -1196,29 +1196,38 @@ bool GridEditMode::open_tile_settings(PanelWidget& widget) {
     tile_settings_open_ = true;
     notify_gesture_ownership();
 
-    settings->on_next_dismissal([this, token = lifetime_.token()]() {
-        if (!token.expired()) {
-            on_tile_settings_closed();
-        }
-    });
+    // The hold ends when the home screen is back in front (end_tile_settings()) or
+    // left for another panel (exit()), whatever closed the settings panel.
     if (settings->show(lv_obj_get_screen(container_))) {
         tile_settings_root_ = settings->get_root();
     } else {
-        settings->on_next_dismissal(nullptr);
-        on_tile_settings_closed();
+        tile_settings_open_ = false;
+        configured_tile_.clear();
+        notify_gesture_ownership();
     }
     return true;
 }
 
-void GridEditMode::on_tile_settings_closed() {
-    if (!tile_settings_open_) {
-        return;
+std::string GridEditMode::end_tile_settings() {
+    const std::string id = std::exchange(configured_tile_, {});
+    if (tile_settings_open_) {
+        tile_settings_open_ = false;
+        notify_gesture_ownership();
+        // The carousel may have paged while the panel held the session to its page.
+        if (show_page_cb_) {
+            show_page_cb_(page_index_);
+        }
     }
-    tile_settings_open_ = false;
-    notify_gesture_ownership();
-    // The carousel may have paged while the panel held the session to its page.
-    if (show_page_cb_) {
-        show_page_cb_(page_index_);
+    return id;
+}
+
+void GridEditMode::reselect_tile(const std::string& id) {
+    lv_obj_t* tile =
+        active_ && container_ ? lv_obj_get_child_by_name(container_, id.c_str()) : nullptr;
+    if (tile) {
+        // Off the replaced object first, whose chrome is drawn around it.
+        select_widget(nullptr);
+        select_widget(tile);
     }
 }
 

@@ -304,6 +304,13 @@ class HomePanel : public PanelBase {
     /// and land on it through on_edit_pages_changed() on the next tick.
     void add_page_and_land(const std::string& template_name, helix::GridDimensions grid);
     void update_arrow_visibility(int page);
+    /// After swap_gated_tiles() re-created @p fresh on page @p page_index, now showing
+    /// @p ids: make them part of the page as populate_page() would have.
+    void finish_tile_swap(int page_index, std::vector<std::string> ids,
+                          const std::vector<helix::PanelWidget*>& fresh);
+    /// Build tile @p id again from its saved config, in the cell it holds, and select
+    /// it again in an edit session. No other tile is touched.
+    void recreate_tile(const std::string& id);
     /// Build page @p page_index's widgets. False when queued work run by its
     /// drain rebuilt the carousel (every page is refilled on the next tick) or
     /// freed the panel: the caller's page list is stale, and it must return

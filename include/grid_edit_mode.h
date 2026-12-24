@@ -175,12 +175,16 @@ class GridEditMode {
         return tile_settings_open_;
     }
 
-    /// The tile whose settings panel opened since the last call, else "": its saved
-    /// config is newer than what it shows. It outlives the session, which can end
-    /// with the panel.
-    std::string take_configured_tile() {
-        return std::exchange(configured_tile_, {});
-    }
+    /// The home screen is back in front: an open settings panel holds the session no
+    /// more, though it may still be sliding out. Returns the id of the tile whose
+    /// panel opened since the last call, else "": its saved config is newer than what
+    /// it shows, so the owner re-creates it. The id outlives the session, which can
+    /// end with the panel.
+    std::string end_tile_settings();
+
+    /// Select the tile the owner re-created for end_tile_settings(). Nothing without a
+    /// session, or when the tile is not on its page.
+    void reselect_tile(const std::string& id);
 
     /// True while a drag carries the selected widget, from the drag's start to
     /// its end. A press armed on the widget and a resize are not drags.
@@ -682,8 +686,6 @@ class GridEditMode {
     /// Show @p widget's settings panel, holding the session on its page and its
     /// selection until the panel closes. False when the widget has none.
     bool open_tile_settings(PanelWidget& widget);
-    /// The settings panel closed: the session takes the grid back.
-    void on_tile_settings_closed();
     /// Close an open settings panel and stop holding the session for it. The panel
     /// has saved every change already.
     void close_tile_settings();
@@ -921,7 +923,7 @@ class GridEditMode {
     bool catalog_open_ = false;
     bool tile_settings_open_ = false;
     helix::ui::WidgetRef tile_settings_root_; ///< The open settings panel, for exit()
-    std::string configured_tile_;             ///< See take_configured_tile()
+    std::string configured_tile_;             ///< See end_tile_settings()
 
     /// A deferred rebuild is scheduled and has not run yet.
     bool rebuild_pending_ = false;

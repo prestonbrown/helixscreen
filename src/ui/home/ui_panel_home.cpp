@@ -540,6 +540,66 @@ void HomePanel::teardown_carousel() {
     subjects_.deinit_all();
 }
 
+void HomePanel::finish_tile_swap(int page_index, std::vector<std::string> ids,
+                                 const std::vector<helix::PanelWidget*>& fresh) {
+    CarouselPage& page = pages_[static_cast<size_t>(page_index)];
+    set_event_bubble_recursive(page.container);
+    if (grid_edit_mode_.is_active()) {
+        disable_widget_clicks_recursive(page.container);
+    }
+    if (panel_active_ && page_index == active_page_index_) {
+        for (auto* w : fresh) {
+            w->on_activate();
+        }
+    }
+    page.built_configs = configs_for(page_index, ids);
+    page.config_saves = helix::PanelWidgetManager::instance().widget_config_saves();
+    page.visible_ids = std::move(ids);
+    page.widget_gen = helix::runtime_widget_generation();
+}
+
+void HomePanel::recreate_tile(const std::string& id) {
+    for (size_t i = 0; i < pages_.size() && !populating_widgets_; ++i) {
+        if (!pages_[i].container || !pages_[i].visible_ids) {
+            continue;
+        }
+        std::vector<std::string> ids = *pages_[i].visible_ids;
+        const auto at = std::find(ids.begin(), ids.end(), id);
+        if (at == ids.end()) {
+            continue;
+        }
+        const auto page = static_cast<int>(i);
+        populating_widgets_ = true;
+        {
+            // Queued work may hold the instance the swap frees.
+            auto freeze = helix::ui::UpdateQueue::instance().scoped_freeze();
+            const auto panel_alive = lifetime_.token();
+            const bool kept = drain_keeps_carousel();
+            if (panel_alive.expired()) { // L081_OK: a next-tick job, on the main thread
+                return;
+            }
+            if (!kept) {
+                // The rebuilt carousel skipped its population while this held it.
+                populating_widgets_ = false;
+                helix::ui::run_next_tick(lifetime_.token(), [this]() { populate_widgets(true); });
+                return;
+            }
+        }
+        const helix::PanelWidgetManager::GateFlip in_place{static_cast<size_t>(at - ids.begin()),
+                                                           false};
+        auto fresh = helix::PanelWidgetManager::instance().swap_gated_tiles(
+            "home", pages_[i].container, page, ids, {in_place}, pages_[i].widgets);
+        if (fresh) {
+            finish_tile_swap(page, std::move(ids), *fresh);
+        }
+        populating_widgets_ = false;
+        if (fresh || populate_page(page, /*force=*/true)) {
+            grid_edit_mode_.reselect_tile(id);
+        }
+        return;
+    }
+}
+
 bool HomePanel::populate_page(int page_index, bool force) {
     if (populating_widgets_) {
         spdlog::debug("[{}] populate_page: already in progress, skipping", get_name());
@@ -610,20 +670,7 @@ bool HomePanel::populate_page(int page_index, bool force) {
                 auto fresh = helix::PanelWidgetManager::instance().swap_gated_tiles(
                     "home", container, page_index, snapshot_ids, *flips, pages_[idx].widgets);
                 if (fresh) {
-                    set_event_bubble_recursive(container);
-                    if (grid_edit_mode_.is_active()) {
-                        disable_widget_clicks_recursive(container);
-                    }
-                    if (panel_active_ && page_index == active_page_index_) {
-                        for (auto* w : *fresh) {
-                            w->on_activate();
-                        }
-                    }
-                    pages_[idx].built_configs = configs_for(page_index, snapshot_ids);
-                    pages_[idx].config_saves =
-                        helix::PanelWidgetManager::instance().widget_config_saves();
-                    pages_[idx].visible_ids = std::move(snapshot_ids);
-                    pages_[idx].widget_gen = gen;
+                    finish_tile_swap(page_index, std::move(snapshot_ids), *fresh);
                     populating_widgets_ = false;
                     return true;
                 }
@@ -1114,9 +1161,10 @@ void HomePanel::repopulate() {
 void HomePanel::on_activate() {
     panel_active_ = true;
 
-    // A tile whose settings panel was open shows what the panel saved, before the
-    // activation below restarts what the tile runs from its config.
-    if (const std::string id = grid_edit_mode_.take_configured_tile(); !id.empty()) {
+    // A tile whose settings panel was open is built again from what the panel saved.
+    // Told its config now, so the activation below starts nothing from the old one, and
+    // re-created on the next tick, outside the navigation that is bringing this back.
+    if (const std::string id = grid_edit_mode_.end_tile_settings(); !id.empty()) {
         const auto config =
             helix::PanelWidgetManager::instance().get_widget_config("home").get_widget_config(id);
         for (auto& page : pages_) {
@@ -1125,6 +1173,7 @@ void HomePanel::on_activate() {
                     w->set_config(config);
             }
         }
+        helix::ui::run_next_tick(lifetime_.token(), [this, id]() { recreate_tile(id); });
     }
 
     // Notify only the active page's widgets that the panel is visible

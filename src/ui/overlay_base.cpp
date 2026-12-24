@@ -169,9 +169,6 @@ bool OverlayBase::show(lv_obj_t* parent_screen) {
                 return;
             }
             on_dismissed();
-            if (auto notify = std::exchange(next_dismissal_, nullptr)) {
-                notify();
-            }
             if (!helix::ui::OverlayRetention::instance().retain_closed(*this)) {
                 destroy_overlay_ui();
             }

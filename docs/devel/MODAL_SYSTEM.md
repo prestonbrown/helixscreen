@@ -98,14 +98,35 @@ the edge.
 is the pattern for a tile's settings, opened by the gear while the user arranges the home screen:
 
 - The tile returns the overlay from `PanelWidget::edit_settings_overlay()` in place of
-  `on_edit_configure()`. `GridEditMode` shows it, holds the edit session, its page and the
-  selected tile while it is open, and is back on them when it closes. Leaving for another
-  screen ends the session as it always does.
+  `on_edit_configure()`. `GridEditMode` shows it and holds the edit session, its page and the
+  selected tile until the home screen is back in front. Leaving for another screen ends the
+  session as it always does.
 - The overlay saves each change as it is made
   (`PanelWidgetManager::save_widget_config()`), so no way out can lose one. It knows the tile
-  by its ids only: the tile may be rebuilt or gone.
-- The tile gets the saved config through `set_config()` as the home screen comes back, before
-  its `on_activate()`, and must apply it there while it is live.
+  by its ids only: the tile is rebuilt when the panel closes, and may be gone before.
+- `HomePanel::on_activate()` hands the tile the saved config and builds it again on the next
+  tick (`HomePanel::recreate_tile()`), so a tile needs no code of its own to show a change.
+
+### How to convert the next one
+
+1. Write the overlay: an `OverlayBase` subclass with `xml_component()`, a view extending
+   `overlay_panel`, and `edit(panel_id, widget_id)` (or the thing being edited) called before
+   `show()`. Load the values in `before_show()`, which runs on every open. The tree may be kept
+   between opens, so nothing per-open belongs in `create()`.
+2. Build it from what exists: `setting_*_row`, `choice_button`, `picker_option_row`. Rows a
+   finger picks are `#touch_target_min` high where the screen has the room.
+3. Save in the callback of each control. No Save or Cancel, unless the form composes one new
+   thing.
+4. For a home tile, override `edit_settings_overlay()` and `has_edit_configure()`, and drop
+   `on_edit_configure()`. Anything else opens the overlay with `show()`.
+5. Anything the panel runs (a camera, polling, a timer) stops in `on_deactivating()`, which also
+   runs when another screen covers the panel or the display sleeps, and starts again in
+   `on_activate()`. A print can start while the panel is open.
+6. Measure with `ctl geom` at 480x272, 480x320, 800x480, 1024x600 and one portrait size: no
+   scrolling with ordinary content, and no control that moves under the finger.
+7. Delete the dialog's class and XML, its line in `scripts/dialog_content_baseline.txt`, and its
+   rows in `scripts/toolhead_census.txt`, `scripts/esp32_xml_exempt_screens.txt` and
+   `app_srcs.txt`. Move its tests to the panel.
 
 ---
 

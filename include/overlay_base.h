@@ -230,18 +230,6 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     void close();
 
     /**
-     * @brief Run @p fn once when the coming open ends, whatever ends it
-     *
-     * Set before show(). Runs after on_dismissed(), so only for an overlay that
-     * frees its tree on close (destroy_on_close()). For the opener, which cannot
-     * override on_dismissed(); @p fn outlives nothing by itself, so gate it with
-     * the opener's lifetime token. An empty @p fn withdraws it.
-     */
-    void on_next_dismissal(std::function<void()> fn) {
-        next_dismissal_ = std::move(fn);
-    }
-
-    /**
      * @brief Put this overlay on top of the navigation stack
      *
      * Re-pushes it when another screen buried it (Print Status opens itself
@@ -585,8 +573,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
     }
 
   private:
-    std::function<void()> next_dismissal_; ///< See on_next_dismissal()
-    bool rebuilding_tree_ = false;         ///< set by rebuild() around on_ui_destroyed()
+    bool rebuilding_tree_ = false; ///< set by rebuild() around on_ui_destroyed()
     void on_view_hidden() override;
     void report_foreign_close_callback() const;
     /// destroy_overlay_ui() and release_kept_tree(); @p unless_reshown stops the
