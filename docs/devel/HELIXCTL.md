@@ -881,6 +881,7 @@ reads the resolved value, so it shows which one is really in effect.
 |---------|---------|
 | `screenshot [path] [--target W] [--stable]` | Capture a screenshot. With no path, a timestamped `.bmp` in the runtime dir; a path ending in `.png` is encoded as PNG (in-app, via lodepng). `--target` crops to a named widget's bounds; `--stable` polls until the pixels stop changing before capturing. The response reports the file actually written under `path`, plus `w`/`h` and `stable_frames` |
 | `demo <name>` | Bring up a screen that can't be reached by navigation in mock mode |
+| `open <overlay> [arg]` | Open an overlay through the call its screen makes. `open spool-editor external` is the external spool's editor; `open spool-editor <lane>` an AMS lane's. An unknown name lists the valid ones |
 
 `demo` covers screens that only appear on a real printer event or configured
 state, constructed with representative sample data and the real lifecycle:

@@ -30,9 +30,13 @@
 #ifdef HELIX_ENABLE_MOCKS
 #include "moonraker_client_mock.h"
 #endif
+#include "ui_ams_context_menu.h"
+#include "ui_external_spool_menu.h"
 #include "ui_perf_report.h"
 #include "ui_utils.h"
 
+#include "ams_backend.h"
+#include "ams_state.h"
 #include "panel_factory.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
@@ -369,6 +373,7 @@ void RemoteControlServer::wake_and_await_screen() {
 // (below) needs to resolve its --target before that point.
 static lv_obj_t* resolve_widget(const nlohmann::json& params,
                                 std::vector<lv_obj_t*>* name_matches = nullptr);
+static std::string active_screen_label();
 
 // Built-in handlers
 
@@ -390,6 +395,7 @@ void RemoteControlServer::register_builtin_handlers() {
     handlers_["perf"] = [this](const nlohmann::json& p) { return handle_perf(p); };
     handlers_["motion"] = [this](const nlohmann::json& p) { return handle_motion(p); };
     handlers_["demo"] = [this](const nlohmann::json& p) { return handle_demo(p); };
+    handlers_["open"] = [this](const nlohmann::json& p) { return handle_open(p); };
 
     // Subject get/set/list/wait_for
     handlers_["get"] = [this](const nlohmann::json& p) { return handle_get_subject(p); };
@@ -879,6 +885,52 @@ nlohmann::json RemoteControlServer::handle_demo(const nlohmann::json& params) {
             throw std::invalid_argument(error.empty() ? "Unknown demo overlay: " + name : error);
         }
         return {{"shown", true}, {"name", name}};
+    });
+}
+
+// Opens an overlay through the call the screen that normally raises it makes, so the
+// result is the overlay a tap would open, not a lookalike.
+//   spool-editor external   the external spool's editor
+//   spool-editor <lane>     the lane editor for AMS lane <lane>
+nlohmann::json RemoteControlServer::handle_open(const nlohmann::json& params) {
+    const std::string name = required_string(params, "name");
+    const std::string arg = params.value("arg", std::string());
+    static constexpr const char* kOverlays = "spool-editor [external|<lane>]";
+
+    if (name != "spool-editor") {
+        throw std::invalid_argument("Unknown overlay: " + name + " (valid: " + kOverlays + ")");
+    }
+    if (arg.empty()) {
+        throw std::invalid_argument("spool-editor needs 'external' or a lane number");
+    }
+    const bool external = arg == "external";
+    long lane = -1;
+    if (!external) {
+        if (arg.find_first_not_of("0123456789") != std::string::npos) {
+            throw std::invalid_argument("spool-editor takes 'external' or a lane number, not '" +
+                                        arg + "'");
+        }
+        lane = std::strtol(arg.c_str(), nullptr, 10);
+    }
+
+    return execute_on_ui_thread([external, lane, name, arg]() -> nlohmann::json {
+        wake_display();
+        if (external) {
+            helix::ui::open_external_spool_editor(lv_screen_active());
+        } else {
+            AmsBackend* backend = AmsState::instance().get_backend();
+            if (!backend) {
+                throw std::invalid_argument("No AMS backend: only 'spool-editor external' opens");
+            }
+            const int lanes = backend->get_system_info().total_slots;
+            if (lane >= lanes) {
+                throw std::invalid_argument("Lane " + arg + " does not exist: this system has " +
+                                            std::to_string(lanes) + " lane(s)");
+            }
+            helix::ui::open_slot_editor(lv_screen_active(), get_moonraker_api(),
+                                        static_cast<int>(lane));
+        }
+        return {{"opened", name}, {"arg", arg}, {"active_screen", active_screen_label()}};
     });
 }
 

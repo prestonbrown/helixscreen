@@ -105,6 +105,10 @@ static const HelpEntry HELP[] = {
      "preflight-check, runout-modal, lock-screen, print-status,\n"
      "print-live, print-tune, ams, camera"},
 
+    {nullptr, "open <overlay> [arg]", "Open an overlay the way its screen does",
+     "spool-editor external   the external spool's editor\n"
+     "spool-editor <lane>     an AMS lane's editor"},
+
     {"Subjects", "get <subject>", "Read current value of named subject", nullptr},
     {nullptr, "set <subject> <value>", "Set subject value", nullptr},
     {nullptr, "list_subjects", "List all registered subjects", nullptr},
@@ -621,6 +625,17 @@ static nlohmann::json build_request_from_tokens(const std::vector<std::string>& 
             return {};
         }
         return build_request("demo", {{"name", tokens[1]}});
+    } else if (cmd == "open") {
+        if (tokens.size() < 2) {
+            fprintf(stderr, "Error: open requires an overlay name (spool-editor "
+                            "[external|<lane>])\n");
+            return {};
+        }
+        nlohmann::json open_params = {{"name", tokens[1]}};
+        if (tokens.size() > 2) {
+            open_params["arg"] = tokens[2];
+        }
+        return build_request("open", open_params);
     } else if (cmd == "get") {
         if (tokens.size() < 2) {
             fprintf(stderr, "Error: get requires a subject name\n");
@@ -890,6 +905,7 @@ static const char* kReplCommands[] = {"ping",
                                       "wake",
                                       "screensaver",
                                       "demo",
+                                      "open",
                                       "get",
                                       "set",
                                       "list_subjects",
