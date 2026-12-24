@@ -13,7 +13,7 @@
   <view extends="lv_obj"
         width="100%" height="#touch_target_min" flex_flow="row" style_flex_main_place="start"
         style_flex_cross_place="center" style_flex_track_place="center" style_pad_ver="#space_xs"
-        style_pad_gap="#space_md">
+        style_pad_right="#space_xl" style_pad_gap="#space_md">
     <color_swatch name="sensor_swatch_${index}"
                   index="$index" color_subject="temp_graph_cfg_${index}_color" size="#space_xl" reach="0" hit="0"
                   callback="temp_graph_series_swatch_cb"/>
