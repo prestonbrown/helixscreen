@@ -20,9 +20,18 @@
 #ifdef WITH_OPENSSL
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <openssl/crypto.h>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 #include <sys/socket.h>
+
+/// OpenSSL frees its global state from an atexit handler unless the first call into it
+/// says otherwise. HTTP workers that outlast their join timeout are detached and can be
+/// inside a TLS call while main() returns, so nothing may free that state under them.
+/// 101 is the earliest priority open to programs: this runs before any C++ static initializer.
+__attribute__((constructor(101))) static void keep_openssl_state_at_exit() {
+    OPENSSL_init_crypto(OPENSSL_INIT_NO_ATEXIT, nullptr);
+}
 #endif
 
 namespace helix::tls {
