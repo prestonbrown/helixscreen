@@ -165,7 +165,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_esp32_stub_coverage.py` | Fail on a virtual or constructor the firmware links that only an excluded file defines; `ESP32_STUB_OK` |
 | `check_overlay_boilerplate.py` | Shrink-only ratchet on overlay boilerplate `OverlayBase` replaces |
 | `check_duplicate_xml_names.py` | Fail on a widget `name=` used twice in one XML file |
-| `check_xml_rules.py` | One table of rules over `ui_xml/`, a run reading each file once: `header-actions`, `overlay-width`, `icon-names`, `responsive-token-scope`, `modal-chrome-budget`, `shipped-spacing-tokens`. Runs as `qc_xml_rules` on every commit: at a commit on the XML written from the index, five rules. Meta-tests: `tests/shell/test_xml_rules_gate.bats` and one file per rule (`test_<rule>_gate.bats`) |
+| `check_xml_rules.py` | One table of rules over `ui_xml/`, a run reading each file once: `header-actions`, `overlay-width`, `icon-names`, `responsive-token-scope`, `modal-chrome-budget`, `dialog-content`, `shipped-spacing-tokens`. Runs as `qc_xml_rules` on every commit: at a commit on the XML written from the index, six rules. Meta-tests: `tests/shell/test_xml_rules_gate.bats` and one file per rule (`test_<rule>_gate.bats`) |
 | `check_raw_this_queue_update.py` | Ratchet on `queue_update([this, ...])` in `src/` |
 | `check_head_labels.py` | Fail on a head named by a G-code tool number or mounted by a raw `T<n>` in `src/ui` and `src/printer`; `HEAD_LABEL_OK`. Gated as `qc_head_labels` |
 | `check_hardcoded_pixels.py` | Ratchet on raw pixel literals where a design token belongs; over the baseline warns |

@@ -6,9 +6,9 @@
 
 load helpers
 
-RULES=(header-actions overlay-width icon-names responsive-token-scope modal-chrome-budget shipped-spacing-tokens)
+RULES=(header-actions overlay-width icon-names responsive-token-scope modal-chrome-budget dialog-content shipped-spacing-tokens)
 
-# A clean tree: ui_xml/panel.xml and every other input the six rules read.
+# A clean tree: ui_xml/panel.xml and every other input the seven rules read.
 clean_tree() {
     ROOT="$BATS_TEST_TMPDIR/tree"
     rm -rf "$ROOT"
@@ -43,6 +43,8 @@ offender() {
                 '<lv_obj name="content" height="content" style_max_height="#dialog_content_max"/>' \
                 '<lv_obj name="pinned_graphic" height="content"/><divider_horizontal/>' \
                 '<lv_obj height="#button_height" flex_flow="row"/></view></component>' > "$ROOT/ui_xml/bad_modal.xml" ;;
+        dialog-content)
+            printf '%s\n' '<component><view name="list_modal" extends="dialog_frame"><repeat count="rows"><text_body/></repeat></view></component>' > "$ROOT/ui_xml/list_modal.xml" ;;
         shipped-spacing-tokens)
             printf '%s\n' '<component><consts><px name="ghost" value="1"/></consts></component>' > "$ROOT/ui_xml/dev_panel.xml"
             printf '%s\n' 'int32_t o = theme_manager_get_spacing("ghost");' > "$ROOT/src/ghost.cpp" ;;
@@ -57,6 +59,7 @@ finding_line() {
         icon-names) echo "1 icon name(s) are not in ui_icon_codepoints.h" ;;
         responsive-token-scope) echo "card_gutter_small" ;;
         modal-chrome-budget) echo "❌ Modal chrome budget: 1 violation(s)" ;;
+        dialog-content) echo "ui_xml/list_modal.xml: a list (<repeat>)" ;;
         shipped-spacing-tokens) echo '<px name="ghost"> is declared only in dev_panel.xml' ;;
     esac
 }

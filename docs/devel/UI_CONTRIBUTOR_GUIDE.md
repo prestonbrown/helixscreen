@@ -902,6 +902,11 @@ has the C++ side.
 
 ### Dialogs: `dialog_frame`
 
+First check that it is a dialog at all: only a confirmation or a one-word answer is.
+Settings, lists and forms are slide-in panels on every screen size, and a lint rule refuses
+a new dialog that breaks this. The rule:
+[MODAL_SYSTEM.md § Dialog or panel](MODAL_SYSTEM.md#dialog-or-panel).
+
 Every titled dialog extends `dialog_frame` (`ui_xml/components/dialog_frame.xml`). The
 frame draws the card, the header (icon, title, optional close X), a body that scrolls past
 `#dialog_content_max`, and a footer, so the same title, padding and height cap hold on

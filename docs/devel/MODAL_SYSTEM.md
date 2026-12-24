@@ -71,16 +71,26 @@ A change beneath an open modal that navigation does not cover calls it directly.
 
 ## When to Use What
 
+### Dialog or panel
+
+**A dialog is for a confirmation or a one-word answer, with maybe an option or two.
+Everything else is a slide-in panel, on every screen size.** On a 480x320 screen a dialog
+leaves about 336x170 pixels for its content, so anything longer hides part of itself below
+the edge.
+
 | Mechanism | Use Case | Examples |
 |-----------|----------|---------|
-| **Modal** | Blocking user decision, confirmation, form input | Print cancel, Z-offset save, WiFi password, AMS edit |
-| **Overlay** | Full-screen or near-full-screen secondary UI | Network settings, print tune, theme editor |
+| **Dialog** (`Modal`) | A confirmation, or one value to enter | Print cancel, Z-offset save, rename, WiFi password |
+| **Slide-in panel** (`OverlayBase`) | Settings, a list to pick from, a form, anything with a picture | Network settings, print tune, theme editor |
 | **Panel** | Main navigation content | Home, controls, settings, print select |
 
-**Rules of thumb:**
-- If the user must respond before continuing, use a **Modal**
-- If it replaces the current screen but can be "backed out" of, use an **Overlay** (`NavigationManager::instance().push_overlay()`)
-- If it's a primary navigation destination, use a **Panel**
+- Settings in a slide-in panel apply right away, with no Save or Cancel. A form that composes
+  one thing (a new filament, a spool) keeps its Save button.
+- Never answer "it does not fit" by letting a dialog scroll: that is the sign it is a panel.
+- The `dialog-content` rule of `scripts/check_xml_rules.py` refuses a new dialog that holds a
+  list, a scroll area of its own, more than one text field or more than two settings. Dialogs
+  older than the rule are named in `scripts/dialog_content_baseline.txt`, which only shrinks:
+  convert one, delete its line. A deliberate exception says `DIALOG_OK: <reason>` in the file.
 
 ---
 
@@ -606,8 +616,9 @@ lists the measured chrome per breakpoint).
 - `dialog_frame` is the `#dialog_content_max` shape: its body is the scroll area, capped at
   that token, and its footer holds the one button row. Content in the body is correct by
   construction.
-- Prefer moving content INSIDE the scroll container over pinning it - then
-  `#dialog_content_max` is correct by construction.
+- The scroll area is for a long message (a fault text, a shutdown reason), and pinning a block
+  below it is the exception. Content that needs scrolling to fit is a panel, not a dialog
+  ([Dialog or panel](#dialog-or-panel)).
 - Never raise a card above 85% to fit extra chrome (#1277). The
   chrome-budget lint rule (`modal-chrome-budget` in `scripts/check_xml_rules.py`) flags
   both the raised cap and an unbudgeted block below a scroll area. It counts the container a
