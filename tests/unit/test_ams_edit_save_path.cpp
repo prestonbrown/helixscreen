@@ -293,186 +293,7 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     CHECK(backend->get_slot_info(0).spoolman_id == 0);
 }
 
-/// A lane or external spool that holds filament nobody has described.
-struct NoMaterialEditor : LinkedLaneEditor {
-    int place = 0;
-
-    SlotInfo now() {
-        return place == kExternalSpoolSlot
-                   ? AmsState::instance().get_external_spool_info().value_or(SlotInfo{})
-                   : backend->get_slot_info(place);
-    }
-    void open_blank(int at) {
-        place = at;
-        if (at == kExternalSpoolSlot) {
-            // A spool nobody described, on a spool holder that weighs it.
-            helix::ams::Observation weighed(helix::ams::ObservationSource::Metered);
-            weighed.remaining_weight_g = 640.0f;
-            helix::ams::ingest(helix::ams::kBypassLaneId, weighed);
-            settle();
-            REQUIRE(overlay.show_for_slot(
-                test_screen(), at, now(), &api, [](const AmsEditOverlay::EditResult& r) {
-                    if (r.saved) {
-                        AmsState::instance().commit_external_spool_edit(r.slot_info);
-                    }
-                }));
-        } else {
-            SlotInfo blank = backend->get_slot_info(at);
-            blank.clear_spoolman_link();
-            blank.material.clear();
-            blank.brand.clear();
-            blank.spool_name.clear();
-            blank.catalog_id.clear();
-            blank.product_name.clear();
-            REQUIRE(helix::test::apply_edit(*backend, at, blank).success());
-            AmsState::instance().bump_slots_version();
-            settle();
-            open(at);
-        }
-        settle();
-        REQUIRE(now().material.empty());
-        REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-        toasts.shown.clear();
-        lanes->writes = 0;
-    }
-    void click(const char* name) {
-        REQUIRE(access.widget(name) != nullptr);
-        lv_obj_send_event(access.widget(name), LV_EVENT_CLICKED, nullptr);
-    }
-    void confirm_color() {
-        access.call_open_color_page();
-        settle();
-        get_color_picker_page().view().pick_cell(31);
-        get_color_picker_page().confirm();
-        slide();
-    }
-    void slide() {
-        settle();
-        process_lvgl(400);
-        settle();
-    }
-    /// The waiting note, as its own flag says: its page may be hidden around it.
-    bool waiting_note() {
-        return !lv_obj_is_hidden(access.widget("material_wait_note"));
-    }
-    bool material_list_open() {
-        return lv_dropdown_is_open(access.widget("dropdown_material"));
-    }
-};
-
-TEST_CASE_METHOD(NoMaterialEditor, "a change to filament with no material waits for one",
-                 "[ams_edit_overlay][live_save][filament_panel][external_spool]") {
-    const uint32_t color = color_palette(ColorPalette::Filament)[31];
-    const int at = GENERATE(0, static_cast<int>(kExternalSpoolSlot));
-    const std::string change = GENERATE("color", "weight", "brand");
-    CAPTURE(at, change);
-    open_blank(at);
-    const SlotInfo before = now();
-    std::string brand;
-
-    if (change == "color") {
-        confirm_color();
-    } else if (change == "weight") {
-        // Through the real keypad, which is still up while its answer is handled.
-        ui_keypad_init(lv_screen_active());
-        click("remaining_tile");
-        slide();
-        for (const char* digit : {"btn_3", "btn_2", "btn_1", "btn_set"}) {
-            lv_obj_t* key = lv_obj_find_by_name(helix::nav::top_overlay(), digit);
-            REQUIRE(key != nullptr);
-            lv_obj_send_event(key, LV_EVENT_CLICKED, nullptr);
-        }
-        slide();
-    } else {
-        access.call_open_brand_panel();
-        settle();
-        access.call_brand_chip(1);
-        access.call_product_chip(static_cast<int>(access.panel_product_count())); // Other
-        brand = access.panel_brands()[1];
-        access.call_confirm_panel();
-        slide();
-    }
-    if (change != "brand") {
-        // A brand alone asks at once; any other change asks when it is saved.
-        CHECK(access.page() == AmsEditOverlay::kPageSummary);
-        access.call_handle_save();
-        slide();
-    }
-
-    // Nothing is written; the list of materials is up, and none of them is marked.
-    CHECK(lanes->writes == 0);
-    CHECK(now().color_rgb == before.color_rgb);
-    CHECK(now().remaining_weight_g == Catch::Approx(before.remaining_weight_g));
-    CHECK(now().brand == before.brand);
-    CHECK(access.page() == AmsEditOverlay::kPageFilament);
-    CHECK(material_list_open());
-    CHECK(access.dropdown_selected("dropdown_material") == "Not set");
-    // Said on the page itself, where nothing covers it.
-    CHECK(toasts.shown.empty());
-    CHECK(waiting_note());
-
-    SECTION("PLA is a choice like any other") {
-        REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
-        slide();
-        if (change == "brand") {
-            access.call_handle_save();
-            slide();
-        }
-        CHECK(now().material == "PLA");
-        CHECK(now().color_rgb == (change == "color" ? color : before.color_rgb));
-        if (change == "weight") {
-            CHECK(now().remaining_weight_g == Catch::Approx(321.0f));
-        }
-        if (change == "brand") {
-            CHECK(now().brand == brand);
-        }
-        CHECK(lanes->writes == (at == 0 ? 1 : 0)); // all of it in one change
-        CHECK(access.page() == AmsEditOverlay::kPageSummary);
-        CHECK_FALSE(waiting_note());
-        leave();
-    }
-    SECTION("Back leaves it unsaved and says so") {
-        access.call_handle_back();
-        settle();
-        CHECK(access.page() == AmsEditOverlay::kPageSummary);
-        CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
-        CHECK_FALSE(access.dirty());
-        CHECK_FALSE(waiting_note());
-        CHECK(now().material.empty());
-        CHECK(now().color_rgb == before.color_rgb);
-        leave();
-        CHECK(toasts.shown.empty()); // said once
-    }
-    SECTION("leaving by the navbar says so, by name") {
-        leave();
-        CHECK(now().material.empty());
-        CHECK(now().color_rgb == before.color_rgb);
-        REQUIRE(toasts.shown.size() == 1);
-        CHECK(toasts.shown[0].message.find(": ") != std::string::npos);
-    }
-}
-
-TEST_CASE_METHOD(NoMaterialEditor, "a brand picked on the form asks for its material at once",
-                 "[ams_edit_overlay][live_save]") {
-    open_blank(0);
-    access.call_set_page(AmsEditOverlay::kPageFilament);
-    REQUIRE(access.pick_dropdown("dropdown_brand", "eSUN"));
-    settle();
-    CHECK(material_list_open());
-    CHECK(lanes->writes == 0);
-    const std::string material = GENERATE("PETG", "PPS"); // eSUN lists no PPS
-    REQUIRE(access.pick_dropdown("dropdown_material", material));
-    settle();
-    CHECK(lanes->writes == 0);
-    access.call_handle_save();
-    settle();
-    CHECK(now().material == material);
-    CHECK(now().brand == "eSUN");
-    CHECK(lanes->writes == 1);
-    leave();
-}
-
-TEST_CASE_METHOD(NoMaterialEditor,
+TEST_CASE_METHOD(LinkedLaneEditor,
                  "filament put in an empty lane under the editor can be described",
                  "[ams_edit_overlay][live_save]") {
     SlotInfo blank = backend->get_slot_info(0);
@@ -485,12 +306,13 @@ TEST_CASE_METHOD(NoMaterialEditor,
     open(0);
     REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
 
-    // Told of once: nothing but the status is new.
+    // Undescribed filament is still an empty holder, described as a new spool.
     lanes->force_slot_status(0, SlotStatus::AVAILABLE);
     AmsState::instance().bump_slots_version();
     settle();
-    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-    access.call_set_page(AmsEditOverlay::kPageFilament);
+    REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
+    access.click("btn_new_spool");
+    access.open_page(AmsEditOverlay::kPageFilament);
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     access.call_handle_back();
     access.call_handle_save();

@@ -197,7 +197,7 @@ TEST_CASE_METHOD(RegistryEditorFixture,
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
     access.call_add_new_spool();
     settle();
-    REQUIRE(access.adding() == 1);
+    REQUIRE(access.is_new());
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     SlotInfo form = access.working_info();
     // Without a color nothing is written.
@@ -255,7 +255,7 @@ TEST_CASE_METHOD(RegistryEditorFixture, "the spool panel adds a registry spool t
     settle();
     auto& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access(overlay);
-    REQUIRE(access.adding() == 1);
+    REQUIRE(access.is_new());
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     SlotInfo form = access.working_info();
     form.color_rgb = 0x2E7BE6;

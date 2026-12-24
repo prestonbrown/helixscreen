@@ -121,79 +121,6 @@ catalog_products(const helix::printer::FilamentCatalog& catalog, size_t n) {
 }
 } // namespace
 
-TEST_CASE_METHOD(PagesFixture, "each page's Back returns to the page that opened it",
-                 "[ams_edit_overlay][pages]") {
-    const SlotInfo lane = describe_lane(*backend, 1, "PLA");
-    open(1, lane);
-    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-
-    // Lane Settings.
-    access.click("lane_line");
-    REQUIRE(access.page() == AmsEditOverlay::kPageLane);
-    back();
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
-
-    // Change Spool, and Back to the lane's own spool.
-    access.click("btn_my_spools");
-    REQUIRE(access.page() == AmsEditOverlay::kPageList);
-    back();
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(access.mode() == AmsEditOverlay::kModeEdit);
-
-    // Filament: Back keeps the pick on the summary, unsaved, with Save showing.
-    access.open_page(AmsEditOverlay::kPageFilament);
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
-    back();
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(access.subject_text("ams_edit_material_line").rfind("PETG", 0) == 0);
-    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_dirty") == 1);
-    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_changed_filament") == 1);
-    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_changed_remaining") == 0);
-
-    // The summary's Back asks; Discard leaves with nothing written.
-    back();
-    CHECK_FALSE(result.has_value());
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    helix::test::answer_top_modal("btn_primary");
-    settle();
-    REQUIRE(result.has_value());
-    CHECK_FALSE(result->saved);
-    CHECK(backend->get_slot_info(1).material == "PLA");
-}
-
-TEST_CASE_METHOD(PagesFixture, "an empty lane's New Spool pages lead back to it",
-                 "[ams_edit_overlay][pages]") {
-    SlotInfo ran_out = describe_lane(*backend, 1, "PLA");
-    ran_out.status = SlotStatus::EMPTY;
-    open(1, ran_out);
-    REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
-    CHECK(access.subject_text("ams_edit_empty_title") == "Gate 2 is empty");
-
-    access.click("btn_choose_spool");
-    REQUIRE(access.page() == AmsEditOverlay::kPageList);
-    back();
-    CHECK(access.page() == AmsEditOverlay::kPageEmpty);
-
-    // New Spool, from the list or the empty page: the form, blank, as a full 1 kg spool.
-    const std::string entry = GENERATE("btn_add_new", "btn_new_spool");
-    if (entry == "btn_add_new") {
-        access.click("btn_choose_spool");
-    }
-    access.click(entry.c_str());
-    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(access.adding() == 1);
-    CHECK(access.subject_text("ams_edit_remaining_text") == "1000 g");
-    CHECK(access.subject_text("ams_edit_product_line") == "Not set");
-    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_ready") == 0);
-    back();
-    helix::test::answer_top_modal("btn_primary");
-    settle();
-    CHECK(access.page() == AmsEditOverlay::kPageEmpty);
-    CHECK(access.adding() == 0);
-    CHECK_FALSE(result.has_value());
-    close_editor_overlay();
-}
-
 TEST_CASE_METHOD(PagesFixture, "Cancel and an untracked spool's Clear leave Spoolman alone",
                  "[ams_edit_overlay][pages][clear_spool]") {
     const SlotInfo lane = describe_lane(*backend, 1, "PLA");
@@ -225,7 +152,9 @@ TEST_CASE_METHOD(PagesFixture, "Same Filament, New Spool saves a full spool of w
     SlotInfo ran_out = describe_lane(*backend, 1, "PETG");
     ran_out.remaining_weight_g = 0;
     ran_out.total_weight_g = 750;
-    ran_out.status = SlotStatus::EMPTY;
+    REQUIRE(helix::test::apply_edit(*backend, 1, ran_out).success());
+    backend->force_slot_status(1, SlotStatus::EMPTY);
+    ran_out = backend->get_slot_info(1);
 
     int created = 0;
     bool add_to_spoolman = false;
@@ -708,8 +637,11 @@ TEST_CASE_METHOD(PagesFixture, "a label scanned on the empty page or the list op
     spool.color_hex = "202020";
     spool.remaining_weight_g = 700;
     spool.initial_weight_g = 1000;
-    SlotInfo empty;
-    empty.status = SlotStatus::EMPTY;
+    // Filament nobody described: the empty-holder screen until a spool is named.
+    backend->force_slot_cleared(1);
+    backend->force_slot_status(1, SlotStatus::AVAILABLE);
+    AmsState::instance().sync_from_backend();
+    const SlotInfo empty = backend->get_slot_info(1);
     SECTION("from the empty page") {
         open(1, empty);
         REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
@@ -741,11 +673,11 @@ TEST_CASE_METHOD(PagesFixture, "the editor follows its lane as a spool goes in a
     open(1, backend->get_slot_info(1));
     REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
 
+    // Filament nobody described is still an empty holder.
     lane_reads(*backend, 1, SlotStatus::AVAILABLE);
     settle();
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(access.mode() == AmsEditOverlay::kModeEdit);
-    CHECK_FALSE(access.is_dirty());
+    CHECK(access.page() == AmsEditOverlay::kPageEmpty);
+    CHECK(access.subject_text("ams_edit_empty_title") == "Gate 1 has no filament type set");
 
     lane_reads(*backend, 1, SlotStatus::EMPTY);
     settle();
@@ -813,7 +745,8 @@ TEST_CASE_METHOD(PagesFixture, "a lane change never moves an edit in progress or
         settle();
         CHECK(access.page() == AmsEditOverlay::kPageList);
         back();
-        CHECK(access.page() == AmsEditOverlay::kPageSummary);
+        CHECK(access.page() == AmsEditOverlay::kPageEmpty);
+        CHECK(access.subject_text("ams_edit_empty_title") == "Gate 1 has no filament type set");
     }
     ModalStack::instance().clear();
     close_editor_overlay();

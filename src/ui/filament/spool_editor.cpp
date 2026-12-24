@@ -58,7 +58,7 @@ void begin_saving(EditorState& state, SaveKind kind) {
 /// The draft dropped: the editor shows the holder as it reads.
 void drop_draft(SpoolEditor& editor) {
     editor.state.is_new = false;
-    reset_draft(editor.form, editor.state.read);
+    reset_draft(editor.form, editor.form.lane_baseline);
 }
 
 std::vector<Effect> fetch_if_linked(const SpoolForm& form) {
@@ -73,7 +73,6 @@ std::vector<Effect> open(SpoolEditor& editor, const EditorEvent& event) {
         return {toast(Effect::ToastKind::StillSaving)};
     }
     editor.state = EditorState{};
-    editor.state.read = event.read;
     reset_draft(editor.form, event.read);
     std::vector<Effect> effects = fetch_if_linked(editor.form);
     if (event.entry == EditorEvent::Entry::List) {
@@ -91,7 +90,7 @@ std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now) {
     EditorState& state = editor.state;
     SpoolForm& form = editor.form;
     const EditorScreen was = screen(editor);
-    state.read = now;
+    form.lane_baseline = now;
     if (was == EditorScreen::Saving) {
         return {}; // the queue follows the holder; the outcome brings the read
     }
@@ -110,7 +109,6 @@ std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now) {
             }
             return effects;
         }
-        form.lane_baseline = now;
         if (holder_holds(now)) {
             // The same spool, changed elsewhere: untouched fields follow the record.
             form.working = spool_change::rebase_edits(form.original, form.working, now);
@@ -139,7 +137,7 @@ std::vector<Effect> settle(SpoolEditor& editor, const EditorEvent& event) {
         return {};
     }
     state.saving = false;
-    state.read = event.read;
+    editor.form.lane_baseline = event.read;
     if (event.kind == Kind::Failed) {
         state.error = event.reason;
         if (state.saving_kind == SaveKind::Save && !state.is_new) {
@@ -147,7 +145,6 @@ std::vector<Effect> settle(SpoolEditor& editor, const EditorEvent& event) {
             SpoolForm& form = editor.form;
             form.working = spool_change::rebase_edits(form.original, form.working, event.read);
             form.original = event.read;
-            form.lane_baseline = event.read;
         }
         return {};
     }
@@ -224,7 +221,7 @@ EditorScreen screen(const SpoolEditor& editor) {
     if (editor.state.is_new || editor.form.is_dirty()) {
         return EditorScreen::Editing;
     }
-    return holder_holds(editor.state.read) ? EditorScreen::Showing : EditorScreen::Empty;
+    return holder_holds(editor.form.lane_baseline) ? EditorScreen::Showing : EditorScreen::Empty;
 }
 
 SaveBlock save_block(const SpoolEditor& editor) {
@@ -242,7 +239,7 @@ SaveBlock save_block(const SpoolEditor& editor) {
 
 SpoolOp save_op(const SpoolEditor& editor) {
     // A holder holding another spool dropped the draft before Save could reach it.
-    if (holder_holds(editor.state.read)) {
+    if (holder_holds(editor.form.lane_baseline)) {
         return SpoolOp::Edit;
     }
     return has_tracked_spool(editor.form.working) ? SpoolOp::Take : SpoolOp::Untracked;
@@ -270,8 +267,13 @@ void start_new_draft(SpoolForm& form, const SlotInfo& read, const SlotInfo* from
     fresh.slot_index = read.slot_index;
     fresh.global_index = read.global_index;
     fresh.status = read.status;
-    fresh.remaining_weight_g = spool_assign::kDefaultSpoolGrams;
-    fresh.total_weight_g = spool_assign::kDefaultSpoolGrams;
+    // A blank spool going into an empty holder weighs what the holder reads, else a full 1 kg.
+    const spool_assign::SpoolSize size =
+        from || holder_holds(read)
+            ? spool_assign::SpoolSize{}
+            : spool_assign::size_for_reading(read.remaining_weight_g, read.total_weight_g);
+    fresh.remaining_weight_g = size.remaining_g;
+    fresh.total_weight_g = size.total_g;
     form.working = fresh;
     form.rest_selection(true);
     form.selection_moved = false;
@@ -316,7 +318,7 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
         }
         state.sub = SubScreen::None;
         state.is_new = true;
-        start_new_draft(editor.form, state.read,
+        start_new_draft(editor.form, editor.form.lane_baseline,
                         event.kind == Kind::SameAsLast ? &event.last : nullptr);
         return {};
     case Kind::OpenPage:
@@ -329,7 +331,8 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
         return back(editor);
     case Kind::Remove:
         if (state.sub != SubScreen::None || now == EditorScreen::Editing ||
-            !(has_tracked_spool(state.read) || !state.read.material.empty())) {
+            !(has_tracked_spool(editor.form.lane_baseline) ||
+              !editor.form.lane_baseline.material.empty())) {
             return {};
         }
         state.question = EditorQuestion::Remove;

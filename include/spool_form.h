@@ -43,8 +43,8 @@ struct SpoolEditSelection {
  * @brief The spool editor's model: the draft and what Save writes
  *
  * Holds the lane as it was read, the working copy the form edits, the
- * selection and color drafts, the linked spool's record fields, the lane's
- * settings and the spool size an assignment stages. It decides whether
+ * selection and color drafts, the linked spool's record fields and the lane's
+ * settings. It decides whether
  * anything is pending (is_dirty()) and describes the change Save sends
  * (describe_change()). It owns no widgets and no subjects and makes no LVGL
  * calls; the overlay (AmsEditOverlay) shows pages and asks it.
@@ -96,13 +96,6 @@ class SpoolForm {
 
     LaneSettings lane_original; ///< as the backend held them on open
     LaneSettings lane_working;  ///< as the dropdowns stage them
-
-    // Assign Spool's spool size: the chip lit (spool_assign size chips) and
-    // the grams it stands for, staged onto the lane by an assign.
-
-    int size_chip = 0;
-    float size_remaining_g = spool_assign::kDefaultSpoolGrams;
-    float size_total_g = spool_assign::kDefaultSpoolGrams;
 
     // Pure selection decisions
 
@@ -178,8 +171,6 @@ class SpoolForm {
     void stage_shown_selection(const printer::FilamentCatalog* catalog);
     /// The color draft into working, dropping any stored color name.
     void stage_pending_color();
-    /// The size chips' grams onto working.
-    void stage_size();
 
     /// Fill @p change with the draft doing @p op: what the lane read, what the form showed and
     /// what it wants, the record's field edits and the colors picked. @p contradicts says the

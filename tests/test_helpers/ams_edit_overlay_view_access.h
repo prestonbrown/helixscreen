@@ -46,9 +46,6 @@ class AmsEditOverlayViewTestAccess {
     void set_working_info(const SlotInfo& info) {
         overlay_.form_.working = info;
     }
-    int view() {
-        return lv_subject_get_int(&overlay_.view_mode_subject_);
-    }
     int spool_disagrees() {
         return lv_subject_get_int(&overlay_.spool_disagrees_subject_);
     }
@@ -141,7 +138,11 @@ class AmsEditOverlayViewTestAccess {
     void call_row_use(size_t row) {
         overlay_.handle_row_use(row);
     }
+    /// New Spool, from the list over a holder that holds a spool, as the UI reaches it.
     void call_add_new_spool() {
+        if (helix::ui::screen(overlay_.editor_) != helix::ui::EditorScreen::Empty) {
+            overlay_.handle_new_spool();
+        }
         overlay_.handle_start_new_spool();
     }
     /// The lane the spool on picker row @p row sits in, as the row says it.
@@ -158,11 +159,8 @@ class AmsEditOverlayViewTestAccess {
     void call_populate_picker() {
         overlay_.populate_picker();
     }
-    void call_different_spool() {
-        overlay_.handle_different_spool();
-    }
-    int mode() {
-        return lv_subject_get_int(&overlay_.mode_subject_);
+    bool is_new() const {
+        return overlay_.editor_.state.is_new;
     }
     /// The page shown (AmsEditOverlay::kPage*).
     int page() {
@@ -170,7 +168,24 @@ class AmsEditOverlayViewTestAccess {
     }
     /// Show @p page the way its opening tap does.
     void open_page(int page) {
-        overlay_.set_page(page);
+        using helix::ui::SubScreen;
+        switch (page) {
+        case AmsEditOverlay::kPageList:
+            overlay_.handle_new_spool();
+            break;
+        case AmsEditOverlay::kPageFilament:
+            overlay_.open_sub(SubScreen::Filament);
+            break;
+        case AmsEditOverlay::kPageLane:
+            overlay_.open_sub(SubScreen::Lane);
+            break;
+        case AmsEditOverlay::kPageDetails:
+            overlay_.open_sub(SubScreen::Details);
+            break;
+        default:
+            overlay_.close_sub();
+            break;
+        }
     }
     int adding() {
         return lv_subject_get_int(&overlay_.adding_subject_);
@@ -245,10 +260,6 @@ class AmsEditOverlayViewTestAccess {
     /// Stages the weight without saving it.
     void call_apply_weight(float grams) {
         overlay_.stage_weight(grams);
-    }
-    /// What a confirmed weight does: stage it and save it.
-    void call_set_page(int page) {
-        overlay_.set_page(page);
     }
     /// Type a K into the Pressure advance row (nullopt is its clear button); the refusal, or "".
     std::string stage_pressure_advance(std::optional<float> k) {

@@ -278,11 +278,6 @@ void SpoolForm::stage_pending_color() {
     working.color_mode.clear();
 }
 
-void SpoolForm::stage_size() {
-    working.total_weight_g = size_total_g;
-    working.remaining_weight_g = size_remaining_g;
-}
-
 void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradicts,
                                 bool spoolman_set_up) const {
     change.seen = lane_baseline;

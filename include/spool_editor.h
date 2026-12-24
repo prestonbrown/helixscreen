@@ -22,7 +22,8 @@
  *     SHOWING  the holder holds a spool and the draft is what is stored
  *     EMPTY    otherwise
  *
- * A sub-screen (the spool list or a form page) sits over the state. step() is the only writer of
+ * The holder's last read is SpoolForm::lane_baseline. A sub-screen (the spool list or a form
+ * page) sits over the state. step() is the only writer of
  * EditorState; field edits call SpoolForm directly and the state follows. No widgets, subjects or
  * LVGL: the overlay (AmsEditOverlay) carries out the effects step() returns and renders the
  * screen.
@@ -47,7 +48,6 @@ enum class SaveKind { Save, Pick, Remove };
 enum class SaveBlock { None, Filament, Color, Material };
 
 struct EditorState {
-    SlotInfo read;       ///< the holder as last read
     bool is_new = false; ///< the draft is a spool going in
     bool saving = false; ///< one change in flight
     SaveKind saving_kind = SaveKind::Save;
@@ -135,7 +135,7 @@ struct EditorEffect {
 /// The draft, whole, on @p read: nothing staged, the record's fields reseeded.
 void reset_draft(SpoolForm& form, const SlotInfo& read);
 /// The draft as a new spool for the holder @p read: @p from's filament, unlinked and full, or
-/// blank. The lane's settings stay.
+/// blank, weighing what an empty holder reads. The lane's settings stay.
 void start_new_draft(SpoolForm& form, const SlotInfo& read, const SlotInfo* from);
 
 /// Apply @p event; the only writer of EditorState.
