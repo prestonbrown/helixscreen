@@ -4547,6 +4547,7 @@
     },
     {
       "id": "prusa_mk4",
+      "toolhead_style": "prusa_mk4",
       "name": "Prusa MK4",
       "manufacturer": "Prusa Research",
       "heater_power": {

@@ -37,12 +37,13 @@ enum class ToolheadStyle : int8_t {
     QIDI_X3 = 24,
     CREALITY_CR10 = 25,
     EVA3 = 26,
-    RATRIG_VCORE4 = 27
+    RATRIG_VCORE4 = 27,
+    PRUSA_MK4 = 28
 };
 
 /// The highest ToolheadStyle value, the upper bound of the stored setting. The settings
 /// dropdown lists every style in enum order, so a style's value is its dropdown index.
-inline constexpr int kLastToolheadStyle = static_cast<int>(ToolheadStyle::RATRIG_VCORE4);
+inline constexpr int kLastToolheadStyle = static_cast<int>(ToolheadStyle::PRUSA_MK4);
 
 /// Maps a printer-database toolhead_style string to its style; AUTO means "no opinion".
 inline ToolheadStyle toolhead_style_from_name(std::string_view name) {
@@ -76,6 +77,7 @@ inline ToolheadStyle toolhead_style_from_name(std::string_view name) {
         {"creality_cr10", ToolheadStyle::CREALITY_CR10},
         {"eva3", ToolheadStyle::EVA3},
         {"ratrig_vcore4", ToolheadStyle::RATRIG_VCORE4},
+        {"prusa_mk4", ToolheadStyle::PRUSA_MK4},
         {"ender3", ToolheadStyle::ENDER3},
         {"default", ToolheadStyle::DEFAULT},
     };
