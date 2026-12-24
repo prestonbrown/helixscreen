@@ -3,6 +3,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The spool wizard's new filament form as a slide-in panel (helix::ui::NewFilamentOverlay) -->
 <component>
+  <styles>
+    <!-- The scrollbar at the panel's very edge, in the right padding, clear of the fields. -->
+    <style name="form_scrollbar_edge" pad_right="0"/>
+  </styles>
   <view name="new_filament_overlay"
         extends="overlay_panel" title="Create New Filament" title_transform="none" z_offset_save_subject="">
     <overlay_panel-actions>
@@ -12,6 +16,7 @@
     <overlay_panel-overlay_content style_pad_left="#space_md"
                                    style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
                                    flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
+      <style name="form_scrollbar_edge" selector="scrollbar"/>
       <!-- Vendor context -->
       <lv_obj width="100%"
               height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs"

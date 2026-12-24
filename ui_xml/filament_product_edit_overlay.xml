@@ -4,6 +4,10 @@
 <!-- Panel for adding / editing a user filament product (config/user_filaments.json).
      Nothing is written until Save; Back with edits asks first. -->
 <component>
+  <styles>
+    <!-- The scrollbar at the panel's very edge, in the right padding, clear of the fields. -->
+    <style name="form_scrollbar_edge" pad_right="0"/>
+  </styles>
   <api>
     <!-- FilamentProductEditOverlay's per-instance subjects. -->
     <prop name="title_subject" type="string" default=""/>
@@ -33,6 +37,7 @@
     <overlay_panel-overlay_content style_pad_left="#space_md"
                                    style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
                                    flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
+      <style name="form_scrollbar_edge" selector="scrollbar"/>
       <!-- Row: Brand | Name -->
       <lv_obj width="100%"
               height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md" scrollable="false">

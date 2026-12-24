@@ -5,6 +5,10 @@
      Save; Back with edits asks first.
      Layout: spool preview left, form right; the form drops below the preview on a narrow screen. -->
 <component>
+  <styles>
+    <!-- The scrollbar at the panel's very edge, in the right padding, clear of the fields. -->
+    <style name="form_scrollbar_edge" pad_right="0"/>
+  </styles>
   <api>
     <!-- SpoolEditOverlay's per-instance subjects. -->
     <prop name="title_subject" type="string" default=""/>
@@ -37,6 +41,7 @@
     <overlay_panel-overlay_content style_pad_left="#space_md"
                                    style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
                                    flex_flow="row_wrap" style_pad_gap="#space_lg" scrollable="true">
+      <style name="form_scrollbar_edge" selector="scrollbar"/>
       <!-- LEFT: Vendor name, spool canvas preview (centered), read-only info -->
       <lv_obj width="#left_column_width"
               height="content" style_pad_all="0" flex_flow="column" style_flex_main_place="start"
