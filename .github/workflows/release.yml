@@ -1107,6 +1107,7 @@ jobs:
         mkdir -p release-ios "$RUNNER_TEMP/ipa/Payload"
         cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
         (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/release-ios/HelixScreen.ipa" Payload)
+        python3 scripts/third_party_notices.py check release-ios/HelixScreen.ipa
         ls -la release-ios
 
     - name: Remove the signing keychain
@@ -1311,6 +1312,18 @@ jobs:
           ls -1 release-files/*android* 2>/dev/null || echo "  (no android artifacts at all)"
           exit 1
         fi
+
+    # GPL and the bundled components' licenses travel with every binary copy. The
+    # ESP32 zips carry a firmware image and are not covered.
+    - name: Verify packages carry their license files
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        packages=()
+        for f in release-files/*.zip release-files/*.apk release-files/*.aab; do
+          case "$f" in *-esp32-*) ;; *) packages+=("$f") ;; esac
+        done
+        python3 scripts/third_party_notices.py check "${packages[@]}"
 
     # Firmware mods fetch some assets by exact name (Z-Mod's type: web updater, PAXX's
     # pinned URL, the install.sh every installer route pipes). A rename would leave their

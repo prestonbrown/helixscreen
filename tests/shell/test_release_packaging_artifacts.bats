@@ -38,7 +38,7 @@ release_package_body() {
     [ -z "$missing" ] || fail "release targets missing:$missing"
 }
 
-@test "release-copy-xml-config stages moonraker-plugin without tests or pyc" {
+@test "a staged release tree carries the licenses and the plugin without tests or pyc" {
     cd "$BATS_TEST_DIRNAME/../.." || fail "cannot reach repo root"
 
     local stage="$BATS_TEST_TMPDIR/helixscreen" mkfile="$BATS_TEST_TMPDIR/stage.mk"
@@ -48,12 +48,14 @@ release_package_body() {
     {
         grep -E '^DEV_PANEL_XML :=' "$CROSS_MK" || fail "DEV_PANEL_XML missing from $CROSS_MK"
         sed -n '/^define release-copy-xml-config/,/^endef/p' "$CROSS_MK"
+        sed -n '/^define release-add-licenses/,/^endef/p' "$CROSS_MK"
         printf '\n.PHONY: stage\nstage:\n\t$(call release-copy-xml-config,%s)\n' "$stage"
+        printf '\t$(call release-add-licenses,%s)\n' "$stage"
     } > "$mkfile"
 
     local src="$BATS_TEST_TMPDIR/src"
     mkdir -p "$src"
-    cp -a ui_xml config moonraker-plugin "$src/"
+    cp -a ui_xml config moonraker-plugin LICENSE LICENSE-EXCEPTIONS.md COPYRIGHT "$src/"
     ln -s "$PWD/scripts" "$src/scripts"
     # The packs every release-* target writes first (translation-packs).
     python3 scripts/compact_translation_pack.py write "$src/ui_xml/translations" \
@@ -71,6 +73,15 @@ release_package_body() {
     [ -f "$stage/ui_xml/translations/de.hxtr" ] || fail "release tree ships no German pack"
     [ -z "$(find "$stage/ui_xml/translations" -name '*.xml' -print -quit)" ] \
         || fail "translation XML shipped in release tree"
+
+    # The check every package goes through passes this tree and refuses one without notices.
+    (cd "$stage" && zip -qr ../full.zip .) || fail "cannot zip the stage"
+    python3 scripts/third_party_notices.py check "$BATS_TEST_TMPDIR/full.zip" \
+        || fail "staged tree lacks its license files"
+    rm "$stage/licenses/THIRD-PARTY-NOTICES.txt"
+    (cd "$stage" && zip -qr ../bare.zip .) || fail "cannot zip the stage"
+    run python3 scripts/third_party_notices.py check "$BATS_TEST_TMPDIR/bare.zip"
+    [ "$status" -ne 0 ] || fail "a package without notices passed"
 }
 
 @test "release-package installs certs/ca-certificates.crt and fails without a bundle" {

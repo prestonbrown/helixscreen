@@ -45,7 +45,7 @@ This project includes third-party components with their own licenses:
 - spdlog (lib/spdlog) - MIT License
 - SDL2 (lib/sdl2) - Zlib License
 - GLM (lib/glm) - The Happy Bunny License or MIT License
-- wpa_supplicant (lib/wpa_supplicant) - BSD 3-Clause License
+- wpa_supplicant (lib/wpa_supplicant, lib/wpa_supplicant/README) - BSD 3-Clause License
 - libnl (lib/libnl) - GNU Lesser General Public License 2.1
 - minilzo (lib/minilzo) - GNU General Public License 2.0 or later
 - quirc (lib/quirc) - ISC License
@@ -54,22 +54,51 @@ This project includes third-party components with their own licenses:
 - libyuv (lib/libyuv) - BSD 3-Clause License
 - linenoise (lib/linenoise) - BSD 2-Clause License
 - cpp-terminal (lib/cpp-terminal) - MIT License
-- mdns (lib/mdns) - Public Domain
-- stb libraries (lib/stb) - MIT License / Public Domain
+- Lua (lib/lua/lua.h) - MIT License
+- libvterm (lib/libvterm) - MIT License
+- libjpeg-turbo (lib/libjpeg-turbo, lib/libjpeg-turbo/README.ijg) - IJG and BSD 3-Clause License
+- Monocypher (lib/monocypher) - BSD 2-Clause License or CC0-1.0
+- mldsa-native (lib/mldsa-native) - Apache-2.0, ISC or MIT License
+- slhdsa-c (lib/slhdsa-c) - Apache-2.0, ISC or MIT License
+- tinfl from miniz (lib/tinfl/tinfl_copy.h) - MIT License
+- mdns (lib/mdns/mdns.h) - Public Domain
+- stb libraries (lib/stb/stb_image.h, lib/stb/stb_image_resize.h, lib/stb/stb_image_write.h) - MIT License / Public Domain
 - freeglut teapot data (src/ui/screensaver/screensaver_pipes_teapot.cpp) - MIT License
-- Spoolman logo (assets/fonts/custom_icons/spoolman.svg, compiled into the
-  icon fonts) - MIT License (see below)
+- Spoolman logo, compiled into the icon fonts
+  (assets/fonts/custom_icons/LICENSE-spoolman.txt) - MIT License (see below)
 
-- Noto Sans (assets/fonts/NotoSans-*.ttf, compiled into the text fonts) - SIL
-  Open Font License 1.1, assets/fonts/OFL-NotoSans.txt
-- Noto Sans CJK (assets/fonts/cjk/, and the CJK characters of the compiled text
-  fonts) - SIL Open Font License 1.1, assets/fonts/OFL-NotoSansCJK.txt
+- Noto Sans and Noto Sans CJK fonts, compiled into the text fonts and shipped in
+  assets/fonts/cjk/ (assets/fonts/OFL-NotoSans.txt,
+  assets/fonts/OFL-NotoSansCJK.txt) - SIL Open Font License 1.1
 
 Bundled inside the libraries above, and linked into the binary:
 
 - ThorVG (lib/lvgl/src/libs/thorvg) - MIT License
-- nlohmann/json (lib/libhv/include/hv/json.hpp) - MIT License
-- md4c (lib/lv_markdown/deps/md4c) - MIT License
+- LodePNG (lib/lvgl/src/libs/lodepng) - zlib License
+- LZ4 (lib/lvgl/src/libs/lz4) - BSD 2-Clause License
+- QR Code generator (lib/lvgl/src/libs/qrcode) - MIT License
+- TJpgDec (lib/lvgl/src/libs/tjpgd) - TJpgDec License
+- mpaland printf (lib/lvgl/src/stdlib/builtin/lv_sprintf_builtin.c) - MIT License
+- nlohmann/json (third_party_licenses/nlohmann-json.txt) - MIT License
+- md4c (lib/lv_markdown/deps/md4c/md4c.c) - MIT License
+
+Fonts, compiled into the binary or shipped beside it:
+
+- Source Code Pro (assets/fonts/OFL-SourceCodePro.txt) - SIL Open Font License 1.1
+- Material Design Icons (assets/fonts/Apache-MaterialDesignIcons.txt) - Apache License 2.0
+- OpenAMS logo (assets/images/ams/LICENSE-openams.md) - MIT License
+
+Libraries and data that come from the build toolchain or are fetched while
+building, in the packages that carry them:
+
+- OpenSSL (third_party_licenses/openssl-1.1.1.txt) - OpenSSL and SSLeay Licenses
+- zlib (third_party_licenses/zlib.txt) - zlib License
+- musl (third_party_licenses/musl.txt) - MIT License
+- GNU C Library (third_party_licenses/glibc.txt) - GNU Lesser General Public License 2.1
+- LLVM libc++ (third_party_licenses/libcxx.txt) - Apache-2.0 with LLVM exception
+- ustreamer (third_party_licenses/ustreamer.txt) - GNU General Public License 3.0
+- libevent (third_party_licenses/libevent.txt) - BSD 3-Clause License
+- Mozilla CA certificates (third_party_licenses/mozilla-ca.txt) - Mozilla Public License 2.0
 
 See individual library directories for their respective license texts.
 
@@ -107,26 +136,5 @@ SPOOLMAN LOGO
 The Spoolman icon (assets/fonts/custom_icons/spoolman.svg, and the glyph built
 from it into assets/fonts/helix-custom-icons.ttf and the mdi_icons_* fonts) is
 derived from client/icons/spoolman_monochrome.svg in
-https://github.com/Donkie/Spoolman, used under the MIT License:
-
-MIT License
-
-Copyright (c) 2023 Daniel Hultgren
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+https://github.com/Donkie/Spoolman, used under the MIT License. The text is in
+assets/fonts/custom_icons/LICENSE-spoolman.txt.
