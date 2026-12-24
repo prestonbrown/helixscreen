@@ -450,6 +450,7 @@ src/settings/persisted_setting.cpp
 src/core/platform_capabilities.cpp
 src/platform/platform_table.cpp
 src/printer/post_op_cooldown_manager.cpp
+src/printer/owed_cleanup.cpp
 src/core/log_redact.cpp
 src/settings/preset_materials.cpp
 src/content/prerender_size_class.cpp

@@ -3,7 +3,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Guided filament load: the steps a printer's stock load wizard leaves to its screen.
      guided_load_view: 0 = push filament in, 1 = working, 2 = is filament coming out,
-     3 = heating the nozzle (a manual load heats first). -->
+     3 = heating the nozzle (a manual load heats first).
+     guided_load_motion_blocked: 1 disables Extrude and Done. The modal sets it from the
+     session: a print job holds the printer, except a paused one for the printer's own wizard. -->
 <component>
   <view name="guided_load_modal" extends="dialog_frame" width="85%" title="Load Filament" icon="filament">
     <dialog_frame-body style_flex_cross_place="center">
@@ -45,7 +47,7 @@
       <modal_button_row name="push_buttons"
                         secondary_name="btn_cancel_push" secondary_text="Cancel"
                         secondary_callback="on_guided_load_cancel" primary_name="btn_extrude" primary_text="Extrude"
-                        primary_callback="on_guided_load_extrude" primary_moves_machine="true">
+                        primary_callback="on_guided_load_extrude" primary_disable_subject="guided_load_motion_blocked">
         <bind_flag_if_not_eq subject="guided_load_view" flag="hidden" ref_value="0"/>
       </modal_button_row>
 
@@ -64,7 +66,8 @@
       <modal_button_row name="confirm_buttons"
                         secondary_name="btn_extrude_more" secondary_text="Extrude more"
                         secondary_callback="on_guided_load_extrude" primary_name="btn_done" primary_text="Done"
-                        primary_callback="on_guided_load_done" primary_moves_machine="true">
+                        primary_callback="on_guided_load_done" primary_disable_subject="guided_load_motion_blocked"
+                        secondary_disable_subject="guided_load_motion_blocked">
         <bind_flag_if_not_eq subject="guided_load_view" flag="hidden" ref_value="2"/>
       </modal_button_row>
     </dialog_frame-footer>

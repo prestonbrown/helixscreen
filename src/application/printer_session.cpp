@@ -58,6 +58,7 @@
 #include "moonraker_client.h"
 #include "moonraker_manager.h"
 #include "moonraker_performance_source.h"
+#include "owed_cleanup.h"
 #include "page_scroll_auto_inject.h"
 #include "panel_factory.h"
 #include "performance_state.h"
@@ -725,6 +726,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
         // and the sequencer thread must be stopped first (#714).
         SoundManager::instance().shutdown();
         PostOpCooldownManager::instance().shutdown(); // cancel pending cooldown timers
+        helix::OwedCleanup::instance().shutdown();
     }
 
     // Unload plugins before destroying what they depend on: plugin closers remove
