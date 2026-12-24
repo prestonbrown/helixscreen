@@ -128,6 +128,20 @@ void SpoolForm::reset_color_draft() {
     translucent_value = false;
 }
 
+void SpoolForm::reseed_details() {
+    detail_original = SpoolInfo{};
+    detail_original.id = working.spoolman_id;
+    detail_original.filament_id = working.spoolman_filament_id;
+    detail_original.vendor = working.brand;
+    detail_original.material = working.material;
+    detail_original.filament_name = working.spool_name;
+    detail_original.remaining_weight_g = working.remaining_weight_g;
+    detail_original.initial_weight_g = working.total_weight_g;
+    detail_original.spool_weight_g = working.total_weight_g;
+    detail_working = detail_original;
+    details_spool_id = 0;
+}
+
 void SpoolForm::set_draft_colors(const std::vector<uint32_t>& picked) {
     if (picked.empty()) {
         return;

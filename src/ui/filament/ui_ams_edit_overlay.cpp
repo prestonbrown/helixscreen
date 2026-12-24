@@ -2333,21 +2333,7 @@ void AmsEditOverlay::update_tag_badges() {
 }
 
 void AmsEditOverlay::reseed_details_for_spool() {
-    // Seed the logistics fields from what we know about the spool
-    // form_.working names (meaningful for managed slots; the section hides
-    // otherwise, but seeding is harmless). A managed slot's open path then
-    // refreshes these from the server record.
-    form_.detail_original = SpoolInfo{};
-    form_.detail_original.id = form_.working.spoolman_id;
-    form_.detail_original.filament_id = form_.working.spoolman_filament_id;
-    form_.detail_original.vendor = form_.working.brand;
-    form_.detail_original.material = form_.working.material;
-    form_.detail_original.filament_name = form_.working.spool_name;
-    form_.detail_original.remaining_weight_g = form_.working.remaining_weight_g;
-    form_.detail_original.initial_weight_g = form_.working.total_weight_g;
-    form_.detail_original.spool_weight_g = form_.working.total_weight_g;
-    form_.detail_working = form_.detail_original;
-    form_.details_spool_id = 0;
+    form_.reseed_details();
 }
 
 void AmsEditOverlay::enter_editor() {

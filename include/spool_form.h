@@ -145,6 +145,8 @@ class SpoolForm {
     void rest_selection(bool assigning);
     /// Back to the slot's own colors: no pick, no multi-color edit, its own translucency.
     void reset_color_draft();
+    /// The record's fields seeded from the spool working names, blank until its record lands.
+    void reseed_details();
     /// Put @p picked (non-empty) in the draft, each through helix::ams::picked_color():
     /// two or more stay a list, one becomes the single pending color.
     void set_draft_colors(const std::vector<uint32_t>& picked);

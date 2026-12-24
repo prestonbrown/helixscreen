@@ -1,0 +1,380 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "spool_editor.h"
+
+#include "lane_translation.h"
+#include "linked_spool.h"
+#include "spool_assign.h"
+
+#include <utility>
+
+namespace helix::ui {
+
+namespace {
+
+using Kind = EditorEvent::Kind;
+using Effect = EditorEffect;
+
+Effect effect(Effect::Kind kind) {
+    Effect e;
+    e.kind = kind;
+    return e;
+}
+
+Effect ask(EditorQuestion question) {
+    Effect e = effect(Effect::Kind::Ask);
+    e.question = question;
+    return e;
+}
+
+Effect toast(Effect::ToastKind kind) {
+    Effect e = effect(Effect::Kind::Toast);
+    e.toast = kind;
+    return e;
+}
+
+Effect submit(SpoolOp op, bool update_record = false) {
+    Effect e = effect(Effect::Kind::Submit);
+    e.op = op;
+    e.update_record = update_record;
+    return e;
+}
+
+Effect switch_holder(int slot) {
+    Effect e = effect(Effect::Kind::SwitchHolder);
+    e.slot = slot;
+    return e;
+}
+
+void begin_saving(EditorState& state, SaveKind kind) {
+    state.saving = true;
+    state.saving_kind = kind;
+    state.sub = SubScreen::None;
+    state.question = EditorQuestion::None;
+    state.error.clear();
+}
+
+/// The draft dropped: the editor shows the holder as it reads.
+void drop_draft(SpoolEditor& editor) {
+    editor.state.is_new = false;
+    reset_draft(editor.form, editor.state.read);
+}
+
+std::vector<Effect> fetch_if_linked(const SpoolForm& form) {
+    if (has_tracked_spool(form.working)) {
+        return {effect(Effect::Kind::FetchRecord)};
+    }
+    return {};
+}
+
+std::vector<Effect> open(SpoolEditor& editor, const EditorEvent& event) {
+    if (event.busy) {
+        return {toast(Effect::ToastKind::StillSaving)};
+    }
+    editor.state = EditorState{};
+    editor.state.read = event.read;
+    reset_draft(editor.form, event.read);
+    std::vector<Effect> effects = fetch_if_linked(editor.form);
+    if (event.entry == EditorEvent::Entry::List) {
+        editor.state.sub = SubScreen::List;
+        effects.insert(effects.begin(), effect(Effect::Kind::LoadList));
+    } else if (event.entry == EditorEvent::Entry::New) {
+        editor.state.is_new = true;
+        start_new_draft(editor.form, event.read, nullptr);
+    }
+    return effects;
+}
+
+/// The printer reports the holder.
+std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now) {
+    EditorState& state = editor.state;
+    SpoolForm& form = editor.form;
+    const EditorScreen was = screen(editor);
+    state.read = now;
+    if (was == EditorScreen::Saving) {
+        return {}; // the queue follows the holder; the outcome brings the read
+    }
+    if (state.is_new) {
+        return {}; // a spool going in goes in over whatever is there
+    }
+    if (was == EditorScreen::Editing) {
+        if (holder_holds(now) && !same_spool(form.original, now)) {
+            // Another spool: Save would put the old one's identity on it.
+            Effect dropped = toast(Effect::ToastKind::DraftDropped);
+            dropped.dropped = form.working;
+            drop_draft(editor);
+            std::vector<Effect> effects{dropped};
+            for (const Effect& e : fetch_if_linked(form)) {
+                effects.push_back(e);
+            }
+            return effects;
+        }
+        form.lane_baseline = now;
+        if (holder_holds(now)) {
+            // The same spool, changed elsewhere: untouched fields follow the record.
+            form.working = spool_change::rebase_edits(form.original, form.working, now);
+            form.original = now;
+        }
+        // Pulled or run out: the draft stays, and Save puts that spool back in.
+        return {};
+    }
+    if (now.status == form.original.status &&
+        spool_change::only_weight_differs(now, form.original)) {
+        form.lane_baseline = now;
+        for (SlotInfo* info : {&form.original, &form.working}) {
+            info->remaining_weight_g = now.remaining_weight_g;
+            info->total_weight_g = now.total_weight_g;
+        }
+        return {};
+    }
+    const bool other_record = spool_link_of(now) != spool_link_of(form.original);
+    drop_draft(editor);
+    return other_record ? fetch_if_linked(form) : std::vector<Effect>{};
+}
+
+std::vector<Effect> settle(SpoolEditor& editor, const EditorEvent& event) {
+    EditorState& state = editor.state;
+    if (!state.saving) {
+        return {};
+    }
+    state.saving = false;
+    state.read = event.read;
+    if (event.kind == Kind::Failed) {
+        state.error = event.reason;
+        if (state.saving_kind == SaveKind::Save && !state.is_new) {
+            // The user's changes stay, over the holder as it reads now.
+            SpoolForm& form = editor.form;
+            form.working = spool_change::rebase_edits(form.original, form.working, event.read);
+            form.original = event.read;
+            form.lane_baseline = event.read;
+        }
+        return {};
+    }
+    state.error.clear();
+    const bool closes = state.saving_kind == SaveKind::Save;
+    drop_draft(editor);
+    if (closes) {
+        return {effect(Effect::Kind::Close)};
+    }
+    return fetch_if_linked(editor.form);
+}
+
+std::vector<Effect> back(SpoolEditor& editor) {
+    EditorState& state = editor.state;
+    if (state.sub != SubScreen::None) {
+        // A page's edits stay on the draft; the list returns to the state it was opened over.
+        state.sub = SubScreen::None;
+        return {};
+    }
+    if (screen(editor) == EditorScreen::Editing) {
+        state.question = EditorQuestion::Discard;
+        state.discard_switch_to = -1;
+        return {ask(EditorQuestion::Discard)};
+    }
+    return {effect(Effect::Kind::Close)};
+}
+
+std::vector<Effect> save(SpoolEditor& editor, const EditorEvent& event) {
+    EditorState& state = editor.state;
+    if (screen(editor) != EditorScreen::Editing || save_block(editor) != SaveBlock::None) {
+        return {};
+    }
+    if (event.asks_identity) {
+        state.question = EditorQuestion::DifferentFilament;
+        return {ask(EditorQuestion::DifferentFilament)};
+    }
+    const SpoolOp op = state.is_new ? event.new_op : save_op(editor);
+    begin_saving(state, SaveKind::Save);
+    return {submit(op)};
+}
+
+std::vector<Effect> confirm(SpoolEditor& editor) {
+    EditorState& state = editor.state;
+    const EditorQuestion question = std::exchange(state.question, EditorQuestion::None);
+    if (question == EditorQuestion::Discard) {
+        drop_draft(editor);
+        if (state.discard_switch_to >= 0) {
+            return {switch_holder(std::exchange(state.discard_switch_to, -1))};
+        }
+        return {effect(Effect::Kind::Close)};
+    }
+    if (question == EditorQuestion::Remove) {
+        begin_saving(state, SaveKind::Remove);
+        return {submit(SpoolOp::Clear)};
+    }
+    return {};
+}
+
+} // namespace
+
+bool holder_holds(const SlotInfo& read) {
+    return read.status != SlotStatus::EMPTY && (has_tracked_spool(read) || !read.material.empty());
+}
+
+bool same_spool(const SlotInfo& seen, const SlotInfo& now) {
+    const LinkedSpool link = spool_link_of(seen);
+    return spool_link_of(now) == link && (link.any() || spool_change::same_filament(seen, now));
+}
+
+EditorScreen screen(const SpoolEditor& editor) {
+    if (editor.state.saving) {
+        return EditorScreen::Saving;
+    }
+    if (editor.state.is_new || editor.form.is_dirty()) {
+        return EditorScreen::Editing;
+    }
+    return holder_holds(editor.state.read) ? EditorScreen::Showing : EditorScreen::Empty;
+}
+
+SaveBlock save_block(const SpoolEditor& editor) {
+    const SpoolForm& form = editor.form;
+    if (editor.state.is_new) {
+        if (!form.selection_moved && form.working.material.empty()) {
+            return SaveBlock::Filament;
+        }
+        const bool has_color = form.details_color_set || form.multi_set ||
+                               helix::ams::is_declarable_color(form.working.color_rgb);
+        return has_color ? SaveBlock::None : SaveBlock::Color;
+    }
+    return form.sel.family.empty() ? SaveBlock::Material : SaveBlock::None;
+}
+
+SpoolOp save_op(const SpoolEditor& editor) {
+    // A holder holding another spool dropped the draft before Save could reach it.
+    if (holder_holds(editor.state.read)) {
+        return SpoolOp::Edit;
+    }
+    return has_tracked_spool(editor.form.working) ? SpoolOp::Take : SpoolOp::Untracked;
+}
+
+void reset_draft(SpoolForm& form, const SlotInfo& read) {
+    form.original = read;
+    form.working = read;
+    form.lane_baseline = read;
+    form.rest_selection(false);
+    form.selection_moved = false;
+    form.reset_color_draft();
+    form.reseed_details();
+}
+
+void start_new_draft(SpoolForm& form, const SlotInfo& read, const SlotInfo* from) {
+    SlotInfo fresh;
+    if (from) {
+        fresh = *from;
+        fresh.clear_spoolman_link();
+        fresh.spool_name.clear();
+    } else {
+        fresh.color_rgb = kAmsDefaultSlotColor;
+    }
+    fresh.slot_index = read.slot_index;
+    fresh.global_index = read.global_index;
+    fresh.status = read.status;
+    fresh.remaining_weight_g = spool_assign::kDefaultSpoolGrams;
+    fresh.total_weight_g = spool_assign::kDefaultSpoolGrams;
+    form.working = fresh;
+    form.rest_selection(true);
+    form.selection_moved = false;
+    form.reset_color_draft();
+    form.reseed_details();
+}
+
+std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
+    EditorState& state = editor.state;
+    if (event.kind == Kind::Open) {
+        return open(editor, event);
+    }
+    const EditorScreen now = screen(editor);
+    if (now == EditorScreen::Saving) {
+        switch (event.kind) {
+        case Kind::Back:
+        case Kind::Left:
+            return {effect(Effect::Kind::Close)}; // the queue reports the outcome
+        case Kind::LaneStrip:
+            return {switch_holder(event.slot)};
+        case Kind::Saved:
+        case Kind::Failed:
+            return settle(editor, event);
+        case Kind::Read:
+            return read(editor, event.read);
+        default:
+            return {}; // the form is locked
+        }
+    }
+    switch (event.kind) {
+    case Kind::OpenList:
+        if (state.sub != SubScreen::None ||
+            (now != EditorScreen::Empty && now != EditorScreen::Showing)) {
+            return {};
+        }
+        state.sub = SubScreen::List;
+        return {effect(Effect::Kind::LoadList)};
+    case Kind::New:
+    case Kind::SameAsLast:
+        if (now != EditorScreen::Empty && state.sub != SubScreen::List) {
+            return {};
+        }
+        state.sub = SubScreen::None;
+        state.is_new = true;
+        start_new_draft(editor.form, state.read,
+                        event.kind == Kind::SameAsLast ? &event.last : nullptr);
+        return {};
+    case Kind::OpenPage:
+        if (now == EditorScreen::Empty || state.sub != SubScreen::None) {
+            return {};
+        }
+        state.sub = event.page;
+        return {};
+    case Kind::Back:
+        return back(editor);
+    case Kind::Remove:
+        if (state.sub != SubScreen::None || now == EditorScreen::Editing ||
+            !(has_tracked_spool(state.read) || !state.read.material.empty())) {
+            return {};
+        }
+        state.question = EditorQuestion::Remove;
+        return {ask(EditorQuestion::Remove)};
+    case Kind::Confirm:
+        return confirm(editor);
+    case Kind::Dismiss:
+        state.question = EditorQuestion::None;
+        state.discard_switch_to = -1;
+        return {};
+    case Kind::Update:
+    case Kind::Unlink:
+        if (state.question != EditorQuestion::DifferentFilament) {
+            return {};
+        }
+        begin_saving(state, SaveKind::Save);
+        return {event.kind == Kind::Update ? submit(SpoolOp::Edit, true) : submit(SpoolOp::Unlink)};
+    case Kind::Save:
+        return save(editor, event);
+    case Kind::ListPick:
+        if (state.sub != SubScreen::List) {
+            return {};
+        }
+        begin_saving(state, SaveKind::Pick);
+        return {submit(event.tracked ? SpoolOp::Take : SpoolOp::Untracked)};
+    case Kind::LaneStrip:
+        if (now == EditorScreen::Editing) {
+            state.question = EditorQuestion::Discard;
+            state.discard_switch_to = event.slot;
+            return {ask(EditorQuestion::Discard)};
+        }
+        return {switch_holder(event.slot)};
+    case Kind::Read:
+        return read(editor, event.read);
+    case Kind::Left:
+        if (now == EditorScreen::Editing) {
+            return {toast(Effect::ToastKind::NotSaved), effect(Effect::Kind::Close)};
+        }
+        return {effect(Effect::Kind::Close)};
+    case Kind::Saved:
+    case Kind::Failed:
+    case Kind::Open:
+        return {};
+    }
+    return {};
+}
+
+} // namespace helix::ui
