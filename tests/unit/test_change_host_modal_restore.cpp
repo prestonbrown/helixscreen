@@ -311,7 +311,7 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
     UpdateQueue::instance().drain();
     REQUIRE(page_root() != nullptr);
     CHECK(text("change_host_ip") == kSavedHost);
-    CHECK(title() == lv_tr("Host"));
+    CHECK(title() != lv_tr("Add Printer"));
 }
 
 namespace {

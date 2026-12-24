@@ -4,7 +4,7 @@
 
 ## External Spool Configuration
 
-If you're not using an AMS or multi-material system, you can tell HelixScreen what filament is loaded by configuring an **external spool**. Tap the spool icon on the Filament panel to set the material, color, and brand. If Spoolman is configured, you can also link to a specific Spoolman spool. To take the spool off again, open it and tap **Clear Spool** below the form. The external spool is saved on the printer, in Moonraker's database, so every screen and slicer connected to the printer sees the same spool, and a change made on one shows on the others within about ten seconds. A spool whose filament carries a tuned pressure advance applies it when it becomes active; see [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
+If you're not using an AMS or multi-material system, you can tell HelixScreen what filament is loaded by configuring an **external spool**. Tap the spool icon on the Filament panel to set the material, color, and brand. If Spoolman is configured, you can also link to a specific Spoolman spool. To take the spool off again, open it and tap **Clear Spool** below the form. The external spool is saved on the printer, in Moonraker's database, so every screen connected to the printer sees the same spool, and a change made on one shows on the others within about ten seconds. Whether OrcaSlicer sees it depends on your filament system: see [Filament Sync with OrcaSlicer](orca-filament-sync.md#which-systems-sync). A spool whose filament carries a tuned pressure advance applies it when it becomes active; see [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
 
 Once configured, the external spool information is used throughout the UI:
 
@@ -130,6 +130,8 @@ QIDI's own load macro, `M604`, is only the first step of a wizard that QIDI's st
 
 However the dialog ends, with **Done** or **Cancel**, HelixScreen cools the nozzle and turns the filament sensor back on, which the stock macro leaves off. An unload with QIDI's `M603` turns the sensor back on afterward too. On firmware older than 01.01.02.x, which has no push-in step, the dialog opens straight on the question.
 
+**On a paused print** the dialog opens and works the same way, so you can change filament mid-print. Cancel and Done turn the nozzle off again, as the pause had left it, once the printer has been idle for a second (a Resume pressed meanwhile wins and the nozzle is left to it); **Resume** heats it back to the print's temperature, turns the filament sensors on and purges. While a print is running, **Load** is refused with "A print holds the printer." before anything heats. Load tapped while the printer still finishes a command, such as right after an Unload, asks you to wait. If Resume is pressed from another screen while the dialog is open, its buttons stay off until the resume finishes and nothing is sent to the printer. A lost connection ends the dialog without touching the nozzle, and a canceled print ends it like an idle printer. Resume uses the print's own temperature and purge, so a different material needs a color or temperature check there.
+
 With a QIDI Box, box slots load and unload the way the stock screen does them.
 
 ---
@@ -149,7 +151,8 @@ A printer with a multi-material system (Happy Hare, AFC, OpenAMS, ACE, a tool ch
 | Topic | Page |
 |-------|------|
 | Slot view, sidebar, load and unload, bypass, the slot menu, the spool editor, Endless Spool, the management screen | [The Filament System Panel](filament-ams-panel.md) |
-| Which slot feeds which tool, for one print or as a standing table; syncing with OrcaSlicer | [Filament Mapping](filament-mapping.md) |
+| Which slot feeds which tool, for one print or as a standing table | [Filament Mapping](filament-mapping.md) |
+| Getting your slots into OrcaSlicer | [Filament Sync with OrcaSlicer](orca-filament-sync.md) |
 | Creality CFS, tags, auto-refill, the external spool | [Creality Filament System](filament-cfs.md) |
 | Snapmaker U1 and MedusaHC | [Snapmaker U1 and MedusaHC](filament-tool-changers.md) |
 | Heated boxes, humidity, drying cycles | [Filament Drying and Humidity](filament-drying.md) |
@@ -203,7 +206,7 @@ Printers whose firmware cannot remap a tool, such as a MedusaHC: see [Printers t
 
 #### Syncing with OrcaSlicer (2.3.2 and later)
 
-How slot edits reach OrcaSlicer: see [Syncing with OrcaSlicer](filament-mapping.md#syncing-with-orcaslicer-232-and-later).
+How slot edits reach OrcaSlicer: see [Filament Sync with OrcaSlicer](orca-filament-sync.md).
 
 #### Toolhead Offset Calibration
 

@@ -58,6 +58,7 @@
 #include "moonraker_client.h"
 #include "moonraker_manager.h"
 #include "moonraker_performance_source.h"
+#include "owed_cleanup.h"
 #include "page_scroll_auto_inject.h"
 #include "panel_factory.h"
 #include "performance_state.h"
@@ -84,6 +85,7 @@
 #include "system/update_checker.h"
 #include "temperature_history_manager.h"
 #include "timelapse_state.h"
+#include "tune_change_log.h"
 #include "ui/ui_widget_helpers.h"
 #include "upgrade_banner.h"
 #include "xml_registration.h"
@@ -725,6 +727,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
         // and the sequencer thread must be stopped first (#714).
         SoundManager::instance().shutdown();
         PostOpCooldownManager::instance().shutdown(); // cancel pending cooldown timers
+        helix::OwedCleanup::instance().shutdown();
     }
 
     // Unload plugins before destroying what they depend on: plugin closers remove
@@ -771,6 +774,9 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
         helix::spoolman_sync::detach(*m_moonraker->client());
     }
     helix::lane_pa::applier().detach();
+    if (auto* changes = helix::lazy_global_if_exists<helix::tune::ChangeTracker>()) {
+        changes->detach();
+    }
 
     // Unsubscribe bed mesh, power device and sensor state
     helix::BedMeshState::instance().detach();

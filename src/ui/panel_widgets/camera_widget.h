@@ -51,6 +51,8 @@ class CameraWidget : public TiledPanelWidget {
 
   private:
     void start_stream();
+    /// The overlay shows while the camera is down, the picture otherwise.
+    void show_feed_state();
     void stop_stream();
     std::string configured_source() const; // `source` key of config_ (webcam name), or ""
     /// Restart the stream when the feed configured_source() resolves to is no

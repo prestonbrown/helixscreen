@@ -72,7 +72,7 @@ void CameraView::Shared::report_session() {
         return;
     }
     const auto summary = camera_telemetry::summarize(*probe, camera_telemetry::Clock::now(),
-                                                     stream->snapshot_fallback_since());
+                                                     stream->snapshot_fallback_time());
     probe.reset();
     const std::string service = webcam::known_service(feed.service);
     TelemetryManager::instance().notify_camera_session(service.empty() ? "other" : service,
@@ -327,9 +327,16 @@ std::string CameraView::feed_label(bool polling, int interval_ms) {
     return buf;
 }
 
+bool CameraView::is_feed_down() const {
+    return shared_ && shared_->stream && shared_->stream->is_feed_down();
+}
+
 std::string CameraView::feed_label() const {
     if (!shared_ || !shared_->stream) {
         return {};
+    }
+    if (is_feed_down()) {
+        return lv_tr("Connecting Camera...");
     }
     return feed_label(shared_->stream->is_polling_snapshots(),
                       shared_->stream->current_snapshot_interval_ms());
@@ -355,7 +362,9 @@ void CameraView::set_max_fps(int fps) {
 bool CameraView::feed_changed(const std::string& source) const {
     const auto feed = CameraStream::resolve_from_printer(source);
     return !feed || feed->stream_url != feed_.stream_url ||
-           feed->snapshot_url != feed_.snapshot_url;
+           feed->snapshot_url != feed_.snapshot_url ||
+           feed->flip_horizontal != feed_.flip_horizontal ||
+           feed->flip_vertical != feed_.flip_vertical || feed->rotation != feed_.rotation;
 }
 
 void CameraView::redraw() {

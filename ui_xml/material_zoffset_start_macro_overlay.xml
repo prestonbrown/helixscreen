@@ -13,15 +13,14 @@
       </spinner>
       <text_small name="zoffset_edit_body_text" width="100%" long_mode="wrap" bind_text="zoffset_edit_body"/>
     </overlay_panel-overlay_content>
-    <overlay_panel-overlay_footer style_pad_all="#space_md" flex_flow="column" style_pad_gap="#space_sm">
-      <ui_button name="btn_zoffset_edit_confirm" width="100%" variant="primary" text="Add the Line">
-        <bind_flag_if_not_eq subject="zoffset_edit_page" flag="hidden" ref_value="1"/>
-        <event_cb trigger="clicked" callback="on_zoffset_edit_confirm"/>
-      </ui_button>
-      <ui_button name="btn_zoffset_edit_close" width="100%" variant="secondary" text="Close">
+    <overlay_panel-footer_actions>
+      <page_action name="btn_zoffset_edit_close"
+                   text="Close" variant="secondary" solid="false" callback="on_zoffset_edit_close">
         <bind_flag_if cond="zoffset_edit_page eq 0 or zoffset_edit_page eq 2" flag="hidden"/>
-        <event_cb trigger="clicked" callback="on_zoffset_edit_close"/>
-      </ui_button>
-    </overlay_panel-overlay_footer>
+      </page_action>
+      <page_action name="btn_zoffset_edit_confirm" text="Add the Line" callback="on_zoffset_edit_confirm">
+        <bind_flag_if_not_eq subject="zoffset_edit_page" flag="hidden" ref_value="1"/>
+      </page_action>
+    </overlay_panel-footer_actions>
   </view>
 </component>

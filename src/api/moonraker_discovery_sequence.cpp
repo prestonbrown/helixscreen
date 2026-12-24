@@ -795,12 +795,20 @@ void check_webcams_reachable(std::vector<WebcamInfo>& cams, bool probe_local_end
 //
 // @param service_state `service_state` out of machine.system_info, or an empty
 //        object when that query failed - which reads as "assume available".
-void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_local_endpoints) {
+// @param refresh the list changed under a running session: a camera that worked
+//        and is listed as before is neither checked again nor taken away.
+void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_local_endpoints,
+                                               bool refresh) {
     const uint64_t generation = ++*webcam_generation_;
+    if (!refresh) {
+        // A connect may be to another printer: none of its cameras has worked yet.
+        std::lock_guard<std::mutex> lock(last_webcams_->mutex);
+        last_webcams_->detection = {};
+    }
     client_.send_jsonrpc(
         "server.webcams.list", json::object(),
-        [service_state = std::move(service_state), probe_local_endpoints, generation,
-         webcam_generation = webcam_generation_](const json& response) {
+        [service_state = std::move(service_state), probe_local_endpoints, refresh, generation,
+         webcam_generation = webcam_generation_, last = last_webcams_](const json& response) {
             std::vector<WebcamInfo> cams;
             if (const json* webcams = helix::json_util::find_path(response, "result", "webcams")) {
                 for (const auto& entry : *webcams) {
@@ -838,31 +846,51 @@ void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_lo
                 }
             }
 
+            helix::webcam::WebcamDetection detection;
+            detection.listed = cams;
+            bool checked = false;
+            if (refresh) {
+                std::lock_guard<std::mutex> lock(last->mutex);
+                checked = webcam::keep_working(cams, last->detection);
+            }
+
             // The probes can take a hung endpoint's whole budget each, so they run
             // on an HTTP worker, never on this WebSocket thread, whose stall would
             // freeze status updates. A later discovery supersedes this one's result.
             helix::http::HttpExecutor::fast().submit([cams = std::move(cams), probe_local_endpoints,
-                                                      generation,
+                                                      checked, last,
+                                                      detection = std::move(detection), generation,
                                                       current = webcam_generation]() mutable {
-                check_webcams_reachable(cams, probe_local_endpoints, [&current, generation] {
-                    return current->load() == generation;
-                });
+                if (!checked) {
+                    check_webcams_reachable(cams, probe_local_endpoints, [&current, generation] {
+                        return current->load() == generation;
+                    });
+                }
                 // The worker never touches PrinterState: it can outlive it at
                 // exit. The main thread publishes, and decides there whether a
                 // newer detection or a teardown has superseded this result.
                 helix::ui::queue_update(
                     "MoonrakerDiscoverySequence::publish_webcams",
-                    [cams = std::move(cams), generation, current = std::move(current)]() mutable {
+                    [cams = std::move(cams), generation, last, detection = std::move(detection),
+                     current = std::move(current)]() mutable {
                         if (current->load() != generation) {
                             spdlog::debug("[Discovery] Webcam probe result superseded; dropped");
                             return;
+                        }
+                        detection.published = cams;
+                        {
+                            std::lock_guard<std::mutex> lock(last->mutex);
+                            last->detection = std::move(detection);
                         }
                         get_printer_state().capabilities_state().set_webcams(std::move(cams));
                     });
             });
         },
-        [](const MoonrakerError& err) {
+        [refresh, generation, current = webcam_generation_](const MoonrakerError& err) {
             spdlog::debug("[Discovery] Webcam detection failed: {}", err.message);
+            if (refresh || current->load() != generation) {
+                return; // The list stands
+            }
             get_printer_state().capabilities_state().set_webcam_available(false);
         },
         0,     // default timeout
@@ -1259,10 +1287,16 @@ void MoonrakerDiscoverySequence::query_timelapse_settings(uint64_t seq) {
         true); // silent — timelapse not always configured
 }
 
+bool MoonrakerDiscoverySequence::should_probe_local_cameras() const {
+    return webcam::should_probe_local_cameras(
+        helix::board::current_info().local_camera_probe_safe,
+        extract_host_from_websocket_url(client_.get_last_url()));
+}
+
 void MoonrakerDiscoverySequence::query_system_info(uint64_t seq) {
-    const bool probe_local_cameras =
-        webcam::should_probe_local_cameras(helix::board::current_info().local_camera_probe_safe,
-                                           extract_host_from_websocket_url(client_.get_last_url()));
+    const bool probe_local_cameras = should_probe_local_cameras();
+    client_.register_method_callback("notify_webcams_changed", "webcam_discovery",
+                                     [this](const json&) { refresh_webcams(); });
     client_.send_jsonrpc(
         "machine.system_info", json::object(),
         [this, seq, probe_local_cameras](const json& sys_response) {
@@ -1283,6 +1317,24 @@ void MoonrakerDiscoverySequence::query_system_info(uint64_t seq) {
         },
         kSystemInfoTimeoutMs,
         true); // silent: a slow or absent reply only costs the OS/CPU fields
+}
+
+void MoonrakerDiscoverySequence::refresh_webcams() {
+    if (is_stale())
+        return; // A new connection detects them itself
+    const bool probe_local_cameras = should_probe_local_cameras();
+    client_.send_jsonrpc(
+        "machine.system_info", json::object(),
+        [this, probe_local_cameras](const json& sys_response) {
+            if (!is_stale())
+                detect_webcam(webcam::extract_service_state(sys_response), probe_local_cameras,
+                              true);
+        },
+        [this, probe_local_cameras](const MoonrakerError&) {
+            if (!is_stale())
+                detect_webcam(json::object(), probe_local_cameras, true);
+        },
+        kSystemInfoTimeoutMs, true);
 }
 
 void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& printer_response) {

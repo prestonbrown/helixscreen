@@ -18,6 +18,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -28,8 +29,19 @@ namespace {
 /// The lane spools' size in the list, before UI scaling.
 constexpr int kChoiceSpoolPx = 64;
 constexpr int kChoiceBadgePx = 18;
-/// Each lane's label width, before UI scaling: room for "Silk PLA" and "1000 g".
+/// Each lane's label width beside a spool of the base size: room for "Silk PLA" and "1000 g".
 constexpr int kChoiceTextPx = 84;
+
+/// The spool size for @p count choices in @p list: as large as they all still fit side by
+/// side, between the base size and what this screen's height has room for.
+int choice_spool_px(lv_obj_t* list, std::size_t count) {
+    lv_obj_update_layout(list);
+    const int each = lv_obj_get_content_width(list) / std::max<int>(1, static_cast<int>(count));
+    const int text = each - 3 * theme_manager_get_spacing("space_xs");
+    const int base = ui_px(kChoiceSpoolPx);
+    return std::clamp(text * kChoiceSpoolPx / kChoiceTextPx, base,
+                      std::max<int>(base, theme_manager_get_spacing("spool_tag_choice_spool")));
+}
 
 // Process-wide: the tree outlives the panel's exit animation, so instance-owned
 // subjects would die under the labels bound to them.
@@ -209,8 +221,9 @@ void SpoolTagPickOverlay::withdraw() {
 }
 
 void SpoolTagPickOverlay::add_lane_choices(lv_obj_t* list) {
-    const std::string spool = str_index(ui_px(kChoiceSpoolPx));
-    const std::string badge = str_index(ui_px(kChoiceBadgePx));
+    const int size = choice_spool_px(list, slots_.size());
+    const std::string spool = str_index(size);
+    const std::string badge = str_index(size * kChoiceBadgePx / kChoiceSpoolPx);
     for (std::size_t i = 0; i < slots_.size(); ++i) {
         const std::string slot = str_index(slots_[i]);
         const char* attrs[] = {"slot",       slot.c_str(),  "spool_size", spool.c_str(),
@@ -221,12 +234,12 @@ void SpoolTagPickOverlay::add_lane_choices(lv_obj_t* list) {
         }
         // DECLARATIVE_OK: per-item payload on a generated choice, read by lane_picked_cb.
         lv_obj_set_user_data(choice, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
-        ams_spool_cell_fill(choice, slots_[i], ui_px(kChoiceTextPx));
+        ams_spool_cell_fill(choice, slots_[i], size * kChoiceTextPx / kChoiceSpoolPx);
     }
 }
 
 void SpoolTagPickOverlay::add_source_choices(lv_obj_t* list) {
-    const std::string spool = str_index(ui_px(kChoiceSpoolPx));
+    const std::string spool = str_index(choice_spool_px(list, choices_.slots.size()));
     const char* attrs[] = {"spool_size", spool.c_str(), nullptr};
     for (std::size_t i = 0; i < choices_.slots.size(); ++i) {
         const spool_tags::Choice& ch = choices_.slots[i];

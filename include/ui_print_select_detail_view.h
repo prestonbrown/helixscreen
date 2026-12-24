@@ -134,6 +134,7 @@ class PrintSelectDetailView : public OverlayBase {
      * Closes any open modals, pauses gcode viewer.
      */
     void on_deactivating(DeactivateReason reason) override;
+    void on_fault_raised() override;
 
     /**
      * @brief Clean up resources for async-safe destruction
@@ -935,6 +936,8 @@ class PrintSelectDetailView : public OverlayBase {
     // viewer parse nor the headless scan had completed. Fired once when readiness
     // arrives (or on the safety timeout), then cleared. Reset on show().
     helix::SharedCallback<void()> on_preflight_ready_cb_;
+    /// Say that a waiting Print tap was dropped because another screen took over.
+    void tell_deferred_print_dropped();
     lv_timer_t* preflight_ready_timeout_timer_ = nullptr; // safety fallback; never wedge a print
 
     // Safety fallback: if neither the viewer parse nor the headless scan reports

@@ -67,6 +67,7 @@ The home screen is yours to build: pick the widgets, size them, and spread them 
 
 - **[Choosing and starting a print](guide/printing.md)**: browsing files, the preview, pre-print options, checking the file fits the printer, queueing, and sending prints from OrcaSlicer.
 - **[Filament Mapping](guide/filament-mapping.md)**: matching each color in a multi-color file to a slot before the print starts.
+- **[Filament Sync with OrcaSlicer](guide/orca-filament-sync.md)**: getting your slots' materials and colors into the slicer.
 - **[Print History](guide/print-history.md)**: past jobs with statistics and trend charts, and reprinting a previous job.
 
 ![Print File Detail](../images/user/print-detail.png)

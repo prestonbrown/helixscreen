@@ -385,8 +385,17 @@ class MoonrakerDiscoverySequence {
      * @param probe_local_endpoints Fall back to probing loopback camera ports
      *        when the registry has nothing usable; see
      *        helix::board::Info::local_camera_probe_safe for where that is allowed.
+     * @param refresh The list changed under a running session: cameras that
+     *        worked and are listed as before stay as they are, and a failed
+     *        request changes nothing.
      */
-    void detect_webcam(json service_state, bool probe_local_endpoints);
+    void detect_webcam(json service_state, bool probe_local_endpoints, bool refresh = false);
+
+    /// Whether detect_webcam() may probe loopback camera ports on this board.
+    [[nodiscard]] bool should_probe_local_cameras() const;
+
+    /// Detect the webcams again, on Moonraker's word that its list changed.
+    void refresh_webcams();
 
     /**
      * @brief Continue discovery after Klippy readiness gate passes
@@ -520,6 +529,13 @@ class MoonrakerDiscoverySequence {
     /// Shared so the worker can outlive this object.
     std::shared_ptr<std::atomic<uint64_t>> webcam_generation_ =
         std::make_shared<std::atomic<uint64_t>>(0);
+
+    /// The last published detection. Shared like webcam_generation_.
+    struct LastWebcams {
+        std::mutex mutex;
+        helix::webcam::WebcamDetection detection;
+    };
+    std::shared_ptr<LastWebcams> last_webcams_ = std::make_shared<LastWebcams>();
 
     // Hardware vectors
     std::vector<std::string> heaters_;

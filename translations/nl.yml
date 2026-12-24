@@ -119,7 +119,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: /wk
-  0 = computed: 0 = berekend
+  0 = automatic: 0 = automatisch
   0 events queued: 0 gebeurtenissen in wachtrij
   0 slots: 0 slots
   0.4-2mm direct drive, 4-6mm bowden: 0,4-2 mm direct drive, 4-6 mm bowden
@@ -5355,7 +5355,6 @@ translations:
   Select a valid tool: Kies een geldige tool
   Select a valid {}: Kies een geldige {}
   Select a {}: Kies een {}
-  Select at least one: Kies er minstens één
   Select fan: Ventilator kiezen
   Select gate: Gate kiezen
   Select macro for first button: Kies macro voor eerste knop
@@ -5742,6 +5741,7 @@ translations:
   Step {} of {}: Stap {} van {}
   Step {} of {} · about {} min left: Stap {} van {} · nog ca. {} min
   Step {} of {} · needs you: Stap {} van {} · actie nodig
+  Step size: Stapgrootte
   Stepper driver {1} detected a short: Stepperdriver {1} heeft kortsluiting gedetecteerd
   Stepper driver {1} lost motor power: Stepperdriver {1} heeft geen motorstroom meer
   Stepper driver {1} overheated: Stepperdriver {1} is oververhit
@@ -6359,8 +6359,6 @@ translations:
   : De printer homet X en Y, zet de printkop in het midden van het bed en stelt elke riem af met zijn spanner. Daarna worden de motoren losgelaten, dus home voordat je de printer beweegt. Maak eerst het bed leeg.
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: De printer homet en tast de snijder af (ongeveer 1 minuut). Houd het filamentpad vrij.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: De printer homet indien nodig en zoekt dan de positie van de snijder. Houd het filamentpad vrij.
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-  : De printer homet en beweegt de plaat dan zo ver mogelijk van de nozzle. Sommige spoelen zijn niet hittebestendig genoeg en kunnen vervormen. Vanuit dit scherm beweegt niets tot je bevestigt dat de spoelen van het bed zijn; Mainsail, macro's en prints vanuit een slicer worden niet geblokkeerd.
   The printer homes, then probes each screw position.: De printer homet en meet dan elke schroefpositie.
   The printer is already resuming the print: De printer hervat de print al
   The printer is back: De printer is terug
@@ -8033,3 +8031,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Installeer de HelixPrint-plugin om dit hier te wijzigen.'
   'Still reading this file. Try again in a moment.': 'Bestand wordt nog gelezen. Probeer het zo opnieuw.'
   'Can''t tell which tool {} is for, so it was not run': 'Niet te bepalen voor welke tool {} bedoeld is, dus het is niet uitgevoerd'
+  Camera Settings: Camera-instellingen
+  Toolhead Presets: Printkop-presets
+  Pause Queue: Wachtrij pauzeren
+  Start Queue: Wachtrij starten
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : De printer homet en beweegt de plaat weg van de nozzle. Sommige spoelen worden zacht en vervormen in de hitte. Vanuit dit scherm beweegt niets tot je bevestigt dat de spoelen van het bed zijn. Prints en macro's vanaf een computer worden niet geblokkeerd.

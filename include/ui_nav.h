@@ -167,6 +167,10 @@ lv_obj_t* top_overlay();
 /// The title of the printer fault the overlay on top shows; nullptr when it shows none.
 const char* top_overlay_fault_title();
 
+/// Tell the active main panel and every open overlay that a printer fault's dialog came
+/// up over them (IPanelLifecycle::on_fault_raised()).
+void tell_views_fault_raised();
+
 /// The app layout (navbar and panel slots); nullptr before it is set or after shutdown.
 lv_obj_t* app_layout();
 

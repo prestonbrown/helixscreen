@@ -80,10 +80,6 @@ int floor_fill_pct(int pct, int min_pct) {
     return std::clamp(pct, min_pct, 100);
 }
 
-int fill_percent_from_slot(const helix::SlotInfo& slot, int min_pct) {
-    return floor_fill_pct(slot.display_fill_pct(), min_pct);
-}
-
 int32_t calc_bar_width(int32_t container_width, int slot_count, int32_t gap, int32_t min_width,
                        int32_t max_width, int container_pct) {
     int32_t usable = (container_width * container_pct) / 100;
@@ -858,16 +854,6 @@ int overview_buffer_unit(const ams_draw::SystemToolLayout& layout, int unit) {
     }
     const int group = layout.units[static_cast<size_t>(unit)].hub_group;
     return group >= 0 ? layout.hub_groups[static_cast<size_t>(group)].units.front() : -1;
-}
-
-std::vector<int> hub_groups_of_tool(const ams_draw::SystemToolLayout& layout, int physical_tool) {
-    std::vector<int> groups;
-    for (size_t g = 0; g < layout.hub_groups.size(); ++g) {
-        if (layout.hub_groups[g].physical_tool == physical_tool) {
-            groups.push_back(static_cast<int>(g));
-        }
-    }
-    return groups;
 }
 
 } // namespace helix::ui

@@ -61,9 +61,6 @@ struct FilamentKey {
     }
 };
 
-/// Whether this firmware publishes its own per-filament temperature table.
-[[nodiscard]] bool firmware_publishes_filament_temperatures(const PrinterDiscovery& hw);
-
 /// The Moonraker file root the table files live under, or an empty string when
 /// the printer has no such firmware.
 [[nodiscard]] std::string filament_temperature_root(const PrinterDiscovery& hw);

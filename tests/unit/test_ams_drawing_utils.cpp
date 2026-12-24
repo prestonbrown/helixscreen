@@ -41,7 +41,7 @@ TEST_CASE("ams_draw::worst_unit_severity reports the worst lane", "[ams_draw][se
     }
 }
 
-TEST_CASE("ams_draw::fill_percent_from_slot", "[ams_draw][fill]") {
+TEST_CASE("ams_draw::floor_fill_pct over a slot's fill percent", "[ams_draw][fill]") {
     struct Row {
         const char* name;
         SlotStatus status;
@@ -68,7 +68,7 @@ TEST_CASE("ams_draw::fill_percent_from_slot", "[ams_draw][fill]") {
         slot.remaining_weight_g = row.remaining;
         slot.total_weight_g = row.total;
         slot.material = row.material;
-        CHECK(ams_draw::fill_percent_from_slot(slot, row.min_pct) == row.expected);
+        CHECK(ams_draw::floor_fill_pct(slot.display_fill_pct(), row.min_pct) == row.expected);
     }
 }
 

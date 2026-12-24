@@ -80,12 +80,14 @@ the edge.
 
 | Mechanism | Use Case | Examples |
 |-----------|----------|---------|
-| **Dialog** (`Modal`) | A confirmation, or one value to enter | Print cancel, Z-offset save, rename, WiFi password |
+| **Dialog** (`Modal`) | A confirmation, a message with up to three answers, or one value to enter | Print cancel, Z-offset save, a filament fault, rename, WiFi password |
 | **Slide-in panel** (`OverlayBase`) | Settings, a list to pick from, a form, anything with a picture | Camera settings, network settings, print tune |
 | **Panel** | Main navigation content | Home, controls, settings, print select |
 
 - Settings in a slide-in panel apply right away, with no Save or Cancel. A form that composes
   one thing (a new filament, a spool) keeps its Save button.
+- The page's own actions sit at its foot, with their words, at every size:
+  `<page_action>` in `<overlay_panel-footer_actions>` (`UI_CONTRIBUTOR_GUIDE.md` § "page_action").
 - Never answer "it does not fit" by letting a dialog scroll: that is the sign it is a panel.
 - The `dialog-content` rule of `scripts/check_xml_rules.py` refuses a new dialog that holds a
   list, a scroll area of its own, more than one text field or more than two settings. Dialogs
@@ -94,7 +96,10 @@ the edge.
 
 **A panel that opens by itself returns true from `opens_unasked()`.** The view it covers is told
 `Suspended`, not `NavigateAway`, so a running calibration goes on and an edit is kept. The user
-leaving from that panel still sends `NavigateAway`. `RecoveryFaultOverlay` is the example. Code in
+leaving from that panel still sends `NavigateAway`. `RecoveryFaultOverlay` is the example: a fault
+with up to three answers is a dialog, one with a fourth or the hub card a panel. A dialog covers no
+view, so it tells every open one with `IPanelLifecycle::on_fault_raised()`, where a view drops
+what would otherwise finish by itself behind the fault. Code in
 a view that can finish while covered closes its own root with `close()`: `go_back()` would pop
 the panel on top.
 

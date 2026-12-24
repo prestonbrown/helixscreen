@@ -599,7 +599,7 @@ UI_TRIGGERS = {
         'ui_xml/history_*', 'src/ui/print/ui_panel_history*', 'src/ui/print/ui_history*',
         'include/*history*', 'src/ui/settings/ui_panel_advanced*', 'ui_xml/advanced_panel.xml'),
     'tests/ui/test_modal_geometry.py': (
-        'ui_xml/ams_*', 'ui_xml/klipper_recovery_dialog.xml', 'ui_xml/recovery_fault_overlay.xml',
+        'ui_xml/ams_*', 'ui_xml/klipper_recovery_dialog.xml', 'ui_xml/recovery_fault_*',
         'ui_xml/fault_path*', 'src/ui/filament/', 'src/ui/modals/', 'src/ui/ui_emergency_stop.cpp',
         'include/ams_*'),
     'tests/ui/test_motion_small_screen_geometry.py': (

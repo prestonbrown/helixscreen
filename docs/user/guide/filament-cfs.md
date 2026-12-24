@@ -75,7 +75,12 @@ Every CFS printer has a spool holder that feeds the toolhead directly, next to t
 
 **Stock K1/K2 firmware (Creality's own): you feed the holder by hand.** Creality's firmware has no command that loads from the holder: even Creality's own screen leaves the feeding to you. When you turn the Bypass toggle on, HelixScreen stands the CFS down so it cannot push bay filament into the tube your spool is using, then watches the toolhead sensor: the moment it sees your filament, the external spool shows as active. Inserting and removing the filament updates this automatically. Turning the toggle off re-arms the CFS for normal printing. You can still tap the external spool to record material, color, and brand, and prints started from bypass skip the loaded-filament checks.
 
-**Both firmwares:** the external spool is also published to your slicer. It appears as one extra lane past the CFS's own lanes in OrcaSlicer's printer-adapter view (T4 beside T0–T3, for example), carrying the material, color, and spool info you set, so a single-tool file can be mapped straight onto it.
+**Both firmwares:** HelixScreen records the external spool, with its material, color, and spool info, where a slicer can read it. Where it lands in the slot list depends on the firmware:
+
+- **Community K2 Plus firmware:** the next slot after the last CFS slot (T4 beside T0–T3, with one CFS).
+- **Stock K1/K2 firmware:** always the 17th entry (T16), after room for four CFS units. Entries for units you do not have are empty.
+
+OrcaSlicer's K2 printer profile reads the CFS itself and does not show the external spool: see [Filament Sync with OrcaSlicer](orca-filament-sync.md#which-systems-sync).
 
 Turning bypass on also switches the toolhead runout sensor on at the printer (stock firmware normally leaves it off outside CFS operations), so a bypass print is protected against running out mid-print. Turning bypass off restores the sensor's previous state.
 

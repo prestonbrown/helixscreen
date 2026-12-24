@@ -127,6 +127,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
      * Cancels any in-progress calibration.
      */
     void on_deactivating(DeactivateReason reason) override;
+    void on_fault_raised() override;
 
     /**
      * @brief Clean up resources for async-safe destruction

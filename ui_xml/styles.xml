@@ -91,6 +91,9 @@
     <style name="text_tone_success" text_color="#success"/>
     <style name="text_tone_warning" text_color="#warning"/>
     <style name="text_tone_info" text_color="#info"/>
+    <!-- A value someone changed from its default, or that waits to be saved. The accent, not
+         #warning: nothing is wrong with it. -->
+    <style name="text_tone_changed" text_color="#primary"/>
 
     <!-- A printer status dot: connected or working, connecting or held up, down or failed. -->
     <style name="connection_dot_up" bg_color="#success"/>

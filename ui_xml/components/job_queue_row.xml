@@ -2,13 +2,13 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
-  <!-- One queued job in the job queue panel: [filename / queued-for .... ] [trash].
-       Tapping the row starts the job; the trash icon intercepts its own tap
+  <!-- One queued job in the job queue panel: [filename / queued-for .... ] [trash] [>].
+       Tapping the row opens the job's file, where Print starts it; the trash icon intercepts its own tap
        (clickable, no event_bubble) and removes it. C++ hangs the job id and
        filename on the row's user_data, which both callbacks read, and sets the
        filename text itself: it is user text, and as a prop a leading '#' would
        read as a const. The home tile reuses the row read-only: hide_delete drops
-       the trash icon, row_clickable false makes a tap fall through to the tile, and
+       the trash icon and the chevron, row_clickable false makes a tap fall through to the tile, and
        name_subject binds the name to a subject instead. -->
   <api>
     <prop name="queued_text" type="string" default=""/>
@@ -34,9 +34,11 @@
     </pass_through>
     <lv_label name="job_delete"
               text="#icon_trash_can_outline" style_text_font="#icon_font_sm" style_text_color="#danger"
-              style_pad_all="#space_xs" clickable="true" hidden="$hide_delete">
+              style_pad_all="#space_sm" ext_click_area="#space_sm" clickable="true" hidden="$hide_delete">
       <style name="delete_pressed" selector="pressed"/>
       <event_cb trigger="clicked" callback="on_jq_row_delete"/>
     </lv_label>
+    <icon name="job_open"
+          src="chevron_right" size="sm" variant="secondary" hidden="$hide_delete" clickable="false" event_bubble="true"/>
   </view>
 </component>

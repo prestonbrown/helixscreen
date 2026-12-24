@@ -94,8 +94,8 @@ CameraFrame CameraStream::latest_running_frame(const WebcamInfo& feed, int max_w
     std::lock_guard<std::mutex> reg(g_streams_mutex);
     for (CameraStream* s : g_streams) {
         std::lock_guard<std::mutex> lock(s->buf_mutex_);
-        if (!s->running_.load() || !s->has_frame_ || s->stream_url_ != feed.stream_url ||
-            s->snapshot_url_ != feed.snapshot_url)
+        if (!s->running_.load() || !s->has_frame_ || s->is_feed_down() ||
+            s->stream_url_ != feed.stream_url || s->snapshot_url_ != feed.snapshot_url)
             continue;
         return downscale_bgr(static_cast<const uint8_t*>(s->front_buf_->data), s->frame_width_,
                              s->frame_height_, static_cast<int>(s->front_buf_->header.stride),
@@ -234,8 +234,12 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
     on_error_ = std::move(on_error);
     stream_fail_count_ = 0;
     snapshot_fail_count_ = 0;
-    fallback_since_ns_.store(0, std::memory_order_relaxed);
+    fallback_since_.store(0, std::memory_order_relaxed);
+    fallback_total_.store(0, std::memory_order_relaxed);
     polling_snapshots_.store(false, std::memory_order_relaxed);
+    feed_down_.store(false, std::memory_order_relaxed);
+    next_stream_try_ = {};
+    stream_retry_gap_ = kStreamRetryMin;
     running_.store(true);
     {
         std::lock_guard<std::mutex> reg(g_streams_mutex);
@@ -265,7 +269,7 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
         polling_snapshots_.store(true, std::memory_order_relaxed);
         spdlog::info("[CameraStream] Using snapshot mode (interval={}ms)",
                      current_snapshot_interval_ms());
-        stream_thread_ = helix::make_thread(&CameraStream::snapshot_poll_loop, this);
+        stream_thread_ = helix::make_thread([this] { snapshot_poll_loop(false); });
     } else {
         spdlog::warn("[CameraStream] No usable stream or snapshot URL provided");
         running_.store(false);
@@ -447,144 +451,191 @@ void CameraStream::stream_thread_func() {
         got_stream_data_.store(false);
         bool ever_connected = false;
 
-        while (running_.load() && stream_fail_count_ < kMaxStreamFailures) {
-            auto req = std::make_shared<HttpRequest>();
-            req->method = HTTP_GET;
-            req->url = stream_url_;
-            // Short timeout until the first successful connection, then long
-            // timeout for the persistent stream. MJPEG responses are infinite —
-            // the timeout just drives periodic reconnection.
-            int timeout = ever_connected ? kStreamTimeoutSec : kStreamConnectTimeoutSec;
-            req->timeout = timeout;
-            spdlog::debug(
-                "[CameraStream] Attempting stream connection to {} (timeout={}s, attempt={})",
-                stream_url_, timeout, stream_fail_count_ + 1);
+        constexpr std::chrono::milliseconds kStreamOnlyWaitMin{10000};
+        constexpr std::chrono::milliseconds kStreamOnlyWaitMax{60000};
+        std::chrono::milliseconds stream_only_wait = kStreamOnlyWaitMin;
+        bool stream_again = true;
+        while (stream_again) {
+            stream_again = false;
+            while (running_.load() && stream_fail_count_ < kMaxStreamFailures) {
+                auto req = std::make_shared<HttpRequest>();
+                req->method = HTTP_GET;
+                req->url = stream_url_;
+                // Short timeout until the first successful connection, then long
+                // timeout for the persistent stream. MJPEG responses are infinite —
+                // the timeout just drives periodic reconnection.
+                int timeout = ever_connected ? kStreamTimeoutSec : kStreamConnectTimeoutSec;
+                req->timeout = timeout;
+                req->connect_timeout = kConnectTimeoutSec;
+                spdlog::debug(
+                    "[CameraStream] Attempting stream connection to {} (timeout={}s, attempt={})",
+                    stream_url_, timeout, stream_fail_count_ + 1);
 
-            // Store weak reference for cancellation by stop() — weak_ptr avoids
-            // the shared_ptr refcount race that caused SIGSEGV in _M_release()
-            {
-                std::lock_guard<std::mutex> lock(req_mutex_);
-                active_req_ = req; // weak_ptr assignment from shared_ptr
-            }
-
-            // Set up http_cb for incremental MJPEG parsing. The callback fires as
-            // HTTP data arrives: HP_HEADERS_COMPLETE once headers are ready, then
-            // HP_BODY repeatedly with each chunk of the multipart body.
-            // Capture lifetime token — safe to check even after object destruction
-            auto cb_token = lifetime_.token();
-            req->http_cb = [this, cb_token](HttpMessage* resp, http_parser_state state,
-                                            const char* data, size_t size) {
-                // Check lifetime first — object may be destroyed or shutting down.
-                // L081_OK: dtor joins libhv handler; buf+boundary exclusive to stream-thread.
-                if (cb_token.expired_no_lvgl())
-                    return; // L081_OK
-
-                if (!running_.load()) {
-                    // Cancel the request from within the callback
+                // Store weak reference for cancellation by stop() — weak_ptr avoids
+                // the shared_ptr refcount race that caused SIGSEGV in _M_release()
+                {
                     std::lock_guard<std::mutex> lock(req_mutex_);
-                    if (auto r = active_req_.lock()) {
-                        r->Cancel();
-                    }
-                    return;
+                    active_req_ = req; // weak_ptr assignment from shared_ptr
                 }
 
-                if (state == HP_HEADERS_COMPLETE) {
-                    // libhv re-sends a request once when its connection drops, and the
-                    // new response starts a new multipart stream: a part the dropped one
-                    // left half-read must not be joined to it.
-                    recv_buf_.clear();
-                    std::string content_type = resp->GetHeader("Content-Type");
-                    boundary_ = parse_boundary(content_type);
-                    if (boundary_.empty()) {
-                        spdlog::warn("[CameraStream] No boundary in Content-Type: {}",
-                                     content_type);
-                    } else {
-                        got_stream_data_.store(true);
-                    }
-                    spdlog::debug("[CameraStream] Stream connected, boundary='{}'", boundary_);
-                } else if (state == HP_BODY) {
-                    if (data && size > 0) {
-                        recv_buf_.insert(recv_buf_.end(), data, data + size);
+                // Set up http_cb for incremental MJPEG parsing. The callback fires as
+                // HTTP data arrives: HP_HEADERS_COMPLETE once headers are ready, then
+                // HP_BODY repeatedly with each chunk of the multipart body.
+                // Capture lifetime token — safe to check even after object destruction
+                auto cb_token = lifetime_.token();
+                req->http_cb = [this, cb_token](HttpMessage* resp, http_parser_state state,
+                                                const char* data, size_t size) {
+                    // Check lifetime first — object may be destroyed or shutting down.
+                    // L081_OK: dtor joins libhv handler; buf+boundary exclusive to stream-thread.
+                    if (cb_token.expired_no_lvgl())
+                        return; // L081_OK
 
-                        // Cap buffer growth — if camera sends faster than we decode,
-                        // drop stale data to prevent unbounded memory growth
-                        if (recv_buf_.size() > 4 * 1024 * 1024) {
-                            spdlog::warn("[CameraStream] recv_buf_ exceeded 4MB, clearing");
-                            recv_buf_.clear();
-                        } else if (!boundary_.empty()) {
-                            process_stream_data();
+                    if (!running_.load()) {
+                        // Cancel the request from within the callback
+                        std::lock_guard<std::mutex> lock(req_mutex_);
+                        if (auto r = active_req_.lock()) {
+                            r->Cancel();
+                        }
+                        return;
+                    }
+
+                    if (state == HP_HEADERS_COMPLETE) {
+                        // libhv re-sends a request once when its connection drops, and the
+                        // new response starts a new multipart stream: a part the dropped one
+                        // left half-read must not be joined to it.
+                        recv_buf_.clear();
+                        std::string content_type = resp->GetHeader("Content-Type");
+                        boundary_ = parse_boundary(content_type);
+                        if (boundary_.empty()) {
+                            spdlog::warn("[CameraStream] No boundary in Content-Type: {}",
+                                         content_type);
+                        } else {
+                            got_stream_data_.store(true);
+                        }
+                        spdlog::debug("[CameraStream] Stream connected, boundary='{}'", boundary_);
+                    } else if (state == HP_BODY) {
+                        if (data && size > 0) {
+                            last_rx_ = std::chrono::steady_clock::now();
+                            recv_buf_.insert(recv_buf_.end(), data, data + size);
+
+                            // Cap buffer growth — if camera sends faster than we decode,
+                            // drop stale data to prevent unbounded memory growth
+                            if (recv_buf_.size() > 4 * 1024 * 1024) {
+                                spdlog::warn("[CameraStream] recv_buf_ exceeded 4MB, clearing");
+                                recv_buf_.clear();
+                            } else if (!boundary_.empty()) {
+                                if (process_stream_data() > 0) {
+                                    stream_retry_gap_ = kStreamRetryMin;
+                                }
+                            }
+                        }
+                    }
+                };
+
+                hv::HttpClient client;
+                client.setRecvIdleTimeout(kStreamSilenceMs);
+                auto resp = std::make_shared<HttpResponse>();
+                const auto sent = std::chrono::steady_clock::now();
+                if (client.send(req.get(), resp.get()) != 0) {
+                    resp.reset();
+                }
+                // No need to clear active_req_ — it's a weak_ptr that expires
+                // naturally when the local `req` goes out of scope at loop end.
+
+                if (!running_.load()) {
+                    break;
+                }
+
+                // If boundary was empty and we got body data, try as single JPEG
+                if (boundary_.empty() && resp && !resp->body.empty()) {
+                    auto* body_data = reinterpret_cast<const uint8_t*>(resp->body.data());
+                    if (decode_jpeg(body_data, resp->body.size())) {
+                        deliver_frame();
+                    }
+                }
+
+                // Evaluate success: MJPEG streams are infinite so requests::request()
+                // always returns with status=-1 (timeout). If http_cb received data,
+                // the stream was healthy — the timeout just ended a streaming session.
+                bool had_data = got_stream_data_.load();
+                const auto now = std::chrono::steady_clock::now();
+                const bool went_silent =
+                    now - std::max(last_rx_, sent) >= std::chrono::milliseconds(kStreamSilenceMs);
+                if (went_silent) {
+                    // No reset arrives from a camera that lost its power or WiFi.
+                    note_feed_down(thread_token, "Stream unavailable");
+                }
+                bool got_response = resp && resp->status_code >= 200 && resp->status_code < 300;
+
+                if (had_data) {
+                    // Stream was flowing — timeout is normal, not a failure
+                    spdlog::debug(
+                        "[CameraStream] Stream session ended (received data, reconnecting)");
+                    stream_fail_count_ = 0;
+                    ever_connected = true;
+                    stream_only_wait = kStreamOnlyWaitMin;
+                } else if (!got_response) {
+                    // Once per outage: a camera left switched off is retried for hours.
+                    spdlog::log(is_feed_down() ? spdlog::level::debug : spdlog::level::warn,
+                                "[CameraStream] Stream request failed (status={})",
+                                resp ? static_cast<int>(resp->status_code) : -1);
+                    stream_fail_count_++;
+                } else if (boundary_.empty()) {
+                    // Got HTTP 200 but no multipart boundary — not an MJPEG stream
+                    stream_fail_count_++;
+                } else {
+                    stream_fail_count_ = 0;
+                }
+
+                // Clear partial data before reconnecting
+                recv_buf_.clear();
+                boundary_.clear();
+                got_stream_data_.store(false);
+
+                if (running_.load() && stream_fail_count_ < kMaxStreamFailures) {
+                    // Brief backoff before reconnecting
+                    int backoff_ms = std::min(1000 * stream_fail_count_, 5000);
+                    if (backoff_ms > 0) {
+                        for (int i = 0; i < backoff_ms / 100 && running_.load(); i++) {
+                            std::this_thread::sleep_for(std::chrono::milliseconds(100));
                         }
                     }
                 }
-            };
-
-            auto resp = requests::request(req);
-            // No need to clear active_req_ — it's a weak_ptr that expires
-            // naturally when the local `req` goes out of scope at loop end.
-
-            if (!running_.load()) {
-                break;
             }
 
-            // If boundary was empty and we got body data, try as single JPEG
-            if (boundary_.empty() && resp && !resp->body.empty()) {
-                auto* body_data = reinterpret_cast<const uint8_t*>(resp->body.data());
-                if (decode_jpeg(body_data, resp->body.size())) {
-                    deliver_frame();
-                }
-            }
-
-            // Evaluate success: MJPEG streams are infinite so requests::request()
-            // always returns with status=-1 (timeout). If http_cb received data,
-            // the stream was healthy — the timeout just ended a streaming session.
-            bool had_data = got_stream_data_.load();
-            bool got_response = resp && resp->status_code >= 200 && resp->status_code < 300;
-
-            if (had_data) {
-                // Stream was flowing — timeout is normal, not a failure
-                spdlog::debug("[CameraStream] Stream session ended (received data, reconnecting)");
-                stream_fail_count_ = 0;
-                ever_connected = true;
-            } else if (!got_response) {
-                spdlog::warn("[CameraStream] Stream request failed (status={})",
-                             resp ? static_cast<int>(resp->status_code) : -1);
-                stream_fail_count_++;
-            } else if (boundary_.empty()) {
-                // Got HTTP 200 but no multipart boundary — not an MJPEG stream
-                stream_fail_count_++;
-            } else {
-                stream_fail_count_ = 0;
-            }
-
-            // Clear partial data before reconnecting
-            recv_buf_.clear();
-            boundary_.clear();
-            got_stream_data_.store(false);
-
-            if (running_.load() && stream_fail_count_ < kMaxStreamFailures) {
-                // Brief backoff before reconnecting
-                int backoff_ms = std::min(1000 * stream_fail_count_, 5000);
-                if (backoff_ms > 0) {
-                    for (int i = 0; i < backoff_ms / 100 && running_.load(); i++) {
-                        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            // Fall back to snapshot mode if streaming failed
+            if (running_.load() && stream_fail_count_ >= kMaxStreamFailures) {
+                spdlog::log(is_feed_down() ? spdlog::level::debug : spdlog::level::warn,
+                            "[CameraStream] Stream failed {} times, {}", stream_fail_count_,
+                            snapshot_url_.empty() ? "will try again"
+                                                  : "falling back to snapshot mode");
+                if (!snapshot_url_.empty()) {
+                    report_error(thread_token, "Stream failed, trying snapshots...");
+                    fallback_since_.store(
+                        std::chrono::steady_clock::now().time_since_epoch().count(),
+                        std::memory_order_relaxed);
+                    if (snapshot_poll_loop(true)) {
+                        spdlog::info("[CameraStream] Camera answers again, back to the stream");
+                        fallback_total_.store(snapshot_fallback_time().count(),
+                                              std::memory_order_relaxed);
+                        fallback_since_.store(0, std::memory_order_relaxed);
+                        stream_fail_count_ = 0;
+                        ever_connected = false;
+                        polling_snapshots_.store(false, std::memory_order_relaxed);
+                        next_stream_try_ = std::chrono::steady_clock::now() + stream_retry_gap_;
+                        stream_retry_gap_ = std::min(stream_retry_gap_ * 2, kStreamRetryMax);
+                        stream_again = true;
+                    }
+                } else {
+                    // No snapshots to stand in: keep trying the stream itself.
+                    note_feed_down(thread_token, "Stream unavailable");
+                    if (wait_running(stream_only_wait)) {
+                        stream_only_wait = std::min(stream_only_wait * 2, kStreamOnlyWaitMax);
+                        stream_fail_count_ = 0;
+                        ever_connected = false;
+                        stream_again = true;
                     }
                 }
-            }
-        }
-
-        // Fall back to snapshot mode if streaming failed
-        if (running_.load() && stream_fail_count_ >= kMaxStreamFailures) {
-            spdlog::warn("[CameraStream] Stream failed {} times, falling back to snapshot mode",
-                         stream_fail_count_);
-            if (!snapshot_url_.empty()) {
-                report_error(thread_token, "Stream failed, trying snapshots...");
-                fallback_since_ns_.store(std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                             std::chrono::steady_clock::now().time_since_epoch())
-                                             .count(),
-                                         std::memory_order_relaxed);
-                snapshot_poll_loop();
-            } else {
-                report_error(thread_token, "Stream unavailable");
             }
         }
 
@@ -678,7 +729,15 @@ int CameraStream::process_stream_data() {
     return frames_decoded;
 }
 
-void CameraStream::snapshot_poll_loop() {
+bool CameraStream::wait_running(std::chrono::milliseconds delay) const {
+    const auto until = std::chrono::steady_clock::now() + delay;
+    while (running_.load() && std::chrono::steady_clock::now() < until) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return running_.load();
+}
+
+bool CameraStream::snapshot_poll_loop(bool standing_in) {
     // Capture lifetime token — if the thread is detached and the CameraStream
     // destroyed, the token detects invalidation for safe checking.
     auto poll_token = lifetime_.token();
@@ -688,9 +747,11 @@ void CameraStream::snapshot_poll_loop() {
                  current_snapshot_interval_ms());
 
     using Clock = std::chrono::steady_clock;
+    bool came_back = false;
     // L081_OK: loop conditions on the thread the owner joins; no LVGL below.
     while (!poll_token.expired_no_lvgl() && running_.load()) {
         const auto started = Clock::now();
+        const bool was_down = snapshot_fail_count_ >= kMaxSnapshotFailures;
         // As the thread entry this loop has no outer handler, and an escaping
         // throw is std::terminate. An allocation failure is one failed snapshot.
         try {
@@ -700,6 +761,10 @@ void CameraStream::snapshot_poll_loop() {
             if (!poll_token.expired_no_lvgl()) { // L081_OK: guards members, not LVGL
                 note_snapshot_failure(poll_token);
             }
+        }
+        came_back = came_back || (was_down && snapshot_fail_count_ == 0);
+        if (standing_in && came_back && Clock::now() >= next_stream_try_) {
+            return true;
         }
         const auto fetch_ended = Clock::now();
         const auto fetch_ms = static_cast<int>(
@@ -722,6 +787,7 @@ void CameraStream::snapshot_poll_loop() {
                 std::chrono::milliseconds(std::min<int64_t>(remaining, 50)));
         }
     }
+    return false;
 }
 
 void CameraStream::fetch_snapshot() {
@@ -758,7 +824,8 @@ void CameraStream::fetch_snapshot() {
         auto req = std::make_shared<HttpRequest>();
         req->method = HTTP_GET;
         req->url = snapshot_url_;
-        req->timeout = kStreamTimeoutSec;
+        req->timeout = kSnapshotTimeoutSec;
+        req->connect_timeout = kConnectTimeoutSec;
 
         // Store weak reference for cancellation by stop()
         {
@@ -802,7 +869,13 @@ void CameraStream::note_snapshot_failure(const helix::LifetimeToken& token) {
     if (++snapshot_fail_count_ == kMaxSnapshotFailures) {
         spdlog::warn("[CameraStream] {} snapshots in a row failed from {}", snapshot_fail_count_,
                      snapshot_url_);
-        report_error(token, "Snapshot unavailable");
+        note_feed_down(token, "Snapshot unavailable");
+    }
+}
+
+void CameraStream::note_feed_down(const helix::LifetimeToken& token, const char* reason) {
+    if (!feed_down_.exchange(true, std::memory_order_relaxed)) {
+        report_error(token, reason);
     }
 }
 
@@ -1184,6 +1257,8 @@ void CameraStream::deliver_frame() {
     if (!running_.load()) {
         return;
     }
+
+    feed_down_.store(false, std::memory_order_relaxed);
 
     // Update frame timestamp for fps gate
     last_frame_time_ = std::chrono::steady_clock::now();

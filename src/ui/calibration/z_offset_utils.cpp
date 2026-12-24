@@ -29,6 +29,7 @@
 #include "tool_offsets.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
+#include "tune_change_log.h"
 #include "z_offset_persistence.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -129,7 +130,16 @@ bool adjust_tool_offset(IMoonrakerAPI* api, PrinterState* ps, int tool, double d
     if (!activate.empty()) {
         gcode += "\n" + activate;
     }
-    api->execute_gcode(gcode, nullptr, nullptr);
+    const auto reply =
+        tune::ChangeTracker::instance().note_tool_z(tool_index, base_microns, new_microns);
+    api->execute_gcode(
+        gcode, [reply]() { reply(tune::SendResult::Done); },
+        [reply](const MoonrakerError& err) {
+            spdlog::error("[zoffset] tool adjust failed: {}", err.message);
+            helix::notify_error_tr(TR_NOOP("Z-offset failed: {}"), err);
+            reply(tune::send_result(err));
+        },
+        IMoonrakerAPI::kMacroTimeoutMs);
 
     // Through ToolState, not straight at the subject: tools_ is what
     // dirty_tool_indices() and the save path read, so a save that starts before the
@@ -140,6 +150,14 @@ bool adjust_tool_offset(IMoonrakerAPI* api, PrinterState* ps, int tool, double d
 
 namespace {
 
+/// A save took the Z steps, so a Reset in Print Tune must not undo them.
+void accept_z_changes() {
+    helix::tune::ChangeTracker::instance().edit([](helix::tune::ChangeLog& log) {
+        log.z.reset();
+        log.tool_z.clear();
+    });
+}
+
 /// A success callback that first spends @p ps's pending Z-offset delta, so every
 /// path that persisted the offset (including a firmware that did it itself)
 /// clears it.
@@ -148,6 +166,7 @@ helix::SharedCallback<void()> clearing_pending_delta(PrinterState* ps,
     return helix::SharedCallback<void()>([ps, on_success = std::move(on_success)]() {
         if (ps) {
             ps->motion_state().clear_pending_z_offset_delta();
+            accept_z_changes();
         }
         if (on_success) {
             on_success();
@@ -252,6 +271,7 @@ void apply_and_save_or(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watc
                 if (spends_pending_delta) {
                     helix::ui::run_on_main("ZOffsetUtils::spend_pending_delta", [ps]() {
                         ps->motion_state().clear_pending_z_offset_delta();
+                        accept_z_changes();
                     });
                 }
                 begin_save_config(api, save_watch, on_saved, on_error);
@@ -588,12 +608,20 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
     }
 
     const double sent_delta = delta_mm;
+    const auto reply = tune::ChangeTracker::instance().note_z(base_microns, new_microns);
     api->execute_gcode(
-        gcode, [sent_delta]() { spdlog::debug("[zoffset] adjusted {:+.3f}mm", sent_delta); },
-        [](const MoonrakerError& err) {
+        gcode,
+        [sent_delta, reply]() {
+            spdlog::debug("[zoffset] adjusted {:+.3f}mm", sent_delta);
+            reply(tune::SendResult::Done);
+        },
+        [reply](const MoonrakerError& err) {
             spdlog::error("[zoffset] adjust failed: {}", err.message);
             helix::notify_error_tr(TR_NOOP("Z-offset failed: {}"), err);
-        });
+            reply(tune::send_result(err));
+        },
+        // It waits its turn behind a heat-up, which is no failure.
+        IMoonrakerAPI::kMacroTimeoutMs);
 
     return AdjustResult{delta_mm, new_offset, true, false};
 }
@@ -1065,6 +1093,7 @@ void run_material_save(const std::string& material, int microns) {
             end_shared_save();
             if (ok) {
                 get_printer_state().motion_state().clear_pending_z_offset_delta();
+                accept_z_changes();
                 NOTIFY_SUCCESS("{}", message);
             } else {
                 NOTIFY_ERROR("{}", message);
@@ -1302,6 +1331,11 @@ void save_dirty_offsets(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_wat
         for (int tool : dirty_tools) {
             tool_state.mark_tool_offsets_saved(tool);
         }
+        helix::tune::ChangeTracker::instance().edit([&](helix::tune::ChangeLog& log) {
+            for (int tool : dirty_tools) {
+                log.tool_z.erase(tool);
+            }
+        });
     };
     auto on_saved = [mark_saved, ok = std::move(on_success)]() {
         mark_saved();

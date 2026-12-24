@@ -141,12 +141,10 @@ TEST_CASE("filament-temps merge: two table files yield the union", "[snapmaker][
 TEST_CASE("filament-temps capability: keyed on the filament_parameters object",
           "[snapmaker][filament-temps]") {
     PrinterDiscovery hw;
-    CHECK_FALSE(filament_temps::firmware_publishes_filament_temperatures(hw));
     CHECK(filament_temps::filament_temperature_root(hw).empty());
     CHECK(filament_temps::filament_temperature_files(hw).empty());
 
     hw.parse_objects(nlohmann::json::array({"extruder", "filament_parameters"}));
-    CHECK(filament_temps::firmware_publishes_filament_temperatures(hw));
     CHECK(filament_temps::filament_temperature_root(hw) == "config");
     CHECK(filament_temps::filament_temperature_files(hw) ==
           std::vector<std::string>{"snapmaker/filament_para_standard_04.json",
@@ -157,7 +155,6 @@ TEST_CASE("filament-temps capability: keyed on the filament_parameters object",
 
     PrinterDiscovery other;
     other.parse_objects(nlohmann::json::array({"extruder", "heater_bed"}));
-    CHECK_FALSE(filament_temps::firmware_publishes_filament_temperatures(other));
     CHECK(filament_temps::filament_temperature_files(other).empty());
 }
 

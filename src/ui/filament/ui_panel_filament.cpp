@@ -12,6 +12,7 @@
 #include "ui_guided_load_modal.h"
 #include "ui_icon.h"
 #include "ui_manual_pull_prompt.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_overlay_temp_graph.h"
 #include "ui_panel_ams.h"
@@ -56,6 +57,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "quick_action_buttons.h"
+#include "recovery_fault_overlay.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
 #include "spool_remaining_format.h"
@@ -1222,6 +1224,10 @@ void FilamentPanel::on_deactivating(DeactivateReason reason) {
         drop_pending_pickup("panel left or covered");
     }
     PanelBase::on_deactivating(reason);
+}
+
+void FilamentPanel::on_fault_raised() {
+    drop_pending_pickup("a printer fault opened over it");
 }
 
 void FilamentPanel::update_target_tool_action() {
@@ -2923,7 +2929,11 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
     // The panel outlives every dispatch, but the user may have left it: a
     // parameter prompt for a load that waited on the nozzle belongs only on the
     // screen it was asked from.
-    surface.alive = [this]() { return panel_ && helix::nav::is_on_top(panel_); };
+    // A fault dialog covers the panel without joining the navigation stack.
+    surface.alive = [this]() {
+        return panel_ && helix::nav::is_on_top(panel_) &&
+               !ModalStack::instance().dialog_for_component("recovery_fault_modal");
+    };
 
     // No guard: FilamentPanel is an immortal singleton [L012], so a macro
     // parameter panel answered arbitrarily later still finds a live panel.

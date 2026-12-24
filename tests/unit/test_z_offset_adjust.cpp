@@ -14,6 +14,7 @@
 #include "printer_profile_state.h"
 #include "save_config_restart.h"
 #include "tool_state.h"
+#include "tune_change_log.h"
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -101,6 +102,8 @@ TEST_CASE_METHOD(ZOffsetFixture,
     helix::zoffset::adjust(api.get(), &state, 0.0, 0.0, 0.05);
     helix::zoffset::adjust(api.get(), &state, 0.0, 0.05, -0.01);
     REQUIRE(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 40);
+    const auto& changes = helix::tune::ChangeTracker::instance().log();
+    REQUIRE(changes.z);
 
     bool saved = false;
     helix::ui::SaveConfigWatch save_watch;
@@ -110,6 +113,7 @@ TEST_CASE_METHOD(ZOffsetFixture,
 
     REQUIRE(saved);
     REQUIRE(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 0);
+    CHECK_FALSE(changes.z); // Print Tune's Reset leaves a saved offset alone
 }
 
 TEST_CASE_METHOD(ZOffsetFixture,

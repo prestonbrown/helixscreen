@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ui_tune_step_menu.h"
 #include "ui_widget_ref.h"
 
 #include "core/observer_factory.h"
@@ -11,7 +12,11 @@
 #include "lvgl/lvgl.h"
 #include "overlay_base.h"
 #include "subject_managed_panel.h"
+#include "tune_controller.h"
 #include "z_offset_utils.h"
+
+#include <optional>
+#include <string>
 
 // Forward declarations
 namespace helix {
@@ -79,9 +84,31 @@ class PrintTuneOverlay : public OverlayBase {
     void deactivate_inline();
 
     /**
-     * @brief Handle reset button click - resets speed/flow to 100%
+     * @brief Put back what the user changed during this print
      */
+    /// Put back every value the user changed during this print (helix::tune::ChangeLog).
     void handle_reset();
+    void handle_reset_z();
+    void handle_reset_pa();
+
+    /// One tap of a Speed or Flow stepper: @p direction times the picked step.
+    void handle_rate_step(helix::tune::StepValue value, int direction);
+
+    /// The steppers whose size the step menu picks; the XML passes these as user_data.
+    enum class Stepper : int { Speed = 0, Flow = 1, Z = 2 };
+
+    /// Open the step-size menu of @p stepper under @p anchor.
+    void handle_step_menu(Stepper stepper, lv_obj_t* anchor);
+    void handle_step_pick(Stepper stepper, int pick);
+
+    /// Open the Z offset screen, or the pressure advance screen, on its own.
+    void show_z(lv_obj_t* parent_screen, helix::IMoonrakerAPI* api,
+                helix::PrinterState& printer_state);
+    void show_pa(lv_obj_t* parent_screen, helix::IMoonrakerAPI* api,
+                 helix::PrinterState& printer_state);
+
+    /// A Z or pressure advance screen shows (@p shown) or left: it binds these subjects.
+    void set_detail_active(bool shown);
 
     /**
      * @brief Handle Z-offset button click (baby stepping)
@@ -138,16 +165,6 @@ class PrintTuneOverlay : public OverlayBase {
     void update_pa_display();
     /// The source line under the value; empty while the K is unknown or a nonlinear model runs.
     [[nodiscard]] std::string pa_source_text() const;
-
-    /**
-     * @brief Update display from current speed/flow values
-     *
-     * Called by PrintStatusPanel when helix::PrinterState values change.
-     *
-     * @param speed_percent Current speed percentage
-     * @param flow_percent Current flow percentage
-     */
-    void update_speed_flow_display(int speed_percent, int flow_percent);
 
     /**
      * @brief Update Z-offset display from helix::PrinterState
@@ -218,6 +235,14 @@ class PrintTuneOverlay : public OverlayBase {
     /// whichever units the speed/flow preference picks.
     void update_display();
     void sync_to_state();
+    void begin_session();
+    void note_rate_reference();
+    [[nodiscard]] int step_percent_now(helix::tune::StepValue value) const;
+    [[nodiscard]] std::string step_label(helix::tune::StepValue value, int pick,
+                                         bool with_unit) const;
+    [[nodiscard]] bool steps_are_physical(helix::tune::StepValue value) const;
+    void publish_steps();
+    void publish_changes();
 
     //
     // Dependencies
@@ -231,6 +256,7 @@ class PrintTuneOverlay : public OverlayBase {
     helix::ui::WidgetRef inline_root_;
     /// The overlay is on screen (on_activate() .. on_deactivating()).
     bool overlay_active_ = false;
+    bool detail_active_ = false;
 
     //
     // Subject Management
@@ -273,6 +299,25 @@ class PrintTuneOverlay : public OverlayBase {
     helix::Subject tune_pa_session_subject_{};
 
     // Actual speed/flow display subjects
+    // 1 while the value differs from what the print used before the user's change
+    helix::Subject tune_speed_changed_subject_{};
+    helix::Subject tune_flow_changed_subject_{};
+    helix::Subject tune_z_changed_subject_{};
+    helix::Subject tune_pa_changed_subject_{};
+    helix::Subject tune_any_changed_subject_{};
+
+    helix::Subject tune_speed_step_subject_{};
+    helix::Subject tune_flow_step_subject_{};
+    helix::Subject tune_z_step_subject_{};
+    char tune_speed_step_buf_[16] = "";
+    char tune_flow_step_buf_[16] = "";
+    char tune_z_step_buf_[16] = "";
+    helix::ui::TuneStepMenu step_menu_;
+    helix::Subject step_choice_subjects_[4]{};
+    char step_choice_bufs_[4][24] = {};
+    helix::Subject step_choice_count_subject_{};
+    helix::Subject step_choice_selected_subject_{};
+
     helix::Subject tune_actual_speed_subject_{};
     helix::Subject tune_actual_flow_subject_{};
 
@@ -304,14 +349,17 @@ class PrintTuneOverlay : public OverlayBase {
     /// Offset the overlay opened on; session travel is measured from here.
     double session_base_z_offset_ = 0.0;
     int selected_z_step_idx_ = helix::zoffset::kZStepDefaultIndex;
-    int speed_percent_ = 100;
-    int flow_percent_ = 100;
+    /// The print's recent speed (mm/s) and flow (mm3/s) at 100%, which a physical step is a share
+    /// of. A pause keeps the last ones.
+    std::optional<double> speed_at_100_;
+    std::optional<double> flow_at_100_;
 
     //
     // Observers
     //
 
     ObserverGuard speed_observer_;
+    ObserverGuard flow_observer_;
     ObserverGuard tools_version_observer_;
     ObserverGuard active_tool_observer_;
     ObserverGuard live_velocity_observer_;

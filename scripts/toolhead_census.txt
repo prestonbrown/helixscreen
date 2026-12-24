@@ -45,7 +45,8 @@
 1   ui_xml/components/bed_mesh_intro_footer.xml
 18  ui_xml/controls_panel.xml
 1   ui_xml/components/quick_action_slot.xml
-2   ui_xml/guided_load_modal.xml
+# Extrude, Extrude more and Done: guided_load_motion_blocked, which leaves a paused job's own wizard open.
+3   ui_xml/guided_load_modal.xml
 1   ui_xml/header_bar.xml
 1   ui_xml/pa_nonlinear_overlay.xml
 # Print the ring; everything after it asks first or only takes readings.
@@ -69,8 +70,11 @@
 # wizard's jog passes true; Print Tune's babystep and the Z offset
 # calibration's manual probe stay live.
 0   ui_xml/components/z_adjust_buttons.xml
+0   ui_xml/components/tune_z_keys.xml
+0   ui_xml/components/tune_z_row.xml
 # Recovery actions answer a fault in a paused job, so they stay live.
 0   ui_xml/recovery_fault_overlay.xml
+0   ui_xml/recovery_fault_modal.xml
 # Load, Unload, Purge, Extrude and Retract are gated by the panel's own subjects.
 0   ui_xml/components/filament_operations_group.xml
 2   ui_xml/probe_generic_panel.xml
@@ -309,11 +313,14 @@
 -   ui_xml/components/tool_switcher_face.xml
 -   ui_xml/components/tool_switcher_segment.xml
 -   ui_xml/components/tool_target_row.xml
--   ui_xml/components/tune_pa_row.xml
 -   ui_xml/components/unclaimed_toolhead_modal.xml
--   ui_xml/components/tune_speed_flow.xml
+-   ui_xml/components/tune_pa_controls.xml
+-   ui_xml/components/tune_pa_line.xml
+-   ui_xml/components/tune_rate_tile.xml
+-   ui_xml/components/tune_step_button.xml
 -   ui_xml/components/tune_z_offset.xml
 -   ui_xml/components/tune_z_target_row.xml
+-   ui_xml/components/tune_z_tile.xml
 -   ui_xml/components/lane_jog_controls.xml
 -   ui_xml/components/z_adjust_steps.xml
 -   ui_xml/components/unit_text_row.xml
@@ -388,6 +395,7 @@
 -   ui_xml/material_zoffset_start_macro_overlay.xml
 -   ui_xml/material_zoffset_add_modal.xml
 -   ui_xml/modal_button_row.xml
+-   ui_xml/page_action.xml
 -   ui_xml/modal_dialog.xml
 -   ui_xml/modal_header.xml
 -   ui_xml/motion_settings_overlay.xml
@@ -414,7 +422,10 @@
 -   ui_xml/print_select_panel.xml
 -   ui_xml/print_status_more_menu.xml
 -   ui_xml/print_status_panel.xml
+-   ui_xml/print_tune_pa_panel.xml
 -   ui_xml/print_tune_panel.xml
+-   ui_xml/print_tune_z_panel.xml
+-   ui_xml/tune_step_menu.xml
 -   ui_xml/printer_dashboard_overlay.xml
 -   ui_xml/printer_image_list_item.xml
 -   ui_xml/printer_image_overlay.xml

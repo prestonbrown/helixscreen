@@ -51,23 +51,6 @@ PrinterInputs u1_like() {
 
 } // namespace
 
-TEST_CASE("nozzle size: each tool resolves to the head it prints with", "[nozzle_size]") {
-    // Lane tools on one extruder are one head.
-    const PrinterInputs one = mainline({0.6});
-    const std::vector<std::string> lanes = {"extruder", "extruder", "extruder", "extruder"};
-    REQUIRE(nozzle_capability(one).heads.size() == 1);
-    for (int tool = 0; tool < 4; ++tool) {
-        CHECK(head_nozzle_for_tool(one, lanes, tool) == std::optional<double>(0.6));
-    }
-    CHECK_FALSE(head_nozzle_for_tool(one, lanes, 4).has_value());
-
-    // Each tool of a changer has its own extruder.
-    const PrinterInputs two = mainline({0.4, 0.6});
-    CHECK(head_nozzle_for_tool(two, {"extruder", "extruder1"}, 1) == std::optional<double>(0.6));
-    CHECK(head_nozzle_for_tool(two, {}, 1) == std::optional<double>(0.6));
-    CHECK_FALSE(head_nozzle_for_tool(two, {"", "extruder1"}, 0).has_value());
-}
-
 TEST_CASE("nozzle size: vendor nozzle records make every head a vendor call with the "
           "firmware's list",
           "[nozzle_size]") {

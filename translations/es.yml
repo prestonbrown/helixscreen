@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/sem.'
-  0 = computed: 0 = calculado
+  0 = automatic: 0 = automático
   0 events queued: 0 eventos en cola
   0 slots: 0 ranuras
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm extrusión directa, 4-6mm bowden'
@@ -5258,7 +5258,6 @@ translations:
   Select a valid tool: Seleccione una herramienta válida
   Select a valid {}: 'Seleccione un valor válido para {}'
   Select a {}: 'Seleccione {}'
-  Select at least one: Selecciona al menos uno
   Select fan: Seleccionar ventilador
   Select gate: 'Seleccionar gate'
   Select macro for first button: Seleccionar macro para el primer botón
@@ -5648,6 +5647,7 @@ translations:
   Step {} of {}: Paso {} de {}
   Step {} of {} · about {} min left: 'Paso {} de {} · quedan unos {} min'
   Step {} of {} · needs you: "Paso {} de {} · te necesita"
+  Step size: Tamaño del paso
   Stepper driver {1} detected a short: El driver de motor {1} detectó un cortocircuito
   Stepper driver {1} lost motor power: El driver de motor {1} perdió la alimentación del motor
   Stepper driver {1} overheated: El driver de motor {1} se sobrecalentó
@@ -6265,10 +6265,6 @@ translations:
   : "La impresora referencia X e Y, lleva el cabezal al centro de la cama y ajusta cada correa con su tensor. Al terminar, los motores quedan liberados, así que haga home antes de mover la impresora. Despeja la cama primero."
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: La impresora referencia y barre el cortador (unos 60 segundos). Mantenga despejada la ruta del filamento.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "La impresora referencia si hace falta y luego localiza la posición del cortador. Mantenga despejada la ruta del filamento."
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : La impresora hace home y luego aleja la cama de la boquilla todo lo posible. Algunas bobinas no resisten suficiente calor y pueden deformarse. Nada se mueve desde esta pantalla hasta que confirmes que las bobinas no están en la cama; Mainsail, las macros y las impresiones enviadas desde un slicer no se bloquean.
-
   The printer homes, then probes each screw position.: "La impresora hace home y luego mide cada posición de tornillo."
   The printer is already resuming the print: 'La impresora ya está reanudando la impresión'
   The printer is back: "La impresora ha vuelto"
@@ -7935,3 +7931,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Instala el plugin HelixPrint para cambiarlo aquí.'
   'Still reading this file. Try again in a moment.': 'Aún se está leyendo el archivo. Inténtalo en un momento.'
   'Can''t tell which tool {} is for, so it was not run': 'No se puede saber para qué herramienta es {}, así que no se ejecutó'
+  Camera Settings: Configuración de cámara
+  Toolhead Presets: Preajustes del cabezal
+  Pause Queue: Pausar cola
+  Start Queue: Iniciar cola
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : La impresora hace home y aleja la cama de la boquilla. Algunas bobinas se ablandan y se deforman con el calor. Nada se mueve desde esta pantalla hasta que confirmes que las bobinas no están en la cama. Las impresiones y macros enviadas desde un ordenador no se bloquean.

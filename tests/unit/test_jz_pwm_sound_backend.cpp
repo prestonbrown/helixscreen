@@ -13,7 +13,6 @@
 using helix::jz_phrase_clip;
 using helix::jz_pwm_render_phrase;
 using helix::jz_pwm_render_step;
-using helix::jz_pwm_voices_to_events;
 using helix::jz_voice_should_flush;
 using helix::JzPhraseRow;
 using helix::JzPwmRenderParams;
@@ -139,38 +138,6 @@ TEST_CASE("render: every word is a whole period, normalized, with a soft start",
     const long first = std::abs(active_of(attack[0]) - period / 2);
     CHECK(first <= 1);
     CHECK(std::abs(active_of(attack[500]) - period / 2) > first + 50);
-}
-
-TEST_CASE("voices_to_events: sounding voices become sustained events, shifted and capped",
-          "[sound][jz]") {
-    float freq[4] = {440, 0, 656, 880};
-    float amp[4] = {0.8f, 0.5f, 0.6f, 0.0f};
-    auto events = jz_pwm_voices_to_events(freq, amp, 4, 150.0f, 2.0f, 10.0f, Waveform::TRIANGLE, 0);
-    REQUIRE(events.size() == 2); // slot 1 has no frequency, slot 3 no amplitude
-    CHECK(events[0].freq_hz == 440.0f);
-    CHECK(events[0].velocity == 0.8f);
-    CHECK(events[0].sustain_level == 1.0f);
-    CHECK(events[0].attack_ms == 2.0f);
-    CHECK(events[0].release_ms == 10.0f);
-    CHECK(events[0].wave == Waveform::TRIANGLE);
-    CHECK(events[1].freq_hz == 656.0f);
-    CHECK(events[1].duration_ms == 150.0f);
-
-    float silent[4] = {0, 0, 0, 0};
-    CHECK(jz_pwm_voices_to_events(silent, silent, 4, 150.0f, 2.0f, 10.0f, Waveform::TRIANGLE, 0)
-              .empty());
-
-    // A 110 Hz bass is inaudible on the piezo: the octave shift lifts it, and the 4 kHz
-    // ceiling holds whatever the shift.
-    float wide_freq[2] = {110.0f, 3000.0f};
-    float wide_amp[2] = {0.8f, 0.8f};
-    auto up =
-        jz_pwm_voices_to_events(wide_freq, wide_amp, 2, 150.0f, 2.0f, 10.0f, Waveform::SQUARE, 2);
-    CHECK(up[0].freq_hz == Catch::Approx(440.0f));
-    CHECK(up[1].freq_hz <= 4000.0f);
-    auto down = jz_pwm_voices_to_events(wide_freq, wide_amp, 2, 150.0f, 2.0f, 10.0f,
-                                        Waveform::TRIANGLE, -1);
-    CHECK(down[0].freq_hz == Catch::Approx(55.0f));
 }
 
 // jz_pwm_render_phrase - multi-row phrase buffer

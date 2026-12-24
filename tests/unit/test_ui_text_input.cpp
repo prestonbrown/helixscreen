@@ -150,12 +150,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "text_input fits one line of text inside a f
         CHECK(lv_obj_get_style_pad_top(ta, LV_PART_MAIN) == space_md);
     }
 
-    SECTION("a tall fixed height keeps the full padding") {
+    SECTION("a tall fixed height centers its line") {
         const char* attrs[] = {"height", "400", nullptr};
         lv_obj_t* ta = create_text_input(test_screen(), attrs);
         REQUIRE(ta != nullptr);
         lv_obj_update_layout(ta);
-        CHECK(lv_obj_get_style_pad_top(ta, LV_PART_MAIN) == space_md);
+        CHECK(lv_obj_get_style_pad_top(ta, LV_PART_MAIN) > 150);
     }
 }
 

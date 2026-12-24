@@ -57,7 +57,7 @@ Once connected, OrcaSlicer's **Print** button uploads the sliced file and, if yo
 
 > **Older OrcaSlicer (2.3.x):** the native Moonraker option is not available. Upgrade to 2.4.0 or newer, use the older **Octo (Klipper)** host type, or export the G-code and copy it through Mainsail or Fluidd.
 
-> **Filament presets come along for the ride:** if your AMS slots are configured in HelixScreen, OrcaSlicer pre-selects matching filament presets automatically. See the [Filament guide](filament.md#syncing-with-orcaslicer-232-and-later).
+> **Filament presets come along for the ride:** if your AMS slots are configured in HelixScreen, OrcaSlicer can set up matching filament presets when you press its sync button. See [Filament Sync with OrcaSlicer](orca-filament-sync.md).
 
 ---
 
@@ -255,7 +255,7 @@ until the first layer actually begins.
 The Print Status panel shows:
 
 - **A job tile** with the live preview of the print (including the exclude-object button), the filename, and the current layer and Z height
-- **A printer tile** with a picture of your printer and a chip for each heater, fan, the light, and speed/flow. On printers whose picture has been mapped, each chip sits beside its part with a dotted line to it, and the part glows while it is active (the nozzle warming up, a fan spinning, the light on). The bed's plate and a heated chamber glow by how hot they are, and where the picture knows the enclosure's windows the chamber's red stays inside the glass; when the chamber is warm, its glow takes the place of the light's. A heater chip turns amber when it is off its target. The speed/flow chip shows how fast the toolhead is moving right now in mm/s, with the volumetric flow in mm³/s under it, and turns amber when speed or flow is not 100%. Tap a chip for its detail; tapping speed/flow opens Tune, and tapping the light toggles it. Chips that show an ordinary value (a fan at 0%, the light off) are the first to be left out when the screen is too small for all of them
+- **A printer tile** with a picture of your printer and a chip for each heater, fan, the light, and speed/flow. On printers whose picture has been mapped, each chip sits beside its part with a dotted line to it, and the part glows while it is active (the nozzle warming up, a fan spinning, the light on). The bed's plate and a heated chamber glow by how hot they are, and where the picture knows the enclosure's windows the chamber's red stays inside the glass; when the chamber is warm, its glow takes the place of the light's. A heater chip turns amber when it is off its target. The speed/flow chip shows how fast the toolhead is moving right now in mm/s, with the volumetric flow in mm³/s under it, and is highlighted when speed or flow is not 100%. Tap a chip for its detail; tapping speed/flow opens Tune, and tapping the light toggles it. Chips that show an ordinary value (a fan at 0%, the light off) are the first to be left out when the screen is too small for all of them
 - **A strip** along the bottom with the percentage, time remaining, finish time, time elapsed, the filament in use, the next queued job, and the buttons
 
 Print Status shows a shortened job name: a slicer's trailing settings, such as `_0.2_1h54m` or a filament name and layer time, are trimmed so the name you recognize fits. The file browser and Print History keep the full name. On the smallest screens, time remaining and finish time sit at the right edge, and the heater duty and tool-change count are left out to make room.
@@ -263,7 +263,7 @@ Print Status shows a shortened job name: a slicer's trailing settings, such as `
 **On ultrawide and portrait screens** the panel has room for more:
 
 - **The lane tray.** On a printer with a multi-material system or several toolheads, a card shows your slots with their filament colors and follows the active slot through the print. Tap it to open the Filament System panel. On an ultrawide screen it takes the place of the readings column, since the chips on the printer picture already show those readings. On a tall portrait screen it sits as a strip under the progress strip, where the preview has height to spare. On other portrait screens your slots show as small colored bars beside the filament line instead; tap those for the same panel.
-- **Tune on the screen.** While a print runs, if there is room, the Print Tuning controls (Print Speed, Flow Rate, PA and Z-Offset) appear right on the Print Status panel, and the **Tune** button disappears because you no longer need it. On an ultrawide screen they are a column just left of the buttons. On a tall portrait screen they are a card under the lane tray, without the help lines. Where they would crowd the preview, the **Tune** button stays and opens the overlay as usual. See [Print Tune Overlay](#print-tune-overlay) for what each control does.
+- **Tune on the screen.** While a print runs, if there is room, the Print Tuning controls (Z-Offset, Speed, Flow and pressure advance) appear right on the Print Status panel, and the **Tune** button disappears because you no longer need it. On an ultrawide screen they are a column just left of the buttons. On a tall portrait screen they are a card under the lane tray. Where they would crowd the preview, the **Tune** button stays and opens the overlay as usual. See [Print Tune Overlay](#print-tune-overlay) for what each control does.
 
 ![Print Status during a print on a 1920x440 ultrawide screen: the lane tray in place of the readings and the Tune column left of the buttons](../../images/user/print-status-ultrawide.png)
 
@@ -374,28 +374,35 @@ You don't have to wait for a print to end before picking the next one. While a p
 
 ![The Print Tune overlay with its main controls numbered](../../images/user/print-tune-callouts.png)
 
-1. Print Speed.
-2. Flow Rate.
-3. Reset Speed & Flow, which returns both to 100%.
-4. Z-Offset, with its step sizes and the two arrow buttons.
+1. Z-Offset, with its ruler, the raise and lower buttons and the step size.
+2. Speed.
+3. Flow.
+4. Pressure advance. Tap it to change it.
+5. Reset, which appears once you have changed something.
 
-Tap **Tune** during a print to open **Print Tuning**. On an ultrawide or tall portrait screen the same controls may already be on the Print Status panel itself, with no **Tune** button (see [During a Print](#during-a-print)); they work exactly as they do here. You can also keep the Speed / Flow and Z-Offset readings on the home screen and tap them to open it: see the [Speed / Flow](home-widgets-print.md#speed--flow-widget) and [Z-Offset](home-widgets-print.md#z-offset-widget) widgets.
+Tap **Tune** during a print to open **Print Tuning**. On an ultrawide or tall portrait screen the same controls may already be on the Print Status panel itself, with no **Tune** button (see [During a Print](#during-a-print)); they work exactly as they do here. You can also keep the Speed / Flow and Z-Offset readings on the home screen and tap them: see the [Speed / Flow](home-widgets-print.md#speed--flow-widget) and [Z-Offset](home-widgets-print.md#z-offset-widget) widgets.
 
-| Setting | Range | Buttons |
-|---------|-------|---------|
-| **Print Speed** | 50 to 200% | -10, -5, +5, +10 |
-| **Flow Rate** | 75 to 125% | -5, -1, +1, +5 |
-| **PA** (pressure advance) | 0 to 2 | -.001, +.001, and -.005, +.005 on wider screens |
+| Setting | Range | Step sizes |
+|---------|-------|------------|
+| **Z-Offset** | 2 mm either way each time you open it | 0.05, 0.025, 0.01, 0.005 mm |
+| **Speed** | 50 to 200% | 1, 5, 10%, or 5, 10, 25 mm/s |
+| **Flow** | 75 to 125% | 1, 5, 10%, or 0.1, 0.5, 1.0 mm³/s |
+| **Pressure advance** | 0 to 2 | .001 and .005 |
 
-Next to each percentage, the overlay shows what it means right now: how fast the toolhead is actually moving in mm/s (0 when it is standing still) and the live volumetric flow in mm³/s. **Reset Speed & Flow to 100%** puts both back.
+**Changing a value.** The outer buttons change it right away. The button between them shows the step size: tap it to pick another. The sizes you pick are remembered.
 
-**Percent or mm/s.** Tap either readout (marked with the swap icon) to switch which reading the overlay leads with: the percentages (default), or the live toolhead speed and volumetric flow with the percentage beside them. The choice is remembered and also applies on the Print Status screen.
+**Reset.** A value you have changed is highlighted, and **Reset** appears at the top. It puts back what the print was using before you changed anything, so a print sliced to run at 90% returns to 90%, not 100%. The Z-Offset goes back too, unless you saved it. Changes made by the print file itself are left alone.
+
+**Percent or mm/s.** Tap the speed or flow reading to switch which one leads: the percentages (default), or the live toolhead speed and volumetric flow with the percentage beside them. The step sizes follow. The choice is remembered and also applies to the Speed / Flow home widget.
+
+- The printer takes whole percentages, so a step in mm/s is rounded to the nearest one, and is never less than 1%.
+- It is worked out from the fastest the print has moved in the last half minute. Until something has printed, the steps are percentages.
 
 > **Note:** Volumetric flow uses the filament diameter set in your printer's `[extruder]` section, and 1.75 mm when none is set.
 
-**Pressure advance.** The **PA** row shows the pressure advance the printer reports for the active extruder. Like speed and flow, a change lasts until the printer restarts or something else sets it (many slicers set it at the start of each print). While a [pressure advance test tower](calibration.md#pressure-advance-tuning-test-tower) is printing, a **Tuner** button appears in this row and takes you back to the full-screen tuner. A line under the value says where the current pressure advance came from (the print file, a lane, the filament, the material, the printer default, or set by hand); see [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
+**Pressure advance.** This line shows the pressure advance the printer reports for the active extruder and where it came from (the print file, a lane, the filament, the material, the printer default, or set by hand); see [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament). Tap it to change it. Like speed and flow, a change lasts until the printer restarts or something else sets it (many slicers set it at the start of each print). While a [pressure advance test tower](calibration.md#pressure-advance-tuning-test-tower) is printing, a **Tuner** button on that screen takes you back to the full-screen tuner.
 
-The overlay also holds the Z-Offset controls (see [Z-Offset / Baby Steps](#z-offset--baby-steps)).
+**More Z-Offset controls.** Tap the Z-Offset tile anywhere but its buttons for a larger ruler, the saved offset and, on a tool changer, which tool to adjust (see [Z-Offset / Baby Steps](#z-offset--baby-steps)).
 
 **When to adjust:**
 
@@ -416,14 +423,14 @@ The [Z-Offset widget](home-widgets-print.md#z-offset-widget) puts the live offse
 
 **Getting there:**
 
-- **During a print:** the **Tune** button on the Print Status screen.
-- **Any time:** the **Z-Offset** row on the Controls panel. It shows the current offset and opens the same controls.
+- **During a print:** the **Tune** button on the Print Status screen, then the Z-Offset tile for all its controls.
+- **Any time:** the **Z-Offset** row on the Controls panel. It shows the current offset and opens the Z-Offset screen.
 
 **Adjusting:**
 
-Choose a step size (0.05, 0.025, 0.01 or 0.005 mm), then tap the two arrow buttons to move the nozzle closer to the bed or farther from it. The help line reads "Closer = more squish | Farther = less squish". On a printer whose bed moves in Z the arrow icons differ, so go by that line. The step size you pick is remembered: next time the controls open, they start at that size.
+Choose a step size (0.05, 0.025, 0.01 or 0.005 mm), then tap **Raise nozzle** or **Lower nozzle**. On a printer whose bed moves in Z they read **Raise bed** and **Lower bed**: raising the bed brings it closer to the nozzle. The step size you pick is remembered: next time the controls open, they start at that size.
 
-**On multi-tool printers** (tool changers, and printers with more than one nozzle), a selector below the buttons chooses what the offset applies to: **Global** moves every tool together, and the tool button adjusts only that tool. Adjusting one tool's offset leaves the others alone, which helps when one nozzle sits slightly higher or lower than its siblings. The other target's offset shows in muted text beside the selector.
+**On multi-tool printers** (tool changers, and printers with more than one nozzle), a selector on the Z-Offset screen chooses what the offset applies to: **Global** moves every tool together, and the tool button adjusts only that tool. Adjusting one tool's offset leaves the others alone, which helps when one nozzle sits slightly higher or lower than its siblings. The other target's offset shows in muted text beside the selector.
 
 **Signs you need to adjust:**
 
@@ -440,7 +447,7 @@ Choose a step size (0.05, 0.025, 0.01 or 0.005 mm), then tap the two arrow butto
 2. After the print finishes or is canceled, tap **Save Z-Offset** on the Controls panel (it appears once you have an unsaved change). The button is grayed out while a print is running or paused, so your adjustment waits until then. HelixScreen asks you to confirm, because saving restarts Klipper and the printer briefly disconnects.
 3. Future prints use the saved value as their starting point.
 
-Next to the Z-Offset reading, the Tune overlay can show a line such as "Saved 0.150 mm", the offset stored in your printer config, or "Saved 0.150 mm, 0.200 mm after Save" when saving now would change it. The line does not appear on printers whose firmware keeps the Z offset itself, when saving is turned off, or on printers that keep a separate Z offset for each tool.
+Next to the reading, the Z-Offset screen can show a line such as "Saved 0.150 mm", the offset stored in your printer config, or "Saved 0.150 mm, 0.200 mm after Save" when saving now would change it. The line does not appear on printers whose firmware keeps the Z offset itself, when saving is turned off, or on printers that keep a separate Z offset for each tool.
 
 An adjustment made from the Tune overlay is temporary: it lasts for this print unless you save it.
 

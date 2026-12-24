@@ -129,7 +129,7 @@ Some widgets have settings you change from Edit Mode. The menu of one of these w
 | **Filament Sensor** | Opens the sensor source picker: Auto, Runout, Toolhead or Entry |
 | **Power** | Opens the device picker, where you choose the power device, its icon and its color |
 | **LED Light** | Chooses which light the button controls, or **All lights** |
-| **Toolhead** | Opens the Presets picker for the three preset buttons (see [Toolhead widget](home-widgets-controls.md#toolhead-widget)) |
+| **Toolhead** | Opens the Toolhead Presets page for the three preset buttons (see [Toolhead widget](home-widgets-controls.md#toolhead-widget)) |
 | **Camera** | Opens the camera window: which webcam to show, rotation and flip (see [Camera widget](home-widgets-print.md#camera-widget)) |
 | **Clog Detection** | Opens the Clog Detection settings: detection source, mode and thresholds |
 | **Digital Clock** | Opens the **Clock Face** list: the text clock, analog dials, flip cards or nixie tubes, each with a preview (see [Clock faces](home-widgets.md#clock-faces)) |

@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/周'
-  0 = computed: 0 = 自动计算
+  0 = automatic: 0 = 自动
   0 events queued: 0 个事件已排队
   0 slots: '{0} 个槽位'
   '0.4-2mm direct drive, 4-6mm bowden': '直驱 0.4-2mm，远程挤出 4-6mm'
@@ -5258,7 +5258,6 @@ translations:
   Select a valid tool: 请选择有效工具
   Select a valid {}: '请选择有效的 {}'
   Select a {}: '请选择 {}'
-  Select at least one: 请至少选择一个
   Select fan: 选择风扇
   Select gate: '选择通道'
   Select macro for first button: 为第一个按钮选择宏
@@ -5648,6 +5647,7 @@ translations:
   Step {} of {}: 第 {} 步，共 {} 步
   Step {} of {} · about {} min left: '第 {} 步，共 {} 步 · 剩余约 {} 分钟'
   Step {} of {} · needs you: "第 {} 步，共 {} 步 · 需要你操作"
+  Step size: 步长
   Stepper driver {1} detected a short: 步进驱动 {1} 检测到短路
   Stepper driver {1} lost motor power: 步进驱动 {1} 失去电机电源
   Stepper driver {1} overheated: 步进驱动 {1} 过热
@@ -6265,10 +6265,6 @@ translations:
   : "打印机会对 X 和 Y 归位，将工具头移到热床中央，并用各自的张紧器调整每条皮带。完成后电机会释放，移动打印机前请先归位。请先清空热床。"
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: 打印机将归零并扫过切刀（约1分钟）。请保持料路畅通。
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "打印机将按需归零，然后确定切刀的位置。请保持料路畅通。"
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : 打印机会先归位,然后让热床尽量远离喷嘴。有些料盘耐热性不足,可能会变形。在你确认料盘已从热床上取下之前,此屏幕不会移动任何部件;Mainsail、宏以及切片软件发送的打印不会被阻止。
-
   The printer homes, then probes each screw position.: "打印机先归位，然后探测每个螺丝位置。"
   The printer is already resuming the print: '打印机已在恢复打印'
   The printer is back: "打印机已恢复"
@@ -7935,3 +7931,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': '安装 HelixPrint 插件后即可在此更改。'
   'Still reading this file. Try again in a moment.': '仍在读取此文件，请稍后再试。'
   'Can''t tell which tool {} is for, so it was not run': '无法确定 {} 针对哪个工具，因此未运行'
+  Camera Settings: 摄像头设置
+  Toolhead Presets: 工具头预设
+  Pause Queue: 暂停队列
+  Start Queue: 启动队列
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : 打印机会归位并让热床远离喷嘴。有些料盘受热会变软变形。在你确认料盘已从热床上取下之前,此屏幕不会移动任何部件。从其他设备发送的打印和宏不会被阻止。

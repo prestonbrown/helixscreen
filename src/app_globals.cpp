@@ -23,6 +23,7 @@
 #include "board_identity.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #ifdef HELIX_ENABLE_MOCKS
@@ -92,6 +93,7 @@ static helix::Subject g_host_terminal_supported_subject;
 static helix::Subject g_timelapse_viewer_supported_subject;
 static helix::Subject g_update_channels_supported_subject;
 static helix::Subject g_platform_tier_subject;
+static helix::Subject g_print_camera_subject;
 static helix::Subject g_wizard_active_subject;
 
 // Application quit flag. Set from signal handlers and from worker threads
@@ -304,8 +306,17 @@ void app_globals_init_subjects() {
     //   <bind_style_if_lt name="..." subject="platform_tier" ref_value="2"/>
     static_assert(static_cast<int>(PlatformTier::STANDARD) == 2,
                   "XML binds platform_tier < 2 as the limited tiers");
-    g_platform_tier_subject.init_int(static_cast<int>(PlatformCapabilities::detect().tier));
+    const PlatformTier tier = PlatformCapabilities::detect().tier;
+    g_platform_tier_subject.init_int(static_cast<int>(tier));
     g_subjects.publish("platform_tier", &g_platform_tier_subject);
+
+    // Whether the print screen may show the camera while this host also runs the
+    // printer; a screen on another machine always may.
+    const std::string dt_model =
+        helix::text_io::read_first_line("/proc/device-tree/model").value_or("");
+    g_print_camera_subject.init_int(
+        helix::board::print_camera_allowed(helix::board::current(), dt_model, tier) ? 1 : 0);
+    g_subjects.publish("platform_print_camera", &g_print_camera_subject);
 
     // Initialize wizard-active subject (observable mirror of is_wizard_active()).
     // Seed from the current flag so it is correct even when set_wizard_active()

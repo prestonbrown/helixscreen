@@ -267,7 +267,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
         // keep a standing fault out of sight. It comes first: the panel's root is a new
         // tree afterwards.
         panel().ensure_on_top();
-        helix::runout_ownership::note_fault_dialog(e, panel().get_root());
+        helix::runout_ownership::note_fault_dialog(e, panel().surface());
         return;
     }
 
@@ -335,7 +335,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
         return;
     }
     panel().ensure_on_top();
-    helix::runout_ownership::note_fault_dialog(e, panel().get_root());
+    helix::runout_ownership::note_fault_dialog(e, panel().surface());
 
     // The firmware's own dialog for this fault would sit behind ours: one the
     // fault names itself, or a filament system's with a subset of its buttons.

@@ -50,20 +50,11 @@ struct Reply {
     std::string message;
 };
 
-/// The diameter choices as shown ("0.2 mm" ...), in kDiameters order. The text is
-/// the English identity of a choice: a pick comes back as this text and is
-/// matched against it, never against a translation.
-[[nodiscard]] std::vector<std::string> diameter_options();
 /// The flow-type choices as shown: "Standard", "High Flow".
 [[nodiscard]] std::vector<std::string> flow_options();
 
-/// The option naming @p mm (a reading within 1e-4 of a listed diameter counts);
-/// "" for any other size.
-[[nodiscard]] std::string diameter_option(double mm);
 /// "Standard" for "standard", "High Flow" for "high_flow"; "" for anything else.
 [[nodiscard]] std::string flow_option(const std::string& volume_type);
-/// The listed diameter an option names, exactly; nullopt for any other text.
-[[nodiscard]] std::optional<double> diameter_from_option(const std::string& option);
 /// "standard" or "high_flow" for an option; nullopt for any other text.
 [[nodiscard]] std::optional<std::string> volume_type_from_option(const std::string& option);
 

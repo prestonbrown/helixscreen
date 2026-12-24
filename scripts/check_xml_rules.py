@@ -331,7 +331,7 @@ class Run:
 #       role, collapse, callback, hidden): a width, height or color is the
 #       component's call
 #     - a role other than primary / neutral / danger, a collapse other than
-#       auto / never, or a header_action with neither icon nor text
+#       auto / never / narrow, or a header_action with neither icon nor text
 #     - a header_action with neither callback= nor an event_cb child: a dead
 #       button
 #   warnings (exit 0)
@@ -347,7 +347,7 @@ SLOT_TAGS = {"header_bar-actions", "overlay_panel-actions"}
 ACTION = "header_action"
 ACTION_ATTRS = {"name", "icon", "text", "text_tag", "role", "collapse", "callback", "hidden"}
 ROLES = {"primary", "neutral", "danger"}
-COLLAPSE = {"auto", "never"}
+COLLAPSE = {"auto", "never", "narrow"}
 ACTION_CHILDREN_EXTRA = {"event_cb"}
 MAX_ACTIONS = 3
 

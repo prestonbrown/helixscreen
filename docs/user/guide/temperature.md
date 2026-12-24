@@ -140,7 +140,7 @@ The preset buttons are not fixed. On the **Filament** screen you can point any o
 
 1. **Long-press** a preset button on the Filament screen until the material picker appears.
 2. Choose a vendor and a filament type, tap a product in the list, then tap **Select**. The button's label and its temperatures update immediately, and the choice is remembered across restarts.
-3. To undo all changes, long-press any preset button and tap **Reset to defaults** at the bottom of the picker. That restores PLA, PETG, ABS and TPU.
+3. To undo all changes, long-press any preset button and tap **Reset** at the top right of the picker. That restores PLA, PETG, ABS and TPU.
 4. The picker's top row names the macro this button's material runs, or **None**. Tap it to open that material in [Material Temperatures](settings/printing.md#material-temperatures).
 
 A short tap applies the button's temperatures, and runs its material's macro when it has one. Only a long-press opens the picker.
@@ -205,7 +205,7 @@ If your heater is not showing up yet, see [Add-On Chamber Heater Setup](chamber-
 
 ## Drying Filament on the Bed
 
-On an enclosed printer with a heated bed, HelixScreen can dry filament on the build plate. Tap the **Bed** row on the Controls panel, then **Dry Filament** on the graph screen (or use **Advanced > Dry Filament**). Pick the material in the **Dry Filament on the Bed** window, tick **I understand** and tap **Start**.
+On an enclosed printer with a heated bed, HelixScreen can dry filament on the build plate. Tap the **Bed** row on the Controls panel, then **Dry Filament** on the graph screen (or use **Advanced > Dry Filament**). Pick the material on the **Dry Filament on the Bed** page, tick **I understand** and tap **Start drying**.
 
 The material list is **PLA**, **PLA Silk/CF**, **PETG**, **TPU** and **ABS/ASA/PC/PA**. Each runs for 12 hours at a bed temperature capped at 90°C and at your bed's maximum (70, 75, 85, 90 and 90°C with a bed that can reach them).
 

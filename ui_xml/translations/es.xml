@@ -100,7 +100,7 @@
   <translation tag="--°C" es="--°C"/>
   <translation tag="..." es="..."/>
   <translation tag="/wk" es="/sem."/>
-  <translation tag="0 = computed" es="0 = calculado"/>
+  <translation tag="0 = automatic" es="0 = automático"/>
   <translation tag="0 events queued" es="0 eventos en cola"/>
   <translation tag="0 slots" es="0 ranuras"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" es="0.4-2mm extrusión directa, 4-6mm bowden"/>
@@ -934,6 +934,7 @@
   <translation tag="Caliper reading" es="Lectura del calibre"/>
   <translation tag="Cam" es="Cám."/>
   <translation tag="Camera" es="Cámara"/>
+  <translation tag="Camera Settings" es="Configuración de cámara"/>
   <translation tag="Camera checks the bed is empty before each print" es="La cámara comprueba que la cama esté vacía antes de cada impresión"/>
   <translation tag="Can&apos;t change this while a print is running." es="No se puede cambiar durante una impresión."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" es="No se puede conectar — prueba a olvidar y volver a emparejar la impresora"/>
@@ -4069,6 +4070,7 @@
   <translation tag="Path Sensors" es="Sensores de trayectoria"/>
   <translation tag="Pause" es="Pausar"/>
   <translation tag="Pause Layer" es="Capa de pausa"/>
+  <translation tag="Pause Queue" es="Pausar cola"/>
   <translation tag="Pause at Layer" es="Pausar en capa"/>
   <translation tag="Pause macro not configured" es="Macro de pausa no configurado"/>
   <translation tag="Pause on Detection" es="Pausar al detectar"/>
@@ -5104,7 +5106,6 @@
   <translation tag="Select a valid tool" es="Seleccione una herramienta válida"/>
   <translation tag="Select a valid {}" es="Seleccione un valor válido para {}"/>
   <translation tag="Select a {}" es="Seleccione {}"/>
-  <translation tag="Select at least one" es="Selecciona al menos uno"/>
   <translation tag="Select fan" es="Seleccionar ventilador"/>
   <translation tag="Select gate" es="Seleccionar gate"/>
   <translation tag="Select macro for first button" es="Seleccionar macro para el primer botón"/>
@@ -5435,6 +5436,7 @@
   <translation tag="Start Over" es="Empezar de nuevo"/>
   <translation tag="Start Print" es="Iniciar Impresión"/>
   <translation tag="Start Probing" es="Iniciar Sondeo"/>
+  <translation tag="Start Queue" es="Iniciar cola"/>
   <translation tag="Start Tuning" es="Iniciar ajuste"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." es="¿Iniciar un nuevo intervalo de {} h? Las horas contadas hasta ahora se descartan."/>
   <translation tag="Start anyway?" es="¿Iniciar de todos modos?"/>
@@ -5484,6 +5486,7 @@
   <translation tag="Stealth is quiet, Sport is fastest" es="Silencioso es el más callado, Deportivo el más rápido"/>
   <translation tag="Step" es="Paso"/>
   <translation tag="Step 1 of 3" es="Paso 1 de 3"/>
+  <translation tag="Step size" es="Tamaño del paso"/>
   <translation tag="Step {} of {}" es="Paso {} de {}"/>
   <translation tag="Step {} of {} · about {} min left" es="Paso {} de {} · quedan unos {} min"/>
   <translation tag="Step {} of {} · needs you" es="Paso {} de {} · te necesita"/>
@@ -6076,9 +6079,9 @@
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." es="La impresora referencia X e Y si hace falta y luego lleva el cabezal contra el cortador para localizar su posición. Descargue antes el filamento."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer." es="La impresora referencia X e Y, lleva el cabezal al centro de la cama y ajusta cada correa con su tensor. Al terminar, los motores quedan liberados, así que haga home antes de mover la impresora."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first." es="La impresora referencia X e Y, lleva el cabezal al centro de la cama y ajusta cada correa con su tensor. Al terminar, los motores quedan liberados, así que haga home antes de mover la impresora. Despeja la cama primero."/>
+  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." es="La impresora hace home y aleja la cama de la boquilla. Algunas bobinas se ablandan y se deforman con el calor. Nada se mueve desde esta pantalla hasta que confirmes que las bobinas no están en la cama. Las impresiones y macros enviadas desde un ordenador no se bloquean."/>
   <translation tag="The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear." es="La impresora referencia y barre el cortador (unos 60 segundos). Mantenga despejada la ruta del filamento."/>
   <translation tag="The printer homes if needed, then finds the cutter&apos;s position. Keep the filament path clear." es="La impresora referencia si hace falta y luego localiza la posición del cortador. Mantenga despejada la ruta del filamento."/>
-  <translation tag="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked." es="La impresora hace home y luego aleja la cama de la boquilla todo lo posible. Algunas bobinas no resisten suficiente calor y pueden deformarse. Nada se mueve desde esta pantalla hasta que confirmes que las bobinas no están en la cama; Mainsail, las macros y las impresiones enviadas desde un slicer no se bloquean."/>
   <translation tag="The printer homes, then probes each screw position." es="La impresora hace home y luego mide cada posición de tornillo."/>
   <translation tag="The printer is already resuming the print" es="La impresora ya está reanudando la impresión"/>
   <translation tag="The printer is back" es="La impresora ha vuelto"/>
@@ -6546,6 +6549,7 @@
   <translation tag="Toolhead Calibration Running" es="Calibración de cabezales en curso"/>
   <translation tag="Toolhead LED" es="LED del cabezal"/>
   <translation tag="Toolhead Offset Calibration" es="Calibración de offsets de cabezales"/>
+  <translation tag="Toolhead Presets" es="Preajustes del cabezal"/>
   <translation tag="Toolhead Sensor" es="Sensor del Cabezal"/>
   <translation tag="Toolhead Style" es="Estilo de Cabezal"/>
   <translation tag="Toolhead X" es="Cabezal X"/>

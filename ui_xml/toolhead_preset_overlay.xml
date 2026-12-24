@@ -16,7 +16,7 @@
     <style name="list_beside" width="0" height="100%" flex_grow="1"/>
     <style name="list_stacked" width="100%" height="0" flex_grow="1"/>
   </styles>
-  <view name="toolhead_preset_overlay" extends="overlay_panel" title="Presets" bg_color="#screen_bg">
+  <view name="toolhead_preset_overlay" extends="overlay_panel" title="Toolhead Presets" bg_color="#screen_bg">
     <overlay_panel-overlay_content style_pad_hor="#space_md"
                                    style_pad_ver="#space_xs" style_pad_gap="#space_md" scrollable="false">
       <bind_style_if_eq name="page_beside" subject="ui_is_portrait" ref_value="0"/>

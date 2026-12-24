@@ -518,50 +518,6 @@ void build_merge_junction(const MergeLaneIn* lanes, int n, const HubFace& hub, M
     }
 }
 
-std::vector<DashPiece> dash_polyline(const PathPoint* pts, int n, float dash_len, float gap_len) {
-    std::vector<DashPiece> out;
-    if (!pts || n < 2 || dash_len <= 0.0f)
-        return out;
-    const bool solid = gap_len <= 0.0f;
-
-    int dash = 0;
-    bool on = true;
-    float left = dash_len; // length remaining in the current dash or gap
-    for (int i = 0; i + 1 < n; ++i) {
-        const float dx = pts[i + 1].x - pts[i].x;
-        const float dy = pts[i + 1].y - pts[i].y;
-        const float seg_len = std::sqrt(dx * dx + dy * dy);
-        if (seg_len <= 1e-6f)
-            continue;
-        float at = 0.0f; // distance along this segment
-        while (at < seg_len) {
-            const float step = std::min(left, seg_len - at);
-            if (on) {
-                const float t0 = at / seg_len;
-                const float t1 = (at + step) / seg_len;
-                out.push_back({{pts[i].x + dx * t0, pts[i].y + dy * t0},
-                               {pts[i].x + dx * t1, pts[i].y + dy * t1},
-                               dash});
-            }
-            at += step;
-            left -= step;
-            if (left <= 1e-6f) {
-                if (on && !solid) {
-                    on = false;
-                    left = gap_len;
-                    ++dash;
-                } else if (!on) {
-                    on = true;
-                    left = dash_len;
-                } else {
-                    left = dash_len; // solid: the dash simply continues
-                }
-            }
-        }
-    }
-    return out;
-}
-
 Chevron chevron_at(PathPoint at, PathPoint dir, float half_width, float depth) {
     // Screen coords, +y down: rotating dir by -90 degrees gives (dir.y, -dir.x),
     // the counter-clockwise ("left") side.

@@ -156,6 +156,7 @@ TEST_CASE("CameraStream: only a proven-idle printer gets the fast snapshot pace"
 TEST_CASE_METHOD(HelixTestFixture, "PrinterPrintState: idle is proven only by a print_stats frame",
                  "[camera]") {
     auto& print = get_printer_state().print_state();
+    print.mark_status_unproven();
     // The very first frame says standby: no state change, still proof.
     CHECK_FALSE(print.idle_proven_any_thread());
     get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});

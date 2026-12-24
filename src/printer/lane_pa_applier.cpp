@@ -24,6 +24,7 @@
 #include "printer_temperature_state.h"
 #include "spool_tag_controller.h"
 #include "tool_state.h"
+#include "tune_change_log.h"
 #include "tune_controller.h"
 
 #include <spdlog/spdlog.h>
@@ -768,6 +769,9 @@ void LanePaApplier::fetch_filament_k_then_apply(const std::string& extruder, int
 }
 
 void LanePaApplier::send(const std::string& extruder, float k) {
+    // The new filament's K is what a Reset goes back to, not the old one's.
+    helix::tune::ChangeTracker::instance().edit(
+        [&](helix::tune::ChangeLog& log) { log.pressure_advance.erase(extruder); });
     if (sender_) {
         sender_(extruder, k);
         return;

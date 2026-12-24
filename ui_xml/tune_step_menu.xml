@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- Step sizes of one Print Tune stepper (Speed, Flow or Z). TuneStepMenu fills the labels
+       before it opens; a row past the count stays hidden. -->
+  <view name="tune_step_menu" extends="context_menu_backdrop">
+    <context_menu_card title="Step size" pad_gap="#space_xs">
+      <choice_button name="tune_step_choice_0"
+                     width="#tune_step_choice_w" height="#tune_z_key_h" variant="outline" look="outline"
+                     bind_text="tune_step_choice_0" subject="tune_step_choice_selected" value="0"
+                     callback="on_tune_step_choice" user_data="0"/>
+      <choice_button name="tune_step_choice_1"
+                     width="#tune_step_choice_w" height="#tune_z_key_h" variant="outline" look="outline"
+                     bind_text="tune_step_choice_1" subject="tune_step_choice_selected" value="1"
+                     callback="on_tune_step_choice" user_data="1"/>
+      <choice_button name="tune_step_choice_2"
+                     width="#tune_step_choice_w" height="#tune_z_key_h" variant="outline" look="outline"
+                     bind_text="tune_step_choice_2" subject="tune_step_choice_selected" value="2"
+                     callback="on_tune_step_choice" user_data="2"/>
+      <choice_button name="tune_step_choice_3"
+                     width="#tune_step_choice_w" height="#tune_z_key_h" variant="outline" look="outline"
+                     bind_text="tune_step_choice_3" subject="tune_step_choice_selected" value="3"
+                     callback="on_tune_step_choice" user_data="3">
+        <bind_flag_if_eq subject="tune_step_choice_count" flag="hidden" ref_value="3"/>
+      </choice_button>
+    </context_menu_card>
+  </view>
+</component>

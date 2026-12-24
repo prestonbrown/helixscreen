@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A filament system's fault with up to three answers: the message, AFC's position
+     line when it names a stop point, and the actions as the button row. A fault with a
+     fourth action or the hub card opens recovery_fault_overlay instead. -->
+<component>
+  <api>
+    <prop name="title" type="string" default=""/>
+    <prop name="message" type="string" default=""/>
+    <prop name="primary_text" type="string" default="OK"/>
+    <prop name="primary_variant" type="string" default="primary"/>
+    <prop name="secondary_text" type="string" default=""/>
+    <prop name="secondary_variant" type="string" default="secondary"/>
+    <prop name="hide_secondary" type="string" default="true"/>
+    <prop name="tertiary_text" type="string" default=""/>
+    <prop name="tertiary_variant" type="string" default="secondary"/>
+    <prop name="hide_tertiary" type="string" default="true"/>
+  </api>
+  <view name="recovery_fault_modal"
+        extends="dialog_frame" width="92%" title="$title" icon="alert_octagon" icon_variant="danger">
+    <text_body name="dialog_message" width="100%" text="$message" style_text_align="left" long_mode="wrap"/>
+    <pause_countdown_line name="pause_countdown"/>
+    <fault_path name="fault_path"/>
+    <dialog_frame-footer>
+      <modal_button_row primary_text="$primary_text"
+                        primary_variant="$primary_variant" secondary_text="$secondary_text"
+                        secondary_variant="$secondary_variant" hide_secondary="$hide_secondary"
+                        tertiary_text="$tertiary_text" tertiary_variant="$tertiary_variant"
+                        hide_tertiary="$hide_tertiary"/>
+    </dialog_frame-footer>
+  </view>
+</component>

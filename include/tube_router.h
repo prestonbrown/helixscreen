@@ -172,16 +172,6 @@ bool same_input(const InputKey& a, const InputKey& b);
 /// Least distance between the segments @p a0-@p a1 and @p b0-@p b1: 0 where they cross.
 float segment_distance(PathPoint a0, PathPoint a1, PathPoint b0, PathPoint b1);
 
-/**
- * @brief Least vertical span, from the highest source down to a sink row, that
- *        routes these buses at @p cfg's primary slope.
- *
- * Only the sinks' x is read: the sinks are taken to share one row. Grows with
- * the clearance, the lane count and the horizontal distance each trace jogs.
- * Returns a negative value when no height can meet the clearance.
- */
-float required_span(const Bus* buses, int bus_count, const RouterConfig& cfg);
-
 /// @p count entries a @p pitch apart, centered on @p cx, all at @p y: the even
 /// spread a narrowing bus lands on across a hub's top.
 void spread_entries(float cx, float y, int count, float pitch, PathPoint* out);

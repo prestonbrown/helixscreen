@@ -6,34 +6,65 @@
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
+#include "ui_utils.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <vector>
+
 namespace helix::ui {
+
+namespace {
+
+/// The text fields under @p node, in the order they are laid out.
+void collect_fields(lv_obj_t* node, std::vector<lv_obj_t*>& out) {
+    if (lv_obj_check_type(node, &lv_textarea_class)) {
+        out.push_back(node);
+        return;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(node); ++i) {
+        collect_fields(lv_obj_get_child(node, static_cast<int32_t>(i)), out);
+    }
+}
+
+/// Enter on a one-line field. A field left without a successor closes the keyboard,
+/// which the keyboard does by itself when no other field took it over.
+void enter_pressed_cb(lv_event_t* e) {
+    std::vector<lv_obj_t*> fields;
+    collect_fields(static_cast<lv_obj_t*>(lv_event_get_user_data(e)), fields);
+    auto it = std::find(fields.begin(), fields.end(), lv_event_get_target_obj(e));
+    it = std::find_if(it == fields.end() ? it : it + 1, fields.end(), [](lv_obj_t* f) {
+        return is_shown(f) && !lv_obj_has_state(f, LV_STATE_DISABLED);
+    });
+    if (it != fields.end()) {
+        lv_group_focus_obj(*it);
+        KeyboardManager::instance().show(*it);
+    }
+}
+
+} // namespace
+
+void wire_form_fields(lv_obj_t* content) {
+    if (!content) {
+        return;
+    }
+    std::vector<lv_obj_t*> fields;
+    collect_fields(content, fields);
+    for (lv_obj_t* field : fields) {
+        KeyboardManager::instance().set_scroll_container(field, content);
+        lv_obj_remove_event_cb(field, enter_pressed_cb);
+        // DECLARATIVE_OK: one rule for every field of every form, which knows its form.
+        lv_obj_add_event_cb(field, enter_pressed_cb, LV_EVENT_READY, content);
+    }
+}
 
 void FormPanelOverlay::before_show() {
     leaving_ = false;
     saving_ = false;
     ++open_generation_;
     discard_dialog_ = nullptr;
-    keep_header_above_keyboard();
-}
-
-void FormPanelOverlay::keep_header_above_keyboard() {
-    lv_obj_t* content = get_root() ? lv_obj_find_by_name(get_root(), "overlay_content") : nullptr;
-    if (!content) {
-        return;
-    }
-    // Typing scrolls the form, never the page: the header with Save stays on screen.
-    const std::function<void(lv_obj_t*)> visit = [&](lv_obj_t* node) {
-        if (lv_obj_check_type(node, &lv_textarea_class)) {
-            KeyboardManager::instance().set_scroll_container(node, content);
-        }
-        for (uint32_t i = 0; i < lv_obj_get_child_count(node); ++i) {
-            visit(lv_obj_get_child(node, static_cast<int32_t>(i)));
-        }
-    };
-    visit(content);
+    wire_form_fields(get_root() ? lv_obj_find_by_name(get_root(), "overlay_content") : nullptr);
 }
 
 void FormPanelOverlay::on_deactivating(DeactivateReason reason) {

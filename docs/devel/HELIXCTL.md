@@ -901,8 +901,8 @@ the mock's previous speed), `print-tune`, `ams`, `camera`,
 the volume steps and the volume HUD shows, then fades and saves the level 1.5 s later),
 `type-mismatch-toast`, `type-mismatch-toast-model`, `type-mismatch-review`, `type-mismatch-review-custom`,
 `action-prompt-worst`, `action-prompt-many`, `action-prompt-hex`, `action-prompt-zmod`,
-`action-prompt-afc-cal`, `recovery-fault-afc`, `recovery-fault-hh` (the filament fault
-dialog, with AFC's position diagram or all four of Happy Hare's recovery buttons),
+`action-prompt-afc-cal`, `recovery-fault-afc`, `recovery-fault-hh` (the filament
+fault: a dialog with AFC's position diagram, or a panel with all four of Happy Hare's recovery buttons),
 `recovery-fault-u1-load` (a U1 head's failed load during a print, worded from its fault code;
 `HELIX_MOCK_PRINTER=snapmaker_u1`),
 `recovery-fault-hh-flowguard` (a FlowGuard clog with its trip reason and Clog Settings;

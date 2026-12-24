@@ -249,7 +249,7 @@ ChipContent speed_flow_chip(int speed_pct, int flow_pct, const std::string& spee
     c.shown = true;
     c.text = speed_text;
     if (speed_pct != 100 || flow_pct != 100) {
-        c.tone = ChipTone::Warn;
+        c.tone = ChipTone::Changed;
     } else {
         c.expendable = true;
     }

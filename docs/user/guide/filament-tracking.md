@@ -34,7 +34,7 @@ Nothing needs to be turned on.
 HelixScreen keeps no private copy of your lanes. A lane shows, in this order of priority:
 
 1. **What your filament system holds.** AFC, Happy Hare, the CFS, the ACE, the QIDI Box, the AD5X and the Snapmaker U1 each remember some details of a spool themselves, at least color and material.
-2. **The lane record on the printer.** Brand, spool name, weights and, where the system cannot hold it, the Spoolman link are kept in a record that OrcaSlicer, Mainsail, Fluidd and other screens read too. OrcaSlicer 2.3.2 and later keeps its filament panel in step with it. See [Syncing with OrcaSlicer](filament.md#syncing-with-orcaslicer-232-and-later).
+2. **The lane record on the printer.** Brand, spool name, weights and, where the system cannot hold it, the Spoolman link are kept in a record that OrcaSlicer, Mainsail, Fluidd and other screens read too. See [Filament Sync with OrcaSlicer](orca-filament-sync.md).
 3. **Spoolman**, for the spool the lane is linked to. It fills in only what the first two leave blank. Remaining weight is the exception: for a linked spool, Spoolman's weight comes first.
 
 Because everything lives on the printer:

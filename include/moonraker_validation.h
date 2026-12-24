@@ -467,35 +467,6 @@ inline bool reject_invalid_path(const std::string& path, const char* method,
 }
 
 /**
- * @brief Validate identifier and invoke error callback if invalid
- *
- * For validating root names, heater names, etc.
- *
- * @param id Identifier to validate
- * @param method Method name for error context
- * @param on_error Error callback (may be nullptr)
- * @param silent If true, skip error logging (default: false)
- * @return true if identifier is INVALID (caller should return), false if valid
- */
-inline bool reject_invalid_identifier(const std::string& id, const char* method,
-                                      const ErrorCallback& on_error, bool silent = false) {
-    if (is_safe_identifier(id)) {
-        return false; // Valid, continue
-    }
-
-    if (!silent) {
-        spdlog::error("[Moonraker API] {}: Invalid identifier '{}'", method, id);
-    }
-
-    if (on_error) {
-        MoonrakerError err = MoonrakerError::validation_error(
-            method, "Invalid identifier contains illegal characters");
-        on_error(err);
-    }
-    return true; // Invalid, caller should return
-}
-
-/**
  * @brief Validate Moonraker file root and invoke error callback if invalid.
  */
 inline bool reject_invalid_file_root(const std::string& root, const char* method,
@@ -511,40 +482,6 @@ inline bool reject_invalid_file_root(const std::string& root, const char* method
     if (on_error) {
         MoonrakerError err = MoonrakerError::validation_error(
             method, "Invalid file root contains illegal characters");
-        on_error(err);
-    }
-    return true; // Invalid, caller should return
-}
-
-/**
- * @brief Check if value is in range and invoke error callback if not
- *
- * For validating temperatures, speeds, positions, etc.
- *
- * @param value Value to check
- * @param min Minimum allowed value
- * @param max Maximum allowed value
- * @param param_name Parameter name for error message (e.g., "temperature")
- * @param method Method name for error context
- * @param on_error Error callback (may be nullptr)
- * @param silent If true, skip error logging (default: false)
- * @return true if value is OUT OF RANGE (caller should return), false if valid
- */
-inline bool reject_out_of_range(double value, double min, double max, const char* param_name,
-                                const char* method, const ErrorCallback& on_error,
-                                bool silent = false) {
-    if (value >= min && value <= max) {
-        return false; // Valid, continue
-    }
-
-    if (!silent) {
-        spdlog::error("[Moonraker API] {}: {} {} out of range [{}, {}]", method, param_name, value,
-                      min, max);
-    }
-
-    if (on_error) {
-        MoonrakerError err = MoonrakerError::validation_error(
-            method, std::string(param_name) + " value out of allowed range");
         on_error(err);
     }
     return true; // Invalid, caller should return

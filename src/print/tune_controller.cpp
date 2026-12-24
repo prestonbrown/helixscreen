@@ -3,6 +3,7 @@
 #include "tune_controller.h"
 
 #include "app_globals.h"
+#include "config.h"
 #include "filament_database.h"
 #include "format_utils.h"
 #include "i_moonraker_api.h"
@@ -14,6 +15,7 @@
 #include "system/notify_tr.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -38,57 +40,102 @@ int step_flow_percent(int current, int delta) {
     return step_percent(current, delta, kFlowMinPct, kFlowMaxPct);
 }
 
-void set_speed_percent(IMoonrakerAPI* api, int pct) {
-    if (!api) {
-        return;
-    }
-    const int value = std::max(pct, 1);
-    api->execute_gcode(
-        "M220 S" + std::to_string(value),
-        [value]() { spdlog::debug("[TuneController] Speed set to {}%", value); },
-        [](const MoonrakerError& err) {
-            spdlog::error("[TuneController] Failed to set speed: {}", err.message);
-            helix::notify_error_tr(TR_NOOP("Failed to set print speed: {}"), err);
-        });
+namespace {
+
+std::string step_pick_key(StepValue value) {
+    return Config::get_instance()->df() +
+           (value == StepValue::Speed ? "tune/speed_step" : "tune/flow_step");
 }
 
-void set_flow_percent(IMoonrakerAPI* api, int pct) {
-    if (!api) {
+} // namespace
+
+int step_pick(StepValue value) {
+    const int fallback = value == StepValue::Speed ? 1 : 0;
+    const int pick = Config::get_instance()->get<int>(step_pick_key(value), fallback);
+    return pick >= 0 && pick < kStepPickCount ? pick : fallback;
+}
+
+void set_step_pick(StepValue value, int pick) {
+    if (pick < 0 || pick >= kStepPickCount) {
         return;
     }
-    const int value = std::max(pct, 1);
+    Config* config = Config::get_instance();
+    config->set<int>(step_pick_key(value), pick);
+    config->save();
+}
+
+int physical_step_percent(double step, double rate_at_100, int max_pct) {
+    if (rate_at_100 <= 0) {
+        return 1;
+    }
+    const double pct = step / rate_at_100 * 100.0;
+    return static_cast<int>(std::lround(std::clamp(pct, 1.0, static_cast<double>(max_pct))));
+}
+
+SendResult send_result(const MoonrakerError& err) {
+    return err.type == MoonrakerErrorType::TIMEOUT ? SendResult::Unanswered : SendResult::Failed;
+}
+
+namespace {
+
+/// Send @p gcode and tell @p on_reply how it ended. @p what names the value in the log,
+/// @p failed is the message an error shows.
+void send(IMoonrakerAPI* api, const std::string& gcode, const char* what, const char* failed,
+          SendReply on_reply) {
+    if (!on_reply) {
+        on_reply = [](SendResult) {};
+    }
+    if (!api) {
+        on_reply(SendResult::Failed);
+        return;
+    }
     api->execute_gcode(
-        "M221 S" + std::to_string(value),
-        [value]() { spdlog::debug("[TuneController] Flow set to {}%", value); },
-        [](const MoonrakerError& err) {
-            spdlog::error("[TuneController] Failed to set flow: {}", err.message);
-            helix::notify_error_tr(TR_NOOP("Failed to set flow rate: {}"), err);
-        });
+        gcode,
+        [gcode, on_reply]() {
+            spdlog::debug("[TuneController] {} done", gcode);
+            on_reply(SendResult::Done);
+        },
+        [what, failed, on_reply](const MoonrakerError& err) {
+            spdlog::error("[TuneController] Failed to set {}: {}", what, err.message);
+            helix::notify_error_tr(failed, err);
+            on_reply(send_result(err));
+        },
+        // It waits its turn behind a heat-up, which is no failure.
+        IMoonrakerAPI::kMacroTimeoutMs, /*silent=*/false,
+        [on_reply]() { on_reply(SendResult::Unanswered); });
+}
+
+} // namespace
+
+void set_speed_percent(IMoonrakerAPI* api, int pct, SendReply on_reply) {
+    send(api, "M220 S" + std::to_string(std::max(pct, 1)), "speed",
+         TR_NOOP("Failed to set print speed: {}"), std::move(on_reply));
+}
+
+void set_flow_percent(IMoonrakerAPI* api, int pct, SendReply on_reply) {
+    send(api, "M221 S" + std::to_string(std::max(pct, 1)), "flow",
+         TR_NOOP("Failed to set flow rate: {}"), std::move(on_reply));
 }
 
 bool pressure_advance_is_nonlinear(const std::string& extruder) {
     return get_printer_state().temperature_state().extruder_pa_model(extruder).nonlinear();
 }
 
-void set_pressure_advance(IMoonrakerAPI* api, const std::string& extruder, float k) {
-    if (!api || extruder.empty()) {
-        return;
-    }
-    if (pressure_advance_is_nonlinear(extruder)) {
+void set_pressure_advance(IMoonrakerAPI* api, const std::string& extruder, float k,
+                          SendReply on_reply) {
+    const bool nonlinear = !extruder.empty() && pressure_advance_is_nonlinear(extruder);
+    if (nonlinear) {
         spdlog::warn("[TuneController] Not sending ADVANCE= to {}: it runs a nonlinear model",
                      extruder);
+    }
+    if (!api || extruder.empty() || nonlinear) {
+        if (on_reply) {
+            on_reply(SendResult::Failed);
+        }
         return;
     }
-    const float value = helix::pa::clamp_k(k);
-    api->execute_gcode(
-        helix::pa::set_pa_gcode(extruder, value),
-        [extruder, value]() {
-            spdlog::debug("[TuneController] Pressure advance on {} set to {:.4f}", extruder, value);
-        },
-        [](const MoonrakerError& err) {
-            spdlog::error("[TuneController] Failed to set pressure advance: {}", err.message);
-            helix::notify_error_tr(TR_NOOP("Failed to set pressure advance: {}"), err);
-        });
+    send(api, helix::pa::set_pa_gcode(extruder, helix::pa::clamp_k(k)), "pressure advance",
+         TR_NOOP("Failed to set pressure advance: {}"), std::move(on_reply));
 }
 
 std::optional<float> pressure_advance_from_subject(int value) {

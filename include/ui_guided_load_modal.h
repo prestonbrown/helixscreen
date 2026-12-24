@@ -36,9 +36,10 @@ class GuidedLoadModal : public Modal {
     }
     HELIX_KIND_TAG(GuidedLoadModal)
 
-    /// Show on the active screen and hand the instance to ModalStack. Declines
-    /// while a print job holds the machine: the wizard's buttons move the
-    /// printer and its endings cool the nozzle and reset the printer's status.
+    /// Show on the active screen and hand the instance to ModalStack. Declines,
+    /// with a toast, while a job is printing or preparing: the wizard's buttons
+    /// move the printer. A paused job is allowed; its endings leave the sensors
+    /// and the status to the resume (GuidedLoad::paused_cleanup).
     static bool show_owned(filament_macros::GuidedLoad steps, bool waits_for_push);
 
     /// Open a manual load for @p slot (negative: the active nozzle): heat it, then
@@ -46,7 +47,7 @@ class GuidedLoadModal : public Modal {
     /// nothing. True when it opened.
     static bool show_manual(int slot);
 
-    /// Whether the wizard may open with the print in @p lifecycle.
+    /// Whether the printer's own wizard may open with the print in @p lifecycle.
     [[nodiscard]] static bool opens_during(PrintState lifecycle);
 
     /// The stage the XML binds, as GuidedLoadModal publishes it.
@@ -75,6 +76,8 @@ class GuidedLoadModal : public Modal {
     std::unique_ptr<GuidedLoadSession> session_;
     SubjectManager subjects_;
     helix::Subject view_subject_{};
+    /// 1 while Extrude and Done must stay disabled (session_->motion_blocked_now()).
+    helix::Subject motion_blocked_subject_{};
     helix::Subject heat_text_subject_{};
     char heat_text_buf_[48] = {};
     bool subjects_initialized_ = false;

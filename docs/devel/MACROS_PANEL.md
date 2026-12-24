@@ -230,7 +230,7 @@ Macros panel's edit mode shows a tune action on those rows, and the widget
 config modal's Options tab shows a "Default Parameters" action row (hidden
 otherwise, via the `fav_macro_has_param_defaults` subject recomputed per macro).
 Both open `MacroParamOverlay::show_for_defaults()` - the same parameter fields
-prefilled from the record, retitled "Default Parameters", with a header Save and
+prefilled from the record, retitled "Default Parameters", with Save at the foot and
 the "Ask for parameters" toggle under the fields.
 
 ---

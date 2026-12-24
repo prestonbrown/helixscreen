@@ -4,7 +4,6 @@
 #include "ui_spoolman_edit_overlay.h"
 
 #include "ui_callback_helpers.h"
-#include "ui_keyboard_manager.h"
 #include "ui_spool_canvas.h"
 #include "ui_toast_manager.h"
 
@@ -100,7 +99,6 @@ void SpoolEditOverlay::before_show() {
     read_fields_into(original_spool_);
     working_spool_ = original_spool_;
 
-    register_textareas();
     update_spool_preview();
     update_dirty();
 }
@@ -262,47 +260,6 @@ void SpoolEditOverlay::read_fields_into(SpoolInfo& spool) {
         const char* text = lv_textarea_get_text(field);
         spool.comment = text ? text : "";
     }
-}
-
-void SpoolEditOverlay::register_textareas() {
-    if (!get_root()) {
-        return;
-    }
-
-    // Field names in tab order — single-line fields first, then multiline Notes
-    static constexpr const char* field_names[] = {
-        "field_remaining", "field_spool_weight", "field_price",
-        "field_location",  "field_lot_nr",       "field_comment",
-    };
-    static constexpr int num_fields = sizeof(field_names) / sizeof(field_names[0]);
-
-    // Collect textarea widgets
-    lv_obj_t* fields[num_fields] = {};
-    for (int i = 0; i < num_fields; i++) {
-        fields[i] = find_field(field_names[i]);
-    }
-
-    // Add Enter-to-next-field for single-line fields (not the multiline Notes)
-    // LVGL fires LV_EVENT_READY on the textarea when Enter is pressed on a one-line textarea.
-    // For multiline textareas, Enter inserts a newline instead (no READY event).
-    // We must explicitly re-show the keyboard because LVGL's default keyboard handler
-    // hides it on READY before our handler runs.
-    for (int i = 0; i < num_fields - 1; i++) {
-        if (fields[i] && fields[i + 1]) {
-            lv_obj_add_event_cb(
-                fields[i],
-                [](lv_event_t* e) {
-                    auto* next = static_cast<lv_obj_t*>(lv_event_get_user_data(e));
-                    if (next) {
-                        lv_group_focus_obj(next);
-                        KeyboardManager::instance().show(next);
-                    }
-                },
-                LV_EVENT_READY, fields[i + 1]);
-        }
-    }
-
-    spdlog::debug("[SpoolEditOverlay] Registered {} textareas with keyboard", num_fields);
 }
 
 void SpoolEditOverlay::update_spool_preview() {

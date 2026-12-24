@@ -49,10 +49,10 @@ saved.
 
 | Printer | `lane_data` writer | What HelixScreen does |
 |---------|--------------------|-----------------------|
-| AFC | AFC's plugin | Reads only. Edits go to AFC as G-code (`SET_SPOOL_ID`, `SET_COLOR`, `SET_MATERIAL`, `SET_WEIGHT`, `SET_MAP`), and AFC republishes its records. Fields AFC cannot hold (brand, name, colour name, catalog pick, total weight) live in HelixScreen's own namespace, `helix-screen-afc-overrides`. The external spool's lane (§4) is HelixScreen's |
-| Happy Hare | Happy Hare's Moonraker component | Reads only. Edits go to the gate map with `MMU_GATE_MAP`. Fields the gate map cannot hold live in `helix-screen-hh-overrides` |
+| AFC | AFC's plugin | Reads only. Edits go to AFC as G-code (`SET_SPOOL_ID`, `SET_COLOR`, `SET_MATERIAL`, `SET_WEIGHT`, `SET_MAP`), and AFC republishes its records. Fields AFC cannot hold (brand, name, colour name, catalog pick, total weight) live in HelixScreen's own namespace, `helix-screen-afc-overrides`, and so does the external spool's record, which is therefore not published in `lane_data` (§4) |
+| Happy Hare | Happy Hare's Moonraker component | Reads only. Edits go to the gate map with `MMU_GATE_MAP`. Fields the gate map cannot hold live in `helix-screen-hh-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
 | OpenAMS with `[openams_spoolman]` | The component (a namespace Moonraker protects from clients) | Reads only. Edits go through the component's `server.openams_spoolman.edit` endpoint, and each bay's spool comes from the component's own status, since its records are one per tool, not per bay |
-| AD5X IFS on Kiln OS, plugin API 1.12 or later | Kiln's `kiln_lanes` component | Reads only. Every edit goes through `IFS_SET_MATERIAL` with type, colour, spool id, vendor, name, a product's Orca filament id and a bed temperature someone set, and Kiln rewrites the record. Fields Kiln cannot hold live in `helix-screen-ifs-overrides` |
+| AD5X IFS on Kiln OS, plugin API 1.12 or later | Kiln's `kiln_lanes` component | Reads only. Every edit goes through `IFS_SET_MATERIAL` with type, colour, spool id, vendor, name, a product's Orca filament id and a bed temperature someone set, and Kiln rewrites the record. Fields Kiln cannot hold live in `helix-screen-ifs-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
 | CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE, tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (colour, material and the like) with the printer's own commands |
 
 The HelixScreen namespaces for AFC, Happy Hare and Kiln hold records of the same
@@ -274,31 +274,36 @@ also wrote `laneN` for the same slot would produce **two records with the same
 inner `lane`**, and OrcaSlicer would show whichever key sorts first (§8). Converging on the `T<n>` key makes the two writers overwrite
 one shared key instead of colliding.
 
-### The external / bypass spool lane (`i == num_gates`)
+### The external / bypass spool lane
 
-HelixScreen publishes the external (bypass) spool as the lane **one past the
-last physical slot** — inner `lane` field `"N"`, outer key in the writer's
-normal style for that index — so a slicer renders it as one more tray beyond
-the physical bays (T4 beside T0–T3, `lane5` beside `lane1`–`lane4`). This is
-what makes "print this single-tool file from the external spool" a *selectable*
-choice in OrcaSlicer rather than an error.
+Where HelixScreen is the `lane_data` writer (§1), it publishes the external
+(bypass) spool as a lane of its own, outer key in the writer's normal style for
+its index, so a slicer can offer it beside the physical bays. This is what
+makes "print this single-tool file from the external spool" a *selectable*
+choice rather than an error.
+
+**On AFC, Happy Hare, and Kiln OS from plugin API 1.12, the external spool is
+not in `lane_data`.** Another producer writes that namespace and publishes no
+external entry, so HelixScreen keeps the record in its own namespace (§1),
+where a slicer does not read it.
+
+The index:
+
+| Printer | Inner `lane` of the external spool |
+|---------|------------------------------------|
+| No filament system | `"0"`, the only lane |
+| CFS on stock Creality firmware | `"16"`, past the four units the firmware allows, whatever is connected |
+| CFS on a community Kalico port | the index the firmware states for its external slot, one past the last physical slot |
+| Others with a bypass | one past the last physical slot (`lane5` beside `lane1`–`lane4`) |
 
 Rules:
 
-- **Written by HelixScreen only.** No filament-system plugin publishes its own
-  extern entry (verified in AFC's `AFC_lane.send_lane_data` — mapped lanes
-  only — and Happy Hare's `mmu_server.py push_lane_data` — gates only).
-- **Ephemerality is expected and self-healing.** AFC deletes the whole
-  namespace at boot (`AFC.py delete_lane_data()`) and Happy Hare's boot-time
-  cleanup deletes any record with `lane >= num_gates`. HelixScreen does NOT
-  fight either writer: it re-publishes on its triggers (bypass engage,
-  external-spool identity change), accepting that the entry disappears until
-  then after a firmware-plugin restart.
+- **Written by HelixScreen only.**
 - **Identity-gated.** A record with no Spoolman id, no material, and no picked
   color (default-gray) clears the lane instead of publishing a phantom tray;
   pure black is a real pick.
 - Backends with no bypass capability (`supports_bypass` false) never publish
-  one — there is no external feed to select.
+  one. There is no external feed to select.
 
 HelixScreen's writer produces the key via
 `format_lane_key(i, style)` (`"T"+i` for Tool, `"lane"+(i+1)` for Lane) and the
@@ -573,7 +578,7 @@ Consequences, in order of importance:
    keys through the tool mapping the firmware reports in its status objects,
    and parks (replays later) any payload that arrives before a mapping does.
    Its record reader (`from_lane_data_record`) is key-agnostic, and HelixScreen
-   writes no lane records on AFC printers except the external spool's (§4).
+   writes no `lane_data` records on AFC printers (§4).
 3. **The upgrade window is self-clearing.** The boot-time
    `delete_lane_data()` removes every key in the namespace before
    republishing, so stale `laneN` records cannot linger alongside new `T<n>`
@@ -627,7 +632,8 @@ its own record (§1).
 
 - **v2.5 (2026-12)**: §3: new keys `pressure_advance`, `pressure_advance_source` and
   `pressure_advance_nozzle_mm`, a lane's linear pressure advance K. Records without
-  them read as unset.
+  them read as unset. §1, §4: the external spool is not in `lane_data` on AFC,
+  Happy Hare or Kiln OS, and stock CFS publishes it at lane 16.
 - **v2.4 (2026-12)**: §3: new key `helix_cleared_over`, a cleared lane on
   firmware that cannot store "nothing", with the type and colour the firmware
   stated at the clear. Records without it are unaffected.

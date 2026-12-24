@@ -8,31 +8,43 @@
        of the user's own, optionally heat the chamber alongside (its dryer, or a plain
        chamber heater without one), and acknowledge what the run does before Start
        enables. The Start button carries the toolhead guard; Back starts nothing. -->
-  <view name="bed_drying_overlay"
-        extends="overlay_panel" title="Dry Filament on the Bed" title_transform="none" z_offset_save_subject="">
-    <overlay_panel-overlay_content style_pad_left="#space_md"
-                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
-                                   flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
-      <lv_dropdown name="material_dropdown" width="100%" height="#input_height">
-        <event_cb trigger="value_changed" callback="on_bed_drying_material_changed"/>
-      </lv_dropdown>
-      <!-- The Custom choice's own bed temperature and length. -->
-      <lv_obj name="custom_row"
-              width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm"
-              scrollable="false">
-        <bind_flag_if_eq subject="bed_drying_custom_shown" flag="hidden" ref_value="0"/>
-        <lv_dropdown name="custom_temp_dropdown"
-                     width="1" height="#input_height" flex_grow="1" bind_options="bed_drying_custom_temp_options"
-                     bind_value="bed_drying_custom_temp_index">
-          <event_cb trigger="value_changed" callback="on_bed_drying_custom_temp_changed"/>
-          <lv_dropdown-list style_max_height="40%"/>
+  <!-- A 480x272 screen: the whole warning shows without scrolling, in every language. -->
+  <styles>
+    <style name="page_roomy"
+           pad_left="#space_md" pad_right="#space_md" pad_top="#space_xs" pad_bottom="0" pad_row="#space_sm"/>
+    <style name="warning_roomy" pad_all="#space_sm"/>
+    <style name="page_micro" pad_left="#space_xs" pad_right="#space_xs" pad_top="0" pad_row="#space_xs"/>
+    <style name="warning_micro" pad_top="2" pad_bottom="2" pad_left="#space_xs" pad_right="#space_xs"/>
+    <style name="ack_micro" margin_top="-6" margin_bottom="-6"/>
+    <style name="actions_micro" margin_bottom="-4"/>
+  </styles>
+  <view name="bed_drying_overlay" extends="overlay_panel" title="Dry Filament on the Bed" z_offset_save_subject="">
+    <overlay_panel-overlay_content flex_flow="column" scrollable="true">
+      <style name="page_roomy"/>
+      <bind_style_if name="page_micro" cond="ui_breakpoint eq 0"/>
+      <!-- The material, and beside it the Custom choice's own bed temperature and length. -->
+      <lv_obj width="100%"
+              height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
+        <lv_dropdown name="material_dropdown" width="0" height="#input_height" flex_grow="1">
+          <event_cb trigger="value_changed" callback="on_bed_drying_material_changed"/>
         </lv_dropdown>
-        <lv_dropdown name="custom_hours_dropdown"
-                     width="1" height="#input_height" flex_grow="1" bind_options="bed_drying_custom_hours_options"
-                     bind_value="bed_drying_custom_hours_index">
-          <event_cb trigger="value_changed" callback="on_bed_drying_custom_hours_changed"/>
-          <lv_dropdown-list style_max_height="40%"/>
-        </lv_dropdown>
+        <lv_obj name="custom_row"
+                width="0" height="content" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm"
+                scrollable="false">
+          <bind_flag_if_eq subject="bed_drying_custom_shown" flag="hidden" ref_value="0"/>
+          <lv_dropdown name="custom_temp_dropdown"
+                       width="1" height="#input_height" flex_grow="1" bind_options="bed_drying_custom_temp_options"
+                       bind_value="bed_drying_custom_temp_index">
+            <event_cb trigger="value_changed" callback="on_bed_drying_custom_temp_changed"/>
+            <lv_dropdown-list style_max_height="40%"/>
+          </lv_dropdown>
+          <lv_dropdown name="custom_hours_dropdown"
+                       width="1" height="#input_height" flex_grow="1" bind_options="bed_drying_custom_hours_options"
+                       bind_value="bed_drying_custom_hours_index">
+            <event_cb trigger="value_changed" callback="on_bed_drying_custom_hours_changed"/>
+            <lv_dropdown-list style_max_height="40%"/>
+          </lv_dropdown>
+        </lv_obj>
       </lv_obj>
       <!-- bed_drying_chamber_assist: 0 nothing heats the chamber, 1 its dryer, 2 a plain heater -->
       <lv_obj name="appliance_row"
@@ -47,18 +59,33 @@
         </text_body>
         <ui_switch name="appliance_switch" size="small" checked="true"/>
       </lv_obj>
-      <text_small name="warning_text"
-                  width="100%" long_mode="wrap"
-                  text="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked."/>
-      <lv_checkbox name="ack_checkbox" text="I understand" bind_checked="bed_drying_ack"/>
+      <!-- What the run does, as a warning: the box filament_mapping_overlay's note wears. -->
+      <lv_obj width="100%"
+              height="content" style_bg_color="#warning" style_bg_opa="25" style_radius="#border_radius"
+              style_border_width="1" style_border_color="#warning" flex_flow="row" style_flex_cross_place="center"
+              style_pad_gap="#space_md" scrollable="false">
+        <style name="warning_roomy"/>
+        <bind_style_if name="warning_micro" cond="ui_breakpoint eq 0"/>
+        <!-- A 480x272 screen needs the icon's width for the words. -->
+        <icon src="alert" size="md" variant="warning">
+          <bind_flag_if cond="ui_breakpoint eq 0" flag="hidden"/>
+        </icon>
+        <text_body name="warning_text"
+                   width="0" flex_grow="1" long_mode="wrap"
+                   text="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked."/>
+      </lv_obj>
     </overlay_panel-overlay_content>
-    <overlay_panel-overlay_footer style_pad_all="#space_md">
-      <ui_button name="btn_bed_drying_start"
-                 width="100%" height="#cal_button_h" text="Start drying" variant="primary" solid="true"
-                 moves_machine="true">
-        <bind_state_if_eq subject="bed_drying_ack" state="disabled" ref_value="0"/>
-        <event_cb trigger="clicked" callback="on_bed_drying_overlay_start"/>
-      </ui_button>
+    <!-- Pinned with Start, so what enables it is on screen whatever the page above holds. -->
+    <overlay_panel-overlay_footer style_pad_hor="#space_md" style_pad_ver="0">
+      <bind_style_if name="ack_micro" cond="ui_breakpoint eq 0"/>
+      <lv_checkbox name="ack_checkbox" text="I understand" bind_checked="bed_drying_ack"/>
     </overlay_panel-overlay_footer>
+    <overlay_panel-footer_actions>
+      <bind_style_if name="actions_micro" cond="ui_breakpoint eq 0"/>
+      <page_action name="btn_bed_drying_start"
+                   text="Start drying" moves_machine="true" callback="on_bed_drying_overlay_start">
+        <bind_state_if_eq subject="bed_drying_ack" state="disabled" ref_value="0"/>
+      </page_action>
+    </overlay_panel-footer_actions>
   </view>
 </component>

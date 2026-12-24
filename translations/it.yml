@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/sett.'
-  0 = computed: 0 = calcolato
+  0 = automatic: 0 = automatico
   0 events queued: 0 eventi in coda
   0 slots: '{0} Slot'
   '0.4-2mm direct drive, 4-6mm bowden': '0,4-2mm direct drive, 4-6mm bowden'
@@ -5258,7 +5258,6 @@ translations:
   Select a valid tool: Seleziona uno strumento valido
   Select a valid {}: 'Seleziona un valore valido per {}'
   Select a {}: 'Seleziona {}'
-  Select at least one: Seleziona almeno uno
   Select fan: Seleziona ventola
   Select gate: 'Seleziona la gate'
   Select macro for first button: Seleziona macro per il primo pulsante
@@ -5648,6 +5647,7 @@ translations:
   Step {} of {}: Passo {} di {}
   Step {} of {} · about {} min left: 'Passaggio {} di {} · circa {} min rimanenti'
   Step {} of {} · needs you: "Passo {} di {} · serve il tuo intervento"
+  Step size: Ampiezza del passo
   Stepper driver {1} detected a short: Il driver passo-passo {1} ha rilevato un cortocircuito
   Stepper driver {1} lost motor power: Il driver passo-passo {1} ha perso l'alimentazione del motore
   Stepper driver {1} overheated: Il driver passo-passo {1} si è surriscaldato
@@ -6265,10 +6265,6 @@ translations:
   : "La stampante esegue l'homing di X e Y, porta la testina al centro del piano e regola ogni cinghia con il suo tenditore. Alla fine i motori vengono rilasciati, quindi eseguire l'homing prima di muovere la stampante. Prima libera il piano."
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: La stampante si azzera e fa scorrevolare la taglierina (circa 1 minuto). Mantenere libero il percorso del filamento.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "La stampante si azzera se serve, poi individua la posizione della taglierina. Mantenere libero il percorso del filamento."
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : La stampante esegue l'homing, poi allontana il piano dall'ugello il più possibile. Alcune bobine non resistono abbastanza al calore e possono deformarsi. Da questa schermata non si muove nulla finché non confermi che le bobine non sono più sul piano; Mainsail, le macro e le stampe inviate da uno slicer non vengono bloccati.
-
   The printer homes, then probes each screw position.: "La stampante esegue l'homing, poi tasta ogni posizione delle viti."
   The printer is already resuming the print: 'La stampante sta già riprendendo la stampa'
   The printer is back: "La stampante è tornata disponibile"
@@ -7935,3 +7931,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Installa il plugin HelixPrint per cambiarlo qui.'
   'Still reading this file. Try again in a moment.': 'Lettura del file in corso. Riprova tra un attimo.'
   'Can''t tell which tool {} is for, so it was not run': 'Impossibile capire a quale utensile è destinato {}, quindi non è stato eseguito'
+  Camera Settings: Impostazioni telecamera
+  Toolhead Presets: Preset della testina
+  Pause Queue: Sospendi coda
+  Start Queue: Avvia coda
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : La stampante esegue l'homing e allontana il piano dall'ugello. Alcune bobine si ammorbidiscono e si deformano con il calore. Da questa schermata non si muove nulla finché non confermi che le bobine non sono più sul piano. Le stampe e le macro inviate da un computer non vengono bloccate.

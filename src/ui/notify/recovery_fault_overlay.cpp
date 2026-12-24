@@ -4,11 +4,14 @@
 #include "recovery_fault_overlay.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 
 #include <spdlog/spdlog.h>
 
 #include <array>
+#include <memory>
+#include <utility>
 
 namespace helix::ui {
 
@@ -43,42 +46,136 @@ void RecoveryFaultOverlay::register_callbacks() {
     });
 }
 
-lv_obj_t* RecoveryFaultOverlay::create(lv_obj_t* parent) {
-    // The labels and the actions a tap runs are taken from one list in one place: a tree
-    // can only ever send what it says.
-    built_actions_ = actions_;
-    std::vector<std::string> strings;
-    auto add = [&](std::string key, std::string value) {
-        strings.push_back(std::move(key));
-        strings.push_back(std::move(value));
-    };
-    add("title", title_);
-    add("message", message_);
-    for (size_t i = 0; i < kMaxActions; ++i) {
+std::vector<std::string>
+RecoveryFaultOverlay::fault_attrs(const std::vector<helix::RecoveryAction>& actions,
+                                  size_t slots) const {
+    std::vector<std::string> attrs = {"title", title_, "message", message_};
+    for (size_t i = 0; i < slots; ++i) {
         const std::string slot = kSlots[i];
-        const bool used = i < built_actions_.size();
-        add(slot + "_text", used ? built_actions_[i].label : std::string{});
-        add(slot + "_variant", variant_for_style(used ? built_actions_[i].style : std::string{}));
-        // The first action is the one to take; the rest sit unfilled beside it.
-        add(slot + "_solid", i == 0 ? "true" : "false");
-        add(slot + "_user_data", std::to_string(i));
+        const bool used = i < actions.size();
+        attrs.insert(attrs.end(),
+                     {slot + "_text", used ? actions[i].label : std::string{}, slot + "_variant",
+                      variant_for_style(used ? actions[i].style : std::string{})});
         if (i > 0) {
-            add("hide_" + slot, used ? "false" : "true");
+            attrs.insert(attrs.end(), {"hide_" + slot, used ? "false" : "true"});
         }
     }
+    return attrs;
+}
+
+namespace {
+
+/// @p strings as the null-terminated array the XML engine takes; they must outlive it.
+std::vector<const char*> attr_pointers(const std::vector<std::string>& strings) {
     std::vector<const char*> ptrs;
     for (const auto& str : strings) {
         ptrs.push_back(str.c_str());
     }
     ptrs.push_back(nullptr);
-    if (!create_overlay_from_xml(parent, xml_component(), ptrs.data())) {
+    return ptrs;
+}
+
+} // namespace
+
+/// Holds the actions its own buttons were built from, so a dialog on its way out can
+/// never send what the fault after it offers.
+class RecoveryFaultOverlay::FaultDialog : public Modal {
+  public:
+    FaultDialog(RecoveryFaultOverlay& owner, std::vector<helix::RecoveryAction> actions)
+        : owner_(owner), actions_(std::move(actions)) {}
+
+    HELIX_KIND_TAG(RecoveryFaultOverlay::FaultDialog)
+
+    const char* get_name() const override {
+        return "Recovery Fault Dialog";
+    }
+    const char* component_name() const override {
+        return "recovery_fault_modal";
+    }
+
+  protected:
+    void on_show() override {
+        wire_ok_button("btn_primary");
+        wire_cancel_button("btn_secondary");
+        wire_tertiary_button("btn_tertiary");
+    }
+    void on_hide() override {
+        if (close_reason_ != ModalCloseReason::Programmatic) {
+            owner_.dialog_left(close_reason_ == ModalCloseReason::ButtonPress);
+        }
+    }
+    void on_ok() override {
+        answer(0);
+    }
+    void on_cancel() override {
+        answer(1);
+    }
+    void on_tertiary() override {
+        answer(2);
+    }
+    /// ESC decides nothing: the secondary slot holds a recovery action, not a cancel.
+    void on_escape() override {
+        hide(ModalCloseReason::EscKey);
+    }
+
+  private:
+    void answer(size_t index) {
+        if (index < actions_.size()) {
+            owner_.send(actions_[index]);
+        }
+        hide(ModalCloseReason::ButtonPress);
+    }
+
+    RecoveryFaultOverlay& owner_;
+    std::vector<helix::RecoveryAction> actions_;
+};
+
+lv_obj_t* RecoveryFaultOverlay::create(lv_obj_t* parent) {
+    // The labels and the actions a tap runs are taken from one list in one place: a tree
+    // can only ever send what it says.
+    built_actions_ = actions_;
+    const std::vector<std::string> attrs = fault_attrs(built_actions_, kMaxActions);
+    if (!create_overlay_from_xml(parent, xml_component(), attr_pointers(attrs).data())) {
         return nullptr;
     }
     return overlay_root_;
 }
 
+bool RecoveryFaultOverlay::dialog_open() const {
+    auto& stack = ModalStack::instance();
+    lv_obj_t* backdrop = dialog_ ? stack.backdrop_for(dialog_.get()) : nullptr;
+    return backdrop && !stack.is_exiting(backdrop);
+}
+
+bool RecoveryFaultOverlay::show_dialog() {
+    const std::vector<std::string> attrs = fault_attrs(actions_, kMaxDialogActions);
+    auto dialog = std::make_unique<FaultDialog>(*this, actions_);
+    Modal* raw = dialog.get();
+    if (!Modal::show_owned(std::move(dialog), lv_screen_active(), attr_pointers(attrs).data())) {
+        return false;
+    }
+    dialog_ = raw->dialog();
+    helix::nav::tell_views_fault_raised();
+    return true;
+}
+
+void RecoveryFaultOverlay::dialog_left(bool answered) {
+    dialog_ = nullptr;
+    end_fault();
+    if (dismiss_callback_) {
+        dismiss_callback_(answered);
+    }
+}
+
+lv_obj_t* RecoveryFaultOverlay::surface() const {
+    if (dialog_open()) {
+        return dialog_.get();
+    }
+    return overlay_root_ && helix::nav::is_open(overlay_root_) ? overlay_root_ : nullptr;
+}
+
 bool RecoveryFaultOverlay::is_open() const {
-    return overlay_root_ && helix::nav::is_open(overlay_root_);
+    return surface() != nullptr;
 }
 
 void RecoveryFaultOverlay::claim(const void* owner, ActionCallback action,
@@ -99,13 +196,34 @@ void RecoveryFaultOverlay::release(const void* owner) {
 }
 
 void RecoveryFaultOverlay::hide() {
-    if (is_open()) {
+    if (dialog_open()) {
+        end_fault();
+    }
+    close_surfaces();
+}
+
+void RecoveryFaultOverlay::close_surfaces() {
+    close_dialog();
+    if (overlay_root_ && helix::nav::is_open(overlay_root_)) {
         leaving_ = Leaving::Owner;
         close();
     }
 }
 
+void RecoveryFaultOverlay::close_dialog() {
+    if (dialog_open()) {
+        lv_obj_t* dialog = dialog_.get();
+        dialog_ = nullptr;
+        Modal::hide(dialog);
+    }
+}
+
 void RecoveryFaultOverlay::ensure_on_top() {
+    // A dialog is above everything, and a panel it replaced is only waiting to be popped:
+    // reopening that would put a second set of buttons up.
+    if (dialog_open()) {
+        return;
+    }
     lv_obj_t* root = get_root();
     if (!root || !helix::nav::is_in_stack(root) || helix::nav::is_on_top(root)) {
         return;
@@ -153,6 +271,17 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
         hub_block_.begin(*hub_blocked, &fault_path_, actions_.front().waits_for_clear_hub);
     }
 
+    if (!hub_blocked && actions_.size() <= kMaxDialogActions) {
+        // Closes the fault before, whichever shape it had; its panel's host wakes.
+        close_surfaces();
+        const bool shown = show_dialog();
+        if (!shown) {
+            end_fault();
+        }
+        return shown;
+    }
+    close_dialog();
+
     // Only a panel that is on top and not on its way out is rebuilt in place. Any other
     // tree (closing, covered by another screen) is dropped and a new one opened on top:
     // a close already asked for belongs to the old tree and cannot reach the new one.
@@ -176,11 +305,22 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
 
 void RecoveryFaultOverlay::on_dismissed() {
     // A tree that leaves the stack on its own account ends the fault it showed; one
-    // dropped by show_fault() or ensure_on_top() never reaches here.
-    end_fault();
+    // dropped by show_fault() or ensure_on_top() never reaches here. A dialog that took
+    // over holds the diagram now.
+    if (!dialog_open()) {
+        end_fault();
+    }
     const Leaving how = std::exchange(leaving_, Leaving::Nobody);
     if (how != Leaving::Owner && dismiss_callback_) {
         dismiss_callback_(how == Leaving::Answer);
+    }
+}
+
+void RecoveryFaultOverlay::send(const helix::RecoveryAction& action) {
+    // Nothing to run is the dismiss affordance: close, send nothing. The callback must
+    // not present a new fault synchronously: it would be closed with this one.
+    if ((!action.gcode.empty() || !action.guided_flow.empty()) && action_callback_) {
+        action_callback_(action);
     }
 }
 
@@ -193,11 +333,7 @@ void RecoveryFaultOverlay::run_action(size_t index) {
     }
     // A copy: the callback may replace the list.
     const helix::RecoveryAction action = built_actions_[index];
-    // Nothing to run is the dismiss affordance: close, send nothing. The callback must
-    // not present a new fault synchronously: it would be closed with this one.
-    if ((!action.gcode.empty() || !action.guided_flow.empty()) && action_callback_) {
-        action_callback_(action);
-    }
+    send(action);
     leaving_ = Leaving::Answer;
     close();
 }

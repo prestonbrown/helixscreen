@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- The middle of a Print Tune stepper: the step size in use. A tap opens the menu of sizes
+       (tune_step_menu) for the stepper `stepper` names: 0 speed, 1 flow, 2 Z. -->
+  <api>
+    <prop name="stepper" type="string" default="0"/>
+    <prop name="text_subject" type="string" default=""/>
+  </api>
+  <view extends="ui_button"
+        variant="outline" icon="chevron_down" icon_position="right" icon_size="xs" bind_text="$text_subject"
+        style_pad_hor="#space_xxs" style_pad_ver="0" style_pad_column="#space_xxs" style_border_color="#border">
+    <event_cb trigger="clicked" callback="on_tune_step_menu" user_data="$stepper"/>
+  </view>
+</component>

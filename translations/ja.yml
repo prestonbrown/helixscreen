@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/週'
-  0 = computed: 0 = 自動計算
+  0 = automatic: 0 = 自動
   0 events queued: 待機中のイベントなし
   0 slots: '{0} スロット'
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm ダイレクトドライブ、4-6mm ボーデン'
@@ -5258,7 +5258,6 @@ translations:
   Select a valid tool: 有効なツールを選択してください
   Select a valid {}: '有効な{}を選択してください'
   Select a {}: '{}を選択してください'
-  Select at least one: 1つ以上選択してください
   Select fan: ファンを選択
   Select gate: 'ゲートを選択'
   Select macro for first button: 最初のボタンのマクロを選択
@@ -5648,6 +5647,7 @@ translations:
   Step {} of {}: ステップ {} / {}
   Step {} of {} · about {} min left: 'ステップ {}/{} · 残り約{}分'
   Step {} of {} · needs you: "ステップ {}/{} · 操作が必要"
+  Step size: ステップ幅
   Stepper driver {1} detected a short: ステッピングドライバー {1} がショートを検出しました
   Stepper driver {1} lost motor power: ステッピングドライバー {1} のモーター電源が失われました
   Stepper driver {1} overheated: ステッピングドライバー {1} が過熱しました
@@ -6265,10 +6265,6 @@ translations:
   : "プリンターはXとYを原点復帰し、ツールヘッドをベッド中央に移動して各ベルトをテンショナーで調整します。終了時にモーターが解放されるため、プリンターを動かす前に原点復帰してください。先にベッドの上を片付けてください。"
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: プリンターが原点復帰してカッターを走査します（約1分）。フィラメントの経路を空けてください。
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "プリンターが必要に応じて原点復帰し、カッターの位置を検出します。フィラメントの経路を空けてください。"
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : プリンターはホームに戻ってから、ベッドをノズルからできるだけ離します。耐熱性が足りずに変形するスプールもあります。スプールをベッドから取り出したことを確認するまで、この画面からは何も動きません。Mainsail、マクロ、スライサーから送られた印刷はブロックされません。
-
   The printer homes, then probes each screw position.: "プリンターは原点復帰してから各ネジ位置を測定します。"
   The printer is already resuming the print: 'プリンターはすでに印刷を再開しています'
   The printer is back: "プリンターが復帰しました"
@@ -7935,3 +7931,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'ここで変更するにはHelixPrintプラグインが必要です。'
   'Still reading this file. Try again in a moment.': 'ファイルを読み込み中です。少し待ってからお試しください。'
   'Can''t tell which tool {} is for, so it was not run': '{} の対象ツールを特定できないため、実行しませんでした'
+  Camera Settings: カメラ設定
+  Toolhead Presets: ツールヘッドプリセット
+  Pause Queue: キューを一時停止
+  Start Queue: キューを開始
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : プリンターはホームに戻り、ベッドをノズルから離します。熱で柔らかくなり変形するスプールもあります。スプールをベッドから取り出したことを確認するまで、この画面からは何も動きません。コンピューターから送られた印刷やマクロはブロックされません。

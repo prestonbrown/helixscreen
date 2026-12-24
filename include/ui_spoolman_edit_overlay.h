@@ -121,7 +121,6 @@ class SpoolEditOverlay : public FormPanelOverlay {
     // Internal Methods
     void populate_fields();
     void read_fields_into(SpoolInfo& spool);
-    void register_textareas();
     void update_spool_preview();
     [[nodiscard]] bool is_dirty() const;
     bool validate_fields();
