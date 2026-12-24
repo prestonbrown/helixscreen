@@ -38,8 +38,8 @@ def _screw(d, x, z, y, r=2.6):
 def _spine(d):
     """The cable spine: a ribbed post over the back of the carriage."""
     _solid(d, [(-2, 52), (20, 52), (20, 78), (15, 86), (3, 86), (-2, 78)], 34, 44, BLACK)
-    _solid(d, [(4, 82), (16, 82), (16, 112), (4, 112)], 34, 44, BLACK)
-    for z in range(88, 114, 7):
+    _solid(d, [(4, 82), (16, 82), (16, 95), (4, 95)], 34, 44, BLACK)
+    for z in (87, 93):
         _solid(d, [(2, z), (18, z), (18, z + 4), (2, z + 4)], 32, 45, "#35363b")
 
 
@@ -115,4 +115,4 @@ def draw_art(scene, tier):
     _cowl(d)
 
 
-HEAD = HeadDef("ratrig_vcore4", "RATRIG_VCORE4", draw_art, TIP, entry=(ENTRY_X, ENTRY_Y, ENTRY_Z), size=0.61)
+HEAD = HeadDef("ratrig_vcore4", "RATRIG_VCORE4", draw_art, TIP, entry=(ENTRY_X, ENTRY_Y, ENTRY_Z), size=0.71)

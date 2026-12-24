@@ -1,9 +1,9 @@
 {
   "id": "ratrig_vcore4",
-  "aspect": 0.4499,
+  "aspect": 0.505,
   "tiers": {
     "full": {
-      "width": 72,
+      "width": 81,
       "height": 160,
       "back": "full.png",
       "tint": "full_tint.png",
@@ -16,7 +16,7 @@
       }
     },
     "path": {
-      "width": 32,
+      "width": 36,
       "height": 72,
       "back": "path.png",
       "tint": "path_tint.png",
