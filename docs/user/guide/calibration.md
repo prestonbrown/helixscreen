@@ -594,7 +594,7 @@ Already have a ring? Tap **I have a ring** and pick its size, which is printed b
 
 There are eight places to measure: four outside, then four inside. The drawing shows where the caliper goes, and the dots on the ring tell you which side you are on.
 
-![Measuring the ring: the drawing with the caliper across two dots, and the two readings to enter](../../images/user/skew-ring-measure.png)
+![Measuring the ring: the drawing with the caliper in place, and the two readings to enter](../../images/user/skew-ring-measure.png)
 
 - **Outside:** drop each jaw into the slot between the tabs, and rest the beam on the two tall posts
 - **Inside:** turn the caliper over, drop each small jaw into its slot, and rest the beam on the two low bars
