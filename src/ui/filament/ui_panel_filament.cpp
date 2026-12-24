@@ -989,9 +989,8 @@ void FilamentPanel::update_status() {
         update_status_icon("check", "success");
     } else if (nozzle_target_ >= min_extrude_temp_) {
         // Nozzle heating in progress — show current AND target so the user can
-        // see ramp progress (#8: previously only target was visible, leaving
-        // the user staring at a static "Heating to 230°C..." for several
-        // minutes with no sign of life from the firmware).
+        // see ramp progress: a target alone reads as a static "Heating to
+        // 230°C..." for minutes with no sign of life from the firmware (#8).
         char tmp[sizeof(status_buf_)];
         std::snprintf(tmp, sizeof(tmp), lv_tr("Heating: %d / %s"),
                       helix::units::to_display_temp_whole(nozzle_current_),

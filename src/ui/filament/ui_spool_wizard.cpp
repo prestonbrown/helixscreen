@@ -1614,7 +1614,6 @@ void SpoolWizardOverlay::confirm_create_filament() {
         lv_subject_set_string(&summary_filament_subject_, summary_filament_buf_);
     }
 
-    // Repopulate the list and highlight the new entry
     populate_filament_list();
 
     // Find the new filament's index and set checked state

@@ -522,10 +522,10 @@ static void apply_current_slot_highlight(AmsSlotData* data, int current_slot) {
 
     // SINGLE SOURCE OF TRUTH for the active-lane highlight: the per-slot
     // active-loaded subject (AmsBackend::slot_is_actively_loaded(i), updated live
-    // on every status sync). Previously this read current_slot + the aggregate
-    // filament_loaded subject separately, which diverged on unload — the badge
-    // stayed lit after an idle unload while the top-right correctly cleared.
-    // Observing the per-slot subject keeps both in lockstep.
+    // on every status sync). current_slot plus the aggregate
+    // filament_loaded subject diverge on unload (the badge stays lit after an idle
+    // unload while the top-right clears); the per-slot subject keeps both in
+    // lockstep.
     lv_subject_t* active_loaded_subject =
         AmsState::instance().get_slot_active_loaded_subject(data->slot_index);
     bool is_active =

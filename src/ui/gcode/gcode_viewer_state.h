@@ -312,12 +312,10 @@ class GCodeViewerState {
     // Ghost build progress label (streaming mode only)
     lv_obj_t* ghost_progress_label_{nullptr};
 
-    // Render Mode (Phase 5: 2D Layer View)
-
     /// 2D orthographic layer renderer (default for all platforms)
     std::unique_ptr<helix::gcode::GCodeLayerRenderer> layer_renderer_2d_;
 
-    /// Streaming controller for large files (Phase 6)
+    /// Streaming controller for large files
     /// When set, renderer uses this instead of gcode_file for layer data.
     /// Mutually exclusive with gcode_file - exactly one should hold data.
     std::unique_ptr<helix::gcode::GCodeStreamingController> streaming_controller_;

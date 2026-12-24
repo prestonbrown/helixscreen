@@ -51,11 +51,9 @@ static const char* kProgramName = "helix-screen ctl";
 
 // Help text
 //
-// ONE table drives both `ctl help` and the REPL's `help`. They used to be two
-// hand-maintained printf blocks and had already drifted: `geom` and `get_const`
-// were absent from the CLI listing, and the REPL listing was missing those plus
-// cd/pwd/back/demo/focus/scroll/text/wake/press/move/release. A command you
-// cannot discover is a command nobody uses.
+// ONE table drives both `ctl help` and the REPL's `help`, so neither listing can
+// omit a command the other shows. A command you cannot discover is a command
+// nobody uses.
 //
 // `detail` is the extra context the CLI prints under the summary; the REPL
 // prints the summary alone to keep the in-session listing scannable.
@@ -1234,8 +1232,8 @@ static std::string build_prompt(const std::string& socket_path) {
 
 // `cd` is a pure move: it changes where later commands resolve from and never
 // touches the UI. Reaching an overlay is `click` — a different act, so a
-// different verb. (It used to be spelled `cd <widget>`, which meant a mistyped
-// destination could dispatch a real event on a live printer.)
+// different verb. `cd` must never click: a mistyped destination would dispatch a
+// real event on a live printer.
 static void repl_cd(const std::string& socket_path, const std::vector<std::string>& tokens) {
     const std::string target = tokens.size() >= 2 ? tokens[1] : "/";
 
