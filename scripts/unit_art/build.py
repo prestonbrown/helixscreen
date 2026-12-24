@@ -699,6 +699,80 @@ def _head_frame(head):
     return head_kit.head_frame(scene, head.tip, head.entry)
 
 
+# The dark theme's panel behind a toolhead. A head passes when most of its outline stands off it by MIN_CONTRAST;
+# one that does not has its darks lifted a little (still black to the eye) and its outline held above RIM_FLOOR.
+DARK_PANEL = (34, 34, 38)
+MIN_CONTRAST = 1.25
+MAX_FAINT_OUTLINE = 0.25
+DARK_LIFT, DARK_KNEE, RIM_FLOOR = 16, 96, 58
+
+
+def _luminance(rgb):
+    def linear(v):
+        v /= 255
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2])
+
+
+def _rim(image):
+    """The pixels of an RGBA image that draw something and touch what it leaves empty."""
+    w, h = image.size
+    alpha = image.getchannel("A").load()
+
+    def empty(x, y):
+        return not (0 <= x < w and 0 <= y < h) or alpha[x, y] < 128
+
+    return [(x, y) for y in range(h) for x in range(w)
+            if alpha[x, y] and any(empty(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+
+
+def faint_outline_share(image):
+    """How much of the outline is closer to the dark panel than MIN_CONTRAST."""
+    px = image.load()
+    outline = [_luminance(px[x, y]) for x, y in _rim(image) if px[x, y][3] >= 128]
+    panel = _luminance(DARK_PANEL)
+    faint = sum((max(v, panel) + 0.05) / (min(v, panel) + 0.05) < MIN_CONTRAST for v in outline)
+    return faint / len(outline) if outline else 0.0
+
+
+def lift_darks(image):
+    """The image with its darks raised, fading out at DARK_KNEE, and its rim held at RIM_FLOOR or lighter."""
+    out = image.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            top = max(r, g, b)
+            if a and top < DARK_KNEE:
+                add = round(DARK_LIFT * (1 - top / DARK_KNEE))
+                px[x, y] = (r + add, g + add, b + add, a)
+    for x, y in _rim(out):
+        r, g, b, a = px[x, y]
+        # Weighted by how bright each channel looks, so a navy edge is lifted as far as a black one.
+        add = round(RIM_FLOOR - (0.2126 * r + 0.7152 * g + 0.0722 * b))
+        if add > 0:
+            px[x, y] = (min(255, r + add), min(255, g + add), min(255, b + add), a)
+    return out
+
+
+def lift_faint_head(target):
+    """Lift both tiers' bodies of a head whose outline fades into the dark panel."""
+    from PIL import Image  # the bake's one dependency beyond rsvg-convert
+
+    bodies = [target / f"{tier}.png" for tier in HEAD_TIER_HEIGHT]
+    if not all(p.read_bytes().startswith(b"\x89PNG") for p in bodies):
+        return
+    with Image.open(target / "path.png") as path_body:
+        if faint_outline_share(path_body.convert("RGBA")) <= MAX_FAINT_OUTLINE:
+            return
+    for body in bodies:
+        with Image.open(body) as original:
+            lifted = lift_darks(original.convert("RGBA"))
+        lifted.save(body)
+        optimize_png(body)
+
+
 def bake_head(head, out_dir, render=rsvg_render):
     """One head at each tier: its body, the nozzle's tint and shade masks, and a printed head's
     color region masks."""
@@ -730,6 +804,7 @@ def bake_head(head, out_dir, render=rsvg_render):
         own_region_pixels(target / names["back"], owned)
         if regions:
             manifest["tiers"][tier]["regions"] = regions
+    lift_faint_head(target)
     (target / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 

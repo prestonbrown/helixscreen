@@ -170,6 +170,8 @@ A printed (DIY) head can be drawn in the colors its owner printed it in (#2127),
 
 Their masks add 125 KB over the eleven heads (from 10 KB for the XOL to 17 KB for the A4T).
 
+A head whose outline fades into the dark theme (more than a quarter of it under 1.25:1 against the panel) has its darks lifted slightly and its outline held at a minimum gray as it bakes (`scripts/unit_art/build.py#lift_faint_head`); a head that stands off the panel already bakes as drawn.
+
 ## Adding a unit
 
 Follow `.claude/skills/unit-art/SKILL.md`. In outline:
