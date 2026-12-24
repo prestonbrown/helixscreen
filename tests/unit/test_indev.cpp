@@ -356,3 +356,82 @@ TEST_CASE_METHOD(LVGLTestFixture, "Scroll throw glides the same distance at any 
         CHECK(slow.at_600ms * 100 >= slow.total * 95);
     }
 }
+
+TEST_CASE_METHOD(LVGLTestFixture, "A touch on a gliding list stops it and presses nothing",
+                 "[indev][scroll_throw]") {
+    lv_obj_t* list = lv_obj_create(test_screen());
+    lv_obj_set_size(list, kTestDisplayWidth, kTestDisplayHeight);
+    lv_obj_t* row = lv_button_create(list);
+    lv_obj_set_size(row, 700, 5000);
+    int clicks = 0;
+    const auto button = [&clicks](lv_obj_t* parent, int32_t x) {
+        lv_obj_t* b = lv_button_create(parent);
+        lv_obj_set_floating(b, true); // stays under the finger while the list moves
+        lv_obj_set_pos(b, x, 0);
+        lv_obj_set_size(b, 80, 80);
+        lv_obj_add_event_cb(
+            b, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
+            LV_EVENT_CLICKED, &clicks);
+        return b;
+    };
+    lv_obj_t* beside = button(test_screen(), 0);
+    lv_obj_t* stop = button(list, 200);
+    lv_obj_set_first_touch(stop, true);
+    lv_obj_update_layout(test_screen());
+    helix_test::ScopedPointerIndev pointer;
+    std::vector<lv_event_code_t> heard; // by the row, from the touch
+    lv_obj_add_event_cb(
+        row,
+        [](lv_event_t* e) {
+            const lv_event_code_t code = lv_event_get_code(e);
+            // HOVER_LEAVE only ends the hover an earlier touch left behind.
+            if (code < LV_EVENT_HOVER_LEAVE || code == LV_EVENT_FOCUSED) {
+                static_cast<std::vector<lv_event_code_t>*>(lv_event_get_user_data(e))
+                    ->push_back(code);
+            }
+        },
+        LV_EVENT_ALL, &heard);
+    const auto drag = [&pointer](int from, int to) {
+        for (int y = from; y > to; y -= 33) {
+            lv_tick_inc(kNominalMs);
+            pointer.move(400, y);
+        }
+    };
+    const auto flick = [&] {
+        pointer.press(400, 420);
+        drag(387, 200);
+        pointer.release(400, 200);
+        REQUIRE(lv_indev_get_scroll_obj(pointer.indev()) == list);
+    };
+    for (lv_obj_t* b : {beside, stop}) { // both act on the first touch
+        flick();
+        clicks = 0;
+        lv_area_t at;
+        lv_obj_get_coords(b, &at);
+        pointer.press(at.x1 + 40, at.y1 + 40);
+        pointer.release(at.x1 + 40, at.y1 + 40);
+        CHECK(clicks == 1);
+        CHECK(lv_indev_get_scroll_obj(pointer.indev()) == nullptr);
+    }
+    flick();
+    heard.clear();
+
+    pointer.press(400, 440); // held past a long press, then dragged on and flicked again
+    CHECK_FALSE(lv_obj_has_state(row, LV_STATE_PRESSED));
+    lv_tick_inc(1000);
+    pointer.move(400, 440);
+    const int32_t stopped_at = lv_obj_get_scroll_y(list);
+    drag(407, 200);
+    CHECK(lv_obj_get_scroll_y(list) > stopped_at + 100);
+    pointer.release(400, 200);
+    CHECK(lv_indev_get_scroll_obj(pointer.indev()) == list);
+
+    pointer.press(400, 240);
+    pointer.release(400, 240);
+    CHECK(heard.empty());
+
+    pointer.press(400, 240); // the list is still now
+    CHECK(lv_obj_has_state(row, LV_STATE_PRESSED));
+    pointer.release(400, 240);
+    CHECK(std::count(heard.begin(), heard.end(), LV_EVENT_CLICKED) == 1);
+}

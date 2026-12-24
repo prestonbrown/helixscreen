@@ -32,7 +32,7 @@
     </ui_button>
     <ui_button name="dryer_stop_button"
                height="#touch_target_min" text="Stop" variant="outline" style_text_font="#font_small"
-               style_pad_left="#space_xs" style_pad_right="#space_xs">
+               style_pad_left="#space_xs" style_pad_right="#space_xs" first_touch="true">
       <bind_flag_if cond="chamber_dryer_active" flag="hidden" invert="true"/>
       <event_cb trigger="clicked" callback="on_chamber_dryer_stop_clicked"/>
     </ui_button>

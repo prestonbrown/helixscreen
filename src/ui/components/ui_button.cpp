@@ -1306,6 +1306,9 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
 
     void* item = lv_xml_state_get_item(state);
     lv_obj_t* btn = static_cast<lv_obj_t*>(item);
+    if (const char* first_touch = lv_xml_get_value_of(attrs, "first_touch")) {
+        lv_obj_set_first_touch(btn, lv_xml_to_bool(first_touch));
+    }
     UiButtonData* data = static_cast<UiButtonData*>(lv_obj_get_user_data(btn));
     if (data && data->magic == UiButtonData::kMagic) {
         // icon_position="top" or layout="column" with style_min_width="content"
