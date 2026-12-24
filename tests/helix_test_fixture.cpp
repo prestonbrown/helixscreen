@@ -755,10 +755,9 @@ void HelixTestFixture::reset_all(bool case_start) {
     helix::screen_start_ledger().claim("", helix::ScreenStartLedger::Clock::time_point::max());
     helix::screen_start_ledger().set_announce(false);
 
-    // PrintStatusWidget's DetailedFormatter used to be torn down here for the
-    // reason described below, and no longer needs to be: its PrinterState
-    // observers now carry that state's SubjectLifetime, so their guards learn the
-    // subjects were deinited rather than walking freed observer nodes.
+    // PrintStatusWidget's DetailedFormatter needs no teardown here: its
+    // PrinterState observers carry that state's SubjectLifetime, so their guards
+    // learn the subjects were deinited rather than walking freed observer nodes.
 
     // AmsState is a process singleton whose `ams_slot_count` gate subject is
     // registered in the global XML scope and driven >0 when an AMS test runs

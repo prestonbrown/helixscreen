@@ -81,9 +81,6 @@ class FilamentSensorManager : public sensors::SensorManager {
         std::function<void(const std::string& sensor_name, const FilamentSensorState& old_state,
                            const FilamentSensorState& new_state)>;
 
-    /**
-     * @brief Get singleton instance
-     */
     static FilamentSensorManager& instance();
 
     /// Typed view of the entries, with each sensor's configured lane.

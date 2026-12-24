@@ -116,9 +116,9 @@ static void terminate_handler() {
     // Encode signal death via POSIX 128+signum convention so the watchdog's
     // exit-code translation (helix_watchdog.cpp: "exited with code N (signal N
     // via crash handler)") classifies this as a crash and shows the recovery
-    // dialog. _exit(1) used to be here but the watchdog treated it as a clean
-    // non-zero exit ("not a crash") and restarted silently — crash.txt was
-    // written but the user never saw the dialog.
+    // dialog. The watchdog treats _exit(1) as a clean non-zero exit ("not a
+    // crash") and restarts silently, so the user never sees the dialog for the
+    // crash.txt just written.
     _exit(128 + SIGABRT);
 }
 

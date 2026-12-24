@@ -317,7 +317,7 @@ class NavigationManager {
      * - the active main panel
      * - every overlay in overlay_instances_ (visible or hidden)
      * - every overlay in persistent_overlay_instances_
-     * - the top modal (stubbed in Task 7; implemented in Task 8)
+     * - the top modal
      *
      * Safe to call on the LVGL main thread only.
      */

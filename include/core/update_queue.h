@@ -107,9 +107,6 @@ struct TaggedCallback {
  */
 class UpdateQueue {
   public:
-    /**
-     * @brief Get singleton instance
-     */
     static UpdateQueue& instance() {
         static UpdateQueue instance;
         return instance;

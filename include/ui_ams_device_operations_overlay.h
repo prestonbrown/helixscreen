@@ -78,9 +78,6 @@ bool open_device_section(const std::string& section_id, const std::string& focus
  */
 class AmsDeviceOperationsOverlay : public OverlayBase {
   public:
-    /**
-     * @brief Destructor
-     */
     ~AmsDeviceOperationsOverlay() override;
 
     //

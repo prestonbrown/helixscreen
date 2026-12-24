@@ -54,9 +54,6 @@ namespace helix::ui {
  */
 class AmsDeviceSectionDetailOverlay : public OverlayBase {
   public:
-    /**
-     * @brief Destructor
-     */
     ~AmsDeviceSectionDetailOverlay() override;
 
     //

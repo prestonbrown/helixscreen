@@ -320,10 +320,10 @@ class FilamentRunoutHandler {
     /**
      * @brief Dispatch the dialog's "Unload filament" action.
      *
-     * The plan_unload() counterpart of dispatch_load(). This button used to call
-     * StandardMacros::execute() directly: no backend tier at all, no raw-gcode
-     * fallback, and a "Unload macro not configured" warning on a printer whose
-     * AMS backend would have handled it perfectly well.
+     * The plan_unload() counterpart of dispatch_load(). It goes through the plan,
+     * not StandardMacros::execute(), which has no backend tier and no raw-gcode
+     * fallback: a printer whose AMS backend handles unload would get "Unload macro
+     * not configured".
      *
      * The unload target is the current lane, and unload_target_is_loaded()'s
      * is_current_slot arm is what keeps it reachable here — a runout clears the

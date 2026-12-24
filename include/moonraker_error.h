@@ -15,9 +15,6 @@
 #include <string>
 #include <string_view>
 
-/**
- * @brief Error types for Moonraker operations
- */
 enum class MoonrakerErrorType {
     NONE,              ///< No error
     TIMEOUT,           ///< Request timed out

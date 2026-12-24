@@ -16,7 +16,7 @@ namespace helix {
 class AmsBackend;
 
 /// Concrete sink type tag. Used instead of `dynamic_cast` for branch logic
-/// (Phase 5 per-extruder routing filters out AMS sinks from external sinks
+/// (per-extruder routing filters out AMS sinks from external sinks
 /// via this tag; the tracker test helper uses it to count AMS sinks).
 enum class SinkKind : uint8_t {
     ExternalSpool,

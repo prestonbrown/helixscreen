@@ -87,9 +87,6 @@
  */
 class SubjectManager {
   public:
-    /**
-     * @brief Default constructor
-     */
     SubjectManager() = default;
 
     /**

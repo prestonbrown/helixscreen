@@ -24,11 +24,11 @@ class BundleTimeline;
  * @brief PrinterState/LVGL-derived inputs to the bundle's `printer` section.
  *
  * Captured on the main thread by snapshot_printer_state(), then carried into
- * the collect worker as plain data. The section used to read the subjects
- * itself, which meant lv_subject_get_string() / lv_subject_get_int() and a
- * reference into PrinterState's unguarded printer_type_ all ran on the
+ * the collect worker as plain data. The worker must not read the subjects
+ * itself: lv_subject_get_string() / lv_subject_get_int() and a
+ * reference into PrinterState's unguarded printer_type_ would run on the
  * HttpExecutor slow lane — a torn read at best, a use-after-free if
- * set_printer_type() landed mid-copy. Same shape as UpdateDiagnostics below,
+ * set_printer_type() lands mid-copy. Same shape as UpdateDiagnostics below,
  * and it makes the section assemblable in a test without a live PrinterState.
  */
 struct PrinterSnapshot {

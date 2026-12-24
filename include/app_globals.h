@@ -576,10 +576,9 @@ std::string app_get_config_dir();
 // platform that defaults to managed turns self-update back on, from the CLI or a
 // deploy script, without a rebuild.
 //
-// This used to be the flag alone, defaulting to self-managed everywhere. On the
-// Snapmaker U1 that meant firmware-managed installs self-updated over a package
-// the firmware owns, because the firmware hook never set the flag (it exports
-// HELIX_DATA_DIR/HELIX_SUPERVISED and nothing else).
+// The platform default is needed because the flag cannot carry the decision
+// alone: the Snapmaker U1's firmware owns the package, and its hook sets no flag
+// (it exports HELIX_DATA_DIR/HELIX_SUPERVISED and nothing else).
 bool compute_updates_externally_managed(const char* disable_auto_updates, bool platform_default);
 
 // Returns true when software updates are owned by the device firmware, in which
