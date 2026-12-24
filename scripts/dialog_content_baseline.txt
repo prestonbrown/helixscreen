@@ -21,4 +21,3 @@ screws_tilt_share_modal
 spool_tag_pick_modal
 spoolman_edit_modal
 temp_graph_config_modal
-toolhead_preset_config_modal

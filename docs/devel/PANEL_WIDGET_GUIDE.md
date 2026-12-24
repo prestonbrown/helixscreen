@@ -274,8 +274,8 @@ The shared decisions around them:
   `helix::BedPlateGesture` (`include/bed_plate_gesture.h`) and sends through
   `helix::ToolheadMoveSender` (`include/toolhead_move_sender.h`), and draws with
   `include/bed_plate_draw.h`, exactly as `MotionPanel`'s Bed tab does. Its preset slots
-  (`include/toolhead_preset_slots.h`, configured by `ToolheadPresetConfigModal` from
-  `on_edit_configure()`) run a macro through `run_home_macro()` (`include/home_macro_run.h`),
+  (`include/toolhead_preset_slots.h`, configured by `ToolheadPresetOverlay` from
+  `edit_settings_overlay()`) run a macro through `run_home_macro()` (`include/home_macro_run.h`),
   the Macro Button widget's path.
 
 ### Rules every sized widget follows

@@ -41,7 +41,7 @@
 #include "tool_change_request.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
-#include "toolhead_preset_config_modal.h"
+#include "toolhead_preset_overlay.h"
 #include "unit_conversions.h"
 
 #include <spdlog/spdlog.h>
@@ -708,8 +708,6 @@ void ToolheadWidget::detach() {
     clear_ghost();
     lifetime_.invalidate();
     move_sender_.reset();
-    // Its pick callback saves into this instance, which a recycled tile no longer shows.
-    config_modal_.reset();
     refresh_timer_.cancel();
     ghost_timer_.cancel();
     nav_enabled_observer_.reset();
@@ -982,19 +980,10 @@ void ToolheadWidget::set_config(const nlohmann::json& config) {
     publish_presets();
 }
 
-bool ToolheadWidget::on_edit_configure() {
-    spdlog::info("[ToolheadWidget] Configure requested - showing the preset picker");
-    config_modal_ = std::make_unique<ToolheadPresetConfigModal>(
-        slots_, [this](const ToolheadPresetSlots& slots) { save_slots(slots); });
-    config_modal_->show(lv_screen_active());
-    return false;
-}
-
-void ToolheadWidget::save_slots(const ToolheadPresetSlots& slots) {
-    slots_ = slots;
-    toolhead_preset_slots_to_config(slots_, config_);
-    save_widget_config(config_);
-    publish_presets();
+OverlayBase* ToolheadWidget::edit_settings_overlay() {
+    auto& overlay = get_toolhead_preset_overlay();
+    overlay.edit(panel_id(), id());
+    return &overlay;
 }
 
 void ToolheadWidget::run_preset(std::size_t index) {
@@ -1345,7 +1334,6 @@ void register_toolhead_widget() {
     lv_xml_register_event_cb(nullptr, "toolhead_preset_0_cb", preset_cb<0>);
     lv_xml_register_event_cb(nullptr, "toolhead_preset_1_cb", preset_cb<1>);
     lv_xml_register_event_cb(nullptr, "toolhead_preset_2_cb", preset_cb<2>);
-    register_toolhead_preset_config();
     lv_xml_register_event_cb(nullptr, "toolhead_home_all_cb", [](lv_event_t* e) {
         LVGL_SAFE_EVENT_CB_BEGIN("[ToolheadWidget] home_all_cb");
         // A button tap is not a tap on the tile, which opens the Motion panel.

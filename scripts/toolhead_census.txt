@@ -491,7 +491,7 @@
 -   ui_xml/timelapse_videos_overlay.xml
 -   ui_xml/toast_notification.xml
 -   ui_xml/tool_switcher_picker.xml
--   ui_xml/toolhead_preset_config_modal.xml
+-   ui_xml/toolhead_preset_overlay.xml
 -   ui_xml/touch_calibration_overlay.xml
 -   ui_xml/tour_overlay.xml
 -   ui_xml/tour_tooltip_card.xml

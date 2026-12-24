@@ -96,7 +96,7 @@ timelapse_settings_overlay.xml
 timelapse_video_card.xml
 timelapse_videos_overlay.xml
 tip_forming_overlay.xml
-toolhead_preset_config_modal.xml
+toolhead_preset_overlay.xml
 touch_calibration_overlay.xml
 update_notify_modal.xml
 wizard_ams_identify.xml
