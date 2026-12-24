@@ -63,20 +63,20 @@ json camera_streams(TelemetryManager& tm) {
 
 TEST_CASE("Camera session: a start fails on an error or a slow first frame, not an early exit",
           "[telemetry][camera_streams]") {
-    CHECK_FALSE(summarize(*probe(-1), at(9000), std::nullopt).failed);
-    CHECK(summarize(*probe(-1), at(10000), std::nullopt).failed);
+    CHECK_FALSE(summarize(*probe(-1), at(9000), {}).failed);
+    CHECK(summarize(*probe(-1), at(10000), {}).failed);
 
     auto errored = probe(-1);
     errored->error();
-    CHECK(summarize(*errored, at(500), std::nullopt).failed);
+    CHECK(summarize(*errored, at(500), {}).failed);
 
-    CHECK_FALSE(summarize(*probe(10000), at(20000), std::nullopt).failed);
-    CHECK(summarize(*probe(10001), at(20000), std::nullopt).failed);
+    CHECK_FALSE(summarize(*probe(10000), at(20000), {}).failed);
+    CHECK(summarize(*probe(10001), at(20000), {}).failed);
 
     // An error after the first frame is not a failed start.
     auto later = probe(100);
     later->error();
-    CHECK_FALSE(summarize(*later, at(500), std::nullopt).failed);
+    CHECK_FALSE(summarize(*later, at(500), {}).failed);
 }
 
 TEST_CASE("Camera session: the frame rate counts from the first frame, and short sessions "
@@ -87,11 +87,11 @@ TEST_CASE("Camera session: the frame rate counts from the first frame, and short
     for (int i = 0; i <= 30; ++i) {
         ten->frame(at(1000 + i * 100));
     }
-    CHECK(summarize(*ten, at(4000), std::nullopt).fps_bucket == 3u);
-    CHECK(summarize(*ten, at(4001), std::nullopt).fps_bucket == 2u);
+    CHECK(summarize(*ten, at(4000), {}).fps_bucket == 3u);
+    CHECK(summarize(*ten, at(4001), {}).fps_bucket == 2u);
 
-    CHECK_FALSE(summarize(*probe(1000, 5), at(2999), std::nullopt).fps_bucket.has_value());
-    CHECK(summarize(*probe(1000, 1), at(3000), std::nullopt).fps_bucket == 0u);
+    CHECK_FALSE(summarize(*probe(1000, 5), at(2999), {}).fps_bucket.has_value());
+    CHECK(summarize(*probe(1000, 1), at(3000), {}).fps_bucket == 0u);
 
     CHECK(fps_bucket(0.99) == 0);
     CHECK(fps_bucket(1.0) == 1);
