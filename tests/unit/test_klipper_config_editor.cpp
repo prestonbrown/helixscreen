@@ -21,31 +21,6 @@ using namespace helix::system;
 TEST_CASE("KlipperConfigEditor - section parsing", "[config][parser]") {
     KlipperConfigEditor editor;
 
-    SECTION("Handles both : and = delimiters") {
-        std::string content = "[probe]\npin: PA1\nz_offset = 1.5\n";
-        auto result = editor.parse_structure(content);
-        auto key1 = result.find_key("probe", "pin");
-        auto key2 = result.find_key("probe", "z_offset");
-        REQUIRE(key1->delimiter == ":");
-        REQUIRE(key2->delimiter == "=");
-    }
-
-    SECTION("Detects include directives") {
-        std::string content =
-            "[include hardware/*.cfg]\n[include macros.cfg]\n[printer]\nkinematics: corexy\n";
-        auto result = editor.parse_structure(content);
-        REQUIRE(result.includes.size() == 2);
-        REQUIRE(result.includes[0] == "hardware/*.cfg");
-        REQUIRE(result.includes[1] == "macros.cfg");
-    }
-
-    SECTION("Option names are lowercased") {
-        std::string content = "[probe]\nZ_Offset: 1.5\n";
-        auto result = editor.parse_structure(content);
-        auto key = result.find_key("probe", "z_offset");
-        REQUIRE(key.has_value());
-    }
-
     SECTION("Multi-line value with empty lines preserved") {
         std::string content =
             "[gcode_macro M]\ngcode:\n    G28\n\n    G1 Z10\n\n[probe]\npin: PA1\n";

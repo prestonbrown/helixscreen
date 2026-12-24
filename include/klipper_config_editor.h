@@ -30,10 +30,9 @@ struct MoonrakerError;
 namespace helix::system {
 
 struct ConfigKey {
-    std::string name;      // Key name (lowercased)
-    std::string value;     // Raw value string (first line only for multi-line)
-    std::string delimiter; // ":" or "=" — preserved for round-trip fidelity
-    int line_number = 0;   // 0-indexed line number
+    std::string name;    // Key name (lowercased)
+    std::string value;   // Raw value string (first line only for multi-line)
+    int line_number = 0; // 0-indexed line number
     bool is_multiline = false;
     int end_line = 0; // Last line of value (for multi-line)
 };
@@ -47,7 +46,6 @@ struct ConfigSection {
 
 struct ConfigStructure {
     std::map<std::string, ConfigSection> sections;
-    std::vector<std::string> includes;
     int save_config_line = -1;
     int total_lines = 0;
 
@@ -310,13 +308,6 @@ class KlipperConfigEditor {
     /// Results are cached in section_map_ and file_cache_.
     void load_config_files(IMoonrakerAPI& api, SectionMapCallback on_complete,
                            ErrorCallback on_error);
-
-    /// Edit a value in the correct config file with backup.
-    /// Finds the file containing the section, backs it up, applies the edit,
-    /// and uploads the modified content.
-    void edit_value(IMoonrakerAPI& api, const std::string& section, const std::string& key,
-                    const std::string& new_value, SuccessCallback on_success,
-                    ErrorCallback on_error);
 
     /// Create backup of a config file at config_backup_path()
     void backup_file(IMoonrakerAPI& api, const std::string& file_path, SuccessCallback on_success,
