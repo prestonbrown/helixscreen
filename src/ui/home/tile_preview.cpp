@@ -20,7 +20,7 @@ namespace {
 
 /// A press must reach nothing in the copy: a tile's tap runs a macro or opens a screen.
 void make_inert(lv_obj_t* obj) {
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(obj, false);
     const uint32_t count = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < count; ++i) {
         make_inert(lv_obj_get_child(obj, i));
