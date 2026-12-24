@@ -5812,7 +5812,7 @@
   <translation tag="The head&apos;s extruder never gripped the filament: after several tries, with the nozzle cleaned between them, no movement registered at the nozzle." zh="工具头的挤出机始终未咬住耗材：多次尝试并在其间清洁喷嘴后，喷嘴处仍未检测到移动。"/>
   <translation tag="The head&apos;s filament sensor sees no filament: the spool ran out, or the filament broke before the head." zh="工具头的耗材传感器未检测到耗材：料盘已用尽，或耗材在工具头前断裂。"/>
   <translation tag="The head&apos;s nozzle sensor gives no reading, or one outside its normal range." zh="工具头的喷嘴传感器无读数，或读数超出正常范围。"/>
-  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog." zh="热床和机箱可以烘干放在热床上的料盘。在热床烘干对话框中启动周期。"/>
+  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen." zh="热床和机箱可以烘干放在热床上的料盘。在热床烘干界面中启动周期。"/>
   <translation tag="The heater can&apos;t be changed while the printer is waiting." zh="打印机等待期间无法更改加热器。"/>
   <translation tag="The heater did not accept the printer&apos;s credentials." zh="加热器不接受打印机的凭据。"/>
   <translation tag="The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it." zh="加热器升温速度低于预期，或温度长时间低于目标值。加热器或热敏电阻松动、风扇吹向加热块，或缺少硅胶套都可能导致此问题。"/>

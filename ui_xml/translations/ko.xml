@@ -5812,7 +5812,7 @@
   <translation tag="The head&apos;s extruder never gripped the filament: after several tries, with the nozzle cleaned between them, no movement registered at the nozzle." ko="헤드의 익스트루더가 필라멘트를 물리지 못했습니다: 중간에 노즐을 청소하며 여러 번 시도했으나 노즐에서 필라멘트 이동이 감지되지 않았습니다."/>
   <translation tag="The head&apos;s filament sensor sees no filament: the spool ran out, or the filament broke before the head." ko="헤드의 필라멘트 센서에서 필라멘트가 감지되지 않습니다: 스풀이 소진되었거나 헤드 앞에서 필라멘트가 끊어졌습니다."/>
   <translation tag="The head&apos;s nozzle sensor gives no reading, or one outside its normal range." ko="헤드의 노즐 센서 측정값이 없거나 정상 범위를 벗어났습니다."/>
-  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog." ko="히팅 베드와 인클로저를 이용해 베드 위에 올려둔 스풀을 건조할 수 있습니다. 베드 건조 대화 상자에서 시작하세요."/>
+  <translation tag="The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen." ko="히팅 베드와 인클로저를 이용해 베드 위에 올려둔 스풀을 건조할 수 있습니다. 베드 건조 화면에서 시작하세요."/>
   <translation tag="The heater can&apos;t be changed while the printer is waiting." ko="프린터가 대기 중인 동안에는 히터를 변경할 수 없습니다."/>
   <translation tag="The heater did not accept the printer&apos;s credentials." ko="히터가 프린터 인증 정보를 수락하지 않았습니다."/>
   <translation tag="The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it." ko="히터가 예상 속도로 가열되지 않거나 목표 온도 미달 상태가 너무 오래 지속되었습니다. 히터 또는 서미스터 접촉 불량, 히터 블록으로 향하는 팬 바람, 실리콘 양말 누락이 원인일 수 있습니다."/>

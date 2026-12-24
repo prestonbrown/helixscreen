@@ -5983,7 +5983,7 @@ translations:
   : 'Экструдер головки так и не захватил филамент: после нескольких попыток с очисткой сопла между ними движение у сопла не зафиксировано.'
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": 'Датчик филамента головки не видит филамент: катушка закончилась или филамент оборвался до головки.'
   The head's nozzle sensor gives no reading, or one outside its normal range.: 'Датчик сопла головки не даёт показаний или они вне нормального диапазона.'
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: 'Подогреваемый стол и корпус могут сушить катушки, лежащие на столе. Запустите цикл из диалога сушки на столе.'
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: 'Подогреваемый стол и корпус могут сушить катушки, лежащие на столе. Запустите цикл из экрана сушки на столе.'
   The heater can't be changed while the printer is waiting.: 'Нагреватель нельзя изменить, пока принтер ожидает.'
   The heater did not accept the printer's credentials.: 'Нагреватель не принял учётные данные принтера.'
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

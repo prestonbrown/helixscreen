@@ -5986,7 +5986,7 @@ translations:
   : 'L''extrudeur de la tête n''a jamais saisi le filament : après plusieurs essais, buse nettoyée entre chacun, aucun mouvement n''a été détecté à la buse.'
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": 'Le capteur de filament de la tête ne détecte aucun filament : la bobine est vide, ou le filament s''est cassé avant la tête.'
   The head's nozzle sensor gives no reading, or one outside its normal range.: 'Le capteur de buse de la tête ne donne aucune mesure, ou une mesure hors de sa plage normale.'
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: 'Le plateau chauffant et l''enceinte peuvent sécher des bobines posées sur le plateau. Démarrez un cycle depuis la boîte de dialogue de séchage du plateau.'
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: 'Le plateau chauffant et l''enceinte peuvent sécher des bobines posées sur le plateau. Démarrez un cycle depuis l''écran de séchage du plateau.'
   The heater can't be changed while the printer is waiting.: 'Le chauffage ne peut pas être modifié pendant que l''imprimante attend.'
   The heater did not accept the printer's credentials.: 'Le chauffage n''a pas accepté les identifiants de l''imprimante.'
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

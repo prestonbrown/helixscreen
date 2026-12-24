@@ -5983,7 +5983,7 @@ translations:
   : 'O extrusor do cabeçote nunca prendeu o filamento: após várias tentativas, com o bico limpo entre elas, nenhum movimento foi registrado no bico.'
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": 'O sensor de filamento do cabeçote não detecta filamento: o carretel acabou, ou o filamento rompeu antes do cabeçote.'
   The head's nozzle sensor gives no reading, or one outside its normal range.: 'O sensor do bico do cabeçote não dá leitura, ou dá uma fora da faixa normal.'
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: 'A mesa aquecida e o gabinete podem secar carretéis colocados sobre a mesa. Inicie um ciclo pelo diálogo de secagem da mesa.'
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: 'A mesa aquecida e o gabinete podem secar carretéis colocados sobre a mesa. Inicie um ciclo pela tela de secagem da mesa.'
   The heater can't be changed while the printer is waiting.: 'O aquecedor não pode ser alterado enquanto a impressora aguarda.'
   The heater did not accept the printer's credentials.: 'O aquecedor não aceitou as credenciais da impressora.'
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

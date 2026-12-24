@@ -5951,7 +5951,7 @@ translations:
   : '헤드의 익스트루더가 필라멘트를 물리지 못했습니다: 중간에 노즐을 청소하며 여러 번 시도했으나 노즐에서 필라멘트 이동이 감지되지 않았습니다.'
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": '헤드의 필라멘트 센서에서 필라멘트가 감지되지 않습니다: 스풀이 소진되었거나 헤드 앞에서 필라멘트가 끊어졌습니다.'
   The head's nozzle sensor gives no reading, or one outside its normal range.: '헤드의 노즐 센서 측정값이 없거나 정상 범위를 벗어났습니다.'
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: '히팅 베드와 인클로저를 이용해 베드 위에 올려둔 스풀을 건조할 수 있습니다. 베드 건조 대화 상자에서 시작하세요.'
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: '히팅 베드와 인클로저를 이용해 베드 위에 올려둔 스풀을 건조할 수 있습니다. 베드 건조 화면에서 시작하세요.'
   The heater can't be changed while the printer is waiting.: '프린터가 대기 중인 동안에는 히터를 변경할 수 없습니다.'
   The heater did not accept the printer's credentials.: '히터가 프린터 인증 정보를 수락하지 않았습니다.'
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.

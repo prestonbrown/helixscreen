@@ -153,7 +153,7 @@ While **not** in Edit Mode, widgets respond to taps and other gestures:
 | Tips | Opens the full tip article |
 | Network | Display only |
 | Host Health | Opens the Performance screen |
-| Filament Dryer | Opens the dryer's screen: the environment screen for a filament box, or the chamber or bed drying dialog when that is all the printer has. At 2x2 and larger, tap a row to open that dryer |
+| Filament Dryer | Opens the dryer's screen: the environment screen for a filament box, or the chamber drying dialog or the bed drying screen when that is all the printer has. At 2x2 and larger, tap a row to open that dryer |
 | Camera | Opens fullscreen camera view |
 | Nozzle Temperature | Opens temperature graph overlay |
 | Nozzle Temperatures | Tap a nozzle row opens the nozzle graph; tap the bed row opens the bed graph |

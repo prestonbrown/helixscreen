@@ -5952,7 +5952,7 @@ translations:
   : "The head's extruder never gripped the filament: after several tries, with the nozzle cleaned between them, no movement registered at the nozzle."
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head."
   The head's nozzle sensor gives no reading, or one outside its normal range.: The head's nozzle sensor gives no reading, or one outside its normal range.
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.
   The heater can't be changed while the printer is waiting.: The heater can't be changed while the printer is waiting.
   The heater did not accept the printer's credentials.: The heater did not accept the printer's credentials.
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.
