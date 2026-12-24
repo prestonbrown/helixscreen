@@ -504,8 +504,12 @@ void PrinterPrintState::note_display_progress(double progress) {
         }
         return;
     }
-    if (progress > 0.0 && progress != slicer_progress_ && eta_prep_end_.clock_s > 0 &&
-        !eta_prep_end_.on_slicer_scale) {
+    // A resent value is no news: the one that stood when preparation ended must
+    // not turn M73 back on.
+    if (progress == slicer_progress_) {
+        return;
+    }
+    if (progress > 0.0 && eta_prep_end_.clock_s > 0 && !eta_prep_end_.on_slicer_scale) {
         eta_prep_end_ = {lv_subject_get_int(&print_duration_), progress, true};
     }
     slicer_progress_ = progress;
@@ -865,6 +869,7 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
             eta_in.print_duration_s = print_time;
             eta_in.prep_clock_s = eta_prep_end_.clock_s;
             eta_in.prep_fraction = eta_prep_end_.fraction;
+            eta_in.prep_on_slicer_scale = eta_prep_end_.on_slicer_scale;
             eta_in.slicer_estimate_s = estimated_print_time_;
             eta_in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
 
@@ -1003,8 +1008,7 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
                 // The byte position stands still through PRINT_START, so Moonraker
                 // may not have resent it since this print's reset. Then the first
                 // position after preparation ends is where printing began.
-                if (eta_prep_end_.clock_s > 0 && eta_prep_end_.fraction < 0.0 &&
-                    !slicer_progress_active_) {
+                if (eta_prep_end_.clock_s > 0 && eta_prep_end_.fraction < 0.0) {
                     eta_prep_end_.fraction = file_progress_fraction_;
                 }
             }
@@ -1867,10 +1871,12 @@ void PrinterPrintState::publish_lifecycle_state() {
         derived == static_cast<int>(PrintState::Printing)) {
         eta_prep_end_ = {};
         eta_prep_end_.clock_s = lv_subject_get_int(&print_duration_);
-        // An M73 percent may have stood since before the preparation, so with
-        // M73 active the next one marks the progress.
-        if (!slicer_progress_active_) {
-            eta_prep_end_.fraction = file_progress_fraction_;
+        eta_prep_end_.fraction = file_progress_fraction_;
+        // An M73 percent standing now may be a macro's, in a file that has none
+        // of its own. The byte position drives until M73 sends a new value.
+        if (slicer_progress_active_) {
+            slicer_progress_active_ = false;
+            commit_progress(helix::units::to_percent(std::max(reported_file_progress_, 0.0)));
         }
         spdlog::debug("[PrinterPrintState] Preparation ended at print_duration={}s, file {:.4f}",
                       eta_prep_end_.clock_s, file_progress_fraction_);

@@ -49,8 +49,13 @@ int PrintEtaEstimator::remaining_seconds(const PrintEtaInputs& in) {
         return kNoEstimate;
     }
 
+    // The clock before the first M73 percent holds the preparation, so until
+    // the percent has moved past it there is no rate to read.
+    const bool first_m73 =
+        in.prep_on_slicer_scale && pct - in.prep_fraction * 100.0 < kMinPrintedSpanPct - 1e-6;
+
     double raw_remaining = 0.0;
-    if (pct < 5.0 && in.slicer_estimate_s > 0) {
+    if ((pct < 5.0 || first_m73) && in.slicer_estimate_s > 0) {
         // Too early to extrapolate: a handful of seconds against a whole job
         // turns any rate estimate into noise, so the slicer's number stands alone.
         raw_remaining = in.slicer_estimate_s * (1.0 - fraction);

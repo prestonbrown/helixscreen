@@ -1576,7 +1576,7 @@ class PrinterPrintState {
     // Slicer progress from display_status (M73 gcode command)
     // When active, preferred over virtual_sdcard file-position progress
     double slicer_progress_ = 0.0;        // Last M73 value of this print, 0.0-1.0
-    bool slicer_progress_active_ = false; // True once non-zero M73 seen during print
+    bool slicer_progress_active_ = false; // True once M73 drives this print's progress
     // virtual_sdcard.progress at full resolution (0.0-1.0), -1 until one arrives
     // for this print. Feeds the ETA, which a whole percent makes jump.
     double file_progress_fraction_ = -1.0;

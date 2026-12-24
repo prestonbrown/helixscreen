@@ -36,6 +36,8 @@ struct PrintEtaInputs {
     /// Progress at prep_clock_s on progress_fraction's own scale (the slicer's
     /// time percent or the byte position), or negative when unknown.
     double prep_fraction = -1.0;
+    /// prep_fraction is an M73 percent, not the byte position.
+    bool prep_on_slicer_scale = false;
     /// The slicer's estimate for the whole job, from metadata or the header.
     int slicer_estimate_s = 0;
     /// Predicted pre-print time still to run, while the job is still preparing.
