@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "ui_color_picker_modal.h"
+#include "ui_color_picker_page.h"
 
 #include "core/subject.h"
 #include "form_panel_overlay.h"
@@ -97,7 +97,7 @@ class SpoolEditOverlay : public FormPanelOverlay {
     SpoolInfo working_spool_;
     std::shared_ptr<helix::ISpoolSource> source_;
     CompletionCallback completion_callback_;
-    ColorPickerModal color_picker_;
+    ColorPickerPanel color_picker_;
     bool saved_ = false; ///< this open ended in a save, so closing it is not a "false"
     bool populating_ = false;
 

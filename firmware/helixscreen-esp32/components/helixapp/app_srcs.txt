@@ -728,7 +728,6 @@ src/ui/filament/ui_dryer_halo.cpp
 src/ui/filament/ui_dryer_presentation.cpp
 src/ui/filament/ui_dryer_spool_menu.cpp
 src/ui/components/ui_color_picker_view.cpp
-src/ui/components/ui_color_picker_modal.cpp
 src/ui/components/ui_color_picker_page.cpp
 src/ui/components/form_panel_overlay.cpp
 src/ui/color_picker_model.cpp

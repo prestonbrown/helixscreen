@@ -482,7 +482,7 @@ to toggle. A test that needs the icon checks the shown glyph (`visible_glyphs()`
 `tests/unit/test_dialog_frame.cpp`), not a named `icon_*` widget.
 
 **When a dialog stays on `ui_dialog`.** Only when it is not a titled card with a body and
-buttons: `color_picker_modal` (the picker is the card), `klipper_recovery_dialog` (its header
+buttons: `klipper_recovery_dialog` (its header
 row carries the error code and the X, and its message caps at `#dialog_content_recovery_max`)
 and `macro_param_modal` (a card that widens with its field count). Such a dialog says why in
 its XML.
@@ -841,8 +841,9 @@ class DynamicContentModal : public Modal {
 > the color page (`ColorPickerPage`), another overlay. The spool editor
 > (`SpoolEditOverlay`) and the catalog picker (`FilamentCatalogPickerOverlay`) are
 > overlays too: a form that composes one thing is a slide-in panel with a header
-> Save (`FormPanelOverlay`), and Back with edits asks first. `ColorPickerModal`
-> remains a standalone modal for its other consumers (the LED control).
+> Save (`FormPanelOverlay`), and Back with edits asks first. The color picker is
+> a page too (`ColorPickerPage`, opened through `ColorPickerPanel` by hosts whose pick
+> has a consequence).
 
 ### Modals with Many Buttons (RunoutGuidanceModal)
 

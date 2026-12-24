@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace helix::ui {
@@ -24,7 +25,7 @@ namespace helix::ui {
  */
 class ColorPickerPage : public OverlayBase {
   public:
-    void open(lv_obj_t* parent_screen, uint32_t initial_rgb, const ColorPickerConfig& config,
+    bool open(lv_obj_t* parent_screen, uint32_t initial_rgb, const ColorPickerConfig& config,
               std::function<void(uint32_t rgb)> on_change, std::function<void()> on_close,
               std::string host_controls = {}, std::function<void(uint32_t rgb)> on_confirm = {});
     /// The Confirm button was tapped: report the color, then leave the page.
@@ -66,5 +67,71 @@ class ColorPickerPage : public OverlayBase {
 };
 
 ColorPickerPage& get_color_picker_page();
+
+/**
+ * The color page for a host whose pick has a consequence (a spool's color, a unit's
+ * colors, the LED): Confirm in the header keeps the pick, and Back drops it.
+ *
+ * Every change reaches the preview callback, so a host can show it live (the LED lights
+ * it). Confirm reports the color through the color callback and, when remember_on_confirm
+ * is set, adds it to the strip's recents. Back, and any close that is not Confirm,
+ * reports the original color to the preview callback, so a live preview is undone.
+ * The page is one shared overlay: a host opens one picker at a time.
+ */
+class ColorPickerPanel {
+  public:
+    using ColorCallback = std::function<void(uint32_t color_rgb, const std::string& color_name)>;
+
+    ColorPickerPanel() = default;
+    ~ColorPickerPanel();
+    ColorPickerPanel(const ColorPickerPanel&) = delete;
+    ColorPickerPanel& operator=(const ColorPickerPanel&) = delete;
+
+    /// The palette and strip to show; set before show_with_color().
+    void set_config(const ColorPickerConfig& config) {
+        config_ = config;
+    }
+    /// Confirm adds the color to the strip's recents (the LED's commit point).
+    /// Filament hosts commit on their own Save and leave this off.
+    void set_remember_on_confirm(bool remember) {
+        remember_on_confirm_ = remember;
+    }
+    void set_color_callback(ColorCallback callback) {
+        color_callback_ = std::move(callback);
+    }
+    void set_preview_callback(std::function<void(uint32_t rgb)> callback) {
+        preview_callback_ = std::move(callback);
+    }
+    /// Fires when Back puts the original back after a pick previewed: what the
+    /// preview stopped can start again here.
+    void set_restore_callback(std::function<void()> callback) {
+        restore_callback_ = std::move(callback);
+    }
+    /// Fires on every close, after the color or preview callback.
+    void set_dismiss_callback(std::function<void()> callback) {
+        dismiss_callback_ = std::move(callback);
+    }
+
+    bool show_with_color(lv_obj_t* parent, uint32_t initial_rgb);
+    [[nodiscard]] bool is_visible() const;
+    /// Close the page without keeping the pick.
+    void hide();
+
+    /// The picker inside, while shown (tests drive it).
+    ColorPickerView& view() {
+        return get_color_picker_page().view();
+    }
+
+  private:
+    struct Session;
+
+    ColorPickerConfig config_;
+    bool remember_on_confirm_ = false;
+    ColorCallback color_callback_;
+    std::function<void(uint32_t)> preview_callback_;
+    std::function<void()> restore_callback_;
+    std::function<void()> dismiss_callback_;
+    std::shared_ptr<Session> session_;
+};
 
 } // namespace helix::ui

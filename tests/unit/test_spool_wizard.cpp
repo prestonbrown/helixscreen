@@ -10,6 +10,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/overlay_nav_scope.h"
 #include "core/text_io.h"
+#include "core/update_queue.h"
 #include "filament_database.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_api_mock.h"
@@ -145,6 +146,7 @@ TEST_CASE("a new filament joins the wizard's list and is selected, a duplicate o
     draft.color_hex.clear();
     CHECK_FALSE(wizard.add_new_filament(draft));
     CHECK(wizard.all_filaments().size() == 1);
+    helix::ui::UpdateQueue::instance().drain();
 }
 
 // Vendor List Tests

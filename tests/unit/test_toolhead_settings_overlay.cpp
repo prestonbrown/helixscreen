@@ -371,7 +371,7 @@ TEST_CASE_METHOD(ToolheadFixture,
         process_lvgl(20);
     };
     const auto done = [this] {
-        lv_obj_t* button = on_screen("cpm_done");
+        lv_obj_t* button = on_screen("btn_cpp_confirm");
         REQUIRE(button != nullptr);
         lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
         helix::ui::UpdateQueue::instance().drain();

@@ -4,7 +4,7 @@
 #include "ui_new_filament_overlay.h"
 
 #include "ui_callback_helpers.h"
-#include "ui_color_picker_modal.h"
+#include "ui_color_picker_page.h"
 #include "ui_swatch.h"
 #include "ui_toast_manager.h"
 
@@ -176,7 +176,7 @@ void NewFilamentOverlay::handle_material_changed() {
 
 void NewFilamentOverlay::handle_pick_color() {
     if (!color_picker_) {
-        color_picker_ = std::make_unique<ColorPickerModal>();
+        color_picker_ = std::make_unique<ColorPickerPanel>();
     }
     color_picker_->set_color_callback([this](uint32_t rgb, const std::string& name) {
         char hex[8];

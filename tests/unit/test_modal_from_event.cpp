@@ -10,7 +10,6 @@
  */
 
 #include "ui_change_host_modal.h"
-#include "ui_color_picker_modal.h"
 #include "ui_crash_report_modal.h"
 #include "ui_debug_bundle_modal.h"
 #include "ui_guided_load_modal.h"
@@ -156,12 +155,6 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         MacroParamModal b;
         check_widget_closes_own_modal(a, b, "btn_close",
                                       [&](auto& m) { m.show_for_macro(screen, "M", {}, nullptr); });
-    }
-    SECTION("ColorPickerModal") {
-        ColorPickerModal a;
-        ColorPickerModal b;
-        check_widget_closes_own_modal(a, b, "cpm_cancel",
-                                      [&](auto& m) { m.show_with_color(screen, 0xFF0000); });
     }
     SECTION("DebugBundleModal") {
         DebugBundleModal a;

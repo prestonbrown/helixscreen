@@ -14,7 +14,7 @@
 
 namespace helix::ui {
 
-class ColorPickerModal;
+class ColorPickerPanel;
 
 /// What the new filament form holds. Temperatures are Celsius, as a filament stores them.
 struct NewFilamentDraft {
@@ -93,7 +93,7 @@ class NewFilamentOverlay : public FormPanelOverlay {
     std::string color_name_;
     double density_ = 0;
     NewFilamentDraft baseline_;
-    std::unique_ptr<ColorPickerModal> color_picker_;
+    std::unique_ptr<ColorPickerPanel> color_picker_;
 };
 
 } // namespace helix::ui

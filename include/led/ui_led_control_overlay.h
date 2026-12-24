@@ -21,7 +21,7 @@ class PrinterState;
 }
 
 namespace helix::ui {
-class ColorPickerModal;
+class ColorPickerPanel;
 }
 
 namespace helix::led {
@@ -216,7 +216,8 @@ class LedControlOverlay : public OverlayBase {
 
     /// The Custom color picker. Its callbacks capture this overlay, so it lives
     /// and dies with it; created on first use.
-    std::unique_ptr<helix::ui::ColorPickerModal> color_picker_;
+    std::unique_ptr<helix::ui::ColorPickerPanel> color_picker_;
+    bool resuming_from_picker_ = false; ///< the color page is closing over this overlay
 };
 
 } // namespace helix::led

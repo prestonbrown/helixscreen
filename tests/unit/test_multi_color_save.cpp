@@ -253,8 +253,8 @@ struct SpoolColorFixture : LVGLUITestFixture {
         helix::ui::ColorPickerView* picker = helix::ui::ColorPickerView::active();
         REQUIRE(picker != nullptr);
         picker->set_color(0xFF0000);
-        lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "cpm_done"), LV_EVENT_CLICKED,
-                          nullptr);
+        lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "btn_cpp_confirm"),
+                          LV_EVENT_CLICKED, nullptr);
         settle();
         client.spoolman_mock().filament_updates.clear();
         lv_obj_send_event(lv_obj_find_by_name(modal.get_root(), "btn_spool_save"), LV_EVENT_CLICKED,

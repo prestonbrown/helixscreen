@@ -4593,7 +4593,7 @@ Key patterns:
 | `src/ui/filament/ui_new_filament_overlay.cpp` | New filament panel logic |
 | `ui_xml/wizard_vendor_row.xml` | Selectable vendor row (lv_button with checked style) |
 | `ui_xml/wizard_filament_row.xml` | Selectable filament row (lv_button with checked style) |
-| `src/ui/components/ui_color_picker_modal.cpp` | Color picker modal (used by filament creation) |
+| `src/ui/components/ui_color_picker_page.cpp` | Color page and `ColorPickerPanel` (used by filament creation) |
 
 The wizard steps above are the reference for the wizard's behaviour.
 

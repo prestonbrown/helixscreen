@@ -17,6 +17,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
@@ -167,6 +168,7 @@ void drain() {
 // LVGLUITestFixture registers the XML components the Custom color picker's
 // modal is built from.
 struct LedApplyColorFixture : public LVGLUITestFixture {
+    helix::test::OverlayNavScope nav{test_screen()};
     MoonrakerClientMock mock_client{MoonrakerClientMock::PrinterType::VORON_24};
     helix::PrinterState state;
     std::unique_ptr<MoonrakerAPIMock> mock_api;
@@ -517,7 +519,8 @@ TEST_CASE_METHOD(LedApplyColorFixture,
     REQUIRE(wire_mentions("EFFECT=fire STOP=1"));
     mock_client.clear_gcode_script_history();
 
-    lv_obj_send_event(lv_obj_find_by_name(test_screen(), "cpm_cancel"), LV_EVENT_CLICKED, nullptr);
+    NavigationManager::instance().go_back();
+    process_lvgl(500);
     drain();
     const auto h = mock_client.gcode_script_history();
     INFO(h.size());
@@ -956,9 +959,15 @@ TEST_CASE_METHOD(LedApplyColorFixture,
     helix::PrinterState ps;
     start_session_preview(*this);
 
-    // A switch's teardown once the client is gone: every dialog swept without
-    // a hook, then every panel destroyed. Nothing there can reach the printer.
-    ModalStack::instance().clear();
+    // The session ended the preview while the client could still send. A switch's teardown
+    // after that, with the client gone, destroys every panel; nothing there can reach the
+    // printer.
+    {
+        SubjectInitializer subjects;
+        subjects.before_disconnect();
+    }
+    drain();
+    mock_client.clear_gcode_script_history();
     helix::ui::destroy_static_panels();
     drain();
     process_lvgl(1000);
