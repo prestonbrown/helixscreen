@@ -9,6 +9,7 @@
  * @see ui_led_control_overlay.h
  */
 
+#include "ui_color_picker_page.h"
 #include "ui_color_picker_view.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
@@ -109,6 +110,26 @@ class LedControlOverlayTestAccess {
     void open_custom_color(lv_obj_t* root) {
         overlay_.overlay_root_ = root;
         overlay_.handle_custom_color();
+    }
+    /// A navigation bar tap while the Custom color page is over the overlay: both leave, the
+    /// close work waits, and the freed tree empties the pools.
+    [[nodiscard]] bool color_page_open() const {
+        return overlay_.color_picker_ && overlay_.color_picker_->is_visible();
+    }
+    [[nodiscard]] bool watches_lights() const {
+        return static_cast<bool>(overlay_.state_observer_);
+    }
+    [[nodiscard]] size_t tab_count() const {
+        return overlay_.devices_.size();
+    }
+    void sweep_under_color_page_and_free_tree() {
+        overlay_.on_deactivating(DeactivateReason::NavigateAway);
+        overlay_.on_dismissed();
+        overlay_.on_ui_destroyed();
+    }
+    static void light_changed() {
+        LedController::instance().update_from_status(
+            {{"neopixel strip_a", {{"color_data", {{0.9, 0.9, 0.9, 0.0}}}}}});
     }
     void drop_root() {
         overlay_.overlay_root_ = nullptr;
@@ -849,6 +870,28 @@ TEST_CASE_METHOD(LedApplyColorFixture, "overlay: the Custom color picker goes wi
     drain();
     // No picker outlives the overlay its callbacks act on.
     CHECK(helix::ui::ColorPickerView::active() == nullptr);
+}
+
+TEST_CASE_METHOD(LedApplyColorFixture,
+                 "overlay: a light change after a sweep under the color page touches no freed pool",
+                 "[led][overlay][color_picker]") {
+    add_native("neopixel strip_a", true, false);
+    helix::PrinterState ps;
+    LedControlOverlayTestAccess access;
+    access.activate("neopixel strip_a");
+    lv_obj_t* host = lv_obj_create(test_screen());
+    access.open_custom_color(lv_obj_create(host));
+    REQUIRE(helix::ui::ColorPickerView::active() != nullptr);
+    REQUIRE(access.color_page_open());
+    REQUIRE(access.tab_count() > 0);
+    access.sweep_under_color_page_and_free_tree();
+    // The freed tree's pools are empty: nothing may still be reacting to the lights.
+    CHECK_FALSE(access.watches_lights());
+    LedControlOverlayTestAccess::light_changed();
+    drain();
+    access.drop_root();
+    helix::ui::destroy_static_panels();
+    drain();
 }
 
 namespace {

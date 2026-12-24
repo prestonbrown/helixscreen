@@ -71,6 +71,7 @@ class LedControlOverlay : public OverlayBase {
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
     void before_show() override;
+    void on_dismissed() override;
     void cleanup() override;
 
     /// Ends a Custom color preview that is still open: the light goes back to

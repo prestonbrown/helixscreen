@@ -198,6 +198,14 @@ void LedControlOverlay::before_show() {
     }
 }
 
+void LedControlOverlay::on_dismissed() {
+    // Runs before the closed tree is freed: a visit that ended under its color page stops
+    // watching the lights here, or the next light change publishes into released pools.
+    if (std::exchange(resuming_from_picker_, false)) {
+        end_visit();
+    }
+}
+
 void LedControlOverlay::end_visit() {
     // A close deactivates the overlay before anything destroys it, and what
     // follows saves the look it shows: an open preview ends first.
