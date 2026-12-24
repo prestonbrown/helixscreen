@@ -86,6 +86,7 @@ translations:
   'Printing label on {}...': 'Etikett wird auf {} gedruckt...'
   'Save LED macros from a browser?': 'LED-Makros aus einem Browser speichern?'
   'Spool {}': 'Spule {}'
+  That job is no longer in the queue.: 'Dieser Auftrag ist nicht mehr in der Warteschlange.'
   'The dryer''s spools could not be saved': 'Die Spulen des Trockners konnten nicht gespeichert werden'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: Der Drucker hat noch nicht mitgeteilt, wie dieser Druckkopf aufgenommen wird. Versuche es erneut, sobald sein Filamentsystem fertig verbunden ist.
   'This address is not one the printer can use. Enter an IP address or a host name.': 'Diese Adresse kann der Drucker nicht verwenden. Gib eine IP-Adresse oder einen Hostnamen ein.'

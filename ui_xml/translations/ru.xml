@@ -5685,6 +5685,7 @@
   <translation tag="Textured PEI Plate" ru="Текстурная PEI Plate"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ru="Спасибо! Анонимные данные использования помогают улучшить HelixScreen."/>
   <translation tag="That file command cannot run here." ru="Эту файловую команду здесь выполнить нельзя."/>
+  <translation tag="That job is no longer in the queue." ru="Этого задания больше нет в очереди."/>
   <translation tag="That lane is not known" ru="Этот канал неизвестен"/>
   <translation tag="That print is no longer paused" ru="Эта печать больше не приостановлена"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." ru="Это показание скакнуло слишком сильно, чтобы ему доверять. Измерьте снова, не вращая."/>

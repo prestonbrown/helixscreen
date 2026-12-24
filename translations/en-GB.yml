@@ -89,6 +89,7 @@ translations:
   'Printing label on {}...': ''
   'Save LED macros from a browser?': ''
   'Spool {}': 'Spool {}'
+  That job is no longer in the queue.: 'That job is no longer in the queue.'
   'The dryer''s spools could not be saved': 'The dryer''s spools could not be saved'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.
   'This address is not one the printer can use. Enter an IP address or a host name.': ''

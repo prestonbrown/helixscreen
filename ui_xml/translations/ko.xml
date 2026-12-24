@@ -5613,6 +5613,7 @@
   <translation tag="Textured PEI Plate" ko="텍스처 PEI 플레이트"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ko="감사합니다! 익명 사용 데이터는 HelixScreen 개선에 도움이 됩니다."/>
   <translation tag="That file command cannot run here." ko="여기에서는 해당 파일 명령을 실행할 수 없습니다."/>
+  <translation tag="That job is no longer in the queue." ko="해당 작업은 더 이상 대기열에 없습니다."/>
   <translation tag="That lane is not known" ko="알 수 없는 레인입니다"/>
   <translation tag="That print is no longer paused" ko="해당 출력은 더 이상 일시정지 상태가 아닙니다"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." ko="측정값 변화 폭이 너무 커서 신뢰할 수 없습니다. 조절하지 않은 상태로 다시 측정하세요."/>

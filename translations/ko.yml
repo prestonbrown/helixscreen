@@ -83,6 +83,7 @@ translations:
   'PRESETS: {}': '프리셋: {}'
   'Printing label on {}...': '{}에서 라벨 인쇄 중...'
   'Save LED macros from a browser?': '브라우저의 LED 매크로를 저장할까요?'
+  That job is no longer in the queue.: '해당 작업은 더 이상 대기열에 없습니다.'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: 프린터에서 아직 이 툴헤드를 픽업하는 방법을 전달받지 못했습니다. 필라멘트 시스템 연결이 완료된 후 다시 시도하세요.
   'This address is not one the printer can use. Enter an IP address or a host name.': '프린터에서 사용할 수 없는 주소입니다. IP 주소 또는 호스트 이름을 입력하세요.'
   "X belt": "X 벨트"

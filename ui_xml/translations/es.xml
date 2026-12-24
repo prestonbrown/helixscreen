@@ -5613,6 +5613,7 @@
   <translation tag="Textured PEI Plate" es="Placa PEI texturizada"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." es="¡Gracias! Los datos de uso anónimos ayudan a mejorar HelixScreen."/>
   <translation tag="That file command cannot run here." es="Ese comando de archivo no se puede ejecutar aquí."/>
+  <translation tag="That job is no longer in the queue." es="Ese trabajo ya no está en la cola."/>
   <translation tag="That lane is not known" es="Ese carril no se conoce"/>
   <translation tag="That print is no longer paused" es="Esa impresión ya no está en pausa"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." es="Esa lectura saltó demasiado para fiarse. Vuelve a medir sin girar."/>

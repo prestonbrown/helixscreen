@@ -5613,6 +5613,7 @@
   <translation tag="Textured PEI Plate" zh="纹理 PEI 板"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." zh="感谢！匿名使用数据有助于改进 HelixScreen。"/>
   <translation tag="That file command cannot run here." zh="该文件命令无法在此运行。"/>
+  <translation tag="That job is no longer in the queue." zh="该任务已不在队列中。"/>
   <translation tag="That lane is not known" zh="未知的耗材通道"/>
   <translation tag="That print is no longer paused" zh="该打印已不再暂停"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." zh="这次读数跳动过大,不可信。请不转动再测量一次。"/>

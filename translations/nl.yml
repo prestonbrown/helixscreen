@@ -83,6 +83,7 @@ translations:
   'PRESETS: {}': 'PRESETS: {}'
   Printing label on {}...: Label printen op {}...
   Save LED macros from a browser?: LED-macro's uit een browser opslaan?
+  That job is no longer in the queue.: 'Die taak staat niet meer in de wachtrij.'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: De printer heeft nog niet doorgegeven hoe deze printkop moet worden opgepakt. Probeer het opnieuw zodra het filamentsysteem verbonden is.
   This address is not one the printer can use. Enter an IP address or a host name.: Dit adres kan de printer niet gebruiken. Voer een IP-adres of hostnaam in.
   X belt: X-riem

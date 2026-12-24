@@ -175,7 +175,13 @@ TEST_CASE_METHOD(
     }
 
     SECTION("a plain back-out clears the pending start") {
-        ::PrintSelectPanelTestAccess::hide_detail_view(*panel_);
+        // ESC and the Android back key pop through NavigationManager alone, so
+        // on_activate() is where that path's bookkeeping lands.
+        if (GENERATE(true, false)) {
+            REQUIRE(NavigationManager::instance().go_back());
+        } else {
+            ::PrintSelectPanelTestAccess::hide_detail_view(*panel_);
+        }
         drain();
         lv_timer_handler(); // the close callback runs on the next tick
 
@@ -240,6 +246,26 @@ lv_obj_t* make_queue_row(JobQueueOverlay& modal, const std::string& job_id,
     return row;
 }
 
+/// The queue state the panel reads, holding @p jobs as Moonraker's answer would.
+struct QueueShown {
+    JobQueueState jqs{nullptr, nullptr};
+    helix::ScopedJobQueueSubjects subject_guard;
+    helix::ScopedJobQueueState scoped_state{&jqs};
+    using Jobs = std::vector<std::pair<std::string, std::string>>;
+    explicit QueueShown(const Jobs& jobs) {
+        jqs.init_subjects();
+        show(jobs);
+    }
+    void show(const Jobs& jobs) {
+        JobQueueStatus status;
+        status.queue_state = "ready";
+        for (const auto& [id, name] : jobs) {
+            status.queued_jobs.push_back(JobQueueEntry{id, name, 0.0, 0.0});
+        }
+        JobQueueStateTestAccess::deliver_status(jqs, status);
+    }
+};
+
 } // namespace
 
 TEST_CASE_METHOD(QueuedStartFixture, "tapping a job queue row starts that row's job",
@@ -249,6 +275,7 @@ TEST_CASE_METHOD(QueuedStartFixture, "tapping a job queue row starts that row's 
 
     const size_t panels_before = StaticPanelRegistry::instance().count();
 
+    QueueShown queue({{"0002", file.name()}});
     JobQueueOverlay modal;
     lv_obj_t* row = make_queue_row(modal, "0002", file.name());
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
@@ -265,6 +292,29 @@ TEST_CASE_METHOD(QueuedStartFixture, "tapping a job queue row starts that row's 
     CHECK(queue_has("0002"));
 
     StaticPanelRegistry::instance().destroy_all();
+}
+
+// A job that left the queue while the panel was covered must not open its file.
+TEST_CASE_METHOD(QueuedStartFixture, "a panel covered while the queue changed rebuilds on return",
+                 "[job_queue][queue_start][press_wash]") {
+    const size_t panels_before = StaticPanelRegistry::instance().count();
+    QueueShown queue({{"0001", "a.gcode"}, {"0002", "b.gcode"}});
+    JobQueueOverlay modal;
+    REQUIRE(modal.open(lv_screen_active()));
+    lv_obj_t* list = lv_obj_find_by_name(modal.get_root(), "queue_job_list");
+    REQUIRE(lv_obj_get_child_count(list) == 2);
+
+    auto& lifecycle = static_cast<IPanelLifecycle&>(modal);
+    lifecycle.on_deactivate(DeactivateReason::NavigateAway);
+    queue.show({{"0001", "a.gcode"}});
+    drain();
+    lifecycle.on_activate();
+    drain();
+    CHECK(lv_obj_get_child_count(list) == 1);
+
+    JobQueueOverlayTestAccess::start_job(modal, "0002", "b.gcode");
+    drain();
+    CHECK(StaticPanelRegistry::instance().count() == panels_before);
 }
 
 TEST_CASE_METHOD(QueuedStartFixture,
@@ -314,67 +364,26 @@ TEST_CASE_METHOD(QueuedStartFixture,
     CHECK(read_store().count("0001") == 1);
 }
 
-TEST_CASE_METHOD(QueuedStartFixture, "a queued root file is found while browsing a subdirectory",
-                 "[job_queue][queue_start]") {
-    PlantedGcode nested("nested.gcode", "queue_start_browse");
-    PlantedGcode root_file("queue_start_root.gcode");
-    seed_store("0001", root_file.name(), {{"bed_mesh", false}});
-
-    // Browse into a subdirectory first — the queued start must retarget the
-    // listing back to the root, not match against what is on screen.
-    panel_->navigate_to_directory("queue_start_browse");
-    drain();
-    REQUIRE(::PrintSelectPanelTestAccess::list_contains(*panel_, nested.name()));
-
-    panel_->start_queued_job(entry("0001", root_file.name()));
-    drain();
-
-    REQUIRE(::PrintSelectPanelTestAccess::detail_view_visible(*panel_));
-    CHECK(::PrintSelectPanelTestAccess::composed_selected_filename(*panel_) == root_file.name());
-}
-
 TEST_CASE_METHOD(QueuedStartFixture,
-                 "two same-named files in different directories resolve to the queued one",
+                 "a queued file is found by its own path while browsing another directory",
                  "[job_queue][queue_start]") {
-    PlantedGcode first("dup.gcode", "queue_start_dup_one");
-    PlantedGcode second("dup.gcode", "queue_start_dup_two");
-    seed_store("0001", second.relative(), {{"bed_mesh", false}});
+    PlantedGcode browsed("dup.gcode", "queue_start_dup_one");
+    PlantedGcode nested("dup.gcode", "queue_start_dup_two");
+    PlantedGcode root_file("queue_start_root.gcode");
+    const bool root = GENERATE(true, false);
+    const std::string queued = root ? root_file.name() : nested.relative();
+    seed_store("0001", queued, {{"bed_mesh", false}});
 
-    // The listing the panel starts from shows the FIRST directory's file;
-    // the queued filename names the second.
+    // The listing shows another directory's file; the queued name must retarget it.
     panel_->navigate_to_directory("queue_start_dup_one");
     drain();
-    REQUIRE(::PrintSelectPanelTestAccess::list_contains(*panel_, first.name()));
+    REQUIRE(::PrintSelectPanelTestAccess::list_contains(*panel_, browsed.name()));
 
-    panel_->start_queued_job(entry("0001", second.relative()));
+    panel_->start_queued_job(entry("0001", queued));
     drain();
 
     REQUIRE(::PrintSelectPanelTestAccess::detail_view_visible(*panel_));
-    CHECK(::PrintSelectPanelTestAccess::composed_selected_filename(*panel_) == second.relative());
-}
-
-TEST_CASE_METHOD(QueuedStartFixture,
-                 "closing the detail overlay via go_back drops an untapped pending start",
-                 "[job_queue][queue_start]") {
-    PlantedGcode file("queue_start_esc.gcode");
-    seed_store("0001", file.name(), {{"bed_mesh", false}});
-
-    panel_->start_queued_job(entry("0001", file.name()));
-    drain();
-    REQUIRE(::PrintSelectPanelTestAccess::detail_view_visible(*panel_));
-    REQUIRE(pending_job_id() != nullptr);
-
-    // ESC and the Android back key pop the overlay through NavigationManager
-    // alone - hide_detail_view() never runs, so on_activate() is where the
-    // back-out bookkeeping has to land.
-    REQUIRE(NavigationManager::instance().go_back());
-    drain();
-    lv_timer_handler(); // the close callback runs on the next tick
-
-    CHECK(pending_job_id() == nullptr);
-    CHECK(queue_has("0001"));
-    CHECK(read_store().count("0001") == 1);
-    CHECK_FALSE(::PrintSelectPanelTestAccess::detail_view_visible(*panel_));
+    CHECK(::PrintSelectPanelTestAccess::composed_selected_filename(*panel_) == queued);
 }
 
 TEST_CASE_METHOD(QueuedStartFixture,
@@ -535,14 +544,7 @@ TEST_CASE_METHOD(helix::test::QueuedStartMockedFixture,
                  "[job_queue][queue_start]") {
     PlantedGcode file("up_next_file_view.gcode");
     seed_store("0001", file.name(), {{"bed_mesh", false}});
-    JobQueueState jqs(nullptr, nullptr);
-    helix::ScopedJobQueueSubjects subject_guard;
-    helix::ScopedJobQueueState scoped_state(&jqs);
-    jqs.init_subjects();
-    JobQueueStatus status;
-    status.queue_state = "ready";
-    status.queued_jobs.push_back(entry("0001", file.name()));
-    JobQueueStateTestAccess::deliver_status(jqs, status);
+    QueueShown queue({{"0001", file.name()}});
 
     helix::handle_up_next_tap();
     settle();

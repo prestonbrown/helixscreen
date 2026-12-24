@@ -125,6 +125,7 @@ translations:
   'Spool {}': 'Bobine {}'
   Summary: Résumé
   Telemetry: Télémétrie
+  That job is no longer in the queue.: 'Ce travail n''est plus dans la file d''attente.'
   'The dryer''s spools could not be saved': 'Les bobines du séchoir n''ont pas pu être enregistrées'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: L'imprimante n'a pas encore indiqué comment prendre cette tête. Réessayez lorsque son système de filament aura fini de se connecter.
   'This address is not one the printer can use. Enter an IP address or a host name.': 'L''imprimante ne peut pas utiliser cette adresse. Saisissez une adresse IP ou un nom d''hôte.'

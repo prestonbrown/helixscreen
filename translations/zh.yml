@@ -86,6 +86,7 @@ translations:
   'Printing label on {}...': '正在 {} 上打印标签...'
   'Save LED macros from a browser?': '保存来自浏览器的 LED 宏？'
   'Spool {}': '料盘 {}'
+  That job is no longer in the queue.: '该任务已不在队列中。'
   'The dryer''s spools could not be saved': '无法保存烘干机的料盘'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: 打印机尚未告知如何切换到此打印头。请在其耗材系统完成连接后重试。
   'This address is not one the printer can use. Enter an IP address or a host name.': '打印机无法使用此地址。请输入 IP 地址或主机名。'

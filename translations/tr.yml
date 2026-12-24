@@ -12,6 +12,7 @@ translations:
   'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': '{} üzerindeki etiket Spoolman makarası #{} ile eşleştirilsin mi? Yazıcı etiketi okuduğunda makarayı tanır.'
   'Link to a {}': '{} ile bağla'
   'Spool {}': 'Makara {}'
+  That job is no longer in the queue.: 'Bu iş artık kuyrukta değil.'
   'The dryer''s spools could not be saved': 'Kurutucunun makaraları kaydedilemedi'
   "\"%s\" failed to load": "\"%s\" yüklenemedi"
   "\"After\" is compensation as your printer applies it, with its factory settings.": "\"Sonra\", yazıcının fabrika ayarlarıyla uyguladığı düzeltmeyi gösterir."

@@ -156,6 +156,7 @@
   <translation tag="TD-1 filament color detection" en-GB="TD-1 filament colour detection"/>
   <translation tag="THEME COLORS" en-GB="THEME COLOURS"/>
   <translation tag="Temperature control optimized for {} at {}." en-GB="Temperature control optimised for {} at {}."/>
+  <translation tag="That job is no longer in the queue." en-GB="That job is no longer in the queue."/>
   <translation tag="That toolhead can no longer take over the print" en-GB="That toolhead can no longer take over the print"/>
   <translation tag="The colors this head was printed in" en-GB="The colours this head was printed in"/>
   <translation tag="The colors this unit was printed in" en-GB="The colours this unit was printed in"/>

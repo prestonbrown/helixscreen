@@ -8,6 +8,7 @@
 #include "ui_nav.h"
 #include "ui_panel_print_select.h"
 #include "ui_row_text.h"
+#include "ui_toast_manager.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -23,6 +24,7 @@
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -144,6 +146,15 @@ void JobQueueOverlay::before_show() {
             jqs ? jqs->get_subjects_lifetime() : SubjectLifetime{});
     }
 
+    populate_job_list();
+}
+
+void JobQueueOverlay::on_activate() {
+    OverlayBase::on_activate();
+    // A panel over this one (Print Status, the file view) or a sleeping screen paused the
+    // observer's rebuilds, and a rebuild queued before the cover never ran: the list
+    // is rebuilt from the queue as it is now.
+    list_rebuild_pending_ = false;
     populate_job_list();
 }
 
@@ -294,6 +305,18 @@ void JobQueueOverlay::start_job(const std::string& job_id, const std::string& fi
     if (!api)
         return;
 
+    // The row may be older than the queue: a job that left it must not be opened.
+    auto* jqs = get_job_queue_state();
+    const bool still_queued =
+        jqs && std::any_of(jqs->get_jobs().begin(), jqs->get_jobs().end(),
+                           [&](const JobQueueEntry& job) { return job.job_id == job_id; });
+    if (!still_queued) {
+        ToastManager::instance().show(ToastSeverity::WARNING,
+                                      lv_tr("That job is no longer in the queue."), 3000);
+        populate_job_list();
+        return;
+    }
+
     spdlog::info("[JobQueueOverlay] Starting queued job {}: {}", job_id, filename);
     helix::usage::count(helix::usage::Action::JobQueueStarted);
 
@@ -302,9 +325,10 @@ void JobQueueOverlay::start_job(const std::string& job_id, const std::string& fi
     // live in the detail-view pipeline every manual Print tap already uses,
     // and the queue entry is deleted only once the printer confirms the
     // start. Leaving first returns the user to the panel the job opens on.
-    helix::nav::go_back();
-    get_print_select_panel(get_printer_state(), api)
-        ->start_queued_job(JobQueueEntry{job_id, filename, 0.0, 0.0});
+    helix::nav::go_back_then("JobQueueOverlay::start", [api, job_id, filename]() {
+        get_print_select_panel(get_printer_state(), api)
+            ->start_queued_job(JobQueueEntry{job_id, filename, 0.0, 0.0});
+    });
 }
 
 } // namespace helix
