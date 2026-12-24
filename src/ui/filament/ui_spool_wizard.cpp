@@ -488,11 +488,6 @@ void SpoolWizardOverlay::create_vendor_then_filament_then_spool() {
         data,
         lifetime_.bg_cb("SpoolWizard::create_vendor_ok",
                         [this](const VendorInfo& vendor) {
-                            if (!is_visible()) {
-                                spdlog::warn("[{}] Vendor created but overlay no longer visible",
-                                             get_name());
-                                return;
-                            }
                             selected_vendor_.server_id = vendor.id;
                             created_vendor_id_ = vendor.id;
                             spdlog::info("[{}] Created vendor id={} name='{}'", get_name(),
@@ -599,11 +594,6 @@ void SpoolWizardOverlay::create_filament_then_spool(int vendor_id) {
         data,
         lifetime_.bg_cb("SpoolWizard::create_filament_ok",
                         [this](const FilamentInfo& filament) {
-                            if (!is_visible()) {
-                                spdlog::warn("[{}] Filament created but overlay no longer visible",
-                                             get_name());
-                                return;
-                            }
                             selected_filament_.server_id = filament.id;
                             created_filament_id_ = filament.id;
                             spdlog::info("[{}] Created filament id={} name='{}'", get_name(),
@@ -642,14 +632,7 @@ void SpoolWizardOverlay::create_spool(int filament_id) {
     api->spoolman().create_spoolman_spool(
         data,
         lifetime_.bg_cb("SpoolWizard::create_spool_ok",
-                        [this](const SpoolInfo& spool) {
-                            if (!is_visible()) {
-                                spdlog::warn("[{}] Spool created but overlay no longer visible",
-                                             get_name());
-                                return;
-                            }
-                            on_creation_success(spool);
-                        }),
+                        [this](const SpoolInfo& spool) { on_creation_success(spool); }),
         lifetime_.bg_cb("SpoolWizard::create_spool_error", [this](const MoonrakerError& err) {
             on_creation_error(fmt::format("{} {}", lv_tr("Failed to create spool:"), err.message),
                               created_vendor_id_, created_filament_id_);
