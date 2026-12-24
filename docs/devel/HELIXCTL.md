@@ -337,7 +337,7 @@ live breadcrumb of the navigation stack, e.g. `controls / motion_panel_0 > `.
 | `status` | Panel, connection state, and printer status in one response |
 | `navigate <panel>` | Go to a base panel, exactly as tapping its navbar button does — **pops any open overlay stack**, honours the connection/Klipper gating (a blocked panel is an error, not a silent no-op), and a second `navigate home` while already on Home resets the carousel |
 | `cd <container>` | Move the working directory — see below. **No UI side effect** |
-| `go_back`, `back` | Pop the current overlay |
+| `go_back`, `back` | Close the topmost open modal the way ESC does (its `on_dismiss` runs), and only when none is open pop the current overlay. The reply's `closed` says `modal` (with its component name), `overlay` or `nothing` |
 | `help`, `?` | Print the command list (same as `-h`/`--help`) |
 | `current`, `pwd` | Show the panel, overlay stack, and working directory |
 | `resolve <target>` | Print the absolute locator a target resolves to |
@@ -419,6 +419,7 @@ curl -s -X POST http://127.0.0.1:7130/rpc -d '{"jsonrpc":"2.0","id":1,
 | `set_value <target> <v> [--force]` | Set a value (slider, switch, dropdown, textarea) |
 | `scroll <target> [dx dy]` | Scroll a widget into view, or by a delta. Into view scrolls every scrollable ancestor, then fails naming the ancestor that still clips the widget if it is not visible |
 | `focus <target>` | Focus a widget through its input group. Fires the real `LV_EVENT_FOCUSED`, so a registered textarea raises the on-screen keyboard. A field that already has focus gets no second event; `click` raises the keyboard either way, without moving focus. Fails if the widget is not in an input group |
+| `text` | With no target, list every visible label on the current screen, modals included, in reading order (top to bottom, then left to right): `y= x= "text" name path`, one per line; `--json` returns the same as a `labels` array. Hidden subtrees, empty labels and labels scrolled or clipped out of view are left out |
 | `text <target>` | Read a widget's text: `lv_label`, `lv_textarea`, or `lv_dropdown` (its selected option). Descends into a composite (e.g. a button wrapping a label) the same way `click` descends to a value-control. Raises rather than returning `""` if the widget has no text concept at all — an empty label and "not a text widget" are different facts |
 | `state <target>` | Read a widget's LVGL states and flags: `checked`/`disabled`/`focused`/`pressed` as booleans plus an active-`states` array, and `hidden`/`clickable`/`scrollable` under `flags`. Descends a composite row to its control, matching what `click`/`set_value` act on; when it descends, a `target` subobject carries the named widget's own `path` + `flags` (a hidden row's inner switch carries no flag of its own). A HIDDEN widget still resolves by name (only `ls` filters hidden subtrees), so `bind_flag_if` and `disabled=`-prop contracts are assertable here |
 | `set_text <target> <text>` | Overwrite a **label's** text. Resolves the target the same way `text` reads it, so a composite works. For labels the app sets imperatively — a value that comes from a backend field rather than a subject, so `set` cannot reach it (e.g. the AMS loading-error message). A label driven by `bind_text` is restored the next time its subject changes; set the subject instead when one exists |
@@ -444,7 +445,7 @@ input pipeline**, so gestures behave exactly as they do under a finger.
 | `release [x y]` | Lift it, at x,y if given, otherwise where it currently is |
 | `long_press <x> <y> [hold_ms]` | Press at x,y, hold past the long-press threshold, then release - the whole gesture inside one request |
 | `tap <x> <y>` | Press and release at x,y. `click <x> <y>` is the same command |
-| `key <name>...` | Press and release D-pad keys in order through the key navigator, as a TV remote does: `up`, `down`, `left`, `right`, `ok`, `back`, `backspace`, `tab`, `shift-tab`. Prints the focused widget's path and whether it is in edit mode |
+| `key <name>...` | Press and release D-pad keys in order through the key navigator, as a TV remote does: `up`, `down`, `left`, `right`, `ok`, `back`, `backspace`, `tab`, `shift-tab`. Prints the focused widget's path and whether it is in edit mode. `back` closes an open modal first (reply `closed: ["modal:<component>"]`), as `go_back` does |
 
 Each command returns only after LVGL has sampled the device twice, so sequences do
 not race the indev timer.
