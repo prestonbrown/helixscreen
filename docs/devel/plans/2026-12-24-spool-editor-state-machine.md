@@ -292,3 +292,10 @@ an open editor never switches on an insert.*
 - A lane's title reads "Edit Filament"; it names the place ("Lane 1", "External Spool"), as the spec's header does.
 - The Discard dialog's message repeats its title ("Changes not saved"); it says what is lost ("Your changes to Lane 1 won't be saved.").
 - B3 reproduced: `ctl open spool-editor external` over a pending lane draft dropped it without asking.
+
+## 11. Decision (Preston, 14:24): a spool assigned but not loaded
+
+Supersedes the ran-out half of Q5. A holder with a spool assigned (linked, or with a material set)
+shows its summary whatever the sensor reads; when the sensor reads empty the summary says "Not
+loaded" and keeps Remove. Only a holder with nothing assigned shows the empty-holder screen. This
+covers picking a spool before loading it and a spool that ran out alike.
