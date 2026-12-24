@@ -457,6 +457,27 @@ TEST_CASE_METHOD(TelemetryTestFixture, "a printer type change reports only shipp
     tm.set_enabled(true);
     tm.clear_queue();
 
+    // Every event that names the saved model.
+    auto& state = get_printer_state();
+    PrinterStateTestAccess::reset(state);
+    state.init_subjects(false);
+    state.set_printer_type_sync("Shed Printer of Sam");
+    helix::testing::ShutdownFirst<ContractClient> client;
+    ScopedMoonrakerClient installed_client(&client);
+    tm.record_session();
+    tm.record_hardware_profile();
+    tm.notify_panel_changed("home");
+    TelemetryManagerTestAccess::advance_clock(tm, std::chrono::seconds(5));
+    tm.record_panel_usage();
+    const json named = tm.get_queue_snapshot();
+    REQUIRE(named.size() == 3);
+    for (const auto& event : named) {
+        INFO(event.dump());
+        CHECK(event["printer"]["detected_model"] == "user_defined");
+    }
+    state.set_printer_type_sync("");
+    tm.clear_queue();
+
     PrinterDetector::save_type(cfg, "Voron 2.4", "printer_manager");
     PrinterDetector::save_type(cfg, "Voron 2.4", "wizard"); // no change, same chooser
     tm.flush_settings_changes();

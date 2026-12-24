@@ -57,7 +57,7 @@ Recorded once per application launch. Helps us understand the hardware landscape
 | `host.board_model` | Board model the device tree names, set by the board's maker (48 characters at most); absent where the system has none | `"Xunlong Orange Pi 4 LTS"` |
 | `host.soc` | The chip the device tree names (32 characters at most) | `"rockchip,rk3399"` |
 | `host.gpu_driver` | Kernel driver behind the graphics render device | `"panfrost"` |
-| `printer.detected_model` | Auto-detected printer model | `"Voron 2.4"` |
+| `printer.detected_model` | The saved printer model, chosen by you or detected. A model you added yourself is sent as `user_defined` | `"Voron 2.4"` |
 
 ### Print Outcome Events
 
@@ -137,7 +137,7 @@ Recorded once per session. Helps us prioritize feature development and hardware 
 
 | Field | Description | Example |
 |-------|-------------|---------|
-| `printer.detected_model` | Auto-detected printer model | `"Voron 2.4"` |
+| `printer.detected_model` | The saved printer model, chosen by you or detected. A model you added yourself is sent as `user_defined` | `"Voron 2.4"` |
 | `printer.kinematics` | Motion system type | `"corexy"` |
 | `mcus.primary` | Main MCU chip | `"stm32h723xx"` |
 | `extruders.count` | Number of extruders | `1` |
@@ -156,7 +156,7 @@ Recorded once per session. Helps us prioritize feature development and hardware 
 | `detection.hostname_rule` | Which of our own hostname patterns matched. The hostname itself is never sent | `"voron"` |
 | `detection.travel`, `declared_bed` | Axis limits and bed size in whole millimeters | `{"x_min": 0, "x_max": 350}` |
 
-A model name you added yourself (a custom printer database entry) is sent in `detection` as `user_defined`.
+A model name you added yourself (a custom printer database entry) is never sent; it reads `user_defined`.
 
 Hardware names (fans, sensors, macros, etc.) are firmware-defined identifiers from your Klipper configuration — not personally identifiable. No serial numbers, hostnames, or unique identifiers are collected.
 
@@ -187,7 +187,7 @@ Each report covers only the time since the previous one, not a running total, so
 |-------|-------------|---------|
 | `snapshot_seq` | Report number within this run, starting at 0 | `3` |
 | `session_duration_sec` | Length of the period this report covers | `14400` |
-| `printer.detected_model` | The printer model HelixScreen detected, the same value the Hardware Profile sends | `"Voron 2.4"` |
+| `printer.detected_model` | The saved printer model, the same value the Hardware Profile sends | `"Voron 2.4"` |
 | `panel_time_sec` | Time spent on each panel in that period (seconds), including time with a pop-up screen on top or the display off | `{"home": 8000, "controls": 3200}` |
 | `panel_visits` | Visit count per panel | `{"home": 42, "controls": 18}` |
 | `overlay_visits` | How many times each pop-up screen was opened | `{"settings_sound_overlay": 2}` |

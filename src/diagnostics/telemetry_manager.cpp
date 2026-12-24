@@ -224,12 +224,12 @@ bool is_telemetry_identifier(const std::string& value, size_t max_len = 32) {
 /// Longest screen, dialog or widget id sent; XML component names stay well under it.
 constexpr size_t kMaxScreenIdLen = 48;
 
-/// Sets printer["detected_model"] to the printer type from the printer database
-/// (a generic model name, not PII); leaves it unset when no type is known.
+/// Sets printer["detected_model"] to the saved printer type, "user_defined" for a
+/// model name the user typed; leaves it unset when no type is known.
 void add_detected_model(json& printer) {
     const auto& ptype = get_printer_state().profile_state().printer_type();
     if (!ptype.empty()) {
-        printer["detected_model"] = ptype;
+        printer["detected_model"] = PrinterDetector::telemetry_name(ptype);
     }
 }
 

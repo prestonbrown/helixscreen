@@ -180,3 +180,5 @@ def test_a_printer_saved_as_no_model_is_clustered_as_unrecognized():
     saved = ["Custom/Other", "Unknown", "", "Voron 2.4"]
     got = [profiles.get_detected_model({"printer": {"detected_model": m}}) for m in saved]
     assert got == ["", "", "", "Voron 2.4"]
+    own = {("fans", "names"): {"fan_generic shed": 3}}
+    assert profiles.find_discriminating_names({"user_defined": own}, {"user_defined": 3}) == {}

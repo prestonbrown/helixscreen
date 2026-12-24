@@ -218,7 +218,9 @@ def find_discriminating_names(
 
     Returns {model: [{name, source, prevalence, max_other_prevalence, confidence_suggestion}]}
     """
-    all_models = [m for m in group_sizes if m]  # skip undetected
+    # "user_defined" stands for every model users typed themselves: recognized, so
+    # never clustered, and no one printer to draft rules for.
+    all_models = [m for m in group_sizes if m and m != "user_defined"]
     result: dict[str, list[dict]] = {}
 
     for model in all_models:

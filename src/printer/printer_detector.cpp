@@ -24,7 +24,9 @@
 #include "probe_preparation.h"
 #include "probe_sensor_manager.h"
 #include "sort_small.h"
+#if !defined(HELIX_PLATFORM_ESP32)
 #include "system/telemetry_manager.h"
+#endif
 #include "thermal_rate_model.h"
 #include "width_sensor_manager.h"
 #include "wizard_config_paths.h"
@@ -2200,26 +2202,44 @@ PrinterDetectionResult PrinterDetector::auto_detect(const helix::PrinterDiscover
     return detect(hw_data);
 }
 
+// Telemetry is the only reader, and the ESP32 build ships none.
+#if !defined(HELIX_PLATFORM_ESP32)
 namespace {
-/// Model name -> its hostname_match patterns, from the database as shipped:
-/// the user's own copy and extensions carry names and patterns they typed.
+/// Model name or alias -> its hostname_match patterns, from the database as
+/// shipped: the user's own copy and extensions carry names and patterns they
+/// typed. Parsed on first use and kept; only these members are built.
 const std::map<std::string, std::vector<std::string>>& shipped_hostname_rules() {
     static const auto rules = [] {
         std::map<std::string, std::vector<std::string>> out;
         const auto text = helix::text_io::read_file(helix::get_data_dir() +
                                                     "/assets/config/printer_database.json");
-        const json db = json::parse(text ? *text : std::string(), nullptr,
+        const auto wanted = [](int, json::parse_event_t event, json& parsed) {
+            if (event != json::parse_event_t::key) {
+                return true;
+            }
+            const auto* key = parsed.get_ptr<const std::string*>();
+            return *key == "printers" || *key == "name" || *key == "aliases" ||
+                   *key == "heuristics" || *key == "type" || *key == "pattern";
+        };
+        const json db = json::parse(text ? *text : std::string(), wanted,
                                     /*allow_exceptions=*/false);
-        if (const json* printers = helix::json_util::find_array(db, "printers")) {
-            for (const auto& printer : *printers) {
-                auto& patterns = out[helix::json_util::safe_string(printer, "name")];
-                const json* heuristics = helix::json_util::find_array(printer, "heuristics");
-                if (heuristics == nullptr) {
-                    continue;
-                }
+        const json* printers = helix::json_util::find_array(db, "printers");
+        if (printers == nullptr) {
+            return out;
+        }
+        for (const auto& printer : *printers) {
+            auto& patterns = out[helix::json_util::safe_string(printer, "name")];
+            if (const json* heuristics = helix::json_util::find_array(printer, "heuristics")) {
                 for (const auto& heuristic : *heuristics) {
                     if (helix::json_util::safe_string(heuristic, "type") == "hostname_match") {
                         patterns.push_back(helix::json_util::safe_string(heuristic, "pattern"));
+                    }
+                }
+            }
+            if (const json* aliases = helix::json_util::find_array(printer, "aliases")) {
+                for (const auto& alias : *aliases) {
+                    if (const auto* former = alias.get_ptr<const std::string*>()) {
+                        out.try_emplace(*former);
                     }
                 }
             }
@@ -2244,6 +2264,7 @@ bool PrinterDetector::is_shipped_hostname_rule(const std::string& name,
     return it != shipped_hostname_rules().end() &&
            std::find(it->second.begin(), it->second.end(), pattern) != it->second.end();
 }
+#endif // !HELIX_PLATFORM_ESP32
 
 void PrinterDetector::save_type(Config* config, const std::string& type_name, const char* source) {
     const std::string key = config->df() + helix::wizard::PRINTER_TYPE;
@@ -2253,8 +2274,14 @@ void PrinterDetector::save_type(Config* config, const std::string& type_name, co
         return;
     }
     config->set<std::string>(config->df() + helix::wizard::kTypeSource, source);
-    TelemetryManager::instance().notify_setting_changed("printer_type", telemetry_name(previous),
-                                                        telemetry_name(type_name));
+#if !defined(HELIX_PLATFORM_ESP32)
+    // Naming the models reads the shipped database, so only while telemetry is on.
+    auto& telemetry = TelemetryManager::instance();
+    if (telemetry.is_enabled()) {
+        telemetry.notify_setting_changed("printer_type", telemetry_name(previous),
+                                         telemetry_name(type_name));
+    }
+#endif
 }
 
 std::string PrinterDetector::apply_type_choice(Config* config, const std::string& type_name,

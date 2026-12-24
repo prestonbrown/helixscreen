@@ -617,9 +617,10 @@ class PrinterDetector {
      */
     static void save_type(helix::Config* config, const std::string& type_name, const char* source);
 
-    /// @p name as telemetry may send it: a model of the shipped database,
-    /// "Custom/Other", "Unknown" or "". Any other name is the user's own text
-    /// and reads "user_defined".
+    /// @p name as telemetry may send it: a model or former name of the shipped
+    /// database, "Custom/Other", "Unknown" or "". Any other name is the user's
+    /// own text and reads "user_defined". Not built on ESP32, which has no
+    /// telemetry.
     static std::string telemetry_name(const std::string& name);
 
     /// Whether the shipped database's entry @p name carries a hostname_match
