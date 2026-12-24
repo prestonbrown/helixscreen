@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ui_new_filament_overlay.h"
 #include "ui_new_vendor_overlay.h"
 #include "ui_widget_ref.h"
 
@@ -21,9 +22,7 @@
 #include <vector>
 
 // Forward declarations
-namespace helix::ui {
-class ColorPickerModal;
-}
+namespace helix::ui {}
 
 /**
  * @brief 3-step wizard overlay for creating new spools in Spoolman
@@ -156,6 +155,10 @@ class SpoolWizardOverlay : public OverlayBase {
     /// (case-insensitive).
     bool add_new_vendor(const std::string& name, const std::string& url);
 
+    /// Take a new (to-be-created) filament as the selected filament. False, with nothing
+    /// changed, for a missing material or color or one the list already holds.
+    bool add_new_filament(const helix::ui::NewFilamentDraft& draft);
+
     /// Repopulate the vendor_list UI container from filtered_vendors_
     void populate_vendor_list();
 
@@ -195,17 +198,8 @@ class SpoolWizardOverlay : public OverlayBase {
     /// Select an existing filament by index in all_filaments_
     void select_filament(int index);
 
-    /// Set material for a new filament (auto-fills temps/density from database)
-    void set_new_filament_material(const std::string& material);
-
-    /// Set color for a new filament
-    void set_new_filament_color(const std::string& hex, const std::string& name);
-
     /// Repopulate the filament_list UI container from all_filaments_
     void populate_filament_list();
-
-    /// Check if new filament fields are sufficient to proceed
-    void update_new_filament_can_proceed();
 
     /// Access to filament state for testing
     const std::vector<FilamentEntry>& all_filaments() const {
@@ -214,34 +208,6 @@ class SpoolWizardOverlay : public OverlayBase {
     const FilamentEntry& selected_filament() const {
         return selected_filament_;
     }
-    const std::string& new_filament_material() const {
-        return new_filament_material_;
-    }
-    const std::string& new_filament_color_hex() const {
-        return new_filament_color_hex_;
-    }
-    const std::string& new_filament_color_name() const {
-        return new_filament_color_name_;
-    }
-    const std::string& new_filament_name() const {
-        return new_filament_name_;
-    }
-    int new_filament_nozzle_min() const {
-        return new_filament_nozzle_min_;
-    }
-    int new_filament_nozzle_max() const {
-        return new_filament_nozzle_max_;
-    }
-    int new_filament_bed_min() const {
-        return new_filament_bed_min_;
-    }
-    int new_filament_bed_max() const {
-        return new_filament_bed_max_;
-    }
-    double new_filament_density() const {
-        return new_filament_density_;
-    }
-
     // SpoolmanDB search (public for testing)
 
     /// What the catalog section shows; the spool_db_state subject carries it.
@@ -305,8 +271,6 @@ class SpoolWizardOverlay : public OverlayBase {
     helix::Subject step_label_subject_{};
     // 1 while Create is refused for a missing material / color: the Create
     // Filament modal's field label turns red.
-    helix::Subject material_error_subject_{};
-    helix::Subject color_error_subject_{};
     helix::Subject creating_subject_{};
     helix::Subject selected_vendor_name_subject_{};
     helix::Subject summary_vendor_subject_{};
@@ -353,19 +317,6 @@ class SpoolWizardOverlay : public OverlayBase {
     // Filament step state
     std::vector<FilamentEntry> all_filaments_;
     FilamentEntry selected_filament_;
-    bool creating_new_filament_ = false;
-    std::string new_filament_name_;
-    std::string new_filament_material_;
-    std::string new_filament_color_hex_;
-    std::string new_filament_color_name_;
-    int new_filament_nozzle_min_ = 0;
-    int new_filament_nozzle_max_ = 0;
-    int new_filament_bed_min_ = 0;
-    int new_filament_bed_max_ = 0;
-    double new_filament_density_ = 0;
-    double new_filament_weight_ = 0;
-    double new_filament_spool_weight_ = 0;
-    std::unique_ptr<helix::ui::ColorPickerModal> color_picker_;
 
     // Spool details state
     double spool_remaining_weight_ = 0;
@@ -398,7 +349,7 @@ class SpoolWizardOverlay : public OverlayBase {
     bool child_panel_open_ = false;
 
     // Create filament modal
-    helix::ui::WidgetRef create_filament_dialog_;
+    helix::ui::NewFilamentOverlay filament_panel_;
 
     // Creation flow tracking
     int created_vendor_id_ = -1;
@@ -423,9 +374,7 @@ class SpoolWizardOverlay : public OverlayBase {
 
     // Modal flows (row callbacks in the table call these)
     void show_create_vendor_panel();
-    void show_create_filament_modal();
-    void pick_filament_color();
-    void confirm_create_filament();
+    void show_create_filament_panel();
 };
 
 // Global Instance Accessor

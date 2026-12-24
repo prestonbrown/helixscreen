@@ -1,10 +1,17 @@
 <?xml version="1.0"?>
-<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Modal dialog for creating a new filament in the spool wizard -->
+<!-- The spool wizard's new filament form as a slide-in panel (helix::ui::NewFilamentOverlay) -->
 <component>
-  <view name="create_filament_modal" extends="dialog_frame" width="80%" title="Create New Filament" icon="filament">
-    <dialog_frame-body style_pad_gap="#space_sm">
+  <view name="new_filament_overlay"
+        extends="overlay_panel" title="Create New Filament" title_transform="none" z_offset_save_subject="">
+    <overlay_panel-actions>
+      <header_action name="btn_new_filament_save"
+                     icon="check" text="Add Filament" role="primary" callback="new_filament_save_cb"/>
+    </overlay_panel-actions>
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
       <!-- Vendor context -->
       <lv_obj width="100%"
               height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs"
@@ -16,25 +23,21 @@
       <!-- Row 1: Material + Name side by side -->
       <lv_obj width="100%"
               height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
-        <!-- Material dropdown -->
         <lv_obj height="content"
                 flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
           <text_small name="material_label" text="Material">
-            <bind_style name="styles.text_tone_muted" subject="spool_wizard_material_error" ref_value="0"/>
-            <bind_style name="styles.text_tone_danger" subject="spool_wizard_material_error" ref_value="1"/>
+            <bind_style name="styles.text_tone_muted" subject="new_filament_material_error" ref_value="0"/>
+            <bind_style name="styles.text_tone_danger" subject="new_filament_material_error" ref_value="1"/>
           </text_small>
           <lv_dropdown name="material_dropdown" width="100%" options="PLA">
-            <event_cb trigger="value_changed" callback="on_wizard_material_changed"/>
+            <event_cb trigger="value_changed" callback="new_filament_material_changed_cb"/>
           </lv_dropdown>
         </lv_obj>
-        <!-- Filament name (optional) -->
         <lv_obj height="content"
                 flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
           <text_small text="Name (optional)" style_text_color="#text_muted"/>
           <text_input name="new_filament_name"
-                      width="100%" placeholder_text="e.g. Jet Black" placeholder_tag="e.g. Jet Black">
-            <event_cb trigger="value_changed" callback="on_wizard_new_filament_name_changed"/>
-          </text_input>
+                      width="100%" placeholder_text="e.g. Jet Black" placeholder_tag="e.g. Jet Black"/>
         </lv_obj>
       </lv_obj>
 
@@ -42,52 +45,41 @@
       <lv_obj width="100%"
               height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" style_flex_cross_place="end"
               scrollable="false">
-        <!-- Color swatch + picker -->
         <lv_obj height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
           <text_small name="color_label" text="Color">
-            <bind_style name="styles.text_tone_muted" subject="spool_wizard_color_error" ref_value="0"/>
-            <bind_style name="styles.text_tone_danger" subject="spool_wizard_color_error" ref_value="1"/>
+            <bind_style name="styles.text_tone_muted" subject="new_filament_color_error" ref_value="0"/>
+            <bind_style name="styles.text_tone_danger" subject="new_filament_color_error" ref_value="1"/>
           </text_small>
           <lv_obj width="content"
                   height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs"
                   style_flex_cross_place="center" scrollable="false">
             <color_dot name="filament_color_swatch" color="#card_bg" size="#swatch_grid_size"/>
             <ui_button name="pick_color_btn" variant="ghost" text="Pick" icon="palette">
-              <event_cb trigger="clicked" callback="on_wizard_pick_filament_color"/>
+              <event_cb trigger="clicked" callback="new_filament_pick_color_cb"/>
             </ui_button>
           </lv_obj>
         </lv_obj>
-        <!-- Nozzle temp range -->
         <lv_obj height="content"
                 flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
           <text_small text="Nozzle Temp" style_text_color="#text_muted"/>
           <lv_obj width="100%"
                   height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs"
                   style_flex_cross_place="center" scrollable="false">
-            <text_input name="nozzle_temp_min" flex_grow="1" placeholder_text="190" keyboard_hint="numeric">
-              <event_cb trigger="value_changed" callback="on_wizard_nozzle_temp_changed"/>
-            </text_input>
+            <text_input name="nozzle_temp_min" flex_grow="1" placeholder_text="190" keyboard_hint="numeric"/>
             <text_small text="-" style_text_color="#text_muted"/>
-            <text_input name="nozzle_temp_max" flex_grow="1" placeholder_text="220" keyboard_hint="numeric">
-              <event_cb trigger="value_changed" callback="on_wizard_nozzle_temp_changed"/>
-            </text_input>
+            <text_input name="nozzle_temp_max" flex_grow="1" placeholder_text="220" keyboard_hint="numeric"/>
             <text_small bind_text="settings_temp_unit_symbol" style_text_color="#text_muted"/>
           </lv_obj>
         </lv_obj>
-        <!-- Bed temp range -->
         <lv_obj height="content"
                 flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
           <text_small text="Bed Temp" style_text_color="#text_muted"/>
           <lv_obj width="100%"
                   height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs"
                   style_flex_cross_place="center" scrollable="false">
-            <text_input name="bed_temp_min" flex_grow="1" placeholder_text="50" keyboard_hint="numeric">
-              <event_cb trigger="value_changed" callback="on_wizard_bed_temp_changed"/>
-            </text_input>
+            <text_input name="bed_temp_min" flex_grow="1" placeholder_text="50" keyboard_hint="numeric"/>
             <text_small text="-" style_text_color="#text_muted"/>
-            <text_input name="bed_temp_max" flex_grow="1" placeholder_text="70" keyboard_hint="numeric">
-              <event_cb trigger="value_changed" callback="on_wizard_bed_temp_changed"/>
-            </text_input>
+            <text_input name="bed_temp_max" flex_grow="1" placeholder_text="70" keyboard_hint="numeric"/>
             <text_small bind_text="settings_temp_unit_symbol" style_text_color="#text_muted"/>
           </lv_obj>
         </lv_obj>
@@ -99,23 +91,14 @@
         <lv_obj height="content"
                 flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
           <text_small text="Net Weight (g)" style_text_color="#text_muted"/>
-          <text_input name="filament_weight" width="100%" placeholder_text="1000" keyboard_hint="numeric">
-            <event_cb trigger="value_changed" callback="on_wizard_filament_weight_changed"/>
-          </text_input>
+          <text_input name="filament_weight" width="100%" placeholder_text="1000" keyboard_hint="numeric"/>
         </lv_obj>
         <lv_obj height="content"
                 flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" scrollable="false">
           <text_small text="Spool Weight (g)" style_text_color="#text_muted"/>
-          <text_input name="filament_spool_weight" width="100%" placeholder_text="250" keyboard_hint="numeric">
-            <event_cb trigger="value_changed" callback="on_wizard_spool_weight_changed"/>
-          </text_input>
+          <text_input name="filament_spool_weight" width="100%" placeholder_text="250" keyboard_hint="numeric"/>
         </lv_obj>
       </lv_obj>
-    </dialog_frame-body>
-    <dialog_frame-footer>
-      <modal_button_row primary_text="Add Filament"
-                        primary_callback="on_wizard_confirm_create_filament" secondary_text="Cancel"
-                        secondary_callback="on_wizard_cancel_create_filament"/>
-    </dialog_frame-footer>
+    </overlay_panel-overlay_content>
   </view>
 </component>

@@ -5,7 +5,6 @@ action_prompt_modal
 batch_filament_modal
 bed_drying_modal
 change_host_modal
-create_filament_modal
 filament_mapping_modal
 hidden_network_modal
 job_queue_modal

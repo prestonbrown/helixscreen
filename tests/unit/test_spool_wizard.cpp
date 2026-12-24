@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_modal.h"
+#include "ui_nav_manager.h"
 #include "ui_spool_wizard.h"
 
 #include "../helix_test_fixture.h"
@@ -85,31 +86,65 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolWizardOverlay header follows the step"
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "the create filament modal reopens with no field marked missing",
+                 "the new filament panel marks a missing color, stays open, and reopens clean",
                  "[spool_wizard]") {
-    // The modal's buttons reach the process-wide wizard, so the test drives it.
+    helix::test::OverlayNavScope nav(test_screen());
     SpoolWizardOverlay& wizard = get_global_spool_wizard();
-    wizard.init_subjects();
+    helix::ScopeExit teardown([&] { wizard.destroy_overlay_ui(); });
+    REQUIRE(wizard.show(test_screen()));
+    process_lvgl(20);
     wizard.register_callbacks();
-    auto fire = [this](const char* name) {
-        lv_event_cb_t cb = lv_xml_get_event_cb(nullptr, name);
-        REQUIRE(cb != nullptr);
-        cb(nullptr);
-        process_lvgl(500);
+    const auto find = [this](const char* name) { return lv_obj_find_by_name(test_screen(), name); };
+    const auto open_panel = [&] {
+        lv_xml_get_event_cb(nullptr, "on_wizard_show_create_filament")(nullptr);
+        process_lvgl(20);
+        REQUIRE(find("color_label") != nullptr);
     };
-    auto color_label_is = [](const char* token) {
-        lv_obj_t* label = lv_obj_find_by_name(ModalStack::instance().top_dialog(), "color_label");
-        REQUIRE(label != nullptr);
-        return lv_color_eq(lv_obj_get_style_text_color(label, LV_PART_MAIN),
+    const auto color_label_is = [&](const char* token) {
+        return lv_color_eq(lv_obj_get_style_text_color(find("color_label"), LV_PART_MAIN),
                            theme_manager_get_color(token));
     };
-    fire("on_wizard_show_create_filament_modal");
-    fire("on_wizard_confirm_create_filament"); // no colour picked
+
+    open_panel();
+    lv_obj_send_event(find("btn_new_filament_save"), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(20);
+    REQUIRE(find("color_label") != nullptr); // no color picked: the panel stays open
     CHECK(color_label_is("danger"));
-    fire("on_wizard_cancel_create_filament");
-    fire("on_wizard_show_create_filament_modal");
+    CHECK(wizard.all_filaments().empty());
+
+    NavigationManager::instance().go_back();
+    process_lvgl(500);
+    CHECK(find("color_label") == nullptr);
+    open_panel();
     CHECK(color_label_is("text_muted"));
-    fire("on_wizard_cancel_create_filament");
+}
+
+TEST_CASE("a new filament joins the wizard's list and is selected, a duplicate or incomplete one "
+          "is refused",
+          "[spool_wizard]") {
+    SpoolWizardOverlay wizard;
+    helix::ui::NewFilamentDraft draft;
+    draft.material = "PLA";
+    draft.name = "Jet Black";
+    draft.color_hex = "000000";
+    draft.nozzle_min = 190;
+    draft.nozzle_max = 220;
+    REQUIRE(wizard.add_new_filament(draft));
+    REQUIRE(wizard.all_filaments().size() == 1);
+    CHECK(wizard.selected_filament().name == "Jet Black");
+    CHECK(wizard.selected_filament().server_id < 0);
+    CHECK(wizard.selected_filament().nozzle_temp_max == 220);
+    CHECK(wizard.can_proceed());
+
+    draft.material = "pla";
+    draft.name = "jet black";
+    CHECK_FALSE(wizard.add_new_filament(draft));
+    CHECK(wizard.all_filaments().size() == 1);
+
+    draft.name = "Other";
+    draft.color_hex.clear();
+    CHECK_FALSE(wizard.add_new_filament(draft));
+    CHECK(wizard.all_filaments().size() == 1);
 }
 
 // Vendor List Tests
@@ -138,14 +173,6 @@ TEST_CASE("filter_vendor_list matches a case-insensitive substring", "[spool_wiz
     CHECK(filtered[0].name == "Polymaker");
     CHECK(filtered[1].name == "PolyTerra");
     CHECK(SpoolWizardOverlay::filter_vendor_list(vendors, "xyz").empty());
-}
-
-TEST_CASE("new filament: material alone does not enable proceed", "[spool_wizard]") {
-    SpoolWizardOverlay wizard;
-    wizard.set_can_proceed(true);
-    wizard.navigate_next();
-    wizard.set_new_filament_material("PLA");
-    CHECK_FALSE(wizard.can_proceed());
 }
 
 // Filament creation payload

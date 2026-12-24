@@ -4570,11 +4570,11 @@ Beyond slot assignment, HelixScreen provides full Spoolman spool management:
 The wizard (`SpoolWizardOverlay`) is a 3-step overlay:
 
 1. **Step 0: Select Vendor**: Search/filter vendors from Spoolman server, or create a new one in a slide-in panel (`new_vendor_overlay.xml`, Save adds it to the wizard)
-2. **Step 1: Select Filament**: Filter filaments by selected vendor (`vendor.id` API param), or create a new one via modal (`create_filament_modal.xml`) with material from `filament::MATERIALS[]` database, color picker, temp ranges, weight
+2. **Step 1: Select Filament**: Filter filaments by selected vendor (`vendor.id` API param), or create a new one in a slide-in panel (`new_filament_overlay.xml`) with material from `filament::MATERIALS[]` database, color picker, temp ranges, weight
 3. **Step 2: Spool Details**: Remaining weight, price, lot number, notes, in a compact 2-column layout
 
 Key patterns:
-- **Modal forms** for vendor/filament creation (not inline): keeps list scroll area maximized
+- **Slide-in panels** for vendor/filament creation (not inline): keeps list scroll area maximized; nothing reaches the wizard until Save
 - **Vendor filtering**: Filament API uses `vendor.id=X` (Spoolman's dot-notation filter syntax)
 - **Color picker**: HSV picker + preset swatches, launched from filament creation modal
 - **Atomic creation**: Creates vendor → filament → spool in sequence with best-effort rollback on failure
@@ -4589,7 +4589,8 @@ Key patterns:
 | `ui_xml/spool_wizard.xml` | 3-step wizard layout |
 | `ui_xml/new_vendor_overlay.xml` | New vendor panel (name, website, Save) |
 | `src/ui/filament/ui_new_vendor_overlay.cpp` | New vendor panel logic |
-| `ui_xml/create_filament_modal.xml` | New filament modal form |
+| `ui_xml/new_filament_overlay.xml` | New filament panel (material, color, temperatures, weights, Save) |
+| `src/ui/filament/ui_new_filament_overlay.cpp` | New filament panel logic |
 | `ui_xml/wizard_vendor_row.xml` | Selectable vendor row (lv_button with checked style) |
 | `ui_xml/wizard_filament_row.xml` | Selectable filament row (lv_button with checked style) |
 | `src/ui/components/ui_color_picker_modal.cpp` | Color picker modal (used by filament creation) |
