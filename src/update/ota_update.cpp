@@ -253,6 +253,80 @@ ApplyResult apply_image(const ImageEntry& image, const std::string& url, ImageSo
     return ApplyResult::Activated;
 }
 
+bool read_small(ImageSource& source, const std::string& url, std::size_t cap, std::string& body,
+                std::string& error, const SmallReadLimits& limits, const SmallReadHooks& hooks) {
+    const std::int64_t start = hooks.now_ms();
+    std::int64_t total = -1;
+    int resumes = 0;
+    body.clear();
+    while (true) {
+        std::int64_t length = -1;
+        std::uint64_t from = 0;
+        std::string why;
+        bool ok = total < 0 ? source.open(url, length, why)
+                            : source.reopen(url, body.size(), length, from, why);
+        if (ok && total < 0) {
+            // The mirror always declares a length; reading an undeclared one could not be sized.
+            if (length < 0) {
+                error = url + " declared no length";
+                return false;
+            }
+            if (length > static_cast<std::int64_t>(cap)) {
+                error = url + " is larger than " + std::to_string(cap) + " bytes";
+                return false;
+            }
+            if (!hooks.admit(static_cast<std::size_t>(length), error))
+                return false;
+            total = length;
+            body.reserve(static_cast<std::size_t>(total));
+        } else if (ok) {
+            if (length != total) {
+                error = url + " changed length from " + std::to_string(total) + " to " +
+                        std::to_string(length);
+                return false;
+            }
+            if (from == 0)
+                body.clear();
+            else if (from != body.size()) {
+                error = url + " resumed at " + std::to_string(from) + ", not " +
+                        std::to_string(body.size());
+                return false;
+            }
+        }
+        if (ok) {
+            std::uint8_t buf[1024];
+            while (true) {
+                const int n = source.read(buf, sizeof(buf));
+                if (n < 0) {
+                    why = "read failed";
+                    break;
+                }
+                if (n == 0) {
+                    if (body.size() == static_cast<std::size_t>(total))
+                        return true;
+                    why = "ended at " + std::to_string(body.size()) + " of " +
+                          std::to_string(total) + " bytes";
+                    break;
+                }
+                if (body.size() + static_cast<std::size_t>(n) > static_cast<std::size_t>(total)) {
+                    error = url + " is longer than " + std::to_string(total) + " bytes";
+                    return false;
+                }
+                body.append(reinterpret_cast<const char*>(buf), static_cast<std::size_t>(n));
+            }
+        }
+        if (resumes >= limits.max_resumes ||
+            hooks.now_ms() - start + limits.pause_ms >= limits.budget_ms) {
+            error = "reading " + url + " failed: " + why;
+            return false;
+        }
+        ++resumes;
+        hooks.log("retry " + std::to_string(resumes) + " of " + url + " at byte " +
+                  std::to_string(body.size()) + ": " + why);
+        hooks.sleep_ms(limits.pause_ms);
+    }
+}
+
 HeaderLastWriter::HeaderLastWriter(PartitionIo& io, std::size_t sector_bytes)
     : io_(io), sector_bytes_(sector_bytes) {}
 

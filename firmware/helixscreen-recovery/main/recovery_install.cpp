@@ -7,6 +7,9 @@
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_partition_io.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs.h"
 #include "recovery_handoff.h"
 #include "sdkconfig.h"
@@ -48,44 +51,24 @@ constexpr char kKeyRetryGrant[] = "retry_ok";
 constexpr char kKeyUnconfirmed[] = "unconfirmed";
 constexpr char kKeyDoing[] = "doing";
 
+// Reads one small file whole, resuming it where a stalled or failed read stopped; the limits
+// are ota::SmallReadLimits.
 bool fetch_small(const std::string& url, std::size_t cap, std::string& body, std::string& error,
                  std::size_t bytes_per_byte = kParseBytesPerByte) {
     esp::EspHttpSource source;
-    std::int64_t length = -1;
-    if (!source.open(url, length, error))
-        return false;
-    // The mirror always declares a length; reading an undeclared one could not be sized first.
-    if (length < 0) {
-        error = url + " declared no length";
-        return false;
-    }
-    if (length > static_cast<std::int64_t>(cap)) {
-        error = url + " is larger than " + std::to_string(cap) + " bytes";
-        return false;
-    }
-    const std::size_t want = static_cast<std::size_t>(length);
-    if (heap_caps_get_free_size(MALLOC_CAP_8BIT) < want * bytes_per_byte + kHeapFloor ||
-        heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) <= want) {
-        error = "not enough memory to read " + url;
-        return false;
-    }
-    body.clear();
-    body.reserve(want);
-    char buf[1024];
-    while (true) {
-        const int n = source.read(reinterpret_cast<std::uint8_t*>(buf), sizeof(buf));
-        if (n < 0) {
-            error = "reading " + url + " failed";
+    ota::SmallReadHooks hooks;
+    hooks.now_ms = [] { return static_cast<std::int64_t>(esp_timer_get_time() / 1000); };
+    hooks.sleep_ms = [](std::int64_t ms) { vTaskDelay(pdMS_TO_TICKS(ms)); };
+    hooks.log = [](const std::string& line) { ESP_LOGW(kTag, "%s", line.c_str()); };
+    hooks.admit = [&](std::size_t want, std::string& why) {
+        if (heap_caps_get_free_size(MALLOC_CAP_8BIT) < want * bytes_per_byte + kHeapFloor ||
+            heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) <= want) {
+            why = "not enough memory to read " + url;
             return false;
         }
-        if (n == 0)
-            return true;
-        if (body.size() + static_cast<std::size_t>(n) > want) {
-            error = url + " is longer than " + std::to_string(want) + " bytes";
-            return false;
-        }
-        body.append(buf, static_cast<std::size_t>(n));
-    }
+        return true;
+    };
+    return ota::read_small(source, url, cap, body, error, ota::SmallReadLimits{}, hooks);
 }
 
 uint8_t read_u8(const char* key) {

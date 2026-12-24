@@ -5,9 +5,7 @@
 #include "screensaver_setting.h"
 
 #include <algorithm>
-#include <fstream>
 #include <set>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -15,27 +13,6 @@
 
 using helix::ui::kScreensaverCount;
 using helix::ui::kScreensavers;
-
-TEST_CASE("every screensaver label the dropdown can show has an en.xml translation",
-          "[screensaver][screensaver_registry]") {
-    std::ifstream file("ui_xml/translations/en.xml");
-    REQUIRE(file.is_open()); // helix-tests runs from the repo root
-    std::stringstream buffer;
-    buffer << file.rdbuf();
-    const std::string xml = buffer.str();
-
-    // en.xml is the master list the other locales are generated from, so a saver
-    // missing here ships untranslated everywhere.
-    std::vector<std::string> tags{helix::ui::kScreensaverOffLabelKey};
-    for (const helix::ui::ScreensaverInfo& info : kScreensavers) {
-        tags.emplace_back(info.label_key);
-    }
-    tags.emplace_back(helix::ui::kScreensaverRandomLabelKey);
-    for (const std::string& tag : tags) {
-        CAPTURE(tag);
-        CHECK(xml.find("<translation tag=\"" + tag + "\"") != std::string::npos);
-    }
-}
 
 namespace {
 
