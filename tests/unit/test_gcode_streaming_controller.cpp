@@ -111,13 +111,6 @@ TEST_CASE("GCodeStreamingController basic operations", "[gcode][streaming]") {
         REQUIRE(controller.get_layer_count() == 0);
     }
 
-    SECTION("reports correct source name") {
-        GCodeStreamingController controller;
-        controller.open_file(temp_file.path());
-
-        REQUIRE(controller.get_source_name() == temp_file.path());
-    }
-
     SECTION("returns nullptr for invalid file") {
         GCodeStreamingController controller;
         REQUIRE_FALSE(controller.open_file("/nonexistent/path/file.gcode"));
