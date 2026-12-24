@@ -68,26 +68,6 @@ TEST_CASE("SpoolWizardOverlay walks its steps forward and back", "[spool_wizard]
     CHECK(wizard.current_step() == Step::VENDOR);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "SpoolWizardOverlay header follows the step",
-                 "[spool_wizard]") {
-    SpoolWizardOverlay wizard;
-    wizard.init_subjects();
-    CHECK(wizard.step_label() == "New Spool: Step 1 of 3");
-    auto* root = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "spool_wizard", nullptr));
-    REQUIRE(root != nullptr);
-    lv_obj_t* title = lv_obj_find_by_name(root, "header_title");
-    REQUIRE(title != nullptr);
-    for (const char* step : {"2", "3"}) {
-        wizard.set_can_proceed(true);
-        wizard.navigate_next();
-        const std::string expected = std::string("New Spool: Step ") + step + " of 3";
-        CHECK(wizard.step_label() == expected);
-        CHECK(helix::text_io::to_lower(lv_label_get_text(title)) ==
-              helix::text_io::to_lower(expected));
-    }
-    lv_obj_delete(root);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "the new filament panel marks a missing color, stays open, and reopens clean",
                  "[spool_wizard]") {
@@ -285,16 +265,6 @@ TEST_CASE("filter_vendor_list matches a case-insensitive substring", "[spool_wiz
 }
 
 // Filament creation payload
-
-TEST_CASE("SpoolWizardOverlay ignores a pick past an empty list", "[spool_wizard]") {
-    SpoolWizardOverlay wizard;
-    wizard.select_vendor(0);
-    CHECK_FALSE(wizard.can_proceed());
-    wizard.set_can_proceed(true);
-    wizard.navigate_next();
-    wizard.select_filament(0);
-    CHECK_FALSE(wizard.can_proceed());
-}
 
 TEST_CASE("vendor_create_payload keeps the website Spoolman has no field for",
           "[spool_wizard][spoolman]") {

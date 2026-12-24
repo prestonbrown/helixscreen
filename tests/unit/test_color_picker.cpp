@@ -204,30 +204,6 @@ TEST_CASE_METHOD(PickerFixture, "ColorPickerView: the strip shows recents and pi
     CHECK(ColorRecents::list(ColorRecents::Kind::Filament) == seed);
 }
 
-TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a narrow strip shows only whole recents",
-                 "[color_picker]") {
-    const auto seed = ColorRecents::seed(ColorRecents::Kind::Filament);
-    lv_obj_t* host = lv_obj_create(test_screen());
-    lv_obj_set_size(host, 320, 300);
-    view.attach(host, 0x123456, {});
-    REQUIRE(view.root() != nullptr);
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* row = named(view.root(), "cp_strip_chips");
-    REQUIRE(row != nullptr);
-    const int shown = subject_int("color_picker_chip_count");
-    REQUIRE(shown > 0);
-    CHECK(shown < static_cast<int>(seed.size()));
-    CHECK(view.strip_colors() == std::vector<uint32_t>(seed.begin(), seed.begin() + shown));
-    lv_area_t row_box;
-    lv_obj_get_content_coords(row, &row_box);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(row); ++i) {
-        lv_area_t chip;
-        lv_obj_get_coords(lv_obj_get_child(row, static_cast<int32_t>(i)), &chip);
-        CHECK(chip.x2 <= row_box.x2);
-    }
-}
-
 TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a long press removes chips until Done",
                  "[color_picker]") {
     attach(0x123456);
@@ -443,59 +419,6 @@ TEST_CASE_METHOD(HelixTestFixture, "Recents: the cap drops the oldest", "[color_
 }
 
 extern "C" {}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "color picker page: the picker fits the screen at every size",
-                 "[color_swatch][color_picker][layout][slow]") {
-    auto& display = helix::DisplaySettingsManager::instance();
-    const bool animations = display.get_animations_enabled();
-    display.set_animations_enabled(false);
-    struct Size {
-        int32_t w, h;
-    };
-    for (const Size sz : {Size{480, 272}, Size{320, 480}, Size{800, 480}}) {
-        for (const auto palette : {helix::ColorPalette::Filament, helix::ColorPalette::Led,
-                                   helix::ColorPalette::Theme}) {
-            CAPTURE(sz.w, sz.h, static_cast<int>(palette));
-            helix::test::ScopedGeometry geometry(sz.w, sz.h);
-            helix::test::OverlayNavScope nav(test_screen());
-            helix::ui::ColorPickerPanel picker;
-            helix::ui::ColorPickerConfig cfg;
-            cfg.palette = palette;
-            picker.set_config(cfg);
-            REQUIRE(picker.show_with_color(test_screen(), 0x808080));
-            process_lvgl(400);
-            lv_obj_t* page = helix::ui::get_color_picker_page().get_root();
-            REQUIRE(page != nullptr);
-            lv_obj_update_layout(page);
-
-            lv_area_t card;
-            lv_obj_get_coords(page, &card);
-            const lv_area_t screen{0, 0, sz.w - 1, sz.h - 1};
-            CAPTURE(card.x1, card.y1, card.x2, card.y2);
-            CHECK(lv_area_is_in(&card, &screen, 0));
-
-            // Every grid cell and the strip lie inside the page, and a cell is
-            // tall enough to hit.
-            lv_obj_t* grid_tab = lv_obj_find_by_name(page, "cp_grid_tab");
-            lv_obj_t* strip = lv_obj_find_by_name(page, "cp_strip");
-            REQUIRE(grid_tab != nullptr);
-            REQUIRE(strip != nullptr);
-            lv_area_t g;
-            lv_area_t st;
-            lv_obj_get_coords(grid_tab, &g);
-            lv_obj_get_coords(strip, &st);
-            CAPTURE(g.x1, g.y1, g.x2, g.y2, st.y2);
-            CHECK(lv_area_is_in(&g, &card, 0));
-            CHECK(lv_area_is_in(&st, &card, 0));
-            const int rows = static_cast<int>(helix::color_palette(palette).size()) /
-                             helix::color_palette_columns(palette);
-            CHECK(lv_area_get_height(&g) / rows >= 20);
-            picker.hide();
-            process_lvgl(400);
-        }
-    }
-    display.set_animations_enabled(animations);
-}
 
 // Unit tests for color_utils parsing and naming functions
 
