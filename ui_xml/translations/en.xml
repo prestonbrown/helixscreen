@@ -3734,6 +3734,7 @@
   <translation tag="Not found" en="Not found"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." en="Not in use yet. Klipper holds it until a save or a restart."/>
   <translation tag="Not in your spools? Set it up" en="Not in your spools? Set it up"/>
+  <translation tag="Not loaded" en="Not loaded"/>
   <translation tag="Not loaded by its feeder" en="Not loaded by its feeder"/>
   <translation tag="Not measured" en="Not measured"/>
   <translation tag="Not now" en="Not now"/>
@@ -7401,6 +7402,7 @@
   <translation tag="{} new items" en="{} new items"/>
   <translation tag="{} new items found" en="{} new items found"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." en="{} new plugins available. Enable them in Settings &gt; Plugins."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." en="{} now holds {}; your changes to {} were not saved."/>
   <translation tag="{} nozzle" en="{} nozzle"/>
   <translation tag="{} nozzle sensor fault" en="{} nozzle sensor fault"/>
   <translation tag="{} of {} points" en="{} of {} points"/>
@@ -7465,6 +7467,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." en="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer."/>
   <translation tag="{}. Your config was put back." en="{}. Your config was put back."/>
   <translation tag="{}/{} · needs you" en="{}/{} · needs you"/>
+  <translation tag="{}: changes not saved" en="{}: changes not saved"/>
   <translation tag="{}: the second change was not saved" en="{}: the second change was not saved"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" en="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist"/>
   <translation tag="{}: {}" en="{}: {}"/>

@@ -305,6 +305,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
     pending_open_ = nullptr;
     // The previous session's lane stops being followed before this one opens.
     lane_observer_.reset();
+    backend_observer_.reset();
     start_lane_session(initial_info);
     recents_pending_ = false;
     recents_loaded_ = false;
@@ -385,6 +386,7 @@ void AmsEditOverlay::open_lane_page(const SlotInfo& info, EditorEvent::Entry ent
     open.kind = EditorEvent::Kind::Open;
     open.read = info;
     open.entry = entry;
+    open.generation = AmsState::instance().backend_generation();
     (void)step(editor_, open); // enter_editor() fetches the record, the list loads below
     rest_selection();
     enter_editor();
@@ -398,22 +400,11 @@ void AmsEditOverlay::open_lane_page(const SlotInfo& info, EditorEvent::Entry ent
     render();
 }
 
-std::optional<spool_assign::LaneScreen> AmsEditOverlay::lane_screen_now() const {
-    if (slot_index_ < 0) {
-        return std::nullopt;
-    }
-    const SlotInfo lane = spool_change::read_place(slot_index_, nullptr).value_or(SlotInfo{});
-    if (lane.slot_index < 0 && lane.global_index < 0) {
-        return std::nullopt; // the backend has no such lane
-    }
-    return spool_assign::screen_for_lane(lane);
-}
-
 void AmsEditOverlay::observe_lane() {
     lane_observer_.reset();
-    // The editor follows changes to the lane from here on, not a difference
-    // between what its opener passed and what the backend reads.
-    lane_screen_seen_ = lane_screen_now();
+    backend_observer_.reset();
+    // The editor follows changes to the holder from here on, not a difference between what its
+    // opener passed and what the backend reads.
     form_.lane_baseline =
         spool_change::read_place(slot_index_, target_.read).value_or(form_.original);
     auto& ams = AmsState::instance();
@@ -424,115 +415,58 @@ void AmsEditOverlay::observe_lane() {
     lane_observer_ = helix::ui::observe<int>(
         slot_index_ == kExternalSpoolSlot ? ams.get_external_spool_color_subject()
                                           : ams.get_slots_version_subject(),
-        this, [](AmsEditOverlay* self, int) { self->follow_lane(); }, ams.get_subjects_lifetime());
-}
-
-bool AmsEditOverlay::described_under_empty_page() const {
-    // A lane cleared while its sensor still reads filament sits on the empty page with
-    // the Edit screen's lane; material or a spool set from elsewhere is what ends that.
-    if (lv_subject_get_int(&page_subject_) != kPageEmpty || editing_lane()) {
-        return false;
+        this, [](AmsEditOverlay* self, int) { self->feed_read(); }, ams.get_subjects_lifetime());
+    if (slot_index_ != kExternalSpoolSlot) {
+        // A backend replaced under a lane (a printer retarget) is another holder.
+        backend_observer_ = helix::ui::observe<int>(
+            ams.get_backend_count_subject(), this,
+            [](AmsEditOverlay* self, int) { self->feed_read(); }, ams.get_subjects_lifetime());
     }
-    const std::optional<SlotInfo> now = spool_change::read_place(slot_index_, target_.read);
-    return now && spool_assign::screen_for_lane(*now) == spool_assign::LaneScreen::Edit &&
-           spool_change::contents_differ(*now, form_.lane_baseline) &&
-           (has_tracked_spool(*now) || now->has_filament_info());
 }
 
-bool AmsEditOverlay::editing_lane() const {
-    return save_running() || color_page_open_ || form_.is_dirty();
-}
-
-void AmsEditOverlay::follow_lane() {
-    // Covered (a keypad, the scanner) or closing, the editor stays put;
-    // on_activate() catches up when it shows again.
+void AmsEditOverlay::feed_read() {
+    // Covered (a keypad, the scanner) or closing, the editor stays put; on_activate() catches up
+    // when it shows again.
     if (!subjects_initialized_ || !editor_entered_ || !is_visible() || completion_fired_ ||
         !lane_observer_) {
         return;
     }
-    if (slot_index_ == kExternalSpoolSlot) {
-        show_lane_if_clean();
-        return;
-    }
-    refresh_lane_strip();
-    const std::optional<spool_assign::LaneScreen> now = lane_screen_now();
-    if (!now) {
-        return;
-    }
-    if (now == lane_screen_seen_ && !described_under_empty_page()) {
-#if HELIX_HAS_AMS_DEVICE_EXTRAS
-        // Same spool in the lane: a scan can still land on it while it is open.
-        update_measured_row(AmsState::instance().get_backend()->get_slot_info(slot_index_));
-#endif
-        show_lane_if_clean();
-        return;
-    }
-    if (now != lane_screen_seen_ && (editing_lane() || editor_.state.sub != SubScreen::None)) {
-        // Unseen still: the change applies once the user is back on the state with nothing held.
-        return;
-    }
-    lane_screen_seen_ = now;
-    const SlotInfo fresh = AmsState::instance().get_backend()->get_slot_info(slot_index_);
-    spdlog::info("[AmsEditOverlay] Slot {} now reads {}: reopening on it", slot_index_,
-                 slot_status_to_string(fresh.status));
-    start_lane_session(fresh);
-    load_lane_settings();
-#if HELIX_HAS_AMS_DEVICE_EXTRAS
-    update_measured_row(fresh);
-#endif
-    open_lane_page(fresh, EditorEvent::Entry::Holder);
-    update_ui();
-}
-
-void AmsEditOverlay::show_lane_if_clean() {
+    const uint64_t generation = AmsState::instance().backend_generation();
     const std::optional<SlotInfo> now = spool_change::read_place(slot_index_, target_.read);
-    if (!now || editing_lane() || !spool_change::contents_differ(*now, form_.lane_baseline)) {
-        return;
+    if (!now && generation == editor_.state.generation) {
+        return; // the backend has no such lane
     }
-    if (spool_change::only_weight_differs(*now, form_.lane_baseline)) {
-        // Filament used, spool unchanged: its record and the fields read from it still stand.
-        form_.lane_baseline = *now;
-        for (SlotInfo* info : {&form_.original, &form_.working}) {
-            info->remaining_weight_g = now->remaining_weight_g;
-            info->total_weight_g = now->total_weight_g;
+    if (slot_index_ >= 0) {
+        refresh_lane_strip();
+#if HELIX_HAS_AMS_DEVICE_EXTRAS
+        if (now && generation == editor_.state.generation) {
+            // A scan can still land on the spool while it is open.
+            update_measured_row(*now);
         }
-        update_summary();
+#endif
+    }
+    if (now && generation == editor_.state.generation &&
+        !spool_change::contents_differ(*now, form_.lane_baseline)) {
         return;
     }
-    spdlog::info("[AmsEditOverlay] Slot {} changed under a clean editor: refreshing", slot_index_);
-    form_.lane_baseline = *now;
-    show_lane(*now);
-}
-
-void AmsEditOverlay::show_lane(const SlotInfo& lane) {
-    form_.original = lane;
-    form_.working = lane;
-    form_.selection_moved = false;
-    reset_color_draft();
-    reload_form();
+    EditorEvent read;
+    read.kind = EditorEvent::Kind::Read;
+    read.read = now.value_or(form_.lane_baseline);
+    read.generation = generation;
+    dispatch(read);
+    if (!completion_fired_) {
+        reload_form();
+    }
 }
 
 void AmsEditOverlay::reload_form() {
-    if (!form_.selection_moved) {
-        rest_selection();
-    }
-    // The details fields are the linked spool's: another link empties them until its record
-    // lands.
-    const bool other_spool = form_.detail_original.id != form_.working.spoolman_id;
-    if (other_spool) {
-        reseed_details_for_spool();
-    }
     if (!editor_entered_) {
         return;
     }
     rebuild_option_lists();
     update_ui();
-    if (other_spool) {
-        populate_detail_fields();
-        if (!linked_fetch_pending_) {
-            fetch_linked_spool();
-        }
-    }
+    populate_detail_fields();
+    update_empty_page();
 }
 
 void AmsEditOverlay::fetch_linked_spool() {
@@ -714,6 +648,17 @@ void AmsEditOverlay::on_ui_destroyed() {}
 
 void AmsEditOverlay::on_dismissed() {
     lane_observer_.reset();
+    backend_observer_.reset();
+    if (!completion_fired_ && subjects_initialized_) {
+        // Taken away other than by Back (home, the navbar, a disconnect, a printer switch).
+        EditorEvent left;
+        left.kind = EditorEvent::Kind::Left;
+        for (const EditorEffect& effect : step(editor_, left)) {
+            if (effect.kind == EditorEffect::Kind::Toast) {
+                show_toast(effect);
+            }
+        }
+    }
     // Idempotent: Save and Back have already fired it on their own paths.
     fire_completion(false);
 }
@@ -738,8 +683,8 @@ void AmsEditOverlay::on_activate() {
         if (picker_dropped_) {
             populate_picker();
         }
-        // The lane may have filled or run out while the editor was covered.
-        follow_lane();
+        // The holder may have filled or run out while the editor was covered.
+        feed_read();
     }
 }
 
@@ -875,6 +820,7 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(tag_temps_subject_, 0, "ams_edit_tag_temps", subjects_);
         UI_MANAGED_SUBJECT_STRING(draft_note_subject_, draft_note_buf_, "", "ams_edit_draft_note",
                                   subjects_);
+        UI_MANAGED_SUBJECT_INT(not_loaded_subject_, 0, "ams_edit_not_loaded", subjects_);
         UI_MANAGED_SUBJECT_INT(measured_shown_subject_, 0, "ams_edit_measured_shown", subjects_);
         UI_MANAGED_SUBJECT_INT(measured_color_subject_, 0, "ams_edit_measured_color", subjects_);
         UI_MANAGED_SUBJECT_STRING(measured_text_subject_, measured_text_buf_, "",
@@ -1271,10 +1217,31 @@ void AmsEditOverlay::dispatch(const EditorEvent& event) {
             }
             return;
         case EditorEffect::Kind::Toast:
+            show_toast(effect);
             break;
         }
     }
     render();
+}
+
+void AmsEditOverlay::show_toast(const EditorEffect& effect) {
+    const std::string place = editor_lane_label(slot_index_);
+    std::string text;
+    switch (effect.toast) {
+    case EditorEffect::ToastKind::StillSaving:
+        text = lv_tr("Still saving this spool…");
+        break;
+    case EditorEffect::ToastKind::NotSaved:
+        text = place.empty() ? std::string(lv_tr("Changes not saved"))
+                             : fmt::format(fmt::runtime(lv_tr("{}: changes not saved")), place);
+        break;
+    case EditorEffect::ToastKind::DraftDropped:
+        text = fmt::format(
+            fmt::runtime(lv_tr("{} now holds {}; your changes to {} were not saved.")), place,
+            product_line_of(form_.lane_baseline), product_line_of(effect.dropped));
+        break;
+    }
+    ToastManager::instance().show(ToastSeverity::WARNING, text.c_str(), 4000);
 }
 
 void AmsEditOverlay::open_sub(SubScreen sub) {
@@ -1301,8 +1268,6 @@ void AmsEditOverlay::close_sub() {
     EditorEvent back;
     back.kind = EditorEvent::Kind::Back;
     dispatch(back);
-    // Back on the state: a fill or runout seen elsewhere applies now.
-    follow_lane();
 }
 
 void AmsEditOverlay::render() {
@@ -1339,7 +1304,12 @@ void AmsEditOverlay::render() {
                        : block == SaveBlock::Color    ? lv_tr("Choose a color to save this.")
                        : block == SaveBlock::Material ? lv_tr("Choose a material to save this.")
                        : adding                       ? lv_tr("Not saved until you tap Save")
-                                                      : lv_tr("Changes not saved");
+                       : dirty                        ? lv_tr("Changes not saved")
+                                                      : lv_tr("Not loaded");
+    // A spool assigned to a lane whose sensor reads it out: the summary still shows it.
+    const bool not_loaded = shown == EditorScreen::Showing && slot_index_ >= 0 &&
+                            form_.lane_baseline.status == SlotStatus::EMPTY;
+    lv_subject_set_int(&not_loaded_subject_, not_loaded ? 1 : 0);
     if (std::strcmp(draft_note_buf_, note) != 0) {
         lv_subject_set_string(&draft_note_subject_, note);
     }

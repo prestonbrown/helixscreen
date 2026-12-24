@@ -3734,6 +3734,7 @@
   <translation tag="Not found" tr="Bulunamadı"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." tr="Henüz kullanılmıyor. Klipper kaydedilene veya yeniden başlatılana kadar değeri bekletir."/>
   <translation tag="Not in your spools? Set it up" tr="Makaralarınızda yok mu? Ekleyin"/>
+  <translation tag="Not loaded" tr="Yüklenmedi"/>
   <translation tag="Not loaded by its feeder" tr="Besleyicisi tarafından yüklenmedi"/>
   <translation tag="Not measured" tr="Ölçülmedi"/>
   <translation tag="Not now" tr="Şimdi değil"/>
@@ -7401,6 +7402,7 @@
   <translation tag="{} new items" tr="{} yeni öğe"/>
   <translation tag="{} new items found" tr="{} yeni öğe bulundu"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." tr="{} yeni eklenti mevcut. Ayarlar &gt; Eklentiler bölümünden etkinleştirin."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." tr="{} artık {} içeriyor; {} üzerindeki değişiklikleriniz kaydedilmedi."/>
   <translation tag="{} nozzle" tr="{} nozul"/>
   <translation tag="{} nozzle sensor fault" tr="{} nozul sensörü arızası"/>
   <translation tag="{} of {} points" tr="{} / {} nokta"/>
@@ -7465,6 +7467,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." tr="{}. Yapılandırmanız geri yüklendi, ancak yeniden başlatma tamamlanmadı. Klipper&apos;ı yazıcıdan yeniden başlatın."/>
   <translation tag="{}. Your config was put back." tr="{}. Yapılandırmanız geri yüklendi."/>
   <translation tag="{}/{} · needs you" tr="{}/{} · sizden işlem bekleniyor"/>
+  <translation tag="{}: changes not saved" tr="{}: değişiklikler kaydedilmedi"/>
   <translation tag="{}: the second change was not saved" tr="{}: ikinci değişiklik kaydedilmedi"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" tr="{}: etikette Spoolman makarası #{} belirtiliyor ancak böyle bir makara yok"/>
   <translation tag="{}: {}" tr="{}: {}"/>

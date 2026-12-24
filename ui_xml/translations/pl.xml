@@ -3794,6 +3794,7 @@
   <translation tag="Not found" pl="Nie znaleziono"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." pl="Jeszcze nieużywana. Klipper trzyma ją do zapisu lub restartu."/>
   <translation tag="Not in your spools? Set it up" pl="Nie ma wśród szpul? Skonfiguruj ją"/>
+  <translation tag="Not loaded" pl="Nie załadowano"/>
   <translation tag="Not loaded by its feeder" pl="Nie załadowane przez swój podajnik"/>
   <translation tag="Not measured" pl="Niezmierzone"/>
   <translation tag="Not now" pl="Nie teraz"/>
@@ -7494,6 +7495,7 @@
   <translation tag="{} new items_many" pl="{} nowych elementów"/>
   <translation tag="{} new items_one" pl="{} nowy element"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." pl="Nowe wtyczki dostępne: {}. Włącz je w Ustawienia &gt; Wtyczki."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." pl="{} zawiera teraz {}; zmiany w {} nie zostały zapisane."/>
   <translation tag="{} nozzle" pl="Dysza {}"/>
   <translation tag="{} nozzle sensor fault" pl="Usterka czujnika dyszy {}"/>
   <translation tag="{} of {} points" pl="{} z {} punktów"/>
@@ -7567,6 +7569,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." pl="{}. Twoja konfiguracja została przywrócona, ale ponowne uruchomienie się nie powiodło. Uruchom Klippera ponownie z drukarki."/>
   <translation tag="{}. Your config was put back." pl="{}. Twoja konfiguracja została przywrócona."/>
   <translation tag="{}/{} · needs you" pl="{}/{} · wymaga twojej uwagi"/>
+  <translation tag="{}: changes not saved" pl="{}: zmiany nie zostały zapisane"/>
   <translation tag="{}: the second change was not saved" pl="{}: druga zmiana nie została zapisana"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" pl="{}: tag wskazuje szpulę Spoolman #{}, która nie istnieje"/>
   <translation tag="{}: {}" pl="{}: {}"/>

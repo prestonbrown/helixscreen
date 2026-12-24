@@ -3734,6 +3734,7 @@
   <translation tag="Not found" ja="見つかりません"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." ja="まだ使用されていません。保存または再起動まで Klipper が保持します。"/>
   <translation tag="Not in your spools? Set it up" ja="スプールにない？登録する"/>
+  <translation tag="Not loaded" ja="未装填"/>
   <translation tag="Not loaded by its feeder" ja="フィーダーで装填されていません"/>
   <translation tag="Not measured" ja="未測定"/>
   <translation tag="Not now" ja="後で"/>
@@ -7401,6 +7402,7 @@
   <translation tag="{} new items" ja="新しい項目 {} 件"/>
   <translation tag="{} new items found" ja="新しい項目が {} 件見つかりました"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." ja="{} 個の新しいプラグインが利用可能です。設定 &gt; プラグインで有効化してください。"/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." ja="{}には現在{}が入っています。{}への変更は保存されませんでした。"/>
   <translation tag="{} nozzle" ja="{} ノズル"/>
   <translation tag="{} nozzle sensor fault" ja="{} のノズルセンサー異常"/>
   <translation tag="{} of {} points" ja="{} / {} 点"/>
@@ -7465,6 +7467,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." ja="{}。設定は元に戻されましたが、再起動が完了しませんでした。プリンターからKlipperを再起動してください。"/>
   <translation tag="{}. Your config was put back." ja="{}。設定は元に戻されました。"/>
   <translation tag="{}/{} · needs you" ja="{}/{} · 操作が必要"/>
+  <translation tag="{}: changes not saved" ja="{}: 変更は保存されていません"/>
   <translation tag="{}: the second change was not saved" ja="{}: 2 回目の変更は保存されませんでした"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" ja="{}: タグが示す Spoolman スプール #{} は存在しません"/>
   <translation tag="{}: {}" ja="{}: {}"/>

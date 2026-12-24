@@ -3734,6 +3734,7 @@
   <translation tag="Not found" de="Nicht gefunden"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." de="Noch nicht aktiv. Klipper hält es bis zum Speichern oder einem Neustart."/>
   <translation tag="Not in your spools? Set it up" de="Nicht in Ihren Spulen? Einrichten"/>
+  <translation tag="Not loaded" de="Nicht geladen"/>
   <translation tag="Not loaded by its feeder" de="Nicht über seine Zuführung geladen"/>
   <translation tag="Not measured" de="Nicht gemessen"/>
   <translation tag="Not now" de="Nicht jetzt"/>
@@ -7401,6 +7402,7 @@
   <translation tag="{} new items" de="{} neue Elemente"/>
   <translation tag="{} new items found" de="{} neue Elemente gefunden"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." de="{} neue Plugins verfügbar. Aktivieren Sie sie unter Einstellungen &gt; Plugins."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." de="{} enthält jetzt {}; deine Änderungen an {} wurden nicht gespeichert."/>
   <translation tag="{} nozzle" de="{}-Düse"/>
   <translation tag="{} nozzle sensor fault" de="{}: Düsensensorfehler"/>
   <translation tag="{} of {} points" de="{} von {} Punkten"/>
@@ -7465,6 +7467,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." de="{}. Deine Konfiguration wurde zurückgesetzt, aber der Neustart ist nicht durchgegangen. Starte Klipper am Drucker neu."/>
   <translation tag="{}. Your config was put back." de="{}. Deine Konfiguration wurde zurückgesetzt."/>
   <translation tag="{}/{} · needs you" de="{}/{} · braucht dich"/>
+  <translation tag="{}: changes not saved" de="{}: Änderungen nicht gespeichert"/>
   <translation tag="{}: the second change was not saved" de="{}: Die zweite Änderung wurde nicht gespeichert"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" de="{}: Das Tag nennt Spoolman-Spule #{}, die nicht existiert"/>
   <translation tag="{}: {}" de="{}: {}"/>

@@ -73,6 +73,7 @@ std::vector<Effect> open(SpoolEditor& editor, const EditorEvent& event) {
         return {toast(Effect::ToastKind::StillSaving)};
     }
     editor.state = EditorState{};
+    editor.state.generation = event.generation;
     reset_draft(editor.form, event.read);
     std::vector<Effect> effects = fetch_if_linked(editor.form);
     if (event.entry == EditorEvent::Entry::List) {
@@ -85,10 +86,21 @@ std::vector<Effect> open(SpoolEditor& editor, const EditorEvent& event) {
     return effects;
 }
 
+/// The editor taken away (home, a disconnect, a printer switch): a draft is lost, and says so.
+std::vector<Effect> leave(const SpoolEditor& editor) {
+    if (screen(editor) == EditorScreen::Editing) {
+        return {toast(Effect::ToastKind::NotSaved), effect(Effect::Kind::Close)};
+    }
+    return {effect(Effect::Kind::Close)}; // a save in flight: the queue reports it
+}
+
 /// The printer reports the holder.
-std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now) {
+std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now, uint64_t generation) {
     EditorState& state = editor.state;
     SpoolForm& form = editor.form;
+    if (generation != state.generation) {
+        return leave(editor); // another printer, or the same one rebuilt: not this holder
+    }
     const EditorScreen was = screen(editor);
     form.lane_baseline = now;
     if (was == EditorScreen::Saving) {
@@ -103,6 +115,7 @@ std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now) {
             Effect dropped = toast(Effect::ToastKind::DraftDropped);
             dropped.dropped = form.working;
             drop_draft(editor);
+            state.sub = SubScreen::None;
             std::vector<Effect> effects{dropped};
             for (const Effect& e : fetch_if_linked(form)) {
                 effects.push_back(e);
@@ -213,7 +226,7 @@ std::vector<Effect> confirm(SpoolEditor& editor) {
 } // namespace
 
 bool holder_holds(const SlotInfo& read) {
-    return read.status != SlotStatus::EMPTY && (has_tracked_spool(read) || !read.material.empty());
+    return has_tracked_spool(read) || !read.material.empty();
 }
 
 bool same_spool(const SlotInfo& seen, const SlotInfo& now) {
@@ -248,8 +261,7 @@ SpoolOp save_op(const SpoolEditor& editor) {
     // The holder still records the draft's spool, loaded or not: an edit of it.
     const SpoolForm& form = editor.form;
     const SlotInfo& holder = form.lane_baseline;
-    if ((has_tracked_spool(holder) || !holder.material.empty()) &&
-        spool_link_of(holder) == spool_link_of(form.working)) {
+    if (holder_holds(holder) && spool_link_of(holder) == spool_link_of(form.working)) {
         return SpoolOp::Edit;
     }
     return has_tracked_spool(form.working) ? SpoolOp::Take : SpoolOp::Untracked;
@@ -305,14 +317,14 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
         switch (event.kind) {
         case Kind::Back:
         case Kind::Left:
-            return {effect(Effect::Kind::Close)}; // the queue reports the outcome
+            return leave(editor); // the queue reports the outcome
         case Kind::LaneStrip:
             return {switch_holder(event.slot)};
         case Kind::Saved:
         case Kind::Failed:
             return settle(editor, event);
         case Kind::Read:
-            return read(editor, event.read);
+            return read(editor, event.read, event.generation);
         default:
             return {}; // the form is locked
         }
@@ -345,8 +357,7 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
         return back(editor);
     case Kind::Remove:
         if (state.sub != SubScreen::None || now == EditorScreen::Editing ||
-            !(has_tracked_spool(editor.form.lane_baseline) ||
-              !editor.form.lane_baseline.material.empty())) {
+            !holder_holds(editor.form.lane_baseline)) {
             return {};
         }
         state.question = EditorQuestion::Remove;
@@ -387,12 +398,9 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
         }
         return {switch_holder(event.slot)};
     case Kind::Read:
-        return read(editor, event.read);
+        return read(editor, event.read, event.generation);
     case Kind::Left:
-        if (now == EditorScreen::Editing) {
-            return {toast(Effect::ToastKind::NotSaved), effect(Effect::Kind::Close)};
-        }
-        return {effect(Effect::Kind::Close)};
+        return leave(editor);
     case Kind::Saved:
     case Kind::Failed:
     case Kind::Open:

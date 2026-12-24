@@ -3734,6 +3734,7 @@
   <translation tag="Not found" zh="未找到"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." zh="尚未生效。Klipper 会保留它，直到保存或重启。"/>
   <translation tag="Not in your spools? Set it up" zh="不在您的料盘中？立即设置"/>
+  <translation tag="Not loaded" zh="未装载"/>
   <translation tag="Not loaded by its feeder" zh="未通过送料器装载"/>
   <translation tag="Not measured" zh="未测量"/>
   <translation tag="Not now" zh="暂不"/>
@@ -7401,6 +7402,7 @@
   <translation tag="{} new items" zh="{} 个新项目"/>
   <translation tag="{} new items found" zh="发现 {} 个新项目"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." zh="{} 个新插件可用。请在设置 &gt; 插件中启用。"/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." zh="{} 现在装有 {}；你对 {} 的更改未保存。"/>
   <translation tag="{} nozzle" zh="{} 喷嘴"/>
   <translation tag="{} nozzle sensor fault" zh="{} 喷嘴传感器故障"/>
   <translation tag="{} of {} points" zh="{} / {} 个点"/>
@@ -7465,6 +7467,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." zh="{}。您的配置已恢复,但重启未完成。请在打印机上重启 Klipper。"/>
   <translation tag="{}. Your config was put back." zh="{}。您的配置已恢复。"/>
   <translation tag="{}/{} · needs you" zh="{}/{} · 需要你操作"/>
+  <translation tag="{}: changes not saved" zh="{}：更改未保存"/>
   <translation tag="{}: the second change was not saved" zh="{}：第二次更改未保存"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" zh="{}：标签指定的 Spoolman 料盘 #{} 不存在"/>
   <translation tag="{}: {}" zh="{}: {}"/>

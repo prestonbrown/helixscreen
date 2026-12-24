@@ -3734,6 +3734,7 @@
   <translation tag="Not found" it="Non trovato"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." it="Non ancora in uso. Klipper lo tiene fino a un salvataggio o a un riavvio."/>
   <translation tag="Not in your spools? Set it up" it="Non è tra le tue bobine? Configuralo"/>
+  <translation tag="Not loaded" it="Non caricato"/>
   <translation tag="Not loaded by its feeder" it="Non caricato dal suo alimentatore"/>
   <translation tag="Not measured" it="Non misurato"/>
   <translation tag="Not now" it="Non ora"/>
@@ -7401,6 +7402,7 @@
   <translation tag="{} new items" it="{} nuovi elementi"/>
   <translation tag="{} new items found" it="{} nuovi elementi trovati"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." it="{} nuovi plugin disponibili. Abilitali in Impostazioni &gt; Plugin."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." it="{} ora contiene {}; le modifiche a {} non sono state salvate."/>
   <translation tag="{} nozzle" it="Ugello {}"/>
   <translation tag="{} nozzle sensor fault" it="{} guasto del sensore dell&apos;ugello"/>
   <translation tag="{} of {} points" it="{} di {} punti"/>
@@ -7465,6 +7467,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." it="{}. La tua configurazione è stata ripristinata, ma il riavvio non è andato a buon fine. Riavvia Klipper dalla stampante."/>
   <translation tag="{}. Your config was put back." it="{}. La tua configurazione è stata ripristinata."/>
   <translation tag="{}/{} · needs you" it="{}/{} · serve il tuo intervento"/>
+  <translation tag="{}: changes not saved" it="{}: modifiche non salvate"/>
   <translation tag="{}: the second change was not saved" it="{}: la seconda modifica non è stata salvata"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" it="{}: il tag indica la bobina Spoolman #{}, che non esiste"/>
   <translation tag="{}: {}" it="{}: {}"/>

@@ -3742,6 +3742,7 @@
   <translation tag="Not found" fr="Introuvable"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." fr="Pas encore actif. Klipper le garde jusqu&apos;à un enregistrement ou un redémarrage."/>
   <translation tag="Not in your spools? Set it up" fr="Pas dans vos bobines ? Configurez-la"/>
+  <translation tag="Not loaded" fr="Non chargé"/>
   <translation tag="Not loaded by its feeder" fr="Non chargé par son alimentateur"/>
   <translation tag="Not measured" fr="Non mesuré"/>
   <translation tag="Not now" fr="Pas maintenant"/>
@@ -7410,6 +7411,7 @@
   <translation tag="{} new items" fr="{} nouveaux éléments"/>
   <translation tag="{} new items found" fr="{} nouveaux éléments trouvés"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." fr="{} nouveaux plugins disponibles. Activez-les dans Paramètres &gt; Plugins."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." fr="{} contient maintenant {} ; vos modifications de {} n&apos;ont pas été enregistrées."/>
   <translation tag="{} nozzle" fr="Buse {}"/>
   <translation tag="{} nozzle sensor fault" fr="{} : défaut du capteur de buse"/>
   <translation tag="{} of {} points" fr="{} points sur {}"/>
@@ -7474,6 +7476,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." fr="{}. Votre configuration a été restaurée, mais le redémarrage n&apos;a pas abouti. Redémarrez Klipper depuis l&apos;imprimante."/>
   <translation tag="{}. Your config was put back." fr="{}. Votre configuration a été restaurée."/>
   <translation tag="{}/{} · needs you" fr="{}/{} · a besoin de toi"/>
+  <translation tag="{}: changes not saved" fr="{} : modifications non enregistrées"/>
   <translation tag="{}: the second change was not saved" fr="{} : la deuxième modification n&apos;a pas été enregistrée"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" fr="{} : l&apos;étiquette indique la bobine Spoolman #{}, qui n&apos;existe pas"/>
   <translation tag="{}: {}" fr="{} : {}"/>

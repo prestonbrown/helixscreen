@@ -773,6 +773,7 @@ TEST_CASE_METHOD(ViewFixture,
         CHECK(access.page() == AmsEditOverlay::kPageEmpty);
         CHECK(access.shown("empty_card"));
         CHECK(access.shown("btn_choose_spool"));
+        CHECK(access.subject_int("ams_edit_not_loaded") == 0);
         // Nothing recorded: no last-held filament to repeat.
         CHECK_FALSE(access.shown("btn_same_filament"));
         CHECK_FALSE(access.shown("summary_page"));
@@ -782,10 +783,9 @@ TEST_CASE_METHOD(ViewFixture,
         ran_out.status = SlotStatus::EMPTY;
         REQUIRE(overlay.show_for_slot(test_screen(), 0, ran_out, nullptr, nullptr));
         pump(*this);
-        CHECK(access.page() == AmsEditOverlay::kPageEmpty);
-        CHECK(access.shown("btn_same_filament"));
-        CHECK(access.subject_text("ams_edit_last_material") ==
-              "PETG · " + helix::ams::slot_color_name(0xFF6600));
+        CHECK(access.page() == AmsEditOverlay::kPageSummary);
+        CHECK(access.subject_int("ams_edit_not_loaded") == 1);
+        CHECK(access.shown("btn_clear_spool"));
     }
     SECTION("lane with a spool") {
         REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr, nullptr));
@@ -1766,11 +1766,8 @@ TEST_CASE_METHOD(ViewFixture, "the editor's non-swatch targets reach 44px",
     close_editor_overlay();
 
     // The empty lane.
-    SlotInfo ran_out = untracked_slot();
-    ran_out.status = SlotStatus::EMPTY;
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, ran_out, nullptr, nullptr));
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, nullptr, nullptr));
     pump(*this);
-    check_44("btn_same_filament");
     check_44("btn_choose_spool");
     close_editor_overlay();
 
@@ -2873,6 +2870,7 @@ TEST_CASE_METHOD(CommitViewFixture,
     CHECK(done.result.slot_info.material == "ASA");
     CHECK(done.result.slot_info.color_rgb == 0x7F7F7F);
     CHECK(done.result.slot_info.spoolman_id == 0);
+    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(CommitViewFixture,
@@ -2955,19 +2953,18 @@ TEST_CASE_METHOD(CommitViewFixture,
             set_spoolman_available(false);
             close_editor_overlay();
 
-            // The empty page, with what the lane last held.
-            const SlotStatus held = backend->get_slot_info(1).status;
+            // The empty page.
+            const SlotInfo held = backend->get_slot_info(1);
+            backend->force_slot_cleared(1);
             backend->force_slot_status(1, SlotStatus::EMPTY);
             AmsState::instance().sync_from_backend();
-            SlotInfo ran_out = backend->get_slot_info(1);
-            ran_out.material = "PLA";
-            REQUIRE(overlay.show_for_slot(test_screen(), 1, ran_out, nullptr, nullptr));
+            REQUIRE(overlay.show_for_slot(test_screen(), 1, backend->get_slot_info(1), nullptr,
+                                          nullptr));
             UpdateQueue::instance().drain();
             REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
             CHECK(page_scroll() <= 0);
             close_editor_overlay();
-            backend->force_slot_status(1, held);
-            AmsState::instance().sync_from_backend();
+            REQUIRE(helix::test::apply_edit(*backend, 1, held).success());
         }
         theme_manager_refresh_layout_constants(disp);
     }

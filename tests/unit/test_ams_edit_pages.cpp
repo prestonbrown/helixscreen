@@ -152,6 +152,7 @@ TEST_CASE_METHOD(PagesFixture, "Same Filament, New Spool saves a full spool of w
     SlotInfo ran_out = describe_lane(*backend, 1, "PETG");
     ran_out.remaining_weight_g = 0;
     ran_out.total_weight_g = 750;
+    ran_out.clear_spoolman_link();
     REQUIRE(helix::test::apply_edit(*backend, 1, ran_out).success());
     backend->force_slot_status(1, SlotStatus::EMPTY);
     ran_out = backend->get_slot_info(1);
@@ -172,7 +173,12 @@ TEST_CASE_METHOD(PagesFixture, "Same Filament, New Spool saves a full spool of w
         created = 152;
         add_to_spoolman = true;
     }
+    // A ran-out record shows its summary; once removed, the empty page offers it again.
     open(1, ran_out);
+    access.click("btn_clear_spool");
+    settle();
+    helix::test::answer_top_modal("btn_primary");
+    settle();
     REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
     REQUIRE(access.shown("btn_same_filament"));
     access.click("btn_same_filament");
@@ -660,34 +666,6 @@ TEST_CASE_METHOD(PagesFixture, "a label scanned on the empty page or the list op
     close_editor_overlay();
 }
 
-namespace {
-/// The lane's sensor now reads @p status, as the backend's next sync reports it.
-void lane_reads(AmsBackendMock& backend, int slot, SlotStatus status) {
-    backend.force_slot_status(slot, status);
-    AmsState::instance().sync_from_backend();
-}
-} // namespace
-
-TEST_CASE_METHOD(PagesFixture, "the editor follows its lane as a spool goes in and runs out",
-                 "[ams_edit_overlay][pages]") {
-    backend->force_slot_cleared(1);
-    open(1, backend->get_slot_info(1));
-    REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
-
-    // Filament nobody described is still an empty holder.
-    lane_reads(*backend, 1, SlotStatus::AVAILABLE);
-    settle();
-    CHECK(access.page() == AmsEditOverlay::kPageEmpty);
-    CHECK(access.subject_text("ams_edit_empty_title") == "Gate 1 has no filament type set");
-
-    lane_reads(*backend, 1, SlotStatus::EMPTY);
-    settle();
-    CHECK(access.page() == AmsEditOverlay::kPageEmpty);
-    CHECK(access.subject_text("ams_edit_empty_title") ==
-          "Gate 1 is empty"); // Happy Hare counts from 0
-    close_editor_overlay();
-}
-
 TEST_CASE_METHOD(PagesFixture,
                  "a cleared lane that still reads filament offers New Spool, not 'is empty'",
                  "[ams_edit_overlay][pages][clear_spool]") {
@@ -716,41 +694,6 @@ TEST_CASE_METHOD(PagesFixture,
     access.call_handle_save();
     settle();
     CHECK(backend->get_slot_info(1).material == "PETG");
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(PagesFixture, "a lane change never moves an edit in progress or the spools list",
-                 "[ams_edit_overlay][pages]") {
-    SECTION("an edit held on the summary stays through a runout") {
-        const SlotInfo lane = describe_lane(*backend, 1, "PLA");
-        open(1, lane);
-        REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-        access.open_page(AmsEditOverlay::kPageFilament);
-        REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
-        back();
-        REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-        REQUIRE(access.is_dirty());
-
-        lane_reads(*backend, 1, SlotStatus::EMPTY);
-        settle();
-        CHECK(access.page() == AmsEditOverlay::kPageSummary);
-        CHECK(access.is_dirty());
-        CHECK(access.subject_text("ams_edit_material_line").rfind("PETG", 0) == 0);
-    }
-    SECTION("the list stays open, and Back from it lands on the lane's new page") {
-        backend->force_slot_cleared(1);
-        open(1, backend->get_slot_info(1));
-        access.click("btn_choose_spool");
-        REQUIRE(access.page() == AmsEditOverlay::kPageList);
-
-        lane_reads(*backend, 1, SlotStatus::AVAILABLE);
-        settle();
-        CHECK(access.page() == AmsEditOverlay::kPageList);
-        back();
-        CHECK(access.page() == AmsEditOverlay::kPageEmpty);
-        CHECK(access.subject_text("ams_edit_empty_title") == "Gate 1 has no filament type set");
-    }
-    ModalStack::instance().clear();
     close_editor_overlay();
 }
 

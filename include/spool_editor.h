@@ -7,6 +7,7 @@
 #include "spool_change.h"
 #include "spool_form.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -57,6 +58,9 @@ struct EditorState {
     /// Where a confirmed Discard goes: nothing closes the editor, else the holder chosen.
     std::optional<int> discard_switch_to;
     std::string error; ///< why the last change did not hold
+    /// The filament backend the holder was read from; a read from another one means the printer
+    /// switched under the editor.
+    uint64_t generation = 0;
 };
 
 struct SpoolEditor {
@@ -66,7 +70,7 @@ struct SpoolEditor {
 
 struct EditorEvent {
     enum class Kind {
-        Open,       ///< read: the holder; entry: where it opens
+        Open,       ///< read: the holder; entry: where it opens; generation
         OpenList,   ///< Choose (EMPTY) or Change Spool (SHOWING)
         New,        ///< New, or the list's New Spool row: a blank new spool
         SameAsLast, ///< last: a new spool filled from it, unlinked
@@ -85,7 +89,7 @@ struct EditorEvent {
         Saved,     ///< read: the holder after the change held
         Failed,    ///< read: the holder now; reason
         LaneStrip, ///< slot: another holder chosen (the strip, or an opener over the editor)
-        Read,      ///< read: the printer reports the holder
+        Read,      ///< read: the printer reports the holder; generation: from which backend
         Left,      ///< home, a disconnect or a printer switch took the editor away
     };
     enum class Entry { Holder, List, New };
@@ -102,6 +106,7 @@ struct EditorEvent {
     int slot = -1;
     std::string reason;
     bool other_spool = false; ///< Failed: what the change was for is not in the holder now
+    uint64_t generation = 0;  ///< Open, Read: the backend that read the holder
 };
 
 struct EditorEffect {
@@ -125,7 +130,8 @@ struct EditorEffect {
     int slot = -1;
 };
 
-/// Whether @p read holds a spool: filament or no sensor, and a link or a material.
+/// Whether @p read holds a spool: one is assigned to it (a link or a material), whatever its
+/// sensor reads. An assigned spool the sensor reads empty is not loaded.
 [[nodiscard]] bool holder_holds(const SlotInfo& read);
 /// Whether @p now is the spool @p seen was: one link, or with no link the same filament.
 [[nodiscard]] bool same_spool(const SlotInfo& seen, const SlotInfo& now);

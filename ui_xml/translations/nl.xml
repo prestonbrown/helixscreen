@@ -3734,6 +3734,7 @@
   <translation tag="Not found" nl="Niet gevonden"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." nl="Nog niet in gebruik. Klipper bewaart het tot een opslag of herstart."/>
   <translation tag="Not in your spools? Set it up" nl="Niet bij je spoelen? Stel hem in"/>
+  <translation tag="Not loaded" nl="Niet geladen"/>
   <translation tag="Not loaded by its feeder" nl="Niet geladen door de eigen toevoer"/>
   <translation tag="Not measured" nl="Niet gemeten"/>
   <translation tag="Not now" nl="Niet nu"/>
@@ -7401,6 +7402,7 @@
   <translation tag="{} new items" nl="{} nieuwe items"/>
   <translation tag="{} new items found" nl="{} nieuwe items gevonden"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." nl="{} nieuwe plug-ins beschikbaar. Schakel ze in via Instellingen &gt; Plug-ins."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." nl="{} bevat nu {}; je wijzigingen aan {} zijn niet opgeslagen."/>
   <translation tag="{} nozzle" nl="{}-nozzle"/>
   <translation tag="{} nozzle sensor fault" nl="{}: nozzlesensorfout"/>
   <translation tag="{} of {} points" nl="{} van {} punten"/>
@@ -7465,6 +7467,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." nl="{}. Je configuratie is teruggezet, maar de herstart is niet gelukt. Herstart Klipper vanaf de printer."/>
   <translation tag="{}. Your config was put back." nl="{}. Je configuratie is teruggezet."/>
   <translation tag="{}/{} · needs you" nl="{}/{} · heeft je nodig"/>
+  <translation tag="{}: changes not saved" nl="{}: wijzigingen niet opgeslagen"/>
   <translation tag="{}: the second change was not saved" nl="{}: de tweede wijziging is niet opgeslagen"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" nl="{}: de tag noemt Spoolman-spoel #{}, die niet bestaat"/>
   <translation tag="{}: {}" nl="{}: {}"/>

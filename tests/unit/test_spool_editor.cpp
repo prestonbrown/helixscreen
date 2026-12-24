@@ -128,6 +128,7 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
         S screen;
         SubScreen sub;
         std::optional<FX> first;
+        bool other_backend = false;
     };
     const SubScreen none = SubScreen::None;
     const std::optional<FX> nothing;
@@ -135,7 +136,7 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
         {Start::Empty, K::OpenList, S::Empty, SubScreen::List, FX::LoadList},
         {Start::Empty, K::New, S::Editing, none, nothing},
         {Start::Empty, K::Remove, S::Empty, none, nothing},
-        {Start::RanOut, K::Remove, S::Empty, none, FX::Ask},
+        {Start::RanOut, K::Remove, S::Showing, none, FX::Ask},
         {Start::Empty, K::Back, S::Empty, none, FX::Close},
         {Start::Showing, K::Back, S::Showing, none, FX::Close},
         {Start::Showing, K::OpenPage, S::Showing, SubScreen::Filament, nothing},
@@ -160,6 +161,8 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
         {Start::EditingStripDiscard, K::Confirm, S::Showing, none, FX::SwitchHolder},
         {Start::Showing, K::LaneStrip, S::Showing, none, FX::SwitchHolder},
         {Start::Editing, K::Left, S::Editing, none, FX::Toast},
+        {Start::Editing, K::Read, S::Editing, none, FX::Toast, true},
+        {Start::Showing, K::Read, S::Showing, none, FX::Close, true},
         {Start::Saving, K::OpenPage, S::Saving, none, nothing},
         {Start::Saving, K::Back, S::Saving, none, FX::Close},
         {Start::Saving, K::Saved, S::Showing, none, FX::Close},
@@ -176,6 +179,7 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
         e.slot = 4;
         e.tracked = true;
         e.read = row.start == Start::SavingRemove ? kEmpty : kHeld;
+        e.generation = row.other_backend ? 1 : 0;
         const auto effects = step(editor, e);
         CHECK(screen(editor) == row.screen);
         CHECK(editor.state.sub == row.sub);
@@ -194,7 +198,7 @@ TEST_CASE("a printer read under each state", "[ams_edit_overlay][editor_state]")
     };
     const Row rows[] = {
         {Start::Showing, Read::Weight, S::Showing, false, 500},
-        {Start::Showing, Read::Pulled, S::Empty, false, 800},
+        {Start::Showing, Read::Pulled, S::Showing, false, 800},
         {Start::Showing, Read::Other, S::Showing, false, 300},
         {Start::Showing, Read::Record, S::Showing, false, 800},
         {Start::Empty, Read::Other, S::Showing, false, 300},

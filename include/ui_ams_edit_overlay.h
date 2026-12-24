@@ -588,8 +588,6 @@ class AmsEditOverlay : public OverlayBase {
     void start_new(const SlotInfo* from);
     /// "Discard changes?" for the draft Back would drop.
     void ask_discard();
-    /// The empty page is showing a lane that has since been described or given a spool.
-    [[nodiscard]] bool described_under_empty_page() const;
     void show_clear_confirm();
     void handle_clear_confirm();
     void handle_clear_cancel();
@@ -605,26 +603,16 @@ class AmsEditOverlay : public OverlayBase {
     std::function<void()> pending_open_;
     /// Open the editor on @p info: the state it gives, the spools list over it, or a new spool.
     void open_lane_page(const SlotInfo& info, EditorEvent::Entry entry);
-    /// The page the backend's reading of this lane opens on; nullopt with no
-    /// backend or no such lane.
-    [[nodiscard]] std::optional<spool_assign::LaneScreen> lane_screen_now() const;
-    /// Follow the lane's slot changes while the editor is open.
+    /// Follow the holder's reads while the editor is open.
     void observe_lane();
-    /// Move between the summary and the empty page when the lane fills or
-    /// runs out under them (spool_assign::page_after_lane_change()).
-    void follow_lane();
-    /// Take what the lane holds now onto a form nobody is editing: a new weight alone changes
-    /// only the weights.
-    void show_lane_if_clean();
-    /// The form, whole, on @p lane.
-    void show_lane(const SlotInfo& lane);
-    /// Redraw the form from its working copy, refetching the details when its spool is another one.
+    /// Feed what the printer reads for the holder now, and from which backend, to the editor.
+    void feed_read();
+    /// Redraw the form from the draft after a read.
     void reload_form();
-    /// Unsaved edits, a save in flight, or the color page open over the form.
-    [[nodiscard]] bool editing_lane() const;
-    /// The lane screen the editor last followed the lane to.
-    std::optional<spool_assign::LaneScreen> lane_screen_seen_;
+    /// Show the toast @p effect asks for.
+    void show_toast(const EditorEffect& effect);
     ObserverGuard lane_observer_;
+    ObserverGuard backend_observer_;
     [[nodiscard]] bool spoolman_set_up() const;
     /// File the staged spool going in: in Spoolman and the lane, or the lane alone.
     void save_new_spool(bool add_to_spoolman);
@@ -654,6 +642,9 @@ class AmsEditOverlay : public OverlayBase {
     /// draft is not saved ("ams_edit_draft_note").
     helix::Subject draft_note_subject_{};
     char draft_note_buf_[160] = {0};
+    /// 1 = the summary shows a spool assigned to a lane its sensor reads empty
+    /// ("ams_edit_not_loaded").
+    helix::Subject not_loaded_subject_{};
     char temp_buf_[96] = {0};
     char remaining_buf_[24] = {0};
     char spoolman_id_buf_[16] = {0};

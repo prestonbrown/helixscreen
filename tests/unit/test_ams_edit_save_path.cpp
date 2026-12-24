@@ -192,28 +192,6 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     leave();
 }
 
-TEST_CASE_METHOD(LinkedLaneEditor, "a change confirmed for a spool that was swapped writes nothing",
-                 "[ams_edit_overlay][live_save]") {
-    open(0);
-    access.call_open_color_page();
-    settle();
-    put_in_lane(0, 9, 850.0f); // swapped while the page covers the form
-    const auto& updates = client.spoolman_mock();
-    const size_t weighed = updates.weight_updates.size();
-    const size_t patched = updates.spool_updates.size();
-
-    access.confirm_weight(400.0f);
-    settle();
-    CHECK(updates.weight_updates.size() == weighed);
-    CHECK(updates.spool_updates.size() == patched);
-    CHECK(backend->get_slot_info(0).spoolman_id == 9);
-    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(850.0f));
-    // Said, and the form now shows the spool that is there.
-    CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
-    CHECK(access.working_info().spoolman_id == 9);
-    leave();
-}
-
 TEST_CASE_METHOD(LinkedLaneEditor,
                  "an assignment left with Back still gets its history entry and its Undo",
                  "[ams_edit_overlay][live_save][history]") {

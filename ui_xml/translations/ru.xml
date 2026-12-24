@@ -3794,6 +3794,7 @@
   <translation tag="Not found" ru="Не найден"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." ru="Пока не используется. Klipper хранит его до сохранения или перезапуска."/>
   <translation tag="Not in your spools? Set it up" ru="Нет в ваших катушках? Настроить"/>
+  <translation tag="Not loaded" ru="Не загружено"/>
   <translation tag="Not loaded by its feeder" ru="Не загружен через свой фидер"/>
   <translation tag="Not measured" ru="Не измерено"/>
   <translation tag="Not now" ru="Не сейчас"/>
@@ -7494,6 +7495,7 @@
   <translation tag="{} new items_many" ru="{} новых элементов"/>
   <translation tag="{} new items_one" ru="{} новый элемент"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." ru="Доступно новых плагинов: {}. Включите их в разделе Настройки &gt; Плагины."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." ru="В {} теперь {}; ваши изменения {} не сохранены."/>
   <translation tag="{} nozzle" ru="Сопло {}"/>
   <translation tag="{} nozzle sensor fault" ru="{}: неисправность датчика сопла"/>
   <translation tag="{} of {} points" ru="{} из {} точек"/>
@@ -7567,6 +7569,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." ru="{}. Ваша конфигурация восстановлена, но перезапуск не удался. Перезапустите Klipper на принтере."/>
   <translation tag="{}. Your config was put back." ru="{}. Ваша конфигурация восстановлена."/>
   <translation tag="{}/{} · needs you" ru="{}/{} · нужны вы"/>
+  <translation tag="{}: changes not saved" ru="{}: изменения не сохранены"/>
   <translation tag="{}: the second change was not saved" ru="{}: второе изменение не сохранено"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" ru="{}: метка указывает катушку Spoolman #{}, которой не существует"/>
   <translation tag="{}: {}" ru="{}: {}"/>

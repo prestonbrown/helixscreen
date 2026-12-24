@@ -317,12 +317,13 @@
 
         <!-- The spool, as three fields: what it is, its color, what is left.
              Each opens its own panel. -->
-        <!-- The draft is not written yet, or why Save is disabled. -->
+        <!-- The draft is not written yet, why Save is disabled, or that the spool is not loaded. -->
         <text_small name="draft_note"
                     width="100%" bind_text="ams_edit_draft_note" long_mode="dots" style_text_color="#text_muted"
                     style_pad_bottom="#space_md">
           <!-- Holds its line while clean, so a first change moves nothing. -->
-          <bind_style_if name="styles.invisible" cond="ams_edit_adding eq 0 and ams_edit_dirty eq 0"/>
+          <bind_style_if name="styles.invisible"
+                         cond="ams_edit_adding eq 0 and ams_edit_dirty eq 0 and ams_edit_not_loaded eq 0"/>
         </text_small>
 
         <lv_obj name="edit_row"
