@@ -7,6 +7,7 @@
 #include "maker_settings.h"
 #include "subject_managed_panel.h"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,8 +26,12 @@ namespace helix::settings {
  */
 class MakerSettingsSection {
   public:
-    /// Take what the machine offers and publish its switches' subjects. Once, before build().
-    void init(std::optional<maker_settings::Section> section);
+    /// What the machine offers, its texts in the language of the moment it is asked.
+    using Source = std::function<std::optional<maker_settings::Section>()>;
+
+    /// Take what @p source offers and publish its switches' subjects. Once, before build().
+    /// Every tap asks @p source again; it must offer the same settings each time.
+    void init(Source source);
 
     /// Register the rows' event callbacks. Before build().
     static void register_callbacks();
@@ -47,6 +52,7 @@ class MakerSettingsSection {
     /// Put the switch back on the value it had before the tap.
     void restore_switch(std::size_t index);
 
+    Source source_;
     std::optional<maker_settings::Section> section_;
 
     SubjectManager subjects_;

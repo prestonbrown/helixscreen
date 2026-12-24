@@ -34,8 +34,9 @@ constexpr uint32_t kFailureToastMs = 6000;
 
 } // namespace
 
-void MakerSettingsSection::init(std::optional<maker_settings::Section> section) {
-    section_ = std::move(section);
+void MakerSettingsSection::init(Source source) {
+    source_ = std::move(source);
+    section_ = source_();
     if (!section_) {
         return;
     }
@@ -138,6 +139,11 @@ void MakerSettingsSection::restore_switch(std::size_t index) {
 }
 
 void MakerSettingsSection::tapped(std::size_t index, bool on) {
+    // The messages this tap can show are in the language of now, not of when the page
+    // was first opened.
+    if (auto fresh = source_(); fresh && index < fresh->settings.size()) {
+        section_ = std::move(fresh);
+    }
     if (!may_change(index)) {
         restore_switch(index);
         return;
@@ -165,6 +171,9 @@ void MakerSettingsSection::start(std::size_t index, bool on) {
     lv_subject_set_int(&busy_, 1);
     const auto& setting = section_->settings[index];
     spdlog::info("[MakerSettings] {} -> {}", setting.action.id, on);
+    // fast(), which has four workers: one change runs at a time, so it holds one of them for
+    // a few seconds. slow() has a single worker, and behind an upload the switch would
+    // stay grey for minutes.
     helix::http::HttpExecutor::fast().submit([this, tok = lifetime_.token(), index, on,
                                               apply = setting.apply, read = setting.read]() {
         const std::string failure = apply(on, [](const std::string& line) {

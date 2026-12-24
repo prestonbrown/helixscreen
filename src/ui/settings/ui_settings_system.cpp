@@ -104,7 +104,8 @@ void SystemSettingsOverlay::register_callbacks() {
 #if !defined(HELIX_PLATFORM_ESP32)
 void SystemSettingsOverlay::init_subjects() {
     init_subjects_guarded([this]() {
-        maker_settings_.init(maker_settings::section_for(maker_settings::current_host()));
+        maker_settings_.init(
+            [] { return maker_settings::section_for(maker_settings::current_host()); });
     });
 }
 

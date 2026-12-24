@@ -136,7 +136,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "maker settings: a switch ends where the mac
         return std::string(changes ? "" : "it did not start");
     };
     settings::MakerSettingsSection section;
-    section.init(maker_settings::Section{"TEST", {setting}});
+    std::string language = "en: ";
+    section.init([&] {
+        auto now = setting;
+        now.refusal = [&, prefix = language](bool, bool) {
+            return refusal.empty() ? refusal : prefix + refusal;
+        };
+        return maker_settings::Section{"TEST", {now}};
+    });
     settings::MakerSettingsSection::register_callbacks();
     section.build(test_screen());
     lv_obj_t* row = lv_obj_find_by_name(test_screen(), "row_test_maker");
@@ -162,8 +169,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "maker settings: a switch ends where the mac
 
     changes = true;
     refusal = "not while printing";
+    language = "de: "; // changed since the page was built
     CHECK(tap(false));
-    CHECK(toasts.shown.back().message == refusal);
+    CHECK(toasts.shown.back().message == "de: " + refusal);
     CHECK(machine_on);
     lv_obj_clean(test_screen());
 }
