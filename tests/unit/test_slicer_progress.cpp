@@ -70,7 +70,10 @@ TEST_CASE_METHOD(HelixTestFixture, "Slicer progress: which source drives the per
         {"file updates do not override an active slicer",
          {{progress(0.2, 0.15), 15}, {file_only(0.6), 15}, {slicer_only(0.25), 25}}},
         {"no display_status", {{file_only(0.45), 45}}},
-        {"display_status stays at 0", {{progress(0.35, 0.0), 35}}},
+        // Klipper sends the byte position as display_status until an M73 arrives.
+        {"display_status stays at 0", {{progress(0.1, 0.1), 10}, {progress(0.35, 0.0), 35}}},
+        {"a lapsed M73 holds until the next one",
+         {{progress(0.6, 0.5), 50}, {progress(0.65, 0.65), 50}, {progress(0.66, 0.51), 51}}},
         {"a new print starts on the file again",
          {{progress(0.3, 0.2), 20},
           {print_state_is("complete"), -1},
