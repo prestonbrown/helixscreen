@@ -221,6 +221,26 @@ class CameraStream {
     static FetchMode choose_fetch_mode(const std::string& stream_url,
                                        const std::string& snapshot_url, bool http_client_has_tls);
 
+    /// Time between the starts of two snapshot requests: 500 ms while the
+    /// printer is idle, 2000 ms while a job holds it. A positive @p max_fps
+    /// (the fastest rate any view wants) stretches it to that rate.
+    static int snapshot_interval_ms(bool job_holds_machine, int max_fps);
+
+    /// How long to wait after a snapshot that took @p fetch_ms before the next
+    /// one starts, so requests are @p interval_ms apart and never overlap. A
+    /// picture that took over half the interval waits at least as long as it
+    /// took, so a slow link is not asked for more than it delivers.
+    static int snapshot_wait_ms(int interval_ms, int fetch_ms);
+
+    /// True while frames come from snapshot polling (the first choice, or a
+    /// live stream that gave up), false for a live stream or before start().
+    bool is_polling_snapshots() const {
+        return polling_snapshots_.load(std::memory_order_relaxed);
+    }
+
+    /// The interval the poll loop uses right now for the printer's state.
+    int current_snapshot_interval_ms() const;
+
     void start(const std::string& stream_url, const std::string& snapshot_url,
                FrameCallback on_frame, ErrorCallback on_error = nullptr);
     void stop();
@@ -319,6 +339,7 @@ class CameraStream {
     helix::AsyncLifetimeGuard lifetime_;
     std::atomic<bool> running_{false};
     std::atomic<bool> got_stream_data_{false}; // Set by http_cb when data arrives
+    std::atomic<bool> polling_snapshots_{false};
     int stream_fail_count_ = 0;
     int snapshot_fail_count_ = 0;  // consecutive; touched only by the worker thread
     bool thread_detached_ = false; // Set by stop() if thread join times out
@@ -326,7 +347,8 @@ class CameraStream {
     std::thread stream_thread_;
 
     static constexpr int kMaxStreamFailures = 3;
-    static constexpr int kSnapshotIntervalMs = 2000;
+    static constexpr int kIdleSnapshotIntervalMs = 500;
+    static constexpr int kBusySnapshotIntervalMs = 2000;
     static constexpr int kMaxSnapshotFailures = 3;
     static constexpr std::chrono::seconds kJoinTimeout{5};
     // A platform-TLS snapshot cannot be cancelled by stop(); its deadline stays

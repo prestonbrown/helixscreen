@@ -12,6 +12,7 @@
 #include "hv/hssl.h"
 #include "hv/requests.h"
 #include "i_moonraker_api.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "scope_exit.h"
 #include "spdlog/spdlog.h"
@@ -176,6 +177,24 @@ CameraStream::FetchMode CameraStream::choose_fetch_mode(const std::string& strea
     return snapshot_url.empty() ? FetchMode::None : FetchMode::Snapshot;
 }
 
+int CameraStream::snapshot_interval_ms(bool job_holds_machine, int max_fps) {
+    const int base = job_holds_machine ? kBusySnapshotIntervalMs : kIdleSnapshotIntervalMs;
+    return max_fps > 0 ? std::max(base, 1000 / max_fps) : base;
+}
+
+int CameraStream::snapshot_wait_ms(int interval_ms, int fetch_ms) {
+    fetch_ms = std::max(fetch_ms, 0);
+    if (fetch_ms > interval_ms / 2) {
+        return fetch_ms;
+    }
+    return interval_ms - fetch_ms;
+}
+
+int CameraStream::current_snapshot_interval_ms() const {
+    return snapshot_interval_ms(get_printer_state().print_state().job_holds_machine_any_thread(),
+                                get_max_fps());
+}
+
 void CameraStream::start(const std::string& stream_url, const std::string& snapshot_url,
                          FrameCallback on_frame, ErrorCallback on_error) {
     // A worker that exited on its own leaves running_ false but the std::thread
@@ -191,6 +210,7 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
     on_error_ = std::move(on_error);
     stream_fail_count_ = 0;
     snapshot_fail_count_ = 0;
+    polling_snapshots_.store(false, std::memory_order_relaxed);
     running_.store(true);
     {
         std::lock_guard<std::mutex> reg(g_streams_mutex);
@@ -216,7 +236,10 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
         spdlog::info("[CameraStream] Using MJPEG streaming mode");
         stream_thread_ = helix::make_thread(&CameraStream::stream_thread_func, this);
     } else if (mode == FetchMode::Snapshot) {
-        spdlog::info("[CameraStream] Using snapshot mode (interval={}ms)", kSnapshotIntervalMs);
+        // Before the worker runs, so a view asking right after start() reads the mode.
+        polling_snapshots_.store(true, std::memory_order_relaxed);
+        spdlog::info("[CameraStream] Using snapshot mode (interval={}ms)",
+                     current_snapshot_interval_ms());
         stream_thread_ = helix::make_thread(&CameraStream::snapshot_poll_loop, this);
     } else {
         spdlog::warn("[CameraStream] No usable stream or snapshot URL provided");
@@ -638,10 +661,14 @@ void CameraStream::snapshot_poll_loop() {
     // destroyed, the token detects invalidation for safe checking.
     auto poll_token = lifetime_.token();
 
-    spdlog::info("[CameraStream] Starting snapshot poll loop (interval={}ms)", kSnapshotIntervalMs);
+    polling_snapshots_.store(true, std::memory_order_relaxed);
+    spdlog::info("[CameraStream] Starting snapshot poll loop (interval={}ms)",
+                 current_snapshot_interval_ms());
 
+    using Clock = std::chrono::steady_clock;
     // L081_OK: loop conditions on the thread the owner joins; no LVGL below.
     while (!poll_token.expired_no_lvgl() && running_.load()) {
+        const auto started = Clock::now();
         // As the thread entry this loop has no outer handler, and an escaping
         // throw is std::terminate. An allocation failure is one failed snapshot.
         try {
@@ -652,11 +679,22 @@ void CameraStream::snapshot_poll_loop() {
                 note_snapshot_failure(poll_token);
             }
         }
-        // Sleep in small increments to check running_ flag
-        for (int i = 0;
-             i < kSnapshotIntervalMs / 100 && !poll_token.expired_no_lvgl() && running_.load();
-             i++) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        const auto fetch_ms = static_cast<int>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started).count());
+
+        // The wait is re-read every step, so a print starting or ending changes
+        // the pace of the picture already being waited for.
+        while (!poll_token.expired_no_lvgl() && running_.load()) {
+            const int wait_ms = snapshot_wait_ms(current_snapshot_interval_ms(), fetch_ms);
+            const auto elapsed_ms =
+                std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started)
+                    .count();
+            const auto remaining = static_cast<int64_t>(fetch_ms) + wait_ms - elapsed_ms;
+            if (remaining <= 0) {
+                break;
+            }
+            std::this_thread::sleep_for(
+                std::chrono::milliseconds(std::min<int64_t>(remaining, 50)));
         }
     }
 }

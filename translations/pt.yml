@@ -2309,6 +2309,7 @@ translations:
   Link a slot to the Spoolman spool its tag names: 'Vincula um slot ao carretel do Spoolman indicado pela etiqueta'
   List the shared screen with this printer's webcams: 'Listar a tela compartilhada entre as webcams desta impressora'
   Listen to all theme sounds: Ouvir todos os sons do tema
+  "Live": "Ao vivo"
   Live Z-offset, with baby steps and Save: Z-Offset ao vivo, com passos finos e Salvar
   Live view from your webcam: Visão ao vivo da sua webcam
   Load: Carregar
@@ -3940,6 +3941,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Apenas captura
+  "Snapshots, 2 per second": "Capturas, 2 por segundo"
+  "Snapshots, every %d s": "Capturas, a cada %d s"
   Soft: Suave
   Soft filament is never unloaded: "Filamento flexível nunca é descarregado"
   Software Updates: Atualizações de Software
@@ -4472,6 +4475,8 @@ translations:
   This button controls: Este botão controla
   This calibration uses the paper friction method to set your Z-offset.: Esta calibração
     usa o método de fricção de papel para definir seu Z-offset.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Esta câmera envia vídeo %s, que o HelixScreen não consegue reproduzir, por isso mostra capturas."
+  "This camera's video type isn't supported, so it shows snapshots.": "O tipo de vídeo desta câmera não é compatível, por isso mostra capturas."
   This cannot be undone.: Isso não pode ser desfeito.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Este canal oferece a v{}, anterior à v{} instalada. Tudo o que foi adicionado desde então será removido.'
   ? "This check runs Klipper's resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.\n\nEach sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."

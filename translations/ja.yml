@@ -2190,6 +2190,7 @@ translations:
   Link a slot to the Spoolman spool its tag names: 'タグが示す Spoolman スプールにスロットをリンク'
   List the shared screen with this printer's webcams: '共有画面をこのプリンターのウェブカメラ一覧に表示'
   Listen to all theme sounds: すべてのテーマサウンドを試聴
+  "Live": "ライブ"
   Live Z-offset, with baby steps and Save: ライブ Z-Offset、微調整と保存つき
   Live view from your webcam: ウェブカメラのライブ表示
   Load: 装填
@@ -3745,6 +3746,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: スナップショットのみ
+  "Snapshots, 2 per second": "スナップショット、1秒に2枚"
+  "Snapshots, every %d s": "スナップショット、%d秒ごと"
   Soft: ソフト
   Soft filament is never unloaded: "ソフトフィラメントは排出されません"
   Software Updates: ソフトウェア更新
@@ -4246,6 +4249,8 @@ translations:
   This button controls: このボタンの制御対象
   This calibration uses the paper friction method to set your Z-offset.: このキャリブレーションは紙の摩擦方式を使用して
     Z-offset を設定します。
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "このカメラは HelixScreen で再生できない%s映像を送信するため、スナップショットを表示します。"
+  "This camera's video type isn't supported, so it shows snapshots.": "このカメラの映像形式には対応していないため、スナップショットを表示します。"
   This cannot be undone.: この操作は元に戻せません。
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'このチャンネルが提供するのは v{} で、インストール済みの v{} より古いバージョンです。それ以降に追加されたものは削除されます。'
   ? "This check runs Klipper's resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.\n\nEach sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."

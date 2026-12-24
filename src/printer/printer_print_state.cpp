@@ -1827,6 +1827,7 @@ void PrinterPrintState::publish_lifecycle_state() {
     // in the other direction because job_holds_machine has only XML consumers
     // (bind_state_if_eq), none of which reads print_lifecycle back.
     const int holds = job_holds_machine(static_cast<PrintState>(derived)) ? 1 : 0;
+    job_holds_machine_flag_.store(holds != 0, std::memory_order_relaxed);
     lv_subject_set_int(&job_holds_machine_, holds);
     publish_machine_motion_blocked();
 

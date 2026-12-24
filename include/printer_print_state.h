@@ -696,6 +696,12 @@ class PrinterPrintState {
         return &job_holds_machine_;
     }
 
+    /// job_holds_machine() of the current lifecycle, readable from any thread
+    /// (a worker pacing its requests by whether a job runs).
+    [[nodiscard]] bool job_holds_machine_any_thread() const {
+        return job_holds_machine_flag_.load(std::memory_order_relaxed);
+    }
+
     /**
      * @brief Whether anything may move the toolhead: a job holds the machine,
      *        or spools lie on the bed (prestonbrown/helixscreen#1730)
@@ -1440,10 +1446,11 @@ class PrinterPrintState {
     void create_extruder_filament_entry(int extruder_idx);
 
     // Print start progress subjects
-    lv_subject_t print_start_phase_{};      // Integer: PrintStartPhase enum
-    lv_subject_t print_lifecycle_{};        // Integer: PrintState enum (derived)
-    lv_subject_t print_lifecycle_prev_{};   // Integer: PrintState enum, value before the current
-    lv_subject_t job_holds_machine_{};      // Integer 0/1: job_holds_machine(print_lifecycle)
+    lv_subject_t print_start_phase_{};    // Integer: PrintStartPhase enum
+    lv_subject_t print_lifecycle_{};      // Integer: PrintState enum (derived)
+    lv_subject_t print_lifecycle_prev_{}; // Integer: PrintState enum, value before the current
+    lv_subject_t job_holds_machine_{};    // Integer 0/1: job_holds_machine(print_lifecycle)
+    std::atomic<bool> job_holds_machine_flag_{false}; // same value; written on the main thread
     lv_subject_t machine_motion_blocked_{}; // Integer 0/1: job_holds_machine_ || spool_latch_
     lv_subject_t spool_latch_{};            // Integer 0/1: spools lie on the bed
     std::atomic<bool> spool_latch_active_{false};

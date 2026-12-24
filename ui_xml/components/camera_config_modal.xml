@@ -55,6 +55,12 @@
         </lv_obj>
       </lv_obj>
 
+      <!-- Why the selected camera shows snapshots, when it does -->
+      <text_small name="cam_source_why"
+                  width="100%" bind_text="cam_source_why" long_mode="wrap" style_text_color="#text_muted">
+        <bind_flag_if_eq subject="cam_source_why_shown" flag="hidden" ref_value="0"/>
+      </text_small>
+
       <!-- Rotation row -->
       <lv_obj width="100%" height="content" flex_flow="column" style_pad_gap="#space_xs">
         <text_small text="Rotation" style_text_color="#text_muted"/>

@@ -37,6 +37,9 @@
 // Module-level subject for status text binding (static — shared across instances)
 static lv_subject_t s_camera_status_subject;
 static char s_camera_status_buffer[64];
+// What the fullscreen view is showing: "Live" or the snapshot pace.
+static lv_subject_t s_camera_feed_label_subject;
+static char s_feed_label_buf[64];
 static helix::WidgetSubjects s_subjects{"CameraWidgetSubjects"};
 static const char* const kDefaultCameraStatusKey = TR_NOOP("No Camera");
 // The translation key the status text was produced from, so a language switch
@@ -51,12 +54,26 @@ static void camera_widget_init_subjects() {
         lv_subject_init_string(&s_camera_status_subject, s_camera_status_buffer, nullptr,
                                sizeof(s_camera_status_buffer), lv_tr(s_camera_status_key));
         s_subjects.publish("camera_status_text", &s_camera_status_subject);
+        lv_subject_init_string(&s_camera_feed_label_subject, s_feed_label_buf, nullptr,
+                               sizeof(s_feed_label_buf), "");
+        s_subjects.publish("camera_fullscreen_feed_label", &s_camera_feed_label_subject);
         SubjectDebugRegistry::instance().register_subject(
             &s_camera_status_subject, "camera_status_text", LV_SUBJECT_TYPE_STRING, __FILE__,
             __LINE__);
 
         spdlog::debug("[CameraWidget] Subjects initialized");
     });
+}
+
+// Shows what @p view's stream is doing, once per change.
+static void show_feed_label(const helix::CameraView& view) {
+    if (!s_subjects.initialized()) {
+        return;
+    }
+    const std::string label = view.feed_label();
+    if (label != s_feed_label_buf) {
+        lv_subject_copy_string(&s_camera_feed_label_subject, label.c_str());
+    }
 }
 
 // Only one fullscreen camera overlay can be open at a time
@@ -357,6 +374,9 @@ void CameraWidget::start_stream() {
             // Re-evaluate fps on the UI thread (overlay/edit state is UI-thread only)
             update_stream_fps();
 
+            if (fullscreen_image_) {
+                show_feed_label(view_);
+            }
             // Deliver frame to fullscreen image if open, otherwise widget image
             lv_obj_t* target = fullscreen_image_ ? fullscreen_image_ : camera_image_;
             if (target) {
@@ -527,6 +547,7 @@ void CameraWidget::show_fullscreen_overlay() {
         return;
     }
 
+    show_feed_label(view_);
     fullscreen_overlay_ = overlay;
     fullscreen_image_ =
         helix::ui::find_required(overlay, "fullscreen_camera_image", "CameraWidget");
@@ -704,6 +725,7 @@ bool StandaloneCameraViewer::open(lv_obj_t* parent_screen) {
                 return;
             }
             lv_image_set_src(viewer->image_, frame);
+            show_feed_label(viewer->view_);
             // First frame: hide the "Connecting..." spinner
             if (viewer->spinner_ && !lv_obj_has_flag(viewer->spinner_, LV_OBJ_FLAG_HIDDEN)) {
                 lv_obj_add_flag(viewer->spinner_, LV_OBJ_FLAG_HIDDEN);
@@ -719,6 +741,7 @@ bool StandaloneCameraViewer::open(lv_obj_t* parent_screen) {
         return false;
     }
     s_open_ = viewer;
+    show_feed_label(viewer->view_);
 
     helix::nav::register_overlay(overlay, nullptr);
     lv_obj_add_event_cb(overlay, on_overlay_deleted, LV_EVENT_DELETE, nullptr);
