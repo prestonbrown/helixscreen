@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <string>
 
+struct MoonrakerError;
 namespace helix {
 class IMoonrakerAPI;
 }
@@ -39,17 +41,33 @@ enum class StepValue { Speed, Flow };
 int step_pick(StepValue value);
 void set_step_pick(StepValue value, int pick);
 
-/// A physical step as the whole percentage Klipper takes: its share of @p rate_at_100, never
-/// below 1.
-int physical_step_percent(double step, double rate_at_100);
+/// The largest share of the whole one physical step may be, however slow the print runs.
+inline constexpr int kSpeedStepMaxPct = 25;
+inline constexpr int kFlowStepMaxPct = 10;
+
+/// A physical step as the whole percentage Klipper takes: its share of @p rate_at_100, from 1 to
+/// @p max_pct.
+int physical_step_percent(double step, double rate_at_100, int max_pct);
+
+/// How a command ended, as far as anyone will ever hear.
+enum class SendResult {
+    Done,       ///< the printer ran it
+    Unanswered, ///< sent, but its answer is lost: it runs once the printer is free
+    Failed,     ///< refused, or never sent
+};
+/// Runs once, on any thread.
+using SendReply = std::function<void(SendResult)>;
+
+/// The SendResult for a gcode error.
+SendResult send_result(const MoonrakerError& err);
 
 /// Send M220. Values below 1 are sent as 1: M220 S0 would stop all motion.
 /// No-op when `api` is null. Errors surface via NOTIFY_ERROR.
-void set_speed_percent(IMoonrakerAPI* api, int pct);
+void set_speed_percent(IMoonrakerAPI* api, int pct, SendReply on_reply = {});
 
 /// Send M221, with the same floor of 1. No-op when `api` is null.
 /// Errors surface via NOTIFY_ERROR.
-void set_flow_percent(IMoonrakerAPI* api, int pct);
+void set_flow_percent(IMoonrakerAPI* api, int pct, SendReply on_reply = {});
 
 /// The Tune overlay's pressure-advance step: one tap is 0.001 of K, two
 /// buttons give 0.005.
@@ -64,7 +82,8 @@ bool pressure_advance_is_nonlinear(const std::string& extruder);
 /// null, or when `extruder` runs a nonlinear model (see above). The printer's reported
 /// pressure_advance is the readback: callers display that, not the value they asked for. Errors
 /// surface via NOTIFY_ERROR.
-void set_pressure_advance(IMoonrakerAPI* api, const std::string& extruder, float k);
+void set_pressure_advance(IMoonrakerAPI* api, const std::string& extruder, float k,
+                          SendReply on_reply = {});
 
 /// K from the active-extruder pressure-advance subject (K x 10000), nullopt
 /// while the extruder has not reported one.

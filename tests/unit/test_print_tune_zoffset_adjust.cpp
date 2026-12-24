@@ -24,6 +24,7 @@
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
+#include "recent_peak.h"
 #include "settings_manager.h"
 #include "spool_tag_controller.h"
 #include "tool_state.h"
@@ -332,32 +333,18 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     CHECK_FALSE(step_disabled);
 }
 
-TEST_CASE_METHOD(
-    PrintTuneZOffsetFixture,
-    "PrintTune: what Reset undoes ends with the print, and a restart keeps only its own",
-    "[print_tune][tune_reset]") {
-    using helix::tune::same_job;
-    auto& changes = helix::tune::ChangeTracker::instance();
-    changes.attach();
-    set_printing(true);
-    helix::ui::UpdateQueue::instance().drain();
-    changes.edit([](auto& log) { log.note_z(-20); });
-    CHECK(changes.log().z_moved() == -20);
-    set_printing(false);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(changes.log().empty());
-    changes.detach();
-
-    CHECK(same_job({"a.gcode", 60, 0}, {"a.gcode", 90, 0}));
-    CHECK_FALSE(same_job({"a.gcode", 60, 0}, {"b.gcode", 90, 0}));
-    CHECK_FALSE(same_job({"a.gcode", 60, 0}, {"a.gcode", 5, 0})); // printed again
-}
-
-TEST_CASE("PrintTune: a step in mm/s becomes a whole percent, never none",
+TEST_CASE("PrintTune: a step in mm/s is a whole percent of a settled rate, never none or a leap",
           "[print_tune][speed_flow_steps]") {
-    CHECK(helix::tune::physical_step_percent(10, 200) == 5);
-    CHECK(helix::tune::physical_step_percent(0.5, 12) == 4);
-    CHECK(helix::tune::physical_step_percent(0.1, 40) == 1);
+    CHECK(helix::tune::physical_step_percent(10, 200, 25) == 5);
+    CHECK(helix::tune::physical_step_percent(0.1, 40, 10) == 1);
+    CHECK(helix::tune::physical_step_percent(10, 5, 25) == 25);
+
+    // The first sample is a move starting from rest: no rate until a window has been seen.
+    helix::RecentPeak peak;
+    peak.note(5, 1000);
+    CHECK_FALSE(peak.value(1500));
+    peak.note(200, 20000);
+    CHECK(peak.value(31500) == 200);
 }
 
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
@@ -485,6 +472,7 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     helix::tune::ChangeTracker::instance().edit([](auto& log) { log = {}; });
     helix::tune::set_step_pick(helix::tune::StepValue::Speed, 1);
     helix::tune::set_step_pick(helix::tune::StepValue::Flow, 0);
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "nav_buttons_enabled"), 1);
     lv_obj_t* section = build_inline_tune(capture_api.get(), state());
     auto& tune = get_print_tune_overlay();
     REQUIRE(tune.get_panel() == nullptr);
@@ -509,6 +497,7 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     CHECK_FALSE(lv_obj_has_state(reset, LV_STATE_DISABLED));
 
     // Flow is back where it was, so Reset sends the other two only.
+    set_live_offset(-0.12);
     mock_client.clear_gcode_script_history();
     tap_in(section, "ps_tune_reset", mock_client);
     CHECK(mock_client.gcode_script_history() ==
@@ -599,4 +588,139 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     lv_obj_delete(section);
     lv_subject_set_int(bed_moves, 0);
     state().set_printer_type_sync("");
+}
+
+// Reset puts back the user's changes, and only while the printer still holds them. One command
+// from another moment of the print can put the nozzle into it.
+TEST_CASE_METHOD(PrintTuneZOffsetFixture,
+                 "PrintTune: Reset sends nothing for a value something else has set since",
+                 "[ui_integration][print_tune][tune_reset]") {
+    const char* const kGcode = "printer.gcode.script";
+    const std::vector<std::string> kNothing;
+    auto& changes = helix::tune::ChangeTracker::instance();
+    auto& tools = helix::ToolState::instance();
+    const auto frame = [&](const json& status) {
+        state().update_from_status(status);
+        tools.update_from_status(status);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    const auto k = [](double value) {
+        return json{{"extruder", json{{"pressure_advance", value}}}};
+    };
+    helix::PrinterDiscovery hw;
+    json objects = json::array({"toolchanger", "gcode_move", "tool T0", "tool T1", "extruder"});
+    hw.parse_objects(objects);
+    tools.deinit_subjects();
+    tools.init_subjects(false);
+    tools.init_tools(hw);
+    state().set_hardware(std::move(hw));
+    frame({{"toolchanger", {{"tool_number", 0}}}, {"tool T0", {{"gcode_z_offset", 0.2}}}});
+    frame(k(0.04));
+    set_homed(true);
+    set_live_offset(0.0);
+    frame({{"print_stats",
+            {{"state", "printing"}, {"filename", "reset.gcode"}, {"total_duration", 600.0}}}});
+    changes.attach();
+    auto& overlay = show_overlay();
+    lv_obj_t* pa = show_detail<PrintTunePaOverlay>();
+    overlay.handle_z_step_select(0); // 0.050mm
+    overlay.handle_z_target_select(0);
+    const auto reset = [&]() {
+        helix::ui::UpdateQueue::instance().drain();
+        mock_client.clear_gcode_script_history();
+        overlay.handle_reset();
+        helix::ui::UpdateQueue::instance().drain();
+        return mock_client.gcode_script_history();
+    };
+    const auto raise = [&]() {
+        overlay.handle_z_adjust(1);
+        overlay.handle_z_adjust(1);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    const std::vector<std::string> kZBack{"SET_GCODE_OFFSET Z_ADJUST=-0.100 MOVE=1"};
+
+    SECTION("Z: undone while held, left alone once the offset or the head changed") {
+        raise();
+        set_live_offset(0.05); // the first step's report, after the second was sent
+        CHECK(reset() == kNothing);
+        set_live_offset(0.1);
+        helix::ui::UpdateQueue::instance().drain();
+        SECTION("held") {
+            CHECK(reset() == kZBack);
+        }
+        SECTION("a resume or a start macro put its own offset back") {
+            set_live_offset(0.0);
+            helix::ui::UpdateQueue::instance().drain();
+            set_live_offset(0.1); // the same number later is not the user's any more
+            CHECK(reset() == kNothing);
+        }
+        SECTION("another head, with the same number") {
+            frame({{"toolchanger", {{"tool_number", 1}}}});
+            CHECK(reset() == kNothing);
+        }
+        SECTION("the app restarted inside this print") {
+            changes.detach();
+            REQUIRE(changes.log().empty());
+            changes.attach();
+            overlay.on_activate();
+            CHECK(reset() == kZBack);
+        }
+        SECTION("the app came back to the same file printed again") {
+            changes.detach();
+            frame({{"print_stats", {{"total_duration", 1200.0}}}});
+            changes.attach();
+            CHECK(reset() == kNothing);
+        }
+        SECTION("the print ended") {
+            set_printing(false);
+            CHECK(reset() == kNothing);
+        }
+    }
+    SECTION("Z: a step still waiting, or refused, is not undone") {
+        mock_client.defer_next(kGcode);
+        overlay.handle_z_adjust(1);
+        CHECK(reset() == kNothing);
+        mock_client.fire_deferred_error(kGcode, MoonrakerError::unknown("refused"));
+        set_live_offset(0.05);
+        CHECK(reset() == kNothing);
+        CHECK(changes.log().empty());
+    }
+    SECTION("a tool's own Z: undone while held, kept once saved") {
+        overlay.handle_z_target_select(1);
+        overlay.handle_z_adjust(1);
+        frame({{"tool T0", {{"gcode_z_offset", 0.25}}}});
+        SECTION("held") {
+            const auto sent = reset();
+            REQUIRE(sent.size() == 1);
+            CHECK(sent[0].find("0.200") != std::string::npos);
+        }
+        SECTION("set elsewhere") {
+            frame({{"tool T0", {{"gcode_z_offset", 0.3}}}});
+            CHECK(reset() == kNothing);
+        }
+    }
+    SECTION("pressure advance: the next filament's K stays") {
+        CHECK(tap_in(pa, "btn_pa_plus_1", mock_client) ==
+              "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0410");
+        frame(k(0.041));
+        SECTION("held") {
+            CHECK(reset() == std::vector<std::string>{
+                                 "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0400"});
+        }
+        SECTION("a lane change set its own") {
+            frame(k(0.07));
+            CHECK(reset() == kNothing);
+        }
+    }
+    SECTION("speed and flow: a queued tap stands, the file's own value wins later") {
+        frame({{"gcode_move", {{"speed_factor", 1.0}, {"extrude_factor", 1.0}}}});
+        mock_client.defer_next(kGcode);
+        overlay.handle_speed_adjust(10);
+        overlay.handle_flow_adjust(1);
+        frame({{"gcode_move", {{"extrude_factor", 1.01}}}});
+        CHECK(changes.speed_now() == 110); // M109 still runs, and M220 waits behind it
+        frame({{"gcode_move", {{"extrude_factor", 0.95}}}});
+        CHECK(reset() == std::vector<std::string>{"M220 S100"});
+        CHECK(changes.flow_now() == 95);
+    }
 }

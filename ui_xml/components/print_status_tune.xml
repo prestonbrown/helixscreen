@@ -17,7 +17,7 @@
       <!-- Keeps its place while nothing is changed, so the section's height never moves. -->
       <ui_button name="ps_tune_reset"
                  width="content" height="#button_height_sm" style_pad_hor="#space_sm" icon="refresh" text="Reset">
-        <bind_state_if_eq subject="tune_any_changed" state="disabled" ref_value="0"/>
+        <bind_state_if cond="tune_any_changed eq 0 or nav_buttons_enabled ne 1" state="disabled"/>
         <event_cb trigger="clicked" callback="on_tune_reset_clicked"/>
       </ui_button>
     </lv_obj>

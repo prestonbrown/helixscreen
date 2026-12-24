@@ -19,6 +19,13 @@
                     event_bubble="true">
         <bind_style_if_eq name="styles.text_tone_changed" subject="tune_z_changed" ref_value="1"/>
       </text_heading>
+      <!-- On a tool changer, whose offset the keys move -->
+      <text_small text="Global" style_text_color="#text_muted" clickable="false" event_bubble="true">
+        <bind_flag_if cond="per_tool_z_supported eq 0 or z_tune_target eq 1" flag="hidden"/>
+      </text_small>
+      <text_small bind_text="tune_z_tool_label" style_text_color="#text_muted" clickable="false" event_bubble="true">
+        <bind_flag_if cond="per_tool_z_supported eq 0 or z_tune_target eq 0" flag="hidden"/>
+      </text_small>
       <icon src="chevron_right" size="xs" variant="muted" clickable="false" event_bubble="true"/>
     </lv_obj>
     <lv_obj width="100%"

@@ -84,7 +84,7 @@ class PrintTuneOverlay : public OverlayBase {
     void deactivate_inline();
 
     /**
-     * @brief Handle reset button click - resets speed/flow to 100%
+     * @brief Put back what the user changed during this print
      */
     /// Put back every value the user changed during this print (helix::tune::ChangeLog).
     void handle_reset();
@@ -243,8 +243,6 @@ class PrintTuneOverlay : public OverlayBase {
     [[nodiscard]] bool steps_are_physical(helix::tune::StepValue value) const;
     void publish_steps();
     void publish_changes();
-    /// Take over the speed and flow the printer reports, from whoever set them.
-    void follow_reported_rates();
 
     //
     // Dependencies
@@ -351,13 +349,8 @@ class PrintTuneOverlay : public OverlayBase {
     /// Offset the overlay opened on; session travel is measured from here.
     double session_base_z_offset_ = 0.0;
     int selected_z_step_idx_ = helix::zoffset::kZStepDefaultIndex;
-    int speed_percent_ = 100;
-    int flow_percent_ = 100;
-    /// How long a tap's value stands against reports that do not carry it yet.
-    static constexpr uint32_t kRateEchoMs = 5000;
-    std::optional<uint32_t> rate_sent_ms_; ///< the last speed or flow sent and not yet reported
     /// The print's recent speed (mm/s) and flow (mm3/s) at 100%, which a physical step is a share
-    /// of. Held while a Tune screen is open, so a plus and a minus cancel out.
+    /// of. A pause keeps the last ones.
     std::optional<double> speed_at_100_;
     std::optional<double> flow_at_100_;
 

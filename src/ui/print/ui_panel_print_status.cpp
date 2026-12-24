@@ -2294,9 +2294,8 @@ void PrintStatusPanel::sync_inline_tune() {
 
 void PrintStatusPanel::on_tune_build_changed(bool built) {
     if (built && overlay_root_) {
-        // The stacked section takes its content height, which grows with rows
-        // that come and go (a tool changer's Z target, the PA Tuner button, the
-        // saved-offset line): the tiles give it room again each time.
+        // The stacked section takes its content height: the tiles give it room again whenever
+        // that changes.
         if (lv_obj_t* section = tune_section()) {
             // DECLARATIVE_OK: SIZE_CHANGED has no XML binding equivalent.
             lv_obj_add_event_cb(section, on_tune_size_changed, LV_EVENT_SIZE_CHANGED, this);
