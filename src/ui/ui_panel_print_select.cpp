@@ -3781,6 +3781,12 @@ void PrintSelectPanel::apply_remap(const std::vector<helix::ToolMapping>& update
 
         spdlog::info("[{}] Applying gcode remap: {} tool(s) for {}", get_name(), remap.size(),
                      file_path);
+        // The dialog can be confirmed while a paused print, or one started elsewhere since,
+        // holds the printer; a start sent now could replace it.
+        if (!printer_state_.print_state().can_start_new_print()) {
+            NOTIFY_WARNING(lv_tr("Printer is busy with a print"));
+            return;
+        }
         if (refuse_start_with_every_object_picked()) {
             return;
         }
