@@ -158,6 +158,8 @@ cp /usr/data/helixscreen/install.sh /tmp/install.sh && sh /tmp/install.sh --upda
 
 After the update (and after a reboot), `pidof web-server` should answer with a PID. If it does not, check `/etc/init.d/S99creality-backend` exists and start it with `/etc/init.d/S99creality-backend start`.
 
+**If you turned the backend off on purpose:** add `K1_CREALITY_BACKEND_ENABLED=0` to `/usr/data/helixscreen/config/helixscreen.env`. Updates then leave the backend off, and it does not start at boot. Setting it to `1` turns it back on at the next update. Set the line before the first update that carries this setting: the installer running that update predates it, so only the line, not `chmod -x`, is honored. From then on `chmod -x /etc/init.d/S99creality-backend` or deleting the script also sticks.
+
 **If you would rather have the stock screen back:** uninstalling removes the backend script and re-enables the stock UI services it replaced:
 
 ```bash

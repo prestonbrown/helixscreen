@@ -1078,6 +1078,11 @@ devel_doc_env_keys() {
         k="${kv%%=*}"
         [ "$(print_env_from_file "$k" "$kv")" = "${kv#*=}" ] || fail "$k was not exported"
     done
+    # A setting only the installer reads is accepted, and never exported: the
+    # in-app updater passes the app's environment to install.sh, where an
+    # exported value would outrank the file.
+    [ "$(print_env_from_file K1_CREALITY_BACKEND_ENABLED K1_CREALITY_BACKEND_ENABLED=0)" = "" ]
+    ! grep -q "not a setting" "$BATS_TEST_TMPDIR/parse.log"
 }
 
 @test "HELIX_OOM_SCORE_ADJ takes 0-1000, never a negative score" {
