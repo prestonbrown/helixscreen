@@ -41,10 +41,6 @@ struct RecoveryModalPresenterTestAccess {
     static void close_toast(helix::ui::RecoveryModalPresenter& p) {
         helix::ui::RecoveryModalPresenter::parked_toast_closed_cb(&p);
     }
-    /// The reopen toast's button.
-    static void tap_reopen(helix::ui::RecoveryModalPresenter& p) {
-        p.reopen_parked_fault();
-    }
     /// The fault the user has already answered, which present() refuses to put
     /// back on screen. Empty when there is none.
     static const std::string& handled_detail(const helix::ui::RecoveryModalPresenter& p) {

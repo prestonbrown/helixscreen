@@ -108,9 +108,6 @@ class HappyHareTestAccess {
     template <class B> static auto& active_unit(B& b) {
         return b.active_unit_;
     }
-    template <class B> static auto& led_exit_effect(B& b) {
-        return b.led_exit_effect_;
-    }
     template <class B> static auto& espooler_active(B& b) {
         return b.espooler_active_;
     }
