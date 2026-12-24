@@ -64,6 +64,8 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     }
 
     spdlog::trace("[PrinterPrintState] Initializing subjects (register_xml={})", register_xml);
+    mark_status_unproven();
+    job_holds_ = false;
 
     // Print progress subjects
     INIT_SUBJECT_INT(print_progress, 0, subjects_, register_xml);
@@ -711,6 +713,12 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
                 publish_lifecycle_state();
                 reconcile_preparing();
             }
+
+            // A real print_stats.state frame, even one that repeats the state: this is
+            // the proof the camera pacing needs, and publish_lifecycle_state() runs
+            // only on a change.
+            status_proven_.store(true, std::memory_order_relaxed);
+            refresh_idle_proof(lv_subject_get_int(&machine_motion_blocked_) != 0);
 
             // Update string subject AFTER enum so observers see consistent state
             // (PrintSelectPanel observes print_state_ string but reads print_state_enum_)
@@ -1861,6 +1869,7 @@ void PrinterPrintState::publish_lifecycle_state() {
     // in the other direction because job_holds_machine has only XML consumers
     // (bind_state_if_eq), none of which reads print_lifecycle back.
     const int holds = job_holds_machine(static_cast<PrintState>(derived)) ? 1 : 0;
+    job_holds_ = holds != 0;
     lv_subject_set_int(&job_holds_machine_, holds);
     publish_machine_motion_blocked();
 
@@ -1894,6 +1903,18 @@ void PrinterPrintState::publish_machine_motion_blocked() {
     const int blocked =
         (lv_subject_get_int(&job_holds_machine_) != 0 || spool_latch_active_.load()) ? 1 : 0;
     lv_subject_set_int(&machine_motion_blocked_, blocked);
+    refresh_idle_proof(blocked != 0);
+}
+
+void PrinterPrintState::refresh_idle_proof(bool motion_blocked) {
+    idle_proven_.store(status_proven_.load(std::memory_order_relaxed) && !job_holds_ &&
+                           !motion_blocked,
+                       std::memory_order_relaxed);
+}
+
+void PrinterPrintState::mark_status_unproven() {
+    status_proven_.store(false, std::memory_order_relaxed);
+    idle_proven_.store(false, std::memory_order_relaxed);
 }
 
 void PrinterPrintState::set_spool_latch(bool on, std::vector<std::string> extra_tokens) {

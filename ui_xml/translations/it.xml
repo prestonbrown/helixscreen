@@ -2093,6 +2093,7 @@
   <translation tag="Link a slot to the Spoolman spool its tag names" it="Collega uno slot alla bobina Spoolman indicata dal suo tag"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" it="Elenca lo schermo condiviso tra le webcam di questa stampante"/>
   <translation tag="Listen to all theme sounds" it="Ascolta tutti i suoni del tema"/>
+  <translation tag="Live" it="In diretta"/>
   <translation tag="Live Z-offset, with baby steps and Save" it="Z-Offset in tempo reale, con micro-passi e Salva"/>
   <translation tag="Live view from your webcam" it="Vista live dalla webcam"/>
   <translation tag="Load" it="Carica"/>
@@ -3622,6 +3623,8 @@
   <translation tag="Snapmaker SnapSwap" it="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" it="Snapmaker U1"/>
   <translation tag="Snapshot only" it="Solo istantanea"/>
+  <translation tag="Snapshots, 2 per second" it="Istantanee, 2 al secondo"/>
+  <translation tag="Snapshots, every %d s" it="Istantanee, ogni %d s"/>
   <translation tag="Soft" it="Morbido"/>
   <translation tag="Soft filament is never unloaded" it="Il filamento morbido non viene mai scaricato"/>
   <translation tag="Software Updates" it="Aggiornamenti software"/>
@@ -4087,6 +4090,8 @@
   <translation tag="This Happy Hare system does not support bypass mode" it="Questo sistema Happy Hare non supporta la modalità bypass"/>
   <translation tag="This button controls" it="Questo pulsante controlla"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." it="Questa calibrazione utilizza il metodo della frizione della carta per impostare lo Z-offset."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." it="Questa telecamera invia video %s, che HelixScreen non può riprodurre, quindi mostra istantanee."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." it="Il tipo di video di questa telecamera non è supportato, quindi mostra istantanee."/>
   <translation tag="This cannot be undone." it="Questa azione non può essere annullata."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." it="Questo canale offre la v{}, precedente alla v{} installata. Tutto ciò che è stato aggiunto da allora verrà rimosso."/>
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." it="Questo controllo esegue il test di risonanza di Klipper lungo ogni percorso della cinghia e confronta le due risposte. Cinghie bilanciate danno curve della stessa forma, con picchi alle stesse frequenze.&#10;&#10;Ogni scansione richiede qualche minuto e muove la testina; stai lontano dalla stampante mentre è in corso."/>

@@ -102,6 +102,7 @@ class CameraWidget : public PanelWidget {
     ObserverGuard language_observer_;
 
     lv_timer_t* fps_recheck_timer_ = nullptr; // Periodic re-eval when paused
+    bool asleep_ = false;                     // Display off: no fps rule may resume fetching
 
     // Config modal (owned, destroyed when modal closes)
     std::unique_ptr<CameraConfigModal> config_modal_;

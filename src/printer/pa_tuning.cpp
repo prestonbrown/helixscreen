@@ -392,8 +392,9 @@ std::string generate_test_gcode(const TestPrintParams& p) {
     // Cool down even after an end macro: not every one turns everything off.
     line(fmt::format("SET_HEATER_TEMPERATURE HEATER={} TARGET=0", p.heater));
     line("M140 S0");
+    // The motors stay on, for the end macro or the idle timeout to turn off: without
+    // them a heavy bed slides down, with the print on it.
     line("M107");
-    line("M84");
     return out;
 }
 

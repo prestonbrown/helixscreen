@@ -15,8 +15,11 @@
 #include "../test_helpers/camera_stream_test_access.h"
 #include "../test_helpers/camera_widget_test_access.h"
 #include "../test_helpers/loopback_http_server.h"
+#include "app_globals.h"
 #include "camera_stream.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "static_subject_registry.h"
 
 #include <atomic>
@@ -343,6 +346,75 @@ TEST_CASE("CameraStream: parse_boundary extracts boundary from Content-Type", "[
         auto b = CameraStream::parse_boundary("");
         CHECK(b.empty());
     }
+}
+
+TEST_CASE("CameraStream: only a proven-idle printer gets the fast snapshot pace", "[camera]") {
+    struct Pace {
+        const char* what;
+        bool follows, active_idle, tile_reported, tile_idle;
+        bool fast;
+    };
+    const Pace paces[] = {
+        {"nobody opted in", false, true, false, true, false},
+        {"the active printer is not proven idle", true, false, false, false, false},
+        {"the active printer is proven idle", true, true, false, false, true},
+        {"a tile proved its printer idle", false, false, true, true, true},
+        {"a tile's printer prints", false, true, true, false, false},
+        {"one view says idle, the tile says busy", true, true, true, false, false},
+    };
+    for (const Pace& p : paces) {
+        INFO(p.what);
+        CHECK(CameraStream::fast_pace(p.follows, p.active_idle, p.tile_reported, p.tile_idle) ==
+              p.fast);
+    }
+
+    struct Row {
+        const char* what;
+        bool fast;
+        int max_fps;
+        int fetch_ms;
+        int interval_ms; ///< between requests
+        int wait_ms;     ///< sleep after the picture arrived
+    };
+    const Row rows[] = {
+        {"fast", true, -1, 40, 500, 460},
+        {"slow keeps the old gap after the picture", false, -1, 40, 2000, 2000},
+        {"a slow picture in a job keeps the same gap", false, -1, 1500, 2000, 2000},
+        {"a view paused", true, 0, 40, 500, 460},
+        {"the camera's own rate is lower", true, 1, 40, 1000, 960},
+        {"a faster camera rate changes nothing", true, 15, 40, 500, 460},
+        {"half the interval is still on schedule", true, -1, 250, 500, 250},
+        {"a slow picture waits as long as it took", true, -1, 400, 500, 400},
+        {"a picture slower than the interval", true, -1, 1500, 500, 1500},
+    };
+    for (const Row& row : rows) {
+        INFO(row.what);
+        const int interval = CameraStream::snapshot_interval_ms(row.fast, row.max_fps);
+        CHECK(interval == row.interval_ms);
+        CHECK(CameraStream::snapshot_wait_ms(row.fast, interval, row.fetch_ms) == row.wait_ms);
+    }
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "PrinterPrintState: idle is proven only by a print_stats frame",
+                 "[camera]") {
+    auto& print = get_printer_state().print_state();
+    // The very first frame says standby: no state change, still proof.
+    CHECK_FALSE(print.idle_proven_any_thread());
+    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+    CHECK(print.idle_proven_any_thread());
+
+    get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+    CHECK_FALSE(print.idle_proven_any_thread());
+    get_printer_state().update_from_status({{"print_stats", {{"state", "complete"}}}});
+    CHECK(print.idle_proven_any_thread());
+
+    // A disconnect, a refused subscription and a printer switch all end here.
+    print.mark_status_unproven();
+    CHECK_FALSE(print.idle_proven_any_thread());
+    get_printer_state().update_from_status({{"display_status", {{"progress", 0.0}}}});
+    CHECK_FALSE(print.idle_proven_any_thread());
+    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+    CHECK(print.idle_proven_any_thread());
 }
 
 // ============================================================================
