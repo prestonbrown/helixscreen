@@ -3073,7 +3073,7 @@ translations:
   Klipper ready: 'Klipper 준비됨'
   'Klipper reported an error: {}': "Klipper가 오류를 보고했습니다: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: 'Klipper에서는 새 보정용으로 ''default'' 이름을 예약해 두고 있습니다. 다른 이름을 선택하세요.'
-  Klipper restarted without skew correction.: 'Klipper가 틀어짐 보정 없이 재시작되었습니다.'
+  Klipper restarted without XY skew correction.: 'Klipper가 XY 틀어짐 보정 없이 재시작되었습니다.'
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper가 재시작되었습니다. 이제 PRINT_START가 재료별 오프셋을 적용합니다."
   Klipper restarted. Prints now run with skew correction.: 'Klipper가 재시작되었습니다. 이제 틀어짐 보정을 적용하여 출력합니다.'
   Klipper restarting - macros activating: 'Klipper 재시작 중 - 매크로 활성화 중'
@@ -7697,6 +7697,7 @@ translations:
   '{} is out of the unit.': '{}이(가) 유닛 밖으로 배출되었습니다.'
   '{} is out of {}.': '{1}의 {0}이(가) 소진되었습니다.'
   '{} is over its service limit': '{}이(가) 정비 한도를 초과했습니다'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{}은(는) 펌웨어를 업데이트할 때마다 교체됩니다. 다음 줄을 직접 추가하고, 업데이트할 때마다 다시 추가하세요.'
   '{} is still printing. The print keeps running after you switch.': '{}이(가) 아직 출력 중입니다. 전환 후에도 출력은 계속 진행됩니다.'
   '{} is looser': '{}이(가) 더 느슨합니다'
   '{} is not available on this device. Printing original file.': '이 기기에서는 {}을(를) 사용할 수 없습니다. 원본 파일을 출력합니다.'

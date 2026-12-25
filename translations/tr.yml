@@ -3050,7 +3050,7 @@ translations:
   "Klipper ready": "Klipper hazır"
   'Klipper reported an error: {}': "Klipper bir hata bildirdi: {}"
   "Klipper reserves 'default' for new calibrations. Choose another name.": "Klipper yeni kalibrasyonlar için 'default' adını ayırır. Başka bir ad seçin."
-  Klipper restarted without skew correction.: "Klipper eğiklik düzeltmesi olmadan yeniden başladı."
+  Klipper restarted without XY skew correction.: 'Klipper XY eğiklik düzeltmesi olmadan yeniden başladı.'
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper yeniden başladı. PRINT_START artık her malzemenin ofsetini uyguluyor."
   Klipper restarted. Prints now run with skew correction.: "Klipper yeniden başladı. Baskılar artık eğiklik düzeltmesiyle yapılıyor."
   "Klipper restarting - macros activating": "Klipper yeniden başlıyor — makrolar etkinleştiriliyor"
@@ -7604,6 +7604,7 @@ translations:
   "{} is out of the unit.": "{} üniteden çıkarıldı."
   "{} is out of {}.": "{} artık {} dışında."
   '{} is over its service limit': '{} bakım sınırını aştı'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{} her aygıt yazılımı güncellemesinde değiştirilir. Bu satırları kendiniz ekleyin ve her güncellemeden sonra yeniden ekleyin.'
   "{} is still printing. The print keeps running after you switch.": "{} hâlâ baskı yapıyor. Geçişten sonra da baskı devam eder."
   "{} is looser": "{} daha gevşek"
   "{} is not available on this device. Printing original file.": "{} bu cihazda kullanılamıyor. Özgün dosya yazdırılıyor."

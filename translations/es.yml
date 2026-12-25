@@ -3091,7 +3091,7 @@ translations:
   Klipper ready: Klipper listo
   'Klipper reported an error: {}': "Klipper informó de un error: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper reserva 'default' para nuevas calibraciones. Elija otro nombre."
-  Klipper restarted without skew correction.: Klipper se reinició sin corrección de descuadre.
+  Klipper restarted without XY skew correction.: 'Klipper se reinició sin corrección de descuadre XY.'
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper se reinició. PRINT_START ahora aplica el desfase de cada material."
   Klipper restarted. Prints now run with skew correction.: Klipper se reinició. Las impresiones ahora usan la corrección de descuadre.
   Klipper restarting - macros activating: 'Reiniciando Klipper - activando macros'
@@ -7734,6 +7734,7 @@ translations:
   '{} is out of the unit.': '{} está fuera de la unidad.'
   '{} is out of {}.': '{} está fuera de {}.'
   '{} is over its service limit': '{} superó su límite de mantenimiento'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{} se reemplaza en cada actualización del firmware. Añade tú estas líneas, y otra vez después de cada actualización.'
   '{} is still printing. The print keeps running after you switch.': '{} sigue imprimiendo. La impresión continúa después de cambiar.'
   '{} is looser': "{} está más floja"
   '{} is not available on this device. Printing original file.': '{} no está disponible en este dispositivo. Se imprimirá el archivo original.'

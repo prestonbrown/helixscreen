@@ -428,7 +428,7 @@ TEST_CASE("skew save on a firmware that loads its own profile writes only that p
 
     // Without the firmware's calls its file is still not ours to edit.
     config.files[path] = replaced(shared, "    LOAD_SKEW_IF_EXISTS\n", "");
-    CHECK(refusal_of(config) == Refusal::NotEditable);
+    CHECK(plan(config, 0.0012, bed350(), {}).reset_by_updates);
 }
 
 TEST_CASE("skew removal turns off a profile typed in by hand", "[calibration][skew_save]") {

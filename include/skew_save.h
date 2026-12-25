@@ -115,6 +115,7 @@ struct Outcome {
     std::vector<HandLine> by_hand;
     /// The config text @c by_hand needs: without its sections the lines load nothing.
     std::vector<std::string> by_hand_config;
+    bool reset_by_updates = false; ///< @c detail is a file the firmware puts back at updates
     bool by_value = false; ///< on removal: @c detail is an option to set to 0, not a marked line
 };
 
