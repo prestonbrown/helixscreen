@@ -336,10 +336,37 @@ void PrintStatusTiles::request_update() {
 
 void PrintStatusTiles::request_heater_update() {
     schedule_update(false);
+    if (subjects_ready_ && !showing()) {
+        // A heat-up bar starts at the reading when its target changed, seen or not.
+        for (auto c : {PrintStatusChip::Nozzle, PrintStatusChip::Bed, PrintStatusChip::Chamber}) {
+            heater(c, false);
+        }
+    }
 }
 
 void PrintStatusTiles::request_extruder_update() {
     schedule_update(others_shown_);
+    if (subjects_ready_ && !showing()) {
+        other_tool_readings();
+    }
+}
+
+bool PrintStatusTiles::showing() const {
+    return showing_ && host_.root && host_.root();
+}
+
+void PrintStatusTiles::set_showing(bool showing) {
+    showing_ = showing;
+    if (!showing) {
+        cancel_update_timer();
+        return;
+    }
+    if (lv_obj_t* root = host_.root ? host_.root() : nullptr) {
+        // Chips are placed from measured sizes.
+        lv_obj_update_layout(root);
+    }
+    refresh_checklist();
+    update_now();
 }
 
 const PrintStatusTiles::Widgets& PrintStatusTiles::widgets_for(lv_obj_t* root) {
@@ -372,7 +399,7 @@ const PrintStatusTiles::Widgets& PrintStatusTiles::widgets_for(lv_obj_t* root) {
 }
 
 void PrintStatusTiles::schedule_update(bool full) {
-    if (!subjects_ready_) {
+    if (!subjects_ready_ || !showing()) {
         return;
     }
     pending_full_ = pending_full_ || full;
@@ -1037,7 +1064,7 @@ void PrintStatusTiles::update_heater_chips() {
 }
 
 void PrintStatusTiles::refresh_checklist() {
-    if (!subjects_ready_) {
+    if (!subjects_ready_ || !showing()) {
         return;
     }
     std::vector<PreprintStepRow> rows;

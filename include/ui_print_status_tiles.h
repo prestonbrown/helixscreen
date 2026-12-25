@@ -12,7 +12,9 @@
  * copies results into subjects the XML binds.
  *
  * Updates are coalesced: any number of request_update() calls in one frame
- * lead to one chip pass and one callout layout on the next timer tick.
+ * lead to one chip pass and one callout layout on the next timer tick. While the
+ * panel is not showing, or has no tree, requests do nothing and set_showing(true)
+ * brings the tiles current.
  *
  * @threading Main thread only.
  */
@@ -97,6 +99,9 @@ class PrintStatusTiles {
     /// The fans the panel classified; empty names have no chip.
     void set_fans(const std::string& part, const std::string& hotend, const std::string& aux);
 
+    /// False stops all updates. True brings the chips and checklist current before
+    /// returning, so no frame shows what they read when the panel was last open.
+    void set_showing(bool showing);
     /// Schedule one chip pass and layout for the next tick.
     void request_update();
     /// Schedule a pass over the heater chips alone, for a reading such as heater duty
@@ -174,6 +179,8 @@ class PrintStatusTiles {
     };
 
     void cancel_update_timer();
+    /// Whether an update has anyone to show it to.
+    bool showing() const;
     /// `full`: a layout pass; otherwise the heater chips alone. A full request wins.
     void schedule_update(bool full);
     void update_heater_chips();
@@ -249,6 +256,7 @@ class PrintStatusTiles {
 
     lv_timer_t* update_timer_ = nullptr;
     bool pending_full_ = false;
+    bool showing_ = true;
     int layout_count_ = 0;
     /// The last full pass's layout input and chip content. A heater pass edits the
     /// heater entries and places the chips again without re-reading the others.

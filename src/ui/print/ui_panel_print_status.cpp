@@ -1320,11 +1320,11 @@ void PrintStatusPanel::on_activate() {
     }
     // Re-resolve which fan owns each chip: classify_primary_fans() is
     // runtime-adaptive (#1124), so the names can be stale, not just the values
-    // (#1181). The checklist re-reads too, since its elapsed time moves with no
-    // subject of its own.
+    // (#1181).
     bind_fan_observers();
-    tiles_.refresh_checklist();
     sync_inline_tune();
+    // The tiles stood still while hidden; this draws them current in the first frame.
+    tiles_.set_showing(true);
 
     // This is the earliest point where overlay_root_ is visible, so LVGL
     // computes real sizes. Deferred so layout has a tick to settle.
@@ -1343,6 +1343,7 @@ void PrintStatusPanel::on_deactivating(DeactivateReason reason) {
     exclude_map_requested_ = false;
     spdlog::debug("[{}] on_deactivating()", get_name());
     sync_inline_tune();
+    tiles_.set_showing(false);
 
     // The panel is no longer visible: drop the queued G-code load, unless its
     // 2D render feeds the home tile while hidden.
