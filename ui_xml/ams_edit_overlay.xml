@@ -488,8 +488,7 @@
                              spool_name="empty_last_spool" title_subject="ams_edit_empty_title"
                              line1_subject="ams_edit_last_product" line2_subject="ams_edit_last_material"
                              hide_badge="true" hide_chevron="true" spool_opa="70"/>
-        <ui_button name="btn_choose_spool"
-                   width="100%" height="#button_height" text="Choose a Different Spool" variant="outline">
+        <ui_button name="btn_choose_spool" width="100%" height="#button_height" text="Choose a Spool" variant="outline">
           <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_choose_spool_cb"/>
         </ui_button>

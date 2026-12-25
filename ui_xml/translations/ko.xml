@@ -1141,7 +1141,7 @@
   <translation tag="Choose Filament" ko="필라멘트 선택"/>
   <translation tag="Choose Layer" ko="레이어 선택"/>
   <translation tag="Choose Model" ko="모델 선택"/>
-  <translation tag="Choose a Different Spool" ko="다른 스풀 선택"/>
+  <translation tag="Choose a Spool" ko="스풀 선택"/>
   <translation tag="Choose a color to save this." ko="저장하려면 색상을 선택하세요."/>
   <translation tag="Choose a discovered printer" ko="검색된 프린터 선택"/>
   <translation tag="Choose a filament to save this." ko="저장하려면 필라멘트를 선택하세요."/>
