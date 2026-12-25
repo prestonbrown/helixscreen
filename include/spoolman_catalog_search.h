@@ -129,5 +129,23 @@ const FilamentInfo* find_catalog_filament(const std::vector<FilamentInfo>& filam
                                           const std::string& name, const std::string& material,
                                           const std::string& colors);
 
+/// One Spoolman filament record of a catalog product, as a chip on the color page.
+struct ColorChoice {
+    int filament_id = 0;
+    std::string name; ///< what follows the product in the record's name ("Galaxy Black")
+    std::vector<uint32_t> colors; ///< one color, or two or more for a multi-color record
+    std::string mode;             ///< "gradient" / "coaxial" for several colors, else empty
+    bool translucent = false;     ///< the record's color carries a translucent alpha
+};
+
+/// The records in @p filaments that are colors of the product @p product: the vendor named
+/// @p vendor_name, the same material, and a name that is @p product followed by the color's
+/// own name (or exactly @p product). Case and spacing do not matter. When no record is named
+/// that way (a database that files bare color names), every record of the vendor and material.
+/// In record order.
+std::vector<ColorChoice> color_choices(const std::vector<FilamentInfo>& filaments,
+                                       const std::string& vendor_name, const std::string& product,
+                                       const std::string& material);
+
 } // namespace spoolman
 } // namespace helix

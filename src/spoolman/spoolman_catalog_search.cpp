@@ -278,5 +278,65 @@ const FilamentInfo* find_catalog_filament(const std::vector<FilamentInfo>& filam
     return nullptr;
 }
 
+std::vector<ColorChoice> color_choices(const std::vector<FilamentInfo>& filaments,
+                                       const std::string& vendor_name, const std::string& product,
+                                       const std::string& material) {
+    const std::string wanted_vendor = folded(vendor_name);
+    const std::string wanted_material = folded(material);
+    const std::string head = normalized_name(product);
+    std::vector<ColorChoice> named; // records filed as "<product> <color>"
+    std::vector<ColorChoice> all;   // every record of the vendor and material
+    if (wanted_vendor.empty() || wanted_material.empty()) {
+        return all;
+    }
+    for (const FilamentInfo& f : filaments) {
+        if (folded(f.vendor_name) != wanted_vendor || folded(f.material) != wanted_material) {
+            continue;
+        }
+        ColorChoice choice;
+        choice.filament_id = f.id;
+        const std::string list = normalize_color_list(f.multi_color_hexes);
+        const std::string& colors = list.empty() ? f.color_hex : list;
+        size_t pos = 0;
+        while (pos <= colors.size()) {
+            const size_t comma = colors.find(',', pos);
+            const std::string hex = normalize_color_hex(std::string(text_io::trim(
+                colors.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos))));
+            if (const auto rgb = hex.empty() ? std::nullopt : parse_hex_color(hex.substr(0, 6))) {
+                choice.colors.push_back(*rgb);
+                choice.translucent = choice.translucent || hex_color_is_translucent(hex);
+            }
+            if (comma == std::string::npos) {
+                break;
+            }
+            pos = comma + 1;
+        }
+        if (choice.colors.empty()) {
+            continue;
+        }
+        if (choice.colors.size() >= 2) {
+            choice.mode = helix::color_mode::normalize(f.multi_color_direction);
+            if (choice.mode.empty()) {
+                choice.mode = std::string(helix::color_mode::kGradient);
+            }
+        }
+        const std::string trimmed(text_io::trim(f.filament_name));
+        choice.name = trimmed;
+        const std::string name = normalized_name(f.filament_name);
+        if (!head.empty() && name.compare(0, head.size(), head) == 0 &&
+            (name.size() == head.size() || name[head.size()] == ' ')) {
+            // The record's own spelling after the product, in its own case.
+            std::string rest(text_io::trim(trimmed.substr(text_io::trim(product).size())));
+            ColorChoice with_product = choice;
+            if (!rest.empty()) {
+                with_product.name = rest;
+            }
+            named.push_back(std::move(with_product));
+        }
+        all.push_back(std::move(choice));
+    }
+    return named.empty() ? all : named;
+}
+
 } // namespace spoolman
 } // namespace helix

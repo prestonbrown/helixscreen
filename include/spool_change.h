@@ -81,6 +81,8 @@ struct SpoolChange {
     bool print_label = false;
 
     std::vector<uint32_t> picked_colors; ///< join the recents once the change is saved
+    /// The Spoolman filament record whose color chip the user picked, 0 for none.
+    int chosen_filament_id = 0;
     /// Shows the outcome in the editor that confirmed the change. False when that editor is
     /// gone or has nothing left to show it on; the queue then tells the user itself.
     std::function<bool(const SpoolSaveReport&)> on_settled;

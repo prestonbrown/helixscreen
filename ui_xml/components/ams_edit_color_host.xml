@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The spool editor's controls on the color page: the Spoolman records of the picked
+     product as named color chips (one scrolling row, hidden when there are none), then the
+     color options (ams_edit_multi_color) where the spool can hold several colors. A chip's
+     tap is AmsEditOverlay::handle_color_chip(); the chips are the repeat below. -->
+<component>
+  <view extends="lv_obj"
+        width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+        style_border_width="0" scrollable="false" clickable="false">
+    <lv_obj name="color_chip_row"
+            width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+            style_border_width="0" scroll_dir="hor" scrollbar_mode="off" hidden="true">
+      <bind_flag_if_eq subject="ams_edit_color_chip_count" flag="hidden" ref_value="0"/>
+      <repeat count="ams_edit_color_chip_count">
+        <choice_chip index="${i}"
+                     label_subject="ams_edit_color_chip_label_${i}" selected_subject="ams_edit_color_chip_selected"
+                     selected_value="${i}" callback="ams_edit_color_chip_cb" swatch="1"
+                     swatch_subject="ams_edit_color_chip_color_${i}"/>
+      </repeat>
+    </lv_obj>
+    <ams_edit_multi_color hidden="true">
+      <bind_flag_if_eq subject="ams_edit_multi_capable" flag="hidden" ref_value="0"/>
+    </ams_edit_multi_color>
+  </view>
+</component>

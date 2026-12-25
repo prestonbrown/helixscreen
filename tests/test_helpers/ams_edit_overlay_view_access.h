@@ -352,6 +352,18 @@ class AmsEditOverlayViewTestAccess {
     void call_open_color_page() {
         overlay_.open_color_page();
     }
+    size_t color_chip_count() {
+        return overlay_.color_choices_.size();
+    }
+    void call_color_chip(int index) {
+        overlay_.handle_color_chip(index);
+    }
+    bool draft_translucent() {
+        return overlay_.form_.draft_translucent();
+    }
+    int chosen_filament_id() {
+        return overlay_.form_.chosen_filament_id;
+    }
     /// The color row's shown swatches after the spool's dots, in order.
     std::vector<lv_obj_t*> row_swatches() {
         std::vector<lv_obj_t*> out;

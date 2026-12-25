@@ -133,6 +133,12 @@ helix::xml::IndexedSubjectPool s_product_details{"ams_edit_product_detail",
 /// every other one the catalog has, alphabetically.
 helix::xml::IndexedSubjectPool s_filter_labels{"ams_edit_pick_filter_label",
                                                helix::xml::IndexedSubjectPool::Type::String};
+/// The color page's record chips: ams_edit_color_chip_label_<i> and ams_edit_color_chip_color_<i>.
+helix::xml::IndexedSubjectPool s_color_chip_labels{"ams_edit_color_chip_label",
+                                                   helix::xml::IndexedSubjectPool::Type::String};
+helix::xml::IndexedSubjectPool s_color_chip_colors{"ams_edit_color_chip_color",
+                                                   helix::xml::IndexedSubjectPool::Type::Color};
+constexpr size_t kMaxColorChips = 24;
 constexpr std::array<const char*, 5> kQuickMaterials{"PLA", "PETG", "ABS", "ASA", "TPU"};
 /// The most recent chips the color row shows.
 // The color row's swatches: ams_edit_overlay.xml's ams_edit_swatch_cap, which
@@ -848,6 +854,12 @@ void AmsEditOverlay::init_subjects() {
         // The color dots (ams_edit_color_dots.xml).
         s_seg_colors.ensure_size(kMaxColors);
         UI_MANAGED_SUBJECT_INT(multi_capable_subject_, 0, "ams_edit_multi_capable", subjects_);
+        s_color_chip_labels.ensure_size(kMaxColorChips);
+        s_color_chip_colors.ensure_size(kMaxColorChips);
+        UI_MANAGED_SUBJECT_INT(color_chip_count_subject_, 0, "ams_edit_color_chip_count",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(color_chip_selected_subject_, -1, "ams_edit_color_chip_selected",
+                               subjects_);
         UI_MANAGED_SUBJECT_INT(seg_count_subject_, 1, "ams_edit_seg_count", subjects_);
         UI_MANAGED_SUBJECT_INT(seg_selected_subject_, 0, "ams_edit_seg_selected", subjects_);
         UI_MANAGED_SUBJECT_INT(color_mode_subject_, 0, "ams_edit_color_mode", subjects_);
@@ -932,6 +944,8 @@ void AmsEditOverlay::deinit_subjects() {
         s_product_labels.reclaim();
         s_product_details.reclaim();
         s_filter_labels.reclaim();
+        s_color_chip_labels.reclaim();
+        s_color_chip_colors.reclaim();
         s_tile_favorites.reclaim();
     }
     deinit_subjects_base(subjects_);
@@ -3331,6 +3345,11 @@ bool AmsEditOverlay::commit_lane_settings() {
 // Colour staging (shared by the grid, the HSV view and Reset to tag)
 
 bool AmsEditOverlay::multi_color_capable() const {
+    // The external spool's record is whole wherever it lives (its holder's store or
+    // AmsState's lane_data), so colors, mode and translucency persist for every spool on it.
+    if (slot_index_ == kExternalSpoolSlot) {
+        return true;
+    }
     if (const AmsBackend* backend = AmsState::instance().get_backend();
         backend && backend->stores_multi_color()) {
         return true;
@@ -3351,6 +3370,7 @@ void AmsEditOverlay::handle_translucent(bool on) {
     }
     form_.translucent_set = true;
     form_.translucent_value = on;
+    form_.chosen_filament_id = 0;
     if (color_page_open_) {
         helix::ui::get_color_picker_page().view().set_translucent(on);
     }
@@ -3366,6 +3386,73 @@ void AmsEditOverlay::set_draft_colors(const std::vector<uint32_t>& picked) {
     update_summary();
 }
 
+void AmsEditOverlay::show_color_choices(std::vector<spoolman::ColorChoice> choices) {
+    if (choices.size() > kMaxColorChips) {
+        choices.resize(kMaxColorChips);
+    }
+    color_choices_ = std::move(choices);
+    for (size_t i = 0; i < color_choices_.size(); ++i) {
+        s_color_chip_labels.set_string(i, color_choices_[i].name);
+        s_color_chip_colors.set_color(i, color_choices_[i].colors.front());
+    }
+    int lit = -1;
+    for (size_t i = 0; i < color_choices_.size(); ++i) {
+        if (color_choices_[i].filament_id == form_.chosen_filament_id) {
+            lit = static_cast<int>(i);
+        }
+    }
+    lv_subject_set_int(&color_chip_selected_subject_, lit);
+    lv_subject_set_int(&color_chip_count_subject_, static_cast<int>(color_choices_.size()));
+}
+
+void AmsEditOverlay::load_color_choices() {
+    show_color_choices({});
+    if (!spoolman_set_up()) {
+        return;
+    }
+    // The product the form shows, picked but not yet saved or not.
+    SpoolForm shown = form_;
+    shown.stage_shown_selection(loaded_catalog());
+    const SlotInfo& s = shown.working;
+    if (s.brand.empty() || s.material.empty()) {
+        return;
+    }
+    // The color page covers the editor, which deactivates it: the answer outlives that.
+    auto token = object_lifetime_.token();
+    api_->spoolman().get_spoolman_filaments(
+        [this, token, brand = s.brand, product = s.product_name,
+         material = s.material](const std::vector<FilamentInfo>& filaments) {
+            token.defer([this, found = spoolman::color_choices(filaments, brand, product,
+                                                               material)]() mutable {
+                if (overlay_root_ && subjects_initialized_ && color_page_open_) {
+                    show_color_choices(std::move(found));
+                }
+            });
+        },
+        [](const MoonrakerError& err) {
+            spdlog::debug("[AmsEditOverlay] Spoolman filaments for the color page: {}",
+                          err.message);
+        });
+}
+
+void AmsEditOverlay::handle_color_chip(int index) {
+    if (index < 0 || index >= static_cast<int>(color_choices_.size())) {
+        return;
+    }
+    form_.pick_color_choice(color_choices_[static_cast<size_t>(index)], multi_color_capable(),
+                            /*take_translucent=*/lv_subject_get_int(&translucent_locked_subject_) ==
+                                0);
+    selected_seg_ = 0;
+    lv_subject_set_int(&color_chip_selected_subject_, index);
+    update_color_row();
+    update_summary();
+    if (color_page_open_) {
+        auto& view = helix::ui::get_color_picker_page().view();
+        view.set_translucent(form_.draft_translucent());
+        view.set_color(form_.draft_colors().front());
+    }
+}
+
 void AmsEditOverlay::restore_color_draft() {
     if (!color_snapshot_) {
         return;
@@ -3379,6 +3466,7 @@ void AmsEditOverlay::restore_color_draft() {
     selected_seg_ = snap.selected_seg;
     form_.translucent_set = snap.translucent_set;
     form_.translucent_value = snap.draft_translucent;
+    form_.chosen_filament_id = snap.chosen_filament_id;
     lv_subject_set_int(&translucent_subject_, snap.translucent);
     lv_subject_set_int(&color_mode_subject_, snap.color_mode);
     update_color_row();
@@ -3387,6 +3475,13 @@ void AmsEditOverlay::restore_color_draft() {
 
 void AmsEditOverlay::apply_color(uint32_t rgb) {
     std::vector<uint32_t> colors = form_.draft_colors();
+    // Confirm reports the color the page already shows; a chip's pick stays the record's.
+    if (form_.chosen_filament_id > 0 &&
+        colors[static_cast<size_t>(
+            std::clamp(selected_seg_, 0, static_cast<int>(colors.size()) - 1))] ==
+            helix::ams::picked_color(rgb)) {
+        return;
+    }
     if (colors.size() >= 2) {
         if (!multi_color_capable()) {
             // The lane keeps one color: a pick replaces the spool's colors.
@@ -3400,6 +3495,7 @@ void AmsEditOverlay::apply_color(uint32_t rgb) {
     }
     form_.details_color = helix::ams::picked_color(rgb);
     form_.details_color_set = true;
+    form_.chosen_filament_id = 0;
     update_summary();
 }
 
@@ -3562,7 +3658,8 @@ void AmsEditOverlay::open_color_page() {
                                          form_.translucent_set,
                                          form_.translucent_value,
                                          lv_subject_get_int(&translucent_subject_),
-                                         lv_subject_get_int(&color_mode_subject_)};
+                                         lv_subject_get_int(&color_mode_subject_),
+                                         form_.chosen_filament_id};
     color_page_confirmed_ = false;
     cfg.confirm = true;
     color_page_open_ = true;
@@ -3581,13 +3678,14 @@ void AmsEditOverlay::open_color_page() {
             editor.color_snapshot_.reset();
             editor.color_page_confirmed_ = false;
         },
-        multi_color_capable() ? "ams_edit_multi_color" : "",
+        multi_color_capable() || spoolman_set_up() ? "ams_edit_color_host" : "",
         [](uint32_t rgb) {
             get_ams_edit_overlay().apply_color(rgb);
             get_ams_edit_overlay().color_page_confirmed_ = true;
         });
     // The readout shows the draft as every swatch does, its translucency included.
     helix::ui::get_color_picker_page().view().set_translucent(form_.draft_translucent());
+    load_color_choices();
 }
 
 void AmsEditOverlay::update_color_row() {
@@ -4520,6 +4618,12 @@ void AmsEditOverlay::register_callbacks() {
          [](lv_event_t* e) {
              if (const auto i = helix::ui::event_user_int(e)) {
                  get_ams_edit_overlay().handle_product_chip(*i);
+             }
+         }},
+        {"ams_edit_color_chip_cb",
+         [](lv_event_t* e) {
+             if (const auto i = helix::ui::event_user_int(e)) {
+                 get_ams_edit_overlay().handle_color_chip(*i);
              }
          }},
         {"ams_edit_pick_filter_cb",

@@ -126,6 +126,7 @@ void SpoolForm::reset_color_draft() {
     multi_mode.clear();
     translucent_set = false;
     translucent_value = false;
+    chosen_filament_id = 0;
 }
 
 void SpoolForm::reseed_details() {
@@ -153,6 +154,7 @@ void SpoolForm::set_draft_colors(const std::vector<uint32_t>& picked) {
         c = helix::ams::picked_color(c);
     }
     const std::string mode = draft_mode();
+    chosen_filament_id = 0;
     multi_set = true;
     details_color = colors.front();
     details_color_set = true;
@@ -163,6 +165,25 @@ void SpoolForm::set_draft_colors(const std::vector<uint32_t>& picked) {
         multi_colors.clear();
         multi_mode.clear();
     }
+}
+
+void SpoolForm::pick_color_choice(const spoolman::ColorChoice& choice, bool multi_color,
+                                  bool take_translucent) {
+    if (choice.colors.empty()) {
+        return;
+    }
+    std::vector<uint32_t> colors = choice.colors;
+    if (!multi_color) {
+        colors.resize(1);
+    }
+    multi_mode = colors.size() >= 2 ? choice.mode : std::string();
+    multi_set = true;
+    set_draft_colors(colors);
+    if (take_translucent) {
+        translucent_set = true;
+        translucent_value = choice.translucent;
+    }
+    chosen_filament_id = choice.filament_id;
 }
 
 bool SpoolForm::lane_settings_dirty() const {
@@ -305,6 +326,7 @@ void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradict
     if (details_color_set || multi_set) {
         change.picked_colors = draft_colors();
     }
+    change.chosen_filament_id = chosen_filament_id;
 }
 
 } // namespace helix::ui

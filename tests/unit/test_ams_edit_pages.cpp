@@ -796,3 +796,63 @@ TEST_CASE_METHOD(PagesFixture, "a refused tool remap greys Assigned Tool and say
     }
     close_editor_overlay();
 }
+
+TEST_CASE_METHOD(PagesFixture,
+                 "the color page leads with the product's Spoolman colors; a pick sets the draft",
+                 "[ams_edit_overlay][pages][color_chips][spoolman]") {
+    set_spoolman_available(true);
+    client.spoolman_mock().get_mock_spools().clear();
+    // The mock serves one filament per distinct spool record, ids from 1 in this order.
+    for (const auto& [name, hex] :
+         {std::pair<const char*, const char*>{"PLA Matte White", "F4F4F4"},
+          {"PLA Matte Galaxy Black", "1A1A2E80"},
+          {"PLA Silk Blue", "2050C0"}}) {
+        SpoolInfo spool;
+        spool.id = static_cast<int>(client.spoolman_mock().get_mock_spools().size()) + 50;
+        spool.vendor = "eSUN";
+        spool.material = "PLA";
+        spool.filament_name = name;
+        spool.color_hex = hex;
+        client.spoolman_mock().get_mock_spools().push_back(spool);
+    }
+    SlotInfo lane = describe_lane(*backend, 0, "PLA");
+    lane.product_name = "PLA Matte";
+    size_t chips = 2; // the Silk record is another product
+    SECTION("a product no record is filed under offers the vendor's records of that material") {
+        lane.product_name = "PLA Mystery";
+        chips = 3;
+    }
+    REQUIRE(helix::test::apply_edit(*backend, 0, lane).success());
+    open(0, backend->get_slot_info(0));
+    access.call_open_color_page();
+    settle();
+    REQUIRE(access.color_chip_count() == chips);
+
+    access.call_color_chip(1);
+    CHECK(access.chosen_filament_id() == 2);
+    CHECK(access.draft_colors() == std::vector<uint32_t>{0x1A1A2E});
+    CHECK(access.draft_translucent());
+    CHECK(access.is_dirty());
+
+    // A color picked by hand is no longer the record's.
+    access.call_apply_color(0x00FF00);
+    CHECK(access.chosen_filament_id() == 0);
+    if (overlay.is_visible()) {
+        NavigationManager::instance().go_back();
+        settle();
+        process_lvgl(400);
+        close_editor_overlay();
+    }
+}
+
+TEST_CASE_METHOD(PagesFixture,
+                 "the external spool offers colors with no filament system and no Spoolman",
+                 "[ams_edit_overlay][pages][multi_color]") {
+    AmsState::instance().clear_backends();
+    SlotInfo spool;
+    spool.material = "PLA";
+    spool.color_rgb = 0x2050C0;
+    open(helix::ui::kExternalSpoolSlot, spool);
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_multi_capable") == 1);
+    close_editor_overlay();
+}

@@ -113,6 +113,9 @@ TEST_CASE("set_external_spool_info round-trips every field through the bypass re
     info.total_weight_g = 1000;
     info.catalog_id = "sunlu-pla-plus-2-0";
     info.product_name = "PLA+ 2.0";
+    info.multi_color_hexes = "#FF0000,#0000FF";
+    info.color_mode = "coaxial";
+    info.translucent = true;
 
     AmsState::instance().set_external_spool_info(info);
     settle();
@@ -135,6 +138,10 @@ TEST_CASE("set_external_spool_info round-trips every field through the bypass re
     // wrong variant.
     CHECK(result->catalog_id == "sunlu-pla-plus-2-0");
     CHECK(result->product_name == "PLA+ 2.0");
+    // Colors, mode and translucency persist on the record whatever tracks the spool.
+    CHECK(result->multi_color_hexes == "#FF0000,#0000FF");
+    CHECK(result->color_mode == "coaxial");
+    CHECK(result->translucent);
 }
 
 TEST_CASE("With no AMS the current paint follows the external spool",

@@ -6,6 +6,7 @@
 #include "ams_types.h"
 #include "spool_assign.h"
 #include "spool_change.h"
+#include "spoolman_catalog_search.h"
 #include "spoolman_types.h"
 
 #include <cstdint>
@@ -85,6 +86,9 @@ class SpoolForm {
     bool multi_set = false;
     std::string multi_colors; ///< "#RRGGBB,#RRGGBB" while multi_set
     std::string multi_mode;   ///< "gradient" / "coaxial" while multi_set
+    /// The Spoolman filament record whose color chip the user picked, 0 for none. Any later
+    /// color edit drops it: Save files under that record only while the colors are its own.
+    int chosen_filament_id = 0;
 
     // The linked spool's record fields (the More section)
 
@@ -143,6 +147,11 @@ class SpoolForm {
     /// Put @p picked (non-empty) in the draft, each through helix::ams::picked_color():
     /// two or more stay a list, one becomes the single pending color.
     void set_draft_colors(const std::vector<uint32_t>& picked);
+    /// Take @p choice, a Spoolman record's color chip, as the draft: its colors (the first
+    /// alone when @p multi_color is false), its mode, its translucency unless
+    /// @p take_translucent is false, and its record id.
+    void pick_color_choice(const spoolman::ColorChoice& choice, bool multi_color,
+                           bool take_translucent);
 
     // Pending changes
 
