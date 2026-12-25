@@ -359,7 +359,8 @@ void MoonrakerManager::process_notifications() {
     const auto alive = m_alive;
     while (alive->load() && !m_notification_batch.empty()) {
         const uint64_t klippy_epoch = m_notification_batch.front().klippy_epoch;
-        json notification = std::move(m_notification_batch.front().body);
+        const helix::NotificationPtr body = std::move(m_notification_batch.front().body);
+        const json& notification = *body;
         m_notification_batch.pop();
 
         if (notification.contains("_connection_state")) {
@@ -875,12 +876,12 @@ void MoonrakerManager::register_callbacks() {
             state_change["_connection_state"] = true;
             state_change["old_state"] = static_cast<int>(old_state);
             state_change["new_state"] = static_cast<int>(new_state);
-            m_notification_queue.push({std::move(state_change), 0});
+            m_notification_queue.push({std::make_shared<const json>(std::move(state_change)), 0});
             helix::main_loop_wake::notify();
         });
 
     // Register notification callback to queue updates for main thread
-    m_client->register_notify_update([this, alive](const json& notification) {
+    m_client->register_notify_frame([this, alive](const helix::NotificationPtr& notification) {
         if (!alive->load())
             return;
 

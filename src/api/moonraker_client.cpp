@@ -774,8 +774,10 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
             spdlog::debug("[Moonraker Client] Received large message: {} bytes", msg.size());
         }
 
-        // Parse JSON message
-        json j;
+        // Parse JSON message, into the block the frame consumers share. Nothing writes to it
+        // once the callbacks below have run: another thread may be reading it.
+        const auto message = std::make_shared<json>();
+        json& j = *message;
         try {
             j = json::parse(msg);
         } catch (const json::parse_error& e) {
@@ -815,6 +817,7 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
             std::string method = j["method"].get<std::string>();
 
             // Copy callbacks to invoke (to avoid holding lock during callback execution)
+            std::vector<helix::SharedCallback<void(const NotificationPtr&)>> frame_callbacks;
             std::vector<helix::SharedCallback<void(const json&)>> callbacks_to_invoke;
 
             {
@@ -823,9 +826,9 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
                 // Printer status updates (most common)
                 if (method == "notify_status_update" || method == "notify_filelist_changed") {
                     // Copy all notify callbacks from map
-                    callbacks_to_invoke.reserve(notify_callbacks_.size());
+                    frame_callbacks.reserve(notify_callbacks_.size());
                     for (const auto& [id, cb] : notify_callbacks_) {
-                        callbacks_to_invoke.push_back(cb);
+                        frame_callbacks.push_back(cb);
                     }
                 }
 
@@ -851,13 +854,13 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
             }
 
             // Invoke callbacks outside lock to prevent deadlock
-            for (auto& cb : callbacks_to_invoke) {
+            const auto invoke = [&method](const auto& cb, const auto& arg) {
                 // Defense-in-depth: a moved-from or empty std::function in the
                 // registration map would SIGSEGV on invocation (#765 class).
                 if (!cb)
-                    continue;
+                    return;
                 try {
-                    cb(j);
+                    cb(arg);
                 } catch (const std::exception& e) {
                     LOG_ERROR_INTERNAL("[Moonraker Client] Callback for {} threw exception: {}",
                                        method, e.what());
@@ -865,6 +868,13 @@ void MoonrakerClient::on_ws_message(const std::string& msg) {
                     LOG_ERROR_INTERNAL("[Moonraker Client] Callback for {} threw unknown exception",
                                        method);
                 }
+            };
+            const NotificationPtr frame = message;
+            for (const auto& cb : frame_callbacks) {
+                invoke(cb, frame);
+            }
+            for (const auto& cb : callbacks_to_invoke) {
+                invoke(cb, *frame);
             }
 
             handle_klippy_notification(method, on_connected, on_disconnected);
@@ -1102,11 +1112,21 @@ MoonrakerClient::register_notify_update(helix::SharedCallback<void(const json&)>
         spdlog::warn("[Moonraker Client] register_notify_update called with null callback");
         return kInvalidSubscriptionId;
     }
+    return register_notify_frame(
+        [cb = std::move(cb)](const NotificationPtr& notification) { cb(*notification); });
+}
+
+SubscriptionId
+MoonrakerClient::register_notify_frame(helix::SharedCallback<void(const NotificationPtr&)> cb) {
+    if (!cb) {
+        spdlog::warn("[Moonraker Client] register_notify_frame called with null callback");
+        return kInvalidSubscriptionId;
+    }
 
     SubscriptionId id = next_subscription_id_.fetch_add(1);
     {
         std::lock_guard<std::mutex> lock(callbacks_mutex_);
-        notify_callbacks_.emplace(id, cb);
+        notify_callbacks_.emplace(id, std::move(cb));
     }
     spdlog::trace("[Moonraker Client] Registered notify callback with ID {}", id);
     return id;
@@ -1215,11 +1235,12 @@ void MoonrakerClient::deliver_status(const json& status, bool from_cached_snapsh
         }
     }
 
-    const json notification = make_status_notification(status, from_cached_snapshot, whole_objects);
+    const NotificationPtr notification = std::make_shared<const json>(
+        make_status_notification(status, from_cached_snapshot, whole_objects));
 
     // Dispatch to all registered callbacks
     // Two-phase: copy under lock, invoke outside to avoid deadlock
-    std::vector<helix::SharedCallback<void(const json&)>> callbacks_copy;
+    std::vector<helix::SharedCallback<void(const NotificationPtr&)>> callbacks_copy;
     {
         std::lock_guard<std::mutex> lock(callbacks_mutex_);
         callbacks_copy.reserve(notify_callbacks_.size());
@@ -1251,7 +1272,7 @@ void MoonrakerClient::deliver_status(const json& status, bool from_cached_snapsh
         }
     }
 
-    on_status_delivered(notification);
+    on_status_delivered(*notification);
 
     spdlog::trace(
         "[Moonraker Client] Dispatched status update to {} callbacks (has print_stats: {})",

@@ -6,6 +6,7 @@
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
 #include "helix_shared_callback.h"
+#include "i_moonraker_client.h"
 #include "json_fwd.h"
 #include "mock_http_file_server.h"
 #include "moonraker_events.h"
@@ -480,7 +481,7 @@ class MoonrakerManager {
     /// A notification and the klippy session it was received in (see
     /// PrinterState::klippy_epoch()).
     struct QueuedNotification {
-        nlohmann::json body;
+        helix::NotificationPtr body;
         uint64_t klippy_epoch = 0;
     };
 

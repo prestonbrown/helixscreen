@@ -37,7 +37,8 @@ class MoonrakerManagerTestAccess {
         state_change["old_state"] = old_state;
         state_change["new_state"] = new_state;
         std::lock_guard<std::mutex> lock(mgr.m_notification_mutex);
-        mgr.m_notification_queue.push({std::move(state_change), 0});
+        mgr.m_notification_queue.push(
+            {std::make_shared<const nlohmann::json>(std::move(state_change)), 0});
     }
 };
 

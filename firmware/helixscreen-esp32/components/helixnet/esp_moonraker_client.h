@@ -121,6 +121,8 @@ class EspMoonrakerClient final : public IMoonrakerClient {
 
     // --- Subscriptions & method callbacks ---
     SubscriptionId register_notify_update(helix::SharedCallback<void(const json&)> cb) override;
+    SubscriptionId
+    register_notify_frame(helix::SharedCallback<void(const NotificationPtr&)> cb) override;
     bool unsubscribe_notify_update(SubscriptionId id) override;
     void register_method_callback(const std::string& method, const std::string& handler_name,
                                   helix::SharedCallback<void(const json&)> cb) override;
@@ -310,7 +312,7 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     // path and dispatch_status_update(). include_method_callbacks also fans out
     // to method_callbacks_ — true only for real inbound WS notifications; the
     // synthetic dispatch_status_update path is notify-only, matching desktop.
-    void dispatch_notification(const json& msg, bool include_method_callbacks);
+    void dispatch_notification(const NotificationPtr& frame, bool include_method_callbacks);
 
     // esp_timer trampoline → instance housekeeping (timeouts + FAILED).
     static void housekeeping_trampoline(void* arg);
@@ -463,7 +465,7 @@ class EspMoonrakerClient final : public IMoonrakerClient {
 
     // Callback maps.
     std::mutex callbacks_mutex_;
-    std::map<SubscriptionId, helix::SharedCallback<void(const json&)>> notify_callbacks_;
+    std::map<SubscriptionId, helix::SharedCallback<void(const NotificationPtr&)>> notify_callbacks_;
     std::atomic<uint64_t> next_subscription_id_{0};
     std::map<std::string, std::map<std::string, helix::SharedCallback<void(const json&)>>>
         method_callbacks_;
