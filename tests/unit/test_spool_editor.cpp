@@ -1,8 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The spool editor's state model, row by row against the transition table of
-// docs/devel/plans/2026-12-24-spool-editor-state-machine.md.
+// The spool editor's state model, row by row against the transition table in
+// docs/devel/FILAMENT_MANAGEMENT.md § "The lane spool editor (ui_ams_edit_overlay)".
 
 #include "spool_editor.h"
 
