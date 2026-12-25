@@ -7532,6 +7532,8 @@
   <translation tag="{} has no filament" ko="{}에 필라멘트가 없습니다"/>
   <translation tag="{} has no filament type set" ko="{}에 필라멘트 종류가 설정되지 않았습니다"/>
   <translation tag="{} has no hotend" ko="{}에 핫엔드가 없습니다"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." ko="{}에 설정된 재질이 없습니다. 따로 로드하여 선택하세요."/>
+  <translation tag="{} has no material set. Pick what you are loading." ko="{}에 설정된 재질이 없습니다. 로드할 재질을 선택하세요."/>
   <translation tag="{} heard, 3 must agree" ko="{}회 감지됨 (3회 일치 필요)"/>
   <translation tag="{} heater turned off" ko="{} 히터 꺼짐"/>
   <translation tag="{} heats this lane to about" ko="{}이(가) 이 레인을 다음 온도로 가열:"/>

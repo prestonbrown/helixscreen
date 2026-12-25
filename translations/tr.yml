@@ -7546,6 +7546,8 @@ translations:
   "{} Tools": "{} Kafa"
   "{} accelerometers": "{} ivmeölçer"
   '{} already has filament recorded. Load it on its own.': '{} için zaten filament kayıtlı. Ayrı olarak yükleyin.'
+  '{} has no material set. Load it on its own to choose one.': '{} için malzeme ayarlanmamış. Seçmek için tek başına yükleyin.'
+  '{} has no material set. Pick what you are loading.': '{} için malzeme ayarlanmamış. Ne yüklediğinizi seçin.'
   "{} and {}": "{} ve {}"
   "{} and {} are both mapped here": "{} ve {} burada aynı yere eşleştirilmiş"
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

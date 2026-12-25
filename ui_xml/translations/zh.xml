@@ -7532,6 +7532,8 @@
   <translation tag="{} has no filament" zh="{} 没有耗材"/>
   <translation tag="{} has no filament type set" zh="{} 未设置耗材类型"/>
   <translation tag="{} has no hotend" zh="{} 没有热端"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." zh="{} 未设置材料。请单独装载以进行选择。"/>
+  <translation tag="{} has no material set. Pick what you are loading." zh="{} 未设置材料。请选择要装载的材料。"/>
   <translation tag="{} heard, 3 must agree" zh="听到 {} 次，需 3 次一致"/>
   <translation tag="{} heater turned off" zh="{} 加热器已关闭"/>
   <translation tag="{} heats this lane to about" zh="{} 将此耗材通道加热至约"/>

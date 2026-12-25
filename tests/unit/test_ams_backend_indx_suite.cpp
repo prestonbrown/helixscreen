@@ -255,14 +255,13 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load asks by the material and color
         Row{"PETG", "PETG", false, 0, "INDX_LOAD TOOL=1 TYPE=PETG", nullptr},
         Row{"Unobtainium", "Unobtainium", false, 0, "INDX_LOAD TOOL=1 TYPE=UNOBTAINIUM TEMP=", ""},
         Row{nullptr, "PETG", false, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG", nullptr},
-        Row{nullptr, "Unobtainium", false, 0, "LOAD_FILAMENT TOOL=1 TEMP=", ""},
+        Row{nullptr, "Unobtainium", false, 0, "LOAD_FILAMENT TOOL=1 TYPE=UNOBTAINIUM TEMP=", ""},
         Row{nullptr, "PETG", false, 0x2040C0, "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0",
             nullptr},
         Row{"PETG", "PETG", false, 0x2040C0, "INDX_LOAD TOOL=1 TYPE=PETG COLOR=2040c0", nullptr},
         Row{"PETG", "PETG", true, 0x2040C0, "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0 MEASURE=1",
             nullptr},
         Row{nullptr, "PETG", true, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1", nullptr},
-        Row{"PETG", "PETG", true, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1", nullptr},
         Row{"PVA", "PVA", true, 0x2040C0,
             "LOAD_FILAMENT TOOL=1 TYPE=PVA TEMP=", " COLOR=2040c0 MEASURE=1"},
         Row{"PCTG", "PCTG", false, 0, "INDX_LOAD TOOL=1 TYPE=PCTG TEMP=", ""},
@@ -288,8 +287,16 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a batch load refuses a tool INDX woul
     const AmsError refused = b.load_filament_batch({1, 2});
     CHECK(refused.result == AmsResult::WRONG_STATE);
     CHECK_THAT(refused.user_msg, Catch::Matchers::ContainsSubstring("T2"));
-    // Empty tools get past it, to a send this backend has no API for.
-    CHECK(b.load_filament_batch({0, 1}).result != AmsResult::WRONG_STATE);
+    // Neither lane nor record names a material: nothing goes without TYPE. Naming one
+    // records it on the lane alone, so the load that follows is unasked.
+    const size_t before = b.sent().size();
+    CHECK((b.load_needs_material(1) && !b.load_filament(1).success()));
+    SlotInfo named = b.get_slot_info(1);
+    named.material = "PETG";
+    REQUIRE(b.name_load_material(1, named).success());
+    CHECK(b.sent().size() == before);
+    REQUIRE(b.load_filament(1).success());
+    CHECK(b.sent().back().rfind("LOAD_FILAMENT TOOL=1 TYPE=PETG", 0) == 0);
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure is offered where the load macro measures",

@@ -7676,6 +7676,8 @@ translations:
   '{} Tools': '{} utensili'
   '{} accelerometers': '{} accelerometri'
   '{} already has filament recorded. Load it on its own.': '{} ha già un filamento registrato. Caricalo da solo.'
+  '{} has no material set. Load it on its own to choose one.': '{} non ha un materiale impostato. Caricalo da solo per sceglierne uno.'
+  '{} has no material set. Pick what you are loading.': '{} non ha un materiale impostato. Scegli cosa stai caricando.'
   '{} and {}': '{} e {}'
   '{} and {} are both mapped here': '{} e {} sono entrambi assegnati qui'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

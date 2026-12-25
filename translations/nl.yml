@@ -7798,6 +7798,8 @@ translations:
   '{} Tools': '{} tools'
   '{} accelerometers': '{} accelerometers'
   '{} already has filament recorded. Load it on its own.': 'Voor {} is al filament geregistreerd. Laad het apart.'
+  '{} has no material set. Load it on its own to choose one.': 'Voor {} is geen materiaal ingesteld. Laad het apart om er een te kiezen.'
+  '{} has no material set. Pick what you are loading.': 'Voor {} is geen materiaal ingesteld. Kies wat je laadt.'
   '{} and {}': '{} en {}'
   '{} and {} are both mapped here': '{} en {} zijn hier allebei toegewezen'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

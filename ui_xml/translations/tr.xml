@@ -7532,6 +7532,8 @@
   <translation tag="{} has no filament" tr="{} içinde filament yok"/>
   <translation tag="{} has no filament type set" tr="{} için filament türü ayarlanmamış"/>
   <translation tag="{} has no hotend" tr="{} için hotend yok"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." tr="{} için malzeme ayarlanmamış. Seçmek için tek başına yükleyin."/>
+  <translation tag="{} has no material set. Pick what you are loading." tr="{} için malzeme ayarlanmamış. Ne yüklediğinizi seçin."/>
   <translation tag="{} heard, 3 must agree" tr="{} ölçüm alındı, 3 ölçüm uyuşmalı"/>
   <translation tag="{} heater turned off" tr="{} ısıtıcısı kapatıldı"/>
   <translation tag="{} heats this lane to about" tr="{} bu kanalı yaklaşık şu sıcaklığa ısıtır"/>
