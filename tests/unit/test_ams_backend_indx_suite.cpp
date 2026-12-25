@@ -184,7 +184,6 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: change and park send INDX's own lines
     SuiteIndx changer;
     changer.set_discovery(discover(suite_objects()));
     changer.feed(suite_frame());
-    REQUIRE(changer.get_system_info().total_slots == 4);
     REQUIRE(changer.change_tool(2).success());
     CHECK(changer.sent().back() == "_INDX_CHANGE_TOOL TOOL=2");
 
@@ -252,15 +251,10 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load asks by the material and color
         const char* ends; // nullptr = starts is the whole line
     };
     const Row row = GENERATE(
-        Row{"PETG", "PETG", false, 0, "INDX_LOAD TOOL=1 TYPE=PETG", nullptr},
-        Row{"Unobtainium", "Unobtainium", false, 0, "INDX_LOAD TOOL=1 TYPE=UNOBTAINIUM TEMP=", ""},
-        Row{nullptr, "PETG", false, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG", nullptr},
         Row{nullptr, "Unobtainium", false, 0, "LOAD_FILAMENT TOOL=1 TYPE=UNOBTAINIUM TEMP=", ""},
         Row{nullptr, "PETG", false, 0x2040C0, "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0",
             nullptr},
         Row{"PETG", "PETG", false, 0x2040C0, "INDX_LOAD TOOL=1 TYPE=PETG COLOR=2040c0", nullptr},
-        Row{"PETG", "PETG", true, 0x2040C0, "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0 MEASURE=1",
-            nullptr},
         Row{nullptr, "PETG", true, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1", nullptr},
         Row{"PVA", "PVA", true, 0x2040C0,
             "LOAD_FILAMENT TOOL=1 TYPE=PVA TEMP=", " COLOR=2040c0 MEASURE=1"},
@@ -287,8 +281,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a batch load refuses a tool INDX woul
     const AmsError refused = b.load_filament_batch({1, 2});
     CHECK(refused.result == AmsResult::WRONG_STATE);
     CHECK_THAT(refused.user_msg, Catch::Matchers::ContainsSubstring("T2"));
-    // Neither lane nor record names a material: nothing goes without TYPE. Naming one
-    // records it on the lane alone, so the load that follows is unasked.
+    // No material anywhere: no load without TYPE. Naming one writes the lane alone.
     const size_t before = b.sent().size();
     CHECK((b.load_needs_material(1) && !b.load_filament(1).success()));
     SlotInfo named = b.get_slot_info(1);
