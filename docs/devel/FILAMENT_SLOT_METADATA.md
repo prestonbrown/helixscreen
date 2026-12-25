@@ -364,7 +364,8 @@ runs on the read that follows each 10-second poll, never on a write's own re-rea
 failing write is tried once a poll. It compares the lane's `Firmware` source with the
 copy just read, by type and color only: the derived ids and temperatures can differ
 between two HelixScreen versions, which would then rewrite each other's copy. A lane
-with a record, a Pending edit or a firmware edit out is skipped, and so is one whose
+with a record, a Pending edit or a firmware edit out is skipped (HelixScreen's own
+record that states nothing, left by an eject, does not count: `is_blank_own_record()`), and so is one whose
 presence is unknown.
 
 ### The shared persist tail

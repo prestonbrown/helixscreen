@@ -465,8 +465,14 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
         std::lock_guard<std::mutex> lock(mutex_);
         bound = slot_index_bound_locked();
         for (int slot = 0; slot < bound; ++slot) {
+            // An eject can leave a record that states nothing, which is no edit.
+            const auto held = overrides_.find(slot);
+            const auto wire = lane_wire_seen_.find(slot);
+            const bool edited = held != overrides_.end() &&
+                                (wire == lane_wire_seen_.end() ||
+                                 !helix::ams::is_blank_own_record(wire->second, held->second));
             // A gap in the unit chain has not said what its slots hold.
-            if (overrides_.count(slot) == 0 && !system_info_.slot_absent(slot)) {
+            if (!edited && !system_info_.slot_absent(slot)) {
                 unedited.emplace_back(slot, firmware_identity_is_default_locked(slot));
             }
         }

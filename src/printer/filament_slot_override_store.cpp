@@ -118,6 +118,17 @@ bool is_firmware_copy(const nlohmann::json& record) {
            helix::json_util::safe_string(record, "writer") == kLaneDataWriter;
 }
 
+bool is_blank_own_record(const nlohmann::json& wire, const FilamentSlotOverride& record) {
+    if (helix::json_util::safe_string(wire, "writer") != kLaneDataWriter) {
+        return false;
+    }
+    // Compared as written, so any key that says something counts.
+    FilamentSlotOverride blank;
+    blank.loaded = record.loaded;
+    blank.fingerprint = record.fingerprint;
+    return to_lane_data_record(0, record) == to_lane_data_record(0, blank);
+}
+
 FilamentSlotOverride firmware_copy_record(const std::string& material,
                                           std::optional<uint32_t> color) {
     FilamentSlotOverride o;

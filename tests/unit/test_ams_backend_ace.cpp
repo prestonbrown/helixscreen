@@ -2167,6 +2167,9 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         helix::test::edit_slot_as_user(**ace, 0, asa);
     };
     const auto clear = [&] { (*ace)->clear_slot_override(0); };
+    const auto eject = [&] {
+        static_cast<AmsBackend&>(**ace).lane_emptied(0, /*keep_identity=*/false);
+    };
     const auto brand_only = [&] {
         printer.client.mock_db_set("lane_data", "lane1", {{"lane", "0"}, {"vendor_name", "Acme"}});
     };
@@ -2211,6 +2214,7 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"another writer's, key carried", carried("acme"), "ready", "PLA", "PC", "PC", true},
         {"unsigned, key carried", carried(""), "ready", "PLA", "PC", "PC", true},
         {"edited over it", edit, "ready", "PLA", "ASA", "ASA", false},
+        {"ejected, another spool in", eject, "ready", "PETG", "PETG", "PETG", true},
     };
     for (const auto& row : rows) {
         INFO(row.name);

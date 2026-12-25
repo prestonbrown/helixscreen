@@ -124,6 +124,12 @@ using FirmwareCopies = std::unordered_map<int, nlohmann::json>;
 [[nodiscard]] FilamentSlotOverride firmware_copy_record(const std::string& material,
                                                         std::optional<uint32_t> color);
 
+/// Whether @p wire, which parsed to @p record, is a record HelixScreen signed that
+/// states nothing about a spool: what an eject leaves when the lane does not
+/// keep its spool.
+[[nodiscard]] bool is_blank_own_record(const nlohmann::json& wire,
+                                       const FilamentSlotOverride& record);
+
 /// Parse a whole namespace document, one record per slot. Records are matched
 /// by their inner `lane` field, never the key (Lane Status Surface S3); when two records
 /// name one slot, the one under our canonical key wins. Non-object siblings
