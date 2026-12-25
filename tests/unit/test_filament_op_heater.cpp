@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_op_heater.cpp
- * @brief The nozzle heat around a filament op: FilamentOpHeater, and every surface going through
- *        it, with a real TemperatureController and the G-code Moonraker receives.
- */
-
 #include "ui_ams_sidebar.h"
 #include "ui_filament_runout_handler.h"
 

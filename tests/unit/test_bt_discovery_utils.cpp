@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_bt_discovery_utils.cpp
- * @brief What bt_discovery_utils.h reads out of a service UUID and a device name.
- */
-
 #include "bt_discovery_utils.h"
 
 #include "../catch_amalgamated.hpp"

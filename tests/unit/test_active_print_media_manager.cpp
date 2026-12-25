@@ -1,18 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_active_print_media_manager.cpp
- * @brief Unit tests for ActivePrintMediaManager class
- *
- * Tests the media manager that:
- * - Observes print_filename_ subject from PrinterState
- * - Processes raw filename to display name
- * - Loads thumbnails via MoonrakerAPI
- * - Updates print_display_filename_ and print_thumbnail_path_ subjects
- * - Uses generation counter for stale callback detection
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/active_print_media_manager_test_access.h"
 #include "../test_helpers/moonraker_client_test_access.h"

@@ -1,12 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_mini_grid.cpp
- * @brief The spool view's layouts: lanes that do not fit scroll or fall back to bars,
- * and the home tile titles each unit's group.
- */
-
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_mini_status.h"
 

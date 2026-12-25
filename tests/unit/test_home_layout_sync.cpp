@@ -1,13 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_home_layout_sync.cpp
- * @brief HomeLayoutSync publish / fetch through the mock Moonraker database,
- *        the connection locality verdict it is gated on, and the seed a
- *        remote client's home layout takes from the printer's own screen.
- */
-
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/log_capture.h"

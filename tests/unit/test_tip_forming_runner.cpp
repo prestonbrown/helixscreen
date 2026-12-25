@@ -1,13 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tip_forming_runner.cpp
- * @brief TipFormRunner against a filament system that records what it is asked:
- *        the order of a pass, the print guard, leaving mid-pass and saving (#2187).
- *
- * Run with: ./build/bin/helix-tests "[tip_forming_runner]"
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/armed_timers.h"
 #include "../test_helpers/process_async_timers.h"

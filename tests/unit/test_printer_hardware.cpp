@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_printer_hardware.cpp
- * @brief PrinterHardware's guesses from Klipper object names: each rank and each excluded word.
- */
-
 #include "printer_hardware.h"
 
 #include <string>

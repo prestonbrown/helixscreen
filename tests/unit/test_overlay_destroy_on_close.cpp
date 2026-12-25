@@ -1,17 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_overlay_destroy_on_close.cpp
- * @brief Overlays that free their widget tree on close rebuild it on reopen
- *
- * Run with: ./build/bin/helix-tests "[overlay_destroy_on_close]"
- *
- * Each case opens the real overlay through its caller path, pops it, and
- * checks the tree was deleted and the overlay's own root pointer dropped, then
- * reopens it and pops it again.
- */
-
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_device_section_detail_overlay.h"
 #include "ui_ams_environment_overlay.h"

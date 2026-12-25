@@ -1,17 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_afc_error_handling.cpp
- * @brief Unit tests for AFC error/warning message handling
- *
- * Tests the message queue consumption in AmsBackendAfc:
- * - Deduplication of repeated messages
- * - Toast severity mapping (error/warning)
- * - Toast suppression when AFC action:prompt is active
- * - Message reset when error clears
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/notice_capture.h"
 #include "../ui_test_utils.h"

@@ -1,15 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_dialog_frame.cpp
- * @brief dialog_frame: the shared modal card every dialog extends.
- *
- * A dialog's own widgets land in the body, its buttons in the footer, the icon
- * sits before the title in the header, and a body taller than #dialog_content_max scrolls inside
- * the card. modal_dialog (modal_confirm's card) is built on the frame.
- */
-
 #include "ui_icon_codepoints.h"
 #include "ui_modal.h"
 #include "ui_print_completion_modal.h"

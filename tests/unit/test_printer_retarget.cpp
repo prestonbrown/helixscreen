@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_printer_retarget.cpp
- * @brief Pointing the live connection at another printer drops what the last one left.
- */
-
 #include "ui_print_start_controller.h"
 
 #include "../fake_moonraker_client.h"

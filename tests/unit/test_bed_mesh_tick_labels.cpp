@@ -1,13 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_bed_mesh_tick_labels.cpp
- * @brief select_non_overlapping_boxes(): which axis numbers of the 3D bed mesh view get drawn.
- *
- * Run with: ./build/bin/helix-tests "[bed_mesh][tick_labels]"
- */
-
 #include "bed_mesh_overlays.h"
 
 #include <vector>

@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_printer_manager_overlay.cpp
- * @brief PrinterManagerOverlay: teardown, renaming the printer and the capability chips
- */
-
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_overlay_retraction_settings.h"

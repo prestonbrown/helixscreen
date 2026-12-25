@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_remote_screen_service.cpp
- * @brief The screen server's settings and the service that starts and stops it.
- */
-
 #include "ui_panel_settings.h"
 
 #include "../lvgl_test_fixture.h"

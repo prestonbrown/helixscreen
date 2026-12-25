@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_standalone_dryer_providers.cpp
- * @brief The native provider table: the ff_vds row's subscription, status mapping and commands.
- */
-
 #include "core/update_queue.h"
 #include "printer_discovery.h"
 #include "standalone_dryer_providers.h"

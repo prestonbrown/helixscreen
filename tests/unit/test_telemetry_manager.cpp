@@ -1,15 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_telemetry_manager.cpp
- * @brief Unit tests for TelemetryManager - Anonymous device telemetry
- *
- * Tests UUID v4 generation, SHA-256 double-hash anonymization,
- * event queue management, session/print outcome event schemas,
- * enable/disable toggle, and queue persistence.
- */
-
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"

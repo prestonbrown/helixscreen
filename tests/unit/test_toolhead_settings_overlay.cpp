@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_toolhead_settings_overlay.cpp
- * @brief The Toolhead settings overlay: a card per physical head, its size dropdown on the
- *        size the head reports, and a pick that asks before it changes anything.
- */
-
 #include "ui_bypass_spool_widget.h"
 #include "ui_color_picker_view.h"
 #include "ui_filament_motion_glyph.h"

@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_realtime_filament_state.cpp
- * @brief Live per-slot filament state: the Snapmaker's answers and AmsState's per-slot subjects
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "ams_backend_mock.h"

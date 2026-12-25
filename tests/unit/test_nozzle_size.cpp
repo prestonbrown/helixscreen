@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_nozzle_size.cpp
- * @brief The nozzle-size capability layer: which heads a printer has, how each
- *        head's size can change, and the one resolver every consumer reads.
- */
-
 #include "../lvgl_test_fixture.h"
 #include "core/update_queue.h"
 #include "mock/moonraker_client_mock_impl.h"

@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_display_numbering.cpp
- * @brief Unit tests for display_numbering - the single home of index-to-label conversion
- */
-
 #include "display_numbering.h"
 #include "lane_count_label.h"
 #include "lvgl.h"

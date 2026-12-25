@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_led_settings_overlay.cpp
- * @brief LED Settings overlay: macro devices, Automatic LED Control's rows and
- *        their "Applies to" targets.
- */
-
 #include "ui_nav_manager.h"
 #include "ui_settings_led.h"
 #include "ui_swatch.h"

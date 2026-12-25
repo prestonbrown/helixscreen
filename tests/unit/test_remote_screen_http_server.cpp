@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_remote_screen_http_server.cpp
- * @brief ScreenHttpServer's view routes over a real loopback socket.
- */
-
 #include "../test_helpers/raw_http_client.h"
 #include "../test_helpers/sanitizer_build.h"
 #include "../test_helpers/unique_temp_dir.h"

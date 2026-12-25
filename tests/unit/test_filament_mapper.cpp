@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_mapper.cpp
- * @brief FilamentMapper: which lane each tool gets, what is sent, what is warned about.
- */
-
 #include "filament_mapper.h"
 
 #include <optional>

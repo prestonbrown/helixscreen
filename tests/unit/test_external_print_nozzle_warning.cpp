@@ -1,13 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_external_print_nozzle_warning.cpp
- * @brief The nozzle-size question asked about a print another client started:
- *        which jobs get it, and what the file and the printer must say for it.
- *
- * Run with: ./build/bin/helix-tests "[external_nozzle]"
- */
-
 #include "ui_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"

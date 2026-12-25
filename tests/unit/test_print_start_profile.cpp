@@ -1,14 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_start_profile.cpp
- * @brief Unit tests for PrintStartProfile JSON-driven pattern matching
- *
- * Tests the profile loading, signal format matching, regex response patterns,
- * and progress calculation. No LVGL or Moonraker required - pure logic tests.
- */
-
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/print_start_profile_test_access.h"
 #include "print_start_profile.h"

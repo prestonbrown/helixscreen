@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_panel_macro_prefill.cpp
- * @brief The Filament panel hands its Load / Unload / Purge macros the nozzle temperature it
- *        knows, and the parameter modal sends a prefill as a value, not a hint.
- */
-
 #include "ui_ams_sidebar.h"
 #include "ui_panel_filament.h"
 

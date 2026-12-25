@@ -2,14 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_crash_handler.cpp
- * @brief Unit tests for crash handler - signal-safe crash file writing and parsing
- *
- * Tests the crash file parsing, JSON event creation, file lifecycle,
- * and TelemetryManager integration. Does NOT trigger real signals --
- * tests only the file-based parsing and event creation logic.
- *
- * Written TDD-style - tests WILL FAIL if crash_handler is removed.
+ * No real signal is raised: only the file parsing and event creation are covered.
  */
 
 #include "../test_helpers/breadcrumb_capture.h"

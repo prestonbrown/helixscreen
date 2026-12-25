@@ -1,13 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_network_settings_capabilities.cpp
- * @brief The Forget control, the WiFi radio toggle and the country row are
- *        shown only when the backend can perform them
- *        (prestonbrown/helixscreen#1429).
- */
-
 #include "ui_overlay_network_settings.h"
 
 #include "../lvgl_ui_test_fixture.h"

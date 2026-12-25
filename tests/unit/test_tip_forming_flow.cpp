@@ -1,13 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tip_forming_flow.cpp
- * @brief The passes of a tip forming tune: what each event sends, and what every
- *        ending puts back (#2187).
- *
- * Run with: ./build/bin/helix-tests "[tip_forming_flow]"
- */
-
 #include "tip_forming_flow.h"
 
 #include "../catch_amalgamated.hpp"

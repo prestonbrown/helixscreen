@@ -1,11 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_status_progress_text.cpp
- * @brief The progress card's text subjects follow the print's timings and speed.
- */
-
 #include "ui_panel_print_status.h"
 
 #include "../test_helpers/print_status_panel_fixture.h"

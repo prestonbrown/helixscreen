@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tool_switcher_widget.cpp
- * @brief The rail, face and sheet the tool_switcher widget draws keep every target
- *        finger-sized and route each tap where it belongs.
- */
-
 #include "ui_modal.h"
 #include "ui_swatch.h"
 

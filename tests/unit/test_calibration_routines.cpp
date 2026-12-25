@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_calibration_routines.cpp
- * @brief Firmware calibration routines: which printers offer which, what each
- *        sends, and ScriptedStep running them (prompts, waits, power cycles,
- *        aborts, resume).
- */
-
 #include "ui_calibration_routine_overlay.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"

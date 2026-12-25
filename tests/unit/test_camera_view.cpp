@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_camera_view.cpp
- * @brief CameraView's stream teardown and its one-client-per-camera rule
- */
-
 #include "lvgl.h"
 #include "printer_capabilities_state.h"
 

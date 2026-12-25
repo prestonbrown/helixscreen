@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_mapping_used_filter.cpp
- * @brief The used-tools filter and the mapping card's chips: the card shows one chip per tool the
- *        G-code uses, and a "+N" pill past what the row or the subject cap holds.
- */
-
 #include "ui_filament_mapping_card.h"
 #include "ui_swatch.h"
 

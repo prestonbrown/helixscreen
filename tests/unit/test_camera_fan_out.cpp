@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_camera_fan_out.cpp
- * @brief One stream's frames handed to every view of it, each turned and
- *        paced its own way.
- */
-
 #include "lvgl.h"
 
 #include "../catch_amalgamated.hpp"

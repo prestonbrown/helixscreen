@@ -1,19 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_moonraker_api_input_shaper.cpp
- * @brief Unit tests for MoonrakerAPI input shaper calibration methods
- *
- * Tests the InputShaperCollector pattern and API methods:
- * - start_resonance_test() - SHAPER_CALIBRATE command execution
- * - set_input_shaper() - SET_INPUT_SHAPER command execution
- * - Response parsing for calibration results
- * - Error handling for missing accelerometer
- *
- * Uses mock client to simulate G-code responses from Klipper.
- */
-
 #include "../../include/calibration_types.h" // For InputShaperResult
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client_mock.h"

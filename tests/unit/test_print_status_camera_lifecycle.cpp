@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_status_camera_lifecycle.cpp
- * @brief The preview card camera's subjects and stream across the panel's own lifecycle
- */
-
 #include "ui_panel_print_status.h"
 
 #include "../test_helpers/print_status_panel_fixture.h"

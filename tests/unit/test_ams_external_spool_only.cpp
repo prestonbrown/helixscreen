@@ -1,14 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_external_spool_only.cpp
- * @brief A backend whose hardware feeds only the external spool presents no
- *        filament system, while its operations stay observable.
- *
- * Run with: ./build/bin/helix-tests "[ams][external-spool-only]"
- */
-
 #include "ui_print_start_controller.h"
 #include "ui_wizard_ams_identify.h"
 

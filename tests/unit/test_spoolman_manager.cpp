@@ -1,15 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_spoolman_manager.cpp
- * @brief Unit tests for SpoolmanManager singleton
- *
- * Tests refcount-based polling, circuit breaker state, and spoolman
- * availability gating. Does not require a real MoonrakerAPI — exercises
- * the internal state machine via the SpoolmanManagerTestAccess friend class.
- */
-
 #include "ui_nav_manager.h"
 #include "ui_notification_history.h"
 #include "ui_spoolman_overlay.h"

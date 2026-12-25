@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_alert_outcomes.cpp
- * @brief A tagged system alert counts once as shown and once by what closed it,
- *        through a confirmation or a Modal subclass, and the
- *        counts ride panel_usage until reported.
- */
-
 #include "ui_modal.h"
 #include "ui_spaghetti_detection_modal.h"
 

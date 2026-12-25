@@ -1,10 +1,5 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file test_filament_panel_op_slot.cpp
- * @brief A real FilamentPanel over a recording backend: Load, Unload, button gating and cooldown
- *        all act on the dropdown-selected slot, resolved once through selected_op_slot().
- */
 
 #include "ui_modal.h"
 #include "ui_panel_filament.h"

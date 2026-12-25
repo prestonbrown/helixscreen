@@ -1,16 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_history_api.cpp
- * @brief Unit tests for Print History API
- *
- * Tests the Moonraker history API implementation:
- * - get_history_list() returns mock jobs with correct structure
- * - get_history_totals() returns aggregate statistics
- * - delete_history_job() removes job from history
- */
-
 #include "../../include/display_settings_manager.h"
 #include "../../include/locale_formats.h"
 #include "../../include/moonraker_api.h"

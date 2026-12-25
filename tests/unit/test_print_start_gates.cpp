@@ -1,10 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file test_print_start_gates.cpp
- * @brief Pure-rule tests for the print-start gate core (print_start_checks.h).
- *
- * Run with: ./build/bin/helix-tests "[print-start][gate-pipeline]"
- */
 
 #include "../lvgl_test_fixture.h"
 #include "ams_backend_mock.h"

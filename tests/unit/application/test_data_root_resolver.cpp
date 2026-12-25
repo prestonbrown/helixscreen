@@ -1,17 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_data_root_resolver.cpp
- * @brief Tests for data root resolution logic
- *
- * Verifies that the binary can correctly find its data root (the directory
- * containing ui_xml/) from various deployment layouts:
- *   - Dev builds:   /project/build/bin/helix-screen → /project
- *   - Deployed:     /home/pi/helixscreen/bin/helix-screen → /home/pi/helixscreen
- *   - Wrong CWD:    Binary launched from / but data root exists at exe parent
- */
-
 #include "../../test_helpers/install_tree_fixture.h"
 #include "../../test_helpers/scoped_board.h"
 #include "../../test_helpers/scoped_env.h"

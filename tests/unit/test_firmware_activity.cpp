@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_firmware_activity.cpp
- * @brief What a firmware says the printer is busy with: the provider table,
- *        and the banner subjects PrinterPrintState derives from it.
- */
-
 #include "../lvgl_test_fixture.h"
 #include "core/update_queue.h"
 #include "firmware_activity.h"

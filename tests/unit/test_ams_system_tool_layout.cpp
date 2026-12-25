@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_ams_system_tool_layout.cpp
- * @brief compute_system_tool_layout(): which physical nozzle each unit and tool lands on
- *
  * A HUB unit's lanes carry tool numbers of their own but share one nozzle.
  */
 

@@ -1,13 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_cold_pull_flow.cpp
- * @brief The guided cold pull's decisions (prestonbrown/helixscreen#2011).
- *
- * Run with: ./build/bin/helix-tests "[cold_pull]"
- */
-
 #include "cold_pull_flow.h"
 #include "cold_pull_runner.h"
 #include "config.h"

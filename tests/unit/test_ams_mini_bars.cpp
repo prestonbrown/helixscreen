@@ -1,13 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_mini_bars.cpp
- * @brief The bar view's layout: plan_ams_mini_bars() shows every lane when the
- * box has room for readable bars, keeps each unit whole and in order, boxes the
- * units, and drops whole units (never the active one) only when it must.
- */
-
 #include "ui_ams_mini_status.h"
 
 #include "../test_helpers/sample_checks.h"

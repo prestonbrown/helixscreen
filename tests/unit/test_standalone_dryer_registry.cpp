@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_standalone_dryer_registry.cpp
- * @brief The standalone-dryer registry: what it accepts, what it refuses at the last hop,
- *        how readings merge and how handles stay unique.
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/notice_capture.h"
 #include "../test_helpers/update_queue_test_access.h"

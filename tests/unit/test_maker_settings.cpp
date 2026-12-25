@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_maker_settings.cpp
- * @brief What each maker's firmware offers in Settings > System, and what a tap on it does.
- */
-
 #include "ui_maker_settings_section.h"
 
 #include "../lvgl_ui_test_fixture.h"
