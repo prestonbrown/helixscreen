@@ -249,16 +249,16 @@ TEST_CASE_METHOD(AutoScrewsCollectorTestFixture,
 //     zeroed to read as a level bed
 //
 // Coordinates and names come from configfile.settings.auto_screws_tilt_adjust
-// (screw1..4 as "x,y" and screw1_name..4_name).
+// (screw1..4 as [x, y] or "x,y", and screw1_name..4_name).
 
 namespace {
 
-// Real U1 coordinates and names, verbatim from the device's
-// configfile.settings.auto_screws_tilt_adjust section.
+// The U1's coordinates and names. Klipper's settings carry a getfloatlist as [x, y];
+// screw4 is in the raw config form, which reads the same.
 const json kU1ConfigSection = {
-    {"screw1", "15,15"},
-    {"screw2", "255,15"},
-    {"screw3", "255,255"},
+    {"screw1", {15.0, 15.0}},
+    {"screw2", {255.0, 15.0}},
+    {"screw3", {255.0, 255.0}},
     {"screw4", "15,255"},
     {"screw1_name", "front left screw"},
     {"screw2_name", "front right screw"},
@@ -371,11 +371,11 @@ TEST_CASE("auto_screws results_from_query maps a probe-result query response",
         const json response = query_response(
             {{helix::snapmaker::screws_tilt::kModuleName, kTiltedStatus},
              {"configfile", {{"settings", {{"auto_screws_tilt_adjust", kU1ConfigSection}}}}}});
-
         const AutoScrewsTiltResults res = results_from_query(response);
         REQUIRE(res.ok());
         REQUIRE(res.screws.size() == 4);
         REQUIRE(res.screws[0].screw_name == "front left screw");
+        CHECK(std::pair(res.screws[1].x_pos, res.screws[3].y_pos) == std::pair(255.0f, 255.0f));
     }
 
     SECTION("a missing configfile section still maps - coords and names are optional") {

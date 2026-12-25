@@ -321,6 +321,8 @@ void InputShaperPanel::init_subjects() {
     // Frequency response chart gating
     UI_MANAGED_SUBJECT_INT(is_x_has_freq_data_, 0, "is_x_has_freq_data", subjects_);
     UI_MANAGED_SUBJECT_INT(is_y_has_freq_data_, 0, "is_y_has_freq_data", subjects_);
+    UI_MANAGED_SUBJECT_STRING(is_no_chart_reason_, is_no_chart_reason_buf_, "",
+                              "is_no_chart_reason", subjects_);
 
     // Legend shaper label subjects (one per axis, updated on chip toggle)
     UI_MANAGED_SUBJECT_STRING_N(is_x_legend_shaper_label_, is_x_legend_shaper_label_buf_,
@@ -1117,26 +1119,6 @@ void InputShaperPanel::on_calibration_result(const InputShaperResult& result) {
         stop_preview();
     }
 
-    // Surface a non-blocking warning when the recommendation succeeded but the
-    // frequency-response chart data couldn't be read (e.g. Klipper's /tmp CSV
-    // unreadable). Without this the chart just silently disappears.
-    if (result.chart_data_unavailable) {
-        // The chart needs Klipper's /tmp CSV, which is only readable when
-        // HelixScreen runs on the printer host. If Moonraker is remote, say so;
-        // otherwise it's a transient/local read issue.
-        const bool same_host = !get_printer_state().is_moonraker_remote();
-        spdlog::warn("[InputShaper] {} axis: calibration CSV unreadable, chart unavailable "
-                     "(same_host={})",
-                     result.axis, same_host);
-        ToastManager::instance().show(
-            ToastSeverity::WARNING,
-            same_host
-                ? lv_tr("Calibration succeeded, but the frequency chart data couldn't be read.")
-                : lv_tr("Calibration succeeded. The frequency chart is only available when "
-                        "HelixScreen runs on the printer."),
-            5000);
-    }
-
     // If Calibrate All and this was X, store result and continue to Y
     if (calibrate_all_mode_ && result.axis == 'X') {
         x_result_ = result;
@@ -1665,6 +1647,17 @@ void InputShaperPanel::populate_chart(char axis, const InputShaperResult& result
 
     // Check if freq data available
     if (result.freq_response.empty() || !chart_data.chart) {
+        // The curve is only in the CSV Klipper leaves in its host's /tmp, which
+        // Moonraker does not serve, so another device cannot get at it.
+        const bool remote = get_printer_state().is_moonraker_remote();
+        spdlog::warn("[InputShaper] {} axis: no frequency data, chart unavailable (remote={})",
+                     axis, remote);
+        snprintf(is_no_chart_reason_buf_, sizeof(is_no_chart_reason_buf_), "%s",
+                 remote ? lv_tr("Calibration succeeded. The frequency chart is only available when "
+                                "HelixScreen runs on the printer.")
+                        : lv_tr("Calibration succeeded, but the frequency chart data couldn't be "
+                                "read."));
+        lv_subject_set_string(&is_no_chart_reason_, is_no_chart_reason_buf_);
         lv_subject_set_int(&has_freq_data, 0);
         lv_subject_set_int(&num_chips, 0);
         return;
