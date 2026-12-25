@@ -37,6 +37,6 @@
                    width="100%" height="#sound_tile_height" subject="sound_preview_playing" value="$value"
                    callback="on_sound_preview_tile" user_data="$user_data" look="raised" text="$text"
                    text_tag="$text_tag" icon="$icon" icon_position="top" variant="ghost" focusable="false"
-                   click_sound="false" long_mode="dots" style_pad_ver="0" style_pad_hor="0"/>
+                   click_focusable="false" click_sound="false" long_mode="dots" style_pad_ver="0" style_pad_hor="0"/>
   </view>
 </component>

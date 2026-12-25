@@ -100,7 +100,7 @@
   <translation tag="--°C" en="--°C"/>
   <translation tag="..." en="..."/>
   <translation tag="/wk" en="/wk"/>
-  <translation tag="0 = computed" en="0 = computed"/>
+  <translation tag="0 = automatic" en="0 = automatic"/>
   <translation tag="0 events queued" en="0 events queued"/>
   <translation tag="0 slots" en="0 slots"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" en="0.4-2mm direct drive, 4-6mm bowden"/>
@@ -937,6 +937,7 @@
   <translation tag="Caliper reading" en="Caliper reading"/>
   <translation tag="Cam" en="Cam"/>
   <translation tag="Camera" en="Camera"/>
+  <translation tag="Camera Settings" en="Camera Settings"/>
   <translation tag="Camera checks the bed is empty before each print" en="Camera checks the bed is empty before each print"/>
   <translation tag="Camera shutters, latches and fine gears" en="Camera shutters, latches and fine gears"/>
   <translation tag="Can&apos;t change this while a print is running." en="Can&apos;t change this while a print is running."/>
@@ -1025,6 +1026,7 @@
   <translation tag="Change LED color based on printer state" en="Change LED color based on printer state"/>
   <translation tag="Change PIN" en="Change PIN"/>
   <translation tag="Change Printer Host" en="Change Printer Host"/>
+  <translation tag="Change Spool" en="Change Spool"/>
   <translation tag="Change Tool" en="Change Tool"/>
   <translation tag="Change Tool While Paused" en="Change Tool While Paused"/>
   <translation tag="Change distance" en="Change distance"/>
@@ -1038,6 +1040,7 @@
   <translation tag="Changed for now, but the choice could not be saved and may not last" en="Changed for now, but the choice could not be saved and may not last"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." en="Changes apply immediately. Adjust during print for tuning."/>
   <translation tag="Changes are temporary and reset on printer reboot" en="Changes are temporary and reset on printer reboot"/>
+  <translation tag="Changes not saved" en="Changes not saved"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" en="Changes printer.cfg and restarts Klipper first"/>
   <translation tag="Changing filament" en="Changing filament"/>
   <translation tag="Check AFC configuration" en="Check AFC configuration"/>
@@ -1143,7 +1146,9 @@
   <translation tag="Choose Layer" en="Choose Layer"/>
   <translation tag="Choose Model" en="Choose Model"/>
   <translation tag="Choose a Different Spool" en="Choose a Different Spool"/>
+  <translation tag="Choose a color to save this." en="Choose a color to save this."/>
   <translation tag="Choose a discovered printer" en="Choose a discovered printer"/>
+  <translation tag="Choose a filament to save this." en="Choose a filament to save this."/>
   <translation tag="Choose a lane" en="Choose a lane"/>
   <translation tag="Choose a material to save this." en="Choose a material to save this."/>
   <translation tag="Choose an existing filament, or tap + New to create one." en="Choose an existing filament, or tap + New to create one."/>
@@ -3762,7 +3767,6 @@
   <translation tag="Not Enough Filament" en="Not Enough Filament"/>
   <translation tag="Not Enough Memory" en="Not Enough Memory"/>
   <translation tag="Not Initialized" en="Not Initialized"/>
-  <translation tag="Not Listed? Add New Spool" en="Not Listed? Add New Spool"/>
   <translation tag="Not Now" en="Not Now"/>
   <translation tag="Not Supported" en="Not Supported"/>
   <translation tag="Not a tool" en="Not a tool"/>
@@ -3793,12 +3797,14 @@
   <translation tag="Not found" en="Not found"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." en="Not in use yet. Klipper holds it until a save or a restart."/>
   <translation tag="Not in your spools? Set it up" en="Not in your spools? Set it up"/>
+  <translation tag="Not loaded" en="Not loaded"/>
   <translation tag="Not loaded by its feeder" en="Not loaded by its feeder"/>
   <translation tag="Not measured" en="Not measured"/>
   <translation tag="Not now" en="Not now"/>
   <translation tag="Not removed" en="Not removed"/>
   <translation tag="Not run" en="Not run"/>
   <translation tag="Not saved" en="Not saved"/>
+  <translation tag="Not saved until you tap Save" en="Not saved until you tap Save"/>
   <translation tag="Not saved: a different spool is here now." en="Not saved: a different spool is here now."/>
   <translation tag="Not saved: no material was chosen." en="Not saved: no material was chosen."/>
   <translation tag="Not saved: the printer changed." en="Not saved: the printer changed."/>
@@ -4074,6 +4080,7 @@
   <translation tag="Path Sensors" en="Path Sensors"/>
   <translation tag="Pause" en="Pause"/>
   <translation tag="Pause Layer" en="Pause Layer"/>
+  <translation tag="Pause Queue" en="Pause Queue"/>
   <translation tag="Pause at Layer" en="Pause at Layer"/>
   <translation tag="Pause macro not configured" en="Pause macro not configured"/>
   <translation tag="Pause on Detection" en="Pause on Detection"/>
@@ -4314,6 +4321,7 @@
   <translation tag="Print issue detected" en="Print issue detected"/>
   <translation tag="Print it again" en="Print it again"/>
   <translation tag="Print jobs waiting to run" en="Print jobs waiting to run"/>
+  <translation tag="Print label" en="Print label"/>
   <translation tag="Print paused" en="Print paused"/>
   <translation tag="Print photos" en="Print photos"/>
   <translation tag="Print preparation failed: {}" en="Print preparation failed: {}"/>
@@ -4956,6 +4964,8 @@
   <translation tag="Save for {}" en="Save for {}"/>
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." en="Save keeps the values this pass ran. Try again runs the marked changes."/>
   <translation tag="Save offsets?" en="Save offsets?"/>
+  <translation tag="Save or discard your changes before scanning a spool" en="Save or discard your changes before scanning a spool"/>
+  <translation tag="Save or discard your changes first" en="Save or discard your changes first"/>
   <translation tag="Save skew" en="Save skew"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." en="Save the Z-offset after the print: saving restarts Klipper."/>
   <translation tag="Save the changes to this spool?" en="Save the changes to this spool?"/>
@@ -5069,6 +5079,7 @@
   <translation tag="Scroll Buttons" en="Scroll Buttons"/>
   <translation tag="Scroll Engage Distance" en="Scroll Engage Distance"/>
   <translation tag="Scroll Guard" en="Scroll Guard"/>
+  <translation tag="Search brand or product..." en="Search brand or product..."/>
   <translation tag="Search filename..." en="Search filename..."/>
   <translation tag="Search printers..." en="Search printers..."/>
   <translation tag="Search spools..." en="Search spools..."/>
@@ -5107,7 +5118,6 @@
   <translation tag="Select a valid tool" en="Select a valid tool"/>
   <translation tag="Select a valid {}" en="Select a valid {}"/>
   <translation tag="Select a {}" en="Select a {}"/>
-  <translation tag="Select at least one" en="Select at least one"/>
   <translation tag="Select fan" en="Select fan"/>
   <translation tag="Select gate" en="Select gate"/>
   <translation tag="Select macro for first button" en="Select macro for first button"/>
@@ -5392,7 +5402,7 @@
   <translation tag="Spoolman Details" en="Spoolman Details"/>
   <translation tag="Spoolman Not Available" en="Spoolman Not Available"/>
   <translation tag="Spoolman Server" en="Spoolman Server"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" en="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?"/>
+  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" en="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?"/>
   <translation tag="Spoolman connected!" en="Spoolman connected!"/>
   <translation tag="Spoolman filament: {} applies" en="Spoolman filament: {} applies"/>
   <translation tag="Spoolman found! Configuring..." en="Spoolman found! Configuring..."/>
@@ -5440,6 +5450,7 @@
   <translation tag="Start Over" en="Start Over"/>
   <translation tag="Start Print" en="Start Print"/>
   <translation tag="Start Probing" en="Start Probing"/>
+  <translation tag="Start Queue" en="Start Queue"/>
   <translation tag="Start Tuning" en="Start Tuning"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." en="Start a new {} h interval? The hours counted so far are discarded."/>
   <translation tag="Start anyway?" en="Start anyway?"/>
@@ -5490,6 +5501,7 @@
   <translation tag="Stealth is quiet, Sport is fastest" en="Stealth is quiet, Sport is fastest"/>
   <translation tag="Step" en="Step"/>
   <translation tag="Step 1 of 3" en="Step 1 of 3"/>
+  <translation tag="Step size" en="Step size"/>
   <translation tag="Step {} of {}" en="Step {} of {}"/>
   <translation tag="Step {} of {} · about {} min left" en="Step {} of {} · about {} min left"/>
   <translation tag="Step {} of {} · needs you" en="Step {} of {} · needs you"/>
@@ -5948,7 +5960,7 @@
   <translation tag="The hub is clear. {} can load now." en="The hub is clear. {} can load now."/>
   <translation tag="The label didn&apos;t print: {}" en="The label didn&apos;t print: {}"/>
   <translation tag="The lane did not reach the toolhead" en="The lane did not reach the toolhead"/>
-  <translation tag="The lane forgets this spool. The filament itself stays where it is." en="The lane forgets this spool. The filament itself stays where it is."/>
+  <translation tag="The lane forgets this spool. Nothing is unloaded." en="The lane forgets this spool. Nothing is unloaded."/>
   <translation tag="The lane is empty and ready for a new spool." en="The lane is empty and ready for a new spool."/>
   <translation tag="The lane is loaded. Resume the print?" en="The lane is loaded. Resume the print?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." en="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it."/>
@@ -6086,9 +6098,9 @@
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." en="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer." en="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first." en="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first."/>
+  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." en="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked."/>
   <translation tag="The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear." en="The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear."/>
   <translation tag="The printer homes if needed, then finds the cutter&apos;s position. Keep the filament path clear." en="The printer homes if needed, then finds the cutter&apos;s position. Keep the filament path clear."/>
-  <translation tag="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked." en="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked."/>
   <translation tag="The printer homes, then probes each screw position." en="The printer homes, then probes each screw position."/>
   <translation tag="The printer is already resuming the print" en="The printer is already resuming the print"/>
   <translation tag="The printer is back" en="The printer is back"/>
@@ -6410,6 +6422,7 @@
   <translation tag="This skew is saved. Prints run with it." en="This skew is saved. Prints run with it."/>
   <translation tag="This skew is too large to be real. Measure the ring again." en="This skew is too large to be real. Measure the ring again."/>
   <translation tag="This slot feeds no tool" en="This slot feeds no tool"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." en="This spool is no longer here. Discard, put it back, then edit it."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." en="This spool ran out, so the CFS cannot pull the leftover filament back."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." en="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." en="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again."/>
@@ -6555,6 +6568,7 @@
   <translation tag="Toolhead Calibration Running" en="Toolhead Calibration Running"/>
   <translation tag="Toolhead LED" en="Toolhead LED"/>
   <translation tag="Toolhead Offset Calibration" en="Toolhead Offset Calibration"/>
+  <translation tag="Toolhead Presets" en="Toolhead Presets"/>
   <translation tag="Toolhead Sensor" en="Toolhead Sensor"/>
   <translation tag="Toolhead Style" en="Toolhead Style"/>
   <translation tag="Toolhead X" en="Toolhead X"/>
@@ -6595,7 +6609,6 @@
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." en="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with."/>
   <translation tag="Towers print at max_accel. Set it to the highest you print with." en="Towers print at max_accel. Set it to the highest you print with."/>
   <translation tag="Trace" en="Trace"/>
-  <translation tag="Track this spool&apos;s weight there" en="Track this spool&apos;s weight there"/>
   <translation tag="Trailing" en="Trailing"/>
   <translation tag="Translucent" en="Translucent"/>
   <translation tag="Tried ports {} and {}." en="Tried ports {} and {}."/>
@@ -7075,6 +7088,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" en="You: about {} min at the start, then it runs on its own"/>
   <translation tag="Your PID values are kept. You can switch back here any time." en="Your PID values are kept. You can switch back here any time."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." en="Your arrangement on this page is replaced. Widget settings stay."/>
+  <translation tag="Your changes to {} won&apos;t be saved." en="Your changes to {} won&apos;t be saved."/>
+  <translation tag="Your changes won&apos;t be saved." en="Your changes won&apos;t be saved."/>
   <translation tag="Your completed prints will appear here" en="Your completed prints will appear here"/>
   <translation tag="Your config could not be put back: {}" en="Your config could not be put back: {}"/>
   <translation tag="Your filament system" en="Your filament system"/>
@@ -7562,6 +7577,7 @@
   <translation tag="{} new items" en="{} new items"/>
   <translation tag="{} new items found" en="{} new items found"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." en="{} new plugins available. Enable them in Settings &gt; Plugins."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." en="{} now holds {}; your changes to {} were not saved."/>
   <translation tag="{} nozzle" en="{} nozzle"/>
   <translation tag="{} nozzle sensor fault" en="{} nozzle sensor fault"/>
   <translation tag="{} of {} points" en="{} of {} points"/>
@@ -7634,6 +7650,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." en="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer."/>
   <translation tag="{}. Your config was put back." en="{}. Your config was put back."/>
   <translation tag="{}/{} · needs you" en="{}/{} · needs you"/>
+  <translation tag="{}: changes not saved" en="{}: changes not saved"/>
   <translation tag="{}: new, {}" en="{}: new, {}"/>
   <translation tag="{}: the second change was not saved" en="{}: the second change was not saved"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" en="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist"/>
@@ -7644,6 +7661,7 @@
   <translation tag="{}×{} points · saved as &quot;{}&quot;" en="{}×{} points · saved as &quot;{}&quot;"/>
   <translation tag="~{:.1f} Hz / turn" en="~{:.1f} Hz / turn"/>
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." en="±{:.2f} mm. Too small to tell from the measuring error."/>
+  <translation tag="· changed" en="· changed"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." en="• Amber: the reading disagrees with where the filament should be."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." en="• Below 100%: the extruder pulls less than the gear feeds."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." en="• Disabled: ignored until switched back on, and the firmware remembers it."/>
