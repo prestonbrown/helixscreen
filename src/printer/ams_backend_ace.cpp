@@ -2776,8 +2776,22 @@ void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& slot
         return;
     }
     refile_hub_reading_locked(slot_index);
+    paint_slot_from_lane_locked(slot_index, slot);
+}
+
+void AmsBackendAce::repaint_slot_from_lane(int slot_index) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (SlotInfo* slot = cached_slot_locked(slot_index)) {
+        paint_slot_from_lane_locked(slot_index, *slot);
+    }
+}
+
+void AmsBackendAce::paint_slot_from_lane_locked(int slot_index, SlotInfo& slot) {
+    // The stamp comes off first, so the status it covers is painted, not LOADED.
+    clear_seated_slot_stamp_locked();
     prepare_lane_repaint_locked(slot_index, slot);
     apply_resolved_lane(slot, slot_index);
+    (void)apply_seated_slot_stamp_locked();
 }
 
 SlotInfo* AmsBackendAce::cached_slot_locked(int slot_index) {
@@ -2785,10 +2799,30 @@ SlotInfo* AmsBackendAce::cached_slot_locked(int slot_index) {
 }
 
 void AmsBackendAce::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) {
+    // An edit is staged before any source states all of it, so the staged
+    // record is what a field no source states goes back to.
+    const helix::ams::FilamentSlotOverride none;
+    const auto it = overrides_.find(slot_index);
+    const helix::ams::FilamentSlotOverride& held =
+        it == overrides_.end() || it->second.external_mirror ? none : it->second;
+    helix::ams::clear_lane_only_identity(slot, &held);
+    set_spool_link(slot, spool_link_of(held));
+    slot.color_name = held.color_name;
+    slot.multi_color_hexes = held.multi_color_hexes;
+    slot.color_mode = held.color_mode;
+    slot.translucent = held.translucent.value_or(false);
+    slot.remaining_weight_g = held.remaining_weight_g;
+    slot.total_weight_g = held.total_weight_g;
     if (hub_readings_.count(slot_index) == 0) {
         return;
     }
     show_no_filament_identity(slot);
+    if (!held.material.empty()) {
+        slot.material = held.material;
+    }
+    if (held.color_set) {
+        slot.color_rgb = held.color_rgb;
+    }
 }
 
 void AmsBackendAce::on_lane_records_read_locked() {

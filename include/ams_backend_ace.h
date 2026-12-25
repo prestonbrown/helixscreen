@@ -186,6 +186,9 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     // the hub's next frame). The hardware-event detector runs the clear once an
     // EMPTY -> present transition confirms a physical swap.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
+
+    /// Keeps the seated slot's LOADED mark over the repaint.
+    void repaint_slot_from_lane(int slot_index) override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
 
     // Nothing here can re-aim a tool: the backend declares RemapStrategy::None
@@ -259,8 +262,9 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// The slot a record that came or went repaints between two frames. None on
     /// ACEPRO: the hub's own inventory is what shows, as its next frame states it.
     SlotInfo* cached_slot_locked(int slot_index) override;
-    /// Once the hub has stated a slot, the lane's sources hold every material
-    /// and color it has, so one that none of them states any more goes.
+    /// A hub states material and color only, so every other field goes unless
+    /// a source or the staged record states it. Material and color go the same
+    /// way once the hub has stated the slot.
     void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
     [[nodiscard]] bool publishes_firmware_copies() const override {
         return true;
@@ -330,6 +334,10 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// lane record states stand over the hub's memory. The reading as stated is
     /// kept in hub_readings_. Caller holds mutex_.
     void file_hub_reading_locked(int slot_index, helix::ams::Observation& hub);
+
+    /// Repaint @p slot from its lane and stamp the seated slot LOADED again.
+    /// Caller holds mutex_.
+    void paint_slot_from_lane_locked(int slot_index, SlotInfo& slot);
 
     /// File @p slot_index's kept reading again beside the record overrides_ now
     /// holds, for a record that came, changed or went between two hub frames.

@@ -2185,13 +2185,33 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
                                        {{"lane", "0"},
                                         {"writer", writer},
                                         {"material", "PC"},
+                                        {"color", "#010203"},
+                                        {"colors", {"#010203", "#040506"}},
+                                        {"color_mode", "gradient"},
+                                        {"helix_color_name", "Dusk"},
+                                        {"vendor_name", "Acme"},
+                                        {"spool_id", *writer ? 7 : 0},
+                                        {"remaining_weight_g", 500},
+                                        {"pressure_advance", 0.03},
                                         {"helix_firmware_copy", true}});
             AceTestAccess::poll_lane_records(**ace);
         };
     };
     const auto deleted = [&] {
+        CHECK((*ace)->get_slot_info(0).spoolman_id == 7);
         printer.client.mock_db_set("lane_data", "lane1", nullptr);
         AceTestAccess::poll_lane_records(**ace);
+        drain();
+        const SlotInfo left = (*ace)->get_slot_info(0);
+        SlotInfo bare;
+        bare.material = left.material;
+        bare.color_rgb = left.color_rgb;
+        CHECK_FALSE(bare.assign_filament_fields(left));
+    };
+    bool seated = false;
+    const auto feed = [&] {
+        edit();
+        AceTestAccess::set_seat(**ace, 0, seated = true);
     };
     json source; // GoKlipper's: 1 a tag, 2 a user, 3 neither
     const auto from_user = [&] { source = 2; };
@@ -2231,6 +2251,8 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"edited over it", edit, "ready", "PLA", "ASA", "ASA", false},
         {"ejected, another spool in", eject, "ready", "PETG", "PETG", "PETG", true},
         {"numbered by tool, not by slot", by_tool, "ready", "PETG", "PETG", nullptr, false},
+        {"runs out while it feeds", feed, "empty", "PETG", "ASA", "ASA", false},
+        {"cleared while it feeds", clear, nullptr, "PETG", "PETG", nullptr, false},
     };
     for (const auto& row : rows) {
         INFO(row.name);
@@ -2256,6 +2278,7 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         }
         CHECK((record.is_null() ? json() : record.value("material", json())) == row.stored);
         CHECK((record.is_object() && record.contains("helix_firmware_copy")) == row.copy);
+        CHECK((!seated || (*ace)->get_slot_info(0).status == SlotStatus::LOADED));
         if (record.is_null()) {
             continue;
         }
@@ -2265,5 +2288,6 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         AceTestAccess::poll_lane_records(**ace);
         drain();
         CHECK(printer.client.mock_db_get("lane_data", "lane1").contains("untouched"));
+        CHECK((!seated || (*ace)->get_slot_info(0).status == SlotStatus::LOADED));
     }
 }
