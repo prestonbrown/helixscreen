@@ -229,6 +229,7 @@
   <translation tag="50W" ru="50W"/>
   <translation tag="5V" ru="5V"/>
   <translation tag="60 seconds" ru="60 секунд"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" ru="8-битный чиптюн: прямоугольные волны, быстрые арпеджио и игровые сигналы"/>
   <translation tag="90°" ru="90°"/>
   <translation tag="90° Clockwise" ru="90° по часовой стрелке"/>
   <translation tag=": the rest prints at the original&apos;s temperature." ru=": остальное печатается при температуре исходного."/>
@@ -484,6 +485,7 @@
   <translation tag="After unload" ru="После выгрузки"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." ru="После этого «Проверка вертикальных артефактов» в этом меню покажет, насколько это помогло."/>
   <translation tag="Air filter" ru="Воздушный фильтр"/>
+  <translation tag="Alarm" ru="Тревога"/>
   <translation tag="Alert" ru="Оповещение"/>
   <translation tag="Alerts" ru="Оповещения"/>
   <translation tag="Alerts and messages waiting for you" ru="Уведомления и сообщения для вас"/>
@@ -689,6 +691,7 @@
   <translation tag="Backup Toolhead" ru="Резервная печатающая головка"/>
   <translation tag="Backup lane name contains invalid characters" ru="Имя резервного канала содержит недопустимые символы"/>
   <translation tag="Balanced" ru="Сбалансирован"/>
+  <translation tag="Balanced, tasteful sound theme" ru="Сбалансированная, сдержанная звуковая тема"/>
   <translation tag="Band" ru="Полоса"/>
   <translation tag="Band {}" ru="Полоса {}"/>
   <translation tag="Barcode Scanner" ru="Сканер штрих-кодов"/>
@@ -987,6 +990,7 @@
   <translation tag="Camera" ru="Камера"/>
   <translation tag="Camera Settings" ru="Настройки камеры"/>
   <translation tag="Camera checks the bed is empty before each print" ru="Камера проверяет, что стол пуст, перед каждой печатью"/>
+  <translation tag="Camera shutters, latches and fine gears" ru="Затворы камер, защёлки и тонкие шестерёнки"/>
   <translation tag="Can&apos;t change this while a print is running." ru="Нельзя изменить во время печати."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" ru="Не удаётся подключиться — забудьте принтер и выполните сопряжение заново"/>
   <translation tag="Can&apos;t move filament while the print is paused" ru="Невозможно перемещать филамент, пока печать на паузе"/>
@@ -1341,6 +1345,7 @@
   <translation tag="Completed {}h ago" ru="Завершено {} ч назад"/>
   <translation tag="Completed {}m ago" ru="Завершено {} мин назад"/>
   <translation tag="Completed: {}" ru="Завершено: {}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" ru="Только звуки завершения и ошибок, без звуков интерфейса"/>
   <translation tag="Compressed" ru="Сжат"/>
   <translation tag="Compressed: filament arrives faster than it is used" ru="Сжат: филамент поступает быстрее, чем расходуется"/>
   <translation tag="Computing calibration..." ru="Вычисление калибровки..."/>
@@ -1504,6 +1509,7 @@
   <translation tag="Could not free space" ru="Не удалось освободить место"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." ru="Не удалось инициализировать оборудование WiFi. Проверьте конфигурацию системы."/>
   <translation tag="Could not load printer database" ru="Не удалось загрузить базу данных принтеров"/>
+  <translation tag="Could not load this sound theme" ru="Не удалось загрузить эту звуковую тему"/>
   <translation tag="Could not move the plate" ru="Не удалось переместить стол"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." ru="Не удалось открыть поток акселерометра Klipper. Проверьте, что Klipper запущен, и повторите."/>
   <translation tag="Could not open a browser for the update" ru="Не удалось открыть браузер для обновления"/>
@@ -1629,6 +1635,7 @@
   <translation tag="Danger" ru="Опасность"/>
   <translation tag="Danger Zone" ru="Опасная зона"/>
   <translation tag="Dark Mode" ru="Тёмный режим"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" ru="Мрачный синтвейв в до миноре: глухое соло, пилообразные аккорды и свипы фильтра"/>
   <translation tag="Date (newest)" ru="Дата (новые)"/>
   <translation tag="Date (oldest)" ru="Дата (старые)"/>
   <translation tag="Date Format" ru="Формат даты"/>
@@ -1935,6 +1942,7 @@
   <translation tag="Entry Sensor" ru="Датчик входа"/>
   <translation tag="Entry to Extruder" ru="Вход к экструдеру"/>
   <translation tag="Error" ru="Ошибка"/>
+  <translation tag="Error Alert" ru="Сигнал сбоя"/>
   <translation tag="Error at chunk {} (code={})" ru="Ошибка в блоке {} (код={})"/>
   <translation tag="Error in macro {1}" ru="Ошибка в макросе {1}"/>
   <translation tag="Error loading file" ru="Ошибка загрузки файла"/>
@@ -2415,6 +2423,7 @@
   <translation tag="Forming Tip" ru="Формирование кончика"/>
   <translation tag="Forming the tip" ru="Формирование кончика"/>
   <translation tag="Forming tip..." ru="Формирование кончика..."/>
+  <translation tag="Forward" ru="Вперёд"/>
   <translation tag="Forward Multiplier" ru="Множитель прямого хода"/>
   <translation tag="Found %zu printers" ru="Найдено %zu принтера"/>
   <translation tag="Found %zu printers_few" ru="Найдено %zu принтера"/>
@@ -3476,6 +3485,7 @@
   <translation tag="Memory" ru="Память"/>
   <translation tag="Memory (MB)" ru="Память (МБ)"/>
   <translation tag="Memory Snapshot" ru="Снимок памяти"/>
+  <translation tag="Menu" ru="Меню"/>
   <translation tag="Mesh kept for {}" ru="Сетка сохранена для {}"/>
   <translation tag="Mesh saved as &apos;{}&apos;" ru="Сетка сохранена как &apos;{}&apos;"/>
   <translation tag="Method" ru="Метод"/>
@@ -4194,6 +4204,7 @@
   <translation tag="Platform" ru="Платформа"/>
   <translation tag="Platform: " ru="Платформа: "/>
   <translation tag="Play / stop Midnight Toolpath" ru="Воспроизвести / остановить «Midnight Toolpath»"/>
+  <translation tag="Play all" ru="Проиграть все"/>
   <translation tag="Please enter a theme name" ru="Введите название темы"/>
   <translation tag="Please enter a valid port (1-65535)." ru="Введите корректный порт (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." ru="Введите IP-адрес или имя хоста."/>
@@ -4327,6 +4338,7 @@
   <translation tag="Print Anyway" ru="Всё равно печатать"/>
   <translation tag="Print Behavior" ru="Поведение при печати"/>
   <translation tag="Print Canceled" ru="Печать отменена"/>
+  <translation tag="Print Complete" ru="Печать завершена"/>
   <translation tag="Print Complete!" ru="Печать завершена!"/>
   <translation tag="Print Completion Alert" ru="Уведомление о завершении печати"/>
   <translation tag="Print Controls" ru="Управление печатью"/>
@@ -5402,6 +5414,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." ru="Прогрев до температуры, расплавляющей остатки в сопле."/>
   <translation tag="Soft" ru="Мягкий"/>
   <translation tag="Soft filament is never unloaded" ru="Мягкий филамент никогда не выгружается"/>
+  <translation tag="Soft struck-glass bells that ring and fade" ru="Мягкие стеклянные колокольчики, звенящие и затихающие"/>
   <translation tag="Software Updates" ru="Обновления ПО"/>
   <translation tag="Solid" ru="Заливка"/>
   <translation tag="Some backup files could not be restored." ru="Не удалось восстановить некоторые файлы резервной копии."/>
@@ -5412,6 +5425,7 @@
   <translation tag="Something is on the build plate" ru="На печатной пластине что-то есть"/>
   <translation tag="Something on the bed?" ru="Что-то на столе?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." ru="На столе что-то лежит, сопло касается его или тензодатчик неисправен."/>
+  <translation tag="Sonar pings, bubbles and whale calls" ru="Сигналы сонара, пузыри и пение китов"/>
   <translation tag="Sound" ru="Звук"/>
   <translation tag="Sound Theme" ru="Звуковая тема"/>
   <translation tag="Sounds" ru="Звуки"/>
@@ -5539,6 +5553,7 @@
   <translation tag="Starts after the current print" ru="Начнётся после текущей печати"/>
   <translation tag="Starts automatically" ru="Запустится автоматически"/>
   <translation tag="Starts drying on its own when the box gets humid" ru="Сам запускает сушку, когда в коробке становится влажно"/>
+  <translation tag="Startup" ru="Запуск"/>
   <translation tag="Startup Brightness" ru="Яркость при запуске"/>
   <translation tag="Startup, auto-control, and macro devices" ru="Запуск, автоуправление и макро-устройства"/>
   <translation tag="State" ru="Состояние"/>
@@ -5631,6 +5646,8 @@
   <translation tag="Swaps, slot health and service counters" ru="Смены, состояние слотов и счётчики обслуживания"/>
   <translation tag="Sweep" ru="Свип"/>
   <translation tag="Sweep belts" ru="Прогнать ремни"/>
+  <translation tag="Switch Off" ru="Выключение"/>
+  <translation tag="Switch On" ru="Включение"/>
   <translation tag="Switch Printer" ru="Переключить принтер"/>
   <translation tag="Switch Sensors" ru="Датчики-переключатели"/>
   <translation tag="Switch a power device on or off" ru="Включить или выключить питание"/>
@@ -5692,6 +5709,7 @@
   <translation tag="Tangle prevention active" ru="Защита от спутывания активна"/>
   <translation tag="Tangle prevention boosted" ru="Защита от спутывания усилена"/>
   <translation tag="Tangle sensitivity" ru="Чувствительность к спутыванию"/>
+  <translation tag="Tap" ru="Нажатие"/>
   <translation tag="Tap + to add" ru="Нажмите +, чтобы добавить"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." ru="Нажмите - или +, чтобы зафиксировать своё значение; рампа остановится."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." ru="Нажимайте «Ещё экструзия», пока из сопла не пойдёт чистый филамент, затем нажмите «Готово»."/>
@@ -5759,6 +5777,7 @@
   <translation tag="Tertiary" ru="Третичный"/>
   <translation tag="Test" ru="Тест"/>
   <translation tag="Test All Lanes" ru="Проверить все каналы"/>
+  <translation tag="Test Beep" ru="Тест сигнала"/>
   <translation tag="Test Both" ru="Тест обоих"/>
   <translation tag="Test Connection" ru="Тест соединения"/>
   <translation tag="Test Grip" ru="Проверить захват"/>
@@ -6649,6 +6668,7 @@
   <translation tag="Total" ru="Всего"/>
   <translation tag="Total Prints" ru="Всего печатей"/>
   <translation tag="Total print time: {} h" ru="Общее время печати: {} ч"/>
+  <translation tag="Touch" ru="Касания"/>
   <translation tag="Touch &amp; Input" ru="Касание и ввод"/>
   <translation tag="Touch Cal" ru="Кал. касания"/>
   <translation tag="Touch Calibration" ru="Калибровка касания"/>

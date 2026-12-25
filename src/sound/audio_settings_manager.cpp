@@ -7,6 +7,7 @@
 #include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/static_subject_registry.h"
+#include "device_display_name.h"
 #include "helix_fs.h"
 #include "lvgl.h"
 #include "sound_manager.h"
@@ -171,7 +172,7 @@ void AudioSettingsManager::refresh_sound_lists() {
     std::string options;
     int selected = 0;
     for (size_t i = 0; i < themes.size(); ++i) {
-        options += (i ? "\n" : "") + themes[i];
+        options += (i ? "\n" : "") + helix::prettify_name(themes[i]);
         if (themes[i] == current_theme) {
             selected = static_cast<int>(i);
         }
@@ -181,6 +182,8 @@ void AudioSettingsManager::refresh_sound_lists() {
         lv_subject_set_string(&sound_theme_options_subject_, options.c_str());
     }
     lv_subject_set_int(&sound_theme_index_subject_, selected);
+    // A dropdown keeps a pick that did not apply until the index is pushed again.
+    lv_subject_notify(&sound_theme_index_subject_);
 
     options.clear();
     selected = 0;

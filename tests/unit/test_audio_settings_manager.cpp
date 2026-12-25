@@ -6,6 +6,7 @@
 #include "../test_helpers/unique_temp_dir.h"
 #include "audio_settings_manager.h"
 #include "config.h"
+#include "device_display_name.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "json_utils.h"
 #include "sound_manager.h"
@@ -55,7 +56,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "AudioSettingsManager publishes the lists the 
     REQUIRE_FALSE(themes.empty());
     std::string expected;
     for (const auto& theme : themes) {
-        expected += (expected.empty() ? "" : "\n") + theme;
+        expected += (expected.empty() ? "" : "\n") + prettify_name(theme);
     }
     CHECK(std::string(lv_subject_get_string(themes_subject)) == expected);
     const auto current = std::find(themes.begin(), themes.end(), audio.get_sound_theme());

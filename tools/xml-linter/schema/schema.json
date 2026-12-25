@@ -1624,6 +1624,9 @@
         },
         "stacked_if_eq": {
           "type": "string"
+        },
+        "click_sound": {
+          "type": "string"
         }
       },
       "inherits": "lv_obj"
@@ -5126,6 +5129,22 @@
     "slider_knob_room_micro",
     "slider_knob_room_small",
     "slider_knob_room_tiny",
+    "sound_theme_list_width",
+    "sound_theme_list_width_large",
+    "sound_theme_list_width_medium",
+    "sound_theme_list_width_micro",
+    "sound_theme_list_width_small",
+    "sound_theme_list_width_tiny",
+    "sound_theme_list_width_xlarge",
+    "sound_theme_list_width_xxlarge",
+    "sound_tile_height",
+    "sound_tile_height_large",
+    "sound_tile_height_medium",
+    "sound_tile_height_micro",
+    "sound_tile_height_small",
+    "sound_tile_height_tiny",
+    "sound_tile_height_xlarge",
+    "sound_tile_height_xxlarge",
     "space_2xl",
     "space_2xl_large",
     "space_2xl_medium",

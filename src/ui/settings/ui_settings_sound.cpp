@@ -5,6 +5,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_sound_preview_overlay.h"
+#include "ui_toast_manager.h"
 
 #include "alsa_device_enum.h"
 #include "audio_settings_manager.h"
@@ -90,10 +91,17 @@ void open_output_device(const helix::audio::AudioOutputDevice& device) {
     AudioSettingsManager::instance().refresh_sound_lists();
 }
 
-void switch_sound_theme(const std::string& theme_name) {
+bool switch_sound_theme(const std::string& theme_name, const char* then_play) {
+    if (!SoundManager::instance().set_theme(theme_name)) {
+        ToastManager::instance().show(ToastSeverity::ERROR,
+                                      lv_tr("Could not load this sound theme"));
+        return false;
+    }
     AudioSettingsManager::instance().set_sound_theme(theme_name);
-    SoundManager::instance().set_theme(theme_name);
-    SoundManager::instance().play("test_beep");
+    if (then_play) {
+        SoundManager::instance().play(then_play);
+    }
+    return true;
 }
 
 } // namespace
@@ -146,7 +154,7 @@ void apply_sound_theme_index(int index) {
     if (index >= 0 && index < static_cast<int>(themes.size())) {
         const auto& theme_name = themes[index];
         spdlog::info("[SoundSettings] Sound theme changed: {} (index {})", theme_name, index);
-        switch_sound_theme(theme_name);
+        switch_sound_theme(theme_name, "test_beep");
     } else {
         spdlog::warn("[SoundSettings] Sound theme index {} out of range ({})", index,
                      themes.size());
@@ -154,16 +162,16 @@ void apply_sound_theme_index(int index) {
     AudioSettingsManager::instance().refresh_sound_lists();
 }
 
-bool apply_sound_theme(const std::string& name) {
+bool apply_sound_theme(const std::string& name, const char* then_play) {
     const auto themes = SoundManager::instance().get_available_themes();
     if (std::find(themes.begin(), themes.end(), name) == themes.end()) {
         spdlog::warn("[SoundSettings] Sound theme '{}' is no longer available", name);
         return false;
     }
     spdlog::info("[SoundSettings] Sound theme changed: {}", name);
-    switch_sound_theme(name);
+    const bool switched = switch_sound_theme(name, then_play);
     AudioSettingsManager::instance().refresh_sound_lists();
-    return true;
+    return switched;
 }
 
 void SoundSettingsOverlay::handle_preview_sounds() {

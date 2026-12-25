@@ -208,6 +208,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60 seconds
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8-bit chiptune: square waves, fast arpeggios and game-style chirps'
   90°: 90°
   90° Clockwise: 90° Clockwise
   ": the rest prints at the original's temperature.": ": the rest prints at the original's temperature."
@@ -478,6 +479,7 @@ translations:
   After unload: After unload
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Afterwards, Vertical Artifact Check in this menu shows how much it helped.
   Air filter: Air filter
+  Alarm: Alarm
   Alert: Alert
   Alerts: Alerts
   Alerts and messages waiting for you: Alerts and messages waiting for you
@@ -681,6 +683,7 @@ translations:
   Backup Toolhead: Backup Toolhead
   Backup lane name contains invalid characters: Backup lane name contains invalid characters
   Balanced: Balanced
+  Balanced, tasteful sound theme: Balanced, tasteful sound theme
   Band: Band
   Band {}: Band {}
   Barcode Scanner: Barcode Scanner
@@ -980,6 +983,7 @@ translations:
   Camera: Camera
   Camera checks the bed is empty before each print: Camera checks the bed is empty before each print
   Can't restart Klipper while a print is running.: Can't restart Klipper while a print is running.
+  Camera shutters, latches and fine gears: Camera shutters, latches and fine gears
   Can't change this while a print is running.: Can't change this while a print is running.
   Can't connect — try forgetting and re-pairing the printer: Can't connect — try forgetting and re-pairing the printer
   Can't move filament while the print is paused: Can't move filament while the print is paused
@@ -1340,6 +1344,7 @@ translations:
   Completed {}d ago: Completed {}d ago
   Completed {}h ago: Completed {}h ago
   Completed {}m ago: Completed {}m ago
+  Completion and error sounds only, no UI interaction sounds: Completion and error sounds only, no UI interaction sounds
   Compressed: Compressed
   'Compressed: filament arrives faster than it is used': 'Compressed: filament arrives faster than it is used'
   Computing calibration...: Computing calibration...
@@ -1556,6 +1561,7 @@ translations:
   Could not free space: Could not free space
   Could not initialize WiFi hardware. Check system configuration.: Could not initialize WiFi hardware. Check system configuration.
   Could not load printer database: Could not load printer database
+  Could not load this sound theme: Could not load this sound theme
   Could not move the plate: Could not move the plate
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.
   Could not open a browser for the update: Could not open a browser for the update
@@ -1677,6 +1683,7 @@ translations:
   Danger: Danger
   Danger Zone: Danger Zone
   Dark Mode: Dark Mode
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps'
   Date (newest): Date (newest)
   Date (oldest): Date (oldest)
   Date Format: Date Format
@@ -1981,6 +1988,7 @@ translations:
   Entry Sensor: Entry Sensor
   Entry to Extruder: Entry to Extruder
   Error: Error
+  Error Alert: Error Alert
   Error at chunk {} (code={}): Error at chunk {} (code={})
   Error in macro {1}: Error in macro {1}
   Error loading file: Error loading file
@@ -2463,6 +2471,7 @@ translations:
   Forming Tip: Forming Tip
   Forming the tip: Forming the tip
   Forming tip...: Forming tip...
+  Forward: Forward
   Forward Multiplier: Forward Multiplier
   Found %zu printers: Found %zu printers
   Found 1 printer: Found 1 printer
@@ -3523,6 +3532,7 @@ translations:
   Memory: Memory
   Memory (MB): Memory (MB)
   Memory Snapshot: Memory Snapshot
+  Menu: Menu
   Mesh kept for {}: Mesh kept for {}
   Mesh saved as '{}': Mesh saved as '{}'
   Method: Method
@@ -4253,6 +4263,7 @@ translations:
   Platform: Platform
   'Platform: ': 'Platform: '
   Play / stop Midnight Toolpath: Play / stop Midnight Toolpath
+  Play all: Play all
   Please enter a theme name: Please enter a theme name
   Please enter a valid port (1-65535).: Please enter a valid port (1-65535).
   Please enter an IP address or hostname.: Please enter an IP address or hostname.
@@ -4385,6 +4396,7 @@ translations:
   Print Anyway: Print Anyway
   Print Behavior: Print Behavior
   Print Canceled: Print Canceled
+  Print Complete: Print Complete
   Print Complete!: Print Complete!
   Print Completion Alert: Print Completion Alert
   Print Controls: Print Controls
@@ -5460,6 +5472,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: Soaking hot enough to melt what is left in the nozzle.
   Soft: Soft
   Soft filament is never unloaded: Soft filament is never unloaded
+  Soft struck-glass bells that ring and fade: Soft struck-glass bells that ring and fade
   Software Updates: Software Updates
   Solid: Solid
   Some backup files could not be restored.: Some backup files could not be restored.
@@ -5470,6 +5483,7 @@ translations:
   Something is on the build plate: Something is on the build plate
   Something on the bed?: Something on the bed?
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: Something rests on the bed, the nozzle is touching it, or the load cell has a fault.
+  Sonar pings, bubbles and whale calls: Sonar pings, bubbles and whale calls
   Sound: Sound
   Sound Theme: Sound Theme
   Sounds: Sounds
@@ -5599,6 +5613,7 @@ translations:
   Starts after the current print: Starts after the current print
   Starts automatically: Starts automatically
   Starts drying on its own when the box gets humid: Starts drying on its own when the box gets humid
+  Startup: Startup
   Startup Brightness: Startup Brightness
   Startup, auto-control, and macro devices: Startup, auto-control, and macro devices
   State: State
@@ -5689,6 +5704,8 @@ translations:
   Swaps, slot health and service counters: Swaps, slot health and service counters
   Sweep: Sweep
   Sweep belts: Sweep belts
+  Switch Off: Switch Off
+  Switch On: Switch On
   Switch Printer: Switch Printer
   Switch a power device on or off: Switch a power device on or off
   Switch Sensors: Switch Sensors
@@ -5752,6 +5769,7 @@ translations:
   Tangle prevention active: Tangle prevention active
   Tangle prevention boosted: Tangle prevention boosted
   'Tangle sensitivity': 'Tangle sensitivity'
+  Tap: Tap
   Tap + to add: Tap + to add
   Tap - or + to hold your own value; the ramp stops.: Tap - or + to hold your own value; the ramp stops.
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: Tap Extrude more until clean filament comes out of the nozzle, then tap Done.
@@ -5828,6 +5846,7 @@ translations:
   Test RS-485 link to CFS units: Test RS-485 link to CFS units
   Test Screensaver: Test Screensaver
   Test Tracker: Test Tracker
+  Test Beep: Test Beep
   Test Both: Test Both
   Test label printed: Test label printed
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.'
@@ -6774,6 +6793,7 @@ translations:
   Total: Total
   Total Prints: Total Prints
   'Total print time: {} h': 'Total print time: {} h'
+  Touch: Touch
   Touch & Input: Touch & Input
   Touch Cal: Touch Cal
   Touch Calibration: Touch Calibration

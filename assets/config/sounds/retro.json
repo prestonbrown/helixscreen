@@ -1,6 +1,6 @@
 {
   "name": "retro",
-  "description": "8-bit chiptune theme — square waves, fast arpeggios, game-style chirps",
+  "description": "8-bit chiptune: square waves, fast arpeggios and game-style chirps",
   "version": 1,
   "defaults": {
     "wave": "square",

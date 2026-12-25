@@ -184,6 +184,7 @@
   <translation tag="50W" zh="50W"/>
   <translation tag="5V" zh="5V"/>
   <translation tag="60 seconds" zh="60 秒"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" zh="8 位芯片音乐：方波、快速琶音和游戏风格音效"/>
   <translation tag="90°" zh="90°"/>
   <translation tag="90° Clockwise" zh="顺时针 90°"/>
   <translation tag=": the rest prints at the original&apos;s temperature." zh=": 其余部分按原耗材的温度打印。"/>
@@ -439,6 +440,7 @@
   <translation tag="After unload" zh="卸载后"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." zh="之后，可在此菜单中通过垂直纹路检查查看改善程度。"/>
   <translation tag="Air filter" zh="空气滤网"/>
+  <translation tag="Alarm" zh="警报"/>
   <translation tag="Alert" zh="警报"/>
   <translation tag="Alerts" zh="警报"/>
   <translation tag="Alerts and messages waiting for you" zh="待查看的提醒和消息"/>
@@ -638,6 +640,7 @@
   <translation tag="Backup Toolhead" zh="备用工具头"/>
   <translation tag="Backup lane name contains invalid characters" zh="备用耗材通道名称包含无效字符"/>
   <translation tag="Balanced" zh="平衡"/>
+  <translation tag="Balanced, tasteful sound theme" zh="均衡雅致的声音主题"/>
   <translation tag="Band" zh="条带"/>
   <translation tag="Band {}" zh="条带 {}"/>
   <translation tag="Barcode Scanner" zh="条码扫描器"/>
@@ -936,6 +939,7 @@
   <translation tag="Camera" zh="摄像头"/>
   <translation tag="Camera Settings" zh="摄像头设置"/>
   <translation tag="Camera checks the bed is empty before each print" zh="每次打印前用摄像头检查热床是否为空"/>
+  <translation tag="Camera shutters, latches and fine gears" zh="相机快门、门闩与精密齿轮"/>
   <translation tag="Can&apos;t change this while a print is running." zh="打印期间无法更改。"/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" zh="无法连接 — 请尝试忘记并重新配对打印机"/>
   <translation tag="Can&apos;t move filament while the print is paused" zh="打印暂停期间无法移动耗材"/>
@@ -1287,6 +1291,7 @@
   <translation tag="Completed {}h ago" zh="{} 小时前完成"/>
   <translation tag="Completed {}m ago" zh="{} 分钟前完成"/>
   <translation tag="Completed: {}" zh="已完成：{}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" zh="仅打印完成和错误提示音，无界面操作音"/>
   <translation tag="Compressed" zh="压缩"/>
   <translation tag="Compressed: filament arrives faster than it is used" zh="压缩：耗材送入快于消耗"/>
   <translation tag="Computing calibration..." zh="正在计算校准..."/>
@@ -1447,6 +1452,7 @@
   <translation tag="Could not free space" zh="无法释放空间"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." zh="无法初始化 WiFi 硬件。请检查系统配置。"/>
   <translation tag="Could not load printer database" zh="无法加载打印机数据库"/>
+  <translation tag="Could not load this sound theme" zh="无法加载此声音主题"/>
   <translation tag="Could not move the plate" zh="无法移动热床"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." zh="无法打开 Klipper 的加速度计数据流。请检查 Klipper 是否在运行，然后重试。"/>
   <translation tag="Could not open a browser for the update" zh="无法打开浏览器进行更新"/>
@@ -1572,6 +1578,7 @@
   <translation tag="Danger" zh="危险"/>
   <translation tag="Danger Zone" zh="危险区域"/>
   <translation tag="Dark Mode" zh="深色模式"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" zh="C 小调暗黑合成器浪潮：空灵闷音主旋律、锯齿波和弦与滤波扫频"/>
   <translation tag="Date (newest)" zh="日期（最新）"/>
   <translation tag="Date (oldest)" zh="日期（最早）"/>
   <translation tag="Date Format" zh="日期格式"/>
@@ -1878,6 +1885,7 @@
   <translation tag="Entry Sensor" zh="入口传感器"/>
   <translation tag="Entry to Extruder" zh="入口至挤出机"/>
   <translation tag="Error" zh="错误"/>
+  <translation tag="Error Alert" zh="错误提醒"/>
   <translation tag="Error at chunk {} (code={})" zh="区块 {} 出错 (code={})"/>
   <translation tag="Error in macro {1}" zh="宏 {1} 出错"/>
   <translation tag="Error loading file" zh="加载文件出错"/>
@@ -2358,6 +2366,7 @@
   <translation tag="Forming Tip" zh="形成尖端"/>
   <translation tag="Forming the tip" zh="正在成型尖端"/>
   <translation tag="Forming tip..." zh="正在成型尖端..."/>
+  <translation tag="Forward" zh="前进"/>
   <translation tag="Forward Multiplier" zh="正向倍率"/>
   <translation tag="Found %zu printers" zh="找到 %zu 台打印机"/>
   <translation tag="Found 1 printer" zh="找到 1 台打印机"/>
@@ -3416,6 +3425,7 @@
   <translation tag="Memory" zh="内存"/>
   <translation tag="Memory (MB)" zh="内存 (MB)"/>
   <translation tag="Memory Snapshot" zh="内存快照"/>
+  <translation tag="Menu" zh="菜单"/>
   <translation tag="Mesh kept for {}" zh="已为 {} 保存网格"/>
   <translation tag="Mesh saved as &apos;{}&apos;" zh="网格已保存为 &apos;{}&apos;"/>
   <translation tag="Method" zh="方法"/>
@@ -4134,6 +4144,7 @@
   <translation tag="Platform" zh="平台"/>
   <translation tag="Platform: " zh="平台: "/>
   <translation tag="Play / stop Midnight Toolpath" zh="播放/停止 Midnight Toolpath"/>
+  <translation tag="Play all" zh="全部播放"/>
   <translation tag="Please enter a theme name" zh="请输入主题名称"/>
   <translation tag="Please enter a valid port (1-65535)." zh="请输入有效的端口号 (1-65535)。"/>
   <translation tag="Please enter an IP address or hostname." zh="请输入 IP 地址或主机名。"/>
@@ -4261,6 +4272,7 @@
   <translation tag="Print Anyway" zh="仍然打印"/>
   <translation tag="Print Behavior" zh="打印行为"/>
   <translation tag="Print Canceled" zh="打印已取消"/>
+  <translation tag="Print Complete" zh="打印完成"/>
   <translation tag="Print Complete!" zh="打印完成！"/>
   <translation tag="Print Completion Alert" zh="打印完成提醒"/>
   <translation tag="Print Controls" zh="打印控制"/>
@@ -5330,6 +5342,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." zh="保温到足以熔化喷嘴内的残留物。"/>
   <translation tag="Soft" zh="柔和"/>
   <translation tag="Soft filament is never unloaded" zh="软性耗材不会卸载"/>
+  <translation tag="Soft struck-glass bells that ring and fade" zh="轻敲玻璃钟，余音渐散"/>
   <translation tag="Software Updates" zh="软件更新"/>
   <translation tag="Solid" zh="实心"/>
   <translation tag="Some backup files could not be restored." zh="部分备份文件无法恢复。"/>
@@ -5340,6 +5353,7 @@
   <translation tag="Something is on the build plate" zh="打印板上有异物"/>
   <translation tag="Something on the bed?" zh="热床上有东西？"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." zh="热床上有物体、喷嘴接触到热床，或称重传感器出现故障。"/>
+  <translation tag="Sonar pings, bubbles and whale calls" zh="声呐声、气泡声和鲸鸣"/>
   <translation tag="Sound" zh="声音"/>
   <translation tag="Sound Theme" zh="声音主题"/>
   <translation tag="Sounds" zh="声音"/>
@@ -5467,6 +5481,7 @@
   <translation tag="Starts after the current print" zh="当前打印完成后开始"/>
   <translation tag="Starts automatically" zh="自动开始"/>
   <translation tag="Starts drying on its own when the box gets humid" zh="料盒湿度升高时自动开始干燥"/>
+  <translation tag="Startup" zh="启动"/>
   <translation tag="Startup Brightness" zh="启动亮度"/>
   <translation tag="Startup, auto-control, and macro devices" zh="启动、自动控制和宏设备"/>
   <translation tag="State" zh="状态"/>
@@ -5559,6 +5574,8 @@
   <translation tag="Swaps, slot health and service counters" zh="换料、槽位状态和维护计数器"/>
   <translation tag="Sweep" zh="扫频"/>
   <translation tag="Sweep belts" zh="扫频皮带"/>
+  <translation tag="Switch Off" zh="开关关闭"/>
+  <translation tag="Switch On" zh="开关开启"/>
   <translation tag="Switch Printer" zh="切换打印机"/>
   <translation tag="Switch Sensors" zh="开关传感器"/>
   <translation tag="Switch a power device on or off" zh="开启或关闭电源设备"/>
@@ -5620,6 +5637,7 @@
   <translation tag="Tangle prevention active" zh="防打结已启用"/>
   <translation tag="Tangle prevention boosted" zh="防打结已增强"/>
   <translation tag="Tangle sensitivity" zh="打结灵敏度"/>
+  <translation tag="Tap" zh="点按"/>
   <translation tag="Tap + to add" zh="点击 + 添加"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." zh="点按 - 或 + 以保持你自己的值；渐变将停止。"/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." zh="点击“继续挤出”直到喷嘴流出干净的耗材，然后点击“完成”。"/>
@@ -5687,6 +5705,7 @@
   <translation tag="Tertiary" zh="第三"/>
   <translation tag="Test" zh="测试"/>
   <translation tag="Test All Lanes" zh="测试所有耗材通道"/>
+  <translation tag="Test Beep" zh="测试提示音"/>
   <translation tag="Test Both" zh="测试两者"/>
   <translation tag="Test Connection" zh="测试连接"/>
   <translation tag="Test Grip" zh="测试夹持"/>
@@ -6577,6 +6596,7 @@
   <translation tag="Total" zh="合计"/>
   <translation tag="Total Prints" zh="总打印数"/>
   <translation tag="Total print time: {} h" zh="总打印时间：{} 小时"/>
+  <translation tag="Touch" zh="触控"/>
   <translation tag="Touch &amp; Input" zh="触摸和输入"/>
   <translation tag="Touch Cal" zh="触摸校准"/>
   <translation tag="Touch Calibration" zh="触摸校准"/>

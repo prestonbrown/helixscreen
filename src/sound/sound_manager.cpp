@@ -262,21 +262,24 @@ void SoundManager::play(const std::string& sound_name) {
 }
 
 void SoundManager::play(const std::string& sound_name, SoundPriority priority) {
-    // Master switch
-    if (!AudioSettingsManager::instance().get_sounds_enabled()) {
-        spdlog::trace("[SoundManager] play('{}') skipped - sounds disabled", sound_name);
-        return;
-    }
-
     // UI sounds have their own toggle
     if (is_ui_sound(sound_name) && !AudioSettingsManager::instance().get_ui_sounds_enabled()) {
         spdlog::trace("[SoundManager] play('{}') skipped - UI sounds disabled", sound_name);
         return;
     }
+    audition(sound_name, priority);
+}
+
+uint32_t SoundManager::audition(const std::string& sound_name, SoundPriority priority) {
+    // Master switch
+    if (!AudioSettingsManager::instance().get_sounds_enabled()) {
+        spdlog::trace("[SoundManager] play('{}') skipped - sounds disabled", sound_name);
+        return 0;
+    }
 
     if (!sequencer_ || !backend_) {
         spdlog::debug("[SoundManager] play('{}') skipped - no sequencer/backend", sound_name);
-        return;
+        return 0;
     }
 
     // Lazy-load theme on first use (deferred if sounds were disabled at init)
@@ -288,7 +291,7 @@ void SoundManager::play(const std::string& sound_name, SoundPriority priority) {
     if (it == current_theme_.sounds.end()) {
         spdlog::debug("[SoundManager] play('{}') - sound not in theme '{}'", sound_name,
                       theme_name_);
-        return;
+        return 0;
     }
 
 #ifdef HELIX_HAS_TRACKER
@@ -303,13 +306,14 @@ void SoundManager::play(const std::string& sound_name, SoundPriority priority) {
             // Frequency-only backend — can't mix, skip SFX
             spdlog::debug("[SoundManager] play('{}') skipped - tracker active, no mixing",
                           sound_name);
-            return;
+            return 0;
         }
     }
 #endif
 
-    sequencer_->play(it->second, priority);
+    const uint32_t ticket = sequencer_->play(it->second, priority);
     spdlog::debug("[SoundManager] play('{}', priority={})", sound_name, static_cast<int>(priority));
+    return ticket;
 }
 
 void SoundManager::play(const SoundDefinition& sound, SoundPriority priority) {
@@ -343,10 +347,15 @@ void SoundManager::play_error_alert() {
     play("error_alert", SoundPriority::EVENT);
 }
 
-void SoundManager::set_theme(const std::string& name) {
+bool SoundManager::set_theme(const std::string& name) {
+    // The stored theme is what a failed load leaves playing.
+    ensure_theme_loaded();
+    if (!load_theme(name)) {
+        return false;
+    }
     theme_name_ = name;
-    load_theme(name);
     spdlog::info("[SoundManager] Theme changed to '{}'", name);
+    return true;
 }
 
 std::string SoundManager::get_current_theme() const {
@@ -393,6 +402,24 @@ std::vector<std::string> SoundManager::get_sound_names() const {
     }
     std::sort(names.begin(), names.end());
     return names;
+}
+
+void SoundManager::ensure_theme_loaded() {
+    if (!current_theme_.sounds.empty()) {
+        return;
+    }
+    theme_name_ = AudioSettingsManager::instance().get_sound_theme();
+    load_theme(theme_name_);
+}
+
+bool SoundManager::is_sounding(uint32_t ticket) const {
+    return sequencer_ && sequencer_->is_pending(ticket);
+}
+
+void SoundManager::stop_playback(uint32_t ticket) {
+    if (sequencer_) {
+        sequencer_->cancel(ticket);
+    }
 }
 
 bool SoundManager::is_available() const {
@@ -515,7 +542,7 @@ std::shared_ptr<SoundBackend> SoundManager::create_backend() {
     return nullptr;
 }
 
-void SoundManager::load_theme(const std::string& name) {
+bool SoundManager::load_theme(const std::string& name) {
     std::string path = helix::find_readable("sounds/" + name + ".json");
     auto theme = SoundThemeParser::load_from_file(path);
 
@@ -523,6 +550,7 @@ void SoundManager::load_theme(const std::string& name) {
         current_theme_ = std::move(*theme);
         spdlog::info("[SoundManager] Loaded theme '{}' ({} sounds)", name,
                      current_theme_.sounds.size());
+        return true;
     } else {
         spdlog::warn("[SoundManager] Failed to load theme '{}', keeping current", name);
         // If no theme is loaded at all, try default as fallback
@@ -536,6 +564,7 @@ void SoundManager::load_theme(const std::string& name) {
             }
         }
     }
+    return false;
 }
 
 bool SoundManager::plays_startup_sound(bool test_mode) {

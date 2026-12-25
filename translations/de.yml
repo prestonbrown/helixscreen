@@ -210,6 +210,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60 Sekunden
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8-Bit-Chiptune: Rechteckwellen, schnelle Arpeggios und Spielsounds'
   90°: 90°
   90° Clockwise: 90° im Uhrzeigersinn
   ": the rest prints at the original's temperature.": ': der Rest wird mit der Temperatur des Originals gedruckt.'
@@ -473,6 +474,7 @@ translations:
   After unload: 'Nach dem Entladen'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'Danach zeigt die Prüfung vertikaler Artefakte in diesem Menü, wie viel es gebracht hat.'
   Air filter: "Luftfilter"
+  Alarm: 'Alarm'
   Alert: Alarm
   Alerts: Alarme
   Alerts and messages waiting for you: Wartende Alarme und Meldungen
@@ -676,6 +678,7 @@ translations:
   Backup Toolhead: Ersatz-Werkzeugkopf
   Backup lane name contains invalid characters: 'Der Name der Backup-Spur enthält ungültige Zeichen'
   Balanced: Ausgeglichen
+  Balanced, tasteful sound theme: 'Ausgewogenes, dezentes Klangthema'
   Band: "Band"
   Band {}: "Band {}"
   Barcode Scanner: Barcode-Scanner
@@ -975,6 +978,7 @@ translations:
   Camera: Kamera
   Camera checks the bed is empty before each print: 'Die Kamera prüft vor jedem Druck, ob das Heizbett leer ist'
   Can't restart Klipper while a print is running.: Klipper kann nicht neu gestartet werden, solange ein Druck läuft.
+  Camera shutters, latches and fine gears: 'Kameraverschlüsse, Riegel und feine Zahnräder'
   Can't change this while a print is running.: "Das lässt sich während eines Drucks nicht ändern."
   Can't connect — try forgetting and re-pairing the printer: Verbindung nicht möglich — versuchen Sie, den Drucker zu vergessen und erneut zu koppeln
   Can't move filament while the print is paused: Filament kann bei pausiertem Druck nicht bewegt werden
@@ -1337,6 +1341,7 @@ translations:
   Completed {}d ago: 'Vor {} Tagen abgeschlossen'
   Completed {}h ago: 'Vor {} Std. abgeschlossen'
   Completed {}m ago: 'Vor {} Min. abgeschlossen'
+  Completion and error sounds only, no UI interaction sounds: 'Nur Töne für Druckende und Fehler, keine Bediengeräusche'
   Compressed: Komprimiert
   'Compressed: filament arrives faster than it is used': 'Komprimiert: Filament kommt schneller an, als es verbraucht wird'
   Computing calibration...: Kalibrierung wird berechnet...
@@ -1553,6 +1558,7 @@ translations:
   Could not free space: 'Speicher konnte nicht freigegeben werden'
   Could not initialize WiFi hardware. Check system configuration.: WiFi-Hardware konnte nicht initialisiert werden. Prüfe die Systemkonfiguration.
   Could not load printer database: Druckerdatenbank konnte nicht geladen werden
+  Could not load this sound theme: 'Dieses Klangthema konnte nicht geladen werden'
   Could not move the plate: Heizbett konnte nicht bewegt werden
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Der Beschleunigungssensor-Stream von Klipper konnte nicht geöffnet werden. Prüfen Sie, ob Klipper läuft, und versuchen Sie es erneut.'
@@ -1677,6 +1683,7 @@ translations:
   Danger: Gefahr
   Danger Zone: Gefahrenbereich
   Dark Mode: Dunkelmodus
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'Düsterer Synthwave in c-Moll: hohler, gedämpfter Lead, Sägezahnakkorde und Filterfahrten'
   Date (newest): Datum (neueste)
   Date (oldest): Datum (älteste)
   Date Format: Datumsformat
@@ -1988,6 +1995,7 @@ translations:
   Entry Sensor: Eingangssensor
   Entry to Extruder: 'Eingang zum Extruder'
   Error: Fehler
+  Error Alert: 'Fehleralarm'
   Error at chunk {} (code={}): Fehler bei Block {} (code={})
   Error in macro {1}: Fehler in Makro {1}
   Error loading file: Fehler beim Laden der Datei
@@ -2472,6 +2480,7 @@ translations:
   Forming Tip: Spitze formen
   Forming the tip: 'Spitze wird geformt'
   Forming tip...: Spitze wird geformt...
+  Forward: 'Vor'
   Forward Multiplier: 'Vorwärtsmultiplikator'
   Found %zu printers: '%zu Drucker gefunden'
   Found 1 printer: 1 Drucker gefunden
@@ -3548,6 +3557,7 @@ translations:
   Memory: Speicher
   Memory (MB): Speicher (MB)
   Memory Snapshot: Speicher-Momentaufnahme
+  Menu: 'Menü'
   Mesh kept for {}: "Netz für {} behalten"
   Mesh saved as '{}': Netz gespeichert als '{}'
   Method: Methode
@@ -4278,6 +4288,7 @@ translations:
   Platform: Plattform
   'Platform: ': 'Plattform: '
   Play / stop Midnight Toolpath: Midnight Toolpath abspielen / stoppen
+  Play all: 'Alle abspielen'
   Please enter a theme name: Bitte geben Sie einen Themennamen ein
   Please enter a valid port (1-65535).: Bitte geben Sie einen gültigen Port ein (1-65535).
   Please enter an IP address or hostname.: Bitte geben Sie eine IP-Adresse oder einen Hostnamen ein.
@@ -4408,6 +4419,7 @@ translations:
   Print Anyway: Trotzdem drucken
   Print Behavior: "Druckverhalten"
   Print Canceled: Druck abgebrochen
+  Print Complete: 'Druck fertig'
   Print Complete!: Druck abgeschlossen!
   Print Completion Alert: Druckabschluss-Benachrichtigung
   Print Controls: 'Drucksteuerung'
@@ -5482,6 +5494,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: "Heiß genug einweichen, um die Reste in der Düse zu schmelzen."
   Soft: Weich
   Soft filament is never unloaded: "Weiches Filament wird nie entladen"
+  Soft struck-glass bells that ring and fade: 'Sanft angeschlagene Glasglocken, die klingen und verhallen'
   Software Updates: Software-Updates
   Solid: 'Gefüllt'
   Some backup files could not be restored.: "Einige Sicherungsdateien konnten nicht wiederhergestellt werden."
@@ -5492,6 +5505,7 @@ translations:
   Something is on the build plate: 'Etwas liegt auf der Druckplatte'
   Something on the bed?: 'Etwas auf dem Heizbett?'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: Etwas liegt auf dem Bett, die Düse berührt es, oder die Wägezelle hat einen Fehler.
+  Sonar pings, bubbles and whale calls: 'Sonar-Pings, Blasen und Walgesänge'
   Sound: Ton
   Sound Theme: Klangthema
   Sounds: Töne
@@ -5625,6 +5639,7 @@ translations:
   Starts after the current print: Startet nach dem aktuellen Druck
   Starts automatically: 'Startet automatisch'
   Starts drying on its own when the box gets humid: 'Startet das Trocknen selbstständig, wenn die Box feucht wird'
+  Startup: 'Start'
   Startup Brightness: Starthelligkeit
   Startup, auto-control, and macro devices: Start, Auto-Steuerung und Makro-Geräte
   State: Status
@@ -5716,6 +5731,8 @@ translations:
   Swaps, slot health and service counters: 'Wechsel, Slot-Zustand und Wartungszähler'
   Sweep: Sweep
   Sweep belts: 'Riemen-Sweep'
+  Switch Off: 'Schalter aus'
+  Switch On: 'Schalter ein'
   Switch Printer: Drucker wechseln
   Switch a power device on or off: Stromgerät ein- oder ausschalten
   Switch Sensors: Schalter-Sensoren
@@ -5779,6 +5796,7 @@ translations:
   Tangle prevention active: Verwicklungsschutz aktiv
   Tangle prevention boosted: Verwicklungsschutz verstärkt
   'Tangle sensitivity': 'Verwicklungsempfindlichkeit'
+  Tap: 'Tippen'
   Tap + to add: Zum Hinzufügen + tippen
   Tap - or + to hold your own value; the ramp stops.: "Tippe auf - oder +, um deinen eigenen Wert zu halten; die Rampe stoppt."
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "Tippe auf Weiter extrudieren, bis sauberes Filament aus der Düse kommt, dann auf Fertig."
@@ -5855,6 +5873,7 @@ translations:
   Test RS-485 link to CFS units: 'RS-485-Verbindung zu den CFS-Einheiten testen'
   Test Screensaver: Bildschirmschoner testen
   Test Tracker: Test-Tracker
+  Test Beep: 'Testton'
   Test Both: Beide
   Test label printed: Testetikett gedruckt
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Testturm {:.0f} mm breit und {:.0f} mm hoch, etwa {} min plus Aufheizen: {} Bereiche zu {:.0f} mm bei {}.'
@@ -6811,6 +6830,7 @@ translations:
   Total: 'Gesamt'
   Total Prints: Gesamte Drucke
   'Total print time: {} h': 'Gesamte Druckzeit: {} Std'
+  Touch: 'Berührung'
   Touch & Input: Touch & Eingabe
   Touch Cal: Touch-Kal.
   Touch Calibration: Touch-Kalibrierung

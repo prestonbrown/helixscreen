@@ -74,4 +74,19 @@ TEST_CASE_METHOD(MusicBackendFixture, "music plays only on a multi-voice backend
     }
 }
 
+TEST_CASE_METHOD(MusicBackendFixture, "a preview ignores the UI Sounds switch only", "[sound]") {
+    install(1);
+    auto& sm = SoundManager::instance();
+    REQUIRE(sm.set_theme("default"));
+    CHECK_FALSE(sm.set_theme("no_such_theme"));
+    CHECK(sm.get_current_theme() == "default");
+
+    auto& audio = AudioSettingsManager::instance();
+    audio.set_ui_sounds_enabled(false);
+    CHECK(sm.audition("button_tap") != 0);
+    audio.set_sounds_enabled(false);
+    CHECK(sm.audition("button_tap") == 0);
+    audio.set_ui_sounds_enabled(true);
+}
+
 #endif // HELIX_HAS_TRACKER

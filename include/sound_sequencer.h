@@ -10,6 +10,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -24,8 +25,15 @@ class SoundSequencer {
     explicit SoundSequencer(std::shared_ptr<SoundBackend> backend);
     ~SoundSequencer();
 
-    /// Non-blocking: queues sound for playback from any thread
-    void play(const SoundDefinition& sound, SoundPriority priority = SoundPriority::UI);
+    /// Non-blocking: queues sound for playback from any thread. Returns the
+    /// request's id, never 0.
+    uint32_t play(const SoundDefinition& sound, SoundPriority priority = SoundPriority::UI);
+
+    /// Whether request @p id is still queued or is the sound playing now.
+    bool is_pending(uint32_t id) const;
+
+    /// Cut request @p id off; any other sound plays on.
+    void cancel(uint32_t id);
 
     /// Stop current playback immediately
     void stop();
@@ -58,6 +66,7 @@ class SoundSequencer {
     struct PlayRequest {
         SoundDefinition sound;
         SoundPriority priority;
+        uint32_t id;
     };
 
     /// Internal state for tracking playback within a single step
@@ -119,6 +128,11 @@ class SoundSequencer {
     mutable std::mutex queue_mutex_;
     std::condition_variable queue_cv_;
     std::queue<PlayRequest> request_queue_;
+    // Request ids, under queue_mutex_: the last queued, dequeued, started and canceled
+    uint32_t queued_id_ = 0;
+    uint32_t taken_id_ = 0;
+    uint32_t current_id_ = 0;
+    uint32_t canceled_id_ = 0;
 
     // Current playback state (only accessed from sequencer thread)
     SoundDefinition current_sound_;

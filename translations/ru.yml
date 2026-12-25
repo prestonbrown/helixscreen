@@ -210,6 +210,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60 секунд
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8-битный чиптюн: прямоугольные волны, быстрые арпеджио и игровые сигналы'
   90°: 90°
   90° Clockwise: 90° по часовой стрелке
   ": the rest prints at the original's temperature.": ': остальное печатается при температуре исходного.'
@@ -473,6 +474,7 @@ translations:
   After unload: 'После выгрузки'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'После этого «Проверка вертикальных артефактов» в этом меню покажет, насколько это помогло.'
   Air filter: "Воздушный фильтр"
+  Alarm: 'Тревога'
   Alert: Оповещение
   Alerts: Оповещения
   Alerts and messages waiting for you: Уведомления и сообщения для вас
@@ -676,6 +678,7 @@ translations:
   Backup Toolhead: Резервная печатающая головка
   Backup lane name contains invalid characters: 'Имя резервного канала содержит недопустимые символы'
   Balanced: Сбалансирован
+  Balanced, tasteful sound theme: 'Сбалансированная, сдержанная звуковая тема'
   Band: "Полоса"
   Band {}: "Полоса {}"
   Barcode Scanner: Сканер штрих-кодов
@@ -975,6 +978,7 @@ translations:
   Camera: Камера
   Camera checks the bed is empty before each print: 'Камера проверяет, что стол пуст, перед каждой печатью'
   Can't restart Klipper while a print is running.: Нельзя перезапустить Klipper во время печати.
+  Camera shutters, latches and fine gears: 'Затворы камер, защёлки и тонкие шестерёнки'
   Can't change this while a print is running.: "Нельзя изменить во время печати."
   Can't connect — try forgetting and re-pairing the printer: Не удаётся подключиться — забудьте принтер и выполните сопряжение заново
   Can't move filament while the print is paused: Невозможно перемещать филамент, пока печать на паузе
@@ -1337,6 +1341,7 @@ translations:
   Completed {}d ago: 'Завершено {} дн назад'
   Completed {}h ago: 'Завершено {} ч назад'
   Completed {}m ago: 'Завершено {} мин назад'
+  Completion and error sounds only, no UI interaction sounds: 'Только звуки завершения и ошибок, без звуков интерфейса'
   Compressed: Сжат
   'Compressed: filament arrives faster than it is used': 'Сжат: филамент поступает быстрее, чем расходуется'
   Computing calibration...: Вычисление калибровки...
@@ -1553,6 +1558,7 @@ translations:
   Could not free space: 'Не удалось освободить место'
   Could not initialize WiFi hardware. Check system configuration.: Не удалось инициализировать оборудование WiFi. Проверьте конфигурацию системы.
   Could not load printer database: Не удалось загрузить базу данных принтеров
+  Could not load this sound theme: 'Не удалось загрузить эту звуковую тему'
   Could not move the plate: Не удалось переместить стол
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Не удалось открыть поток акселерометра Klipper. Проверьте, что Klipper запущен, и повторите.'
@@ -1677,6 +1683,7 @@ translations:
   Danger: Опасность
   Danger Zone: Опасная зона
   Dark Mode: Тёмный режим
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'Мрачный синтвейв в до миноре: глухое соло, пилообразные аккорды и свипы фильтра'
   Date (newest): Дата (новые)
   Date (oldest): Дата (старые)
   Date Format: Формат даты
@@ -1988,6 +1995,7 @@ translations:
   Entry Sensor: Датчик входа
   Entry to Extruder: 'Вход к экструдеру'
   Error: Ошибка
+  Error Alert: 'Сигнал сбоя'
   Error at chunk {} (code={}): Ошибка в блоке {} (код={})
   Error in macro {1}: Ошибка в макросе {1}
   Error loading file: Ошибка загрузки файла
@@ -2472,6 +2480,7 @@ translations:
   Forming Tip: Формирование кончика
   Forming the tip: 'Формирование кончика'
   Forming tip...: Формирование кончика...
+  Forward: 'Вперёд'
   Forward Multiplier: 'Множитель прямого хода'
   'Found %zu printers': 'Найдено %zu принтера'
   Found 1 printer: Найден 1 принтер
@@ -3548,6 +3557,7 @@ translations:
   Memory: Память
   Memory (MB): Память (МБ)
   Memory Snapshot: Снимок памяти
+  Menu: 'Меню'
   Mesh kept for {}: "Сетка сохранена для {}"
   Mesh saved as '{}': Сетка сохранена как '{}'
   Method: Метод
@@ -4278,6 +4288,7 @@ translations:
   Platform: Платформа
   'Platform: ': 'Платформа: '
   Play / stop Midnight Toolpath: Воспроизвести / остановить «Midnight Toolpath»
+  Play all: 'Проиграть все'
   Please enter a theme name: Введите название темы
   Please enter a valid port (1-65535).: Введите корректный порт (1-65535).
   Please enter an IP address or hostname.: Введите IP-адрес или имя хоста.
@@ -4408,6 +4419,7 @@ translations:
   Print Anyway: Всё равно печатать
   Print Behavior: "Поведение при печати"
   Print Canceled: Печать отменена
+  Print Complete: 'Печать завершена'
   Print Complete!: Печать завершена!
   Print Completion Alert: Уведомление о завершении печати
   Print Controls: 'Управление печатью'
@@ -5482,6 +5494,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: "Прогрев до температуры, расплавляющей остатки в сопле."
   Soft: Мягкий
   Soft filament is never unloaded: "Мягкий филамент никогда не выгружается"
+  Soft struck-glass bells that ring and fade: 'Мягкие стеклянные колокольчики, звенящие и затихающие'
   Software Updates: Обновления ПО
   Solid: 'Заливка'
   Some backup files could not be restored.: "Не удалось восстановить некоторые файлы резервной копии."
@@ -5492,6 +5505,7 @@ translations:
   Something is on the build plate: 'На печатной пластине что-то есть'
   Something on the bed?: 'Что-то на столе?'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: На столе что-то лежит, сопло касается его или тензодатчик неисправен.
+  Sonar pings, bubbles and whale calls: 'Сигналы сонара, пузыри и пение китов'
   Sound: Звук
   Sound Theme: Звуковая тема
   Sounds: Звуки
@@ -5625,6 +5639,7 @@ translations:
   Starts after the current print: Начнётся после текущей печати
   Starts automatically: 'Запустится автоматически'
   Starts drying on its own when the box gets humid: 'Сам запускает сушку, когда в коробке становится влажно'
+  Startup: 'Запуск'
   Startup Brightness: Яркость при запуске
   Startup, auto-control, and macro devices: Запуск, автоуправление и макро-устройства
   State: Состояние
@@ -5716,6 +5731,8 @@ translations:
   Swaps, slot health and service counters: 'Смены, состояние слотов и счётчики обслуживания'
   Sweep: Свип
   Sweep belts: 'Прогнать ремни'
+  Switch Off: 'Выключение'
+  Switch On: 'Включение'
   Switch Printer: Переключить принтер
   Switch a power device on or off: Включить или выключить питание
   Switch Sensors: Датчики-переключатели
@@ -5779,6 +5796,7 @@ translations:
   Tangle prevention active: Защита от спутывания активна
   Tangle prevention boosted: Защита от спутывания усилена
   'Tangle sensitivity': 'Чувствительность к спутыванию'
+  Tap: 'Нажатие'
   Tap + to add: Нажмите +, чтобы добавить
   Tap - or + to hold your own value; the ramp stops.: "Нажмите - или +, чтобы зафиксировать своё значение; рампа остановится."
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "Нажимайте «Ещё экструзия», пока из сопла не пойдёт чистый филамент, затем нажмите «Готово»."
@@ -5855,6 +5873,7 @@ translations:
   Test RS-485 link to CFS units: 'Проверить связь RS-485 с блоками CFS'
   Test Screensaver: Проверить заставку
   Test Tracker: Трекер тестов
+  Test Beep: 'Тест сигнала'
   Test Both: Тест обоих
   Test label printed: Тестовая этикетка напечатана
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Тестовая башня шириной {:.0f} мм и высотой {:.0f} мм, около {} мин плюс нагрев: {} полос по {:.0f} мм при {}.'
@@ -6811,6 +6830,7 @@ translations:
   Total: 'Всего'
   Total Prints: Всего печатей
   'Total print time: {} h': 'Общее время печати: {} ч'
+  Touch: 'Касания'
   Touch & Input: Касание и ввод
   Touch Cal: Кал. касания
   Touch Calibration: Калибровка касания

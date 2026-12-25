@@ -210,6 +210,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60秒
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8ビットチップチューン：矩形波、速いアルペジオ、ゲーム風の効果音'
   90°: 90°
   90° Clockwise: 90° 時計回り
   ": the rest prints at the original's temperature.": ': 残りは元のフィラメントの温度で印刷します。'
@@ -473,6 +474,7 @@ translations:
   After unload: '排出後'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'その後、このメニューの垂直アーティファクトチェックで効果を確認できます。'
   Air filter: "エアフィルター"
+  Alarm: 'アラーム'
   Alert: アラート
   Alerts: アラート
   Alerts and messages waiting for you: 待機中のアラートとメッセージ
@@ -676,6 +678,7 @@ translations:
   Backup Toolhead: 予備ツールヘッド
   Backup lane name contains invalid characters: 'バックアップレーン名に無効な文字が含まれています'
   Balanced: 均衡
+  Balanced, tasteful sound theme: 'バランスのとれた上品なサウンドテーマ'
   Band: "帯"
   Band {}: "帯 {}"
   Barcode Scanner: バーコードスキャナー
@@ -975,6 +978,7 @@ translations:
   Camera: カメラ
   Camera checks the bed is empty before each print: '印刷を始める前にカメラでベッドが空か確認します'
   Can't restart Klipper while a print is running.: 印刷中はKlipperを再起動できません。
+  Camera shutters, latches and fine gears: 'カメラのシャッター、掛け金、精密な歯車'
   Can't change this while a print is running.: "印刷中は変更できません。"
   Can't connect — try forgetting and re-pairing the printer: 接続できません — プリンターの登録を解除して再ペアリングしてください
   Can't move filament while the print is paused: 印刷の一時停止中はフィラメントを動かせません
@@ -1337,6 +1341,7 @@ translations:
   Completed {}d ago: '{} 日前に完了'
   Completed {}h ago: '{} 時間前に完了'
   Completed {}m ago: '{} 分前に完了'
+  Completion and error sounds only, no UI interaction sounds: '完了音とエラー音のみ。操作音なし'
   Compressed: 圧縮
   'Compressed: filament arrives faster than it is used': '圧縮: フィラメントの供給が消費より速い'
   Computing calibration...: キャリブレーション計算中...
@@ -1553,6 +1558,7 @@ translations:
   Could not free space: '空き容量を確保できませんでした'
   Could not initialize WiFi hardware. Check system configuration.: WiFi ハードウェアを初期化できませんでした。システム設定を確認してください。
   Could not load printer database: プリンターデータベースを読み込めませんでした
+  Could not load this sound theme: 'このサウンドテーマを読み込めませんでした'
   Could not move the plate: ベッドを動かせませんでした
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Klipper の加速度センサーストリームを開けませんでした。Klipper が動作しているか確認して、再試行してください。'
@@ -1677,6 +1683,7 @@ translations:
   Danger: 危険
   Danger Zone: 危険ゾーン
   Dark Mode: ダークモード
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'ハ短調のダークなシンセウェイブ：こもったリード、ノコギリ波の和音、フィルタースイープ'
   Date (newest): 日付（新しい順）
   Date (oldest): 日付（古い順）
   Date Format: 日付形式
@@ -1988,6 +1995,7 @@ translations:
   Entry Sensor: 入口センサー
   Entry to Extruder: '入口からエクストルーダーまで'
   Error: エラー
+  Error Alert: 'エラー警告'
   Error at chunk {} (code={}): チャンク {} でエラー (code={})
   Error in macro {1}: マクロ {1} でエラーが発生しました
   Error loading file: ファイルの読み込みエラー
@@ -2472,6 +2480,7 @@ translations:
   Forming Tip: チップ形成中
   Forming the tip: '先端を成形中'
   Forming tip...: チップを形成中...
+  Forward: '進む'
   Forward Multiplier: '順方向倍率'
   Found %zu printers: '%zu台のプリンターを検出'
   Found 1 printer: プリンター1台を検出
@@ -3548,6 +3557,7 @@ translations:
   Memory: メモリ
   Memory (MB): メモリ (MB)
   Memory Snapshot: メモリースナップショット
+  Menu: 'メニュー'
   Mesh kept for {}: "{} 用にメッシュを保存しました"
   Mesh saved as '{}': '"メッシュを ''{}'' として保存しました"'
   Method: 方法
@@ -4278,6 +4288,7 @@ translations:
   Platform: プラットフォーム
   'Platform: ': 'プラットフォーム: '
   Play / stop Midnight Toolpath: Midnight Toolpath を再生/停止
+  Play all: 'すべて再生'
   Please enter a theme name: テーマ名を入力してください
   Please enter a valid port (1-65535).: 有効なポート番号を入力してください (1-65535)。
   Please enter an IP address or hostname.: IPアドレスまたはホスト名を入力してください。
@@ -4408,6 +4419,7 @@ translations:
   Print Anyway: そのまま印刷
   Print Behavior: "印刷時の動作"
   Print Canceled: 印刷キャンセル
+  Print Complete: '印刷完了'
   Print Complete!: 印刷完了！
   Print Completion Alert: 印刷完了通知
   Print Controls: '印刷コントロール'
@@ -5482,6 +5494,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: "ノズル内の残留物が溶ける温度で保持します。"
   Soft: ソフト
   Soft filament is never unloaded: "ソフトフィラメントは排出されません"
+  Soft struck-glass bells that ring and fade: '鳴り響いて消えていく、やわらかなガラスのベル'
   Software Updates: ソフトウェア更新
   Solid: '塗りつぶし'
   Some backup files could not be restored.: "一部のバックアップファイルを復元できませんでした。"
@@ -5492,6 +5505,7 @@ translations:
   Something is on the build plate: 'ビルドプレートに何かあります'
   Something on the bed?: 'ベッドに何かありますか？'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: ベッドに何かが載っている、ノズルが接触している、またはロードセルに異常があります。
+  Sonar pings, bubbles and whale calls: 'ソナー音、泡、クジラの鳴き声'
   Sound: サウンド
   Sound Theme: サウンドテーマ
   Sounds: サウンド
@@ -5625,6 +5639,7 @@ translations:
   Starts after the current print: 現在の印刷が終わったら開始します
   Starts automatically: '自動で開始'
   Starts drying on its own when the box gets humid: 'ボックスが湿ると自動で乾燥を開始します'
+  Startup: '起動'
   Startup Brightness: 起動時の明るさ
   Startup, auto-control, and macro devices: 起動、自動制御、マクロデバイス
   State: 状態
@@ -5716,6 +5731,8 @@ translations:
   Swaps, slot health and service counters: '交換、スロットの状態、メンテナンスカウンター'
   Sweep: スイープ
   Sweep belts: 'ベルトをスイープ'
+  Switch Off: 'スイッチオフ'
+  Switch On: 'スイッチオン'
   Switch Printer: プリンターを切り替え
   Switch a power device on or off: 電源デバイスのオン/オフ切り替え
   Switch Sensors: スイッチセンサー
@@ -5779,6 +5796,7 @@ translations:
   Tangle prevention active: 絡み防止 動作中
   Tangle prevention boosted: 絡み防止 強化中
   'Tangle sensitivity': '絡み検出の感度'
+  Tap: 'タップ'
   Tap + to add: + をタップして追加
   Tap - or + to hold your own value; the ramp stops.: "- または + をタップして自分の値を保持します。ランプは停止します。"
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "ノズルからきれいなフィラメントが出るまで「さらに押し出し」をタップし、「完了」をタップしてください。"
@@ -5855,6 +5873,7 @@ translations:
   Test RS-485 link to CFS units: 'CFSユニットへのRS-485接続をテスト'
   Test Screensaver: スクリーンセーバーをテスト
   Test Tracker: テストトラッカー
+  Test Beep: 'テストビープ'
   Test Both: 両方テスト
   Test label printed: テストラベル印刷完了
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'テストタワー 幅{:.0f} mm・高さ{:.0f} mm、約{}分+加熱: {}区間(各{:.0f} mm)、{}。'
@@ -6811,6 +6830,7 @@ translations:
   Total: '合計'
   Total Prints: 総印刷数
   'Total print time: {} h': '総印刷時間: {} 時間'
+  Touch: 'タッチ'
   Touch & Input: タッチと入力
   Touch Cal: タッチキャリブレーション
   Touch Calibration: タッチキャリブレーション
