@@ -646,7 +646,7 @@ rendered before the print started.
 
 The paths that clear:
 
-- **User-initiated clear.** The context menu's Clear Spool
+- **User-initiated clear.** The context menu's Remove button
   (`MenuAction::CLEAR_SPOOL` in `src/ui/filament/ui_ams_detail.cpp`) is a commit first and a
   clear second. `AmsState::commit_slot_edit()` carries the Spoolman active-spool
   unlink, the identity-cache invalidation and the ToolState clear, and hands the
