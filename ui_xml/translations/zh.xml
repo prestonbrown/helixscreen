@@ -2961,7 +2961,7 @@
   <translation tag="Klipper ready" zh="Klipper就绪"/>
   <translation tag="Klipper reported an error: {}" zh="Klipper 报告了错误:{}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." zh="Klipper 将 &apos;default&apos; 保留用于新的校准。请选择其他名称。"/>
-  <translation tag="Klipper restarted without skew correction." zh="Klipper 已重启，未启用偏斜校正。"/>
+  <translation tag="Klipper restarted without XY skew correction." zh="Klipper 已重启，未启用 XY 偏斜校正。"/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." zh="Klipper 已重启。PRINT_START 现在会应用每种材料的偏移。"/>
   <translation tag="Klipper restarted. Prints now run with skew correction." zh="Klipper 已重启。现在打印会应用偏斜校正。"/>
   <translation tag="Klipper restarting - macros activating" zh="正在重启 Klipper - 正在启用宏"/>
@@ -7517,6 +7517,7 @@
   <translation tag="{} is out of the unit." zh="{}已退出单元。"/>
   <translation tag="{} is out of {}." zh="{}已退出{}。"/>
   <translation tag="{} is over its service limit" zh="{} 已超过维护上限"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." zh="{} 会在每次固件更新时被替换。请自行添加以下行，并在每次更新后重新添加。"/>
   <translation tag="{} is still printing. The print keeps running after you switch." zh="{} 仍在打印。切换后打印会继续进行。"/>
   <translation tag="{} is tighter" zh="{} 更紧"/>
   <translation tag="{} is too cold to extrude" zh="{} 温度过低，无法挤出"/>

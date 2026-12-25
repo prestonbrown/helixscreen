@@ -2961,7 +2961,7 @@
   <translation tag="Klipper ready" ko="Klipper 준비됨"/>
   <translation tag="Klipper reported an error: {}" ko="Klipper가 오류를 보고했습니다: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ko="Klipper에서는 새 보정용으로 &apos;default&apos; 이름을 예약해 두고 있습니다. 다른 이름을 선택하세요."/>
-  <translation tag="Klipper restarted without skew correction." ko="Klipper가 틀어짐 보정 없이 재시작되었습니다."/>
+  <translation tag="Klipper restarted without XY skew correction." ko="Klipper가 XY 틀어짐 보정 없이 재시작되었습니다."/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." ko="Klipper가 재시작되었습니다. 이제 PRINT_START가 재료별 오프셋을 적용합니다."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." ko="Klipper가 재시작되었습니다. 이제 틀어짐 보정을 적용하여 출력합니다."/>
   <translation tag="Klipper restarting - macros activating" ko="Klipper 재시작 중 - 매크로 활성화 중"/>
@@ -7517,6 +7517,7 @@
   <translation tag="{} is out of the unit." ko="{}이(가) 유닛 밖으로 배출되었습니다."/>
   <translation tag="{} is out of {}." ko="{1}의 {0}이(가) 소진되었습니다."/>
   <translation tag="{} is over its service limit" ko="{}이(가) 정비 한도를 초과했습니다"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." ko="{}은(는) 펌웨어를 업데이트할 때마다 교체됩니다. 다음 줄을 직접 추가하고, 업데이트할 때마다 다시 추가하세요."/>
   <translation tag="{} is still printing. The print keeps running after you switch." ko="{}이(가) 아직 출력 중입니다. 전환 후에도 출력은 계속 진행됩니다."/>
   <translation tag="{} is tighter" ko="{}이(가) 더 팽팽합니다"/>
   <translation tag="{} is too cold to extrude" ko="{} 온도가 너무 낮아 압출할 수 없습니다"/>

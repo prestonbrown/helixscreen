@@ -2961,7 +2961,7 @@
   <translation tag="Klipper ready" ja="Klipper準備完了"/>
   <translation tag="Klipper reported an error: {}" ja="Klipperがエラーを報告しました: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ja="Klipper は &apos;default&apos; を新しいキャリブレーション用に予約しています。別の名前を選んでください。"/>
-  <translation tag="Klipper restarted without skew correction." ja="Klipper はスキュー補正なしで再起動しました。"/>
+  <translation tag="Klipper restarted without XY skew correction." ja="Klipper は XY スキュー補正なしで再起動しました。"/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." ja="Klipper が再起動しました。PRINT_START は各材料のオフセットを適用するようになりました。"/>
   <translation tag="Klipper restarted. Prints now run with skew correction." ja="Klipper が再起動しました。今後の印刷はスキュー補正ありで実行されます。"/>
   <translation tag="Klipper restarting - macros activating" ja="Klipper を再起動しています - マクロを有効化中"/>
@@ -7517,6 +7517,7 @@
   <translation tag="{} is out of the unit." ja="{}はユニットから取り出されました。"/>
   <translation tag="{} is out of {}." ja="{}は{}から取り出されました。"/>
   <translation tag="{} is over its service limit" ja="{} がメンテナンス上限を超えました"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." ja="{} はファームウェアの更新のたびに置き換えられます。次の行を自分で追加し、更新のたびに追加し直してください。"/>
   <translation tag="{} is still printing. The print keeps running after you switch." ja="{}は印刷中です。切り替えても印刷は続行されます。"/>
   <translation tag="{} is tighter" ja="{}の方が張っている"/>
   <translation tag="{} is too cold to extrude" ja="{} の温度が低すぎて押し出せません"/>
