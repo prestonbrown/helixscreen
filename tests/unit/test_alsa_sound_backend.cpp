@@ -91,7 +91,8 @@ wait_until_parked(const ALSASoundBackend& backend, const RenderProbe& probe,
 
 } // namespace
 
-TEST_CASE("ALSASoundBackend::suspend() parks the render thread", "[sound][alsa]") {
+TEST_CASE("ALSASoundBackend::suspend() parks the render thread and resume() hands it back",
+          "[sound][alsa]") {
     ALSASoundBackend backend;
     REQUIRE(backend.initialize("null"));
 
@@ -99,37 +100,18 @@ TEST_CASE("ALSASoundBackend::suspend() parks the render thread", "[sound][alsa]"
     backend.set_render_source([&probe](float* buf, size_t n, int sr) { probe(buf, n, sr); });
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
 
-    backend.suspend();
-
-    const auto after_park = wait_until_parked(backend, probe);
-    REQUIRE(after_park.has_value()); // suspend() never quiesced the render thread
-
-    // And it must STAY parked, not merely pause between periods.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    REQUIRE(probe.passes() == *after_park);
-
-    // And the park must not strand the device: the handoff still works.
-    probe.reset();
-    const auto handoff_t0 = std::chrono::steady_clock::now();
-    backend.resume();
-    REQUIRE(handoff_satisfied(probe, handoff_t0));
-
-    backend.clear_render_source();
-    backend.shutdown();
-}
-
-TEST_CASE("ALSASoundBackend::resume() handoff survives repeated suspend/resume cycles",
-          "[sound][alsa]") {
-    ALSASoundBackend backend;
-    REQUIRE(backend.initialize("null"));
-
-    RenderProbe probe;
-    backend.set_render_source([&probe](float* buf, size_t n, int sr) { probe(buf, n, sr); });
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-
     for (int i = 0; i < 10; ++i) {
+        CAPTURE(i);
         backend.suspend();
-        REQUIRE(wait_until_parked(backend, probe).has_value());
+        const auto after_park = wait_until_parked(backend, probe);
+        REQUIRE(after_park.has_value()); // suspend() never quiesced the render thread
+        if (i == 0) {
+            // And it must STAY parked, not merely pause between periods.
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            REQUIRE(probe.passes() == *after_park);
+        }
+
+        // And the park must not strand the device: the handoff still works.
         probe.reset();
         const auto handoff_t0 = std::chrono::steady_clock::now();
         backend.resume();

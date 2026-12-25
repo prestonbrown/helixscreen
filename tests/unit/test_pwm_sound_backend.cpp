@@ -328,23 +328,28 @@ TEST_CASE("parked loop resumes on non-silent buffer", "[sound][pwm]") {
     REQUIRE(wait_for([&] { return PWMSoundBackendTestAccess::duty_writes(*run.backend) > w1; }));
 }
 
-TEST_CASE("a render source that fills nothing parks - stale buffer content is not audio",
-          "[sound][pwm]") {
-    std::atomic<int> full_buffers{0};
-    PwmVirtualRun run(2);
-    run.backend->set_render_source([&full_buffers](float* buf, size_t frames, int) {
+namespace {
+/// Real audio in the first full buffer only. Later calls return without touching
+/// the buffer, so only the loop's pre-clear keeps the stale samples from playing.
+void render_one_buffer_then_nothing(PWMSoundBackend& backend, std::atomic<int>& full_buffers) {
+    backend.set_render_source([&full_buffers](float* buf, size_t frames, int) {
         if (frames != static_cast<size_t>(PWMSoundBackend::kPcmRenderBufferFrames)) {
             return; // probe calls: write nothing
         }
-        // First buffer: real audio. Every later buffer: return without
-        // touching the buffer — only the loop's pre-clear makes those silent;
-        // without it the stale non-zero content would play (and never park).
         if (full_buffers.fetch_add(1) == 0) {
             for (size_t i = 0; i < frames; i++) {
                 buf[i] = 0.5f;
             }
         }
     });
+}
+} // namespace
+
+TEST_CASE("a render source that fills nothing parks - stale buffer content is not audio",
+          "[sound][pwm]") {
+    std::atomic<int> full_buffers{0};
+    PwmVirtualRun run(2);
+    render_one_buffer_then_nothing(*run.backend, full_buffers);
 
     REQUIRE(wait_for([&] { return PWMSoundBackendTestAccess::parked(*run.backend); }));
 }
@@ -362,16 +367,7 @@ TEST_CASE("clear_render_source joins the render thread even while parked", "[sou
 
     std::atomic<int> full_buffers{0};
     PwmVirtualRun run(2);
-    run.backend->set_render_source([&full_buffers](float* buf, size_t frames, int) {
-        if (frames != static_cast<size_t>(PWMSoundBackend::kPcmRenderBufferFrames)) {
-            return;
-        }
-        if (full_buffers.fetch_add(1) == 0) {
-            for (size_t i = 0; i < frames; i++) {
-                buf[i] = 0.5f;
-            }
-        }
-    });
+    render_one_buffer_then_nothing(*run.backend, full_buffers);
 
     // Parked: the render loop polls through the same virtual-clock
     // wait_until() this test drives, which returns instantly instead of
