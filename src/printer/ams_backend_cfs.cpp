@@ -5123,7 +5123,7 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
                  detail);
 
     helix::ErrorEvent e = helix::make_ams_fault_event(
-        helix::ErrorSource::CFS, lv_tr("Filament runout"), message, build_recovery_actions());
+        helix::ErrorSource::CFS, lv_tr("Filament Runout"), message, build_recovery_actions());
     // The firmware's untranslated wording is the cross-channel dedup identity —
     // make_ams_fault_event leaves raw_detail empty, and without it the router
     // would record only the translated sentence, which nothing else can match.

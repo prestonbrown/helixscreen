@@ -89,7 +89,7 @@ TEST_CASE("CFS runout: each give-up wording raises one runout fault naming its c
             CHECK(ev->source == helix::ErrorSource::CFS);
             CHECK(ev->severity == helix::ErrorSeverity::CRITICAL);
             CHECK(ev->sticky);
-            CHECK(ev->title == std::string("Filament runout"));
+            CHECK(ev->title == std::string("Filament Runout"));
             CHECK(ev->detail.find(r.detail_has) != std::string::npos);
             if (r.detail_lacks) {
                 CHECK(ev->detail.find(r.detail_lacks) == std::string::npos);

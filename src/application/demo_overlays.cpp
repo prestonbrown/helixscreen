@@ -314,7 +314,7 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         // own fault. The AFC one carries a lane fault, so the position diagram
         // shows; the Happy Hare one fills all four button slots.
         const bool afc = name == "recovery-fault-afc";
-        const std::string title = afc ? "Filament System Error" : "Filament runout";
+        const std::string title = afc ? "Filament System Error" : "Filament Runout";
         const std::string detail =
             afc ? "lane1 filament failed to trigger pre extruder gear toolhead sensor, "
                   "CHECK FILAMENT PATH"
