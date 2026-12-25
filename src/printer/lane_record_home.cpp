@@ -26,14 +26,15 @@ bool saved_later(const LaneDataRecord& a, const LaneDataRecord& b) {
 }
 
 struct Job : std::enable_shared_from_this<Job> {
-    Job(IMoonrakerAPI* api, LaneRecordMove m, LifetimeToken t, std::function<void(bool)> d)
-        : move(std::move(m)), from(api, move.backend_id, LaneKeyStyle::Lane, move.from),
+    Job(IMoonrakerAPI* a, LaneRecordMove m, LifetimeToken t, std::function<void(bool)> d)
+        : api(a), move(std::move(m)), from(api, move.backend_id, LaneKeyStyle::Lane, move.from),
           to(api, move.backend_id, LaneKeyStyle::Lane, move.to), token(std::move(t)),
           done(std::move(d)) {
         from.set_extras_fields(move.fields);
         to.set_extras_fields(move.fields);
     }
 
+    IMoonrakerAPI* api;
     LaneRecordMove move;
     FilamentSlotOverrideStore from;
     FilamentSlotOverrideStore to;
@@ -56,7 +57,9 @@ struct Job : std::enable_shared_from_this<Job> {
                 self->token.defer("lane_record_home::home", [self, value = std::move(value)]() {
                     const std::string home = value.is_string() ? helix::json_util::as_string(value)
                                                                : std::string(kLaneDataNamespace);
-                    if (home != self->move.to) {
+                    if (home == kLaneDataNamespace && home != self->move.to && value.is_string()) {
+                        self->begin_swept();
+                    } else if (home != self->move.to) {
                         self->begin();
                     } else if (home == kLaneDataNamespace && value.is_string()) {
                         self->sweep_left_over();
@@ -66,6 +69,17 @@ struct Job : std::enable_shared_from_this<Job> {
                 });
             },
             fail("home not read"));
+    }
+
+    /// begin() once the private namespace holds none of the copies an earlier
+    /// move back to lane_data could not delete: they are older than what
+    /// lane_data says, a slot cleared there included.
+    void begin_swept() {
+        LaneRecordMove back = move;
+        std::swap(back.from, back.to);
+        std::make_shared<Job>(api, std::move(back), token, [self = shared_from_this()](bool) {
+            self->begin();
+        })->sweep_left_over();
     }
 
     void begin() {

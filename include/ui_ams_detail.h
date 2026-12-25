@@ -214,7 +214,7 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot,
  * @return true when the lane's record was cleared (fully, or partly with the
  *         error already shown), false when nothing was cleared
  */
-bool clear_slot_spool(int slot);
+bool clear_slot_spool(int slot, bool record_only = false);
 
 } // namespace ui
 } // namespace helix

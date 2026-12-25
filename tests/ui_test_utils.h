@@ -213,7 +213,7 @@ bool fire_toast_action(size_t index);
  * Cleared, like the last action, by set_test_toast_hook().
  */
 bool last_action_toast_dismissed();
-bool last_shown_toast_has_closed_cb();
+toast_action_callback_t last_shown_toast_closed_cb();
 
 /**
  * @brief Clear every hook above and the recorded action toasts.

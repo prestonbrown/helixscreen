@@ -26,8 +26,8 @@ class IMoonrakerAPI;
  *
  * Once the key says lane_data, the private copies are deleted: a slot cleared
  * in lane_data must not get its old spool back at the next move. One that could
- * not be deleted goes at the next open. lane_data is never cleaned: the driver
- * writes over it.
+ * not be deleted goes at the next open, or before the next move. lane_data is never cleaned: the
+ * driver writes over it.
  */
 namespace helix::ams {
 

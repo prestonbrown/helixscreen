@@ -1245,7 +1245,7 @@ BufferBoxState ams_detail_buffer_box(const AmsSystemInfo& info, int unit_index) 
     return box;
 }
 
-bool clear_slot_spool(int slot) {
+bool clear_slot_spool(int slot, bool record_only) {
     // This function is public and takes a raw slot index, so the bypass sentinel
     // reaches it. The external spool is not one of the backend's lanes: it carries
     // no number to name, apply_user_edit() refuses the index, and a printer with no
@@ -1277,6 +1277,17 @@ bool clear_slot_spool(int slot) {
     if (const std::string refusal = backend->clear_spool_refusal(slot); !refusal.empty()) {
         spdlog::info("[AMS] Clear of slot {} refused: {}", slot, refusal);
         return false;
+    }
+
+    if (record_only) {
+        const AmsError dropped = AmsState::instance().drop_slot_record(slot);
+        if (dropped.success()) {
+            NOTIFY_INFO(lv_tr("{} spool cleared"),
+                        helix::ui::lane_label(backend->lane_noun_for(slot), slot));
+        } else {
+            notify_ams_error(dropped, lv_tr("Clear failed"));
+        }
+        return dropped.success();
     }
 
     // Clear spool assignment: reset material/color/spool data, keep slot status.
@@ -1455,6 +1466,8 @@ struct InsertOfferSnapshot {
 struct InsertOffer {
     InsertOfferSnapshot shown;
     std::chrono::steady_clock::time_point asked_at;
+    std::string firmware_material; ///< Empty for an insert
+    std::function<void()> same_spool;
 };
 
 /// A flapping gate sensor reports an insert on every rising edge, so the same
@@ -1479,13 +1492,41 @@ void clear_if_lane_unchanged(int slot) {
         return;
     }
     const InsertOfferSnapshot shown = it->second.shown;
+    const bool record_only = !it->second.firmware_material.empty();
     offers.erase(it);
     AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend || !(InsertOfferSnapshot::of(backend->get_slot_info(slot)) == shown)) {
         spdlog::debug("[AMS] Slot {} changed since the same-spool notice; Clear ignored", slot);
         return;
     }
+    if (record_only) {
+        (void)clear_slot_spool(slot, record_only);
+        return;
+    }
     ams_dispatch_backend_action(AmsContextMenu::MenuAction::CLEAR_SPOOL, slot, nullptr);
+}
+
+/// The notice's X: the lane still holds the spool its record describes.
+void keep_lane_record(int slot) {
+    auto& offers = insert_offers();
+    const auto it = offers.find(slot);
+    // An insert's answer is remembered by the offer itself, for its quiet time.
+    if (it == offers.end() || it->second.firmware_material.empty()) {
+        return;
+    }
+    const auto same_spool = std::move(it->second.same_spool);
+    offers.erase(it);
+    if (same_spool) {
+        same_spool();
+    }
+}
+
+void on_insert_offer_clear(void* user_data) {
+    clear_if_lane_unchanged(static_cast<int>(reinterpret_cast<intptr_t>(user_data)));
+}
+
+void on_insert_offer_closed(void* user_data) {
+    keep_lane_record(static_cast<int>(reinterpret_cast<intptr_t>(user_data)));
 }
 
 } // namespace
@@ -1511,7 +1552,8 @@ bool insert_prompt_claimed(int slot) {
     return insert_prompt_claims().count(slot) != 0;
 }
 
-void offer_clear_after_unverified_insert(int slot) {
+void offer_clear_after_unverified_insert(int slot, const std::string& firmware_material,
+                                         std::function<void()> same_spool) {
     if (insert_prompt_claimed(slot)) {
         spdlog::debug("[AMS] Slot {} insert belongs to the slot editor; no same-spool notice",
                       slot);
@@ -1532,23 +1574,31 @@ void offer_clear_after_unverified_insert(int slot) {
     const auto snapshot = InsertOfferSnapshot::of(info);
     const auto now = std::chrono::steady_clock::now();
     auto& offers = insert_offers();
-    if (const auto it = offers.find(slot); it != offers.end() && it->second.shown == snapshot &&
-                                           now - it->second.asked_at < kInsertOfferQuiet) {
+    const auto it = offers.find(slot);
+    // An insert has its question already while one about a changed material is open.
+    if (it != offers.end() && it->second.shown == snapshot &&
+        (firmware_material.empty() || it->second.firmware_material == firmware_material) &&
+        now - it->second.asked_at < kInsertOfferQuiet) {
         spdlog::debug("[AMS] Slot {} same-spool notice already asked; not re-raised", slot);
         return;
     }
-    offers[slot] = {snapshot, now};
+    // The slot rides in user_data by value: the toast can outlive any object
+    // that could own it, and the dispatch re-checks every guard at tap time.
+    void* const lane = reinterpret_cast<void*>(static_cast<intptr_t>(slot));
+    if (it != offers.end() && it->second.firmware_material.empty() && !firmware_material.empty()) {
+        // An identical notice only restarts the open one, which would keep the
+        // insert's dismiss timer.
+        ToastManager::instance().hide(on_insert_offer_clear, lane);
+    }
+    offers[slot] = {snapshot, now, firmware_material, std::move(same_spool)};
     const std::string message =
         fmt::format(lv_tr("Same spool in {}? Tap Clear if it is a new one."),
                     lane_label(backend->lane_noun_for(slot), slot));
-    // The slot rides in user_data by value: the toast can outlive any object
-    // that could own it, and the dispatch re-checks every guard at tap time.
+    // A changed material can be days old when someone reaches the screen, so
+    // that question waits; an insert has its user standing at the printer.
     ToastManager::instance().show_with_action(
-        ToastSeverity::INFO, message.c_str(), lv_tr("Clear"),
-        [](void* user_data) {
-            clear_if_lane_unchanged(static_cast<int>(reinterpret_cast<intptr_t>(user_data)));
-        },
-        reinterpret_cast<void*>(static_cast<intptr_t>(slot)), 10000);
+        ToastSeverity::INFO, message.c_str(), lv_tr("Clear"), on_insert_offer_clear, lane,
+        firmware_material.empty() ? 10000 : 0, on_insert_offer_closed);
 }
 
 } // namespace ui

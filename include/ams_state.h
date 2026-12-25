@@ -2102,6 +2102,12 @@ class AmsState {
      */
     AmsError commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info);
 
+    /// Drop HelixScreen's record of @p slot_index and nothing else: what the
+    /// firmware holds for the lane stays and shows. The spool the record linked
+    /// stops being the active one, as on an unlink. For a record the firmware
+    /// has contradicted. Main thread.
+    AmsError drop_slot_record(int slot_index);
+
     /// The result of the last commit_slot_edit() on @p slot_index, taken (a
     /// second call answers nullopt). Lets the spool editor, which hands its
     /// edit to a caller's completion, learn whether the commit was refused.

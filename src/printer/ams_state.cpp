@@ -2679,6 +2679,24 @@ AmsError AmsState::commit_slot_edit(int slot_index, const SlotInfo& original,
     return err;
 }
 
+AmsError AmsState::drop_slot_record(int slot_index) {
+    assert_main_thread();
+    AmsBackend* backend = get_backend();
+    if (!backend || connection_lost_ || !backend->lane_records_ready()) {
+        return AmsErrorHelper::not_connected();
+    }
+    const int spool = backend->get_slot_info(slot_index).spoolman_id;
+    if (api_ && backend->slot_is_actively_loaded(slot_index)) {
+        clear_active_spool_if(spool);
+    }
+    if (spool > 0) {
+        SpoolmanManager::invalidate_identity(spool);
+    }
+    backend->clear_slot_override(slot_index);
+    sync_from_backend();
+    return AmsErrorHelper::success();
+}
+
 std::optional<AmsError> AmsState::take_slot_edit_result(int slot_index) {
     assert_main_thread();
     if (!last_slot_edit_ || last_slot_edit_->first != slot_index) {

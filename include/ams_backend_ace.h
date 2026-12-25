@@ -269,6 +269,7 @@ class AmsBackendAce : public AmsSubscriptionBackend {
     // ========================================================================
 
     void handle_status(const nlohmann::json& status) override;
+    void on_lane_records_read_locked() override;
     const char* backend_log_tag() const override {
         return "[ACE]";
     }
@@ -741,6 +742,50 @@ class AmsBackendAce : public AmsSubscriptionBackend {
     /// notice, SameSpool keeps everything. Caller holds mutex_.
     void judge_insert_locked(SlotInfo& slot, int slot_index,
                              const helix::ams::SpoolEvidence& inserted);
+    /// @return whether the record was cleared
+    bool judge_insert_locked(SlotInfo& slot, int slot_index,
+                             const std::optional<helix::ams::SpoolEvidence>& before,
+                             const helix::ams::SpoolEvidence& inserted);
+
+    /// Inserts decided while no lane record was open to act on: what the bay
+    /// held before the first and what the last one read. Judged after the
+    /// records are read. Guarded by mutex_.
+    std::unordered_map<
+        int, std::pair<std::optional<helix::ams::SpoolEvidence>, helix::ams::SpoolEvidence>>
+        unjudged_inserts_;
+    void judge_waiting_inserts();
+
+    // The record's `fingerprint` is the material the hub stated for the spool it
+    // describes. Another material from the hub (an ACE_SET_SLOT of someone
+    // else's, a swap while HelixScreen was off) makes the record doubtful, and
+    // the user is asked. A color alone, a placeholder, an empty bay and another
+    // spelling of one material say nothing; the first material a record without
+    // one meets is taken as its own.
+
+    /// Compare every hub reading with its record, after each read of the
+    /// records. Main thread, mutex_ not held; so are the three below it.
+    void compare_hub_materials();
+    /// Ask whether the record still describes a slot the hub now calls
+    /// @p material. Clear drops our record alone, and the material becomes the
+    /// record's only once the user closes the notice; until then every
+    /// comparison asks and the notice's quiet time spaces the questions.
+    void ask_same_spool(int slot_index, const std::string& material);
+    void confirm_slot_record(int slot_index, const std::string& material);
+    void save_hub_material(int slot_index, const std::string& material);
+    /// ACE_SET_SLOT makes ACEPRO read a tagged spool again, and the tag's
+    /// material then replaces the one just set: the material of the tag each
+    /// slot was edited over, until the bay empties. Guarded by mutex_.
+    std::unordered_map<int, std::string> edited_over_tag_;
+    [[nodiscard]] bool tag_put_back_locked(int slot_index, const std::string& material) const;
+    /// The user is saving the slot. An edit that @p names_spool (its material
+    /// or spool link) takes the hub's present material with it; any other only
+    /// fills in a material the record does not have.
+    void describe_hub_material_locked(int slot_index, bool names_spool);
+    /// A record HelixScreen signed that says something about the slot's spool.
+    /// Another client's is not ours to write a material into.
+    [[nodiscard]] bool own_record_locked(int slot_index) const;
+    /// What each slot's last frame said, as the hub stated it. Guarded by mutex_.
+    std::unordered_map<int, helix::ams::Observation> hub_readings_;
 
     /// Mutable slot lookup by global index. Walks each unit's
     /// first_slot_global_index and its slots vector rather than

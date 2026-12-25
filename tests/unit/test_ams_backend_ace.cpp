@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_ams_detail.h"
+#include "ui_insert_notice.h"
 #include "ui_test_utils.h"
 #include "ui_update_queue.h"
 
@@ -4209,6 +4210,7 @@ TEST_CASE("ACE on a driver that stores no edit shows the record over the hub's m
 
     // Cleared, the hub's reading shows again.
     b.clear_slot_override(0);
+    CHECK(b.get_slot_info(0).material == "PLA");
     b.test_handle_status_update(
         status_notification("ace", json{{"slots", slot_reading("PLA", "#FF5500")}}));
     CHECK(b.get_slot_info(0).material == "PLA");
@@ -4286,8 +4288,8 @@ TEST_CASE("ACE reset and recover are unavailable on native GoKlipper",
     }
 }
 
-TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
-          "[ams][ace][filament_slot_override]") {
+TEST_CASE_METHOD(LVGLUITestFixture, "ACE lane records survive ACEPRO's lane sync and its switch",
+                 "[ams][ace][filament_slot_override]") {
     MockPrinter printer;
     std::optional<helix::test::RegisteredBackend<AmsBackendAceTestHelper>> ace;
     const auto poll = [&] {
@@ -4301,18 +4303,23 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     // No bridge: the hub's slots arrive before the records, and never again.
     printer.api.rest_mock().mock_set_get_response("/server/ace/status", RestResponse{});
     printer.api.rest_mock().mock_set_get_response("/server/ace/slots", RestResponse{});
+    std::vector<const char*> tags; // read off slot 0 before the records open
     const auto start = [&] {
         ace.reset();
         ace.emplace(&printer.api, &printer.client);
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(json::array({"ace", "ace_instance_0"}));
-        (*ace)->set_discovery(hw);
+        (*ace)->set_discovery(discovery_with({"ace", "ace_instance_0"}));
         (*ace)->set_running(true);
         AceTestAccess::start_load(**ace);
         (*ace)->test_parse_status_response(make_kobra_rest_status_result());
-        AceTestAccess::parse_ace(**ace, make_kobra_instance_object());
+        json frame = make_kobra_instance_object();
+        AceTestAccess::parse_ace(**ace, frame);
         AceTestAccess::set_seat(**ace, 0, true);
         CHECK_FALSE((*ace)->lane_records_ready());
+        for (const char* tag : tags) {
+            frame["slots"][0].update(
+                {{"status", *tag ? "ready" : "empty"}, {"material", tag}, {"rfid", *tag != 0}});
+            AceTestAccess::parse_ace(**ace, frame);
+        }
         poll();
     };
     const auto restart_klipper = [&](bool sync) {
@@ -4323,6 +4330,7 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     const auto acepro_syncs = [&] {
         printer.client.mock_db_set("lane_data", "lane1",
                                    {{"lane", "0"}, {"material", "PLA"}, {"color", "#010203"}});
+        printer.client.mock_db_set("lane_data", "lane2", nullptr);
         printer.client.mock_db_set("lane_data", "lane5", nullptr);
     };
     const auto ours = [&](int lane, int spool, const char* saved = "") {
@@ -4365,6 +4373,13 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     // The next start deletes the private copy whose delete failed.
     start();
     CHECK(record(false, 1).is_null());
+    // Swapped before they open: the old spool's record goes, the same spool's stays.
+    for (const bool same : {true, false}) {
+        tags = {"PLA", "", "PETG", "", same ? "PLA" : "PETG"};
+        start();
+        CHECK((record(true, 1)["spool_id"] == 7) == same);
+    }
+    tags.clear();
     // On again: ACEPRO writes over an edit made meanwhile, and what was cleared stays so.
     ours(1, 11);
     printer.client.mock_db_set("lane_data", "lane5", nullptr);
@@ -4379,6 +4394,94 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     CHECK(record(false, 5).is_null());
     // Off after a move that was cut short: the private copy may be the only one.
     printer.client.mock_db_set("helix-screen", "ace_lane_records", "moving");
+    printer.client.fail_next("server.database.delete_item");
     restart_klipper(false);
     CHECK(record(true, 1)["spool_id"] == 11);
+    // On again in one session: the copy that delete left does not bring the spool back.
+    CHECK(record(false, 1)["spool_id"] == 11);
+    (*ace)->clear_slot_override(0);
+    restart_klipper(true);
+    CHECK(record(false, 1).is_null());
+
+    // Another material from the hub than the record's asks whether it is the same spool.
+    std::vector<uint32_t> asked; // each notice's duration
+    helix::ui::set_test_toast_hook([&](ToastSeverity severity, const std::string&, uint32_t ms) {
+        if (severity == ToastSeverity::INFO) {
+            asked.push_back(ms);
+        }
+    });
+    helix::ui::reset_insert_offers_for_test();
+    helix::ams::FilamentSlotOverride linked;
+    linked.spoolman_id = 11;
+    linked.brand = "Acme";
+    printer.client.mock_db_set(AmsBackendAce::kOverrideNamespace, "lane1",
+                               helix::ams::to_lane_data_record(0, linked));
+    json hub = make_kobra_instance_object();
+    const auto reads = [&](const char* material, bool rfid = false) {
+        hub["slots"][0].update({{"status", "ready"}, {"material", material}, {"rfid", rfid}});
+        AceTestAccess::parse_ace(**ace, hub);
+        poll();
+    };
+    const auto again = [&](const char* material) {
+        start();
+        helix::ui::reset_insert_offers_for_test();
+        asked.clear();
+        reads(material);
+    };
+    const auto described = [&] { return record(false, 1).value("helix_fingerprint", ""); };
+    start();
+    reads("PLA");
+    CHECK(described() == "PLA");
+    asked.clear();
+    reads("PLA+"); // a plain name beside its own rating
+    CHECK(asked.empty());
+    reads("PETG");
+    reads("PETG");
+    CHECK(asked == std::vector<uint32_t>{0}); // once, and it stays up
+    // A save that names no other spool answers nothing, so a restart asks again.
+    helix::test::edit_slot_as_user(**ace, 0, (*ace)->get_slot_info(0));
+    (*ace)->pending_ack();
+    again("PETG");
+    CHECK(asked.size() == 1);
+    helix::ui::last_shown_toast_closed_cb()(nullptr); // slot 0: same spool
+    poll();
+    CHECK(described() == "PETG");
+    again("PETG");
+    CHECK(asked.empty());
+    // A second change at once, and Clear drops our record alone.
+    reads("ABS");
+    reads("ASA"); // another polymer of one compatibility group
+    CHECK(asked.size() == 2);
+    (*ace)->captured_gcodes.clear();
+    REQUIRE(helix::ui::fire_last_toast_action());
+    poll();
+    CHECK(record(false, 1).is_null());
+    CHECK((*ace)->captured_gcodes.empty());
+    CHECK((*ace)->get_slot_info(0).material == "ASA");
+    CHECK((*ace)->get_slot_info(0).spoolman_id == 0);
+
+    // A tag read over our edit puts its own material back, which is no news.
+    reads("ABS", true);
+    SlotInfo edit = (*ace)->get_slot_info(0);
+    edit.material = "ASA";
+    edit.spoolman_id = 12;
+    edit.nozzle_temp_min = edit.nozzle_temp_max = 250;
+    asked.clear();
+    helix::test::edit_slot_as_user(**ace, 0, edit);
+    reads("ABS", true); // not answered yet
+    (*ace)->pending_ack();
+    poll();
+    reads("ASA");
+    reads("ABS", true);
+    // Nor is what the hub says while another edit of ours is on its way to it.
+    edit.material = "TPU";
+    helix::test::edit_slot_as_user(**ace, 0, edit);
+    reads("PETG");
+    CHECK(asked.empty());
+    // The quiet time holds for one material, on a slot that looks the same.
+    for (const char* material : {"PC", "PC", "TPU"}) {
+        helix::ui::offer_clear_after_unverified_insert(0, material);
+    }
+    CHECK(asked.size() == 2);
+    helix::ui::set_test_toast_hook(nullptr);
 }

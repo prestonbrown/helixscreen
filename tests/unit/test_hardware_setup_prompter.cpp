@@ -394,7 +394,7 @@ TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: closing the toast keeps th
     warn();
     REQUIRE(toast_.has_value());
     REQUIRE(dismissed_for().empty());
-    REQUIRE(helix::ui::last_shown_toast_has_closed_cb());
+    REQUIRE(helix::ui::last_shown_toast_closed_cb());
 
     // Drive the dispatch the X button routes through, with the warning's own
     // generation, parsed from the review action the same warning recorded.
@@ -420,7 +420,7 @@ TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: the toast's own X settles 
     tm.init();
     warn();
     REQUIRE(toast_.has_value());
-    REQUIRE(helix::ui::last_shown_toast_has_closed_cb());
+    REQUIRE(helix::ui::last_shown_toast_closed_cb());
 
     lv_obj_t* btn = lv_obj_find_by_name(lv_layer_top(), "toast_close_btn");
     REQUIRE(btn != nullptr);

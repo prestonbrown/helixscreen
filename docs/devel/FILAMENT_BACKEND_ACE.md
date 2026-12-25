@@ -422,6 +422,27 @@ record keeps a nozzle temperature for every edit, the hub's own included, so it 
 say which were the user's: after a restart the hub's temperatures apply again
 (`src/printer/ams_backend_ace.cpp#apply_hub_temps_locked`).
 
+**Another material from the hub.** The record's `helix_fingerprint` holds the material the hub
+stated for the spool the record describes: an edit sets it, and a record without one takes the
+first material it meets. After every read of the records
+(`src/printer/ams_backend_ace.cpp#compare_hub_materials`), on every driver, a hub material that
+names another polymer, filler or finish
+(`src/printer/ams_backend_ace.cpp#names_another_material`; ASA for ABS counts) asks whether the
+old spool is still in there, so an `ACE_SET_SLOT` from Fluidd or a swap while HelixScreen was off
+does not leave the old spool linked. Nothing is cleared without the user, and Clear drops
+HelixScreen's record alone (`src/printer/ams_state.cpp#drop_slot_record`): no `ACE_SET_SLOT`
+goes out.
+
+- Silent: a color alone, an empty or `Unknown` material, an empty bay, an edit of ours the hub has
+  not restated, and a plain name beside its own finish or rating (PLA, PLA+).
+- Silent: the tag's material coming back after an edit. `ACE_SET_SLOT` marks the slot unread, so
+  a tagged spool is read again and the tag's material replaces ours.
+- The notice stays until it is answered, and an unanswered question comes back after a restart.
+  Its X says the spool is the same. An edit does that too when it changes the material or the
+  spool link. On the lane feeding a print the question waits for the end of the print.
+- An insert read before the records open is judged once they are, against the spool the bay held
+  first (`src/printer/ams_backend_ace.cpp#judge_waiting_inserts`).
+
 ### Capabilities
 
 | Feature | Supported | Editable |
