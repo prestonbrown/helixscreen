@@ -51,6 +51,7 @@ The main binary never links libsystemd or libbluetooth for Bluetooth. Everything
 | `include/bt_discovery_utils.h` | Printer brand table (`kKnownBrands`), printer UUID prefixes, `name_suggests_ble()` |
 | `include/bt_scanner_discovery_utils.h` | HID scanner classification (`0x1124` classic HID, `0x1812` HID-over-GATT, brand names) and `classify_device()`, the printer/scanner traits discovery reports |
 | `include/bt_discovery_run.h` / `src/label_printer/bt_discovery_run.cpp` | `SharedContext` (a plugin context co-owned by an overlay and its workers) and `DiscoveryRun` (one scan on a worker, reported on the UI thread) |
+| `include/ui_bt_device_list.h` / `src/ui/components/ui_bt_device_list.cpp` | `DeviceList` (a settings screen's saved and discovered devices, its dropdown and its scan), plus the pair and forget flows both screens share |
 | `include/bt_print_utils.h` / `src/label_printer/bt_print_utils.cpp` | `rfcomm_send()`, `rfcomm_send_receive()`, `resolve_label_printer_channel()` |
 | `src/ui/settings/ui_settings_label_printer.cpp` | Label printer settings: scan, pair, forget a BT printer |
 | `src/ui/settings/ui_settings_barcode_scanner.cpp` | Barcode scanner settings: list known scanners, scan, pair (HID bonding), forget |
@@ -185,7 +186,7 @@ Rules that follow from this:
 
 Because almost every call blocks, the app never calls the plugin from the LVGL thread. Consumers spawn a worker (`try { std::thread(...).detach(); } catch (const std::system_error&)`, per THREADING.md section 8) and marshal results back with `helix::ui::queue_update()` or a lifetime token's `defer()`.
 
-Both settings overlays scan through `DiscoveryRun` (`include/bt_discovery_run.h#DiscoveryRun`). It owns the parts that outlive any one overlay call: the per-scan state lives in a `shared_ptr` the worker co-owns, so a Stop, a rescan or the overlay's destruction never frees what the worker or its queued callbacks still read. The overlay supplies three callbacks:
+Both settings overlays scan through `DeviceList` (`include/ui_bt_device_list.h#DeviceList`), which runs a `DiscoveryRun` (`include/bt_discovery_run.h#DiscoveryRun`). It owns the parts that outlive any one overlay call: the per-scan state lives in a `shared_ptr` the worker co-owns, so a Stop, a rescan or the overlay's destruction never frees what the worker or its queued callbacks still read. The overlay supplies three callbacks:
 
 ```cpp
 // src/ui/settings/ui_settings_barcode_scanner.cpp (start_bt_discovery)

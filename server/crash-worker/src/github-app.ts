@@ -3,6 +3,7 @@
 // Crash-report GitHub issue handling: fingerprinting, dedup and release checks.
 // Token minting and the API fetch wrapper live in server/shared/github.ts.
 
+import { scrubPublic } from "./public-scrub";
 import type { CrashReport, ResolvedBacktrace } from "./symbol-resolver";
 import { githubFetch, releaseTagVersions } from "../../shared/github";
 import { oomFingerprint, oomKill, oomKillSummary } from "./oom-kill";
@@ -178,12 +179,12 @@ export async function addDuplicateComment(
     `## Additional occurrence`,
     "",
     `Another device reported this crash:`,
-    `- **Timestamp:** ${report.timestamp || new Date().toISOString()}`,
-    `- **Platform:** ${report.platform || "unknown"}`,
+    `- **Timestamp:** ${scrubPublic(report.timestamp || new Date().toISOString())}`,
+    `- **Platform:** ${scrubPublic(report.platform || "unknown")}`,
     `- **Uptime:** ${report.uptime_seconds != null ? report.uptime_seconds + "s" : "unknown"}`,
     oomOccurrenceLine(report),
     report.ram_mb ? `- **RAM:** ${report.ram_mb} MB` : "",
-    report.printer_model ? `- **Printer:** ${report.printer_model}` : "",
+    report.printer_model ? `- **Printer:** ${scrubPublic(report.printer_model)}` : "",
     "",
     `<sub>Fingerprint: \`${fingerprint}\`</sub>`,
   ]

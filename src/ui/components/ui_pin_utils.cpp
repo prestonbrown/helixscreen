@@ -3,6 +3,7 @@
 #include "ui_pin_utils.h"
 
 #include "core/subject.h"
+#include "format_utils.h"
 #include "remote_screen_settings_manager.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -35,8 +36,9 @@ helix::PinSource pin_input_source() {
 }
 
 std::string pin_wait_message(int seconds) {
-    const std::string clock = fmt::format("{}:{:02}", seconds / 60, seconds % 60);
-    return fmt::format(fmt::runtime(lv_tr("Too many wrong PINs.\nTry again in {}")), clock);
+    // A PIN wait never reaches an hour, so the clock reads m:ss.
+    return fmt::format(fmt::runtime(lv_tr("Too many wrong PINs.\nTry again in {}")),
+                       helix::format::clock(seconds));
 }
 
 std::string pin_attempt_message(const helix::PinAttempt& attempt) {

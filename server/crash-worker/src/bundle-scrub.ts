@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Removes credentials from a debug bundle. HelixScreen redacts them itself
-// before upload (is_sensitive_key and sanitize_value in
-// src/diagnostics/debug_bundle_collector.cpp); this covers the installed
+// before upload (is_sensitive_key in src/diagnostics/debug_bundle_collector.cpp and sanitize_value
+// in src/diagnostics/text_sanitizer.cpp); this covers the installed
 // versions whose rules lack some, and values those rules cut short.
 
 const REDACTED = "[REDACTED]";
@@ -109,7 +109,7 @@ export interface ScrubResult {
 }
 
 /** Redact the credentials in log or config text. */
-function scrubText(value: string, found: Found): string {
+export function scrubText(value: string, found: Found = () => {}): string {
   const keepHead = (_match: string, head: string, key: string) => {
     found(key.toLowerCase());
     return head + REDACTED;

@@ -18,6 +18,7 @@
 #include "observe_language.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
+#include "print_lifecycle_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "queued_job_start.h"
@@ -216,8 +217,7 @@ JobQueueTileInputs JobQueueWidget::read_inputs() const {
     in.loaded = jqs && jqs->has_ever_loaded();
     in.job_count = jqs ? static_cast<int>(jqs->get_jobs().size()) : 0;
     in.queue_state = jqs ? jqs->run_state() : QueueRunState::Paused;
-    in.printer_busy =
-        lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) != 0;
+    in.printer_busy = job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
     in.automatic_transition = jqs && jqs->automatic_transition();
     in.start_in_flight = jqs && jqs->start_in_flight();
     return in;
@@ -291,8 +291,8 @@ void JobQueueWidget::attach(lv_obj_t* widget_obj, lv_obj_t* /*parent_screen*/) {
     run_state_observer_ = observe_queue_subject("job_queue_run_state");
     automatic_observer_ = observe_queue_subject("job_queue_automatic_transition");
     estimate_observer_ = observe_queue_subject("job_queue_next_estimate");
-    print_active_observer_ =
-        ui::observe<int>(get_printer_state().print_state().get_print_active_subject(), this,
+    lifecycle_observer_ =
+        ui::observe<int>(get_printer_state().print_state().get_print_lifecycle_subject(), this,
                          on_change, get_printer_state().get_subjects_lifetime());
     // The texts hold lv_tr() output from when they were composed, and the widths the
     // rung was chosen on were measured in that language.
@@ -315,7 +315,7 @@ void JobQueueWidget::detach() {
     run_state_observer_.reset();
     automatic_observer_.reset();
     estimate_observer_.reset();
-    print_active_observer_.reset();
+    lifecycle_observer_.reset();
     language_observer_.reset();
     spdlog::debug("[JobQueueWidget] Detached");
 }

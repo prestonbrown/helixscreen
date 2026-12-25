@@ -16,9 +16,7 @@
 #include <cerrno>
 #include <chrono>
 #include <cstring>
-#include <fcntl.h>
 #include <mutex>
-#include <spawn.h>
 #include <unistd.h>
 #include <vector>
 
@@ -31,74 +29,26 @@ struct RunResult {
     std::string out;    ///< stdout and stderr, interleaved
 };
 
-// One subprocess, no shell (every argument reaches the program verbatim), its
-// output captured, killed if it outlives @p timeout. helix::run_capture() goes
-// through popen and a shell and waits forever, which suits neither an argument
-// that holds an address nor a daemon that may hang.
+// @p program with @p args, no shell, stdout and stderr together, killed if it
+// outlives @p timeout. helix::run_capture() goes through popen and a shell and
+// waits forever, which suits neither an argument that holds an address nor a
+// daemon that may hang.
 RunResult run_capture(const std::string& program, const std::vector<std::string>& args,
                       std::chrono::seconds timeout) {
     RunResult result;
-    std::vector<char*> argv;
-    argv.reserve(args.size() + 2);
-    argv.push_back(const_cast<char*>(program.c_str()));
-    for (const auto& a : args) {
-        argv.push_back(const_cast<char*>(a.c_str()));
-    }
-    argv.push_back(nullptr);
-
-    int pipe_fd[2];
-    if (pipe(pipe_fd) != 0) {
-        result.out = std::string("pipe: ") + std::strerror(errno);
+    std::vector<std::string> argv = {program};
+    argv.insert(argv.end(), args.begin(), args.end());
+    helix::CaptureOptions options;
+    options.capture_stderr = true;
+    helix::ChildCapture run = helix::run_child_capture(argv, timeout, options);
+    if (!run.started) {
+        result.out = program + ": " + std::strerror(run.start_errno);
         return result;
     }
-    // Copied under the lock a TZ change takes, and the program found on that
-    // copy's PATH: posix_spawnp would read the live environment for it.
-    auto env = ChildEnvironment::snapshot();
-    env.ensure_path();
-    const std::string resolved = env.find_program(program);
-    if (resolved.empty()) {
-        close(pipe_fd[0]);
-        close(pipe_fd[1]);
-        result.out = program + ": " + std::strerror(ENOENT);
-        return result;
-    }
-    posix_spawn_file_actions_t actions;
-    posix_spawn_file_actions_init(&actions);
-    posix_spawn_file_actions_adddup2(&actions, pipe_fd[1], STDOUT_FILENO);
-    posix_spawn_file_actions_adddup2(&actions, pipe_fd[1], STDERR_FILENO);
-    posix_spawn_file_actions_addclose(&actions, pipe_fd[0]);
-    pid_t pid = -1;
-    const int rc = posix_spawn(&pid, resolved.c_str(), &actions, nullptr, argv.data(), env.envp());
-    posix_spawn_file_actions_destroy(&actions);
-    close(pipe_fd[1]);
-    if (rc != 0) {
-        close(pipe_fd[0]);
-        result.out = program + ": " + std::strerror(rc);
-        return result;
-    }
-
-    // Nonblocking and polled: a child that hangs with the pipe open must not
-    // hold the worker past the deadline.
-    fcntl(pipe_fd[0], F_SETFL, O_NONBLOCK);
-    const auto drain = [&] {
-        char buf[512];
-        for (;;) {
-            const ssize_t n = read(pipe_fd[0], buf, sizeof(buf));
-            if (n <= 0) {
-                break;
-            }
-            result.out.append(buf, static_cast<size_t>(n));
-        }
-        return true;
-    };
-    const helix::ChildWaitResult wait = helix::terminate_and_reap(
-        pid, std::chrono::steady_clock::now() + timeout, std::chrono::milliseconds(500),
-        std::chrono::milliseconds(20), drain);
-    drain();
-    close(pipe_fd[0]);
-    if (wait.outcome == helix::ChildWaitOutcome::Exited) {
-        result.exit_code = wait.exit_code();
-    } else if (wait.outcome == helix::ChildWaitOutcome::TimedOut) {
+    result.out = std::move(run.output);
+    if (run.wait.outcome == helix::ChildWaitOutcome::Exited) {
+        result.exit_code = run.exit_code();
+    } else if (run.wait.outcome == helix::ChildWaitOutcome::TimedOut) {
         result.out += "\n(timed out after " + std::to_string(timeout.count()) + " s)";
     }
     return result;

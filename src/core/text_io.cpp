@@ -134,7 +134,8 @@ bool fail_and_remove(const std::string& tmp) {
 
 } // namespace
 
-bool write_file_atomic(const std::string& link_path, std::string_view data, Durability durability) {
+bool write_file_atomic(const std::string& link_path, std::string_view data, Durability durability,
+                       const FileIdentity* identity) {
     // A rename onto a symlink replaces the link. User files are links into a
     // store outside the install root, so the save goes to the link's target,
     // and the staging file sits beside it on the same filesystem.
@@ -146,7 +147,25 @@ bool write_file_atomic(const std::string& link_path, std::string_view data, Dura
     static std::atomic<uint32_t> seq{0};
     const std::string tmp = path + "." + std::to_string(::getpid()) + "." +
                             std::to_string(seq.fetch_add(1, std::memory_order_relaxed)) + ".tmp";
+#if defined(ESP_PLATFORM)
+    (void)identity; // no permissions or owners on the firmware's filesystem
     File f = open_file(tmp, "wb");
+#else
+    File f;
+    if (identity == nullptr) {
+        f = open_file(tmp, "wb");
+    } else {
+        const int fd =
+            ::open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, identity->mode);
+        if (fd >= 0) {
+            f.reset(::fdopen(fd, "wb"));
+            if (!f) {
+                ::close(fd);
+                return fail_and_remove(tmp);
+            }
+        }
+    }
+#endif
     if (!f) {
         return false;
     }
@@ -154,8 +173,20 @@ bool write_file_atomic(const std::string& link_path, std::string_view data, Dura
         f.reset();
         return fail_and_remove(tmp);
     }
-    if (durability == Durability::Fsync) {
-        (void)::fsync(::fileno(f.get()));
+#if !defined(ESP_PLATFORM)
+    if (identity != nullptr) {
+        (void)::fchmod(::fileno(f.get()), identity->mode);
+        if (identity->uid != static_cast<uid_t>(-1)) {
+            // Refused when not root; the content still has to be saved.
+            (void)!::fchown(::fileno(f.get()), identity->uid, identity->gid);
+        }
+    }
+#endif
+    // A filesystem with no fsync at all still saves; a flush that failed does not.
+    if (durability == Durability::Fsync && ::fsync(::fileno(f.get())) != 0 && errno != EINVAL &&
+        errno != ENOSYS && errno != ENOTSUP) {
+        f.reset();
+        return fail_and_remove(tmp);
     }
     if (!close(f)) {
         return fail_and_remove(tmp);

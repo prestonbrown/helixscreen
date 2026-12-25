@@ -79,7 +79,7 @@ struct Diagnostics {
     Machine machine;
     Logging log;
     /// Moonraker HTTP base URL in use. A LAN address: the bundle consumer runs
-    /// it through DebugBundleCollector::sanitize_value(), the local consumers
+    /// it through sanitize_value(), the local consumers
     /// do not.
     std::string moonraker_url;
 };

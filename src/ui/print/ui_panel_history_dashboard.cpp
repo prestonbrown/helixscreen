@@ -342,7 +342,7 @@ void HistoryDashboardPanel::update_all_time_statistics(const PrintHistoryTotals&
     snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(totals.total_jobs));
     lv_subject_set_string(&stat_total_prints_subject_, buf);
 
-    std::string time_str = format_duration(static_cast<double>(totals.total_time));
+    std::string time_str = helix::format::duration(static_cast<int>(totals.total_time));
     lv_subject_set_string(&stat_print_time_subject_, time_str.c_str());
 
     std::string filament_str = format_filament(totals.total_filament_used);
@@ -371,7 +371,7 @@ void HistoryDashboardPanel::update_all_time_statistics(const PrintHistoryTotals&
     spdlog::debug("[{}] ALL_TIME stats from totals: {} prints, {} time, {} filament, ~{:.0f}% "
                   "success (from {} cached)",
                   get_name(), totals.total_jobs,
-                  format_duration(static_cast<double>(totals.total_time)),
+                  helix::format::duration(static_cast<int>(totals.total_time)),
                   format_filament(totals.total_filament_used), success_rate, cached_jobs_.size());
 }
 
@@ -412,7 +412,7 @@ void HistoryDashboardPanel::update_statistics(const std::vector<PrintHistoryJob>
     snprintf(buf, sizeof(buf), "%llu", static_cast<unsigned long long>(total_prints));
     lv_subject_set_string(&stat_total_prints_subject_, buf);
 
-    std::string time_str = format_duration(total_time);
+    std::string time_str = helix::format::duration(static_cast<int>(total_time));
     lv_subject_set_string(&stat_print_time_subject_, time_str.c_str());
 
     std::string filament_str = format_filament(total_filament);
@@ -425,15 +425,11 @@ void HistoryDashboardPanel::update_statistics(const std::vector<PrintHistoryJob>
     update_filament_chart(jobs);
 
     spdlog::debug("[{}] Stats updated: {} prints, {} time, {} filament, {:.0f}% success",
-                  get_name(), total_prints, format_duration(total_time),
+                  get_name(), total_prints, helix::format::duration(static_cast<int>(total_time)),
                   format_filament(total_filament), success_rate);
 }
 
 // FORMATTING HELPERS
-
-std::string HistoryDashboardPanel::format_duration(double seconds) {
-    return helix::format::duration(static_cast<int>(seconds));
-}
 
 std::string HistoryDashboardPanel::format_filament(double mm) {
     if (mm < 1000) {

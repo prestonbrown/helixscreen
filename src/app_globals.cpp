@@ -628,33 +628,26 @@ bool updates_externally_managed() {
 // blocking waitpid() and treat "still running at the deadline" as no.
 static bool probe_passwordless_sudo() {
     constexpr auto kTimeout = std::chrono::milliseconds(2000);
-    constexpr auto kPollInterval = std::chrono::milliseconds(20);
-    constexpr auto kTermGrace = std::chrono::milliseconds(100);
 
-    // Built before the fork, on the main thread: the child of this threaded
-    // process may not allocate or call setenv(). systemd services can start
-    // with PATH unset, which would misreport a sudo-capable box as not.
-    auto env = ChildEnvironment::snapshot();
-    env.ensure_path();
-    const std::string sudo = env.find_program("sudo");
-    if (sudo.empty()) {
-        return false; // no sudo binary
-    }
-    const char* argv[] = {"sudo", "-n", "true", nullptr};
-    // Only the exit status matters: sudo's output goes to /dev/null.
-    const pid_t pid = spawn_child(sudo.c_str(), argv, env.envp(), ChildIo{});
-    if (pid < 0) {
-        spdlog::warn("[Updates] spawning the sudo probe failed: {}", strerror(errno));
+    // Only the exit status matters: sudo's output goes to /dev/null. The capture's
+    // PATH default covers a systemd service that starts with PATH unset, which
+    // would otherwise misreport a sudo-capable box.
+    CaptureOptions options;
+    options.capture_stdout = false;
+    options.term_grace = std::chrono::milliseconds(100);
+    const ChildCapture probe = run_child_capture({"sudo", "-n", "true"}, kTimeout, options);
+    if (!probe.started) {
+        if (probe.start_errno != ENOENT) { // ENOENT: no sudo binary
+            spdlog::warn("[Updates] spawning the sudo probe failed: {}",
+                         strerror(probe.start_errno));
+        }
         return false;
     }
-
-    const ChildWaitResult wait = terminate_and_reap(
-        pid, std::chrono::steady_clock::now() + kTimeout, kTermGrace, kPollInterval);
-    if (wait.outcome == ChildWaitOutcome::TimedOut) {
+    if (probe.wait.outcome == ChildWaitOutcome::TimedOut) {
         spdlog::warn("[Updates] sudo probe did not finish in {}ms — assuming no escalation",
                      kTimeout.count());
     }
-    return wait.outcome == ChildWaitOutcome::Exited && wait.exit_code() == 0;
+    return probe.exit_code() == 0;
 }
 
 static bool (*g_escalation_probe)() = probe_passwordless_sudo;

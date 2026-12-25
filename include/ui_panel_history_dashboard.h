@@ -259,13 +259,6 @@ class HistoryDashboardPanel : public OverlayBase {
     //
 
     /**
-     * @brief Format seconds as human-readable duration
-     * @param seconds Duration in seconds
-     * @return "2h 15m", "45m", "30s"
-     */
-    static std::string format_duration(double seconds);
-
-    /**
      * @brief Format filament length for display
      * @param mm Filament in millimeters
      * @return "12.5m" or "1.2km"
