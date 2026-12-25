@@ -285,7 +285,9 @@ void PrintSelectListView::populate(const std::vector<PrintFileData>& file_list,
 
     if (preserve_scroll && saved_scroll > 0) {
         lv_obj_update_layout(container_);
-        int32_t max_scroll = lv_obj_get_scroll_bottom(container_);
+        // lv_obj_get_scroll_bottom() is the distance left below the current position.
+        const int32_t max_scroll =
+            lv_obj_get_scroll_y(container_) + lv_obj_get_scroll_bottom(container_);
         lv_obj_scroll_to_y(container_, std::min(saved_scroll, max_scroll), LV_ANIM_OFF);
     } else {
         lv_obj_scroll_to_y(container_, 0, LV_ANIM_OFF);
