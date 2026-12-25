@@ -1853,6 +1853,7 @@
   <translation tag="ID (optional)" en="ID (optional)"/>
   <translation tag="IFS updates without polling" en="IFS updates without polling"/>
   <translation tag="IMPORT FROM USB" en="IMPORT FROM USB"/>
+  <translation tag="INDX can&apos;t load {}: its material name must be one word." en="INDX can&apos;t load {}: its material name must be one word."/>
   <translation tag="INDX dock positions are not calibrated" en="INDX dock positions are not calibrated"/>
   <translation tag="INDX macros not recognized" en="INDX macros not recognized"/>
   <translation tag="INPUTS" en="INPUTS"/>
@@ -4821,6 +4822,8 @@
   <translation tag="{} h of {} h" en="{} h of {} h"/>
   <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." en="{} has filament again. Tap Load &amp; Resume to load it and continue the print."/>
   <translation tag="{} has no hotend" en="{} has no hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." en="{} has no material set. Load it on its own to choose one."/>
+  <translation tag="{} has no material set. Pick what you are loading." en="{} has no material set. Pick what you are loading."/>
   <translation tag="{} heater turned off" en="{} heater turned off"/>
   <translation tag="{} is asking to connect to this printer." en="{} is asking to connect to this printer."/>
   <translation tag="{} is blocked — manual intervention required" en="{} is blocked — manual intervention required"/>

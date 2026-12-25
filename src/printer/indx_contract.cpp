@@ -388,9 +388,9 @@ std::string recorded_material(const Reading& state, int tool) {
     return (*state.tools)[static_cast<size_t>(tool)].material;
 }
 
-std::string suite_load_gcode(int tool, const std::string& material,
-                             std::optional<std::uint32_t> rgb, int temp_c, const Reading& state,
-                             bool can_ask) {
+std::optional<std::string> suite_load_gcode(int tool, const std::string& material,
+                                            std::optional<std::uint32_t> rgb, int temp_c,
+                                            const Reading& state, bool can_ask) {
     const auto presets = state.presets.value_or(std::map<std::string, FilamentPreset>{});
     ToolRecord held;
     if (state.tools && tool >= 0 && static_cast<size_t>(tool) < state.tools->size()) {
@@ -403,12 +403,13 @@ std::string suite_load_gcode(int tool, const std::string& material,
     if (!type || (held_word && helix::text_io::to_upper(material) == *held_word)) {
         type = held_word;
     }
-    std::string line = fmt::format(
-        "{} TOOL={}", can_ask && !held.material.empty() ? kAskingLoad : kLoadFilament, tool);
-    if (type) {
-        line += fmt::format(" TYPE={}", *type);
+    if (!type) {
+        return std::nullopt;
     }
-    if (!type || presets.count(*type) == 0) {
+    std::string line =
+        fmt::format("{} TOOL={} TYPE={}",
+                    can_ask && !held.material.empty() ? kAskingLoad : kLoadFilament, tool, *type);
+    if (presets.count(*type) == 0) {
         // INDX knows no temperature for a material without a preset.
         line += fmt::format(" TEMP={}", temp_c);
     }

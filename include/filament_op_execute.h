@@ -349,6 +349,12 @@ struct FilamentOpSurface {
 /// `std::string` so that constraint is visible instead of being paid for on
 /// every dispatch.
 
+/// Where the backend refuses this load until the lane names a material
+/// (AmsBackend::load_needs_material()), open the filament picker: a pick is
+/// recorded on the lane and @p then runs, closing the picker sends nothing.
+/// @return true when the picker was opened, so the caller sends nothing now.
+bool ask_load_material(AmsBackend* backend, int slot, std::function<void()> then);
+
 /// Execute a load for `slot` on `backend` (which may be null), resolving the
 /// tier through plan_load() and running it. `log_tag` prefixes the spdlog lines
 /// so a reader can still tell which surface asked.
