@@ -148,6 +148,16 @@ STAGE_TRIGGERS = {
     'no-mocks': ('src/', 'include/', 'Makefile', 'mk/', 'lv_conf.h',
                  'scripts/check_no_mocks.py'),
     # The release link drops src/remote/ and the mocks, so any source or build change can break it.
+    # What a package carries besides the program, and the rules that put it there.
+    'package-size': (
+        'assets/', 'ui_xml/', 'config/', 'moonraker-plugin/', 'mk/cross.mk',
+        'mk/images.mk', 'scripts/lib/', 'scripts/kiauh/', 'scripts/helix-*.sh',
+        'scripts/bundle-*.sh', 'scripts/regen_*_images.sh', 'scripts/regen_images.sh',
+        'scripts/k1-creality-services.sh', 'scripts/snapmaker-u1-setup-autostart.sh',
+        'scripts/gen_splash_3d.py', 'scripts/LVGLImage.py', 'scripts/gen-packaging-manifest.sh',
+        'scripts/platform_manifest.py', 'scripts/minify_xml_tree.py',
+        'scripts/compact_translation_pack.py', 'scripts/translation_packs.py',
+        'scripts/third_party_notices.py', 'scripts/package_size*'),
     'packaging-link': ('src/', 'include/', 'Makefile', 'mk/', 'lv_conf.h', 'lib/', 'patches/'),
 }
 
@@ -169,7 +179,7 @@ PYTHON_CXX_READERS = (
 # Stages each step of the gate has, in the gate's order.
 STAGES = ('app-build', 'ci-shards', 'slow', 'bats', 'ui', 'plugin', 'python',
           'theme-tokens', 'xml-schema', 'lint-xml', 'lvgl-event-codes', 'no-mocks',
-          'splash-link', 'packaging-link', 'quality')
+          'package-size', 'splash-link', 'packaging-link', 'quality')
 
 # helix-splash and helix-watchdog: the makefiles naming their sources, the
 # dependency-file directories the app build leaves those sources' .d in, and

@@ -23,9 +23,8 @@ Counters:
              visible as one.
   auto       perf when a counter opens, else callgrind.
 
-Sizes: text+data (as `size` counts them) of each --size ELF binary, and the plain byte
-count of each --file-size file (a release zip), as TARGET=PATH, against the baseline's
-per-target bytes.
+Sizes: text+data (as `size` counts them) of each --size TARGET=PATH ELF binary, against
+the baseline's per-target bytes. Package sizes are scripts/package_size.py's.
 
 Run by .github/workflows/nightly.yml (perf-size job), and by hand:
   scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario print-status
@@ -501,8 +500,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--window", type=float, default=30.0)
     ap.add_argument("--size", action="append", default=[], metavar="TARGET=PATH",
                     help="a binary whose text+data is checked against the baseline target")
-    ap.add_argument("--file-size", action="append", default=[], metavar="TARGET=PATH",
-                    help="a file (a release zip) whose byte count is checked the same way")
     ap.add_argument("--baseline", default=str(DEFAULT_BASELINE))
     ap.add_argument("--out", help="write the results and findings as JSON here")
     ap.add_argument("--markdown", help="append a results table here (a job summary)")
@@ -519,16 +516,15 @@ def main(argv: list[str] | None = None) -> int:
 
     results: dict = {"scenarios": {}, "sizes": {}, "preset": PRESET,
                      "resolution": RESOLUTION, "sim_speed": SIM_SPEED}
-    for specs, read in ((args.size, text_data_bytes), (args.file_size, os.path.getsize)):
-        for spec in specs:
-            target, _, path = spec.partition("=")
-            if not path:
-                ap.error(f"wants TARGET=PATH, got {spec}")
-            try:
-                results["sizes"][target] = read(path)
-            except (OSError, ValueError) as e:
-                log(f"cannot size {target}: {e}")
-                return 2
+    for spec in args.size:
+        target, _, path = spec.partition("=")
+        if not path:
+            ap.error(f"wants TARGET=PATH, got {spec}")
+        try:
+            results["sizes"][target] = text_data_bytes(path)
+        except (OSError, ValueError) as e:
+            log(f"cannot size {target}: {e}")
+            return 2
 
     counter = args.counter
     if scenarios and counter == "auto":

@@ -145,8 +145,8 @@ by the wall clock rather than by work: the mock's simulation tick, LVGL's refres
 where a periodic update falls relative to the window.
 
 Sizes are text+data as `size` counts them, read from the ELF section headers so a MIPS or
-ARM binary reads on any host: the native nightly binary, and in `release.yml` each
-platform's binary and release zip.
+ARM binary reads on any host. What a package may weigh is `scripts/package_size.py`'s
+(`BUILD_SYSTEM.md` § "Package size").
 
 ```bash
 scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario print-status
