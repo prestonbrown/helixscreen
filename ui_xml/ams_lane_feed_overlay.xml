@@ -21,13 +21,17 @@
         <status_pill name="pill_moving" text="Moving lane" variant="info">
           <bind_flag_if_eq subject="ams_feed_moving" flag="hidden" ref_value="0"/>
         </status_pill>
-        <feed_sensor_reading name="sensor_row"/>
+        <!-- Clear is the normal state before the filament arrives, so it stays neutral. -->
+        <status_pill name="sensor_clear" text="Load sensor: clear" variant="muted">
+          <bind_flag_if_not_eq subject="ams_feed_state" flag="hidden" ref_value="0"/>
+        </status_pill>
+        <status_pill name="sensor_filament" text="Load sensor: filament" variant="success">
+          <bind_flag_if_not_eq subject="ams_feed_state" flag="hidden" ref_value="1"/>
+        </status_pill>
       </lv_obj>
-      <lane_jog_controls flow="column"
-                         box_h="0" box_grow="1" buttons_w="100%" buttons_h="0" buttons_grow="1"
-                         button_font="#font_heading" icon_size="md" steps_subject="ams_feed_step"
-                         steps_callback="on_ams_feed_step" text0="10 mm" text1="20 mm" text2="50 mm" text3="100 mm"
-                         retract_ok="ams_feed_retract_ok" feed_ok="ams_feed_feed_ok"
+      <lane_jog_controls button_font="#font_body"
+                         steps_subject="ams_feed_step" steps_callback="on_ams_feed_step" text0="10 mm" text1="20 mm"
+                         text2="50 mm" text3="100 mm" retract_ok="ams_feed_retract_ok" feed_ok="ams_feed_feed_ok"
                          retract_callback="on_ams_feed_retract" feed_callback="on_ams_feed_feed"/>
     </overlay_panel-overlay_content>
     <overlay_panel-footer_actions>
