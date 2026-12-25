@@ -517,16 +517,17 @@ TEST_CASE("an insert edge is held only for an unload or an open editor",
           "[ams][insert_watcher][busy]") {
     struct Row {
         const char* what;
-        bool busy, unload, editor, print;
+        bool busy, unload, editor, print, same;
         bool held;
     };
     // clang-format off
     const Row rows[] = {
-        {"an unload holds it",                 true,  true,  false, false, true},
-        {"a load or gate check drops it",      true,  false, false, false, false},
-        {"an editor open elsewhere holds it",  false, false, true,  false, true},
-        {"a print drops it despite either",    true,  true,  true,  true,  false},
-        {"nothing blocking: not held, opens",  false, false, false, false, false},
+        {"an unload holds it",                 true,  true,  false, false, false, true},
+        {"a load or gate check drops it",      true,  false, false, false, false, false},
+        {"an editor open elsewhere holds it",  false, false, true,  false, false, true},
+        {"an editor open on its lane drops it", false, false, true,  false, true,  false},
+        {"a print drops it despite either",    true,  true,  true,  true,  false, false},
+        {"nothing blocking: not held, opens",  false, false, false, false, false, false},
     };
     // clang-format on
     for (const Row& r : rows) {
@@ -538,6 +539,7 @@ TEST_CASE("an insert edge is held only for an unload or an open editor",
         c.operation_busy = r.busy;
         c.unload_busy = r.unload;
         c.editor_open = r.editor;
+        c.editor_on_holder = r.same;
         c.print_active = r.print;
         CHECK(insert_held(c) == r.held);
     }

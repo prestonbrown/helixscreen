@@ -52,6 +52,11 @@ bool editor_open() {
     return root && (nav::is_in_stack(root) || nav::is_push_pending(root));
 }
 
+/// The slot the open editor edits.
+bool editor_open_on(int slot_index) {
+    return editor_open() && ui::get_ams_edit_overlay().place_slot() == slot_index;
+}
+
 constexpr uint32_t kRecheckMs = 250;
 
 } // namespace
@@ -169,6 +174,7 @@ int FilamentInsertWatcher::judge_lanes(const AmsBackend& backend, FilamentInsert
         // An insert held for the lane's tag reader is judged as the edge it was.
         const bool waiting = lane_waiting_[i];
         const bool held = lane_held_[i];
+        ctx.editor_on_holder = ctx.editor_open && editor_open_on(i);
         ctx.was_present = (waiting || held) ? std::optional<bool>(false) : lane_prev_[i];
         lane_prev_[i] = ctx.is_present;
         lane_waiting_[i] = false;
@@ -227,6 +233,7 @@ void FilamentInsertWatcher::on_sensor_changed() {
         return;
     }
     fill_guards(ctx);
+    ctx.editor_on_holder = ctx.editor_open && editor_open_on(ui::kExternalSpoolSlot);
     if (insert_held(ctx)) {
         sensor_held_ = true;
     } else if (should_open_editor_on_insert(ctx)) {

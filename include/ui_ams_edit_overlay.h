@@ -177,6 +177,11 @@ class AmsEditOverlay : public OverlayBase {
     bool show_for_slot(lv_obj_t* parent, int slot_index, const SlotInfo& initial_info,
                        IMoonrakerAPI* api, bool open_on_picker = false);
 
+    /// The open place's slot (lane index, kExternalSpoolSlot or kSpoolTargetSlot).
+    [[nodiscard]] int place_slot() const {
+        return place_.slot_index;
+    }
+
     /// The open place's name.
     [[nodiscard]] const std::string& place_label() const {
         return place_.label;

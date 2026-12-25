@@ -21,6 +21,7 @@ struct FilamentInsertContext {
     bool unload_busy = false;        ///< The busy operation is an unload (implies operation_busy)
     bool setting_enabled = false;    ///< The user opted in
     bool editor_open = false;        ///< The slot editor is already on screen
+    bool editor_on_holder = false;   ///< ...and it is open on the holder this insert is for
 };
 
 /// Presence the ENTRY and TOOLHEAD sensors state together, from their detected
@@ -46,13 +47,15 @@ struct FilamentInsertContext {
 /// An insert edge that only a waiting guard blocks: it waits for the guard to clear
 /// instead of being dropped. The waiting guards are an unload in progress (the user
 /// feeds the next spool while the old one retracts, or while the unload waits on its
-/// prompt) and the slot editor open elsewhere. Any other busy operation was started by
-/// the app (a load, a gate check) and owns the filament it moves, so an edge it causes
+/// prompt) and the slot editor open on another holder. An editor already open on the
+/// inserted holder shows that spool, so the edge is dropped, not held. Any other busy operation was
+/// started by the app (a load, a gate check) and owns the filament it moves, so an edge it causes
 /// is dropped; setting and print guards drop too.
 [[nodiscard]] constexpr bool insert_held(const FilamentInsertContext& c) {
     const bool busy_holds = c.operation_busy && c.unload_busy;
     const bool busy_drops = c.operation_busy && !c.unload_busy;
-    if (busy_drops || !(busy_holds || c.editor_open)) {
+    const bool editor_holds = c.editor_open && !c.editor_on_holder;
+    if (busy_drops || !(busy_holds || editor_holds)) {
         return false;
     }
     FilamentInsertContext clear = c;
