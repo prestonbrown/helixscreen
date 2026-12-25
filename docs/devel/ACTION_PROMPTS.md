@@ -181,9 +181,9 @@ Rules worth knowing before writing a macro or a test:
 A prompt is a dialog while its card holds it without scrolling at the current screen size, and a
 slide-in panel (`ActionPromptOverlay`) when it would scroll (`prompt_opens_as_panel()`). It stays a
 dialog while another dialog is up, which a panel would open behind. `ActionPromptModal` is the
-owner of both forms and `PromptContent` builds both. Back, Home and navigation sweeps on the panel
-are a `UserDismiss`, `prompt_end` closes either form, and a screen pushed over the panel unasked
-(Print Status) leaves the panel on top.
+owner of both forms and `PromptContent` builds both. Back, Home and a navbar tab on the panel are
+a `UserDismiss`, `ctl reset` is `External`, `prompt_end` closes either form, and the panel comes
+back after a lost connection sweeps it off or a screen (Print Status) is pushed over it unasked.
 
 `on_show` and `on_close` run on the main thread, so `init_action_prompt` shows and hides the
 modal directly. The manager's state and the modal's visibility change together, with no queued

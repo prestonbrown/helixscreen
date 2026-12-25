@@ -98,9 +98,9 @@ the edge.
 An action prompt is a dialog unless its card would scroll (`prompt_opens_as_panel()`); the
 pre-print filament check is a dialog for one problem and a panel for several
 (`show_preflight_check()`). Their panels derive from `PendingQuestionOverlay`
-(`include/ui_pending_question_overlay.h`): leaving by Back, Home or any navigation sweep answers
-as dismissing the dialog does, the owner closing it (`withdraw()`) answers nothing, and a screen
-pushed over it unasked leaves it on top.
+(`include/ui_pending_question_overlay.h`): the user leaving by Back, Home or a navbar tab answers
+as dismissing the dialog does, the owner closing it (`withdraw()`) answers nothing, and a panel
+the app sweeps off the screen (a lost connection) or covers unasked comes back on top.
 
 **A panel that opens by itself returns true from `opens_unasked()`.** The view it covers is told
 `Suspended`, not `NavigateAway`, so a running calibration goes on and an edit is kept. The user
