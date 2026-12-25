@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_bed_mesh_tile.cpp
- * @brief The bed mesh tile's wiring of bed_mesh_tile_layout.h to real fonts and XML: parts per
- *        rung, texts, canvas feeding and what its buttons send.
- */
-
 #include "ui_bed_mesh.h"
 
 #include "../lvgl_ui_test_fixture.h"

@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_ref.cpp
- * @brief WidgetRef clears itself on the widget's own delete, and leaves no
- *        hook behind when it lets go first (prestonbrown/helixscreen#1298)
- */
-
 #include "ui_ams_detail.h"
 #include "ui_bypass_spool_widget.h"
 #include "ui_utils.h"

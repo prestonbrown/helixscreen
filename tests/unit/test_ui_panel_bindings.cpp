@@ -1,29 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_panel_bindings.cpp
- * @brief Tests for XML component subject-to-UI bindings
- *
- * These tests verify that LVGL subjects correctly update UI widgets through
- * declarative XML bindings.
- *
- * Test Categories:
- * - [ui][home_panel] - Home panel bindings
- * - [ui][controls_panel] - Controls panel bindings
- * - [ui][print_status_panel] - Print status panel bindings
- * - [ui][temp_display] - temp_display widget bindings (nozzle + bed subjects)
- * - [bind_text] - Text binding tests
- * - [bind_value] - Value binding tests (bars, sliders)
- * - [bind_flag] - Flag binding tests (visibility)
- * - [bind_style] - Style binding tests (colors, appearance)
- *
- * The XMLTestFixture provides:
- * - LVGL display with fonts and theme initialized
- * - Custom widgets registered (icon, text_*, ui_card, temp_display)
- * - PrinterState subjects registered for XML bindings
- */
-
 #include "ui_panel_controls.h"
 #include "ui_panel_print_status.h"
 

@@ -1,11 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_web_setup_sounds.cpp
- * @brief Sound theme uploads: the endpoint's rules and the streamed upload route.
- */
-
 #include "../test_helpers/raw_http_client.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "remote_screen_control.h"

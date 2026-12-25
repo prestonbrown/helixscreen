@@ -1,15 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_print_stats_tile.cpp
- * @brief The print stats tile draws what its ladder promises at each rung: the published
- * verdict and texts, which parts carry HIDDEN, and when the lifetime line appears.
- *
- * The decision is print_stats_tile_layout.h's and the sums are print_activity.h's; these
- * tests pin their wiring to the real fonts, XML and history manager.
- */
-
 #include "ui_nav_manager.h"
 #include "ui_utils.h"
 

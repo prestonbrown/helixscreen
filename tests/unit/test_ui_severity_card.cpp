@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_severity_card.cpp
- * @brief Severity card and row widgets: theme-driven borders and per-severity icons.
- */
-
 #include "ui_nav_manager.h"
 #include "ui_settings_hardware_health.h"
 #include "ui_severity_card.h"

@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_vt_switch_controller.cpp
- * @brief The VT_PROCESS decisions behind Ctrl+Alt+Fn on the DRM backend (#955)
- */
-
 #include "../../include/vt_switch_controller.h"
 #include "../../include/vt_terminal.h"
 

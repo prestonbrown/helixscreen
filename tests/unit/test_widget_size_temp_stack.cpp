@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_temp_stack.cpp
- * @brief temp_stack picks its arrangement and fonts from the box, not the rowspan alone.
- */
-
 #include "ui_carousel.h"
 #include "ui_fonts.h"
 #include "ui_temp_display.h"

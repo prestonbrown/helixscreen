@@ -1,13 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_tiles.cpp
- * @brief Centred-icon tiles resolve their icon face, value font, label
- *        visibility and direction from the per-instance subjects their sizing
- *        helper publishes.
- */
-
 #include "ui_ams_mini_status.h"
 #include "ui_humidity_drop.h"
 #include "ui_tile_rung.h"

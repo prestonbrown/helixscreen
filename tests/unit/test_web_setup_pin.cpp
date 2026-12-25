@@ -1,12 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_web_setup_pin.cpp
- * @brief Web Setup's lock PIN gate: locked and unlocked flows, wrong-PIN limits,
- * expiry, and what ends an unlock.
- */
-
 #include "../test_helpers/lock_manager_test_access.h"
 #include "lock_manager.h"
 #include "remote_screen_control.h"
