@@ -2050,7 +2050,8 @@ class AmsBackend : public AmsCapabilityHost {
      * echo, a failure or kPendingWriteTimeout withdraws it. A refused edit
      * withdraws it at once; one marked AmsError::partially_applied carries on,
      * because what reached firmware is applied. A different spool takes the
-     * catalog pick off the slot.
+     * catalog pick off the slot. An edit whose mapped_tool matches @p original's
+     * leaves the lane on the tool it serves now, however old the snapshot is.
      *
      * An edit that keeps a spool applies keep_spool_owned_identity(): the
      * spool's material, brand, spool name and vendor id, read from the lane's
