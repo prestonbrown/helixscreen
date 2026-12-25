@@ -488,6 +488,9 @@ class InputShaperPanel : public OverlayBase {
     // Freq data availability subjects (gating chart visibility in XML)
     lv_subject_t is_x_has_freq_data_{};
     lv_subject_t is_y_has_freq_data_{};
+    /// Why no chart is shown; the XML shows it on an axis without frequency data.
+    lv_subject_t is_no_chart_reason_{};
+    char is_no_chart_reason_buf_[256] = {};
 
     // Chip label subjects (dynamically set from shaper names)
     static constexpr size_t kChipLabelBuf = 20;

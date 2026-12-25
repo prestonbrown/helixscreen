@@ -39,12 +39,12 @@ using namespace helix;
 
 namespace {
 
-// Real U1 coordinates and names, verbatim from the device's
-// configfile.settings.auto_screws_tilt_adjust section.
+// The U1's coordinates and names. Klipper's settings carry a getfloatlist as [x, y];
+// screw4 is in the raw config form, which reads the same.
 const json kU1ConfigSection = {
-    {"screw1", "15,15"},
-    {"screw2", "255,15"},
-    {"screw3", "255,255"},
+    {"screw1", {15.0, 15.0}},
+    {"screw2", {255.0, 15.0}},
+    {"screw3", {255.0, 255.0}},
     {"screw4", "15,255"},
     {"screw1_name", "front left screw"},
     {"screw2_name", "front right screw"},

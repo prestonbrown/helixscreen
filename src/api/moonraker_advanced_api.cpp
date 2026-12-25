@@ -1978,21 +1978,18 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
     }
 
     void parse_shaper_line(const std::string& line) {
-        // Kalico bleeding-edge format (both smoothers and discrete shapers):
-        // Fitted smoother 'smooth_mzv' frequency = 42.6 Hz (vibration score = 1.23%, smoothing ~=
-        // 0.085, combined score = 1.234e-02) Fitted shaper 'mzv' frequency = 36.7 Hz (vibration
-        // score = 1.23%, smoothing ~= 0.140, combined score = 2.345e-02)
-        static const helix::Regex kalico_regex(
-            R"(Fitted (?:shaper|smoother) '([\w]+)' frequency = ([\d.]+) Hz \(vibration score = ([\d.]+)%, smoothing ~= ([\d.]+))");
-
-        // Standard Klipper format:
+        // Klipper, Snapmaker's U1 fork and Kalico, in that order. Forks append fields
+        // after the smoothing, so nothing past it is matched:
         // Fitted shaper 'mzv' frequency = 36.7 Hz (vibrations = 7.2%, smoothing ~= 0.140)
-        static const helix::Regex klipper_regex(
-            R"(Fitted shaper '(\w+)' frequency = ([\d.]+) Hz \(vibrations = ([\d.]+)%, smoothing ~= ([\d.]+)\))");
+        // Fitted shaper 'mzv' frequency = 36.7 Hz (vibrations = 7.2%, smoothing ~= 0.140,
+        //   score = 0.012345)
+        // Fitted smoother 'smooth_mzv' frequency = 42.6 Hz (vibration score = 1.23%,
+        //   smoothing ~= 0.085, combined score = 1.234e-02)
+        static const helix::Regex fit_regex(
+            R"(Fitted (?:shaper|smoother) '(\w+)' frequency = ([\d.]+) Hz \((?:vibrations|vibration score) = ([\d.]+)%, smoothing ~= ([\d.]+))");
 
         helix::RegexMatch match;
-        bool matched = helix::regex_search(line, match, kalico_regex) ||
-                       helix::regex_search(line, match, klipper_regex);
+        const bool matched = helix::regex_search(line, match, fit_regex);
 
         if (matched && match.size() >= 5) {
             ShaperFitData fit;

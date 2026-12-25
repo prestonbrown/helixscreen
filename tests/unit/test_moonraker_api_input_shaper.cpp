@@ -259,8 +259,9 @@ TEST_CASE_METHOD(InputShaperTestFixture,
 }
 
 TEST_CASE_METHOD(InputShaperTestFixture,
-                 "start_resonance_test does not flag chart unavailable when CSV is readable",
+                 "start_resonance_test reads the CSV and a Snapmaker U1's fit lines",
                  "[calibration][input_shaper]") {
+    mock_client_.set_printer_type(MoonrakerClientMock::PrinterType::SNAPMAKER_U1);
     std::atomic<bool> complete_called{false};
     InputShaperResult captured_result;
 
@@ -281,6 +282,9 @@ TEST_CASE_METHOD(InputShaperTestFixture,
     REQUIRE(complete_called);
     REQUIRE(captured_result.has_freq_data());
     REQUIRE_FALSE(captured_result.chart_data_unavailable);
+    REQUIRE(captured_result.all_shapers.size() == 5);
+    CHECK(captured_result.all_shapers[1].vibrations == Catch::Approx(1.6f));
+    CHECK(captured_result.all_shapers[1].max_accel == Catch::Approx(4000.0f));
 }
 
 TEST_CASE_METHOD(InputShaperTestFixture,

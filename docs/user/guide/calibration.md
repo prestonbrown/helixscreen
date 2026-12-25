@@ -112,6 +112,7 @@ Tune vibration compensation for smoother, faster prints:
 - The shaper chips act as a selector, not a stack of switches: one shaper per axis is selected, the selected chip is what **Save** writes, and tapping the selected chip again keeps it selected
 - Platform-adaptive: full interactive charts on desktop, simplified on embedded hardware
 - Per-axis results shown independently
+- The chart needs HelixScreen running on the printer's own computer, because Klipper saves the measured curve there. On a phone, tablet or separate Pi, a line in the chart's place says so, and the recommendation and comparison table still appear
 
 ### The live chart
 
