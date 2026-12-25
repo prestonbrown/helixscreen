@@ -7676,6 +7676,7 @@
   <translation tag="{}:{:02} elapsed" zh="已用时 {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" zh="{}×{} 点 · 保存为“{}”"/>
   <translation tag="~{:.1f} Hz / turn" zh="约 {:.1f} Hz / 圈"/>
+  <translation tag="~{} prep time" zh="准备时间约 {}"/>
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." zh="±{:.2f} mm。数值太小，无法与测量误差区分。"/>
   <translation tag="· changed" zh="· 已更改"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." zh="• 警告色：读数与耗材应在的位置不符。"/>

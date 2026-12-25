@@ -7919,6 +7919,7 @@ translations:
   'Browse catalog...': 'Katalog durchsuchen...'
   '{}×{} points · saved as "{}"': '{}×{} Punkte · gespeichert als „{}“'
   ~{:.1f} Hz / turn: "~{:.1f} Hz / Umdrehung"
+  ~{} prep time: ~{} Vorbereitungszeit
   RUNNING: "LÄUFT"
   NOT AVAILABLE HERE: "HIER NICHT VERFÜGBAR"
   The plugin didn't say why.: "Das Plugin hat keinen Grund genannt."

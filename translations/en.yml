@@ -7857,6 +7857,7 @@ translations:
   'Recycled': 'Recycled'
   '{}×{} points · saved as "{}"': '{}×{} points · saved as "{}"'
   ~{:.1f} Hz / turn: ~{:.1f} Hz / turn
+  ~{} prep time: ~{} prep time
   RUNNING: "RUNNING"
   NOT AVAILABLE HERE: "NOT AVAILABLE HERE"
   The plugin didn't say why.: "The plugin didn't say why."

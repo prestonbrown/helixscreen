@@ -7860,6 +7860,7 @@ translations:
   'Recycled': ''
   '{}×{} points · saved as "{}"': ''
   ~{:.1f} Hz / turn: ''
+  ~{} prep time: ''
   RUNNING: ""
   NOT AVAILABLE HERE: ""
   The plugin didn't say why.: ""

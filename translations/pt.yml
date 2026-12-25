@@ -7919,6 +7919,7 @@ translations:
   'Browse catalog...': 'Procurar no catálogo...'
   '{}×{} points · saved as "{}"': '{}×{} pontos · salvo como "{}"'
   ~{:.1f} Hz / turn: "~{:.1f} Hz / volta"
+  ~{} prep time: ~{} de preparação
   RUNNING: "EM EXECUÇÃO"
   NOT AVAILABLE HERE: "NÃO DISPONÍVEL AQUI"
   The plugin didn't say why.: "O plugin não informou o motivo."

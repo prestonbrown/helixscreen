@@ -7676,6 +7676,7 @@
   <translation tag="{}:{:02} elapsed" nl="{}:{:02} verstreken"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" nl="{}×{} punten · opgeslagen als &quot;{}&quot;"/>
   <translation tag="~{:.1f} Hz / turn" nl="~{:.1f} Hz / slag"/>
+  <translation tag="~{} prep time" nl="~{} voorbereidingstijd"/>
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." nl="±{:.2f} mm. Te klein om van de meetfout te onderscheiden."/>
   <translation tag="· changed" nl="· gewijzigd"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." nl="• Amber: de meting klopt niet met waar het filament zou moeten zijn."/>
