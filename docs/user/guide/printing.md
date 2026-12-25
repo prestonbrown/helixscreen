@@ -186,7 +186,7 @@ When you open a file, HelixScreen compares it with your printer's own limits and
 | Sliced for a different nozzle size | The slicer assumed a 0.6 mm nozzle and the printer is set up for 0.4 mm | Warning, with **Start Anyway**. A print another app starts gets the same warning once it is running, with **Cancel Print** and **Keep Printing** |
 | Sliced for a High Flow nozzle on a standard one | The slicer assumed a High Flow nozzle and the printer reports a standard one | Warning, with **Start Anyway** |
 | Sliced for a standard nozzle on a High Flow one | The slicer assumed a standard nozzle and the printer reports High Flow | Warning, with **Start Anyway** |
-| Sliced for a different printer | The slicer profile names another printer model (not your own preset name) | Shown in the card only; Print is not interrupted |
+| Sliced for a different printer | The slicer profile names another printer model (not your own preset name) | Shown in the card only; Print is not interrupted. **Settings > Printing > Warn about another printer's files** turns it off |
 
 On a Creality K1, K1C or K1 Max with the CFS upgrade, the CFS takes 5 mm of the bed's Y travel, so the check allows 5 mm less in Y while the CFS is connected.
 
