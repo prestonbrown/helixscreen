@@ -22,7 +22,7 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/install-ad5m.md` | End-to-end Adventurer 5M / 5M Pro setup: Forge-X / ZMOD / Klipper Mod install, service control, updating, uninstall |
 | `guide/install-ad5x.md` | Adventurer 5X (ZMOD) setup: ZMOD prerequisite, chroot install, updating, uninstall |
 | `guide/install-cc1.md` | Centauri Carbon setup: COSMOS firmware flash, HelixScreen install, gui-switcher, updating, uninstall |
-| `guide/install-cc2.md` | Centauri Carbon 2 (untested): COSMOS CC2 caution, the Centauri Carbon install steps, what is unknown |
+| `guide/install-cc2.md` | Centauri Carbon 2 (confirmed by one user): COSMOS CC2 caution, the Centauri Carbon install steps, what was checked |
 | `guide/install-k2.md` | End-to-end K2 / K2 Plus / K2 Pro setup: stock-firmware install, service control, updating, uninstall |
 | `guide/install-sonicpad.md` | Sonic Pad setup: SonicPad-Debian requirement, install, updating, uninstall |
 | `guide/install-u1.md` | Snapmaker U1 setup: SSH paths, install, firmware upgrades, blank-screen recovery, uninstall |
