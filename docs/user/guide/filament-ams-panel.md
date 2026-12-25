@@ -260,34 +260,38 @@ The editor shows one page at a time. **Back** returns to the page before, and fr
 
 ### A slot with a spool in it
 
-The editor opens on the slot's summary. That includes a spool the slot has filament from but HelixScreen knows nothing about yet, such as an untagged spool: tap its card to say what it is.
+The editor opens on the slot's summary. That includes a spool the slot has filament from but HelixScreen knows nothing about yet, such as an untagged spool: tap a field to say what it is.
 
 The summary shows:
 
-- **The spool card** shows the spool drawn in its color and filled to how much is left, with its brand and product (for example **Polymaker PolyTerra**), its material and color (**PLA · Charcoal Black**) and its nozzle and bed temperatures. Tap the card to change what the spool is: see [The Filament page](#the-filament-page).
-- **The weight** reads, for example, **850 g of 1 kg · 85%**: the grams left, the spool's size and the percent left.
+- **Filament, Color and Remaining** are three fields in one row. Tap **Filament** to pick the brand and product (for example **Polymaker PolyTerra**), **Color** to open the color view, and **Remaining** to type how much is left. A field you changed reads **changed** until you save. Under them are the product's nozzle and bed temperatures.
 - **Lane Settings** (named for your system, such as **Gate Settings**) says which tool number loads the slot and what happens when it runs out, for example **Assigned T0 · Pauses on runout**. Tap it to change either: see [Lane Settings](#lane-settings). It only appears where one of them can be changed.
-- **Add to Spoolman** appears when Spoolman is set up and the slot isn't linked to a Spoolman spool: see [Adding a slot's spool to Spoolman](#adding-a-slots-spool-to-spoolman).
-- **Clear Lane** and **Save** sit at the bottom.
+- **Spoolman Details** appears on a slot linked to a Spoolman spool.
+- **Remove**, **Change Spool** and, with a label printer set up, **Print Label** sit at the bottom. Once you change something, **Save** takes their place.
+
+On a printer with more than one slot, a strip of slot chips sits above the fields; tap one to edit that slot. If you have unsaved changes, HelixScreen asks **Discard changes?** first.
 
 **To change how much is left:**
 
-1. Tap **−** or **+** to take off or add 10 g, drag the bar under the weight, or tap the weight and type the grams left.
+1. Tap **Remaining**, then type the grams left, or tap a preset (250, 500, 750 or 1000 g).
 2. Tap **Save**.
 
 If HelixScreen doesn't know the weight, it shows a full spool: a full spool of the slot's size, or a full 1 kg spool when the size isn't known either. Set the real weight when you can, because [filament tracking](filament-tracking.md#how-remaining-weight-is-estimated) counts down from it.
 
+A slot that has a spool assigned but whose sensor reads empty still opens on its summary, noted **Not loaded**.
+
 ### An empty slot
 
-A slot whose sensor reports it empty, or one that neither reports filament nor remembers a spool, opens on its empty page. It shows the spool the slot last held, faded, for example **Lane 3 is empty** and **Last held: Polymaker PolyTerra**.
+A slot with nothing assigned opens on its empty page. It shows the spool the slot last held, faded, for example **Lane 3 is empty** and **Last held: Polymaker PolyTerra**. A slot that senses filament but has no filament type set reads **Lane 3 has no filament type set**.
 
-- **Same Filament, New Spool** puts in a full 1 kg spool of the filament the slot last held, in one tap. With Spoolman set up, the new spool is added to Spoolman too. This is the quickest way to reload after a spool runs out.
+- **Same Filament, New Spool** starts a full 1 kg spool of the filament the slot last held. This is the quickest way to reload after a spool runs out. Nothing is written until you tap **Save**.
+- **New Spool** starts a blank full spool for you to describe.
 - **Choose a Spool** opens your spool list: see [Putting in a different spool](#putting-in-a-different-spool).
-- **Clear Lane** appears when the empty slot still remembers its old spool: see [Clearing a slot](#clearing-a-slot).
+- **Clear Spool** appears when the empty slot still remembers its old spool: see [Clearing a slot](#clearing-a-slot).
 
 ### Putting in a different spool
 
-The spool list opens from **Choose a Spool** on an empty slot, from **New Spool** at the top of a slot's summary, or straight from **Select Spool** in the slot's menu.
+The spool list, titled **My Spools**, opens from **Choose a Spool** on an empty slot, from **Change Spool** on a slot's summary, or straight from **Select Spool** in the slot's menu.
 
 With Spoolman, the list holds your Spoolman spools, most recently used first. Type in **Search spools...** at the top to find one by name, brand, color or number (`#12`). Without Spoolman, it holds the filaments this printer's slots have held lately.
 
@@ -296,17 +300,19 @@ Each row shows the spool's name, its number, how much is left (**850 g · 85%**,
 **To put a listed spool in the slot:**
 
 1. Tap **Use** on its row.
-2. The editor closes, and a message names the slot and the spool. Tap **Undo** on that message to put the slot back as it was.
+2. The spool goes in at once, with no **Save**. A message names the slot and the spool. Tap **Undo** on that message to put the slot back as it was.
+
+You can't put a spool in while you have unsaved changes: save or discard them first.
 
 **A spool that is in another slot** says so on its row, for example **in Lane 2**. Tapping **Use** moves it: HelixScreen clears the other slot first, and puts the spool in this one only once that slot let go, so one spool is never in two slots at once. A spool feeding the current print reads **in Lane 2, feeding the print**, and its **Use** is grayed out until the print ends.
 
 **A spool that isn't listed:**
 
-1. Tap **Not Listed? Add New Spool** at the bottom of the list. The Filament page opens, set to a full 1 kg spool.
-2. Pick what the spool is (see [The Filament page](#the-filament-page)). The spool tiles at the bottom of the page fill it in with one tap: your [favorite filaments](#favorite-filaments) come first, marked with a star, then common ones such as **Generic PLA** in black, white and gray. On 480x320 and 480x272 screens, one row of your favorites shows instead, once you have some.
-3. With Spoolman set up, leave **Add to Spoolman** ticked to add the spool to Spoolman as well, or untick it to keep the spool on this slot only. With a label printer set up, a spool added to Spoolman prints its label when you save: see [Labels for New Spools](label-printing.md#labels-for-new-spools).
-4. Tap **Back**. The summary shows the new spool. Set its weight if it isn't full.
-5. Tap **Save**.
+1. Tap **New Spool** at the bottom of the list. The summary opens on a new full 1 kg spool.
+2. Tap **Filament** and pick what the spool is (see [The Filament page](#the-filament-page)), then pick its **Color**. Your [favorite filaments](#favorite-filaments) lead the brand list.
+3. Set its weight if it isn't full.
+4. With Spoolman set up, leave **Add to Spoolman** ticked to add the spool to Spoolman as well, or untick it to keep the spool on this slot only. With a label printer set up, a spool added to Spoolman prints its label when you save: see [Labels for New Spools](label-printing.md#labels-for-new-spools).
+5. Tap **Save**. **Save** stays off until the spool has a filament, a color and a material, and the line above it says which is missing.
 
 ### The Filament page
 
@@ -340,14 +346,14 @@ The Filament page says what the spool is. Its changes are held until you tap **S
 
 Star the filaments you use most, and the spool editor offers them first:
 
-1. Tap a slot and choose **Edit Spool**, then tap the spool card to open the Filament page.
+1. Tap a slot and choose **Edit Spool**, then tap **Filament** to open the brand and product lists.
 2. Pick the brand and product. Tap the **star** beside the product. It fills in to show the product is a favorite.
 
 You can also tap the star on any row in the filament catalog (**Browse catalog...**).
 
 Your favorites then:
 
-- lead the spool tiles when you add a new spool, before the common ones;
+- lead the spool tiles on the Filament page of a new spool, before the common ones;
 - lead the brand list as **Favorites ★**, which opens the catalog on just your starred filaments;
 - lead the catalog's own vendor list in a **Favorites** section, and float to the top of their own vendor's list.
 
@@ -365,39 +371,39 @@ If the printer refuses a setting, a message says why and the setting goes back t
 
 ### Spoolman Details
 
-On a slot linked to a Spoolman spool, **Spoolman Details** on the Filament page opens the spool's **Price**, **Location**, **Lot/Batch Nr** and **Notes**, plus **Print Label** when a label printer is set up. They are saved to the spool in Spoolman when you tap **Save** on the summary.
+On a slot linked to a Spoolman spool, **Spoolman Details** on the summary opens the spool's **Price**, **Location**, **Lot/Batch Nr** and **Notes**, plus **Print Label** when a label printer is set up. They are saved to the spool in Spoolman when you tap **Save** on the summary.
 
 ### Clearing a slot
 
-**Clear Lane** takes the spool off the slot. It clears the slot exactly as **Clear Spool** in the slot menu does (see [Slot Context Menu](#slot-context-menu)), and needs no Spoolman connection.
+**Remove** takes the spool off the slot. It clears the slot exactly as **Clear Spool** in the slot menu does (see [Slot Context Menu](#slot-context-menu)), and needs no Spoolman connection.
 
-1. Tap **Clear Lane**. HelixScreen asks **Clear Lane 3?** and explains that the slot forgets the spool while the filament itself stays where it is.
+1. Tap **Remove**. HelixScreen asks **Clear Lane 3?** and explains that the slot forgets the spool while nothing is unloaded.
 2. If the slot holds a Spoolman spool, the question also offers **Spool is empty, archive it in Spoolman**. It is ticked for you when the spool ran out or has less than 20 g left. Leave it ticked to archive the spool in Spoolman, or untick it to keep the spool in your inventory.
 3. Tap **Clear**.
 
-The editor stays open on the slot's empty page, so **Same Filament, New Spool** puts a fresh spool in straight away. The spool is archived only once the slot has really been cleared: if the clear is refused, nothing is archived. **Clear Lane** is grayed out on the slot feeding the current print, with the reason beside it.
+The editor stays open on the slot's empty page, so **Same Filament, New Spool** starts a fresh spool straight away. The spool is archived only once the slot has really been cleared: if the clear is refused, nothing is archived. **Remove** is grayed out on the slot feeding the current print, with the reason beside it.
 
 ### Adding a slot's spool to Spoolman
 
-A slot whose spool isn't in Spoolman shows **Add to Spoolman** on its summary (**Track this spool's weight there**).
+A spool you describe by hand is added to Spoolman when you save it with **Add to Spoolman** ticked. The box sits above **Save** while you edit a new spool and Spoolman is set up (**Track this spool's weight there**).
 
-1. Tap **Add to Spoolman**.
-2. HelixScreen adds the spool to Spoolman as the slot describes it, including any changes you made on the Filament page, and links the slot to it. If Spoolman already has an unused spool of that filament, it asks **Use an existing spool?**: tap **Use #N** to put that spool in the slot (it stands for what the slot describes), or **New spool** to add a new one. Spools that already sit in another slot are never offered, and if the offered spool was taken meanwhile, nothing is saved and your changes stay on the page.
+1. Start a new spool (**New Spool** or **Same Filament, New Spool**), or describe the slot's spool, and leave **Add to Spoolman** ticked.
+2. Tap **Save**. HelixScreen adds the spool to Spoolman as you described it and links the slot to it. If Spoolman already has an unused spool of that filament that no slot holds, it asks **Use an existing spool?**, naming the spool and how much is left: **Use #N** puts that spool in the slot, **New spool** adds a new one. When several match, the one with the least left is offered. If the offered spool was taken meanwhile, nothing is saved and your changes stay on the page.
 3. The summary now shows the Spoolman icon in the title. From here on, Spoolman tracks the spool's weight.
 
-With a label printer set up, the new Spoolman spool's label prints right away: see [Labels for New Spools](label-printing.md#labels-for-new-spools).
+With Spoolman set up, the color view shows **color chips** for the picked product's Spoolman records; pick one and the new spool is filed under that record. With a label printer set up, the new Spoolman spool's label prints right away: see [Labels for New Spools](label-printing.md#labels-for-new-spools).
 
-Spoolman needs a brand, a material and a color. If one is missing, a message says which, for example **Spoolman needs a brand for this filament.** Pick it on the Filament page and try again.
+Spoolman needs a brand, a material and a color. If one is missing, a message says which, for example **Spoolman needs a brand for this filament.** Pick it and try again.
 
 ### Saving
 
-1. **Save** on the summary lights up once something has changed, including a change on the Filament or Spoolman Details page.
+1. **Save** on the summary lights up once something has changed, including a change on the Spoolman Details or Lane Settings page. Everything you change stays on one draft until you tap it, except putting in a spool from the list or a scan, which goes in at once.
 2. If the slot is linked to a Spoolman spool and you changed its material, brand or color, HelixScreen asks **Different filament?**: **Update in Spoolman** points the spool at the matching filament in Spoolman (creating it if needed; a filament record other spools share is never edited), and **Unlink, keep on this slot** keeps your changes on the slot only and removes the Spoolman link.
-3. The editor closes once the printer has the new details, and a message names the slot and the spool, with **Undo**. While the printer is busy loading or unloading, a line above the spool says the save waits for it, for example **Saves when the load on Lane 2 finishes.** A save that is still talking to Spoolman finishes even if you leave the screen. Opening the same slot again before it finishes shows **Still saving this spool…**; try again in a moment.
+3. The editor closes once the printer has the new details, and a message names the slot and the spool, with **Undo**. The form is locked while the save runs. While the printer is busy loading or unloading, a line above the spool says the save waits for it, for example **Saves when the load on Lane 2 finishes.** A save that is still talking to Spoolman finishes even if you leave the screen. Opening the same slot again before it finishes shows **Still saving this spool…**; try again in a moment.
 
-**Scan Label** at the top of the summary, the empty page or the spool list (when Spoolman is set up) scans a spool's QR label. The editor shows that spool on the summary for you to check; nothing changes until you tap **Save**.
+**Scan Label** at the top of the summary, the empty page or the spool list (when Spoolman is set up) scans a spool's QR label. The scanned spool goes into the slot at once, with **Undo** in the message, like one picked from the list. It is refused while you have unsaved changes. The scan reads from a barcode scanner when one is attached, else from the camera chosen under **Camera for scanning labels** in the barcode scanner settings, else from the printer's camera; only the printer's own camera lowers the bed to bring the spool into view.
 
-Tapping Back with unsaved changes asks whether to **Save** or **Discard** them.
+Tapping Back with unsaved changes asks **Discard changes?**. If another spool appears in the slot while you have unsaved changes, your changes are dropped and a message names both spools. Leaving the editor by going home, losing the connection or switching printers drops them too, with the message **changes not saved**.
 
 **When a save doesn't go through**, a line above the spool says why and the editor keeps what you entered, for example **Not saved: the printer did not confirm it. Try again.** When a save is only partly done, a message says what did and didn't save:
 

@@ -179,18 +179,6 @@ TEST_CASE("AFC toolhead calibration action follows printer.gcode.help",
 }
 
 // AFC has one reset command; recover() and reset() differ only in the UI's text.
-TEST_CASE("AFC recover and reset both send AFC_RESET", "[ams][afc][recovery][phase4]") {
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-    for (const bool recover : {true, false}) {
-        CAPTURE(recover);
-        helper.clear_captured_gcodes();
-        CHECK((recover ? helper.recover() : helper.reset()).success());
-        CHECK(helper.has_gcode("AFC_RESET"));
-    }
-}
-
 TEST_CASE("Z-Mod's lane-picking shim offers no remap and sends no SET_MAP",
           "[ams][afc][tool_mapping]") {
     AmsBackendAfcTestHelper helper;
@@ -248,18 +236,31 @@ TEST_CASE("AFC attributes recovery only to a lane it is working or has faulted",
     CHECK_FALSE(helper.can_recover_lane_position(0));
 }
 
-// AFC_RESET leaves printer.AFC.message in place, so clearing sends both
-// commands, from IDLE too. Neither is per lane.
-TEST_CASE("AFC clear_fault sends RESET_FAILURE and AFC_CLEAR_MESSAGE", "[ams][afc][recovery]") {
+// Recover and reset both send AFC_RESET. AFC_RESET leaves printer.AFC.message in
+// place, so clearing a fault sends both RESET_FAILURE and AFC_CLEAR_MESSAGE, from
+// IDLE too; neither is per lane. Dismissing an error clears the fault, so lane
+// ejects still queued behind it are dropped, never run.
+TEST_CASE("AFC recovery sends AFC's commands, and a fault clear drops queued ejects",
+          "[ams][afc][recovery][phase4]") {
     AmsBackendAfcTestHelper helper;
     helper.initialize_test_lanes_with_slots(4);
     helper.set_running(true);
+    helper.test_queue_pending_eject("lane2");
+    helper.test_queue_pending_eject("lane3");
+    REQUIRE(helper.test_pending_eject_count() == 2);
     for (const int slot : {0, -1}) {
         CAPTURE(slot);
         helper.clear_captured_gcodes();
         CHECK(helper.clear_fault(slot).success());
         CHECK(helper.has_gcode("RESET_FAILURE"));
         CHECK(helper.has_gcode("AFC_CLEAR_MESSAGE"));
+        CHECK(helper.test_pending_eject_count() == 0);
+    }
+    for (const bool recover : {true, false}) {
+        CAPTURE(recover);
+        helper.clear_captured_gcodes();
+        CHECK((recover ? helper.recover() : helper.reset()).success());
+        CHECK(helper.has_gcode("AFC_RESET"));
     }
 }
 
@@ -411,12 +412,18 @@ void feed_turtle_beside_openams(AmsBackendAfcTestHelper& helper,
 
 } // namespace
 
-TEST_CASE("AFC's runout sentence on a unit without prep switches lights the load sensor",
+TEST_CASE("AFC draws a prep sensor only on a unit with prep switches, and a runout on one "
+          "without lights the load sensor",
           "[ams][afc][fault][sensor][prep]") {
     // AFC_lane.py raises "Runout triggered for lane <name>" from handle_prep_runout, and from
     // handle_load_runout on a unit whose lanes have no prep switch.
     AmsBackendAfcTestHelper helper;
     feed_turtle_beside_openams(helper);
+    CHECK(helper.slot_has_prep_sensor(0));
+    CHECK(helper.slot_has_prep_sensor(1));
+    CHECK_FALSE(helper.slot_has_prep_sensor(2));
+    CHECK_FALSE(helper.slot_has_prep_sensor(3));
+    CHECK_FALSE(helper.slot_has_prep_sensor(4));
 
     const auto runout = [&](const std::string& lane) {
         helper.feed_afc_stepper(lane, {{"status", "Error"}});
@@ -441,17 +448,6 @@ TEST_CASE("AFC's runout sentence on a unit without prep switches lights the load
     }
 }
 
-TEST_CASE("AFC draws a prep sensor only on lanes of a unit with prep switches",
-          "[ams][afc][sensor][prep]") {
-    AmsBackendAfcTestHelper helper;
-    feed_turtle_beside_openams(helper);
-    CHECK(helper.slot_has_prep_sensor(0));
-    CHECK(helper.slot_has_prep_sensor(1));
-    CHECK_FALSE(helper.slot_has_prep_sensor(2));
-    CHECK_FALSE(helper.slot_has_prep_sensor(3));
-    CHECK_FALSE(helper.slot_has_prep_sensor(4));
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "AFC opens the editor on a spool inserted in a lane without a prep switch",
                  "[ams][afc][insert_watcher][prep][busy]") {
@@ -472,11 +468,20 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(watcher.judge_lanes(helper, ctx) == 3);
     }
     SECTION("an unload in progress holds it until the unload ends") {
+        // A hand-fed insert at the printer's own sensor is held the same way.
+        const bool by_hand = GENERATE(false, true);
+        CAPTURE(by_hand);
+        ctx.is_present = false;
+        REQUIRE_FALSE(watcher.judge_sensor(ctx));
+        ctx.is_present = true;
+        const auto judge = [&](const FilamentInsertContext& c) {
+            return by_hand ? (watcher.judge_sensor(c) ? 3 : -1) : watcher.judge_lanes(helper, c);
+        };
         FilamentInsertContext busy = ctx;
         busy.operation_busy = busy.unload_busy = true;
-        CHECK(watcher.judge_lanes(helper, busy) == -1);
+        CHECK(judge(busy) == -1);
         CHECK(watcher.has_held_insert());
-        CHECK(watcher.judge_lanes(helper, ctx) == 3);
+        CHECK(judge(ctx) == 3);
         CHECK_FALSE(watcher.has_held_insert());
     }
     SECTION("a removal during the unload drops the held insert") {
@@ -687,23 +692,6 @@ TEST_CASE("AFC message drain is armed, counted and expires", "[ams][afc][recover
     }
     CHECK(helper.gcode_count("AFC_CLEAR_MESSAGE") ==
           AmsBackendAfcTestHelper::kMessageDrainMaxClears);
-}
-
-TEST_CASE("AFC clear_fault discards queued lane ejects", "[ams][afc][recovery]") {
-    // cancel() flushes pending_eject_lanes_ before its IDLE check. clear_fault()
-    // replaced cancel() at the error-modal dismiss site, so it must flush too —
-    // otherwise dismissing an error leaves a LANE_UNLOAD chain queued to run.
-    AmsBackendAfcTestHelper helper;
-    helper.initialize_test_lanes_with_slots(4);
-    helper.set_running(true);
-
-    helper.test_queue_pending_eject("lane2");
-    helper.test_queue_pending_eject("lane3");
-    REQUIRE(helper.test_pending_eject_count() == 2);
-
-    helper.clear_fault(0);
-
-    REQUIRE(helper.test_pending_eject_count() == 0);
 }
 
 TEST_CASE("AFC tip method takes a hub's cut from its own status", "[ams][afc][hub][tip_method]") {
