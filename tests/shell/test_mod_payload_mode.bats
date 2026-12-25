@@ -417,6 +417,11 @@ moonraker_reads() {
     printf '[authorization]\n[update_manager helixscreen]\ntype: web\n' \
         > "$HOST_MOONRAKER_USER_CONF"
 
+    # The service this install put in the mod's chroot.
+    HOST_MOD_CHROOT="$SANDBOX/usr/data/.mod/.forge-x"
+    mkdir -p "$HOST_MOD_CHROOT/etc/init.d"
+    printf '#!/bin/sh\n' > "$HOST_MOD_CHROOT/etc/init.d/S80helixscreen"
+
     AD5M_FIRMWARE="forge_x"
     # Keep the sysv sweeps off the real host /etc.
     HELIX_INIT_SCRIPTS="$SANDBOX/nonexistent/helixscreen-init"
@@ -442,6 +447,7 @@ moonraker_reads() {
 
     # The payload subtree itself is gone, root and all.
     [ ! -e "$INSTALL_DIR" ] || fail "the payload root survived the uninstall"
+    [ ! -e "$HOST_MOD_CHROOT/etc/init.d/S80helixscreen" ] || fail "the chroot service survived the uninstall"
 
     # Display mode restored from the install-time record.
     grep -q "display = 'GUPPY'" "$SANDBOX/usr/data/config/mod_data/variables.cfg" \
