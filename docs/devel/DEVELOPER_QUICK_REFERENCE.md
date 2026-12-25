@@ -298,7 +298,7 @@ Screen-responsive switch with semantic sizes:
 
 The preset tier comes from the narrow axis, `min(width, height)`, not the height.
 
-| Size | MICRO (≤272) | TINY/SMALL (273-460) | MEDIUM (461-550) | LARGE+ (>550) |
+| Size | MICRO (≤300) | TINY/SMALL (301-460) | MEDIUM (461-550) | LARGE+ (>550) |
 |------|--------------|----------------------|------------------|---------------|
 | `tiny` | 24×12px | 32×16px | 48×24px | 64×32px |
 | `small` | 32×16px | 40×20px | 64×32px | 88×40px |

@@ -1,0 +1,92 @@
+{
+  "preset": "cc2",
+  "wizard_completed": false,
+  "display": {
+    "rotate": 0,
+    "rotation_probed": true,
+    "backlight_enable_ioctl": false,
+    "hardware_blank": 0,
+    "sleep_backlight_off": false,
+    "animations_enabled": false,
+    "gamma": 1.0,
+    "r_gain": 1.0,
+    "g_gain": 1.0,
+    "b_gain": 1.0
+  },
+  "input": {
+    "calibration": {
+      "a": 1.0,
+      "b": 0.0,
+      "c": 0.0,
+      "d": 0.0,
+      "e": 1.0,
+      "f": 0.0,
+      "valid": false
+    }
+  },
+  "printer": {
+    "heaters": {
+      "bed": "heater_bed",
+      "hotend": "extruder"
+    },
+    "temp_sensors": {
+      "bed": "heater_bed",
+      "hotend": "extruder",
+      "chamber": "temperature_sensor chamber"
+    },
+    "fans": {
+      "part": "fan",
+      "hotend": "heater_fan extruder",
+      "aux": "fan_generic aux_fan",
+      "chamber": "fan_generic case_fan"
+    },
+    "leds": {
+      "strip": "led case",
+      "selected_strips": [
+        "led case"
+      ]
+    },
+    "filament_sensors": {
+      "master_enabled": true,
+      "sensors": [
+        {
+          "_comment": "The hub switch, declared by COSMOS as filament_sensor:filament. COSMOS drops both sensors when CANVAS is on, where AFC owns runout.",
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor filament_sensor",
+          "role": "runout",
+          "type": "switch"
+        },
+        {
+          "_comment": "The hub's encoder. COSMOS pauses on a tangle itself, so it carries no role.",
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor filament_motion",
+          "role": "none",
+          "type": "motion"
+        }
+      ]
+    },
+    "default_macros": {
+      "cooldown": "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0\nSET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=0",
+      "load_filament": {
+        "gcode": "LOAD_FILAMENT",
+        "label": "Load"
+      },
+      "unload_filament": {
+        "gcode": "UNLOAD_FILAMENT",
+        "label": "Unload"
+      },
+      "macro_1": {
+        "gcode": "CLEAN_NOZZLE",
+        "label": "Clean Nozzle"
+      },
+      "macro_2": {
+        "gcode": "BED_MESH_CALIBRATE",
+        "label": "Bed Mesh"
+      },
+      "macro_3": {
+        "gcode": "CHECK_CALIBRATION",
+        "label": "Check Calibration"
+      }
+    }
+  }
+}

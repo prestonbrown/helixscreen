@@ -298,6 +298,7 @@ TEST_CASE("state_root_candidates and cache rungs name each board's roots", "[cac
     const Row rows[] = {
         {Board::Ad5m, Tree::None, {"/data/.helixscreen"}},
         {Board::Cc1, Tree::None, {user}},
+        {Board::Cc2, Tree::None, {user}},
         {Board::FlsunV400, Tree::None, {user}},
         {Board::K2, Tree::None, {"/mnt/UDISK/helixscreen-state", "/usr/data/helixscreen-state"}},
         {Board::K1, Tree::None, {"/usr/data/helixscreen-state"}},

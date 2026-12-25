@@ -20,6 +20,7 @@ enum class Board {
     K1, ///< K1, K1C, K1 Max
     K2, ///< K2, K2 Pro, K2 Plus
     Cc1,
+    Cc2,         ///< Centauri Carbon 2; the open-frame Centauri 2 runs the same image
     FlsunV400,   ///< The V400's Speeder Pad
     SnapmakerU1, ///< Keep last: kBoardCount is derived from it.
 };
@@ -34,7 +35,7 @@ struct Info {
     const char* key;          ///< "creator5-pro": logs, bundles, crash reports
     const char* display_name; ///< printer-database spelling; "" for Generic
     /// The per-board release asset this board installs from, or nullptr. Two boards may
-    /// share one: the V400 runs the Centauri Carbon's package.
+    /// share one: the Centauri Carbon 2 and the V400 run the Centauri Carbon's package.
     const char* legacy_release_asset;
     bool local_camera_probe_safe;            ///< discovery may probe loopback camera endpoints
     bool has_jz_pwm_piezo;                   ///< a piezo driven through the Ingenic PWM device
@@ -75,6 +76,7 @@ struct Info {
 enum class Evidence {
     PlatformKey,           ///< the key alone names the board (or no board: Generic)
     CosmosHost,            ///< an OpenCentauri COSMOS host
+    CosmosHostAndModel,    ///< a COSMOS host whose device tree names the Centauri Carbon 2
     Ad5mFirmware,          ///< an AD5M firmware's tree
     UserResourcePartition, ///< the Centauri Carbon's /user-resource partition
     UserResourceAndSoc,    ///< /user-resource on the V400's SoC
@@ -104,7 +106,8 @@ Resolution resolve_with_evidence(const std::string& platform_key,
 /// key except "mips" and "armv7" is Generic. For "mips" the FlashForge machine id names
 /// Ad5x, Creator5 or Creator5Pro; otherwise a FlashForge mod tree without a machine id (the
 /// Forge-X chroot) is an Ad5x; otherwise the board is a K1. For "armv7", strongest evidence
-/// first: an OpenCentauri COSMOS host (elegoo_cosmos_host) is a Cc1, a host with an AD5M
+/// first: an OpenCentauri COSMOS host (elegoo_cosmos_host) is a Cc2 when its device tree model
+/// names one and a Cc1 otherwise, a host with an AD5M
 /// firmware's tree (FlashForge stock, ZMOD, Forge-X, Klipper Mod) an Ad5m, a host with only
 /// the Centauri Carbon's /user-resource partition a Cc1, or a FlsunV400 when its device tree
 /// names the V400's SoC (the Sonic Pad has that SoC too, without the partition); a host with none

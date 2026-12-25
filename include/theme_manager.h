@@ -356,7 +356,7 @@ class ThemeManager {
 // Tiers come from breakpoint_for() in include/ui_breakpoint.h - micro, tiny,
 // small, medium, large, xlarge, xxlarge - keyed on the SMALLER screen dimension,
 // so portrait layouts pick the cramped axis. Spacing defines tiny..xxlarge only;
-// micro (<=272, i.e. 480x272) falls back to tiny.
+// micro (<=300, i.e. 480x272) falls back to tiny.
 
 // Opacity constants (matching globals.xml values)
 #define UI_DISABLED_OPA 128 // disabled_opa - 50% opacity for disabled/dimmed elements

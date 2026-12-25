@@ -976,7 +976,8 @@ TEST_CASE("Centauri Carbon preset buttons name only commands COSMOS defines",
                                                    "M729",
                                                    "M8213"};
 
-    const std::string path = "assets/config/presets/cc1.json";
+    const std::string path =
+        GENERATE("assets/config/presets/cc1.json", "assets/config/presets/cc2.json");
     INFO("reading " << path << " (tests must run from the repo root)");
     std::ifstream in(path);
     REQUIRE(in.good());
@@ -1008,11 +1009,11 @@ TEST_CASE("PrinterDetector: preset and name resolve each other", "[printer_detec
     };
     // Several entries share "k1", "k1c", "k2" and "anycubic_kobra_3": the family's base model,
     // marked preset_default, answers for each.
-    for (const Row& row :
-         {Row{"AD5X", "FlashForge Adventurer 5X"}, Row{"k2", "Creality K2"},
-          Row{"k1", "Creality K1"}, Row{"k1c", "Creality K1C"},
-          Row{"anycubic_kobra_3", "Anycubic Kobra 3"}, Row{"qidi_q2", "Qidi Q2"},
-          Row{"qidi_max4", "Qidi Max 4"}, Row{"not_a_real_preset_xyz", ""}, Row{"", ""}}) {
+    for (const Row& row : {Row{"AD5X", "FlashForge Adventurer 5X"}, Row{"k2", "Creality K2"},
+                           Row{"k1", "Creality K1"}, Row{"k1c", "Creality K1C"},
+                           Row{"anycubic_kobra_3", "Anycubic Kobra 3"}, Row{"qidi_q2", "Qidi Q2"},
+                           Row{"qidi_max4", "Qidi Max 4"}, Row{"cc2", "Elegoo Centauri Carbon 2"},
+                           Row{"not_a_real_preset_xyz", ""}, Row{"", ""}}) {
         CAPTURE(row.preset);
         CHECK(PrinterDetector::get_name_for_preset(row.preset) == row.name);
     }

@@ -18,7 +18,7 @@ Once COSMOS runs on the printer, the steps are the Centauri Carbon's: [Step 2: I
 
 What we don't know yet:
 
-- whether the Centauri Carbon build drives the CC2's built-in screen correctly (its size, rotation and touch);
+- whether the CC2's built-in screen comes up the right way round, with touch lined up and natural colors. HelixScreen has defaults for this 5-inch 532x300 panel, but they come from COSMOS's configuration;
 - how much memory is left for HelixScreen on the CC2.
 
 If HelixScreen doesn't start on the built-in screen, uninstall it as the Centauri Carbon guide shows, and run HelixScreen on a separate screen instead ([Remote Screen Setup](../INSTALL.md#remote-screen-setup-run-on-a-separate-device)).

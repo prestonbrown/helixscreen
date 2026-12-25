@@ -37,6 +37,9 @@ constexpr PanelEntry kKnownPanels[] = {
     {board::Board::Ad5m, {800, 480, 107.0}},
     // Elegoo Centauri Carbon - 131.0 DPI. simpledrm synthesizes 96 DPI here.
     {board::Board::Cc1, {480, 272, 107.0}},
+    // Elegoo Centauri Carbon 2 - 122 DPI. Size from COSMOS's device tree (532x300) and
+    // Elegoo's 5.0" spec, not measured on a printer.
+    {board::Board::Cc2, {532, 300, 127.0}},
     // Creality K1/K1C/K1 Max - 218.2 DPI. Reports 0x0 over the ioctl, so this table
     // is the only source it has. Panel is physically identical to the K2 Plus. All
     // three mount it the same way and report no kernel panel_orientation. Every

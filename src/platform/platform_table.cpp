@@ -93,11 +93,11 @@ namespace {
 // package is its board row's legacy_release_asset.
 struct PerBoardPackages {
     const char* key;
-    std::array<board::Board, 3> boards;
+    std::array<board::Board, 4> boards;
 };
 // VENDOR_OK: the platform table's own row of which boards a key's packages serve
 constexpr PerBoardPackages kPerBoardPackages[] = {
-    {"armv7", {board::Board::Ad5m, board::Board::Cc1, board::Board::FlsunV400}},
+    {"armv7", {board::Board::Ad5m, board::Board::Cc1, board::Board::Cc2, board::Board::FlsunV400}},
 };
 
 const PerBoardPackages* per_board_packages(const std::string& key) {

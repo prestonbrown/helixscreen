@@ -28,6 +28,7 @@ struct MeasuredGrid {
 inline const std::vector<MeasuredGrid> kMeasuredGrids = {
     //  name                        panel        content     gut   grid
     {"micro 480x272",            480,  272,   430,  264,   2,   12,  8},
+    {"micro 532x300",            532,  300,   482,  292,   2,   14,  8},
     {"micro portrait 272x480",   272,  480,   264,  394,   2,    8, 12},
     {"tiny 480x320",             480,  320,   418,  312,   2,   10,  8},
     {"tiny portrait 320x480",    320,  480,   312,  394,   2,    8, 10},

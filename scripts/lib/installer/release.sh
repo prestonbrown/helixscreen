@@ -2136,6 +2136,22 @@ _refuse_without_kept_copy() {
     exit 1
 }
 
+# Put the board's own preset in place of the packaged one, on a first install.
+# One cc1 package serves both Centauri Carbons and is baked with the first one's
+# preset, whose white balance corrects that printer's panel only. COSMOS names the
+# Centauri Carbon 2 in its device tree. HELIX_DT_MODEL redirects the probe in tests.
+# Args: $1 = platform
+select_board_preset() {
+    [ "$1" = cc1 ] || return 0
+    grep -q "Centauri Carbon 2" "${HELIX_DT_MODEL:-/proc/device-tree/model}" 2>/dev/null || return 0
+    local preset="${INSTALL_DIR}/assets/config/presets/cc2.json"
+    if [ -f "$preset" ] && $(file_sudo "${INSTALL_DIR}/config") cp "$preset" "${INSTALL_DIR}/config/settings.json"; then
+        log_info "Centauri Carbon 2 detected: using its own defaults"
+    else
+        log_warn "Could not apply the Centauri Carbon 2 defaults; colors may look wrong until setup finishes"
+    fi
+}
+
 # Extract archive with atomic swap and rollback protection.
 # Dispatches on _ARCHIVE_FORMAT for zip vs tar.gz. Expects the archive already
 # staged at _archive_tmp_path() by download_release() or use_local_tarball().
@@ -2624,6 +2640,10 @@ extract_release() {
     if [ ! -f "$_config_dest" ] && [ "$_have_restore_candidate" = true ]; then
         log_warn "Could not restore settings.json from any backup source!"
         log_warn "User configuration may have been lost."
+    fi
+
+    if [ "$_have_restore_candidate" = false ]; then
+        select_board_preset "$platform"
     fi
 
     # Mark a packaged config the installer deliberately kept.
