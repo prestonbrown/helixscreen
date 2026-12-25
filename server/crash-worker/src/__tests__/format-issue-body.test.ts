@@ -3,8 +3,10 @@
 // into a GitHub issue: which client fields it surfaces, and their escaping.
 
 import { describe, it, expect } from "vitest";
-import { formatIssueBody, lvglEventCodeName } from "../index";
+import { crashIssueTitle, formatIssueBody, lvglEventCodeName } from "../index";
 import type { CrashReport } from "../symbol-resolver";
+import { scrubPublic } from "../public-scrub";
+import cases from "./public-scrub-cases.json";
 
 const MIN_REPORT: CrashReport = {
   signal: 11,
@@ -32,6 +34,24 @@ describe("lvglEventCodeName", () => {
 });
 
 describe("formatIssueBody", () => {
+  it("publishes no personal data, whatever the client sent", () => {
+    for (const [input, expected] of cases) expect(scrubPublic(input), input).toBe(expected);
+
+    const leak = "open /home/jdoe/x";
+    const report = {
+      ...MIN_REPORT,
+      exception: leak,
+      recent_errors: [leak],
+      breadcrumbs: [leak],
+      memory_map: [leak],
+      log_tail: [leak],
+      printer_model: leak,
+      fault_code_name: leak,
+      fault_addr: "0x1",
+    };
+    expect(formatIssueBody(report, "fp", null) + crashIssueTitle(report)).not.toContain("jdoe");
+  });
+
   it("renders every client field a report carries", () => {
     const md = formatIssueBody(
       {

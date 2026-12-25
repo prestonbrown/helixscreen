@@ -26,6 +26,7 @@
 import { getInstallationToken } from "../../shared/github";
 import { escapeHtml, sendEmail } from "../../shared/email";
 import { scrubBundle, scrubNote } from "./bundle-scrub";
+import { scrubPublic, scrubStrings } from "./public-scrub";
 import {
   crashFingerprint,
   findExistingIssue,
@@ -282,7 +283,7 @@ export function isKnownPlatform(platform: string): boolean {
 
 /** Trim and escape a client-supplied string destined for the issue title. */
 function titleField(value: string): string {
-  return mdEscape(value).slice(0, 48);
+  return mdEscape(scrubPublic(value)).slice(0, 48);
 }
 
 /**
@@ -606,6 +607,8 @@ const CURRENT_LVGL_EVENT_NAMES: Record<number, string> = {
  * Format the crash report into a structured markdown issue body.
  */
 export function formatIssueBody(r: CrashReport, fingerprint: string, resolved: ResolvedBacktrace | null): string {
+  // The issue is public, and not every client scrubs what it sends.
+  r = scrubStrings(r);
   const timestamp = r.timestamp || new Date().toISOString();
   const uptime = r.uptime_seconds != null ? `${r.uptime_seconds}s` : "unknown";
 

@@ -109,7 +109,7 @@ export interface ScrubResult {
 }
 
 /** Redact the credentials in log or config text. */
-function scrubText(value: string, found: Found): string {
+export function scrubText(value: string, found: Found = () => {}): string {
   const keepHead = (_match: string, head: string, key: string) => {
     found(key.toLowerCase());
     return head + REDACTED;
