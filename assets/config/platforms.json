@@ -19,6 +19,35 @@
     "storage.previous_root and previous_state_root declare where a platform used to keep its payload and state. An install found at previous_root is migrated to root rather than adopted, so a relocation is a manifest edit. Both stay in HELIX_INSTALL_DIRS and kInstallRoots for as long as unmigrated devices exist, because the updater, the debug bundle collector and uninstall all have to keep finding them.",
     "Size class names are the UiBreakpoint tiers from include/ui_breakpoint.h."
   ],
+  "unshipped_assets": {
+    "_comment": [
+      "Files under assets/ the app never loads, left out of every package: the release archives",
+      "(scripts/platform_manifest.py prune-assets) and the APK (android/app/build.gradle). Each",
+      "key is a glob relative to assets/, where * stays inside one directory and **/ spans any",
+      "number of them; the value says what the file is for.",
+      "scripts/check_platform_manifest.py fails on an entry the app loads, and reports a large",
+      "file nothing loads that is missing here."
+    ],
+    "fonts/*.c": "compiled into the binary",
+    "fonts/**/*.ttf": "source of the compiled fonts",
+    "fonts/**/*.otf": "source of the compiled fonts",
+    "fonts/.clang-format": "source tree formatting",
+    "config/platforms.json": "read by the packaging scripts",
+    "mdi-icon-metadata.json.gz": "icon search tooling",
+    "images/**/*.icns": "macOS icon",
+    "images/**/README*.md": "notes for the source tree",
+    "images/orcaslicer test cube.PNG": "test fixture",
+    "images/printer_200.png": "test fixture",
+    "images/helix-icon-64.png": "test fixture",
+    "images/helix-icon.png": "source of the icon sizes (mk/fonts.mk)",
+    "images/helixscreen-alt-logo.png": "alternate artwork",
+    "images/large-extruder-icon.*": "alternate artwork",
+    "images/ams/*.svg": "source of the 64 px logos",
+    "images/ams/*_512.png": "source of the 64 px logos",
+    "images/flags/*.png": "source of the .bin flags",
+    "images/units/**/manifest.json": "bake record; the app reads src/generated/ams_unit_shells_gen.cpp",
+    "images/toolheads/**/manifest.json": "bake record; the app reads src/rendering/toolhead_art_gen.cpp"
+  },
   "size_classes": {
     "_comment": [
       "The pre-render size-class ladder, as data. Classes are the UiBreakpoint tiers from",

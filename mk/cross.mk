@@ -2619,27 +2619,12 @@ RELEASE_ASSETS := $(filter-out $(RELEASE_ASSETS_EXCLUDE),$(RELEASE_ASSETS_ALL))
 # RELEASE_ASSETS dir loop only copies directories, so any loose file must be
 # listed here explicitly. filaments.json is the unified filament catalog,
 # loaded on demand by FilamentCatalog (src/printer/filament_catalog.cpp).
-# (mdi-icon-metadata.json.gz is intentionally NOT shipped — dev-only
-# icon-search tooling, see release-clean-assets below.)
+# (mdi-icon-metadata.json.gz is intentionally NOT shipped: dev-only icon-search tooling.)
 RELEASE_ASSET_FILES := assets/filaments.json
 
-# Clean up release assets: remove files that are compiled into the binary or dev-only
-# .c font files are compiled into the binary at build time
-# .ttf/.otf source fonts are only used by font regen scripts, not at runtime (~35 MB savings)
-# .icns is a macOS icon format, not used on embedded targets
-# mdi-icon-metadata is dev-only (icon search tooling)
-# .clang-format is dev-only
+# Drop what the platform never loads: the "unshipped_assets" of assets/config/platforms.json
+# (font sources, icon tooling, artwork sources, test fixtures) and what its panel cannot use.
 define release-clean-assets
-	@find $(1)/assets/fonts -name '*.c' -delete 2>/dev/null || true
-	@find $(1)/assets/fonts -name '*.ttf' -delete 2>/dev/null || true
-	@find $(1)/assets/fonts -name '*.otf' -delete 2>/dev/null || true
-	@find $(1)/assets/fonts -name '.clang-format' -delete 2>/dev/null || true
-	@find $(1)/assets -name '*.icns' -delete 2>/dev/null || true
-	@find $(1)/assets -name 'mdi-icon-metadata.json.gz' -delete 2>/dev/null || true
-	@# A test fixture with no reference anywhere in the tree, which therefore
-	@# reaches no screen. tests/shell/test_platform_manifest_gate.bats fails if it
-	@# gains a real consumer, so stripping it here cannot quietly break a caller.
-	@rm -f "$(1)/assets/images/orcaslicer test cube.PNG" 2>/dev/null || true
 	@# assets/sounds is ~600 KB of MOD tracker modules, playable only where
 	@# the tracker player is compiled in. AD5M has sound but deliberately no
 	@# tracker (its single core busy-waits and kills prints); CC1/K2 have

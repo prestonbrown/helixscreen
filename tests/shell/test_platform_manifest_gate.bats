@@ -97,8 +97,7 @@ k2|root|"/brand-new-mount/helixscreen"|0|HELIX_INSTALL_DIRS does not sweep /bran
 ROWS
 }
 
-# A staged release tree with both printer sizes, every splash class, and source
-# PNGs - the shape a release has before pruning.
+# A staged release tree as it is before pruning.
 make_stage() {
     STAGE="$WORK/stage"
     rm -rf "$STAGE"
@@ -106,6 +105,7 @@ make_stage() {
     for cls in micro tiny small medium large xlarge ultrawide; do
         for mode in light dark; do
             echo x > "$STAGE/assets/images/prerendered/splash-3d-$mode-$cls.bin"
+            echo x > "$STAGE/assets/images/helixscreen-logo-3d-$mode.png"
         done
     done
     for cls in tiny medium large xlarge; do
@@ -128,8 +128,8 @@ make_stage() {
         [ "$status" -eq 0 ] && [[ "$output" == *"dropped 3 source PNG"* ]] \
             && [ -f "$STAGE/$p/prerendered/splash-3d-dark-$splash.bin" ] \
             && [ ! -e "$STAGE/$p/prerendered/splash-3d-dark-$gone.bin" ] \
-            && [ ! -e "$STAGE/$p/prerendered/splash-3d-dark-xlarge.bin" ] \
             && [ ! -e "$STAGE/$p/prerendered/splash-3d-dark-ultrawide.bin" ] \
+            && [ ! -e "$STAGE/$p/helixscreen-logo-3d-light.png" ] \
             && [ -f "$STAGE/$p/printers/prerendered/creality-k2-$res.bin" ] \
             && [ ! -e "$STAGE/$p/printers/prerendered/creality-k2-$other.bin" ] \
             && [ -f "$STAGE/$p/printers/prerendered/generic-corexy-$res.bin" ] \
@@ -139,8 +139,10 @@ make_stage() {
         [ "$status" -eq 0 ] && [[ "$output" == *"removed 0 file(s)"* ]] || { echo "row $row, second run: $output"; return 1; }
     done
 
+    # A runtime panel can still need the 3D logo PNG; no package needs a listed fixture.
     make_stage
     before="$(find "$STAGE" -type f | wc -l)"
+    mkdir -p "$STAGE/$p/units/a/4" && echo x | tee "$STAGE/$p/printer_200.png" > "$STAGE/$p/units/a/4/manifest.json"
     run python3 "$DERIVE" prune-assets pi "$STAGE"
     [ "$status" -eq 0 ] || fail "prune failed: $output"
     contains "not known until runtime" "$output"
@@ -148,13 +150,14 @@ make_stage() {
 }
 
 @test "prune: KEEPS source PNGs when a printer has no render at that size" {
-    # The PNG is the fallback for a printer with no prerendered art. Dropping it
-    # would silently degrade that printer to the generic image.
+    # The PNG is the fallback for art with no render, a splash canvas included.
     make_stage
     echo x > "$STAGE/assets/images/printers/exotic-printer.png"
+    rm "$STAGE/assets/images/prerendered/splash-3d-dark-medium.bin"
     run python3 "$DERIVE" prune-assets k2 "$STAGE"
     [ "$status" -eq 0 ] || fail "prune failed: $output"
     contains "kept source PNGs" "$output"
+    [ "$(ls "$STAGE/assets/images" | grep logo-3d)" = "helixscreen-logo-3d-dark.png" ] || fail "wrong 3D logo kept"
     [ -f "$STAGE/assets/images/printers/exotic-printer.png" ] || fail "uncovered PNG was pruned"
     [ -f "$STAGE/assets/images/printers/voron-v2.png" ] || fail "covered PNG pruned despite the hold"
 }
