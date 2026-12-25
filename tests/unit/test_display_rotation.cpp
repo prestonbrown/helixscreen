@@ -11,7 +11,6 @@
 #include "rotation_probe.h"
 #include "screensaver_registry.h"
 
-#include <array>
 #include <string>
 
 #include "../catch_amalgamated.hpp"

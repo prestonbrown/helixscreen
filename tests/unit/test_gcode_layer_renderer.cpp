@@ -23,7 +23,6 @@
 #include <optional>
 #include <sstream>
 #include <string>
-#include <thread>
 #include <unistd.h>
 #include <unordered_set>
 #include <vector>

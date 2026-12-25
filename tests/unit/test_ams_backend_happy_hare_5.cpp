@@ -4,8 +4,6 @@
 #include "ams_backend_happy_hare_split_common.h"
 #include "ams_unit_link.h"
 
-#include <array>
-
 TEST_CASE("Happy Hare tuning lives in Moonraker and drops what the config has outgrown",
           "[ams][happy_hare][hh_v4][hh_overrides]") {
     // One saved against the built-in 60 while the printer's own default could
