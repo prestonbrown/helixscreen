@@ -19,9 +19,15 @@ class IMoonrakerAPI;
  *        lane_data itself.
  *
  * One key in kHelixKeysNamespace, `<backend_id>_lane_records`, names the
- * namespace that holds the records; no key means lane_data. It changes only
- * after every record is in its new place, so a move cut short anywhere is done
- * again whole by the next one. Nothing is deleted from the namespace left.
+ * namespace that holds the records; no key means lane_data, and `moving` that a
+ * move into the private one was begun, so either may hold the only good copy.
+ * It names a namespace only after every record is in it, so a move cut short
+ * anywhere is done again whole by the next one.
+ *
+ * Once the key says lane_data, the private copies are deleted: a slot cleared
+ * in lane_data must not get its old spool back at the next move. One that could
+ * not be deleted goes at the next open. lane_data is never cleaned: the driver
+ * writes over it.
  */
 namespace helix::ams {
 
@@ -35,7 +41,7 @@ struct LaneRecordMove {
     int bypass_index = 0;
     /// Records of ours that stood in lane_data before the driver could write
     /// over them, for slots where lane_data no longer has one.
-    std::unordered_map<int, FilamentSlotOverride> remembered;
+    std::unordered_map<int, LaneDataRecord> remembered;
 };
 
 /// Bring the records HelixScreen wrote in @p move.from to @p move.to, unless

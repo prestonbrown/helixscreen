@@ -722,6 +722,9 @@ void AmsState::install_klippy_state_observer() {
                 // lane readings are no lane truth.
                 self->clear_heat_hold();
                 self->rearm_lanes_emptying();
+                if (AmsBackend* backend = self->get_backend(); backend && prev == kReady) {
+                    backend->on_klippy_not_ready();
+                }
                 return;
             }
             const bool restarted = self->klippy_ready_seen_ && prev != -1 && prev != kReady;

@@ -163,6 +163,7 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     void on_klipper_restarted() override;
     /// Asks again who writes lane_data: the config is read anew at every start.
     void on_klippy_ready() override;
+    void on_klippy_not_ready() override;
 
     /// The namespace HelixScreen keeps its lane records in while the ACEPRO
     /// driver writes lane_data. Listed in private_lane_record_namespaces().
@@ -664,6 +665,8 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// open on it already.
     void keep_lane_records_in(const std::string& ns);
     void retry_lane_sync();
+    /// Add our records in lane_data to records_before_restart_. Taken as Klipper
+    /// leaves ready, before the driver's next start, and again at each ask.
     void remember_own_records_locked();
     static constexpr uint32_t kLaneSyncRetryMs = 10000;
     /// The latest ask; an answer to an earlier one is dropped.
@@ -672,9 +675,10 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// One move at a time: a second would read the home key the first is about
     /// to change.
     bool lane_move_out_ = false;
-    /// lane_data's records of ours as last read before Klipper restarted: the
-    /// driver writes over them as soon as its sync comes on.
-    std::unordered_map<int, helix::ams::FilamentSlotOverride> records_before_restart_;
+    /// lane_data's records of ours as they stood before Klipper restarted: the
+    /// driver writes over them as soon as its sync comes on. Empty once the
+    /// config has said where the records live.
+    std::unordered_map<int, helix::ams::LaneDataRecord> records_before_restart_;
 
     /// Which driver surface is talking, from the weakest claim to the strongest.
     /// Raised by what a frame or answer shows, reset by on_started().

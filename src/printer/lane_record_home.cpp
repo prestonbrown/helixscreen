@@ -15,6 +15,16 @@ namespace {
 
 using Records = std::unordered_map<int, LaneDataRecord>;
 
+/// The home key's value from the first write into the private namespace to the last.
+constexpr const char* kMoving = "moving";
+
+/// Whether @p a was saved after @p b. Every save stamps UTC in one fixed-width
+/// format, so the text sorts by time, and a record without a stamp is the older.
+bool saved_later(const LaneDataRecord& a, const LaneDataRecord& b) {
+    return helix::json_util::safe_string(a.wire, "scan_time") >
+           helix::json_util::safe_string(b.wire, "scan_time");
+}
+
 struct Job : std::enable_shared_from_this<Job> {
     Job(IMoonrakerAPI* api, LaneRecordMove m, LifetimeToken t, std::function<void(bool)> d)
         : move(std::move(m)), from(api, move.backend_id, LaneKeyStyle::Lane, move.from),
@@ -29,6 +39,8 @@ struct Job : std::enable_shared_from_this<Job> {
     FilamentSlotOverrideStore to;
     LifetimeToken token;
     std::function<void(bool)> done;
+    Records leaving; ///< What `from` held.
+    int bypass_to = move.bypass_index;
     int writes_out = 0;
     bool failed = false;
 
@@ -44,18 +56,73 @@ struct Job : std::enable_shared_from_this<Job> {
                 self->token.defer("lane_record_home::home", [self, value = std::move(value)]() {
                     const std::string home = value.is_string() ? helix::json_util::as_string(value)
                                                                : std::string(kLaneDataNamespace);
-                    if (home == self->move.to) {
+                    if (home != self->move.to) {
+                        self->begin();
+                    } else if (home == kLaneDataNamespace && value.is_string()) {
+                        self->sweep_left_over();
+                    } else {
                         self->done(true);
-                        return;
                     }
-                    self->read(self->from, [self](Records mine) {
-                        self->read(self->to, [self, mine = std::move(mine)](Records there) mutable {
-                            self->write(std::move(mine), there);
-                        });
-                    });
                 });
             },
             fail("home not read"));
+    }
+
+    void begin() {
+        if (move.to == kLaneDataNamespace) {
+            copy();
+            return;
+        }
+        settle_home(kMoving, [self = shared_from_this()]() { self->copy(); });
+    }
+
+    void copy() {
+        read_both([self = shared_from_this()](const Records& there) { self->write(there); },
+                  fail("a namespace was not read"));
+    }
+
+    void settle_home(const char* value, std::function<void()> next) {
+        to.save_key_async(home_key(), value,
+                          [self = shared_from_this(), next](bool saved, const std::string&) {
+                              if (!saved) {
+                                  self->fail("home not written")();
+                                  return;
+                              }
+                              self->token.defer("lane_record_home::settled", next);
+                          });
+    }
+
+    /// The records are home already; private copies a cut-short delete left go now.
+    void sweep_left_over() {
+        read_both([self = shared_from_this()](const Records&) { self->sweep(); },
+                  [self = shared_from_this()]() {
+                      self->token.defer("lane_record_home::unswept",
+                                        [self]() { self->done(true); });
+                  });
+    }
+
+    /// Delete our records from the private namespace just left. One whose slot
+    /// another writer holds in lane_data stays: it was never moved. Waited for,
+    /// so no delete can cross the next move's writes; one that fails leaves the
+    /// records home all the same.
+    void sweep() {
+        writes_out = 1;
+        const auto one_done = [self = shared_from_this()]() {
+            if (--self->writes_out == 0) {
+                self->done(true);
+            }
+        };
+        for (const auto& [slot, entry] : leaving) {
+            if (!written_by_helixscreen(entry.wire) ||
+                to.written_by_another(entry.record.external_mirror ? bypass_to : slot)) {
+                continue;
+            }
+            ++writes_out;
+            from.clear_async(slot, [self = shared_from_this(), one_done](bool, const std::string&) {
+                self->token.defer("lane_record_home::swept", one_done);
+            });
+        }
+        one_done();
     }
 
     [[nodiscard]] helix::SharedCallback<void()> fail(const char* why) {
@@ -68,36 +135,51 @@ struct Job : std::enable_shared_from_this<Job> {
         };
     }
 
-    void read(FilamentSlotOverrideStore& store, std::function<void(Records)> next) {
+    /// Read `from` into `leaving`, then `to`, which @p next gets.
+    void read_both(std::function<void(const Records& there)> next,
+                   helix::SharedCallback<void()> on_failure) {
+        read(from, on_failure, [self = shared_from_this(), next, on_failure](Records mine) {
+            self->leaving = std::move(mine);
+            self->read(self->to, on_failure, [self, next](Records there) {
+                self->to.adopt_read(there);
+                next(there);
+            });
+        });
+    }
+
+    void read(FilamentSlotOverrideStore& store, helix::SharedCallback<void()> on_failure,
+              std::function<void(Records)> next) {
         store.reload_async(
             [self = shared_from_this(), next](Records records, const FirmwareCopies& /*copies*/) {
                 self->token.defer(
                     "lane_record_home::read",
                     [next, records = std::move(records)]() mutable { next(std::move(records)); });
             },
-            fail("a namespace was not read"));
+            std::move(on_failure));
     }
 
     /// The records to write, by the slot each goes to.
-    [[nodiscard]] std::unordered_map<int, FilamentSlotOverride> outgoing(Records mine,
-                                                                         const Records& there) {
-        std::unordered_map<int, FilamentSlotOverride> out;
-        std::optional<FilamentSlotOverride> bypass;
-        const auto take = [&](int slot, const FilamentSlotOverride& record) {
-            if (record.external_mirror) {
-                bypass = record;
-            } else {
-                out.insert_or_assign(slot, record);
-            }
-        };
+    [[nodiscard]] std::unordered_map<int, FilamentSlotOverride> outgoing(const Records& there) {
+        Records ours;
         if (move.from == kLaneDataNamespace) {
-            for (const auto& [slot, record] : move.remembered) {
-                take(slot, record);
+            ours = move.remembered;
+        }
+        for (const auto& [slot, entry] : leaving) {
+            if (written_by_helixscreen(entry.wire)) {
+                ours.insert_or_assign(slot, entry);
             }
         }
-        for (const auto& [slot, entry] : mine) {
-            if (written_by_helixscreen(entry.wire)) {
-                take(slot, entry.record);
+        std::unordered_map<int, FilamentSlotOverride> out;
+        std::optional<FilamentSlotOverride> bypass;
+        for (const auto& [slot, entry] : ours) {
+            // A build that knows no private records may have saved a newer one.
+            if (newer_stands(slot, entry, there)) {
+                continue;
+            }
+            if (entry.record.external_mirror) {
+                bypass = entry.record;
+            } else {
+                out.insert_or_assign(slot, entry.record);
             }
         }
         if (move.to == kLaneDataNamespace) {
@@ -116,8 +198,22 @@ struct Job : std::enable_shared_from_this<Job> {
                 ++index;
             }
             out.insert_or_assign(index, *bypass);
+            bypass_to = index;
         }
         return out;
+    }
+
+    static bool newer_stands(int slot, const LaneDataRecord& ours, const Records& there) {
+        for (const auto& [at, standing] : there) {
+            const bool same_spool_holder = ours.record.external_mirror
+                                               ? standing.record.external_mirror
+                                               : at == slot && !standing.record.external_mirror;
+            if (same_spool_holder && written_by_helixscreen(standing.wire) &&
+                saved_later(standing, ours)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static void keep_type_and_color(FilamentSlotOverride& record,
@@ -133,9 +229,8 @@ struct Job : std::enable_shared_from_this<Job> {
         }
     }
 
-    void write(Records mine, const Records& there) {
-        to.adopt_read(there);
-        const auto out = outgoing(std::move(mine), there);
+    void write(const Records& there) {
+        const auto out = outgoing(there);
         // Held until every write below is sent, for a reply that comes at once.
         ++writes_out;
         for (const auto& [slot, record] : out) {
@@ -167,15 +262,13 @@ struct Job : std::enable_shared_from_this<Job> {
             fail("a write failed")();
             return;
         }
-        to.save_key_async(home_key(), move.to,
-                          [self = shared_from_this()](bool saved, const std::string& /*error*/) {
-                              if (!saved) {
-                                  self->fail("home not written")();
-                                  return;
-                              }
-                              self->token.defer("lane_record_home::settled",
-                                                [self]() { self->done(true); });
-                          });
+        settle_home(move.to.c_str(), [self = shared_from_this()]() {
+            if (self->move.to == kLaneDataNamespace) {
+                self->sweep();
+            } else {
+                self->done(true);
+            }
+        });
     }
 };
 

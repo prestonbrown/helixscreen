@@ -1905,6 +1905,10 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual void on_klippy_ready() {}
 
+    /// Klipper left ready: whatever its next start writes over still stands.
+    /// Main thread, from AmsState's klippy_state observer.
+    virtual void on_klippy_not_ready() {}
+
     /**
      * @brief The Moonraker connection dropped
      *

@@ -726,15 +726,22 @@ void AmsBackendAce::on_klippy_ready() {
     ask_lane_sync();
 }
 
+void AmsBackendAce::on_klippy_not_ready() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!discovered_instances_.empty()) {
+        remember_own_records_locked();
+    }
+}
+
 void AmsBackendAce::remember_own_records_locked() {
     if (!override_store_ || override_store_->holds_extras_only()) {
         return;
     }
-    records_before_restart_.clear();
     for (const auto& [slot, record] : overrides_) {
         const json* wire = lane_record_wire(slot);
         if (wire != nullptr && helix::ams::written_by_helixscreen(*wire)) {
-            records_before_restart_.emplace(slot, record);
+            records_before_restart_.insert_or_assign(slot,
+                                                     helix::ams::LaneDataRecord{record, *wire});
         }
     }
 }
@@ -814,6 +821,7 @@ void AmsBackendAce::keep_lane_records_in(const std::string& ns) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (override_store_ && override_store_->namespace_name() == ns) {
+            records_before_restart_.clear();
             return;
         }
         // Closed, so nothing of ours lands in the namespace being left.
@@ -2936,6 +2944,7 @@ void AmsBackendAce::clear_slot_override(int slot_index) {
 
 void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
     forget_user_temps_locked(slot_index);
+    records_before_restart_.erase(slot_index);
     if (names_unit_in_commands()) {
         return;
     }

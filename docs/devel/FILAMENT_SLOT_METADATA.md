@@ -191,13 +191,19 @@ records move between the two namespaces with it: `bring_lane_records()`
 (`src/printer/lane_record_home.cpp#bring_lane_records`) runs before the store opens.
 
 - The key `ace_lane_records` in `helix-screen` names the namespace that holds the
-  records; no key means `lane_data`. It changes only after every record is written,
-  so a move cut short is done again whole.
-- Only records HelixScreen wrote move, and nothing is deleted from the old place.
+  records; no key means `lane_data`. It names a namespace only after every record is
+  written there, so a move cut short is done again whole. While a move into the
+  private namespace runs it reads `moving`: either place may hold the only good copy.
+- Only records HelixScreen wrote move. Where both places hold one of ours for a
+  slot, the later `scan_time` wins.
+- Once the key says `lane_data`, the private copies are deleted, so a slot cleared
+  there does not get its old spool back at the next move. A copy left by a failed
+  delete goes the next time the store opens on `lane_data`. A record whose slot
+  another writer holds in `lane_data` stays private.
 - Going back to `lane_data`, a record takes the type and color of the one standing
   there, ACEPRO's last.
-- What HelixScreen last read before a Klipper restart fills in for records the
-  driver wrote over in that same restart.
+- What HelixScreen last read before Klipper left ready fills in for records the
+  driver writes over at its next start.
 
 ---
 

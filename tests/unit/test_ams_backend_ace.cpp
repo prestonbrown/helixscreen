@@ -2321,17 +2321,26 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
                                    {{"lane", "0"}, {"material", "PLA"}, {"color", "#010203"}});
         printer.client.mock_db_set("lane_data", "lane5", nullptr);
     };
-    const auto ours = [&](int lane, int spool) {
+    const auto poll = [&] {
+        AceTestAccess::poll_lane_records(**ace);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const auto ours = [&](int lane, int spool, const char* saved = nullptr) {
         helix::ams::FilamentSlotOverride o;
         o.spoolman_id = spool;
         o.external_mirror = lane == 5;
-        printer.client.mock_db_set("lane_data", "lane" + std::to_string(lane),
-                                   helix::ams::to_lane_data_record(lane - 1, o));
+        json wire = helix::ams::to_lane_data_record(lane - 1, o);
+        if (saved != nullptr) {
+            wire["scan_time"] = saved;
+        }
+        printer.client.mock_db_set("lane_data", "lane" + std::to_string(lane), wire);
     };
     ours(1, 7);
     ours(2, 8);
+    ours(4, 10);
     ours(5, 9);
     // The config unread, then a write refused: nothing opens, the next start moves all.
+    printer.client.mock_db_set("helix-screen", "ace_lane_records", "moving");
     for (const char* method : {"printer.objects.query", "server.database.post_item"}) {
         printer.client.fail_next(method);
         start();
@@ -2348,16 +2357,31 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     start();
     CHECK(record(false, 2).is_null());
     CHECK((*ace)->bypass_record()->spoolman_id == 9);
-    // Off: back in lane_data, with the type ACEPRO last wrote.
+    // Off: back in lane_data, with the type ACEPRO last wrote. A newer record there stands.
+    ours(4, 12, "2999-01-01T00:00:00Z");
+    printer.client.fail_next("server.database.delete_item");
     klipper_restarts(false);
+    CHECK(record(true, 4)["spool_id"] == 12);
     CHECK(record(true, 1)["spool_id"] == 7);
     CHECK(record(true, 1)["material"] == "PLA");
     CHECK(record(true, 5)["spool_id"] == 9);
-    // On again: ACEPRO writes over an edit made meanwhile before we hear of it.
+    // The next start deletes the private copy whose delete failed.
+    start();
+    CHECK(record(false, 1).is_null());
+    // On again: ACEPRO writes over an edit made meanwhile, and what was cleared stays so.
     ours(1, 11);
-    AceTestAccess::poll_lane_records(**ace);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    printer.client.mock_db_set("lane_data", "lane5", nullptr);
+    (*ace)->clear_slot_override(3);
+    poll();
+    (*ace)->on_klippy_not_ready();
     acepro_syncs();
+    poll();
     klipper_restarts(true);
     CHECK(record(false, 1)["spool_id"] == 11);
+    CHECK(record(false, 4).is_null());
+    CHECK(record(false, 5).is_null());
+    // Off after a move that was cut short: the private copy may be the only one.
+    printer.client.mock_db_set("helix-screen", "ace_lane_records", "moving");
+    klipper_restarts(false);
+    CHECK(record(true, 1)["spool_id"] == 11);
 }
