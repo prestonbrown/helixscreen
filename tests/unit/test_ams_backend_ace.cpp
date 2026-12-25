@@ -4195,6 +4195,7 @@ TEST_CASE("ACE on a driver that stores no edit shows the record over the hub's m
     SlotInfo edit = b.get_slot_info(0);
     edit.material = "PETG";
     edit.color_rgb = 0x00FF80;
+    edit.multi_color_hexes = "#00FF80,#FF0000";
     REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
     CHECK(b.captured_gcodes.empty());
 
@@ -4211,6 +4212,7 @@ TEST_CASE("ACE on a driver that stores no edit shows the record over the hub's m
     // Cleared, the hub's reading shows again.
     b.clear_slot_override(0);
     CHECK(b.get_slot_info(0).material == "PLA");
+    CHECK(b.get_slot_info(0).multi_color_hexes.empty());
     b.test_handle_status_update(
         status_notification("ace", json{{"slots", slot_reading("PLA", "#FF5500")}}));
     CHECK(b.get_slot_info(0).material == "PLA");
@@ -4432,6 +4434,15 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ACE lane records survive ACEPRO's lane sync
     start();
     reads("PLA");
     CHECK(described() == "PLA");
+    // A refused save of the hub's material is sent once, not again at each read.
+    printer.client.mock_db_set(AmsBackendAce::kOverrideNamespace, "lane1",
+                               helix::ams::to_lane_data_record(0, linked));
+    const int writes = printer.client.call_count("server.database.post_item");
+    printer.client.fail_next("server.database.post_item");
+    reads("PETG");
+    CHECK(printer.client.call_count("server.database.post_item") == writes + 1);
+    start();
+    reads("PLA");
     asked.clear();
     reads("PLA+"); // a plain name beside its own rating
     CHECK(asked.empty());

@@ -181,6 +181,7 @@ void AmsBackendAce::on_started() {
         unjudged_inserts_.clear();
         edited_over_tag_.clear();
         hub_readings_.clear();
+        hub_material_saved_.clear();
         instance_commands_ = false;
         rest_instance_ = 0;
         instance_objects_ = false;
@@ -989,7 +990,10 @@ bool names_another_material(const std::string& before, const std::string& now) {
 
 /// A material name that says no material.
 bool is_no_material(const std::string& material) {
-    return material.empty() || helix::text_io::equals_ignore_case(material, "unknown");
+    const std::string_view name = helix::text_io::trim(material);
+    using helix::text_io::equals_ignore_case;
+    return name.empty() || name == "?" || equals_ignore_case(name, "unknown") ||
+           equals_ignore_case(name, "none") || equals_ignore_case(name, "n/a");
 }
 
 } // namespace
@@ -3211,7 +3215,8 @@ void AmsBackendAce::compare_hub_materials() {
                helix::ams::lane_sources(lane_id(slot_index)).pending.has_value();
     };
     for (const auto& [slot_index, material] : first) {
-        if (!edit_out(slot_index)) {
+        if (!edit_out(slot_index) && hub_material_saved_[slot_index] != material) {
+            hub_material_saved_[slot_index] = material;
             save_hub_material(slot_index, material);
         }
     }
@@ -3267,6 +3272,12 @@ void AmsBackendAce::confirm_slot_record(int slot_index, const std::string& mater
         }
     }
     save_hub_material(slot_index, material);
+}
+
+void AmsBackendAce::clear_override_fields(SlotInfo& slot) const {
+    AmsSubscriptionBackend::clear_override_fields(slot);
+    slot.multi_color_hexes.clear();
+    slot.color_mode.clear();
 }
 
 void AmsBackendAce::clear_slot_override(int slot_index) {

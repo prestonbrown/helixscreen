@@ -270,6 +270,8 @@ class AmsBackendAce : public AmsSubscriptionBackend {
 
     void handle_status(const nlohmann::json& status) override;
     void on_lane_records_read_locked() override;
+    /// The color list goes with a cleared record: no ACE frame restates it.
+    void clear_override_fields(SlotInfo& slot) const override;
     const char* backend_log_tag() const override {
         return "[ACE]";
     }
@@ -772,6 +774,10 @@ class AmsBackendAce : public AmsSubscriptionBackend {
     void ask_same_spool(int slot_index, const std::string& material);
     void confirm_slot_record(int slot_index, const std::string& material);
     void save_hub_material(int slot_index, const std::string& material);
+    /// The material each slot's record was last given without the user. A
+    /// refused write reads the records again, so repeating it would never end.
+    /// Main thread.
+    std::unordered_map<int, std::string> hub_material_saved_;
     /// ACE_SET_SLOT makes ACEPRO read a tagged spool again, and the tag's
     /// material then replaces the one just set: the material of the tag each
     /// slot was edited over, until the bay empties. Guarded by mutex_.
