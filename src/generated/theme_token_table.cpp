@@ -4007,7 +4007,7 @@ const TokenEntry k_token_table[] = {
     {41425, 168, 1}, // px sound_theme_list_width_large
     {41454, 184, 1}, // px sound_theme_list_width_xlarge
     {41484, 851, 1}, // px sound_theme_list_width_xxlarge
-    {41515, 20, 1}, // px sound_tile_height_micro
+    {41515, 152, 1}, // px sound_tile_height_micro
     {41539, 1826, 1}, // px sound_tile_height_tiny
     {41562, 367, 1}, // px sound_tile_height_small
     {41586, 367, 1}, // px sound_tile_height_medium

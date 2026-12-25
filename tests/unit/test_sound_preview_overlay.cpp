@@ -7,6 +7,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
+#include "../test_helpers/sound_manager_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "audio_settings_manager.h"
 #include "core/static_panel_registry.h"
@@ -52,6 +53,10 @@ class SoundPreviewFixture : public LVGLUITestFixture {
         helix::settings::apply_sound_theme("default", nullptr);
     }
 
+    std::string config_path() const {
+        return dir_.path();
+    }
+
     void settle() {
         for (int i = 0; i < 5; ++i) {
             helix::ui::UpdateQueue::instance().drain();
@@ -93,7 +98,34 @@ class SoundPreviewFixture : public LVGLUITestFixture {
     std::array<lv_obj_t*, kUiPanelCount> panels_{};
 };
 
+class SilentBackend : public SoundBackend {
+  public:
+    void set_tone(float, float, float) override {}
+    void silence() override {}
+};
+
 } // namespace
+
+TEST_CASE_METHOD(SoundPreviewFixture, "A tapped Sound preview tile sounds with UI Sounds off",
+                 "[sound_preview]") {
+    std::ofstream(config_path() + "/sounds/tappy.json")
+        << R"({"name":"tappy","sounds":{"button_tap":{"steps":[{"freq":440,"dur":5000}]}}})";
+    auto& sm = SoundManager::instance();
+    SoundManagerTestAccess::reset(sm);
+    SoundManagerTestAccess::install_backend(sm, std::make_shared<SilentBackend>());
+    SoundManagerTestAccess::finalize(sm);
+    auto& audio = AudioSettingsManager::instance();
+    audio.set_sounds_enabled(true);
+    audio.set_ui_sounds_enabled(false);
+    helix::settings::apply_sound_theme("tappy", nullptr);
+    get_sound_preview_overlay().on_activate();
+
+    get_sound_preview_overlay().pick_tile(0);
+    CHECK(sm.is_sounding());
+
+    audio.set_ui_sounds_enabled(true);
+    SoundManagerTestAccess::reset(sm);
+}
 
 TEST_CASE_METHOD(SoundPreviewFixture, "Sound preview shows only the groups the theme fills",
                  "[sound_preview]") {

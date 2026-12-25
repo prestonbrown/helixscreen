@@ -62,7 +62,7 @@ Opens a screen to hear sound themes. Useful for comparing themes or testing a th
 - The current theme's sounds are grouped as Printing, Alerts and Touch. Tap one to hear it; it lights up while it plays.
 - **Play all** plays every sound in turn. **Stop** ends it.
 - A theme without a sound has no button for it. Sounds of your own appear under Other.
-- With **UI Sounds** off, the touch sounds stay silent here too.
+- The touch sounds play here even with **UI Sounds** off.
 
 ---
 

@@ -16,7 +16,7 @@
     <prop name="icon" type="string" default="play"/>
   </api>
   <consts>
-    <px name="sound_tile_height_micro" value="44"/>
+    <px name="sound_tile_height_micro" value="48"/>
     <px name="sound_tile_height_tiny" value="50"/>
     <px name="sound_tile_height_small" value="54"/>
     <px name="sound_tile_height_medium" value="54"/>

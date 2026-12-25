@@ -249,7 +249,7 @@ void SoundPreviewOverlay::play_tile(int index) {
     if (index < 0 || index >= static_cast<int>(tiles_.size())) {
         return;
     }
-    helix::SoundManager::instance().play(tiles_[static_cast<size_t>(index)]);
+    helix::SoundManager::instance().audition(tiles_[static_cast<size_t>(index)]);
     set_lit(index);
     since_ = lv_tick_get();
     if (!timer_) {

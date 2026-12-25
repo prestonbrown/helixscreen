@@ -112,6 +112,10 @@ class SoundManager {
     /// Play a named sound with explicit priority
     void play(const std::string& sound_name, SoundPriority priority);
 
+    /// Play a named sound the user asked to hear: the master switch applies,
+    /// the UI-sounds toggle does not.
+    void audition(const std::string& sound_name, SoundPriority priority = SoundPriority::UI);
+
     /// Play a raw SoundDefinition directly (for hardcoded SFX)
     void play(const SoundDefinition& sound, SoundPriority priority);
 

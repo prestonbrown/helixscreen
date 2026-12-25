@@ -591,7 +591,9 @@ group_sound                      (hidden when printer_has_speaker is 0)
 
 `SoundPreviewOverlay` lists the themes (a tap goes through `apply_sound_theme()`, then plays
 `startup`, or `print_complete` without one) beside tiles for the current theme's sounds, grouped
-Printing, Alerts, Touch and Other (names it does not know). The tile being heard is lit, read from
+Printing, Alerts, Touch and Other (names it does not know). Everything it plays goes through
+`SoundManager::audition()`, which honors the master switch and not the UI Sounds toggle. The tile
+being heard is lit, read from
 `SoundManager::is_sounding()` by a timer that runs only while previewing. Its buttons carry
 `click_sound="false"`.
 

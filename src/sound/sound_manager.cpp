@@ -262,15 +262,18 @@ void SoundManager::play(const std::string& sound_name) {
 }
 
 void SoundManager::play(const std::string& sound_name, SoundPriority priority) {
-    // Master switch
-    if (!AudioSettingsManager::instance().get_sounds_enabled()) {
-        spdlog::trace("[SoundManager] play('{}') skipped - sounds disabled", sound_name);
-        return;
-    }
-
     // UI sounds have their own toggle
     if (is_ui_sound(sound_name) && !AudioSettingsManager::instance().get_ui_sounds_enabled()) {
         spdlog::trace("[SoundManager] play('{}') skipped - UI sounds disabled", sound_name);
+        return;
+    }
+    audition(sound_name, priority);
+}
+
+void SoundManager::audition(const std::string& sound_name, SoundPriority priority) {
+    // Master switch
+    if (!AudioSettingsManager::instance().get_sounds_enabled()) {
+        spdlog::trace("[SoundManager] play('{}') skipped - sounds disabled", sound_name);
         return;
     }
 
