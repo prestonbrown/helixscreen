@@ -32,7 +32,7 @@ jobs:
   quality-checks:
     name: Code Quality Checks
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 45
 
     steps:
     # The branch gates (qc_growth_ratchets, qc_design_ratchets) measure from the
@@ -128,7 +128,9 @@ jobs:
 
     - name: Run quality checks
       id: quality
-      timeout-minutes: 10
+      # The clang gate compiles every changed test and source file, so a change that
+      # touches hundreds of them needs far longer than the usual few minutes.
+      timeout-minutes: 30
       continue-on-error: ${{ startsWith(github.ref, 'refs/heads/devel/') || startsWith(github.base_ref, 'devel/') }}
       run: |
         # Use shared script - single source of truth for pre-commit and CI
