@@ -2805,7 +2805,17 @@ bool AmsBackendAce::lane_record_is_only_identity() const {
 std::optional<helix::ams::Observation>
 AmsBackendAce::firmware_identity_locked(int slot_index) const {
     const auto it = hub_readings_.find(slot_index);
-    return it == hub_readings_.end() ? std::nullopt : std::make_optional(it->second);
+    if (it == hub_readings_.end()) {
+        return std::nullopt;
+    }
+    // Behind a printer-side tool changer ACEPRO numbers its first slot past the
+    // changer's own tools, and its lane sync numbers lanes the same way. A copy
+    // under the slot's index would name another tool's lane.
+    const SlotInfo* slot = slot_info_locked(slot_index);
+    if (slot != nullptr && slot->mapped_tool >= 0 && slot->mapped_tool != slot_index) {
+        return helix::ams::Observation(helix::ams::ObservationSource::Firmware);
+    }
+    return it->second;
 }
 
 void AmsBackendAce::file_hub_reading_locked(int slot_index, helix::ams::Observation& hub) {

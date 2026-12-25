@@ -338,7 +338,9 @@ Either way the lane record (`lane_data`) carries the rest: brand, spool, weights
 A slot nobody edited gets a firmware copy there instead, which no read takes for an edit
 (`FILAMENT_SLOT_METADATA.md` § "Firmware copies"). Clear Spool on a slot whose hub still states
 a material therefore leaves a copy at the next poll, from the reading kept in
-`hub_readings_`; no new `slots` frame is needed.
+`hub_readings_`; no new `slots` frame is needed. A slot whose `tool` differs from its index
+gets none: behind a printer-side tool changer ACEPRO numbers its lanes by tool, so a copy under
+the slot's index would describe another tool's lane.
 
 What each driver states for a loaded slot with no tag that nobody set:
 

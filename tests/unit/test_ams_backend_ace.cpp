@@ -2196,6 +2196,8 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
     json source; // GoKlipper's: 1 a tag, 2 a user, 3 neither
     const auto from_user = [&] { source = 2; };
     const auto from_nobody = [&] { source = 3; };
+    json tool;
+    const auto by_tool = [&] { tool = 3; };
     const auto none = [] {};
     struct Row {
         const char* name;
@@ -2228,6 +2230,7 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"unsigned, key carried", carried(""), "ready", "PLA", "PC", "PC", true},
         {"edited over it", edit, "ready", "PLA", "ASA", "ASA", false},
         {"ejected, another spool in", eject, "ready", "PETG", "PETG", "PETG", true},
+        {"numbered by tool, not by slot", by_tool, "ready", "PETG", "PETG", nullptr, false},
     };
     for (const auto& row : rows) {
         INFO(row.name);
@@ -2236,6 +2239,9 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         json hub = make_ace_slot_payload(row.status ? row.status : "", 0xFF5500, row.hub);
         if (!source.is_null()) {
             hub["slots"][0]["source"] = source;
+        }
+        if (!tool.is_null()) {
+            hub["slots"][0]["tool"] = tool;
         }
         if (row.status != nullptr) {
             AceTestAccess::parse_ace(**ace, hub);
