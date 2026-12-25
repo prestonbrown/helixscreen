@@ -375,10 +375,9 @@ void load_orca_tables_locked() {
                       g_orca_library_types.size(), g_orca_overrides.size(), path);
         return;
     }
-    // No asset: every lookup misses, so orca_match_type returns "" and the
-    // caller omits `material`. Orca then shows the lane empty — visibly wrong
-    // rather than confidently wrong, which is the safe failure direction.
-    spdlog::warn("[filament] no Orca library tables found; lane_data will omit material");
+    // No asset: every lookup misses, so a lane record carries the type as it is
+    // spelled (lane_record_material()).
+    spdlog::warn("[filament] no Orca library tables found; lane_data carries types unmatched");
 }
 
 /// Case-insensitive lookup against the library set. Orca's own match is
@@ -732,8 +731,33 @@ std::string orca_match_type(std::string_view display_type) {
     // 4. Base polymer, if the library carries that.
     if (const std::string* hit = find_library_type(base))
         return *hit;
-    // 5. Nothing safe to say. Caller omits the field.
+    // 5. Nothing in the library fits.
     return "";
+}
+
+// NAMESPACE_OK: namespace filament, beside orca_match_type
+bool is_placeholder_type(std::string_view type) {
+    const std::string_view work = helix::text_io::trim(type);
+    return work.empty() || work == "?" || helix::text_io::equals_ignore_case(work, "unknown") ||
+           helix::text_io::equals_ignore_case(work, "none") ||
+           helix::text_io::equals_ignore_case(work, "n/a");
+}
+
+// NAMESPACE_OK: namespace filament, beside orca_match_type
+std::string lane_record_material(std::string_view display_type) {
+    const std::string type(helix::text_io::trim(display_type));
+    if (is_placeholder_type(type)) {
+        return {};
+    }
+    if (std::string orca = orca_match_type(type); !orca.empty()) {
+        return orca;
+    }
+    std::lock_guard<std::mutex> lock(g_orca_mutex);
+    const bool never_emitted =
+        std::any_of(g_orca_overrides.begin(), g_orca_overrides.end(), [&type](const auto& entry) {
+            return helix::text_io::equals_ignore_case(entry.first, type);
+        });
+    return never_emitted ? std::string{} : type;
 }
 
 // NAMESPACE_OK: namespace filament, beside orca_match_type

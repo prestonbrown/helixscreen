@@ -473,6 +473,8 @@
 -   ui_xml/settings_safety_overlay.xml
 -   ui_xml/settings_screen_sharing_overlay.xml
 -   ui_xml/settings_sound_overlay.xml
+-   ui_xml/sound_preview_overlay.xml
+-   ui_xml/sound_preview_tile.xml
 -   ui_xml/settings_storage_overlay.xml
 -   ui_xml/settings_system_overlay.xml
 -   ui_xml/settings_touch_overlay.xml

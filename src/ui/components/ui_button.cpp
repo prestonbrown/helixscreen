@@ -595,7 +595,7 @@ void button_style_changed_cb(lv_event_t* e) {
 void button_clicked_sound_cb(lv_event_t* e) {
     auto* btn = static_cast<lv_obj_t*>(lv_event_get_target(e));
     if (helix::ui::obj_has_flags(btn, LV_OBJ_FLAG_USER_4))
-        return; // Suppressed (e.g., sound preview buttons)
+        return; // click_sound="false": the button's action makes its own sound
     SoundManager::instance().play("button_tap");
 }
 
@@ -1644,6 +1644,11 @@ void ui_button_apply(lv_xml_parser_state_t* state, const char** attrs) {
             spdlog::warn("[ui_button] stacked_subject '{}' {}", stacked_subject,
                          subject ? "has no stacked_if_eq" : "not found");
         }
+    }
+
+    const char* click_sound = lv_xml_get_value_of(attrs, "click_sound");
+    if (click_sound && strcmp(click_sound, "false") == 0) {
+        helix::ui::obj_set_flags(btn, LV_OBJ_FLAG_USER_4, true);
     }
 
     if (data && data->magic == UiButtonData::kMagic) {

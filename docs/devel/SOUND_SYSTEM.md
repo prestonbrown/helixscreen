@@ -584,10 +584,18 @@ group_sound                      (hidden when printer_has_speaker is 0)
   +-- container_audio_device     (hidden when master off or no ALSA device list)
   |     +-- row_audio_device     (output device dropdown)
   +-- container_preview_sounds   (hidden when master off)
-  |     +-- row_preview_sounds   (opens SoundPreviewOverlay with buttons for each sound)
+  |     +-- row_preview_sounds   (opens SoundPreviewOverlay)
   +-- container_test_tracker     (hidden when master off)
         +-- row_test_tracker
 ```
+
+`SoundPreviewOverlay` lists the themes (a tap goes through `apply_sound_theme()`, then plays
+`startup`, or `print_complete` without one) beside tiles for the current theme's sounds, grouped
+Printing, Alerts, Touch and Other (names it does not know). Everything it plays goes through
+`SoundManager::audition()`, which honors the master switch and not the UI Sounds toggle. The tile
+being heard is lit, read from
+`SoundManager::is_sounding()` by a timer that runs only while previewing. Its buttons carry
+`click_sound="false"`.
 
 Every container below `container_sounds` uses `bind_flag_if_eq` (or one `bind_flag_if` expression) to hide when `settings_sounds_enabled` is 0.
 

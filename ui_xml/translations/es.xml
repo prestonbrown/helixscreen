@@ -184,6 +184,7 @@
   <translation tag="50W" es="50W"/>
   <translation tag="5V" es="5V"/>
   <translation tag="60 seconds" es="60 segundos"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" es="Chiptune de 8 bits: ondas cuadradas, arpegios rápidos y pitidos de videojuego"/>
   <translation tag="90°" es="90°"/>
   <translation tag="90° Clockwise" es="90° en sentido horario"/>
   <translation tag=": the rest prints at the original&apos;s temperature." es=": el resto se imprime a la temperatura del original."/>
@@ -439,6 +440,7 @@
   <translation tag="After unload" es="Después de descargar"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." es="Después, la Comprobación de artefactos verticales de este menú muestra cuánto ha ayudado."/>
   <translation tag="Air filter" es="Filtro de aire"/>
+  <translation tag="Alarm" es="Alarma"/>
   <translation tag="Alert" es="Alerta"/>
   <translation tag="Alerts" es="Alertas"/>
   <translation tag="Alerts and messages waiting for you" es="Alertas y mensajes pendientes"/>
@@ -638,6 +640,7 @@
   <translation tag="Backup Toolhead" es="Cabezal de reserva"/>
   <translation tag="Backup lane name contains invalid characters" es="El nombre del carril de reserva contiene caracteres no válidos"/>
   <translation tag="Balanced" es="Equilibrado"/>
+  <translation tag="Balanced, tasteful sound theme" es="Tema de sonido equilibrado y discreto"/>
   <translation tag="Band" es="Banda"/>
   <translation tag="Band {}" es="Banda {}"/>
   <translation tag="Barcode Scanner" es="Escáner de Código de Barras"/>
@@ -936,6 +939,7 @@
   <translation tag="Camera" es="Cámara"/>
   <translation tag="Camera Settings" es="Configuración de cámara"/>
   <translation tag="Camera checks the bed is empty before each print" es="La cámara comprueba que la cama esté vacía antes de cada impresión"/>
+  <translation tag="Camera shutters, latches and fine gears" es="Obturadores de cámara, pestillos y engranajes finos"/>
   <translation tag="Can&apos;t change this while a print is running." es="No se puede cambiar durante una impresión."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" es="No se puede conectar — prueba a olvidar y volver a emparejar la impresora"/>
   <translation tag="Can&apos;t move filament while the print is paused" es="No se puede mover el filamento con la impresión en pausa"/>
@@ -1141,7 +1145,7 @@
   <translation tag="Choose Filament" es="Elegir Filamento"/>
   <translation tag="Choose Layer" es="Elegir capa"/>
   <translation tag="Choose Model" es="Elegir Modelo"/>
-  <translation tag="Choose a Different Spool" es="Elegir otra bobina"/>
+  <translation tag="Choose a Spool" es="Elegir bobina"/>
   <translation tag="Choose a color to save this." es="Elige un color para guardar esto."/>
   <translation tag="Choose a discovered printer" es="Elige una impresora encontrada"/>
   <translation tag="Choose a filament to save this." es="Elige un filamento para guardar esto."/>
@@ -1287,6 +1291,7 @@
   <translation tag="Completed {}h ago" es="Completado hace {} h"/>
   <translation tag="Completed {}m ago" es="Completado hace {} min"/>
   <translation tag="Completed: {}" es="Completado: {}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" es="Solo sonidos de fin y de error, sin sonidos de la interfaz"/>
   <translation tag="Compressed" es="Comprimido"/>
   <translation tag="Compressed: filament arrives faster than it is used" es="Comprimido: el filamento llega más rápido de lo que se usa"/>
   <translation tag="Computing calibration..." es="Calculando calibración..."/>
@@ -1447,6 +1452,7 @@
   <translation tag="Could not free space" es="No se pudo liberar espacio"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." es="No se pudo inicializar el hardware WiFi. Comprueba la configuración del sistema."/>
   <translation tag="Could not load printer database" es="No se pudo cargar la base de datos de impresoras"/>
+  <translation tag="Could not load this sound theme" es="No se pudo cargar este tema de sonido"/>
   <translation tag="Could not move the plate" es="No se pudo mover la cama"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." es="No se pudo abrir el flujo del acelerómetro de Klipper. Compruebe que Klipper esté en marcha y reintente."/>
   <translation tag="Could not open a browser for the update" es="No se pudo abrir un navegador para la actualización"/>
@@ -1572,6 +1578,7 @@
   <translation tag="Danger" es="Peligro"/>
   <translation tag="Danger Zone" es="Zona de peligro"/>
   <translation tag="Dark Mode" es="Modo Oscuro"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" es="Synthwave oscuro en do menor: melodía hueca y apagada, acordes de sierra y barridos de filtro"/>
   <translation tag="Date (newest)" es="Fecha (más reciente)"/>
   <translation tag="Date (oldest)" es="Fecha (más antiguo)"/>
   <translation tag="Date Format" es="Formato de fecha"/>
@@ -1878,6 +1885,7 @@
   <translation tag="Entry Sensor" es="Sensor de Entrada"/>
   <translation tag="Entry to Extruder" es="Entrada al extrusor"/>
   <translation tag="Error" es="Error"/>
+  <translation tag="Error Alert" es="Alerta de error"/>
   <translation tag="Error at chunk {} (code={})" es="Error en el fragmento {} (code={})"/>
   <translation tag="Error in macro {1}" es="Error en la macro {1}"/>
   <translation tag="Error loading file" es="Error al cargar archivo"/>
@@ -2358,6 +2366,7 @@
   <translation tag="Forming Tip" es="Formando punta"/>
   <translation tag="Forming the tip" es="Formando la punta"/>
   <translation tag="Forming tip..." es="Formando punta..."/>
+  <translation tag="Forward" es="Adelante"/>
   <translation tag="Forward Multiplier" es="Multiplicador de avance"/>
   <translation tag="Found %zu printers" es="%zu impresoras encontradas"/>
   <translation tag="Found 1 printer" es="1 impresora encontrada"/>
@@ -3416,6 +3425,7 @@
   <translation tag="Memory" es="Memoria"/>
   <translation tag="Memory (MB)" es="Memoria (MB)"/>
   <translation tag="Memory Snapshot" es="Instantánea de memoria"/>
+  <translation tag="Menu" es="Menú"/>
   <translation tag="Mesh kept for {}" es="Malla guardada para {}"/>
   <translation tag="Mesh saved as &apos;{}&apos;" es="Malla guardada como &apos;{}&apos;"/>
   <translation tag="Method" es="Método"/>
@@ -4134,6 +4144,7 @@
   <translation tag="Platform" es="Plataforma"/>
   <translation tag="Platform: " es="Plataforma: "/>
   <translation tag="Play / stop Midnight Toolpath" es="Reproducir / detener Midnight Toolpath"/>
+  <translation tag="Play all" es="Reproducir todo"/>
   <translation tag="Please enter a theme name" es="Por favor ingrese un nombre de tema"/>
   <translation tag="Please enter a valid port (1-65535)." es="Ingrese un puerto válido (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." es="Ingrese una dirección IP o nombre de host."/>
@@ -4261,6 +4272,7 @@
   <translation tag="Print Anyway" es="Imprimir de todos modos"/>
   <translation tag="Print Behavior" es="Comportamiento de impresión"/>
   <translation tag="Print Canceled" es="Impresión Cancelada"/>
+  <translation tag="Print Complete" es="Impresión completada"/>
   <translation tag="Print Complete!" es="¡Impresión Completa!"/>
   <translation tag="Print Completion Alert" es="Alerta de Impresión Completa"/>
   <translation tag="Print Controls" es="Controles de impresión"/>
@@ -5331,6 +5343,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." es="Remojo a temperatura suficiente para fundir lo que queda en la boquilla."/>
   <translation tag="Soft" es="Suave"/>
   <translation tag="Soft filament is never unloaded" es="El filamento suave nunca se descarga"/>
+  <translation tag="Soft struck-glass bells that ring and fade" es="Suaves campanas de cristal que suenan y se desvanecen"/>
   <translation tag="Software Updates" es="Actualizaciones de software"/>
   <translation tag="Solid" es="Sólido"/>
   <translation tag="Some backup files could not be restored." es="No se pudieron restaurar algunos archivos de respaldo."/>
@@ -5341,6 +5354,7 @@
   <translation tag="Something is on the build plate" es="Hay algo en la placa de impresión"/>
   <translation tag="Something on the bed?" es="¿Algo en la cama?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." es="Hay algo sobre la cama, la boquilla la está tocando o la celda de carga tiene un fallo."/>
+  <translation tag="Sonar pings, bubbles and whale calls" es="Pings de sonar, burbujas y cantos de ballena"/>
   <translation tag="Sound" es="Sonido"/>
   <translation tag="Sound Theme" es="Tema de sonido"/>
   <translation tag="Sounds" es="Sonidos"/>
@@ -5468,6 +5482,7 @@
   <translation tag="Starts after the current print" es="Comienza cuando termine la impresión actual"/>
   <translation tag="Starts automatically" es="Se inicia automáticamente"/>
   <translation tag="Starts drying on its own when the box gets humid" es="Empieza a secar por sí solo cuando la caja se humedece"/>
+  <translation tag="Startup" es="Inicio"/>
   <translation tag="Startup Brightness" es="Brillo de inicio"/>
   <translation tag="Startup, auto-control, and macro devices" es="Inicio, control automático y dispositivos de macro"/>
   <translation tag="State" es="Estado"/>
@@ -5560,6 +5575,8 @@
   <translation tag="Swaps, slot health and service counters" es="Cambios, estado de ranuras y contadores de mantenimiento"/>
   <translation tag="Sweep" es="Barrido"/>
   <translation tag="Sweep belts" es="Barrer correas"/>
+  <translation tag="Switch Off" es="Apagar"/>
+  <translation tag="Switch On" es="Encender"/>
   <translation tag="Switch Printer" es="Cambiar Impresora"/>
   <translation tag="Switch Sensors" es="Sensores de interruptor"/>
   <translation tag="Switch a power device on or off" es="Encender o apagar un dispositivo"/>
@@ -5621,6 +5638,7 @@
   <translation tag="Tangle prevention active" es="Prevención de enredos activa"/>
   <translation tag="Tangle prevention boosted" es="Prevención de enredos reforzada"/>
   <translation tag="Tangle sensitivity" es="Sensibilidad a enredos"/>
+  <translation tag="Tap" es="Toque"/>
   <translation tag="Tap + to add" es="Toca + para añadir"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." es="Toca - o + para mantener tu propio valor; la rampa se detiene."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." es="Pulsa Extruir más hasta que salga filamento limpio de la boquilla; luego pulsa Listo."/>
@@ -5688,6 +5706,7 @@
   <translation tag="Tertiary" es="Terciario"/>
   <translation tag="Test" es="Probar"/>
   <translation tag="Test All Lanes" es="Probar todos los carriles"/>
+  <translation tag="Test Beep" es="Bip de prueba"/>
   <translation tag="Test Both" es="Ambos"/>
   <translation tag="Test Connection" es="Probar Conexión"/>
   <translation tag="Test Grip" es="Probar el agarre"/>
@@ -6578,6 +6597,7 @@
   <translation tag="Total" es="Total"/>
   <translation tag="Total Prints" es="Total de Impresiones"/>
   <translation tag="Total print time: {} h" es="Tiempo total de impresión: {} h"/>
+  <translation tag="Touch" es="Táctil"/>
   <translation tag="Touch &amp; Input" es="Toque y entrada"/>
   <translation tag="Touch Cal" es="Cal Táctil"/>
   <translation tag="Touch Calibration" es="Calibración Táctil"/>

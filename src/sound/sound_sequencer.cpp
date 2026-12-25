@@ -28,10 +28,22 @@ SoundSequencer::~SoundSequencer() {
     shutdown();
 }
 
-void SoundSequencer::play(const SoundDefinition& sound, SoundPriority priority) {
+uint32_t SoundSequencer::play(const SoundDefinition& sound, SoundPriority priority) {
     std::lock_guard<std::mutex> lock(queue_mutex_);
-    request_queue_.push({sound, priority});
+    const uint32_t id = ++queued_id_;
+    request_queue_.push({sound, priority, id});
     queue_cv_.notify_one();
+    return id;
+}
+
+bool SoundSequencer::is_pending(uint32_t id) const {
+    std::lock_guard<std::mutex> lock(queue_mutex_);
+    return id != 0 && (id > taken_id_ || (playing_.load() && id == current_id_));
+}
+
+void SoundSequencer::cancel(uint32_t id) {
+    std::lock_guard<std::mutex> lock(queue_mutex_);
+    canceled_id_ = id;
 }
 
 void SoundSequencer::stop() {
@@ -161,20 +173,28 @@ void SoundSequencer::sequencer_loop() {
             // Process all queued requests — last one at highest priority wins
             while (!request_queue_.empty()) {
                 auto& req = request_queue_.front();
+                taken_id_ = req.id;
 
                 if (!playing_.load()) {
                     // Not playing — start this sound
+                    current_id_ = req.id;
                     begin_playback(std::move(req));
                     request_queue_.pop();
                 } else if (static_cast<int>(req.priority) >= static_cast<int>(current_priority_)) {
                     // Higher or equal priority — preempt
                     end_playback();
+                    current_id_ = req.id;
                     begin_playback(std::move(req));
                     request_queue_.pop();
                 } else {
                     // Lower priority — drop it
                     request_queue_.pop();
                 }
+            }
+
+            if (playing_.load() && current_id_ == canceled_id_) {
+                end_playback();
+                was_playing = false;
             }
         }
 

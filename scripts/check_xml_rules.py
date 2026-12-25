@@ -345,7 +345,9 @@ class Run:
 # is in. A file that does not parse is an error naming it.
 SLOT_TAGS = {"header_bar-actions", "overlay_panel-actions"}
 ACTION = "header_action"
-ACTION_ATTRS = {"name", "icon", "text", "text_tag", "role", "collapse", "callback", "hidden"}
+ACTION_ATTRS = {
+    "name", "icon", "text", "text_tag", "role", "collapse", "callback", "hidden", "click_sound"
+}
 ROLES = {"primary", "neutral", "danger"}
 COLLAPSE = {"auto", "never", "narrow"}
 ACTION_CHILDREN_EXTRA = {"event_cb"}

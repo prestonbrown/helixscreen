@@ -204,6 +204,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60 seconden
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8-bits chiptune: blokgolven, snelle arpeggio’s en spelgeluidjes'
   90°: 90°
   90° Clockwise: 90° rechtsom
   ': the rest prints at the original''s temperature.': ': de rest print op de temperatuur van het origineel.'
@@ -474,6 +475,7 @@ translations:
   After unload: 'Na ontladen'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Daarna laat Verticale artefacten controleren in dit menu zien hoeveel het hielp.
   Air filter: Luchtfilter
+  Alarm: 'Alarm'
   Alert: Melding
   Alerts: Meldingen
   Alerts and messages waiting for you: Meldingen en berichten die op je wachten
@@ -676,6 +678,7 @@ translations:
   Backup Toolhead: Reserveprintkop
   Backup lane name contains invalid characters: Naam van reservebaan bevat ongeldige tekens
   Balanced: Gebalanceerd
+  Balanced, tasteful sound theme: 'Evenwichtig, smaakvol geluidsthema'
   Band: Strook
   Band {}: Strook {}
   Barcode Scanner: Barcodescanner
@@ -975,6 +978,7 @@ translations:
   Camera: Camera
   Camera checks the bed is empty before each print: Camera controleert voor elke print of het bed leeg is
   Can't restart Klipper while a print is running.: Kan Klipper niet herstarten tijdens een print.
+  Camera shutters, latches and fine gears: 'Camerasluiters, grendels en fijne tandwielen'
   Can't change this while a print is running.: "Dit kan niet worden gewijzigd tijdens een print."
   Can't connect — try forgetting and re-pairing the printer: Kan geen verbinding maken — vergeet de printer en koppel hem opnieuw
   Can't move filament while the print is paused: Kan filament niet verplaatsen terwijl de print gepauzeerd is
@@ -1189,7 +1193,7 @@ translations:
   Checking what this printer supports...: Controleren wat deze printer ondersteunt...
   Checking...: Controleren...
   Checking…: Controleren…
-  Choose a Different Spool: Andere spoel kiezen
+  Choose a Spool: 'Spoel kiezen'
   Choose a lane: Kies een baan
   Choose a discovered printer: Kies een gevonden printer
   Choose 12-hour or 24-hour time display: Kies 12- of 24-uursweergave
@@ -1338,6 +1342,7 @@ translations:
   Completed {}d ago: '{}d geleden voltooid'
   Completed {}h ago: '{}u geleden voltooid'
   Completed {}m ago: '{}m geleden voltooid'
+  Completion and error sounds only, no UI interaction sounds: 'Alleen geluiden voor voltooiing en fouten, geen bedieningsgeluiden'
   Compressed: Ingedrukt
   'Compressed: filament arrives faster than it is used': 'Ingedrukt: filament komt sneller aan dan het wordt verbruikt'
   Computing calibration...: Kalibratie berekenen...
@@ -1558,6 +1563,7 @@ translations:
   Could not free space: Kon geen ruimte vrijmaken
   Could not initialize WiFi hardware. Check system configuration.: Kon WiFi-hardware niet initialiseren. Controleer de systeemconfiguratie.
   Could not load printer database: Kon printerdatabase niet laden
+  Could not load this sound theme: 'Dit geluidsthema kon niet worden geladen'
   Could not move the plate: Kon de plaat niet verplaatsen
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: Kon de accelerometerstream van Klipper niet openen. Controleer of Klipper draait en probeer opnieuw.
   Could not open a browser for the update: Kon geen browser openen voor de update
@@ -1679,6 +1685,7 @@ translations:
   Danger: Gevaar
   Danger Zone: Gevarenzone
   Dark Mode: Donkere modus
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'Duistere synthwave in c-mineur: holle gedempte lead, zaagtandakkoorden en filtersweeps'
   Date (newest): Datum (nieuwste)
   Date (oldest): Datum (oudste)
   Date Format: Datumnotatie
@@ -1983,6 +1990,7 @@ translations:
   Entry Sensor: Ingangssensor
   Entry to Extruder: Ingang naar extruder
   Error: Fout
+  Error Alert: 'Foutmelding'
   Error at chunk {} (code={}): Fout bij blok {} (code={})
   Error in macro {1}: Fout in macro {1}
   Error loading file: Fout bij laden van bestand
@@ -2481,6 +2489,7 @@ translations:
   Forming Tip: Punt vormen
   Forming the tip: Punt vormen
   Forming tip...: Punt vormen...
+  Forward: 'Vooruit'
   Forward Multiplier: Voorwaartse vermenigvuldiger
   Found %zu printers: '%zu printers gevonden'
   Found 1 printer: 1 printer gevonden
@@ -3620,6 +3629,7 @@ translations:
   Memory: Geheugen
   Memory (MB): Geheugen (MB)
   Memory Snapshot: Geheugensnapshot
+  Menu: 'Menu'
   Mesh kept for {}: Mesh behouden voor {}
   Mesh saved as '{}': Mesh opgeslagen als '{}'
   Method: Methode
@@ -4366,6 +4376,7 @@ translations:
   Platform: Platform
   'Platform: ': 'Platform: '
   Play / stop Midnight Toolpath: Midnight Toolpath afspelen / stoppen
+  Play all: 'Alles afspelen'
   Please enter a theme name: Voer een themanaam in
   Please enter a valid port (1-65535).: Voer een geldige poort in (1-65535).
   Please enter an IP address or hostname.: Voer een IP-adres of hostnaam in.
@@ -4502,6 +4513,7 @@ translations:
   Print Anyway: Toch printen
   Print Behavior: Printgedrag
   Print Canceled: Print geannuleerd
+  Print Complete: 'Print voltooid'
   Print Complete!: Print voltooid!
   Print Completion Alert: Melding bij voltooide print
   Print Controls: Printbediening
@@ -5582,6 +5594,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: Doorwarmen tot heet genoeg om de resten in de nozzle te smelten.
   Soft: Zacht
   Soft filament is never unloaded: Zacht filament wordt nooit ontladen
+  Soft struck-glass bells that ring and fade: 'Zachte glazen klokjes die klinken en wegsterven'
   Software Updates: Software-updates
   Solid: Effen
   Some backup files could not be restored.: "Sommige back-upbestanden konden niet worden hersteld."
@@ -5592,6 +5605,7 @@ translations:
   Something is on the build plate: Er ligt iets op de bouwplaat
   Something on the bed?: Iets op het bed?
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: Er ligt iets op het bed, de nozzle raakt het aan, of de loadcel heeft een fout.
+  Sonar pings, bubbles and whale calls: 'Sonarpings, bubbels en walvisgezang'
   Sound: Geluid
   Sound Theme: Geluidsthema
   Sounds: Geluiden
@@ -5722,6 +5736,7 @@ translations:
   Starts after the current print: Start na de huidige print
   Starts automatically: Start automatisch
   Starts drying on its own when the box gets humid: Start zelf met drogen als de box vochtig wordt
+  Startup: 'Opstarten'
   Startup Brightness: Opstarthelderheid
   Startup, auto-control, and macro devices: Opstart-, autobedienings- en macro-apparaten
   State: Status
@@ -5818,6 +5833,8 @@ translations:
   Swaps, slot health and service counters: 'Wissels, slotstatus en onderhoudstellers'
   Sweep: Sweep
   Sweep belts: Riemen sweepen
+  Switch Off: 'Uitschakelen'
+  Switch On: 'Inschakelen'
   Switch Printer: Printer wisselen
   Switch a power device on or off: Een stroomapparaat aan- of uitzetten
   Switch Sensors: Schakelsensoren
@@ -5881,6 +5898,7 @@ translations:
   Tangle prevention active: Knoopbeveiliging actief
   Tangle prevention boosted: Knoopbeveiliging versterkt
   Tangle sensitivity: Knoopgevoeligheid
+  Tap: 'Tik'
   Tap + to add: Tik op + om toe te voegen
   Tap - or + to hold your own value; the ramp stops.: Tik op - of + om je eigen waarde vast te houden; de ramp stopt.
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: Tik op Meer extruderen tot er schoon filament uit de nozzle komt en tik dan op Klaar.
@@ -5956,6 +5974,7 @@ translations:
   Test RS-485 link to CFS units: RS-485-verbinding met CFS-units testen
   Test Screensaver: Schermbeveiliging testen
   Test Tracker: Testmelodie
+  Test Beep: 'Testpiep'
   Test Both: Beide testen
   Test label printed: Testlabel geprint
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Testtoren {:.0f} mm breed en {:.0f} mm hoog, ca. {} min plus opwarmen: {} banden van {:.0f} mm bij {}.'
@@ -6929,6 +6948,7 @@ translations:
   Total: 'Totaal'
   Total Prints: Totaal aantal prints
   'Total print time: {} h': 'Totale printtijd: {} u'
+  Touch: 'Aanraken'
   Touch & Input: Aanraking & invoer
   Touch Cal: Touch-kal.
   Touch Calibration: Touchkalibratie

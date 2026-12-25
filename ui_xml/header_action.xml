@@ -28,6 +28,8 @@
     <prop name="role" type="string" default="neutral"/>
     <prop name="collapse" type="string" default="auto"/>
     <prop name="callback" type="string" default=""/>
+    <!-- "false" for an action that makes its own sound. -->
+    <prop name="click_sound" type="string" default="true"/>
   </api>
   <consts>
     <!-- Touch reach past the button's edge, taking a #header_button_height button
@@ -76,7 +78,7 @@
         width="content" height="#header_button_height" style_min_width="#header_button_height" icon="$icon"
         icon_size="header" text="$text" translation_tag="$text_tag"
         label_hidden_subject="header_action_collapse_${collapse}" label_hidden_if_eq="1"
-        ext_click_area="#header_action_hit">
+        ext_click_area="#header_action_hit" click_sound="$click_sound">
     <style name="shape"/>
     <style name="icon_only" selector="user_4"/>
     <style name="role_${role}"/>

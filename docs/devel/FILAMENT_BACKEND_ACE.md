@@ -332,6 +332,22 @@ Where an edit goes depends on the driver:
   a different spool going in clears the record and the hub's reading shows again.
 
 Either way the lane record (`lane_data`) carries the rest: brand, spool, weights, temperatures.
+A slot nobody edited gets a firmware copy there instead, which no read takes for an edit
+(`FILAMENT_SLOT_METADATA.md` § "Firmware copies"). Clear Spool on a slot whose hub still states
+a material therefore leaves a copy at the next poll, from the reading kept in
+`hub_readings_`; no new `slots` frame is needed.
+
+What each driver states for a loaded slot with no tag that nobody set:
+
+| Driver | Material, color | Copied |
+|--------|-----------------|--------|
+| GoKlipper `filament_hub` | `PLA`, black, with `source: 3` (seen on an empty slot; 1 is a tag, 2 a user) | No: `SlotDelta::identity_is_default` |
+| ACEPRO | `Unknown`, black, temperature 0 | No: a placeholder |
+| ValgACE, and its bridge | The hub's own answer; before one, `""` and black | No while the type is empty |
+| BunnyACE, DuckACE | No `slots` published; the ValgACE bridge | No while the type is empty |
+
+Black beside a real material is copied: every fill-in black comes with one of the
+materials above, except an ACEPRO tag that carries a material but no color.
 A write that does not reach the printer refuses the edit and saves nothing. The REST bridge also reports `temp_min`/`temp_max`;
 they stand unless a user edit moved the slot's temperatures this session. The stored
 record keeps a nozzle temperature for every edit, the hub's own included, so it cannot

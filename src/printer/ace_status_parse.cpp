@@ -89,6 +89,13 @@ SlotDelta read_slot(const json& slot_json) {
         d.color = parse_slot_color(*color);
     }
     d.material = read_slot_material(slot_json);
+    if (const json* source = json_util::find_member(slot_json, "source");
+        source != nullptr && source->is_number_integer()) {
+        constexpr int kSourceTag = 1;
+        constexpr int kSourceUser = 2;
+        const int value = json_util::as_int(*source, 0);
+        d.identity_is_default = value != kSourceTag && value != kSourceUser;
+    }
     d.tool = read_slot_tool(slot_json, kMaxUnits * kSlotsPerUnit).value_or(-1);
     d.tag_read = read_tag_state(slot_json);
     d.park_state = read_park_state(slot_json);

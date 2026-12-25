@@ -184,6 +184,7 @@
   <translation tag="50W" en="50W"/>
   <translation tag="5V" en="5V"/>
   <translation tag="60 seconds" en="60 seconds"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" en="8-bit chiptune: square waves, fast arpeggios and game-style chirps"/>
   <translation tag="90°" en="90°"/>
   <translation tag="90° Clockwise" en="90° Clockwise"/>
   <translation tag=": the rest prints at the original&apos;s temperature." en=": the rest prints at the original&apos;s temperature."/>
@@ -439,6 +440,7 @@
   <translation tag="After unload" en="After unload"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." en="Afterwards, Vertical Artifact Check in this menu shows how much it helped."/>
   <translation tag="Air filter" en="Air filter"/>
+  <translation tag="Alarm" en="Alarm"/>
   <translation tag="Alert" en="Alert"/>
   <translation tag="Alerts" en="Alerts"/>
   <translation tag="Alerts and messages waiting for you" en="Alerts and messages waiting for you"/>
@@ -638,6 +640,7 @@
   <translation tag="Backup Toolhead" en="Backup Toolhead"/>
   <translation tag="Backup lane name contains invalid characters" en="Backup lane name contains invalid characters"/>
   <translation tag="Balanced" en="Balanced"/>
+  <translation tag="Balanced, tasteful sound theme" en="Balanced, tasteful sound theme"/>
   <translation tag="Band" en="Band"/>
   <translation tag="Band {}" en="Band {}"/>
   <translation tag="Barcode Scanner" en="Barcode Scanner"/>
@@ -936,6 +939,7 @@
   <translation tag="Camera" en="Camera"/>
   <translation tag="Camera Settings" en="Camera Settings"/>
   <translation tag="Camera checks the bed is empty before each print" en="Camera checks the bed is empty before each print"/>
+  <translation tag="Camera shutters, latches and fine gears" en="Camera shutters, latches and fine gears"/>
   <translation tag="Can&apos;t change this while a print is running." en="Can&apos;t change this while a print is running."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" en="Can&apos;t connect — try forgetting and re-pairing the printer"/>
   <translation tag="Can&apos;t move filament while the print is paused" en="Can&apos;t move filament while the print is paused"/>
@@ -1141,7 +1145,7 @@
   <translation tag="Choose Filament" en="Choose Filament"/>
   <translation tag="Choose Layer" en="Choose Layer"/>
   <translation tag="Choose Model" en="Choose Model"/>
-  <translation tag="Choose a Different Spool" en="Choose a Different Spool"/>
+  <translation tag="Choose a Spool" en="Choose a Spool"/>
   <translation tag="Choose a color to save this." en="Choose a color to save this."/>
   <translation tag="Choose a discovered printer" en="Choose a discovered printer"/>
   <translation tag="Choose a filament to save this." en="Choose a filament to save this."/>
@@ -1287,6 +1291,7 @@
   <translation tag="Completed {}h ago" en="Completed {}h ago"/>
   <translation tag="Completed {}m ago" en="Completed {}m ago"/>
   <translation tag="Completed: {}" en="Completed: {}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" en="Completion and error sounds only, no UI interaction sounds"/>
   <translation tag="Compressed" en="Compressed"/>
   <translation tag="Compressed: filament arrives faster than it is used" en="Compressed: filament arrives faster than it is used"/>
   <translation tag="Computing calibration..." en="Computing calibration..."/>
@@ -1447,6 +1452,7 @@
   <translation tag="Could not free space" en="Could not free space"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." en="Could not initialize WiFi hardware. Check system configuration."/>
   <translation tag="Could not load printer database" en="Could not load printer database"/>
+  <translation tag="Could not load this sound theme" en="Could not load this sound theme"/>
   <translation tag="Could not move the plate" en="Could not move the plate"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." en="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry."/>
   <translation tag="Could not open a browser for the update" en="Could not open a browser for the update"/>
@@ -1572,6 +1578,7 @@
   <translation tag="Danger" en="Danger"/>
   <translation tag="Danger Zone" en="Danger Zone"/>
   <translation tag="Dark Mode" en="Dark Mode"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" en="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps"/>
   <translation tag="Date (newest)" en="Date (newest)"/>
   <translation tag="Date (oldest)" en="Date (oldest)"/>
   <translation tag="Date Format" en="Date Format"/>
@@ -1878,6 +1885,7 @@
   <translation tag="Entry Sensor" en="Entry Sensor"/>
   <translation tag="Entry to Extruder" en="Entry to Extruder"/>
   <translation tag="Error" en="Error"/>
+  <translation tag="Error Alert" en="Error Alert"/>
   <translation tag="Error at chunk {} (code={})" en="Error at chunk {} (code={})"/>
   <translation tag="Error in macro {1}" en="Error in macro {1}"/>
   <translation tag="Error loading file" en="Error loading file"/>
@@ -2358,6 +2366,7 @@
   <translation tag="Forming Tip" en="Forming Tip"/>
   <translation tag="Forming the tip" en="Forming the tip"/>
   <translation tag="Forming tip..." en="Forming tip..."/>
+  <translation tag="Forward" en="Forward"/>
   <translation tag="Forward Multiplier" en="Forward Multiplier"/>
   <translation tag="Found %zu printers" en="Found %zu printers"/>
   <translation tag="Found 1 printer" en="Found 1 printer"/>
@@ -3416,6 +3425,7 @@
   <translation tag="Memory" en="Memory"/>
   <translation tag="Memory (MB)" en="Memory (MB)"/>
   <translation tag="Memory Snapshot" en="Memory Snapshot"/>
+  <translation tag="Menu" en="Menu"/>
   <translation tag="Mesh kept for {}" en="Mesh kept for {}"/>
   <translation tag="Mesh saved as &apos;{}&apos;" en="Mesh saved as &apos;{}&apos;"/>
   <translation tag="Method" en="Method"/>
@@ -4134,6 +4144,7 @@
   <translation tag="Platform" en="Platform"/>
   <translation tag="Platform: " en="Platform: "/>
   <translation tag="Play / stop Midnight Toolpath" en="Play / stop Midnight Toolpath"/>
+  <translation tag="Play all" en="Play all"/>
   <translation tag="Please enter a theme name" en="Please enter a theme name"/>
   <translation tag="Please enter a valid port (1-65535)." en="Please enter a valid port (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." en="Please enter an IP address or hostname."/>
@@ -4261,6 +4272,7 @@
   <translation tag="Print Anyway" en="Print Anyway"/>
   <translation tag="Print Behavior" en="Print Behavior"/>
   <translation tag="Print Canceled" en="Print Canceled"/>
+  <translation tag="Print Complete" en="Print Complete"/>
   <translation tag="Print Complete!" en="Print Complete!"/>
   <translation tag="Print Completion Alert" en="Print Completion Alert"/>
   <translation tag="Print Controls" en="Print Controls"/>
@@ -5331,6 +5343,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." en="Soaking hot enough to melt what is left in the nozzle."/>
   <translation tag="Soft" en="Soft"/>
   <translation tag="Soft filament is never unloaded" en="Soft filament is never unloaded"/>
+  <translation tag="Soft struck-glass bells that ring and fade" en="Soft struck-glass bells that ring and fade"/>
   <translation tag="Software Updates" en="Software Updates"/>
   <translation tag="Solid" en="Solid"/>
   <translation tag="Some backup files could not be restored." en="Some backup files could not be restored."/>
@@ -5341,6 +5354,7 @@
   <translation tag="Something is on the build plate" en="Something is on the build plate"/>
   <translation tag="Something on the bed?" en="Something on the bed?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." en="Something rests on the bed, the nozzle is touching it, or the load cell has a fault."/>
+  <translation tag="Sonar pings, bubbles and whale calls" en="Sonar pings, bubbles and whale calls"/>
   <translation tag="Sound" en="Sound"/>
   <translation tag="Sound Theme" en="Sound Theme"/>
   <translation tag="Sounds" en="Sounds"/>
@@ -5468,6 +5482,7 @@
   <translation tag="Starts after the current print" en="Starts after the current print"/>
   <translation tag="Starts automatically" en="Starts automatically"/>
   <translation tag="Starts drying on its own when the box gets humid" en="Starts drying on its own when the box gets humid"/>
+  <translation tag="Startup" en="Startup"/>
   <translation tag="Startup Brightness" en="Startup Brightness"/>
   <translation tag="Startup, auto-control, and macro devices" en="Startup, auto-control, and macro devices"/>
   <translation tag="State" en="State"/>
@@ -5560,6 +5575,8 @@
   <translation tag="Swaps, slot health and service counters" en="Swaps, slot health and service counters"/>
   <translation tag="Sweep" en="Sweep"/>
   <translation tag="Sweep belts" en="Sweep belts"/>
+  <translation tag="Switch Off" en="Switch Off"/>
+  <translation tag="Switch On" en="Switch On"/>
   <translation tag="Switch Printer" en="Switch Printer"/>
   <translation tag="Switch Sensors" en="Switch Sensors"/>
   <translation tag="Switch a power device on or off" en="Switch a power device on or off"/>
@@ -5621,6 +5638,7 @@
   <translation tag="Tangle prevention active" en="Tangle prevention active"/>
   <translation tag="Tangle prevention boosted" en="Tangle prevention boosted"/>
   <translation tag="Tangle sensitivity" en="Tangle sensitivity"/>
+  <translation tag="Tap" en="Tap"/>
   <translation tag="Tap + to add" en="Tap + to add"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." en="Tap - or + to hold your own value; the ramp stops."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." en="Tap Extrude more until clean filament comes out of the nozzle, then tap Done."/>
@@ -5688,6 +5706,7 @@
   <translation tag="Tertiary" en="Tertiary"/>
   <translation tag="Test" en="Test"/>
   <translation tag="Test All Lanes" en="Test All Lanes"/>
+  <translation tag="Test Beep" en="Test Beep"/>
   <translation tag="Test Both" en="Test Both"/>
   <translation tag="Test Connection" en="Test Connection"/>
   <translation tag="Test Grip" en="Test Grip"/>
@@ -6578,6 +6597,7 @@
   <translation tag="Total" en="Total"/>
   <translation tag="Total Prints" en="Total Prints"/>
   <translation tag="Total print time: {} h" en="Total print time: {} h"/>
+  <translation tag="Touch" en="Touch"/>
   <translation tag="Touch &amp; Input" en="Touch &amp; Input"/>
   <translation tag="Touch Cal" en="Touch Cal"/>
   <translation tag="Touch Calibration" en="Touch Calibration"/>

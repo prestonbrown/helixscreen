@@ -32,7 +32,7 @@ Button taps, switch clicks, menu opening and the sounds for opening and closing 
 
 ## Sound Theme
 
-Picks the style of every sound. A test sound plays when you switch. The menu lists each theme by its file name, such as *default*, *glass* or *midnight_toolpath*. The seven built-in themes:
+Picks the style of every sound. A test sound plays when you switch. The menu lists each theme by a title made from its file name, such as *Default*, *Glass* or *Midnight Toolpath*. The seven built-in themes:
 
 | Theme | Sound |
 |-------|-------|
@@ -56,7 +56,13 @@ Chooses which sound card plays HelixScreen's sounds, for example an HDMI screen 
 
 ## Preview Sounds
 
-Opens a screen with a button for every sound in the current theme. Tap one to hear it. Useful for comparing themes or testing a theme you made.
+Opens a screen to hear sound themes. Useful for comparing themes or testing a theme you made.
+
+- Tap a theme to make it the current one. It plays its startup sound.
+- The current theme's sounds are grouped as Printing, Alerts and Touch. Tap one to hear it; it lights up while it plays.
+- **Play all** plays every sound in turn. **Stop** ends it.
+- A theme without a sound has no button for it. Sounds of your own appear under Other.
+- The touch sounds play here even with **UI Sounds** off.
 
 ---
 
@@ -81,7 +87,7 @@ Plays, or stops, the Midnight Toolpath music track. Use it to check that music p
 | Error alert | Pulsing alarm | Something went seriously wrong |
 | Error notification | Short buzz | An error message pops up |
 | Critical alarm | Urgent siren | A critical failure needs your attention |
-| Test sound | Short beep | You turn Sounds on, let go of the Volume slider, switch themes, or tap a button in Preview Sounds |
+| Test sound | Short beep | You turn Sounds on, let go of the Volume slider, or switch themes in the Sound Theme list |
 | Startup | Theme jingle | HelixScreen starts |
 
 The first six are **UI sounds** and follow the UI Sounds switch. The rest play whenever the master Sounds switch is on.
@@ -96,7 +102,7 @@ You can add your own theme without touching the HelixScreen install:
 2. Create the sounds folder if it isn't there yet: `mkdir -p ~/helixscreen/config/sounds`
 3. Copy a built-in theme to start from: `cp ~/helixscreen/assets/config/sounds/default.json ~/helixscreen/config/sounds/mytheme.json`
 4. Edit the file and change the sounds.
-5. Open **Settings > Sound** again. Your theme appears in the Sound Theme menu under its file name, here *mytheme*.
+5. Open **Settings > Sound** again. Your theme appears in the Sound Theme menu titled after its file name, here *Mytheme*.
 
 Custom themes can use everything the built-in ones do: four wave shapes (square, saw, triangle, sine), envelopes, pitch sweeps, filters with sweeps, LFO modulation, chords of up to 4 notes, note names (C4, F#5, Bb3) and note lengths (8n, 4n., 16t) with a tempo.
 

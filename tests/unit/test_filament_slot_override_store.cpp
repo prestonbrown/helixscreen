@@ -8,6 +8,7 @@
 #include "ams_types.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
+#include "filament_variants.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
@@ -55,10 +56,11 @@ FilamentSlotOverride polymaker_pla() {
 std::unordered_map<int, helix::ams::LaneDataRecord> read_back(FilamentSlotOverrideStore& store) {
     std::unordered_map<int, helix::ams::LaneDataRecord> out;
     bool called = false;
-    store.reload_async([&](std::unordered_map<int, helix::ams::LaneDataRecord> records) {
-        out = std::move(records);
-        called = true;
-    });
+    store.reload_async(
+        [&](std::unordered_map<int, helix::ams::LaneDataRecord> records, const auto& /*copies*/) {
+            out = std::move(records);
+            called = true;
+        });
     REQUIRE(called);
     return out;
 }
@@ -131,12 +133,22 @@ TEST_CASE("a written record carries the Lane Status Surface keys and reads back"
     CHECK_FALSE(blank.contains("helix_color_name"));
     CHECK_FALSE(blank.contains("helix_fingerprint"));
 
-    // A type Orca cannot match leaves material null and keeps the precise type.
-    FilamentSlotOverride unmatched;
-    unmatched.material = "PPS-CF";
-    const json p = helix::ams::to_lane_data_record(0, unmatched);
-    CHECK(p["material"].is_null());
-    CHECK(p["filament_type"] == "PPS-CF");
+    // Orca reads a null material as an empty lane, so a type outside its library goes out by
+    // its own name, with no preset id claimed for it.
+    filament::merge_user_orca_overrides({{"Wax", ""}});
+    const std::pair<const char*, json> types[] = {{"ASA-GF", "ASA"},  {"PPS-CF", "PPS-CF"},
+                                                  {" PEEK ", "PEEK"}, {"?", nullptr},
+                                                  {"None", nullptr},  {"wax", nullptr}};
+    for (const auto& [type, material] : types) {
+        INFO(type);
+        FilamentSlotOverride typed;
+        typed.material = type;
+        const json p = helix::ams::to_lane_data_record(0, typed);
+        CHECK(p["material"] == material);
+        CHECK(p["filament_type"] == type);
+        CHECK(p["filament_id"].is_null() == (material != "ASA"));
+    }
+    filament::FilamentVariantsTestAccess::set_orca_tables({}, {});
 }
 
 TEST_CASE("records from other writers read by their own spellings", "[filament_slot_override]") {

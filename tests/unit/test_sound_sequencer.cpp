@@ -376,6 +376,20 @@ TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: stop halts playback and sile
     CHECK(backend->silence_count() > 0);
 }
 
+TEST_CASE_METHOD(StartedSequencer, "SoundSequencer: cancel ends its own request only",
+                 "[sound][sequencer]") {
+    const uint32_t preview = seq.play(make_tone(500.0f, 5000.0f));
+    CHECK(seq.is_pending(preview)); // queued counts, before the thread has taken it
+    const uint32_t alert = seq.play(make_tone(2000.0f, 5000.0f), SoundPriority::EVENT);
+    REQUIRE(UITest::wait_until([&] { return !seq.is_pending(preview); }));
+
+    seq.cancel(preview);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    CHECK(seq.is_pending(alert));
+    seq.cancel(alert);
+    CHECK(UITest::wait_until([&] { return seq.is_idle(); }));
+}
+
 // Device park lifecycle
 //
 // The backend opens the audio device in initialize(); the sequencer owns when it

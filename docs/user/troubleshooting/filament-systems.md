@@ -74,7 +74,7 @@ A K2 with no CFS attached shows no slots by design: it is a single-spool printer
 2. **OrcaSlicer older than 2.3.2.** Older releases don't read slot info from the printer at all. Upgrade.
 3. **The slot has no spool info yet.** OrcaSlicer only gets what HelixScreen has. Set the material and color under the slot's **Edit Spool** first.
 
-A material OrcaSlicer has no family for arrives as an empty slot. Choose that filament in OrcaSlicer. See [Filament Sync with OrcaSlicer](../guide/orca-filament-sync.md).
+A material OrcaSlicer has no family for, such as PEEK, can arrive as another filament. Check the preset before slicing. See [Filament Sync with OrcaSlicer](../guide/orca-filament-sync.md).
 
 ### Orca shows the wrong material after a sync
 

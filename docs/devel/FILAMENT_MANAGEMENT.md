@@ -686,8 +686,8 @@ temperatures on a glass-filled ASA, while the color came through untouched.
   if Orca's library carries it → the base polymer with the type's one filler
   (`PA12-CF` → `PA-CF`) if the library carries that → `extract_base_material()`
   base polymer if the
-  library carries *that* → otherwise `null` (better an empty tray in
-  Orca than a confident wrong match). The library-type set and the override table
+  library carries *that* → otherwise the type as stated, since Orca shows a lane
+  with no material as empty (`filament::lane_record_material()`). The library-type set and the override table
   are generated into `assets/filaments.json` (`orca_library_types`,
   `orca_type_overrides`) by `scripts/import_orca_filaments.py`.
 - **`filament_type`**: the precise identity. Orca ignores it; HelixScreen's
@@ -1769,8 +1769,8 @@ app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a change saves".
 | Page | `kPage*` | What it holds | Reached from |
 |------|----------|---------------|--------------|
 | Summary | `kPageSummary` (0) | The lane strip, the Filament, Color and Remaining fields, the temperatures, Slot Settings and Add to Spoolman rows, Clear and My Spools | Opening a lane that holds a spool; Back from a panel or Lane Settings |
-| Empty lane | `kPageEmpty` (1) | What the lane last held, **Same Filament, New Spool**, **Choose a Different Spool**, Clear Spool | Opening an empty lane; a clear that took |
-| New Spool list | `kPageList` (2) | The user's spools with **Use**, then **Not Listed? Add New Spool** | The summary's **My Spools**, **Choose a Different Spool**, the lane menu's **Select Spool** |
+| Empty lane | `kPageEmpty` (1) | What the lane last held, **Same Filament, New Spool**, **Choose a Spool**, Clear Spool | Opening an empty lane; a clear that took |
+| New Spool list | `kPageList` (2) | The user's spools with **Use**, then **Not Listed? Add New Spool** | The summary's **My Spools**, **Choose a Spool**, the lane menu's **Select Spool** |
 | Filament form | `kPageFilament` (3) | Brand, Product or Material, Color, Temps, and while adding the spool tiles and the Add to Spoolman checkbox | **Not Listed? Add New Spool** |
 | Lane Settings | `kPageLane` (4) | **Feeds Tool**, **Runout Backup**, the runout sentence | The summary's Lane Settings row |
 | Spoolman Details | `kPageDetails` (5) | Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked lane |
@@ -1938,7 +1938,7 @@ when the editor opened or the spool a clear on this page just took out
   the lane alone where it is not.
 - **New Spool** starts a draft of a spool going in, to set its material and color directly.
   A lane described or given a spool from elsewhere moves the page to the summary.
-- **Choose a Different Spool** opens the New Spool list.
+- **Choose a Spool** opens the New Spool list.
 - **Clear Spool** is here too, for a lane that ran out and still carries its record or
   Spoolman link.
 
