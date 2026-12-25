@@ -595,8 +595,6 @@ void send_after_before_macro(const FilamentOpSurface& surface, const FilamentOpP
 
 // Load
 
-// backend/slot resolution stays with each caller: a dialog whose only target is
-// the backend's own active slot does not generalize to every surface.
 bool ask_load_material(AmsBackend* backend, int slot, std::function<void()> then) {
     auto* const gate = backend ? backend->as<helix::ILoadMaterial>() : nullptr;
     if (!gate || !gate->load_needs_material(slot)) {
@@ -629,13 +627,19 @@ bool ask_load_material(AmsBackend* backend, int slot, std::function<void()> then
                 notify_ams_error(err);
                 return;
             }
-            // A material that cannot go on the load line leaves the load refused,
-            // and the backend says so.
+            if (namer->load_needs_material(slot)) {
+                // The pick cannot go on the load line: asking again would only repeat it.
+                notify_ams_error(AmsErrorHelper::material_not_sendable(ef.type, /*rest_saved=*/true,
+                                                                       /*one_word=*/true));
+                return;
+            }
             then();
         });
     return true;
 }
 
+// backend/slot resolution stays with each caller: a dialog whose only target is
+// the backend's own active slot does not generalize to every surface.
 void execute_filament_load(AmsBackend* backend, int slot, const char* log_tag) {
     FilamentOpSurface surface;
     surface.log_tag = log_tag;
