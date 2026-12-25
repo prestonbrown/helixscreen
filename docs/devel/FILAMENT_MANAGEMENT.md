@@ -1776,15 +1776,11 @@ app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a change saves".
 | Spoolman Details | `kPageDetails` (5) | Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked lane |
 | Filament panel | its own overlay, `AmsEditFilamentPanel`, covering the header | Brands on the left (this lane's brand, the printer's lanes, recent picks and favorites first, then the rest), opening on the lane's brand and product, the chosen brand's products on the right, **Other** last; **Confirm** in the header | A tap on the summary's Filament field |
 
-**Which page opens.** `show_for_place()` resets every per-session field, then asks
-`helix::spool_assign::screen_for_lane()` (`include/spool_assign.h#screen_for_lane`): a
-lane its status reports holding filament (available, loaded, from the buffer, blocked;
-`slot_status_reports_filament()`) opens on the summary, recorded or not,
-so a tagless spool is described there rather than on the empty page. A lane whose status
-is unknown opens on the summary when it records a spool (a Spoolman link or a material)
-and on the empty page when it records nothing. A lane its sensor reports empty opens on
-the empty page whatever record it still carries, since that record is what it last
-held. `open_on_picker` (the lane
+**Which page opens.** `show_for_place()` resets every per-session field, and the
+editor's state machine picks the page with `helix::ui::holder_holds()`
+(`include/spool_editor.h#holder_holds`): a lane that records a spool (a Spoolman link, a
+registry spool or a material) opens on the summary, and one that records nothing on the
+empty page. `open_on_picker` (the lane
 menu's **Select Spool**, and the sidebar for an unlinked lane when Spoolman is set up)
 opens the New Spool list, and Back from it returns to the page the lane would have
 opened on. The title follows the page (`update_page_title()`): the lane in the backend's
@@ -2271,7 +2267,7 @@ are pure functions with their own tests:
 
 | Decision | Function |
 |----------|----------|
-| Which page a lane opens on | `spool_assign::screen_for_lane()` |
+| Which page a lane opens on | `helix::ui::holder_holds()` |
 | The size a spool going in starts from | `spool_assign::size_for_reading()`, `kDefaultSpoolGrams` |
 | The keypad's preset weights | `AmsEditOverlay::handle_weight_tap()` (`ui_keypad_config_t::presets`) |
 | When Clear pre-checks the archive | `spool_assign::kArchiveBelowGrams` |
