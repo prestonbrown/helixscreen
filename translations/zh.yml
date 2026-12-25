@@ -7919,6 +7919,7 @@ translations:
   'Browse catalog...': '浏览目录...'
   '{}×{} points · saved as "{}"': '{}×{} 点 · 保存为“{}”'
   ~{:.1f} Hz / turn: "约 {:.1f} Hz / 圈"
+  ~{} prep time: 准备时间约 {}
   RUNNING: "运行中"
   NOT AVAILABLE HERE: "此处不可用"
   The plugin didn't say why.: "插件未说明原因。"

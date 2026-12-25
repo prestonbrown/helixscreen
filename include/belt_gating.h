@@ -21,7 +21,7 @@ struct BeltGateInputs {
     bool is_corexy = false;
     bool detecting = false; ///< hardware detection has not answered yet
     bool klippy_socket_reachable = false;
-    bool print_active = false;
+    bool print_active = false; ///< a job holds the machine, preparing and paused included
 };
 
 /**

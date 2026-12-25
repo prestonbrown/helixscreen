@@ -170,12 +170,8 @@ void ActiveSpoolWidget::update_spool_display() {
     float fill_level = 0.0f;
     if (has_spool) {
         spool_color = lv_color_hex(spool.active->color_rgb);
-        const float total_weight = spool.source ? spool.source->total_weight_g : 0.0f;
-        if (total_weight > 0) {
-            fill_level = LV_CLAMP(0.0f, spool.source->remaining_weight_g / total_weight, 1.0f);
-        } else {
-            fill_level = 1.0f; // No weight data -- show full
-        }
+        // Nothing to go on shows full.
+        fill_level = spool.source ? spool.source->display_fill_level().value_or(1.0f) : 1.0f;
     }
 
     lv_obj_t* active_spool = is_wide_ ? spool_wide_ : spool_compact_;

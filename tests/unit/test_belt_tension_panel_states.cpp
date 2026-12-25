@@ -81,7 +81,7 @@ class BeltPanelFixture : public XMLTestFixture {
         get_printer_state().set_printer_connection_state(
             static_cast<int>(ConnectionState::CONNECTED), nullptr);
         get_printer_state().set_klippy_state_sync(KlippyState::READY);
-        lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 0);
+        lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(), 0);
         lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "xyz");
         // The settling laps plan from the toolhead's limits and max velocity.
         set_toolhead_limits(500.0);
@@ -1413,11 +1413,11 @@ TEST_CASE("an untouched stepper is a repeat check", "[belt][panel][tune]") {
 
 TEST_CASE("the gate re-reads the calibrator when a sweep ends", "[belt][panel][gating]") {
     BeltPanelFixture fx;
-    lv_subject_t* print_active = get_printer_state().print_state().get_print_active_subject();
+    lv_subject_t* lifecycle = get_printer_state().print_state().get_print_lifecycle_subject();
     // A gate subject notifying mid-sweep reads the calibrator as busy.
     const auto notify_mid_sweep = [&] {
         fx.pump_ms(300);
-        lv_subject_notify(print_active);
+        lv_subject_notify(lifecycle);
         fx.pump_ms(100);
         REQUIRE(fx.state_int("bt_can_start") == 0);
     };
@@ -1662,7 +1662,8 @@ TEST_CASE("a gate that closes during a tuning sweep ends it in ERROR",
     fx.panel().handle_tune_measure_clicked();
     REQUIRE(fx.state_int("bt_tune_phase") == kPhaseSweeping);
 
-    lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 1);
+    lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                       static_cast<int>(PrintState::Preparing));
     fx.pump_ms(200);
     CHECK(fx.state_int("belt_tension_state") ==
           static_cast<int>(BeltTensionPanel::ViewState::ERROR));
@@ -1703,7 +1704,8 @@ TEST_CASE("a closed gate stops a Re-test", "[belt][panel][gating]") {
     BeltPanelFixture fx;
     run_to_results(fx);
 
-    lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 1);
+    lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                       static_cast<int>(PrintState::Preparing));
     fx.pump_ms(200);
     REQUIRE(fx.state_int("bt_can_start") == 0);
 

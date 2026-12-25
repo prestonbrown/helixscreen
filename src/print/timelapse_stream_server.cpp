@@ -84,8 +84,6 @@ bool StreamLoopbackServer::start() {
         stop();
         return false;
     }
-    // The decoder child inherits nothing of the server.
-    ::fcntl(listen_fd_, F_SETFD, FD_CLOEXEC);
     token_ = random_token();
     touch();
     accept_thread_ = helix::make_thread([this] { accept_loop(); });

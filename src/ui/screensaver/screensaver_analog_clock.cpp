@@ -5,6 +5,7 @@
 #include "screensaver_analog_clock.h"
 
 #include "display_settings_manager.h"
+#include "format_utils.h"
 #include "locale_formats.h"
 #include "screensaver_clock.h"
 #include "screensaver_motion.h"
@@ -43,8 +44,7 @@ std::string first_char(const std::string& s) {
 
 /// "2:31" for a countdown of 2 h 30 min 1 s to 2 h 31 min.
 std::string hours_minutes(int32_t seconds) {
-    const int32_t minutes = analog_countdown_minutes(seconds);
-    return fmt::format("{}:{:02}", minutes / 60, minutes % 60);
+    return helix::format::hours_minutes(analog_countdown_minutes(seconds));
 }
 
 } // namespace

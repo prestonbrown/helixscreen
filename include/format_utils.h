@@ -210,6 +210,9 @@ std::string duration_padded(int total_seconds);
 /// times read as 0:00.
 [[nodiscard]] std::string clock(double seconds);
 
+/// "h:mm" of a span given in whole minutes. @p minutes is zero or more.
+[[nodiscard]] std::string hours_minutes(int minutes);
+
 /**
  * @brief Format filament length in mm to human-readable string
  * @param mm Filament length in millimeters
