@@ -349,7 +349,7 @@ void PrintStatusTiles::request_heater_update() {
 }
 
 void PrintStatusTiles::request_extruder_update() {
-    schedule_update(others_shown_ ? kFullPass : kHeaterPass);
+    schedule_update(kHeaterPass);
     if (subjects_ready_ && !showing()) {
         other_tool_readings();
     }
@@ -1108,6 +1108,20 @@ void PrintStatusTiles::update_values(unsigned pass) {
                  heater_shown(plain, with_power, m, chip_icons_px(m, i), laid_out_.column_w,
                               last_mode_),
                  plain);
+        }
+        if (others_shown_) {
+            const size_t i = index_of(PrintStatusChip::OtherTools);
+            const int icons = chip_icons_px(m, i);
+            const ChipContent others = other_tools_chip(
+                other_tool_readings(),
+                [&](const std::string& t) { return m.chip_w(icons, t) <= laid_out_.column_w; },
+                !callout_mode_is_compact(last_mode_));
+            // What stands beside its compact text depends on whether it has any.
+            if (others.shown != laid_out_.contents[i].shown) {
+                update_now();
+                return;
+            }
+            take(PrintStatusChip::OtherTools, others, others);
         }
     }
     if (pass & kValuePass) {

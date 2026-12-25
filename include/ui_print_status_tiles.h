@@ -110,8 +110,8 @@ class PrintStatusTiles {
     void request_heater_update();
     /// The same light pass over the fan and speed/flow chips.
     void request_value_update();
-    /// A head's temperature or target moved: the heater chips alone, unless the
-    /// other-tools chip carries that head's reading.
+    /// A head's temperature or target moved: the light heater pass, the other-tools
+    /// chip included where there are other heads.
     void request_extruder_update();
     /// Run the pending update now.
     void update_now();
@@ -305,8 +305,7 @@ class PrintStatusTiles {
     Widgets widgets_;
     /// The tree's widgets, found again only when the root is not the one cached.
     const Widgets& widgets_for(lv_obj_t* root);
-    /// True when the last full pass laid out a chip for the other heads, whose
-    /// readings only a full pass reads.
+    /// True when the last full pass laid out a chip for the other heads.
     bool others_shown_ = false;
     CalloutLayout last_layout_;
     bool subjects_ready_ = false;
