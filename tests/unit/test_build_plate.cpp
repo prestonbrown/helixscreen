@@ -78,9 +78,12 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
     struct Row {
         const char* name;
         void (*break_it)(Inputs&);
+        NoChange why = NoChange::Other;
     };
+    // clang-format off
     const Row rows[] = {
         {"no plugin edits", [](Inputs& in) { in.edit_route = EditRoute::None; }},
+        {"no plugin", [](Inputs& in) { in.edit_route = EditRoute::PluginMissing; }, NoChange::PluginMissing},
         {"no record", [](Inputs& in) { in.scan.reset(); }},
         {"a cut-short record", [](Inputs& in) { in.scan->complete = false; }},
         {"no layers", [](Inputs& in) { in.scan->layer_count = 0; }},
@@ -95,6 +98,8 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
              in.scan->lines.erase(in.scan->lines.begin() + 1);
              in.scan->commands.erase("START_PRINT");
          }},
+        {"a start macro called with no bed value",
+         [](Inputs& in) { in.scan->lines.erase(in.scan->lines.begin() + 1); }, NoChange::MacroBed},
         {"a bed value behind a #",
          [](Inputs& in) { in.scan->lines[1].text = "START_PRINT # BED_TEMP=55"; }},
         {"an M140 with a #", [](Inputs& in) { in.scan->lines[2].text = "M140 S50 # bed"; }},
@@ -108,17 +113,17 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
          }},
         {"two bed values on one line",
          [](Inputs& in) { in.scan->lines[1].text = "START_PRINT BED=55 BED_TEMP=55"; }},
-        {"an unreadable start macro", [](Inputs& in) { set_macro(in, "START_PRINT", {}); }},
+        {"an unreadable start macro", [](Inputs& in) { set_macro(in, "START_PRINT", {}); }, NoChange::MacroBed},
         {"a start command that is no macro",
-         [](Inputs& in) { set_macro(in, "START_PRINT", {Use::NotAMacro, false, false, {}}); }},
+         [](Inputs& in) { set_macro(in, "START_PRINT", {Use::NotAMacro, false, false, {}}); }, NoChange::MacroBed},
         {"a start macro that ignores the value",
-         [](Inputs& in) { set_macro(in, "START_PRINT", {Use::Known, true, false, {"MATERIAL"}}); }},
+         [](Inputs& in) { set_macro(in, "START_PRINT", {Use::Known, true, false, {"MATERIAL"}}); }, NoChange::MacroBed},
         {"a start macro with its own number",
-         [](Inputs& in) { set_macro(in, "START_PRINT", {Use::Known, true, true, {"BED_TEMP"}}); }},
+         [](Inputs& in) { set_macro(in, "START_PRINT", {Use::Known, true, true, {"BED_TEMP"}}); }, NoChange::MacroBed},
         {"another macro heats the bed",
-         [](Inputs& in) { set_macro(in, "G28", {Use::Known, true, false, {}}); }},
+         [](Inputs& in) { set_macro(in, "G28", {Use::Known, true, false, {}}); }, NoChange::MacroBed},
         {"filaments disagree",
-         [](Inputs& in) { read_plate_setting(in.file, "textured_plate_temp", "60,70"); }},
+         [](Inputs& in) { read_plate_setting(in.file, "textured_plate_temp", "60,70"); }, NoChange::FilamentsDiffer},
         {"not for this plate, on a file cool enough for 0 to be near",
          [](Inputs& in) {
              for (const char* layer : {"", "_initial_layer"}) {
@@ -128,17 +133,19 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
              in.scan->lines[1].text = "START_PRINT BED_TEMP=25";
              in.scan->lines[2].text = "M140 S25";
          }},
-        {"past the bed's limit on the first layer", [](Inputs& in) { in.max_bed_temp = 62.0; }},
+        {"past the bed's limit on the first layer", [](Inputs& in) { in.max_bed_temp = 62.0; }, NoChange::BedLimit},
         {"past the bed's limit after it",
          [](Inputs& in) {
              read_plate_setting(in.file, "textured_plate_temp", "70,70");
              in.max_bed_temp = 67.0;
-         }},
+             in.edit_route = EditRoute::PluginMissing; // installing it would not help
+         }, NoChange::BedLimit},
         {"no known limit", [](Inputs& in) { in.max_bed_temp.reset(); }},
         {"over 30 degrees away",
          [](Inputs& in) { read_plate_setting(in.file, "textured_plate_temp", "81,81"); }},
-        {"a mapping rewrites the file", [](Inputs& in) { in.remap_rewrites_file = true; }},
+        {"a mapping rewrites the file", [](Inputs& in) { in.remap_rewrites_file = true; }, NoChange::Mapping},
     };
+    // clang-format on
     for (const Row& row : rows) {
         Inputs in = changeable();
         row.break_it(in);
@@ -146,14 +153,9 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
         INFO(row.name);
         CHECK(c.temps_differ); // the warning stays
         CHECK_FALSE(c.change);
+        CHECK(c.why == row.why);
+        CHECK(c.macro.empty() == (row.why != NoChange::MacroBed)); // the dialog names it
     }
-
-    // The dialog names the plugin only where installing or waiting for it could help.
-    Inputs missing = changeable();
-    missing.edit_route = EditRoute::PluginMissing;
-    CHECK(check(missing).blocked == EditRoute::PluginMissing);
-    missing.max_bed_temp = 62.0;
-    CHECK(check(missing).blocked == EditRoute::None);
 
     // Nothing set, a plate the profile only defaults to, and a match say nothing.
     Inputs quiet = changeable();

@@ -126,6 +126,10 @@ void PrintingSettingsOverlay::register_callbacks() {
              SettingsManager::instance().set_build_plate(
                  static_cast<helix::build_plate::Plate>(event_selected(e)));
          }},
+        {"on_warn_other_printer_files_changed",
+         [](lv_event_t* e) {
+             SettingsManager::instance().set_warn_other_printer_files(event_checked(e));
+         }},
         {"on_machine_limits_clicked",
          [](lv_event_t*) {
              auto& overlay = get_machine_limits_overlay();

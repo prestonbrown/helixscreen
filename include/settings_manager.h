@@ -931,6 +931,19 @@ class SettingsManager {
         return settings_.subject(Key::NumberLanesFromZero);
     }
 
+    /** @brief Note a file sliced for another printer model (default on, per printer) */
+    bool get_warn_other_printer_files() const {
+        return settings_.get_bool(Key::WarnOtherPrinterFiles);
+    }
+
+    void set_warn_other_printer_files(bool enabled) {
+        settings_.set(Key::WarnOtherPrinterFiles, enabled);
+    }
+
+    lv_subject_t* subject_warn_other_printer_files() {
+        return settings_.subject(Key::WarnOtherPrinterFiles);
+    }
+
     // CONSOLE FILTERS (owned by SettingsManager — gcode console noise toggles)
 
     /** @brief Get whether the temperature-report filter is enabled (default true) */
@@ -1303,6 +1316,7 @@ class SettingsManager {
         HostTerminalEnabled,
         HostTerminalWarningSeen,
         SpoolTagPickHere,
+        WarnOtherPrinterFiles,
         COUNT
     };
     settings::PersistedSettings<Key, static_cast<size_t>(Key::COUNT)> settings_;

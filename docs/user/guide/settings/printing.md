@@ -129,7 +129,7 @@ It starts at **Not set**, and nothing changes until you pick a plate. Change it 
 With a plate set, a file sliced for another plate says so on its page. If the bed temperatures are different too, tapping **Print** asks what to do:
 
 - **Use 55 / 60°C** prints with the temperatures your slicer saved in the file for the plate on the printer. The first number is the first layer, the second is the rest. Your file is not changed.
-- **Smooth PEI Is On** (it names the file's plate) corrects the setting and prints the file as sliced.
+- **Smooth PEI Is On** (it names the file's plate) changes the setting, for later prints too, and prints the file as sliced.
 - **Start Anyway** prints the file as sliced.
 - **Cancel** goes back.
 
@@ -140,9 +140,10 @@ With a plate set, a file sliced for another plate says so on its page. If the be
 
 ### When the temperature button is missing
 
-HelixScreen offers it only when it is sure it found everything in the file that sets the bed, and can change all of it. Without the button, the last line of the message says whether installing the plugin would help. It is missing when:
+HelixScreen offers it only when it is sure it found everything in the file that sets the bed, and can change all of it. Without the button, the last line of the message says why where it can: the macro that may set its own bed temperature, your filament mapping, filaments that need different temperatures, the bed's maximum, or the plugin. It is missing when:
 
 - the plugin is not installed, or has not finished reading the file yet
+- your filament mapping already rewrites the file
 - the start macro picks its own bed temperature, or HelixScreen cannot tell
 - the filaments in the file need different bed temperatures
 - the other temperature is above your printer's limit, or more than 30°C from the file's own

@@ -685,6 +685,7 @@
   <translation tag="Bed mesh..." zh="热床网格..."/>
   <translation tag="Bed needs manual leveling" zh="热床需要手动调平"/>
   <translation tag="Bed plate" zh="打印板"/>
+  <translation tag="Bed plate setting is now {0}, for later prints too." zh="打印板设置已改为{0}，之后的打印也适用。"/>
   <translation tag="Bed screws" zh="热床螺丝"/>
   <translation tag="Bed size unknown" zh="热床尺寸未知"/>
   <translation tag="Bed target set to {}" zh="热床目标已设为 {}"/>
@@ -2583,6 +2584,10 @@
   <translation tag="HelixScreen Macros" zh="HelixScreen 宏"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." zh="HelixScreen 会在 printer.cfg 中添加 [include helix-plr/*.cfg]，使恢复时重新加载打印开始时的网格。printer.cfg 旁边会保留一份备份，且需要重启 Klipper 才能生效。"/>
   <translation tag="HelixScreen can&apos;t change this file." zh="HelixScreen 无法更改此文件。"/>
+  <translation tag="HelixScreen can&apos;t change this file: its filaments need different bed temperatures." zh="HelixScreen 无法更改此文件：所用耗材需要不同的热床温度。"/>
+  <translation tag="HelixScreen can&apos;t change this file: that is past the bed&apos;s maximum." zh="HelixScreen 无法更改此文件：超过了热床上限。"/>
+  <translation tag="HelixScreen can&apos;t change this file: the filament mapping already rewrites it." zh="HelixScreen 无法更改此文件：耗材映射已在改写它。"/>
+  <translation tag="HelixScreen can&apos;t change this file: {0} may set its own bed temperature." zh="HelixScreen 无法更改此文件：{0} 可能会自行设定热床温度。"/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." zh="HelixScreen 无法在此打印机上重启 Klipper。请关闭打印机电源后重新开启以重启它。"/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." zh="HelixScreen 无法在此打印机上重启 Moonraker。请关闭打印机电源后重新开启。"/>
   <translation tag="HelixScreen is detecting your display orientation" zh="HelixScreen正在检测显示屏方向"/>
@@ -5039,6 +5044,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" zh="保存将重启 Klipper 并取消任何正在进行的打印！"/>
   <translation tag="Saving {} results" zh="正在保存 {} 项结果"/>
   <translation tag="Saving..." zh="保存中..."/>
+  <translation tag="Says when a file was sliced for a different printer model" zh="文件为其他机型切片时给出提示"/>
   <translation tag="Scan" zh="扫描"/>
   <translation tag="Scan Cal" zh="扫描校准"/>
   <translation tag="Scan Label" zh="扫描标签"/>
@@ -6946,6 +6952,7 @@
   <translation tag="Warm up for a material in one tap" zh="一键为材料预热"/>
   <translation tag="Warming Bed..." zh="正在预热热床..."/>
   <translation tag="Warn" zh="警告"/>
+  <translation tag="Warn about another printer&apos;s files" zh="提示其他打印机的文件"/>
   <translation tag="Warn if a door is open" zh="门打开时发出警告"/>
   <translation tag="Warning" zh="警告"/>
   <translation tag="Warnings &amp; errors" zh="警告与错误"/>

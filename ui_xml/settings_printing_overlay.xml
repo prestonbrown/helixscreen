@@ -44,6 +44,10 @@
                               options="Not set&#10;Smooth PEI Plate (High Temp)&#10;Textured PEI Plate&#10;Smooth Cool Plate&#10;Textured Cool Plate&#10;SuperTack Plate&#10;Engineering Plate"
                               options_tag="Not set&#10;Smooth PEI Plate (High Temp)&#10;Textured PEI Plate&#10;Smooth Cool Plate&#10;Textured Cool Plate&#10;SuperTack Plate&#10;Engineering Plate"
                               bind_selected="settings_build_plate" callback="on_build_plate_changed"/>
+        <setting_toggle_row name="row_warn_other_printer_files"
+                            label="Warn about another printer's files" icon="printer_3d"
+                            description="Says when a file was sliced for a different printer model"
+                            subject="warn_other_printer_files" callback="on_warn_other_printer_files_changed"/>
       </setting_group>
       <!-- ================================================================== -->
       <!-- FILAMENT -->

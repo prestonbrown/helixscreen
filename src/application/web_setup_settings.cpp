@@ -275,6 +275,8 @@ const std::vector<SettingAction> kActions = {
      nullptr},
     {"row_build_plate", "build_plate",
      [](int i) { printer().set_build_plate(static_cast<build_plate::Plate>(i)); }, nullptr},
+    {"row_warn_other_printer_files", "fit/warn_other_printer",
+     [](int v) { printer().set_warn_other_printer_files(v != 0); }, nullptr},
     {"row_filament_auto_cooldown", "filament/auto_cooldown",
      [](int v) { settings::apply_filament_auto_cooldown(v != 0); }, nullptr},
     {"row_filament_auto_open_editor", "filament/auto_open_editor",

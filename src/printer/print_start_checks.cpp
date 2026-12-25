@@ -614,6 +614,36 @@ CheckResult gate_timelapse_frames(const PrintStartContext& ctx) {
     return as_alert(std::move(r), alerts::Alert::NoTimelapseFrames);
 }
 
+namespace {
+
+/// Why the dialog offers no other bed temperature.
+std::string no_bed_change_text(const build_plate::Check& plate) {
+    using build_plate::NoChange;
+    switch (plate.why) {
+    case NoChange::MacroBed:
+        return fmt::format(fmt::runtime(lv_tr("HelixScreen can't change this file: {0} may set "
+                                              "its own bed temperature.")),
+                           plate.macro);
+    case NoChange::Mapping:
+        return lv_tr("HelixScreen can't change this file: the filament mapping already "
+                     "rewrites it.");
+    case NoChange::FilamentsDiffer:
+        return lv_tr("HelixScreen can't change this file: its filaments need different bed "
+                     "temperatures.");
+    case NoChange::BedLimit:
+        return lv_tr("HelixScreen can't change this file: that is past the bed's maximum.");
+    case NoChange::PluginMissing:
+        return lv_tr("Install the HelixPrint plugin to change it here.");
+    case NoChange::StillReading:
+        return lv_tr("Still reading this file. Try again in a moment.");
+    case NoChange::Other:
+        break;
+    }
+    return lv_tr("HelixScreen can't change this file.");
+}
+
+} // namespace
+
 CheckResult gate_build_plate(const PrintStartContext& ctx) {
     const build_plate::Check& plate = ctx.plate;
     if (!plate.other_plate || !plate.temps_differ) {
@@ -650,12 +680,7 @@ CheckResult gate_build_plate(const PrintStartContext& ctx) {
     }
     if (!plate.change && plate.file_plate) {
         body += "\n";
-        using build_plate::EditRoute;
-        body += plate.blocked == EditRoute::PluginMissing
-                    ? lv_tr("Install the HelixPrint plugin to change it here.")
-                : plate.blocked == EditRoute::StillReading
-                    ? lv_tr("Still reading this file. Try again in a moment.")
-                    : lv_tr("HelixScreen can't change this file.");
+        body += no_bed_change_text(plate);
     }
 
     CheckResult r =
