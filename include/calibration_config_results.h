@@ -10,6 +10,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -28,6 +29,9 @@ using HeaterControls = std::map<std::string, std::string>;
 /// Every heater in a configfile.settings object that runs a tuned control;
 /// watermark has nothing to tune and is absent.
 [[nodiscard]] HeaterControls heater_controls_in_config(const nlohmann::json& settings);
+/// Heaters whose section sets `allow_pid_calibrate: False`, which the firmware
+/// refuses to PID tune (Snapmaker's Klipper fork). A missing key means allowed.
+[[nodiscard]] std::set<std::string> pid_locked_heaters(const nlohmann::json& settings);
 
 // One spelling per measured value, shared by the config results above and the
 // guided run's results, so a tile reads the same before and after a run.

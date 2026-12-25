@@ -6170,6 +6170,7 @@
   <translation tag="The printer&apos;s computer fell behind" de="Der Computer des Druckers ist in Verzug geraten"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." de="Die Konfiguration des Druckers konnte nicht gelesen werden, daher wurde nichts geändert."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" de="Die Drucker-Firmware wählt selbst, wohin bei Filamentende gewechselt wird"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" de="Die Drucker-Firmware erlaubt keine Abstimmung"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" de="Die Firmware des Druckers legt diese Düsengröße fest"/>
   <translation tag="The printer&apos;s map changed" de="Die Zuordnung am Drucker hat sich geändert"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." de="Die Motoren des Druckers sind kalibriert. Der Schalter wird auf dem Drucker gespeichert."/>

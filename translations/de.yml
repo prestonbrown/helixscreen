@@ -6501,6 +6501,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : 'Der Taster meldete ausgelöst, bevor er sich bewegte: Er ist nicht eingefahren, die Düse berührt das Bett oder sein Signal ist invertiert.'
   The probe was already triggered before the move started.: 'Der Taster war schon vor Beginn der Bewegung ausgelöst.'
+  The printer's firmware does not allow tuning it: "Die Drucker-Firmware erlaubt keine Abstimmung"
   The printer's firmware sets this nozzle size: "Die Firmware des Druckers legt diese Düsengröße fest"
   The printer's map changed: "Die Zuordnung am Drucker hat sich geändert"
   The printer's motors are calibrated. The switch is saved on the printer.: 'Die Motoren des Druckers sind kalibriert. Der Schalter wird auf dem Drucker gespeichert.'

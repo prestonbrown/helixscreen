@@ -6396,6 +6396,7 @@ translations:
   ? "The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted."
   : "Prob hareket başlamadan önce tetiklenmiş görünüyordu: geri çekilmemiş olabilir, nozul tablaya değiyor olabilir veya sinyal terslenmiş olabilir."
   "The probe was already triggered before the move started.": "Hareket başlamadan önce prob zaten tetiklenmişti."
+  The printer's firmware does not allow tuning it: "Yazıcının donanım yazılımı ayarlanmasına izin vermiyor"
   "The printer's firmware sets this nozzle size": "Bu nozul boyutunu yazıcının ürün yazılımı belirler"
   The printer's map changed: "Yazıcının haritası değişti"
   The printer's motors are calibrated. The switch is saved on the printer.: 'Yazıcının motorları kalibre edildi. Anahtar yazıcıda kaydedilir.'

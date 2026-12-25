@@ -6170,6 +6170,7 @@
   <translation tag="The printer&apos;s computer fell behind" es="El ordenador de la impresora se retrasó"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." es="No se pudo leer la configuración de la impresora, así que no se cambió nada."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" es="El firmware de la impresora elige a dónde cambiar al agotarse"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" es="El firmware de la impresora no permite ajustarlo"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" es="El firmware de la impresora define este tamaño de boquilla"/>
   <translation tag="The printer&apos;s map changed" es="El mapa de la impresora cambió"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." es="Los motores de la impresora están calibrados. El interruptor se guarda en la impresora."/>

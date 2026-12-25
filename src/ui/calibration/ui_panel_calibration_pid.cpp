@@ -164,6 +164,9 @@ void PIDCalibrationPanel::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(subj_bed_note_, buf_bed_note_, "", "pid_bed_note", subjects_);
     UI_MANAGED_SUBJECT_INT(subj_nozzle_note_warn_, 0, "pid_nozzle_note_warn", subjects_);
     UI_MANAGED_SUBJECT_INT(subj_bed_note_warn_, 0, "pid_bed_note_warn", subjects_);
+    UI_MANAGED_SUBJECT_INT(subj_nozzle_locked_, 0, "pid_nozzle_locked", subjects_);
+    UI_MANAGED_SUBJECT_INT(subj_bed_locked_, 0, "pid_bed_locked", subjects_);
+    UI_MANAGED_SUBJECT_INT(subj_selected_locked_, 0, "pid_selected_locked", subjects_);
     static constexpr const char* kPresetDegNames[4] = {"pid_preset_deg_0", "pid_preset_deg_1",
                                                        "pid_preset_deg_2", "pid_preset_deg_3"};
     for (size_t i = 0; i < subj_preset_deg_.size(); ++i) {
@@ -1040,6 +1043,7 @@ void PIDCalibrationPanel::on_active_tool_changed() {
         update_fan_slider(0);
     }
     update_fan_section_visibility();
+    update_heater_cards();
 }
 
 void PIDCalibrationPanel::handle_head_clicked(int head) {
@@ -1054,6 +1058,7 @@ void PIDCalibrationPanel::handle_head_clicked(int head) {
     }
     update_fan_section_visibility();
     fetch_old_pid_values();
+    update_heater_cards();
 
     if (supports_mpc_) {
         // The new heater's control type is unread until the query answers
@@ -1127,7 +1132,7 @@ void PIDCalibrationPanel::handle_start_clicked() {
     spdlog::debug("[PIDCal] Start clicked (method={})",
                   selected_method_ == CalibMethod::MPC ? "MPC" : "PID");
     run_switched_control_ = false;
-    if (nozzle_heat_refused()) {
+    if (heater_locked(selected_heater_) || nozzle_heat_refused()) {
         return;
     }
     // The nozzle's move to MPC has its own confirm page; the rarer rewrites
@@ -2236,6 +2241,11 @@ void PIDCalibrationPanel::update_heater_cards() {
                            last_tuned(heater));
     };
     auto note = [&](Heater heater, helix::Subject& text, helix::Subject& warn) {
+        if (heater_locked(heater)) {
+            lv_subject_set_string(&text, lv_tr("The printer's firmware does not allow tuning it"));
+            lv_subject_set_int(&warn, 0);
+            return;
+        }
         const auto idx = static_cast<size_t>(heater);
         const CalibMethod target =
             selected_heater_ == heater
@@ -2264,6 +2274,14 @@ void PIDCalibrationPanel::update_heater_cards() {
     lv_subject_set_string(&subj_bed_today_, today(1, "heater_bed").c_str());
     note(Heater::EXTRUDER, subj_nozzle_note_, subj_nozzle_note_warn_);
     note(Heater::BED, subj_bed_note_, subj_bed_note_warn_);
+    lv_subject_set_int(&subj_nozzle_locked_, heater_locked(Heater::EXTRUDER) ? 1 : 0);
+    lv_subject_set_int(&subj_bed_locked_, heater_locked(Heater::BED) ? 1 : 0);
+    lv_subject_set_int(&subj_selected_locked_, heater_locked(selected_heater_) ? 1 : 0);
+}
+
+bool PIDCalibrationPanel::heater_locked(Heater heater) const {
+    return api_ && !api_->hardware().pid_calibrate_allowed(
+                       heater == Heater::BED ? "heater_bed" : nozzle_heater_name());
 }
 
 void PIDCalibrationPanel::update_badges() {

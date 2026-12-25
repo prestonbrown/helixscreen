@@ -406,4 +406,18 @@ HeaterControls heater_controls_in_config(const json& settings) {
     return out;
 }
 
+std::set<std::string> pid_locked_heaters(const json& settings) {
+    std::set<std::string> out;
+    if (!settings.is_object()) {
+        return out;
+    }
+    ju::for_each_member(settings, [&out](const std::string& name, const json& section) {
+        // A bool in configfile.settings, text ("False") in configfile.config.
+        if (section.is_object() && !ju::safe_bool(section, "allow_pid_calibrate", true)) {
+            out.insert(name);
+        }
+    });
+    return out;
+}
+
 } // namespace helix::calibration

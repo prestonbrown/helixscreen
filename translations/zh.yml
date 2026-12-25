@@ -6501,6 +6501,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : 探针在开始移动前就已显示为触发：未收回、喷嘴接触热床，或信号反相。
   The probe was already triggered before the move started.: '移动开始前探针已处于触发状态。'
+  The printer's firmware does not allow tuning it: "打印机固件不允许对其进行整定"
   The printer's firmware sets this nozzle size: "此喷嘴尺寸由打印机固件设定"
   The printer's map changed: "打印机的映射已更改"
   The printer's motors are calibrated. The switch is saved on the printer.: '打印机的电机已校准。开关保存在打印机上。'

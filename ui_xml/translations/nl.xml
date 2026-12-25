@@ -6170,6 +6170,7 @@
   <translation tag="The printer&apos;s computer fell behind" nl="De computer van de printer liep achter"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." nl="De configuratie van de printer kon niet worden gelezen, dus er is niets gewijzigd."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" nl="De firmware van de printer kiest waarheen bij runout gewisseld wordt"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" nl="De printerfirmware staat afstellen niet toe"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" nl="De firmware van de printer bepaalt deze nozzlediameter"/>
   <translation tag="The printer&apos;s map changed" nl="De tabel op de printer is gewijzigd"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." nl="De motoren van de printer zijn gekalibreerd. De schakelaar wordt op de printer opgeslagen."/>
