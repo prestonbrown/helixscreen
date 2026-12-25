@@ -153,8 +153,11 @@ bool write_file_atomic(const std::string& link_path, std::string_view data, Dura
         f.reset();
         return fail_and_remove(tmp);
     }
-    if (durability == Durability::Fsync) {
-        (void)::fsync(::fileno(f.get()));
+    // A filesystem with no fsync at all still saves; a flush that failed does not.
+    if (durability == Durability::Fsync && ::fsync(::fileno(f.get())) != 0 && errno != EINVAL &&
+        errno != ENOSYS && errno != ENOTSUP) {
+        f.reset();
+        return fail_and_remove(tmp);
     }
     if (!close(f)) {
         return fail_and_remove(tmp);
