@@ -8,8 +8,8 @@
        `retract_ok` and `feed_ok` name int subjects, and a button is disabled while its
        subject reads 0. The Feed Filament panel stacks the chips above the buttons
        (steps_width="100%"); the fault panel's hub card puts all three in one row
-       (steps_width="0", steps_grow="3"). Retract and Feed are secondary buttons: the
-       owner's own action at the foot of the panel is the one that stands out. -->
+       (steps_width="0", steps_grow="3"). Retract and Feed are secondary buttons
+       beside the owner's own action at the foot of the panel. -->
   <api>
     <prop name="steps_subject" type="string" default=""/>
     <prop name="steps_callback" type="string" default=""/>
@@ -25,8 +25,14 @@
     <prop name="feed_callback" type="string" default=""/>
     <prop name="steps_width" type="string" default="100%"/>
     <prop name="steps_grow" type="string" default="0"/>
+    <!-- An int subject: while it reads 1, Feed is the accented button, for an owner whose
+         next step is feeding. Unset, Feed stays secondary like Retract. -->
+    <prop name="feed_main_subject" type="string" default=""/>
     <prop name="button_font" type="string" default="#font_small"/>
   </api>
+  <styles>
+    <style name="feed_main" bg_color="#primary" bg_opa="255" border_color="#primary"/>
+  </styles>
   <view extends="lv_obj"
         width="100%" height="content" flex_flow="row_wrap" style_flex_cross_place="center" style_pad_all="0"
         style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
@@ -46,6 +52,7 @@
       <ui_button name="btn_jog_feed"
                  width="0" height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
                  icon="arrow_down" icon_size="sm" text="Feed" variant="secondary" style_text_font="$button_font">
+        <bind_style name="feed_main" subject="$feed_main_subject" ref_value="1"/>
         <bind_state_if_eq subject="$feed_ok" state="disabled" ref_value="0"/>
         <event_cb trigger="clicked" callback="$feed_callback"/>
       </ui_button>
