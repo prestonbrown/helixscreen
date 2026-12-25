@@ -11,6 +11,8 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <utility>
+#include <vector>
 
 #include "hv/json.hpp"
 
@@ -65,22 +67,29 @@ void MoonrakerPerformanceSource::start() {
     // MCU snapshot. method_callbacks_ would only receive subsequent live
     // WS frames, leaving MCU rows blank until Klipper's first incremental
     // push.
-    status_sub_id_ = api_->subscribe_notifications(
-        lifetime_.bg_cb("MoonrakerPerformanceSource::notify_status", [this](const json& j) {
-            // Runs on main thread via bg_cb defer.
-            // notify_callbacks_ also receives notify_filelist_changed. Filter
-            // by the key shape: the params[0] payload differs per method.
-            const json* payload = helix::json_util::notification_payload(j);
-            if (!payload)
-                return;
-            const json& obj = *payload;
-            for (auto it = obj.begin(); it != obj.end(); ++it) {
-                const std::string& key = it.key();
-                if (hw::classify_object(key).kind == hw::ObjectKind::Mcu) {
-                    on_mcu_status_update(key, it.value());
-                }
+    //
+    // The frame is filtered where it arrives, so a frame without an MCU object (most of
+    // them) queues nothing for the main thread, and one with an MCU queues only that part.
+    status_sub_id_ = api_->subscribe_notifications([this, tok = lifetime_.token()](const json& j) {
+        // notify_callbacks_ also receives notify_filelist_changed. Filter
+        // by the key shape: the params[0] payload differs per method.
+        const json* payload = helix::json_util::notification_payload(j);
+        if (!payload)
+            return;
+        std::vector<std::pair<std::string, json>> mcus;
+        for (auto it = payload->begin(); it != payload->end(); ++it) {
+            if (hw::classify_object(it.key()).kind == hw::ObjectKind::Mcu) {
+                mcus.emplace_back(it.key(), it.value());
             }
-        }));
+        }
+        if (mcus.empty())
+            return;
+        tok.defer("MoonrakerPerformanceSource::notify_status", [this, mcus = std::move(mcus)]() {
+            for (const auto& [name, status] : mcus) {
+                on_mcu_status_update(name, status);
+            }
+        });
+    });
 
     // Hook the WS connect event for the proc_stats REST fetch. Requires the
     // HTTP base URL to be set, which Application configures AFTER

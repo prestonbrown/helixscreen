@@ -417,6 +417,12 @@ class FakeMoonrakerClient : public helix::IMoonrakerClient {
         notify_callbacks.emplace(id, std::move(cb));
         return id;
     }
+    helix::SubscriptionId
+    register_notify_frame(helix::SharedCallback<void(const helix::NotificationPtr&)> cb) override {
+        return register_notify_update([cb = std::move(cb)](const nlohmann::json& msg) {
+            cb(std::make_shared<const nlohmann::json>(msg));
+        });
+    }
     bool unsubscribe_notify_update(helix::SubscriptionId id) override {
         return notify_callbacks.erase(id) > 0;
     }

@@ -6,6 +6,7 @@
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
 #include "helix_shared_callback.h"
+#include "i_moonraker_client.h"
 #include "json_fwd.h"
 #include "mock_http_file_server.h"
 #include "moonraker_events.h"
@@ -480,13 +481,16 @@ class MoonrakerManager {
     /// A notification and the klippy session it was received in (see
     /// PrinterState::klippy_epoch()).
     struct QueuedNotification {
-        nlohmann::json body;
+        helix::NotificationPtr body;
         uint64_t klippy_epoch = 0;
     };
 
     // Thread-safe notification queue
     std::queue<QueuedNotification> m_notification_queue;
     mutable std::mutex m_notification_mutex;
+    /// What process_notifications() took off the queue and has not applied yet. Main
+    /// thread only, empty between passes.
+    std::queue<QueuedNotification> m_notification_batch;
 
     // Main thread only, like everything process_notifications() dispatches.
     bool m_status_hold = false;

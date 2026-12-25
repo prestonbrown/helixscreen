@@ -208,6 +208,8 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
      * @return Subscription ID for later unsubscription (0 = invalid/failed)
      */
     SubscriptionId register_notify_update(helix::SharedCallback<void(const json&)> cb) override;
+    SubscriptionId
+    register_notify_frame(helix::SharedCallback<void(const NotificationPtr&)> cb) override;
 
     /**
      * @brief Unsubscribe from status update notifications
@@ -800,7 +802,7 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
 
     // Notification callbacks (protected to allow mock to trigger notifications)
     // Map of subscription ID -> callback for O(1) unsubscription
-    std::map<SubscriptionId, helix::SharedCallback<void(const json&)>> notify_callbacks_;
+    std::map<SubscriptionId, helix::SharedCallback<void(const NotificationPtr&)>> notify_callbacks_;
     std::atomic<SubscriptionId> next_subscription_id_{1}; // Start at 1 (0 = invalid)
     std::mutex callbacks_mutex_; // Protect notify_callbacks_ and method_callbacks_
 
