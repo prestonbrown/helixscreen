@@ -329,7 +329,10 @@ Where an edit goes depends on the driver:
   without `ace_manager`): nothing writes a slot, so the lane record is the edit. The colour,
   material and brand the record states stand over the hub's memory
   (`src/printer/ams_backend_ace.cpp#file_hub_reading_locked`, `helix::ace::yield_to_record`);
-  a different spool going in clears the record and the hub's reading shows again.
+  a different spool going in clears the record and the hub's reading shows again. A record
+  that comes, changes or goes between two `slots` frames (Clear Spool, another client's write
+  or delete) files the kept reading again beside it, so the slot follows at once
+  (`src/printer/ams_backend_ace.cpp#refile_hub_reading_locked`).
 
 Either way the lane record (`lane_data`) carries the rest: brand, spool, weights, temperatures.
 A slot nobody edited gets a firmware copy there instead, which no read takes for an edit

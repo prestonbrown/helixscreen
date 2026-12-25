@@ -181,9 +181,10 @@ class AmsBackendAce : public AmsSubscriptionBackend,
 
     // clear_slot_override()'s ACE half: the user's temperature claims go with
     // the override. ACE firmware doesn't populate brand / spool_name /
-    // spoolman_* / weights / color_name, so the base clears them all; colour and
-    // material come from firmware and stay. The hardware-event detector runs the
-    // clear once an EMPTY -> present transition confirms a physical swap.
+    // spoolman_* / weights / color_name, so the base clears them all; color and
+    // material come back from the hub's kept reading (on ACEPRO they stay until
+    // the hub's next frame). The hardware-event detector runs the clear once an
+    // EMPTY -> present transition confirms a physical swap.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
 
@@ -254,6 +255,13 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     // AmsSubscriptionBackend hooks
 
     void handle_status(const nlohmann::json& status) override;
+    void on_lane_records_read_locked() override;
+    /// The slot a record that came or went repaints between two frames. None on
+    /// ACEPRO: the hub's own inventory is what shows, as its next frame states it.
+    SlotInfo* cached_slot_locked(int slot_index) override;
+    /// Once the hub has stated a slot, the lane's sources hold every material
+    /// and color it has, so one that none of them states any more goes.
+    void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
     [[nodiscard]] bool publishes_firmware_copies() const override {
         return true;
     }
@@ -324,6 +332,12 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// Caller holds mutex_.
     void file_hub_reading_locked(int slot_index, helix::ams::Observation& hub,
                                  bool identity_is_default);
+
+    /// File @p slot_index's kept reading again beside the record overrides_ now
+    /// holds, for a record that came, changed or went between two hub frames.
+    /// Nothing on ACEPRO, whose reading outranks the record, nor without a kept
+    /// reading. Caller holds mutex_.
+    void refile_hub_reading_locked(int slot_index);
 
     /// Put an edit that went through onto the live slot, marking its
     /// temperatures the user's when it moved them. Takes mutex_.

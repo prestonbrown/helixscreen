@@ -2189,6 +2189,10 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
             AceTestAccess::poll_lane_records(**ace);
         };
     };
+    const auto deleted = [&] {
+        printer.client.mock_db_set("lane_data", "lane1", nullptr);
+        AceTestAccess::poll_lane_records(**ace);
+    };
     json source; // GoKlipper's: 1 a tag, 2 a user, 3 neither
     const auto from_user = [&] { source = 2; };
     const auto from_nobody = [&] { source = 3; };
@@ -2209,7 +2213,7 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"a state word the hub does not explain", none, "odd", "TPU", "TPU", "TPU", true},
         {"edited on top of the copy", edit, "ready", "TPU", "ASA", "ASA", false},
         {"the edit outlives a restart", restart, "ready", "PLA", "ASA", "ASA", false},
-        {"cleared, no new frame", clear, nullptr, "PLA", nullptr, "PLA", true},
+        {"cleared, no new frame", clear, nullptr, "PLA", "PLA", "PLA", true},
         {"ACEPRO's fill-in", none, "ready", "Unknown", "Unknown", nullptr, false},
         {"set at the hub", from_user, "ready", "PLA", "PLA", "PLA", true},
         {"GoKlipper's fill-in", from_nobody, "ready", "PLA", "PLA", nullptr, false},
@@ -2217,7 +2221,8 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"emptied", none, "empty", "PLA", "PLA", nullptr, false},
         {"another tool's record", brand_only, "ready", "PLA", "PLA", nullptr, false},
         {"ACEPRO's own blank record", acepro_blank, "ready", "PLA", "PLA", "", false},
-        {"another writer's, key carried", carried("acme"), "ready", "PLA", "PC", "PC", true},
+        {"another writer's, key carried", carried("acme"), nullptr, "PLA", "PC", "PC", true},
+        {"deleted by another client", deleted, nullptr, "PLA", "PLA", "PLA", true},
         {"unsigned, key carried", carried(""), "ready", "PLA", "PC", "PC", true},
         {"edited over it", edit, "ready", "PLA", "ASA", "ASA", false},
         {"ejected, another spool in", eject, "ready", "PETG", "PETG", "PETG", true},

@@ -1830,8 +1830,6 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
     // Lay the lane over the hub's paint: the hub's own colour and
     // material where it holds them, the record for everything it
     // does not (and, on drivers that store no edit, for those too).
-    // The REST poll brings every slot through here each
-    // kPollIntervalMs, so ACE names no slot to cached_slot_locked().
     apply_resolved_lane(slot, idx);
     return tool_changed;
 }
@@ -2759,8 +2757,32 @@ void AmsBackendAce::clear_slot_override(int slot_index) {
     AmsSubscriptionBackend::clear_slot_override(slot_index);
 }
 
-void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& /*slot*/) {
+void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
     forget_user_temps_locked(slot_index);
+    if (names_unit_in_commands()) {
+        return;
+    }
+    refile_hub_reading_locked(slot_index);
+    prepare_lane_repaint_locked(slot_index, slot);
+    apply_resolved_lane(slot, slot_index);
+}
+
+SlotInfo* AmsBackendAce::cached_slot_locked(int slot_index) {
+    return names_unit_in_commands() ? nullptr : mutable_slot_locked(slot_index);
+}
+
+void AmsBackendAce::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) {
+    if (hub_readings_.count(slot_index) == 0) {
+        return;
+    }
+    slot.material.clear();
+    slot.color_rgb = kAmsDefaultSlotColor;
+}
+
+void AmsBackendAce::on_lane_records_read_locked() {
+    for (const auto& reading : hub_readings_) {
+        refile_hub_reading_locked(reading.first);
+    }
 }
 
 bool AmsBackendAce::lane_record_is_only_identity() const {
@@ -2787,6 +2809,19 @@ void AmsBackendAce::file_hub_reading_locked(int slot_index, helix::ams::Observat
         helix::ace::yield_to_record(hub, helix::ams::lane_sources(lane).record);
     }
     helix::ams::ingest(lane, hub);
+}
+
+void AmsBackendAce::refile_hub_reading_locked(int slot_index) {
+    const auto reading = hub_readings_.find(slot_index);
+    if (reading == hub_readings_.end() || names_unit_in_commands()) {
+        return;
+    }
+    helix::ams::Observation hub = reading->second;
+    if (const auto held = overrides_.find(slot_index);
+        held != overrides_.end() && !held->second.external_mirror) {
+        helix::ace::yield_to_record(hub, helix::ams::record_observation(held->second));
+    }
+    helix::ams::ingest(lane_id(slot_index), hub);
 }
 
 } // namespace helix
