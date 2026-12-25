@@ -114,26 +114,24 @@ ToolheadInlet toolhead_inlet(ToolheadStyle style, int32_t nozzle_y, int32_t scal
     return {0, top_of(style, nozzle_y, scale)};
 }
 
-ToolBadgeColors tool_badge_colors(bool is_override) {
-    const lv_color_t bg = theme_manager_get_color(is_override ? "warning" : "text_muted");
-    // Both fills are accents, so the label starts from the palette text colour
-    // and shifts toward its pole as 4:1 needs.
+ToolBadgeColors tool_badge_colors() {
+    const lv_color_t bg = theme_manager_get_color("text_muted");
+    // The label starts from the palette text color and shifts toward its pole as 4:1 needs.
     return {bg, theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), bg)};
 }
 
-void paint_tool_badge(lv_obj_t* badge, int tool, bool is_override,
-                      const std::vector<int>& lane_tools, bool compact_tools) {
+void paint_tool_badge(lv_obj_t* badge, int tool, const std::vector<int>& lane_tools,
+                      bool compact_tools) {
     if (!badge)
         return;
     set_row_label_text(badge, "tool_badge_label",
                        lane_tool_badge_text(tool, lane_tools, compact_tools).c_str());
-    lv_obj_set_state(badge, LV_STATE_USER_1, is_override);
     if (lv_obj_t* label = lv_obj_find_by_name(badge, "tool_badge_label"))
         // DECLARATIVE_OK: the text color is computed for contrast against the fill
-        lv_obj_set_style_text_color(label, tool_badge_colors(is_override).text, LV_PART_MAIN);
+        lv_obj_set_style_text_color(label, tool_badge_colors().text, LV_PART_MAIN);
 }
 
-ToolBadgeLook tool_badge_look(bool is_override) {
+ToolBadgeLook tool_badge_look() {
     ToolBadgeLook look{};
     look.height = token("ams_slot_tool_badge_h");
     look.min_width = token("ams_slot_tool_badge_min_w");
@@ -144,7 +142,7 @@ ToolBadgeLook tool_badge_look(bool is_override) {
     // text_small's font
     const char* font_name = lv_xml_get_const(nullptr, "font_small");
     look.font = font_name ? lv_xml_get_font(nullptr, font_name) : nullptr;
-    look.colors = tool_badge_colors(is_override);
+    look.colors = tool_badge_colors();
     return look;
 }
 

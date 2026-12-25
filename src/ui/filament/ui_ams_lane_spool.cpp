@@ -840,7 +840,6 @@ LaneSummary lane_summary(int slot) {
     lane.remaining_g = info.remaining_weight_g;
     lane.mapped_tool = info.mapped_tool;
     lane.lane_tools = info.lane_tools;
-    lane.tool_override = info.tool_mapping_override;
     return lane;
 }
 
