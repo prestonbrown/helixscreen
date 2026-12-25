@@ -53,7 +53,8 @@ saved.
 | Happy Hare | Happy Hare's Moonraker component | Reads only. Edits go to the gate map with `MMU_GATE_MAP`. Fields the gate map cannot hold live in `helix-screen-hh-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
 | OpenAMS with `[openams_spoolman]` | The component (a namespace Moonraker protects from clients) | Reads only. Edits go through the component's `server.openams_spoolman.edit` endpoint, and each bay's spool comes from the component's own status, since its records are one per tool, not per bay |
 | AD5X IFS on Kiln OS, plugin API 1.12 or later | Kiln's `kiln_lanes` component | Reads only. Every edit goes through `IFS_SET_MATERIAL` with type, colour, spool id, vendor, name, a product's Orca filament id and a bed temperature someone set, and Kiln rewrites the record. Fields Kiln cannot hold live in `helix-screen-ifs-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
-| CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE, tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (colour, material and the like) with the printer's own commands. On ACE, a slot nobody edited gets a **firmware copy** (below) |
+| ACE on the ACEPRO driver, lane sync on (`moonraker_lane_sync_enabled`, the default in current releases) | ACEPRO, unsigned, and HelixScreen | ACEPRO writes every slot's record when its inventory changes, at Klipper start and at the end of a print, over whatever is there. HelixScreen writes a user's edit after the driver took it, and never a firmware copy beside ACEPRO's record |
+| CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE (except as below), tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (colour, material and the like) with the printer's own commands. On ACE, a slot nobody edited gets a **firmware copy** (below) |
 
 The HelixScreen namespaces for AFC, Happy Hare and Kiln hold records of the same
 shape (§3), narrowed to the fields their firmware cannot hold; a spool id,
@@ -78,9 +79,9 @@ states, marked `helix_firmware_copy: true`. HelixScreen is its only writer.
 - **It can outlive the hub.** Only a HelixScreen driving an ACE deletes copies.
   Unplug or replace the ACE and its last copies stay until something writes or
   deletes those keys.
-- **It yields to any other record.** ACEPRO's own lane sync (on by default in
-  current releases) writes a record without `writer` for every slot, and no copy
-  is written beside one.
+- **It yields to any other record,** a blank one included. ACEPRO's lane sync
+  replaces a copy with its own unsigned record; HelixScreen then leaves that
+  lane alone, so the two never take turns.
 - **A real record replaces it.** An edit writes a whole record without the key.
 - **Only HelixScreen's signature makes it a copy.** The key counts only with
   `writer: "helixscreen"`. A client that rewrites a copy signs the record itself

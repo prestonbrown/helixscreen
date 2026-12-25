@@ -2170,6 +2170,11 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
     const auto eject = [&] {
         static_cast<AmsBackend&>(**ace).lane_emptied(0, /*keep_identity=*/false);
     };
+    // What ACEPRO's lane sync writes for a slot it holds no material for.
+    const auto acepro_blank = [&] {
+        printer.client.mock_db_set("lane_data", "lane1",
+                                   {{"lane", "0"}, {"material", ""}, {"color", ""}});
+    };
     const auto brand_only = [&] {
         printer.client.mock_db_set("lane_data", "lane1", {{"lane", "0"}, {"vendor_name", "Acme"}});
     };
@@ -2211,6 +2216,7 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"set again", from_user, "ready", "PLA", "PLA", "PLA", true},
         {"emptied", none, "empty", "PLA", "PLA", nullptr, false},
         {"another tool's record", brand_only, "ready", "PLA", "PLA", nullptr, false},
+        {"ACEPRO's own blank record", acepro_blank, "ready", "PLA", "PLA", "", false},
         {"another writer's, key carried", carried("acme"), "ready", "PLA", "PC", "PC", true},
         {"unsigned, key carried", carried(""), "ready", "PLA", "PC", "PC", true},
         {"edited over it", edit, "ready", "PLA", "ASA", "ASA", false},
