@@ -269,8 +269,8 @@ void press(const char* name) {
 TEST_CASE_METHOD(RecoveryPreheatFixture,
                  "A fault is a dialog with one button per action, four of them included",
                  "[error-center][recovery-presenter][1838][2448]") {
-    const bool four = GENERATE(false, true);
-    CAPTURE(four);
+    const std::string answer = GENERATE("btn_tertiary", "btn_upper_tertiary", "btn_quaternary");
+    const bool four = answer != "btn_tertiary";
     auto fault = make_afc_jam();
     fault.recovery_actions.resize(four ? 4 : 3, {"Unlock", "MMU_UNLOCK", "hh::unlock", "danger"});
     presenter().present(fault);
@@ -284,15 +284,8 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
 
     CHECK(shown(fault_button("btn_tertiary")) == !four);
     CHECK(shown(fault_button("leave_note")));
-    press(four ? "btn_upper_tertiary" : "btn_tertiary");
-    CHECK(gcode_count(mock_client_, "AFC_RESET") == 1);
-    if (four) {
-        presenter().dismiss(); // the next fault is a new episode
-        presenter().present(fault);
-        process_lvgl(20);
-        press("btn_quaternary");
-        CHECK(gcode_count(mock_client_, "MMU_UNLOCK") == 1);
-    }
+    press(answer.c_str());
+    CHECK(gcode_count(mock_client_, answer == "btn_quaternary" ? "MMU_UNLOCK" : "AFC_RESET") == 1);
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button sends its own gcode and closes",

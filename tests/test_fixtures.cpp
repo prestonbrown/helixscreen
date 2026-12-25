@@ -267,7 +267,6 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // subjects and event callbacks register lazily from MacroParamOverlay itself;
     // only the component files need listing here (form_field is the label +
     // textarea row the editor builds its parameter inputs from).
-    // Its fields sit on that page or in a dialog.
     for (const char* file : {"macro_param_fields", "macro_param_overlay", "components/dialog_frame",
                              "modal_button_row", "macro_param_modal"}) {
         lv_xml_register_component_from_file(fmt::format("A:ui_xml/{}.xml", file).c_str());

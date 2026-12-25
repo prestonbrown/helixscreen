@@ -27,7 +27,6 @@
 #include "ui_filament_runout_handler.h"
 #include "ui_modal.h"
 #include "ui_runout_guidance_modal.h"
-#include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
@@ -365,50 +364,35 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
     CHECK(handler->is_modal_shown_for_pause());
     CHECK(wakes == 1);
 
-    // Dismissed, then the sensor flaps again within the same pause.
-    handler->hide_modal();
-    settle();
+    // Left by its X, one notice reopens it.
+    const auto leave = [this] {
+        lv_obj_t* dialog = ModalStack::instance().dialog_for_component("runout_guidance_modal");
+        lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_leave"), LV_EVENT_CLICKED, nullptr);
+        settle();
+        return handler->is_parked();
+    };
+    REQUIRE(leave());
+    REQUIRE(helix::ui::fire_last_toast_action());
+    REQUIRE(leave());
+    // The runout clears: the notice goes, and a flap within the same pause asks nothing.
     set_filament_present(true);
+    CHECK(helix::ui::last_action_toast_dismissed());
     set_filament_present(false);
-    CHECK_FALSE(handler->is_modal_visible());
-    CHECK(wakes == 1);
+    CHECK_FALSE((handler->is_modal_visible() || handler->is_parked()));
+    CHECK(wakes == 2);
 
     // Once resumed, a flap is no longer this handler's to act on.
     transition(::PrintState::Paused, ::PrintState::Printing);
     set_filament_present(true);
     set_filament_present(false);
     CHECK_FALSE(handler->is_modal_visible());
-    CHECK(wakes == 1);
-}
+    CHECK(wakes == 2);
 
-TEST_CASE_METHOD(RunoutGuidanceFixture,
-                 "a runout dialog closed while paused leaves one notice that reopens it",
-                 "[runout_guidance][gate][2448]") {
-    const bool pause_ends = GENERATE(true, false);
-    LiveSensorSubjects live_sensors;
-    const auto dialog = [] {
-        return ModalStack::instance().dialog_for_component("runout_guidance_modal");
-    };
-    set_filament_present(false);
+    // Resuming takes down the next pause's notice too.
     transition(::PrintState::Printing, ::PrintState::Paused);
-    lv_obj_send_event(lv_obj_find_by_name(dialog(), "btn_leave"), LV_EVENT_CLICKED, nullptr);
-    settle();
-    REQUIRE(handler->is_parked());
-    REQUIRE(helix::ui::fire_last_toast_action());
-    settle();
-    REQUIRE(handler->is_modal_visible());
+    REQUIRE(leave());
+    transition(::PrintState::Paused, ::PrintState::Printing);
     CHECK_FALSE(handler->is_parked());
-
-    helix::ui::send_tap(ModalStack::instance().backdrop_for(dialog()));
-    settle();
-    REQUIRE(handler->is_parked());
-    if (pause_ends) {
-        transition(::PrintState::Paused, ::PrintState::Printing);
-    } else {
-        set_filament_present(true);
-    }
-    CHECK_FALSE(handler->is_parked());
-    CHECK(helix::ui::last_action_toast_dismissed());
 }
 
 // An idle head's empty switch is not the run-out head's: a pause for a dirty bed with
