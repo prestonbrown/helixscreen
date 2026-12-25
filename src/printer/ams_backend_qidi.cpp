@@ -628,9 +628,9 @@ void AmsBackendQidi::apply_box_extras(const nlohmann::json& box_extras) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     drying_timer_supported_ = true;
-    // ENABLE_BOX_DRY owns the cycle and takes END_TIME in whole hours with a one-hour
-    // floor, so a duration change re-quantizes and restarts. Whether re-issuing it with
-    // a new TEMP preserves end_time is unverified on hardware, so temp is conservative.
+    // ENABLE_BOX_DRY owns the cycle and takes END_TIME in whole hours, so a duration change
+    // re-quantizes and restarts. Whether re-issuing it with a new TEMP preserves end_time is
+    // unverified on hardware, so temp is conservative.
     for (auto& d : dryer_info_) {
         d.supports_live_temp = false;
         d.supports_live_duration = false;
@@ -2132,6 +2132,10 @@ DryerInfo AmsBackendQidi::get_dryer_info(int unit) const {
         const int remaining = static_cast<int>((end - now) / 60);
         out.remaining_min = remaining > 0 ? remaining : 0;
         out.active = remaining > 0;
+    } else if (!drying_timer_supported_) {
+        // Nothing times this heat, so the heater's own target says whether it is on;
+        // the user has to be able to stop it.
+        out.active = out.target_temp_c > 0.0f;
     }
     return out;
 }
@@ -2169,6 +2173,8 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
     }
 
     const int temp_i = static_cast<int>(temp_c);
+    // END_TIME is whole hours: round up, so a cycle is never shorter than asked for.
+    const int hours = (duration_min + 59) / 60;
     bool timer;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -2176,14 +2182,10 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
             return AmsErrorHelper::not_supported("Dryer");
         }
         dryer_info_[static_cast<size_t>(unit)].target_temp_c = temp_c;
-        dryer_info_[static_cast<size_t>(unit)].duration_min = duration_min;
         timer = drying_timer_supported_;
+        dryer_info_[static_cast<size_t>(unit)].duration_min = timer ? hours * 60 : duration_min;
     }
     if (timer) {
-        int hours = duration_min / 60;
-        if (hours < 1) {
-            hours = 1;
-        }
         return execute_gcode("ENABLE_BOX_DRY BOX=" + std::to_string(box) + " TEMP=" +
                              std::to_string(temp_i) + " END_TIME=" + std::to_string(hours));
     }
