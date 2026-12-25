@@ -356,13 +356,20 @@ void PrintStatusTiles::request_extruder_update() {
 }
 
 bool PrintStatusTiles::showing() const {
-    return showing_ && host_.root && host_.root();
+    lv_obj_t* root = host_.root ? host_.root() : nullptr;
+    if (!root || showing_ == Showing::No) {
+        return false;
+    }
+    // Not asked while active: a panel sliding in is still off screen.
+    return showing_ == Showing::Yes || lv_obj_is_visible(root);
 }
 
-void PrintStatusTiles::set_showing(bool showing) {
+void PrintStatusTiles::set_showing(Showing showing) {
     showing_ = showing;
-    if (!showing) {
-        cancel_update_timer();
+    if (showing != Showing::Yes) {
+        if (showing == Showing::No) {
+            cancel_update_timer();
+        }
         return;
     }
     if (lv_obj_t* root = host_.root ? host_.root() : nullptr) {
@@ -420,7 +427,9 @@ void PrintStatusTiles::schedule_update(unsigned pass) {
                 const unsigned passes = self->pending_passes_;
                 self->update_timer_ = nullptr;
                 self->pending_passes_ = 0;
-                if (passes & kFullPass) {
+                if (!self->showing()) {
+                    // Covered since the request; set_showing(Yes) reads everything again.
+                } else if (passes & kFullPass) {
                     self->update_now();
                 } else {
                     self->update_values(passes);

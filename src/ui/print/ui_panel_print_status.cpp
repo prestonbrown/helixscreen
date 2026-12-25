@@ -1324,7 +1324,7 @@ void PrintStatusPanel::on_activate() {
     bind_fan_observers();
     sync_inline_tune();
     // The tiles stood still while hidden; this draws them current in the first frame.
-    tiles_.set_showing(true);
+    tiles_.set_showing(helix::ui::PrintStatusTiles::Showing::Yes);
 
     // This is the earliest point where overlay_root_ is visible, so LVGL
     // computes real sizes. Deferred so layout has a tick to settle.
@@ -1343,7 +1343,10 @@ void PrintStatusPanel::on_deactivating(DeactivateReason reason) {
     exclude_map_requested_ = false;
     spdlog::debug("[{}] on_deactivating()", get_name());
     sync_inline_tune();
-    tiles_.set_showing(false);
+    // A keypad over this panel deactivates it and leaves it in view.
+    tiles_.set_showing(reason == DeactivateReason::NavigateAway
+                           ? helix::ui::PrintStatusTiles::Showing::InView
+                           : helix::ui::PrintStatusTiles::Showing::No);
 
     // The panel is no longer visible: drop the queued G-code load, unless its
     // 2D render feeds the home tile while hidden.
@@ -2262,15 +2265,9 @@ void PrintStatusPanel::rebind_single_fan(ObserverGuard& guard, SubjectLifetime& 
         return;
     }
 
-    auto token = lifetime_.token();
+    // The tiles decide whether anyone sees them: a deactivated panel can be in view.
     guard = helix::ui::observe<int>(
-        subj, this,
-        [token](PrintStatusPanel* self, int) {
-            if (token.expired())
-                return;
-            self->tiles_.request_value_update();
-        },
-        lt);
+        subj, this, [](PrintStatusPanel* self, int) { self->tiles_.request_value_update(); }, lt);
 }
 
 lv_obj_t* PrintStatusPanel::tune_section() const {

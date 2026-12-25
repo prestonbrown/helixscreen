@@ -12,8 +12,8 @@
  * copies results into subjects the XML binds.
  *
  * Updates are coalesced: any number of requests in one frame lead to one pass
- * on the next timer tick. While the panel is not showing, or has no tree, requests
- * do nothing and set_showing(true) brings the tiles current.
+ * on the next timer tick. While nothing shows the tiles, or there is no tree, requests
+ * do nothing and set_showing(Showing::Yes) brings the tiles current.
  *
  * @threading Main thread only.
  */
@@ -98,9 +98,15 @@ class PrintStatusTiles {
     /// The fans the panel classified; empty names have no chip.
     void set_fans(const std::string& part, const std::string& hotend, const std::string& aux);
 
-    /// False stops all updates. True brings the chips and checklist current before
-    /// returning, so no frame shows what they read when the panel was last open.
-    void set_showing(bool showing);
+    /// What the panel knows about who sees the tiles.
+    enum class Showing {
+        Yes,    ///< the panel is active
+        InView, ///< deactivated: updates run only while its tree is still drawn
+        No,     ///< nothing is drawn
+    };
+    /// Yes brings the chips and checklist current before returning, so no frame
+    /// shows what they read while hidden.
+    void set_showing(Showing showing);
     /// Schedule one chip pass and layout for the next tick.
     void request_update();
     /// Schedule a light pass over the heater chips, for readings such as temperature and
@@ -265,7 +271,7 @@ class PrintStatusTiles {
 
     lv_timer_t* update_timer_ = nullptr;
     unsigned pending_passes_ = 0;
-    bool showing_ = true;
+    Showing showing_ = Showing::Yes;
     int layout_count_ = 0;
     /// The last full pass's layout input and chip content. A light pass edits the
     /// entries it reads again and leaves the others.
