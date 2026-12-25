@@ -11,6 +11,7 @@
 #include "logging_init.h"
 #include "system/debug_bundle_collector.h"
 #include "system/log_collector.h"
+#include "system/text_sanitizer.h"
 
 #include <spdlog/spdlog.h>
 
@@ -408,9 +409,7 @@ FilesEndpoint::Env app_files_env() {
     // 0 lines: everything the ring holds, as a bundle ships.
     env.log_tail = [](int lines) { return DebugBundleCollector::collect_log_tail(lines); };
     env.log_file = [] { return logging::effective_log_file_path(); };
-    env.redact_line = [](const std::string& line) {
-        return DebugBundleCollector::sanitize_value(line);
-    };
+    env.redact_line = [](const std::string& line) { return helix::sanitize_value(line); };
     env.bundle_dir = get_user_config_dir() + "/web_setup";
     env.prepare_bundle = []() -> std::function<std::vector<uint8_t>()> {
         // What the touchscreen's bundle carries with "include logs" on.

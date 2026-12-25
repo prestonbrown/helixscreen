@@ -13,6 +13,7 @@
 #include "system/diagnostics.h"
 #include "system/ingest_client.h"
 #include "system/log_collector.h"
+#include "system/text_sanitizer.h"
 
 #include <spdlog/spdlog.h>
 
@@ -479,8 +480,8 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
     // Paths can embed a username, and this JSON reaches a public GitHub issue,
     // so they pass through the same redaction the debug bundle applies to the
     // same values; the local text report keeps them raw.
-    j["config_dir"] = helix::DebugBundleCollector::sanitize_value(report.config_dir);
-    j["cache_dir"] = helix::DebugBundleCollector::sanitize_value(report.cache_dir);
+    j["config_dir"] = helix::sanitize_value(report.config_dir);
+    j["cache_dir"] = helix::sanitize_value(report.cache_dir);
     j["cache_tier"] = report.cache_tier;
 
     // Compile-time channel marker, same contract as the debug bundle's: the

@@ -236,6 +236,7 @@ src/diagnostics/crash_record.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/crash_history.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/crash_reporter.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/debug_bundle_collector.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/text_sanitizer.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/diag_upload_gate.cpp  # not in the v1 Core+AMS cut
 src/settings/helix_cache_dir.cpp  # firmware provides its own get_helix_cache_dir in helixapp_platform_stubs2.cpp
 src/diagnostics/helix_display_telemetry.cpp  # not in the v1 Core+AMS cut
