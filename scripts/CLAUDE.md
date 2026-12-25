@@ -213,7 +213,6 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_theme_artifacts.py` | Fail if the generated theme token table or its golden is stale; `--write-table PATH` writes the table the index's tokens render, for the commit hook to stage |
 | `check_old_toolchain.py` | Syntax-check `src/` against the older cross toolchains' compiler (g++-10) |
 | `perf-farm-check.sh` | Pre-release CPU budget check across the physical test farm |
-| `perf-farm-scheduled.sh` | `perf-farm-check.sh` unattended: locked, logs kept, trend report |
 | `lab-smoke.sh` | Read-only `helix-screen ctl` walk of one running instance: every main panel and key overlay, an assertion set and a PNG each; refuses any ctl verb off its allowlist. Tests: `tests/shell/test_lab_smoke.bats` |
 | `lab-farm.sh` | Lab smoke farm runner: stages a dev-feature build beside each lab printer's install, walks it with `lab-smoke.sh`, restores and proves the printer unchanged; quarantines a printer whose restore failed. Tests: `tests/shell/test_lab_farm.bats` |
 | `lab-farm-nightly.sh` | `lab-farm.sh` unattended on helix-dev: locked, builds main's payloads, runs a frozen copy, appends results, reports failures on #1910 through the thelio gate. Tests: `tests/shell/test_lab_farm_nightly.bats` |
@@ -290,6 +289,7 @@ each screen maps to a navigation recipe in `screenshot-recipes.sh`, the single s
 | `lib/installer/` | Modular installer components sourced by `install-dev.sh` |
 | `lib/lvgl_image_lib.sh` | Shared LVGL image conversion helpers |
 | `lib/farm_devices.sh` | Device rows of `config/perf_budgets.json` plus the untracked `perf_budgets.local.json` overlay, and each row's ssh command; `perf-farm-check.sh` and `lab-farm.sh` |
+| `lib/perf_measure.sh` | CPU and memory of a test instance on a printer; `perf-farm-check.sh` and `lab-farm.sh` |
 | `lib/printer_side.sh` | BusyBox-safe printer-side helpers (`shquote`, the app's `/proc` entry, checksum fallback); `plugin-state-snapshot.sh` and `lab-farm.sh` |
 | `lib/worktree_lib.sh` | Path canonicalization and shared-module pointer repair for the worktree scripts |
 | `kiauh/` | KIAUH integration (Klipper installer plugin) |

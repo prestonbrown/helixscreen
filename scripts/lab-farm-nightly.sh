@@ -4,23 +4,28 @@
 # The lab farm, unattended (#1910): run nightly on helix-dev (the dev container on zeus) by a
 # TrueNAS cron job. One run takes main's newest commit, builds the payloads its devices need,
 # runs lab-farm.sh from a frozen copy of that commit, keeps every verdict, and posts one
-# comment on #1910 when a device FAILs or its restore did not verify.
+# comment on #1910 when a device FAILs, is over a CPU or memory budget, or its restore did not
+# verify.
 #
-#   lab-farm-nightly.sh           one run
+#   lab-farm-nightly.sh                       one run
+#   lab-farm-nightly.sh --trend [DEVICE] [N]  the last N measurements of each device (10)
 #
 # A run:
 #   1. In LAB_NIGHTLY_REPO (default ~/helix-lab-farm/repo, cloned from LAB_NIGHTLY_ORIGIN when
 #      missing), fetch origin and check out origin/main detached, submodules updated.
-#   2. For each platform the devices need, in turn: make <platform>-docker, then
+#   2. For each platform the devices need, in turn: make <platform>-docker with the mock
+#      printer in the build (ENABLE_MOCKS=yes, which the print measurement drives), then
 #      make lab-payload LAB_PLATFORM=<platform> (ad5m and cc1 share build/armv7, so each
 #      payload is made right after its own build).
 #   3. git archive <commit> scripts config moonraker-plugin into the run's directory, and run
 #      that copy of lab-farm.sh for LAB_NIGHTLY_DEVICES (default k1c,ad5m,ad5x,c5pro,cc1)
-#      from the clone, its claims taken on thelio through scripts/lab-farm/claim-via-gate.sh.
+#      with --perf from the clone, its claims taken on thelio through
+#      scripts/lab-farm/claim-via-gate.sh.
 #   4. Each device's record goes to results.jsonl (lab-farm.sh's LAB_RESULTS). For every
 #      FAIL, RESTORE-FAILED or RESTORE-PENDING, the night's one comment on #1910 through the
 #      gate names the device, verdict, reason, first failing step and commit, and where the
-#      artifacts are; a NOT-A-PASS gets a line, and so does a night where no device ran (all
+#      artifacts are; a NOT-A-PASS gets a line, as does each CPU or memory metric over budget
+#      (with the commits since it was last inside) or unmeasured, and so does a night where no device ran (all
 #      skipped, or nothing to run), so a broken gate, PATH or key cannot look like a quiet
 #      night. Accounts, addresses, .local names, home paths and credential shapes are scrubbed
 #      first; a body the gate still refuses is replaced by a fixed one. A missing docker, a
@@ -34,7 +39,8 @@
 # is not known stops before anything else (exit 2). ~/bin and ~/.local/bin go first on PATH.
 #
 # State lives in LAB_NIGHTLY_DIR (default ${XDG_STATE_HOME:-~/.local/state}/helix-lab-farm):
-#   results.jsonl          one record per device per run, only ever appended
+#   results.jsonl          one walk record and one "perf" record per device per run, only ever
+#                          appended; --trend reads the latter
 #   runs/<stamp>/          run.log, build logs, the frozen runner and lab-farm's results (out/)
 #                          for the newest LAB_NIGHTLY_KEEP_RUNS (30) runs
 #   lock                   held for the whole run
@@ -110,6 +116,27 @@ ln_record() { # <device> <verdict> <reason> [commit]
         version: "", commit: $commit, rss_kb: null, build: "dev-feature"}' >>"$RESULTS"
 }
 
+# The last <n> measurements of each device: CPU in percent of one core, memory in MB as
+# resident/peak.
+ln_trend() { # [device] [n]
+    local device="${1:-}" n="${2:-10}"
+    [ -s "$RESULTS" ] || { echo "no results yet in $RESULTS" >&2; return 2; }
+    [[ "$n" =~ ^[1-9][0-9]*$ ]] || { echo "N must be a positive whole number, not '$n'" >&2; return 2; }
+    {
+        printf 'time\tdevice\tverdict\tidle\tprint\tprint-off\tmem-start\tmem-tour\tmem-print\tcommit\n'
+        jq -rs --arg device "$device" --argjson n "$n" '
+            def v($m): [.metrics[] | select(.name == $m) | .value][0];
+            def cpu($m): v($m) // "-" | tostring;
+            def mb: if . == null then "-" else (. / 102.4 | round / 10 | tostring) end;
+            def mem($p): "\(v("rss_" + $p) | mb)/\(v("peak_" + $p) | mb)";
+            map(select(.kind == "perf" and ($device == "" or .device == $device)))
+            | group_by(.device)[] | .[-$n:][]
+            | [.ts, .device, .verdict, cpu("cpu_idle"), cpu("cpu_print"), cpu("cpu_print_anim_off"),
+               mem("start"), mem("tour"), mem("print"), .commit[0:12]]
+            | @tsv' "$RESULTS"
+    } | column -t -s $'\t'
+}
+
 # A night that ends before any device ran: one record, one report.
 ln_stop() { # <reason>
     ln_record - BUILD-FAILED "$1" "${sha:-}"
@@ -122,7 +149,8 @@ ln_stop() { # <reason>
 # this very file when it runs from the clone, and bash reads a script as it goes.
 {
     command -v jq >/dev/null || { echo "jq is required" >&2; exit 2; }
-    [ $# -eq 0 ] || { sed -n '9,9p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2; exit 2; }
+    [ "${1:-}" != --trend ] || { shift; ln_trend "$@"; exit; }
+    [ $# -eq 0 ] || { sed -n '10,11p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2; exit 2; }
 
     mkdir -p "$DIR/runs" || exit 2
     exec 9>"$DIR/lock"
@@ -188,7 +216,7 @@ ln_stop() { # <reason>
     for p in $(for d in "${want[@]}"; do [ -n "${plat_of[$d]:-}" ] && echo "${plat_of[$d]}"; done | awk '!seen[$0]++'); do
         ln_log "building $p"
         # The lock stays with this script: a build's leftover child must not hold it into tomorrow.
-        if "$MAKE" -C "$REPO" "$p-docker" >"$RUN/build-$p.log" 2>&1 9>&- &&
+        if "$MAKE" -C "$REPO" "$p-docker" ENABLE_MOCKS=yes >"$RUN/build-$p.log" 2>&1 9>&- &&
            "$MAKE" -C "$REPO" lab-payload "LAB_PLATFORM=$p" >>"$RUN/build-$p.log" 2>&1 9>&-; then
             for d in "${!plat_of[@]}"; do [ "${plat_of[$d]}" = "$p" ] && ok_devices+=("$d"); done
         else
@@ -212,18 +240,19 @@ ln_stop() { # <reason>
     ln_log "lab-farm for $devlist"
     ( cd "$REPO" && LAB_RESULTS="$RESULTS" LAB_STATE="$DIR" \
         HELIX_CLAIM="$RUN/runner/scripts/lab-farm/claim-via-gate.sh" \
-        "$RUN/runner/scripts/lab-farm.sh" --devices "$devlist" --out "$RUN/out" \
+        "$RUN/runner/scripts/lab-farm.sh" --perf --devices "$devlist" --out "$RUN/out" \
         --payload-dir "$REPO/build/lab" "$sha" ) 9>&-
     rc=$?
     ln_log "lab-farm exit $rc"
 
     # One comment for the night when a device failed, its restore did not verify, it was not
-    # a pass, or nothing ran at all: a gate, PATH or key problem must not pass for a quiet night.
+    # a pass, a budget was broken or not measured, or nothing ran at all: a gate, PATH or key problem must not pass for a quiet night.
     v="$RUN/out/verdicts.tsv"
     bad=$(awk -F'\t' '$3 == "FAIL" || $3 ~ /^RESTORE-/' "$v" 2>/dev/null)
     notpass=$(awk -F'\t' '$3 == "NOT-A-PASS" { printf "- **%s** NOT-A-PASS: %s\n", $2, $4 }' "$v" 2>/dev/null)
     ran=$(awk -F'\t' '$3 == "PASS" || $3 == "FAIL" || $3 ~ /^RESTORE-/' "$v" 2>/dev/null)
-    if [ -n "$bad$notpass" ] || [ -z "$ran" ]; then
+    perf=$(cat "$RUN/out/perf.txt" 2>/dev/null)
+    if [ -n "$bad$notpass$perf" ] || [ -z "$ran" ]; then
         {
             printf 'Lab farm nightly %s at %s (lab-farm exit %s):\n\n' "$stamp" "$short" "$rc"
             while IFS=$'\t' read -r _ts dev verdict reason version _commit _rss _build; do
@@ -233,6 +262,7 @@ ln_stop() { # <reason>
                     "$dev" "$verdict" "$reason" "${version:-unknown}" "${step:-none recorded}" "$stamp" "$dev"
             done <<<"$bad"
             [ -z "$notpass" ] || printf '%s\n' "$notpass"
+            [ -z "$perf" ] || printf '%s\n' "$perf"
             if [ -z "$ran" ]; then
                 printf -- '- no device ran: %s\n' "$(awk -F'\t' '{ printf "%s%s %s: %s", sep, $2, $3, $4; sep = "; " }' "$v" 2>/dev/null)"
             fi

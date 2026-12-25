@@ -77,6 +77,7 @@ for v in "${vs[@]}"; do
     mkdir -p "$out/$d/walk"
     [ "$verdict" = FAIL ] && printf 'home\tPASS\t\nsettings-row_sound\tFAIL\tclick refused\n' >"$out/$d/walk/summary.tsv"
 done
+[ -z "${FAKE_PERF:-}" ] || echo "$FAKE_PERF" >"$out/perf.txt"
 exit "${FAKE_FARM_RC:-0}"
 SH
     chmod +x "$T/mock/"* "$T/src/scripts/lab-farm.sh"
@@ -207,8 +208,8 @@ EOF
     FAKE_VERDICTS="k1c:PASS:every screen passed|ad5m:PASS:ok|cc1:SKIPPED:offline" run "$NIGHTLY"
     [ "$status" -eq 0 ]
     # A payload right after its own build: ad5m and cc1 share build/armv7.
-    [ "$(grep '^make ' "$CALLS")" = "$(printf '%s\n' 'make reset-patches' 'make mips-docker' 'make lab-payload LAB_PLATFORM=mips' \
-        'make ad5m-docker' 'make lab-payload LAB_PLATFORM=ad5m' 'make cc1-docker' 'make lab-payload LAB_PLATFORM=cc1')" ]
+    [ "$(grep '^make ' "$CALLS")" = "$(printf '%s\n' 'make reset-patches' 'make mips-docker ENABLE_MOCKS=yes' 'make lab-payload LAB_PLATFORM=mips' \
+        'make ad5m-docker ENABLE_MOCKS=yes' 'make lab-payload LAB_PLATFORM=ad5m' 'make cc1-docker ENABLE_MOCKS=yes' 'make lab-payload LAB_PLATFORM=cc1')" ]
     grep -q "^git -C $T/repo checkout -f -q --detach origin/main$" "$CALLS"
     # The forced submodule update leaves the last apply's record behind; the reset that
     # clears it comes right after, before any build reads it.
@@ -216,7 +217,7 @@ EOF
         grep -qx 'make reset-patches'
     grep -q "^git -C $T/repo archive $FAKE_SHA scripts config moonraker-plugin$" "$CALLS"
     run_dir=$(ls -d "$T/state/runs/"*)
-    grep -qF "lab-farm cwd=$T/repo claim=$run_dir/runner/scripts/lab-farm/claim-via-gate.sh state=$T/state --devices ad5m,ad5x,c5pro,cc1,k1c --out $run_dir/out --payload-dir $T/repo/build/lab $FAKE_SHA" "$CALLS"
+    grep -qF "lab-farm cwd=$T/repo claim=$run_dir/runner/scripts/lab-farm/claim-via-gate.sh state=$T/state --perf --devices ad5m,ad5x,c5pro,cc1,k1c --out $run_dir/out --payload-dir $T/repo/build/lab $FAKE_SHA" "$CALLS"
     grep -qF "lab-farm PATH=$HOME/bin:$HOME/.local/bin:" "$CALLS"
     # The gate's host key is looked up under the name ssh resolves the destination to.
     [ "$(cat "$CALLS.keygen")" = gate-host.invalid ]
@@ -227,7 +228,7 @@ EOF
 
 @test "failed devices post one scrubbed comment naming each device, verdict, reason, step, commit and artifacts" {
     FAKE_VERDICTS="k1c:FAIL:walk failed: settings-row_sound: no opener (root@192.168.1.5, 10.0.0.1,10.0.0.2, seen at 10.0.0.3.)|cc1:RESTORE-FAILED:stage at /home/someone/x [fe80::2] zeus.local|ad5m:PASS:ok|ad5x:NOT-A-PASS:the staged app never answered ping" \
-        FAKE_FARM_RC=5 run "$NIGHTLY"
+        FAKE_FARM_RC=5 FAKE_PERF="- **k1c** OVER-BUDGET cpu_idle: 9% > 7%" run "$NIGHTLY"
     [ "$status" -eq 5 ]
     [ "$(grep -c "report-1910" "$CALLS")" -eq 1 ]
     body=$(cat "$T/report.0")
@@ -235,6 +236,10 @@ EOF
     contains "first failing step: settings-row_sound: click refused" "$body"
     contains "**cc1** RESTORE-FAILED: stage at ~/x <address> <local>" "$body"
     contains "**ad5x** NOT-A-PASS: the staged app never answered ping" "$body"
+    contains "**k1c** OVER-BUDGET cpu_idle: 9% > 7%" "$body"
+    echo '{"kind":"perf","ts":"t1","device":"k1c","verdict":"NO-BUDGET","commit":"abc","metrics":[{"name":"rss_tour","value":20480}]}' >>"$T/state/results.jsonl"
+    run "$NIGHTLY" --trend k1c
+    contains "20/-" "$output"
     contains "at ${FAKE_SHA:0:12} (lab-farm exit 5)" "$body"
     contains "artifacts: runs/" "$body"
     lacks "**ad5m**" "$body"
