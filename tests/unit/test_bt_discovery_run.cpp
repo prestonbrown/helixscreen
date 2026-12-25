@@ -9,7 +9,6 @@
 #include "bluetooth_loader.h"
 #include "bt_discovery_run.h"
 
-#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>

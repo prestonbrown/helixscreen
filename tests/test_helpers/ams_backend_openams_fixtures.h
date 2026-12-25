@@ -32,17 +32,11 @@
 #include "test_helpers/openams_status_json.h"
 #include "test_helpers/openams_test_access.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_env.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "ui/ams_drawing_utils.h"
 
-#include <cstdint>
 #include <filesystem>
 #include <functional>
-#include <memory>
-#include <optional>
-#include <set>
 #include <string>
 #include <unistd.h>
 #include <vector>

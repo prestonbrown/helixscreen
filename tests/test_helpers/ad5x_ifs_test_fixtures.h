@@ -9,8 +9,6 @@
 // keeps every case's text and order and moves everything else here.
 #pragma once
 
-#include "ui_insert_notice.h"
-
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
@@ -19,12 +17,9 @@
 #include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "core/http_executor.h"
-#include "filament_database.h"
 #include "filament_op_router.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
-#include "filament_variants.h"
 #include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
@@ -38,9 +33,7 @@
 #include "test_helpers/mock_printer.h"
 #include "test_helpers/print_state_test_drivers.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
-#include "test_helpers/unique_temp_dir.h"
 #include "test_helpers/update_queue_test_access.h"
 
 #include <algorithm>
@@ -50,9 +43,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
-#include <sstream>
 #include <string>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 

@@ -38,13 +38,11 @@
 #include "tool_state.h"
 #include "toolhead_preset_overlay.h"
 
-#include <algorithm>
 #include <array>
 #include <memory>
 #include <optional>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 using helix::test::Box;

@@ -41,7 +41,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::printer::canonical_endless_spool_groups;
 using helix::printer::endless_spool_draft_vector;

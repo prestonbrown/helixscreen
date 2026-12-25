@@ -14,7 +14,6 @@
 #include "ams_error.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "filament_slot_override.h"
@@ -22,7 +21,6 @@
 #include "lane_source_store.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
-#include "notice.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "test_helpers/backend_harness.h"
@@ -32,14 +30,10 @@
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
-#include "test_helpers/zero_lane_numbering.h"
 #include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
-#include <cstdint>
 #include <filesystem>
-#include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>

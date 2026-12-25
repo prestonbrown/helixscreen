@@ -13,7 +13,6 @@
 #include "json_fwd.h"
 #include "test_helpers/seeded_override.h"
 
-#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>

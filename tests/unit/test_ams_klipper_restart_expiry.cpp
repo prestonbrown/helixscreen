@@ -30,7 +30,6 @@
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/moonraker_client_mock_test_access.h"
-#include "test_helpers/update_queue_test_access.h"
 
 #include <algorithm>
 #include <memory>

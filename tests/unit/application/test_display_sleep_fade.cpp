@@ -12,7 +12,6 @@
 
 #include "backlight_backend.h"
 #include "display_backend.h"
-#include "display_fade.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"
 #include "lvgl_test_fixture.h"

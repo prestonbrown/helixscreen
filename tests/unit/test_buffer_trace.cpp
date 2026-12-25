@@ -8,10 +8,8 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/buffer_infos.h"
 #include "buffer_reading.h"
-#include "translation_loader.h"
 
 #include <lvgl.h>
-#include <string>
 
 #include "../catch_amalgamated.hpp"
 

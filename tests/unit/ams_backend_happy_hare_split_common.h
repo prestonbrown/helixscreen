@@ -20,20 +20,17 @@
 #include "buffer_reading.h"
 #include "config.h"
 #include "core/update_queue.h"
-#include "filament_mapper.h"
 #include "hh_defaults.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
-#include "preflight_validator.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
 #include "spoolman_types.h"
 #include "test_helpers/backend_user_edit.h"
 #include "test_helpers/config_test_access.h"
-#include "test_helpers/device_action_controls.h"
 #include "test_helpers/gcode_recording_api.h"
 #include "test_helpers/happy_hare_fixture.h"
 #include "test_helpers/happy_hare_test_access.h"
@@ -41,18 +38,7 @@
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
 
-#include <algorithm>
-#include <any>
-#include <functional>
-#include <map>
-#include <optional>
-#include <string>
-#include <utility>
-#include <variant>
-#include <vector>
-
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::AmsAction;
 using helix::AmsBackendHappyHareTestHelper;

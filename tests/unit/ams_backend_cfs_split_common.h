@@ -26,7 +26,6 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "filament_catalog.h"
-#include "filament_database.h"
 #include "filament_mapper.h"
 #include "filament_op_dispatch.h"
 #include "filament_slot_override.h"
@@ -49,21 +48,6 @@
 #include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "ui/ams_drawing_utils.h"
-
-#include <algorithm>
-#include <atomic>
-#include <filesystem>
-#include <functional>
-#include <memory>
-#include <optional>
-#include <set>
-#include <sstream>
-#include <string>
-#include <type_traits>
-#include <unistd.h>
-#include <unordered_set>
-#include <utility>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

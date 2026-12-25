@@ -12,10 +12,8 @@
 #include "ams_backend_afc.h"
 #include "ams_dryer.h"
 #include "ams_state.h"
-#include "json_utils.h"
 #include "moonraker_client_mock.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_env.h"
 
 #include <limits>
 #include <string>

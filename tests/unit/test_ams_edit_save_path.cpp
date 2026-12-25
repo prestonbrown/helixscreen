@@ -4,16 +4,12 @@
 // the user saw, or says by lane name that it was not, also once the editor has closed.
 
 #include "ui_color_picker_page.h"
-#include "ui_component_keypad.h"
 
 #include "../test_helpers/ams_edit_overlay_view_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/toast_log.h"
 #include "ams_error.h"
-#include "color_picker_model.h"
-#include "external_spool_slot.h"
-#include "lane_source_store.h"
 #include "lane_spool_history.h"
 #include "moonraker_client_mock_spoolman.h"
 

@@ -17,7 +17,6 @@
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
 
-#include <algorithm>
 #include <any>
 #include <cmath>
 #include <memory>

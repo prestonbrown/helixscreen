@@ -16,20 +16,17 @@
 #include "../test_helpers/ams_edit_overlay_view_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/modal_answer.h"
-#include "../test_helpers/toast_log.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "config.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
-#include "display_numbering.h"
 #include "filament_catalog.h"
 #include "filament_favorites.h"
 #include "filament_variants.h"
 #include "lane_spool_history.h"
 #include "material_settings_manager.h"
 #include "moonraker_client_mock_spoolman.h"
-#include "theme_manager.h"
 
 #include <cstdio>
 #include <optional>

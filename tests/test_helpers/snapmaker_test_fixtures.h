@@ -9,7 +9,6 @@
 #pragma once
 
 #include "ui_head_picker_overlay.h"
-#include "ui_insert_notice.h"
 
 #include "../helix_test_fixture.h"
 #include "../ui_test_utils.h"
@@ -32,7 +31,6 @@
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
-#include "post_op_cooldown_manager.h"
 #include "preflight_validator.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
@@ -42,17 +40,13 @@
 #include "test_helpers/mock_printer.h"
 #include "test_helpers/printer_state_test_access.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_env.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "test_helpers/snapmaker_test_access.h"
 #include "test_helpers/step_operation_helpers.h"
 #include "test_helpers/toast_log.h"
 #include "test_helpers/u1_wire.h"
 #include "tool_state.h"
-#include "translation_loader.h"
 
-#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <optional>

@@ -7,8 +7,6 @@
 
 #include "core/observer_guard.h" // ObserverGuard, SubjectLifetime
 
-#include <string>
-#include <utility>
 #include <vector>
 
 namespace helix::ui {

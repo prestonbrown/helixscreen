@@ -4,8 +4,6 @@
 // The ACEPRO driver publishes one `ace_instance_N` object per physical unit and
 // a slotless `ace` manager. Every instance is its own unit of the system.
 
-#include "ui_test_utils.h"
-
 #include "../test_helpers/mock_printer.h"
 #include "ams_backend_ace.h"
 #include "ams_state.h"

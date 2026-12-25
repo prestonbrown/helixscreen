@@ -15,13 +15,11 @@
 #include "ams_types.h"
 #include "buffer_reading.h"
 #include "core/update_queue.h"
-#include "filament_chip_model.h"
 #include "filament_op_dispatch.h"
 #include "filament_op_execute.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "humidity_sensor_types.h"
-#include "lane_source_store.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
 #include "print_start_inputs.h"
@@ -38,7 +36,6 @@
 #include <map>
 #include <memory>
 #include <string>
-#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

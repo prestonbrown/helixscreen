@@ -25,7 +25,6 @@
 
 #include "ui_belt_gap_gauge.h"
 #include "ui_belt_names_overlay.h"
-#include "ui_belt_path_names.h"
 #include "ui_belt_path_sketch.h"
 #include "ui_belt_pluck.h"
 #include "ui_emergency_stop.h"
@@ -70,7 +69,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <limits>
 #include <optional>
 #include <string>
 #include <unistd.h>

@@ -7,7 +7,6 @@
 #include "../test_helpers/snapmaker_test_access.h"
 #include "../test_helpers/snapmaker_test_fixtures.h"
 #include "../test_helpers/step_operation_helpers.h"
-#include "../test_helpers/toast_log.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_mock.h"
@@ -23,7 +22,6 @@
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
-#include "post_op_cooldown_manager.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
@@ -34,7 +32,6 @@
 
 #include <optional>
 #include <string>
-#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"

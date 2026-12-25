@@ -5,7 +5,6 @@
 
 #include "ui_button.h"
 #include "ui_fault_path.h"
-#include "ui_icon.h"
 #include "ui_nav.h"
 #include "ui_progress_bar.h"
 #include "ui_swatch.h"

@@ -7,7 +7,6 @@
 #include "../helix_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../ui_test_utils.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_multiace.h"
@@ -29,7 +28,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 

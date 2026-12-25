@@ -29,7 +29,6 @@
 #include "ams_state.h"
 #include "ams_step_operation.h"
 #include "ams_types.h"
-#include "core/timer_guard.h"
 #include "core/update_queue.h"
 #include "fault_surface_correlation.h"
 #include "filament_op_heater.h"

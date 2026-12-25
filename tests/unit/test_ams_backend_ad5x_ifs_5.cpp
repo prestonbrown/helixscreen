@@ -7,17 +7,13 @@
 #include "../test_helpers/notice_capture.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
-#include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "filament_database.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
-#include "filament_variants.h"
-#include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_api_mock.h"
 #include "printer_discovery.h"
@@ -32,7 +28,6 @@
 #include <optional>
 #include <sstream>
 #include <string>
-#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

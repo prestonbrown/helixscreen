@@ -10,8 +10,6 @@
 #include <mutex>
 #include <utility>
 
-#include "hv/json.hpp"
-
 namespace helix {
 
 std::string MoonrakerClientMockTestAccess::chamber_heater_status_key(const MoonrakerClientMock& c) {

@@ -11,7 +11,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_backend_probes.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/log_capture.h"
 #include "ams_backend.h"
 #include "ams_backend_ace.h"
 #include "ams_backend_ad5x_ifs.h"

@@ -7,8 +7,6 @@
 #include "../../mocks/mock_printer_state.h"
 #include "runtime_config.h"
 
-#include <memory>
-
 // Forward declarations
 class MoonrakerClientMock;
 class MoonrakerAPI;

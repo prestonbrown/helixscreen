@@ -8,7 +8,6 @@
 
 #include "ui_ams_edit_overlay.h"
 #include "ui_nav_manager.h"
-#include "ui_obj_flags.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "ams_backend_mock.h"
@@ -30,7 +29,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::ui;

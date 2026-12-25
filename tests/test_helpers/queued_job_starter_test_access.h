@@ -14,7 +14,6 @@
 
 #include "queued_job_start.h"
 
-#include <functional>
 #include <utility>
 
 class QueuedJobStarterTestAccess {

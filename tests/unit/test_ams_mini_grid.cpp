@@ -17,7 +17,6 @@
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "theme_manager.h"
 
 #include <memory>

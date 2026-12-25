@@ -37,7 +37,6 @@
 #include "gcode_narration_router.h"
 #include "test_helpers/afc_test_access.h"
 
-#include <algorithm>
 #include <fstream>
 #include <string>
 #include <vector>

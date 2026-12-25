@@ -6,8 +6,6 @@
  *        order the app initializes them, so the filament panel's dryer entry follows it.
  */
 
-#include "ui_ams_dryer_entry.h"
-
 #include "../../lvgl_ui_test_fixture.h"
 #include "../../test_helpers/subject_initializer_test_access.h"
 #include "ams_state.h"

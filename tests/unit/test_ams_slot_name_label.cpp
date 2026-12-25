@@ -12,14 +12,12 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_lane_state.h"
 #include "ams_state.h"
 #include "filament_display_name.h"
 #include "helix/ui/text_metrics.h"
 #include "lvgl.h"
-#include "theme_manager.h"
 
 #include <memory>
 #include <string>

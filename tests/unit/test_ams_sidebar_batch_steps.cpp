@@ -28,7 +28,6 @@
 #include "test_helpers/ams_sidebar_xml.h"
 #include "toolchanger_addon.h"
 
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>

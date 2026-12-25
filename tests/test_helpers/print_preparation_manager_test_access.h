@@ -8,7 +8,6 @@
 
 #include <chrono>
 #include <functional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>

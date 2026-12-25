@@ -14,7 +14,6 @@
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
-#include "display_numbering.h"
 #include "filament_op_dispatch.h"
 #include "lane_resolver.h"
 #include "lane_source_store.h"
@@ -37,7 +36,6 @@
 #include <mutex>
 #include <optional>
 #include <string>
-#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

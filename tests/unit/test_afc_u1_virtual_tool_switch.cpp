@@ -15,7 +15,6 @@
 #include "../ui_test_utils.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
-#include "ams_types.h"
 #include "core/update_queue.h"
 #include "test_helpers/afc_test_access.h"
 #include "tool_state.h"
