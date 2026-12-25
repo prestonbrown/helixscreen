@@ -2306,14 +2306,23 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
         return printer.client.mock_db_get(shared ? "lane_data" : AmsBackendAce::kOverrideNamespace,
                                           "lane" + std::to_string(lane));
     };
+    printer.api.rest_mock().mock_set_get_response("/server/ace/status", RestResponse{});
+    printer.api.rest_mock().mock_set_get_response("/server/ace/slots", RestResponse{});
     const auto start = [&] {
         ace.reset();
         ace.emplace(&printer.api, &printer.client);
         (*ace)->set_discovery(discovery_with({"ace", "ace_instance_0"}));
         (*ace)->set_running(true);
         AceTestAccess::start_load(**ace);
+        // The slots arrive before the records; no later frame carries any.
+        (*ace)->test_parse_status_response(make_acepro_rest_status_result());
+        json frame = make_acepro_instance_object();
+        AceTestAccess::parse_ace(**ace, frame);
+        AceTestAccess::set_seat(**ace, 0, true);
+        CHECK_FALSE((*ace)->lane_records_ready());
         helix::ui::UpdateQueue::instance().drain_until_empty();
-        AceTestAccess::parse_ace(**ace, make_acepro_instance_object());
+        frame.erase("slots");
+        AceTestAccess::parse_ace(**ace, frame);
         AceTestAccess::poll_lane_records(**ace);
         helix::ui::UpdateQueue::instance().drain_until_empty();
     };
@@ -2334,6 +2343,8 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     const auto ours = [&](int lane, int spool, const char* saved = nullptr) {
         helix::ams::FilamentSlotOverride o;
         o.spoolman_id = spool;
+        o.brand = "Acme";
+        o.remaining_weight_g = 500;
         o.external_mirror = lane == 5;
         json wire = helix::ams::to_lane_data_record(lane - 1, o);
         if (saved != nullptr) {
@@ -2357,6 +2368,9 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     CHECK(record(false, 1)["material"].is_null());
     CHECK(record(true, 1)["spool_id"] == 7);
     CHECK(record(false, 3).is_null()); // the hub's own spool, no copy of it
+    const SlotInfo shown = (*ace)->get_slot_info(0);
+    CHECK((shown.spoolman_id == 7 && shown.brand == "Acme" && shown.remaining_weight_g == 500));
+    CHECK((shown.material == "PLA" && shown.status == SlotStatus::LOADED));
     // Moved once: a record cleared since does not come back from lane_data.
     (*ace)->clear_slot_override(1);
     acepro_syncs();

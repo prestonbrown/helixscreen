@@ -198,7 +198,9 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     // EMPTY -> present transition confirms a physical swap.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
 
-    /// Keeps the seated slot's LOADED mark over the repaint.
+    /// Keeps the seated slot's LOADED mark over the repaint. On ACEPRO, whose
+    /// frames carry the slots only when the inventory changes, it paints all but
+    /// material and color: those stay as the hub's inventory last stated them.
     void repaint_slot_from_lane(int slot_index) override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
 

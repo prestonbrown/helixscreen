@@ -2958,8 +2958,16 @@ void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& slot
 
 void AmsBackendAce::repaint_slot_from_lane(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (SlotInfo* slot = cached_slot_locked(slot_index)) {
-        paint_slot_from_lane_locked(slot_index, *slot);
+    SlotInfo* slot = mutable_slot_locked(slot_index);
+    if (slot == nullptr) {
+        return;
+    }
+    const std::string material = slot->material;
+    const uint32_t color = slot->color_rgb;
+    paint_slot_from_lane_locked(slot_index, *slot);
+    if (names_unit_in_commands()) {
+        slot->material = material;
+        slot->color_rgb = color;
     }
 }
 
