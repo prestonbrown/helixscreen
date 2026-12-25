@@ -78,6 +78,14 @@ namespace fs = std::filesystem;
 
 // Double-hash Anonymization [telemetry][hash]
 
+namespace {
+TelemetryManager& enabled_telemetry() {
+    auto& tm = TelemetryManager::instance();
+    tm.set_enabled(true);
+    return tm;
+}
+} // namespace
+
 TEST_CASE("sha256_hex matches the FIPS 180-4 test vectors", "[telemetry][hash]") {
     REQUIRE(helix::sha256_hex("") ==
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
@@ -93,8 +101,7 @@ TEST_CASE("sha256_hex matches the FIPS 180-4 test vectors", "[telemetry][hash]")
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Session event: envelope, app and host fields, no PII",
                  "[telemetry][session]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
 
     // Two sessions: the zip probe is cached per process, and caching must not
     // make zip_tool a first-session-only field.
@@ -428,8 +435,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
                  "filament_op observer records the filament system's operations",
                  "[telemetry][filament_op]") {
     lv_init_safe();
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
     auto& state = get_printer_state();
     PrinterStateTestAccess::reset(state);
     state.init_subjects(false);
@@ -526,8 +532,7 @@ class TelemetrySchedulerFixture : public LVGLTestFixture {
 
 TEST_CASE_METHOD(TelemetrySchedulerFixture, "Scheduler: shutdown stops auto-send",
                  "[telemetry][scheduler]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
     tm.start_auto_send();
     REQUIRE(telemetry_timer_count() > 0);
 
@@ -608,8 +613,7 @@ TEST_CASE_METHOD(
     TelemetryTestFixture,
     "Crash event: crash_frame is the first in-binary frame's offset from the load base",
     "[telemetry][crash][crash_frame]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
     const std::string head = "signal:11\nname:SIGSEGV\nversion:0.14.0\nload_base:0x55500000\n";
     auto frame_of = [&](const std::string& rest) {
         tm.clear_queue();
@@ -698,8 +702,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 // PII Absence Tests for New Event Types [telemetry][pii]
 
 TEST_CASE_METHOD(TelemetryTestFixture, "New events do not leak PII", "[telemetry]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
 
     // Record each new event type
     tm.record_memory_snapshot("session_start");
@@ -770,8 +773,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "New events do not leak PII", "[telemetry
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: total shares the dropped count's window",
                  "[telemetry][frame]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
 
     // Older than the ring: all dropped, and overwritten by the second batch.
     tm.notify_panel_changed("status");
@@ -831,8 +833,7 @@ const char* kAccumulatorFile = "telemetry_snapshot.json";
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Snapshot deltas: three windows sum to the true totals",
                  "[telemetry][snapshot][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
 
     tm.notify_connection_state_changed(2); // t=0 connected
     tm.notify_panel_changed("home");
@@ -891,8 +892,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Snapshot deltas: three windows sum to th
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Snapshot deltas: a window's sub-second remainder carries into the next",
                  "[telemetry][snapshot][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
     tm.notify_connection_state_changed(2);
     tm.notify_panel_changed("home");
 
@@ -914,8 +914,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Snapshot deltas: an outage spanning a snapshot is measured whole, once",
                  "[telemetry][snapshot][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
 
     // The outage opens on a live connection, or on the very first notification.
     const bool connected_first = GENERATE(true, false);
@@ -1114,8 +1113,7 @@ class ScopedSaverUsage {
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "screensaver_usage sends each window's runs per saver, and the last at shutdown",
                  "[telemetry][screensaver_usage]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
     tm.record_screensaver_usage(); // no source attached
     ScopedSaverUsage source(tm);
     tm.record_screensaver_usage(); // nothing in the window
@@ -1335,8 +1333,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Queue: a confirmed removal, a purge or a new boot ends a send's claim on rows",
                  "[telemetry][queue][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
 
     SECTION("a confirmed removal, for the rows that remain") {
         fill_queue_with_sessions(tm, TelemetryManager::kMaxBatchSize);
@@ -1401,8 +1398,7 @@ constexpr const char* kEnvelopeKeys[] = {"schema_version", "app_version", "app_p
 
 TEST_CASE_METHOD(TelemetryTestFixture, "Envelope: every event carries all five envelope keys",
                  "[telemetry][envelope]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
 
     auto events = record_one_of_every_event(tm, *this);
 
@@ -1550,8 +1546,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Screen time: each second goes to the top overlay, the bare panel or idle",
                  "[telemetry][panel_usage][screen_time]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
 
     tm.notify_panel_changed("home");
     TelemetryManagerTestAccess::advance_clock(tm, 10min);
@@ -1580,8 +1575,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Modal opens and feature actions are counted per window, then cleared",
                  "[telemetry][panel_usage][feature_actions]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
     using helix::usage::Action;
 
     tm.notify_panel_changed("home");
@@ -1607,8 +1601,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Screen, dialog and widget ids that are not built-in identifiers are not sent",
                  "[telemetry][panel_usage][feature_actions]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
 
     tm.notify_panel_changed("home");
     tm.notify_overlay_opened("My Plugin/Screen");
@@ -1630,8 +1623,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Feature discovery: a first use reports whole days since the history began, once",
                  "[telemetry][panel_usage][usage_history]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
     using helix::usage::Action;
 
     tm.record_panel_usage();
@@ -1694,8 +1686,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
                  "layer is known",
                  "[telemetry][print_outcome][usage_history]") {
     lv_init_safe();
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
     auto& state = get_printer_state();
     PrinterStateTestAccess::reset(state);
     state.init_subjects(false);
@@ -1730,8 +1721,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
                  "Print outcome: days since the last coach, PA tower and calibration run, "
                  "capped at 31",
                  "[telemetry][print_outcome][usage_history]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    auto& tm = enabled_telemetry();
     using helix::usage::Action;
     auto outcome = [&]() {
         tm.record_print_outcome("success", 60, 0, 0.0f, "PLA", 200, 60, {});

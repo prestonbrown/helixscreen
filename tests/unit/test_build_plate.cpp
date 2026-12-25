@@ -7,8 +7,6 @@
 #include "gcode_file_modifier.h"
 #include "gcode_footer_summary.h"
 
-#include <unordered_set>
-
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 

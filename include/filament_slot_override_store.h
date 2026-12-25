@@ -86,19 +86,27 @@ struct ExtrasFields {
     bool total_weight = true;
     bool brand = true;
     bool spool_name = true;
+    /// The Spoolman spool, and what Spoolman says it is: for a firmware that
+    /// has no field for the link.
+    bool spoolman_link = false;
 };
 
 /// The record an extras namespace stores: only what the firmware cannot hold
 /// (colour name, catalog pick, the link to a spool of the printer's registry,
 /// and whichever of @p fields the firmware does not hold) and HelixScreen's
-/// bookkeeping. A Spoolman id, material or colour in it is ignored on read and
-/// never written: the firmware's value is the lane's.
+/// bookkeeping. A material or colour in it, and a Spoolman id unless @p fields
+/// keeps it, is ignored on read and never written: the firmware's value is the
+/// lane's.
 [[nodiscard]] FilamentSlotOverride extras_only(const FilamentSlotOverride& o,
                                                ExtrasFields fields = {});
 
 /// True when @p wire names a writer other than HelixScreen (Lane Status Surface S2). A
 /// record with no writer is legacy and replaceable.
 [[nodiscard]] bool written_by_another_producer(const nlohmann::json& wire);
+
+/// True when HelixScreen wrote @p wire: signed by it, or carrying its keys
+/// under another writer's signature.
+[[nodiscard]] bool written_by_helixscreen(const nlohmann::json& wire);
 
 /// The namespace HelixScreen's own plain keys live in (save_key_async()).
 inline constexpr const char* kHelixKeysNamespace = "helix-screen";
@@ -235,8 +243,9 @@ class FilamentSlotOverrideStore {
     /// Delete @p key (see save_key_async()); a key already gone is success.
     void clear_key_async(const std::string& key, SaveCallback cb);
     /// Read @p key (see save_key_async()). @p cb receives the value, or null
-    /// when the key is absent; a failed read calls nothing.
-    void load_key_async(const std::string& key, std::function<void(nlohmann::json)> cb);
+    /// when the key is absent; a failed read calls @p on_failure.
+    void load_key_async(const std::string& key, std::function<void(nlohmann::json)> cb,
+                        helix::SharedCallback<void()> on_failure = nullptr);
 
     // The seated key, `<backend_id>_seated` (save_key_async()): the 0-based
     // index of the lane loaded to the toolhead (AD5X IFS). A seated index a

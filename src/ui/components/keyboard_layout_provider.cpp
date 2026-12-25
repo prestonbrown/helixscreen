@@ -111,16 +111,16 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl_alpha_lc[] = {
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 4),
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
                                         LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 6), // Backspace
-    // Row 4: ?123 + CLOSE + COMMA + SPACEBAR + PERIOD + ENTER (2 + 3 + 2 + 12 + 2 + 3 = 24) - mark
+    // Row 4: ?123 + CLOSE + COMMA + SPACEBAR + PERIOD + ENTER (4 + 3 + 2 + 10 + 2 + 3 = 24) - mark
     // mode/control buttons as CUSTOM_1
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
-                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 2), // ?123
+                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 4), // ?123
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
                                         LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 3), // Close
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 2), // Comma
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
-                                        12), // SPACEBAR - NO CUSTOM_1
+                                        10), // SPACEBAR - NO CUSTOM_1
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 2), // Period
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
@@ -212,16 +212,16 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl_alpha_uc[] = {
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 4),
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
                                         LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 6), // Backspace
-    // Row 4: ?123 + CLOSE + COMMA + SPACEBAR + PERIOD + ENTER (2 + 3 + 2 + 12 + 2 + 3 = 24) - mark
+    // Row 4: ?123 + CLOSE + COMMA + SPACEBAR + PERIOD + ENTER (4 + 3 + 2 + 10 + 2 + 3 = 24) - mark
     // mode/control buttons as CUSTOM_1
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
-                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 2), // ?123
+                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 4), // ?123
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
                                         LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 3), // Close
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 2), // Comma
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
-                                        12), // SPACEBAR - NO CUSTOM_1
+                                        10), // SPACEBAR - NO CUSTOM_1
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 2), // Period
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
@@ -300,13 +300,13 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl_numbers_symbols[] = {
                                         LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 6), // Backspace
     // Row 4: XYZ + CLOSE + COMMA + SPACEBAR + UNDERSCORE + ENTER
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
-                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 2), // XYZ
+                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 4), // XYZ
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
                                         LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 3), // Close
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 2), // Comma
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
-                                        12), // SPACEBAR - NO CUSTOM_1
+                                        10), // SPACEBAR - NO CUSTOM_1
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 2), // Underscore
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
@@ -371,9 +371,9 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl_alt_symbols[] = {
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 4),
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 4),
-    // Row 3: 123 + 8 extended symbols + Backspace (all width 4)
+    // Row 3: 123 (width 5, for its label) + 8 extended symbols + Backspace (width 4)
     static_cast<lv_buttonmatrix_ctrl_t>(LV_KEYBOARD_CTRL_BUTTON_FLAGS |
-                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 4), // 123
+                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 5), // 123
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 4), // ©
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
@@ -394,13 +394,13 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl_alt_symbols[] = {
                                         LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 4), // Backspace
     // Row 4: XYZ + CLOSE + COMMA + SPACEBAR + PERIOD + ENTER
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
-                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 2), // XYZ
+                                        LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 4), // XYZ
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
                                         LV_BUTTONMATRIX_CTRL_CUSTOM_1 | 3), // Close
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 2), // Comma
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |
-                                        12), // SPACEBAR - NO CUSTOM_1
+                                        10), // SPACEBAR - NO CUSTOM_1
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER |
                                         LV_BUTTONMATRIX_CTRL_NO_REPEAT | 2), // Period
     static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_CHECKED |

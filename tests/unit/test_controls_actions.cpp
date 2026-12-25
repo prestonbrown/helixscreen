@@ -549,8 +549,10 @@ void seed_nav_panels() {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ControlsPanel destroyed after Bed Mesh opened and closed touches no freed tree",
+                 "destroying ControlsPanel never frees the Bed Mesh tree, open or closed",
                  "[controls][bed_mesh][overlay_ownership]") {
+    const bool closed_first = GENERATE(true, false);
+    CAPTURE(closed_first);
     seed_nav_panels();
     auto panel = std::make_unique<ControlsPanel>(state(), nullptr);
 
@@ -561,43 +563,29 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     int deletes = 0;
     lv_obj_add_event_cb(root, count_delete, LV_EVENT_DELETE, &deletes);
 
-    NavigationManager::instance().go_back();
-    settle();
-    REQUIRE(deletes == 1); // destroy_on_close freed it
-    CHECK(get_global_bed_mesh_panel().get_root() == nullptr);
+    if (closed_first) {
+        NavigationManager::instance().go_back();
+        settle();
+        REQUIRE(deletes == 1); // destroy_on_close freed it
+        CHECK(get_global_bed_mesh_panel().get_root() == nullptr);
+    }
 
-    // Under ASAN, a panel that kept a copy of the root would delete freed
+    // Under ASAN, a panel that kept a copy of a closed root would delete freed
     // memory here.
     panel.reset();
     settle();
-    CHECK(deletes == 1);
 
-    StaticPanelRegistry::instance().destroy_all();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "destroying ControlsPanel leaves an open Bed Mesh tree to its owner",
-                 "[controls][bed_mesh][overlay_ownership]") {
-    seed_nav_panels();
-    auto panel = std::make_unique<ControlsPanel>(state(), nullptr);
-
-    ControlsPanelTestAccess::open_bed_mesh(*panel, lv_screen_active());
-    settle();
-    lv_obj_t* root = get_global_bed_mesh_panel().get_root();
-    REQUIRE(root != nullptr);
-    int deletes = 0;
-    lv_obj_add_event_cb(root, count_delete, LV_EVENT_DELETE, &deletes);
-
-    panel.reset();
-    settle();
-    CHECK(deletes == 0);
-    CHECK(get_global_bed_mesh_panel().get_root() == root);
-
-    // The owner still frees it on close.
-    NavigationManager::instance().go_back();
-    settle();
-    CHECK(deletes == 1);
-    CHECK(get_global_bed_mesh_panel().get_root() == nullptr);
+    if (closed_first) {
+        CHECK(deletes == 1);
+    } else {
+        CHECK(deletes == 0);
+        CHECK(get_global_bed_mesh_panel().get_root() == root);
+        // The owner still frees it on close.
+        NavigationManager::instance().go_back();
+        settle();
+        CHECK(deletes == 1);
+        CHECK(get_global_bed_mesh_panel().get_root() == nullptr);
+    }
 
     StaticPanelRegistry::instance().destroy_all();
 }

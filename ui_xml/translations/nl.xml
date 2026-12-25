@@ -2972,7 +2972,7 @@
   <translation tag="Klipper ready" nl="Klipper gereed"/>
   <translation tag="Klipper reported an error: {}" nl="Klipper meldde een fout: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." nl="Klipper reserveert &apos;default&apos; voor nieuwe kalibraties. Kies een andere naam."/>
-  <translation tag="Klipper restarted without skew correction." nl="Klipper is herstart zonder scheefstandcorrectie."/>
+  <translation tag="Klipper restarted without XY skew correction." nl="Klipper is herstart zonder XY-scheefstandcorrectie."/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." nl="Klipper is herstart. PRINT_START past nu de offset van elk materiaal toe."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." nl="Klipper is herstart. Prints gebruiken nu scheefstandcorrectie."/>
   <translation tag="Klipper restarting - macros activating" nl="Klipper herstart - macro&apos;s worden geactiveerd"/>
@@ -4895,6 +4895,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." nl="Voer de officiële firmware-update opnieuw uit zodat elk board wordt bijgewerkt, en herstart dan."/>
   <translation tag="Run the pass" nl="Doorgang starten"/>
   <translation tag="Run when needed" nl="Uitvoeren indien nodig"/>
+  <translation tag="Run {}" nl="{} uitvoeren"/>
   <translation tag="Run {}?" nl="{} uitvoeren?"/>
   <translation tag="Running loose" nl="Loopt los"/>
   <translation tag="Running over" nl="Uitloop"/>
@@ -7082,6 +7083,8 @@
   <translation tag="You are needed for the first {} min" nl="Je bent de eerste {} min nodig"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" nl="Je bent de eerste {} min nodig, daarna loopt het vanzelf"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." nl="Je draaide terug terwijl deze strook printte: dit is de te lage. Kies uit de stroken ervoor."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." nl="Dit kan later. Een melding blijft staan om het weer te openen."/>
+  <translation tag="You can leave this for later. The print stays paused." nl="Dit kan later. De print blijft gepauzeerd."/>
   <translation tag="You can skip this and calibrate later in Settings." nl="Je kunt dit overslaan en later kalibreren in Instellingen."/>
   <translation tag="You have unsaved changes. Discard them?" nl="Je hebt niet-opgeslagen wijzigingen. Verwerpen?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." nl="Je tokkelt elke voorste riem en de accelerometer hoort de toon. Gelijke riemen klinken op dezelfde toonhoogte."/>
@@ -7543,6 +7546,7 @@
   <translation tag="{} is out of the unit." nl="{} is uit de unit."/>
   <translation tag="{} is out of {}." nl="{} is uit {}."/>
   <translation tag="{} is over its service limit" nl="{} is over zijn onderhoudslimiet"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." nl="{} wordt bij elke firmware-update vervangen. Voeg deze regels zelf toe, en na elke update opnieuw."/>
   <translation tag="{} is still printing. The print keeps running after you switch." nl="{} print nog. De print loopt door nadat je wisselt."/>
   <translation tag="{} is tighter" nl="{} is strakker"/>
   <translation tag="{} is too cold to extrude" nl="{} is te koud om te extruderen"/>

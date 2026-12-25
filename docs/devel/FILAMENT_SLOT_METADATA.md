@@ -156,7 +156,7 @@ Each backend owns one store, keyed by its `backend_id`:
 |---------|--------------|-----------|
 | `AmsBackendAd5xIfs` | `ifs` | `lane_data`; `helix-screen-ifs-overrides` (extras) where the firmware writes `lane_data` (`helix::lane_writer`) |
 | `AmsBackendSnapmaker` (and `AmsBackendMultiAce`) | `snapmaker` | `lane_data` |
-| `AmsBackendAce` | `ace` | `lane_data` |
+| `AmsBackendAce` | `ace` | `lane_data`; `helix-screen-ace-overrides` (extras) while the ACEPRO driver writes `lane_data` |
 | `AmsBackendCfs` | `cfs` | `lane_data` |
 | `AmsBackendQidi` | `qidi` | `lane_data` |
 | `AmsBackendToolChanger` (and `AmsBackendIndx`) | `toolchanger` | `lane_data` |
@@ -183,6 +183,27 @@ from plugin API 1.12; `include/firmware_lane_writer.h`): its private store keeps
 brand and name too, as a fallback for text the edit command cannot carry, and the
 firmware's `ifs_materials` status gives the spool id, brand and name as `Firmware`
 (`FILAMENT_BACKEND_AD5X_IFS.md`).
+
+ACE takes it while the ACEPRO driver's lane sync is on. That driver holds no spool
+link, so `ExtrasFields::spoolman_link` keeps it in the record; it is off for the
+others, whose firmware states the link itself. The sync can be switched, so the
+records move between the two namespaces with it: `bring_lane_records()`
+(`src/printer/lane_record_home.cpp#bring_lane_records`) runs before the store opens.
+
+- The key `ace_lane_records` in `helix-screen` names the namespace that holds the
+  records; no key means `lane_data`. It names a namespace only after every record is
+  written there, so a move cut short is done again whole. While a move into the
+  private namespace runs it reads `moving`: either place may hold the only good copy.
+- Only records HelixScreen wrote move. Where both places hold one of ours for a
+  slot, the later `scan_time` wins.
+- Once the key says `lane_data`, the private copies are deleted, so a slot cleared
+  there does not get its old spool back at the next move. A copy left by a failed
+  delete goes the next time the store opens on `lane_data`, or before the next move out of it. A record whose slot
+  another writer holds in `lane_data` stays private.
+- Going back to `lane_data`, a record takes the type and color of the one standing
+  there, ACEPRO's last.
+- What HelixScreen last read before Klipper left ready fills in for records the
+  driver writes over at its next start.
 
 ---
 
@@ -362,8 +383,7 @@ and no swap rule. They come back apart, as `FirmwareCopies`.
 (`src/printer/ams_subscription_backend.cpp#sync_firmware_copies`)
 runs on the read that follows each 10-second poll, never on a write's own re-read, so a
 failing write is tried once a poll. It compares what the firmware last stated
-(`firmware_identity_locked()`: the lane's `Firmware` source lacks what a record outranks,
-and gets it back only with the next frame) with the copy just read, by type and color only: the derived ids and temperatures can differ
+(`firmware_identity_locked()`: the lane's `Firmware` source lacks what a record outranks) with the copy just read, by type and color only: the derived ids and temperatures can differ
 between two HelixScreen versions, which would then rewrite each other's copy. A lane
 with a record, a Pending edit or a firmware edit out is skipped (HelixScreen's own
 record that states nothing, left by an eject, does not count: `is_blank_own_record()`), and so is one whose

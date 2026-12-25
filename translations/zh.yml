@@ -988,6 +988,9 @@ translations:
   Can't reach this printer. Save anyway?: 无法连接到此打印机。仍要保存吗？
   "Can't save: the value is set in another file": 无法保存：该值在另一个文件中设置
   Can't talk to stepper driver {1}: 无法与步进驱动 {1} 通信
+  "Run {}": "运行 {}"
+  "You can leave this for later. A notice stays to reopen it.": "可以稍后处理。通知会保留，可重新打开。"
+  "You can leave this for later. The print stays paused.": "可以稍后处理。打印保持暂停。"
   Cancel: 取消
   Cancel Escalation: 取消升级
   Cancel Print: 取消打印
@@ -3102,7 +3105,7 @@ translations:
   Klipper ready: Klipper就绪
   'Klipper reported an error: {}': "Klipper 报告了错误:{}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper 将 'default' 保留用于新的校准。请选择其他名称。"
-  Klipper restarted without skew correction.: 'Klipper 已重启，未启用偏斜校正。'
+  Klipper restarted without XY skew correction.: 'Klipper 已重启，未启用 XY 偏斜校正。'
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper 已重启。PRINT_START 现在会应用每种材料的偏移。"
   Klipper restarted. Prints now run with skew correction.: 'Klipper 已重启。现在打印会应用偏斜校正。'
   Klipper restarting - macros activating: '正在重启 Klipper - 正在启用宏'
@@ -7760,6 +7763,7 @@ translations:
   '{} is out of the unit.': '{}已退出单元。'
   '{} is out of {}.': '{}已退出{}。'
   '{} is over its service limit': '{} 已超过维护上限'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{} 会在每次固件更新时被替换。请自行添加以下行，并在每次更新后重新添加。'
   '{} is still printing. The print keeps running after you switch.': '{} 仍在打印。切换后打印会继续进行。'
   '{} is looser': "{} 更松"
   '{} is not available on this device. Printing original file.': '此设备不支持{}。将打印原始文件。'

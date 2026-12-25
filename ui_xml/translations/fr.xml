@@ -2980,7 +2980,7 @@
   <translation tag="Klipper ready" fr="Klipper prêt"/>
   <translation tag="Klipper reported an error: {}" fr="Klipper a signalé une erreur : {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." fr="Klipper réserve &apos;default&apos; aux nouvelles calibrations. Choisissez un autre nom."/>
-  <translation tag="Klipper restarted without skew correction." fr="Klipper a redémarré sans correction d&apos;équerrage."/>
+  <translation tag="Klipper restarted without XY skew correction." fr="Klipper a redémarré sans correction d&apos;équerrage XY."/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." fr="Klipper a redémarré. PRINT_START applique maintenant le décalage de chaque matériau."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." fr="Klipper a redémarré. Les impressions utilisent désormais la correction d&apos;équerrage."/>
   <translation tag="Klipper restarting - macros activating" fr="Redémarrage de Klipper - activation des macros"/>
@@ -4903,6 +4903,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." fr="Relancez la mise à jour officielle du firmware pour que chaque carte soit à jour, puis redémarrez."/>
   <translation tag="Run the pass" fr="Lancer le passage"/>
   <translation tag="Run when needed" fr="À lancer si besoin"/>
+  <translation tag="Run {}" fr="Exécuter {}"/>
   <translation tag="Run {}?" fr="Exécuter {} ?"/>
   <translation tag="Running loose" fr="Détendu"/>
   <translation tag="Running over" fr="Dépassement"/>
@@ -7090,6 +7091,8 @@
   <translation tag="You are needed for the first {} min" fr="On a besoin de vous les {} premières min"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" fr="On a besoin de vous les {} premières min, puis tout se fait seul"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." fr="Vous avez remonté pendant cette bande : c&apos;est celle qui est trop basse. Choisissez parmi les bandes d&apos;avant."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." fr="Vous pouvez y revenir plus tard. Une notification reste pour le rouvrir."/>
+  <translation tag="You can leave this for later. The print stays paused." fr="Vous pouvez y revenir plus tard. L&apos;impression reste en pause."/>
   <translation tag="You can skip this and calibrate later in Settings." fr="Vous pouvez ignorer cette étape et calibrer plus tard dans les paramètres."/>
   <translation tag="You have unsaved changes. Discard them?" fr="Vous avez des modifications non enregistrées. Les abandonner ?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." fr="Vous pincez chaque courroie avant et l&apos;accéléromètre en capte la tonalité. Des courroies accordées vibrent à la même hauteur."/>
@@ -7551,6 +7554,7 @@
   <translation tag="{} is out of the unit." fr="{} est sorti de l&apos;unité."/>
   <translation tag="{} is out of {}." fr="{} est sorti de {}."/>
   <translation tag="{} is over its service limit" fr="{} a dépassé sa limite d&apos;entretien"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." fr="{} est remplacé à chaque mise à jour du firmware. Ajoutez ces lignes vous-même, puis de nouveau après chaque mise à jour."/>
   <translation tag="{} is still printing. The print keeps running after you switch." fr="{} imprime encore. L&apos;impression continue après le changement."/>
   <translation tag="{} is tighter" fr="{} est plus tendue"/>
   <translation tag="{} is too cold to extrude" fr="{} est trop froid pour extruder"/>

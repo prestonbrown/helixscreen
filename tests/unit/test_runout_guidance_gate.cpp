@@ -29,9 +29,11 @@
 #include "ui_runout_guidance_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/filament_runout_handler_test_access.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/post_unload_grace_test_access.h"
 #include "../test_helpers/print_status_panel_fixture.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -349,6 +351,7 @@ TEST_CASE_METHOD(print_status_panel_test::PrintStatusPanelFixture,
 TEST_CASE_METHOD(RunoutGuidanceFixture,
                  "a sensor that flaps back to detected at the pause still gets guidance once",
                  "[runout_guidance][gate][pause_recheck]") {
+    const bool notice_closed = GENERATE(false, true);
     LiveSensorSubjects live_sensors;
     int wakes = 0;
     handler->set_wake([&wakes] { ++wakes; });
@@ -360,23 +363,39 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
 
     set_filament_present(false);
     CHECK(handler->is_modal_visible());
-    CHECK(handler->is_modal_shown_for_pause());
     CHECK(wakes == 1);
 
-    // Dismissed, then the sensor flaps again within the same pause.
-    handler->hide_modal();
-    settle();
+    // Left by its X, one notice reopens it.
+    const auto leave = [this] {
+        lv_obj_t* dialog = ModalStack::instance().dialog_for_component("runout_guidance_modal");
+        lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_leave"), LV_EVENT_CLICKED, nullptr);
+        settle();
+        return handler->is_parked();
+    };
+    REQUIRE(leave());
+    REQUIRE(helix::ui::fire_last_toast_action());
+    REQUIRE(leave());
+    if (notice_closed)
+        helix::ui::FilamentRunoutHandlerTestAccess::close_notice(*handler);
+    // The runout clears: the notice goes, and a flap within the same pause asks nothing.
     set_filament_present(true);
+    CHECK((notice_closed || helix::ui::last_action_toast_dismissed()));
+    CHECK_FALSE(FilamentSensorManager::instance().runout_explained(-1));
     set_filament_present(false);
-    CHECK_FALSE(handler->is_modal_visible());
-    CHECK(wakes == 1);
+    CHECK_FALSE((handler->is_modal_visible() || handler->is_parked()));
 
     // Once resumed, a flap is no longer this handler's to act on.
     transition(::PrintState::Paused, ::PrintState::Printing);
     set_filament_present(true);
     set_filament_present(false);
     CHECK_FALSE(handler->is_modal_visible());
-    CHECK(wakes == 1);
+    CHECK(wakes == 2);
+
+    // Resuming takes down the next pause's notice too.
+    transition(::PrintState::Printing, ::PrintState::Paused);
+    REQUIRE(leave());
+    transition(::PrintState::Paused, ::PrintState::Printing);
+    CHECK_FALSE(handler->is_parked());
 }
 
 // An idle head's empty switch is not the run-out head's: a pause for a dirty bed with

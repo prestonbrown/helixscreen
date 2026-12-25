@@ -155,12 +155,12 @@ TEST_CASE_METHOD(FavoriteMacroRunFixture,
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK_FALSE(widget_script_sent_containing(mock_client, "MY_MACRO"));
-    lv_obj_t* prompt = lv_obj_find_by_name(lv_screen_active(), "macro_param_overlay");
+    lv_obj_t* prompt = helix::get_macro_param_overlay().surface();
     REQUIRE(prompt != nullptr);
     lv_obj_t* field = lv_obj_find_by_name(prompt, "field_input");
     REQUIRE(field != nullptr);
     CHECK(std::string(lv_textarea_get_text(field)) == "PURGE=1");
-    helix::nav::go_back();
+    helix::get_macro_param_overlay().dismiss();
     helix::ui::UpdateQueue::instance().drain();
     helix::MacroParamDefaults::instance().clear("MY_MACRO");
 }

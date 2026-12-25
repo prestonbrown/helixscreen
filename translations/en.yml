@@ -993,6 +993,9 @@ translations:
   Can't reach this printer. Save anyway?: Can't reach this printer. Save anyway?
   "Can't save: the value is set in another file": "Can't save: the value is set in another file"
   Can't talk to stepper driver {1}: Can't talk to stepper driver {1}
+  "Run {}": "Run {}"
+  "You can leave this for later. A notice stays to reopen it.": "You can leave this for later. A notice stays to reopen it."
+  "You can leave this for later. The print stays paused.": "You can leave this for later. The print stays paused."
   Cancel: Cancel
   Cancel Escalation: Cancel Escalation
   Cancel Print: Cancel Print
@@ -3089,7 +3092,7 @@ translations:
   Klipper ready: Klipper ready
   'Klipper reported an error: {}': 'Klipper reported an error: {}'
   Klipper reserves 'default' for new calibrations. Choose another name.: Klipper reserves 'default' for new calibrations. Choose another name.
-  Klipper restarted without skew correction.: Klipper restarted without skew correction.
+  Klipper restarted without XY skew correction.: 'Klipper restarted without XY skew correction.'
   Klipper restarted. PRINT_START now applies each material's offset.: Klipper restarted. PRINT_START now applies each material's offset.
   Klipper restarted. Prints now run with skew correction.: Klipper restarted. Prints now run with skew correction.
   Klipper restarting - macros activating: Klipper restarting - macros activating
@@ -7722,6 +7725,7 @@ translations:
   '{} is out of the unit.': '{} is out of the unit.'
   '{} is out of {}.': '{} is out of {}.'
   '{} is over its service limit': '{} is over its service limit'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{} is replaced at each firmware update. Add these lines yourself, and again after each update.'
   '{} is still printing. The print keeps running after you switch.': '{} is still printing. The print keeps running after you switch.'
   '{} is looser': '{} is looser'
   '{} is not available on this device. Printing original file.': '{} is not available on this device. Printing original file.'

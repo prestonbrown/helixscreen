@@ -988,6 +988,9 @@ translations:
   Can't reach this printer. Save anyway?: このプリンターに接続できません。保存しますか？
   "Can't save: the value is set in another file": '保存できません: この値は別のファイルで設定されています'
   Can't talk to stepper driver {1}: ステッピングドライバー {1} と通信できません
+  "Run {}": "{} を実行"
+  "You can leave this for later. A notice stays to reopen it.": "後で対応できます。通知から再び開けます。"
+  "You can leave this for later. The print stays paused.": "後で対応できます。印刷は一時停止のままです。"
   Cancel: キャンセル
   Cancel Escalation: エスカレーションをキャンセル
   Cancel Print: 印刷をキャンセル
@@ -3102,7 +3105,7 @@ translations:
   Klipper ready: Klipper準備完了
   'Klipper reported an error: {}': "Klipperがエラーを報告しました: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper は 'default' を新しいキャリブレーション用に予約しています。別の名前を選んでください。"
-  Klipper restarted without skew correction.: 'Klipper はスキュー補正なしで再起動しました。'
+  Klipper restarted without XY skew correction.: 'Klipper は XY スキュー補正なしで再起動しました。'
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper が再起動しました。PRINT_START は各材料のオフセットを適用するようになりました。"
   Klipper restarted. Prints now run with skew correction.: 'Klipper が再起動しました。今後の印刷はスキュー補正ありで実行されます。'
   Klipper restarting - macros activating: 'Klipper を再起動しています - マクロを有効化中'
@@ -7760,6 +7763,7 @@ translations:
   '{} is out of the unit.': '{}はユニットから取り出されました。'
   '{} is out of {}.': '{}は{}から取り出されました。'
   '{} is over its service limit': '{} がメンテナンス上限を超えました'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{} はファームウェアの更新のたびに置き換えられます。次の行を自分で追加し、更新のたびに追加し直してください。'
   '{} is still printing. The print keeps running after you switch.': '{}は印刷中です。切り替えても印刷は続行されます。'
   '{} is looser': "{}の方が緩い"
   '{} is not available on this device. Printing original file.': 'このデバイスでは {} を利用できません。元のファイルを印刷します。'

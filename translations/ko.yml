@@ -988,6 +988,9 @@ translations:
   Can't reach this printer. Save anyway?: 이 프린터에 연결할 수 없습니다. 그래도 저장할까요?
   "Can't save: the value is set in another file": "저장할 수 없습니다: 다른 파일에 값이 설정되어 있습니다"
   Can't talk to stepper driver {1}: 스테퍼 드라이버 {1}과(와) 통신할 수 없습니다
+  "Run {}": "{} 실행"
+  "You can leave this for later. A notice stays to reopen it.": "나중에 처리해도 됩니다. 알림에서 다시 열 수 있습니다."
+  "You can leave this for later. The print stays paused.": "나중에 처리해도 됩니다. 출력은 일시정지 상태로 유지됩니다."
   Cancel: 취소
   Cancel Escalation: 비상 정지 전환 취소
   Cancel Print: 출력 취소
@@ -3084,7 +3087,7 @@ translations:
   Klipper ready: 'Klipper 준비됨'
   'Klipper reported an error: {}': "Klipper가 오류를 보고했습니다: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: 'Klipper에서는 새 보정용으로 ''default'' 이름을 예약해 두고 있습니다. 다른 이름을 선택하세요.'
-  Klipper restarted without skew correction.: 'Klipper가 틀어짐 보정 없이 재시작되었습니다.'
+  Klipper restarted without XY skew correction.: 'Klipper가 XY 틀어짐 보정 없이 재시작되었습니다.'
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper가 재시작되었습니다. 이제 PRINT_START가 재료별 오프셋을 적용합니다."
   Klipper restarted. Prints now run with skew correction.: 'Klipper가 재시작되었습니다. 이제 틀어짐 보정을 적용하여 출력합니다.'
   Klipper restarting - macros activating: 'Klipper 재시작 중 - 매크로 활성화 중'
@@ -7723,6 +7726,7 @@ translations:
   '{} is out of the unit.': '{}이(가) 유닛 밖으로 배출되었습니다.'
   '{} is out of {}.': '{1}의 {0}이(가) 소진되었습니다.'
   '{} is over its service limit': '{}이(가) 정비 한도를 초과했습니다'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{}은(는) 펌웨어를 업데이트할 때마다 교체됩니다. 다음 줄을 직접 추가하고, 업데이트할 때마다 다시 추가하세요.'
   '{} is still printing. The print keeps running after you switch.': '{}이(가) 아직 출력 중입니다. 전환 후에도 출력은 계속 진행됩니다.'
   '{} is looser': '{}이(가) 더 느슨합니다'
   '{} is not available on this device. Printing original file.': '이 기기에서는 {}을(를) 사용할 수 없습니다. 원본 파일을 출력합니다.'

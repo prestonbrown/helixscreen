@@ -992,6 +992,9 @@ translations:
   Can't reach this printer. Save anyway?: Nie można połączyć się z tą drukarką. Zapisać mimo to?
   'Can''t save: the value is set in another file': 'Nie można zapisać: wartość jest ustawiona w innym pliku'
   Can't talk to stepper driver {1}: Brak komunikacji ze sterownikiem silnika {1}
+  "Run {}": "Uruchom {}"
+  "You can leave this for later. A notice stays to reopen it.": "Możesz to zostawić na później. Powiadomienie pozwoli otworzyć to ponownie."
+  "You can leave this for later. The print stays paused.": "Możesz to zostawić na później. Wydruk pozostaje wstrzymany."
   Cancel: Anuluj
   Cancel Escalation: Anuluj eskalację
   Cancel Print: Anuluj druk
@@ -3121,7 +3124,7 @@ translations:
   Klipper ready: Klipper gotowy
   'Klipper reported an error: {}': "Klipper zgłosił błąd: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: Klipper rezerwuje nazwę „default” dla nowych kalibracji. Wybierz inną nazwę.
-  Klipper restarted without skew correction.: Klipper uruchomił się bez korekcji przekosu.
+  Klipper restarted without XY skew correction.: 'Klipper uruchomił się bez korekcji przekosu XY.'
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper uruchomił się ponownie. PRINT_START stosuje teraz offset każdego materiału."
   Klipper restarted. Prints now run with skew correction.: Klipper uruchomił się ponownie. Wydruki mają teraz korekcję przekosu.
   Klipper restarting - macros activating: Restart Klippera - aktywacja makr
@@ -7870,6 +7873,7 @@ translations:
   '{} is out of the unit.': '{} jest poza jednostką.'
   '{} is out of {}.': '{} jest poza {}.'
   '{} is over its service limit': '{} przekroczył limit serwisowy'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{} jest zastępowany przy każdej aktualizacji oprogramowania sprzętowego. Dodaj te linie samodzielnie, a po każdej aktualizacji ponownie.'
   '{} is still printing. The print keeps running after you switch.': '{} nadal drukuje. Wydruk trwa dalej po przełączeniu.'
   '{} is looser': '{} jest luźniejszy'
   '{} is not available on this device. Printing original file.': '{} jest niedostępne na tym urządzeniu. Drukowanie oryginalnego pliku.'

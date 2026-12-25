@@ -615,11 +615,16 @@ constexpr int kPhaseMatched = 2;
 constexpr int kPhaseCalibrate = 3;
 constexpr int kPhaseAlreadyMatched = 4;
 
-/// Start, wait for RESULTS, then Tune.
-void enter_tuning(BeltPanelFixture& fx) {
+/// Start from an open gate and wait for RESULTS.
+void run_to_results(BeltPanelFixture& fx) {
     REQUIRE(fx.wait_gate_open());
     fx.panel().handle_start_clicked();
     REQUIRE(fx.pump_until_state(kResults));
+}
+
+/// Start, wait for RESULTS, then Tune.
+void enter_tuning(BeltPanelFixture& fx) {
+    run_to_results(fx);
     fx.panel().handle_tune_clicked();
     REQUIRE(fx.state_int("belt_tension_state") == kTuning);
 }
@@ -856,9 +861,7 @@ TEST_CASE("matched belts open on Good Enough", "[belt][panel][tune]") {
 
 TEST_CASE("Tune Belts waits for the printer's sweep range", "[belt][panel][tune]") {
     BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
+    run_to_results(fx);
     REQUIRE(fx.state_int("bt_tune_range_known") == 1);
     CHECK_FALSE(lv_obj_has_state(named(fx, "btn_tune"), LV_STATE_DISABLED));
 
@@ -886,9 +889,7 @@ TEST_CASE("a failed range query keeps the range the printer reported", "[belt][p
     BeltPanelFixture fx;
     fx.mock().impl().set_resonance_sweep_range(10.0, 120.0);
     fx.panel_query_hw_facts();
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
+    run_to_results(fx);
     REQUIRE(fx.state_int("bt_tune_range_known") == 1);
     const std::string sweep = fx.text("bt_hw_sweep");
     INFO("sweep: " << sweep);
@@ -1184,9 +1185,7 @@ TEST_CASE("a spring printer skips calibration", "[belt][panel][tune]") {
     REQUIRE(PrinterDetector::get_belt_tensioner("Test Spring Printer") ==
             helix::calibration::BeltTensionerKind::SPRING);
     get_printer_state().set_printer_type_sync("Test Spring Printer");
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
+    run_to_results(fx);
     fx.mock().clear_gcode_script_history();
 
     // The strongest zone at once: its baseline pair sweeps straight from Tune.
@@ -1539,9 +1538,7 @@ void pick_retest(BeltPanelFixture& fx, const char* row) {
 void enter_results_with_menu(BeltPanelFixture& fx) {
     helix::ui::ContextMenu::register_shared_callbacks();
     REQUIRE(fx.register_component("belt_retest_menu"));
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
+    run_to_results(fx);
 }
 
 } // namespace
@@ -1729,9 +1726,7 @@ TEST_CASE("a theme toggle recolors the chart's curves, previews and ghosts",
 
 TEST_CASE("a closed gate stops a Re-test", "[belt][panel][gating]") {
     BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
+    run_to_results(fx);
 
     lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 1);
     fx.pump_ms(200);
@@ -1961,9 +1956,7 @@ TEST_CASE("A board measured too slow cannot open the pluck mode, and says why",
 
 TEST_CASE("Re-test settles once before its single sweep", "[belt][panel][settle]") {
     BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
+    run_to_results(fx);
 
     fx.mock().clear_gcode_script_history();
     fx.panel().handle_retest_clicked(helix::calibration::BeltPath::PATH_B);
@@ -2186,9 +2179,7 @@ TEST_CASE("a ghost keeps its own scale", "[belt][panel][chart]") {
     write_peak_csv(csv_a, 104.0, 3.0e3);
     helix::ScopedEnv replay("HELIX_MOCK_BELT_CSV_A", csv_a.c_str());
     BeltPanelFixture fx;
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
+    run_to_results(fx);
     fx.panel().handle_retest_clicked(helix::calibration::BeltPath::PATH_A);
     REQUIRE(fx.pump_until_state(kResults));
     std::remove(csv_a.c_str());
@@ -2389,9 +2380,7 @@ TEST_CASE("a saved belt layout renames the results and the tuning advice",
     get_printer_state().set_printer_type_sync("Voron 2.4");
     CHECK(fx.text("bt_slot_0_name") == "Path A");
 
-    REQUIRE(fx.wait_gate_open());
-    fx.panel().handle_start_clicked();
-    REQUIRE(fx.pump_until_state(kResults));
+    run_to_results(fx);
     REQUIRE(fx.text("bt_unpaired").find("Only on Path A: ") != std::string::npos);
 
     set_layout(helix::calibration::BeltLayout::A_LEFT_B_RIGHT);

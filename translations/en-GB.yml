@@ -996,6 +996,9 @@ translations:
   Can't reach this printer. Save anyway?: ''
   "Can't save: the value is set in another file": ''
   Can't talk to stepper driver {1}: ''
+  "Run {}": ""
+  "You can leave this for later. A notice stays to reopen it.": ""
+  "You can leave this for later. The print stays paused.": ""
   Cancel: ''
   Cancel Escalation: ''
   Cancel Print: ''
@@ -3092,7 +3095,7 @@ translations:
   Klipper ready: ''
   'Klipper reported an error: {}': ''
   Klipper reserves 'default' for new calibrations. Choose another name.: ''
-  Klipper restarted without skew correction.: ''
+  Klipper restarted without XY skew correction.: ''
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper restarted. PRINT_START now applies each material's offset."
   Klipper restarted. Prints now run with skew correction.: ''
   Klipper restarting - macros activating: ''
@@ -7725,6 +7728,7 @@ translations:
   '{} is out of the unit.': ''
   '{} is out of {}.': ''
   '{} is over its service limit': ''
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': ''
   '{} is still printing. The print keeps running after you switch.': ''
   '{} is looser': ''
   '{} is not available on this device. Printing original file.': ''

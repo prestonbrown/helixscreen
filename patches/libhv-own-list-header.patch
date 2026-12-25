@@ -1,0 +1,106 @@
+diff --git a/event/hdns.c b/event/hdns.c
+index 1fd4aea..9ed9169 100644
+--- a/event/hdns.c
++++ b/event/hdns.c
+@@ -24,7 +24,7 @@
+ #include "hlog.h"
+ #include "htime.h"
+ #include "hmutex.h"
+-#include "list.h"
++#include "hv_list.h"
+ 
+ #ifdef OS_WIN
+ #include "hdns_win.h"
+diff --git a/event/hevent.h b/event/hevent.h
+index 81b1ee4..1c78178 100644
+--- a/event/hevent.h
++++ b/event/hevent.h
+@@ -10,7 +10,7 @@
+ #include "hmutex.h"
+ 
+ #include "array.h"
+-#include "list.h"
++#include "hv_list.h"
+ #include "heap.h"
+ #include "queue.h"
+ 
+diff --git a/event/nlog.c b/event/nlog.c
+index fb8ac45..a2bbc62 100644
+--- a/event/nlog.c
++++ b/event/nlog.c
+@@ -1,6 +1,6 @@
+ #include "nlog.h"
+ 
+-#include "list.h"
++#include "hv_list.h"
+ #include "hdef.h"
+ #include "hbase.h"
+ #include "hsocket.h"
+diff --git a/base/hv_list.h b/base/hv_list.h
+new file mode 100644
+index 0000000..228f998
+--- /dev/null
++++ b/base/hv_list.h
+@@ -0,0 +1,62 @@
++// SPDX-License-Identifier: BSD-3-Clause
++// Copyright (C) 2026 356C LLC
++
++#ifndef HV_LIST_H_
++#define HV_LIST_H_
++
++#include <stddef.h>
++
++#include "hdef.h"   // container_of
++
++// Circular doubly linked list, intrusive: a list is a sentinel node, and each
++// member is a node embedded in its owner's struct. An empty list is a sentinel
++// that points at itself.
++struct list_head {
++    struct list_head* next;
++    struct list_head* prev;
++};
++
++// libhv names the sentinel list_head and an embedded member list_node.
++#define list_node list_head
++
++static inline void list_init(struct list_head* head) {
++    head->next = head;
++    head->prev = head;
++}
++
++static inline int list_empty(const struct list_head* head) {
++    return head->next == head;
++}
++
++// Inserts node right behind the sentinel, so iteration visits the newest member
++// first and head->prev is the oldest.
++static inline void list_add(struct list_node* node, struct list_head* head) {
++    struct list_node* first = head->next;
++    node->prev = head;
++    node->next = first;
++    first->prev = node;
++    head->next = node;
++}
++
++// The node must be on a list. It is left with NULL links, which hdns reads as
++// "not on a list".
++static inline void list_del(struct list_node* node) {
++    node->prev->next = node->next;
++    node->next->prev = node->prev;
++    node->next = NULL;
++    node->prev = NULL;
++}
++
++// The struct of the given type whose member is the node at ptr.
++#define list_entry(ptr, type, member) container_of(ptr, type, member)
++
++// The body must leave pos on the list.
++#define list_for_each(pos, head) \
++    for ((pos) = (head)->next; (pos) != (head); (pos) = (pos)->next)
++
++// The body may delete and free pos; ahead holds the node visited after it.
++#define list_for_each_safe(pos, ahead, head)                        \
++    for ((pos) = (head)->next, (ahead) = (pos)->next; (pos) != (head); \
++         (pos) = (ahead), (ahead) = (pos)->next)
++
++#endif // HV_LIST_H_

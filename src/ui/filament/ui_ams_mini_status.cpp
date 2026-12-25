@@ -120,8 +120,7 @@ struct SpoolCellData : LaneSummary {
     bool operator==(const SpoolCellData& o) const {
         return state == o.state && material == o.material && remaining_pct == o.remaining_pct &&
                active == o.active && slot == o.slot && mapped_tool == o.mapped_tool &&
-               lane_tools == o.lane_tools && tool_override == o.tool_override &&
-               remaining_g == o.remaining_g;
+               lane_tools == o.lane_tools && remaining_g == o.remaining_g;
     }
 };
 } // namespace
@@ -1976,7 +1975,7 @@ static bool rebuild_spools(AmsMiniStatusData* data) {
             if (chip) {
                 // Warning for a user override, muted for the firmware's own
                 // mapping: the AMS panel's tool badge.
-                helix::ui::paint_tool_badge(tool, cd.mapped_tool, cd.tool_override, cd.lane_tools);
+                helix::ui::paint_tool_badge(tool, cd.mapped_tool, cd.lane_tools);
                 chip_w =
                     helix::ui::tool_badge_width(
                         chip_look,

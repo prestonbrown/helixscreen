@@ -7,6 +7,7 @@
 #include "core/observer_guard.h"
 #include "error_event.h"
 #include "lvgl.h"
+#include "parked_notice.h"
 #include "recovery_fault_overlay.h"
 
 #include <memory>
@@ -100,7 +101,7 @@ class RecoveryModalPresenter {
     /// The fault is left unanswered and waits behind its toast; shown_fault() still
     /// names it so its owner keeps it current.
     [[nodiscard]] bool is_parked() const {
-        return parked_;
+        return notice_.parked();
     }
     /// The owner found the fault shown standing in the backend's own state. A parked fault
     /// that stood ends when it stops; one that never did reopens without G-code buttons
@@ -170,13 +171,8 @@ class RecoveryModalPresenter {
     /// Keep the unanswered fault one tap away: a toast that stays until it is used,
     /// closed, or the fault ends.
     void park_fault();
-    /// Take the parked fault's toast down. No-op when none is up.
-    void unpark_fault();
     /// The toast's button: show the parked fault again.
     void reopen_parked_fault();
-    /// reopen_parked_fault() as ToastManager's action; one function, so hide() finds the toast.
-    static void reopen_parked_cb(void* self);
-    static void parked_toast_closed_cb(void* self);
 
     static void preheat_timer_cb(lv_timer_t* timer);
 
@@ -196,7 +192,7 @@ class RecoveryModalPresenter {
     std::function<bool()> reopen_check_;
     /// The fault shown stays parked (its toast up) from the moment the user leaves it
     /// unanswered until it ends, is replaced, reopens, or the user closes the toast.
-    bool parked_ = false;
+    ParkedNotice notice_{[this] { reopen_parked_fault(); }};
     /// The fault shown was seen standing in the backend (note_stood()).
     bool stood_ = false;
     /// The shared panel has been claimed by this presenter.

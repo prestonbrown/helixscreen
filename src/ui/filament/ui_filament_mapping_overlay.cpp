@@ -83,6 +83,12 @@ void FilamentMappingOverlay::register_callbacks() {
              if (auto* self = from_event<FilamentMappingOverlay>(e))
                  self->confirm();
          }},
+        // Leaving unconfirmed is what reverts the picks, by this button or by Back.
+        {"filament_mapping_cancel_cb",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<FilamentMappingOverlay>(e))
+                 self->close();
+         }},
     });
 }
 

@@ -107,7 +107,7 @@ TEST_CASE("Happy Hare classify_error: which lines it claims, what it says, how t
          paused_line("Runout on gate 0\nEndlessSpool is off"),
          true,
          "Runout on gate 0. EndlessSpool is off",
-         "Filament runout",
+         "Filament Runout",
          {},
          {},
          ""},

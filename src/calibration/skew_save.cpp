@@ -803,9 +803,12 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
 
     result.files = rewrites(config.files, files);
     for (const auto& file : result.files) {
-        if (config.read_only.count(file.path) ||
-            macro_edit::managed_by_firmware(file.path, file.before))
-            return refuse(Refusal::NotEditable, file.path, by_hand);
+        const bool managed = macro_edit::managed_by_firmware(file.path, file.before);
+        if (managed || config.read_only.count(file.path)) {
+            Outcome refused = refuse(Refusal::NotEditable, file.path, by_hand);
+            refused.reset_by_updates = managed;
+            return refused;
+        }
     }
     if (!result.files.empty() && config.save_config_pending)
         return refuse(Refusal::UnsavedResults);

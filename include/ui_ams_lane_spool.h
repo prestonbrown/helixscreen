@@ -183,7 +183,6 @@ struct LaneSummary {
     bool active = false;         ///< the lane that is loaded and feeding
     int mapped_tool = -1;        ///< the tool this lane feeds; -1 = none
     std::vector<int> lane_tools; ///< every tool the lane carries when several, else empty
-    bool tool_override = false;
 };
 
 /// @p slot of the current backend as its spool label shows it. The state and the

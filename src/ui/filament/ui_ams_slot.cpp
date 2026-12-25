@@ -607,7 +607,7 @@ bool helix::ui::slot_tool_badges_informative() {
  * slot's own backend's: a mixed rig can pair a tool changer with a lane-based
  * system, and only the changer's slots get the redundant badge.
  */
-static void apply_tool_badge(AmsSlotData* data, int mapped_tool, bool is_override,
+static void apply_tool_badge(AmsSlotData* data, int mapped_tool,
                              const std::vector<int>& lane_tools) {
     if (!data || !data->tool_badge_bg) {
         return;
@@ -621,16 +621,12 @@ static void apply_tool_badge(AmsSlotData* data, int mapped_tool, bool is_overrid
     }
 
     if (mapped_tool >= 0) {
-        // Warning for user overrides, muted for firmware defaults; the toolhead
-        // badge takes the same colors.
         data->badge_tool = mapped_tool;
-        data->badge_override = is_override;
         data->badge_lane_tools = lane_tools;
-        helix::ui::paint_tool_badge(data->tool_badge_bg, mapped_tool, is_override, lane_tools,
+        helix::ui::paint_tool_badge(data->tool_badge_bg, mapped_tool, lane_tools,
                                     data->badge_compact);
         lv_obj_set_hidden(data->tool_badge_bg, false);
-        spdlog::trace("[AmsSlot] Slot {} tool badge: T{} (override={})", data->slot_index,
-                      mapped_tool, is_override);
+        spdlog::trace("[AmsSlot] Slot {} tool badge: T{}", data->slot_index, mapped_tool);
     } else {
         // No tool mapped - hide badge
         data->badge_tool = -1;
@@ -888,7 +884,7 @@ static void setup_slot_observers(AmsSlotData* data) {
                 // The lane's tools follow the same sync.
                 if (AmsBackend* b = AmsState::instance().get_backend()) {
                     const SlotInfo s = b->get_slot_info(d->slot_index);
-                    apply_tool_badge(d, s.mapped_tool, s.tool_mapping_override, s.lane_tools);
+                    apply_tool_badge(d, s.mapped_tool, s.lane_tools);
                 }
             },
             state.get_subjects_lifetime());
@@ -923,7 +919,7 @@ static void setup_slot_observers(AmsSlotData* data) {
     AmsBackend* backend = state.get_backend();
     if (backend) {
         SlotInfo slot = backend->get_slot_info(data->slot_index);
-        apply_tool_badge(data, slot.mapped_tool, slot.tool_mapping_override, slot.lane_tools);
+        apply_tool_badge(data, slot.mapped_tool, slot.lane_tools);
     }
 
     spdlog::trace("[AmsSlot] Created observers for slot {}", data->slot_index);
@@ -1164,7 +1160,7 @@ void ui_ams_slot_refresh(lv_obj_t* obj) {
     AmsBackend* backend = AmsState::instance().get_backend();
     if (backend) {
         SlotInfo slot = backend->get_slot_info(data->slot_index);
-        apply_tool_badge(data, slot.mapped_tool, slot.tool_mapping_override, slot.lane_tools);
+        apply_tool_badge(data, slot.mapped_tool, slot.lane_tools);
         apply_lane_humidity(data, backend);
     }
 
@@ -1289,8 +1285,8 @@ bool ui_ams_slot_set_tool_compact(lv_obj_t* obj, bool compact) {
         return false;
     if (data->badge_compact != compact) {
         data->badge_compact = compact;
-        helix::ui::paint_tool_badge(data->tool_badge_bg, data->badge_tool, data->badge_override,
-                                    data->badge_lane_tools, compact);
+        helix::ui::paint_tool_badge(data->tool_badge_bg, data->badge_tool, data->badge_lane_tools,
+                                    compact);
     }
     return true;
 }

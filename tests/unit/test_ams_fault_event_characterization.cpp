@@ -148,7 +148,7 @@ TEST_CASE("Characterization: Happy Hare runout event, filament at the toolhead",
     REQUIRE(e.has_value());
     check_common_shape(*e, helix::ErrorSource::HAPPY_HARE);
     // "runout" in the detail selects the specific title.
-    CHECK(e->title == "Filament runout");
+    CHECK(e->title == "Filament Runout");
     // reason_for_pause_ wins over the terse !! line.
     CHECK(e->detail == "Runout detected on gate 0  EndlessSpool mode is off - manual "
                        "intervention is required");

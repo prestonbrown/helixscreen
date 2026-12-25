@@ -988,6 +988,9 @@ translations:
   Can't reach this printer. Save anyway?: Принтер недоступен. Всё равно сохранить?
   "Can't save: the value is set in another file": 'Не удаётся сохранить: значение задано в другом файле'
   Can't talk to stepper driver {1}: Нет связи с драйвером шагового мотора {1}
+  "Run {}": "Запустить {}"
+  "You can leave this for later. A notice stays to reopen it.": "Можно отложить. Уведомление останется, чтобы открыть это снова."
+  "You can leave this for later. The print stays paused.": "Можно отложить. Печать останется на паузе."
   Cancel: Отмена
   Cancel Escalation: Отменить эскалацию
   Cancel Print: Отменить печать
@@ -3102,7 +3105,7 @@ translations:
   Klipper ready: Klipper готов
   'Klipper reported an error: {}': "Klipper сообщил об ошибке: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper резервирует 'default' для новых калибровок. Выберите другое имя."
-  Klipper restarted without skew correction.: Klipper перезапущен без коррекции перекоса.
+  Klipper restarted without XY skew correction.: 'Klipper перезапущен без коррекции перекоса XY.'
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper перезапущен. Теперь PRINT_START применяет смещение каждого материала."
   Klipper restarted. Prints now run with skew correction.: Klipper перезапущен. Печать теперь идёт с коррекцией перекоса.
   Klipper restarting - macros activating: 'Перезапуск Klipper - активация макросов'
@@ -7760,6 +7763,7 @@ translations:
   '{} is out of the unit.': '{} извлечён из узла.'
   '{} is out of {}.': '{} извлечён из {}.'
   '{} is over its service limit': '{}: превышен лимит обслуживания'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{} заменяется при каждом обновлении прошивки. Добавьте эти строки сами и добавляйте их снова после каждого обновления.'
   '{} is still printing. The print keeps running after you switch.': '{} ещё печатает. Печать продолжится после переключения.'
   '{} is looser': "{} слабее"
   '{} is not available on this device. Printing original file.': '{} недоступно на этом устройстве. Будет напечатан исходный файл.'

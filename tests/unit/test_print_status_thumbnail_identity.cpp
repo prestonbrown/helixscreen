@@ -227,8 +227,15 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
 // (prestonbrown/helixscreen#1339)
 
 TEST_CASE_METHOD(PrintStatusThumbFixture,
-                 "PrintStatusPanel: a published placeholder is shown but not marked current",
+                 "PrintStatusPanel: a placeholder is shown but never marked current",
                  "[print_status][thumbnail][1339]") {
+    // Two routes apply it: the path observer, and ensure_preview_current()'s adopt
+    // branch. The adopt branch is production ordering: the manager observes
+    // print_filename at once while the panel's observer is deferred, so the publish
+    // lands under the PREVIOUS name, the path observer drops it, and the adopt
+    // branch applies it once the filename catches up. Both stamp displayed_file_.
+    const bool adopted = GENERATE(false, true);
+    CAPTURE(adopted);
     const std::string placeholder = helix::PrinterPrintState::no_thumbnail_placeholder();
 
     report_filename("printA.gcode");
@@ -238,16 +245,19 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
 
     // printB starts and the manager clears: the placeholder, published for the
     // file that is now printing, before any fetch has run.
-    report_filename("printB.gcode");
+    if (!adopted) {
+        report_filename("printB.gcode");
+    }
     state().print_state().set_print_thumbnail("printB.gcode", placeholder);
     helix::ui::UpdateQueue::instance().drain();
+    if (adopted) {
+        report_filename("printB.gcode");
+        helix::ui::UpdateQueue::instance().drain();
+    }
 
-    // It goes on screen, that IS what "no thumbnail yet" looks like, and the
-    // alternative is leaving printA's image up.
+    // It goes on screen, the alternative being printA's image left up. The marker
+    // must not say printB's thumbnail is up, or nothing ever asks for it again.
     CHECK(PrintStatusPanelTestAccess::displayed_src(panel()) == placeholder);
-
-    // But the marker must not say printB's thumbnail is up, or nothing ever
-    // asks for it again and the print runs to completion on the stand-in.
     CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) != "printB.gcode");
 
     // The real image still lands when the fetch completes.
@@ -255,35 +265,6 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
     helix::ui::UpdateQueue::instance().drain();
     CHECK(PrintStatusPanelTestAccess::displayed_src(panel()) == kThumbPathB);
     CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) == "printB.gcode");
-}
-
-TEST_CASE_METHOD(PrintStatusThumbFixture,
-                 "PrintStatusPanel: adopting a placeholder leaves the preview reloadable",
-                 "[print_status][thumbnail][1339]") {
-    // Same rule, reached through ensure_preview_current()'s adopt branch instead
-    // of the path observer. Production ordering puts it there: the manager
-    // observes print_filename immediately while the panel's observer is
-    // deferred, so the publish lands under the PREVIOUS name, the path observer
-    // correctly drops it, and the adopt branch is what applies it once the
-    // filename catches up. Both branches stamp displayed_file_, so both need the
-    // exclusion.
-    const std::string placeholder = helix::PrinterPrintState::no_thumbnail_placeholder();
-
-    report_filename("printA.gcode");
-    state().print_state().set_print_thumbnail("printA.gcode", kThumbPath);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(PrintStatusPanelTestAccess::displayed_file(panel()) == "printA.gcode");
-
-    // Published while the panel still names printA: dropped by the observer.
-    state().print_state().set_print_thumbnail("printB.gcode", placeholder);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Filename catches up; the adopt branch applies the published value.
-    report_filename("printB.gcode");
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(PrintStatusPanelTestAccess::displayed_src(panel()) == placeholder);
-    CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) != "printB.gcode");
 }
 
 // PrintStatusPanel identity, driven through its REAL entry point (#1339).

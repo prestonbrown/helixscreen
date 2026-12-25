@@ -2972,7 +2972,7 @@
   <translation tag="Klipper ready" tr="Klipper hazır"/>
   <translation tag="Klipper reported an error: {}" tr="Klipper bir hata bildirdi: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." tr="Klipper yeni kalibrasyonlar için &apos;default&apos; adını ayırır. Başka bir ad seçin."/>
-  <translation tag="Klipper restarted without skew correction." tr="Klipper eğiklik düzeltmesi olmadan yeniden başladı."/>
+  <translation tag="Klipper restarted without XY skew correction." tr="Klipper XY eğiklik düzeltmesi olmadan yeniden başladı."/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." tr="Klipper yeniden başladı. PRINT_START artık her malzemenin ofsetini uyguluyor."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." tr="Klipper yeniden başladı. Baskılar artık eğiklik düzeltmesiyle yapılıyor."/>
   <translation tag="Klipper restarting - macros activating" tr="Klipper yeniden başlıyor — makrolar etkinleştiriliyor"/>
@@ -4895,6 +4895,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." tr="Tüm kartların güncellenmesi için resmî firmware güncellemesini yeniden çalıştırın, sonra yeniden başlatın."/>
   <translation tag="Run the pass" tr="Denemeyi başlat"/>
   <translation tag="Run when needed" tr="Gerektiğinde çalıştır"/>
+  <translation tag="Run {}" tr="{} çalıştır"/>
   <translation tag="Run {}?" tr="{} çalıştırılsın mı?"/>
   <translation tag="Running loose" tr="Gevşek çalışıyor"/>
   <translation tag="Running over" tr="Sınırı aşıyor"/>
@@ -7082,6 +7083,8 @@
   <translation tag="You are needed for the first {} min" tr="İlk {} dakika müdahaleniz gerekiyor"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" tr="İlk {} dakika müdahaleniz gerekiyor, ardından kendi kendine çalışır"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." tr="Bu şerit basılırken geri çekildiniz; bu şerit çok alçak. Önceki şeritlerden birini seçin."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." tr="Bunu sonraya bırakabilirsiniz. Yeniden açmak için bir bildirim kalır."/>
+  <translation tag="You can leave this for later. The print stays paused." tr="Bunu sonraya bırakabilirsiniz. Baskı duraklatılmış kalır."/>
   <translation tag="You can skip this and calibrate later in Settings." tr="Bunu atlayıp daha sonra Ayarlar bölümünden kalibrasyon yapabilirsiniz."/>
   <translation tag="You have unsaved changes. Discard them?" tr="Kaydedilmemiş değişiklikleriniz var. Vazgeçilsin mi?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." tr="Öndeki her kayışı çekip bırakın; ivmeölçer titreşim frekansını algılar. Eşit gerginlikteki kayışlar aynı frekansta titreşir."/>
@@ -7543,6 +7546,7 @@
   <translation tag="{} is out of the unit." tr="{} üniteden çıkarıldı."/>
   <translation tag="{} is out of {}." tr="{} artık {} dışında."/>
   <translation tag="{} is over its service limit" tr="{} bakım sınırını aştı"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." tr="{} her aygıt yazılımı güncellemesinde değiştirilir. Bu satırları kendiniz ekleyin ve her güncellemeden sonra yeniden ekleyin."/>
   <translation tag="{} is still printing. The print keeps running after you switch." tr="{} hâlâ baskı yapıyor. Geçişten sonra da baskı devam eder."/>
   <translation tag="{} is tighter" tr="{} daha gergin"/>
   <translation tag="{} is too cold to extrude" tr="{} ekstrüzyon için çok soğuk"/>

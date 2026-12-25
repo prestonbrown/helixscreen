@@ -3032,7 +3032,7 @@
   <translation tag="Klipper ready" ru="Klipper готов"/>
   <translation tag="Klipper reported an error: {}" ru="Klipper сообщил об ошибке: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ru="Klipper резервирует &apos;default&apos; для новых калибровок. Выберите другое имя."/>
-  <translation tag="Klipper restarted without skew correction." ru="Klipper перезапущен без коррекции перекоса."/>
+  <translation tag="Klipper restarted without XY skew correction." ru="Klipper перезапущен без коррекции перекоса XY."/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." ru="Klipper перезапущен. Теперь PRINT_START применяет смещение каждого материала."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." ru="Klipper перезапущен. Печать теперь идёт с коррекцией перекоса."/>
   <translation tag="Klipper restarting - macros activating" ru="Перезапуск Klipper - активация макросов"/>
@@ -4967,6 +4967,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." ru="Снова запустите официальное обновление прошивки, чтобы обновить все платы, затем перезапустите."/>
   <translation tag="Run the pass" ru="Запустить проход"/>
   <translation tag="Run when needed" ru="Запускать при необходимости"/>
+  <translation tag="Run {}" ru="Запустить {}"/>
   <translation tag="Run {}?" ru="Запустить {}?"/>
   <translation tag="Running loose" ru="Ослаблен"/>
   <translation tag="Running over" ru="Превышено"/>
@@ -7154,6 +7155,8 @@
   <translation tag="You are needed for the first {} min" ru="Вы нужны первые {} мин"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" ru="Вы нужны первые {} мин, дальше всё идёт само"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." ru="Вы поднялись во время печати этой полоски: это слишком низкая. Выберите из полосок перед ней."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." ru="Можно отложить. Уведомление останется, чтобы открыть это снова."/>
+  <translation tag="You can leave this for later. The print stays paused." ru="Можно отложить. Печать останется на паузе."/>
   <translation tag="You can skip this and calibrate later in Settings." ru="Вы можете пропустить это и откалибровать позже в настройках."/>
   <translation tag="You have unsaved changes. Discard them?" ru="У вас есть несохранённые изменения. Отменить их?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." ru="Вы щипаете каждый передний ремень, и акселерометр слышит его тон. Согласованные ремни звучат на одной высоте."/>
@@ -7624,6 +7627,7 @@
   <translation tag="{} is out of the unit." ru="{} извлечён из узла."/>
   <translation tag="{} is out of {}." ru="{} извлечён из {}."/>
   <translation tag="{} is over its service limit" ru="{}: превышен лимит обслуживания"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." ru="{} заменяется при каждом обновлении прошивки. Добавьте эти строки сами и добавляйте их снова после каждого обновления."/>
   <translation tag="{} is still printing. The print keeps running after you switch." ru="{} ещё печатает. Печать продолжится после переключения."/>
   <translation tag="{} is tighter" ru="{} туже"/>
   <translation tag="{} is too cold to extrude" ru="{}: слишком холодно для экструзии"/>

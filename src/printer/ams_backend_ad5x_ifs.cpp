@@ -1833,20 +1833,6 @@ void AmsBackendAd5xIfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideSto
         });
 }
 
-bool AmsBackendAd5xIfs::written_by_helixscreen(const json& wire) {
-    if (helix::json_util::safe_string(wire, "writer") == helix::ams::kLaneDataWriter) {
-        return true;
-    }
-    if (!wire.is_object()) {
-        return false;
-    }
-    bool helix_key = false;
-    json_util::for_each_member(wire, [&](const std::string& key, const json&) {
-        helix_key = helix_key || key.rfind("helix_", 0) == 0;
-    });
-    return helix_key;
-}
-
 void AmsBackendAd5xIfs::adopt_own_lane_extras(const json& namespace_doc) {
     if (firmware_writes_lane_records_ != true) {
         return;
@@ -1859,7 +1845,7 @@ void AmsBackendAd5xIfs::adopt_own_lane_extras(const json& namespace_doc) {
         }
         // Records HelixScreen wrote while it was the writer hold its notes, signed
         // by it or carrying its keys under another writer's signature.
-        if (written_by_helixscreen(entry.wire)) {
+        if (helix::ams::written_by_helixscreen(entry.wire)) {
             own_extras.emplace(slot,
                                helix::ams::extras_only(entry.record, private_extras_fields()));
         }
@@ -3100,7 +3086,7 @@ std::optional<helix::ErrorEvent> AmsBackendAd5xIfs::current_error() const {
         // same on screen. operation_detail carries build_runout_detail_locked()'s
         // text, including the plugin sentence.
         return helix::make_ams_fault_event(
-            helix::ErrorSource::IFS, lv_tr("Filament runout"),
+            helix::ErrorSource::IFS, lv_tr("Filament Runout"),
             with_link_note(system_info_.operation_detail.empty()
                                ? std::string(lv_tr("Filament ran out at the toolhead"))
                                : std::string(lv_tr(system_info_.operation_detail.c_str()))),

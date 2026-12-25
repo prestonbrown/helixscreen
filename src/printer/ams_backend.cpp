@@ -113,7 +113,8 @@ constexpr BackendClassOps kCfsOps{};
 namespace helix {
 namespace {
 constexpr BackendClassOps kAceOps{construct_backend<AmsBackendAce>, nullptr,
-                                  AmsBackendAce::required_status_objects};
+                                  AmsBackendAce::required_status_objects,
+                                  AmsBackendAce::kOverrideNamespace};
 } // namespace
 } // namespace helix
 #else

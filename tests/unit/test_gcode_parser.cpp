@@ -4,12 +4,9 @@
 #include "gcode_parser.h"
 
 #include <algorithm>
-#include <array>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
-#include <iostream>
-#include <map>
 #include <set>
 #include <sstream>
 #include <unistd.h>

@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The fields of a macro's parameters, in as many columns as fit. MacroParamOverlay
+     fills it with one form_field per parameter, on its page (macro_param_overlay) and
+     in its dialog (macro_param_modal) alike. -->
+<component>
+  <consts>
+    <!-- Narrowest a parameter field gets before the grid drops a column. -->
+    <px name="macro_param_col_min_micro" value="140"/>
+    <px name="macro_param_col_min_tiny" value="150"/>
+    <px name="macro_param_col_min_small" value="170"/>
+    <px name="macro_param_col_min_medium" value="190"/>
+    <px name="macro_param_col_min_large" value="230"/>
+    <px name="macro_param_col_min_xlarge" value="260"/>
+    <px name="macro_param_col_min_xxlarge" value="300"/>
+  </consts>
+  <view name="param_list"
+        extends="responsive_grid" min_col_width="#macro_param_col_min" fit_items="true" style_pad_all="0"
+        style_pad_column="#space_md" style_pad_row="#space_sm"/>
+</component>

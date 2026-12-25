@@ -124,14 +124,34 @@ struct FakeBand {
     }
 };
 
+/// An ultrawide screen whose band has been activated once.
+struct BandFixture : LVGLUITestFixture {
+    ScopedUltrawide ultrawide{1};
+    FakeBand fx;
+    BandFixture() {
+        fx.band.on_host_activate();
+    }
+};
+
+/// Gives the process-wide panels empty roots, and destroys what a case built.
+/// MotionPanel's observers outlive a case, so declare this first: it goes last.
+struct ScopedMotionPanels {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    ScopedMotionPanels() {
+        for (auto& p : panels)
+            p = lv_obj_create(lv_screen_active());
+        NavigationManager::instance().set_panels(panels.data());
+    }
+    ~ScopedMotionPanels() {
+        helix::ui::UpdateQueue::instance().drain();
+        StaticPanelRegistry::instance().destroy_all();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+};
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: ultrawide hosts one tree in the band",
-                 "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
-
+TEST_CASE_METHOD(BandFixture, "side band: ultrawide hosts one tree in the band", "[uw_side_band]") {
     REQUIRE(fx.log.attaches == 1);
     CHECK(fx.band.hosted() == fx.log.root);
     CHECK(lv_obj_get_parent(fx.log.root) == fx.band_obj());
@@ -151,11 +171,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: ultrawide hosts one tree in the 
     CHECK(fx.view.activations == 2);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: an open request elsewhere takes the tree back",
+TEST_CASE_METHOD(BandFixture, "side band: an open request elsewhere takes the tree back",
                  "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
     fx.band.on_host_deactivate(DeactivateReason::NavigateAway);
 
     CHECK_FALSE(SideBand::take_open_request(SideBandContent::Motion));
@@ -177,12 +194,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: an open request elsewhere takes 
     CHECK(subject_value("test_side_band") == 1);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "side band: leaving ultrawide or a host rebuild hands the tree back",
+TEST_CASE_METHOD(BandFixture, "side band: leaving ultrawide or a host rebuild hands the tree back",
                  "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
     REQUIRE(fx.band.hosted() != nullptr);
 
     ultrawide.set(0);
@@ -202,11 +215,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(fx.band.hosted() == nullptr);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: deleting the host hands the tree back",
+TEST_CASE_METHOD(BandFixture, "side band: deleting the host hands the tree back",
                  "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
     REQUIRE(fx.band.hosted() != nullptr);
 
     lv_obj_delete(fx.host);
@@ -214,11 +224,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: deleting the host hands the tree
     CHECK(fx.log.detaches == 1);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: a theme change rebuilds the hosted tree",
+TEST_CASE_METHOD(BandFixture, "side band: a theme change rebuilds the hosted tree",
                  "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
     REQUIRE(fx.log.attaches == 1);
     lv_obj_t* first = fx.log.root;
 
@@ -238,12 +245,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: a theme change rebuilds the host
     CHECK(subject_value("test_side_band") == 1);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "side band: leaving the host resets the guest, a suspend does not",
+TEST_CASE_METHOD(BandFixture, "side band: leaving the host resets the guest, a suspend does not",
                  "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
     REQUIRE(fx.band.hosted() != nullptr);
 
     fx.band.on_host_deactivate(DeactivateReason::Suspended);
@@ -304,11 +307,8 @@ int g_hosted_raises = 0;
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: after deinit a theme change touches nothing",
+TEST_CASE_METHOD(BandFixture, "side band: after deinit a theme change touches nothing",
                  "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
     REQUIRE(fx.log.attaches == 1);
     fx.band.deinit_subjects();
     lv_subject_t* theme = theme_manager_get_changed_subject();
@@ -318,11 +318,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: after deinit a theme change touc
     CHECK(fx.log.detaches == 0);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: a tree a cache pulls out is rebuilt, not kept",
+TEST_CASE_METHOD(BandFixture, "side band: a tree a cache pulls out is rebuilt, not kept",
                  "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1);
-    FakeBand fx;
-    fx.band.on_host_activate();
     lv_obj_t* first = fx.band.hosted();
     REQUIRE(first != nullptr);
 
@@ -342,23 +339,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: a tree a cache pulls out is rebu
 // never builds a second while the host shows it.
 TEST_CASE_METHOD(LVGLUITestFixture, "side band: Controls hosts the Motion panel's own tree",
                  "[uw_side_band][motion]") {
-    // MotionPanel is a process-wide singleton whose observers outlive this case;
-    // its tree dies with the fixture's screen. Destroyed last (declared first),
-    // after the band and the layout subject restore, as the other Motion
-    // fixtures do, so no later case drives it.
-    struct DestroyPanelsOnExit {
-        ~DestroyPanelsOnExit() {
-            helix::ui::UpdateQueue::instance().drain();
-            StaticPanelRegistry::instance().destroy_all();
-            helix::ui::UpdateQueue::instance().drain();
-        }
-    } destroy_panels_on_exit;
-
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels)
-        p = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().set_panels(panels.data());
-
+    ScopedMotionPanels motion_panels;
     ScopedUltrawide ultrawide(1);
     SideBand band{SideBandContent::Motion, helix::ui::make_motion_side_band_guest(),
                   "test_controls_side_band", "motion_in_side_band"};
@@ -399,19 +380,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: Controls hosts the Motion panel'
 
 TEST_CASE_METHOD(LVGLUITestFixture, "side band: a prebuilt Motion tree gives way to the band",
                  "[uw_side_band][motion][overlay_retention]") {
-    struct DestroyPanelsOnExit {
-        ~DestroyPanelsOnExit() {
-            helix::ui::UpdateQueue::instance().drain();
-            StaticPanelRegistry::instance().destroy_all();
-            helix::ui::UpdateQueue::instance().drain();
-        }
-    } destroy_panels_on_exit;
-
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels)
-        p = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().set_panels(panels.data());
-
+    ScopedMotionPanels motion_panels;
     helix::test::KeptOverlayTrees kept;
     REQUIRE(get_global_motion_panel().prebuild(lv_screen_active()));
     lv_obj_t* prebuilt = get_global_motion_panel().get_root();
@@ -437,11 +406,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "side band: a prebuilt Motion tree gives way
     band.deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "side band: a resize that closes the room empties the band",
+TEST_CASE_METHOD(BandFixture, "side band: a resize that closes the room empties the band",
                  "[uw_side_band]") {
-    ScopedUltrawide ultrawide(1); // 1920x480
-    FakeBand fx;
-    fx.band.on_host_activate();
+    // The band fixture's screen is 1920x480.
     REQUIRE(fx.band.hosted() != nullptr);
 
     // Narrower at the same height: 1100 px cannot hold a 680 column and a 624 band.

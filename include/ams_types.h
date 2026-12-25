@@ -1202,8 +1202,7 @@ struct SlotInfo {
     bool material_required = false;
 
     // Tool mapping
-    int mapped_tool = -1;               ///< Which tool this slot maps to (-1=none)
-    bool tool_mapping_override = false; ///< True if user manually remapped this slot's tool
+    int mapped_tool = -1; ///< Which tool this slot maps to (-1=none)
     /// Every tool the lane carries, in the firmware's order, when it carries more than one
     /// (AFC multiple tool mapping); empty otherwise. mapped_tool is the one in use and the
     /// only tool tool changes resolve through: this list is for display.

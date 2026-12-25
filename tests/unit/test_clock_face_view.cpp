@@ -12,7 +12,6 @@
 #include "src/ui/panel_widgets/clock_widget.h"
 
 #include <algorithm>
-#include <array>
 #include <string>
 
 #include "../catch_amalgamated.hpp"

@@ -1,8 +1,9 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- A filament system's fault with a fourth action or the hub card: what a dialog has no
-     room for (RecoveryFaultOverlay picks the shape; recovery_fault_modal is the dialog).
+<!-- A filament system's fault with the hub card, which a dialog has no room for
+     (RecoveryFaultOverlay picks the shape; recovery_fault_modal is the dialog, with the
+     same icon, message, position line and words about leaving).
      One action per slot, the first in the primary slot at the right; the slots it does
      not fill stay hidden. The message scrolls inside its own area when it is long; the
      hub card, the diagram and the buttons stay put. -->
@@ -21,6 +22,7 @@
     <prop name="quaternary_text" type="string" default=""/>
     <prop name="quaternary_variant" type="string" default="secondary"/>
     <prop name="hide_quaternary" type="string" default="true"/>
+    <prop name="hide_leave" type="string" default="false"/>
   </api>
   <styles>
     <style name="head_beside_hub" max_height="45%"/>
@@ -32,7 +34,7 @@
               width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
               style_border_width="0" scrollable="true" scrollbar_mode="active">
         <bind_style_if_gt name="head_beside_hub" subject="recovery_hub_state" ref_value="0"/>
-        <icon src="alert_circle" size="lg" variant="danger"/>
+        <icon src="alert_octagon" size="lg" variant="danger"/>
         <lv_obj name="fault_body"
                 width="0" height="content" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_sm"
                 style_bg_opa="0" style_border_width="0" scrollable="false">
@@ -87,6 +89,9 @@
         <bind_flag_if_eq subject="fault_path_segment" flag="hidden" ref_value="0"/>
         <fault_path name="fault_path"/>
       </lv_obj>
+      <text_small name="leave_note"
+                  width="100%" text="You can leave this for later. A notice stays to reopen it."
+                  style_text_color="#text_muted" style_text_align="left" long_mode="wrap" hidden="$hide_leave"/>
     </overlay_panel-overlay_content>
     <overlay_panel-footer_actions>
       <page_action name="btn_quaternary"

@@ -166,7 +166,7 @@ LAB_SOCK=/tmp/helix-lab.sock
 # keys it writes into another client's namespace. webcams holds Moonraker's webcam list,
 # which the remote-screen webcam sync posts to and deletes from at connect.
 LAB_DB_ITEMS="helix-screen helixscreen lane_data webcams helix-screen-afc-overrides helix-screen-hh-overrides
-helix-screen-ifs-overrides helix-screen-spool-tags helix_photos mainsail:general.printername
+helix-screen-ifs-overrides helix-screen-ace-overrides helix-screen-spool-tags helix_photos mainsail:general.printername
 fluidd:general.instanceName"
 # The app's rolling config backups (include/app_constants.h): the StateDirectory copy and the
 # $HOME fallback. The staged app runs with HOME in the stage, so only the first can change.

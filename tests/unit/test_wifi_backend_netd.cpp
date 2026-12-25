@@ -144,6 +144,11 @@ class NetdBackendFixture {
         }
     }
 
+    void start_with_events() {
+        register_standard_events();
+        REQUIRE(start_and_settle());
+    }
+
     /// Wait until the fake server has recorded @p line from the backend.
     bool line_recorded(const std::string& line) {
         const auto lines = server_->recorded_lines();
@@ -341,8 +346,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd factory selects the netd backend", "[
 // Snapshot pushes surface through get_status(), and a status read never
 // writes to the socket.
 TEST_CASE_METHOD(NetdBackendFixture, "netd snapshot pushes drive get_status", "[netd][wifi]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     server_->push_line("MODE=WIFI");
     server_->push_line("STATE=CONNECTED");
@@ -381,8 +385,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd snapshot pushes drive get_status", "[
 // transitions must not re-fire.
 TEST_CASE_METHOD(NetdBackendFixture, "netd state diff fires CONNECTED and DISCONNECTED once",
                  "[netd][wifi]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     server_->push_line("MODE=WIFI");
     server_->push_line("STATE=OFFLINE");
@@ -435,8 +438,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd ERR during a join resolves the join, 
         DYNAMIC_SECTION(row.err) {
             // The scan's own timer cannot complete it inside the case.
             use_long_watchdog();
-            register_standard_events();
-            REQUIRE(start_and_settle());
+            start_with_events();
             const int scans = row.scan_pending ? 1 : 0;
             if (row.scan_pending) {
                 send_scan();
@@ -458,8 +460,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd ERR during a join resolves the join, 
 TEST_CASE_METHOD(NetdBackendFixture, "netd saved networks join with the daemon's stored key",
                  "[netd][wifi][wifi_saved]") {
     use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     const WiFiError result = backend_->trigger_scan();
     REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
@@ -542,8 +543,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd a scan's ending decides which rows st
     for (const Row& row : rows) {
         DYNAMIC_SECTION(row.name) {
             use_long_watchdog();
-            register_standard_events();
-            REQUIRE(start_and_settle());
+            start_with_events();
             std::vector<WiFiNetwork> networks;
             int scans = 0;
             if (row.seeded) {
@@ -574,8 +574,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd a scan's ending decides which rows st
 // A daemon that goes silent after a scan: the watchdog alone completes it (the scan
 // scheduler must never latch).
 TEST_CASE_METHOD(NetdBackendFixture, "netd scan watchdog completes a silent scan", "[netd][wifi]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     const WiFiError result = backend_->trigger_scan();
     REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
@@ -591,8 +590,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd scan watchdog completes a silent scan
 // Daemon death: the backend survives, keeps serving the last snapshot,
 //  reconnects within the window, and NEVER sends CANCEL.
 TEST_CASE_METHOD(NetdBackendFixture, "netd daemon death survives and reconnects", "[netd][wifi]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     server_->push_line("MODE=WIFI");
     server_->push_line("STATE=CONNECTED");
@@ -682,8 +680,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd MAC read retries on the CONNECTED tra
     // Swap in a backend built with the injected reader (the fixture's own was
     // never started, so its teardown here is a no-op).
     backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, kWatchdogMs, mac_reader);
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     // start() waits for init, and init reads the MAC before signaling
     // completion — so the empty first read has already happened here.
@@ -711,8 +708,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd MAC read retries on the CONNECTED tra
 TEST_CASE_METHOD(NetdBackendFixture, "netd scan during a join defers until the join resolves",
                  "[netd][wifi][1398]") {
     backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, 10000);
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     const WiFiError join = backend_->connect_network("Cafe 5G", "pw");
     REQUIRE(wait_until([&] {
@@ -761,8 +757,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd reconnect handshake does not complete
     // scan here.
     backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, 3000, WifiBackendNetd::MacReader{},
                                                  120, 150);
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     // A scan goes out and the daemon stays silent: the probe fires, its GET
     // draws no answer either, and the give-up forces the reconnect with the
@@ -811,8 +806,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd liveness probe is single and stops wi
     static constexpr int kGiveupMs = 30000;
     backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, kWatchdogMs,
                                                  WifiBackendNetd::MacReader{}, kProbeMs, kGiveupMs);
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     // Two commands go out while the daemon stays silent. Both are joins: the
     // probe deliberately withholds its GET while a scan is outstanding (the
@@ -867,8 +861,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd liveness probe is single and stops wi
 //  network still takes the wire path.
 TEST_CASE_METHOD(NetdBackendFixture, "netd joining the current network resolves from the snapshot",
                  "[netd][wifi][1398]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     server_->push_line("MODE=WIFI");
     server_->push_line("STATE=CONNECTED");
@@ -906,8 +899,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd joining the current network resolves 
 TEST_CASE_METHOD(NetdBackendFixture, "netd stop with a pending scan stays silent and reusable",
                  "[netd][wifi][1398][1405]") {
     use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     // Seed one completed scan so the surviving cache holds a row.
     const WiFiError seed = backend_->trigger_scan();
@@ -957,8 +949,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd stop with a pending scan stays silent
 TEST_CASE_METHOD(NetdBackendFixture, "netd dead socket refuses to fabricate a connect",
                  "[netd][wifi]") {
     backend_ = std::make_unique<WifiBackendNetd>(60000, 60000);
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     server_->push_line("MODE=WIFI");
     server_->push_line("STATE=CONNECTED");
@@ -1001,8 +992,7 @@ TEST_CASE_METHOD(NetdBackendFixture,
         table<int, bool>({{5180, true}, {4900, true}, {5895, true}, {4899, false}, {5925, false}}));
     CAPTURE(frequency_mhz);
     use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
     REQUIRE_FALSE(backend_->supports_5ghz());
 
     // The SSID push behind the foreign row is the ordering probe.
@@ -1033,8 +1023,7 @@ TEST_CASE_METHOD(NetdBackendFixture,
 TEST_CASE_METHOD(NetdBackendFixture, "netd abandoned scan rows do not reach the next scan",
                  "[netd][wifi]") {
     use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     // Scan 1 completes normally and publishes one row.
     send_scan();
@@ -1195,8 +1184,7 @@ TEST_CASE_METHOD(NetdBackendFixture,
 
 TEST_CASE_METHOD(NetdBackendFixture, "netd advises displacement only while the daemon is live",
                  "[1542][netd][wifi]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     // The snapshot holds ETHERNET/CONNECTED, but then the daemon dies.
     server_->push_line("MODE=ETHERNET");
@@ -1296,8 +1284,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd bare CONNECTING with no phase ends th
                  "[netd][wifi][wifi_dhcp_pending]") {
     backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, kWatchdogMs,
                                                  WifiBackendNetd::MacReader{}, 20000, 5000, 50);
-    register_standard_events();
-    REQUIRE(start_and_settle());
+    start_with_events();
 
     server_->push_line("MODE=WIFI");
     server_->push_line("STATE=ONLINE");

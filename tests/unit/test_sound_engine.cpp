@@ -390,10 +390,11 @@ TEST_CASE("RenderSourceSlot: clear() returns within one call under a loop that n
     // call in front of it and a measured length to compare with.
     REQUIRE(probe.wait_for_call_in_flight());
 
+    const int calls_before = probe.calls();
     const auto clear_started = std::chrono::steady_clock::now();
     slot.clear();
     const auto clear_wait = std::chrono::steady_clock::now() - clear_started;
-    CHECK(within_one_call(clear_wait, probe.last_call()));
+    CHECK(probe.cleared_within_one_call(clear_wait, calls_before));
 
     // The owner frees what the source captured the moment clear() returns.
     CHECK(probe.captured_gone());
@@ -420,8 +421,10 @@ TEST_CASE(
     TightLoop loop(cleared);
 
     std::chrono::nanoseconds clear_wait{};
+    int calls_before = 0;
     float buf[64] = {};
     outer.set([&](float*, size_t, int) {
+        calls_before = probe.calls();
         const auto started = std::chrono::steady_clock::now();
         cleared.clear();
         clear_wait = std::chrono::steady_clock::now() - started;
@@ -431,7 +434,7 @@ TEST_CASE(
     // Inside this call on the other slot, the slot the loop drives is cleared.
     CHECK(outer.call(buf, 64, kRate));
 
-    CHECK(within_one_call(clear_wait, probe.last_call()));
+    CHECK(probe.cleared_within_one_call(clear_wait, calls_before));
     CHECK(probe.captured_gone());
     CHECK_FALSE(probe.in_call());
 }

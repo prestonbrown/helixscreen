@@ -2972,7 +2972,7 @@
   <translation tag="Klipper ready" ko="Klipper 준비됨"/>
   <translation tag="Klipper reported an error: {}" ko="Klipper가 오류를 보고했습니다: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ko="Klipper에서는 새 보정용으로 &apos;default&apos; 이름을 예약해 두고 있습니다. 다른 이름을 선택하세요."/>
-  <translation tag="Klipper restarted without skew correction." ko="Klipper가 틀어짐 보정 없이 재시작되었습니다."/>
+  <translation tag="Klipper restarted without XY skew correction." ko="Klipper가 XY 틀어짐 보정 없이 재시작되었습니다."/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." ko="Klipper가 재시작되었습니다. 이제 PRINT_START가 재료별 오프셋을 적용합니다."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." ko="Klipper가 재시작되었습니다. 이제 틀어짐 보정을 적용하여 출력합니다."/>
   <translation tag="Klipper restarting - macros activating" ko="Klipper 재시작 중 - 매크로 활성화 중"/>
@@ -4895,6 +4895,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." ko="모든 보드가 업데이트되도록 공식 펌웨어 업데이트를 다시 실행한 후 재시작하세요."/>
   <translation tag="Run the pass" ko="패스 실행"/>
   <translation tag="Run when needed" ko="필요 시 실행"/>
+  <translation tag="Run {}" ko="{} 실행"/>
   <translation tag="Run {}?" ko="{}을(를) 실행할까요?"/>
   <translation tag="Running loose" ko="느슨하게 작동 중"/>
   <translation tag="Running over" ko="초과 진행 중"/>
@@ -7082,6 +7083,8 @@
   <translation tag="You are needed for the first {} min" ko="처음 {}분 동안 사용자 조작이 필요합니다"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" ko="처음 {}분 동안 사용자 조작이 필요하며 이후에는 자동으로 진행됩니다"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." ko="이 스트립을 출력할 때 중단하셨습니다: 노즐이 너무 낮은 구간이므로 그 이전 스트립 중에서 선택하세요."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." ko="나중에 처리해도 됩니다. 알림에서 다시 열 수 있습니다."/>
+  <translation tag="You can leave this for later. The print stays paused." ko="나중에 처리해도 됩니다. 출력은 일시정지 상태로 유지됩니다."/>
   <translation tag="You can skip this and calibrate later in Settings." ko="이 단계를 건너뛰고 나중에 설정에서 보정할 수 있습니다."/>
   <translation tag="You have unsaved changes. Discard them?" ko="저장하지 않은 변경 사항이 있습니다. 버릴까요?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." ko="전면 벨트를 각각 튕기면 가속도계가 진동음을 측정합니다. 장력이 일치하는 벨트는 동일한 음높이로 울립니다."/>
@@ -7543,6 +7546,7 @@
   <translation tag="{} is out of the unit." ko="{}이(가) 유닛 밖으로 배출되었습니다."/>
   <translation tag="{} is out of {}." ko="{1}의 {0}이(가) 소진되었습니다."/>
   <translation tag="{} is over its service limit" ko="{}이(가) 정비 한도를 초과했습니다"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." ko="{}은(는) 펌웨어를 업데이트할 때마다 교체됩니다. 다음 줄을 직접 추가하고, 업데이트할 때마다 다시 추가하세요."/>
   <translation tag="{} is still printing. The print keeps running after you switch." ko="{}이(가) 아직 출력 중입니다. 전환 후에도 출력은 계속 진행됩니다."/>
   <translation tag="{} is tighter" ko="{}이(가) 더 팽팽합니다"/>
   <translation tag="{} is too cold to extrude" ko="{} 온도가 너무 낮아 압출할 수 없습니다"/>
