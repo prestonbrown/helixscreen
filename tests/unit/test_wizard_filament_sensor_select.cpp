@@ -157,8 +157,11 @@ TEST_CASE_METHOD(WizardFilamentSensorSelectTestFixture,
 // still in LVGL's list. Same shape as the connection step's auto-probe timer.
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "Filament sensor step: destructor cancels the deferred refresh timer",
+                 "Filament sensor step: cleanup and destruction each cancel the deferred refresh",
                  "[wizard][filament][timer][regression][1577]") {
+    // cleanup() is the navigation path; destruction alone is the teardown path.
+    const bool through_cleanup = GENERATE(false, true);
+    CAPTURE(through_cleanup);
     auto step = std::make_unique<WizardFilamentSensorSelectStep>();
     step->schedule_deferred_refresh();
 
@@ -166,34 +169,18 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(timer != nullptr);
     REQUIRE(timer->timer_cb != nullptr);
 
-    // Destroy without cleanup() — the teardown path that must cancel too.
-    step.reset();
+    if (through_cleanup) {
+        step->cleanup();
+        REQUIRE(step->refresh_timer_for_test() == nullptr);
+    } else {
+        step.reset();
+    }
 
     // Neutered, not deleted: lv_timer_cancel_safe() nulls the callback and lets
     // lv_timer_handler reap the timer on its next pass. Reading it here is safe
     // because the timer is LVGL-owned memory, not the step's.
     REQUIRE(timer->timer_cb == nullptr);
 
-    // A still-armed one-shot would dispatch into the freed step here.
-    process_lvgl(2000);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Filament sensor step: cleanup cancels the deferred refresh timer",
-                 "[wizard][filament][timer][1577]") {
-    auto step = std::make_unique<WizardFilamentSensorSelectStep>();
-    step->schedule_deferred_refresh();
-
-    lv_timer_t* timer = step->refresh_timer_for_test();
-    REQUIRE(timer != nullptr);
-    REQUIRE(timer->timer_cb != nullptr);
-
-    // Navigating away mid-window: the pending refresh must not fire into the
-    // screen teardown that follows.
-    step->cleanup();
-
-    REQUIRE(timer->timer_cb == nullptr);
-    REQUIRE(step->refresh_timer_for_test() == nullptr);
-
+    // A still-armed one-shot would dispatch into the step here.
     process_lvgl(2000);
 }

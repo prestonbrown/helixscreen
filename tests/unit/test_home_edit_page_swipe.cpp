@@ -558,6 +558,14 @@ class EditHomeFixture : public LVGLTestFixture {
         lv_obj_update_layout(root_);
     }
 
+    /// The default home in edit mode, returning the temperature tile.
+    lv_obj_t* build_home_editing_temperature() {
+        build_home();
+        lv_obj_t* widget = widget_on(0, "temperature");
+        enter_edit_mode();
+        return widget;
+    }
+
     /// build_home() with three pages that each hold one widget: 'temperature' on
     /// page 0, 'fan' on page 1 and 'clock' on page 2.
     void build_home_of_three_pages() {
@@ -1424,9 +1432,7 @@ int stored_home_col(const char* id) {
 TEST_CASE_METHOD(EditHomeFixture,
                  "a drop's save waits for edits to settle, and every end writes it",
                  "[1638][edit-swipe][home][grid_edit][deferred_save]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
     const int stored_before = stored_home_col("temperature");
     const lv_point_t pointer = drag_one_cell(widget);
     indev.release(pointer.x, pointer.y);
@@ -1455,9 +1461,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 TEST_CASE_METHOD(EditHomeFixture,
                  "leaving edit mode before a drop's relayout runs still lays out the drop",
                  "[1638][edit-swipe][home][grid_edit]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
     const lv_point_t pointer = drag_one_cell(widget);
     // The release commits the move and leaves the re-seat for the next tick;
     // the session ends first.
@@ -1638,9 +1642,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 
 TEST_CASE_METHOD(EditHomeFixture, "a press on empty grid leaves the swipe to the carousel",
                  "[1638][edit-swipe][home][grid_edit]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
     const lv_point_t c = center_of(widget);
     indev.prime(c.x, c.y);
     indev.release(c.x, c.y);
@@ -1685,9 +1687,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 TEST_CASE_METHOD(EditHomeFixture,
                  "a finger that rests past the threshold grabs when the lift window closes",
                  "[1638][edit-swipe][home][grid_edit]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
 
     const lv_point_t c = center_of(widget);
     indev.press(c.x, c.y);
@@ -1709,9 +1709,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 TEST_CASE_METHOD(EditHomeFixture,
                  "a slow drag from an unselected widget's edge resizes it only when it resizes",
                  "[1638][edit-swipe][home][grid_edit]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
     REQUIRE(grid().selected_widget() == nullptr);
 
     const lv_area_t wa = area_of(widget);
@@ -1793,9 +1791,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 TEST_CASE_METHOD(EditHomeFixture,
                  "a crossing flips only if the finger stays down past the line for its delay",
                  "[2070][edit-swipe][home][grid_edit]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
     const lv_area_t frame = settled_page_area();
 
     // Grabbed left of center, so one move to the page's right edge carries the
@@ -1844,9 +1840,7 @@ TEST_CASE_METHOD(EditHomeFixture,
 TEST_CASE_METHOD(EditHomeFixture,
                  "a gesture ended by an indev reset leaves no stale arming verdict",
                  "[1638][edit-swipe][home][grid_edit]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
 
     // Select, grab, then reset the indev with the finger still down. Whatever
     // arming verdict that gesture latched must end with it.
@@ -2058,9 +2052,7 @@ TEST_CASE_METHOD(EditHomeFixture, "the next-page slot is reached idle, and holdi
 
 TEST_CASE_METHOD(EditHomeFixture, "a page flip during edit mode re-scopes the edited page",
                  "[1638][edit-swipe][home][grid_edit]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
     REQUIRE(grid().page_index() == 0);
 
     // A selection, so the re-scope has selection state to drop.
@@ -2093,9 +2085,7 @@ TEST_CASE_METHOD(EditHomeFixture,
                  "a page change under an armed press leaves the widget on its page and drops the "
                  "press",
                  "[1638][edit-swipe][home][grid_edit]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
 
     const lv_point_t c = center_of(widget);
     indev.grab(c.x, c.y);
@@ -2372,9 +2362,7 @@ TEST_CASE_METHOD(EditHomeFixture,
                  "a press after a rebuild deleted a live gesture's shield ends that gesture and "
                  "frees the swipe",
                  "[1638][edit-swipe][home][grid_edit]") {
-    build_home();
-    lv_obj_t* widget = widget_on(0, "temperature");
-    enter_edit_mode();
+    lv_obj_t* widget = build_home_editing_temperature();
 
     // A reset ends a grab, and the rebuild its end schedules waits for the next
     // tick.
