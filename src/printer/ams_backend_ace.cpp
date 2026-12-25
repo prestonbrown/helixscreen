@@ -197,6 +197,7 @@ void AmsBackendAce::on_started() {
         hub_readings_.clear();
         last_spool_evidence_.clear();
         pending_insert_reads_.clear();
+        unjudged_inserts_.clear();
         surface_ = Surface::SingleObject;
         rest_instance_ = 0;
         // The bootstrap answer restates every unit's status word, link, feed
@@ -1889,6 +1890,7 @@ void AmsBackendAce::apply_unit_slots_locked(const helix::ace::ObjectDelta& d, in
         prev_slot_status_.clear();
         pending_insert_reads_.clear();
         last_spool_evidence_.clear();
+        unjudged_inserts_.clear();
         hub_readings_.clear();
     }
 
@@ -2908,6 +2910,17 @@ void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
         prev_reading != last_spool_evidence_.end()) {
         before = prev_reading->second;
     }
+    if (!lane_records_ready()) {
+        // The reading before the first of them is the record's spool.
+        unjudged_inserts_.try_emplace(slot_index, before, inserted).first->second.second = inserted;
+        return;
+    }
+    judge_insert_locked(slot, slot_index, before, inserted);
+}
+
+void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
+                                        const std::optional<helix::ams::SpoolEvidence>& before,
+                                        const helix::ams::SpoolEvidence& inserted) {
     const auto verdict = helix::ams::classify_insert(before, inserted);
 
     if (verdict == helix::ams::InsertVerdict::NoEvidence) {
@@ -3025,8 +3038,10 @@ void AmsBackendAce::on_lane_records_read_locked() {
     for (const auto& reading : hub_readings_) {
         refile_hub_reading_locked(reading.first);
     }
-    lifetime_.token().defer("AmsBackendAce::compare_hub_materials",
-                            [this]() { compare_hub_materials(); });
+    lifetime_.token().defer("AmsBackendAce::compare_hub_materials", [this]() {
+        judge_waiting_inserts();
+        compare_hub_materials();
+    });
 }
 
 void AmsBackendAce::describe_hub_material_locked(int slot_index) {
@@ -3036,6 +3051,15 @@ void AmsBackendAce::describe_hub_material_locked(int slot_index) {
                                      : reading->second.material.value_or(std::string{});
     overrides_[slot_index].fingerprint =
         filament::is_placeholder_type(material) ? std::string{} : material;
+}
+
+void AmsBackendAce::judge_waiting_inserts() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (const auto& [slot_index, readings] : std::exchange(unjudged_inserts_, {})) {
+        if (SlotInfo* slot = mutable_slot_locked(slot_index)) {
+            judge_insert_locked(*slot, slot_index, readings.first, readings.second);
+        }
+    }
 }
 
 void AmsBackendAce::compare_hub_materials() {

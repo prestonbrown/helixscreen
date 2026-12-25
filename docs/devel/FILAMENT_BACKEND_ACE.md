@@ -369,6 +369,8 @@ leave the old spool linked unnoticed. Nothing is cleared without the user.
   not restated, and two polymers of one compatibility group (ABS and ASA).
 - One finding is asked about once, restarts included. On the lane feeding a print it waits for the
   end of the print.
+- An insert read before the records open is judged once they are, against the spool the bay held
+  first (`src/printer/ams_backend_ace.cpp#judge_waiting_inserts`).
 - An insert that asked drops the material, so what is set for that spool next is not asked about.
 
 In `lane_data`, a slot nobody edited gets a firmware copy instead, which no read takes for an edit

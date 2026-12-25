@@ -797,6 +797,17 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// notice, SameSpool keeps everything. Caller holds mutex_.
     void judge_insert_locked(SlotInfo& slot, int slot_index,
                              const helix::ams::SpoolEvidence& inserted);
+    void judge_insert_locked(SlotInfo& slot, int slot_index,
+                             const std::optional<helix::ams::SpoolEvidence>& before,
+                             const helix::ams::SpoolEvidence& inserted);
+
+    /// Inserts decided while no lane record was open to act on: what the bay
+    /// held before the first and what the last one read. Judged after the
+    /// records are read. Guarded by mutex_.
+    std::unordered_map<
+        int, std::pair<std::optional<helix::ams::SpoolEvidence>, helix::ams::SpoolEvidence>>
+        unjudged_inserts_;
+    void judge_waiting_inserts();
 
     // The record's `fingerprint` is the material the hub stated for the spool it
     // describes. Another material from the hub (an ACE_SET_SLOT of someone

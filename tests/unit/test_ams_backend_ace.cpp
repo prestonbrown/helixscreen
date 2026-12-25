@@ -944,8 +944,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ACE judges an insert by the tag reading",
         const auto info = backend.get_slot_info(0);
         if (cleared) {
             // The new spool's own reading, with the record's fields gone.
-            CHECK(info.brand.empty());
-            CHECK(info.spool_name.empty());
+            CHECK((info.brand.empty() && info.spool_name.empty()));
             CHECK(info.spoolman_id == 0);
             CHECK(info.color_rgb == 0x0055FFu);
             CHECK(info.material == "PETG");
@@ -1776,9 +1775,9 @@ TEST_CASE("ACE stamps LOADED on the one seated slot and keeps it", "[ams][ace][1
         }
     }
     SECTION("REST: a /slots poll carries no seat and must not wipe it") {
-        const json slots{
-            {"slots", json::array({json{{"status", "ready"}}, json{{"status", "ready"}},
-                                   json{{"status", "empty"}}})}};
+        const json slots{{"slots", json::array({json{{"status", "ready"}},
+                                                json{{"status", "ready"}, {"material", "PLA"}},
+                                                json{{"status", "empty"}}})}};
         ace.test_parse_slots_response(slots);
         ace.test_parse_status_response(json{{"loaded_slot", 1}});
         REQUIRE(ace.get_current_slot() == 1);
@@ -1881,29 +1880,9 @@ TEST_CASE("ACE a Clear while the hub write is out waits for the hub's answer",
     }
 }
 
-TEST_CASE("ACE on the ACEPRO driver refuses an edit the inventory cannot hold",
-          "[ams][ace][acepro][filament_slot_override]") {
-    helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
-    AmsBackendAceTestHelper& b = *harness;
-    b.test_handle_status_update(
-        status_notification("ace_instance_0", json{{"slots", slot_reading("PLA", "#FF5500")}}));
-
-    // ACE_SET_SLOT requires a material beside a colour.
-    SlotInfo edit = b.get_slot_info(0);
-    edit.material.clear();
-    edit.color_rgb = 0x00FF80;
-    const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
-
-    CHECK_FALSE(err.success());
-    CHECK(err.user_msg.find("material") != std::string::npos);
-    CHECK(b.captured_gcodes.empty());
-    CHECK_FALSE(AceTestAccess::get_override(b, 0).has_value());
-    CHECK(b.get_slot_info(0).material == "PLA");
-}
-
 // The driver saves its inventory through SAVE_VARIABLE, which shuts Klipper
 // down on a '%'. Other text, UTF-8 included, goes out quoted.
-TEST_CASE("ACE on the ACEPRO driver refuses a material name the inventory cannot save",
+TEST_CASE("ACE on the ACEPRO driver refuses a material the inventory cannot save",
           "[ams][ace][acepro][filament_slot_override][gcode_param]") {
     helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
     AmsBackendAceTestHelper& b = *harness;
@@ -1914,6 +1893,15 @@ TEST_CASE("ACE on the ACEPRO driver refuses a material name the inventory cannot
     edit.nozzle_temp_min = 240;
     edit.nozzle_temp_max = 250;
 
+    SECTION("a color with no material is refused with nothing sent") {
+        edit.material.clear();
+        const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
+        CHECK_FALSE(err.success());
+        CHECK(err.user_msg.find("material") != std::string::npos);
+        CHECK(b.captured_gcodes.empty());
+        CHECK_FALSE(AceTestAccess::get_override(b, 0).has_value());
+        CHECK(b.get_slot_info(0).material == "PLA");
+    }
     SECTION("a '%' is refused with nothing sent") {
         edit.material = "PETG-CF 15%";
         const auto err = b.commit_user_edit(0, b.get_slot_info(0), edit);
@@ -2129,13 +2117,6 @@ TEST_CASE("ACE REST slots take the tool each slot names", "[ams][ace][rest_fallb
     }
 }
 
-TEST_CASE("ACE a repeated REST slots poll reports no change", "[ams][ace][1199]") {
-    AmsBackendAceTestHelper ace;
-    const json slots{{"slots", json::array({json{{"status", "ready"}, {"material", "PLA"}}})}};
-    ace.test_parse_slots_response(slots);
-    CHECK_FALSE(ace.test_parse_slots_response(slots));
-}
-
 TEST_CASE("ACE started backend stores an edit in lane_data", "[ams][ace][filament_slot_override]") {
     MockPrinter mock_printer;
     helix::test::RegisteredBackend<AmsBackendAce> reg(&mock_printer.api, &mock_printer.client);
@@ -2332,6 +2313,7 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     };
     printer.api.rest_mock().mock_set_get_response("/server/ace/status", RestResponse{});
     printer.api.rest_mock().mock_set_get_response("/server/ace/slots", RestResponse{});
+    std::vector<const char*> tags; // read off slot 0 before the records open
     const auto start = [&] {
         ace.reset();
         ace.emplace(&printer.api, &printer.client);
@@ -2344,6 +2326,11 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
         AceTestAccess::parse_ace(**ace, frame);
         AceTestAccess::set_seat(**ace, 0, true);
         CHECK_FALSE((*ace)->lane_records_ready());
+        for (const char* tag : tags) {
+            frame["slots"][0].update(
+                {{"status", *tag ? "ready" : "empty"}, {"material", tag}, {"rfid", *tag != 0}});
+            AceTestAccess::parse_ace(**ace, frame);
+        }
         helix::ui::UpdateQueue::instance().drain_until_empty();
         frame.erase("slots");
         AceTestAccess::parse_ace(**ace, frame);
@@ -2413,6 +2400,13 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     // The next start deletes the private copy whose delete failed.
     start();
     CHECK(record(false, 1).is_null());
+    // Swapped before they open: the old spool's record goes, the same spool's stays.
+    for (const bool same : {true, false}) {
+        tags = {"PLA", "", "PETG", "", same ? "PLA" : "PETG"};
+        start();
+        CHECK((record(true, 1)["spool_id"] == 7) == same);
+    }
+    tags.clear();
     // On again: ACEPRO writes over an edit made meanwhile, and what was cleared stays so.
     ours(1, 11);
     printer.client.mock_db_set("lane_data", "lane5", nullptr);
