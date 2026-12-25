@@ -4880,6 +4880,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." tr="Tüm kartların güncellenmesi için resmî firmware güncellemesini yeniden çalıştırın, sonra yeniden başlatın."/>
   <translation tag="Run the pass" tr="Denemeyi başlat"/>
   <translation tag="Run when needed" tr="Gerektiğinde çalıştır"/>
+  <translation tag="Run {}" tr="{} çalıştır"/>
   <translation tag="Run {}?" tr="{} çalıştırılsın mı?"/>
   <translation tag="Running loose" tr="Gevşek çalışıyor"/>
   <translation tag="Running over" tr="Sınırı aşıyor"/>

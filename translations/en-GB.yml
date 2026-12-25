@@ -990,6 +990,7 @@ translations:
   Can't reach this printer. Save anyway?: ''
   "Can't save: the value is set in another file": ''
   Can't talk to stepper driver {1}: ''
+  "Run {}": ""
   Cancel: ''
   Cancel Escalation: ''
   Cancel Print: ''

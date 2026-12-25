@@ -395,13 +395,13 @@ class ParamPanelFixture : public LVGLUITestFixture {
     }
 
     ~ParamPanelFixture() override {
-        modal.close();
+        modal.dismiss();
         process_lvgl(20);
         helix::DisplaySettingsManager::instance().set_animations_enabled(prev_animations_);
     }
 
     void press_run() {
-        lv_obj_t* run = lv_obj_find_by_name(modal.get_root(), "btn_run");
+        lv_obj_t* run = lv_obj_find_by_name(modal.surface(), "btn_run");
         REQUIRE(run != nullptr);
         lv_obj_send_event(run, LV_EVENT_CLICKED, nullptr);
     }
@@ -415,14 +415,14 @@ class ParamPanelFixture : public LVGLUITestFixture {
                 sent = result;
             },
             prefill);
-        REQUIRE(modal.get_root() != nullptr);
+        REQUIRE(modal.surface() != nullptr);
         UITest::advance_ms(50); // the push settles and the panel answers taps
     }
 
     /// Every field's text, in the order the fields are laid out.
     std::vector<std::string> field_texts() const {
         std::vector<std::string> texts;
-        lv_obj_t* list = lv_obj_find_by_name(modal.get_root(), "param_list");
+        lv_obj_t* list = lv_obj_find_by_name(modal.surface(), "param_list");
         REQUIRE(list != nullptr);
         const uint32_t count = lv_obj_get_child_count(list);
         for (uint32_t i = 0; i < count; ++i) {
@@ -461,7 +461,7 @@ TEST_CASE_METHOD(ParamPanelFixture, "A prefill is typed into its parameter's fie
     REQUIRE(params.size() == row.fields.size());
     show(params, {{"EXTRUDER_TEMP", "260"}});
     if (row.cleared) {
-        lv_obj_t* field = lv_obj_find_by_name(modal.get_root(), "field_input");
+        lv_obj_t* field = lv_obj_find_by_name(modal.surface(), "field_input");
         REQUIRE(field != nullptr);
         // Where the value comes from, not template source.
         CHECK(std::string(lv_textarea_get_placeholder_text(field)) == lv_tr("Printer default"));
@@ -479,7 +479,7 @@ TEST_CASE_METHOD(ParamPanelFixture, "A prefill is typed into its parameter's fie
     auto tool = helix::parse_macro_params("T{params.T|default(0)|int}");
     helix::require_tool_number(tool);
     show(tool, {});
-    lv_obj_t* tool_field = lv_obj_find_by_name(modal.get_root(), "field_input");
+    lv_obj_t* tool_field = lv_obj_find_by_name(modal.surface(), "field_input");
     REQUIRE(tool_field != nullptr);
     for (const char* text : {"", "x", "1"}) {
         lv_textarea_set_text(tool_field, text);

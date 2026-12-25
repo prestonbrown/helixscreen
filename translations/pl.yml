@@ -986,6 +986,7 @@ translations:
   Can't reach this printer. Save anyway?: Nie można połączyć się z tą drukarką. Zapisać mimo to?
   'Can''t save: the value is set in another file': 'Nie można zapisać: wartość jest ustawiona w innym pliku'
   Can't talk to stepper driver {1}: Brak komunikacji ze sterownikiem silnika {1}
+  "Run {}": "Uruchom {}"
   Cancel: Anuluj
   Cancel Escalation: Anuluj eskalację
   Cancel Print: Anuluj druk

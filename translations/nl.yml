@@ -982,6 +982,7 @@ translations:
   Can't reach this printer. Save anyway?: Kan deze printer niet bereiken. Toch opslaan?
   'Can''t save: the value is set in another file': 'Kan niet opslaan: de waarde staat in een ander bestand'
   Can't talk to stepper driver {1}: Kan niet communiceren met stepperdriver {1}
+  "Run {}": "{} uitvoeren"
   Cancel: Annuleren
   Cancel Escalation: Escalatie bij annuleren
   Cancel Print: Print annuleren

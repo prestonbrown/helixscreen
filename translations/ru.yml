@@ -982,6 +982,7 @@ translations:
   Can't reach this printer. Save anyway?: Принтер недоступен. Всё равно сохранить?
   "Can't save: the value is set in another file": 'Не удаётся сохранить: значение задано в другом файле'
   Can't talk to stepper driver {1}: Нет связи с драйвером шагового мотора {1}
+  "Run {}": "Запустить {}"
   Cancel: Отмена
   Cancel Escalation: Отменить эскалацию
   Cancel Print: Отменить печать

@@ -982,6 +982,7 @@ translations:
   Can't reach this printer. Save anyway?: このプリンターに接続できません。保存しますか？
   "Can't save: the value is set in another file": '保存できません: この値は別のファイルで設定されています'
   Can't talk to stepper driver {1}: ステッピングドライバー {1} と通信できません
+  "Run {}": "{} を実行"
   Cancel: キャンセル
   Cancel Escalation: エスカレーションをキャンセル
   Cancel Print: 印刷をキャンセル

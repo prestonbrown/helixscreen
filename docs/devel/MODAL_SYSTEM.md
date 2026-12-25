@@ -80,7 +80,7 @@ the edge.
 
 | Mechanism | Use Case | Examples |
 |-----------|----------|---------|
-| **Dialog** (`Modal`) | A confirmation, a message with up to three answers, or one value to enter | Print cancel, Z-offset save, a filament fault, rename, WiFi password |
+| **Dialog** (`Modal`) | A confirmation, a message with up to three answers, or one value to enter | Print cancel, Z-offset save, a filament fault, rename, WiFi password, a macro with one or two parameters |
 | **Slide-in panel** (`OverlayBase`) | Settings, a list to pick from, a form, anything with a picture | Camera settings, network settings, print tune |
 | **Panel** | Main navigation content | Home, controls, settings, print select |
 

@@ -4888,6 +4888,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." fr="Relancez la mise à jour officielle du firmware pour que chaque carte soit à jour, puis redémarrez."/>
   <translation tag="Run the pass" fr="Lancer le passage"/>
   <translation tag="Run when needed" fr="À lancer si besoin"/>
+  <translation tag="Run {}" fr="Exécuter {}"/>
   <translation tag="Run {}?" fr="Exécuter {} ?"/>
   <translation tag="Running loose" fr="Détendu"/>
   <translation tag="Running over" fr="Dépassement"/>

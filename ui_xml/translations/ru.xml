@@ -4952,6 +4952,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." ru="Снова запустите официальное обновление прошивки, чтобы обновить все платы, затем перезапустите."/>
   <translation tag="Run the pass" ru="Запустить проход"/>
   <translation tag="Run when needed" ru="Запускать при необходимости"/>
+  <translation tag="Run {}" ru="Запустить {}"/>
   <translation tag="Run {}?" ru="Запустить {}?"/>
   <translation tag="Running loose" ru="Ослаблен"/>
   <translation tag="Running over" ru="Превышено"/>

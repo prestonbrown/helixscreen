@@ -42,18 +42,18 @@ class SaveModeFixture : public LVGLUITestFixture {
     }
 
     ~SaveModeFixture() override {
-        modal.close();
+        modal.dismiss();
         process_lvgl(20);
         helix::DisplaySettingsManager::instance().set_animations_enabled(prev_animations_);
     }
 
     void press(const char* button) {
-        lv_obj_t* found = lv_obj_find_by_name(modal.get_root(), button);
+        lv_obj_t* found = lv_obj_find_by_name(modal.surface(), button);
         REQUIRE(found != nullptr);
         lv_obj_send_event(found, LV_EVENT_CLICKED, nullptr);
     }
     void settle_open() {
-        REQUIRE(modal.get_root() != nullptr);
+        REQUIRE(modal.surface() != nullptr);
         UITest::advance_ms(50); // the push settles; the panel answers taps
     }
 
@@ -106,7 +106,7 @@ class SaveModeFixture : public LVGLUITestFixture {
     }
 
     lv_obj_t* widget(const char* name) const {
-        lv_obj_t* found = lv_obj_find_by_name(modal.get_root(), name);
+        lv_obj_t* found = lv_obj_find_by_name(modal.surface(), name);
         REQUIRE(found != nullptr);
         return found;
     }
@@ -148,17 +148,17 @@ class SaveModeFixture : public LVGLUITestFixture {
 };
 
 TEST_CASE_METHOD(SaveModeFixture,
-                 "The free-form run prompt names its macro and runs only KEY=VALUE text",
+                 "The free-form run prompt is a dialog and runs only KEY=VALUE text",
                  "[macro][macro_params][macro_param_defaults_modal]") {
     show_unknown_run({{"PURGE", "1"}});
-    CHECK(std::string(lv_label_get_text(widget("macro_name_label"))) == "PY_LOAD");
+    CHECK(modal.get_root() == nullptr); // one field on this screen is a dialog, not the page
     CHECK(field_texts() == std::vector<std::string>{"PURGE=1"});
 
     lv_textarea_set_text(widget("field_input"), "PURGE=1 wipe");
     press("btn_run");
     process_lvgl(20);
     CHECK(runs == 0);
-    REQUIRE(modal.get_root() != nullptr);
+    REQUIRE(modal.surface() != nullptr);
 
     lv_textarea_set_text(widget("field_input"), "PURGE=1");
     press("btn_run");
@@ -209,7 +209,7 @@ TEST_CASE_METHOD(SaveModeFixture, "Free-form text saves its pairs, once it is al
     process_lvgl(20);
     CHECK(saves == 0);
     // Still open, so the user can fix what they typed.
-    REQUIRE(modal.get_root() != nullptr);
+    REQUIRE(modal.surface() != nullptr);
     CHECK(field_texts() == std::vector<std::string>{"PURGE=1 wipe"});
 
     lv_textarea_set_text(widget("field_input"), "purge=1  Lane=lane2 SKIP=");

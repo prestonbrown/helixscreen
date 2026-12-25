@@ -4880,6 +4880,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." nl="Voer de officiële firmware-update opnieuw uit zodat elk board wordt bijgewerkt, en herstart dan."/>
   <translation tag="Run the pass" nl="Doorgang starten"/>
   <translation tag="Run when needed" nl="Uitvoeren indien nodig"/>
+  <translation tag="Run {}" nl="{} uitvoeren"/>
   <translation tag="Run {}?" nl="{} uitvoeren?"/>
   <translation tag="Running loose" nl="Loopt los"/>
   <translation tag="Running over" nl="Uitloop"/>

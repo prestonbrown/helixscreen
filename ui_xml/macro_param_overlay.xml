@@ -1,21 +1,12 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The macro parameter form as a slide-in panel (helix::MacroParamOverlay). Run mode: the
-     header action runs the macro with the typed values. Save mode: the same fields,
-     prefilled with the saved defaults, with an "Ask for parameters" toggle below; the
-     header action saves them and runs nothing. Back leaves either unanswered. -->
+<!-- The macro parameter form as a slide-in panel (helix::MacroParamOverlay). Run mode, for
+     what macro_param_modal has no room for: Run sends the macro with the typed values.
+     Save mode: the same fields, prefilled with the saved defaults, with an "Ask for
+     parameters" toggle below; Save stores them and runs nothing. Back leaves either
+     unanswered. -->
 <component>
-  <consts>
-    <!-- Narrowest a parameter field gets before the grid drops a column. -->
-    <px name="macro_param_col_min_micro" value="140"/>
-    <px name="macro_param_col_min_tiny" value="150"/>
-    <px name="macro_param_col_min_small" value="170"/>
-    <px name="macro_param_col_min_medium" value="190"/>
-    <px name="macro_param_col_min_large" value="230"/>
-    <px name="macro_param_col_min_xlarge" value="260"/>
-    <px name="macro_param_col_min_xxlarge" value="300"/>
-  </consts>
   <view name="macro_param_overlay" extends="overlay_panel" title_subject="macro_param_title" z_offset_save_subject="">
     <!-- The fields (in as many columns as fit) and the save-mode toggle scroll together;
          keys start at the first field (key_nav_start). -->
@@ -25,9 +16,7 @@
       <text_muted name="macro_name_label" width="100%" bind_text="macro_param_subtitle" long_mode="dots">
         <bind_flag_if_eq subject="macro_param_save_mode" flag="hidden" ref_value="0"/>
       </text_muted>
-      <responsive_grid name="param_list"
-                       min_col_width="#macro_param_col_min" fit_items="true" style_pad_all="0"
-                       style_pad_column="#space_md" style_pad_row="#space_sm"/>
+      <macro_param_fields name="param_list"/>
       <!-- Save mode only: the "Ask for parameters" toggle under the fields -->
       <lv_obj name="save_extras"
               width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0" scrollable="false">

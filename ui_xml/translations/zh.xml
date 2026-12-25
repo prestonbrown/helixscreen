@@ -4880,6 +4880,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." zh="请重新运行原厂固件更新，使每块主板都得到更新，然后重启。"/>
   <translation tag="Run the pass" zh="运行本轮"/>
   <translation tag="Run when needed" zh="需要时运行"/>
+  <translation tag="Run {}" zh="运行 {}"/>
   <translation tag="Run {}?" zh="运行 {}？"/>
   <translation tag="Running loose" zh="偏松"/>
   <translation tag="Running over" zh="已超时"/>

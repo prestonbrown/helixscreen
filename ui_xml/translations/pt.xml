@@ -4880,6 +4880,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." pt="Execute a atualização oficial do firmware novamente para atualizar todas as placas e reinicie."/>
   <translation tag="Run the pass" pt="Executar a passagem"/>
   <translation tag="Run when needed" pt="Executar quando necessário"/>
+  <translation tag="Run {}" pt="Executar {}"/>
   <translation tag="Run {}?" pt="Executar {}?"/>
   <translation tag="Running loose" pt="Solto"/>
   <translation tag="Running over" pt="Excedido"/>

@@ -6,6 +6,7 @@
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 
 #include "core/static_panel_registry.h"
@@ -16,6 +17,7 @@
 #include "form_panel_overlay.h"
 #include "lvgl.h"
 #include "subject_managed_panel.h"
+#include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
 
@@ -47,10 +49,10 @@ helix::Subject s_save_mode_subject{};
 /// The "Ask for parameters" toggle: 1 = prompt with these values prefilled,
 /// 0 = run with them without asking.
 helix::Subject s_ask_subject{};
-/// The header title: "Run Macro" or "Default Parameters".
-char s_title_buf[64] = "";
+/// The title: "Run <macro>" or "Default Parameters".
+char s_title_buf[128] = "";
 helix::Subject s_title_subject{};
-/// The macro's name, shown at the top of the fields.
+/// The macro's name, shown at the top of the fields in save mode.
 char s_subtitle_buf[128] = "";
 helix::Subject s_subtitle_subject{};
 bool s_subjects_registered = false;
@@ -76,13 +78,72 @@ void register_panel_subjects() {
     s_subjects_registered = true;
 }
 
+void publish_run_title(const std::string& macro_name) {
+    lv_subject_set_string(
+        &s_title_subject,
+        fmt::format(fmt::runtime(lv_tr("Run {}")), get_display_name(macro_name, DeviceType::MACRO))
+            .c_str());
+}
+
 } // namespace
+
+namespace helix {
+class MacroParamOverlay::Dialog : public Modal {
+  public:
+    explicit Dialog(MacroParamOverlay& owner) : owner_(owner) {}
+
+    HELIX_KIND_TAG(MacroParamOverlay::Dialog)
+
+    const char* get_name() const override {
+        return "Macro Parameters Dialog";
+    }
+    const char* component_name() const override {
+        return "macro_param_modal";
+    }
+
+  protected:
+    void on_show() override {
+        wire_ok_button("btn_run");
+        wire_cancel_button("btn_secondary");
+        owner_.populate_param_fields();
+        helix::ui::wire_form_fields(dialog(), find_widget("dialog_footer"));
+    }
+    void on_hide() override {
+        owner_.on_dismissed();
+    }
+    void on_ok() override {
+        owner_.on_run_clicked();
+    }
+
+  private:
+    MacroParamOverlay& owner_;
+};
+} // namespace helix
+
+MacroParamOverlay::MacroParamOverlay() = default;
+MacroParamOverlay::~MacroParamOverlay() = default;
+
+bool MacroParamOverlay::fits_dialog(size_t fields, UiBreakpoint tier) {
+    return fields >= 1 && fields <= kMaxDialogFields && tier >= UiBreakpoint::Small;
+}
+
+lv_obj_t* MacroParamOverlay::surface() const {
+    return dialog_ && dialog_->is_visible() ? dialog_->dialog() : get_root();
+}
+
+void MacroParamOverlay::dismiss() {
+    if (dialog_ && dialog_->is_visible()) {
+        dialog_->hide();
+    } else {
+        close();
+    }
+}
 
 bool MacroParamOverlay::show_for_macro(lv_obj_t* parent, const std::string& macro_name,
                                        const std::vector<MacroParam>& params,
                                        MacroExecuteCallback on_execute,
                                        const std::map<std::string, std::string>& prefill) {
-    if (get_root()) {
+    if (surface()) {
         return refuse_second_open(macro_name);
     }
     macro_name_ = macro_name;
@@ -93,16 +154,14 @@ bool MacroParamOverlay::show_for_macro(lv_obj_t* parent, const std::string& macr
     save_mode_ = false;
     register_panel_subjects();
     lv_subject_set_int(&s_save_mode_subject, 0);
-    // The page carries the name the user tapped; the button says Run.
-    lv_subject_set_string(&s_title_subject,
-                          get_display_name(macro_name_, DeviceType::MACRO).c_str());
+    publish_run_title(macro_name_);
     return open(parent);
 }
 
 bool MacroParamOverlay::show_for_unknown_params(lv_obj_t* parent, const std::string& macro_name,
                                                 MacroExecuteCallback on_execute,
                                                 const std::map<std::string, std::string>& prefill) {
-    if (get_root()) {
+    if (surface()) {
         return refuse_second_open(macro_name);
     }
     macro_name_ = macro_name;
@@ -113,9 +172,7 @@ bool MacroParamOverlay::show_for_unknown_params(lv_obj_t* parent, const std::str
     save_mode_ = false;
     register_panel_subjects();
     lv_subject_set_int(&s_save_mode_subject, 0);
-    // The page carries the name the user tapped; the button says Run.
-    lv_subject_set_string(&s_title_subject,
-                          get_display_name(macro_name_, DeviceType::MACRO).c_str());
+    publish_run_title(macro_name_);
     return open(parent);
 }
 
@@ -123,7 +180,7 @@ bool MacroParamOverlay::show_for_defaults(lv_obj_t* parent, const std::string& m
                                           const std::vector<MacroParam>& params,
                                           const MacroParamDefaultRecord& record,
                                           MacroParamSaveCallback on_save) {
-    if (get_root()) {
+    if (surface()) {
         return refuse_second_open(macro_name);
     }
     macro_name_ = macro_name;
@@ -150,8 +207,16 @@ bool MacroParamOverlay::open(lv_obj_t* parent) {
     textareas_.clear();
     raw_textarea_ = nullptr;
 
-    if (!show(parent)) {
-        spdlog::error("[MacroParamOverlay] Failed to show panel{}", raw_mode_ ? " (raw mode)" : "");
+    lv_subject_t* tier = theme_manager_get_breakpoint_subject();
+    const bool as_dialog = !save_mode_ && fits_dialog(raw_mode_ ? 1 : params_.size(),
+                                                      tier ? as_breakpoint(lv_subject_get_int(tier))
+                                                           : UiBreakpoint::Medium);
+    if (as_dialog && !dialog_) {
+        dialog_ = std::make_unique<Dialog>(*this);
+    }
+    if (!(as_dialog ? dialog_->show(parent) : show(parent))) {
+        spdlog::error("[MacroParamOverlay] Failed to show the {}{}", as_dialog ? "dialog" : "page",
+                      raw_mode_ ? " (raw mode)" : "");
         raw_mode_ = false;
         on_execute_ = nullptr;
         on_save_ = nullptr;
@@ -197,12 +262,21 @@ void MacroParamOverlay::on_run_clicked() {
     if (refuse_missing_number()) {
         return;
     }
-    // Moved out first so a second tap cannot answer twice; the pop is queued ahead of
-    // whatever the answer opens.
+    // Moved out first so a second tap cannot answer twice.
     MacroExecuteCallback execute = std::move(on_execute_);
     on_execute_ = nullptr;
     const MacroParamResult values = collect_values();
-    helix::nav::go_back_then("MacroParamOverlay::run", [execute, values]() { execute(values); });
+    close_then("MacroParamOverlay::run", [execute, values]() { execute(values); });
+}
+
+void MacroParamOverlay::close_then(const char* tag, std::function<void()> answer) {
+    if (dialog_ && dialog_->is_visible()) {
+        dialog_->hide(ModalCloseReason::ButtonPress);
+        answer();
+        return;
+    }
+    // The pop is queued ahead of whatever the answer opens.
+    helix::nav::go_back_then(tag, std::move(answer));
 }
 
 void MacroParamOverlay::on_save_clicked() {
@@ -227,7 +301,7 @@ void MacroParamOverlay::on_save_clicked() {
     record.ask_for_params = lv_subject_get_int(&s_ask_subject) != 0;
     MacroParamSaveCallback save = std::move(on_save_);
     on_save_ = nullptr;
-    helix::nav::go_back_then("MacroParamOverlay::save", [save, record]() { save(record); });
+    close_then("MacroParamOverlay::save", [save, record]() { save(record); });
 }
 
 void MacroParamOverlay::on_dismissed() {
@@ -244,7 +318,7 @@ void MacroParamOverlay::on_ui_destroyed() {
 }
 
 void MacroParamOverlay::populate_param_fields() {
-    lv_obj_t* param_list = lv_obj_find_by_name(get_root(), "param_list");
+    lv_obj_t* param_list = lv_obj_find_by_name(surface(), "param_list");
     if (!param_list) {
         spdlog::error("[MacroParamOverlay] param_list container not found");
         return;

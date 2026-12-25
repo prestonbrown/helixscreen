@@ -4952,6 +4952,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." pl="Uruchom ponownie oficjalną aktualizację firmware, aby zaktualizować każdą płytę, potem zrestartuj."/>
   <translation tag="Run the pass" pl="Uruchom przebieg"/>
   <translation tag="Run when needed" pl="Uruchamiaj w razie potrzeby"/>
+  <translation tag="Run {}" pl="Uruchom {}"/>
   <translation tag="Run {}?" pl="Uruchomić {}?"/>
   <translation tag="Running loose" pl="Za luźno"/>
   <translation tag="Running over" pl="Przekroczenie"/>
