@@ -1141,7 +1141,7 @@
   <translation tag="Choose Filament" tr="Filament Seç"/>
   <translation tag="Choose Layer" tr="Katman Seç"/>
   <translation tag="Choose Model" tr="Model Seç"/>
-  <translation tag="Choose a Different Spool" tr="Başka Bir Makara Seç"/>
+  <translation tag="Choose a Spool" tr="Makara Seç"/>
   <translation tag="Choose a color to save this." tr="Kaydetmek için bir renk seçin."/>
   <translation tag="Choose a discovered printer" tr="Bulunan yazıcılardan birini seçin"/>
   <translation tag="Choose a filament to save this." tr="Kaydetmek için bir filament seçin."/>

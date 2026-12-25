@@ -282,12 +282,12 @@ If HelixScreen doesn't know the weight, it shows a full spool: a full spool of t
 A slot whose sensor reports it empty, or one that neither reports filament nor remembers a spool, opens on its empty page. It shows the spool the slot last held, faded, for example **Lane 3 is empty** and **Last held: Polymaker PolyTerra**.
 
 - **Same Filament, New Spool** puts in a full 1 kg spool of the filament the slot last held, in one tap. With Spoolman set up, the new spool is added to Spoolman too. This is the quickest way to reload after a spool runs out.
-- **Choose a Different Spool** opens your spool list: see [Putting in a different spool](#putting-in-a-different-spool).
+- **Choose a Spool** opens your spool list: see [Putting in a different spool](#putting-in-a-different-spool).
 - **Clear Lane** appears when the empty slot still remembers its old spool: see [Clearing a slot](#clearing-a-slot).
 
 ### Putting in a different spool
 
-The spool list opens from **Choose a Different Spool** on an empty slot, from **New Spool** at the top of a slot's summary, or straight from **Select Spool** in the slot's menu.
+The spool list opens from **Choose a Spool** on an empty slot, from **New Spool** at the top of a slot's summary, or straight from **Select Spool** in the slot's menu.
 
 With Spoolman, the list holds your Spoolman spools, most recently used first. Type in **Search spools...** at the top to find one by name, brand, color or number (`#12`). Without Spoolman, it holds the filaments this printer's slots have held lately.
 

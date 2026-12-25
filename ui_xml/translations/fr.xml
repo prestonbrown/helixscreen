@@ -1148,7 +1148,7 @@
   <translation tag="Choose Filament" fr="Choisir le filament"/>
   <translation tag="Choose Layer" fr="Choisir la couche"/>
   <translation tag="Choose Model" fr="Choisir le modèle"/>
-  <translation tag="Choose a Different Spool" fr="Choisir une autre bobine"/>
+  <translation tag="Choose a Spool" fr="Choisir une bobine"/>
   <translation tag="Choose a color to save this." fr="Choisissez une couleur pour enregistrer ceci."/>
   <translation tag="Choose a discovered printer" fr="Choisir une imprimante trouvée"/>
   <translation tag="Choose a filament to save this." fr="Choisissez un filament pour enregistrer ceci."/>

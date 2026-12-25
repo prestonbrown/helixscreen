@@ -1141,7 +1141,7 @@
   <translation tag="Choose Filament" ja="フィラメントを選択"/>
   <translation tag="Choose Layer" ja="レイヤーを選択"/>
   <translation tag="Choose Model" ja="モデルを選択"/>
-  <translation tag="Choose a Different Spool" ja="別のスプールを選択"/>
+  <translation tag="Choose a Spool" ja="スプールを選択"/>
   <translation tag="Choose a color to save this." ja="保存するには色を選択してください。"/>
   <translation tag="Choose a discovered printer" ja="見つかったプリンターを選択"/>
   <translation tag="Choose a filament to save this." ja="保存するにはフィラメントを選択してください。"/>

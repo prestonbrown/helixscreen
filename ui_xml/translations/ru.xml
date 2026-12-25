@@ -1192,7 +1192,7 @@
   <translation tag="Choose Filament" ru="Выбрать филамент"/>
   <translation tag="Choose Layer" ru="Выбрать слой"/>
   <translation tag="Choose Model" ru="Выберите модель"/>
-  <translation tag="Choose a Different Spool" ru="Выбрать другую катушку"/>
+  <translation tag="Choose a Spool" ru="Выбрать катушку"/>
   <translation tag="Choose a color to save this." ru="Выберите цвет, чтобы сохранить."/>
   <translation tag="Choose a discovered printer" ru="Выберите найденный принтер"/>
   <translation tag="Choose a filament to save this." ru="Выберите филамент, чтобы сохранить."/>
