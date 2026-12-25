@@ -365,19 +365,7 @@ std::pair<std::optional<BedChange>, std::string> plan_change(const Inputs& in, C
             change.edits.push_back({line.line_number, line.text, s.value, to});
         }
     }
-    if (first_lines == 0) {
-        return no("nothing sets the bed for the first layer");
-    }
-    const bool steps = sliced->first != sliced->rest || wanted->first != wanted->rest;
-    if (steps && later_lines == 0) {
-        return no("nothing sets the bed after the first layer");
-    }
-    // With one temperature for the whole file, a second later line can be another
-    // object's first layer, and nothing in the file tells them apart.
-    if (steps && sliced->first == sliced->rest && later_lines > 1) {
-        return no("several later lines, and the file does not tell their layers apart");
-    }
-
+    // Ahead of the missing lines: a macro that heats on its own is why they are missing.
     for (const std::string& command : in.scan->commands) {
         if (handled.count(command) > 0 || klipper_bed_command(command)) {
             continue;
@@ -398,6 +386,19 @@ std::pair<std::optional<BedChange>, std::string> plan_change(const Inputs& in, C
         if (use.kind == MacroBedUse::Kind::Known && use.heats) {
             return no_macro(command + " heats the bed by itself", command);
         }
+    }
+
+    if (first_lines == 0) {
+        return no("nothing sets the bed for the first layer");
+    }
+    const bool steps = sliced->first != sliced->rest || wanted->first != wanted->rest;
+    if (steps && later_lines == 0) {
+        return no("nothing sets the bed after the first layer");
+    }
+    // With one temperature for the whole file, a second later line can be another
+    // object's first layer, and nothing in the file tells them apart.
+    if (steps && sliced->first == sliced->rest && later_lines > 1) {
+        return no("several later lines, and the file does not tell their layers apart");
     }
     if (change.edits.empty()) {
         return no("no line to change");

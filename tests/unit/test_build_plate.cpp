@@ -98,6 +98,8 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
              in.scan->lines.erase(in.scan->lines.begin() + 1);
              in.scan->commands.erase("START_PRINT");
          }},
+        {"a start macro called with no bed value",
+         [](Inputs& in) { in.scan->lines.erase(in.scan->lines.begin() + 1); }, NoChange::MacroBed},
         {"a bed value behind a #",
          [](Inputs& in) { in.scan->lines[1].text = "START_PRINT # BED_TEMP=55"; }},
         {"an M140 with a #", [](Inputs& in) { in.scan->lines[2].text = "M140 S50 # bed"; }},
