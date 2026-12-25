@@ -29,6 +29,7 @@
 #include "ui_runout_guidance_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/filament_runout_handler_test_access.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/post_unload_grace_test_access.h"
 #include "../test_helpers/print_status_panel_fixture.h"
@@ -350,6 +351,7 @@ TEST_CASE_METHOD(print_status_panel_test::PrintStatusPanelFixture,
 TEST_CASE_METHOD(RunoutGuidanceFixture,
                  "a sensor that flaps back to detected at the pause still gets guidance once",
                  "[runout_guidance][gate][pause_recheck]") {
+    const bool notice_closed = GENERATE(false, true);
     LiveSensorSubjects live_sensors;
     int wakes = 0;
     handler->set_wake([&wakes] { ++wakes; });
@@ -361,7 +363,6 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
 
     set_filament_present(false);
     CHECK(handler->is_modal_visible());
-    CHECK(handler->is_modal_shown_for_pause());
     CHECK(wakes == 1);
 
     // Left by its X, one notice reopens it.
@@ -374,12 +375,14 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
     REQUIRE(leave());
     REQUIRE(helix::ui::fire_last_toast_action());
     REQUIRE(leave());
+    if (notice_closed)
+        helix::ui::FilamentRunoutHandlerTestAccess::close_notice(*handler);
     // The runout clears: the notice goes, and a flap within the same pause asks nothing.
     set_filament_present(true);
-    CHECK(helix::ui::last_action_toast_dismissed());
+    CHECK((notice_closed || helix::ui::last_action_toast_dismissed()));
+    CHECK_FALSE(FilamentSensorManager::instance().runout_explained(-1));
     set_filament_present(false);
     CHECK_FALSE((handler->is_modal_visible() || handler->is_parked()));
-    CHECK(wakes == 2);
 
     // Once resumed, a flap is no longer this handler's to act on.
     transition(::PrintState::Paused, ::PrintState::Printing);

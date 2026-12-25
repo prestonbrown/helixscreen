@@ -23,6 +23,9 @@ class FilamentRunoutHandlerTestAccess {
     static void dispatch_purge(FilamentRunoutHandler& handler) {
         handler.dispatch_purge();
     }
+    static void close_notice(FilamentRunoutHandler& handler) {
+        ParkedNotice::closed_cb(&handler.notice_);
+    }
 };
 
 } // namespace helix::ui
