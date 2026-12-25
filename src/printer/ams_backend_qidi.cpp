@@ -1606,13 +1606,6 @@ AmsError AmsBackendQidi::apply_user_edit(int slot_index, const SlotInfo& info) {
                          withdraw_edit_if_rejected(slot_index), /*silent=*/false);
 }
 
-void AmsBackendQidi::update_slot_weight_impl(int /*slot_index*/, float /*remaining_weight_g*/,
-                                             float /*total_weight_g*/, bool /*persist*/) {
-    // The box has nowhere to put a weight: its save_variables hold filament,
-    // colour and vendor ids alone, and apply_user_edit() writes those. The wrapper has already
-    // filed the reading on the lane.
-}
-
 AmsError AmsBackendQidi::can_set_tool_mapping(int tool_number, int slot_index) const {
     if (tool_number < 0) {
         return AmsErrorHelper::not_supported("QIDI Box: tool number out of range");
