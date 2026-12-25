@@ -118,6 +118,13 @@ HardwareValidationResult HardwareValidator::validate(Config* config,
             if (kind && inv::is_ams_owned(holder.klipper_name, *kind, hardware)) {
                 continue;
             }
+            // Firmware can drop the stock sensor when a filament system takes over runout
+            // (COSMOS with CANVAS on), so a preset's name this printer never reported is
+            // not missing. The role stays saved for when the sensor is there.
+            if (!hardware.detected_ams_systems().empty() &&
+                !inventory.stored(holder.klipper_name)) {
+                continue;
+            }
             const char* label = manager->role_label_key(holder.role);
             result.missing_sensor_roles.push_back(
                 {holder.klipper_name, holder.display_name, label ? label : ""});

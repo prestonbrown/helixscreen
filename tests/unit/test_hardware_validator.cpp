@@ -483,7 +483,8 @@ TEST_CASE_METHOD(ValidatorFixture, "A role picked on a missing holder takes it f
     CHECK(role_of(live[0]) == runout);
 }
 
-TEST_CASE_METHOD(ValidatorFixture, "A missing role on a filament system's own sensor is not told",
+TEST_CASE_METHOD(ValidatorFixture,
+                 "A filament system's printer is told only of a missing sensor it once reported",
                  "[hardware][validator][missing_role]") {
     ScopedFilamentPrinter scoped;
     const std::string owned = "filament_switch_sensor extruder_tool_start";
@@ -494,6 +495,10 @@ TEST_CASE_METHOD(ValidatorFixture, "A missing role on a filament system's own se
 
     helix::test::ScopedNoticeCapture notices;
     HardwareValidator validator;
+    // Nor is a preset's sensor this printer never reported.
+    CHECK(validator.validate(&config, client.hardware()).missing_sensor_roles.empty());
+
+    HardwareValidator::set_inventory_state(&config, kGoneSensor, Stored::Acknowledged);
     const auto result = validator.validate(&config, client.hardware());
     REQUIRE(result.missing_sensor_roles.size() == 1);
     CHECK(result.missing_sensor_roles[0].klipper_name == kGoneSensor);
