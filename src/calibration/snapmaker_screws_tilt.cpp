@@ -25,16 +25,20 @@ namespace {
 
 // Klipper emits JSON null for keys a printer does not define; reading one as
 // 0 would fake a screw sitting exactly at the target height.
+bool read_number(const nlohmann::json& value, float& out) {
+    if (!value.is_number()) {
+        return false;
+    }
+    out = value.get<float>();
+    return true;
+}
+
 [[nodiscard]] bool read_number(const nlohmann::json& status, const std::string& field, float& out) {
     if (!status.is_object()) {
         return false;
     }
     const auto it = status.find(field);
-    if (it == status.end() || it->is_null() || !it->is_number()) {
-        return false;
-    }
-    out = it->get<float>();
-    return true;
+    return it != status.end() && read_number(*it, out);
 }
 
 } // namespace
@@ -68,8 +72,14 @@ AutoScrewsTiltResults parse_auto_screws_tilt(const nlohmann::json& status,
 
         // Coordinates and display names come from the configfile section.
         if (config_section.is_object()) {
-            if (const auto coords = helix::json_util::read_field<std::string>(
-                    config_section, ("screw" + std::to_string(i)).c_str())) {
+            const std::string key = "screw" + std::to_string(i);
+            const auto point = config_section.find(key);
+            if (point != config_section.end() && point->is_array() && point->size() == 2) {
+                // Klipper's settings carry what the module parsed: [x, y].
+                read_number((*point)[0], screw.x_pos);
+                read_number((*point)[1], screw.y_pos);
+            } else if (const auto coords =
+                           helix::json_util::read_field<std::string>(config_section, key.c_str())) {
                 // "x,y": a readable x is kept even when y is missing or malformed.
                 std::string_view rest = *coords;
                 if (const auto x = helix::text_io::scan_number<float>(rest)) {
