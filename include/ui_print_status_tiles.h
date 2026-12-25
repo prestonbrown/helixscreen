@@ -11,10 +11,9 @@
  * shared CalloutPresenter, so this class only gathers readings, measures and
  * copies results into subjects the XML binds.
  *
- * Updates are coalesced: any number of request_update() calls in one frame
- * lead to one chip pass and one callout layout on the next timer tick. While the
- * panel is not showing, or has no tree, requests do nothing and set_showing(true)
- * brings the tiles current.
+ * Updates are coalesced: any number of requests in one frame lead to one pass
+ * on the next timer tick. While the panel is not showing, or has no tree, requests
+ * do nothing and set_showing(true) brings the tiles current.
  *
  * @threading Main thread only.
  */
@@ -104,10 +103,13 @@ class PrintStatusTiles {
     void set_showing(bool showing);
     /// Schedule one chip pass and layout for the next tick.
     void request_update();
-    /// Schedule a pass over the heater chips alone, for a reading such as heater duty
-    /// that changes their text and status every few hundred milliseconds. It reads only
-    /// the heaters again and places the chips from the last full pass's other inputs.
+    /// Schedule a light pass over the heater chips, for readings such as temperature and
+    /// duty that change every few hundred milliseconds. It reads only the heaters again
+    /// and publishes them; the chips are placed again only if one no longer fits where
+    /// the last layout put it, or changes whether it shows, sheds or glows.
     void request_heater_update();
+    /// The same light pass over the fan and speed/flow chips.
+    void request_value_update();
     /// A head's temperature or target moved: the heater chips alone, unless the
     /// other-tools chip carries that head's reading.
     void request_extruder_update();
@@ -181,11 +183,17 @@ class PrintStatusTiles {
     void cancel_update_timer();
     /// Whether an update has anyone to show it to.
     bool showing() const;
-    /// `full`: a layout pass; otherwise the heater chips alone. A full request wins.
-    void schedule_update(bool full);
-    void update_heater_chips();
+    /// What the next tick's pass reads again; a full pass covers the others.
+    enum PassBits : unsigned { kHeaterPass = 1, kValuePass = 2, kFullPass = 4 };
+    void schedule_update(unsigned pass);
+    /// A light pass over the chips `pass` names, from the last full pass's other inputs.
+    void update_values(unsigned pass);
     /// Lay laid_out_ out, publish every chip from it and the toolhead text.
     void place_and_publish(const std::string& th_text);
+    /// Publish every chip and the toolhead text from laid_out_ where last_layout_ has them.
+    void publish_chips(const std::string& th_text);
+    /// The width a chip needs in the current mode.
+    int needed_width(size_t i, const CalloutPresenter::Chip& part) const;
     /// `labeled`: fan chips name their role ("Part 30%").
     std::array<ChipContent, kPrintStatusChipCount> decide_chips(bool show_power, bool labeled);
     void publish(PrintStatusChip chip, const ChipContent& c, bool shown, bool glow, bool line);
@@ -203,6 +211,7 @@ class PrintStatusTiles {
     /// Watches every extruder's reading and target, so a parked head's pre-heat redraws.
     void watch_extruders();
     ChipContent fan(PrintStatusChip chip, bool labeled);
+    ChipContent speed_flow();
     /// The merged toolhead chip's text for the nozzle chip's text and the part fan.
     std::string toolhead_text(const std::string& nozzle_text);
     Image current_image() const;
@@ -255,11 +264,11 @@ class PrintStatusTiles {
     mutable int natural_h_ = 0;
 
     lv_timer_t* update_timer_ = nullptr;
-    bool pending_full_ = false;
+    unsigned pending_passes_ = 0;
     bool showing_ = true;
     int layout_count_ = 0;
-    /// The last full pass's layout input and chip content. A heater pass edits the
-    /// heater entries and places the chips again without re-reading the others.
+    /// The last full pass's layout input and chip content. A light pass edits the
+    /// entries it reads again and leaves the others.
     struct LaidOut {
         bool valid = false;
         lv_obj_t* probe = nullptr;
@@ -271,6 +280,12 @@ class PrintStatusTiles {
         /// The heaters as the row below shows them, their readings alone.
         std::array<ChipContent, kPrintStatusChipCount> row{};
         int column_w = 0;
+        /// Each chip's needed_width() when it was last placed.
+        std::array<int, kPrintStatusChipCount> fit_w{};
+        int toolhead_fit_w = 0;
+        /// What the measured widths came from; a change takes a full pass.
+        std::string language;
+        int theme_generation = 0;
     };
     LaidOut laid_out_;
 

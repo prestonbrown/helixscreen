@@ -327,15 +327,19 @@ void PrintStatusTiles::set_fans(const std::string& part, const std::string& hote
 void PrintStatusTiles::cancel_update_timer() {
     lv_timer_cancel_safe(update_timer_);
     update_timer_ = nullptr;
-    pending_full_ = false;
+    pending_passes_ = 0;
 }
 
 void PrintStatusTiles::request_update() {
-    schedule_update(true);
+    schedule_update(kFullPass);
+}
+
+void PrintStatusTiles::request_value_update() {
+    schedule_update(kValuePass);
 }
 
 void PrintStatusTiles::request_heater_update() {
-    schedule_update(false);
+    schedule_update(kHeaterPass);
     if (subjects_ready_ && !showing()) {
         // A heat-up bar starts at the reading when its target changed, seen or not.
         for (auto c : {PrintStatusChip::Nozzle, PrintStatusChip::Bed, PrintStatusChip::Chamber}) {
@@ -345,7 +349,7 @@ void PrintStatusTiles::request_heater_update() {
 }
 
 void PrintStatusTiles::request_extruder_update() {
-    schedule_update(others_shown_);
+    schedule_update(others_shown_ ? kFullPass : kHeaterPass);
     if (subjects_ready_ && !showing()) {
         other_tool_readings();
     }
@@ -398,11 +402,11 @@ const PrintStatusTiles::Widgets& PrintStatusTiles::widgets_for(lv_obj_t* root) {
     return widgets_;
 }
 
-void PrintStatusTiles::schedule_update(bool full) {
+void PrintStatusTiles::schedule_update(unsigned pass) {
     if (!subjects_ready_ || !showing()) {
         return;
     }
-    pending_full_ = pending_full_ || full;
+    pending_passes_ |= pass;
     if (update_timer_) {
         return;
     }
@@ -413,13 +417,13 @@ void PrintStatusTiles::schedule_update(bool full) {
             LVGL_SAFE_EVENT_CB_BEGIN("[PrintStatusTiles] update_timer");
             auto* self = static_cast<PrintStatusTiles*>(lv_timer_get_user_data(timer));
             if (self) {
-                const bool full = self->pending_full_;
+                const unsigned passes = self->pending_passes_;
                 self->update_timer_ = nullptr;
-                self->pending_full_ = false;
-                if (full) {
+                self->pending_passes_ = 0;
+                if (passes & kFullPass) {
                     self->update_now();
                 } else {
-                    self->update_heater_chips();
+                    self->update_values(passes);
                 }
             }
             lv_timer_delete(timer);
@@ -601,6 +605,15 @@ ChipContent PrintStatusTiles::fan(PrintStatusChip chip, bool labeled) {
                     subject_int_or_zero(fans.get_fan_speed_subject(name)), automatic, labeled);
 }
 
+ChipContent PrintStatusTiles::speed_flow() {
+    // Speed and flow say nothing while no job runs.
+    if (subject_int_or_zero(printer_state_.print_state().get_print_active_subject()) == 0) {
+        return {};
+    }
+    return speed_flow_chip(host_.speed_pct ? host_.speed_pct() : 100,
+                           host_.flow_pct ? host_.flow_pct() : 100, host_.speed_text());
+}
+
 std::array<ChipContent, kPrintStatusChipCount> PrintStatusTiles::decide_chips(bool show_power,
                                                                               bool labeled) {
     std::array<ChipContent, kPrintStatusChipCount> out;
@@ -614,12 +627,7 @@ std::array<ChipContent, kPrintStatusChipCount> PrintStatusTiles::decide_chips(bo
         light_chip(subject_int_or_zero(
                        helix::led::LedController::instance().get_led_controllable_subject()) != 0,
                    helix::home_light_buttons_lit());
-    // Speed and flow say nothing while no job runs.
-    if (subject_int_or_zero(printer_state_.print_state().get_print_active_subject()) != 0) {
-        out[index_of(PrintStatusChip::SpeedFlow)] =
-            speed_flow_chip(host_.speed_pct ? host_.speed_pct() : 100,
-                            host_.flow_pct ? host_.flow_pct() : 100, host_.speed_text());
-    }
+    out[index_of(PrintStatusChip::SpeedFlow)] = speed_flow();
     // Unmeasured here: update_now() sizes it to the room the layout gives it.
     out[index_of(PrintStatusChip::OtherTools)] =
         other_tools_chip(other_tool_readings(), [](const std::string&) { return true; });
@@ -963,17 +971,47 @@ void PrintStatusTiles::update_now() {
     laid_out_.image = image;
     laid_out_.contents = contents;
     laid_out_.bare = bare;
+    const char* language = lv_translation_get_language();
+    laid_out_.language = language ? language : "";
+    laid_out_.theme_generation = subject_int_or_zero(theme_manager_get_changed_subject());
     ++layout_count_;
     place_and_publish(th_text);
 }
 
+int PrintStatusTiles::needed_width(size_t i, const CalloutPresenter::Chip& part) const {
+    const auto chip = static_cast<PrintStatusChip>(i);
+    const CalloutLayout& out = last_layout_;
+    if (callout_mode_is_compact(out.mode)) {
+        return part.w_compact;
+    }
+    if (out.mode == CalloutMode::RowBelow && is_heater(chip)) {
+        return out.row_plain ? part.w_row_plain : part.w_row;
+    }
+    return out.unlabeled && is_fan(chip) ? part.w_full_unlabeled : part.w_full;
+}
+
 void PrintStatusTiles::place_and_publish(const std::string& th_text) {
-    const LaidOut& lo = laid_out_;
-    const CalloutLayout out = presenter_.apply(lo.parts, lo.image.regions, lo.image.natural_w,
-                                               lo.image.natural_h, lo.cfg);
-    last_layout_ = out;
+    LaidOut& lo = laid_out_;
+    last_layout_ = presenter_.apply(lo.parts, lo.image.regions, lo.image.natural_w,
+                                    lo.image.natural_h, lo.cfg);
     // After the layout sized the picture, so the copy is cut for its rect.
     exact_image_.apply(lo.image.path);
+    for (size_t i = 0; i < kPrintStatusChipCount; ++i) {
+        lo.fit_w[i] = needed_width(i, lo.parts.chips[i]);
+    }
+    lo.toolhead_fit_w = lo.parts.toolhead ? lo.parts.toolhead->w_compact : 0;
+    publish_chips(th_text);
+
+    if (last_layout_.mode != last_mode_) {
+        // Heater duty was sized for the previous mode.
+        last_mode_ = last_layout_.mode;
+        request_update();
+    }
+}
+
+void PrintStatusTiles::publish_chips(const std::string& th_text) {
+    const LaidOut& lo = laid_out_;
+    const CalloutLayout& out = last_layout_;
 
     const bool glows = lo.image.regions && lined_or_pinned(out.mode);
     for (size_t i = 0; i < kPrintStatusChipCount; ++i) {
@@ -1006,12 +1044,6 @@ void PrintStatusTiles::place_and_publish(const std::string& th_text) {
     set_string(&toolhead_text_, toolhead_text_buf_, sizeof(toolhead_text_buf_), th_text);
     set_int(&toolhead_merged_, out.toolhead_merged ? 1 : 0);
     set_int(&callout_mode_, static_cast<int>(out.mode));
-
-    if (out.mode != last_mode_) {
-        // Heater duty was sized for the previous mode.
-        last_mode_ = out.mode;
-        request_update();
-    }
 }
 
 std::string PrintStatusTiles::toolhead_text(const std::string& nozzle_text) {
@@ -1023,44 +1055,82 @@ std::string PrintStatusTiles::toolhead_text(const std::string& nozzle_text) {
     return toolhead_chip_text(nozzle_text, fan_pct);
 }
 
-void PrintStatusTiles::update_heater_chips() {
-    if (!laid_out_.valid) {
+void PrintStatusTiles::update_values(unsigned pass) {
+    const char* language = lv_translation_get_language();
+    if (!laid_out_.valid || laid_out_.language != (language ? language : "") ||
+        laid_out_.theme_generation != subject_int_or_zero(theme_manager_get_changed_subject())) {
         update_now();
         return;
     }
-    // The last full pass's inputs stand for every other chip; only the heaters and
-    // the merged toolhead chip that carries the nozzle's text are read again.
     const CalloutChipMetrics m = measure_callout_chip(laid_out_.probe);
-    for (auto c : {PrintStatusChip::Nozzle, PrintStatusChip::Bed, PrintStatusChip::Chamber}) {
+    bool place = false;
+    // Takes a chip's new content into the layout input, and notes whether the chip can
+    // stay where it is.
+    const auto take = [&](PrintStatusChip c, const ChipContent& shown, const ChipContent& bare) {
         const size_t i = index_of(c);
-        const int icons = chip_icons_px(m, i);
-        const ChipContent plain = heater(c, false);
-        // heater_shown() returns one of its arguments, so both outlive `shown`.
-        const ChipContent with_power = heater(c, true);
-        const ChipContent& shown =
-            heater_shown(plain, with_power, m, icons, laid_out_.column_w, last_mode_);
+        const ChipContent& was = laid_out_.contents[i];
+        place = place || shown.shown != was.shown || shown.expendable != was.expendable ||
+                (shown.glow != 0) != (was.glow != 0);
         CalloutPresenter::Chip& part = laid_out_.parts.chips[i];
+        const int icons = chip_icons_px(m, i);
         part.active = shown.shown;
         part.expendable = shown.expendable;
         part.glowing = shown.glow;
         part.w_full = part.active ? m.chip_w(icons, shown.text) : 0;
         part.w_compact =
-            part.active ? compact_callout_chip_w(laid_out_.probe, plain.text, part.icons_compact)
+            part.active ? compact_callout_chip_w(laid_out_.probe, bare.text, part.icons_compact)
                         : 0;
+        if (is_fan(c)) {
+            part.w_full_unlabeled = part.active ? m.chip_w(icons, bare.text) : 0;
+        }
+        if (is_heater(c)) {
+            laid_out_.row[i] = heater(c, false, false);
+            const std::string& row = laid_out_.row[i].text;
+            part.w_row = part.active ? m.chip_w(icons, row) : 0;
+            part.w_row_plain = part.active ? m.chip_w(icons - heater_status_px(m), row) : 0;
+        }
         laid_out_.contents[i] = shown;
-        laid_out_.bare[i] = plain;
-        laid_out_.row[i] = heater(c, false, false);
-        part.w_row = part.active ? m.chip_w(icons, laid_out_.row[i].text) : 0;
-        part.w_row_plain =
-            part.active ? m.chip_w(icons - heater_status_px(m), laid_out_.row[i].text) : 0;
+        laid_out_.bare[i] = bare;
+        const int need = needed_width(i, part);
+        const bool dropped = std::find(last_layout_.dropped.begin(), last_layout_.dropped.end(),
+                                       kChips[i].kind) != last_layout_.dropped.end();
+        // A chip left off may fit once it narrows.
+        place = place || need > laid_out_.fit_w[i] || (dropped && need < laid_out_.fit_w[i]);
+    };
+
+    if (pass & kHeaterPass) {
+        for (auto c : {PrintStatusChip::Nozzle, PrintStatusChip::Bed, PrintStatusChip::Chamber}) {
+            const size_t i = index_of(c);
+            const ChipContent plain = heater(c, false);
+            // heater_shown() returns one of its arguments, so both outlive `shown`.
+            const ChipContent with_power = heater(c, true);
+            take(c,
+                 heater_shown(plain, with_power, m, chip_icons_px(m, i), laid_out_.column_w,
+                              last_mode_),
+                 plain);
+        }
     }
+    if (pass & kValuePass) {
+        for (auto c :
+             {PrintStatusChip::PartFan, PrintStatusChip::HotendFan, PrintStatusChip::AuxFan}) {
+            take(c, fan(c, true), fan(c, false));
+        }
+        const ChipContent rates = speed_flow();
+        take(PrintStatusChip::SpeedFlow, rates, rates);
+    }
+
     const std::string th_text =
         toolhead_text(laid_out_.contents[index_of(PrintStatusChip::Nozzle)].text);
     if (laid_out_.parts.toolhead) {
-        laid_out_.parts.toolhead->w_compact =
-            compact_callout_chip_w(laid_out_.probe, th_text, heater_status_px(m));
+        const int need = compact_callout_chip_w(laid_out_.probe, th_text, heater_status_px(m));
+        laid_out_.parts.toolhead->w_compact = need;
+        place = place || (last_layout_.toolhead_merged && need > laid_out_.toolhead_fit_w);
     }
-    place_and_publish(th_text);
+    if (place) {
+        place_and_publish(th_text);
+    } else {
+        publish_chips(th_text);
+    }
 }
 
 void PrintStatusTiles::refresh_checklist() {

@@ -2268,7 +2268,7 @@ void PrintStatusPanel::rebind_single_fan(ObserverGuard& guard, SubjectLifetime& 
         [token](PrintStatusPanel* self, int) {
             if (token.expired())
                 return;
-            self->tiles_.request_update();
+            self->tiles_.request_value_update();
         },
         lt);
 }
@@ -2657,7 +2657,7 @@ void PrintStatusPanel::update_speed_flow_text() {
         return;
     }
     progress_text_.refresh_speed_flow();
-    tiles_.request_update();
+    tiles_.request_value_update();
 }
 
 void PrintStatusPanel::on_gcode_z_offset_changed(int /* microns */) {
