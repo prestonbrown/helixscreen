@@ -96,6 +96,17 @@ nlohmann::json rounded_or_null(std::optional<double> value, double scale) {
                              : nlohmann::json(nullptr);
 }
 
+/// Whether the record's `spool_id` is its tag's SKU read as a number. ACEPRO's
+/// lane sync has no Spoolman link: it copies an all-digit SKU into `spool_id`,
+/// and always writes that SKU beside it, in a record with no writer.
+bool spool_id_is_tag_sku(const nlohmann::json& j) {
+    const std::string sku = helix::json_util::safe_string(j, "sku");
+    return !sku.empty() && sku.find_first_not_of("0123456789") == std::string::npos &&
+           helix::json_util::safe_string(j, "writer").empty() &&
+           helix::text_io::parse_leading<int>(sku) ==
+               helix::json_util::read_integer_field(j, "spool_id");
+}
+
 } // namespace
 
 std::string record_lane_name(int slot_index, LaneKeyStyle style) {
@@ -337,7 +348,8 @@ std::optional<std::pair<int, FilamentSlotOverride>> from_lane_data_record(const 
         o.material = helix::json_util::safe_string(j, "material");
     o.brand = string_with_alias(j, "vendor_name", "vendor");
     o.spool_name = string_with_alias(j, "name", "spool_name");
-    LinkedSpool link = LinkedSpool::spoolman(helix::json_util::safe_int(j, "spool_id", 0));
+    LinkedSpool link = LinkedSpool::spoolman(
+        spool_id_is_tag_sku(j) ? 0 : helix::json_util::safe_int(j, "spool_id", 0));
     if (!link.any()) {
         link = LinkedSpool::local(spool_registry::parse_local_ref(j).value_or(0));
     }
