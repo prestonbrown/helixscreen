@@ -11,6 +11,7 @@ HelixScreen draws filament units (AMS, ACE, CFS, Box Turtle, ERCF, Tradrack and 
 | `scripts/unit_art/units/<id>.py` | One unit's definition |
 | `scripts/unit_art/head.py`, `scripts/unit_art/heads/` | Toolhead definitions, baked by the same kit |
 | `scripts/unit_art/build.py` | Bakes every unit and head, writes the two generated tables and a contact sheet |
+| `scripts/unit_art/png.py` | Writes a layer as the smallest lossless PNG |
 | `assets/images/units/<id>/`, `assets/images/toolheads/<id>/` | Baked layers and `manifest.json`, committed |
 | `src/generated/ams_unit_shells_gen.cpp` | Generated tray shapes, carriage tracks and rail faces |
 | `src/rendering/toolhead_art_gen.cpp` | Generated toolhead frames (`kToolheadArt`) |
@@ -185,4 +186,4 @@ Follow `.claude/skills/unit-art/SKILL.md`. In outline:
 
 A standalone dryer is drawn the same way but connected differently: it gets no `kShellRows` or `kShellChoices` row, since no filament unit is one. Its row in `src/printer/standalone_dryer_providers.cpp` names the drawing (`DryerSpec::drawing`), the registry hands it to each of the dryer's zones (`EnvironmentZone::drawing`), and the dryer page shows it with `unit_art_set_drawing`, a bare reel in every chamber since nothing reports what the dryer holds. The Flashforge VDS (`ff_vds`) is the first.
 
-The baked layers add to install size (about 6 MB across all units at present), so a new unit's `full` and `thumb` sizes are worth checking before it is committed.
+The baked layers add to install size (8.1 MB across all units), so a new unit's `full` and `thumb` sizes are worth checking before it is committed. The build stores each layer as the smallest PNG that decodes to the same pixels, usually gray with alpha or a palette (`scripts/unit_art/png.py`); it decodes in about half the time of a four-channel PNG. `manifest.json` records the bake for the tests and is not shipped.

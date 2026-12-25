@@ -13,7 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
-from unit_art import head as head_kit, kit  # noqa: E402
+from unit_art import head as head_kit, kit, png  # noqa: E402
 from unit_art.heads import default, a4t, anthead, bambu, creality_k1, creality_k2, dragonburner, medusahc, artillery_m1, qidi, sovol_sv08, sovol_zero, anycubic_kobra_s1, eva, qidi_x3, creality_cr10, eva3, ratrig_vcore4, prusa_mk4, elegoo_centauri, ender3, flashforge_ad5, flashforge_creator5, snapmaker_u1, xol, jabberwocky, mini_stealthburner, stealthburner  # noqa: E402
 from unit_art.units import (  # noqa: E402
     ace_pro,
@@ -111,20 +111,17 @@ SAMPLE = ["#e2452f", "#ef7a2b", "#2e7fd0", "#d8dadd", "#63a83c", "#6a5597", "#3f
 
 
 def optimize_png(png_path):
-    """Recompress png_path losslessly, keeping the smaller file only if it decodes to the same pixels."""
+    """Rewrite png_path as the smallest PNG that decodes to the same pixels."""
     from PIL import Image  # the bake's one dependency beyond rsvg-convert
 
     with Image.open(png_path) as original:
-        original.load()
-        buf = io.BytesIO()
-        original.save(buf, "PNG", optimize=True)
-        with Image.open(io.BytesIO(buf.getvalue())) as packed:
-            packed.load()
-            same = (packed.mode, packed.size, packed.tobytes()) == (original.mode, original.size, original.tobytes())
-    if not same:
-        raise RuntimeError(f"{png_path}: recompression changed the pixels")
-    if len(buf.getvalue()) < png_path.stat().st_size:
-        png_path.write_bytes(buf.getvalue())
+        size, rgba = original.size, original.convert("RGBA").tobytes()
+    packed = png.encode(*size, rgba)
+    with Image.open(io.BytesIO(packed)) as decoded:
+        if (decoded.size, decoded.convert("RGBA").tobytes()) != (size, rgba):
+            raise RuntimeError(f"{png_path}: recompression changed the pixels")
+    if len(packed) < png_path.stat().st_size:
+        png_path.write_bytes(packed)
 
 
 def own_region_pixels(base_path, regions):
