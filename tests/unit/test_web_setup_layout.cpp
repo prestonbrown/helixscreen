@@ -11,7 +11,6 @@
 #include "../test_helpers/raw_http_client.h"
 #include "config.h"
 #include "panel_widget_config.h"
-#include "panel_widget_registry.h"
 #include "remote_screen_control.h"
 #include "remote_screen_http_server.h"
 #include "remote_screen_server_sink.h"
@@ -27,7 +26,6 @@
 #include <string>
 #include <sys/socket.h>
 #include <sys/time.h>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 

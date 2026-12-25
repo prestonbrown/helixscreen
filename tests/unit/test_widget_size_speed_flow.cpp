@@ -7,7 +7,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
-#include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_pointer_indev.h"
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
@@ -20,7 +19,6 @@
 #include "printer_motion_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
-#include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/speed_flow_widget.h"
 #include "tune_controller.h"
 

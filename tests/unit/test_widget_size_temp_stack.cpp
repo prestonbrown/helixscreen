@@ -12,7 +12,6 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
-#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_animations_enabled.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "helix-xml/src/xml/lv_xml.h"

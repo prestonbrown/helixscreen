@@ -28,7 +28,6 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
-#include "helix/ui/text_metrics.h"
 #include "panel_widget_size.h"
 #include "printer_discovery.h"
 #include "printer_state.h"

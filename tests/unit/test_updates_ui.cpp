@@ -14,10 +14,8 @@
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
 #include "config.h"
-#include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "platform_info.h"
 #include "printer_state.h"
 #include "system/auto_update_schedule.h"
 #include "system/update_checker.h"
@@ -25,7 +23,6 @@
 #include "test_helpers/printer_state_test_access.h"
 #include "upgrade_banner.h"
 #include "upgrade_nudge.h"
-#include "version.h"
 
 #include <spdlog/fmt/fmt.h>
 

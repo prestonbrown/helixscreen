@@ -20,7 +20,6 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/press_wash_probe.h"
 #include "../test_helpers/process_async_timers.h"
-#include "../test_helpers/scoped_single_instance_def.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"

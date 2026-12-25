@@ -8,7 +8,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/wifi_manager_test_access.h"
-#include "../ui_test_utils.h"
 #include "async_lifetime_guard.h"
 #include "config.h"
 #include "core/http_executor.h"

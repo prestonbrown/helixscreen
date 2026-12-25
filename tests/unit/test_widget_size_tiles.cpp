@@ -22,8 +22,6 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "helix-xml/src/xml/lv_xml_component.h"
-#include "helix/ui/shared_font_style.h"
 #include "lvgl.h"
 #include "panel_widget.h"
 #include "panel_widget_registry.h"
@@ -32,7 +30,6 @@
 #include "src/ui/panel_widgets/led_widget.h"
 #include "src/ui/panel_widgets/tile_layout.h"
 #include "src/ui/panel_widgets/tile_sizing.h"
-#include "system_settings_manager.h"
 #include "theme_manager.h"
 
 #include <memory>

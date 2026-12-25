@@ -12,12 +12,9 @@
  */
 
 #include "ui_heater_icon_binder.h"
-#include "ui_temp_display.h"
-#include "ui_temperature_utils.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
-#include "../test_helpers/invalidation_count.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "heater_type.h"
@@ -25,7 +22,6 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "remote_screen_settings_manager.h"
-#include "ui/fan_spin_animation.h"
 
 #include <string>
 

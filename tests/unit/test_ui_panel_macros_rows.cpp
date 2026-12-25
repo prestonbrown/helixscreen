@@ -16,7 +16,6 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "device_display_name.h"
-#include "macro_edit_logic.h"
 #include "macro_param_cache.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"

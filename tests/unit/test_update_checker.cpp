@@ -6,7 +6,6 @@
 #include "../test_helpers/armed_timers.h"
 #include "../test_helpers/fresh_process.h"
 #include "../test_helpers/live_thread_count.h"
-#include "../test_helpers/sanitizer_build.h"
 #include "../test_helpers/scoped_board.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_runtime_config.h"
@@ -16,7 +15,6 @@
 #include "app_constants.h"
 #include "config.h"
 #include "lvgl.h"
-#include "platform_info.h"
 #include "platform_table.h"
 #include "printer_print_state.h"
 #include "runtime_config.h"
@@ -512,7 +510,6 @@ TEST_CASE("Both release parsers take the first asset key the release carries",
 
 #include "app_globals.h"
 #include "core/update_queue.h"
-#include "platform_info.h"
 #include "platform_table.h"
 #include "print_lifecycle_state.h"
 #include "printer_state.h"

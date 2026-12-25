@@ -10,13 +10,7 @@
  * colspan/rowspan fails rather than passing by coincidence.
  */
 
-#include "ui_tile_rung.h"
-
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/panel_widget_size_harness.h"
-#include "panel_widget_registry.h"
-#include "src/ui/panel_widgets/tile_layout.h"
-#include "theme_manager.h"
 
 #include "../catch_amalgamated.hpp"
 

@@ -4,7 +4,6 @@
 #include "ui_utils.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../ui_test_utils.h"
 #include "display_format.h"
 #include "system_settings_manager.h"
 #include "theme_manager.h"

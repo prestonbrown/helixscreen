@@ -26,11 +26,8 @@
 
 #include "ui_panel_controls.h"
 #include "ui_panel_print_status.h"
-#include "ui_temp_display.h"
 
 #include "../test_fixtures.h"
-#include "../ui_test_utils.h"
-#include "printer_composite_visibility_state.h"
 #include "printer_state.h"
 #include "temperature_service.h"
 #include "theme_manager.h"

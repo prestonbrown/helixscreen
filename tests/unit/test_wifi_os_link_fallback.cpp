@@ -20,8 +20,6 @@
 #include "wifi_manager.h"
 #include "wifi_ui_utils.h"
 
-#include <spdlog/spdlog.h>
-
 #include <filesystem>
 #include <fstream>
 #include <memory>

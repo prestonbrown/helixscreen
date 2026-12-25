@@ -9,7 +9,6 @@
 
 #include "ui_ams_detail.h"
 #include "ui_bypass_spool_widget.h"
-#include "ui_effects.h"
 #include "ui_utils.h"
 #include "ui_widget_ref.h"
 
@@ -17,7 +16,6 @@
 #include "../test_fixtures.h"
 #include "core/update_queue.h"
 
-#include <algorithm>
 #include <memory>
 #include <thread>
 #include <vector>
