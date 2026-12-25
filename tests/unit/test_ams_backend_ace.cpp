@@ -952,6 +952,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ACE judges an insert by the tag reading",
             CHECK(info.spoolman_id == 0);
             CHECK(info.color_rgb == 0x0055FFu);
             CHECK(info.material == "PETG");
+            // The insert is judged once: a record made since outlives the next frame.
+            SlotInfo edit = info;
+            edit.brand = "Acme";
+            helix::test::edit_slot_as_user(backend, 0, edit);
+            feed({row.deciding.back()});
+            CHECK(backend.get_slot_info(0).brand == "Acme");
         }
         if (std::string(row.name) == "untagged spool") {
             // The held insert is gone: later frames never ask again, and tapping
