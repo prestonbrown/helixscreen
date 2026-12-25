@@ -110,6 +110,10 @@ class AmsBackendIndx : public AmsBackendToolChanger {
     /// changes it wins over the lane record.
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
 
+    /// On the Suite a load states TYPE, so one of a tool whose lane and INDX
+    /// record name no usable material waits for one.
+    [[nodiscard]] bool load_needs_material(int slot_index) const override;
+
   protected:
     /// A print is paused. Virtual so tests can pause without a printer.
     [[nodiscard]] virtual bool print_paused() const;

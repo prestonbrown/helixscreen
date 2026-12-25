@@ -4821,6 +4821,8 @@
   <translation tag="{} h of {} h" de="{} Std von {} Std"/>
   <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." de="{} hat wieder Filament. Auf „Laden &amp; fortsetzen“ tippen, um es zu laden und den Druck fortzusetzen."/>
   <translation tag="{} has no hotend" de="{} hat kein Hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." de="Für {} ist kein Material festgelegt. Lade es einzeln, um eines zu wählen."/>
+  <translation tag="{} has no material set. Pick what you are loading." de="Für {} ist kein Material festgelegt. Wähle, was du lädst."/>
   <translation tag="{} heater turned off" de="{}-Heizung ausgeschaltet"/>
   <translation tag="{} is asking to connect to this printer." de="{} möchte sich mit diesem Drucker verbinden."/>
   <translation tag="{} is blocked — manual intervention required" de="{} ist blockiert — manueller Eingriff erforderlich"/>

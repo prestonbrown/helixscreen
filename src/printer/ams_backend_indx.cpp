@@ -453,9 +453,10 @@ AmsError AmsBackendIndx::load_refusal_locked(int slot) const {
 
 namespace {
 
-/// The load line for @p slot, by its material's preset or a temperature.
-std::string load_line(int slot_index, const SlotInfo& slot, const indx::Contract& contract,
-                      const indx::Reading& state) {
+/// The load line for @p slot, by its material's preset or a temperature;
+/// nullopt when the Suite has no TYPE to be given.
+std::optional<std::string> load_line(int slot_index, const SlotInfo& slot,
+                                     const indx::Contract& contract, const indx::Reading& state) {
     const int temp_c =
         helix::ui::resolve_load_preheat_material(slot_index, &slot, nullptr)
             .value_or(helix::ui::PreheatTarget{app_constants::ams::kDefaultLoadPreheatTemp, ""})
@@ -471,7 +472,26 @@ std::string load_line(int slot_index, const SlotInfo& slot, const indx::Contract
                             state.presets.value_or(std::map<std::string, indx::FilamentPreset>{}));
 }
 
+/// Why a Suite load of @p slot_index with no TYPE is not sent.
+AmsError no_load_material(int slot_index) {
+    return AmsError(AmsResult::WRONG_STATE, "INDX load without a material",
+                    fmt::format(fmt::runtime(lv_tr(
+                                    "{} has no material set. Load it on its own to choose one.")),
+                                indx::tool_text(slot_index)),
+                    "");
+}
+
 } // namespace
+
+bool AmsBackendIndx::load_needs_material(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    // A load refused for another reason says so instead.
+    if (!state_.tools || !load_refusal_locked(slot_index)) {
+        return false;
+    }
+    const SlotInfo* lane = system_info_.get_slot_global(slot_index);
+    return !load_line(slot_index, lane ? *lane : SlotInfo{}, contract_, state_);
+}
 
 AmsError AmsBackendIndx::do_load_filament(int slot_index) {
     SlotInfo slot;
@@ -486,7 +506,11 @@ AmsError AmsBackendIndx::do_load_filament(int slot_index) {
         }
         state = state_;
     }
-    std::string cmd = load_line(slot_index, slot, contract_, state);
+    const auto line = load_line(slot_index, slot, contract_, state);
+    if (!line) {
+        return no_load_material(slot_index);
+    }
+    std::string cmd = *line;
     spdlog::info("{} Loading tool {}: {}", backend_log_tag(), slot_index, cmd);
     return dispatch_operation(std::move(cmd), AmsAction::LOADING);
 }
@@ -523,7 +547,11 @@ AmsError AmsBackendIndx::do_filament_batch(const std::vector<int>& slots, bool l
     }
     std::string script;
     for (size_t i = 0; i < slots.size(); ++i) {
-        script += (script.empty() ? "" : "\n") + load_line(slots[i], infos[i], contract_, state);
+        const auto line = load_line(slots[i], infos[i], contract_, state);
+        if (!line) {
+            return no_load_material(slots[i]);
+        }
+        script += (script.empty() ? "" : "\n") + *line;
     }
     spdlog::info("{} Loading {} tools: {}", backend_log_tag(), slots.size(), script);
     return dispatch_operation(std::move(script), AmsAction::LOADING,

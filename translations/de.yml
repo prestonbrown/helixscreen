@@ -5238,6 +5238,8 @@ translations:
   '{} Settings': '{}-Einstellungen'
   '{} Tools': '{} Werkzeuge'
   '{} already has filament recorded. Load it on its own.': 'Für {} ist bereits Filament eingetragen. Einzeln laden.'
+  '{} has no material set. Load it on its own to choose one.': 'Für {} ist kein Material festgelegt. Lade es einzeln, um eines zu wählen.'
+  '{} has no material set. Pick what you are loading.': 'Für {} ist kein Material festgelegt. Wähle, was du lädst.'
   '{} and {}': '{} und {}'
   '{} and {} are both mapped here': '{} und {} sind beide hier zugewiesen'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

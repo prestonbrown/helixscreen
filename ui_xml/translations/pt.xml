@@ -4821,6 +4821,8 @@
   <translation tag="{} h of {} h" pt="{} h de {} h"/>
   <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." pt="{} tem filamento novamente. Toque em Carregar e retomar para carregá-lo e continuar a impressão."/>
   <translation tag="{} has no hotend" pt="{} não tem hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." pt="{} não tem material definido. Carregue-o sozinho para escolher um."/>
+  <translation tag="{} has no material set. Pick what you are loading." pt="{} não tem material definido. Escolha o que você está carregando."/>
   <translation tag="{} heater turned off" pt="Aquecedor {} desligado"/>
   <translation tag="{} is asking to connect to this printer." pt="{} quer conectar-se a esta impressora."/>
   <translation tag="{} is blocked — manual intervention required" pt="{}: bloqueio — intervenção manual necessária"/>

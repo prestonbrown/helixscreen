@@ -4,6 +4,7 @@
 #include "filament_op_execute.h"
 
 #include "ui_error_reporting.h"
+#include "ui_filament_catalog_picker.h"
 #include "ui_guided_load_modal.h"
 #include "ui_manual_pull_prompt.h"
 #include "ui_temperature_utils.h"
@@ -12,6 +13,7 @@
 #include "ams_backend.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "display_numbering.h"
 #include "filament_macro_profiles.h"
 #include "filament_op_dispatch.h"
 #include "filament_op_heater.h"
@@ -24,6 +26,7 @@
 #include "printer_state.h"
 #include "safety_settings_manager.h"
 #include "standard_macros.h"
+#include "static_panel_registry.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
 
@@ -573,6 +576,44 @@ void send_after_before_macro(const FilamentOpSurface& surface, const FilamentOpP
 
 // backend/slot resolution stays with each caller: a dialog whose only target is
 // the backend's own active slot does not generalize to every surface.
+bool ask_load_material(AmsBackend* backend, int slot, std::function<void()> then) {
+    if (!backend || !backend->load_needs_material(slot)) {
+        return false;
+    }
+    spdlog::info("[FilamentOp] Slot {} names no material: asking before the load", slot);
+    NOTIFY_INFO(
+        "{}", fmt::format(fmt::runtime(lv_tr("{} has no material set. Pick what you are loading.")),
+                          backend_lane_label(*backend, slot)));
+    const uint64_t generation = AmsState::instance().backend_generation();
+    lazy_global<FilamentCatalogPickerModal>("LoadMaterialPicker")
+        .show(lv_screen_active(), std::nullopt,
+              [slot, generation,
+               then = std::move(then)](const helix::printer::EffectiveFilament& ef) {
+                  AmsBackend* live = AmsState::instance().get_backend();
+                  if (!live || AmsState::instance().backend_generation() != generation) {
+                      return;
+                  }
+                  const SlotInfo before = live->get_slot_info(slot);
+                  SlotInfo info = before;
+                  info.material = ef.type;
+                  info.brand = ef.brand;
+                  info.catalog_id = ef.id;
+                  info.product_name = ef.name;
+                  info.nozzle_temp_min = ef.nozzle_min;
+                  info.nozzle_temp_max = ef.nozzle_max;
+                  info.nozzle_temp_recommended = ef.nozzle_recommended;
+                  if (AmsError err = live->commit_user_edit(slot, before, info);
+                      !err.success() && !err.partially_applied) {
+                      notify_ams_error(err);
+                      return;
+                  }
+                  // A material that cannot go on the load line leaves the load refused,
+                  // and the backend says so.
+                  then();
+              });
+    return true;
+}
+
 void execute_filament_load(AmsBackend* backend, int slot, const char* log_tag) {
     FilamentOpSurface surface;
     surface.log_tag = log_tag;
@@ -812,6 +853,12 @@ void execute_filament_load(AmsBackend* backend, int slot, const FilamentOpSurfac
         spdlog::info("{} Load refused: {}", surface.log_tag, refusal);
         NOTIFY_WARNING("{}", refusal);
         macro_refused(surface, plan, 0);
+        return;
+    }
+    if (plan.tier == FilamentTier::AmsBackend && plan.ams_call == AmsCall::Load &&
+        ask_load_material(backend, slot, [slot, s = deferred_surface(surface)]() {
+            execute_filament_load(AmsState::instance().get_backend(), slot, at_dispatch(s));
+        })) {
         return;
     }
     const PreheatSkip skip = preheat_skip_reason(plan, StandardMacroSlot::LoadFilament, backend);

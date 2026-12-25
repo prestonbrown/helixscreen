@@ -1580,6 +1580,12 @@ class AmsBackend {
      */
     virtual AmsError load_filament(int slot_index) = 0;
 
+    /// Whether a load of @p slot_index is refused until the lane names a material.
+    /// A surface asks for one, records it with commit_user_edit() and loads.
+    [[nodiscard]] virtual bool load_needs_material(int /*slot_index*/) const {
+        return false;
+    }
+
     /**
      * @brief Unload filament from a specific slot (async)
      *

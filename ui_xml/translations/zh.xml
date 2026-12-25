@@ -4821,6 +4821,8 @@
   <translation tag="{} h of {} h" zh="{} / {} 小时"/>
   <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." zh="{}已有耗材。点按“加载并恢复”即可加载并继续打印。"/>
   <translation tag="{} has no hotend" zh="{} 没有热端"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." zh="{} 未设置材料。请单独装载以进行选择。"/>
+  <translation tag="{} has no material set. Pick what you are loading." zh="{} 未设置材料。请选择要装载的材料。"/>
   <translation tag="{} heater turned off" zh="{} 加热器已关闭"/>
   <translation tag="{} is asking to connect to this printer." zh="{} 请求连接到此打印机。"/>
   <translation tag="{} is blocked — manual intervention required" zh="{} 被阻塞 — 需要手动干预"/>

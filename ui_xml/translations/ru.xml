@@ -4893,6 +4893,8 @@
   <translation tag="{} h of {} h" ru="{} ч из {} ч"/>
   <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." ru="{}: филамент снова есть. Нажмите «Загрузить и продолжить», чтобы загрузить его и продолжить печать."/>
   <translation tag="{} has no hotend" ru="У {} нет хотэнда"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." ru="Для {} не задан материал. Загрузите отдельно, чтобы выбрать."/>
+  <translation tag="{} has no material set. Pick what you are loading." ru="Для {} не задан материал. Выберите, что вы загружаете."/>
   <translation tag="{} heater turned off" ru="Нагреватель {} выключен"/>
   <translation tag="{} is asking to connect to this printer." ru="{} запрашивает подключение к этому принтеру."/>
   <translation tag="{} is blocked — manual intervention required" ru="{}: блокировка — требуется ручное вмешательство"/>
