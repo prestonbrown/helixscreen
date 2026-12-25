@@ -10,6 +10,7 @@
 // moonraker_api_controls.cpp.
 
 #include "core/http_executor.h"
+#include "http_request_epoch.h"
 #include "hv/hurl.h"
 #include "hv/requests.h"
 #include "moonraker_api.h"
@@ -26,6 +27,7 @@ using namespace moonraker_internal;
 // Power Device Control Operations
 
 void MoonrakerAPI::get_power_devices(PowerDevicesCallback on_success, ErrorCallback on_error) {
+    on_success = helix::http_epoch::guard_reply(on_success, on_error, "get_power_devices");
     if (http_base_url_.empty()) {
         spdlog::error("[Moonraker API] HTTP base URL not configured for power devices");
         if (on_error) {
@@ -91,6 +93,7 @@ void MoonrakerAPI::get_power_devices(PowerDevicesCallback on_success, ErrorCallb
 
 void MoonrakerAPI::set_device_power(const std::string& device, const std::string& action,
                                     SuccessCallback on_success, ErrorCallback on_error) {
+    on_success = helix::http_epoch::guard_reply(on_success, on_error, "set_device_power");
     // Validate device name. Power devices are named by their Moonraker config section
     // (`[power -Power-]`, `[power Printer PSU]`), so the identifier allowlist is far too
     // narrow here — it rejected every hyphenated name (prestonbrown/helixscreen#1241).
