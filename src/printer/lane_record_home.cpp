@@ -160,12 +160,11 @@ struct Job : std::enable_shared_from_this<Job> {
 
     /// The records to write, by the slot each goes to.
     [[nodiscard]] std::unordered_map<int, FilamentSlotOverride> outgoing(const Records& there) {
-        Records ours;
-        if (move.from == kLaneDataNamespace) {
-            ours = move.remembered;
-        }
+        Records ours = move.remembered;
         for (const auto& [slot, entry] : leaving) {
-            if (written_by_helixscreen(entry.wire)) {
+            const auto held = ours.find(slot);
+            if (written_by_helixscreen(entry.wire) &&
+                (held == ours.end() || !saved_later(held->second, entry))) {
                 ours.insert_or_assign(slot, entry);
             }
         }

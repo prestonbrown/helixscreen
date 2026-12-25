@@ -40,7 +40,8 @@ struct LaneRecordMove {
     /// Where the external spool's record goes: one past the lanes.
     int bypass_index = 0;
     /// Records of ours that stood in lane_data before the driver could write
-    /// over them, for slots where lane_data no longer has one.
+    /// over them. They also go back to lane_data when a move into the private
+    /// namespace never ended; empty once one has.
     std::unordered_map<int, LaneDataRecord> remembered;
 };
 
