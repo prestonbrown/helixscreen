@@ -7,6 +7,7 @@
 #include "invalid_sample_tracker.h"
 #include "moonraker_types.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -217,13 +218,44 @@ class TemperatureHistoryManager {
     friend class TemperatureHistoryManagerTestAccess;
 
     /**
+     * @brief A TempSample as the buffer holds it: half the size
+     *
+     * ms_low is the low 32 bits of the sample's timestamp. The newest sample's
+     * full timestamp restores the rest, for any sample within 49 days of it.
+     */
+    struct StoredSample {
+        uint32_t ms_low = 0;
+        int16_t temp_deci = 0;
+        int16_t target_deci = 0;
+    };
+    static_assert(sizeof(StoredSample) == 8);
+    static constexpr int64_t kMaxSampleAgeMs = UINT32_MAX;
+
+    /**
      * @brief Per-heater circular buffer for temperature samples
      */
     struct HeaterHistory {
-        std::array<TempSample, kHistorySize> samples{}; ///< Circular buffer
+        std::array<StoredSample, kHistorySize> samples{}; ///< Circular buffer
         int write_index = 0;        ///< Next write position (0 to kHistorySize-1)
         int count = 0;              ///< Number of samples stored (0 to kHistorySize)
-        int64_t last_sample_ms = 0; ///< Timestamp of last stored sample (for throttling)
+        int64_t last_sample_ms = 0; ///< Timestamp of the newest stored sample
+
+        [[nodiscard]] TempSample sample_at(int index) const {
+            const StoredSample& s = samples[static_cast<size_t>(index)];
+            const uint32_t age_ms = static_cast<uint32_t>(last_sample_ms) - s.ms_low;
+            return {s.temp_deci, s.target_deci, last_sample_ms - static_cast<int64_t>(age_ms)};
+        }
+
+        /// The caller keeps last_sample_ms at the newest stored sample's time.
+        void store_at(int index, const TempSample& s) {
+            samples[static_cast<size_t>(index)] = {static_cast<uint32_t>(s.timestamp_ms),
+                                                   to_stored_deci(s.temp_deci),
+                                                   to_stored_deci(s.target_deci)};
+        }
+
+        static int16_t to_stored_deci(int deci) {
+            return static_cast<int16_t>(std::clamp(deci, int{INT16_MIN}, int{INT16_MAX}));
+        }
     };
 
     /**
