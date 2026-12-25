@@ -18,6 +18,7 @@
 #include "ams_device_sections.h"
 #include "ams_status_json.h"
 #include "ams_tool_map_sync.h"
+#include "core/run_after.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "dryer_request.h"
@@ -27,6 +28,7 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "lane_apply.h"
+#include "lane_record_home.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "lvgl.h"
@@ -206,7 +208,21 @@ void AmsBackendAce::on_started() {
         own_op_ = AmsAction::IDLE;
     }
 
-    open_lane_record_store("ace");
+    bool acepro = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        acepro = !discovered_instances_.empty() && api_ && client_;
+        if (acepro) {
+            remember_own_records_locked();
+            override_store_.reset();
+            lane_records_homeless_ = true;
+        }
+    }
+    if (acepro) {
+        ask_lane_sync();
+    } else {
+        open_lane_record_store("ace");
+    }
 
     // start() refuses to run without a client, but a directly-constructed
     // backend (tests) reaches here with none and the query below would
@@ -329,6 +345,7 @@ void AmsBackendAce::on_stopping() {
     // stop_rest_fallback uses its own rest_stop_mutex_, which is safe.
     stop_rest_fallback();
     op_lifetime_.invalidate();
+    ++lane_sync_ask_;
     vendor_push_.reset();
     if (client_) {
         helix::unsubscribe_vendor_state(*client_, kVendorStateHandler);
@@ -698,6 +715,161 @@ void AmsBackendAce::on_klipper_restarted() {
     AmsSubscriptionBackend::on_klipper_restarted();
 }
 
+void AmsBackendAce::on_klippy_ready() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (discovered_instances_.empty()) {
+            return;
+        }
+        remember_own_records_locked();
+    }
+    ask_lane_sync();
+}
+
+void AmsBackendAce::on_klippy_not_ready() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!discovered_instances_.empty()) {
+        remember_own_records_locked();
+    }
+}
+
+void AmsBackendAce::remember_own_records_locked() {
+    if (!override_store_ || override_store_->holds_extras_only()) {
+        return;
+    }
+    for (const auto& [slot, record] : overrides_) {
+        const json* wire = lane_record_wire(slot);
+        if (wire != nullptr && helix::ams::written_by_helixscreen(*wire)) {
+            records_before_restart_.insert_or_assign(slot,
+                                                     helix::ams::LaneDataRecord{record, *wire});
+        }
+    }
+}
+
+void AmsBackendAce::configure_lane_record_store_locked(
+    helix::ams::FilamentSlotOverrideStore& store) {
+    store.set_extras_fields(private_extras_fields());
+}
+
+helix::ams::ExtrasFields AmsBackendAce::private_extras_fields() {
+    // The driver's inventory holds color, material and temperature only.
+    helix::ams::ExtrasFields fields;
+    fields.remaining_weight = true;
+    fields.spoolman_link = true;
+    return fields;
+}
+
+void AmsBackendAce::ask_lane_sync() {
+    if (!client_ || !api_) {
+        return;
+    }
+    const uint64_t ask = ++lane_sync_ask_;
+    auto token = lifetime_.token();
+    client_->send_jsonrpc(
+        "printer.objects.query", json_util::configfile_params({"settings"}),
+        [this, token, ask](const json& response) {
+            const json* settings =
+                json_util::find_path(response, "result", "status", "configfile", "settings");
+            std::optional<std::string> ns;
+            if (settings != nullptr) {
+                ns = helix::ace::driver_writes_lane_data(*settings)
+                         ? kOverrideNamespace
+                         : helix::ams::kLaneDataNamespace;
+            }
+            token.defer("AmsBackendAce::lane_sync_answer", [this, ask, ns]() {
+                if (ask != lane_sync_ask_) {
+                    return;
+                }
+                if (ns) {
+                    keep_lane_records_in(*ns);
+                } else {
+                    retry_lane_sync();
+                }
+            });
+        },
+        [this, token, ask](const MoonrakerError& err) {
+            token.defer("AmsBackendAce::lane_sync_unanswered", [this, ask, err]() {
+                if (ask == lane_sync_ask_) {
+                    spdlog::info("[ACE] The driver's config was not read ({}); asking again",
+                                 err.message);
+                    retry_lane_sync();
+                }
+            });
+        });
+}
+
+void AmsBackendAce::retry_lane_sync() {
+    if (!lv_is_initialized()) {
+        return;
+    }
+    helix::run_after_ms(kLaneSyncRetryMs,
+                        [this, token = lifetime_.token(), ask = lane_sync_ask_]() {
+                            token.defer("AmsBackendAce::lane_sync_retry", [this, ask]() {
+                                if (ask == lane_sync_ask_) {
+                                    ask_lane_sync();
+                                }
+                            });
+                        });
+}
+
+void AmsBackendAce::keep_lane_records_in(const std::string& ns) {
+    if (lane_move_out_) {
+        return; // its end asks again
+    }
+    const bool is_private = ns != helix::ams::kLaneDataNamespace;
+    helix::ams::LaneRecordMove move;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (override_store_ && override_store_->namespace_name() == ns) {
+            records_before_restart_.clear();
+            return;
+        }
+        // Closed, so nothing of ours lands in the namespace being left.
+        override_store_.reset();
+        lane_records_homeless_ = true;
+        move.bypass_index = static_cast<int>(discovered_instances_.size()) * kSlotsPerUnit;
+    }
+    move.backend_id = "ace";
+    move.to = ns;
+    move.from = is_private ? helix::ams::kLaneDataNamespace : kOverrideNamespace;
+    move.fields = private_extras_fields();
+    move.remembered = records_before_restart_;
+    lane_move_out_ = true;
+    helix::ams::bring_lane_records(
+        api_, std::move(move), lifetime_.token(),
+        [this, ns, is_private, ask = lane_sync_ask_](bool there) {
+            lane_move_out_ = false;
+            if (!is_running()) {
+                return;
+            }
+            if (ask != lane_sync_ask_) {
+                ask_lane_sync();
+                return;
+            }
+            if (!there) {
+                retry_lane_sync();
+                return;
+            }
+            spdlog::info("[ACE] Lane records: {}", is_private
+                                                       ? "the driver writes lane_data; ours are "
+                                                         "kept privately"
+                                                       : "HelixScreen writes lane_data");
+            records_before_restart_.clear();
+            std::vector<int> held;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                for (const auto& entry : overrides_) {
+                    held.push_back(entry.first);
+                }
+            }
+            for (const int slot : held) {
+                helix::ams::drop_lane_source(lane_id(slot), helix::ams::ObservationSource::Record);
+            }
+            lane_records_homeless_ = false;
+            open_lane_record_store("ace", ns);
+        });
+}
+
 AmsError AmsBackendAce::do_cancel() {
     spdlog::info("[ACE] Cancelling operation");
 
@@ -767,6 +939,13 @@ std::optional<AmsError> ace_material_refusal(const std::string& material, int sl
         }
     }
     return std::nullopt;
+}
+
+/// The look of a slot nobody has said the filament of: no material, and the
+/// color that stands for none (is_declarable_color()).
+void show_no_filament_identity(SlotInfo& slot) {
+    slot.material.clear();
+    slot.color_rgb = kAmsDefaultSlotColor;
 }
 
 } // namespace
@@ -1691,11 +1870,13 @@ void AmsBackendAce::apply_unit_slots_locked(const helix::ace::ObjectDelta& d, in
     }
     unit.connected = unit_state_locked(unit_index).link.value_or(true);
     if (index_units_locked()) {
-        // The insert edge compares a bay with itself only, so a unit that moved
-        // re-baselines as after a restart.
+        // The insert edge compares a bay with itself only, and a kept reading
+        // is its own slot's, so a unit that moved re-baselines as after a
+        // restart.
         prev_slot_status_.clear();
         pending_insert_reads_.clear();
         last_spool_evidence_.clear();
+        hub_readings_.clear();
     }
 
     bool tools_changed = false;
@@ -1742,6 +1923,9 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
     // A value that carries no colour leaves the bay showing the
     // last one the hub did state, rather than flipping it to
     // black - which is a colour ACE really does report.
+    if (entry.identity_is_default) {
+        show_no_filament_identity(slot);
+    }
     const std::optional<uint32_t>& observed_color = entry.color;
     if (observed_color) {
         slot.color_rgb = *observed_color;
@@ -1767,34 +1951,6 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
         evidence.tag_read_complete = true;
     }
 
-    // Insert-edge verdict. Must run BEFORE apply_resolved_lane so
-    // the check sees firmware-truth (not the resolved view); once a
-    // DifferentSpool clear has run, the lane declares nothing for
-    // those fields and apply_resolved_lane leaves them as firmware
-    // set them.
-    //
-    // First observation (no prev_slot_status_ entry) is a
-    // BASELINE and must never fire a clear, matching IFS/Snapmaker
-    // baseline semantics. Only call the helper when a prior status
-    // was already recorded for this slot.
-    auto prev_it = prev_slot_status_.find(idx);
-    if (prev_it != prev_slot_status_.end()) {
-        check_hardware_event_clear(slot, idx, prev_it->second, slot.status, evidence);
-    }
-    prev_slot_status_[idx] = slot.status;
-    // Remember the reading for the spool now in the bay, and keep
-    // it across the empty interval: the reading of the spool that
-    // left is the comparison side of the insert rule when the next
-    // one arrives. Only a frame carrying a read writes it: a
-    // no-read frame states hub memory, not what the reader got
-    // off the occupant, and overwriting with it would lose the
-    // comparison side while an insert is still pending. Must
-    // follow the check, which reads the previous entry.
-    if ((slot.status == SlotStatus::AVAILABLE || slot.status == SlotStatus::LOADED) &&
-        evidence.tag_read_complete) {
-        last_spool_evidence_[idx] = evidence;
-    }
-
     // The hub reports an occupancy status and a colour. Neither is
     // an identity reading, so the colour is the hub's own memory of
     // what was last in the bay rather than proof of what is there.
@@ -1805,10 +1961,42 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
     // A status ACE does not recognise DOES file one, with `present`
     // unset - the hub saying it does not know is news, and a record
     // whose field is unset is the only way to retract a reading.
+    //
+    // Filed ahead of the insert verdict: a repaint there would take a spool
+    // that just arrived for absent.
     if (frame_states_status) {
         helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
         sensed.present = observed_present;
         helix::ams::ingest(lane_id(idx), sensed);
+    }
+
+    // Insert-edge verdict. Must run BEFORE apply_resolved_lane so
+    // the check sees firmware-truth (not the resolved view); once a
+    // DifferentSpool clear has run, the lane declares nothing for
+    // those fields and apply_resolved_lane leaves them as firmware
+    // set them.
+    //
+    // First observation (no prev_slot_status_ entry) is a
+    // BASELINE and must never fire a clear, matching IFS/Snapmaker
+    // baseline semantics. Only call the helper when a prior status
+    // was already recorded for this slot.
+    const SlotStatus hub_status = slot.status;
+    auto prev_it = prev_slot_status_.find(idx);
+    if (prev_it != prev_slot_status_.end()) {
+        check_hardware_event_clear(slot, idx, prev_it->second, hub_status, evidence);
+    }
+    prev_slot_status_[idx] = hub_status;
+    // Remember the reading for the spool now in the bay, and keep
+    // it across the empty interval: the reading of the spool that
+    // left is the comparison side of the insert rule when the next
+    // one arrives. Only a frame carrying a read writes it: a
+    // no-read frame states hub memory, not what the reader got
+    // off the occupant, and overwriting with it would lose the
+    // comparison side while an insert is still pending. Must
+    // follow the check, which reads the previous entry.
+    if ((hub_status == SlotStatus::AVAILABLE || hub_status == SlotStatus::LOADED) &&
+        evidence.tag_read_complete) {
+        last_spool_evidence_[idx] = evidence;
     }
 
     // The cache record is filed on every pass, with only what this
@@ -1821,15 +2009,13 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
     helix::ams::Observation cache(helix::ams::ObservationSource::Firmware);
     cache.color_rgb = observed_color;
     cache.material = observed_material;
-    file_hub_reading_locked(idx, cache, entry.identity_is_default);
+    file_hub_reading_locked(idx, cache);
     apply_hub_temps_locked(idx, slot, entry);
     note_tag_frame_locked(idx, entry, observed_present);
 
     // Lay the lane over the hub's paint: the hub's own colour and
     // material where it holds them, the record for everything it
     // does not (and, on drivers that store no edit, for those too).
-    // The REST poll brings every slot through here each
-    // kPollIntervalMs, so ACE names no slot to cached_slot_locked().
     apply_resolved_lane(slot, idx);
     return tool_changed;
 }
@@ -2319,6 +2505,9 @@ bool AmsBackendAce::parse_slots_response(const json& data) {
         const uint32_t shown_color = slot.color_rgb;
         const std::string shown_material = slot.material;
 
+        if (entry.identity_is_default) {
+            show_no_filament_identity(slot);
+        }
         const std::optional<uint32_t>& observed_color = entry.color;
         if (observed_color) {
             slot.color_rgb = *observed_color;
@@ -2344,7 +2533,7 @@ bool AmsBackendAce::parse_slots_response(const json& data) {
         helix::ams::Observation cache(helix::ams::ObservationSource::Firmware);
         cache.color_rgb = observed_color;
         cache.material = material;
-        file_hub_reading_locked(idx, cache, entry.identity_is_default);
+        file_hub_reading_locked(idx, cache);
 
         apply_hub_temps_locked(idx, slot, entry);
         note_tag_frame_locked(idx, entry, observed_present);
@@ -2757,8 +2946,66 @@ void AmsBackendAce::clear_slot_override(int slot_index) {
     AmsSubscriptionBackend::clear_slot_override(slot_index);
 }
 
-void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& /*slot*/) {
+void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
     forget_user_temps_locked(slot_index);
+    records_before_restart_.erase(slot_index);
+    if (names_unit_in_commands()) {
+        return;
+    }
+    refile_hub_reading_locked(slot_index);
+    paint_slot_from_lane_locked(slot_index, slot);
+}
+
+void AmsBackendAce::repaint_slot_from_lane(int slot_index) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (SlotInfo* slot = cached_slot_locked(slot_index)) {
+        paint_slot_from_lane_locked(slot_index, *slot);
+    }
+}
+
+void AmsBackendAce::paint_slot_from_lane_locked(int slot_index, SlotInfo& slot) {
+    // The stamp comes off first, so the status it covers is painted, not LOADED.
+    clear_seated_slot_stamp_locked();
+    prepare_lane_repaint_locked(slot_index, slot);
+    apply_resolved_lane(slot, slot_index);
+    (void)apply_seated_slot_stamp_locked();
+}
+
+SlotInfo* AmsBackendAce::cached_slot_locked(int slot_index) {
+    return names_unit_in_commands() ? nullptr : mutable_slot_locked(slot_index);
+}
+
+void AmsBackendAce::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) {
+    // An edit is staged before any source states all of it, so the staged
+    // record is what a field no source states goes back to.
+    const helix::ams::FilamentSlotOverride none;
+    const auto it = overrides_.find(slot_index);
+    const helix::ams::FilamentSlotOverride& held =
+        it == overrides_.end() || it->second.external_mirror ? none : it->second;
+    helix::ams::clear_lane_only_identity(slot, &held);
+    set_spool_link(slot, spool_link_of(held));
+    slot.color_name = held.color_name;
+    slot.multi_color_hexes = held.multi_color_hexes;
+    slot.color_mode = held.color_mode;
+    slot.translucent = held.translucent.value_or(false);
+    slot.remaining_weight_g = held.remaining_weight_g;
+    slot.total_weight_g = held.total_weight_g;
+    if (hub_readings_.count(slot_index) == 0) {
+        return;
+    }
+    show_no_filament_identity(slot);
+    if (!held.material.empty()) {
+        slot.material = held.material;
+    }
+    if (held.color_set) {
+        slot.color_rgb = held.color_rgb;
+    }
+}
+
+void AmsBackendAce::on_lane_records_read_locked() {
+    for (const auto& reading : hub_readings_) {
+        refile_hub_reading_locked(reading.first);
+    }
 }
 
 bool AmsBackendAce::lane_record_is_only_identity() const {
@@ -2769,22 +3016,39 @@ bool AmsBackendAce::lane_record_is_only_identity() const {
 std::optional<helix::ams::Observation>
 AmsBackendAce::firmware_identity_locked(int slot_index) const {
     const auto it = hub_readings_.find(slot_index);
-    return it == hub_readings_.end() ? std::nullopt : std::make_optional(it->second);
+    if (it == hub_readings_.end()) {
+        return std::nullopt;
+    }
+    // Behind a printer-side tool changer ACEPRO numbers its first slot past the
+    // changer's own tools, and its lane sync numbers lanes the same way. A copy
+    // under the slot's index would name another tool's lane.
+    const SlotInfo* slot = slot_info_locked(slot_index);
+    if (slot != nullptr && slot->mapped_tool >= 0 && slot->mapped_tool != slot_index) {
+        return helix::ams::Observation(helix::ams::ObservationSource::Firmware);
+    }
+    return it->second;
 }
 
-void AmsBackendAce::file_hub_reading_locked(int slot_index, helix::ams::Observation& hub,
-                                            bool identity_is_default) {
+void AmsBackendAce::file_hub_reading_locked(int slot_index, helix::ams::Observation& hub) {
     const helix::ams::LaneId lane = lane_id(slot_index);
-    helix::ams::Observation stated = hub;
-    if (identity_is_default) {
-        stated.material.reset();
-        stated.color_rgb.reset();
-    }
-    hub_readings_.insert_or_assign(slot_index, std::move(stated));
+    hub_readings_.insert_or_assign(slot_index, hub);
     if (!names_unit_in_commands()) {
         helix::ace::yield_to_record(hub, helix::ams::lane_sources(lane).record);
     }
     helix::ams::ingest(lane, hub);
+}
+
+void AmsBackendAce::refile_hub_reading_locked(int slot_index) {
+    const auto reading = hub_readings_.find(slot_index);
+    if (reading == hub_readings_.end() || names_unit_in_commands()) {
+        return;
+    }
+    helix::ams::Observation hub = reading->second;
+    if (const auto held = overrides_.find(slot_index);
+        held != overrides_.end() && !held->second.external_mirror) {
+        helix::ace::yield_to_record(hub, helix::ams::record_observation(held->second));
+    }
+    helix::ams::ingest(lane_id(slot_index), hub);
 }
 
 } // namespace helix

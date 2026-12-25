@@ -329,19 +329,46 @@ Where an edit goes depends on the driver:
   without `ace_manager`): nothing writes a slot, so the lane record is the edit. The colour,
   material and brand the record states stand over the hub's memory
   (`src/printer/ams_backend_ace.cpp#file_hub_reading_locked`, `helix::ace::yield_to_record`);
-  a different spool going in clears the record and the hub's reading shows again.
+  a different spool going in clears the record and the hub's reading shows again. A record
+  that comes, changes or goes between two `slots` frames (Clear Spool, another client's write
+  or delete) files the kept reading again beside it, so the slot follows at once
+  (`src/printer/ams_backend_ace.cpp#refile_hub_reading_locked`). The repaint drops every field
+  no source states any more and keeps the seated slot LOADED
+  (`src/printer/ams_backend_ace.cpp#paint_slot_from_lane_locked`).
 
-Either way the lane record (`lane_data`) carries the rest: brand, spool, weights, temperatures.
-A slot nobody edited gets a firmware copy there instead, which no read takes for an edit
+Either way the lane record carries the rest: brand, spool, weights, temperatures.
+
+**Where the record lives.** ACEPRO's lane sync replaces every `lane_data` record at each
+Klipper start, print end and inventory change, and deletes `lane<N>` keys it does not know,
+the external spool's among them. So on a printer with `ace_instance_N` objects no lane record
+opens until Klipper has said what the driver's config is
+(`src/printer/ams_backend_ace.cpp#ask_lane_sync`, asked at start and whenever Klipper gets
+ready, again every 10 s without an answer):
+
+| `configfile.settings.ace` | Records in |
+|---------------------------|------------|
+| `moonraker_lane_sync_enabled` true, `moonraker_lane_sync_namespace` `lane_data` (the defaults since v0.7.2) | `helix-screen-ace-overrides`; no firmware copies |
+| Sync off, on another namespace, or no such option | `lane_data` |
+| No `[ace]` section | `helix-screen-ace-overrides`, since the sync is on by default |
+
+Klipper lists options left at their default too, so this answers for releases whose status has
+no `lane_sync_enabled` (V0.8.1 and earlier), and that status field also reads false when the
+driver fails to build its status. `FILAMENT_SLOT_METADATA.md` § "Extras namespaces: AFC and
+Happy Hare" has the move between the two. The private record has no color, material,
+temperature or multi-color list: the first three are the driver's.
+
+In `lane_data`, a slot nobody edited gets a firmware copy instead, which no read takes for an edit
 (`FILAMENT_SLOT_METADATA.md` § "Firmware copies"). Clear Spool on a slot whose hub still states
 a material therefore leaves a copy at the next poll, from the reading kept in
-`hub_readings_`; no new `slots` frame is needed.
+`hub_readings_`; no new `slots` frame is needed. A slot whose `tool` differs from its index
+gets none: behind a printer-side tool changer ACEPRO numbers its lanes by tool, so a copy under
+the slot's index would describe another tool's lane.
 
 What each driver states for a loaded slot with no tag that nobody set:
 
 | Driver | Material, color | Copied |
 |--------|-----------------|--------|
-| GoKlipper `filament_hub` | `PLA`, black, with `source: 3` (seen on an empty slot; 1 is a tag, 2 a user) | No: `SlotDelta::identity_is_default` |
+| GoKlipper `filament_hub` | `PLA`, black, with `source: 3` (seen on an empty slot; 1 is a tag, 2 a user) | No: read as no material and no color (`SlotDelta::identity_is_default`), so the slot shows the gray "?" spool |
 | ACEPRO | `Unknown`, black, temperature 0 | No: a placeholder |
 | ValgACE, and its bridge | The hub's own answer; before one, `""` and black | No while the type is empty |
 | BunnyACE, DuckACE | No `slots` published; the ValgACE bridge | No while the type is empty |

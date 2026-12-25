@@ -96,6 +96,17 @@ nlohmann::json rounded_or_null(std::optional<double> value, double scale) {
                              : nlohmann::json(nullptr);
 }
 
+/// Whether the record's `spool_id` is its tag's SKU read as a number. ACEPRO's
+/// lane sync has no Spoolman link: it copies an all-digit SKU into `spool_id`,
+/// and always writes that SKU beside it, in a record with no writer.
+bool spool_id_is_tag_sku(const nlohmann::json& j) {
+    const std::string sku = helix::json_util::safe_string(j, "sku");
+    return !sku.empty() && sku.find_first_not_of("0123456789") == std::string::npos &&
+           helix::json_util::safe_string(j, "writer").empty() &&
+           helix::text_io::parse_leading<int>(sku) ==
+               helix::json_util::read_integer_field(j, "spool_id");
+}
+
 } // namespace
 
 std::string record_lane_name(int slot_index, LaneKeyStyle style) {
@@ -337,7 +348,8 @@ std::optional<std::pair<int, FilamentSlotOverride>> from_lane_data_record(const 
         o.material = helix::json_util::safe_string(j, "material");
     o.brand = string_with_alias(j, "vendor_name", "vendor");
     o.spool_name = string_with_alias(j, "name", "spool_name");
-    LinkedSpool link = LinkedSpool::spoolman(helix::json_util::safe_int(j, "spool_id", 0));
+    LinkedSpool link = LinkedSpool::spoolman(
+        spool_id_is_tag_sku(j) ? 0 : helix::json_util::safe_int(j, "spool_id", 0));
     if (!link.any()) {
         link = LinkedSpool::local(spool_registry::parse_local_ref(j).value_or(0));
     }
@@ -420,13 +432,35 @@ FilamentSlotOverride extras_only(const FilamentSlotOverride& o, ExtrasFields fie
     kept.pressure_advance_nozzle_mm = o.pressure_advance_nozzle_mm;
     kept.pressure_advance_source = o.pressure_advance_source;
     kept.fingerprint = o.fingerprint;
-    kept.local_spool_id = spool_link_of(o).local_spool_id;
+    if (fields.spoolman_link) {
+        set_spool_link(kept, spool_link_of(o));
+        kept.spoolman_filament_id = o.spoolman_filament_id;
+        kept.spoolman_vendor_id = o.spoolman_vendor_id;
+        kept.spoolman_orca_filament_id = o.spoolman_orca_filament_id;
+        kept.spool_link_adopted = o.spool_link_adopted;
+    } else {
+        kept.local_spool_id = spool_link_of(o).local_spool_id;
+    }
     return kept;
 }
 
 bool written_by_another_producer(const nlohmann::json& wire) {
     const std::string writer = helix::json_util::safe_string(wire, "writer");
     return !writer.empty() && writer != kLaneDataWriter;
+}
+
+bool written_by_helixscreen(const nlohmann::json& wire) {
+    if (helix::json_util::safe_string(wire, "writer") == kLaneDataWriter) {
+        return true;
+    }
+    if (!wire.is_object()) {
+        return false;
+    }
+    bool helix_key = false;
+    helix::json_util::for_each_member(wire, [&](const std::string& key, const nlohmann::json&) {
+        helix_key = helix_key || key.rfind("helix_", 0) == 0;
+    });
+    return helix_key;
 }
 
 std::unordered_map<int, LaneDataRecord>
@@ -841,20 +875,24 @@ void FilamentSlotOverrideStore::clear_seated_slot_async(SaveCallback cb) {
 }
 
 void FilamentSlotOverrideStore::load_key_async(const std::string& key,
-                                               std::function<void(nlohmann::json)> cb) {
+                                               std::function<void(nlohmann::json)> cb,
+                                               helix::SharedCallback<void()> on_failure) {
     if (!api_ || !cb) {
         return;
     }
     const std::string backend_id_copy = backend_id_;
     api_->database_get_item(
         kHelixKeysNamespace, key, [cb](const nlohmann::json& value) { cb(value); },
-        [cb, backend_id_copy, key](const MoonrakerError& err) {
+        [cb, on_failure, backend_id_copy, key](const MoonrakerError& err) {
             if (err.is_not_found()) {
                 cb(nullptr);
                 return;
             }
             spdlog::debug("[FilamentSlotOverrideStore:{}] read of {} failed: {}", backend_id_copy,
                           key, err.message);
+            if (on_failure) {
+                on_failure();
+            }
         });
 }
 

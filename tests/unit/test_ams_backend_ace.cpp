@@ -952,6 +952,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ACE judges an insert by the tag reading",
             CHECK(info.spoolman_id == 0);
             CHECK(info.color_rgb == 0x0055FFu);
             CHECK(info.material == "PETG");
+            // The insert is judged once: a record made since outlives the next frame.
+            SlotInfo edit = info;
+            edit.brand = "Acme";
+            helix::test::edit_slot_as_user(backend, 0, edit);
+            feed({row.deciding.back()});
+            CHECK(backend.get_slot_info(0).brand == "Acme");
         }
         if (std::string(row.name) == "untagged spool") {
             // The held insert is gone: later frames never ask again, and tapping
@@ -2185,13 +2191,39 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
                                        {{"lane", "0"},
                                         {"writer", writer},
                                         {"material", "PC"},
+                                        {"color", "#010203"},
+                                        {"colors", {"#010203", "#040506"}},
+                                        {"color_mode", "gradient"},
+                                        {"helix_color_name", "Dusk"},
+                                        {"vendor_name", "Acme"},
+                                        {"spool_id", *writer ? 7 : 0},
+                                        {"remaining_weight_g", 500},
+                                        {"pressure_advance", 0.03},
                                         {"helix_firmware_copy", true}});
             AceTestAccess::poll_lane_records(**ace);
         };
     };
+    const auto deleted = [&] {
+        CHECK((*ace)->get_slot_info(0).spoolman_id == 7);
+        printer.client.mock_db_set("lane_data", "lane1", nullptr);
+        AceTestAccess::poll_lane_records(**ace);
+        drain();
+        const SlotInfo left = (*ace)->get_slot_info(0);
+        SlotInfo bare;
+        bare.material = left.material;
+        bare.color_rgb = left.color_rgb;
+        CHECK_FALSE(bare.assign_filament_fields(left));
+    };
+    bool seated = false;
+    const auto feed = [&] {
+        edit();
+        AceTestAccess::set_seat(**ace, 0, seated = true);
+    };
     json source; // GoKlipper's: 1 a tag, 2 a user, 3 neither
     const auto from_user = [&] { source = 2; };
     const auto from_nobody = [&] { source = 3; };
+    json tool;
+    const auto by_tool = [&] { tool = 3; };
     const auto none = [] {};
     struct Row {
         const char* name;
@@ -2209,18 +2241,24 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"a state word the hub does not explain", none, "odd", "TPU", "TPU", "TPU", true},
         {"edited on top of the copy", edit, "ready", "TPU", "ASA", "ASA", false},
         {"the edit outlives a restart", restart, "ready", "PLA", "ASA", "ASA", false},
-        {"cleared, no new frame", clear, nullptr, "PLA", nullptr, "PLA", true},
+        {"cleared, no new frame", clear, nullptr, "PLA", "PLA", "PLA", true},
         {"ACEPRO's fill-in", none, "ready", "Unknown", "Unknown", nullptr, false},
         {"set at the hub", from_user, "ready", "PLA", "PLA", "PLA", true},
-        {"GoKlipper's fill-in", from_nobody, "ready", "PLA", "PLA", nullptr, false},
+        {"GoKlipper's fill-in", from_nobody, "ready", "PLA", "", nullptr, false},
+        {"described by the user", edit, "ready", "PLA", "ASA", "ASA", false},
+        {"cleared again", clear, nullptr, "PLA", "", nullptr, false},
         {"set again", from_user, "ready", "PLA", "PLA", "PLA", true},
         {"emptied", none, "empty", "PLA", "PLA", nullptr, false},
         {"another tool's record", brand_only, "ready", "PLA", "PLA", nullptr, false},
         {"ACEPRO's own blank record", acepro_blank, "ready", "PLA", "PLA", "", false},
-        {"another writer's, key carried", carried("acme"), "ready", "PLA", "PC", "PC", true},
+        {"another writer's, key carried", carried("acme"), nullptr, "PLA", "PC", "PC", true},
+        {"deleted by another client", deleted, nullptr, "PLA", "PLA", "PLA", true},
         {"unsigned, key carried", carried(""), "ready", "PLA", "PC", "PC", true},
         {"edited over it", edit, "ready", "PLA", "ASA", "ASA", false},
         {"ejected, another spool in", eject, "ready", "PETG", "PETG", "PETG", true},
+        {"numbered by tool, not by slot", by_tool, "ready", "PETG", "PETG", nullptr, false},
+        {"runs out while it feeds", feed, "empty", "PETG", "ASA", "ASA", false},
+        {"cleared while it feeds", clear, nullptr, "PETG", "PETG", nullptr, false},
     };
     for (const auto& row : rows) {
         INFO(row.name);
@@ -2230,6 +2268,9 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         if (!source.is_null()) {
             hub["slots"][0]["source"] = source;
         }
+        if (!tool.is_null()) {
+            hub["slots"][0]["tool"] = tool;
+        }
         if (row.status != nullptr) {
             AceTestAccess::parse_ace(**ace, hub);
         }
@@ -2237,10 +2278,13 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         drain();
         json record = printer.client.mock_db_get("lane_data", "lane1");
         if (row.shown != nullptr) {
-            CHECK((*ace)->get_slot_info(0).material == row.shown);
+            const SlotInfo shown = (*ace)->get_slot_info(0);
+            CHECK(shown.material == row.shown);
+            CHECK((!shown.material.empty() || shown.color_rgb == kAmsDefaultSlotColor));
         }
         CHECK((record.is_null() ? json() : record.value("material", json())) == row.stored);
         CHECK((record.is_object() && record.contains("helix_firmware_copy")) == row.copy);
+        CHECK((!seated || (*ace)->get_slot_info(0).status == SlotStatus::LOADED));
         if (record.is_null()) {
             continue;
         }
@@ -2250,5 +2294,100 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         AceTestAccess::poll_lane_records(**ace);
         drain();
         CHECK(printer.client.mock_db_get("lane_data", "lane1").contains("untouched"));
+        CHECK((!seated || (*ace)->get_slot_info(0).status == SlotStatus::LOADED));
     }
+}
+
+TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
+          "[ams][ace][filament_slot_override]") {
+    MockPrinter printer;
+    std::optional<helix::test::RegisteredBackend<AmsBackendAceTestHelper>> ace;
+    const auto record = [&](bool shared, int lane) {
+        return printer.client.mock_db_get(shared ? "lane_data" : AmsBackendAce::kOverrideNamespace,
+                                          "lane" + std::to_string(lane));
+    };
+    const auto start = [&] {
+        ace.reset();
+        ace.emplace(&printer.api, &printer.client);
+        (*ace)->set_discovery(discovery_with({"ace", "ace_instance_0"}));
+        (*ace)->set_running(true);
+        AceTestAccess::start_load(**ace);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        AceTestAccess::parse_ace(**ace, make_acepro_instance_object());
+        AceTestAccess::poll_lane_records(**ace);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const auto klipper_restarts = [&](bool sync) {
+        printer.client.set_config_settings_section("ace", {{"moonraker_lane_sync_enabled", sync}});
+        (*ace)->on_klippy_ready();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const auto acepro_syncs = [&] {
+        printer.client.mock_db_set("lane_data", "lane1",
+                                   {{"lane", "0"}, {"material", "PLA"}, {"color", "#010203"}});
+        printer.client.mock_db_set("lane_data", "lane5", nullptr);
+    };
+    const auto poll = [&] {
+        AceTestAccess::poll_lane_records(**ace);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const auto ours = [&](int lane, int spool, const char* saved = nullptr) {
+        helix::ams::FilamentSlotOverride o;
+        o.spoolman_id = spool;
+        o.external_mirror = lane == 5;
+        json wire = helix::ams::to_lane_data_record(lane - 1, o);
+        if (saved != nullptr) {
+            wire["scan_time"] = saved;
+        }
+        printer.client.mock_db_set("lane_data", "lane" + std::to_string(lane), wire);
+    };
+    ours(1, 7);
+    ours(2, 8);
+    ours(4, 10);
+    ours(5, 9);
+    // The config unread, then a write refused: nothing opens, the next start moves all.
+    printer.client.mock_db_set("helix-screen", "ace_lane_records", "moving");
+    for (const char* method : {"printer.objects.query", "server.database.post_item"}) {
+        printer.client.fail_next(method);
+        start();
+        CHECK_FALSE((*ace)->lane_records_ready());
+    }
+    start();
+    CHECK(record(false, 1)["spool_id"] == 7);
+    CHECK(record(false, 1)["material"].is_null());
+    CHECK(record(true, 1)["spool_id"] == 7);
+    CHECK(record(false, 3).is_null()); // the hub's own spool, no copy of it
+    // Moved once: a record cleared since does not come back from lane_data.
+    (*ace)->clear_slot_override(1);
+    acepro_syncs();
+    start();
+    CHECK(record(false, 2).is_null());
+    CHECK((*ace)->bypass_record()->spoolman_id == 9);
+    // Off: back in lane_data, with the type ACEPRO last wrote. A newer record there stands.
+    ours(4, 12, "2999-01-01T00:00:00Z");
+    printer.client.fail_next("server.database.delete_item");
+    klipper_restarts(false);
+    CHECK(record(true, 4)["spool_id"] == 12);
+    CHECK(record(true, 1)["spool_id"] == 7);
+    CHECK(record(true, 1)["material"] == "PLA");
+    CHECK(record(true, 5)["spool_id"] == 9);
+    // The next start deletes the private copy whose delete failed.
+    start();
+    CHECK(record(false, 1).is_null());
+    // On again: ACEPRO writes over an edit made meanwhile, and what was cleared stays so.
+    ours(1, 11);
+    printer.client.mock_db_set("lane_data", "lane5", nullptr);
+    (*ace)->clear_slot_override(3);
+    poll();
+    (*ace)->on_klippy_not_ready();
+    acepro_syncs();
+    poll();
+    klipper_restarts(true);
+    CHECK(record(false, 1)["spool_id"] == 11);
+    CHECK(record(false, 4).is_null());
+    CHECK(record(false, 5).is_null());
+    // Off after a move that was cut short: the private copy may be the only one.
+    printer.client.mock_db_set("helix-screen", "ace_lane_records", "moving");
+    klipper_restarts(false);
+    CHECK(record(true, 1)["spool_id"] == 11);
 }

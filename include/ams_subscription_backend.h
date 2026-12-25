@@ -643,7 +643,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     }
     /// The material and color the firmware last stated for @p slot_index, before
     /// any record outranked them, less what the firmware filled in by itself.
-    /// nullopt while it has stated nothing this session. Caller holds mutex_.
+    /// Stated without a material, the slot has no copy; nullopt while the
+    /// firmware has stated nothing this session leaves one standing. Caller
+    /// holds mutex_.
     [[nodiscard]] virtual std::optional<helix::ams::Observation>
     firmware_identity_locked(int /*slot_index*/) const {
         return std::nullopt;

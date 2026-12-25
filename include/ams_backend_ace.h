@@ -161,6 +161,17 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// Also forgets the toolchange target the driver last stated, so the next
     /// frame cannot re-raise the toolchange the restart already ended.
     void on_klipper_restarted() override;
+    /// Asks again who writes lane_data: the config is read anew at every start.
+    void on_klippy_ready() override;
+    void on_klippy_not_ready() override;
+
+    /// The namespace HelixScreen keeps its lane records in while the ACEPRO
+    /// driver writes lane_data. Listed in private_lane_record_namespaces().
+    static constexpr const char* kOverrideNamespace = "helix-screen-ace-overrides";
+    /// Also false until the driver's config says where the records live.
+    [[nodiscard]] bool lane_records_ready() const override {
+        return !lane_records_homeless_ && AmsSubscriptionBackend::lane_records_ready();
+    }
 
     // Configuration
 
@@ -181,10 +192,14 @@ class AmsBackendAce : public AmsSubscriptionBackend,
 
     // clear_slot_override()'s ACE half: the user's temperature claims go with
     // the override. ACE firmware doesn't populate brand / spool_name /
-    // spoolman_* / weights / color_name, so the base clears them all; colour and
-    // material come from firmware and stay. The hardware-event detector runs the
-    // clear once an EMPTY -> present transition confirms a physical swap.
+    // spoolman_* / weights / color_name, so the base clears them all; color and
+    // material come back from the hub's kept reading (on ACEPRO they stay until
+    // the hub's next frame). The hardware-event detector runs the clear once an
+    // EMPTY -> present transition confirms a physical swap.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
+
+    /// Keeps the seated slot's LOADED mark over the repaint.
+    void repaint_slot_from_lane(int slot_index) override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
 
     // Nothing here can re-aim a tool: the backend declares RemapStrategy::None
@@ -254,6 +269,14 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     // AmsSubscriptionBackend hooks
 
     void handle_status(const nlohmann::json& status) override;
+    void on_lane_records_read_locked() override;
+    /// The slot a record that came or went repaints between two frames. None on
+    /// ACEPRO: the hub's own inventory is what shows, as its next frame states it.
+    SlotInfo* cached_slot_locked(int slot_index) override;
+    /// A hub states material and color only, so every other field goes unless
+    /// a source or the staged record states it. Material and color go the same
+    /// way once the hub has stated the slot.
+    void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
     [[nodiscard]] bool publishes_firmware_copies() const override {
         return true;
     }
@@ -320,10 +343,18 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// File @p hub as @p slot_index's Firmware reading. On a driver that
     /// stores no edit (anything but ACEPRO) the colour, material and brand the
     /// lane record states stand over the hub's memory. The reading as stated is
-    /// kept in hub_readings_; @p identity_is_default as SlotDelta has it.
+    /// kept in hub_readings_. Caller holds mutex_.
+    void file_hub_reading_locked(int slot_index, helix::ams::Observation& hub);
+
+    /// Repaint @p slot from its lane and stamp the seated slot LOADED again.
     /// Caller holds mutex_.
-    void file_hub_reading_locked(int slot_index, helix::ams::Observation& hub,
-                                 bool identity_is_default);
+    void paint_slot_from_lane_locked(int slot_index, SlotInfo& slot);
+
+    /// File @p slot_index's kept reading again beside the record overrides_ now
+    /// holds, for a record that came, changed or went between two hub frames.
+    /// Nothing on ACEPRO, whose reading outranks the record, nor without a kept
+    /// reading. Caller holds mutex_.
+    void refile_hub_reading_locked(int slot_index);
 
     /// Put an edit that went through onto the live slot, marking its
     /// temperatures the user's when it moved them. Takes mutex_.
@@ -616,6 +647,39 @@ class AmsBackendAce : public AmsSubscriptionBackend,
 
     std::vector<std::string> discovered_instances_;
 
+    // Where the lane records live
+    //
+    // The ACEPRO driver's lane sync (on by default) replaces every lane_data
+    // record at each Klipper start, print end and inventory change, and deletes
+    // the lanes it does not know, the external spool's among them. While it is on,
+    // HelixScreen's records live in kOverrideNamespace; otherwise in lane_data.
+    // No store is open until the driver's config has answered and the records
+    // are where it says (bring_lane_records()). Main thread.
+
+    void configure_lane_record_store_locked(helix::ams::FilamentSlotOverrideStore& store) override;
+    [[nodiscard]] static helix::ams::ExtrasFields private_extras_fields();
+    /// Read the driver's config, then keep_lane_records_in() what it says. Asked
+    /// again every kLaneSyncRetryMs until Klipper answers.
+    void ask_lane_sync();
+    /// Open the store on @p ns once the records are there; nothing when it is
+    /// open on it already.
+    void keep_lane_records_in(const std::string& ns);
+    void retry_lane_sync();
+    /// Add our records in lane_data to records_before_restart_. Taken as Klipper
+    /// leaves ready, before the driver's next start, and again at each ask.
+    void remember_own_records_locked();
+    static constexpr uint32_t kLaneSyncRetryMs = 10000;
+    /// The latest ask; an answer to an earlier one is dropped.
+    uint64_t lane_sync_ask_ = 0;
+    bool lane_records_homeless_ = false;
+    /// One move at a time: a second would read the home key the first is about
+    /// to change.
+    bool lane_move_out_ = false;
+    /// lane_data's records of ours as they stood before Klipper restarted: the
+    /// driver writes over them as soon as its sync comes on. Empty once the
+    /// config has said where the records live.
+    std::unordered_map<int, helix::ams::LaneDataRecord> records_before_restart_;
+
     /// Which driver surface is talking, from the weakest claim to the strongest.
     /// Raised by what a frame or answer shows, reset by on_started().
     enum class Surface {
@@ -846,9 +910,8 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     std::map<int, ParkState> park_states_;
 
     /// The hub's last reading per slot, as stated: the lane's Firmware source
-    /// lacks what a record outranks. Without the material and color of an
-    /// entry whose identity is the driver's fill-in. Dropped with the session
-    /// and with the slot's unit.
+    /// lacks what a record outranks. Dropped with the session and with the
+    /// slot's unit.
     std::map<int, helix::ams::Observation> hub_readings_;
 
     /// The two path sensors, when the driver publishes them. An unloaded strand

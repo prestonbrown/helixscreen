@@ -182,6 +182,16 @@ TEST_CASE("records from other writers read by their own spellings", "[filament_s
     CHECK(numeric.spoolman_filament_id == 17);
     CHECK(numeric.spoolman_orca_filament_id.empty());
     CHECK(read({{"lane", "0"}, {"material", "ABS"}}).second.material == "ABS");
+
+    // ACEPRO copies an all-digit tag SKU into spool_id, beside the SKU itself.
+    const auto linked = [&](const char* sku, int id, const char* writer) {
+        const json record{{"lane", "0"}, {"sku", sku}, {"spool_id", id}, {"writer", writer}};
+        return read(record).second.spoolman_id;
+    };
+    CHECK(linked("0042", 42, "") == 0);
+    CHECK(linked("AHPLBK-101", 42, "") == 42);
+    CHECK(linked("41", 42, "") == 42);
+    CHECK(linked("42", 42, "acme") == 42);
 }
 
 // Writing and reading the database
