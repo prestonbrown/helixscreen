@@ -59,7 +59,7 @@ FilamentRunoutHandler::FilamentRunoutHandler(IMoonrakerAPI* api) : api_(api) {
     // A pause's other cause can arrive after the pause did, by which time the
     // guidance may already be up for it.
     helix::non_filament_pause::add_listener(this, [this]() {
-        if (runout_modal_.is_visible()) {
+        if (guidance_up()) {
             spdlog::info("[FilamentRunoutHandler] Pause has a non-filament cause - closing "
                          "runout guidance");
             hide_runout_guidance_modal();
@@ -71,7 +71,7 @@ FilamentRunoutHandler::FilamentRunoutHandler(IMoonrakerAPI* api) : api_(api) {
 
 FilamentRunoutHandler::~FilamentRunoutHandler() {
     helix::non_filament_pause::remove_listener(this);
-    if (runout_modal_.is_visible()) {
+    if (guidance_up()) {
         helix::FilamentSensorManager::instance().set_runout_explained(std::nullopt);
     }
     end_parked();
@@ -235,7 +235,7 @@ bool FilamentRunoutHandler::backend_runout_fault_overdue() {
 }
 
 void FilamentRunoutHandler::show_runout_guidance_modal() {
-    if (runout_modal_.is_visible()) {
+    if (guidance_up()) {
         // Already showing
         return;
     }
@@ -440,14 +440,15 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
                 switch_target_name_.clear();
                 refresh_from_printer();
             };
-            // The chooser is a panel under this dialog, which steps aside for it.
+            // The chooser is a panel, and this dialog steps aside for it.
             hooks.on_closed = [this, token]() {
                 if (token.expired()) // L081_OK: the chooser closes on the main thread
                     return;
-                runout_modal_.set_stepped_aside(false);
+                runout_modal_.step_back(lv_screen_active());
             };
             if (helix::ui::RunoutOtherHeadOverlay::open_for(runout_head, std::move(hooks))) {
-                runout_modal_.set_stepped_aside(true);
+                spdlog::info("[FilamentRunoutHandler] Guidance steps aside for the chooser");
+                runout_modal_.step_aside();
             }
         });
     }
@@ -518,7 +519,7 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
                 return; // user is managing it in-dialog
             if (self->switch_sent_)
                 return; // the switch's outcome closes it
-            if (!self->runout_modal_.is_visible())
+            if (!self->guidance_up())
                 return;
             spdlog::info(
                 "[FilamentRunoutHandler] Runout cleared externally — auto-closing guidance modal");
@@ -591,16 +592,21 @@ void FilamentRunoutHandler::dispatch_purge() {
 }
 
 void FilamentRunoutHandler::hide_modal() {
+    // Leaving from the chooser leaves the guidance waiting under it unanswered.
+    const bool left = runout_modal_.is_stepped_aside();
     // With only the notice up, the runout stays explained by it.
-    if (runout_modal_.is_visible()) {
+    if (guidance_up()) {
         hide_runout_guidance_modal();
+    }
+    if (left) {
+        park_guidance();
     }
 }
 
 void FilamentRunoutHandler::refresh_from_printer() {
     const int head = other_head_runout_head_;
     const auto facts = printer_facts(head);
-    if (!switch_sent_ && facts && runout_modal_.is_visible() && take_stranded(*facts)) {
+    if (!switch_sent_ && facts && guidance_up() && take_stranded(*facts)) {
         return;
     }
     const bool busy = facts && facts->printer_busy;
@@ -668,7 +674,7 @@ void FilamentRunoutHandler::sync_resume_gate() {
     // The port reading is the active tool's. Once the printer moved off the
     // runout head, or is busy inside the pause, it describes another head or a
     // moment in between, and the dialog keeps what it said about the runout head.
-    if (!autofeed_context_ || !runout_modal_.is_visible() || !guidance_current()) {
+    if (!autofeed_context_ || !guidance_up() || !guidance_current()) {
         return;
     }
     const bool port_empty =
@@ -750,6 +756,7 @@ void FilamentRunoutHandler::end_parked() {
 }
 
 void FilamentRunoutHandler::end_guidance() {
+    runout_modal_.drop_step_aside();
     helix::FilamentSensorManager::instance().set_runout_explained(std::nullopt);
     other_head_offer_timer_.reset();
     stranded_since_.reset();

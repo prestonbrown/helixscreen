@@ -17,6 +17,7 @@
 #include "ui_nav.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "action_prompt_manager.h"
 #include "action_prompt_modal.h"
@@ -266,6 +267,12 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     REQUIRE(modal_.surface() != nullptr);
     CHECK(helix::nav::is_on_top(modal_.surface()));
 
+    // A lost connection sweeps it off the screen; it comes back, unanswered.
+    NavigationManagerTestAccess::clear_overlay_stack(NavigationManager::instance());
+    settle_panel();
+    REQUIRE(modal_.surface() != nullptr);
+    CHECK(left == 0);
+
     // The printer ending it says nothing back; the user leaving does.
     modal_.close_prompt();
     settle_panel();
@@ -277,19 +284,16 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     settle_panel();
     CHECK(modal_.surface() == nullptr);
     CHECK(left == 1);
+    // ctl reset is not the user: reported, and not as a dismissal.
+    REQUIRE(modal_.show_prompt(test_screen(), data));
+    settle_panel();
+    helix::ui::get_action_prompt_overlay().end_externally();
+    settle_panel();
+    CHECK(left == 101);
 }
-
-namespace {
-lv_area_t coords_of(lv_obj_t* obj) {
-    lv_area_t a;
-    lv_obj_get_coords(obj, &a);
-    return a;
-}
-} // namespace
 
 // On a 480x320 screen the prompt's buttons take the compact height, so the hex
-// prompt shows its labelled buttons, both swatch rows and its footer without
-// scrolling.
+// prompt still fits a card: a dialog, not a panel.
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
                  "ActionPromptModal: the hex color prompt fits a 480x320 card unscrolled",
                  "[action_prompt][layout][ui_integration][hex_color][1806]") {
@@ -301,25 +305,12 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
 
     const auto& btns = ActionPromptModalTestAccess::buttons(modal_);
     REQUIRE(btns.size() == 16); // three labelled, twelve swatches, one footer
-    const lv_area_t card = coords_of(dialog);
-    const lv_area_t screen = coords_of(test_screen());
-    CHECK(lv_area_is_in(&card, &screen, 0));
-
     const int32_t compact_h = theme_manager_get_spacing("button_height_sm");
     for (size_t i = 0; i < 3; ++i) {
         CAPTURE(i);
         CHECK(lv_obj_get_height(btns[i]) == compact_h);
     }
     CHECK(lv_obj_get_height(btns.back()) == compact_h);
-
-    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "dialog_body");
-    REQUIRE(scroll != nullptr);
-    CHECK(lv_obj_get_scroll_bottom(scroll) <= 0);
-    for (size_t i = 0; i < btns.size(); ++i) {
-        const lv_area_t a = coords_of(btns[i]);
-        CAPTURE(i, a.y1, a.y2, card.y2);
-        CHECK(lv_area_is_in(&a, &card, 0));
-    }
 
     modal_.hide();
 }

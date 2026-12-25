@@ -165,6 +165,10 @@ class FilamentRunoutHandler {
 
     /// Runout guidance modal (RAII - auto-hides when destroyed)
     RunoutGuidanceModal runout_modal_;
+    /// The guidance is on screen, or waiting under the chooser to come back.
+    bool guidance_up() const {
+        return runout_modal_.is_visible() || runout_modal_.is_stepped_aside();
+    }
 
     /// The notice that reopens the guidance the user closed unanswered. Up only during
     /// that pause: it ends with the pause, when the runout clears, or when another

@@ -217,6 +217,7 @@ void NavigationManager::clear_overlay_stack() {
     crash_handler::breadcrumb::note("indev_rst", "clear_stack", 0);
     spdlog::debug("[NavigationManager] indev_rst:clear_stack");
 
+    sweeping_ = true;
     // Hide all overlay panels immediately (no animation for connection loss)
     while (panel_stack_.size() > 1) {
         lv_obj_t* overlay = panel_stack_.back();
@@ -239,6 +240,8 @@ void NavigationManager::clear_overlay_stack() {
         panel_stack_.pop_back();
         spdlog::trace("[NavigationManager] Cleared overlay {} from stack", (void*)overlay);
     }
+
+    sweeping_ = false;
 
     // overlay_geometry_ and overlay_width_unmanaged_ are kept: they describe the
     // widget, not the stack, and a cached overlay comes back as it was. Its
@@ -2196,6 +2199,10 @@ bool is_on_top(lv_obj_t* panel) {
 
 void request_heap_trim() {
     NavigationManager::instance().request_heap_trim();
+}
+
+bool is_sweeping() {
+    return NavigationManager::instance().is_sweeping();
 }
 
 bool is_in_stack(lv_obj_t* panel) {

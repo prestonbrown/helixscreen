@@ -129,6 +129,8 @@ void request_heap_trim();
 
 /// True when @p panel is anywhere in the overlay stack.
 bool is_in_stack(lv_obj_t* panel);
+/// See NavigationManager::is_sweeping().
+bool is_sweeping();
 
 /// Build an overlay under the "Loading..." pill on the limited tiers. See
 /// NavigationManager::build_under_loading_pill().

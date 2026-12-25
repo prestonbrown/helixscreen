@@ -690,6 +690,17 @@ bool ActionPromptOverlay::show_prompt(const PromptData& data, const void* owner,
     return ask();
 }
 
+void ActionPromptOverlay::end_externally() {
+    if (!is_open()) {
+        return;
+    }
+    const PromptDismissCallback dismissed = dismiss_callback_;
+    withdraw();
+    if (dismissed) {
+        dismissed(PromptCloseKind::External);
+    }
+}
+
 void ActionPromptOverlay::withdraw_for(const void* owner) {
     if (owner == owner_) {
         withdraw();
@@ -771,12 +782,14 @@ bool ActionPromptModal::present(bool& as_panel, const void* panel_owner) {
 bool ActionPromptModal::show_prompt(lv_obj_t* /*parent*/, const PromptData& data) {
     hide();
     content_.load(data);
+    // Presenting drains the update queue, which can free what @p data refers to.
+    const std::string title = data.title;
     bool as_panel = false;
     if (!present(as_panel, this)) {
         return false;
     }
     spdlog::info("[ActionPromptModal] Shown as a {} with title: {}", as_panel ? "panel" : "dialog",
-                 data.title);
+                 title);
     return true;
 }
 

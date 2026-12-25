@@ -377,7 +377,7 @@ bool PreflightCheckOverlay::show_checks(const helix::PreflightResult& result,
                                         PreflightActions actions) {
     ensure_subjects();
     // A question this one replaces closes as a dismissal would close it.
-    if (auto replaced = std::exchange(actions_.on_closed, nullptr); replaced && is_open()) {
+    if (auto replaced = std::exchange(actions_.on_closed, nullptr)) {
         replaced();
     }
     content_.set_checks(result);

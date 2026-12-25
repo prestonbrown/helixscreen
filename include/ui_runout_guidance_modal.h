@@ -13,6 +13,7 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 
 /**
  * @file ui_runout_guidance_modal.h
@@ -190,17 +191,31 @@ class RunoutGuidanceModal : public Modal {
         lv_subject_set_int(&other_head_offered_subject_, offered ? 1 : 0);
     }
 
-    /// Leave the screen to a panel without closing: the dialog's state and
-    /// callbacks stay, and set_stepped_aside(false) puts it back. Main thread only.
-    void set_stepped_aside(bool aside) {
-        if (backdrop()) {
-            // DECLARATIVE_OK: the backdrop is the Modal system's, built in C++
-            lv_obj_set_hidden(backdrop(), aside);
+    /// @name Stepping aside for a panel
+    ///
+    /// The dialog closes, so it takes no touch and no key, without running
+    /// set_on_hidden() or set_on_left(): what drives it carries on, and step_back()
+    /// shows it again. drop_step_aside() gives the return up. Main thread only.
+    /// @{
+    void step_aside() {
+        stepped_aside_ = true;
+        hide();
+    }
+    void step_back(lv_obj_t* parent) {
+        if (std::exchange(stepped_aside_, false)) {
+            show(parent);
         }
     }
+    void drop_step_aside() {
+        stepped_aside_ = false;
+    }
+    [[nodiscard]] bool is_stepped_aside() const {
+        return stepped_aside_;
+    }
+    /// @}
 
     /// Callback for the "Use Another Toolhead" button (btn_other_head). The
-    /// dialog stays open, stepped aside for the chooser: Back returns here.
+    /// dialog steps aside for the chooser: Back returns here.
     void set_on_use_other_head(Callback cb) {
         on_use_other_head_ = std::move(cb);
     }
@@ -355,6 +370,9 @@ class RunoutGuidanceModal : public Modal {
     void on_show() override;
 
     void on_hide() override {
+        if (stepped_aside_) {
+            return;
+        }
         if (on_hidden_) {
             on_hidden_();
         }
@@ -457,6 +475,7 @@ class RunoutGuidanceModal : public Modal {
     }
 
   private:
+    bool stepped_aside_ = false;
     Callback on_load_filament_;
     Callback on_unload_filament_;
     Callback on_purge_;

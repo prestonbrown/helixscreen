@@ -243,14 +243,8 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         modal->set_other_head_offered(helix::ui::RunoutOtherHeadOverlay::available(head));
         RunoutGuidanceModal* raw = modal.get();
         modal->set_on_use_other_head([head, raw]() {
-            helix::ui::RunoutOtherHeadOverlay::SwitchHooks hooks;
-            hooks.on_closed = [dialog = helix::ui::WeakWidget(raw->dialog())]() {
-                if (dialog) {
-                    lv_obj_set_hidden(lv_obj_get_parent(dialog.get()), false);
-                }
-            };
-            if (helix::ui::RunoutOtherHeadOverlay::open_for(head, std::move(hooks))) {
-                raw->set_stepped_aside(true);
+            if (helix::ui::RunoutOtherHeadOverlay::open_for(head)) {
+                raw->hide();
             }
         });
         // Reads as the handler's own showing, whose notice reopens the dialog.

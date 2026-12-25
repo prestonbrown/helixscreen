@@ -12,7 +12,8 @@
  * The panel form of a dialog: it is left open only by an answer, by its owner,
  * or by the user (or a navigation) walking away from it, which closed() reports
  * the way a dialog reports a dismissal. A screen pushed over it without the user
- * asking (Print Status at a print start) does not bury it: it comes back on top.
+ * asking (Print Status at a print start) does not bury it: it comes back on top,
+ * and so does one the app swept off the screen (a lost connection).
  */
 
 namespace helix::ui {
@@ -56,7 +57,15 @@ class PendingQuestionOverlay : public OverlayBase {
     void on_dismissed() override;
 
   private:
+    /// Put the open question back on top with a new tree.
+    void raise();
+
     bool open_ = false;
+    /// The app took the panel down, not the user.
+    bool swept_ = false;
+    /// Moves on every ask() and withdraw(), so work that drained the update queue
+    /// can tell that the question changed under it.
+    unsigned generation_ = 0;
 };
 
 } // namespace helix::ui

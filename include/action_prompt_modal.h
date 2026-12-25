@@ -211,6 +211,13 @@ class ActionPromptOverlay : public PendingQuestionOverlay {
                      PromptDismissCallback dismissed);
     /// Close silently when @p owner asked the prompt on screen.
     void withdraw_for(const void* owner);
+    /// Close it for something that is neither the user nor its owner (ctl reset):
+    /// reported as External, so nothing is sent to the printer.
+    void end_externally();
+    /// The prompt fills the width it is measured at.
+    bool uses_full_content_width() const override {
+        return true;
+    }
 
     void init_subjects() override;
     void register_callbacks() override;
