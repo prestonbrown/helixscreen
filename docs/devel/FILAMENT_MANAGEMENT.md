@@ -4082,6 +4082,7 @@ refresh and poll as its slots:
 |---------|-------|-------|
 | CFS | Fork: the payload's external slot (`T<that>` is what box.py registers), so `lane5` on one box. Stock: `lane17` (index 16, past every bay) | `lane_data`. The Fork index can be a bay of a box off the bus; a slot's record there is never overwritten or deleted |
 | AFC, Happy Hare | one past the lanes | the extras namespace (`helix-screen-afc-overrides`, `helix-screen-hh-overrides`): HelixScreen never writes `lane_data` on these, so slicers do not see the bypass spool there |
+| ACE while the ACEPRO driver writes `lane_data` | one past the lanes | `helix-screen-ace-overrides`, for the same reason |
 | Every other `AmsSubscriptionBackend` (AD5X IFS, ACE, QIDI, Snapmaker U1, OpenAMS, tool changers, INDX) | one past the lanes | `lane_data` |
 | No filament backend | lane 0 (`lane1`) | `lane_data`, kept and polled by AmsState |
 

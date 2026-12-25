@@ -6,6 +6,7 @@
 
 #include "ams_status_json.h"
 #include "core/text_io.h"
+#include "filament_slot_override_store.h"
 #include "json_utils.h"
 
 #include <spdlog/spdlog.h>
@@ -227,6 +228,16 @@ StatusResponse parse_status_response(const json& data) {
     r.action_from_unit_status = !data.contains("action");
     r.dryer = read_dryer_state(data);
     return r;
+}
+
+bool driver_writes_lane_data(const json& settings) {
+    const json* ace = json_util::find_object(settings, "ace");
+    if (ace == nullptr) {
+        return true;
+    }
+    return json_util::safe_bool(*ace, "moonraker_lane_sync_enabled", false) &&
+           json_util::safe_string(*ace, "moonraker_lane_sync_namespace", ams::kLaneDataNamespace) ==
+               ams::kLaneDataNamespace;
 }
 
 } // namespace helix::ace

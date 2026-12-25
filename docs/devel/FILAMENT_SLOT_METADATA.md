@@ -156,7 +156,7 @@ Each backend owns one store, keyed by its `backend_id`:
 |---------|--------------|-----------|
 | `AmsBackendAd5xIfs` | `ifs` | `lane_data`; `helix-screen-ifs-overrides` (extras) where the firmware writes `lane_data` (`helix::lane_writer`) |
 | `AmsBackendSnapmaker` (and `AmsBackendMultiAce`) | `snapmaker` | `lane_data` |
-| `AmsBackendAce` | `ace` | `lane_data` |
+| `AmsBackendAce` | `ace` | `lane_data`; `helix-screen-ace-overrides` (extras) while the ACEPRO driver writes `lane_data` |
 | `AmsBackendCfs` | `cfs` | `lane_data` |
 | `AmsBackendQidi` | `qidi` | `lane_data` |
 | `AmsBackendToolChanger` (and `AmsBackendIndx`) | `toolchanger` | `lane_data` |
@@ -183,6 +183,21 @@ from plugin API 1.12; `include/firmware_lane_writer.h`): its private store keeps
 brand and name too, as a fallback for text the edit command cannot carry, and the
 firmware's `ifs_materials` status gives the spool id, brand and name as `Firmware`
 (`FILAMENT_BACKEND_AD5X_IFS.md`).
+
+ACE takes it while the ACEPRO driver's lane sync is on. That driver holds no spool
+link, so `ExtrasFields::spoolman_link` keeps it in the record; it is off for the
+others, whose firmware states the link itself. The sync can be switched, so the
+records move between the two namespaces with it: `bring_lane_records()`
+(`src/printer/lane_record_home.cpp#bring_lane_records`) runs before the store opens.
+
+- The key `ace_lane_records` in `helix-screen` names the namespace that holds the
+  records; no key means `lane_data`. It changes only after every record is written,
+  so a move cut short is done again whole.
+- Only records HelixScreen wrote move, and nothing is deleted from the old place.
+- Going back to `lane_data`, a record takes the type and color of the one standing
+  there, ACEPRO's last.
+- What HelixScreen last read before a Klipper restart fills in for records the
+  driver wrote over in that same restart.
 
 ---
 

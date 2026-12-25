@@ -18,6 +18,7 @@
 #include "ams_device_sections.h"
 #include "ams_status_json.h"
 #include "ams_tool_map_sync.h"
+#include "core/run_after.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "dryer_request.h"
@@ -27,6 +28,7 @@
 #include "i_moonraker_client.h"
 #include "json_utils.h"
 #include "lane_apply.h"
+#include "lane_record_home.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "lvgl.h"
@@ -206,7 +208,21 @@ void AmsBackendAce::on_started() {
         own_op_ = AmsAction::IDLE;
     }
 
-    open_lane_record_store("ace");
+    bool acepro = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        acepro = !discovered_instances_.empty() && api_ && client_;
+        if (acepro) {
+            remember_own_records_locked();
+            override_store_.reset();
+            lane_records_homeless_ = true;
+        }
+    }
+    if (acepro) {
+        ask_lane_sync();
+    } else {
+        open_lane_record_store("ace");
+    }
 
     // start() refuses to run without a client, but a directly-constructed
     // backend (tests) reaches here with none and the query below would
@@ -329,6 +345,7 @@ void AmsBackendAce::on_stopping() {
     // stop_rest_fallback uses its own rest_stop_mutex_, which is safe.
     stop_rest_fallback();
     op_lifetime_.invalidate();
+    ++lane_sync_ask_;
     vendor_push_.reset();
     if (client_) {
         helix::unsubscribe_vendor_state(*client_, kVendorStateHandler);
@@ -696,6 +713,153 @@ void AmsBackendAce::on_klipper_restarted() {
         system_info_.pending_target_slot = -1;
     }
     AmsSubscriptionBackend::on_klipper_restarted();
+}
+
+void AmsBackendAce::on_klippy_ready() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (discovered_instances_.empty()) {
+            return;
+        }
+        remember_own_records_locked();
+    }
+    ask_lane_sync();
+}
+
+void AmsBackendAce::remember_own_records_locked() {
+    if (!override_store_ || override_store_->holds_extras_only()) {
+        return;
+    }
+    records_before_restart_.clear();
+    for (const auto& [slot, record] : overrides_) {
+        const json* wire = lane_record_wire(slot);
+        if (wire != nullptr && helix::ams::written_by_helixscreen(*wire)) {
+            records_before_restart_.emplace(slot, record);
+        }
+    }
+}
+
+void AmsBackendAce::configure_lane_record_store_locked(
+    helix::ams::FilamentSlotOverrideStore& store) {
+    store.set_extras_fields(private_extras_fields());
+}
+
+helix::ams::ExtrasFields AmsBackendAce::private_extras_fields() {
+    // The driver's inventory holds color, material and temperature only.
+    helix::ams::ExtrasFields fields;
+    fields.remaining_weight = true;
+    fields.spoolman_link = true;
+    return fields;
+}
+
+void AmsBackendAce::ask_lane_sync() {
+    if (!client_ || !api_) {
+        return;
+    }
+    const uint64_t ask = ++lane_sync_ask_;
+    auto token = lifetime_.token();
+    client_->send_jsonrpc(
+        "printer.objects.query", json_util::configfile_params({"settings"}),
+        [this, token, ask](const json& response) {
+            const json* settings =
+                json_util::find_path(response, "result", "status", "configfile", "settings");
+            std::optional<std::string> ns;
+            if (settings != nullptr) {
+                ns = helix::ace::driver_writes_lane_data(*settings)
+                         ? kOverrideNamespace
+                         : helix::ams::kLaneDataNamespace;
+            }
+            token.defer("AmsBackendAce::lane_sync_answer", [this, ask, ns]() {
+                if (ask != lane_sync_ask_) {
+                    return;
+                }
+                if (ns) {
+                    keep_lane_records_in(*ns);
+                } else {
+                    retry_lane_sync();
+                }
+            });
+        },
+        [this, token, ask](const MoonrakerError& err) {
+            token.defer("AmsBackendAce::lane_sync_unanswered", [this, ask, err]() {
+                if (ask == lane_sync_ask_) {
+                    spdlog::info("[ACE] The driver's config was not read ({}); asking again",
+                                 err.message);
+                    retry_lane_sync();
+                }
+            });
+        });
+}
+
+void AmsBackendAce::retry_lane_sync() {
+    if (!lv_is_initialized()) {
+        return;
+    }
+    helix::run_after_ms(kLaneSyncRetryMs,
+                        [this, token = lifetime_.token(), ask = lane_sync_ask_]() {
+                            token.defer("AmsBackendAce::lane_sync_retry", [this, ask]() {
+                                if (ask == lane_sync_ask_) {
+                                    ask_lane_sync();
+                                }
+                            });
+                        });
+}
+
+void AmsBackendAce::keep_lane_records_in(const std::string& ns) {
+    if (lane_move_out_) {
+        return; // its end asks again
+    }
+    const bool is_private = ns != helix::ams::kLaneDataNamespace;
+    helix::ams::LaneRecordMove move;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (override_store_ && override_store_->namespace_name() == ns) {
+            return;
+        }
+        // Closed, so nothing of ours lands in the namespace being left.
+        override_store_.reset();
+        lane_records_homeless_ = true;
+        move.bypass_index = static_cast<int>(discovered_instances_.size()) * kSlotsPerUnit;
+    }
+    move.backend_id = "ace";
+    move.to = ns;
+    move.from = is_private ? helix::ams::kLaneDataNamespace : kOverrideNamespace;
+    move.fields = private_extras_fields();
+    move.remembered = records_before_restart_;
+    lane_move_out_ = true;
+    helix::ams::bring_lane_records(
+        api_, std::move(move), lifetime_.token(),
+        [this, ns, is_private, ask = lane_sync_ask_](bool there) {
+            lane_move_out_ = false;
+            if (!is_running()) {
+                return;
+            }
+            if (ask != lane_sync_ask_) {
+                ask_lane_sync();
+                return;
+            }
+            if (!there) {
+                retry_lane_sync();
+                return;
+            }
+            spdlog::info("[ACE] Lane records: {}", is_private
+                                                       ? "the driver writes lane_data; ours are "
+                                                         "kept privately"
+                                                       : "HelixScreen writes lane_data");
+            records_before_restart_.clear();
+            std::vector<int> held;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                for (const auto& entry : overrides_) {
+                    held.push_back(entry.first);
+                }
+            }
+            for (const int slot : held) {
+                helix::ams::drop_lane_source(lane_id(slot), helix::ams::ObservationSource::Record);
+            }
+            lane_records_homeless_ = false;
+            open_lane_record_store("ace", ns);
+        });
 }
 
 AmsError AmsBackendAce::do_cancel() {

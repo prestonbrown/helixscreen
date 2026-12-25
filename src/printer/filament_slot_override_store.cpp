@@ -432,13 +432,35 @@ FilamentSlotOverride extras_only(const FilamentSlotOverride& o, ExtrasFields fie
     kept.pressure_advance_nozzle_mm = o.pressure_advance_nozzle_mm;
     kept.pressure_advance_source = o.pressure_advance_source;
     kept.fingerprint = o.fingerprint;
-    kept.local_spool_id = spool_link_of(o).local_spool_id;
+    if (fields.spoolman_link) {
+        set_spool_link(kept, spool_link_of(o));
+        kept.spoolman_filament_id = o.spoolman_filament_id;
+        kept.spoolman_vendor_id = o.spoolman_vendor_id;
+        kept.spoolman_orca_filament_id = o.spoolman_orca_filament_id;
+        kept.spool_link_adopted = o.spool_link_adopted;
+    } else {
+        kept.local_spool_id = spool_link_of(o).local_spool_id;
+    }
     return kept;
 }
 
 bool written_by_another_producer(const nlohmann::json& wire) {
     const std::string writer = helix::json_util::safe_string(wire, "writer");
     return !writer.empty() && writer != kLaneDataWriter;
+}
+
+bool written_by_helixscreen(const nlohmann::json& wire) {
+    if (helix::json_util::safe_string(wire, "writer") == kLaneDataWriter) {
+        return true;
+    }
+    if (!wire.is_object()) {
+        return false;
+    }
+    bool helix_key = false;
+    helix::json_util::for_each_member(wire, [&](const std::string& key, const nlohmann::json&) {
+        helix_key = helix_key || key.rfind("helix_", 0) == 0;
+    });
+    return helix_key;
 }
 
 std::unordered_map<int, LaneDataRecord>
@@ -853,20 +875,24 @@ void FilamentSlotOverrideStore::clear_seated_slot_async(SaveCallback cb) {
 }
 
 void FilamentSlotOverrideStore::load_key_async(const std::string& key,
-                                               std::function<void(nlohmann::json)> cb) {
+                                               std::function<void(nlohmann::json)> cb,
+                                               helix::SharedCallback<void()> on_failure) {
     if (!api_ || !cb) {
         return;
     }
     const std::string backend_id_copy = backend_id_;
     api_->database_get_item(
         kHelixKeysNamespace, key, [cb](const nlohmann::json& value) { cb(value); },
-        [cb, backend_id_copy, key](const MoonrakerError& err) {
+        [cb, on_failure, backend_id_copy, key](const MoonrakerError& err) {
             if (err.is_not_found()) {
                 cb(nullptr);
                 return;
             }
             spdlog::debug("[FilamentSlotOverrideStore:{}] read of {} failed: {}", backend_id_copy,
                           key, err.message);
+            if (on_failure) {
+                on_failure();
+            }
         });
 }
 

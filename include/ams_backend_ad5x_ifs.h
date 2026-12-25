@@ -1027,9 +1027,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // Re-ask once Klipper is ready, when an ask found it was not.
     void register_lane_writer_ready_listener();
     static constexpr const char* kLaneWriterReadyHandler = "ifs_lane_writer_ready_watcher";
-    // Whether @p wire is a lane record HelixScreen wrote: signed by it, or
-    // carrying its helix_ keys.
-    [[nodiscard]] static bool written_by_helixscreen(const nlohmann::json& wire);
     // Copy HelixScreen's own lane_data extras into an empty private store, once,
     // when both reads are in. Caller holds mutex_.
     void carry_over_lane_extras_locked();

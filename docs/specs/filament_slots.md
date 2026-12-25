@@ -1,6 +1,6 @@
 # Filament Slot Metadata — `lane_data` Convention
 
-**Status**: Informational, v2.6 (2026-12). See [Changelog](#changelog).
+**Status**: Informational, v2.7 (2026-12). See [Changelog](#changelog).
 
 This document describes how HelixScreen reads and writes the `lane_data`
 Moonraker database namespace, the per-lane filament records OrcaSlicer and other
@@ -53,10 +53,10 @@ saved.
 | Happy Hare | Happy Hare's Moonraker component | Reads only. Edits go to the gate map with `MMU_GATE_MAP`. Fields the gate map cannot hold live in `helix-screen-hh-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
 | OpenAMS with `[openams_spoolman]` | The component (a namespace Moonraker protects from clients) | Reads only. Edits go through the component's `server.openams_spoolman.edit` endpoint, and each bay's spool comes from the component's own status, since its records are one per tool, not per bay |
 | AD5X IFS on Kiln OS, plugin API 1.12 or later | Kiln's `kiln_lanes` component | Reads only. Every edit goes through `IFS_SET_MATERIAL` with type, colour, spool id, vendor, name, a product's Orca filament id and a bed temperature someone set, and Kiln rewrites the record. Fields Kiln cannot hold live in `helix-screen-ifs-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
-| ACE on the ACEPRO driver, lane sync on (`moonraker_lane_sync_enabled`, the default in current releases) | ACEPRO, unsigned, and HelixScreen | ACEPRO writes every slot's record when its inventory changes, at Klipper start and at the end of a print, over whatever is there. HelixScreen writes a user's edit after the driver took it, and never a firmware copy beside ACEPRO's record |
+| ACE on the ACEPRO driver, lane sync on (`moonraker_lane_sync_enabled`, the default in current releases) | ACEPRO, unsigned | Reads and writes nothing there. ACEPRO writes every slot's record when its inventory changes, at Klipper start and at the end of a print, over whatever is there, and deletes any other `lane<N>` key. Edits go to the driver with `ACE_SET_SLOT` (color, material, nozzle temperature). Everything else, a Spoolman link included, lives in `helix-screen-ace-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4). When the sync is switched on or off, HelixScreen copies its own records to the other place and leaves the old ones |
 | CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE (except as below), tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (colour, material and the like) with the printer's own commands. On ACE, a slot nobody edited gets a **firmware copy** (below) |
 
-The HelixScreen namespaces for AFC, Happy Hare and Kiln hold records of the same
+The HelixScreen namespaces for AFC, Happy Hare, Kiln and ACEPRO hold records of the same
 shape (§3), narrowed to the fields their firmware cannot hold; a spool id,
 material or colour found there is ignored, because the firmware's value wins.
 
@@ -662,6 +662,9 @@ its own record (§1).
 
 ## Changelog
 
+- **v2.7 (2026-12)**: §1: HelixScreen no longer writes `lane_data` while ACEPRO's
+  lane sync is on. §3: a `spool_id` that only repeats the `sku` beside it, in a
+  record with no `writer`, is read as no spool.
 - **v2.6 (2026-12)**: §1, §3: new key `helix_firmware_copy`, on a record that
   copies the firmware's reading of a lane nobody edited (ACE). §3, §7:
   `material` carries a type outside OrcaSlicer's library as it is stated, where

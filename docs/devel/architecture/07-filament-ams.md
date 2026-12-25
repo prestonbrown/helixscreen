@@ -257,6 +257,7 @@ HelixScreen keeps no lane state of its own: an edit goes where the lane's identi
 |---------|------------------------------|-------------|-----------------------------|
 | AFC | `SET_SPOOL_ID`, `SET_COLOR`, `SET_MATERIAL`, `SET_WEIGHT`, `SET_MAP` | AFC's (read only; the external spool's lane is ours) | `helix-screen-afc-overrides`: brand, name, colour name, catalog pick, total weight |
 | Happy Hare | `MMU_GATE_MAP` (colour, material, vendor on v4, name, temp, spool id); refused whole in Spoolman pull mode | Happy Hare's (read only) | `helix-screen-hh-overrides`, the same narrowed set |
+| ACE on the ACEPRO driver, lane sync on | `ACE_SET_SLOT` (colour, material, nozzle temperature) | ACEPRO's (not read) | `helix-screen-ace-overrides`: brand, name, colour name, catalog pick, weights, Spoolman link |
 | OpenAMS with `[openams_spoolman]` | `server.openams_spoolman.edit` | the component's, protected by Moonraker (read only, and not per bay) | none |
 | CFS, AD5X IFS, QIDI, Snapmaker U1, ACE, MultiACE, tool changers, OpenAMS alone | each printer's own commands for what its firmware holds | HelixScreen's, written through `FilamentSlotOverrideStore` | none |
 

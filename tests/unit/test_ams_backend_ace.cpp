@@ -2267,3 +2267,73 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         CHECK(printer.client.mock_db_get("lane_data", "lane1").contains("untouched"));
     }
 }
+
+TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
+          "[ams][ace][filament_slot_override]") {
+    MockPrinter printer;
+    std::optional<helix::test::RegisteredBackend<AmsBackendAceTestHelper>> ace;
+    const auto record = [&](bool shared, int lane) {
+        return printer.client.mock_db_get(shared ? "lane_data" : AmsBackendAce::kOverrideNamespace,
+                                          "lane" + std::to_string(lane));
+    };
+    const auto start = [&] {
+        ace.reset();
+        ace.emplace(&printer.api, &printer.client);
+        (*ace)->set_discovery(discovery_with({"ace", "ace_instance_0"}));
+        (*ace)->set_running(true);
+        AceTestAccess::start_load(**ace);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        AceTestAccess::parse_ace(**ace, make_acepro_instance_object());
+        AceTestAccess::poll_lane_records(**ace);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const auto klipper_restarts = [&](bool sync) {
+        printer.client.set_config_settings_section("ace", {{"moonraker_lane_sync_enabled", sync}});
+        (*ace)->on_klippy_ready();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const auto acepro_syncs = [&] {
+        printer.client.mock_db_set("lane_data", "lane1",
+                                   {{"lane", "0"}, {"material", "PLA"}, {"color", "#010203"}});
+        printer.client.mock_db_set("lane_data", "lane5", nullptr);
+    };
+    const auto ours = [&](int lane, int spool) {
+        helix::ams::FilamentSlotOverride o;
+        o.spoolman_id = spool;
+        o.external_mirror = lane == 5;
+        printer.client.mock_db_set("lane_data", "lane" + std::to_string(lane),
+                                   helix::ams::to_lane_data_record(lane - 1, o));
+    };
+    ours(1, 7);
+    ours(2, 8);
+    ours(5, 9);
+    // The config unread, then a write refused: nothing opens, the next start moves all.
+    for (const char* method : {"printer.objects.query", "server.database.post_item"}) {
+        printer.client.fail_next(method);
+        start();
+        CHECK_FALSE((*ace)->lane_records_ready());
+    }
+    start();
+    CHECK(record(false, 1)["spool_id"] == 7);
+    CHECK(record(false, 1)["material"].is_null());
+    CHECK(record(true, 1)["spool_id"] == 7);
+    CHECK(record(false, 3).is_null()); // the hub's own spool, no copy of it
+    // Moved once: a record cleared since does not come back from lane_data.
+    (*ace)->clear_slot_override(1);
+    acepro_syncs();
+    start();
+    CHECK(record(false, 2).is_null());
+    CHECK((*ace)->bypass_record()->spoolman_id == 9);
+    // Off: back in lane_data, with the type ACEPRO last wrote.
+    klipper_restarts(false);
+    CHECK(record(true, 1)["spool_id"] == 7);
+    CHECK(record(true, 1)["material"] == "PLA");
+    CHECK(record(true, 5)["spool_id"] == 9);
+    // On again: ACEPRO writes over an edit made meanwhile before we hear of it.
+    ours(1, 11);
+    AceTestAccess::poll_lane_records(**ace);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    acepro_syncs();
+    klipper_restarts(true);
+    CHECK(record(false, 1)["spool_id"] == 11);
+}

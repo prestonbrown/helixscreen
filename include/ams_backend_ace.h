@@ -161,6 +161,16 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// Also forgets the toolchange target the driver last stated, so the next
     /// frame cannot re-raise the toolchange the restart already ended.
     void on_klipper_restarted() override;
+    /// Asks again who writes lane_data: the config is read anew at every start.
+    void on_klippy_ready() override;
+
+    /// The namespace HelixScreen keeps its lane records in while the ACEPRO
+    /// driver writes lane_data. Listed in private_lane_record_namespaces().
+    static constexpr const char* kOverrideNamespace = "helix-screen-ace-overrides";
+    /// Also false until the driver's config says where the records live.
+    [[nodiscard]] bool lane_records_ready() const override {
+        return !lane_records_homeless_ && AmsSubscriptionBackend::lane_records_ready();
+    }
 
     // Configuration
 
@@ -627,6 +637,36 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     [[nodiscard]] helix::printer::DeviceAction feed_assist_action_locked() const;
 
     std::vector<std::string> discovered_instances_;
+
+    // Where the lane records live
+    //
+    // The ACEPRO driver's lane sync (on by default) replaces every lane_data
+    // record at each Klipper start, print end and inventory change, and deletes
+    // the lanes it does not know, the external spool's among them. While it is on,
+    // HelixScreen's records live in kOverrideNamespace; otherwise in lane_data.
+    // No store is open until the driver's config has answered and the records
+    // are where it says (bring_lane_records()). Main thread.
+
+    void configure_lane_record_store_locked(helix::ams::FilamentSlotOverrideStore& store) override;
+    [[nodiscard]] static helix::ams::ExtrasFields private_extras_fields();
+    /// Read the driver's config, then keep_lane_records_in() what it says. Asked
+    /// again every kLaneSyncRetryMs until Klipper answers.
+    void ask_lane_sync();
+    /// Open the store on @p ns once the records are there; nothing when it is
+    /// open on it already.
+    void keep_lane_records_in(const std::string& ns);
+    void retry_lane_sync();
+    void remember_own_records_locked();
+    static constexpr uint32_t kLaneSyncRetryMs = 10000;
+    /// The latest ask; an answer to an earlier one is dropped.
+    uint64_t lane_sync_ask_ = 0;
+    bool lane_records_homeless_ = false;
+    /// One move at a time: a second would read the home key the first is about
+    /// to change.
+    bool lane_move_out_ = false;
+    /// lane_data's records of ours as last read before Klipper restarted: the
+    /// driver writes over them as soon as its sync comes on.
+    std::unordered_map<int, helix::ams::FilamentSlotOverride> records_before_restart_;
 
     /// Which driver surface is talking, from the weakest claim to the strongest.
     /// Raised by what a frame or answer shows, reset by on_started().

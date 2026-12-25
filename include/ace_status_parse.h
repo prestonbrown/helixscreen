@@ -168,4 +168,12 @@ struct StatusResponse {
 
 [[nodiscard]] StatusResponse parse_status_response(const nlohmann::json& data);
 
+/// Whether an ACEPRO driver configured by @p settings (Klipper's
+/// `configfile.settings`) writes lane_data itself. Klipper lists every option a
+/// module reads with the value in force, a default included, so an `[ace]`
+/// section without the sync option is a driver that has no lane sync. Without
+/// the section nothing is known, and the driver counts as writing: its sync is
+/// on by default.
+[[nodiscard]] bool driver_writes_lane_data(const nlohmann::json& settings);
+
 } // namespace helix::ace
