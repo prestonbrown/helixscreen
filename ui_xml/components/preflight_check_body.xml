@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What the check before a print says, in its dialog and its panel: the tool
+     rows (PreflightContent fills preflight_tool_list), why the print is held,
+     and the one-tap material fix. -->
+<component>
+  <view extends="lv_obj"
+        width="100%" height="content" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
+        style_border_width="0" flex_flow="column" scrollable="false">
+    <lv_obj name="preflight_tool_list"
+            width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
+            scrollable="false"/>
+
+    <!-- Explanation line: the first blocking check. -->
+    <text_body name="preflight_explanation"
+               width="100%" bind_text="preflight_explanation" long_mode="wrap" style_text_color="#text_muted"/>
+
+    <!-- Writes the material the file names to a slot that has none set. -->
+    <lv_obj name="preflight_material_fix_row"
+            width="100%" height="content" style_pad_all="0" style_border_width="0" style_bg_opa="0" scrollable="false"
+            flex_flow="row" style_flex_main_place="center">
+      <bind_flag_if_eq subject="preflight_material_fix_shown" flag="hidden" ref_value="0"/>
+      <ui_button name="btn_set_material"
+                 height="#modal_button_height" variant="secondary" bind_text="preflight_material_fix_text">
+        <event_cb trigger="clicked" callback="on_preflight_set_material"/>
+      </ui_button>
+    </lv_obj>
+  </view>
+</component>

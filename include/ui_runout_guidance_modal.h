@@ -183,15 +183,24 @@ class RunoutGuidanceModal : public Modal {
      * @brief Offer "Use Another Toolhead" (#2137): continue the paused print on
      *        another loaded head.
      *
-     * Set at every show from RunoutOtherHeadModal::available(); the button also
+     * Set at every show from RunoutOtherHeadOverlay::available(); the button also
      * hides outside a pause. Main thread only.
      */
     void set_other_head_offered(bool offered) {
         lv_subject_set_int(&other_head_offered_subject_, offered ? 1 : 0);
     }
 
+    /// Leave the screen to a panel without closing: the dialog's state and
+    /// callbacks stay, and set_stepped_aside(false) puts it back. Main thread only.
+    void set_stepped_aside(bool aside) {
+        if (backdrop()) {
+            // DECLARATIVE_OK: the backdrop is the Modal system's, built in C++
+            lv_obj_set_hidden(backdrop(), aside);
+        }
+    }
+
     /// Callback for the "Use Another Toolhead" button (btn_other_head). The
-    /// dialog stays open: the chooser stacks on it and Back returns here.
+    /// dialog stays open, stepped aside for the chooser: Back returns here.
     void set_on_use_other_head(Callback cb) {
         on_use_other_head_ = std::move(cb);
     }

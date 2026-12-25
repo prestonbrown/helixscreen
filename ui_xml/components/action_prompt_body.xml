@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What an action prompt says and offers, in its dialog and its panel:
+     PromptContent fills content_container and button_container. -->
+<component>
+  <api>
+    <!-- "false" puts the severity icon beside the text, where no title bar shows it. -->
+    <prop name="hide_icon" type="string" default="true"/>
+    <prop name="icon" type="string" default="info"/>
+    <prop name="icon_variant" type="string" default="primary"/>
+    <!-- The dialog's spacing by default; the panel sets these tighter, so that
+         its scroll area holds as much as it can. -->
+    <prop name="icon_size" type="string" default="lg"/>
+    <prop name="text_min_height" type="string" default="40"/>
+    <prop name="text_pad_bottom" type="string" default="#space_md"/>
+    <prop name="buttons_pad_ver" type="string" default="#space_sm"/>
+  </api>
+  <view name="prompt_body"
+        extends="lv_obj" width="100%" height="content" style_pad_all="0" style_pad_gap="0" style_bg_opa="0"
+        style_border_width="0" flex_flow="column" scrollable="false">
+    <lv_obj width="100%"
+            height="content" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+            scrollable="false">
+      <icon src="$icon" size="$icon_size" variant="$icon_variant" style_margin_left="#space_lg" hidden="$hide_icon"/>
+      <lv_obj name="content_container"
+              width="0" height="content" flex_grow="1" style_min_height="$text_min_height" style_pad_left="#space_lg"
+              style_pad_right="#space_lg" style_pad_top="#space_xs" style_pad_bottom="$text_pad_bottom"
+              flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
+        <bind_flag_if_eq subject="action_prompt_has_text" flag="hidden" ref_value="0"/>
+      </lv_obj>
+    </lv_obj>
+    <!-- AFC filament position diagram: self-hides unless the prompt's text
+         names an AFC lane fault (prestonbrown/helixscreen#1184). -->
+    <lv_obj width="100%"
+            height="content" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="0"
+            style_pad_bottom="#space_md" style_bg_opa="0" style_border_width="0" scrollable="false">
+      <fault_path name="fault_path"/>
+      <bind_flag_if_eq subject="fault_path_segment" flag="hidden" ref_value="0"/>
+    </lv_obj>
+    <!-- One action_prompt_button_row per button group or run of ungrouped
+         buttons, stacked -->
+    <lv_obj name="button_container"
+            width="100%" height="content" style_pad_left="#space_md" style_pad_right="#space_md"
+            style_pad_top="$buttons_pad_ver" style_pad_bottom="$buttons_pad_ver" flex_flow="column"
+            style_pad_gap="#space_sm" scrollable="false">
+      <bind_flag_if_eq subject="action_prompt_has_buttons" flag="hidden" ref_value="0"/>
+    </lv_obj>
+  </view>
+</component>

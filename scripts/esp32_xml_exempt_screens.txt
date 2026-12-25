@@ -5,6 +5,7 @@
 # nothing the firmware compiles opens it; a path the firmware stops shipping
 # must come off the list.
 action_prompt_modal.xml
+action_prompt_overlay.xml
 ams_tool_map_overlay.xml
 ams_path_sensors_overlay.xml
 ams_counter_row.xml
@@ -25,6 +26,7 @@ calibration_tool_offset_panel.xml
 camera_settings_overlay.xml
 calibration_zoffset_panel.xml
 clock_face_picker.xml
+components/action_prompt_body.xml
 components/action_prompt_button.xml
 components/action_prompt_swatch.xml
 components/action_prompt_text_line.xml

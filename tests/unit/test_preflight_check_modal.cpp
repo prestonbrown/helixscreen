@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_nav.h"
 #include "ui_preflight_check_modal.h"
 #include "ui_swatch.h"
 
@@ -256,4 +257,32 @@ TEST_CASE_METHOD(PreflightModalFixture,
         CHECK(lv_obj_is_hidden(row));
         dismiss(modal);
     }
+}
+
+TEST_CASE_METHOD(PreflightModalFixture, "several problems ask in a panel; Back there cancels",
+                 "[preflight][modal][ui]") {
+    const auto empty = helix::ToolCheck::Severity::EmptySlot;
+    helix::PreflightResult pf;
+    pf.checks = {make_check(0, 0, "PETG", -1, false, empty),
+                 make_check(1, 0, "PLA", -1, false, empty)};
+    int forced = 0;
+    int closed = 0;
+    REQUIRE(helix::ui::show_preflight_check(
+        pf, {.on_force = [&forced] { ++forced; }, .on_closed = [&closed] { ++closed; }}));
+    auto& panel = helix::ui::get_preflight_check_overlay();
+    helix::ui::UpdateQueue::instance().drain();
+    pump();
+    REQUIRE(panel.is_open());
+    const bool back = GENERATE(false, true);
+    if (back)
+        helix::nav::go_back();
+    else
+        lv_obj_send_event(lv_obj_find_by_name(panel.get_root(), "btn_primary"), LV_EVENT_CLICKED,
+                          nullptr);
+    for (int i = 0; i < 5; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+        pump();
+    }
+    CHECK(forced == (back ? 0 : 1));
+    CHECK(closed == 1);
 }

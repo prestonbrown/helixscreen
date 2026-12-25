@@ -22,7 +22,7 @@
 #include "ui_preflight_check_modal.h"
 #include "ui_print_tune_overlay.h"
 #include "ui_runout_guidance_modal.h"
-#include "ui_runout_other_head_modal.h"
+#include "ui_runout_other_head_overlay.h"
 #include "ui_spaghetti_detection_modal.h"
 #include "ui_volume_hud.h"
 #include "ui_wifi_setup_hint.h"
@@ -153,10 +153,7 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         unset.slot_present = true;
         unset.severity = helix::ToolCheck::Severity::UnknownMaterial;
         pf.checks = {unset};
-        auto modal = std::make_unique<helix::ui::PreflightCheckModal>();
-        modal->set_checks(pf);
-        Modal::show_owned(std::move(modal), screen);
-        return true;
+        return helix::ui::show_preflight_check(pf, {});
     }
 
     if (name == "preflight-check") {
@@ -186,10 +183,7 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         empty.slot_present = false;
         empty.severity = helix::ToolCheck::Severity::EmptySlot;
         pf.checks = {ok, color, empty};
-        auto modal = std::make_unique<helix::ui::PreflightCheckModal>();
-        modal->set_checks(pf);
-        Modal::show_owned(std::move(modal), screen);
-        return true;
+        return helix::ui::show_preflight_check(pf, {});
     }
 
     if (name == "color-mismatch") {
@@ -231,7 +225,7 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         // (the U1 mock: HELIX_MOCK_PRINTER=snapmaker_u1) offers it.
         AmsBackend* backend = AmsState::instance().get_backend();
         const int head = backend != nullptr ? std::max(0, backend->get_current_tool()) : 0;
-        return helix::ui::RunoutOtherHeadModal::show_owned(head);
+        return helix::ui::RunoutOtherHeadOverlay::open_for(head);
     }
 
     if (name == "runout-modal") {
@@ -246,9 +240,19 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         // continue on another head (the U1 mock), for the head on the carriage.
         AmsBackend* backend = AmsState::instance().get_backend();
         const int head = backend != nullptr ? std::max(0, backend->get_current_tool()) : 0;
-        modal->set_other_head_offered(helix::ui::RunoutOtherHeadModal::available(head));
-        modal->set_on_use_other_head(
-            [head]() { helix::ui::RunoutOtherHeadModal::show_owned(head); });
+        modal->set_other_head_offered(helix::ui::RunoutOtherHeadOverlay::available(head));
+        RunoutGuidanceModal* raw = modal.get();
+        modal->set_on_use_other_head([head, raw]() {
+            helix::ui::RunoutOtherHeadOverlay::SwitchHooks hooks;
+            hooks.on_closed = [dialog = helix::ui::WeakWidget(raw->dialog())]() {
+                if (dialog) {
+                    lv_obj_set_hidden(lv_obj_get_parent(dialog.get()), false);
+                }
+            };
+            if (helix::ui::RunoutOtherHeadOverlay::open_for(head, std::move(hooks))) {
+                raw->set_stepped_aside(true);
+            }
+        });
         // Reads as the handler's own showing, whose notice reopens the dialog.
         modal->set_on_left([] {});
         Modal::show_owned(std::move(modal), screen);

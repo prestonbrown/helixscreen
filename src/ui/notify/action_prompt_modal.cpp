@@ -7,10 +7,12 @@
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_fault_path.h"
+#include "ui_nav.h"
 #include "ui_row_text.h"
 #include "ui_swatch.h"
 
 #include "color_utils.h"
+#include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "core/text_io.h"
@@ -58,7 +60,7 @@ void init_prompt_subjects() {
     UI_MANAGED_SUBJECT_INT(s.has_buttons, 0, "action_prompt_has_buttons", s.manager);
     UI_MANAGED_SUBJECT_INT(s.has_footer, 0, "action_prompt_has_footer", s.manager);
     s.initialized = true;
-    lv_xml_register_event_cb(nullptr, "action_prompt_button_cb", ActionPromptModal::on_button_cb);
+    lv_xml_register_event_cb(nullptr, "action_prompt_button_cb", PromptContent::on_button_cb);
     StaticSubjectRegistry::instance().register_deinit("ActionPromptModal", []() {
         auto& subjects = prompt_subjects();
         subjects.manager.deinit_all();
@@ -247,52 +249,14 @@ ButtonRowLayout choose_button_row_layout(const ButtonRowMeasure& m) {
     return {};
 }
 
-// Construction / Destruction
+// Content
 
-ActionPromptModal::ActionPromptModal() {
+void PromptContent::init_subjects() {
     init_prompt_subjects();
-    spdlog::debug("[ActionPromptModal] Constructed");
 }
 
-ActionPromptModal::~ActionPromptModal() {
-    // Modal destructor will call hide() if visible, which invalidates lifetime_
-    // Note: No spdlog here - logger may be destroyed before us during shutdown [L010]
-}
-
-// Public API
-
-void ActionPromptModal::set_gcode_callback(GcodeCallback callback) {
-    gcode_callback_ = std::move(callback);
-}
-
-void ActionPromptModal::set_dismiss_callback(DismissCallback callback) {
-    dismiss_callback_ = std::move(callback);
-}
-
-bool ActionPromptModal::show_prompt(lv_obj_t* parent, const PromptData& data) {
+void PromptContent::load(const PromptData& data) {
     prompt_data_ = data;
-    // Before Modal::show(): the diagram binds its subject when the XML is built.
-    publish_fault_path();
-
-    if (!Modal::show(parent, severity_attrs(prompt_data_.severity))) {
-        fault_path_.release();
-        return false;
-    }
-
-    spdlog::info("[ActionPromptModal] Shown with title: {}", prompt_data_.title);
-    return true;
-}
-
-bool ActionPromptModal::show_owned_prompt(lv_obj_t* parent, const PromptData& data) {
-    auto modal = std::make_unique<ActionPromptModal>();
-    modal->prompt_data_ = data;
-    modal->publish_fault_path();
-    // A failed show frees the modal, whose hold hands the diagram back.
-    const char** attrs = severity_attrs(data.severity);
-    return Modal::show_owned(std::move(modal), parent, attrs);
-}
-
-void ActionPromptModal::publish_fault_path() {
     std::string text;
     for (const auto& line : prompt_data_.text_lines) {
         text += line;
@@ -301,30 +265,12 @@ void ActionPromptModal::publish_fault_path() {
     fault_path_.publish(text);
 }
 
-// Modal Hooks
-
-void ActionPromptModal::on_show() {
-    button_sent_gcode_ = false;
-    populate_content();
-}
-
-void ActionPromptModal::on_hide() {
-    clear_dynamic_content();
-    fault_path_.release();
-    spdlog::debug("[ActionPromptModal] on_hide()");
-    if (!dismiss_callback_) {
-        return;
-    }
-    if (auto kind = close_kind(close_reason_, button_sent_gcode_)) {
-        dismiss_callback_(*kind);
-    }
-}
-
-// Content Population
-
-void ActionPromptModal::populate_content() {
-    if (!dialog_) {
-        return;
+bool PromptContent::build(const Surface& surface) {
+    created_buttons_.clear();
+    surface_ = surface;
+    overflows_ = false;
+    if (!surface_.root) {
+        return false;
     }
 
     // The title binds to kModalTitleWidgetName, the canonical name ui_notification.cpp's
@@ -338,12 +284,17 @@ void ActionPromptModal::populate_content() {
     lv_subject_set_int(&subjects.has_text, prompt_data_.text_lines.empty() ? 0 : 1);
 
     create_text_lines();
-
     create_buttons();
+    return overflows_;
 }
 
-void ActionPromptModal::create_text_lines() {
-    lv_obj_t* content_container = find_widget("content_container");
+void PromptContent::release() {
+    created_buttons_.clear();
+    fault_path_.release();
+}
+
+void PromptContent::create_text_lines() {
+    lv_obj_t* content_container = lv_obj_find_by_name(surface_.root, "content_container");
     if (!content_container) {
         spdlog::warn("[ActionPromptModal] content_container not found");
         return;
@@ -359,9 +310,9 @@ void ActionPromptModal::create_text_lines() {
     }
 }
 
-void ActionPromptModal::create_buttons() {
-    lv_obj_t* button_container = find_widget("button_container");
-    lv_obj_t* footer_container = find_widget("footer_container");
+void PromptContent::create_buttons() {
+    lv_obj_t* button_container = lv_obj_find_by_name(surface_.root, "button_container");
+    lv_obj_t* footer_container = lv_obj_find_by_name(surface_.root, "footer_container");
 
     if (!button_container) {
         spdlog::warn("[ActionPromptModal] button_container not found");
@@ -410,7 +361,7 @@ void ActionPromptModal::create_buttons() {
 
     for (size_t i = 0; i < prompt_data_.buttons.size(); ++i) {
         if (prompt_data_.buttons[i].is_footer && footer_container) {
-            if (footer_button_count > 0) {
+            if (footer_button_count > 0 && surface_.is_dialog) {
                 lv_xml_create(footer_container, "divider_vertical", nullptr);
             }
             create_button(i, footer_container);
@@ -420,20 +371,21 @@ void ActionPromptModal::create_buttons() {
     }
 
     if (footer_container) {
-        lv_obj_set_height(footer_container, prompt_button_height());
+        // A panel's footer is its page actions' height.
+        lv_obj_set_height(footer_container, surface_.is_dialog
+                                                ? prompt_button_height()
+                                                : theme_manager_get_spacing("cal_button_h"));
     }
     // Before fit_rows(), which measures what the footer leaves of the card.
     lv_subject_set_int(&prompt_subjects().has_footer, has_footer_buttons ? 1 : 0);
     lv_subject_set_int(&prompt_subjects().has_buttons, has_regular_buttons ? 1 : 0);
 
-    fit_rows(rows);
+    overflows_ = fit_rows(rows);
     size_swatch_discs();
 }
 
-// DECLARATIVE_OK: measured layout. A swatch circle is as large as its tile's
-// shorter side, which only a layout pass knows.
-void ActionPromptModal::size_swatch_discs() {
-    lv_obj_t* screen = dialog_ ? lv_obj_get_parent(dialog_) : nullptr;
+void PromptContent::size_swatch_discs() {
+    lv_obj_t* screen = surface_.root ? lv_obj_get_screen(surface_.root) : nullptr;
     if (screen == nullptr) {
         return;
     }
@@ -457,22 +409,28 @@ void ActionPromptModal::size_swatch_discs() {
 // DECLARATIVE_OK: measured layout. The card width, grid cells, tile heights
 // and the scroll area's cap all depend on the pixels the rest of the prompt
 // leaves, which only a layout pass knows.
-void ActionPromptModal::fit_rows(const RowFit& rows) {
-    lv_obj_t* screen = dialog_ ? lv_obj_get_parent(dialog_) : nullptr;
-    lv_obj_t* scroll = find_widget("dialog_body");
+bool PromptContent::fit_rows(const RowFit& rows) {
+    lv_obj_t* scroll = surface_.scroll;
+    lv_obj_t* card = surface_.root;
+    lv_obj_t* screen = card ? lv_obj_get_screen(card) : nullptr;
     if (screen == nullptr || scroll == nullptr) {
-        return;
+        return false;
     }
-    // The body's own cap is a token sized for a plain dialog; this card measures its
-    // room instead, so the body is measured at its full height.
-    lv_obj_set_style_max_height(scroll, LV_COORD_MAX, LV_PART_MAIN);
+    // The dialog body's own cap is a token sized for a plain dialog; this card
+    // measures its room instead, so the body is measured at its full height.
+    if (surface_.is_dialog) {
+        lv_obj_set_style_max_height(scroll, LV_COORD_MAX, LV_PART_MAIN);
+    }
     lv_obj_update_layout(screen);
 
     SwatchGridGeometry g;
     const bool has_swatches = !rows.swatch_rows.empty() && rows.swatch_cols > 0;
     if (has_swatches) {
-        g.card_w = lv_obj_get_width(dialog_);
-        g.card_w_max = lv_obj_get_content_width(screen) - 2 * theme_manager_get_spacing("space_lg");
+        g.card_w = lv_obj_get_width(card);
+        // A panel's width is the navigation's: only a dialog card widens.
+        g.card_w_max = surface_.is_dialog ? lv_obj_get_content_width(screen) -
+                                                2 * theme_manager_get_spacing("space_lg")
+                                          : g.card_w;
         g.row_inset = g.card_w - lv_obj_get_content_width(rows.swatch_rows.front());
         g.cols = rows.swatch_cols;
         g.col_gap = lv_obj_get_style_pad_column(rows.swatch_rows.front(), LV_PART_MAIN);
@@ -482,8 +440,8 @@ void ActionPromptModal::fit_rows(const RowFit& rows) {
 
         const SwatchGridFit fit = fit_swatch_grid(g);
         if (fit.card_w != g.card_w) {
-            lv_obj_set_style_max_width(dialog_, fit.card_w, LV_PART_MAIN);
-            lv_obj_set_width(dialog_, fit.card_w);
+            lv_obj_set_style_max_width(card, fit.card_w, LV_PART_MAIN);
+            lv_obj_set_width(card, fit.card_w);
             lv_obj_update_layout(screen); // text may rewrap at the new width
         }
     }
@@ -519,17 +477,23 @@ void ActionPromptModal::fit_rows(const RowFit& rows) {
     }
     lv_obj_update_layout(screen);
 
-    // The card is height=content and clamps at its max_height without
-    // shrinking any child, so the room the scroll area may take is that cap
-    // less everything else on the card (including any overflow below it).
-    const int32_t cap_style = lv_obj_get_style_max_height(dialog_, LV_PART_MAIN);
-    const int32_t cap = LV_COORD_IS_PCT(cap_style)
-                            ? lv_pct_to_px(cap_style, lv_obj_get_content_height(screen))
-                            : cap_style;
-    const int32_t content_h =
-        lv_obj_get_height(dialog_) + std::max<int32_t>(0, lv_obj_get_scroll_bottom(dialog_));
+    // The height the content may take. A dialog card is height=content and clamps
+    // at its max_height without shrinking any child, so the room is that cap less
+    // everything else on the card (including any overflow below it). A panel's
+    // scroll area has its height already.
     int32_t scroll_h = lv_obj_get_height(scroll);
-    const int32_t room = cap - (content_h - scroll_h);
+    int32_t room = scroll_h;
+    if (surface_.is_dialog) {
+        const int32_t cap_style = lv_obj_get_style_max_height(card, LV_PART_MAIN);
+        const int32_t cap = LV_COORD_IS_PCT(cap_style)
+                                ? lv_pct_to_px(cap_style, lv_obj_get_content_height(screen))
+                                : cap_style;
+        const int32_t card_h =
+            lv_obj_get_height(card) + std::max<int32_t>(0, lv_obj_get_scroll_bottom(card));
+        room = cap - (card_h - scroll_h);
+    } else {
+        scroll_h += lv_obj_get_scroll_bottom(scroll);
+    }
 
     if (has_swatches) {
         int32_t rows_h = 0;
@@ -545,22 +509,27 @@ void ActionPromptModal::fit_rows(const RowFit& rows) {
             }
         }
         lv_obj_update_layout(screen);
-        scroll_h = lv_obj_get_height(scroll);
-        spdlog::debug("[ActionPromptModal] Swatch grid: {} rows x {}, card {}px, tiles {}px tall",
+        int32_t new_rows_h = 0;
+        for (lv_obj_t* row : rows.swatch_rows) {
+            new_rows_h += lv_obj_get_height(row);
+        }
+        scroll_h += new_rows_h - rows_h;
+        spdlog::debug("[ActionPrompt] Swatch grid: {} rows x {}, card {}px, tiles {}px tall",
                       g.rows, g.cols, fit.card_w, fit.swatch_h);
     }
 
-    if (scroll_h > room) {
-        // The room can be negative when the header and footer alone fill the
-        // card; one button height stays visible so the area can still scroll.
-        const int32_t floor_h = prompt_button_height();
-        lv_obj_set_style_max_height(scroll, std::max(room, floor_h), LV_PART_MAIN);
-        spdlog::debug("[ActionPromptModal] Content {}px scrolls in {}px", scroll_h,
-                      std::max(room, floor_h));
+    if (!surface_.is_dialog || scroll_h <= room) {
+        return false;
     }
+    // The room can be negative when the header and footer alone fill the card;
+    // one button height stays visible so the area can still scroll.
+    const int32_t floor_h = prompt_button_height();
+    lv_obj_set_style_max_height(scroll, std::max(room, floor_h), LV_PART_MAIN);
+    spdlog::debug("[ActionPrompt] Content {}px scrolls in {}px", scroll_h, std::max(room, floor_h));
+    return true;
 }
 
-void ActionPromptModal::create_button(size_t index, lv_obj_t* container, ButtonRowKind kind) {
+void PromptContent::create_button(size_t index, lv_obj_t* container, ButtonRowKind kind) {
     const PromptButton& btn = prompt_data_.buttons[index];
     const std::string idx = std::to_string(index);
     const std::string side = std::to_string(prompt_button_height());
@@ -578,7 +547,7 @@ void ActionPromptModal::create_button(size_t index, lv_obj_t* container, ButtonR
     if (btn.is_footer) {
         height = "100%";
         grow = "1";
-        radius = "0";
+        radius = surface_.is_dialog ? "0" : "8";
     } else if (kind != ButtonRowKind::Wrap) {
         width = "0";
         grow = kind == ButtonRowKind::EqualRow ? "1" : "0";
@@ -630,7 +599,7 @@ void ActionPromptModal::create_button(size_t index, lv_obj_t* container, ButtonR
                                          : btn.color);
 }
 
-lv_color_t ActionPromptModal::get_button_color(const std::string& color_name) {
+lv_color_t PromptContent::get_button_color(const std::string& color_name) {
     // Map Klipper color hints to design tokens
     if (color_name == "primary" || color_name.empty()) {
         return theme_manager_get_color("primary");
@@ -648,13 +617,217 @@ lv_color_t ActionPromptModal::get_button_color(const std::string& color_name) {
     return theme_manager_get_color("primary");
 }
 
-void ActionPromptModal::clear_dynamic_content() {
-    created_buttons_.clear();
+std::optional<std::string> PromptContent::gcode_of(lv_event_t* e, lv_obj_t* root) const {
+    const auto index = helix::ui::event_user_int(e);
+    lv_obj_t* button = lv_event_get_current_target_obj(e);
+    bool inside = false;
+    for (lv_obj_t* o = button; o && root; o = lv_obj_get_parent(o)) {
+        if (o == root) {
+            inside = true;
+            break;
+        }
+    }
+    if (!inside || !index || *index < 0 ||
+        static_cast<size_t>(*index) >= prompt_data_.buttons.size()) {
+        return std::nullopt;
+    }
+    return prompt_data_.buttons[*index].gcode;
 }
 
-// Event Handler
+void PromptContent::on_button_cb(lv_event_t* e) {
+    if (auto* panel = OverlayBase::from_event<ActionPromptOverlay>(e)) {
+        // A copy: choosing closes the panel, which frees the prompt.
+        if (const auto gcode = panel->content().gcode_of(e, panel->get_root())) {
+            SoundManager::instance().play("button_tap");
+            panel->choose(*gcode);
+        }
+        return;
+    }
+    // The modal whose dialog holds the button; nullptr once it is closing, so a
+    // click queued behind the close does nothing. from_event() falls back to the
+    // top modal for a widget in no open modal, which a closed prompt's buttons
+    // are until their deferred delete runs: gcode_of() refuses those.
+    auto* modal = Modal::from_event<ActionPromptModal>(e);
+    const auto gcode = modal ? modal->content().gcode_of(e, modal->dialog()) : std::nullopt;
+    if (!gcode) {
+        spdlog::debug("[ActionPrompt] Button click with no live prompt behind it");
+        return;
+    }
+    SoundManager::instance().play("button_tap");
+    modal->choose(*gcode);
+}
 
-void ActionPromptModal::handle_button_click(const std::string& gcode) {
+// Panel
+
+ActionPromptOverlay& get_action_prompt_overlay() {
+    return lazy_global<ActionPromptOverlay>("ActionPromptOverlay");
+}
+
+void ActionPromptOverlay::init_subjects() {
+    PromptContent::init_subjects();
+}
+
+void ActionPromptOverlay::register_callbacks() {
+    register_xml_callbacks({{"action_prompt_button_cb", PromptContent::on_button_cb}});
+}
+
+lv_obj_t* ActionPromptOverlay::create(lv_obj_t* parent) {
+    const char** attrs = severity_attrs(content_.data().severity);
+    if (!create_overlay_from_xml(parent, xml_component(), attrs)) {
+        return nullptr;
+    }
+    content_.build({overlay_root_, lv_obj_find_by_name(overlay_root_, "overlay_content"), false});
+    return overlay_root_;
+}
+
+bool ActionPromptOverlay::show_prompt(const PromptData& data, const void* owner,
+                                      PromptGcodeCallback gcode, PromptDismissCallback dismissed) {
+    ensure_subjects();
+    content_.load(data);
+    owner_ = owner;
+    gcode_callback_ = std::move(gcode);
+    dismiss_callback_ = std::move(dismissed);
+    return ask();
+}
+
+void ActionPromptOverlay::withdraw_for(const void* owner) {
+    if (owner == owner_) {
+        withdraw();
+    }
+}
+
+void ActionPromptOverlay::choose(const std::string& gcode) {
+    if (!is_open()) {
+        return;
+    }
+    // An empty gcode is a dismiss affordance: close, send nothing (#1172).
+    bool sent = false;
+    spdlog::info("[ActionPrompt] Button chosen, gcode: {}", gcode);
+    if (!gcode.empty() && gcode_callback_) {
+        gcode_callback_(gcode);
+        sent = true;
+    }
+    answer();
+    if (dismiss_callback_) {
+        dismiss_callback_(sent ? PromptCloseKind::ButtonWithGcode
+                               : PromptCloseKind::ButtonWithoutGcode);
+    }
+}
+
+void ActionPromptOverlay::closed(bool left) {
+    content_.release();
+    if (left && dismiss_callback_) {
+        dismiss_callback_(PromptCloseKind::UserDismiss);
+    }
+}
+
+// Dialog
+
+ActionPromptModal::ActionPromptModal() {
+    PromptContent::init_subjects();
+    spdlog::debug("[ActionPromptModal] Constructed");
+}
+
+ActionPromptModal::~ActionPromptModal() {
+    // The panel's callbacks reach into the owner of this object. Modal's destructor
+    // hides the dialog, which invalidates lifetime_.
+    // Note: No spdlog here - logger may be destroyed before us during shutdown [L010]
+    if (auto* panel = lazy_global_if_exists<ActionPromptOverlay>()) {
+        panel->withdraw_for(this);
+    }
+}
+
+void ActionPromptModal::set_gcode_callback(GcodeCallback callback) {
+    gcode_callback_ = std::move(callback);
+}
+
+void ActionPromptModal::set_dismiss_callback(DismissCallback callback) {
+    dismiss_callback_ = std::move(callback);
+}
+
+bool ActionPromptModal::present(bool& as_panel, const void* panel_owner) {
+    as_panel = false;
+    const bool other_dialog_up = ModalStack::instance().has_visible_untagged() ||
+                                 !ModalStack::instance().top_visible_tag().empty();
+    card_scrolls_ = false;
+    if (!Modal::show(lv_screen_active(), severity_attrs(content_.data().severity))) {
+        content_.release();
+        return false;
+    }
+    if (!prompt_opens_as_panel(card_scrolls_, other_dialog_up)) {
+        get_action_prompt_overlay().withdraw();
+        return true;
+    }
+    // The card was built to be measured: it leaves without being drawn.
+    as_panel = true;
+    const PromptData data = content_.data();
+    // DECLARATIVE_OK: a tree built only to be measured.
+    lv_obj_set_hidden(backdrop(), true);
+    hide();
+    return get_action_prompt_overlay().show_prompt(data, panel_owner, gcode_callback_,
+                                                   dismiss_callback_);
+}
+
+bool ActionPromptModal::show_prompt(lv_obj_t* /*parent*/, const PromptData& data) {
+    hide();
+    content_.load(data);
+    bool as_panel = false;
+    if (!present(as_panel, this)) {
+        return false;
+    }
+    spdlog::info("[ActionPromptModal] Shown as a {} with title: {}", as_panel ? "panel" : "dialog",
+                 data.title);
+    return true;
+}
+
+bool ActionPromptModal::show_owned_prompt(lv_obj_t* /*parent*/, const PromptData& data) {
+    auto modal = std::make_unique<ActionPromptModal>();
+    modal->content_.load(data);
+    bool as_panel = false;
+    // A failed show, or a panel, frees the modal, whose hold hands the diagram back.
+    // Nobody owns a one-shot panel, so freeing the modal leaves it up.
+    if (!modal->present(as_panel, nullptr)) {
+        return false;
+    }
+    if (!as_panel) {
+        lv_obj_t* backdrop = modal->backdrop();
+        ModalStack::instance().assume_ownership(backdrop, std::move(modal));
+    }
+    return true;
+}
+
+void ActionPromptModal::close_prompt() {
+    hide();
+    get_action_prompt_overlay().withdraw_for(this);
+}
+
+lv_obj_t* ActionPromptModal::surface() const {
+    if (dialog_) {
+        return dialog_;
+    }
+    auto& panel = get_action_prompt_overlay();
+    return panel.is_open() ? panel.get_root() : nullptr;
+}
+
+// Modal Hooks
+
+void ActionPromptModal::on_show() {
+    button_sent_gcode_ = false;
+    card_scrolls_ = content_.build({dialog_, find_widget("dialog_body"), true});
+}
+
+void ActionPromptModal::on_hide() {
+    content_.release();
+    spdlog::debug("[ActionPromptModal] on_hide()");
+    if (!dismiss_callback_) {
+        return;
+    }
+    if (auto kind = close_kind(close_reason_, button_sent_gcode_)) {
+        dismiss_callback_(*kind);
+    }
+}
+
+void ActionPromptModal::choose(const std::string& gcode) {
     // An empty gcode is a dismiss affordance: close, send nothing (#1172).
     if (gcode.empty()) {
         spdlog::info("[ActionPromptModal] Dismiss button clicked (no gcode)");
@@ -670,37 +843,6 @@ void ActionPromptModal::handle_button_click(const std::string& gcode) {
     }
 
     hide(ModalCloseReason::ButtonPress);
-}
-
-// Static Callbacks
-
-void ActionPromptModal::on_button_cb(lv_event_t* e) {
-    // The modal whose dialog holds the button; nullptr once it is closing, so a
-    // click queued behind the close does nothing.
-    auto* modal = Modal::from_event<ActionPromptModal>(e);
-    const auto index = helix::ui::event_user_int(e);
-    // from_event() falls back to the top modal for a widget in no open modal,
-    // which a closed prompt's buttons are until their deferred delete runs; an
-    // index read against the next prompt would send that prompt's command.
-    lv_obj_t* button = lv_event_get_current_target_obj(e);
-    lv_obj_t* dialog = modal ? modal->dialog() : nullptr;
-    bool in_dialog = false;
-    for (lv_obj_t* o = button; o && dialog; o = lv_obj_get_parent(o)) {
-        if (o == dialog) {
-            in_dialog = true;
-            break;
-        }
-    }
-    if (!modal || !in_dialog || !index || *index < 0 ||
-        static_cast<size_t>(*index) >= modal->prompt_data_.buttons.size()) {
-        spdlog::debug("[ActionPromptModal] Button click with no live prompt behind it");
-        return;
-    }
-
-    SoundManager::instance().play("button_tap");
-    // A copy: handle_button_click() hides the modal, which may free the prompt.
-    const std::string gcode = modal->prompt_data_.buttons[*index].gcode;
-    modal->handle_button_click(gcode);
 }
 
 // Failure reporting

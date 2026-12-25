@@ -17,7 +17,7 @@
 #include "ui_head_picker_overlay.h"
 #include "ui_language_refresh.h"
 #include "ui_modal.h"
-#include "ui_runout_other_head_modal.h"
+#include "ui_runout_other_head_overlay.h"
 #include "ui_stepper_resonance_cal_modal.h"
 #include "ui_system_path_canvas.h"
 
@@ -515,8 +515,7 @@ TEST_CASE_METHOD(ToolStyleFixture, "the runout dialog names each head through th
         {"extruder1", {{"channel_state", "load_finish"}, {"filament_detected", true}}}};
     u1->fire_status(params);
 
-    helix::ui::RunoutOtherHeadModal::init_subjects();
-    REQUIRE(helix::ui::RunoutOtherHeadModal::show_owned(0));
+    REQUIRE(helix::ui::RunoutOtherHeadOverlay::open_for(0));
     process_lvgl(20);
     auto text = [](const std::string& name) {
         lv_subject_t* s = lv_xml_get_subject(nullptr, name.c_str());
@@ -533,8 +532,7 @@ TEST_CASE_METHOD(ToolStyleFixture, "the runout dialog names each head through th
     CHECK(text("runout_other_head_message").rfind(runout, 0) == 0);
     CHECK(text("runout_other_head_row_title_1").rfind(other, 0) == 0);
     CHECK(text("runout_other_head_row_title_1").rfind("T1", 0) != 0);
-    if (lv_obj_t* dialog = ModalStack::instance().top_dialog())
-        Modal::hide(dialog);
+    helix::ui::get_runout_other_head_overlay().withdraw();
     process_lvgl(20);
     AmsState::instance().set_backend(nullptr);
 }

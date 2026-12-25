@@ -3,6 +3,7 @@
 
 #include "ui_preflight_check_modal.h"
 
+#include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_icon.h"
 #include "ui_print_preparation_manager.h"
@@ -13,21 +14,27 @@
 #include "ams_remap.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "core/static_panel_registry.h"
+#include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "display_numbering.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
 #include "printer_state.h"
+#include "subject_managed_panel.h"
 #include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <vector>
 
 namespace helix::ui {
 
 namespace {
+
+constexpr const char* kLogName = "Preflight Check";
 
 // Map a ToolCheck severity to the severity icon's glyph source + variant.
 // The <icon> widget owns glyph + color, so a single setter pair covers both.
@@ -80,51 +87,73 @@ std::string lane_text_for(const std::vector<helix::AvailableSlot>& slots, int sl
     return helix::ui::lane_label(helix::ui::LaneNoun::Slot, slot_index);
 }
 
+// What preflight_check_body binds. One set: each show sets them afresh.
+struct PreflightSubjects {
+    helix::Subject fix_shown{};
+    helix::Subject fix_text{};
+    char fix_text_buf[96] = {};
+    /// 1 when a remap can be carried out: Map Filament shows
+    helix::Subject remap_shown{};
+    helix::Subject explanation{};
+    char explanation_buf[256] = {};
+    SubjectManager manager;
+    bool initialized = false;
+};
+
+PreflightSubjects& preflight_subjects() {
+    static PreflightSubjects s;
+    return s;
+}
+
+void on_set_material_cb(lv_event_t* e) {
+    if (auto* panel = OverlayBase::from_event<PreflightCheckOverlay>(e)) {
+        panel->apply_material_fix();
+    } else if (auto* modal = Modal::from_event<PreflightCheckModal>(e)) {
+        modal->apply_material_fix();
+    }
+}
+
 } // namespace
 
-PreflightCheckModal::PreflightCheckModal() {
-    fix_shown_subject_.init_int(0);
-    fix_text_subject_.init_string(fix_text_buf_, nullptr, sizeof(fix_text_buf_), "");
-    subjects_.publish("preflight_material_fix_shown", &fix_shown_subject_);
-    subjects_.publish("preflight_material_fix_text", &fix_text_subject_);
-    remap_shown_subject_.init_int(0);
-    explanation_subject_.init_string(explanation_buf_, nullptr, sizeof(explanation_buf_), "");
-    subjects_.publish("preflight_remap_shown", &remap_shown_subject_);
-    subjects_.publish("preflight_explanation", &explanation_subject_);
-    static bool callback_registered = false;
-    if (!callback_registered) {
-        lv_xml_register_event_cb(nullptr, "on_preflight_set_material", on_set_material_cb);
-        callback_registered = true;
+void PreflightContent::init_subjects() {
+    auto& s = preflight_subjects();
+    if (s.initialized) {
+        return;
     }
+    UI_MANAGED_SUBJECT_INT(s.fix_shown, 0, "preflight_material_fix_shown", s.manager);
+    UI_MANAGED_SUBJECT_STRING(s.fix_text, s.fix_text_buf, "", "preflight_material_fix_text",
+                              s.manager);
+    UI_MANAGED_SUBJECT_INT(s.remap_shown, 0, "preflight_remap_shown", s.manager);
+    UI_MANAGED_SUBJECT_STRING(s.explanation, s.explanation_buf, "", "preflight_explanation",
+                              s.manager);
+    lv_xml_register_event_cb(nullptr, "on_preflight_set_material", on_set_material_cb);
+    s.initialized = true;
+    StaticSubjectRegistry::instance().register_deinit("PreflightCheck", [] {
+        auto& subjects = preflight_subjects();
+        subjects.manager.deinit_all();
+        subjects.initialized = false;
+    });
 }
 
-PreflightCheckModal::~PreflightCheckModal() {
-    subjects_.deinit_all();
-}
-
-void PreflightCheckModal::on_set_material_cb(lv_event_t* e) {
-    if (auto* self = Modal::from_event<PreflightCheckModal>(e)) {
-        self->apply_material_fix();
-    }
-}
-
-void PreflightCheckModal::apply_material_fix() {
+void PreflightContent::apply_material_fix() {
     const auto fix = result_.material_fix();
     AmsBackend* backend = AmsState::instance().get_backend();
     if (!fix || !backend) {
-        hide();
         return;
     }
     const SlotInfo original = backend->get_slot_info(fix->slot);
     SlotInfo edited = original;
     edited.material = fix->material;
-    spdlog::info("[PreflightCheckModal] Setting slot {} material to '{}' from the file for T{}",
+    spdlog::info("[PreflightCheck] Setting slot {} material to '{}' from the file for T{}",
                  fix->slot, fix->material, fix->tool_index);
     const AmsError err = AmsState::instance().commit_slot_edit(fix->slot, original, edited);
     if (!err.success() && !err.partially_applied) {
         NOTIFY_ERROR(lv_tr("Could not set the material: {}"), err.user_msg);
     }
-    hide();
+}
+
+PreflightCheckModal::PreflightCheckModal() {
+    PreflightContent::init_subjects();
 }
 
 void PreflightCheckModal::on_show() {
@@ -137,7 +166,11 @@ void PreflightCheckModal::on_show() {
     wire_ok_button("btn_primary");
     wire_cancel_button("btn_secondary");
     wire_tertiary_button("btn_tertiary");
+    content_.populate(dialog());
+}
 
+void PreflightContent::populate(lv_obj_t* root) {
+    auto& s = preflight_subjects();
     // Remap is only offered when a remap can actually be carried out, which is
     // more than the backend's declared route: a route it has not discovered yet
     // (AD5X IFS before `_IFS_VARS`), a job with no tools, or a rewrite that
@@ -152,11 +185,11 @@ void PreflightCheckModal::on_show() {
                                             static_cast<int>(result_.checks.size()));
     }
     const bool remap_supported = block == helix::printer::RemapBlock::None;
-    lv_subject_set_int(&remap_shown_subject_, remap_supported ? 1 : 0);
+    lv_subject_set_int(&s.remap_shown, remap_supported ? 1 : 0);
 
-    lv_obj_t* list = find_widget("preflight_tool_list");
+    lv_obj_t* list = root ? lv_obj_find_by_name(root, "preflight_tool_list") : nullptr;
     if (!list) {
-        spdlog::warn("[PreflightCheckModal] preflight_tool_list widget not found");
+        spdlog::warn("[PreflightCheck] preflight_tool_list widget not found");
         return;
     }
     build_rows(list);
@@ -211,7 +244,7 @@ void PreflightCheckModal::on_show() {
         if (text.empty()) {
             text = lv_tr("Some filaments don't match the slicer's intent.");
         }
-        lv_subject_set_string(&explanation_subject_, text.c_str());
+        lv_subject_set_string(&s.explanation, text.c_str());
     }
 
     // A material the file names for an unset slot is one tap away; the slot's
@@ -220,17 +253,17 @@ void PreflightCheckModal::on_show() {
     if (fix) {
         const std::string lane_text =
             lane_text_for(AmsState::instance().collect_available_slots(), fix->slot);
-        char buf[sizeof(fix_text_buf_)];
+        char buf[sizeof(s.fix_text_buf)];
         snprintf(buf, sizeof(buf), lv_tr("Set %s to %s"), lane_text.c_str(), fix->material.c_str());
-        lv_subject_set_string(&fix_text_subject_, buf);
+        lv_subject_set_string(&s.fix_text, buf);
     }
-    lv_subject_set_int(&fix_shown_subject_, fix ? 1 : 0);
+    lv_subject_set_int(&s.fix_shown, fix ? 1 : 0);
 
-    spdlog::debug("[PreflightCheckModal] Shown with {} checks, remap={}", result_.checks.size(),
+    spdlog::debug("[PreflightCheck] Shown with {} checks, remap={}", result_.checks.size(),
                   helix::printer::remap_block_name(block));
 }
 
-void PreflightCheckModal::build_rows(lv_obj_t* list) {
+void PreflightContent::build_rows(lv_obj_t* list) {
     helix::ui::safe_clean_children(list);
 
     // Seated color/material is not on ToolCheck — fetch the live slots once and
@@ -242,8 +275,8 @@ void PreflightCheckModal::build_rows(lv_obj_t* list) {
     }
 }
 
-lv_obj_t* PreflightCheckModal::create_tool_row(lv_obj_t* list, const helix::ToolCheck& check,
-                                               const std::vector<helix::AvailableSlot>& slots) {
+lv_obj_t* PreflightContent::create_tool_row(lv_obj_t* list, const helix::ToolCheck& check,
+                                            const std::vector<helix::AvailableSlot>& slots) {
     // Component is registered under its filename (preflight_check_tool_row), not
     // its <view name>; lv_xml_create resolves by the registered name.
     // The tool label and which of swatch or EMPTY shows ride the row's props.
@@ -257,26 +290,123 @@ lv_obj_t* PreflightCheckModal::create_tool_row(lv_obj_t* list, const helix::Tool
     }
 
     // Intended (slicer) color swatch.
-    if (auto* intended = helix::ui::find_required(row, "intended_swatch", get_name())) {
+    if (auto* intended = helix::ui::find_required(row, "intended_swatch", kLogName)) {
         helix::ui::apply_swatch_color(intended, check.intended_color, "");
     }
 
     // Seated swatch, painted from the live slot found by mapped_slot.
     if (has_filament) {
-        if (auto* seated_swatch = helix::ui::find_required(row, "seated_swatch", get_name())) {
+        if (auto* seated_swatch = helix::ui::find_required(row, "seated_swatch", kLogName)) {
             helix::ui::apply_swatch_color(
                 seated_swatch, seated->color_rgb, seated->multi_color_hexes,
                 helix::ui::swatch_finish(seated->finish), seated->translucent);
         }
     }
 
-    if (auto* sev_icon = helix::ui::find_required(row, "severity_icon", get_name())) {
+    if (auto* sev_icon = helix::ui::find_required(row, "severity_icon", kLogName)) {
         const auto vis = severity_visual(check.severity);
         helix::ui::icon::set_source(sev_icon, vis.icon_src);
         helix::ui::icon::set_variant(sev_icon, vis.variant);
     }
 
     return row;
+}
+
+int preflight_problem_count(const helix::PreflightResult& result) {
+    return static_cast<int>(
+        std::count_if(result.checks.begin(), result.checks.end(), [](const helix::ToolCheck& c) {
+            return c.severity != helix::ToolCheck::Severity::Ok;
+        }));
+}
+
+bool show_preflight_check(const helix::PreflightResult& result, PreflightActions actions) {
+    if (preflight_problem_count(result) > 1) {
+        return get_preflight_check_overlay().show_checks(result, std::move(actions));
+    }
+    auto modal = std::make_unique<PreflightCheckModal>();
+    modal->set_checks(result);
+    modal->set_on_force(std::move(actions.on_force));
+    modal->set_on_remap(std::move(actions.on_remap));
+    modal->set_on_closed(std::move(actions.on_closed));
+    return Modal::show_owned(std::move(modal), lv_screen_active());
+}
+
+// Panel
+
+PreflightCheckOverlay& get_preflight_check_overlay() {
+    return lazy_global<PreflightCheckOverlay>("PreflightCheckOverlay");
+}
+
+void PreflightCheckOverlay::init_subjects() {
+    PreflightContent::init_subjects();
+}
+
+void PreflightCheckOverlay::register_callbacks() {
+    register_xml_callbacks({
+        {"on_preflight_set_material", on_set_material_cb},
+        {"on_preflight_print_anyway",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<PreflightCheckOverlay>(e)) {
+                 self->choose(&PreflightActions::on_force);
+             }
+         }},
+        {"on_preflight_map_filament",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<PreflightCheckOverlay>(e)) {
+                 self->choose(&PreflightActions::on_remap);
+             }
+         }},
+        {"on_preflight_cancel",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<PreflightCheckOverlay>(e)) {
+                 self->choose(nullptr);
+             }
+         }},
+    });
+}
+
+lv_obj_t* PreflightCheckOverlay::create(lv_obj_t* parent) {
+    if (!create_overlay_from_xml(parent, xml_component())) {
+        return nullptr;
+    }
+    content_.populate(overlay_root_);
+    return overlay_root_;
+}
+
+bool PreflightCheckOverlay::show_checks(const helix::PreflightResult& result,
+                                        PreflightActions actions) {
+    ensure_subjects();
+    // A question this one replaces closes as a dismissal would close it.
+    if (auto replaced = std::exchange(actions_.on_closed, nullptr); replaced && is_open()) {
+        replaced();
+    }
+    content_.set_checks(result);
+    actions_ = std::move(actions);
+    return ask();
+}
+
+void PreflightCheckOverlay::choose(std::function<void()> PreflightActions::*action) {
+    if (!is_open()) {
+        return; // answered already
+    }
+    // Closed before the action, which may navigate. A copy: it may ask again.
+    answer();
+    if (auto run = action ? actions_.*action : std::function<void()>{}) {
+        run();
+    }
+}
+
+void PreflightCheckOverlay::apply_material_fix() {
+    if (is_open()) {
+        answer();
+        content_.apply_material_fix();
+    }
+}
+
+void PreflightCheckOverlay::closed(bool /*left*/) {
+    if (auto done = std::exchange(actions_.on_closed, nullptr)) {
+        done();
+    }
 }
 
 } // namespace helix::ui

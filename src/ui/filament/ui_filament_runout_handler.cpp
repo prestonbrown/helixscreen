@@ -4,7 +4,7 @@
 #include "ui_filament_runout_handler.h"
 
 #include "ui_resume_dispatch.h"
-#include "ui_runout_other_head_modal.h"
+#include "ui_runout_other_head_overlay.h"
 #include "ui_unload_lane_choice.h"
 
 #include "ams_backend.h"
@@ -87,7 +87,7 @@ void FilamentRunoutHandler::on_print_state_changed(::PrintState old_state, ::Pri
 
     // A setting a switch to another head changed and could not put back (an
     // app restart mid-switch) goes back at the next print state change.
-    helix::ui::RunoutOtherHeadModal::settle_pending_restore();
+    helix::ui::RunoutOtherHeadOverlay::settle_pending_restore();
 
     // Check for runout condition when entering Paused state
     if (new_state == ::PrintState::Paused) {
@@ -415,7 +415,7 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
             spdlog::info("[FilamentRunoutHandler] User chose another toolhead after a runout "
                          "on head {}",
                          runout_head);
-            RunoutOtherHeadModal::SwitchHooks hooks;
+            RunoutOtherHeadOverlay::SwitchHooks hooks;
             // From the send until the outcome, the dialog says the printer is
             // switching and takes no action.
             hooks.on_sent = [this, token](const std::string& target_name) {
@@ -440,7 +440,15 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
                 switch_target_name_.clear();
                 refresh_from_printer();
             };
-            helix::ui::RunoutOtherHeadModal::show_owned(runout_head, std::move(hooks));
+            // The chooser is a panel under this dialog, which steps aside for it.
+            hooks.on_closed = [this, token]() {
+                if (token.expired()) // L081_OK: the chooser closes on the main thread
+                    return;
+                runout_modal_.set_stepped_aside(false);
+            };
+            if (helix::ui::RunoutOtherHeadOverlay::open_for(runout_head, std::move(hooks))) {
+                runout_modal_.set_stepped_aside(true);
+            }
         });
     }
 
@@ -621,7 +629,7 @@ void FilamentRunoutHandler::refresh_from_printer() {
         runout_modal_.set_switch_progress({});
     }
     runout_modal_.set_other_head_offered(!switch_sent_ && head >= 0 &&
-                                         helix::ui::RunoutOtherHeadModal::available(head));
+                                         helix::ui::RunoutOtherHeadOverlay::available(head));
     sync_resume_gate();
 }
 
@@ -644,7 +652,7 @@ bool FilamentRunoutHandler::take_stranded(const helix::runout_other_head::Runout
                  facts.runout_head, onto);
     // The guidance is about the empty head; the print now waits on another.
     hide_runout_guidance_modal();
-    helix::ui::RunoutOtherHeadModal::show_stranded(onto);
+    helix::ui::RunoutOtherHeadOverlay::show_stranded(onto);
     return true;
 }
 

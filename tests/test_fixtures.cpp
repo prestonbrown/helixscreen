@@ -273,7 +273,7 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     lv_xml_register_component_from_file("A:ui_xml/form_field.xml");
 
     // <fault_path> + the fault_path_segment subject it binds. Embedded by
-    // ams_loading_error_modal.xml and action_prompt_modal.xml, both of which
+    // ams_loading_error_modal.xml and action_prompt_body.xml, both of which
     // tests register directly (#1184).
     helix::ui::fault_path_register();
 

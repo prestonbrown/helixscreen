@@ -1177,7 +1177,7 @@ clears them when it sees no print in progress.
 
 Every refusal inside `INNER_AUTO_REPLENISH_FILAMENT` is log-and-return, so a clean reply proves
 nothing, and the pause ending proves nothing either (the firmware also resumes on the runout head
-when it refeeds in place). After sending, a `SwitchWatch` (`src/ui/modals/ui_runout_other_head_modal.cpp`)
+when it refeeds in place). After sending, a `SwitchWatch` (`src/ui/modals/ui_runout_other_head_overlay.cpp`)
 re-reads the backend's facts (`IRunoutOtherHead::runout_other_head_facts()`) every second and asks
 `runout_other_head::judge_switch()` (`src/printer/runout_other_head.cpp#judge_switch`), which judges
 the switch by its target: `extruder_map_table` moved every logical tool of the runout head onto
@@ -1214,7 +1214,7 @@ live, for up to `kSwitchGiveUpMs`; past that the guidance comes back. Throughout
 Resume gate and port reading stay frozen on the runout head (`FilamentRunoutHandler::guidance_current()`):
 once the printer is busy or has moved off it, the active tool's port sensor describes another
 head. The handler re-reads the printer every second while the dialog is up, so the
-**Use Another Toolhead** offer follows the printer (`RunoutOtherHeadModal::available()`:
+**Use Another Toolhead** offer follows the printer (`RunoutOtherHeadOverlay::available()`:
 `worth_offering()`). Whatever closes the dialog ends its state with it (`end_guidance()` on the
 dialog's `on_hidden`), since the subjects it drives are shared with every runout dialog.
 
@@ -1235,7 +1235,7 @@ the print rather than over one on its way out. Then:
 The runout handler applies the same stranded test without a switch of ours: a print whose routing
 left the runout head, firmware idle, still paused for more than `kSwitchSettleMs`
 (`runout_other_head::stranded_on()`; the firmware writes the routing before it marks itself busy)
-closes the runout guidance and offers the same Resume (`RunoutOtherHeadModal::show_stranded()`).
+closes the runout guidance and offers the same Resume (`RunoutOtherHeadOverlay::show_stranded()`).
 
 The label does not outlive the switch. The firmware replaces a head's record only on an official
 RFID read or an edit (a tagless spool is ignored while the vendor is not `NONE`), so a borrowed

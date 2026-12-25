@@ -3503,13 +3503,9 @@ void PrintSelectPanel::finish_pending_queued_job() {
 }
 
 void PrintSelectPanel::show_preflight_modal(const helix::PreflightResult& pf) {
-    // Stack-owned one-shot: Modal::show_owned() hands the instance to
-    // ModalStack, which frees it when its entry goes (#1382).
-    auto modal = std::make_unique<helix::ui::PreflightCheckModal>();
-    modal->set_checks(pf);
-    modal->set_on_force([]() { get_global_print_select_panel().start_print(true); });
-    modal->set_on_remap([]() { get_global_print_select_panel().on_preflight_remap(); });
-    Modal::show_owned(std::move(modal), lv_screen_active());
+    helix::ui::show_preflight_check(
+        pf, {.on_force = []() { get_global_print_select_panel().start_print(true); },
+             .on_remap = []() { get_global_print_select_panel().on_preflight_remap(); }});
 }
 
 void PrintSelectPanel::on_preflight_remap() {

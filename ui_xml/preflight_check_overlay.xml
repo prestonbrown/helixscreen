@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The check before a print when several tools have a problem
+     (preflight_check_modal is the dialog, for one). Back cancels. -->
+<component>
+  <view name="preflight_check_overlay" extends="overlay_panel" title="Check filament" z_offset_save_subject="">
+    <overlay_panel-overlay_content style_pad_all="#space_md" scroll_dir="ver">
+      <preflight_check_body/>
+    </overlay_panel-overlay_content>
+    <overlay_panel-footer_actions>
+      <page_action name="btn_tertiary"
+                   text="Map Filament…" variant="secondary" solid="false" callback="on_preflight_map_filament">
+        <bind_flag_if_eq subject="preflight_remap_shown" flag="hidden" ref_value="0"/>
+      </page_action>
+      <page_action name="btn_secondary" text="Cancel" variant="secondary" solid="false" callback="on_preflight_cancel"/>
+      <page_action name="btn_primary" text="Print Anyway" callback="on_preflight_print_anyway"/>
+    </overlay_panel-footer_actions>
+  </view>
+</component>
