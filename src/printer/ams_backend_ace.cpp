@@ -188,6 +188,7 @@ void AmsBackendAce::on_started() {
         user_temps_.clear();
         prev_slot_status_.clear();
         park_states_.clear();
+        default_identity_slots_.clear();
         last_spool_evidence_.clear();
         pending_insert_reads_.clear();
         surface_ = Surface::SingleObject;
@@ -484,6 +485,14 @@ bool AmsBackendAce::note_park_state_locked(int index, ParkState state) {
         park_states_[index] = state;
     }
     return state != before;
+}
+
+void AmsBackendAce::note_identity_source_locked(int index, bool is_default) {
+    if (is_default) {
+        default_identity_slots_.insert(index);
+    } else {
+        default_identity_slots_.erase(index);
+    }
 }
 
 bool AmsBackendAce::slot_parked_at_hub_locked(int slot_index) const {
@@ -1713,6 +1722,7 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
         slot.extruder_name = "extruder";
     }
     note_park_state_locked(idx, entry.park_state);
+    note_identity_source_locked(idx, entry.identity_is_default);
     // Published as the slot's tool so a Load with a tool seated is
     // planned as the toolchange the driver performs, and the step
     // bar shows its cut and retract. A frame naming none clears it.
@@ -2295,6 +2305,7 @@ bool AmsBackendAce::parse_slots_response(const json& data) {
         auto& slot = unit.slots[i];
 
         changed |= note_park_state_locked(static_cast<int>(i), entry.park_state);
+        note_identity_source_locked(static_cast<int>(i), entry.identity_is_default);
         tools_changed |= slot.mapped_tool != entry.tool;
         slot.mapped_tool = entry.tool;
 

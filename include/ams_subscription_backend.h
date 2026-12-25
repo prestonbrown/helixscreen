@@ -641,6 +641,11 @@ class AmsSubscriptionBackend : public AmsBackend {
     [[nodiscard]] virtual bool publishes_firmware_copies() const {
         return false;
     }
+    /// Whether the firmware's material and color for @p slot_index are its own
+    /// fill-in, which no copy may publish. Caller holds mutex_.
+    [[nodiscard]] virtual bool firmware_identity_is_default_locked(int /*slot_index*/) const {
+        return false;
+    }
 
     /// Read the backend's own plain keys (FilamentSlotOverrideStore::
     /// load_key_async()) beside the lane records, on every refresh and poll.

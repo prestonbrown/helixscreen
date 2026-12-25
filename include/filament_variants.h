@@ -230,7 +230,7 @@ std::string slicer_material(std::string_view display_type);
  * orca_match_type(), else the trimmed type itself: OrcaSlicer reads a lane with
  * no material as empty, and a type outside its library can still name a printer
  * vendor's own preset, which a reduced one would miss. Empty for a blank type, a
- * placeholder ("?", "unknown", "none") and a type the user's orca_type_map maps
+ * placeholder ("?", "unknown", "none", "n/a") and a type the user's orca_type_map maps
  * to "".
  */
 // NAMESPACE_OK: namespace filament, beside orca_match_type

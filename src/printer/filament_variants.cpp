@@ -739,7 +739,8 @@ std::string orca_match_type(std::string_view display_type) {
 bool is_placeholder_type(std::string_view type) {
     const std::string_view work = helix::text_io::trim(type);
     return work.empty() || work == "?" || helix::text_io::equals_ignore_case(work, "unknown") ||
-           helix::text_io::equals_ignore_case(work, "none");
+           helix::text_io::equals_ignore_case(work, "none") ||
+           helix::text_io::equals_ignore_case(work, "n/a");
 }
 
 // NAMESPACE_OK: namespace filament, beside orca_match_type

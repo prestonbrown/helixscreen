@@ -460,14 +460,14 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
         return;
     }
     int bound = 0;
-    std::vector<int> unedited;
+    std::vector<std::pair<int, bool>> unedited; // slot, whether its identity is a fill-in
     {
         std::lock_guard<std::mutex> lock(mutex_);
         bound = slot_index_bound_locked();
         for (int slot = 0; slot < bound; ++slot) {
             // A gap in the unit chain has not said what its slots hold.
             if (overrides_.count(slot) == 0 && !system_info_.slot_absent(slot)) {
-                unedited.push_back(slot);
+                unedited.emplace_back(slot, firmware_identity_is_default_locked(slot));
             }
         }
     }
@@ -489,7 +489,7 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
             withdraw(slot);
         }
     }
-    for (int slot : unedited) {
+    for (const auto& [slot, is_default] : unedited) {
         const helix::ams::LaneSources sources = helix::ams::lane_sources(lane_id(slot));
         if (sources.pending || firmware_edit_out(slot) || !sources.sensed ||
             !sources.sensed->present || !sources.firmware) {
@@ -498,7 +498,7 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
         // The hub's own reading, never the painted slot, which can hold a
         // value from Spoolman or an edit.
         const std::string material = sources.firmware->material.value_or(std::string{});
-        if (!*sources.sensed->present || filament::is_placeholder_type(material)) {
+        if (!*sources.sensed->present || is_default || filament::is_placeholder_type(material)) {
             withdraw(slot);
             continue;
         }

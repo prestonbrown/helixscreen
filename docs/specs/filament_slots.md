@@ -72,6 +72,12 @@ states, marked `helix_firmware_copy: true`. HelixScreen is its only writer.
 - **It follows the hub.** HelixScreen compares it with the hub's reading every
   10 seconds, rewrites it when the material or color differs, and deletes it
   when the slot is empty, the hub states no material, or the slot is gone.
+- **It never carries a hub's fill-in.** ACEPRO states `Unknown` and black for a
+  slot nobody set, and GoKlipper can state `PLA` and black with `source: 3`
+  (neither a tag, `1`, nor a user, `2`). Neither is copied.
+- **It yields to any other record.** ACEPRO's own lane sync (on by default in
+  current releases) writes a record without `writer` for every slot, and no copy
+  is written beside one.
 - **A real record replaces it.** An edit writes a whole record without the key.
   A client writing a user's choice over a copy MUST drop the key, or HelixScreen
   keeps treating the record as a copy and rewrites it from the hub.
@@ -228,7 +234,7 @@ does not know is `null` (the RFC's V-S2), never `""`, `0` or a placeholder.
 | `color` | string or null | `#RRGGBB`. Pure black `#000000` is a colour, not an unset one. |
 | `colors` | list or null | Every color of a multi-color filament, in order, each `#RRGGBB`, with `color` equal to the first. `null` for one color. A list of fewer than two is read as one color. |
 | `color_mode` | string or null | How the colors run: `"solid"` (one color), `"gradient"` (the color changes along the filament's length; Spoolman's `multi_color_direction` `longitudinal`) or `"coaxial"` (the colors run side by side the whole length, as in dual-color silk; Spoolman's `coaxial`). `null` when there is no color, and `null` beside one color from a writer that does not know the count (a firmware mirror): a reader then keeps a list another source holds. The lane spec's names (the Lane Status Surface RFC's REFERENCE.md, which carries the same two fields and `SET_COLOR ... COLORS= COLOR_MODE=`). |
-| `material` | string or null | The **slicer-matchable** type. Without a `filament_id`, OrcaSlicer matches a lane to a preset by this string alone. Since 2.5.1 a type no preset carries falls back to its material family's Generic preset (`Generic <family> @System`), and a type outside every family to the first compatible Generic preset, whatever its material. Before 2.5.1 a type no preset carries became the first visible preset, usually PLA. A lane with no `material` reads as empty. So HelixScreen writes the exact library type or its base polymer, and with neither in the library the type as the user or firmware states it (`PEEK`), as AFC and Happy Hare do, with `filament_id` `null`. It is `null` for no type, a placeholder (`?`, `unknown`, `none`) and a type the user's `orca_type_map` maps to `""`. |
+| `material` | string or null | The **slicer-matchable** type. Without a `filament_id`, OrcaSlicer matches a lane to a preset by this string alone. Since 2.5.1 a type no preset carries falls back to its material family's Generic preset (`Generic <family> @System`), and a type outside every family to the first compatible Generic preset, whatever its material. Before 2.5.1 a type no preset carries became the first visible preset, usually PLA. A lane with no `material` reads as empty. So HelixScreen writes the exact library type or its base polymer, and with neither in the library the type as the user or firmware states it (`PEEK`), as AFC and Happy Hare do, with `filament_id` `null`. It is `null` for no type, a placeholder (`?`, `unknown`, `none`, `n/a`) and a type the user's `orca_type_map` maps to `""`. |
 | `filament_type` | string or null | The precise type the user chose (`ASA-GF`, `PLA Silk`), which `material` may have reduced for matching. |
 | `vendor_name` | string or null | Manufacturer. |
 | `name` | string or null | Product name. |

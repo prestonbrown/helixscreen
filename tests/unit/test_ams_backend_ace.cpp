@@ -2170,6 +2170,9 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
     const auto brand_only = [&] {
         printer.client.mock_db_set("lane_data", "lane1", {{"lane", "0"}, {"vendor_name", "Acme"}});
     };
+    json source; // GoKlipper's: 1 a tag, 2 a user, 3 neither
+    const auto from_user = [&] { source = 2; };
+    const auto from_nobody = [&] { source = 3; };
     const auto none = [] {};
     struct Row {
         const char* name;
@@ -2188,8 +2191,10 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"edited on top of the copy", edit, "ready", "TPU", "ASA", "ASA", false},
         {"the edit outlives a restart", restart, "ready", "PLA", "ASA", "ASA", false},
         {"cleared", clear, "ready", "PLA", "PLA", "PLA", true},
-        {"the hub forgets the material", none, "ready", "?", "?", nullptr, false},
-        {"stated again", none, "ready", "PLA", "PLA", "PLA", true},
+        {"ACEPRO's fill-in", none, "ready", "Unknown", "Unknown", nullptr, false},
+        {"set at the hub", from_user, "ready", "PLA", "PLA", "PLA", true},
+        {"GoKlipper's fill-in", from_nobody, "ready", "PLA", "PLA", nullptr, false},
+        {"set again", from_user, "ready", "PLA", "PLA", "PLA", true},
         {"emptied", none, "empty", "PLA", "PLA", nullptr, false},
         {"another tool's record", brand_only, "ready", "PLA", "PLA", nullptr, false},
     };
@@ -2197,7 +2202,11 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         INFO(row.name);
         row.act();
         drain();
-        AceTestAccess::parse_ace(**ace, make_ace_slot_payload(row.status, 0xFF5500, row.hub));
+        json hub = make_ace_slot_payload(row.status, 0xFF5500, row.hub);
+        if (!source.is_null()) {
+            hub["slots"][0]["source"] = source;
+        }
+        AceTestAccess::parse_ace(**ace, hub);
         AceTestAccess::poll_lane_records(**ace);
         drain();
         json record = printer.client.mock_db_get("lane_data", "lane1");

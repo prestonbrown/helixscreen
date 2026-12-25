@@ -26,6 +26,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -256,6 +257,9 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     void handle_status(const nlohmann::json& status) override;
     [[nodiscard]] bool publishes_firmware_copies() const override {
         return true;
+    }
+    [[nodiscard]] bool firmware_identity_is_default_locked(int slot_index) const override {
+        return default_identity_slots_.count(slot_index) != 0;
     }
     const char* backend_log_tag() const override {
         return "[ACE]";
@@ -839,6 +843,11 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     [[nodiscard]] bool slot_parked_at_hub_locked(int slot_index) const;
 
     std::map<int, ParkState> park_states_;
+
+    /// Records whether slot `index`'s material and color are the driver's fill-in.
+    void note_identity_source_locked(int index, bool is_default);
+    /// Slots whose last entry said so (SlotDelta::identity_is_default).
+    std::set<int> default_identity_slots_;
 
     /// The two path sensors, when the driver publishes them. An unloaded strand
     /// parks just short of the hub rather than back at the spool, so these are
