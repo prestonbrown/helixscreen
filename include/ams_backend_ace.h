@@ -254,6 +254,11 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     // AmsSubscriptionBackend hooks
 
     void handle_status(const nlohmann::json& status) override;
+    [[nodiscard]] bool publishes_firmware_copies() const override {
+        return true;
+    }
+    [[nodiscard]] std::optional<helix::ams::Observation>
+    firmware_identity_locked(int slot_index) const override;
     const char* backend_log_tag() const override {
         return "[ACE]";
     }
@@ -314,8 +319,11 @@ class AmsBackendAce : public AmsSubscriptionBackend,
 
     /// File @p hub as @p slot_index's Firmware reading. On a driver that
     /// stores no edit (anything but ACEPRO) the colour, material and brand the
-    /// lane record states stand over the hub's memory. Caller holds mutex_.
-    void file_hub_reading_locked(int slot_index, helix::ams::Observation& hub);
+    /// lane record states stand over the hub's memory. The reading as stated is
+    /// kept in hub_readings_; @p identity_is_default as SlotDelta has it.
+    /// Caller holds mutex_.
+    void file_hub_reading_locked(int slot_index, helix::ams::Observation& hub,
+                                 bool identity_is_default);
 
     /// Put an edit that went through onto the live slot, marking its
     /// temperatures the user's when it moved them. Takes mutex_.
@@ -836,6 +844,12 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     [[nodiscard]] bool slot_parked_at_hub_locked(int slot_index) const;
 
     std::map<int, ParkState> park_states_;
+
+    /// The hub's last reading per slot, as stated: the lane's Firmware source
+    /// lacks what a record outranks. Without the material and color of an
+    /// entry whose identity is the driver's fill-in. Dropped with the session
+    /// and with the slot's unit.
+    std::map<int, helix::ams::Observation> hub_readings_;
 
     /// The two path sensors, when the driver publishes them. An unloaded strand
     /// parks just short of the hub rather than back at the spool, so these are

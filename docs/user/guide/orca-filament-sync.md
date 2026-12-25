@@ -17,7 +17,7 @@ This page describes OrcaSlicer 2.5.4. Releases from 2.3.2 on can read the printe
 | QIDI Box | The Box itself, with Orca's QIDI agent (the Q2 profile uses it) | Only what the Box holds |
 | FlashForge AD5X | HelixScreen | On Kiln OS with plugin API 1.12 or later, Kiln does it, and the external spool is not sent |
 | Tool changers, including MedusaHC, INDX and Creator 5 | HelixScreen | A tool shows once you set it, or the firmware reports its filament. A tool changer running AFC follows the AFC row |
-| ACE | HelixScreen | A slot shows once you set it or link a Spoolman spool |
+| ACE | HelixScreen | A slot shows once the ACE reads its material from a tag, you set it, or you link a Spoolman spool |
 | OpenAMS | HelixScreen, or `openams_spoolman` if installed | Without it, a slot shows once you set it. With it, you get one entry per tool, not per bay |
 | Other systems that publish Lane Status | That system | You cannot edit these slots on HelixScreen |
 | No filament system | HelixScreen | Only the [external spool](filament.md#external-spool-configuration), as a single filament |
@@ -60,7 +60,8 @@ With a new, empty project, Orca may sync without asking.
 - **Temperatures come from the Orca preset** you end up with, so check the preset.
 - **Preferences > Filament sync mode** set to **Color only** never changes materials.
 - **Precise names get shorter.** "ASA-GF" or "PLA Silk" on HelixScreen may arrive as ASA or PLA.
-- **A material Orca has no family for arrives as an empty slot.** Choose that filament in Orca.
+- **Check the preset before slicing when Orca has no family for a material, such as PEEK.** Orca 2.5.0 and older usually picks PLA; 2.5.1 and later keeps your earlier preset or picks a Generic one.
+- **After you remove an ACE, Orca may still show its last spools.** They stay until another filament system writes those slots.
 - **Lane data does not choose by brand name.** Picking a product from HelixScreen's filament list can select Orca's exact preset (Orca 2.5.0 or later).
 
 ---
@@ -100,7 +101,7 @@ The U1, QIDI and K2 profiles named above mostly read the firmware instead. Not e
 |-------|---------|------------------------|
 | `lane` | Slot number, counting from 0 | Yes |
 | `color` | `#RRGGBB` | Yes |
-| `material` | Material type Orca can match | Yes |
+| `material` | Material type, in Orca's own name for it where it has one | Yes |
 | `bed_temp`, `nozzle_temp` | Temperatures in °C | Read, but the preset you get sets the print temperatures |
 | `filament_id` | Orca's ID for one filament preset | Yes, from 2.5.0 |
 | `filament_type` | The precise type, such as ASA-GF | No |

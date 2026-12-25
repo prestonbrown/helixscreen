@@ -6,6 +6,7 @@
 #include "ams_unit_link.h"
 #include "core/http_executor.h"
 #include "filament_op_dispatch.h"
+#include "filament_variants.h"
 #include "json_utils.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
@@ -296,6 +297,7 @@ void AmsSubscriptionBackend::open_lane_record_store(std::string backend_id, std:
         lane_wire_seen_.clear();
         lane_records_unread_ = true;
     }
+    firmware_copies_due_ = false;
     refresh_lane_records();
 }
 
@@ -317,10 +319,12 @@ void AmsSubscriptionBackend::refresh_lane_records() {
     auto token = lifetime_.token();
     const auto ticket = store->read_ticket();
     store->reload_async(
-        [this, token, store, ticket](std::unordered_map<int, helix::ams::LaneDataRecord> records) {
+        [this, token, store, ticket](std::unordered_map<int, helix::ams::LaneDataRecord> records,
+                                     helix::ams::FirmwareCopies copies) {
             token.defer("AmsSubscriptionBackend::adopt_lane_records",
-                        [this, store, ticket, records = std::move(records)]() mutable {
-                            adopt_lane_records(store, ticket, std::move(records));
+                        [this, store, ticket, records = std::move(records),
+                         copies = std::move(copies)]() mutable {
+                            adopt_lane_records(store, ticket, std::move(records), copies);
                         });
         },
         [this, token, store]() {
@@ -347,7 +351,8 @@ void AmsSubscriptionBackend::refresh_lane_records() {
 void AmsSubscriptionBackend::adopt_lane_records(
     helix::ams::FilamentSlotOverrideStore* store,
     helix::ams::FilamentSlotOverrideStore::ReadTicket ticket,
-    std::unordered_map<int, helix::ams::LaneDataRecord> records) {
+    std::unordered_map<int, helix::ams::LaneDataRecord> records,
+    const helix::ams::FirmwareCopies& copies) {
     refresh_in_flight_ = false;
     bool changed = false;
     bool discarded = false;
@@ -440,9 +445,83 @@ void AmsSubscriptionBackend::adopt_lane_records(
         }
         emit_event(EVENT_STATE_CHANGED);
     }
+    if (std::exchange(firmware_copies_due_, false)) {
+        sync_firmware_copies(*store, copies);
+    }
     if (refresh_again_) {
         refresh_again_ = false;
         refresh_lane_records();
+    }
+}
+
+void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverrideStore& store,
+                                                  const helix::ams::FirmwareCopies& copies) {
+    if (!publishes_firmware_copies() || store.holds_extras_only()) {
+        return;
+    }
+    int bound = 0;
+    std::vector<std::pair<int, helix::ams::Observation>> unedited; // what the firmware states
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        bound = slot_index_bound_locked();
+        for (int slot = 0; slot < bound; ++slot) {
+            // An eject can leave a record that states nothing, which is no edit.
+            const auto held = overrides_.find(slot);
+            const auto wire = lane_wire_seen_.find(slot);
+            const bool edited = held != overrides_.end() &&
+                                (wire == lane_wire_seen_.end() ||
+                                 !helix::ams::is_blank_own_record(wire->second, held->second));
+            // A gap in the unit chain has not said what its slots hold.
+            if (edited || system_info_.slot_absent(slot)) {
+                continue;
+            }
+            if (auto stated = firmware_identity_locked(slot)) {
+                unedited.emplace_back(slot, std::move(*stated));
+            }
+        }
+    }
+    if (bound == 0) {
+        return;
+    }
+    const std::string tag = backend_log_tag();
+    const auto withdraw = [&](int slot) {
+        if (copies.count(slot) != 0) {
+            store.clear_async(slot, [tag, slot](bool ok, const std::string& err) {
+                if (!ok) {
+                    spdlog::warn("{} firmware copy delete failed for slot {}: {}", tag, slot, err);
+                }
+            });
+        }
+    };
+    for (const auto& [slot, wire] : copies) {
+        if (slot >= bound) {
+            withdraw(slot);
+        }
+    }
+    for (const auto& [slot, stated] : unedited) {
+        const helix::ams::LaneSources sources = helix::ams::lane_sources(lane_id(slot));
+        if (sources.pending || firmware_edit_out(slot) || !sources.sensed ||
+            !sources.sensed->present) {
+            continue;
+        }
+        const std::string material = stated.material.value_or(std::string{});
+        if (!*sources.sensed->present || filament::is_placeholder_type(material)) {
+            withdraw(slot);
+            continue;
+        }
+        const auto copy = helix::ams::firmware_copy_record(material, stated.color_rgb);
+        // Only what the firmware states decides a rewrite. Temperatures and ids
+        // are derived, and two HelixScreen versions that derive them
+        // differently would rewrite each other's copy every poll.
+        const nlohmann::json wanted = helix::ams::to_lane_data_record(slot, copy);
+        const auto held = copies.find(slot);
+        const auto same = [&](const char* key) {
+            return helix::json_util::safe_string(held->second, key) ==
+                   helix::json_util::safe_string(wanted, key);
+        };
+        if (held == copies.end() || !same("filament_type") || !same("color")) {
+            helix::ams::save_override_async(&store, slot, copy, tag, "Firmware copy");
+        }
     }
 }
 
@@ -560,6 +639,7 @@ void AmsSubscriptionBackend::poll_lane_records() {
         }
         emit_event(EVENT_STATE_CHANGED);
     }
+    firmware_copies_due_ = true;
     refresh_lane_records();
 }
 

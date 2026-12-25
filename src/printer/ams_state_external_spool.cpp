@@ -225,8 +225,8 @@ void AmsState::refresh_bypass_record() {
     const uint64_t generation = bypass_write_generation_;
     const uint64_t connection = bypass_connection_generation_;
     store->reload_async(
-        [token, connection,
-         generation](std::unordered_map<int, helix::ams::LaneDataRecord> records) {
+        [token, connection, generation](std::unordered_map<int, helix::ams::LaneDataRecord> records,
+                                        const helix::ams::FirmwareCopies& /*copies*/) {
             token.defer("AmsState::adopt_bypass_records",
                         [connection, generation, records = std::move(records)]() {
                             AmsState& self = AmsState::instance();
@@ -351,7 +351,8 @@ void AmsState::delete_own_bypass_copy() {
     // Read first: the key may name a lane of the firmware's own by now, and only
     // the bypass record is AmsState's to delete.
     store->reload_async(
-        [token, connection, store](std::unordered_map<int, helix::ams::LaneDataRecord> records) {
+        [token, connection, store](std::unordered_map<int, helix::ams::LaneDataRecord> records,
+                                   const helix::ams::FirmwareCopies& /*copies*/) {
             token.defer("AmsState::delete_own_bypass_copy", [connection, store,
                                                              records = std::move(records)]() {
                 AmsState& self = AmsState::instance();
@@ -382,7 +383,8 @@ void AmsState::reclaim_orphaned_bypass_record() {
     const uint64_t connection = bypass_connection_generation_;
     helix::ams::FilamentSlotOverrideStore* own = bypass_store_.get();
     own->reload_async([token, connection,
-                       own](std::unordered_map<int, helix::ams::LaneDataRecord> mine) {
+                       own](std::unordered_map<int, helix::ams::LaneDataRecord> mine,
+                            const helix::ams::FirmwareCopies& /*copies*/) {
         token.defer("AmsState::reclaim_orphaned_bypass_record", [connection, own,
                                                                  mine = std::move(mine)]() {
             AmsState& self = AmsState::instance();
