@@ -282,7 +282,7 @@ TEST_CASE_METHOD(TypeMismatchFixture, "Type mismatch: the toast's own X settles 
     tm.init();
     warn();
     REQUIRE(toast_.has_value());
-    REQUIRE(helix::ui::last_shown_toast_has_closed_cb());
+    REQUIRE(helix::ui::last_shown_toast_closed_cb());
 
     lv_obj_t* btn = lv_obj_find_by_name(lv_layer_top(), "toast_close_btn");
     REQUIRE(btn != nullptr);

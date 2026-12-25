@@ -189,6 +189,7 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// Clear Spool's lane half; on ACEPRO it waits for the hub's own clear
     /// when one is still out.
     void clear_slot_override(int slot_index) override;
+    void confirm_slot_record(int slot_index, const std::string& material) override;
 
     // clear_slot_override()'s ACE half: the user's temperature claims go with
     // the override. ACE firmware doesn't populate brand / spool_name /
@@ -797,7 +798,8 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// notice, SameSpool keeps everything. Caller holds mutex_.
     void judge_insert_locked(SlotInfo& slot, int slot_index,
                              const helix::ams::SpoolEvidence& inserted);
-    void judge_insert_locked(SlotInfo& slot, int slot_index,
+    /// @return whether the record was cleared
+    bool judge_insert_locked(SlotInfo& slot, int slot_index,
                              const std::optional<helix::ams::SpoolEvidence>& before,
                              const helix::ams::SpoolEvidence& inserted);
 
@@ -819,9 +821,11 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// Compare every hub reading with its record, after each read of the
     /// records. Main thread, mutex_ not held; so are the two below it.
     void compare_hub_materials();
-    /// Offer the same-spool notice and make @p material the record's. With a
-    /// material the hub already describes the new spool, so Clear drops our
-    /// record alone; without one (an insert) it clears the hub's values too.
+    /// Offer the same-spool notice. With a material the hub already describes
+    /// the new spool, so Clear drops our record alone, and the material becomes
+    /// the record's only once the user closes the notice; until then every
+    /// comparison asks and the notice's quiet time spaces the questions.
+    /// Without one (an insert) Clear clears the hub's values too.
     void ask_same_spool(int slot_index, const std::string& material);
     void save_hub_material(int slot_index, const std::string& material);
     /// ACE_SET_SLOT makes ACEPRO read a tagged spool again, and the tag's
@@ -829,8 +833,10 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// slot was edited over, until the bay empties. Guarded by mutex_.
     std::unordered_map<int, std::string> edited_over_tag_;
     [[nodiscard]] bool tag_put_back_locked(int slot_index, const std::string& material) const;
-    /// The user is describing the spool: the hub's present material goes with it.
-    void describe_hub_material_locked(int slot_index);
+    /// The user is saving the slot. An edit that @p names_spool (its material
+    /// or spool link) takes the hub's present material with it; any other only
+    /// fills in a material the record does not have.
+    void describe_hub_material_locked(int slot_index, bool names_spool);
     /// A record HelixScreen signed that says something about the slot's spool.
     /// Another client's is not ours to write a material into.
     [[nodiscard]] bool own_record_locked(int slot_index) const;

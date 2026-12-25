@@ -1033,6 +1033,11 @@ void AmsBackendAce::note_tag_frame_locked(int slot_index, const helix::ace::Slot
     if (reading.empty()) {
         tag_readings_[idx].reset();
     } else {
+        // The edit can precede the read that states the tag's material.
+        if (const auto edited = edited_over_tag_.find(slot_index);
+            edited != edited_over_tag_.end() && edited->second.empty()) {
+            edited->second = reading.material.value_or("");
+        }
         tag_readings_[idx] = std::move(reading);
     }
 }
@@ -1088,12 +1093,16 @@ void AmsBackendAce::apply_edit_to_slot(int slot_index, const SlotInfo& info) {
 
 AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
     bool hub_stores_edits = false;
+    bool names_spool = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (!mutable_slot_locked(slot_index)) {
+        const SlotInfo* slot = mutable_slot_locked(slot_index);
+        if (!slot) {
             return AmsErrorHelper::invalid_slot(lane_noun(), slot_index,
                                                 highest_slot_index(system_info_));
         }
+        names_spool =
+            slot->material != info.material || !(spool_link_of(*slot) == spool_link_of(info));
         hub_stores_edits = names_unit_in_commands();
         if (hub_stores_edits) {
             const auto idx = static_cast<size_t>(slot_index);
@@ -1131,7 +1140,7 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
         // The record is saved once the driver has run the write: one it
         // rejects saves nothing.
         auto record = record_once_written(slot_index, info);
-        auto on_written = [this, slot_index, info, record]() {
+        auto on_written = [this, slot_index, info, record, names_spool]() {
             apply_edit_to_slot(slot_index, info);
             {
                 // The inventory holds the edit now; its next frame says so.
@@ -1139,7 +1148,7 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
                 if (const auto it = hub_readings_.find(slot_index); it != hub_readings_.end()) {
                     it->second.material = info.material;
                 }
-                describe_hub_material_locked(slot_index);
+                describe_hub_material_locked(slot_index, names_spool);
             }
             record();
         };
@@ -1149,7 +1158,7 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        describe_hub_material_locked(slot_index);
+        describe_hub_material_locked(slot_index, names_spool);
         persist_user_record_locked(slot_index, info);
     }
     apply_edit_to_slot(slot_index, info);
@@ -2943,7 +2952,7 @@ void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
     judge_insert_locked(slot, slot_index, before, inserted);
 }
 
-void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
+bool AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
                                         const std::optional<helix::ams::SpoolEvidence>& before,
                                         const helix::ams::SpoolEvidence& inserted) {
     const auto verdict = helix::ams::classify_insert(before, inserted);
@@ -2955,16 +2964,14 @@ void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
         spdlog::debug("[ACE] Slot {} inserted with no comparable tag reading; "
                       "offering the same-spool notice",
                       slot_index);
-        // The question covers whatever material the hub comes to state for this
-        // spool, so the record goes back to describing none.
         lifetime_.token().defer("AmsBackendAce::judge_insert_locked",
                                 [this, slot_index]() { ask_same_spool(slot_index, {}); });
-        return;
+        return false;
     }
     if (verdict != helix::ams::InsertVerdict::DifferentSpool) {
         spdlog::debug("[ACE] Slot {} inserted with the same tag reading; record stands",
                       slot_index);
-        return;
+        return false;
     }
 
     auto ovr_it = overrides_.find(slot_index);
@@ -2972,7 +2979,7 @@ void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
         spdlog::debug("[ACE] Slot {} inserted with a different tag reading; "
                       "no override to clear",
                       slot_index);
-        return;
+        return false;
     }
 
     spdlog::info("[ACE] Slot {} inserted with a different tag reading; clearing override",
@@ -2984,6 +2991,7 @@ void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
     (void)ovr_it;
     clear_override_locked(slot_index, &slot);
     forget_user_temps_locked(slot_index);
+    return true;
 }
 
 void AmsBackendAce::clear_slot_override(int slot_index) {
@@ -3069,21 +3077,41 @@ void AmsBackendAce::on_lane_records_read_locked() {
     });
 }
 
-void AmsBackendAce::describe_hub_material_locked(int slot_index) {
+void AmsBackendAce::describe_hub_material_locked(int slot_index, bool names_spool) {
+    std::string& described = overrides_[slot_index].fingerprint;
+    if (!names_spool && !described.empty()) {
+        return;
+    }
     const auto reading = hub_readings_.find(slot_index);
     const std::string material = reading == hub_readings_.end()
                                      ? std::string{}
                                      : reading->second.material.value_or(std::string{});
-    overrides_[slot_index].fingerprint =
-        filament::is_placeholder_type(material) ? std::string{} : material;
+    described = filament::is_placeholder_type(material) ? std::string{} : material;
 }
 
 void AmsBackendAce::judge_waiting_inserts() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    for (const auto& [slot_index, readings] : std::exchange(unjudged_inserts_, {})) {
-        if (SlotInfo* slot = mutable_slot_locked(slot_index)) {
-            judge_insert_locked(*slot, slot_index, readings.first, readings.second);
+    std::vector<int> cleared;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& [slot_index, readings] : std::exchange(unjudged_inserts_, {})) {
+            SlotInfo* slot = mutable_slot_locked(slot_index);
+            if (slot == nullptr) {
+                continue;
+            }
+            // The spool nothing was read about has left again: no question.
+            if (slot_status_reports_filament(slot->status) != true &&
+                helix::ams::classify_insert(readings.first, readings.second) ==
+                    helix::ams::InsertVerdict::NoEvidence) {
+                continue;
+            }
+            if (judge_insert_locked(*slot, slot_index, readings.first, readings.second)) {
+                after_override_cleared_locked(slot_index, *slot);
+                cleared.push_back(slot_index);
+            }
         }
+    }
+    for (const int slot_index : cleared) {
+        emit_event(kEventSlotChanged, std::to_string(slot_index));
     }
 }
 
@@ -3156,23 +3184,28 @@ void AmsBackendAce::save_hub_material(int slot_index, const std::string& materia
 }
 
 void AmsBackendAce::ask_same_spool(int slot_index, const std::string& material) {
-    // The notice stays away from the lane that feeds a print. The record keeps
-    // the older material then, and the question comes once the print is over.
+    // The notice stays away from the lane that feeds a print; a changed material
+    // is asked about once the print is over.
     if (api_ && helix::ui::clear_spool_blocked_by_print(
                     api_->printer_state().print_state().get_print_lifecycle(),
                     slot_is_actively_loaded(slot_index))) {
         return;
     }
-    spdlog::info("[ACE] Slot {}: asking whether its record still describes the spool", slot_index);
-    {
-        // An insert still waiting for its tag has its question now.
-        std::lock_guard<std::mutex> lock(mutex_);
-        pending_insert_reads_.erase(slot_index);
-    }
-    // Saved before the question: one finding is asked about once, restarts included.
-    save_hub_material(slot_index, material);
+    spdlog::debug("[ACE] Slot {}: asking whether its record still describes the spool", slot_index);
     helix::publish_ui_request(
         {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index, nullptr, 0, material});
+}
+
+void AmsBackendAce::confirm_slot_record(int slot_index, const std::string& material) {
+    {
+        // A hub that states something else by now was not what the user saw.
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto reading = hub_readings_.find(slot_index);
+        if (reading == hub_readings_.end() || reading->second.material != material) {
+            return;
+        }
+    }
+    save_hub_material(slot_index, material);
 }
 
 bool AmsBackendAce::lane_record_is_only_identity() const {

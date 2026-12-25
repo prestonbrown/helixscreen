@@ -2113,6 +2113,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const auto restart = [&] {
         ace.reset();
         helix::ams::reset_lane_sources();
+        helix::ui::reset_insert_offers_for_test();
         ace.emplace(&printer.api, nullptr);
         (*ace)->set_running(true);
         AceTestAccess::start_load(**ace);
@@ -2199,7 +2200,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         acepro_send();
         acepro_ack();
     };
-    // The answer to the question of the row before.
+    helix::test::ToastLog toasts;
+    const auto save_k = [&] { helix::test::edit_slot_as_user(**ace, 0, (*ace)->get_slot_info(0)); };
+    const auto same_spool = [&] {
+        CHECK(toasts.shown.back().duration_ms == 0);
+        helix::ui::last_shown_toast_closed_cb()(nullptr); // slot 0
+    };
     const auto tap_clear = [&] {
         REQUIRE(helix::ui::fire_last_toast_action());
         drain();
@@ -2216,8 +2222,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         bool copy;          // the record carries helix_firmware_copy
         size_t asked = 0;   // same-spool notices
     };
-    helix::test::ToastLog toasts;
-    helix::ui::reset_insert_offers_for_test();
     const Row rows[] = {
         {"unedited", restart, "ready", "PLA", "PLA", "PLA", true},
         {"the reading changes", none, "ready", "PETG", "PETG", "PETG", true},
@@ -2225,16 +2229,17 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         {"a state word the hub does not explain", none, "odd", "TPU", "TPU", "TPU", true},
         {"edited on top of the copy", edit, "ready", "TPU", "ASA", "ASA", false},
         {"the edit outlives a restart", restart, "ready", "PLA", "ASA", "ASA", false, 1},
-        {"asked about once", restart, "ready", "PLA", "ASA", "ASA", false},
-        {"another spelling", none, "ready", "pla+", "ASA", "ASA", false},
+        {"unanswered, then a K save", save_k, "ready", "PLA", "ASA", "ASA", false},
+        {"asked again", restart, "ready", "PLA", "ASA", "ASA", false, 1},
+        {"answered, another spelling", same_spool, "ready", "pla+", "ASA", "ASA", false},
         {"no word on the material", none, "ready", "Unknown", "ASA", "ASA", false},
         {"changed in an empty bay", none, "empty", "PETG", "ASA", "ASA", false},
         {"changed again at once", none, "ready", "PC", "ASA", "ASA", false, 1},
         {"changed while it prints", start_or_end, "loaded", "PETG", "ASA", "ASA", false},
         {"once the print is over", start_or_end, "loaded", "PETG", "ASA", "ASA", false, 1},
-        {"pulled", none, "empty", "", "ASA", "ASA", false},
+        {"answered, pulled", same_spool, "empty", "", "ASA", "ASA", false},
         {"an insert asks for itself", no_tag, "ready", "Unknown", "ASA", "ASA", false, 1},
-        {"and for the material set next", none, "ready", "PLA", "ASA", "ASA", false},
+        {"then for the material set next", none, "ready", "PLA", "ASA", "ASA", false, 1},
         {"cleared, no new frame", clear, nullptr, "PLA", "PLA", "PLA", true},
         {"ACEPRO's fill-in", none, "ready", "Unknown", "Unknown", nullptr, false},
         {"set at the hub", from_user, "ready", "PLA", "PLA", "PLA", true},

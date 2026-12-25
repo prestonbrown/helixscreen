@@ -373,11 +373,16 @@ the truth, so no `ACE_SET_SLOT ... EMPTY=1` goes out.
 - Silent: the tag's material coming back after an edit. ACEPRO keeps the material we send as it
   is, but `ACE_SET_SLOT` marks the slot unread, so a tagged spool is read again and the tag's
   material replaces ours (`src/printer/ams_backend_ace.cpp#tag_put_back_locked`).
-- One finding is asked about once, restarts included. On the lane feeding a print it waits for the
-  end of the print.
+- The notice stays until it is answered, and an unanswered question comes back after a restart. Its X
+  says the spool is the same and makes the material the record's
+  (`src/printer/ams_backend_ace.cpp#confirm_slot_record`). An edit does that too when it changes the
+  material or the spool link; a saved pressure advance answers nothing. On the lane feeding a print
+  the question waits for the end of the print.
+- Each slot has its own notice, so two changed slots are two questions.
 - An insert read before the records open is judged once they are, against the spool the bay held
   first (`src/printer/ams_backend_ace.cpp#judge_waiting_inserts`).
-- An insert that asked drops the material, so what is set for that spool next is not asked about.
+- An insert that asked leaves the material as it was, so another material set for that spool next is
+  asked about as well.
 
 In `lane_data`, a slot nobody edited gets a firmware copy instead, which no read takes for an edit
 (`FILAMENT_SLOT_METADATA.md` § "Firmware copies"). Clear Spool on a slot whose hub still states

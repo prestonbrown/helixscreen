@@ -653,8 +653,8 @@ void set_test_notification_action_hook(
     g_test_action_hook = std::move(hook);
 }
 
-bool last_shown_toast_has_closed_cb() {
-    return g_shown_toast_closed_cb != nullptr;
+toast_action_callback_t last_shown_toast_closed_cb() {
+    return g_shown_toast_closed_cb;
 }
 
 void set_test_notification_event_hook(std::function<void(const NotificationEvent&)> hook) {

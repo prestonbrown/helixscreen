@@ -26,8 +26,10 @@ namespace ui {
  * @param slot Slot index the spool went into
  * @param firmware_material what the firmware changed the lane to with no
  *        insert. It describes the new spool already, so Clear drops
- *        HelixScreen's record and leaves the firmware's values. Another
- *        material is another question, asked within the five minutes too.
+ *        HelixScreen's record and leaves the firmware's values. This notice
+ *        stays until answered, and its X tells the backend the record stands
+ *        (AmsBackend::confirm_slot_record). Another material is another
+ *        question, asked within the five minutes too.
  */
 void offer_clear_after_unverified_insert(int slot, const std::string& firmware_material = {});
 

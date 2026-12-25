@@ -2103,6 +2103,29 @@ void clear_if_lane_unchanged(int slot) {
     ams_dispatch_backend_action(AmsContextMenu::MenuAction::CLEAR_SPOOL, slot, nullptr);
 }
 
+/// The notice's X: the lane still holds the spool its record describes.
+void keep_lane_record(int slot) {
+    auto& offers = insert_offers();
+    const auto it = offers.find(slot);
+    // An insert's answer is remembered by the offer itself, for its quiet time.
+    if (it == offers.end() || it->second.firmware_material.empty()) {
+        return;
+    }
+    const std::string material = it->second.firmware_material;
+    offers.erase(it);
+    if (auto* backend = helix::AmsState::instance().get_backend()) {
+        backend->confirm_slot_record(slot, material);
+    }
+}
+
+void on_insert_offer_clear(void* user_data) {
+    clear_if_lane_unchanged(static_cast<int>(reinterpret_cast<intptr_t>(user_data)));
+}
+
+void on_insert_offer_closed(void* user_data) {
+    keep_lane_record(static_cast<int>(reinterpret_cast<intptr_t>(user_data)));
+}
+
 } // namespace
 
 void reset_insert_offers_for_test() {
@@ -2147,24 +2170,31 @@ void offer_clear_after_unverified_insert(int slot, const std::string& firmware_m
     const auto snapshot = InsertOfferSnapshot::of(info);
     const auto now = std::chrono::steady_clock::now();
     auto& offers = insert_offers();
-    if (const auto it = offers.find(slot); it != offers.end() && it->second.shown == snapshot &&
-                                           it->second.firmware_material == firmware_material &&
-                                           now - it->second.asked_at < kInsertOfferQuiet) {
+    const auto it = offers.find(slot);
+    // An insert has its question already while one about a changed material is open.
+    if (it != offers.end() && it->second.shown == snapshot &&
+        (firmware_material.empty() || it->second.firmware_material == firmware_material) &&
+        now - it->second.asked_at < kInsertOfferQuiet) {
         spdlog::debug("[AMS] Slot {} same-spool notice already asked; not re-raised", slot);
         return;
+    }
+    // The slot rides in user_data by value: the toast can outlive any object
+    // that could own it, and the dispatch re-checks every guard at tap time.
+    void* const lane = reinterpret_cast<void*>(static_cast<intptr_t>(slot));
+    if (it != offers.end() && it->second.firmware_material.empty() && !firmware_material.empty()) {
+        // An identical notice only restarts the open one, which would keep the
+        // insert's dismiss timer.
+        ToastManager::instance().hide(on_insert_offer_clear, lane);
     }
     offers[slot] = {snapshot, now, firmware_material};
     const std::string message =
         fmt::format(lv_tr("Same spool in {}? Tap Clear if it is a new one."),
                     active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
-    // The slot rides in user_data by value: the toast can outlive any object
-    // that could own it, and the dispatch re-checks every guard at tap time.
+    // A changed material can be days old when someone reaches the screen, so
+    // that question waits; an insert has its user standing at the printer.
     ToastManager::instance().show_with_action(
-        ToastSeverity::INFO, message.c_str(), lv_tr("Clear"),
-        [](void* user_data) {
-            clear_if_lane_unchanged(static_cast<int>(reinterpret_cast<intptr_t>(user_data)));
-        },
-        reinterpret_cast<void*>(static_cast<intptr_t>(slot)), 10000);
+        ToastSeverity::INFO, message.c_str(), lv_tr("Clear"), on_insert_offer_clear, lane,
+        firmware_material.empty() ? 10000 : 0, on_insert_offer_closed);
 }
 
 namespace {
