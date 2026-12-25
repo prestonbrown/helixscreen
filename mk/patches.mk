@@ -104,8 +104,11 @@ LIBHV_PATCHED_FILES := \
 	base/hlog.c \
 	base/dns_resolv.c \
 	base/dns_resolv.h \
+	base/hv_list.h \
 	cpputil/hthreadpool.h \
+	event/hevent.h \
 	event/hloop.c \
+	event/nlog.c \
 	evpp/TcpClient.h \
 	http/HttpMessage.h \
 	http/client/WebSocketClient.h \
@@ -672,6 +675,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-http-truncated-body-error.patch "libhv truncated HTTP body patch" "Without it a sync request whose connection closes before the body reaches its Content-Length or final chunk returns the cut-off body as a success (tests/unit/test_moonraker_transfer_range.cpp cuts one)."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-download-file-retry-restart.patch "libhv downloadFile retry restart patch" "Without it a download re-sent after a dropped connection appends the retried body to the bytes already written, and a chunked download reads an unset Content-Length and is thrown away (tests/unit/test_moonraker_transfer_range.cpp drops one)."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-upgrade-deadline.patch "libhv WebSocket upgrade deadline patch" "Without it a peer that accepts TCP and never answers the upgrade holds the client in CONNECTING forever, with no reconnect (tests/unit/test_moonraker_connect_failure.cpp dials one)."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-own-list-header.patch "libhv own list header patch" "Without it the build compiles the GPL-2.0-only list header libhv ships, which GPL-3.0-or-later cannot be combined with."
 	$(Q)if [ -d "$(LIBHV_DIR)/include/hv" ]; then \
 		for h in evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
 			base=$$(basename $$h); \
