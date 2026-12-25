@@ -884,7 +884,11 @@ bool DebugBundleCollector::is_sensitive_key(const std::string& key) {
     "printerserialnumber|(?:flash|polar)cloud(?:account|regcode|pincode|serialno)"
 #define HELIX_AUTH_SCHEMES "(?:bearer|basic|digest|token|apikey|oauth|negotiate)"
 
-std::string DebugBundleCollector::sanitize_value(const std::string& value, bool free_text) {
+namespace {
+
+/// Everything sanitize_value() removes except IP addresses, which the two
+/// audiences treat differently.
+std::string scrub_secrets(const std::string& value, bool free_text) {
     if (value.empty())
         return value;
 
@@ -1030,20 +1034,100 @@ std::string DebugBundleCollector::sanitize_value(const std::string& value, bool 
         if (gave_up)
             return "[REDACTED]";
 
-        // Redact globally routable IP addresses, IPv4 and IPv6 alike. Private
-        // ones are deliberately kept: 192.168.1.50 is the same address in
-        // millions of houses and is exactly what "can the screen reach
-        // Moonraker" needs, whereas a routable IPv6 is an ISP-allocated prefix
-        // plus a stable interface ID and identifies a household. Runs last so
-        // the MAC pass has already claimed six-group colon-hex strings. Shares
-        // its implementation with the log call sites (include/log_redact.h).
-        result = helix::redact::ips_in_text(result);
-
         return result;
     } catch (const std::exception& e) {
         spdlog::debug("[DebugBundle] sanitize_value failed: {}", e.what());
         return "[REDACTED]"; // A value that cannot be checked is not uploaded
     }
+}
+
+/// The rules for text a stranger can read, on top of scrub_secrets(). The crash
+/// worker (deployed from main) holds the same rules, and both are held to
+/// server/crash-worker/src/__tests__/public-scrub-cases.json.
+std::string scrub_public_line(const std::string& line) {
+    std::string result = scrub_secrets(line, false);
+    bool gave_up = false;
+    auto redact = [&](const helix::Regex& re, std::string_view fmt) {
+        bool aborted = false;
+        result = helix::regex_replace(result, re, fmt, &aborted);
+        gave_up = gave_up || aborted;
+    };
+
+    // Network names: the shapes log_redact knows, then the quoted ones it does not.
+    result = helix::redact::names_in_text(result);
+    static const helix::Regex ssid_token_re(R"(\bnet#[0-9a-f]{6}\b)");
+    redact(ssid_token_re, "[REDACTED_SSID]");
+    static const helix::Regex ssid_quoted_re(
+        R"re(((?:^|[^\w])(?:ssid|access point)\s*[=:]?\s*["'])[^"'\[][^"']*(?=["']))re",
+        helix::Regex::ICase);
+    redact(ssid_quoted_re, "$1[REDACTED_SSID]");
+
+    // A login name, unless it is one an image ships with.
+    static const helix::Regex home_re(
+        R"re((/(?:home|Users)/)(?!(?:pi|mks|biqu|klipper|printer|sovol|qidi|lava|linaro|creality)(?![\w.-]))[^/\s"':,;()\[\]`]+)re");
+    redact(home_re, "$1[REDACTED_USER]");
+
+    // Interface and BlueZ names that spell out a MAC address.
+    static const helix::Regex mac_name_re(
+        R"(\b(wlx|enx|dev_)(?:[0-9a-fA-F]{12}|(?:[0-9A-F]{2}_){5}[0-9A-F]{2})\b)");
+    redact(mac_name_re, "$1[REDACTED_MAC]");
+
+    // Host names: in a URL, under a LAN suffix, and the one syslog stamps on a line.
+    static const helix::Regex url_host_re(
+        R"re(((?:https?|wss?)://(?:\[REDACTED_CREDENTIALS\]@|[^/\s@"'<>\[]*@)?)(?!(?:localhost|(?:[\w-]+\.)*(?:helixscreen\.org|github\.com|githubusercontent\.com))(?![\w.-]))(?=[\d.-]*[A-Za-z_])[\w-]+(?:\.[\w-]+)*)re",
+        helix::Regex::ICase);
+    redact(url_host_re, "$1[REDACTED_HOST]");
+    static const helix::Regex lan_name_re(
+        R"(\b[A-Za-z0-9_][\w-]*(?:\.[\w-]+)*\.(?:local|lan|home\.arpa|internal|ts\.net)(?![\w(-]|\.\w))");
+    redact(lan_name_re, "[REDACTED_HOST]");
+    static const helix::Regex syslog_host_re(
+        R"(^([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d )[A-Za-z0-9_][\w.-]*(?= ))");
+    redact(syslog_host_re, "$1[REDACTED_HOST]");
+
+    // Every IP address but loopback and netmasks, private ones included. Four
+    // single digits, or a leading v, is a version number.
+    static const helix::Regex ipv4_re(
+        R"((^|[^\w.])(?!(?:127|0|255)\.|\d\.\d\.\d\.\d(?!\.?\d)))"
+        R"(((?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d))(?!\.?\d))");
+    redact(ipv4_re, "$1[REDACTED_IP]");
+    static const helix::Regex ipv6_re(
+        R"((^|[^\w.:])(?!::1?(?![\w:]))(?=[0-9A-Fa-f:]*\d))"
+        R"(((?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)"
+        R"(::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)(?![\w:]))");
+    redact(ipv6_re, "$1[REDACTED_IP]");
+
+    return gave_up ? "[REDACTED]" : result;
+}
+
+/// @p body with @p scrub applied to each of its lines.
+template <typename Scrub> std::string each_line(const std::string& body, Scrub scrub) {
+    std::string result;
+    result.reserve(body.size());
+    size_t pos = 0;
+    while (pos <= body.size()) {
+        size_t nl = body.find('\n', pos);
+        if (nl == std::string::npos)
+            nl = body.size();
+        result += scrub(body.substr(pos, nl - pos));
+        if (nl < body.size()) {
+            result += '\n';
+        }
+        pos = nl + 1;
+    }
+    return result;
+}
+
+} // namespace
+
+std::string DebugBundleCollector::sanitize_value(const std::string& value, bool free_text) {
+    // Redact globally routable IP addresses, IPv4 and IPv6 alike. Private
+    // ones are deliberately kept: 192.168.1.50 is the same address in
+    // millions of houses and is exactly what "can the screen reach
+    // Moonraker" needs, whereas a routable IPv6 is an ISP-allocated prefix
+    // plus a stable interface ID and identifies a household. Runs last so
+    // the MAC pass has already claimed six-group colon-hex strings. Shares
+    // its implementation with the log call sites (include/log_redact.h).
+    return helix::redact::ips_in_text(scrub_secrets(value, free_text));
 }
 
 json DebugBundleCollector::sanitize_json(const json& input, int depth) {
@@ -1181,20 +1265,11 @@ std::string iso_utc(std::time_t t) {
 // sanitize_value()'s 4 KB ReDoS guard kicking in on whole-file inputs (which
 // would redact the entire content as [REDACTED_LONG_VALUE]).
 std::string DebugBundleCollector::sanitize_text_block(const std::string& body) {
-    std::string result;
-    result.reserve(body.size());
-    size_t pos = 0;
-    while (pos <= body.size()) {
-        size_t nl = body.find('\n', pos);
-        if (nl == std::string::npos)
-            nl = body.size();
-        result += DebugBundleCollector::sanitize_value(body.substr(pos, nl - pos));
-        if (nl < body.size()) {
-            result += '\n';
-        }
-        pos = nl + 1;
-    }
-    return result;
+    return each_line(body, [](const std::string& line) { return sanitize_value(line); });
+}
+
+std::string DebugBundleCollector::sanitize_public_text(const std::string& body) {
+    return each_line(body, scrub_public_line);
 }
 
 bool DebugBundleCollector::moonraker_on_this_host() {

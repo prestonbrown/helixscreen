@@ -436,6 +436,20 @@ std::string CrashReporter::get_log_tail(int num_lines) {
 // Report Formatting
 // =============================================================================
 
+namespace {
+
+void scrub_strings(json& node) {
+    if (node.is_string()) {
+        node = helix::DebugBundleCollector::sanitize_public_text(node.get<std::string>());
+    } else if (node.is_structured()) {
+        for (auto& child : node) {
+            scrub_strings(child);
+        }
+    }
+}
+
+} // namespace
+
 nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
     json j;
     j["signal"] = report.signal;
@@ -504,11 +518,8 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
     j["cpu_cores"] = report.cpu_cores;
     j["mod_flavor"] = report.mod_flavor;
     j["board"] = report.board;
-    // Paths can embed a username, and this JSON reaches a public GitHub issue,
-    // so they pass through the same redaction the debug bundle applies to the
-    // same values; the local text report keeps them raw.
-    j["config_dir"] = helix::DebugBundleCollector::sanitize_value(report.config_dir);
-    j["cache_dir"] = helix::DebugBundleCollector::sanitize_value(report.cache_dir);
+    j["config_dir"] = report.config_dir;
+    j["cache_dir"] = report.cache_dir;
     j["cache_tier"] = report.cache_tier;
 
     // Compile-time channel marker, same contract as the debug bundle's: the
@@ -653,6 +664,8 @@ nlohmann::json CrashReporter::report_to_json(const CrashReport& report) {
         j["debug_bundle_share_code"] = report.debug_bundle_share_code;
     }
 
+    // This JSON becomes a public GitHub issue, so every string in it is scrubbed.
+    scrub_strings(j);
     return j;
 }
 
@@ -876,7 +889,8 @@ std::string CrashReporter::report_to_text(const CrashReport& report) {
         ss << report.log_tail << "\n";
     }
 
-    return ss.str();
+    // The saved report is what a user is asked to share.
+    return helix::DebugBundleCollector::sanitize_public_text(ss.str());
 }
 
 // =============================================================================
@@ -888,8 +902,9 @@ std::string CrashReporter::generate_github_url(const CrashReport& report) {
     // Must stay under ~2000 chars for QR code compatibility
 
     const std::string oom = oom_kill_summary(report);
-    std::string title = oom.empty() ? "Crash: " + report.signal_name + " in v" + report.app_version
-                                    : oom + " in v" + report.app_version;
+    const std::string title = helix::DebugBundleCollector::sanitize_public_text(
+        oom.empty() ? "Crash: " + report.signal_name + " in v" + report.app_version
+                    : oom + " in v" + report.app_version);
 
     std::ostringstream body;
     body << "## Crash Summary\n";
@@ -1022,14 +1037,16 @@ std::string CrashReporter::generate_github_url(const CrashReport& report) {
     };
 
     std::string url = "https://github.com/" + std::string(GITHUB_REPO) +
-                      "/issues/new?title=" + url_encode(title) + "&body=" + url_encode(body.str()) +
+                      "/issues/new?title=" + url_encode(title) + "&body=" +
+                      url_encode(helix::DebugBundleCollector::sanitize_public_text(body.str())) +
                       "&labels=crash,auto-reported";
 
     // Truncate body if URL exceeds 2000 chars
     if (url.size() > 2000) {
         // Rebuild with minimal body
-        std::string minimal_body = "## Crash: " + report.signal_name + " in v" +
-                                   report.app_version + " on " + report.platform;
+        std::string minimal_body = helix::DebugBundleCollector::sanitize_public_text(
+            "## Crash: " + report.signal_name + " in v" + report.app_version + " on " +
+            report.platform);
         url = "https://github.com/" + std::string(GITHUB_REPO) +
               "/issues/new?title=" + url_encode(title) + "&body=" + url_encode(minimal_body) +
               "&labels=crash,auto-reported";

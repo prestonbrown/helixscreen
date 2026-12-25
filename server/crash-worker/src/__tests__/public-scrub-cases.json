@@ -1,0 +1,14 @@
+[
+  ["cfg /home/jdoe/printer_data/config/a.cfg", "cfg /home/[REDACTED_USER]/printer_data/config/a.cfg"],
+  ["/Users/jdoe/x.log and /home/pi/helixscreen", "/Users/[REDACTED_USER]/x.log and /home/pi/helixscreen"],
+  ["peer 192.168.77.31 via 203.0.113.9:7125, lo 127.0.0.1", "peer [REDACTED_IP] via [REDACTED_IP]:7125, lo 127.0.0.1"],
+  ["addr fe80::1a2b:3cff:fe4d:5e6f%wlan0", "addr [REDACTED_IP]%wlan0"],
+  ["v1.22.3.4 build 1.2.0.3 at 0xb1e9b2ec std::bad_alloc", "v1.22.3.4 build 1.2.0.3 at 0xb1e9b2ec std::bad_alloc"],
+  ["assoc aa:bb:cc:dd:ee:ff wlx001122334455", "assoc [REDACTED_MAC] wlx[REDACTED_MAC]"],
+  ["mail someone@example.com, mzv@40.2Hz", "mail [REDACTED_EMAIL], mzv@40.2Hz"],
+  ["GET http://bob:hunter2@cam.example.net/s?token=abc123", "GET http://[REDACTED_CREDENTIALS]@[REDACTED_HOST]/s?token=[REDACTED]"],
+  ["ws://my-voron:7125/websocket and attic-pi.local", "ws://[REDACTED_HOST]:7125/websocket and [REDACTED_HOST]"],
+  ["see https://github.com/prestonbrown/helixscreen/issues", "see https://github.com/prestonbrown/helixscreen/issues"],
+  ["join ssid=\"Attic Net\" failed, SSID='Shed'", "join ssid=\"[REDACTED_SSID]\" failed, SSID='[REDACTED_SSID]'"],
+  ["Dec 25 10:00:00 attic-box helix-screen[12]: up", "Dec 25 10:00:00 [REDACTED_HOST] helix-screen[12]: up"]
+]

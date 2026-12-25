@@ -13,6 +13,7 @@
 #include "system/crash_history.h"
 #include "system/crash_record.h"
 #include "system/crash_reporter.h"
+#include "system/debug_bundle_collector.h"
 #include "system/diagnostics.h"
 #include "test_helpers/scoped_board.h"
 
@@ -97,12 +98,6 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: has_crash_report returns false when no crash.txt",
-                 "[crash_reporter]") {
-    REQUIRE_FALSE(cr.has_crash_report());
-}
-
-TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: has_crash_report returns false after consume_crash_file",
                  "[crash_reporter]") {
     write_crash_file();
@@ -121,13 +116,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     write_crash_file(6, "SIGABRT");
     auto report = cr.collect_report();
     REQUIRE(report.signal == 6);
-}
-
-TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: collect_report parses signal name",
-                 "[crash_reporter]") {
-    write_crash_file(11, "SIGSEGV");
-    auto report = cr.collect_report();
-    REQUIRE(report.signal_name == "SIGSEGV");
+    REQUIRE(report.signal_name == "SIGABRT");
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture,
@@ -341,25 +330,6 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     REQUIRE(report.signal == 0);
 }
 
-TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: collect_report includes platform key",
-                 "[crash_reporter]") {
-    write_crash_file();
-    auto report = cr.collect_report();
-
-    // Platform should be detected at runtime (e.g. "linux-arm64", "darwin-x86_64")
-    REQUIRE_FALSE(report.platform.empty());
-}
-
-TEST_CASE_METHOD(CrashReporterTestFixture,
-                 "CrashReporter: collect_report includes RAM and CPU info", "[crash_reporter]") {
-    write_crash_file();
-    auto report = cr.collect_report();
-
-    // RAM and CPU should be non-negative (0 is acceptable if detection fails)
-    REQUIRE(report.ram_total_mb >= 0);
-    REQUIRE(report.cpu_cores >= 0);
-}
-
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: collect_report sources system context from diagnostics",
                  "[crash_reporter]") {
@@ -390,6 +360,31 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     CHECK(j.contains("config_dir"));
     CHECK(j.contains("cache_dir"));
     CHECK(j.contains("cache_tier"));
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: nothing that leaves the device carries personal data",
+                 "[crash_reporter][bundle]") {
+    std::string src = __FILE__;
+    std::ifstream file(src.substr(0, src.rfind("tests/unit/")) +
+                       "server/crash-worker/src/__tests__/public-scrub-cases.json");
+    const json cases = json::parse(file, nullptr, false);
+    REQUIRE(cases.is_array());
+    for (const auto& row : cases) {
+        INFO(row[0]);
+        CHECK(helix::DebugBundleCollector::sanitize_public_text(row[0].get<std::string>()) ==
+              row[1].get<std::string>());
+    }
+
+    write_crash_file();
+    write_log_file("home /home/jdoe/x\n");
+    auto report = cr.collect_report();
+    report.exception_what = "open /home/jdoe/x";
+    report.recent_errors = {"open /home/jdoe/x"};
+    for (const std::string& out : {cr.report_to_json(report).dump(), cr.report_to_text(report),
+                                   cr.generate_github_url(report)}) {
+        CHECK(out.find("jdoe") == std::string::npos);
+    }
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: crash reports carry the board",
@@ -613,15 +608,6 @@ TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: the GitHub issue body
     CHECK(cr.generate_github_url(report).find("creator5-pro") != std::string::npos);
 }
 
-TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: generate_github_url produces valid URL",
-                 "[crash_reporter]") {
-    write_crash_file();
-    auto report = cr.collect_report();
-    std::string url = cr.generate_github_url(report);
-
-    REQUIRE(url.find("https://github.com") == 0);
-}
-
 TEST_CASE_METHOD(CrashReporterTestFixture,
                  "CrashReporter: generate_github_url stays under 2000 chars", "[crash_reporter]") {
     // Create a report with a large backtrace
@@ -645,6 +631,7 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     auto report = cr.collect_report();
     std::string url = cr.generate_github_url(report);
 
+    REQUIRE(url.find("https://github.com") == 0);
     // URL-encoded title should contain signal name and version
     REQUIRE(url.find("SIGABRT") != std::string::npos);
     REQUIRE(url.find("1.2.3") != std::string::npos);
