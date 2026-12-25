@@ -1,0 +1,7 @@
+base64 by WEI Zhicheng, inside libhv (lib/libhv/util/base64.c).
+Upstream: https://github.com/zhicheng/base64
+Commit: 81060e3338120b43d759ee8adfe24619370c5f36
+
+The upstream base64.c opens with this notice, which libhv's copy does not carry:
+
+/* This is a public domain base64 implementation written by WEI Zhicheng. */
