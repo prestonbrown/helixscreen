@@ -7060,7 +7060,6 @@ translations:
   Upper belt: "上ベルト"
   Uptime: 稼働時間
   Use: 使用
-  'Use #{}': "#{} を使用"
   Use AFC's mapping commands to add or move a tool: 'ツールの追加や移動には AFC の割り当てコマンドを使用してください'
   Use Android native keyboard for text input: テキスト入力に Android ネイティブキーボードを使用
   Use Another Toolhead: '別のツールヘッドを使用'

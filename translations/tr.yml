@@ -6940,7 +6940,6 @@ translations:
   "Upper belt": "Üst kayış"
   "Uptime": "Çalışma süresi"
   "Use": "Kullan"
-  'Use #{}': "#{} kullan"
   "Use AFC's mapping commands to add or move a tool": "Baskı kafası eklemek veya taşımak için AFC'nin eşleme komutlarını kullanın"
   "Use Android native keyboard for text input": "Metin girişi için Android'in yerel klavyesini kullan"
   "Use Another Toolhead": "Başka Bir Baskı Kafası Kullan"

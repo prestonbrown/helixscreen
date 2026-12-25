@@ -6836,7 +6836,6 @@
   <translation tag="Upper belt" zh="上皮带"/>
   <translation tag="Uptime" zh="运行时长"/>
   <translation tag="Use" zh="使用"/>
-  <translation tag="Use #{}" zh="使用 #{}"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" zh="请使用 AFC 的映射命令添加或移动工具"/>
   <translation tag="Use Android native keyboard for text input" zh="使用 Android 原生键盘进行文本输入"/>
   <translation tag="Use Another Toolhead" zh="使用另一个工具头"/>

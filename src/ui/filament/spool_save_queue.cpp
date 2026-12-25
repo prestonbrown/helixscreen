@@ -270,7 +270,8 @@ void offer_existing_spool(const SpoolInfo& spool, int slot_index, const helix::L
     const std::string message = fmt::format(
         fmt::runtime(lv_tr("Spoolman already has #{} {} ({}). Use it for {}?")), spool.id,
         spool.display_name(), left_text(spool), helix::ui::active_place_label(slot_index));
-    const std::string use = fmt::format(fmt::runtime(lv_tr("Use #{}")), spool.id);
+    const std::string use =
+        fmt::format(fmt::runtime(lv_tr("Use {}")), fmt::format("#{}", spool.id));
     if (!modal_confirm(
             lv_tr("Use an existing spool?"), message.c_str(), ModalSeverity::Info, use.c_str(),
             [send] { send(ExistingSpoolChoice::Use); }, opts)) {

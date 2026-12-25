@@ -7060,7 +7060,6 @@ translations:
   Upper belt: "Correa superior"
   Uptime: Tiempo de actividad
   Use: Usar
-  'Use #{}': "Usar #{}"
   Use AFC's mapping commands to add or move a tool: 'Usa los comandos de asignación de AFC para añadir o mover una herramienta'
   Use Android native keyboard for text input: Usar el teclado nativo de Android para entrada de texto
   Use Another Toolhead: 'Usar otro cabezal'

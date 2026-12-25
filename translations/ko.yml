@@ -7029,7 +7029,6 @@ translations:
   Upper belt: '상단 벨트'
   Uptime: '가동 시간'
   Use: '사용'
-  'Use #{}': "#{} 사용"
   Use AFC's mapping commands to add or move a tool: '툴을 추가하거나 이동하려면 AFC 매핑 명령을 사용하세요'
   Use Android native keyboard for text input: '텍스트 입력 시 Android 기본 키보드 사용'
   Use Another Toolhead: '다른 툴헤드 사용'

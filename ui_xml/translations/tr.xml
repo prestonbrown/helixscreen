@@ -6836,7 +6836,6 @@
   <translation tag="Upper belt" tr="Üst kayış"/>
   <translation tag="Uptime" tr="Çalışma süresi"/>
   <translation tag="Use" tr="Kullan"/>
-  <translation tag="Use #{}" tr="#{} kullan"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" tr="Baskı kafası eklemek veya taşımak için AFC&apos;nin eşleme komutlarını kullanın"/>
   <translation tag="Use Android native keyboard for text input" tr="Metin girişi için Android&apos;in yerel klavyesini kullan"/>
   <translation tag="Use Another Toolhead" tr="Başka Bir Baskı Kafası Kullan"/>

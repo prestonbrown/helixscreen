@@ -100,6 +100,7 @@
 # moves the editor to another lane. Nothing they save heats or moves the printer.
 -   ui_xml/ams_edit_filament_panel.xml
 -   ui_xml/components/ams_edit_lane_chip.xml
+-   ui_xml/components/ams_edit_color_host.xml
 -   ui_xml/components/ams_edit_multi_color.xml
 -   ui_xml/components/ams_edit_pick_row.xml
 -   ui_xml/ams_context_menu.xml

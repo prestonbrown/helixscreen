@@ -6836,7 +6836,6 @@
   <translation tag="Upper belt" ko="상단 벨트"/>
   <translation tag="Uptime" ko="가동 시간"/>
   <translation tag="Use" ko="사용"/>
-  <translation tag="Use #{}" ko="#{} 사용"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" ko="툴을 추가하거나 이동하려면 AFC 매핑 명령을 사용하세요"/>
   <translation tag="Use Android native keyboard for text input" ko="텍스트 입력 시 Android 기본 키보드 사용"/>
   <translation tag="Use Another Toolhead" ko="다른 툴헤드 사용"/>

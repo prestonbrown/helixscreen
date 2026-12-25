@@ -7060,7 +7060,6 @@ translations:
   Upper belt: "Верхний ремень"
   Uptime: Время работы
   Use: Использовать
-  'Use #{}': "Использовать #{}"
   Use AFC's mapping commands to add or move a tool: 'Используйте команды назначения AFC, чтобы добавить или переместить инструмент'
   Use Android native keyboard for text input: Использовать нативную клавиатуру Android для ввода текста
   Use Another Toolhead: 'Другая печатающая головка'

@@ -339,6 +339,15 @@ bool SpoolmanSlotSaver::is_filament_complete(const SlotInfo&) {
 MissingFilamentFields SpoolmanSlotSaver::missing_filament_fields(const SlotInfo&) {
     return MissingFilamentFields{true, true, true};
 }
+// No Spoolman spool list exists here, so no existing spool is ever offered.
+NewFilament SpoolmanSlotSaver::new_filament_for(const SlotInfo&, const SlotInfo&) {
+    return NewFilament{};
+}
+const SpoolInfo* SpoolmanSlotSaver::find_unheld_spool(const std::vector<SpoolInfo>&,
+                                                      const std::set<int>&, const std::string&,
+                                                      const NewFilament&, int) {
+    return nullptr;
+}
 void SpoolmanSlotSaver::build_spool_patches(const SpoolInfo&, const SpoolInfo&, nlohmann::json&,
                                             nlohmann::json&) {}
 
