@@ -483,8 +483,7 @@ TEST_CASE_METHOD(ValidatorFixture, "A role picked on a missing holder takes it f
     CHECK(role_of(live[0]) == runout);
 }
 
-TEST_CASE_METHOD(ValidatorFixture,
-                 "A filament system's printer is told only of a missing sensor it once reported",
+TEST_CASE_METHOD(ValidatorFixture, "A missing role on a filament system's own sensor is not told",
                  "[hardware][validator][missing_role]") {
     ScopedFilamentPrinter scoped;
     const std::string owned = "filament_switch_sensor extruder_tool_start";
@@ -495,13 +494,32 @@ TEST_CASE_METHOD(ValidatorFixture,
 
     helix::test::ScopedNoticeCapture notices;
     HardwareValidator validator;
-    // Nor is a preset's sensor this printer never reported.
-    CHECK(validator.validate(&config, client.hardware()).missing_sensor_roles.empty());
-
-    HardwareValidator::set_inventory_state(&config, kGoneSensor, Stored::Acknowledged);
     const auto result = validator.validate(&config, client.hardware());
     REQUIRE(result.missing_sensor_roles.size() == 1);
     CHECK(result.missing_sensor_roles[0].klipper_name == kGoneSensor);
+}
+
+TEST_CASE_METHOD(ValidatorFixture, "A CANVAS replaces the stock runout sensor, others do not",
+                 "[hardware][validator][missing_role]") {
+    ScopedFilamentPrinter scoped;
+    const std::string stock = "filament_switch_sensor filament_sensor";
+    seed_roles({{stock, "runout"}});
+    // Reported before the CANVAS was fitted, or carried over by a settings migration.
+    HardwareValidator::set_inventory_state(&config, stock, Stored::Seen);
+    const bool canvas = GENERATE(true, false);
+    CAPTURE(canvas);
+    client.set_additional_objects({"AFC", canvas ? "AFC_canvas CANVAS" : "AFC_BoxTurtle Turtle_1"});
+    discover_filament_sensors(client, {});
+    REQUIRE(client.hardware().mmu_type() == AmsType::AFC);
+
+    helix::test::ScopedNoticeCapture notices;
+    HardwareValidator validator;
+    const auto result = validator.validate(&config, client.hardware());
+    CHECK(result.missing_sensor_roles.empty() == canvas);
+    const bool listed =
+        std::any_of(result.expected_missing.begin(), result.expected_missing.end(),
+                    [&](const HardwareIssue& issue) { return issue.hardware_name == stock; });
+    CHECK(listed != canvas);
 }
 
 // The hardware validation subjects: what a verdict publishes to the Settings panel.

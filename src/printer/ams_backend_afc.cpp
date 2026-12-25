@@ -287,6 +287,16 @@ bool AmsBackendAfc::owns_filament_sensor(const std::string& bare_name,
     if (bare_name == "tool_start" || bare_name == "tool_end" || bare_name == "quiet_mode") {
         return true;
     }
+    // COSMOS's canvas.cfg deletes the printer's stock runout switch and the CANVAS watches
+    // for runout itself, so a saved role on the absent switch is not missing hardware.
+    if (bare_name == "filament_sensor") {
+        const auto& units = discovery.afc_unit_object_names();
+        const auto& reported = discovery.filament_sensor_names();
+        return std::any_of(units.begin(), units.end(),
+                           [](const auto& unit) { return unit.rfind("AFC_canvas ", 0) == 0; }) &&
+               std::find(reported.begin(), reported.end(),
+                         "filament_switch_sensor filament_sensor") == reported.end();
+    }
     // Each [AFC_hub <name>] registers its switch as <name>_Hub.
     for (const auto& hub : discovery.afc_hub_names()) {
         if (bare_name == hub + "_Hub") {
