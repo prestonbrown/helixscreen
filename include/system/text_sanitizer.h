@@ -28,4 +28,12 @@ std::string sanitize_value(const std::string& value, bool free_text = false);
  */
 std::string sanitize_text_block(const std::string& body);
 
+/**
+ * @brief sanitize_text_block() for text anyone can read, such as a public issue.
+ *
+ * Also removes login names in home paths (stock image accounts stay), private
+ * IP addresses, host names and network names.
+ */
+std::string sanitize_public_text(const std::string& body);
+
 } // namespace helix
