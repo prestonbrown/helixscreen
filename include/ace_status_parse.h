@@ -52,8 +52,9 @@ struct SlotDelta {
     std::optional<uint32_t> color;
     /// See read_slot_material.
     std::optional<std::string> material;
-    /// `source` says no tag and no user set the material and color, so they are
-    /// GoKlipper's fill-in: "PLA", black. False when the entry has no `source`.
+    /// `source` says no tag and no user set the material and color the entry
+    /// names, so they are GoKlipper's fill-in ("PLA", black) and color and
+    /// material read as unset. False when the entry has no `source`.
     bool identity_is_default = false;
     /// The driver tool the slot feeds; -1 when the entry names none.
     int tool = -1;

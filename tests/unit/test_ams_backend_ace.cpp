@@ -2216,7 +2216,9 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"cleared, no new frame", clear, nullptr, "PLA", "PLA", "PLA", true},
         {"ACEPRO's fill-in", none, "ready", "Unknown", "Unknown", nullptr, false},
         {"set at the hub", from_user, "ready", "PLA", "PLA", "PLA", true},
-        {"GoKlipper's fill-in", from_nobody, "ready", "PLA", "PLA", nullptr, false},
+        {"GoKlipper's fill-in", from_nobody, "ready", "PLA", "", nullptr, false},
+        {"described by the user", edit, "ready", "PLA", "ASA", "ASA", false},
+        {"cleared again", clear, nullptr, "PLA", "", nullptr, false},
         {"set again", from_user, "ready", "PLA", "PLA", "PLA", true},
         {"emptied", none, "empty", "PLA", "PLA", nullptr, false},
         {"another tool's record", brand_only, "ready", "PLA", "PLA", nullptr, false},
@@ -2242,7 +2244,9 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         drain();
         json record = printer.client.mock_db_get("lane_data", "lane1");
         if (row.shown != nullptr) {
-            CHECK((*ace)->get_slot_info(0).material == row.shown);
+            const SlotInfo shown = (*ace)->get_slot_info(0);
+            CHECK(shown.material == row.shown);
+            CHECK((!shown.material.empty() || shown.color_rgb == kAmsDefaultSlotColor));
         }
         CHECK((record.is_null() ? json() : record.value("material", json())) == row.stored);
         CHECK((record.is_object() && record.contains("helix_firmware_copy")) == row.copy);

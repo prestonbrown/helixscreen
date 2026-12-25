@@ -344,7 +344,7 @@ What each driver states for a loaded slot with no tag that nobody set:
 
 | Driver | Material, color | Copied |
 |--------|-----------------|--------|
-| GoKlipper `filament_hub` | `PLA`, black, with `source: 3` (seen on an empty slot; 1 is a tag, 2 a user) | No: `SlotDelta::identity_is_default` |
+| GoKlipper `filament_hub` | `PLA`, black, with `source: 3` (seen on an empty slot; 1 is a tag, 2 a user) | No: read as no material and no color (`SlotDelta::identity_is_default`), so the slot shows the gray "?" spool |
 | ACEPRO | `Unknown`, black, temperature 0 | No: a placeholder |
 | ValgACE, and its bridge | The hub's own answer; before one, `""` and black | No while the type is empty |
 | BunnyACE, DuckACE | No `slots` published; the ValgACE bridge | No while the type is empty |

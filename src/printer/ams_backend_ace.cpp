@@ -769,6 +769,13 @@ std::optional<AmsError> ace_material_refusal(const std::string& material, int sl
     return std::nullopt;
 }
 
+/// The look of a slot nobody has said the filament of: no material, and the
+/// color that stands for none (is_declarable_color()).
+void show_no_filament_identity(SlotInfo& slot) {
+    slot.material.clear();
+    slot.color_rgb = kAmsDefaultSlotColor;
+}
+
 } // namespace
 
 void AmsBackendAce::forget_user_temps_locked(int slot_index) {
@@ -1744,6 +1751,9 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
     // A value that carries no colour leaves the bay showing the
     // last one the hub did state, rather than flipping it to
     // black - which is a colour ACE really does report.
+    if (entry.identity_is_default) {
+        show_no_filament_identity(slot);
+    }
     const std::optional<uint32_t>& observed_color = entry.color;
     if (observed_color) {
         slot.color_rgb = *observed_color;
@@ -1823,7 +1833,7 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
     helix::ams::Observation cache(helix::ams::ObservationSource::Firmware);
     cache.color_rgb = observed_color;
     cache.material = observed_material;
-    file_hub_reading_locked(idx, cache, entry.identity_is_default);
+    file_hub_reading_locked(idx, cache);
     apply_hub_temps_locked(idx, slot, entry);
     note_tag_frame_locked(idx, entry, observed_present);
 
@@ -2319,6 +2329,9 @@ bool AmsBackendAce::parse_slots_response(const json& data) {
         const uint32_t shown_color = slot.color_rgb;
         const std::string shown_material = slot.material;
 
+        if (entry.identity_is_default) {
+            show_no_filament_identity(slot);
+        }
         const std::optional<uint32_t>& observed_color = entry.color;
         if (observed_color) {
             slot.color_rgb = *observed_color;
@@ -2344,7 +2357,7 @@ bool AmsBackendAce::parse_slots_response(const json& data) {
         helix::ams::Observation cache(helix::ams::ObservationSource::Firmware);
         cache.color_rgb = observed_color;
         cache.material = material;
-        file_hub_reading_locked(idx, cache, entry.identity_is_default);
+        file_hub_reading_locked(idx, cache);
 
         apply_hub_temps_locked(idx, slot, entry);
         note_tag_frame_locked(idx, entry, observed_present);
@@ -2775,8 +2788,7 @@ void AmsBackendAce::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) 
     if (hub_readings_.count(slot_index) == 0) {
         return;
     }
-    slot.material.clear();
-    slot.color_rgb = kAmsDefaultSlotColor;
+    show_no_filament_identity(slot);
 }
 
 void AmsBackendAce::on_lane_records_read_locked() {
@@ -2796,15 +2808,9 @@ AmsBackendAce::firmware_identity_locked(int slot_index) const {
     return it == hub_readings_.end() ? std::nullopt : std::make_optional(it->second);
 }
 
-void AmsBackendAce::file_hub_reading_locked(int slot_index, helix::ams::Observation& hub,
-                                            bool identity_is_default) {
+void AmsBackendAce::file_hub_reading_locked(int slot_index, helix::ams::Observation& hub) {
     const helix::ams::LaneId lane = lane_id(slot_index);
-    helix::ams::Observation stated = hub;
-    if (identity_is_default) {
-        stated.material.reset();
-        stated.color_rgb.reset();
-    }
-    hub_readings_.insert_or_assign(slot_index, std::move(stated));
+    hub_readings_.insert_or_assign(slot_index, hub);
     if (!names_unit_in_commands()) {
         helix::ace::yield_to_record(hub, helix::ams::lane_sources(lane).record);
     }
