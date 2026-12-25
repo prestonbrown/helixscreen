@@ -10,6 +10,7 @@
 #include "ui_temperature_utils.h"
 
 #include "ams_backend.h"
+#include "ams_load_material.h"
 #include "ams_next_spool.h"
 #include "ams_print_routing.h"
 #include "ams_state.h"
@@ -597,7 +598,8 @@ void send_after_before_macro(const FilamentOpSurface& surface, const FilamentOpP
 // backend/slot resolution stays with each caller: a dialog whose only target is
 // the backend's own active slot does not generalize to every surface.
 bool ask_load_material(AmsBackend* backend, int slot, std::function<void()> then) {
-    if (!backend || !backend->load_needs_material(slot)) {
+    auto* const gate = backend ? backend->as<helix::ILoadMaterial>() : nullptr;
+    if (!gate || !gate->load_needs_material(slot)) {
         return false;
     }
     spdlog::info("[FilamentOp] Slot {} names no material: asking before the load", slot);
@@ -610,7 +612,8 @@ bool ask_load_material(AmsBackend* backend, int slot, std::function<void()> then
         lv_screen_active(), std::nullopt,
         [slot, generation, then = std::move(then)](const helix::printer::EffectiveFilament& ef) {
             AmsBackend* live = AmsState::instance().get_backend();
-            if (!live || AmsState::instance().backend_generation() != generation) {
+            auto* const namer = live ? live->as<helix::ILoadMaterial>() : nullptr;
+            if (!namer || AmsState::instance().backend_generation() != generation) {
                 return;
             }
             SlotInfo info = live->get_slot_info(slot);
@@ -621,7 +624,7 @@ bool ask_load_material(AmsBackend* backend, int slot, std::function<void()> then
             info.nozzle_temp_min = ef.nozzle_min;
             info.nozzle_temp_max = ef.nozzle_max;
             info.nozzle_temp_recommended = ef.nozzle_recommended;
-            if (AmsError err = live->name_load_material(slot, info);
+            if (AmsError err = namer->name_load_material(slot, info);
                 !err.success() && !err.partially_applied) {
                 notify_ams_error(err);
                 return;

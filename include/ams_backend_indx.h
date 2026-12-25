@@ -13,6 +13,7 @@
 
 #include "ams_backend_toolchanger.h"
 #include "ams_edit_follow_up.h"
+#include "ams_load_material.h"
 #include "ams_nozzle_heat_command.h"
 #include "axis.h"
 #include "indx_contract.h"
@@ -30,7 +31,8 @@ namespace helix {
 
 class AmsBackendIndx : public AmsBackendToolChanger,
                        public IEditFollowUp,
-                       public INozzleHeatCommand {
+                       public INozzleHeatCommand,
+                       public ILoadMaterial {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<IEditFollowUp>()) {
@@ -38,6 +40,9 @@ class AmsBackendIndx : public AmsBackendToolChanger,
         }
         if (tag == helix::type_tag<INozzleHeatCommand>()) {
             return static_cast<INozzleHeatCommand*>(this);
+        }
+        if (tag == helix::type_tag<ILoadMaterial>()) {
+            return static_cast<ILoadMaterial*>(this);
         }
         return AmsBackendToolChanger::capability(tag);
     }
