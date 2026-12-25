@@ -155,7 +155,7 @@ struct Job : std::enable_shared_from_this<Job> {
                     "lane_record_home::read",
                     [next, records = std::move(records)]() mutable { next(std::move(records)); });
             },
-            std::move(on_failure));
+            [on_failure = std::move(on_failure)]() { on_failure(); });
     }
 
     /// The records to write, by the slot each goes to.
