@@ -7466,7 +7466,7 @@ translations:
   feeder error: '送料器错误'
   feeder not in automatic mode: '送料器未处于自动模式'
   filament sensor disabled: '耗材传感器已禁用'
-  full: "满"
+  full: "未使用"
   gets: 写入
   heated bed: 热床
   heats: '会加热'
