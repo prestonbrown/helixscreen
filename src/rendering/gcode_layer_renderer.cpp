@@ -2031,6 +2031,24 @@ std::vector<uint8_t> GCodeLayerRenderer::copy_ghost_pixels(int& width, int& heig
     return std::vector<uint8_t>(ghost_raw_buffer_.get(), ghost_raw_buffer_.get() + bytes);
 }
 
+std::vector<uint8_t> GCodeLayerRenderer::copy_solid_pixels(int& width, int& height) const {
+    width = 0;
+    height = 0;
+    const helix::gcode::RasterTarget src = cache_target();
+    if (!src.data) {
+        return {};
+    }
+    width = src.w;
+    height = src.h;
+    const size_t row_bytes = static_cast<size_t>(src.w) * 4;
+    std::vector<uint8_t> out(row_bytes * static_cast<size_t>(src.h));
+    for (int y = 0; y < src.h; ++y) {
+        std::memcpy(out.data() + row_bytes * static_cast<size_t>(y),
+                    src.data + src.stride * static_cast<size_t>(y), row_bytes);
+    }
+    return out;
+}
+
 void GCodeLayerRenderer::cancel_background_ghost_render() {
     // Signal cancellation and join if the thread is joinable.
     // This handles the case where the thread completed naturally but wasn't

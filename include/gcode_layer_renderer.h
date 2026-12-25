@@ -440,6 +440,14 @@ class GCodeLayerRenderer {
     std::vector<uint8_t> copy_ghost_pixels(int& width, int& height) const;
 
     /**
+     * @brief The printed layers' cache, copied out.
+     *
+     * Rows of ARGB8888 pixels (stride width * 4), shading included. Empty when
+     * nothing has been drawn. For measurement, like build_ghost_blocking().
+     */
+    std::vector<uint8_t> copy_solid_pixels(int& width, int& height) const;
+
+    /**
      * @brief The viewer's reveal gate: is there real content on the canvas?
      *
      * reveal_ready_2d() over this renderer's own state. True once the ghost
