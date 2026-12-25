@@ -1,6 +1,6 @@
 # Filament Slot Metadata — `lane_data` Convention
 
-**Status**: Informational, v2.4 (2026-12). See [Changelog](#changelog).
+**Status**: Informational, v2.6 (2026-12). See [Changelog](#changelog).
 
 This document describes how HelixScreen reads and writes the `lane_data`
 Moonraker database namespace, the per-lane filament records OrcaSlicer and other
@@ -53,11 +53,28 @@ saved.
 | Happy Hare | Happy Hare's Moonraker component | Reads only. Edits go to the gate map with `MMU_GATE_MAP`. Fields the gate map cannot hold live in `helix-screen-hh-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
 | OpenAMS with `[openams_spoolman]` | The component (a namespace Moonraker protects from clients) | Reads only. Edits go through the component's `server.openams_spoolman.edit` endpoint, and each bay's spool comes from the component's own status, since its records are one per tool, not per bay |
 | AD5X IFS on Kiln OS, plugin API 1.12 or later | Kiln's `kiln_lanes` component | Reads only. Every edit goes through `IFS_SET_MATERIAL` with type, colour, spool id, vendor, name, a product's Orca filament id and a bed temperature someone set, and Kiln rewrites the record. Fields Kiln cannot hold live in `helix-screen-ifs-overrides`, and so does the external spool's record, which is not published in `lane_data` (§4) |
-| CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE, tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (colour, material and the like) with the printer's own commands |
+| CFS, AD5X IFS (other firmware, Kiln before 1.12), QIDI Box, Snapmaker U1, ACE, tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (colour, material and the like) with the printer's own commands. On ACE, a slot nobody edited gets a **firmware copy** (below) |
 
 The HelixScreen namespaces for AFC, Happy Hare and Kiln hold records of the same
 shape (§3), narrowed to the fields their firmware cannot hold; a spool id,
 material or colour found there is ignored, because the firmware's value wins.
+
+### Firmware copies
+
+An ACE hub knows the material and color of a tagged spool, but writes no
+`lane_data`. So a slot nobody has edited gets a record holding what the hub
+states, marked `helix_firmware_copy: true`. HelixScreen is its only writer.
+
+- **It states nothing a user chose.** A reader that keeps users' choices apart
+  from firmware readings must not take a copy for a choice. HelixScreen never
+  reads one back as the lane's record. A reader that only wants to know what is
+  in the lane, such as a slicer, uses it like any other record.
+- **It follows the hub.** HelixScreen compares it with the hub's reading every
+  10 seconds, rewrites it when the material or color differs, and deletes it
+  when the slot is empty, the hub states no material, or the slot is gone.
+- **A real record replaces it.** An edit writes a whole record without the key.
+  A client writing a user's choice over a copy MUST drop the key, or HelixScreen
+  keeps treating the record as a copy and rewrites it from the hub.
 
 ### Producer or interactive client
 
@@ -211,7 +228,7 @@ does not know is `null` (the RFC's V-S2), never `""`, `0` or a placeholder.
 | `color` | string or null | `#RRGGBB`. Pure black `#000000` is a colour, not an unset one. |
 | `colors` | list or null | Every color of a multi-color filament, in order, each `#RRGGBB`, with `color` equal to the first. `null` for one color. A list of fewer than two is read as one color. |
 | `color_mode` | string or null | How the colors run: `"solid"` (one color), `"gradient"` (the color changes along the filament's length; Spoolman's `multi_color_direction` `longitudinal`) or `"coaxial"` (the colors run side by side the whole length, as in dual-color silk; Spoolman's `coaxial`). `null` when there is no color, and `null` beside one color from a writer that does not know the count (a firmware mirror): a reader then keeps a list another source holds. The lane spec's names (the Lane Status Surface RFC's REFERENCE.md, which carries the same two fields and `SET_COLOR ... COLORS= COLOR_MODE=`). |
-| `material` | string or null | The **slicer-matchable** type. Without a `filament_id`, OrcaSlicer matches a lane to a preset by this string alone. Since 2.5.1 a type no preset carries falls back to its material family's Generic preset (`Generic <family> @System`), and a type outside every family to the first compatible Generic preset, whatever its material. So HelixScreen writes the exact library type or its base polymer, and `null` when nothing matches safely. |
+| `material` | string or null | The **slicer-matchable** type. Without a `filament_id`, OrcaSlicer matches a lane to a preset by this string alone. Since 2.5.1 a type no preset carries falls back to its material family's Generic preset (`Generic <family> @System`), and a type outside every family to the first compatible Generic preset, whatever its material. Before 2.5.1 a type no preset carries became the first visible preset, usually PLA. A lane with no `material` reads as empty. So HelixScreen writes the exact library type or its base polymer, and with neither in the library the type as the user or firmware states it (`PEEK`), as AFC and Happy Hare do, with `filament_id` `null`. It is `null` for no type, a placeholder (`?`, `unknown`, `none`) and a type the user's `orca_type_map` maps to `""`. |
 | `filament_type` | string or null | The precise type the user chose (`ASA-GF`, `PLA Silk`), which `material` may have reduced for matching. |
 | `vendor_name` | string or null | Manufacturer. |
 | `name` | string or null | Product name. |
@@ -231,6 +248,7 @@ does not know is `null` (the RFC's V-S2), never `""`, `0` or a placeholder.
 | `helix_fingerprint` | string | The spool identity HelixScreen's swap detection last observed (§6). Not filament metadata; carry it through unchanged on a rewrite. |
 | `helix_spool_link` | string | `"adopted"` when the record's `spool_id` came from a link set outside HelixScreen (a tag reader or the firmware) rather than a user edit, so a later outside link to another spool replaces it. Absent on a spool the user picked. |
 | `helix_cleared_over` | object | `{"filament_type": "PLA", "color": "#8C8C89"}`. The user cleared the lane on firmware that cannot store "nothing" (Z-Mod on the Creator 5 always holds some type in some colour), and this is what the firmware stated then. HelixScreen shows the lane as unset while the firmware still states exactly this pair; any other pair, or an edit, ends it and the key is dropped. Absent otherwise. |
+| `helix_firmware_copy` | bool | `true` on a copy of the firmware's reading for a lane nobody edited (§1 "Firmware copies"). Not a user's choice. Absent on every other record. |
 | `helix_external` | bool | `true` on the external spool's lane (§4). |
 | `helix_translucent` | bool | Whether the filament is translucent or clear, beside a `color`. `color` stays `#RRGGBB` for every reader. HelixScreen also reads an 8-digit `#RRGGBBAA` `color` from another writer as translucent when its alpha is below `FF`, and that alpha outranks a `helix_translucent: false` beside it, which another writer would not have updated. A record without either says nothing about it. |
 
@@ -511,9 +529,9 @@ Guidelines:
   numeric one.
 - **Emit a slicer-matchable `material`.** A string outside OrcaSlicer's
   material families resolves to the first compatible Generic preset, whatever
-  its material (wrong temperatures). Put the precise type in
-  `filament_type` and write `material` as `null` rather than an unmatchable
-  string.
+  its material (wrong temperatures), so reduce a type to its family where it
+  has one and put the precise type in `filament_type`. Send a type with no
+  family as it is: `null` reads as an empty lane.
 - **Write `null` for unknown values**, never `""`, `0` or `"NONE"`.
 - **Use `vendor_name` and `name`**, Happy Hare's keys, which the RFC adopted.
 - **Stamp `scan_time`** on every write, ISO-8601 UTC with second precision.
@@ -524,7 +542,8 @@ Guidelines:
   (0-based key) for tool changers, and the `lane` field is 0-based either way
   (§4).
 - **Prefix your own keys** with your tool's name (the RFC's V-S1), and carry a
-  record's `helix_`-prefixed keys through unchanged when you rewrite it.
+  record's `helix_`-prefixed keys through unchanged when you rewrite it, except
+  `helix_firmware_copy`, which a write stating a user's choice drops (§1).
 
 ---
 
@@ -630,6 +649,10 @@ its own record (§1).
 
 ## Changelog
 
+- **v2.6 (2026-12)**: §1, §3: new key `helix_firmware_copy`, on a record that
+  copies the firmware's reading of a lane nobody edited (ACE). §3, §7:
+  `material` carries a type outside OrcaSlicer's library as it is stated, where
+  it was `null`. Records without the key are unaffected.
 - **v2.5 (2026-12)**: §3: new keys `pressure_advance`, `pressure_advance_source` and
   `pressure_advance_nozzle_mm`, a lane's linear pressure advance K. Records without
   them read as unset. §1, §4: the external spool is not in `lane_data` on AFC,

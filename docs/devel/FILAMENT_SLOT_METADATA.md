@@ -32,7 +32,10 @@ its material (wrong temperatures), not a near miss. So `to_lane_data_record()`
 (`src/printer/filament_variants.cpp#orca_match_type`): explicit
 `orca_type_overrides` entry, then exact `orca_library_types` entry, then the base
 polymer with the type's one filler (`PA12-CF` to `PA-CF`), then the
-`extract_base_material()` base polymer, and `null` when nothing matches. It writes
+`extract_base_material()` base polymer. With no match it emits the type as stated
+(`filament::lane_record_material()`), since Orca reads a lane with no material as
+empty; `null` is left for no type, a placeholder and a type `orca_type_map` maps to
+`""`. It writes
 the precise identity (`ASA-GF`, `PLA Silk`) as `filament_type`.
 `from_lane_data_record()` reads `filament_type` first and the legacy
 `helix_material` after, so HelixScreen's own screen keeps the exact type even
@@ -88,6 +91,7 @@ types every supported Orca release carries.
 | `pressure_advance`, `pressure_advance_source`, `pressure_advance_nozzle_mm` | the lane's linear K (seconds, 4 decimals, `null` when unset or outside 0 to 2), where it came from (`spoolman`, `calibration`, `tag`, `user`) and the nozzle it was found with (mm, `null` = unknown, the K applies). Spool identity: Clear Spool, a spool link change and the insert rule drop all three. On AFC, Happy Hare and IFS-with-writer the extras namespace keeps them, since no firmware holds them |
 | `scan_time` | `null` |
 | `helix_color_name`, `helix_catalog_id`, `helix_product_name`, `helix_spoolman_vendor_id`, `helix_fingerprint`, `helix_filament_id_source` | HelixScreen's own keys, omitted when empty |
+| `helix_firmware_copy` | `true` on a copy of the firmware's reading (`FilamentSlotOverride::firmware_copy`, §5 "Firmware copies"); omitted otherwise |
 | `helix_cleared_over` | `{"filament_type", "color": "#RRGGBB"}`: the lane was cleared while firmware with no "nothing set" value stated this pair, and reads unset while it still does (`FilamentSlotOverride::cleared_over`); omitted otherwise |
 
 `from_lane_data_record()` reads the RFC spellings first and the legacy ones
@@ -344,6 +348,23 @@ arrive whether or not the write landed.
 **Offline.** An edit while disconnected is refused before anything is filed
 (§4). A write that fails is reported through the log and the lane falls back; it
 is never queued.
+
+### Firmware copies
+
+A backend whose `publishes_firmware_copies()` is true (ACE) also publishes the lanes
+nobody edited, so OrcaSlicer sees them. `helix_firmware_copy` marks such a record, and
+`parse_namespace_document()`, which every reader of the namespace goes through, keeps
+marked records out of what it returns: they reach no override map, no `Record` source
+and no swap rule. They come back apart, as `FirmwareCopies`.
+
+`sync_firmware_copies()`
+(`src/printer/ams_subscription_backend.cpp#sync_firmware_copies`)
+runs on the read that follows each 10-second poll, never on a write's own re-read, so a
+failing write is tried once a poll. It compares the lane's `Firmware` source with the
+copy just read, by type and color only: the derived ids and temperatures can differ
+between two HelixScreen versions, which would then rewrite each other's copy. A lane
+with a record, a Pending edit or a firmware edit out is skipped, and so is one whose
+presence is unknown.
 
 ### The shared persist tail
 

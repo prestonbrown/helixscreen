@@ -254,6 +254,9 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     // AmsSubscriptionBackend hooks
 
     void handle_status(const nlohmann::json& status) override;
+    [[nodiscard]] bool publishes_firmware_copies() const override {
+        return true;
+    }
     const char* backend_log_tag() const override {
         return "[ACE]";
     }

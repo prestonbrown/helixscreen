@@ -112,6 +112,23 @@ bool is_bypass_record(const nlohmann::json& record) {
            helix::json_util::safe_bool(record, "helix_external", false);
 }
 
+bool is_firmware_copy(const nlohmann::json& record) {
+    return record.is_object() && helix::json_util::safe_bool(record, "helix_firmware_copy", false);
+}
+
+FilamentSlotOverride firmware_copy_record(const std::string& material,
+                                          std::optional<uint32_t> color) {
+    FilamentSlotOverride o;
+    o.firmware_copy = true;
+    o.loaded = true;
+    o.material = material;
+    if (color && is_declarable_color(*color)) {
+        o.color_rgb = *color;
+        o.color_set = true;
+    }
+    return o;
+}
+
 OrcaFilamentId orca_filament_id_for(const FilamentSlotOverride& o) {
     if (const LinkedSpool link = spool_link_of(o);
         link.any() && !o.spoolman_orca_filament_id.empty())
@@ -172,12 +189,9 @@ nlohmann::json to_lane_data_record(int slot_index, const FilamentSlotOverride& o
     // translucency rides a key of its own.
     if (o.color_set && o.translucent.has_value())
         j.add("helix_translucent", *o.translucent);
-    // Two strings. OrcaSlicer matches `material` by exact equality against its
-    // library and falls back to a PLA preset on a miss, so `material` carries
-    // a matchable string and `filament_type` the precise one ("ASA-GF").
-    const std::string match =
-        o.material.empty() ? std::string{} : filament::orca_match_type(o.material);
-    j.add("material", text_or_null(match));
+    // Two strings: `material` the one OrcaSlicer matches a preset by, and
+    // `filament_type` the precise one ("ASA-GF").
+    j.add("material", text_or_null(filament::lane_record_material(o.material)));
     j.add("filament_type", text_or_null(o.material));
     j.add("vendor_name", text_or_null(o.brand));
     j.add("name", text_or_null(o.spool_name));
@@ -227,6 +241,8 @@ nlohmann::json to_lane_data_record(int slot_index, const FilamentSlotOverride& o
         j.add("helix_fingerprint", o.fingerprint);
     if (o.spool_link_adopted && o.spoolman_id > 0)
         j.add("helix_spool_link", kSpoolLinkAdopted);
+    if (o.firmware_copy)
+        j.add("helix_firmware_copy", true);
     if (o.cleared_over) {
         char buf[16];
         std::snprintf(buf, sizeof(buf), "#%06X", o.cleared_over->rgb & 0x00FFFFFFu);
@@ -402,7 +418,7 @@ bool written_by_another_producer(const nlohmann::json& wire) {
 
 std::unordered_map<int, LaneDataRecord>
 parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_style,
-                         const std::string& log_tag) {
+                         const std::string& log_tag, FirmwareCopies* copies) {
     std::unordered_map<int, LaneDataRecord> records;
     if (!namespace_doc.is_object())
         return records;
@@ -423,6 +439,11 @@ parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_s
                 return;
             }
             const int idx = parsed->first;
+            if (is_firmware_copy(value)) {
+                if (copies)
+                    (*copies)[idx] = value;
+                return;
+            }
             const bool canonical = (key == format_lane_key(idx, key_style));
             auto seen = canonical_seen.find(idx);
             if (seen == canonical_seen.end() || (canonical && !seen->second)) {
@@ -575,12 +596,14 @@ void FilamentSlotOverrideStore::reload_async(ReloadCallback cb,
                 }
                 return;
             }
-            cb(narrowed(parse_namespace_document(value, style, id)));
+            FirmwareCopies copies;
+            auto records = narrowed(parse_namespace_document(value, style, id, &copies));
+            cb(std::move(records), std::move(copies));
         },
         [id, ns, cb, on_failure](const MoonrakerError& err) {
             // A namespace nothing has written yet is empty, not unreachable.
             if (err.is_not_found()) {
-                cb({});
+                cb({}, {});
                 return;
             }
             spdlog::debug("[FilamentSlotOverrideStore:{}] read of {} failed: {}", id, ns,

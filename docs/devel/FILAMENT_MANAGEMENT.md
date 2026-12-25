@@ -686,8 +686,8 @@ temperatures on a glass-filled ASA, while the color came through untouched.
   if Orca's library carries it → the base polymer with the type's one filler
   (`PA12-CF` → `PA-CF`) if the library carries that → `extract_base_material()`
   base polymer if the
-  library carries *that* → otherwise `null` (better an empty tray in
-  Orca than a confident wrong match). The library-type set and the override table
+  library carries *that* → otherwise the type as stated, since Orca shows a lane
+  with no material as empty (`filament::lane_record_material()`). The library-type set and the override table
   are generated into `assets/filaments.json` (`orca_library_types`,
   `orca_type_overrides`) by `scripts/import_orca_filaments.py`.
 - **`filament_type`**: the precise identity. Orca ignores it; HelixScreen's

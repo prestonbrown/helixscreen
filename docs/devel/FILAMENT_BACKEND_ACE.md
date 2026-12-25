@@ -332,6 +332,9 @@ Where an edit goes depends on the driver:
   a different spool going in clears the record and the hub's reading shows again.
 
 Either way the lane record (`lane_data`) carries the rest: brand, spool, weights, temperatures.
+A slot nobody edited gets a firmware copy there instead, which no read takes for an edit
+(`FILAMENT_SLOT_METADATA.md` § "Firmware copies"). Clear Spool on a slot whose hub still states
+a material therefore leaves a copy, matching what the screen shows.
 A write that does not reach the printer refuses the edit and saves nothing. The REST bridge also reports `temp_min`/`temp_max`;
 they stand unless a user edit moved the slot's temperatures this session. The stored
 record keeps a nozzle temperature for every edit, the hub's own included, so it cannot

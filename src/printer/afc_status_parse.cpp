@@ -388,8 +388,8 @@ std::vector<LaneDataRecord> parse_lane_data(const nlohmann::json& lane_data) {
         }
         // HelixScreen's bypass spool record describes no lane of AFC's, though
         // its key can match one: AFC names lanes from 0 and the record sits at
-        // `lane1`.
-        if (ams::is_bypass_record(value)) {
+        // `lane1`. A firmware copy left by another filament system is no more so.
+        if (ams::is_bypass_record(value) || ams::is_firmware_copy(value)) {
             return;
         }
         LaneDataRecord r;

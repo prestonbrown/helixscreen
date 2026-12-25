@@ -2148,3 +2148,70 @@ TEST_CASE("ACE started backend stores an edit in lane_data", "[ams][ace][filamen
     REQUIRE_FALSE(stored.is_null());
     CHECK(stored["vendor_name"] == "Polymaker");
 }
+
+TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an edit",
+          "[ams][ace][filament_slot_override]") {
+    MockPrinter printer;
+    std::optional<helix::test::RegisteredBackend<AmsBackendAceTestHelper>> ace;
+    const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
+    const auto restart = [&] {
+        ace.reset();
+        helix::ams::reset_lane_sources();
+        ace.emplace(&printer.api, nullptr);
+        (*ace)->set_running(true);
+        AceTestAccess::start_load(**ace);
+    };
+    const auto edit = [&] {
+        SlotInfo asa = (*ace)->get_slot_info(0);
+        asa.material = "ASA";
+        helix::test::edit_slot_as_user(**ace, 0, asa);
+    };
+    const auto clear = [&] { (*ace)->clear_slot_override(0); };
+    const auto brand_only = [&] {
+        printer.client.mock_db_set("lane_data", "lane1", {{"lane", "0"}, {"vendor_name", "Acme"}});
+    };
+    const auto none = [] {};
+    struct Row {
+        const char* name;
+        std::function<void()> act;
+        const char* status;
+        const char* hub;   // what the hub states
+        const char* shown; // on the slot
+        json stored;       // the record's material, null for no record
+        bool copy;
+    };
+    const Row rows[] = {
+        {"unedited", restart, "ready", "PLA", "PLA", "PLA", true},
+        {"the reading changes", none, "ready", "PETG", "PETG", "PETG", true},
+        {"it changes across a restart", restart, "ready", "TPU", "TPU", "TPU", true},
+        {"a state word the hub does not explain", none, "odd", "TPU", "TPU", "TPU", true},
+        {"edited on top of the copy", edit, "ready", "TPU", "ASA", "ASA", false},
+        {"the edit outlives a restart", restart, "ready", "PLA", "ASA", "ASA", false},
+        {"cleared", clear, "ready", "PLA", "PLA", "PLA", true},
+        {"the hub forgets the material", none, "ready", "?", "?", nullptr, false},
+        {"stated again", none, "ready", "PLA", "PLA", "PLA", true},
+        {"emptied", none, "empty", "PLA", "PLA", nullptr, false},
+        {"another tool's record", brand_only, "ready", "PLA", "PLA", nullptr, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        row.act();
+        drain();
+        AceTestAccess::parse_ace(**ace, make_ace_slot_payload(row.status, 0xFF5500, row.hub));
+        AceTestAccess::poll_lane_records(**ace);
+        drain();
+        json record = printer.client.mock_db_get("lane_data", "lane1");
+        CHECK((*ace)->get_slot_info(0).material == row.shown);
+        CHECK((record.is_null() ? json() : record.value("material", json())) == row.stored);
+        CHECK((record.is_object() && record.contains("helix_firmware_copy")) == row.copy);
+        if (record.is_null()) {
+            continue;
+        }
+        // A poll that finds nothing new writes nothing.
+        record["untouched"] = true;
+        printer.client.mock_db_set("lane_data", "lane1", record);
+        AceTestAccess::poll_lane_records(**ace);
+        drain();
+        CHECK(printer.client.mock_db_get("lane_data", "lane1").contains("untouched"));
+    }
+}

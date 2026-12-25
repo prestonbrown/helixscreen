@@ -635,6 +635,13 @@ class AmsSubscriptionBackend : public AmsBackend {
         return true;
     }
 
+    /// Whether a lane nobody edited gets a firmware copy in lane_data
+    /// (sync_firmware_copies()): for a backend whose firmware reads a spool's
+    /// material and color, and publishes no lane_data itself.
+    [[nodiscard]] virtual bool publishes_firmware_copies() const {
+        return false;
+    }
+
     /// Read the backend's own plain keys (FilamentSlotOverrideStore::
     /// load_key_async()) beside the lane records, on every refresh and poll.
     /// Main thread, without mutex_.
@@ -827,7 +834,19 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// gone, repaint, and announce a change. Main thread.
     void adopt_lane_records(helix::ams::FilamentSlotOverrideStore* store,
                             helix::ams::FilamentSlotOverrideStore::ReadTicket ticket,
-                            std::unordered_map<int, helix::ams::LaneDataRecord> records);
+                            std::unordered_map<int, helix::ams::LaneDataRecord> records,
+                            const helix::ams::FirmwareCopies& copies);
+
+    /// Bring the firmware copies in line with what the firmware states: write
+    /// the one that differs from @p copies (what the read just held), delete the
+    /// one whose lane is empty, unstated or gone. A lane with a record of its
+    /// own or an edit under way is left alone. Main thread.
+    void sync_firmware_copies(helix::ams::FilamentSlotOverrideStore& store,
+                              const helix::ams::FirmwareCopies& copies);
+    /// Set by the poll, taken by the read that lands after it: a write's own
+    /// re-read never writes again, so a failing write is tried once a poll.
+    /// Main thread.
+    bool firmware_copies_due_ = false;
 
     /// Each slot's record as last read, so an unchanged read announces nothing.
     /// Main thread.

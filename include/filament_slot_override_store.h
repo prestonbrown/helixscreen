@@ -109,14 +109,28 @@ struct LaneDataRecord {
     nlohmann::json wire;
 };
 
+/// Raw firmware copies (is_firmware_copy()) by slot.
+using FirmwareCopies = std::unordered_map<int, nlohmann::json>;
+
+/// Whether the raw record @p record is HelixScreen's copy of a firmware reading
+/// (`helix_firmware_copy`): published so a slicer sees the lane, stating nothing
+/// a user chose. No reader may take it for the lane's record.
+[[nodiscard]] bool is_firmware_copy(const nlohmann::json& record);
+
+/// The copy HelixScreen publishes for a lane nobody edited: the firmware's
+/// @p material and @p color, in a lane that holds a spool.
+[[nodiscard]] FilamentSlotOverride firmware_copy_record(const std::string& material,
+                                                        std::optional<uint32_t> color);
+
 /// Parse a whole namespace document, one record per slot. Records are matched
 /// by their inner `lane` field, never the key (Lane Status Surface S3); when two records
 /// name one slot, the one under our canonical key wins. Non-object siblings
 /// (`seated`) are skipped, and a record that does not parse costs its slot
-/// only.
+/// only. Firmware copies are never among the records; @p copies, when given,
+/// receives them.
 [[nodiscard]] std::unordered_map<int, LaneDataRecord>
 parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_style,
-                         const std::string& log_tag = "shared");
+                         const std::string& log_tag = "shared", FirmwareCopies* copies = nullptr);
 
 /// Reads and writes one backend's lane records in Moonraker's database. There
 /// is no local copy: what the last read returned is all it holds, and a write
@@ -167,10 +181,12 @@ class FilamentSlotOverrideStore {
     [[nodiscard]] bool read_still_current(const ReadTicket& ticket) const;
     [[nodiscard]] bool write_in_flight() const;
     /// One database get for the whole namespace. @p cb receives the parsed
-    /// records (narrowed by extras_only() on an extras namespace) on the
+    /// records (narrowed by extras_only() on an extras namespace) and, apart
+    /// from them, the firmware copies, on the
     /// requesting thread's callback; an absent namespace is an empty read. A
     /// failed read calls @p on_failure. Callbacks capture nothing of the store.
-    using ReloadCallback = helix::SharedCallback<void(std::unordered_map<int, LaneDataRecord>)>;
+    using ReloadCallback =
+        helix::SharedCallback<void(std::unordered_map<int, LaneDataRecord>, FirmwareCopies)>;
     void reload_async(ReloadCallback cb, helix::SharedCallback<void()> on_failure = nullptr);
 
     /// Called, on whatever thread the reply lands on, after each write or clear

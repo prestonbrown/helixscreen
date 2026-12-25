@@ -198,7 +198,7 @@ std::string compose_family_type(const std::string& family, const std::string& va
  *   3. extract_base_material(type) plus the type's one filler ("PA12-CF" is
  *      "PA-CF"), if that is in orca_library_types
  *   4. extract_base_material(type), if that is in orca_library_types
- *   5. "" — caller must omit the field entirely
+ *   5. "" — nothing in the library fits
  *
  * Both tables ship in assets/filaments.json, generated from OrcaSlicer's
  * filament library by scripts/import_orca_filaments.py. Only library presets
@@ -224,11 +224,27 @@ std::string orca_match_type(std::string_view display_type);
 // NAMESPACE_OK: namespace filament, beside orca_match_type
 std::string slicer_material(std::string_view display_type);
 
+/**
+ * @brief The `material` a lane_data record carries for a type.
+ *
+ * orca_match_type(), else the trimmed type itself: OrcaSlicer reads a lane with
+ * no material as empty, and a type outside its library can still name a printer
+ * vendor's own preset, which a reduced one would miss. Empty for a blank type, a
+ * placeholder ("?", "unknown", "none") and a type the user's orca_type_map maps
+ * to "".
+ */
+// NAMESPACE_OK: namespace filament, beside orca_match_type
+std::string lane_record_material(std::string_view display_type);
+
+/// Whether @p type says nothing: blank, or a firmware's word for "no material".
+// NAMESPACE_OK: namespace filament, beside orca_match_type
+bool is_placeholder_type(std::string_view type);
+
 /// True once the Orca tables have been loaded and are non-empty. A missing or
 /// pre-change assets/filaments.json yields empty tables, which makes
-/// orca_match_type() return "" for every input — safe for emit (we omit the
-/// field) but destructive for the heal, which would strip material from every
-/// record. Callers that WRITE based on orca_match_type must check this first.
+/// orca_match_type() return "" for every input — safe for emit (the type goes
+/// out as it is spelled) but destructive for the heal, which would strip
+/// material from every record. Callers that WRITE based on orca_match_type must check this first.
 bool orca_tables_available();
 
 /// Test-only access to the process-global Orca resolution tables. These tables
