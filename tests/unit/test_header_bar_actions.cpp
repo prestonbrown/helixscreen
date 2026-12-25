@@ -89,11 +89,11 @@ TEST_CASE_METHOD(XMLTestFixture, "calibration panels gate their header action bu
     REQUIRE(register_component("header_bar"));
 
     // Subjects the shipped expressions reference besides nav_buttons_enabled.
-    // In production these are registered by each panel's init_subjects() at
-    // startup, long before the overlay XML is created.
-    static helix::Subject pid_not_idle;
+    static helix::Subject pid_not_idle, pid_locked;
     pid_not_idle.init_int(0);
+    pid_locked.init_int(0);
     lv_xml_register_subject(nullptr, "pid_cal_not_idle", &pid_not_idle);
+    lv_xml_register_subject(nullptr, "pid_selected_locked", &pid_locked);
 
     lv_subject_t* nav = state().network_state().get_nav_buttons_enabled_subject();
     REQUIRE(nav != nullptr);
@@ -116,7 +116,6 @@ TEST_CASE_METHOD(XMLTestFixture, "calibration panels gate their header action bu
         REQUIRE(cond.find("nav_buttons_enabled") != std::string::npos);
 
         lv_subject_set_int(nav, 1);
-        lv_subject_set_int(&pid_not_idle, 0);
 
         const std::string screen_name = std::string("gated_start_") + std::to_string(&p - panels);
         register_gated_start_screen(screen_name, cond);
@@ -141,6 +140,7 @@ TEST_CASE_METHOD(XMLTestFixture, "calibration panels gate their header action bu
 
     lv_subject_set_int(nav, 1);
     pid_not_idle.reset();
+    pid_locked.reset();
 }
 
 namespace {
