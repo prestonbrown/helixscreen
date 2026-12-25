@@ -163,6 +163,7 @@ src/printer/ace_slot_parse.cpp
 src/printer/ams_backend.cpp
 src/printer/ams_backend_registry.cpp
 src/printer/ams_backend_ace.cpp
+src/printer/lane_record_home.cpp
 src/printer/ams_backend_ad5x_ifs.cpp
 src/printer/zmod_direct_feed.cpp
 src/printer/ams_backend_afc.cpp

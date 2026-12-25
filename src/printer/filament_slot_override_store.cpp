@@ -295,12 +295,33 @@ FilamentSlotOverride extras_only(const FilamentSlotOverride& o, ExtrasFields fie
     kept.product_name = o.product_name;
     kept.total_weight_g = o.total_weight_g;
     kept.fingerprint = o.fingerprint;
+    if (fields.spoolman_link) {
+        kept.spoolman_id = o.spoolman_id;
+        kept.spoolman_filament_id = o.spoolman_filament_id;
+        kept.spoolman_vendor_id = o.spoolman_vendor_id;
+        kept.spoolman_orca_filament_id = o.spoolman_orca_filament_id;
+    }
     return kept;
 }
 
 bool written_by_another_producer(const nlohmann::json& wire) {
     const std::string writer = helix::json_util::safe_string(wire, "writer");
     return !writer.empty() && writer != kLaneDataWriter;
+}
+
+bool written_by_helixscreen(const nlohmann::json& wire) {
+    if (helix::json_util::safe_string(wire, "writer") == kLaneDataWriter) {
+        return true;
+    }
+    if (!wire.is_object()) {
+        return false;
+    }
+    for (auto it = wire.begin(); it != wire.end(); ++it) {
+        if (it.key().rfind("helix_", 0) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool is_firmware_copy(const nlohmann::json& wire) {
@@ -705,20 +726,24 @@ void FilamentSlotOverrideStore::clear_seated_slot_async(SaveCallback cb) {
 }
 
 void FilamentSlotOverrideStore::load_key_async(const std::string& key,
-                                               std::function<void(nlohmann::json)> cb) {
+                                               std::function<void(nlohmann::json)> cb,
+                                               helix::SharedCallback<void()> on_failure) {
     if (!api_ || !cb) {
         return;
     }
     const std::string backend_id_copy = backend_id_;
     api_->database_get_item(
         kHelixKeysNamespace, key, [cb](const nlohmann::json& value) { cb(value); },
-        [cb, backend_id_copy, key](const MoonrakerError& err) {
+        [cb, on_failure, backend_id_copy, key](const MoonrakerError& err) {
             if (err.is_not_found()) {
                 cb(nullptr);
                 return;
             }
             spdlog::debug("[FilamentSlotOverrideStore:{}] read of {} failed: {}", backend_id_copy,
                           key, err.message);
+            if (on_failure) {
+                on_failure();
+            }
         });
 }
 

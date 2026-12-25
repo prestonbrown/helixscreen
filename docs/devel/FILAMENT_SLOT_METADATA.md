@@ -147,7 +147,7 @@ Each backend owns one store, keyed by its `backend_id`:
 |---------|--------------|-----------|
 | `AmsBackendAd5xIfs` | `ifs` | `lane_data` |
 | `AmsBackendSnapmaker` (and `AmsBackendMultiAce`) | `snapmaker` | `lane_data` |
-| `AmsBackendAce` | `ace` | `lane_data` |
+| `AmsBackendAce` | `ace` | `lane_data`; `helix-screen-ace-overrides` (extras) while the ACEPRO driver writes `lane_data` |
 | `AmsBackendCfs` | `cfs` | `lane_data` |
 | `AmsBackendQidi` | `qidi` | `lane_data` |
 | `AmsBackendToolChanger` | `toolchanger` | `lane_data` |
@@ -168,6 +168,31 @@ pick and total weight, plus HelixScreen's bookkeeping. A spool id, material or
 colour in an extras record is ignored on read and never written, because the
 firmware's value is the lane's: AFC and Happy Hare state those through their own
 status, filed as `Firmware`.
+
+### ACE while ACEPRO writes `lane_data`
+
+ACE takes an extras namespace while the ACEPRO driver's lane sync is on. That driver
+holds no spool link, so `ExtrasFields::spoolman_link` keeps it in the record. The sync
+can be switched, so the records move between the two namespaces with it:
+`bring_lane_records()` (`src/printer/lane_record_home.cpp#bring_lane_records`) runs
+before the store opens.
+
+- The key `ace_lane_records` in `helix-screen` names the namespace that holds the
+  records; no key means `lane_data`. It names a namespace only after every record is
+  written there, so a move cut short is done again whole. While a move into the
+  private namespace runs it reads `moving`: either place may hold the only good copy.
+- Only records HelixScreen wrote move. Where both places hold one of ours for a
+  slot, the later `scan_time` wins.
+- Once the key says `lane_data`, the private copies are deleted, so a slot cleared
+  there does not get its old spool back at the next move. A copy left by a failed
+  delete goes the next time the store opens on `lane_data`. A record whose slot
+  another writer holds in `lane_data` stays private.
+- Going back to `lane_data`, a record takes the type and color of the one standing
+  there, ACEPRO's last.
+- What HelixScreen last read before Klipper left ready fills in for records the
+  driver writes over at its next start.
+- 1.2 uses the same namespace, key and values, so an update or a downgrade finds the
+  records where they are.
 
 ---
 

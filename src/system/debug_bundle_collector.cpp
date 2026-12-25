@@ -1920,8 +1920,10 @@ std::vector<std::string> DebugBundleCollector::filament_override_namespaces() {
     // "lane_data" is the shared, cooperative namespace (AD5X IFS, ACE, CFS,
     // Snapmaker, plus AFC and Happy Hare's bypass-lane publishes). AFC and
     // Happy Hare keep their own records privately because their Klipper
-    // plugins own lane_data and AFC rewrites it wholesale on every boot.
-    return {"lane_data", "helix-screen-afc-overrides", "helix-screen-hh-overrides"};
+    // plugins own lane_data and AFC rewrites it wholesale on every boot; ACE
+    // does while the ACEPRO driver writes lane_data.
+    return {"lane_data", "helix-screen-afc-overrides", "helix-screen-hh-overrides",
+            "helix-screen-ace-overrides"};
 }
 
 // =============================================================================

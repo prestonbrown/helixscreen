@@ -149,6 +149,21 @@ class AmsBackendAce : public AmsSubscriptionBackend {
     /// Also forgets the toolchange target the driver last stated, so the next
     /// frame cannot re-raise the toolchange the restart already ended.
     void on_klipper_restarted() override;
+    /// Asks again who writes lane_data: the config is read anew at every start.
+    void on_klippy_ready() override;
+    void on_klippy_not_ready() override;
+
+    /// The namespace HelixScreen keeps its lane records in while the ACEPRO
+    /// driver writes lane_data.
+    static constexpr const char* kOverrideNamespace = "helix-screen-ace-overrides";
+    /// Also false until the driver's config says where the records live.
+    [[nodiscard]] bool lane_records_ready() const override {
+        return !lane_records_homeless_ && AmsSubscriptionBackend::lane_records_ready();
+    }
+    /// The ACEPRO driver states its slots only when the inventory changes, so
+    /// a record read after them is painted here. The other drivers' slots
+    /// follow at the next frame or poll.
+    void repaint_slot_from_lane(int slot_index) override;
 
     // ========================================================================
     // Configuration
@@ -590,6 +605,39 @@ class AmsBackendAce : public AmsSubscriptionBackend {
     // The ACEPRO driver's `ace_instance_N` objects discovery found, which the bootstrap
     // queries. Guarded by mutex_.
     std::vector<std::string> discovered_instances_;
+
+    // Where the lane records live
+    //
+    // The ACEPRO driver's lane sync (on by default) replaces every lane_data
+    // record at each Klipper start, print end and inventory change, and deletes
+    // the lanes it does not know, the external spool's among them. While it is on,
+    // HelixScreen's records live in kOverrideNamespace; otherwise in lane_data.
+    // No store is open until the driver's config has answered and the records
+    // are where it says (bring_lane_records()). Main thread.
+
+    void configure_lane_record_store_locked(helix::ams::FilamentSlotOverrideStore& store) override;
+    [[nodiscard]] static helix::ams::ExtrasFields private_extras_fields();
+    /// Read the driver's config, then keep_lane_records_in() what it says. Asked
+    /// again every kLaneSyncRetryMs until Klipper answers.
+    void ask_lane_sync();
+    /// Open the store on @p ns once the records are there; nothing when it is
+    /// open on it already.
+    void keep_lane_records_in(const std::string& ns);
+    void retry_lane_sync();
+    /// Add our records in lane_data to records_before_restart_. Taken as Klipper
+    /// leaves ready, before the driver's next start, and again at each ask.
+    void remember_own_records_locked();
+    static constexpr uint32_t kLaneSyncRetryMs = 10000;
+    /// The latest ask; an answer to an earlier one is dropped.
+    uint64_t lane_sync_ask_ = 0;
+    bool lane_records_homeless_ = false;
+    /// One move at a time: a second would read the home key the first is about
+    /// to change.
+    bool lane_move_out_ = false;
+    /// lane_data's records of ours as they stood before Klipper restarted: the
+    /// driver writes over them as soon as its sync comes on. Empty once the
+    /// config has said where the records live.
+    std::unordered_map<int, helix::ams::LaneDataRecord> records_before_restart_;
 
     // Set once the driver publishes per-unit `ace_instance_N` objects (the
     // ACEPRO driver), whose commands name a unit or a tool. Guarded by mutex_.

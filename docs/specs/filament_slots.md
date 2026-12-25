@@ -51,7 +51,8 @@ saved.
 | AFC | AFC's plugin | Reads only. Edits go to AFC as G-code (`SET_SPOOL_ID`, `SET_COLOR`, `SET_MATERIAL`, `SET_WEIGHT`, `SET_MAP`), and AFC republishes its records. Fields AFC cannot hold (brand, name, colour name, catalog pick, total weight) live in HelixScreen's own namespace, `helix-screen-afc-overrides`. The external spool's lane (§4) is HelixScreen's |
 | Happy Hare | Happy Hare's Moonraker component | Reads only. Edits go to the gate map with `MMU_GATE_MAP`. Fields the gate map cannot hold live in `helix-screen-hh-overrides` |
 | OpenAMS with `[openams_spoolman]` | The component (a namespace Moonraker protects from clients) | Reads only. Edits go through the component's `server.openams_spoolman.edit` endpoint, and each bay's spool comes from the component's own status, since its records are one per tool, not per bay |
-| CFS, AD5X IFS, QIDI Box, Snapmaker U1, ACE, tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (colour, material and the like) with the printer's own commands |
+| ACE on the ACEPRO driver, lane sync on (`moonraker_lane_sync_enabled`, the default in current releases) | ACEPRO, unsigned | Reads and writes nothing there. ACEPRO writes every slot's record when its inventory changes, at Klipper start and at the end of a print, over whatever is there, and deletes any other `lane<N>` key. Edits go to the driver with `ACE_SET_SLOT` (color, material, nozzle temperature). Everything else, a Spoolman link and the external spool's record included, lives in `helix-screen-ace-overrides`. When the sync is switched on or off, HelixScreen moves its own records to the other place |
+| CFS, AD5X IFS, QIDI Box, Snapmaker U1, ACE (except as above), tool changers, OpenAMS without the component | HelixScreen | Writes the record, after writing what the firmware holds (colour, material and the like) with the printer's own commands |
 
 The two HelixScreen namespaces for AFC and Happy Hare hold records of the same
 shape (§3), narrowed to the fields their firmware cannot hold; a spool id,
@@ -576,6 +577,9 @@ reader can resolve.
 
 ## Changelog
 
+- **2026-12**: §1: HelixScreen no longer writes `lane_data` while ACEPRO's lane sync
+  is on. §3: a `spool_id` that only repeats the `sku` beside it, in a record with no
+  `writer`, is read as no spool.
 - **v2.1 (2026-11)**: §3: new fields `colors` (a multi-color filament's list,
   `color` its first entry) and `color_mode` (`"solid"`, `"gradient"`,
   `"coaxial"`), in the lane spec's names. Records without them read as one

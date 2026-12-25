@@ -127,6 +127,9 @@ class AceTestAccess {
 
     // Drive the individual REST poll methods (private; async-defer their work
     // through the UpdateQueue, so tests must drain the queue afterward).
+    static void poll_lane_records(AmsBackendAce& b) {
+        b.poll_lane_records();
+    }
     static void poll_info(AmsBackendAce& b) {
         b.poll_info();
     }

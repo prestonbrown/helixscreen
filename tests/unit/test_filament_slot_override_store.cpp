@@ -158,31 +158,25 @@ TEST_CASE("a record with no writer still reads, by its legacy spellings",
     CHECK_FALSE(r.loaded.has_value());
 }
 
-TEST_CASE("a numeric filament_id is Spoolman's filament id", "[filament_slot_override]") {
+TEST_CASE("records from other writers read by their own spellings", "[filament_slot_override]") {
+    const auto read = [](json record) {
+        record["lane"] = "0";
+        return helix::ams::from_lane_data_record(record).value().second;
+    };
     // Happy Hare writes Spoolman's filament id there (RFC 0001 §7).
-    const auto parsed = helix::ams::from_lane_data_record(json{{"lane", "0"}, {"filament_id", 17}});
-    REQUIRE(parsed.has_value());
-    CHECK(parsed->second.spoolman_filament_id == 17);
-    CHECK(parsed->second.spoolman_orca_filament_id.empty());
-}
+    CHECK(read({{"filament_id", 17}}).spoolman_filament_id == 17);
+    CHECK(read({{"filament_id", 17}}).spoolman_orca_filament_id.empty());
+    // The matchable material, when no precise type is stated.
+    CHECK(read({{"material", "ABS"}}).material == "ABS");
 
-TEST_CASE("a spool_id that repeats the tag's SKU links no spool", "[filament_slot_override]") {
     // ACEPRO copies an all-digit tag SKU into spool_id, beside the SKU itself.
-    const auto linked = [](const char* sku, int id, const char* writer) {
-        const json record{{"lane", "0"}, {"sku", sku}, {"spool_id", id}, {"writer", writer}};
-        return helix::ams::from_lane_data_record(record)->second.spoolman_id;
+    const auto linked = [&](const char* sku, int id, const char* writer) {
+        return read({{"sku", sku}, {"spool_id", id}, {"writer", writer}}).spoolman_id;
     };
     CHECK(linked("0042", 42, "") == 0);
     CHECK(linked("AHPLBK-101", 42, "") == 42);
     CHECK(linked("41", 42, "") == 42);
     CHECK(linked("42", 42, "acme") == 42);
-}
-
-TEST_CASE("another tool's matchable material reads when no precise type is stated",
-          "[filament_slot_override]") {
-    const auto parsed = helix::ams::from_lane_data_record(json{{"lane", "0"}, {"material", "ABS"}});
-    REQUIRE(parsed.has_value());
-    CHECK(parsed->second.material == "ABS");
 }
 
 TEST_CASE("a material Orca cannot match leaves material null and keeps the precise type",

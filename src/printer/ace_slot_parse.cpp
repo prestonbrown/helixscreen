@@ -3,6 +3,7 @@
 #include "ace_slot_parse.h"
 
 #include "ams_status_json.h"
+#include "filament_slot_override_store.h"
 #include "json_utils.h"
 #include "lane_translation.h"
 #include "lvgl/src/others/translation/lv_translation.h"
@@ -235,6 +236,16 @@ void yield_to_record(ams::Observation& hub, const std::optional<ams::Observation
     if (record->brand) {
         hub.brand.reset();
     }
+}
+
+bool driver_writes_lane_data(const json& settings) {
+    const json* ace = json_util::find_object(settings, "ace");
+    if (ace == nullptr) {
+        return true;
+    }
+    return json_util::safe_bool(*ace, "moonraker_lane_sync_enabled", false) &&
+           json_util::safe_string(*ace, "moonraker_lane_sync_namespace", ams::kLaneDataNamespace) ==
+               ams::kLaneDataNamespace;
 }
 
 } // namespace helix::ace

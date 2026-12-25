@@ -396,7 +396,26 @@ Where an edit goes depends on the driver:
   (`src/printer/ams_backend_ace.cpp#file_hub_reading_locked`, `helix::ace::yield_to_record`);
   a different spool going in clears the record and the hub's reading shows again.
 
-Either way the lane record (`lane_data`) carries the rest: brand, spool, weights, temperatures.
+Either way the lane record carries the rest: brand, spool, weights, temperatures.
+
+**Where the record lives.** ACEPRO's lane sync replaces every `lane_data` record at each
+Klipper start, print end and inventory change, and deletes `lane<N>` keys it does not know,
+the external spool's among them. So on a printer with `ace_instance_N` objects no lane record
+opens until Klipper has said what the driver's config is
+(`src/printer/ams_backend_ace.cpp#ask_lane_sync`, asked at start and whenever Klipper gets
+ready, again every 10 s without an answer):
+
+| `configfile.settings.ace` | Records in |
+|---------------------------|------------|
+| `moonraker_lane_sync_enabled` true, `moonraker_lane_sync_namespace` `lane_data` (the defaults since v0.7.2) | `helix-screen-ace-overrides` |
+| Sync off, on another namespace, or no such option | `lane_data` |
+| No `[ace]` section | `helix-screen-ace-overrides`, since the sync is on by default |
+
+Klipper lists options left at their default too. `FILAMENT_SLOT_METADATA.md` § "ACE while
+ACEPRO writes `lane_data`" has the move between the two. The private record has no color,
+material, temperature or multi-color list: the first three are the driver's. The records land
+after the hub's first `slots` frame, and an idle hub sends no other, so a read paints the slots
+itself (`src/printer/ams_backend_ace.cpp#repaint_slot_from_lane`).
 A write that does not reach the printer refuses the edit and saves nothing. The REST bridge also reports `temp_min`/`temp_max`;
 they stand unless a user edit moved the slot's temperatures this session. The stored
 record keeps a nozzle temperature for every edit, the hub's own included, so it cannot

@@ -108,13 +108,12 @@ TEST_CASE("Bundled DB namespaces stay an allowlist of filament overrides",
           "[debug-bundle][security]") {
     const auto namespaces = helix::DebugBundleCollector::filament_override_namespaces();
 
-    SECTION("it carries the three override stores and nothing else") {
-        REQUIRE(namespaces.size() == 3);
-        CHECK(std::find(namespaces.begin(), namespaces.end(), "lane_data") != namespaces.end());
-        CHECK(std::find(namespaces.begin(), namespaces.end(), "helix-screen-afc-overrides") !=
-              namespaces.end());
-        CHECK(std::find(namespaces.begin(), namespaces.end(), "helix-screen-hh-overrides") !=
-              namespaces.end());
+    SECTION("it carries the four override stores and nothing else") {
+        REQUIRE(namespaces.size() == 4);
+        for (const char* name : {"lane_data", "helix-screen-afc-overrides",
+                                 "helix-screen-hh-overrides", "helix-screen-ace-overrides"}) {
+            CHECK(std::find(namespaces.begin(), namespaces.end(), name) != namespaces.end());
+        }
     }
 
     SECTION("no credential-bearing or bulk namespace is ever listed") {
