@@ -487,6 +487,9 @@ class MoonrakerManager {
     // Thread-safe notification queue
     std::queue<QueuedNotification> m_notification_queue;
     mutable std::mutex m_notification_mutex;
+    /// What process_notifications() took off the queue and has not applied yet. Main
+    /// thread only, empty between passes.
+    std::queue<QueuedNotification> m_notification_batch;
 
     // Main thread only, like everything process_notifications() dispatches.
     bool m_status_hold = false;
