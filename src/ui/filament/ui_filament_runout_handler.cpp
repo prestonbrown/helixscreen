@@ -583,7 +583,10 @@ void FilamentRunoutHandler::dispatch_purge() {
 }
 
 void FilamentRunoutHandler::hide_modal() {
-    hide_runout_guidance_modal();
+    // With only the notice up, the runout stays explained by it.
+    if (runout_modal_.is_visible()) {
+        hide_runout_guidance_modal();
+    }
 }
 
 void FilamentRunoutHandler::refresh_from_printer() {
@@ -729,7 +732,9 @@ void FilamentRunoutHandler::reopen_guidance() {
 }
 
 void FilamentRunoutHandler::end_parked() {
-    if (notice_.parked()) {
+    // The observer lives as long as the mark park_guidance() set, which outlasts a notice
+    // the user closed.
+    if (parked_cleared_observer_) {
         helix::FilamentSensorManager::instance().set_runout_explained(std::nullopt);
     }
     notice_.end();
