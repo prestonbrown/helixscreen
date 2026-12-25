@@ -175,7 +175,8 @@ class LabelPrinterSettingsOverlay : public OverlayBase {
     helix::bluetooth::DiscoveryRun bt_discovery_;
     std::vector<BtDeviceInfo> bt_devices_;
     bool bt_discovering_ = false;
-    /// Fills the Bluetooth dropdown from bt_devices_; "(Saved)" marks the stored address only.
+    /// Fills the Bluetooth dropdown from bt_devices_ and selects the stored address, which is
+    /// the only one marked "(Saved)".
     void set_bt_device_options(lv_obj_t* dropdown);
     helix::Subject bt_scanning_subject_{};   ///< 0=idle, 1=scanning
     helix::Subject test_printing_subject_{}; ///< 0=idle, 1=printing
