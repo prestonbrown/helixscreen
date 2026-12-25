@@ -188,7 +188,7 @@ void AmsBackendAce::on_started() {
         user_temps_.clear();
         prev_slot_status_.clear();
         park_states_.clear();
-        default_identity_slots_.clear();
+        hub_readings_.clear();
         last_spool_evidence_.clear();
         pending_insert_reads_.clear();
         surface_ = Surface::SingleObject;
@@ -485,14 +485,6 @@ bool AmsBackendAce::note_park_state_locked(int index, ParkState state) {
         park_states_[index] = state;
     }
     return state != before;
-}
-
-void AmsBackendAce::note_identity_source_locked(int index, bool is_default) {
-    if (is_default) {
-        default_identity_slots_.insert(index);
-    } else {
-        default_identity_slots_.erase(index);
-    }
 }
 
 bool AmsBackendAce::slot_parked_at_hub_locked(int slot_index) const {
@@ -1173,6 +1165,7 @@ void AmsBackendAce::keep_units(size_t count) {
         unit_states_.resize(count);
     }
     (void)index_units_locked();
+    hub_readings_.erase(hub_readings_.lower_bound(system_info_.total_slots), hub_readings_.end());
     publish_tool_map_locked();
     apply_unit_identities_locked();
     if (system_info_.current_slot >= system_info_.total_slots) {
@@ -1283,6 +1276,7 @@ void AmsBackendAce::apply_unit_identities_locked() {
         unit.absent = shows_each_instance_as_unit() && !identity.reported;
         if (unit.absent) {
             for (auto& slot : unit.slots) {
+                hub_readings_.erase(slot.global_index);
                 if (slot.mapped_tool >= 0) {
                     slot.mapped_tool = -1; // a gap names no tool
                     cleared_tool = true;
@@ -1722,7 +1716,6 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
         slot.extruder_name = "extruder";
     }
     note_park_state_locked(idx, entry.park_state);
-    note_identity_source_locked(idx, entry.identity_is_default);
     // Published as the slot's tool so a Load with a tool seated is
     // planned as the toolchange the driver performs, and the step
     // bar shows its cut and retract. A frame naming none clears it.
@@ -1828,7 +1821,7 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
     helix::ams::Observation cache(helix::ams::ObservationSource::Firmware);
     cache.color_rgb = observed_color;
     cache.material = observed_material;
-    file_hub_reading_locked(idx, cache);
+    file_hub_reading_locked(idx, cache, entry.identity_is_default);
     apply_hub_temps_locked(idx, slot, entry);
     note_tag_frame_locked(idx, entry, observed_present);
 
@@ -2305,7 +2298,6 @@ bool AmsBackendAce::parse_slots_response(const json& data) {
         auto& slot = unit.slots[i];
 
         changed |= note_park_state_locked(static_cast<int>(i), entry.park_state);
-        note_identity_source_locked(static_cast<int>(i), entry.identity_is_default);
         tools_changed |= slot.mapped_tool != entry.tool;
         slot.mapped_tool = entry.tool;
 
@@ -2352,7 +2344,7 @@ bool AmsBackendAce::parse_slots_response(const json& data) {
         helix::ams::Observation cache(helix::ams::ObservationSource::Firmware);
         cache.color_rgb = observed_color;
         cache.material = material;
-        file_hub_reading_locked(idx, cache);
+        file_hub_reading_locked(idx, cache, entry.identity_is_default);
 
         apply_hub_temps_locked(idx, slot, entry);
         note_tag_frame_locked(idx, entry, observed_present);
@@ -2774,8 +2766,21 @@ bool AmsBackendAce::lane_record_is_only_identity() const {
     return !names_unit_in_commands();
 }
 
-void AmsBackendAce::file_hub_reading_locked(int slot_index, helix::ams::Observation& hub) {
+std::optional<helix::ams::Observation>
+AmsBackendAce::firmware_identity_locked(int slot_index) const {
+    const auto it = hub_readings_.find(slot_index);
+    return it == hub_readings_.end() ? std::nullopt : std::make_optional(it->second);
+}
+
+void AmsBackendAce::file_hub_reading_locked(int slot_index, helix::ams::Observation& hub,
+                                            bool identity_is_default) {
     const helix::ams::LaneId lane = lane_id(slot_index);
+    helix::ams::Observation stated = hub;
+    if (identity_is_default) {
+        stated.material.reset();
+        stated.color_rgb.reset();
+    }
+    hub_readings_.insert_or_assign(slot_index, std::move(stated));
     if (!names_unit_in_commands()) {
         helix::ace::yield_to_record(hub, helix::ams::lane_sources(lane).record);
     }

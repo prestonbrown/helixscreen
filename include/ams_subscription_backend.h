@@ -641,10 +641,12 @@ class AmsSubscriptionBackend : public AmsBackend {
     [[nodiscard]] virtual bool publishes_firmware_copies() const {
         return false;
     }
-    /// Whether the firmware's material and color for @p slot_index are its own
-    /// fill-in, which no copy may publish. Caller holds mutex_.
-    [[nodiscard]] virtual bool firmware_identity_is_default_locked(int /*slot_index*/) const {
-        return false;
+    /// The material and color the firmware last stated for @p slot_index, before
+    /// any record outranked them, less what the firmware filled in by itself.
+    /// nullopt while it has stated nothing this session. Caller holds mutex_.
+    [[nodiscard]] virtual std::optional<helix::ams::Observation>
+    firmware_identity_locked(int /*slot_index*/) const {
+        return std::nullopt;
     }
 
     /// Read the backend's own plain keys (FilamentSlotOverrideStore::

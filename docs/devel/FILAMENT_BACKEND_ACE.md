@@ -334,7 +334,8 @@ Where an edit goes depends on the driver:
 Either way the lane record (`lane_data`) carries the rest: brand, spool, weights, temperatures.
 A slot nobody edited gets a firmware copy there instead, which no read takes for an edit
 (`FILAMENT_SLOT_METADATA.md` § "Firmware copies"). Clear Spool on a slot whose hub still states
-a material therefore leaves a copy, matching what the screen shows.
+a material therefore leaves a copy at the next poll, from the reading kept in
+`hub_readings_`; no new `slots` frame is needed.
 
 What each driver states for a loaded slot with no tag that nobody set:
 

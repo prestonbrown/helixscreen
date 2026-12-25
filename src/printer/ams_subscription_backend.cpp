@@ -460,7 +460,7 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
         return;
     }
     int bound = 0;
-    std::vector<std::pair<int, bool>> unedited; // slot, whether its identity is a fill-in
+    std::vector<std::pair<int, helix::ams::Observation>> unedited; // what the firmware states
     {
         std::lock_guard<std::mutex> lock(mutex_);
         bound = slot_index_bound_locked();
@@ -472,8 +472,11 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
                                 (wire == lane_wire_seen_.end() ||
                                  !helix::ams::is_blank_own_record(wire->second, held->second));
             // A gap in the unit chain has not said what its slots hold.
-            if (!edited && !system_info_.slot_absent(slot)) {
-                unedited.emplace_back(slot, firmware_identity_is_default_locked(slot));
+            if (edited || system_info_.slot_absent(slot)) {
+                continue;
+            }
+            if (auto stated = firmware_identity_locked(slot)) {
+                unedited.emplace_back(slot, std::move(*stated));
             }
         }
     }
@@ -495,28 +498,26 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
             withdraw(slot);
         }
     }
-    for (const auto& [slot, is_default] : unedited) {
+    for (const auto& [slot, stated] : unedited) {
         const helix::ams::LaneSources sources = helix::ams::lane_sources(lane_id(slot));
         if (sources.pending || firmware_edit_out(slot) || !sources.sensed ||
-            !sources.sensed->present || !sources.firmware) {
+            !sources.sensed->present) {
             continue;
         }
-        // The hub's own reading, never the painted slot, which can hold a
-        // value from Spoolman or an edit.
-        const std::string material = sources.firmware->material.value_or(std::string{});
-        if (!*sources.sensed->present || is_default || filament::is_placeholder_type(material)) {
+        const std::string material = stated.material.value_or(std::string{});
+        if (!*sources.sensed->present || filament::is_placeholder_type(material)) {
             withdraw(slot);
             continue;
         }
-        const auto copy = helix::ams::firmware_copy_record(material, sources.firmware->color_rgb);
+        const auto copy = helix::ams::firmware_copy_record(material, stated.color_rgb);
         // Only what the firmware states decides a rewrite. Temperatures and ids
         // are derived, and two HelixScreen versions that derive them
         // differently would rewrite each other's copy every poll.
-        const nlohmann::json stated = helix::ams::to_lane_data_record(slot, copy);
+        const nlohmann::json wanted = helix::ams::to_lane_data_record(slot, copy);
         const auto held = copies.find(slot);
         const auto same = [&](const char* key) {
             return helix::json_util::safe_string(held->second, key) ==
-                   helix::json_util::safe_string(stated, key);
+                   helix::json_util::safe_string(wanted, key);
         };
         if (held == copies.end() || !same("filament_type") || !same("color")) {
             helix::ams::save_override_async(&store, slot, copy, tag, "Firmware copy");

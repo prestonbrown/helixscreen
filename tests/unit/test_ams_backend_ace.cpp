@@ -2191,11 +2191,11 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
     struct Row {
         const char* name;
         std::function<void()> act;
-        const char* status;
-        const char* hub;   // what the hub states
-        const char* shown; // on the slot
-        json stored;       // the record's material, null for no record
-        bool copy;         // the record carries helix_firmware_copy
+        const char* status; // nullptr for no frame
+        const char* hub;    // what the hub states
+        const char* shown;  // on the slot, nullptr to leave unchecked
+        json stored;        // the record's material, null for no record
+        bool copy;          // the record carries helix_firmware_copy
     };
     const Row rows[] = {
         {"unedited", restart, "ready", "PLA", "PLA", "PLA", true},
@@ -2204,7 +2204,7 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"a state word the hub does not explain", none, "odd", "TPU", "TPU", "TPU", true},
         {"edited on top of the copy", edit, "ready", "TPU", "ASA", "ASA", false},
         {"the edit outlives a restart", restart, "ready", "PLA", "ASA", "ASA", false},
-        {"cleared", clear, "ready", "PLA", "PLA", "PLA", true},
+        {"cleared, no new frame", clear, nullptr, "PLA", nullptr, "PLA", true},
         {"ACEPRO's fill-in", none, "ready", "Unknown", "Unknown", nullptr, false},
         {"set at the hub", from_user, "ready", "PLA", "PLA", "PLA", true},
         {"GoKlipper's fill-in", from_nobody, "ready", "PLA", "PLA", nullptr, false},
@@ -2220,15 +2220,19 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         INFO(row.name);
         row.act();
         drain();
-        json hub = make_ace_slot_payload(row.status, 0xFF5500, row.hub);
+        json hub = make_ace_slot_payload(row.status ? row.status : "", 0xFF5500, row.hub);
         if (!source.is_null()) {
             hub["slots"][0]["source"] = source;
         }
-        AceTestAccess::parse_ace(**ace, hub);
+        if (row.status != nullptr) {
+            AceTestAccess::parse_ace(**ace, hub);
+        }
         AceTestAccess::poll_lane_records(**ace);
         drain();
         json record = printer.client.mock_db_get("lane_data", "lane1");
-        CHECK((*ace)->get_slot_info(0).material == row.shown);
+        if (row.shown != nullptr) {
+            CHECK((*ace)->get_slot_info(0).material == row.shown);
+        }
         CHECK((record.is_null() ? json() : record.value("material", json())) == row.stored);
         CHECK((record.is_object() && record.contains("helix_firmware_copy")) == row.copy);
         if (record.is_null()) {
