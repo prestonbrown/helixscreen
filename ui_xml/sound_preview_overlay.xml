@@ -2,12 +2,97 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
-  <view name="sound_preview_overlay" extends="overlay_panel" title="Preview Sounds">
-    <overlay_panel-overlay_content style_pad_all="#space_md" flex_flow="column" scrollable="true">
-      <!-- Buttons are created dynamically in C++ -->
-      <lv_obj name="sound_button_grid"
-              width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_gap="#space_sm"
-              scrollable="false"/>
+  <!-- Themes beside the current theme's sounds in landscape; themes above them
+       as chips in portrait (wrapping) and on the two smallest screens (one
+       sideways row). -->
+  <consts>
+    <px name="sound_theme_list_width_micro" value="140"/>
+    <px name="sound_theme_list_width_tiny" value="140"/>
+    <px name="sound_theme_list_width_small" value="180"/>
+    <px name="sound_theme_list_width_medium" value="196"/>
+    <px name="sound_theme_list_width_large" value="240"/>
+    <px name="sound_theme_list_width_xlarge" value="300"/>
+    <px name="sound_theme_list_width_xxlarge" value="400"/>
+  </consts>
+  <styles>
+    <style name="beside" flex_flow="row"/>
+    <style name="stacked" flex_flow="column"/>
+  </styles>
+  <view name="sound_preview_overlay" extends="overlay_panel" title="Preview Sounds" title_tag="Preview Sounds">
+    <overlay_panel-actions>
+      <header_action name="sound_preview_play_all"
+                     icon="play" text="Play all" callback="on_sound_preview_play_all" click_sound="false">
+        <bind_flag_if_eq subject="sound_preview_playing_all" flag="hidden" ref_value="1"/>
+      </header_action>
+      <header_action name="sound_preview_stop"
+                     icon="stop" text="Stop" callback="on_sound_preview_stop" click_sound="false">
+        <bind_flag_if_eq subject="sound_preview_playing_all" flag="hidden" ref_value="0"/>
+      </header_action>
+    </overlay_panel-actions>
+    <overlay_panel-overlay_content scrollable="false" style_pad_all="#space_md" style_pad_gap="#space_md">
+      <bind_style_if name="beside" cond="ui_breakpoint gt 1 and ui_is_portrait eq 0"/>
+      <bind_style_if name="stacked" cond="ui_breakpoint le 1 or ui_is_portrait eq 1"/>
+      <if cond="ui_is_portrait eq 1">
+        <!-- DUPLICATE_NAME_OK: only one of the two <if> branches builds -->
+        <lv_obj name="sound_theme_chips"
+                width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_gap="#space_xs"
+                scrollable="false"/>
+      </if>
+      <if cond="ui_is_portrait eq 0 and ui_breakpoint le 1">
+        <!-- DUPLICATE_NAME_OK: only one of the two <if> branches builds -->
+        <lv_obj name="sound_theme_chips"
+                width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs"
+                scrollable="true" scroll_dir="hor" scrollbar_mode="off"/>
+      </if>
+      <if cond="ui_is_portrait eq 0 and ui_breakpoint gt 1">
+        <lv_obj name="sound_theme_rows"
+                width="#sound_theme_list_width" height="100%" flex_flow="column" style_pad_all="0"
+                style_pad_gap="#space_xxs" scroll_dir="ver"/>
+      </if>
+      <lv_obj name="sound_column"
+              width="100%" height="100%" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_sm"
+              scroll_dir="ver">
+        <text_small name="sound_theme_description"
+                    width="100%" long_mode="dots" max_lines="2" bind_text="sound_preview_description"
+                    style_text_color="#text_muted"/>
+        <lv_obj name="sound_group_printing"
+                width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <bind_flag_if_eq subject="sound_preview_count_printing" flag="hidden" ref_value="0"/>
+          <text_small text="Printing"
+                      translation_tag="Printing" text_transform="uppercase" style_text_color="#text_muted"/>
+          <lv_obj name="sound_tiles_printing"
+                  width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_gap="#space_xs"
+                  scrollable="false"/>
+        </lv_obj>
+        <lv_obj name="sound_group_alerts"
+                width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <bind_flag_if_eq subject="sound_preview_count_alerts" flag="hidden" ref_value="0"/>
+          <text_small text="Alerts" translation_tag="Alerts" text_transform="uppercase" style_text_color="#text_muted"/>
+          <lv_obj name="sound_tiles_alerts"
+                  width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_gap="#space_xs"
+                  scrollable="false"/>
+        </lv_obj>
+        <lv_obj name="sound_group_touch"
+                width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <bind_flag_if_eq subject="sound_preview_count_touch" flag="hidden" ref_value="0"/>
+          <text_small text="Touch" translation_tag="Touch" text_transform="uppercase" style_text_color="#text_muted"/>
+          <lv_obj name="sound_tiles_touch"
+                  width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_gap="#space_xs"
+                  scrollable="false"/>
+        </lv_obj>
+        <lv_obj name="sound_group_other"
+                width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <bind_flag_if_eq subject="sound_preview_count_other" flag="hidden" ref_value="0"/>
+          <text_small text="Other" translation_tag="Other" text_transform="uppercase" style_text_color="#text_muted"/>
+          <lv_obj name="sound_tiles_other"
+                  width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_gap="#space_xs"
+                  scrollable="false"/>
+        </lv_obj>
+      </lv_obj>
     </overlay_panel-overlay_content>
   </view>
 </component>

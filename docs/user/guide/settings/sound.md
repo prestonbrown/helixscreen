@@ -56,7 +56,13 @@ Chooses which sound card plays HelixScreen's sounds, for example an HDMI screen 
 
 ## Preview Sounds
 
-Opens a screen with a button for every sound in the current theme. Tap one to hear it. Useful for comparing themes or testing a theme you made.
+Opens a screen to hear sound themes. Useful for comparing themes or testing a theme you made.
+
+- Tap a theme to make it the current one. It plays its startup sound.
+- The current theme's sounds are grouped as Printing, Alerts and Touch. Tap one to hear it; it lights up while it plays.
+- **Play all** plays every sound in turn. **Stop** ends it.
+- A theme without a sound has no button for it. Sounds of your own appear under Other.
+- With **UI Sounds** off, the touch sounds stay silent here too.
 
 ---
 
@@ -81,7 +87,7 @@ Plays, or stops, the Midnight Toolpath music track. Use it to check that music p
 | Error alert | Pulsing alarm | Something went seriously wrong |
 | Error notification | Short buzz | An error message pops up |
 | Critical alarm | Urgent siren | A critical failure needs your attention |
-| Test sound | Short beep | You turn Sounds on, let go of the Volume slider, switch themes, or tap a button in Preview Sounds |
+| Test sound | Short beep | You turn Sounds on, let go of the Volume slider, or switch themes in the Sound Theme list |
 | Startup | Theme jingle | HelixScreen starts |
 
 The first six are **UI sounds** and follow the UI Sounds switch. The rest play whenever the master Sounds switch is on.

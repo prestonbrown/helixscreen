@@ -473,6 +473,7 @@ translations:
   After unload: 'Dopo lo scaricamento'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'In seguito, Verifica artefatti verticali in questo menu mostra quanto ha aiutato.'
   Air filter: "Filtro aria"
+  Alarm: 'Allarme'
   Alert: Avviso
   Alerts: Avvisi
   Alerts and messages waiting for you: Avvisi e messaggi in attesa
@@ -1986,6 +1987,7 @@ translations:
   Entry Sensor: Sensore ingresso
   Entry to Extruder: 'Ingresso all''estrusore'
   Error: Errore
+  Error Alert: 'Avviso di errore'
   Error at chunk {} (code={}): Errore al chunk {} (code={})
   Error in macro {1}: Errore nella macro {1}
   Error loading file: Errore caricamento file
@@ -2470,6 +2472,7 @@ translations:
   Forming Tip: Formazione punta
   Forming the tip: 'Formatura della punta'
   Forming tip...: Formazione punta...
+  Forward: 'Avanti'
   Forward Multiplier: 'Moltiplicatore in avanti'
   Found %zu printers: '%zu stampanti trovate'
   Found 1 printer: 1 stampante trovata
@@ -3546,6 +3549,7 @@ translations:
   Memory: Memoria
   Memory (MB): Memoria (MB)
   Memory Snapshot: Istantanea della memoria
+  Menu: 'Menu'
   Mesh kept for {}: "Mesh tenuta per {}"
   Mesh saved as '{}': Mesh salvata come '{}'
   Method: Metodo
@@ -4269,6 +4273,7 @@ translations:
   Platform: Piattaforma
   'Platform: ': 'Piattaforma: '
   Play / stop Midnight Toolpath: Riproduci / ferma Midnight Toolpath
+  Play all: 'Riproduci tutto'
   Please enter a theme name: Inserire un nome per il tema
   Please enter a valid port (1-65535).: Inserire una porta valida (1-65535).
   Please enter an IP address or hostname.: Inserire un indirizzo IP o hostname.
@@ -4399,6 +4404,7 @@ translations:
   Print Anyway: Stampa comunque
   Print Behavior: "Comportamento di stampa"
   Print Canceled: Stampa annullata
+  Print Complete: 'Stampa completata'
   Print Complete!: Stampa completata!
   Print Completion Alert: Avviso completamento stampa
   Print Controls: 'Controlli di stampa'
@@ -5614,6 +5620,7 @@ translations:
   Starts after the current print: Inizia dopo la stampa in corso
   Starts automatically: 'Si avvia automaticamente'
   Starts drying on its own when the box gets humid: 'Avvia l''essiccazione da solo quando la scatola diventa umida'
+  Startup: 'Avvio'
   Startup Brightness: Luminosità all'avvio
   Startup, auto-control, and macro devices: Avvio, controllo automatico e dispositivi macro
   State: Stato
@@ -5704,6 +5711,8 @@ translations:
   Swaps, slot health and service counters: 'Cambi, stato degli slot e contatori di manutenzione'
   Sweep: Scansione
   Sweep belts: 'Scansiona cinghie'
+  Switch Off: 'Spegnimento'
+  Switch On: 'Accensione'
   Switch Printer: Cambia stampante
   Switch a power device on or off: Accendi o spegni un dispositivo
   Switch Sensors: Sensori a interruttore
@@ -5767,6 +5776,7 @@ translations:
   Tangle prevention active: Prevenzione grovigli attiva
   Tangle prevention boosted: Prevenzione grovigli potenziata
   'Tangle sensitivity': 'Sensibilità ai grovigli'
+  Tap: 'Tocco'
   Tap + to add: Tocca + per aggiungere
   Tap - or + to hold your own value; the ramp stops.: "Tocca - o + per mantenere il tuo valore; la rampa si ferma."
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "Tocca Estrudi ancora finché dall'ugello non esce filamento pulito, poi tocca Fatto."
@@ -5843,6 +5853,7 @@ translations:
   Test RS-485 link to CFS units: 'Prova il collegamento RS-485 alle unità CFS'
   Test Screensaver: Prova salvaschermo
   Test Tracker: Test Tracker
+  Test Beep: 'Bip di prova'
   Test Both: "Entrambi"
   Test label printed: Etichetta di prova stampata
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Torre di prova larga {:.0f} mm e alta {:.0f} mm, circa {} min più il riscaldamento: {} fasce da {:.0f} mm a {}.'
@@ -6802,6 +6813,7 @@ translations:
   Total: 'Totale'
   Total Prints: Stampe totali
   'Total print time: {} h': 'Tempo di stampa totale: {} h'
+  Touch: 'Tocco'
   Touch & Input: Tocco e input
   Touch Cal: Cal. touch
   Touch Calibration: Calibrazione touch

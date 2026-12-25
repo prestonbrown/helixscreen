@@ -54,7 +54,8 @@ inline SoundSettingsOverlay& get_sound_settings_overlay() {
 void apply_sound_theme_index(int index);
 /// apply_sound_theme_index() for the theme named @p name; false, changing nothing,
 /// when no theme has that name now.
-bool apply_sound_theme(const std::string& name);
+/// @p then_play is the sound played in the new theme; nullptr plays none.
+bool apply_sound_theme(const std::string& name, const char* then_play = "test_beep");
 /// What picking output device @p index (of settings_audio_device_options) does; a
 /// device that does not open leaves the published lists showing the one in use.
 void apply_audio_device_index(int index);

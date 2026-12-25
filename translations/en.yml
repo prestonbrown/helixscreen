@@ -478,6 +478,7 @@ translations:
   After unload: After unload
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Afterwards, Vertical Artifact Check in this menu shows how much it helped.
   Air filter: Air filter
+  Alarm: Alarm
   Alert: Alert
   Alerts: Alerts
   Alerts and messages waiting for you: Alerts and messages waiting for you
@@ -1979,6 +1980,7 @@ translations:
   Entry Sensor: Entry Sensor
   Entry to Extruder: Entry to Extruder
   Error: Error
+  Error Alert: Error Alert
   Error at chunk {} (code={}): Error at chunk {} (code={})
   Error in macro {1}: Error in macro {1}
   Error loading file: Error loading file
@@ -2461,6 +2463,7 @@ translations:
   Forming Tip: Forming Tip
   Forming the tip: Forming the tip
   Forming tip...: Forming tip...
+  Forward: Forward
   Forward Multiplier: Forward Multiplier
   Found %zu printers: Found %zu printers
   Found 1 printer: Found 1 printer
@@ -3521,6 +3524,7 @@ translations:
   Memory: Memory
   Memory (MB): Memory (MB)
   Memory Snapshot: Memory Snapshot
+  Menu: Menu
   Mesh kept for {}: Mesh kept for {}
   Mesh saved as '{}': Mesh saved as '{}'
   Method: Method
@@ -4244,6 +4248,7 @@ translations:
   Platform: Platform
   'Platform: ': 'Platform: '
   Play / stop Midnight Toolpath: Play / stop Midnight Toolpath
+  Play all: Play all
   Please enter a theme name: Please enter a theme name
   Please enter a valid port (1-65535).: Please enter a valid port (1-65535).
   Please enter an IP address or hostname.: Please enter an IP address or hostname.
@@ -4376,6 +4381,7 @@ translations:
   Print Anyway: Print Anyway
   Print Behavior: Print Behavior
   Print Canceled: Print Canceled
+  Print Complete: Print Complete
   Print Complete!: Print Complete!
   Print Completion Alert: Print Completion Alert
   Print Controls: Print Controls
@@ -5587,6 +5593,7 @@ translations:
   Starts after the current print: Starts after the current print
   Starts automatically: Starts automatically
   Starts drying on its own when the box gets humid: Starts drying on its own when the box gets humid
+  Startup: Startup
   Startup Brightness: Startup Brightness
   Startup, auto-control, and macro devices: Startup, auto-control, and macro devices
   State: State
@@ -5676,6 +5683,8 @@ translations:
   Swaps, slot health and service counters: Swaps, slot health and service counters
   Sweep: Sweep
   Sweep belts: Sweep belts
+  Switch Off: Switch Off
+  Switch On: Switch On
   Switch Printer: Switch Printer
   Switch a power device on or off: Switch a power device on or off
   Switch Sensors: Switch Sensors
@@ -5739,6 +5748,7 @@ translations:
   Tangle prevention active: Tangle prevention active
   Tangle prevention boosted: Tangle prevention boosted
   'Tangle sensitivity': 'Tangle sensitivity'
+  Tap: Tap
   Tap + to add: Tap + to add
   Tap - or + to hold your own value; the ramp stops.: Tap - or + to hold your own value; the ramp stops.
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: Tap Extrude more until clean filament comes out of the nozzle, then tap Done.
@@ -5815,6 +5825,7 @@ translations:
   Test RS-485 link to CFS units: Test RS-485 link to CFS units
   Test Screensaver: Test Screensaver
   Test Tracker: Test Tracker
+  Test Beep: Test Beep
   Test Both: Test Both
   Test label printed: Test label printed
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.'
@@ -6762,6 +6773,7 @@ translations:
   Total: Total
   Total Prints: Total Prints
   'Total print time: {} h': 'Total print time: {} h'
+  Touch: Touch
   Touch & Input: Touch & Input
   Touch Cal: Touch Cal
   Touch Calibration: Touch Calibration

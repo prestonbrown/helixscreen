@@ -439,6 +439,7 @@
   <translation tag="After unload" en="After unload"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." en="Afterwards, Vertical Artifact Check in this menu shows how much it helped."/>
   <translation tag="Air filter" en="Air filter"/>
+  <translation tag="Alarm" en="Alarm"/>
   <translation tag="Alert" en="Alert"/>
   <translation tag="Alerts" en="Alerts"/>
   <translation tag="Alerts and messages waiting for you" en="Alerts and messages waiting for you"/>
@@ -1873,6 +1874,7 @@
   <translation tag="Entry Sensor" en="Entry Sensor"/>
   <translation tag="Entry to Extruder" en="Entry to Extruder"/>
   <translation tag="Error" en="Error"/>
+  <translation tag="Error Alert" en="Error Alert"/>
   <translation tag="Error at chunk {} (code={})" en="Error at chunk {} (code={})"/>
   <translation tag="Error in macro {1}" en="Error in macro {1}"/>
   <translation tag="Error loading file" en="Error loading file"/>
@@ -2353,6 +2355,7 @@
   <translation tag="Forming Tip" en="Forming Tip"/>
   <translation tag="Forming the tip" en="Forming the tip"/>
   <translation tag="Forming tip..." en="Forming tip..."/>
+  <translation tag="Forward" en="Forward"/>
   <translation tag="Forward Multiplier" en="Forward Multiplier"/>
   <translation tag="Found %zu printers" en="Found %zu printers"/>
   <translation tag="Found 1 printer" en="Found 1 printer"/>
@@ -3411,6 +3414,7 @@
   <translation tag="Memory" en="Memory"/>
   <translation tag="Memory (MB)" en="Memory (MB)"/>
   <translation tag="Memory Snapshot" en="Memory Snapshot"/>
+  <translation tag="Menu" en="Menu"/>
   <translation tag="Mesh kept for {}" en="Mesh kept for {}"/>
   <translation tag="Mesh saved as &apos;{}&apos;" en="Mesh saved as &apos;{}&apos;"/>
   <translation tag="Method" en="Method"/>
@@ -4127,6 +4131,7 @@
   <translation tag="Platform" en="Platform"/>
   <translation tag="Platform: " en="Platform: "/>
   <translation tag="Play / stop Midnight Toolpath" en="Play / stop Midnight Toolpath"/>
+  <translation tag="Play all" en="Play all"/>
   <translation tag="Please enter a theme name" en="Please enter a theme name"/>
   <translation tag="Please enter a valid port (1-65535)." en="Please enter a valid port (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." en="Please enter an IP address or hostname."/>
@@ -4254,6 +4259,7 @@
   <translation tag="Print Anyway" en="Print Anyway"/>
   <translation tag="Print Behavior" en="Print Behavior"/>
   <translation tag="Print Canceled" en="Print Canceled"/>
+  <translation tag="Print Complete" en="Print Complete"/>
   <translation tag="Print Complete!" en="Print Complete!"/>
   <translation tag="Print Completion Alert" en="Print Completion Alert"/>
   <translation tag="Print Controls" en="Print Controls"/>
@@ -5456,6 +5462,7 @@
   <translation tag="Starts after the current print" en="Starts after the current print"/>
   <translation tag="Starts automatically" en="Starts automatically"/>
   <translation tag="Starts drying on its own when the box gets humid" en="Starts drying on its own when the box gets humid"/>
+  <translation tag="Startup" en="Startup"/>
   <translation tag="Startup Brightness" en="Startup Brightness"/>
   <translation tag="Startup, auto-control, and macro devices" en="Startup, auto-control, and macro devices"/>
   <translation tag="State" en="State"/>
@@ -5547,6 +5554,8 @@
   <translation tag="Swaps, slot health and service counters" en="Swaps, slot health and service counters"/>
   <translation tag="Sweep" en="Sweep"/>
   <translation tag="Sweep belts" en="Sweep belts"/>
+  <translation tag="Switch Off" en="Switch Off"/>
+  <translation tag="Switch On" en="Switch On"/>
   <translation tag="Switch Printer" en="Switch Printer"/>
   <translation tag="Switch Sensors" en="Switch Sensors"/>
   <translation tag="Switch a power device on or off" en="Switch a power device on or off"/>
@@ -5608,6 +5617,7 @@
   <translation tag="Tangle prevention active" en="Tangle prevention active"/>
   <translation tag="Tangle prevention boosted" en="Tangle prevention boosted"/>
   <translation tag="Tangle sensitivity" en="Tangle sensitivity"/>
+  <translation tag="Tap" en="Tap"/>
   <translation tag="Tap + to add" en="Tap + to add"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." en="Tap - or + to hold your own value; the ramp stops."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." en="Tap Extrude more until clean filament comes out of the nozzle, then tap Done."/>
@@ -5675,6 +5685,7 @@
   <translation tag="Tertiary" en="Tertiary"/>
   <translation tag="Test" en="Test"/>
   <translation tag="Test All Lanes" en="Test All Lanes"/>
+  <translation tag="Test Beep" en="Test Beep"/>
   <translation tag="Test Both" en="Test Both"/>
   <translation tag="Test Connection" en="Test Connection"/>
   <translation tag="Test Grip" en="Test Grip"/>
@@ -6563,6 +6574,7 @@
   <translation tag="Total" en="Total"/>
   <translation tag="Total Prints" en="Total Prints"/>
   <translation tag="Total print time: {} h" en="Total print time: {} h"/>
+  <translation tag="Touch" en="Touch"/>
   <translation tag="Touch &amp; Input" en="Touch &amp; Input"/>
   <translation tag="Touch Cal" en="Touch Cal"/>
   <translation tag="Touch Calibration" en="Touch Calibration"/>

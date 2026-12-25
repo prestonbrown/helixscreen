@@ -439,6 +439,7 @@
   <translation tag="After unload" tr="Boşaltmadan sonra"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." tr="Ardından bu menüdeki Dikey İz Kontrolü iyileşmenin ne kadar olduğunu gösterir."/>
   <translation tag="Air filter" tr="Hava filtresi"/>
+  <translation tag="Alarm" tr="Alarm"/>
   <translation tag="Alert" tr="Uyarı"/>
   <translation tag="Alerts" tr="Uyarılar"/>
   <translation tag="Alerts and messages waiting for you" tr="Bekleyen uyarılar ve mesajlar"/>
@@ -1873,6 +1874,7 @@
   <translation tag="Entry Sensor" tr="Giriş Sensörü"/>
   <translation tag="Entry to Extruder" tr="Ekstrüder Girişi"/>
   <translation tag="Error" tr="Hata"/>
+  <translation tag="Error Alert" tr="Hata Uyarısı"/>
   <translation tag="Error at chunk {} (code={})" tr="{} veri bloğunda hata (kod={})"/>
   <translation tag="Error in macro {1}" tr="{1} makrosunda hata"/>
   <translation tag="Error loading file" tr="Dosya yüklenirken hata oluştu"/>
@@ -2353,6 +2355,7 @@
   <translation tag="Forming Tip" tr="Uç Şekillendirme"/>
   <translation tag="Forming the tip" tr="Uç şekillendiriliyor"/>
   <translation tag="Forming tip..." tr="Filament ucu şekillendiriliyor..."/>
+  <translation tag="Forward" tr="İleri"/>
   <translation tag="Forward Multiplier" tr="İleri Besleme Çarpanı"/>
   <translation tag="Found %zu printers" tr="%zu yazıcı bulundu"/>
   <translation tag="Found 1 printer" tr="1 yazıcı bulundu"/>
@@ -3411,6 +3414,7 @@
   <translation tag="Memory" tr="Bellek"/>
   <translation tag="Memory (MB)" tr="Bellek (MB)"/>
   <translation tag="Memory Snapshot" tr="Bellek Anlık Görüntüsü"/>
+  <translation tag="Menu" tr="Menü"/>
   <translation tag="Mesh kept for {}" tr="{} için yüzey haritası korundu"/>
   <translation tag="Mesh saved as &apos;{}&apos;" tr="Yüzey haritası &apos;{}&apos; adıyla kaydedildi"/>
   <translation tag="Method" tr="Yöntem"/>
@@ -4127,6 +4131,7 @@
   <translation tag="Platform" tr="Platform"/>
   <translation tag="Platform: " tr="Platform: "/>
   <translation tag="Play / stop Midnight Toolpath" tr="Midnight Toolpath parçasını oynat / durdur"/>
+  <translation tag="Play all" tr="Tümünü çal"/>
   <translation tag="Please enter a theme name" tr="Lütfen tema adı girin"/>
   <translation tag="Please enter a valid port (1-65535)." tr="Geçerli bir port girin (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." tr="IP adresi veya ana bilgisayar adı girin."/>
@@ -4254,6 +4259,7 @@
   <translation tag="Print Anyway" tr="Yine de Yazdır"/>
   <translation tag="Print Behavior" tr="Baskı Davranışı"/>
   <translation tag="Print Canceled" tr="Baskı İptal Edildi"/>
+  <translation tag="Print Complete" tr="Baskı Tamamlandı"/>
   <translation tag="Print Complete!" tr="Baskı Tamamlandı!"/>
   <translation tag="Print Completion Alert" tr="Baskı tamamlanma uyarısı"/>
   <translation tag="Print Controls" tr="Baskı Kontrolleri"/>
@@ -5456,6 +5462,7 @@
   <translation tag="Starts after the current print" tr="Geçerli baskıdan sonra başlar"/>
   <translation tag="Starts automatically" tr="Otomatik başlar"/>
   <translation tag="Starts drying on its own when the box gets humid" tr="Haznedeki nem arttığında kurutmayı otomatik başlatır"/>
+  <translation tag="Startup" tr="Açılış"/>
   <translation tag="Startup Brightness" tr="Başlangıç parlaklığı"/>
   <translation tag="Startup, auto-control, and macro devices" tr="Başlangıç, otomatik kontrol ve makro aygıtları"/>
   <translation tag="State" tr="Durum"/>
@@ -5547,6 +5554,8 @@
   <translation tag="Swaps, slot health and service counters" tr="Değişimler, yuva durumu ve bakım sayaçları"/>
   <translation tag="Sweep" tr="Tarama"/>
   <translation tag="Sweep belts" tr="Kayış frekanslarını tara"/>
+  <translation tag="Switch Off" tr="Anahtar Kapalı"/>
+  <translation tag="Switch On" tr="Anahtar Açık"/>
   <translation tag="Switch Printer" tr="Yazıcı değiştir"/>
   <translation tag="Switch Sensors" tr="Anahtar Sensörleri"/>
   <translation tag="Switch a power device on or off" tr="Güç aygıtını aç veya kapat"/>
@@ -5608,6 +5617,7 @@
   <translation tag="Tangle prevention active" tr="Dolanma önleme etkin"/>
   <translation tag="Tangle prevention boosted" tr="Dolanma önleme güçlendirildi"/>
   <translation tag="Tangle sensitivity" tr="Dolanma hassasiyeti"/>
+  <translation tag="Tap" tr="Dokunma"/>
   <translation tag="Tap + to add" tr="Eklemek için + düğmesine dokunun"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." tr="Kendi değerinizi sabitlemek için - veya + düğmesine dokunun; kademeli artış durur."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." tr="Nozuldan temiz filament çıkana kadar Daha fazla ekstrüde et düğmesine dokunun, ardından Bitti&apos;yi seçin."/>
@@ -5675,6 +5685,7 @@
   <translation tag="Tertiary" tr="Üçüncül"/>
   <translation tag="Test" tr="Test"/>
   <translation tag="Test All Lanes" tr="Tüm kanalları test et"/>
+  <translation tag="Test Beep" tr="Test Bip Sesi"/>
   <translation tag="Test Both" tr="İkisini de test et"/>
   <translation tag="Test Connection" tr="Bağlantıyı Test Et"/>
   <translation tag="Test Grip" tr="Kavramayı test et"/>
@@ -6563,6 +6574,7 @@
   <translation tag="Total" tr="Toplam"/>
   <translation tag="Total Prints" tr="Toplam Baskı"/>
   <translation tag="Total print time: {} h" tr="Toplam baskı süresi: {} sa"/>
+  <translation tag="Touch" tr="Dokunma"/>
   <translation tag="Touch &amp; Input" tr="Dokunmatik ve Giriş"/>
   <translation tag="Touch Cal" tr="Dokunmatik Kalibrasyon"/>
   <translation tag="Touch Calibration" tr="Dokunmatik Ekran Kalibrasyonu"/>

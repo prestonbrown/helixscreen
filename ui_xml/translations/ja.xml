@@ -439,6 +439,7 @@
   <translation tag="After unload" ja="排出後"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." ja="その後、このメニューの垂直アーティファクトチェックで効果を確認できます。"/>
   <translation tag="Air filter" ja="エアフィルター"/>
+  <translation tag="Alarm" ja="アラーム"/>
   <translation tag="Alert" ja="アラート"/>
   <translation tag="Alerts" ja="アラート"/>
   <translation tag="Alerts and messages waiting for you" ja="待機中のアラートとメッセージ"/>
@@ -1873,6 +1874,7 @@
   <translation tag="Entry Sensor" ja="入口センサー"/>
   <translation tag="Entry to Extruder" ja="入口からエクストルーダーまで"/>
   <translation tag="Error" ja="エラー"/>
+  <translation tag="Error Alert" ja="エラー警告"/>
   <translation tag="Error at chunk {} (code={})" ja="チャンク {} でエラー (code={})"/>
   <translation tag="Error in macro {1}" ja="マクロ {1} でエラーが発生しました"/>
   <translation tag="Error loading file" ja="ファイルの読み込みエラー"/>
@@ -2353,6 +2355,7 @@
   <translation tag="Forming Tip" ja="チップ形成中"/>
   <translation tag="Forming the tip" ja="先端を成形中"/>
   <translation tag="Forming tip..." ja="チップを形成中..."/>
+  <translation tag="Forward" ja="進む"/>
   <translation tag="Forward Multiplier" ja="順方向倍率"/>
   <translation tag="Found %zu printers" ja="%zu台のプリンターを検出"/>
   <translation tag="Found 1 printer" ja="プリンター1台を検出"/>
@@ -3411,6 +3414,7 @@
   <translation tag="Memory" ja="メモリ"/>
   <translation tag="Memory (MB)" ja="メモリ (MB)"/>
   <translation tag="Memory Snapshot" ja="メモリースナップショット"/>
+  <translation tag="Menu" ja="メニュー"/>
   <translation tag="Mesh kept for {}" ja="{} 用にメッシュを保存しました"/>
   <translation tag="Mesh saved as &apos;{}&apos;" ja="&quot;メッシュを &apos;{}&apos; として保存しました&quot;"/>
   <translation tag="Method" ja="方法"/>
@@ -4127,6 +4131,7 @@
   <translation tag="Platform" ja="プラットフォーム"/>
   <translation tag="Platform: " ja="プラットフォーム: "/>
   <translation tag="Play / stop Midnight Toolpath" ja="Midnight Toolpath を再生/停止"/>
+  <translation tag="Play all" ja="すべて再生"/>
   <translation tag="Please enter a theme name" ja="テーマ名を入力してください"/>
   <translation tag="Please enter a valid port (1-65535)." ja="有効なポート番号を入力してください (1-65535)。"/>
   <translation tag="Please enter an IP address or hostname." ja="IPアドレスまたはホスト名を入力してください。"/>
@@ -4254,6 +4259,7 @@
   <translation tag="Print Anyway" ja="そのまま印刷"/>
   <translation tag="Print Behavior" ja="印刷時の動作"/>
   <translation tag="Print Canceled" ja="印刷キャンセル"/>
+  <translation tag="Print Complete" ja="印刷完了"/>
   <translation tag="Print Complete!" ja="印刷完了！"/>
   <translation tag="Print Completion Alert" ja="印刷完了通知"/>
   <translation tag="Print Controls" ja="印刷コントロール"/>
@@ -5456,6 +5462,7 @@
   <translation tag="Starts after the current print" ja="現在の印刷が終わったら開始します"/>
   <translation tag="Starts automatically" ja="自動で開始"/>
   <translation tag="Starts drying on its own when the box gets humid" ja="ボックスが湿ると自動で乾燥を開始します"/>
+  <translation tag="Startup" ja="起動"/>
   <translation tag="Startup Brightness" ja="起動時の明るさ"/>
   <translation tag="Startup, auto-control, and macro devices" ja="起動、自動制御、マクロデバイス"/>
   <translation tag="State" ja="状態"/>
@@ -5547,6 +5554,8 @@
   <translation tag="Swaps, slot health and service counters" ja="交換、スロットの状態、メンテナンスカウンター"/>
   <translation tag="Sweep" ja="スイープ"/>
   <translation tag="Sweep belts" ja="ベルトをスイープ"/>
+  <translation tag="Switch Off" ja="スイッチオフ"/>
+  <translation tag="Switch On" ja="スイッチオン"/>
   <translation tag="Switch Printer" ja="プリンターを切り替え"/>
   <translation tag="Switch Sensors" ja="スイッチセンサー"/>
   <translation tag="Switch a power device on or off" ja="電源デバイスのオン/オフ切り替え"/>
@@ -5608,6 +5617,7 @@
   <translation tag="Tangle prevention active" ja="絡み防止 動作中"/>
   <translation tag="Tangle prevention boosted" ja="絡み防止 強化中"/>
   <translation tag="Tangle sensitivity" ja="絡み検出の感度"/>
+  <translation tag="Tap" ja="タップ"/>
   <translation tag="Tap + to add" ja="+ をタップして追加"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." ja="- または + をタップして自分の値を保持します。ランプは停止します。"/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." ja="ノズルからきれいなフィラメントが出るまで「さらに押し出し」をタップし、「完了」をタップしてください。"/>
@@ -5675,6 +5685,7 @@
   <translation tag="Tertiary" ja="ターシャリ"/>
   <translation tag="Test" ja="テスト"/>
   <translation tag="Test All Lanes" ja="全レーンをテスト"/>
+  <translation tag="Test Beep" ja="テストビープ"/>
   <translation tag="Test Both" ja="両方テスト"/>
   <translation tag="Test Connection" ja="接続テスト"/>
   <translation tag="Test Grip" ja="グリップをテスト"/>
@@ -6563,6 +6574,7 @@
   <translation tag="Total" ja="合計"/>
   <translation tag="Total Prints" ja="総印刷数"/>
   <translation tag="Total print time: {} h" ja="総印刷時間: {} 時間"/>
+  <translation tag="Touch" ja="タッチ"/>
   <translation tag="Touch &amp; Input" ja="タッチと入力"/>
   <translation tag="Touch Cal" ja="タッチキャリブレーション"/>
   <translation tag="Touch Calibration" ja="タッチキャリブレーション"/>

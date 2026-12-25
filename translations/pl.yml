@@ -478,6 +478,7 @@ translations:
   After unload: 'Po rozładowaniu'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Potem Sprawdzenie artefaktów pionowych w tym menu pokaże, ile to pomogło.
   Air filter: Filtr powietrza
+  Alarm: 'Alarm'
   Alert: Alert
   Alerts: Alerty
   Alerts and messages waiting for you: Czekające na ciebie alerty i wiadomości
@@ -1983,6 +1984,7 @@ translations:
   Entry Sensor: Czujnik wejścia
   Entry to Extruder: Od wejścia do ekstrudera
   Error: Błąd
+  Error Alert: 'Alert błędu'
   Error at chunk {} (code={}): Błąd przy fragmencie {} (kod={})
   Error in macro {1}: Błąd w makrze {1}
   Error loading file: Błąd wczytywania pliku
@@ -2481,6 +2483,7 @@ translations:
   Forming Tip: Formowanie końcówki
   Forming the tip: 'Formowanie końcówki'
   Forming tip...: Formowanie końcówki...
+  Forward: 'Dalej'
   Forward Multiplier: Mnożnik do przodu
   Found %zu printers: Znaleziono %zu drukarki
   Found 1 printer: Znaleziono 1 drukarkę
@@ -3609,6 +3612,7 @@ translations:
   Memory: Pamięć
   Memory (MB): Pamięć (MB)
   Memory Snapshot: Zrzut pamięci
+  Menu: 'Menu'
   Mesh kept for {}: Siatka zachowana dla {}
   Mesh saved as '{}': Siatka zapisana jako „{}”
   Method: Metoda
@@ -4348,6 +4352,7 @@ translations:
   Platform: Platforma
   'Platform: ': 'Platforma: '
   Play / stop Midnight Toolpath: Odtwórz / zatrzymaj Midnight Toolpath
+  Play all: 'Odtwórz wszystko'
   Please enter a theme name: Wpisz nazwę motywu
   Please enter a valid port (1-65535).: Wpisz prawidłowy port (1-65535).
   Please enter an IP address or hostname.: Wpisz adres IP lub nazwę hosta.
@@ -4484,6 +4489,7 @@ translations:
   Print Anyway: Drukuj mimo to
   Print Behavior: Zachowanie druku
   Print Canceled: Druk anulowany
+  Print Complete: 'Druk ukończony'
   Print Complete!: Druk zakończony!
   Print Completion Alert: Alert zakończenia druku
   Print Controls: Sterowanie drukiem
@@ -5700,6 +5706,7 @@ translations:
   Starts after the current print: Rozpocznie się po bieżącym wydruku
   Starts automatically: Uruchamia się automatycznie
   Starts drying on its own when the box gets humid: 'Samodzielnie włącza suszenie, gdy pudełko robi się wilgotne'
+  Startup: 'Uruchomienie'
   Startup Brightness: Jasność przy starcie
   Startup, auto-control, and macro devices: Urządzenia startowe, automatyczne i sterowane makrami
   State: Stan
@@ -5795,6 +5802,8 @@ translations:
   Swaps, slot health and service counters: 'Zmiany, stan slotów i liczniki serwisowe'
   Sweep: Przemiatanie
   Sweep belts: 'Przemiataj paski'
+  Switch Off: 'Wyłączenie'
+  Switch On: 'Włączenie'
   Switch Printer: Zmień drukarkę
   Switch a power device on or off: Włącz lub wyłącz urządzenie zasilające
   Switch Sensors: Czujniki przełącznikowe
@@ -5858,6 +5867,7 @@ translations:
   Tangle prevention active: Zapobieganie splątaniu aktywne
   Tangle prevention boosted: Zapobieganie splątaniu wzmocnione
   Tangle sensitivity: Czułość splątania
+  Tap: 'Dotknięcie'
   Tap + to add: Dotknij +, aby dodać
   Tap - or + to hold your own value; the ramp stops.: Dotknij - lub +, aby ustawić własną wartość; rampa się zatrzyma.
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: Dotykaj Wytłocz więcej, aż z dyszy wyjdzie czysty filament, potem dotknij Gotowe.
@@ -5933,6 +5943,7 @@ translations:
   Test RS-485 link to CFS units: Testuj łącze RS-485 do jednostek CFS
   Test Screensaver: Testuj wygaszacz
   Test Tracker: Testuj śledzenie
+  Test Beep: 'Sygnał testowy'
   Test Both: Testuj oba
   Test label printed: Wydrukowano etykietę testową
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Wieża testowa {:.0f} mm szerokości i {:.0f} mm wysokości, około {} min plus grzanie: {} pasm po {:.0f} mm przy {}.'
@@ -6902,6 +6913,7 @@ translations:
   Total: 'Razem'
   Total Prints: Wszystkie wydruki
   'Total print time: {} h': 'Łączny czas druku: {} h'
+  Touch: 'Dotyk'
   Touch & Input: Dotyk i wprowadzanie
   Touch Cal: Kal. dotyku
   Touch Calibration: Kalibracja dotyku

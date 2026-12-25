@@ -474,6 +474,7 @@ translations:
   After unload: 'Na ontladen'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: Daarna laat Verticale artefacten controleren in dit menu zien hoeveel het hielp.
   Air filter: Luchtfilter
+  Alarm: 'Alarm'
   Alert: Melding
   Alerts: Meldingen
   Alerts and messages waiting for you: Meldingen en berichten die op je wachten
@@ -1978,6 +1979,7 @@ translations:
   Entry Sensor: Ingangssensor
   Entry to Extruder: Ingang naar extruder
   Error: Fout
+  Error Alert: 'Foutmelding'
   Error at chunk {} (code={}): Fout bij blok {} (code={})
   Error in macro {1}: Fout in macro {1}
   Error loading file: Fout bij laden van bestand
@@ -2476,6 +2478,7 @@ translations:
   Forming Tip: Punt vormen
   Forming the tip: Punt vormen
   Forming tip...: Punt vormen...
+  Forward: 'Vooruit'
   Forward Multiplier: Voorwaartse vermenigvuldiger
   Found %zu printers: '%zu printers gevonden'
   Found 1 printer: 1 printer gevonden
@@ -3615,6 +3618,7 @@ translations:
   Memory: Geheugen
   Memory (MB): Geheugen (MB)
   Memory Snapshot: Geheugensnapshot
+  Menu: 'Menu'
   Mesh kept for {}: Mesh behouden voor {}
   Mesh saved as '{}': Mesh opgeslagen als '{}'
   Method: Methode
@@ -4354,6 +4358,7 @@ translations:
   Platform: Platform
   'Platform: ': 'Platform: '
   Play / stop Midnight Toolpath: Midnight Toolpath afspelen / stoppen
+  Play all: 'Alles afspelen'
   Please enter a theme name: Voer een themanaam in
   Please enter a valid port (1-65535).: Voer een geldige poort in (1-65535).
   Please enter an IP address or hostname.: Voer een IP-adres of hostnaam in.
@@ -4490,6 +4495,7 @@ translations:
   Print Anyway: Toch printen
   Print Behavior: Printgedrag
   Print Canceled: Print geannuleerd
+  Print Complete: 'Print voltooid'
   Print Complete!: Print voltooid!
   Print Completion Alert: Melding bij voltooide print
   Print Controls: Printbediening
@@ -5707,6 +5713,7 @@ translations:
   Starts after the current print: Start na de huidige print
   Starts automatically: Start automatisch
   Starts drying on its own when the box gets humid: Start zelf met drogen als de box vochtig wordt
+  Startup: 'Opstarten'
   Startup Brightness: Opstarthelderheid
   Startup, auto-control, and macro devices: Opstart-, autobedienings- en macro-apparaten
   State: Status
@@ -5802,6 +5809,8 @@ translations:
   Swaps, slot health and service counters: 'Wissels, slotstatus en onderhoudstellers'
   Sweep: Sweep
   Sweep belts: Riemen sweepen
+  Switch Off: 'Uitschakelen'
+  Switch On: 'Inschakelen'
   Switch Printer: Printer wisselen
   Switch a power device on or off: Een stroomapparaat aan- of uitzetten
   Switch Sensors: Schakelsensoren
@@ -5865,6 +5874,7 @@ translations:
   Tangle prevention active: Knoopbeveiliging actief
   Tangle prevention boosted: Knoopbeveiliging versterkt
   Tangle sensitivity: Knoopgevoeligheid
+  Tap: 'Tik'
   Tap + to add: Tik op + om toe te voegen
   Tap - or + to hold your own value; the ramp stops.: Tik op - of + om je eigen waarde vast te houden; de ramp stopt.
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: Tik op Meer extruderen tot er schoon filament uit de nozzle komt en tik dan op Klaar.
@@ -5940,6 +5950,7 @@ translations:
   Test RS-485 link to CFS units: RS-485-verbinding met CFS-units testen
   Test Screensaver: Schermbeveiliging testen
   Test Tracker: Testmelodie
+  Test Beep: 'Testpiep'
   Test Both: Beide testen
   Test label printed: Testlabel geprint
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Testtoren {:.0f} mm breed en {:.0f} mm hoog, ca. {} min plus opwarmen: {} banden van {:.0f} mm bij {}.'
@@ -6914,6 +6925,7 @@ translations:
   Total: 'Totaal'
   Total Prints: Totaal aantal prints
   'Total print time: {} h': 'Totale printtijd: {} u'
+  Touch: 'Aanraken'
   Touch & Input: Aanraking & invoer
   Touch Cal: Touch-kal.
   Touch Calibration: Touchkalibratie

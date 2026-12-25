@@ -395,6 +395,24 @@ std::vector<std::string> SoundManager::get_sound_names() const {
     return names;
 }
 
+void SoundManager::ensure_theme_loaded() {
+    if (!current_theme_.sounds.empty()) {
+        return;
+    }
+    theme_name_ = AudioSettingsManager::instance().get_sound_theme();
+    load_theme(theme_name_);
+}
+
+bool SoundManager::is_sounding() const {
+    return sequencer_ && !sequencer_->is_idle();
+}
+
+void SoundManager::stop_playback() {
+    if (sequencer_) {
+        sequencer_->stop();
+    }
+}
+
 bool SoundManager::is_available() const {
     return initialized_ && backend_ != nullptr &&
            AudioSettingsManager::instance().get_sounds_enabled();

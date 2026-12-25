@@ -473,6 +473,7 @@ translations:
   After unload: '排出後'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'その後、このメニューの垂直アーティファクトチェックで効果を確認できます。'
   Air filter: "エアフィルター"
+  Alarm: 'アラーム'
   Alert: アラート
   Alerts: アラート
   Alerts and messages waiting for you: 待機中のアラートとメッセージ
@@ -1986,6 +1987,7 @@ translations:
   Entry Sensor: 入口センサー
   Entry to Extruder: '入口からエクストルーダーまで'
   Error: エラー
+  Error Alert: 'エラー警告'
   Error at chunk {} (code={}): チャンク {} でエラー (code={})
   Error in macro {1}: マクロ {1} でエラーが発生しました
   Error loading file: ファイルの読み込みエラー
@@ -2470,6 +2472,7 @@ translations:
   Forming Tip: チップ形成中
   Forming the tip: '先端を成形中'
   Forming tip...: チップを形成中...
+  Forward: '進む'
   Forward Multiplier: '順方向倍率'
   Found %zu printers: '%zu台のプリンターを検出'
   Found 1 printer: プリンター1台を検出
@@ -3546,6 +3549,7 @@ translations:
   Memory: メモリ
   Memory (MB): メモリ (MB)
   Memory Snapshot: メモリースナップショット
+  Menu: 'メニュー'
   Mesh kept for {}: "{} 用にメッシュを保存しました"
   Mesh saved as '{}': '"メッシュを ''{}'' として保存しました"'
   Method: 方法
@@ -4269,6 +4273,7 @@ translations:
   Platform: プラットフォーム
   'Platform: ': 'プラットフォーム: '
   Play / stop Midnight Toolpath: Midnight Toolpath を再生/停止
+  Play all: 'すべて再生'
   Please enter a theme name: テーマ名を入力してください
   Please enter a valid port (1-65535).: 有効なポート番号を入力してください (1-65535)。
   Please enter an IP address or hostname.: IPアドレスまたはホスト名を入力してください。
@@ -4399,6 +4404,7 @@ translations:
   Print Anyway: そのまま印刷
   Print Behavior: "印刷時の動作"
   Print Canceled: 印刷キャンセル
+  Print Complete: '印刷完了'
   Print Complete!: 印刷完了！
   Print Completion Alert: 印刷完了通知
   Print Controls: '印刷コントロール'
@@ -5614,6 +5620,7 @@ translations:
   Starts after the current print: 現在の印刷が終わったら開始します
   Starts automatically: '自動で開始'
   Starts drying on its own when the box gets humid: 'ボックスが湿ると自動で乾燥を開始します'
+  Startup: '起動'
   Startup Brightness: 起動時の明るさ
   Startup, auto-control, and macro devices: 起動、自動制御、マクロデバイス
   State: 状態
@@ -5704,6 +5711,8 @@ translations:
   Swaps, slot health and service counters: '交換、スロットの状態、メンテナンスカウンター'
   Sweep: スイープ
   Sweep belts: 'ベルトをスイープ'
+  Switch Off: 'スイッチオフ'
+  Switch On: 'スイッチオン'
   Switch Printer: プリンターを切り替え
   Switch a power device on or off: 電源デバイスのオン/オフ切り替え
   Switch Sensors: スイッチセンサー
@@ -5767,6 +5776,7 @@ translations:
   Tangle prevention active: 絡み防止 動作中
   Tangle prevention boosted: 絡み防止 強化中
   'Tangle sensitivity': '絡み検出の感度'
+  Tap: 'タップ'
   Tap + to add: + をタップして追加
   Tap - or + to hold your own value; the ramp stops.: "- または + をタップして自分の値を保持します。ランプは停止します。"
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "ノズルからきれいなフィラメントが出るまで「さらに押し出し」をタップし、「完了」をタップしてください。"
@@ -5843,6 +5853,7 @@ translations:
   Test RS-485 link to CFS units: 'CFSユニットへのRS-485接続をテスト'
   Test Screensaver: スクリーンセーバーをテスト
   Test Tracker: テストトラッカー
+  Test Beep: 'テストビープ'
   Test Both: 両方テスト
   Test label printed: テストラベル印刷完了
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'テストタワー 幅{:.0f} mm・高さ{:.0f} mm、約{}分+加熱: {}区間(各{:.0f} mm)、{}。'
@@ -6802,6 +6813,7 @@ translations:
   Total: '合計'
   Total Prints: 総印刷数
   'Total print time: {} h': '総印刷時間: {} 時間'
+  Touch: 'タッチ'
   Touch & Input: タッチと入力
   Touch Cal: タッチキャリブレーション
   Touch Calibration: タッチキャリブレーション

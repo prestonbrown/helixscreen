@@ -484,6 +484,7 @@
   <translation tag="After unload" ru="После выгрузки"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." ru="После этого «Проверка вертикальных артефактов» в этом меню покажет, насколько это помогло."/>
   <translation tag="Air filter" ru="Воздушный фильтр"/>
+  <translation tag="Alarm" ru="Тревога"/>
   <translation tag="Alert" ru="Оповещение"/>
   <translation tag="Alerts" ru="Оповещения"/>
   <translation tag="Alerts and messages waiting for you" ru="Уведомления и сообщения для вас"/>
@@ -1930,6 +1931,7 @@
   <translation tag="Entry Sensor" ru="Датчик входа"/>
   <translation tag="Entry to Extruder" ru="Вход к экструдеру"/>
   <translation tag="Error" ru="Ошибка"/>
+  <translation tag="Error Alert" ru="Сигнал ошибки"/>
   <translation tag="Error at chunk {} (code={})" ru="Ошибка в блоке {} (код={})"/>
   <translation tag="Error in macro {1}" ru="Ошибка в макросе {1}"/>
   <translation tag="Error loading file" ru="Ошибка загрузки файла"/>
@@ -2410,6 +2412,7 @@
   <translation tag="Forming Tip" ru="Формирование кончика"/>
   <translation tag="Forming the tip" ru="Формирование кончика"/>
   <translation tag="Forming tip..." ru="Формирование кончика..."/>
+  <translation tag="Forward" ru="Вперёд"/>
   <translation tag="Forward Multiplier" ru="Множитель прямого хода"/>
   <translation tag="Found %zu printers" ru="Найдено %zu принтера"/>
   <translation tag="Found %zu printers_few" ru="Найдено %zu принтера"/>
@@ -3471,6 +3474,7 @@
   <translation tag="Memory" ru="Память"/>
   <translation tag="Memory (MB)" ru="Память (МБ)"/>
   <translation tag="Memory Snapshot" ru="Снимок памяти"/>
+  <translation tag="Menu" ru="Меню"/>
   <translation tag="Mesh kept for {}" ru="Сетка сохранена для {}"/>
   <translation tag="Mesh saved as &apos;{}&apos;" ru="Сетка сохранена как &apos;{}&apos;"/>
   <translation tag="Method" ru="Метод"/>
@@ -4187,6 +4191,7 @@
   <translation tag="Platform" ru="Платформа"/>
   <translation tag="Platform: " ru="Платформа: "/>
   <translation tag="Play / stop Midnight Toolpath" ru="Воспроизвести / остановить «Midnight Toolpath»"/>
+  <translation tag="Play all" ru="Проиграть все"/>
   <translation tag="Please enter a theme name" ru="Введите название темы"/>
   <translation tag="Please enter a valid port (1-65535)." ru="Введите корректный порт (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." ru="Введите IP-адрес или имя хоста."/>
@@ -4320,6 +4325,7 @@
   <translation tag="Print Anyway" ru="Всё равно печатать"/>
   <translation tag="Print Behavior" ru="Поведение при печати"/>
   <translation tag="Print Canceled" ru="Печать отменена"/>
+  <translation tag="Print Complete" ru="Печать завершена"/>
   <translation tag="Print Complete!" ru="Печать завершена!"/>
   <translation tag="Print Completion Alert" ru="Уведомление о завершении печати"/>
   <translation tag="Print Controls" ru="Управление печатью"/>
@@ -5528,6 +5534,7 @@
   <translation tag="Starts after the current print" ru="Начнётся после текущей печати"/>
   <translation tag="Starts automatically" ru="Запустится автоматически"/>
   <translation tag="Starts drying on its own when the box gets humid" ru="Сам запускает сушку, когда в коробке становится влажно"/>
+  <translation tag="Startup" ru="Запуск"/>
   <translation tag="Startup Brightness" ru="Яркость при запуске"/>
   <translation tag="Startup, auto-control, and macro devices" ru="Запуск, автоуправление и макро-устройства"/>
   <translation tag="State" ru="Состояние"/>
@@ -5619,6 +5626,8 @@
   <translation tag="Swaps, slot health and service counters" ru="Смены, состояние слотов и счётчики обслуживания"/>
   <translation tag="Sweep" ru="Свип"/>
   <translation tag="Sweep belts" ru="Прогнать ремни"/>
+  <translation tag="Switch Off" ru="Выключение"/>
+  <translation tag="Switch On" ru="Включение"/>
   <translation tag="Switch Printer" ru="Переключить принтер"/>
   <translation tag="Switch Sensors" ru="Датчики-переключатели"/>
   <translation tag="Switch a power device on or off" ru="Включить или выключить питание"/>
@@ -5680,6 +5689,7 @@
   <translation tag="Tangle prevention active" ru="Защита от спутывания активна"/>
   <translation tag="Tangle prevention boosted" ru="Защита от спутывания усилена"/>
   <translation tag="Tangle sensitivity" ru="Чувствительность к спутыванию"/>
+  <translation tag="Tap" ru="Нажатие"/>
   <translation tag="Tap + to add" ru="Нажмите +, чтобы добавить"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." ru="Нажмите - или +, чтобы зафиксировать своё значение; рампа остановится."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." ru="Нажимайте «Ещё экструзия», пока из сопла не пойдёт чистый филамент, затем нажмите «Готово»."/>
@@ -5747,6 +5757,7 @@
   <translation tag="Tertiary" ru="Третичный"/>
   <translation tag="Test" ru="Тест"/>
   <translation tag="Test All Lanes" ru="Проверить все каналы"/>
+  <translation tag="Test Beep" ru="Тестовый сигнал"/>
   <translation tag="Test Both" ru="Тест обоих"/>
   <translation tag="Test Connection" ru="Тест соединения"/>
   <translation tag="Test Grip" ru="Проверить захват"/>
@@ -6635,6 +6646,7 @@
   <translation tag="Total" ru="Всего"/>
   <translation tag="Total Prints" ru="Всего печатей"/>
   <translation tag="Total print time: {} h" ru="Общее время печати: {} ч"/>
+  <translation tag="Touch" ru="Касания"/>
   <translation tag="Touch &amp; Input" ru="Касание и ввод"/>
   <translation tag="Touch Cal" ru="Кал. касания"/>
   <translation tag="Touch Calibration" ru="Калибровка касания"/>

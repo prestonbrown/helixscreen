@@ -439,6 +439,7 @@
   <translation tag="After unload" ko="언로드 후"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." ko="완료 후 이 메뉴의 수직 아티팩트 확인에서 개선 정도를 확인할 수 있습니다."/>
   <translation tag="Air filter" ko="공기 필터"/>
+  <translation tag="Alarm" ko="알람"/>
   <translation tag="Alert" ko="경고"/>
   <translation tag="Alerts" ko="알림"/>
   <translation tag="Alerts and messages waiting for you" ko="확인 대기 중인 알림 및 메시지"/>
@@ -1873,6 +1874,7 @@
   <translation tag="Entry Sensor" ko="진입 센서"/>
   <translation tag="Entry to Extruder" ko="진입부에서 익스트루더까지"/>
   <translation tag="Error" ko="오류"/>
+  <translation tag="Error Alert" ko="오류 경고"/>
   <translation tag="Error at chunk {} (code={})" ko="청크 {}에서 오류 발생 (코드={})"/>
   <translation tag="Error in macro {1}" ko="매크로 {1}에서 오류 발생"/>
   <translation tag="Error loading file" ko="파일 로드 오류"/>
@@ -2353,6 +2355,7 @@
   <translation tag="Forming Tip" ko="끝부분 성형 중"/>
   <translation tag="Forming the tip" ko="끝부분 성형 중"/>
   <translation tag="Forming tip..." ko="끝부분 성형 중..."/>
+  <translation tag="Forward" ko="앞으로"/>
   <translation tag="Forward Multiplier" ko="정방향 배율"/>
   <translation tag="Found %zu printers" ko="프린터 %zu대 발견됨"/>
   <translation tag="Found 1 printer" ko="프린터 1대 발견됨"/>
@@ -3411,6 +3414,7 @@
   <translation tag="Memory" ko="메모리"/>
   <translation tag="Memory (MB)" ko="메모리 (MB)"/>
   <translation tag="Memory Snapshot" ko="메모리 스냅샷"/>
+  <translation tag="Menu" ko="메뉴"/>
   <translation tag="Mesh kept for {}" ko="{}용 메시 유지됨"/>
   <translation tag="Mesh saved as &apos;{}&apos;" ko="메시가 &apos;{}&apos;(으)로 저장되었습니다"/>
   <translation tag="Method" ko="방식"/>
@@ -4127,6 +4131,7 @@
   <translation tag="Platform" ko="플랫폼"/>
   <translation tag="Platform: " ko="플랫폼: "/>
   <translation tag="Play / stop Midnight Toolpath" ko="Midnight Toolpath 재생 / 정지"/>
+  <translation tag="Play all" ko="모두 재생"/>
   <translation tag="Please enter a theme name" ko="테마 이름을 입력하세요"/>
   <translation tag="Please enter a valid port (1-65535)." ko="유효한 포트 번호(1~65535)를 입력하세요."/>
   <translation tag="Please enter an IP address or hostname." ko="IP 주소 또는 호스트 이름을 입력하세요."/>
@@ -4254,6 +4259,7 @@
   <translation tag="Print Anyway" ko="무시하고 출력"/>
   <translation tag="Print Behavior" ko="출력 동작"/>
   <translation tag="Print Canceled" ko="출력 취소됨"/>
+  <translation tag="Print Complete" ko="출력 완료"/>
   <translation tag="Print Complete!" ko="출력 완료!"/>
   <translation tag="Print Completion Alert" ko="출력 완료 알림"/>
   <translation tag="Print Controls" ko="출력 제어"/>
@@ -5456,6 +5462,7 @@
   <translation tag="Starts after the current print" ko="현재 출력이 끝난 후 시작됩니다"/>
   <translation tag="Starts automatically" ko="자동으로 시작됩니다"/>
   <translation tag="Starts drying on its own when the box gets humid" ko="박스 내부 습도가 높아지면 자동으로 건조를 시작합니다"/>
+  <translation tag="Startup" ko="시작"/>
   <translation tag="Startup Brightness" ko="시작 시 밝기"/>
   <translation tag="Startup, auto-control, and macro devices" ko="시작 동작, 자동 제어 및 매크로 장치"/>
   <translation tag="State" ko="상태"/>
@@ -5547,6 +5554,8 @@
   <translation tag="Swaps, slot health and service counters" ko="교체, 슬롯 상태 및 정비 카운터"/>
   <translation tag="Sweep" ko="스윕"/>
   <translation tag="Sweep belts" ko="벨트 스윕 측정"/>
+  <translation tag="Switch Off" ko="스위치 끄기"/>
+  <translation tag="Switch On" ko="스위치 켜기"/>
   <translation tag="Switch Printer" ko="프린터 전환"/>
   <translation tag="Switch Sensors" ko="스위치 센서"/>
   <translation tag="Switch a power device on or off" ko="전원 장치 켜기 또는 끄기"/>
@@ -5608,6 +5617,7 @@
   <translation tag="Tangle prevention active" ko="엉킴 방지 활성"/>
   <translation tag="Tangle prevention boosted" ko="엉킴 방지 강화됨"/>
   <translation tag="Tangle sensitivity" ko="엉킴 감지 민감도"/>
+  <translation tag="Tap" ko="탭"/>
   <translation tag="Tap + to add" ko="+ 를 눌러 추가"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." ko="원하는 값을 유지하려면 - 또는 + 를 누르세요. 값 증가가 멈춥니다."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." ko="노즐에서 깨끗한 필라멘트가 나올 때까지 추가 압출을 누른 후 완료를 누르세요."/>
@@ -5675,6 +5685,7 @@
   <translation tag="Tertiary" ko="3차"/>
   <translation tag="Test" ko="테스트"/>
   <translation tag="Test All Lanes" ko="모든 레인 테스트"/>
+  <translation tag="Test Beep" ko="테스트 비프"/>
   <translation tag="Test Both" ko="둘 다 테스트"/>
   <translation tag="Test Connection" ko="연결 테스트"/>
   <translation tag="Test Grip" ko="그립 테스트"/>
@@ -6563,6 +6574,7 @@
   <translation tag="Total" ko="합계"/>
   <translation tag="Total Prints" ko="총 출력 수"/>
   <translation tag="Total print time: {} h" ko="총 출력 시간: {}시간"/>
+  <translation tag="Touch" ko="터치"/>
   <translation tag="Touch &amp; Input" ko="터치 및 입력"/>
   <translation tag="Touch Cal" ko="터치 보정"/>
   <translation tag="Touch Calibration" ko="터치 보정"/>

@@ -439,6 +439,7 @@
   <translation tag="After unload" nl="Na ontladen"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." nl="Daarna laat Verticale artefacten controleren in dit menu zien hoeveel het hielp."/>
   <translation tag="Air filter" nl="Luchtfilter"/>
+  <translation tag="Alarm" nl="Alarm"/>
   <translation tag="Alert" nl="Melding"/>
   <translation tag="Alerts" nl="Meldingen"/>
   <translation tag="Alerts and messages waiting for you" nl="Meldingen en berichten die op je wachten"/>
@@ -1873,6 +1874,7 @@
   <translation tag="Entry Sensor" nl="Ingangssensor"/>
   <translation tag="Entry to Extruder" nl="Ingang naar extruder"/>
   <translation tag="Error" nl="Fout"/>
+  <translation tag="Error Alert" nl="Foutmelding"/>
   <translation tag="Error at chunk {} (code={})" nl="Fout bij blok {} (code={})"/>
   <translation tag="Error in macro {1}" nl="Fout in macro {1}"/>
   <translation tag="Error loading file" nl="Fout bij laden van bestand"/>
@@ -2353,6 +2355,7 @@
   <translation tag="Forming Tip" nl="Punt vormen"/>
   <translation tag="Forming the tip" nl="Punt vormen"/>
   <translation tag="Forming tip..." nl="Punt vormen..."/>
+  <translation tag="Forward" nl="Vooruit"/>
   <translation tag="Forward Multiplier" nl="Voorwaartse vermenigvuldiger"/>
   <translation tag="Found %zu printers" nl="%zu printers gevonden"/>
   <translation tag="Found 1 printer" nl="1 printer gevonden"/>
@@ -3411,6 +3414,7 @@
   <translation tag="Memory" nl="Geheugen"/>
   <translation tag="Memory (MB)" nl="Geheugen (MB)"/>
   <translation tag="Memory Snapshot" nl="Geheugensnapshot"/>
+  <translation tag="Menu" nl="Menu"/>
   <translation tag="Mesh kept for {}" nl="Mesh behouden voor {}"/>
   <translation tag="Mesh saved as &apos;{}&apos;" nl="Mesh opgeslagen als &apos;{}&apos;"/>
   <translation tag="Method" nl="Methode"/>
@@ -4127,6 +4131,7 @@
   <translation tag="Platform" nl="Platform"/>
   <translation tag="Platform: " nl="Platform: "/>
   <translation tag="Play / stop Midnight Toolpath" nl="Midnight Toolpath afspelen / stoppen"/>
+  <translation tag="Play all" nl="Alles afspelen"/>
   <translation tag="Please enter a theme name" nl="Voer een themanaam in"/>
   <translation tag="Please enter a valid port (1-65535)." nl="Voer een geldige poort in (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." nl="Voer een IP-adres of hostnaam in."/>
@@ -4254,6 +4259,7 @@
   <translation tag="Print Anyway" nl="Toch printen"/>
   <translation tag="Print Behavior" nl="Printgedrag"/>
   <translation tag="Print Canceled" nl="Print geannuleerd"/>
+  <translation tag="Print Complete" nl="Print voltooid"/>
   <translation tag="Print Complete!" nl="Print voltooid!"/>
   <translation tag="Print Completion Alert" nl="Melding bij voltooide print"/>
   <translation tag="Print Controls" nl="Printbediening"/>
@@ -5456,6 +5462,7 @@
   <translation tag="Starts after the current print" nl="Start na de huidige print"/>
   <translation tag="Starts automatically" nl="Start automatisch"/>
   <translation tag="Starts drying on its own when the box gets humid" nl="Start zelf met drogen als de box vochtig wordt"/>
+  <translation tag="Startup" nl="Opstarten"/>
   <translation tag="Startup Brightness" nl="Opstarthelderheid"/>
   <translation tag="Startup, auto-control, and macro devices" nl="Opstart-, autobedienings- en macro-apparaten"/>
   <translation tag="State" nl="Status"/>
@@ -5547,6 +5554,8 @@
   <translation tag="Swaps, slot health and service counters" nl="Wissels, slotstatus en onderhoudstellers"/>
   <translation tag="Sweep" nl="Sweep"/>
   <translation tag="Sweep belts" nl="Riemen sweepen"/>
+  <translation tag="Switch Off" nl="Uitschakelen"/>
+  <translation tag="Switch On" nl="Inschakelen"/>
   <translation tag="Switch Printer" nl="Printer wisselen"/>
   <translation tag="Switch Sensors" nl="Schakelsensoren"/>
   <translation tag="Switch a power device on or off" nl="Een stroomapparaat aan- of uitzetten"/>
@@ -5608,6 +5617,7 @@
   <translation tag="Tangle prevention active" nl="Knoopbeveiliging actief"/>
   <translation tag="Tangle prevention boosted" nl="Knoopbeveiliging versterkt"/>
   <translation tag="Tangle sensitivity" nl="Knoopgevoeligheid"/>
+  <translation tag="Tap" nl="Tik"/>
   <translation tag="Tap + to add" nl="Tik op + om toe te voegen"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." nl="Tik op - of + om je eigen waarde vast te houden; de ramp stopt."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." nl="Tik op Meer extruderen tot er schoon filament uit de nozzle komt en tik dan op Klaar."/>
@@ -5675,6 +5685,7 @@
   <translation tag="Tertiary" nl="Tertiair"/>
   <translation tag="Test" nl="Test"/>
   <translation tag="Test All Lanes" nl="Alle banen testen"/>
+  <translation tag="Test Beep" nl="Testpiep"/>
   <translation tag="Test Both" nl="Beide testen"/>
   <translation tag="Test Connection" nl="Verbinding testen"/>
   <translation tag="Test Grip" nl="Grip testen"/>
@@ -6563,6 +6574,7 @@
   <translation tag="Total" nl="Totaal"/>
   <translation tag="Total Prints" nl="Totaal aantal prints"/>
   <translation tag="Total print time: {} h" nl="Totale printtijd: {} u"/>
+  <translation tag="Touch" nl="Aanraken"/>
   <translation tag="Touch &amp; Input" nl="Aanraking &amp; invoer"/>
   <translation tag="Touch Cal" nl="Touch-kal."/>
   <translation tag="Touch Calibration" nl="Touchkalibratie"/>

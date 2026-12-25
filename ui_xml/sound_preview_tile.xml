@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- One sound in the Preview Sounds panel: icon over label, lit while
+       sound_preview_playing equals `value`. All tiles are one size, four to a
+       row in landscape and three in portrait. The button makes no tap sound of
+       its own, so the preview is what is heard. -->
+  <api>
+    <prop name="value" type="string" default="0"/>
+    <prop name="user_data" type="string" default=""/>
+    <prop name="text" type="string" default=""/>
+    <prop name="text_tag" type="string" default=""/>
+    <prop name="icon" type="string" default="play"/>
+  </api>
+  <consts>
+    <px name="sound_tile_height_micro" value="44"/>
+    <px name="sound_tile_height_tiny" value="50"/>
+    <px name="sound_tile_height_small" value="56"/>
+    <px name="sound_tile_height_medium" value="58"/>
+    <px name="sound_tile_height_large" value="72"/>
+    <px name="sound_tile_height_xlarge" value="88"/>
+    <px name="sound_tile_height_xxlarge" value="112"/>
+  </consts>
+  <styles>
+    <style name="four_across" width="23.5%"/>
+    <style name="three_across" width="31.5%"/>
+  </styles>
+  <view extends="choice_button"
+        height="#sound_tile_height" subject="sound_preview_playing" value="$value" callback="on_sound_preview_tile"
+        user_data="$user_data" look="raised" variant="ghost" text="$text" text_tag="$text_tag" icon="$icon"
+        icon_position="top" focusable="false" click_sound="false" long_mode="dots" style_pad_all="#space_xxs"
+        style_text_font="#font_small">
+    <bind_style_if_eq name="four_across" subject="ui_is_portrait" ref_value="0"/>
+    <bind_style_if_eq name="three_across" subject="ui_is_portrait" ref_value="1"/>
+  </view>
+</component>

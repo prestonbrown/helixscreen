@@ -515,6 +515,7 @@ translations:
   After unload: 'Après déchargement'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'Ensuite, la Vérification des artefacts verticaux de ce menu indique dans quelle mesure cela a aidé.'
   Air filter: "Filtre à air"
+  Alarm: 'Alarme'
   Alert: Alerte
   Alerts: Alertes
   Alerts and messages waiting for you: Alertes et messages en attente
@@ -2013,6 +2014,7 @@ translations:
   Entry Sensor: Capteur d'entrée
   Entry to Extruder: 'Entrée vers l''extrudeur'
   Error: Erreur
+  Error Alert: "Alerte d'erreur"
   Error at chunk {} (code={}): Erreur au bloc {} (code={})
   Error in macro {1}: Erreur dans la macro {1}
   Error loading file: Erreur lors du chargement du fichier
@@ -2494,6 +2496,7 @@ translations:
   Forming Tip: Formage de pointe
   Forming the tip: 'Formage de la pointe'
   Forming tip...: Formation de la pointe...
+  Forward: 'Suivant'
   Forward Multiplier: 'Multiplicateur avant'
   Found %zu printers: '%zu imprimantes trouvées'
   Found 1 printer: 1 imprimante trouvée
@@ -3562,6 +3565,7 @@ translations:
   Measuring...: 'Mesure...'
   Memory (MB): Mémoire (Mo)
   Memory Snapshot: Instantané de la mémoire
+  Menu: 'Menu'
   Mesh kept for {}: "Maillage gardé pour {}"
   Mesh saved as '{}': Maillage enregistré sous '{}'
   Method: Méthode
@@ -4281,6 +4285,7 @@ translations:
   Platform: Plateforme
   'Platform: ': 'Plateforme : '
   Play / stop Midnight Toolpath: Jouer / arrêter Midnight Toolpath
+  Play all: 'Tout lire'
   Please enter a theme name: Veuillez entrer un nom de thème
   Please enter a valid port (1-65535).: Veuillez entrer un port valide (1-65535).
   Please enter an IP address or hostname.: Veuillez entrer une adresse IP ou un nom d'hôte.
@@ -4409,6 +4414,7 @@ translations:
   Print Again: "Imprimer à nouveau"
   Print Behavior: "Comportement d'impression"
   Print Canceled: Impression annulée
+  Print Complete: 'Impression terminée'
   Print Complete!: Impression terminée !
   Print Completion Alert: Alerte de fin d'impression
   Print Controls: 'Commandes d''impression'
@@ -5619,6 +5625,7 @@ translations:
   Starts after the current print: Commence après l'impression en cours
   Starts automatically: 'Démarre automatiquement'
   Starts drying on its own when the box gets humid: 'Lance le séchage tout seul quand la boîte devient humide'
+  Startup: 'Démarrage'
   Startup Brightness: Luminosité au démarrage
   Startup, auto-control, and macro devices: Démarrage, contrôle auto et appareils macro
   State: État
@@ -5708,6 +5715,8 @@ translations:
   Swaps, slot health and service counters: 'Changements, état des slots et compteurs d''entretien'
   Sweep: Balayage
   Sweep belts: 'Balayer les courroies'
+  Switch Off: 'Désactiver'
+  Switch On: 'Activer'
   Switch Printer: Changer d'imprimante
   Switch a power device on or off: Allumer ou éteindre un appareil
   Switch Sensors: Capteurs à interrupteur
@@ -5771,6 +5780,7 @@ translations:
   Tangle prevention active: Anti-nœud actif
   Tangle prevention boosted: Anti-nœud renforcé
   'Tangle sensitivity': 'Sensibilité aux nœuds'
+  Tap: 'Appui'
   Tap + to add: Touchez + pour ajouter
   Tap - or + to hold your own value; the ramp stops.: "Appuyez sur - ou + pour garder votre propre valeur ; la rampe s'arrête."
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "Appuyez sur Extruder plus jusqu'à ce qu'un filament propre sorte de la buse, puis sur Terminé."
@@ -5846,6 +5856,7 @@ translations:
   Test RS-485 link to CFS units: 'Tester la liaison RS-485 vers les unités CFS'
   Test Screensaver: Tester l'économiseur d'écran
   Test Tracker: Test Tracker
+  Test Beep: 'Bip de test'
   Test Both: Les deux
   Test label printed: Étiquette de test imprimée
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Tour de test de {:.0f} mm de large et {:.0f} mm de haut, environ {} min plus la chauffe : {} bandes de {:.0f} mm à {}.'
@@ -6804,6 +6815,7 @@ translations:
   Total: 'Total'
   Total Prints: Total des impressions
   'Total print time: {} h': 'Temps d’impression total : {} h'
+  Touch: 'Tactile'
   Touch & Input: Tactile et saisie
   Touch Cal: Cal tactile
   Touch Calibration: Calibration tactile

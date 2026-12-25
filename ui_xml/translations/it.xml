@@ -439,6 +439,7 @@
   <translation tag="After unload" it="Dopo lo scaricamento"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." it="In seguito, Verifica artefatti verticali in questo menu mostra quanto ha aiutato."/>
   <translation tag="Air filter" it="Filtro aria"/>
+  <translation tag="Alarm" it="Allarme"/>
   <translation tag="Alert" it="Avviso"/>
   <translation tag="Alerts" it="Avvisi"/>
   <translation tag="Alerts and messages waiting for you" it="Avvisi e messaggi in attesa"/>
@@ -1873,6 +1874,7 @@
   <translation tag="Entry Sensor" it="Sensore ingresso"/>
   <translation tag="Entry to Extruder" it="Ingresso all&apos;estrusore"/>
   <translation tag="Error" it="Errore"/>
+  <translation tag="Error Alert" it="Avviso di errore"/>
   <translation tag="Error at chunk {} (code={})" it="Errore al chunk {} (code={})"/>
   <translation tag="Error in macro {1}" it="Errore nella macro {1}"/>
   <translation tag="Error loading file" it="Errore caricamento file"/>
@@ -2353,6 +2355,7 @@
   <translation tag="Forming Tip" it="Formazione punta"/>
   <translation tag="Forming the tip" it="Formatura della punta"/>
   <translation tag="Forming tip..." it="Formazione punta..."/>
+  <translation tag="Forward" it="Avanti"/>
   <translation tag="Forward Multiplier" it="Moltiplicatore in avanti"/>
   <translation tag="Found %zu printers" it="%zu stampanti trovate"/>
   <translation tag="Found 1 printer" it="1 stampante trovata"/>
@@ -3411,6 +3414,7 @@
   <translation tag="Memory" it="Memoria"/>
   <translation tag="Memory (MB)" it="Memoria (MB)"/>
   <translation tag="Memory Snapshot" it="Istantanea della memoria"/>
+  <translation tag="Menu" it="Menu"/>
   <translation tag="Mesh kept for {}" it="Mesh tenuta per {}"/>
   <translation tag="Mesh saved as &apos;{}&apos;" it="Mesh salvata come &apos;{}&apos;"/>
   <translation tag="Method" it="Metodo"/>
@@ -4127,6 +4131,7 @@
   <translation tag="Platform" it="Piattaforma"/>
   <translation tag="Platform: " it="Piattaforma: "/>
   <translation tag="Play / stop Midnight Toolpath" it="Riproduci / ferma Midnight Toolpath"/>
+  <translation tag="Play all" it="Riproduci tutto"/>
   <translation tag="Please enter a theme name" it="Inserire un nome per il tema"/>
   <translation tag="Please enter a valid port (1-65535)." it="Inserire una porta valida (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." it="Inserire un indirizzo IP o hostname."/>
@@ -4254,6 +4259,7 @@
   <translation tag="Print Anyway" it="Stampa comunque"/>
   <translation tag="Print Behavior" it="Comportamento di stampa"/>
   <translation tag="Print Canceled" it="Stampa annullata"/>
+  <translation tag="Print Complete" it="Stampa completata"/>
   <translation tag="Print Complete!" it="Stampa completata!"/>
   <translation tag="Print Completion Alert" it="Avviso completamento stampa"/>
   <translation tag="Print Controls" it="Controlli di stampa"/>
@@ -5456,6 +5462,7 @@
   <translation tag="Starts after the current print" it="Inizia dopo la stampa in corso"/>
   <translation tag="Starts automatically" it="Si avvia automaticamente"/>
   <translation tag="Starts drying on its own when the box gets humid" it="Avvia l&apos;essiccazione da solo quando la scatola diventa umida"/>
+  <translation tag="Startup" it="Avvio"/>
   <translation tag="Startup Brightness" it="Luminosità all&apos;avvio"/>
   <translation tag="Startup, auto-control, and macro devices" it="Avvio, controllo automatico e dispositivi macro"/>
   <translation tag="State" it="Stato"/>
@@ -5547,6 +5554,8 @@
   <translation tag="Swaps, slot health and service counters" it="Cambi, stato degli slot e contatori di manutenzione"/>
   <translation tag="Sweep" it="Scansione"/>
   <translation tag="Sweep belts" it="Scansiona cinghie"/>
+  <translation tag="Switch Off" it="Spegnimento"/>
+  <translation tag="Switch On" it="Accensione"/>
   <translation tag="Switch Printer" it="Cambia stampante"/>
   <translation tag="Switch Sensors" it="Sensori a interruttore"/>
   <translation tag="Switch a power device on or off" it="Accendi o spegni un dispositivo"/>
@@ -5608,6 +5617,7 @@
   <translation tag="Tangle prevention active" it="Prevenzione grovigli attiva"/>
   <translation tag="Tangle prevention boosted" it="Prevenzione grovigli potenziata"/>
   <translation tag="Tangle sensitivity" it="Sensibilità ai grovigli"/>
+  <translation tag="Tap" it="Tocco"/>
   <translation tag="Tap + to add" it="Tocca + per aggiungere"/>
   <translation tag="Tap - or + to hold your own value; the ramp stops." it="Tocca - o + per mantenere il tuo valore; la rampa si ferma."/>
   <translation tag="Tap Extrude more until clean filament comes out of the nozzle, then tap Done." it="Tocca Estrudi ancora finché dall&apos;ugello non esce filamento pulito, poi tocca Fatto."/>
@@ -5675,6 +5685,7 @@
   <translation tag="Tertiary" it="Terziario"/>
   <translation tag="Test" it="Test"/>
   <translation tag="Test All Lanes" it="Prova tutte le corsie"/>
+  <translation tag="Test Beep" it="Bip di prova"/>
   <translation tag="Test Both" it="Entrambi"/>
   <translation tag="Test Connection" it="Test connessione"/>
   <translation tag="Test Grip" it="Prova la presa"/>
@@ -6563,6 +6574,7 @@
   <translation tag="Total" it="Totale"/>
   <translation tag="Total Prints" it="Stampe totali"/>
   <translation tag="Total print time: {} h" it="Tempo di stampa totale: {} h"/>
+  <translation tag="Touch" it="Tocco"/>
   <translation tag="Touch &amp; Input" it="Tocco e input"/>
   <translation tag="Touch Cal" it="Cal. touch"/>
   <translation tag="Touch Calibration" it="Calibrazione touch"/>

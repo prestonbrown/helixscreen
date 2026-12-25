@@ -473,6 +473,7 @@ translations:
   After unload: '卸载后'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: '之后，可在此菜单中通过垂直纹路检查查看改善程度。'
   Air filter: "空气滤网"
+  Alarm: '警报'
   Alert: 警报
   Alerts: 警报
   Alerts and messages waiting for you: 待查看的提醒和消息
@@ -1986,6 +1987,7 @@ translations:
   Entry Sensor: 入口传感器
   Entry to Extruder: '入口至挤出机'
   Error: 错误
+  Error Alert: '错误提醒'
   Error at chunk {} (code={}): 区块 {} 出错 (code={})
   Error in macro {1}: 宏 {1} 出错
   Error loading file: 加载文件出错
@@ -2470,6 +2472,7 @@ translations:
   Forming Tip: 形成尖端
   Forming the tip: '正在成型尖端'
   Forming tip...: 正在成型尖端...
+  Forward: '前进'
   Forward Multiplier: '正向倍率'
   Found %zu printers: 找到 %zu 台打印机
   Found 1 printer: 找到 1 台打印机
@@ -3546,6 +3549,7 @@ translations:
   Memory: 内存
   Memory (MB): 内存 (MB)
   Memory Snapshot: 内存快照
+  Menu: '菜单'
   Mesh kept for {}: "已为 {} 保存网格"
   Mesh saved as '{}': 网格已保存为 '{}'
   Method: 方法
@@ -4269,6 +4273,7 @@ translations:
   Platform: 平台
   'Platform: ': '平台: '
   Play / stop Midnight Toolpath: 播放/停止 Midnight Toolpath
+  Play all: '全部播放'
   Please enter a theme name: 请输入主题名称
   Please enter a valid port (1-65535).: 请输入有效的端口号 (1-65535)。
   Please enter an IP address or hostname.: 请输入 IP 地址或主机名。
@@ -4399,6 +4404,7 @@ translations:
   Print Anyway: 仍然打印
   Print Behavior: "打印行为"
   Print Canceled: 打印已取消
+  Print Complete: '打印完成'
   Print Complete!: 打印完成！
   Print Completion Alert: 打印完成提醒
   Print Controls: '打印控制'
@@ -5614,6 +5620,7 @@ translations:
   Starts after the current print: 当前打印完成后开始
   Starts automatically: '自动开始'
   Starts drying on its own when the box gets humid: '料盒湿度升高时自动开始干燥'
+  Startup: '启动'
   Startup Brightness: 启动亮度
   Startup, auto-control, and macro devices: 启动、自动控制和宏设备
   State: 状态
@@ -5704,6 +5711,8 @@ translations:
   Swaps, slot health and service counters: '换料、槽位状态和维护计数器'
   Sweep: 扫频
   Sweep belts: '扫频皮带'
+  Switch Off: '开关关闭'
+  Switch On: '开关开启'
   Switch Printer: 切换打印机
   Switch a power device on or off: 开启或关闭电源设备
   Switch Sensors: 开关传感器
@@ -5767,6 +5776,7 @@ translations:
   Tangle prevention active: 防打结已启用
   Tangle prevention boosted: 防打结已增强
   'Tangle sensitivity': '打结灵敏度'
+  Tap: '点按'
   Tap + to add: 点击 + 添加
   Tap - or + to hold your own value; the ramp stops.: "点按 - 或 + 以保持你自己的值；渐变将停止。"
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "点击“继续挤出”直到喷嘴流出干净的耗材，然后点击“完成”。"
@@ -5843,6 +5853,7 @@ translations:
   Test RS-485 link to CFS units: '测试与 CFS 单元的 RS-485 链路'
   Test Screensaver: 测试屏保
   Test Tracker: 测试追踪器
+  Test Beep: '测试提示音'
   Test Both: 测试两者
   Test label printed: 测试标签已打印
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': '测试塔宽{:.0f} mm、高{:.0f} mm,约{}分钟加加热时间: 共{}段,每段{:.0f} mm,温度{}。'
@@ -6802,6 +6813,7 @@ translations:
   Total: '合计'
   Total Prints: 总打印数
   'Total print time: {} h': '总打印时间：{} 小时'
+  Touch: '触控'
   Touch & Input: 触摸和输入
   Touch Cal: 触摸校准
   Touch Calibration: 触摸校准

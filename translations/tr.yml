@@ -477,6 +477,7 @@ translations:
   After unload: 'Boşaltmadan sonra'
   "Afterwards, Vertical Artifact Check in this menu shows how much it helped.": "Ardından bu menüdeki Dikey İz Kontrolü iyileşmenin ne kadar olduğunu gösterir."
   "Air filter": "Hava filtresi"
+  Alarm: 'Alarm'
   "Alert": "Uyarı"
   "Alerts": "Uyarılar"
   "Alerts and messages waiting for you": "Bekleyen uyarılar ve mesajlar"
@@ -1964,6 +1965,7 @@ translations:
   "Entry Sensor": "Giriş Sensörü"
   "Entry to Extruder": "Ekstrüder Girişi"
   "Error": "Hata"
+  Error Alert: 'Hata Uyarısı'
   "Error at chunk {} (code={})": "{} veri bloğunda hata (kod={})"
   "Error in macro {1}": "{1} makrosunda hata"
   "Error loading file": "Dosya yüklenirken hata oluştu"
@@ -2438,6 +2440,7 @@ translations:
   "Forming Tip": "Uç Şekillendirme"
   "Forming the tip": "Uç şekillendiriliyor"
   "Forming tip...": "Filament ucu şekillendiriliyor..."
+  Forward: 'İleri'
   "Forward Multiplier": "İleri Besleme Çarpanı"
   "Found %zu printers": "%zu yazıcı bulundu"
   "Found 1 printer": "1 yazıcı bulundu"
@@ -3490,6 +3493,7 @@ translations:
   "Memory": "Bellek"
   "Memory (MB)": "Bellek (MB)"
   "Memory Snapshot": "Bellek Anlık Görüntüsü"
+  Menu: 'Menü'
   "Mesh kept for {}": "{} için yüzey haritası korundu"
   "Mesh saved as '{}'": "Yüzey haritası '{}' adıyla kaydedildi"
   "Method": "Yöntem"
@@ -4207,6 +4211,7 @@ translations:
   "Platform": "Platform"
   "Platform: ": "Platform: "
   "Play / stop Midnight Toolpath": "Midnight Toolpath parçasını oynat / durdur"
+  Play all: 'Tümünü çal'
   "Please enter a theme name": "Lütfen tema adı girin"
   "Please enter a valid port (1-65535).": "Geçerli bir port girin (1-65535)."
   "Please enter an IP address or hostname.": "IP adresi veya ana bilgisayar adı girin."
@@ -4338,6 +4343,7 @@ translations:
   "Print Anyway": "Yine de Yazdır"
   "Print Behavior": "Baskı Davranışı"
   "Print Canceled": "Baskı İptal Edildi"
+  Print Complete: 'Baskı Tamamlandı'
   "Print Complete!": "Baskı Tamamlandı!"
   "Print Completion Alert": "Baskı tamamlanma uyarısı"
   "Print Controls": "Baskı Kontrolleri"
@@ -5540,6 +5546,7 @@ translations:
   "Starting...": "Başlatılıyor..."
   "Starts after the current print": "Geçerli baskıdan sonra başlar"
   "Starts automatically": "Otomatik başlar"
+  Startup: 'Açılış'
   "Startup Brightness": "Başlangıç parlaklığı"
   "Startup, auto-control, and macro devices": "Başlangıç, otomatik kontrol ve makro aygıtları"
   "State": "Durum"
@@ -5627,6 +5634,8 @@ translations:
   Swaps, slot health and service counters: 'Değişimler, yuva durumu ve bakım sayaçları'
   "Sweep": "Tarama"
   "Sweep belts": "Kayış frekanslarını tara"
+  Switch Off: 'Anahtar Kapalı'
+  Switch On: 'Anahtar Açık'
   "Switch Printer": "Yazıcı değiştir"
   "Switch a power device on or off": "Güç aygıtını aç veya kapat"
   "Switch Sensors": "Anahtar Sensörleri"
@@ -5690,6 +5699,7 @@ translations:
   "Tangle prevention active": "Dolanma önleme etkin"
   "Tangle prevention boosted": "Dolanma önleme güçlendirildi"
   "Tangle sensitivity": "Dolanma hassasiyeti"
+  Tap: 'Dokunma'
   "Tap + to add": "Eklemek için + düğmesine dokunun"
   "Tap - or + to hold your own value; the ramp stops.": "Kendi değerinizi sabitlemek için - veya + düğmesine dokunun; kademeli artış durur."
   "Tap Extrude more until clean filament comes out of the nozzle, then tap Done.": "Nozuldan temiz filament çıkana kadar Daha fazla ekstrüde et düğmesine dokunun, ardından Bitti'yi seçin."
@@ -5765,6 +5775,7 @@ translations:
   "Test RS-485 link to CFS units": "CFS üniteleriyle RS-485 bağlantısını test et"
   "Test Screensaver": "Ekran koruyucuyu test et"
   "Test Tracker": "İzleyiciyi test et"
+  Test Beep: 'Test Bip Sesi'
   "Test Both": "İkisini de test et"
   "Test label printed": "Test etiketi yazdırıldı"
   "Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.": "Test kulesi {:.0f} mm genişliğinde ve {:.0f} mm yüksekliğinde; ısıtma hariç yaklaşık {} dakika: {} adet {:.0f} mm bant, {}."
@@ -6678,6 +6689,7 @@ translations:
   Total: 'Toplam'
   "Total Prints": "Toplam Baskı"
   "Total print time: {} h": "Toplam baskı süresi: {} sa"
+  Touch: 'Dokunma'
   "Touch & Input": "Dokunmatik ve Giriş"
   "Touch Cal": "Dokunmatik Kalibrasyon"
   "Touch Calibration": "Dokunmatik Ekran Kalibrasyonu"

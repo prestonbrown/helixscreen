@@ -144,6 +144,21 @@ class SoundManager {
     /// Get sorted list of sound names in the current theme
     std::vector<std::string> get_sound_names() const;
 
+    /// Load the saved theme if none is loaded yet (loading is deferred while
+    /// sounds are off), so the getters below have something to read.
+    void ensure_theme_loaded();
+
+    /// The loaded theme's one-line description, as its file words it.
+    std::string current_theme_description() const {
+        return current_theme_.description;
+    }
+
+    /// Whether a sound is queued or sounding. Tracker music does not count.
+    [[nodiscard]] bool is_sounding() const;
+
+    /// Cut off whatever sound is playing.
+    void stop_playback();
+
     /// Check if sound playback is available (backend exists + sounds enabled)
     [[nodiscard]] bool is_available() const;
 

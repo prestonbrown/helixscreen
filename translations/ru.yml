@@ -473,6 +473,7 @@ translations:
   After unload: 'После выгрузки'
   Afterwards, Vertical Artifact Check in this menu shows how much it helped.: 'После этого «Проверка вертикальных артефактов» в этом меню покажет, насколько это помогло.'
   Air filter: "Воздушный фильтр"
+  Alarm: 'Тревога'
   Alert: Оповещение
   Alerts: Оповещения
   Alerts and messages waiting for you: Уведомления и сообщения для вас
@@ -1986,6 +1987,7 @@ translations:
   Entry Sensor: Датчик входа
   Entry to Extruder: 'Вход к экструдеру'
   Error: Ошибка
+  Error Alert: 'Сигнал ошибки'
   Error at chunk {} (code={}): Ошибка в блоке {} (код={})
   Error in macro {1}: Ошибка в макросе {1}
   Error loading file: Ошибка загрузки файла
@@ -2470,6 +2472,7 @@ translations:
   Forming Tip: Формирование кончика
   Forming the tip: 'Формирование кончика'
   Forming tip...: Формирование кончика...
+  Forward: 'Вперёд'
   Forward Multiplier: 'Множитель прямого хода'
   'Found %zu printers': 'Найдено %zu принтера'
   Found 1 printer: Найден 1 принтер
@@ -3546,6 +3549,7 @@ translations:
   Memory: Память
   Memory (MB): Память (МБ)
   Memory Snapshot: Снимок памяти
+  Menu: 'Меню'
   Mesh kept for {}: "Сетка сохранена для {}"
   Mesh saved as '{}': Сетка сохранена как '{}'
   Method: Метод
@@ -4269,6 +4273,7 @@ translations:
   Platform: Платформа
   'Platform: ': 'Платформа: '
   Play / stop Midnight Toolpath: Воспроизвести / остановить «Midnight Toolpath»
+  Play all: 'Проиграть все'
   Please enter a theme name: Введите название темы
   Please enter a valid port (1-65535).: Введите корректный порт (1-65535).
   Please enter an IP address or hostname.: Введите IP-адрес или имя хоста.
@@ -4399,6 +4404,7 @@ translations:
   Print Anyway: Всё равно печатать
   Print Behavior: "Поведение при печати"
   Print Canceled: Печать отменена
+  Print Complete: 'Печать завершена'
   Print Complete!: Печать завершена!
   Print Completion Alert: Уведомление о завершении печати
   Print Controls: 'Управление печатью'
@@ -5614,6 +5620,7 @@ translations:
   Starts after the current print: Начнётся после текущей печати
   Starts automatically: 'Запустится автоматически'
   Starts drying on its own when the box gets humid: 'Сам запускает сушку, когда в коробке становится влажно'
+  Startup: 'Запуск'
   Startup Brightness: Яркость при запуске
   Startup, auto-control, and macro devices: Запуск, автоуправление и макро-устройства
   State: Состояние
@@ -5704,6 +5711,8 @@ translations:
   Swaps, slot health and service counters: 'Смены, состояние слотов и счётчики обслуживания'
   Sweep: Свип
   Sweep belts: 'Прогнать ремни'
+  Switch Off: 'Выключение'
+  Switch On: 'Включение'
   Switch Printer: Переключить принтер
   Switch a power device on or off: Включить или выключить питание
   Switch Sensors: Датчики-переключатели
@@ -5767,6 +5776,7 @@ translations:
   Tangle prevention active: Защита от спутывания активна
   Tangle prevention boosted: Защита от спутывания усилена
   'Tangle sensitivity': 'Чувствительность к спутыванию'
+  Tap: 'Нажатие'
   Tap + to add: Нажмите +, чтобы добавить
   Tap - or + to hold your own value; the ramp stops.: "Нажмите - или +, чтобы зафиксировать своё значение; рампа остановится."
   Tap Extrude more until clean filament comes out of the nozzle, then tap Done.: "Нажимайте «Ещё экструзия», пока из сопла не пойдёт чистый филамент, затем нажмите «Готово»."
@@ -5843,6 +5853,7 @@ translations:
   Test RS-485 link to CFS units: 'Проверить связь RS-485 с блоками CFS'
   Test Screensaver: Проверить заставку
   Test Tracker: Трекер тестов
+  Test Beep: 'Тестовый сигнал'
   Test Both: Тест обоих
   Test label printed: Тестовая этикетка напечатана
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Тестовая башня шириной {:.0f} мм и высотой {:.0f} мм, около {} мин плюс нагрев: {} полос по {:.0f} мм при {}.'
@@ -6802,6 +6813,7 @@ translations:
   Total: 'Всего'
   Total Prints: Всего печатей
   'Total print time: {} h': 'Общее время печати: {} ч'
+  Touch: 'Касания'
   Touch & Input: Касание и ввод
   Touch Cal: Кал. касания
   Touch Calibration: Калибровка касания
