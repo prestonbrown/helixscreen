@@ -13,6 +13,7 @@
 
 #include <functional>
 #include <optional>
+#include <set>
 
 #include "../catch_amalgamated.hpp"
 
@@ -389,22 +390,6 @@ TEST_CASE("SpoolmanSlotSaver apply_save_result_identity: which ids a save result
 
 // The filament record a new spool files under
 
-/// eSUN ABS+ in Deep Gray, as the editor stages it: the precise type, the
-/// material database's ranges, no spool name.
-static SlotInfo esun_abs_plus_slot() {
-    SlotInfo slot;
-    slot.slot_index = 1;
-    slot.brand = "eSUN";
-    slot.material = "ABS+";
-    slot.color_rgb = 0x4A4A4A;
-    slot.color_name = "Deep Gray";
-    slot.nozzle_temp_min = 240;
-    slot.nozzle_temp_max = 270;
-    slot.bed_temp = 100;
-    slot.remaining_weight_g = 1000.0f;
-    return slot;
-}
-
 TEST_CASE_METHOD(SaverApiFixture,
                  "SpoolmanSlotSaver save: reuse, a repoint and a catalog pick through the API",
                  "[spoolman][slot_saver][exact_filament]") {
@@ -431,23 +416,14 @@ TEST_CASE_METHOD(SaverApiFixture,
         CHECK(got.new_filament_id == 8);
         CHECK(client.spoolman_mock().created_filaments.empty());
     }
-    SECTION("a linked spool moved to a type with no exact record files one, never offering "
-            "its own") {
-        // Both records sit at distance 0 and the spool's own comes first.
-        int offered = 0;
-        saver.set_similar_filament_chooser(
-            [&](const FilamentInfo& similar,
-                std::function<void(SpoolmanSlotSaver::SimilarChoice)> answer) {
-                offered = similar.id;
-                answer(SpoolmanSlotSaver::SimilarChoice::CreateNew);
-            });
+    SECTION("a linked spool moved to a type with no exact record files a new one, however near "
+            "another is") {
         edited.material = "PLA+";
         edited.nozzle_temp_min = 200;
         edited.nozzle_temp_max = 230;
         edited.bed_temp = 60;
         saver.save(original, edited, [&](const SaveResult& res) { got = res; });
         REQUIRE(got.success);
-        CHECK(offered == 8);
         CHECK(got.repointed_filament);
         CHECK(got.new_filament_id == 501);
         REQUIRE(client.spoolman_mock().created_filaments.size() == 1);
@@ -457,22 +433,14 @@ TEST_CASE_METHOD(SaverApiFixture,
         CHECK(payload["settings_extruder_temp"] == 215);
         CHECK(payload["settings_bed_temp"] == 60);
     }
-    SECTION("declining the offer writes nothing and reports the save as cancelled") {
-        if (GENERATE(false, true)) {
-            original.spoolman_id = 0; // a new spool, not a repoint
-            original.spoolman_filament_id = 0;
-        }
-        saver.set_similar_filament_chooser(
-            [](const FilamentInfo&, std::function<void(SpoolmanSlotSaver::SimilarChoice)> answer) {
-                answer(SpoolmanSlotSaver::SimilarChoice::Cancel);
-            });
-        edited = original;
+    SECTION("a chosen filament record is used as it is, with no lookup or create") {
+        saver.set_chosen_filament_id(8);
         edited.material = "PLA+";
         saver.save(original, edited, [&](const SaveResult& res) { got = res; });
-        CHECK_FALSE(got.success);
-        CHECK(got.cancelled);
+        REQUIRE(got.success);
+        CHECK(got.repointed_filament);
+        CHECK(got.new_filament_id == 8);
         CHECK(client.spoolman_mock().created_filaments.empty());
-        CHECK(client.spoolman_mock().spool_updates.empty());
     }
     SECTION("a catalog pick alone does no filament work") {
         edited.catalog_id = "polymaker-polyterra-pla";
@@ -485,35 +453,6 @@ TEST_CASE_METHOD(SaverApiFixture,
     }
 }
 
-TEST_CASE("SpoolmanSlotSaver apply_save_result_identity: Use existing adopts the record whole",
-          "[spoolman][slot_saver][similar_filament]") {
-    SlotInfo committed = esun_abs_plus_slot();
-    committed.catalog_id = "esun-abs-plus";
-    committed.product_name = "ABS+";
-    SaveResult result;
-    result.success = true;
-    result.created_new_spool = true;
-    result.new_filament_id = 73;
-    FilamentInfo record;
-    record.id = 73;
-    record.material = "ABS";
-    record.filament_name = "Grey ABS+HS";
-    record.color_hex = "#636363";
-    record.nozzle_temp_min = record.nozzle_temp_max = 250;
-    record.bed_temp_min = record.bed_temp_max = 100;
-    result.adopted = record;
-
-    SpoolmanSlotSaver::apply_save_result_identity(committed, result);
-    CHECK(committed.color_rgb == 0x636363u);
-    CHECK(committed.material == "ABS");
-    CHECK(committed.spool_name == "Grey ABS+HS");
-    CHECK(committed.catalog_id.empty());
-    CHECK(committed.product_name.empty());
-    CHECK(committed.nozzle_temp_min == 250);
-    CHECK(committed.nozzle_temp_max == 250);
-    CHECK(committed.bed_temp == 100);
-}
-
 TEST_CASE_METHOD(SaverApiFixture, "SpoolmanSlotSaver: a color that is not hex reports an error",
                  "[spoolman][slot_saver][filament]") {
     SpoolmanSlotSaver saver(&api);
@@ -522,4 +461,67 @@ TEST_CASE_METHOD(SaverApiFixture, "SpoolmanSlotSaver: a color that is not hex re
         7, record("PLA", "XYZ"), [](int) {}, [&](const MoonrakerError&) { failed = true; });
     CHECK(failed);
     CHECK(client.spoolman_mock().created_filaments.empty());
+}
+
+TEST_CASE("SpoolmanSlotSaver::find_unheld_spool offers a spool no lane holds",
+          "[spoolman][slot_saver][spool_match]") {
+    const auto spool = [](int id, double left) {
+        SpoolInfo s;
+        s.id = id;
+        s.filament_id = 10;
+        s.vendor = "Polymaker";
+        s.material = "PETG";
+        s.filament_name = "PolyLite PETG Clear";
+        s.color_hex = "#FFFFFF80";
+        s.initial_weight_g = 1000;
+        s.remaining_weight_g = left;
+        return s;
+    };
+    NewFilament wanted;
+    wanted.material = "PETG";
+    wanted.name = "polylite  PETG clear";
+    wanted.color_hex = "FFFFFF80";
+    const auto offered = [&](const std::vector<SpoolInfo>& spools, std::set<int> held = {},
+                             int chosen = 0, const std::string& brand = "polymaker") {
+        const SpoolInfo* found =
+            SpoolmanSlotSaver::find_unheld_spool(spools, held, brand, wanted, chosen);
+        return found ? found->id : 0;
+    };
+
+    SECTION("a matching spool nobody holds is offered") {
+        CHECK(offered({spool(156, 1000)}) == 156);
+    }
+    SECTION("a spool a lane holds is not") {
+        CHECK(offered({spool(156, 1000)}, {156}) == 0);
+        CHECK(offered({spool(156, 1000), spool(157, 1000)}, {156}) == 157);
+    }
+    SECTION("an archived spool is not") {
+        SpoolInfo away = spool(156, 1000);
+        away.archived = true;
+        CHECK(offered({away}) == 0);
+    }
+    SECTION("an empty spool is not, one of unknown weight is") {
+        CHECK(offered({spool(156, 0)}) == 0);
+        CHECK(offered({spool(156, SpoolInfo::kRemainingUnknown)}) == 156);
+    }
+    SECTION("another color, product or brand is not") {
+        SpoolInfo other = spool(156, 1000);
+        other.color_hex = "#000000";
+        CHECK(offered({other}) == 0);
+        other = spool(156, 1000);
+        other.filament_name = "PolyLite PETG Black";
+        CHECK(offered({other}) == 0);
+        CHECK(offered({spool(156, 1000)}, {}, 0, "eSUN") == 0);
+    }
+    SECTION("the least left is taken, so a partly used spool goes before a full one") {
+        CHECK(offered({spool(1, 1000), spool(2, 620), spool(3, 620)}) == 2);
+        CHECK(offered({spool(1, SpoolInfo::kRemainingUnknown), spool(2, 900)}) == 2);
+    }
+    SECTION("a chosen record matches by id and ignores the typed name and color") {
+        SpoolInfo other = spool(156, 1000);
+        other.filament_id = 77;
+        other.color_hex = "#123456";
+        CHECK(offered({other}, {}, 77) == 156);
+        CHECK(offered({other}, {}, 10) == 0);
+    }
 }

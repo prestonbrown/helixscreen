@@ -429,7 +429,6 @@ translations:
   Add and Restart: "添加并重启"
   Add custom filament: 添加自定义耗材
   Add material: "添加材料"
-  Add new: "新增"
   Add page: '添加页面'
   Add part fan to MPC?: '将模型风扇添加到 MPC?'
   Add the Line: "添加这一行"
@@ -3711,6 +3710,7 @@ translations:
   New printer successfully added: 新打印机已成功添加
   New profile name: 新配置名称
   New rotation distance: '新的旋转距离'
+  New spool: "新线轴"
   Next: 下一步
   Next Zone: "下一区间"
   Next Zone (~{} min): "下一区间(约 {} 分钟)"
@@ -5553,7 +5553,7 @@ translations:
   Spoolman Details: 'Spoolman 详情'
   Spoolman Not Available: 'Spoolman 不可用'
   Spoolman Server: Spoolman 服务器
-  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "Spoolman 中已有此品牌颜色相近的“{}”。用于{}，还是添加新耗材？"
+  'Spoolman already has #{} {} ({}). Use it for {}?': "Spoolman 中已有 #{} {} ({})。用于{}吗？"
   Spoolman connected!: Spoolman 已连接！
   'Spoolman filament: {} applies': 'Spoolman耗材：使用{}'
   Spoolman found! Configuring...: 已找到 Spoolman！正在配置...
@@ -7054,6 +7054,7 @@ translations:
   Upper belt: "上皮带"
   Uptime: 运行时长
   Use: 使用
+  'Use #{}': "使用 #{}"
   Use AFC's mapping commands to add or move a tool: '请使用 AFC 的映射命令添加或移动工具'
   Use Android native keyboard for text input: 使用 Android 原生键盘进行文本输入
   Use Another Toolhead: '使用另一个工具头'
@@ -7065,9 +7066,8 @@ translations:
   Use Settings Instead: '改用设置'
   Use This Height: "使用此高度"
   Use Unload before Eject: '请先使用“卸载”，再使用“弹出”'
+  Use an existing spool?: "使用现有线轴？"
   Use as bypass: "用作旁路"
-  Use existing: "使用现有"
-  Use existing filament?: "使用现有耗材？"
   Use first HID scanner found: '使用找到的第一个 HID 扫描器'
   Use for Next Load: '用于下次加载'
   Use printer type to select image: 使用打印机类型选择图片
@@ -7460,6 +7460,7 @@ translations:
   feeder error: '送料器错误'
   feeder not in automatic mode: '送料器未处于自动模式'
   filament sensor disabled: '耗材传感器已禁用'
+  full: "满"
   gets: 写入
   heated bed: 热床
   heats: '会加热'
@@ -7605,6 +7606,7 @@ translations:
   this week: 本周
   too slow: 太慢
   tool(s): 工具
+  unknown weight: "重量未知"
   up {} from start: "比起点高 {}"
   up {} mm from start: "比起点高 {} mm"
   used: 已使用

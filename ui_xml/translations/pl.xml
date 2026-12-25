@@ -439,7 +439,6 @@
   <translation tag="Add and Restart" pl="Dodaj i uruchom ponownie"/>
   <translation tag="Add custom filament" pl="Dodaj własny filament"/>
   <translation tag="Add material" pl="Dodaj materiał"/>
-  <translation tag="Add new" pl="Dodaj nowy"/>
   <translation tag="Add page" pl="Dodaj stronę"/>
   <translation tag="Add part fan to MPC?" pl="Dodać wentylator modelu do MPC?"/>
   <translation tag="Add the Line" pl="Dodaj wiersz"/>
@@ -3644,6 +3643,7 @@
   <translation tag="New printer successfully added" pl="Dodano nową drukarkę"/>
   <translation tag="New profile name" pl="Nowa nazwa profilu"/>
   <translation tag="New rotation distance" pl="Nowy dystans obrotu"/>
+  <translation tag="New spool" pl="Nowa szpula"/>
   <translation tag="Next" pl="Dalej"/>
   <translation tag="Next Layer" pl="Następna warstwa"/>
   <translation tag="Next Zone" pl="Następna strefa"/>
@@ -5474,7 +5474,7 @@
   <translation tag="Spoolman Details" pl="Szczegóły Spoolman"/>
   <translation tag="Spoolman Not Available" pl="Spoolman niedostępny"/>
   <translation tag="Spoolman Server" pl="Serwer Spoolman"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" pl="Spoolman ma już „{}” tego producenta w zbliżonym kolorze. Użyć go dla {} czy dodać nowy filament?"/>
+  <translation tag="Spoolman already has #{} {} ({}). Use it for {}?" pl="Spoolman ma już #{} {} ({}). Użyć jej dla {}?"/>
   <translation tag="Spoolman connected!" pl="Połączono ze Spoolman!"/>
   <translation tag="Spoolman filament: {} applies" pl="Filament Spoolman: obowiązuje {}"/>
   <translation tag="Spoolman found! Configuring..." pl="Znaleziono Spoolman! Konfiguracja..."/>
@@ -6898,6 +6898,7 @@
   <translation tag="Upper belt" pl="Górny pas"/>
   <translation tag="Uptime" pl="Czas pracy"/>
   <translation tag="Use" pl="Użyj"/>
+  <translation tag="Use #{}" pl="Użyj #{}"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" pl="Użyj poleceń mapowania AFC, aby dodać lub przenieść narzędzie"/>
   <translation tag="Use Android native keyboard for text input" pl="Używaj natywnej klawiatury Androida do wpisywania tekstu"/>
   <translation tag="Use Another Toolhead" pl="Użyj innej głowicy"/>
@@ -6910,9 +6911,8 @@
   <translation tag="Use Settings Instead" pl="Użyj zamiast tego Ustawień"/>
   <translation tag="Use This Height" pl="Użyj tej wysokości"/>
   <translation tag="Use Unload before Eject" pl="Rozładuj przed wysunięciem"/>
+  <translation tag="Use an existing spool?" pl="Użyć istniejącej szpuli?"/>
   <translation tag="Use as bypass" pl="Użyj jako obejście"/>
-  <translation tag="Use existing" pl="Użyj istniejącego"/>
-  <translation tag="Use existing filament?" pl="Użyć istniejącego filamentu?"/>
   <translation tag="Use first HID scanner found" pl="Użyj pierwszego znalezionego skanera HID"/>
   <translation tag="Use for Next Load" pl="Do następnego ładowania"/>
   <translation tag="Use printer type to select image" pl="Dobierz obraz według typu drukarki"/>
@@ -7321,6 +7321,7 @@
   <translation tag="feeder not in automatic mode" pl="podajnik nie jest w trybie automatycznym"/>
   <translation tag="filament sensor disabled" pl="czujnik filamentu wyłączony"/>
   <translation tag="from tag" pl="z tagu"/>
+  <translation tag="full" pl="pełna"/>
   <translation tag="gets" pl="otrzymuje"/>
   <translation tag="heated bed" pl="podgrzewany stół"/>
   <translation tag="heats" pl="grzeje"/>
@@ -7457,6 +7458,7 @@
   <translation tag="this week" pl="w tym tygodniu"/>
   <translation tag="too slow" pl="za wolno"/>
   <translation tag="tool(s)" pl="narzędzie(a)"/>
+  <translation tag="unknown weight" pl="nieznana waga"/>
   <translation tag="up {} from start" pl="w górę o {} od startu"/>
   <translation tag="up {} mm from start" pl="w górę o {} mm od startu"/>
   <translation tag="used" pl="zużyto"/>

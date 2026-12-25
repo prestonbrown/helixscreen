@@ -121,11 +121,12 @@ struct FilamentInfo {
  * @brief Filament spool information from Spoolman, or from the printer's own spool registry
  */
 struct SpoolInfo {
-    int id = 0;           ///< The spool's id in its tracker; link() says which
-    int filament_id = 0;  ///< Spoolman filament definition ID (for filament-level edits)
-    int vendor_id = 0;    ///< Spoolman vendor ID (for vendor updates)
-    std::string vendor;   ///< Filament vendor (e.g., "Hatchbox", "Prusament")
-    std::string material; ///< Material type (e.g., "PLA", "PETG", "ABS", "TPU")
+    int id = 0;            ///< The spool's id in its tracker; link() says which
+    int filament_id = 0;   ///< Spoolman filament definition ID (for filament-level edits)
+    int vendor_id = 0;     ///< Spoolman vendor ID (for vendor updates)
+    bool archived = false; ///< Spoolman has put the spool away: it is no longer offered
+    std::string vendor;    ///< Filament vendor (e.g., "Hatchbox", "Prusament")
+    std::string material;  ///< Material type (e.g., "PLA", "PETG", "ABS", "TPU")
     /// Spoolman's `filament.name` — the filament's own display name
     /// ("PLA Matte Charcoal", "Ambrosia Pink"). NOT a colour word: a Spoolman
     /// spool record has no colour-name field, only `color_hex`. This is the

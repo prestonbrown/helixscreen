@@ -427,7 +427,6 @@ translations:
   Add and Restart: 추가 후 재시작
   Add custom filament: 사용자 지정 필라멘트 추가
   Add material: 재질 추가
-  Add new: 새로 추가
   Add page: 페이지 추가
   Add part fan to MPC?: MPC에 파트 팬을 추가할까요?
   Add the Line: "줄 추가"
@@ -3687,6 +3686,7 @@ translations:
   New printer successfully added: '새 프린터가 추가되었습니다'
   New profile name: '새 프로필 이름'
   New rotation distance: '새 회전 거리'
+  New spool: "새 스풀"
   Next: '다음'
   Next Zone: '다음 영역'
   Next Zone (~{} min): '다음 영역 (약 {}분)'
@@ -5529,7 +5529,7 @@ translations:
   Spoolman Details: 'Spoolman 세부 정보'
   Spoolman Not Available: 'Spoolman을 사용할 수 없음'
   Spoolman Server: 'Spoolman 서버'
-  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: 'Spoolman에 이 브랜드의 비슷한 색상 "{}" 필라멘트가 이미 있습니다. {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?'
+  'Spoolman already has #{} {} ({}). Use it for {}?': "Spoolman에 #{} {} ({}) 스풀이 이미 있습니다. {}에 사용할까요?"
   Spoolman connected!: 'Spoolman에 연결되었습니다!'
   'Spoolman filament: {} applies': 'Spoolman 필라멘트: {} 적용'
   Spoolman found! Configuring...: 'Spoolman을 찾았습니다! 구성 중...'
@@ -7023,6 +7023,7 @@ translations:
   Upper belt: '상단 벨트'
   Uptime: '가동 시간'
   Use: '사용'
+  'Use #{}': "#{} 사용"
   Use AFC's mapping commands to add or move a tool: '툴을 추가하거나 이동하려면 AFC 매핑 명령을 사용하세요'
   Use Android native keyboard for text input: '텍스트 입력 시 Android 기본 키보드 사용'
   Use Another Toolhead: '다른 툴헤드 사용'
@@ -7034,9 +7035,8 @@ translations:
   Use Settings Instead: '대신 설정 사용'
   Use This Height: '이 높이 사용'
   Use Unload before Eject: '배출 전 언로드 사용'
+  Use an existing spool?: "기존 스풀을 사용할까요?"
   Use as bypass: '바이패스로 사용'
-  Use existing: '기존 항목 사용'
-  Use existing filament?: '기존 필라멘트를 사용할까요?'
   Use first HID scanner found: '처음 감지된 HID 스캐너 사용'
   Use for Next Load: '다음 로드에 사용'
   Use printer type to select image: '프린터 유형에 따라 이미지 자동 선택'
@@ -7431,6 +7431,7 @@ translations:
   feeder not in automatic mode: '피더가 자동 모드가 아님'
   filament sensor disabled: '필라멘트 센서 비활성화됨'
   from tag: '태그에서 가져옴'
+  full: "가득"
   gets: '적용 결과:'
   heated bed: '히팅 베드'
   heats: '가열'
@@ -7568,6 +7569,7 @@ translations:
   this week: '이번 주'
   too slow: '너무 느림'
   tool(s): '툴'
+  unknown weight: "무게 모름"
   up {} from start: '시작 위치에서 {} 위로'
   up {} mm from start: '시작 위치에서 {} mm 위로'
   used: '사용됨'

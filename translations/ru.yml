@@ -429,7 +429,6 @@ translations:
   Add and Restart: "Добавить и перезапустить"
   Add custom filament: Добавить свой филамент
   Add material: "Добавить материал"
-  Add new: "Добавить новый"
   Add page: 'Добавить страницу'
   Add part fan to MPC?: 'Добавить вентилятор детали в MPC?'
   Add the Line: "Добавить строку"
@@ -3711,6 +3710,7 @@ translations:
   New printer successfully added: Новый принтер успешно добавлен
   New profile name: Новое имя профиля
   New rotation distance: 'Новая дистанция вращения'
+  New spool: "Новая катушка"
   Next: Далее
   Next Zone: "Следующая зона"
   Next Zone (~{} min): "След. зона (~{} мин)"
@@ -5553,7 +5553,7 @@ translations:
   Spoolman Details: 'Сведения Spoolman'
   Spoolman Not Available: 'Spoolman недоступен'
   Spoolman Server: Сервер Spoolman
-  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "В Spoolman уже есть «{}» этой марки близкого цвета. Использовать его для {} или добавить новый филамент?"
+  'Spoolman already has #{} {} ({}). Use it for {}?': "В Spoolman уже есть #{} {} ({}). Использовать её для {}?"
   Spoolman connected!: Spoolman подключен!
   'Spoolman filament: {} applies': 'Филамент Spoolman: применяется {}'
   Spoolman found! Configuring...: Spoolman найден! Настройка...
@@ -7054,6 +7054,7 @@ translations:
   Upper belt: "Верхний ремень"
   Uptime: Время работы
   Use: Использовать
+  'Use #{}': "Использовать #{}"
   Use AFC's mapping commands to add or move a tool: 'Используйте команды назначения AFC, чтобы добавить или переместить инструмент'
   Use Android native keyboard for text input: Использовать нативную клавиатуру Android для ввода текста
   Use Another Toolhead: 'Другая печатающая головка'
@@ -7065,9 +7066,8 @@ translations:
   Use Settings Instead: 'Использовать Настройки'
   Use This Height: "Использовать эту высоту"
   Use Unload before Eject: 'Используйте «Выгрузить» перед «Извлечь»'
+  Use an existing spool?: "Использовать существующую катушку?"
   Use as bypass: "Использовать как обход"
-  Use existing: "Использовать имеющийся"
-  Use existing filament?: "Использовать имеющийся филамент?"
   Use first HID scanner found: 'Использовать первый найденный HID-сканер'
   Use for Next Load: 'Для следующей загрузки'
   Use printer type to select image: Использовать тип принтера для выбора изображения
@@ -7460,6 +7460,7 @@ translations:
   feeder error: 'ошибка фидера'
   feeder not in automatic mode: 'фидер не в автоматическом режиме'
   filament sensor disabled: 'датчик филамента отключён'
+  full: "полная"
   gets: получает
   heated bed: подогреваемый стол
   heats: 'нагрев'
@@ -7605,6 +7606,7 @@ translations:
   this week: за неделю
   too slow: слишком медленно
   tool(s): инструмент(ы)
+  unknown weight: "вес неизвестен"
   up {} from start: "на {} выше старта"
   up {} mm from start: "на {} мм выше старта"
   used: использ.

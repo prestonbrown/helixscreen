@@ -34,6 +34,7 @@ SpoolInfo helix::spoolman_detail::parse_spool_info(const nlohmann::json& spool_j
     SpoolInfo info;
 
     info.id = safe_int(spool_json, "id", 0);
+    info.archived = json_util::safe_bool(spool_json, "archived", false);
     info.remaining_weight_g = safe_double(spool_json, "remaining_weight");
     info.initial_weight_g = safe_double(spool_json, "initial_weight");
     info.spool_weight_g = safe_double(spool_json, "spool_weight");

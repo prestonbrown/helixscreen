@@ -401,7 +401,6 @@
   <translation tag="Add and Restart" fr="Ajouter et redémarrer"/>
   <translation tag="Add custom filament" fr="Ajouter un filament personnalisé"/>
   <translation tag="Add material" fr="Ajouter un matériau"/>
-  <translation tag="Add new" fr="Ajouter un nouveau"/>
   <translation tag="Add page" fr="Ajouter une page"/>
   <translation tag="Add part fan to MPC?" fr="Ajouter le ventilateur de pièce à MPC ?"/>
   <translation tag="Add the Line" fr="Ajouter la ligne"/>
@@ -3592,6 +3591,7 @@
   <translation tag="New printer successfully added" fr="Nouvelle imprimante ajoutée avec succès"/>
   <translation tag="New profile name" fr="Nouveau nom de profil"/>
   <translation tag="New rotation distance" fr="Nouvelle distance de rotation"/>
+  <translation tag="New spool" fr="Nouvelle bobine"/>
   <translation tag="Next" fr="Suivant"/>
   <translation tag="Next Layer" fr="Couche suivante"/>
   <translation tag="Next Zone" fr="Zone suivante"/>
@@ -5410,7 +5410,7 @@
   <translation tag="Spoolman Details" fr="Détails Spoolman"/>
   <translation tag="Spoolman Not Available" fr="Spoolman indisponible"/>
   <translation tag="Spoolman Server" fr="Serveur Spoolman"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" fr="Spoolman a déjà « {} » de cette marque dans une couleur proche. L’utiliser pour {}, ou ajouter un nouveau filament ?"/>
+  <translation tag="Spoolman already has #{} {} ({}). Use it for {}?" fr="Spoolman a déjà #{} {} ({}). L’utiliser pour {} ?"/>
   <translation tag="Spoolman connected!" fr="Spoolman connecté !"/>
   <translation tag="Spoolman filament: {} applies" fr="Filament Spoolman : {} s&apos;applique"/>
   <translation tag="Spoolman found! Configuring..." fr="Spoolman trouvé ! Configuration..."/>
@@ -6834,6 +6834,7 @@
   <translation tag="Upper belt" fr="Courroie du haut"/>
   <translation tag="Uptime" fr="Temps de fonctionnement"/>
   <translation tag="Use" fr="Utiliser"/>
+  <translation tag="Use #{}" fr="Utiliser #{}"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" fr="Utilisez les commandes d&apos;attribution d&apos;AFC pour ajouter ou déplacer un outil"/>
   <translation tag="Use Android native keyboard for text input" fr="Utiliser le clavier natif Android pour la saisie de texte"/>
   <translation tag="Use Another Toolhead" fr="Utiliser une autre tête d&apos;outil"/>
@@ -6846,9 +6847,8 @@
   <translation tag="Use Settings Instead" fr="Utiliser les Paramètres"/>
   <translation tag="Use This Height" fr="Utiliser cette hauteur"/>
   <translation tag="Use Unload before Eject" fr="Utilisez Décharger avant Éjecter"/>
+  <translation tag="Use an existing spool?" fr="Utiliser une bobine existante ?"/>
   <translation tag="Use as bypass" fr="Utiliser comme bypass"/>
-  <translation tag="Use existing" fr="Utiliser l’existant"/>
-  <translation tag="Use existing filament?" fr="Utiliser un filament existant ?"/>
   <translation tag="Use first HID scanner found" fr="Utiliser le premier scanner HID trouvé"/>
   <translation tag="Use for Next Load" fr="Pour le prochain chargement"/>
   <translation tag="Use printer type to select image" fr="Utiliser le type d&apos;imprimante pour sélectionner l&apos;image"/>
@@ -7254,6 +7254,7 @@
   <translation tag="feeder not in automatic mode" fr="alimentateur pas en mode automatique"/>
   <translation tag="filament sensor disabled" fr="capteur de filament désactivé"/>
   <translation tag="from tag" fr="du tag"/>
+  <translation tag="full" fr="pleine"/>
   <translation tag="gets" fr="reçoit"/>
   <translation tag="heated bed" fr="plateau chauffant"/>
   <translation tag="heats" fr="chauffe"/>
@@ -7390,6 +7391,7 @@
   <translation tag="this week" fr="cette semaine"/>
   <translation tag="too slow" fr="trop lent"/>
   <translation tag="tool(s)" fr="outil(s)"/>
+  <translation tag="unknown weight" fr="poids inconnu"/>
   <translation tag="up {} from start" fr="{} au-dessus du départ"/>
   <translation tag="up {} mm from start" fr="{} mm au-dessus du départ"/>
   <translation tag="used" fr="utilisé"/>

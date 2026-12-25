@@ -431,7 +431,6 @@ translations:
   Add and Restart: Dodaj i uruchom ponownie
   Add custom filament: Dodaj własny filament
   Add material: "Dodaj materiał"
-  Add new: Dodaj nowy
   Add page: Dodaj stronę
   Add part fan to MPC?: Dodać wentylator modelu do MPC?
   Add the Line: "Dodaj wiersz"
@@ -3790,6 +3789,7 @@ translations:
   New printer successfully added: Dodano nową drukarkę
   New profile name: Nowa nazwa profilu
   New rotation distance: 'Nowy dystans obrotu'
+  New spool: "Nowa szpula"
   Next: Dalej
   Next Zone: Następna strefa
   Next Zone (~{} min): Następna strefa (~{} min)
@@ -5644,7 +5644,7 @@ translations:
   Spoolman Details: Szczegóły Spoolman
   Spoolman Not Available: Spoolman niedostępny
   Spoolman Server: Serwer Spoolman
-  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: Spoolman ma już „{}” tego producenta w zbliżonym kolorze. Użyć go dla {} czy dodać nowy filament?
+  'Spoolman already has #{} {} ({}). Use it for {}?': "Spoolman ma już #{} {} ({}). Użyć jej dla {}?"
   Spoolman connected!: Połączono ze Spoolman!
   'Spoolman filament: {} applies': 'Filament Spoolman: obowiązuje {}'
   Spoolman found! Configuring...: Znaleziono Spoolman! Konfiguracja...
@@ -7162,6 +7162,7 @@ translations:
   Upper belt: Górny pas
   Uptime: Czas pracy
   Use: Użyj
+  'Use #{}': "Użyj #{}"
   Use AFC's mapping commands to add or move a tool: Użyj poleceń mapowania AFC, aby dodać lub przenieść narzędzie
   Use Android native keyboard for text input: Używaj natywnej klawiatury Androida do wpisywania tekstu
   Use Another Toolhead: Użyj innej głowicy
@@ -7173,9 +7174,8 @@ translations:
   Use Settings Instead: 'Użyj zamiast tego Ustawień'
   Use This Height: Użyj tej wysokości
   Use Unload before Eject: Rozładuj przed wysunięciem
+  Use an existing spool?: "Użyć istniejącej szpuli?"
   Use as bypass: Użyj jako obejście
-  Use existing: Użyj istniejącego
-  Use existing filament?: Użyć istniejącego filamentu?
   Use first HID scanner found: Użyj pierwszego znalezionego skanera HID
   Use for Next Load: 'Do następnego ładowania'
   Use printer type to select image: Dobierz obraz według typu drukarki
@@ -7578,6 +7578,7 @@ translations:
   feeder not in automatic mode: podajnik nie jest w trybie automatycznym
   filament sensor disabled: czujnik filamentu wyłączony
   from tag: z tagu
+  full: "pełna"
   gets: otrzymuje
   heated bed: podgrzewany stół
   heats: grzeje
@@ -7715,6 +7716,7 @@ translations:
   this week: w tym tygodniu
   too slow: za wolno
   tool(s): narzędzie(a)
+  unknown weight: "nieznana waga"
   up {} from start: w górę o {} od startu
   up {} mm from start: w górę o {} mm od startu
   used: zużyto

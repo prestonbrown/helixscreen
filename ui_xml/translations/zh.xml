@@ -394,7 +394,6 @@
   <translation tag="Add and Restart" zh="添加并重启"/>
   <translation tag="Add custom filament" zh="添加自定义耗材"/>
   <translation tag="Add material" zh="添加材料"/>
-  <translation tag="Add new" zh="新增"/>
   <translation tag="Add page" zh="添加页面"/>
   <translation tag="Add part fan to MPC?" zh="将模型风扇添加到 MPC?"/>
   <translation tag="Add the Line" zh="添加这一行"/>
@@ -3584,6 +3583,7 @@
   <translation tag="New printer successfully added" zh="新打印机已成功添加"/>
   <translation tag="New profile name" zh="新配置名称"/>
   <translation tag="New rotation distance" zh="新的旋转距离"/>
+  <translation tag="New spool" zh="新线轴"/>
   <translation tag="Next" zh="下一步"/>
   <translation tag="Next Layer" zh="下一层"/>
   <translation tag="Next Zone" zh="下一区间"/>
@@ -5402,7 +5402,7 @@
   <translation tag="Spoolman Details" zh="Spoolman 详情"/>
   <translation tag="Spoolman Not Available" zh="Spoolman 不可用"/>
   <translation tag="Spoolman Server" zh="Spoolman 服务器"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" zh="Spoolman 中已有此品牌颜色相近的“{}”。用于{}，还是添加新耗材？"/>
+  <translation tag="Spoolman already has #{} {} ({}). Use it for {}?" zh="Spoolman 中已有 #{} {} ({})。用于{}吗？"/>
   <translation tag="Spoolman connected!" zh="Spoolman 已连接！"/>
   <translation tag="Spoolman filament: {} applies" zh="Spoolman耗材：使用{}"/>
   <translation tag="Spoolman found! Configuring..." zh="已找到 Spoolman！正在配置..."/>
@@ -6826,6 +6826,7 @@
   <translation tag="Upper belt" zh="上皮带"/>
   <translation tag="Uptime" zh="运行时长"/>
   <translation tag="Use" zh="使用"/>
+  <translation tag="Use #{}" zh="使用 #{}"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" zh="请使用 AFC 的映射命令添加或移动工具"/>
   <translation tag="Use Android native keyboard for text input" zh="使用 Android 原生键盘进行文本输入"/>
   <translation tag="Use Another Toolhead" zh="使用另一个工具头"/>
@@ -6838,9 +6839,8 @@
   <translation tag="Use Settings Instead" zh="改用设置"/>
   <translation tag="Use This Height" zh="使用此高度"/>
   <translation tag="Use Unload before Eject" zh="请先使用“卸载”，再使用“弹出”"/>
+  <translation tag="Use an existing spool?" zh="使用现有线轴？"/>
   <translation tag="Use as bypass" zh="用作旁路"/>
-  <translation tag="Use existing" zh="使用现有"/>
-  <translation tag="Use existing filament?" zh="使用现有耗材？"/>
   <translation tag="Use first HID scanner found" zh="使用找到的第一个 HID 扫描器"/>
   <translation tag="Use for Next Load" zh="用于下次加载"/>
   <translation tag="Use printer type to select image" zh="使用打印机类型选择图片"/>
@@ -7246,6 +7246,7 @@
   <translation tag="feeder not in automatic mode" zh="送料器未处于自动模式"/>
   <translation tag="filament sensor disabled" zh="耗材传感器已禁用"/>
   <translation tag="from tag" zh="来自标签"/>
+  <translation tag="full" zh="满"/>
   <translation tag="gets" zh="写入"/>
   <translation tag="heated bed" zh="热床"/>
   <translation tag="heats" zh="会加热"/>
@@ -7382,6 +7383,7 @@
   <translation tag="this week" zh="本周"/>
   <translation tag="too slow" zh="太慢"/>
   <translation tag="tool(s)" zh="工具"/>
+  <translation tag="unknown weight" zh="重量未知"/>
   <translation tag="up {} from start" zh="比起点高 {}"/>
   <translation tag="up {} mm from start" zh="比起点高 {} mm"/>
   <translation tag="used" zh="已使用"/>

@@ -190,44 +190,6 @@ std::string new_filament_name(const std::string& product, const std::string& col
     return head + " " + tail;
 }
 
-std::string filament_display_name(const FilamentInfo& filament, const std::string& color_name) {
-    std::string name(text_io::trim(filament.filament_name));
-    return name.empty() ? new_filament_name(filament.material, color_name) : name;
-}
-
-const FilamentInfo* find_similar_filament(const std::vector<FilamentInfo>& filaments,
-                                          const std::string& material, const std::string& color_hex,
-                                          int exclude_id) {
-    const std::string needle = normalize_color_hex(color_hex);
-    if (needle.empty() || material.empty()) {
-        return nullptr;
-    }
-    // The first six digits are the colour; an alpha byte does not move it.
-    const auto wanted = parse_hex_color(needle.substr(0, 6));
-    if (!wanted) {
-        return nullptr;
-    }
-    const FilamentInfo* best = nullptr;
-    int best_distance = FilamentMapper::kColorMatchTolerance + 1;
-    for (const auto& f : filaments) {
-        const std::string hex = normalize_color_hex(f.color_hex);
-        if ((exclude_id > 0 && f.id == exclude_id) || hex.empty() ||
-            filament::slicer_material(f.material) != material) {
-            continue;
-        }
-        const auto rgb = parse_hex_color(hex.substr(0, 6));
-        if (!rgb) {
-            continue;
-        }
-        const int distance = FilamentMapper::color_distance(*wanted, *rgb);
-        if (distance < best_distance) {
-            best = &f;
-            best_distance = distance;
-        }
-    }
-    return best;
-}
-
 namespace {
 
 std::string folded(const std::string& s) {

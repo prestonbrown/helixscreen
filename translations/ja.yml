@@ -429,7 +429,6 @@ translations:
   Add and Restart: "追加して再起動"
   Add custom filament: カスタムフィラメントを追加
   Add material: "素材を追加"
-  Add new: "新規追加"
   Add page: 'ページを追加'
   Add part fan to MPC?: 'パーツファンをMPCに追加しますか?'
   Add the Line: "行を追加"
@@ -3711,6 +3710,7 @@ translations:
   New printer successfully added: 新しいプリンターを追加しました
   New profile name: 新しいプロファイル名
   New rotation distance: '新しい回転距離'
+  New spool: "新しいスプール"
   Next: 次へ
   Next Zone: "次のゾーン"
   Next Zone (~{} min): "次のゾーン(約{}分)"
@@ -5553,7 +5553,7 @@ translations:
   Spoolman Details: 'Spoolmanの詳細'
   Spoolman Not Available: 'Spoolman は利用できません'
   Spoolman Server: Spoolman サーバー
-  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "Spoolman には、このブランドの近い色の「{}」がすでにあります。{} に使用しますか、それとも新しいフィラメントを追加しますか？"
+  'Spoolman already has #{} {} ({}). Use it for {}?': "Spoolman には #{} {} ({}) がすでにあります。{} に使用しますか？"
   Spoolman connected!: Spoolman に接続しました！
   'Spoolman filament: {} applies': 'Spoolmanフィラメント: {}が適用されます'
   Spoolman found! Configuring...: Spoolman を検出しました！設定中...
@@ -7054,6 +7054,7 @@ translations:
   Upper belt: "上ベルト"
   Uptime: 稼働時間
   Use: 使用
+  'Use #{}': "#{} を使用"
   Use AFC's mapping commands to add or move a tool: 'ツールの追加や移動には AFC の割り当てコマンドを使用してください'
   Use Android native keyboard for text input: テキスト入力に Android ネイティブキーボードを使用
   Use Another Toolhead: '別のツールヘッドを使用'
@@ -7065,9 +7066,8 @@ translations:
   Use Settings Instead: '代わりに設定を使う'
   Use This Height: "この高さを使用"
   Use Unload before Eject: '先に「アンロード」してから「排出」してください'
+  Use an existing spool?: "既存のスプールを使用しますか？"
   Use as bypass: "バイパスとして使用"
-  Use existing: "既存を使用"
-  Use existing filament?: "既存のフィラメントを使用しますか？"
   Use first HID scanner found: '最初に見つかった HID スキャナーを使用'
   Use for Next Load: '次の装填に使用'
   Use printer type to select image: プリンタータイプで画像を選択
@@ -7460,6 +7460,7 @@ translations:
   feeder error: 'フィーダーエラー'
   feeder not in automatic mode: 'フィーダーが自動モードではありません'
   filament sensor disabled: 'フィラメントセンサーが無効'
+  full: "満量"
   gets: に
   heated bed: ヒートベッド
   heats: '加熱あり'
@@ -7605,6 +7606,7 @@ translations:
   this week: 今週
   too slow: 遅すぎ
   tool(s): ツール
+  unknown weight: "重量不明"
   up {} from start: "開始位置から {} 上"
   up {} mm from start: "開始位置から {} mm 上"
   used: 使用

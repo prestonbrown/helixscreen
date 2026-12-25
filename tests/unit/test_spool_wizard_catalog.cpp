@@ -392,44 +392,9 @@ TEST_CASE("slicer_material is the material the slicer and AFC understand",
     CHECK(filament::slicer_material("PA6-CF") == "PA6-CF");
 }
 
-TEST_CASE("find_similar_filament offers the nearest colour of the same material",
+TEST_CASE("normalize_color_hex and normalized_name fold what Spoolman stores",
           "[spoolman_db][filament_naming]") {
-    auto make = [](int id, const char* material, const char* hex) {
-        FilamentInfo f;
-        f.id = id;
-        f.material = material;
-        f.color_hex = hex;
-        return f;
-    };
-    // A vendor's records as one Spoolman holds them, plus a legacy record
-    // filed under its precise type.
-    const std::vector<FilamentInfo> filaments{
-        make(72, "ABS", "000000"),  make(73, "ABS", "636363"),   make(20, "ABS", "B6B6B6"),
-        make(30, "PETG", "4A4A4A"), make(117, "ABS+", "505050"),
-    };
-    struct Row {
-        const char* what;
-        const char* material;
-        const char* hex;
-        int exclude;
-        int offered; // 0 = nothing
-    };
-    const Row rows[] = {
-        {"the nearest grey of the same material", "ABS", "#4A4A4A", 0, 117},
-        {"a record filed under the precise type counts as its material", "ABS", "525252", 0, 117},
-        {"the spool's own record is skipped", "ABS", "525252", 117, 73},
-        {"another material, however close the colour", "PLA", "4A4A4A", 0, 0},
-        {"a colour past the tolerance", "ABS", "FF0000", 0, 0},
-        {"no colour", "ABS", "", 0, 0},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.what) {
-            const FilamentInfo* f =
-                helix::spoolman::find_similar_filament(filaments, r.material, r.hex, r.exclude);
-            CHECK((f ? f->id : 0) == r.offered);
-        }
-    }
-    // A string that is not a colour normalizes to none, so it offers nothing.
+    // A string that is not a colour normalizes to none.
     CHECK(helix::spoolman::normalize_color_hex("red").empty());
     CHECK(helix::spoolman::normalize_color_hex("12345").empty());
     // Names compare by words: case, padding and whitespace runs do not count.

@@ -8,6 +8,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_client_subclass.h"
+#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/toast_log.h"
 #include "ams_backend_mock.h"
 #include "ams_error.h"
@@ -647,8 +648,9 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
     SECTION("otherwise a second spool is made") {
         const int why = GENERATE(0, 1, 2);
         CAPTURE(why);
-        if (why == 0) { // it was not made: an older one like it is left alone
+        if (why == 0) { // it was not made: an older one like it, held elsewhere, is left alone
             client.spoolman_mock().get_mock_spools().back().id = 6;
+            put_in_lane(3, 6);
         } else if (why == 1) { // another lane took it meanwhile
             put_in_lane(3, 500);
         } else { // the form now describes another spool
@@ -659,6 +661,53 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
         settle();
         CHECK(made.size() == 2);
         CHECK(lane(1).spoolman_id == 501);
+    }
+}
+
+TEST_CASE_METHOD(QueueFixture, "a spool Spoolman already has is offered before a new one is made",
+                 "[live_save][ams][spool_match]") {
+    describe_lane(1, "PETG", 500.0f);
+    SpoolInfo have;
+    have.id = 6;
+    have.filament_id = 40;
+    have.initial_weight_g = 1000.0;
+    have.remaining_weight_g = 620.0;
+    client.spoolman_mock().get_mock_spools().push_back(have);
+    client.spoolman_mock().next_created_spool_id = 500;
+    SpoolChange add = change_for(1, SpoolOp::CreateSpoolman);
+    add.wanted.brand = "eSUN";
+    add.chosen_filament_id = 40;
+    submit_watched(add);
+    settle();
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    REQUIRE(reports.empty());
+
+    SECTION("Use takes that spool into the lane and makes none") {
+        helix::test::answer_top_modal("btn_primary");
+        settle();
+        REQUIRE(reports.size() == 1);
+        CHECK(reports[0].saved);
+        CHECK(lane(1).spoolman_id == 6);
+        CHECK(lane(1).remaining_weight_g == Catch::Approx(620.0f));
+        CHECK(client.spoolman_mock().created_spools.empty());
+    }
+    SECTION("New spool makes one, under the chosen record") {
+        helix::test::answer_top_modal("btn_secondary");
+        settle();
+        REQUIRE(reports.size() == 1);
+        CHECK(reports[0].saved);
+        CHECK(lane(1).spoolman_id == 500);
+        REQUIRE(client.spoolman_mock().created_spools.size() == 1);
+        CHECK(client.spoolman_mock().created_spools[0]["filament_id"] == 40);
+    }
+    SECTION("dismissing it cancels the save") {
+        helix::test::dismiss_top_modal();
+        settle();
+        REQUIRE(reports.size() == 1);
+        CHECK_FALSE(reports[0].saved);
+        CHECK(reports[0].declined);
+        CHECK(lane(1).spoolman_id == 0);
+        CHECK(client.spoolman_mock().created_spools.empty());
     }
 }
 

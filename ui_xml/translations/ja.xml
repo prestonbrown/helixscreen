@@ -394,7 +394,6 @@
   <translation tag="Add and Restart" ja="追加して再起動"/>
   <translation tag="Add custom filament" ja="カスタムフィラメントを追加"/>
   <translation tag="Add material" ja="素材を追加"/>
-  <translation tag="Add new" ja="新規追加"/>
   <translation tag="Add page" ja="ページを追加"/>
   <translation tag="Add part fan to MPC?" ja="パーツファンをMPCに追加しますか?"/>
   <translation tag="Add the Line" ja="行を追加"/>
@@ -3584,6 +3583,7 @@
   <translation tag="New printer successfully added" ja="新しいプリンターを追加しました"/>
   <translation tag="New profile name" ja="新しいプロファイル名"/>
   <translation tag="New rotation distance" ja="新しい回転距離"/>
+  <translation tag="New spool" ja="新しいスプール"/>
   <translation tag="Next" ja="次へ"/>
   <translation tag="Next Layer" ja="次のレイヤー"/>
   <translation tag="Next Zone" ja="次のゾーン"/>
@@ -5402,7 +5402,7 @@
   <translation tag="Spoolman Details" ja="Spoolmanの詳細"/>
   <translation tag="Spoolman Not Available" ja="Spoolman は利用できません"/>
   <translation tag="Spoolman Server" ja="Spoolman サーバー"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" ja="Spoolman には、このブランドの近い色の「{}」がすでにあります。{} に使用しますか、それとも新しいフィラメントを追加しますか？"/>
+  <translation tag="Spoolman already has #{} {} ({}). Use it for {}?" ja="Spoolman には #{} {} ({}) がすでにあります。{} に使用しますか？"/>
   <translation tag="Spoolman connected!" ja="Spoolman に接続しました！"/>
   <translation tag="Spoolman filament: {} applies" ja="Spoolmanフィラメント: {}が適用されます"/>
   <translation tag="Spoolman found! Configuring..." ja="Spoolman を検出しました！設定中..."/>
@@ -6826,6 +6826,7 @@
   <translation tag="Upper belt" ja="上ベルト"/>
   <translation tag="Uptime" ja="稼働時間"/>
   <translation tag="Use" ja="使用"/>
+  <translation tag="Use #{}" ja="#{} を使用"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" ja="ツールの追加や移動には AFC の割り当てコマンドを使用してください"/>
   <translation tag="Use Android native keyboard for text input" ja="テキスト入力に Android ネイティブキーボードを使用"/>
   <translation tag="Use Another Toolhead" ja="別のツールヘッドを使用"/>
@@ -6838,9 +6839,8 @@
   <translation tag="Use Settings Instead" ja="代わりに設定を使う"/>
   <translation tag="Use This Height" ja="この高さを使用"/>
   <translation tag="Use Unload before Eject" ja="先に「アンロード」してから「排出」してください"/>
+  <translation tag="Use an existing spool?" ja="既存のスプールを使用しますか？"/>
   <translation tag="Use as bypass" ja="バイパスとして使用"/>
-  <translation tag="Use existing" ja="既存を使用"/>
-  <translation tag="Use existing filament?" ja="既存のフィラメントを使用しますか？"/>
   <translation tag="Use first HID scanner found" ja="最初に見つかった HID スキャナーを使用"/>
   <translation tag="Use for Next Load" ja="次の装填に使用"/>
   <translation tag="Use printer type to select image" ja="プリンタータイプで画像を選択"/>
@@ -7246,6 +7246,7 @@
   <translation tag="feeder not in automatic mode" ja="フィーダーが自動モードではありません"/>
   <translation tag="filament sensor disabled" ja="フィラメントセンサーが無効"/>
   <translation tag="from tag" ja="タグから"/>
+  <translation tag="full" ja="満量"/>
   <translation tag="gets" ja="に"/>
   <translation tag="heated bed" ja="ヒートベッド"/>
   <translation tag="heats" ja="加熱あり"/>
@@ -7382,6 +7383,7 @@
   <translation tag="this week" ja="今週"/>
   <translation tag="too slow" ja="遅すぎ"/>
   <translation tag="tool(s)" ja="ツール"/>
+  <translation tag="unknown weight" ja="重量不明"/>
   <translation tag="up {} from start" ja="開始位置から {} 上"/>
   <translation tag="up {} mm from start" ja="開始位置から {} mm 上"/>
   <translation tag="used" ja="使用"/>

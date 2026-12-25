@@ -74,6 +74,11 @@ class SpoolSaveQueue {
     void save_to_spoolman(const std::shared_ptr<Run>& run, SpoolmanSlotSaver::LinkIntent intent);
     /// List the tracker's spools before adding one: an earlier try may have made it already.
     void add_to_spoolman(const std::shared_ptr<Run>& run);
+    /// Asks whether the new spool should be one of @p spools that no lane holds, else adds it.
+    void offer_existing_or_create(const std::shared_ptr<Run>& run,
+                                  const std::vector<SpoolInfo>& spools);
+    /// Takes @p spool into the lane in place of the new spool the change would have made.
+    void use_existing_spool(const std::shared_ptr<Run>& run, const SpoolInfo& spool);
     /// The spool an earlier, unanswered try of @p run made, if @p spools has it. Also notes the
     /// newest spool there is, for the try that follows.
     [[nodiscard]] std::optional<SpoolInfo> lost_spool(const std::shared_ptr<Run>& run,

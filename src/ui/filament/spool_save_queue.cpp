@@ -38,6 +38,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <set>
 #include <utility>
 
 namespace helix::ui {
@@ -210,38 +211,71 @@ bool still_let_go(const SlotInfo& now, const SlotInfo& was) {
     return (now.material.empty() && own_color) || same_filament(left, was);
 }
 
-/// Ask whether the save for @p slot_index should use @p similar, an existing Spoolman filament
-/// close to the one it would create. @p answer gets the reply exactly once.
-void offer_similar_filament(const FilamentInfo& similar, int slot_index,
-                            const helix::LifetimeToken& owner,
-                            std::function<void(SpoolmanSlotSaver::SimilarChoice)> answer) {
-    using Choice = SpoolmanSlotSaver::SimilarChoice;
-    auto reply = std::make_shared<std::function<void(Choice)>>(std::move(answer));
-    auto send = [reply](Choice choice) {
+/// The user's answer to "Spoolman already has a spool like this one".
+enum class ExistingSpoolChoice {
+    Use,      ///< Take that spool into the lane
+    NewSpool, ///< Add a new spool anyway
+    Cancel,   ///< Stop the save; nothing is written
+};
+
+/// The Spoolman spool ids a lane or the external holder carries.
+std::set<int> held_spool_ids() {
+    std::set<int> held;
+    const auto note = [&held](const SlotInfo& slot) {
+        if (const LinkedSpool link = spool_link_of(slot); link.spoolman_id > 0) {
+            held.insert(link.spoolman_id);
+        }
+    };
+    if (const AmsBackend* backend = AmsState::instance().get_backend()) {
+        const AmsSystemInfo info = backend->get_system_info();
+        for (int i = 0; i < info.total_slots; ++i) {
+            if (const SlotInfo* lane = info.get_slot_global(i)) {
+                note(*lane);
+            }
+        }
+    }
+    if (const std::optional<SlotInfo> external = AmsState::instance().get_external_spool_info()) {
+        note(*external);
+    }
+    return held;
+}
+
+/// "full", or what is left of @p spool.
+std::string left_text(const SpoolInfo& spool) {
+    if (spool.initial_weight_g > 0 && spool.remaining_weight_g >= spool.initial_weight_g - 0.5) {
+        return lv_tr("full");
+    }
+    return spool.remaining_known()
+               ? fmt::format(fmt::runtime(lv_tr("{:.0f} g left")), spool.remaining_weight_g)
+               : std::string(lv_tr("unknown weight"));
+}
+
+/// Ask whether the new spool for @p slot_index should be @p spool, one Spoolman already has.
+/// @p answer gets the reply exactly once.
+void offer_existing_spool(const SpoolInfo& spool, int slot_index, const helix::LifetimeToken& owner,
+                          std::function<void(ExistingSpoolChoice)> answer) {
+    auto reply = std::make_shared<std::function<void(ExistingSpoolChoice)>>(std::move(answer));
+    auto send = [reply](ExistingSpoolChoice choice) {
         if (auto once = std::exchange(*reply, nullptr)) {
             once(choice);
         }
     };
-    const auto rgb = helix::parse_hex_color(
-        helix::spoolman::normalize_color_hex(similar.color_hex).substr(0, 6));
-    const std::string name = helix::spoolman::filament_display_name(
-        similar, rgb ? helix::get_color_name_from_hex(*rgb) : "");
     ConfirmOptions opts;
-    opts.cancel_text = lv_tr("Add new");
-    opts.on_cancel = [send] { send(Choice::CreateNew); };
-    opts.on_dismiss = [send] { send(Choice::Cancel); };
+    opts.cancel_text = lv_tr("New spool");
+    opts.on_cancel = [send] { send(ExistingSpoolChoice::NewSpool); };
+    opts.on_dismiss = [send] { send(ExistingSpoolChoice::Cancel); };
     opts.owner_token = owner;
     // Named by place: the editor may have closed, and the dialog then stands over
     // whatever screen is up.
     const std::string message = fmt::format(
-        fmt::runtime(lv_tr("Spoolman already has \"{}\" from this brand in a close color. Use "
-                           "it for {}, or add a new filament?")),
-        name, helix::ui::active_place_label(slot_index));
+        fmt::runtime(lv_tr("Spoolman already has #{} {} ({}). Use it for {}?")), spool.id,
+        spool.display_name(), left_text(spool), helix::ui::active_place_label(slot_index));
+    const std::string use = fmt::format(fmt::runtime(lv_tr("Use #{}")), spool.id);
     if (!modal_confirm(
-            lv_tr("Use existing filament?"), message.c_str(), ModalSeverity::Info,
-            lv_tr("Use existing"), [send] { send(Choice::UseExisting); }, opts)) {
-        spdlog::warn("[SpoolSaveQueue] The similar-filament offer did not show; adding a new one");
-        send(Choice::CreateNew);
+            lv_tr("Use an existing spool?"), message.c_str(), ModalSeverity::Info, use.c_str(),
+            [send] { send(ExistingSpoolChoice::Use); }, opts)) {
+        spdlog::warn("[SpoolSaveQueue] The existing-spool offer did not show; adding a new one");
+        send(ExistingSpoolChoice::NewSpool);
     }
 }
 
@@ -468,7 +502,7 @@ void SpoolSaveQueue::add_to_spoolman(const std::shared_ptr<Run>& run) {
               [this, run](const std::vector<SpoolInfo>& spools) {
                   const std::optional<SpoolInfo> made = lost_spool(run, spools);
                   if (!made) {
-                      save_to_spoolman(run, SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
+                      offer_existing_or_create(run, spools);
                       return;
                   }
                   SaveResult found;
@@ -502,21 +536,53 @@ void SpoolSaveQueue::add_to_spoolman(const std::shared_ptr<Run>& run) {
         }));
 }
 
+void SpoolSaveQueue::offer_existing_or_create(const std::shared_ptr<Run>& run,
+                                              const std::vector<SpoolInfo>& spools) {
+    const SpoolChange& change = run->change;
+    const spool_change::RecordEdit edit = spool_change::record_edit(change);
+    const SpoolInfo* match = SpoolmanSlotSaver::find_unheld_spool(
+        spools, held_spool_ids(), edit.to.brand,
+        SpoolmanSlotSaver::new_filament_for(edit.from, edit.to), change.chosen_filament_id);
+    if (!match) {
+        save_to_spoolman(run, SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
+        return;
+    }
+    spdlog::info("[SpoolSaveQueue] Offering spool {} before adding a new one", match->id);
+    offer_existing_spool(
+        *match, change.slot_index, lifetime_.token(),
+        [this, run, spool = *match](ExistingSpoolChoice choice) {
+            switch (choice) {
+            case ExistingSpoolChoice::Use:
+                use_existing_spool(run, spool);
+                return;
+            case ExistingSpoolChoice::NewSpool:
+                save_to_spoolman(run, SpoolmanSlotSaver::LinkIntent::CreateAndRebind);
+                return;
+            case ExistingSpoolChoice::Cancel:
+                break;
+            }
+            spdlog::info("[SpoolSaveQueue] Save declined at the existing-spool offer");
+            SaveResult declined;
+            declined.cancelled = true;
+            spoolman_answered(run, declined);
+        });
+}
+
+void SpoolSaveQueue::use_existing_spool(const std::shared_ptr<Run>& run, const SpoolInfo& spool) {
+    SpoolChange& change = run->change;
+    // The spool goes in as one picked from the list does: its record states the identity.
+    change.op = SpoolOp::Take;
+    change.listed = spool;
+    apply_spool_to_slot(change.wanted, spool);
+    write_lane(run);
+}
+
 void SpoolSaveQueue::save_to_spoolman(const std::shared_ptr<Run>& run,
                                       SpoolmanSlotSaver::LinkIntent intent) {
     const SpoolChange& change = run->change;
     auto saver = std::make_shared<SpoolmanSlotSaver>(
         change.api, get_printer_state().get_discovery().filament_diameter_mm());
-    // The offer arrives on the Spoolman reply's thread; the dialog is LVGL.
-    saver->set_similar_filament_chooser(
-        [token = lifetime_.token(),
-         slot = change.slot_index](const FilamentInfo& similar,
-                                   std::function<void(SpoolmanSlotSaver::SimilarChoice)> answer) {
-            token.defer("SpoolSaveQueue::offer_similar_filament",
-                        [token, slot, similar, answer = std::move(answer)]() {
-                            offer_similar_filament(similar, slot, token, answer);
-                        });
-        });
+    saver->set_chosen_filament_id(change.chosen_filament_id);
     const spool_change::RecordEdit edit = spool_change::record_edit(change);
     saver->save(
         edit.from, edit.to, intent,

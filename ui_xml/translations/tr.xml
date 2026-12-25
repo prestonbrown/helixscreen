@@ -394,7 +394,6 @@
   <translation tag="Add and Restart" tr="Ekle ve Yeniden Başlat"/>
   <translation tag="Add custom filament" tr="Özel Filament Ekle"/>
   <translation tag="Add material" tr="Malzeme ekle"/>
-  <translation tag="Add new" tr="Yeni Ekle"/>
   <translation tag="Add page" tr="Sayfa Ekle"/>
   <translation tag="Add part fan to MPC?" tr="Parça soğutma fanı MPC’ye eklensin mi?"/>
   <translation tag="Add the Line" tr="Satırı ekle"/>
@@ -3584,6 +3583,7 @@
   <translation tag="New printer successfully added" tr="Yeni yazıcı başarıyla eklendi"/>
   <translation tag="New profile name" tr="Yeni profil adı"/>
   <translation tag="New rotation distance" tr="Yeni dönüş mesafesi"/>
+  <translation tag="New spool" tr="Yeni makara"/>
   <translation tag="Next" tr="İleri"/>
   <translation tag="Next Layer" tr="Sonraki Katman"/>
   <translation tag="Next Zone" tr="Sonraki bölge"/>
@@ -5402,7 +5402,7 @@
   <translation tag="Spoolman Details" tr="Spoolman ayrıntıları"/>
   <translation tag="Spoolman Not Available" tr="Spoolman kullanılamıyor"/>
   <translation tag="Spoolman Server" tr="Spoolman sunucusu"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" tr="Spoolman&apos;da bu markanın benzer renkte &quot;{}&quot; filamenti zaten var. {} için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"/>
+  <translation tag="Spoolman already has #{} {} ({}). Use it for {}?" tr="Spoolman’da #{} {} ({}) zaten var. {} için kullanılsın mı?"/>
   <translation tag="Spoolman connected!" tr="Spoolman bağlantısı kuruldu!"/>
   <translation tag="Spoolman filament: {} applies" tr="Spoolman filamenti: {} geçerli"/>
   <translation tag="Spoolman found! Configuring..." tr="Spoolman bulundu! Yapılandırılıyor..."/>
@@ -6826,6 +6826,7 @@
   <translation tag="Upper belt" tr="Üst kayış"/>
   <translation tag="Uptime" tr="Çalışma süresi"/>
   <translation tag="Use" tr="Kullan"/>
+  <translation tag="Use #{}" tr="#{} kullan"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" tr="Baskı kafası eklemek veya taşımak için AFC&apos;nin eşleme komutlarını kullanın"/>
   <translation tag="Use Android native keyboard for text input" tr="Metin girişi için Android&apos;in yerel klavyesini kullan"/>
   <translation tag="Use Another Toolhead" tr="Başka Bir Baskı Kafası Kullan"/>
@@ -6838,9 +6839,8 @@
   <translation tag="Use Settings Instead" tr="Bunun Yerine Ayarları Kullan"/>
   <translation tag="Use This Height" tr="Bu Yüksekliği Kullan"/>
   <translation tag="Use Unload before Eject" tr="Çıkarmadan önce Boşalt&apos;ı kullan"/>
+  <translation tag="Use an existing spool?" tr="Mevcut makara kullanılsın mı?"/>
   <translation tag="Use as bypass" tr="Baypas olarak kullan"/>
-  <translation tag="Use existing" tr="Mevcut olanı kullan"/>
-  <translation tag="Use existing filament?" tr="Mevcut filament kullanılsın mı?"/>
   <translation tag="Use first HID scanner found" tr="Bulunan ilk HID tarayıcıyı kullan"/>
   <translation tag="Use for Next Load" tr="Sonraki yüklemede kullan"/>
   <translation tag="Use printer type to select image" tr="Görseli yazıcı türüne göre seç"/>
@@ -7246,6 +7246,7 @@
   <translation tag="feeder not in automatic mode" tr="besleyici otomatik modda değil"/>
   <translation tag="filament sensor disabled" tr="Filament sensörü devre dışı"/>
   <translation tag="from tag" tr="etiketten"/>
+  <translation tag="full" tr="dolu"/>
   <translation tag="gets" tr="alır"/>
   <translation tag="heated bed" tr="ısıtmalı tabla"/>
   <translation tag="heats" tr="ısıtır"/>
@@ -7382,6 +7383,7 @@
   <translation tag="this week" tr="bu hafta"/>
   <translation tag="too slow" tr="çok yavaş"/>
   <translation tag="tool(s)" tr="kafa(lar)"/>
+  <translation tag="unknown weight" tr="ağırlık bilinmiyor"/>
   <translation tag="up {} from start" tr="başlangıçtan {} yukarıda"/>
   <translation tag="up {} mm from start" tr="başlangıçtan {} mm yukarıda"/>
   <translation tag="used" tr="kullanılan"/>

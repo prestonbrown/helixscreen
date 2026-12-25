@@ -429,7 +429,6 @@ translations:
   Add and Restart: "Aggiungi e riavvia"
   Add custom filament: Aggiungi filamento personalizzato
   Add material: "Aggiungi materiale"
-  Add new: "Aggiungi nuovo"
   Add page: 'Aggiungi pagina'
   Add part fan to MPC?: 'Aggiungere la ventola pezzo a MPC?'
   Add the Line: "Aggiungi la riga"
@@ -3711,6 +3710,7 @@ translations:
   New printer successfully added: Nuova stampante aggiunta con successo
   New profile name: Nome nuovo profilo
   New rotation distance: 'Nuova distanza di rotazione'
+  New spool: "Nuova bobina"
   Next: Avanti
   Next Zone: "Zona successiva"
   Next Zone (~{} min): "Zona succ. (~{} min)"
@@ -5553,7 +5553,7 @@ translations:
   Spoolman Details: 'Dettagli Spoolman'
   Spoolman Not Available: 'Spoolman non disponibile'
   Spoolman Server: Server Spoolman
-  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "Spoolman ha già \"{}\" di questa marca in un colore simile. Usarlo per {} o aggiungere un nuovo filamento?"
+  'Spoolman already has #{} {} ({}). Use it for {}?': "Spoolman ha già #{} {} ({}). Usarla per {}?"
   Spoolman connected!: Spoolman connesso!
   'Spoolman filament: {} applies': 'Filamento Spoolman: vale {}'
   Spoolman found! Configuring...: Spoolman trovato! Configurazione...
@@ -7054,6 +7054,7 @@ translations:
   Upper belt: "Cinghia superiore"
   Uptime: Tempo di attività
   Use: Usa
+  'Use #{}': "Usa #{}"
   Use AFC's mapping commands to add or move a tool: 'Usa i comandi di assegnazione di AFC per aggiungere o spostare un utensile'
   Use Android native keyboard for text input: Usa la tastiera nativa di Android per l'inserimento testo
   Use Another Toolhead: 'Usa un''altra testina'
@@ -7065,9 +7066,8 @@ translations:
   Use Settings Instead: 'Usa invece Impostazioni'
   Use This Height: "Usa questa altezza"
   Use Unload before Eject: 'Usa Scarica prima di Espelli'
+  Use an existing spool?: "Usare una bobina esistente?"
   Use as bypass: "Usa come bypass"
-  Use existing: "Usa esistente"
-  Use existing filament?: "Usare un filamento esistente?"
   Use first HID scanner found: 'Usa il primo scanner HID trovato'
   Use for Next Load: 'Per il prossimo caricamento'
   Use printer type to select image: Usa il tipo di stampante per selezionare l'immagine
@@ -7460,6 +7460,7 @@ translations:
   feeder error: 'errore alimentatore'
   feeder not in automatic mode: 'alimentatore non in modalità automatica'
   filament sensor disabled: 'sensore filamento disattivato'
+  full: "piena"
   gets: riceve
   heated bed: piano riscaldato
   heats: 'riscalda'
@@ -7605,6 +7606,7 @@ translations:
   this week: questa settimana
   too slow: troppo lento
   tool(s): utensile/i
+  unknown weight: "peso sconosciuto"
   up {} from start: "{} sopra l'inizio"
   up {} mm from start: "{} mm sopra l'inizio"
   used: usato

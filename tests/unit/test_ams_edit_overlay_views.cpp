@@ -396,14 +396,8 @@ TEST_CASE_METHOD(BoxWinsFixture,
                  "[ams_edit_overlay][box_wins]") {
     // The spool is red ASA, the lane red PLA: only the material disagrees.
     client.spoolman_mock().get_mock_spools().back().color_hex = "FF0000";
-    // With a navy ASA on file, Spoolman offers it; taking it repoints the spool only.
-    const std::string variant = GENERATE("plain", "similar on file", "translucent");
+    const std::string variant = GENERATE("plain", "translucent");
     CAPTURE(variant);
-    const bool similar_on_file = variant == "similar on file";
-    if (similar_on_file) {
-        client.spoolman_mock().add_vendor(5, "Elegoo");
-        client.spoolman_mock().add_filament(88, 5, "ASA", "0000F0", "Navy ASA");
-    }
     open(true, box_lane());
 
     SlotInfo edited = access.working_info();
@@ -415,19 +409,10 @@ TEST_CASE_METHOD(BoxWinsFixture,
     REQUIRE_FALSE(ModalStack::instance().stack_empty());
     access.save_to_record();
     settle();
-    if (similar_on_file) {
-        lv_obj_t* offer = ModalStack::instance().top_dialog();
-        REQUIRE(helix::test::subtree_text(offer).find("Navy ASA") != std::string::npos);
-        lv_obj_send_event(lv_obj_find_by_name(offer, "btn_primary"), LV_EVENT_CLICKED, nullptr);
-        settle();
-        settle();
-        CHECK(client.spoolman_mock().get_mock_spools().back().filament_id == 88);
-    }
 
     const SpoolInfo& spool = client.spoolman_mock().get_mock_spools().back();
     CHECK(spool.material == "ASA");
-    // The mock names no vendor on a filament seeded with add_filament().
-    CHECK((similar_on_file || spool.vendor == "Elegoo"));
+    CHECK(spool.vendor == "Elegoo");
     REQUIRE(fired);
     CHECK(captured.material == "PLA");
     CHECK(captured.brand == "Creality");

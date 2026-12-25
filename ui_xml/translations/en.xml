@@ -394,7 +394,6 @@
   <translation tag="Add and Restart" en="Add and Restart"/>
   <translation tag="Add custom filament" en="Add custom filament"/>
   <translation tag="Add material" en="Add material"/>
-  <translation tag="Add new" en="Add new"/>
   <translation tag="Add page" en="Add page"/>
   <translation tag="Add part fan to MPC?" en="Add part fan to MPC?"/>
   <translation tag="Add the Line" en="Add the Line"/>
@@ -3584,6 +3583,7 @@
   <translation tag="New printer successfully added" en="New printer successfully added"/>
   <translation tag="New profile name" en="New profile name"/>
   <translation tag="New rotation distance" en="New rotation distance"/>
+  <translation tag="New spool" en="New spool"/>
   <translation tag="Next" en="Next"/>
   <translation tag="Next Layer" en="Next Layer"/>
   <translation tag="Next Zone" en="Next Zone"/>
@@ -5402,7 +5402,7 @@
   <translation tag="Spoolman Details" en="Spoolman Details"/>
   <translation tag="Spoolman Not Available" en="Spoolman Not Available"/>
   <translation tag="Spoolman Server" en="Spoolman Server"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" en="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?"/>
+  <translation tag="Spoolman already has #{} {} ({}). Use it for {}?" en="Spoolman already has #{} {} ({}). Use it for {}?"/>
   <translation tag="Spoolman connected!" en="Spoolman connected!"/>
   <translation tag="Spoolman filament: {} applies" en="Spoolman filament: {} applies"/>
   <translation tag="Spoolman found! Configuring..." en="Spoolman found! Configuring..."/>
@@ -6826,6 +6826,7 @@
   <translation tag="Upper belt" en="Upper belt"/>
   <translation tag="Uptime" en="Uptime"/>
   <translation tag="Use" en="Use"/>
+  <translation tag="Use #{}" en="Use #{}"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" en="Use AFC&apos;s mapping commands to add or move a tool"/>
   <translation tag="Use Android native keyboard for text input" en="Use Android native keyboard for text input"/>
   <translation tag="Use Another Toolhead" en="Use Another Toolhead"/>
@@ -6838,9 +6839,8 @@
   <translation tag="Use Settings Instead" en="Use Settings Instead"/>
   <translation tag="Use This Height" en="Use This Height"/>
   <translation tag="Use Unload before Eject" en="Use Unload before Eject"/>
+  <translation tag="Use an existing spool?" en="Use an existing spool?"/>
   <translation tag="Use as bypass" en="Use as bypass"/>
-  <translation tag="Use existing" en="Use existing"/>
-  <translation tag="Use existing filament?" en="Use existing filament?"/>
   <translation tag="Use first HID scanner found" en="Use first HID scanner found"/>
   <translation tag="Use for Next Load" en="Use for Next Load"/>
   <translation tag="Use printer type to select image" en="Use printer type to select image"/>
@@ -7246,6 +7246,7 @@
   <translation tag="feeder not in automatic mode" en="feeder not in automatic mode"/>
   <translation tag="filament sensor disabled" en="filament sensor disabled"/>
   <translation tag="from tag" en="from tag"/>
+  <translation tag="full" en="full"/>
   <translation tag="gets" en="gets"/>
   <translation tag="heated bed" en="heated bed"/>
   <translation tag="heats" en="heats"/>
@@ -7382,6 +7383,7 @@
   <translation tag="this week" en="this week"/>
   <translation tag="too slow" en="too slow"/>
   <translation tag="tool(s)" en="tool(s)"/>
+  <translation tag="unknown weight" en="unknown weight"/>
   <translation tag="up {} from start" en="up {} from start"/>
   <translation tag="up {} mm from start" en="up {} mm from start"/>
   <translation tag="used" en="used"/>

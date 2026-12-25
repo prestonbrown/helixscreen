@@ -394,7 +394,6 @@
   <translation tag="Add and Restart" nl="Toevoegen en herstarten"/>
   <translation tag="Add custom filament" nl="Eigen filament toevoegen"/>
   <translation tag="Add material" nl="Materiaal toevoegen"/>
-  <translation tag="Add new" nl="Nieuw toevoegen"/>
   <translation tag="Add page" nl="Pagina toevoegen"/>
   <translation tag="Add part fan to MPC?" nl="Printventilator toevoegen aan MPC?"/>
   <translation tag="Add the Line" nl="Regel toevoegen"/>
@@ -3584,6 +3583,7 @@
   <translation tag="New printer successfully added" nl="Nieuwe printer toegevoegd"/>
   <translation tag="New profile name" nl="Nieuwe profielnaam"/>
   <translation tag="New rotation distance" nl="Nieuwe rotatieafstand"/>
+  <translation tag="New spool" nl="Nieuwe spoel"/>
   <translation tag="Next" nl="Volgende"/>
   <translation tag="Next Layer" nl="Volgende laag"/>
   <translation tag="Next Zone" nl="Volgende zone"/>
@@ -5402,7 +5402,7 @@
   <translation tag="Spoolman Details" nl="Spoolman-details"/>
   <translation tag="Spoolman Not Available" nl="Spoolman niet beschikbaar"/>
   <translation tag="Spoolman Server" nl="Spoolman-server"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" nl="Spoolman heeft al &quot;{}&quot; van dit merk in een vergelijkbare kleur. Gebruiken voor {}, of nieuw filament toevoegen?"/>
+  <translation tag="Spoolman already has #{} {} ({}). Use it for {}?" nl="Spoolman heeft al #{} {} ({}). Gebruiken voor {}?"/>
   <translation tag="Spoolman connected!" nl="Spoolman verbonden!"/>
   <translation tag="Spoolman filament: {} applies" nl="Spoolman-filament: {} geldt"/>
   <translation tag="Spoolman found! Configuring..." nl="Spoolman gevonden! Configureren..."/>
@@ -6826,6 +6826,7 @@
   <translation tag="Upper belt" nl="Bovenste riem"/>
   <translation tag="Uptime" nl="Uptime"/>
   <translation tag="Use" nl="Gebruiken"/>
+  <translation tag="Use #{}" nl="#{} gebruiken"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" nl="Gebruik de toewijzingscommando&apos;s van AFC om een tool toe te voegen of te verplaatsen"/>
   <translation tag="Use Android native keyboard for text input" nl="Android-toetsenbord gebruiken voor tekstinvoer"/>
   <translation tag="Use Another Toolhead" nl="Andere printkop gebruiken"/>
@@ -6838,9 +6839,8 @@
   <translation tag="Use Settings Instead" nl="Gebruik in plaats daarvan Instellingen"/>
   <translation tag="Use This Height" nl="Deze hoogte gebruiken"/>
   <translation tag="Use Unload before Eject" nl="Ontladen vóór uitwerpen gebruiken"/>
+  <translation tag="Use an existing spool?" nl="Bestaande spoel gebruiken?"/>
   <translation tag="Use as bypass" nl="Als bypass gebruiken"/>
-  <translation tag="Use existing" nl="Bestaande gebruiken"/>
-  <translation tag="Use existing filament?" nl="Bestaand filament gebruiken?"/>
   <translation tag="Use first HID scanner found" nl="Eerste gevonden HID-scanner gebruiken"/>
   <translation tag="Use for Next Load" nl="Voor volgende lading"/>
   <translation tag="Use printer type to select image" nl="Printertype gebruiken om afbeelding te kiezen"/>
@@ -7246,6 +7246,7 @@
   <translation tag="feeder not in automatic mode" nl="toevoer niet in automatische modus"/>
   <translation tag="filament sensor disabled" nl="filamentsensor uitgeschakeld"/>
   <translation tag="from tag" nl="van tag"/>
+  <translation tag="full" nl="vol"/>
   <translation tag="gets" nl="krijgt"/>
   <translation tag="heated bed" nl="verwarmd bed"/>
   <translation tag="heats" nl="verwarmt"/>
@@ -7382,6 +7383,7 @@
   <translation tag="this week" nl="deze week"/>
   <translation tag="too slow" nl="te langzaam"/>
   <translation tag="tool(s)" nl="tool(s)"/>
+  <translation tag="unknown weight" nl="gewicht onbekend"/>
   <translation tag="up {} from start" nl="{} hoger dan start"/>
   <translation tag="up {} mm from start" nl="{} mm hoger dan start"/>
   <translation tag="used" nl="verbruikt"/>

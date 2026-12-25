@@ -394,7 +394,6 @@
   <translation tag="Add and Restart" ko="추가 후 재시작"/>
   <translation tag="Add custom filament" ko="사용자 지정 필라멘트 추가"/>
   <translation tag="Add material" ko="재질 추가"/>
-  <translation tag="Add new" ko="새로 추가"/>
   <translation tag="Add page" ko="페이지 추가"/>
   <translation tag="Add part fan to MPC?" ko="MPC에 파트 팬을 추가할까요?"/>
   <translation tag="Add the Line" ko="줄 추가"/>
@@ -3584,6 +3583,7 @@
   <translation tag="New printer successfully added" ko="새 프린터가 추가되었습니다"/>
   <translation tag="New profile name" ko="새 프로필 이름"/>
   <translation tag="New rotation distance" ko="새 회전 거리"/>
+  <translation tag="New spool" ko="새 스풀"/>
   <translation tag="Next" ko="다음"/>
   <translation tag="Next Layer" ko="다음 레이어"/>
   <translation tag="Next Zone" ko="다음 영역"/>
@@ -5402,7 +5402,7 @@
   <translation tag="Spoolman Details" ko="Spoolman 세부 정보"/>
   <translation tag="Spoolman Not Available" ko="Spoolman을 사용할 수 없음"/>
   <translation tag="Spoolman Server" ko="Spoolman 서버"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" ko="Spoolman에 이 브랜드의 비슷한 색상 &quot;{}&quot; 필라멘트가 이미 있습니다. {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?"/>
+  <translation tag="Spoolman already has #{} {} ({}). Use it for {}?" ko="Spoolman에 #{} {} ({}) 스풀이 이미 있습니다. {}에 사용할까요?"/>
   <translation tag="Spoolman connected!" ko="Spoolman에 연결되었습니다!"/>
   <translation tag="Spoolman filament: {} applies" ko="Spoolman 필라멘트: {} 적용"/>
   <translation tag="Spoolman found! Configuring..." ko="Spoolman을 찾았습니다! 구성 중..."/>
@@ -6826,6 +6826,7 @@
   <translation tag="Upper belt" ko="상단 벨트"/>
   <translation tag="Uptime" ko="가동 시간"/>
   <translation tag="Use" ko="사용"/>
+  <translation tag="Use #{}" ko="#{} 사용"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" ko="툴을 추가하거나 이동하려면 AFC 매핑 명령을 사용하세요"/>
   <translation tag="Use Android native keyboard for text input" ko="텍스트 입력 시 Android 기본 키보드 사용"/>
   <translation tag="Use Another Toolhead" ko="다른 툴헤드 사용"/>
@@ -6838,9 +6839,8 @@
   <translation tag="Use Settings Instead" ko="대신 설정 사용"/>
   <translation tag="Use This Height" ko="이 높이 사용"/>
   <translation tag="Use Unload before Eject" ko="배출 전 언로드 사용"/>
+  <translation tag="Use an existing spool?" ko="기존 스풀을 사용할까요?"/>
   <translation tag="Use as bypass" ko="바이패스로 사용"/>
-  <translation tag="Use existing" ko="기존 항목 사용"/>
-  <translation tag="Use existing filament?" ko="기존 필라멘트를 사용할까요?"/>
   <translation tag="Use first HID scanner found" ko="처음 감지된 HID 스캐너 사용"/>
   <translation tag="Use for Next Load" ko="다음 로드에 사용"/>
   <translation tag="Use printer type to select image" ko="프린터 유형에 따라 이미지 자동 선택"/>
@@ -7246,6 +7246,7 @@
   <translation tag="feeder not in automatic mode" ko="피더가 자동 모드가 아님"/>
   <translation tag="filament sensor disabled" ko="필라멘트 센서 비활성화됨"/>
   <translation tag="from tag" ko="태그에서 가져옴"/>
+  <translation tag="full" ko="가득"/>
   <translation tag="gets" ko="적용 결과:"/>
   <translation tag="heated bed" ko="히팅 베드"/>
   <translation tag="heats" ko="가열"/>
@@ -7382,6 +7383,7 @@
   <translation tag="this week" ko="이번 주"/>
   <translation tag="too slow" ko="너무 느림"/>
   <translation tag="tool(s)" ko="툴"/>
+  <translation tag="unknown weight" ko="무게 모름"/>
   <translation tag="up {} from start" ko="시작 위치에서 {} 위로"/>
   <translation tag="up {} mm from start" ko="시작 위치에서 {} mm 위로"/>
   <translation tag="used" ko="사용됨"/>

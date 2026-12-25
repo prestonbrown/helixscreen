@@ -431,7 +431,6 @@ translations:
   Add and Restart: Add and Restart
   Add custom filament: Add custom filament
   Add material: Add material
-  Add new: Add new
   Add page: Add page
   Add part fan to MPC?: Add part fan to MPC?
   Add the Line: Add the Line
@@ -3690,6 +3689,7 @@ translations:
   New printer successfully added: New printer successfully added
   New profile name: New profile name
   New rotation distance: New rotation distance
+  New spool: New spool
   Next: Next
   Next Zone: Next Zone
   Next Zone (~{} min): Next Zone (~{} min)
@@ -5531,7 +5531,7 @@ translations:
   Spoolman Details: Spoolman Details
   Spoolman Not Available: Spoolman Not Available
   Spoolman Server: Spoolman Server
-  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?
+  'Spoolman already has #{} {} ({}). Use it for {}?': 'Spoolman already has #{} {} ({}). Use it for {}?'
   Spoolman connected!: Spoolman connected!
   'Spoolman filament: {} applies': 'Spoolman filament: {} applies'
   Spoolman found! Configuring...: Spoolman found! Configuring...
@@ -7022,6 +7022,7 @@ translations:
   Upper belt: Upper belt
   Uptime: Uptime
   Use: Use
+  'Use #{}': 'Use #{}'
   Use AFC's mapping commands to add or move a tool: Use AFC's mapping commands to add or move a tool
   Use Android native keyboard for text input: Use Android native keyboard for text input
   Use Another Toolhead: Use Another Toolhead
@@ -7033,9 +7034,8 @@ translations:
   Use Settings Instead: Use Settings Instead
   Use This Height: Use This Height
   Use Unload before Eject: Use Unload before Eject
+  Use an existing spool?: Use an existing spool?
   Use as bypass: Use as bypass
-  Use existing: Use existing
-  Use existing filament?: Use existing filament?
   Use first HID scanner found: Use first HID scanner found
   Use for Next Load: Use for Next Load
   Use printer type to select image: Use printer type to select image
@@ -7430,6 +7430,7 @@ translations:
   feeder not in automatic mode: feeder not in automatic mode
   filament sensor disabled: filament sensor disabled
   from tag: from tag
+  full: full
   gets: gets
   heated bed: heated bed
   heats: heats
@@ -7567,6 +7568,7 @@ translations:
   this week: this week
   too slow: too slow
   tool(s): tool(s)
+  unknown weight: unknown weight
   up {} from start: up {} from start
   up {} mm from start: up {} mm from start
   used: used

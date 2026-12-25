@@ -439,7 +439,6 @@
   <translation tag="Add and Restart" ru="Добавить и перезапустить"/>
   <translation tag="Add custom filament" ru="Добавить свой филамент"/>
   <translation tag="Add material" ru="Добавить материал"/>
-  <translation tag="Add new" ru="Добавить новый"/>
   <translation tag="Add page" ru="Добавить страницу"/>
   <translation tag="Add part fan to MPC?" ru="Добавить вентилятор детали в MPC?"/>
   <translation tag="Add the Line" ru="Добавить строку"/>
@@ -3644,6 +3643,7 @@
   <translation tag="New printer successfully added" ru="Новый принтер успешно добавлен"/>
   <translation tag="New profile name" ru="Новое имя профиля"/>
   <translation tag="New rotation distance" ru="Новая дистанция вращения"/>
+  <translation tag="New spool" ru="Новая катушка"/>
   <translation tag="Next" ru="Далее"/>
   <translation tag="Next Layer" ru="Следующий слой"/>
   <translation tag="Next Zone" ru="Следующая зона"/>
@@ -5474,7 +5474,7 @@
   <translation tag="Spoolman Details" ru="Сведения Spoolman"/>
   <translation tag="Spoolman Not Available" ru="Spoolman недоступен"/>
   <translation tag="Spoolman Server" ru="Сервер Spoolman"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" ru="В Spoolman уже есть «{}» этой марки близкого цвета. Использовать его для {} или добавить новый филамент?"/>
+  <translation tag="Spoolman already has #{} {} ({}). Use it for {}?" ru="В Spoolman уже есть #{} {} ({}). Использовать её для {}?"/>
   <translation tag="Spoolman connected!" ru="Spoolman подключен!"/>
   <translation tag="Spoolman filament: {} applies" ru="Филамент Spoolman: применяется {}"/>
   <translation tag="Spoolman found! Configuring..." ru="Spoolman найден! Настройка..."/>
@@ -6898,6 +6898,7 @@
   <translation tag="Upper belt" ru="Верхний ремень"/>
   <translation tag="Uptime" ru="Время работы"/>
   <translation tag="Use" ru="Использовать"/>
+  <translation tag="Use #{}" ru="Использовать #{}"/>
   <translation tag="Use AFC&apos;s mapping commands to add or move a tool" ru="Используйте команды назначения AFC, чтобы добавить или переместить инструмент"/>
   <translation tag="Use Android native keyboard for text input" ru="Использовать нативную клавиатуру Android для ввода текста"/>
   <translation tag="Use Another Toolhead" ru="Другая печатающая головка"/>
@@ -6910,9 +6911,8 @@
   <translation tag="Use Settings Instead" ru="Использовать Настройки"/>
   <translation tag="Use This Height" ru="Использовать эту высоту"/>
   <translation tag="Use Unload before Eject" ru="Используйте «Выгрузить» перед «Извлечь»"/>
+  <translation tag="Use an existing spool?" ru="Использовать существующую катушку?"/>
   <translation tag="Use as bypass" ru="Использовать как обход"/>
-  <translation tag="Use existing" ru="Использовать имеющийся"/>
-  <translation tag="Use existing filament?" ru="Использовать имеющийся филамент?"/>
   <translation tag="Use first HID scanner found" ru="Использовать первый найденный HID-сканер"/>
   <translation tag="Use for Next Load" ru="Для следующей загрузки"/>
   <translation tag="Use printer type to select image" ru="Использовать тип принтера для выбора изображения"/>
@@ -7321,6 +7321,7 @@
   <translation tag="feeder not in automatic mode" ru="фидер не в автоматическом режиме"/>
   <translation tag="filament sensor disabled" ru="датчик филамента отключён"/>
   <translation tag="from tag" ru="с метки"/>
+  <translation tag="full" ru="полная"/>
   <translation tag="gets" ru="получает"/>
   <translation tag="heated bed" ru="подогреваемый стол"/>
   <translation tag="heats" ru="нагрев"/>
@@ -7457,6 +7458,7 @@
   <translation tag="this week" ru="за неделю"/>
   <translation tag="too slow" ru="слишком медленно"/>
   <translation tag="tool(s)" ru="инструмент(ы)"/>
+  <translation tag="unknown weight" ru="вес неизвестен"/>
   <translation tag="up {} from start" ru="на {} выше старта"/>
   <translation tag="up {} mm from start" ru="на {} мм выше старта"/>
   <translation tag="used" ru="использ."/>

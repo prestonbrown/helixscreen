@@ -427,7 +427,6 @@ translations:
   Add and Restart: Toevoegen en herstarten
   Add custom filament: Eigen filament toevoegen
   Add material: Materiaal toevoegen
-  Add new: Nieuw toevoegen
   Add page: Pagina toevoegen
   Add part fan to MPC?: Printventilator toevoegen aan MPC?
   Add the Line: "Regel toevoegen"
@@ -3796,6 +3795,7 @@ translations:
   New printer successfully added: Nieuwe printer toegevoegd
   New profile name: Nieuwe profielnaam
   New rotation distance: 'Nieuwe rotatieafstand'
+  New spool: "Nieuwe spoel"
   Next: Volgende
   Next Zone: Volgende zone
   Next Zone (~{} min): Volgende zone (~{} min)
@@ -5651,7 +5651,7 @@ translations:
   Spoolman Details: Spoolman-details
   Spoolman Not Available: Spoolman niet beschikbaar
   Spoolman Server: Spoolman-server
-  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: Spoolman heeft al "{}" van dit merk in een vergelijkbare kleur. Gebruiken voor {}, of nieuw filament toevoegen?
+  'Spoolman already has #{} {} ({}). Use it for {}?': "Spoolman heeft al #{} {} ({}). Gebruiken voor {}?"
   Spoolman connected!: Spoolman verbonden!
   'Spoolman filament: {} applies': 'Spoolman-filament: {} geldt'
   Spoolman found! Configuring...: Spoolman gevonden! Configureren...
@@ -7174,6 +7174,7 @@ translations:
   Upper belt: Bovenste riem
   Uptime: Uptime
   Use: Gebruiken
+  'Use #{}': "#{} gebruiken"
   Use AFC's mapping commands to add or move a tool: Gebruik de toewijzingscommando's van AFC om een tool toe te voegen of te verplaatsen
   Use Android native keyboard for text input: Android-toetsenbord gebruiken voor tekstinvoer
   Use Another Toolhead: Andere printkop gebruiken
@@ -7185,9 +7186,8 @@ translations:
   Use Settings Instead: 'Gebruik in plaats daarvan Instellingen'
   Use This Height: Deze hoogte gebruiken
   Use Unload before Eject: Ontladen vóór uitwerpen gebruiken
+  Use an existing spool?: "Bestaande spoel gebruiken?"
   Use as bypass: Als bypass gebruiken
-  Use existing: Bestaande gebruiken
-  Use existing filament?: Bestaand filament gebruiken?
   Use first HID scanner found: Eerste gevonden HID-scanner gebruiken
   Use for Next Load: 'Voor volgende lading'
   Use printer type to select image: Printertype gebruiken om afbeelding te kiezen
@@ -7590,6 +7590,7 @@ translations:
   feeder not in automatic mode: toevoer niet in automatische modus
   filament sensor disabled: filamentsensor uitgeschakeld
   from tag: van tag
+  full: "vol"
   gets: krijgt
   heated bed: verwarmd bed
   heats: verwarmt
@@ -7727,6 +7728,7 @@ translations:
   this week: deze week
   too slow: te langzaam
   tool(s): tool(s)
+  unknown weight: "gewicht onbekend"
   up {} from start: '{} hoger dan start'
   up {} mm from start: '{} mm hoger dan start'
   used: verbruikt
