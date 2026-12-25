@@ -5,15 +5,14 @@
 
 #include "ui_settings_label_printer.h"
 
+#include "ui_bt_device_list.h"
 #include "ui_callback_helpers.h"
 #include "ui_dropdown_subjects.h"
-#include "ui_modal.h"
 #include "ui_toast_manager.h"
 
 #include "bluetooth_loader.h"
 #include "brother_pt_bt_printer.h"
 #include "brother_ql_printer.h"
-#include "bt_discovery_run.h"
 #include "bt_discovery_utils.h"
 #include "core/log_redact.h"
 #include "core/text_io.h"
@@ -756,7 +755,7 @@ void LabelPrinterSettingsOverlay::handle_type_changed(int index) {
         init_usb_printer_dropdown();
         start_usb_detection();
     } else if (type == "bluetooth") {
-        bt_devices_.clear();
+        bt_.devices.clear();
         init_bt_printer_dropdown();
         // BT discovery is on-demand via scan button
     } else {
@@ -994,8 +993,8 @@ void LabelPrinterSettingsOverlay::init_bt_printer_dropdown() {
     std::string saved_name = settings.get_bt_name();
 
     if (!saved_addr.empty()) {
-        // Add saved device to bt_devices_ so selection index works
-        BtDeviceInfo saved_dev;
+        // Add saved device to bt_.devices so selection index works
+        helix::bluetooth::ListedDevice saved_dev;
         saved_dev.mac = saved_addr;
         saved_dev.name = saved_name.empty() ? saved_addr : saved_name;
         // Name-based BLE detection overrides saved transport setting —
@@ -1012,8 +1011,7 @@ void LabelPrinterSettingsOverlay::init_bt_printer_dropdown() {
         saved_dev.paired = false;
         saved_dev.connected = false;
 
-        bt_devices_.clear();
-        bt_devices_.push_back(saved_dev);
+        bt_.devices = {saved_dev};
 
         // Show "(Saved)" immediately — BLE devices don't persist pairing so
         // our settings ARE the "saved" state
@@ -1058,32 +1056,17 @@ void LabelPrinterSettingsOverlay::init_bt_printer_dropdown() {
                             if (bt_token.expired())
                                 return;
                             auto& ov = get_label_printer_settings_overlay();
-                            for (auto& dev : ov.bt_devices_) {
-                                if (dev.mac == addr) {
-                                    dev.paired = (paired_r == 1);
-                                    dev.connected = connected;
-                                    break;
-                                }
+                            if (auto* dev = ov.bt_.find(addr)) {
+                                dev->paired = (paired_r == 1);
+                                dev->connected = connected;
                             }
-                            // Refresh dropdown with actual state
+                            if (auto* dd = ov.bt_dropdown())
+                                ov.show_bt_devices(dd);
                             if (ov.overlay_root_) {
-                                lv_obj_t* row = helix::ui::find_required(
-                                    ov.overlay_root_, "row_bt_printers", "Label Printer");
-                                if (row) {
-                                    lv_obj_t* dd =
-                                        helix::ui::find_required(row, "dropdown", "Label Printer");
-                                    if (dd) {
-                                        ov.set_bt_device_options(dd);
-                                    }
-                                }
                                 lv_obj_t* b = helix::ui::find_required(
                                     ov.overlay_root_, "btn_bt_connect", "Label Printer");
-                                if (b) {
-                                    if (connected)
-                                        lv_obj_add_state(b, LV_STATE_DISABLED);
-                                    else
-                                        lv_obj_remove_state(b, LV_STATE_DISABLED);
-                                }
+                                if (b)
+                                    lv_obj_set_state(b, LV_STATE_DISABLED, connected);
                             }
                         });
                 }).detach();
@@ -1102,53 +1085,27 @@ void LabelPrinterSettingsOverlay::init_bt_printer_dropdown() {
     }
 }
 
-void LabelPrinterSettingsOverlay::set_bt_device_options(lv_obj_t* dropdown) {
+lv_obj_t* LabelPrinterSettingsOverlay::bt_dropdown() const {
+    if (!overlay_root_)
+        return nullptr;
+    lv_obj_t* row = find_required(overlay_root_, "row_bt_printers", get_name());
+    return row ? find_required(row, "dropdown", get_name()) : nullptr;
+}
+
+void LabelPrinterSettingsOverlay::show_bt_devices(lv_obj_t* dropdown) {
     const std::string saved = LabelPrinterSettingsManager::instance().get_bt_address();
-    std::string options;
-    uint32_t selected = 0;
-    for (size_t i = 0; i < bt_devices_.size(); ++i) {
-        const auto& d = bt_devices_[i];
-        if (!options.empty())
-            options += "\n";
-        options += bt_device_label(d.name, d.paired, d.mac == saved, d.connected);
-        if (d.mac == saved)
-            selected = static_cast<uint32_t>(i);
-    }
-    lv_dropdown_set_options(dropdown, options.c_str());
-    // New options select the first entry, which the closed dropdown would name.
-    lv_dropdown_set_selected(dropdown, selected);
+    bt_.show(dropdown, saved, [&saved](const helix::bluetooth::ListedDevice& d) {
+        return bt_device_label(d.name, d.paired, d.mac == saved, d.connected);
+    });
 }
 
 void LabelPrinterSettingsOverlay::start_bt_discovery() {
-    auto& loader = helix::bluetooth::BluetoothLoader::instance();
-    if (!loader.is_available() || !loader.discover) {
-        spdlog::warn("[{}] BT discovery unavailable", get_name());
+    // The saved printer stays listed during the scan.
+    if (!bt_.begin_scan(&bt_scanning_subject_,
+                        LabelPrinterSettingsManager::instance().get_bt_address()))
         return;
-    }
-
-    if (bt_discovering_) {
-        spdlog::debug("[{}] BT discovery already in progress", get_name());
-        return;
-    }
-
-    bt_discovering_ = true;
-    // Keep the saved device and paired ones so they stay listed during the scan
-    const std::string saved = LabelPrinterSettingsManager::instance().get_bt_address();
-    bt_devices_.erase(
-        std::remove_if(bt_devices_.begin(), bt_devices_.end(),
-                       [&saved](const BtDeviceInfo& d) { return !d.paired && d.mac != saved; }),
-        bt_devices_.end());
-
-    lv_subject_set_int(&bt_scanning_subject_, 1);
-    if (overlay_root_) {
-        lv_obj_t* row = find_required(overlay_root_, "row_bt_printers", get_name());
-        if (row) {
-            lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name());
-            if (dropdown) {
-                lv_dropdown_set_options(dropdown, lv_tr("Scanning..."));
-            }
-        }
-    }
+    if (auto* dropdown = bt_dropdown())
+        lv_dropdown_set_options(dropdown, lv_tr("Scanning..."));
 
     helix::bluetooth::DiscoveryRun::Callbacks callbacks;
     callbacks.accept = [](const helix_bt_device& dev) {
@@ -1159,18 +1116,11 @@ void LabelPrinterSettingsOverlay::start_bt_discovery() {
         return false;
     };
     callbacks.on_device = [this](const helix::bluetooth::DiscoveredDevice& found) {
-        BtDeviceInfo info;
-        info.mac = found.mac;
-        info.name = found.name;
-        info.paired = found.paired;
-        info.is_ble = found.is_ble;
-        info.is_scanner = found.is_scanner;
-
         // Exact-MAC dedup: ignore if BlueZ repeats the same device.
-        for (const auto& existing : bt_devices_) {
-            if (existing.mac == info.mac)
-                return;
-        }
+        if (bt_.find(found.mac))
+            return;
+        const helix::bluetooth::ListedDevice info{found};
+        auto& devices = bt_.devices;
 
         // Name-based transport resolution. Dual-mode printers (e.g.
         // Niimbot D110) enumerate as two BlueZ entries with the same
@@ -1181,7 +1131,7 @@ void LabelPrinterSettingsOverlay::start_bt_discovery() {
         if (!info.name.empty() && helix::bluetooth::find_brand(info.name.c_str()) != nullptr) {
             const bool brand_prefers_ble = helix::bluetooth::name_suggests_ble(info.name.c_str());
             const bool new_matches_brand = (info.is_ble == brand_prefers_ble);
-            for (auto it = bt_devices_.begin(); it != bt_devices_.end(); ++it) {
+            for (auto it = devices.begin(); it != devices.end(); ++it) {
                 if (it->name != info.name)
                     continue;
                 const bool existing_matches_brand = (it->is_ble == brand_prefers_ble);
@@ -1232,76 +1182,40 @@ void LabelPrinterSettingsOverlay::start_bt_discovery() {
         }
 
         if (!replaced) {
-            bt_devices_.push_back(info);
+            devices.push_back(info);
             spdlog::debug("[Label Printer] BT discovered: {} ({})", info.name,
                           helix::redact::mac(info.mac));
         }
 
-        if (overlay_root_) {
-            lv_obj_t* row = helix::ui::find_required(overlay_root_, "row_bt_printers", get_name());
-            if (row) {
-                lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name());
-                if (dropdown) {
-                    lv_dropdown_close(dropdown);
-                    set_bt_device_options(dropdown);
-                }
-            }
+        if (auto* dropdown = bt_dropdown()) {
+            lv_dropdown_close(dropdown);
+            show_bt_devices(dropdown);
         }
     };
-    callbacks.on_finished = [this](bool ok) {
-        if (!ok)
-            ToastManager::instance().show(ToastSeverity::ERROR,
-                                          lv_tr("Could not start Bluetooth discovery"), 3000);
-        bt_discovering_ = false;
-        lv_subject_set_int(&bt_scanning_subject_, 0);
-
-        if (overlay_root_) {
-            lv_obj_t* row = helix::ui::find_required(overlay_root_, "row_bt_printers", get_name());
-            if (row) {
-                lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name());
-                if (dropdown) {
-                    lv_dropdown_close(dropdown);
-                    if (bt_devices_.empty()) {
-                        lv_dropdown_set_options(dropdown, lv_tr("No Bluetooth printers found"));
-                    } else {
-                        // Refresh dropdown with final device list (handles case where
-                        // all discovered devices were already known — dropdown still
-                        // shows "Scanning..." without this)
-                        set_bt_device_options(dropdown);
-                    }
-                }
-            }
+    callbacks.on_finished = [this](bool) {
+        if (auto* dropdown = bt_dropdown()) {
+            lv_dropdown_close(dropdown);
+            if (bt_.devices.empty())
+                lv_dropdown_set_options(dropdown, lv_tr("No Bluetooth printers found"));
+            else // every find may have been listed already, leaving "Scanning..." shown
+                show_bt_devices(dropdown);
         }
-
-        spdlog::info("[Label Printer] BT discovery finished, {} devices found", bt_devices_.size());
+        spdlog::info("[Label Printer] BT discovery finished, {} devices found", bt_.devices.size());
     };
 
-    if (!bt_discovery_.start(bt_ctx_, 15000, lifetime_.token(), std::move(callbacks))) {
-        bt_discovering_ = false;
-        lv_subject_set_int(&bt_scanning_subject_, 0);
-        ToastManager::instance().show(ToastSeverity::ERROR,
-                                      lv_tr("Could not start Bluetooth discovery"), 3000);
-        return;
-    }
-
-    spdlog::info("[{}] Started Bluetooth discovery", get_name());
+    bt_.run_scan(bt_ctx_, lifetime_.token(), std::move(callbacks));
 }
 
 void LabelPrinterSettingsOverlay::stop_bt_discovery() {
-    if (!bt_discovering_)
-        return;
-
-    bt_discovery_.cancel();
-    bt_discovering_ = false;
-    lv_subject_set_int(&bt_scanning_subject_, 0);
-    spdlog::debug("[{}] Stopped Bluetooth discovery", get_name());
+    bt_.stop_scan();
 }
 
 void LabelPrinterSettingsOverlay::handle_bt_printer_selected(int index) {
-    if (index < 0 || index >= static_cast<int>(bt_devices_.size()))
+    const auto* found = bt_.at(index);
+    if (!found)
         return;
 
-    const auto& device = bt_devices_[index];
+    const auto& device = *found;
     if (device.is_scanner) {
         spdlog::warn("[{}] Ignoring selection of scanner device: {} ({})", get_name(), device.name,
                      helix::redact::mac(device.mac));
@@ -1315,114 +1229,14 @@ void LabelPrinterSettingsOverlay::handle_bt_printer_selected(int index) {
     // persist pairing between sessions but the saved address is enough to reconnect.
     auto& settings = LabelPrinterSettingsManager::instance();
     bool is_saved = (device.mac == settings.get_bt_address());
-    lv_obj_t* row =
-        overlay_root_ ? find_required(overlay_root_, "row_bt_printers", get_name()) : nullptr;
-    lv_obj_t* dropdown = row ? find_required(row, "dropdown", get_name()) : nullptr;
+    lv_obj_t* dropdown = bt_dropdown();
     if (!device.paired && !is_saved) {
         // The saved printer stays the chosen one until this one has paired.
         if (dropdown && !settings.get_bt_address().empty())
-            set_bt_device_options(dropdown);
-        auto msg = fmt::format("{} {}?", lv_tr("Pair with"), device.name);
-        // The MAC rides in the capture, so a dismissal leaks nothing (#1380).
-        helix::ui::ConfirmOptions opts;
-        opts.owner_token = lifetime_.token(); // gates the confirm on this overlay
-        auto* dialog = helix::ui::modal_confirm(
-            lv_tr("Pair Bluetooth Printer"), msg.c_str(), ModalSeverity::Info, lv_tr("Pair"),
-            [this, mac = device.mac] {
-                auto& loader = helix::bluetooth::BluetoothLoader::instance();
-                if (!loader.is_available() || !loader.pair) {
-                    ToastManager::instance().show(ToastSeverity::ERROR,
-                                                  lv_tr("Bluetooth not available"));
-                    return;
-                }
-
-                ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Pairing..."), 5000);
-
-                auto token = lifetime_.token();
-                auto shared_ctx = bt_ctx_;
-
-                // Pair on a detached thread
-                // Thread spawn can fail, so it sits in try/catch (#724, #837, [L083]).
-                try {
-                    helix::make_thread([mac, shared_ctx, token]() {
-                        auto& ldr = helix::bluetooth::BluetoothLoader::instance();
-                        auto* bt_ctx = shared_ctx->get();
-                        int ret = bt_ctx ? ldr.pair(bt_ctx, mac.c_str()) : -ENODEV;
-                        std::string err;
-                        if (ret != 0)
-                            err = bt_ctx && ldr.last_error ? ldr.last_error(bt_ctx)
-                                                           : "Bluetooth not initialized";
-
-                        // Check paired/connected state on this worker thread (D-Bus
-                        // calls can take seconds - must not block the UI thread)
-                        int paired_r = -1;
-                        bool connected = false;
-                        if (ret == 0) {
-                            paired_r = ldr.is_paired ? ldr.is_paired(bt_ctx, mac.c_str()) : -1;
-                            connected = check_bt_connected(bt_ctx, mac);
-                            spdlog::info("[LabelPrinterSettings] Post-pair: is_paired={} "
-                                         "connected={}",
-                                         paired_r, connected);
-                        }
-
-                        helix::ui::queue_update(
-                            "LabelPrinterSettingsOverlay::handle_bt_printer_selected",
-                            [ret, mac, token, err, paired_r, connected]() {
-                                if (token.expired())
-                                    return;
-
-                                if (ret == 0) {
-                                    ToastManager::instance().show(
-                                        ToastSeverity::SUCCESS, lv_tr("Paired successfully"), 2000);
-
-                                    auto& ov = get_label_printer_settings_overlay();
-                                    for (auto& dev : ov.bt_devices_) {
-                                        if (dev.mac == mac) {
-                                            dev.paired = (paired_r == 1);
-                                            dev.connected = connected;
-                                            auto& settings =
-                                                LabelPrinterSettingsManager::instance();
-                                            settings.set_bt_address(mac);
-                                            settings.set_bt_name(dev.name);
-                                            settings.set_bt_transport(dev.is_ble ? "ble" : "spp");
-                                            ov.publish_choices();
-                                            break;
-                                        }
-                                    }
-
-                                    // Refresh dropdown to show paired checkmark
-                                    if (ov.overlay_root_) {
-                                        lv_obj_t* row = helix::ui::find_required(
-                                            ov.overlay_root_, "row_bt_printers", "Label Printer");
-                                        if (row) {
-                                            lv_obj_t* dropdown = helix::ui::find_required(
-                                                row, "dropdown", "Label Printer");
-                                            if (dropdown) {
-                                                lv_dropdown_close(dropdown);
-                                                ov.set_bt_device_options(dropdown);
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    spdlog::error("[LabelPrinterSettings] Pairing failed: {}", err);
-                                    ToastManager::instance().show(ToastSeverity::ERROR,
-                                                                  lv_tr("Pairing failed"), 3000);
-                                }
-                            });
-                    }).detach();
-                } catch (const std::system_error& e) {
-                    spdlog::error("[LabelPrinterSettings] Failed to spawn pair thread: {}",
-                                  e.what());
-                    ToastManager::instance().hide();
-                    ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Pairing failed"),
-                                                  3000);
-                }
-            },
-            opts);
-
-        if (!dialog) {
-            spdlog::warn("[{}] Failed to show pairing modal", get_name());
-        }
+            show_bt_devices(dropdown);
+        helix::bluetooth::confirm_pair(lv_tr("Pair Bluetooth Printer"), device.name,
+                                       lifetime_.token(),
+                                       [this, mac = device.mac] { pair_bt_printer(mac); });
         return;
     }
 
@@ -1431,7 +1245,7 @@ void LabelPrinterSettingsOverlay::handle_bt_printer_selected(int index) {
     settings.set_bt_name(device.name);
     settings.set_bt_transport(device.is_ble ? "ble" : "spp");
     if (dropdown)
-        set_bt_device_options(dropdown);
+        show_bt_devices(dropdown);
 
     // Enable connect button when not connected
     if (overlay_root_) {
@@ -1449,8 +1263,54 @@ void LabelPrinterSettingsOverlay::handle_bt_printer_selected(int index) {
     publish_choices();
 }
 
+void LabelPrinterSettingsOverlay::pair_bt_printer(const std::string& mac) {
+    helix::bluetooth::pair_on_worker(
+        bt_ctx_, mac,
+        [mac, token = lifetime_.token()](helix_bt_context* bt_ctx, int ret,
+                                         const std::string& err) {
+            auto& ldr = helix::bluetooth::BluetoothLoader::instance();
+            // Check paired/connected state on this worker thread (D-Bus calls can
+            // take seconds - must not block the UI thread)
+            int paired_r = -1;
+            bool connected = false;
+            if (ret == 0) {
+                paired_r = ldr.is_paired ? ldr.is_paired(bt_ctx, mac.c_str()) : -1;
+                connected = check_bt_connected(bt_ctx, mac);
+                spdlog::info("[LabelPrinterSettings] Post-pair: is_paired={} connected={}",
+                             paired_r, connected);
+            }
+
+            token.defer("LabelPrinterSettingsOverlay::pair_bt_printer",
+                        [ret, mac, err, paired_r, connected]() {
+                            if (ret != 0) {
+                                spdlog::error("[LabelPrinterSettings] Pairing failed: {}", err);
+                                ToastManager::instance().show(ToastSeverity::ERROR,
+                                                              lv_tr("Pairing failed"), 3000);
+                                return;
+                            }
+                            ToastManager::instance().show(ToastSeverity::SUCCESS,
+                                                          lv_tr("Paired successfully"), 2000);
+
+                            auto& ov = get_label_printer_settings_overlay();
+                            if (auto* dev = ov.bt_.find(mac)) {
+                                dev->paired = (paired_r == 1);
+                                dev->connected = connected;
+                                auto& settings = LabelPrinterSettingsManager::instance();
+                                settings.set_bt_address(mac);
+                                settings.set_bt_name(dev->name);
+                                settings.set_bt_transport(dev->is_ble ? "ble" : "spp");
+                                ov.publish_choices();
+                            }
+                            if (auto* dropdown = ov.bt_dropdown()) {
+                                lv_dropdown_close(dropdown);
+                                ov.show_bt_devices(dropdown);
+                            }
+                        });
+        });
+}
+
 void LabelPrinterSettingsOverlay::handle_bt_scan() {
-    if (bt_discovering_) {
+    if (bt_.scanning()) {
         stop_bt_discovery();
     } else {
         start_bt_discovery();
@@ -1527,53 +1387,36 @@ void LabelPrinterSettingsOverlay::handle_bt_connect() {
                 paired_ok = (ldr.is_paired(init_ctx, mac.c_str()) == 1);
             }
 
-            helix::ui::queue_update("LabelPrinterSettingsOverlay::handle_bt_connect", [mac,
-                                                                                       paired_ok,
-                                                                                       connected,
-                                                                                       token]() {
-                if (token.expired())
-                    return;
+            helix::ui::queue_update(
+                "LabelPrinterSettingsOverlay::handle_bt_connect",
+                [mac, paired_ok, connected, token]() {
+                    if (token.expired())
+                        return;
 
-                auto& ov = get_label_printer_settings_overlay();
+                    auto& ov = get_label_printer_settings_overlay();
 
-                for (auto& dev : ov.bt_devices_) {
-                    if (dev.mac == mac) {
-                        dev.paired = paired_ok;
-                        dev.connected = connected;
-                        break;
-                    }
-                }
-
-                // Refresh dropdown labels
-                if (ov.overlay_root_) {
-                    lv_obj_t* row = helix::ui::find_required(ov.overlay_root_, "row_bt_printers",
-                                                             "Label Printer");
-                    if (row) {
-                        lv_obj_t* dropdown =
-                            helix::ui::find_required(row, "dropdown", "Label Printer");
-                        if (dropdown) {
-                            ov.set_bt_device_options(dropdown);
-                        }
+                    if (auto* dev = ov.bt_.find(mac)) {
+                        dev->paired = paired_ok;
+                        dev->connected = connected;
                     }
 
-                    lv_obj_t* btn = helix::ui::find_required(ov.overlay_root_, "btn_bt_connect",
-                                                             "Label Printer");
-                    if (btn) {
-                        if (paired_ok) {
-                            lv_obj_add_state(btn, LV_STATE_DISABLED);
-                        } else {
-                            lv_obj_remove_state(btn, LV_STATE_DISABLED);
-                        }
+                    if (auto* dropdown = ov.bt_dropdown())
+                        ov.show_bt_devices(dropdown);
+                    if (ov.overlay_root_) {
+                        lv_obj_t* btn = helix::ui::find_required(ov.overlay_root_, "btn_bt_connect",
+                                                                 "Label Printer");
+                        if (btn)
+                            lv_obj_set_state(btn, LV_STATE_DISABLED, paired_ok);
                     }
-                }
 
-                if (paired_ok) {
-                    ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Paired"), 2000);
-                } else {
-                    ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Pairing failed"),
-                                                  2000);
-                }
-            });
+                    if (paired_ok) {
+                        ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Paired"),
+                                                      2000);
+                    } else {
+                        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Pairing failed"),
+                                                      2000);
+                    }
+                });
         }).detach();
     } catch (const std::system_error& e) {
         spdlog::error("[LabelPrinterSettings] Failed to spawn pair thread: {}", e.what());
@@ -1606,75 +1449,21 @@ void LabelPrinterSettingsOverlay::handle_bt_forget() {
         }
     }
 
-    auto tok = lifetime_.token();
-    // Thread creation can fail on AD5M/CC1 due to tight thread limits, so the
-    // spawn sits in try/catch (#724).
-    try {
-        helix::make_thread([this, tok, mac]() {
-            bool bluez_ok = false;
-            auto& loader = helix::bluetooth::BluetoothLoader::instance();
-            if (!loader.is_available() || !loader.remove_device) {
-                spdlog::error("[LabelPrinterSettings] remove_device symbol missing");
-            } else {
-                auto* ctx = loader.get_or_create_context();
-                if (!ctx) {
-                    spdlog::error(
-                        "[LabelPrinterSettings] Failed to get BT context for remove_device");
-                } else {
-                    int r = loader.remove_device(ctx, mac.c_str());
-                    if (r < 0) {
-                        const char* err = loader.last_error ? loader.last_error(ctx) : "unknown";
-                        spdlog::error(
-                            "[LabelPrinterSettings] remove_device failed for {}: r={} err={}",
-                            helix::redact::mac(mac), r, err);
-                        // Fall through and clear settings anyway so the UI doesn't
-                        // show a stale config.
-                    } else {
-                        spdlog::info("[LabelPrinterSettings] BlueZ unpair succeeded for {}",
-                                     helix::redact::mac(mac));
-                        bluez_ok = true;
-                    }
-                }
-            }
+    helix::bluetooth::forget_device(mac, lifetime_.token(), lv_tr("Bluetooth printer forgotten"),
+                                    [this, mac]() {
+                                        auto& s = LabelPrinterSettingsManager::instance();
+                                        s.set_bt_address("");
+                                        s.set_bt_name("");
+                                        s.set_bt_channel(0);
+                                        s.set_bt_transport("");
 
-            tok.defer([this, mac, bluez_ok]() {
-                auto& s = LabelPrinterSettingsManager::instance();
-                s.set_bt_address("");
-                s.set_bt_name("");
-                s.set_bt_channel(0);
-                s.set_bt_transport("");
-
-                // Drop the forgotten device from the local discovery list so the
-                // dropdown no longer lists it.
-                bt_devices_.erase(
-                    std::remove_if(bt_devices_.begin(), bt_devices_.end(),
-                                   [&mac](const BtDeviceInfo& d) { return d.mac == mac; }),
-                    bt_devices_.end());
-
-                // Rebuild the BT printer dropdown to match the "no saved printer" state.
-                init_bt_printer_dropdown();
-                // The sizes follow the printer, which was just cleared.
-                publish_choices();
-
-                if (bluez_ok) {
-                    ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                                  lv_tr("Bluetooth printer forgotten"), 2000);
-                } else {
-                    // Settings cleared, but BlueZ refused/timed out unpair — the
-                    // bond is still on the system. Tell the user so they can
-                    // remove it via OS Bluetooth settings if needed.
-                    ToastManager::instance().show(
-                        ToastSeverity::WARNING,
-                        lv_tr(
-                            "Cleared from settings — system unpair failed, may need OS Bluetooth"),
-                        5000);
-                }
-            });
-        }).detach();
-    } catch (const std::system_error& e) {
-        spdlog::error("[LabelPrinterSettings] Failed to spawn forget thread: {}", e.what());
-        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Could not forget device"), 3000);
-    }
+                                        // Drop it from the list, then rebuild the dropdown for "no
+                                        // saved printer".
+                                        bt_.remove(mac);
+                                        init_bt_printer_dropdown();
+                                        // The sizes follow the printer, which was just cleared.
+                                        publish_choices();
+                                    });
 }
 
 } // namespace helix::settings

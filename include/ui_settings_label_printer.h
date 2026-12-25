@@ -3,8 +3,9 @@
 
 #pragma once
 
+#include "ui_bt_device_list.h"
+
 #include "bluetooth_plugin.h"
-#include "bt_discovery_run.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "lvgl/lvgl.h"
@@ -159,25 +160,16 @@ class LabelPrinterSettingsOverlay : public OverlayBase {
     std::unique_ptr<helix::UsbPrinterDetector> usb_detector_;
     std::vector<helix::UsbPrinterInfo> detected_usb_printers_;
 
-    // Bluetooth discovery
-    /// Info about a discovered BT printer (UI thread copies)
-    struct BtDeviceInfo {
-        std::string mac;
-        std::string name;
-        bool paired = false;
-        bool connected = false;
-        bool is_ble = false;
-        bool is_scanner = false; ///< HID barcode scanner — exclude from printer dropdown
-    };
-
+    // Bluetooth
     std::shared_ptr<helix::bluetooth::SharedContext> bt_ctx_ =
         std::make_shared<helix::bluetooth::SharedContext>();
-    helix::bluetooth::DiscoveryRun bt_discovery_;
-    std::vector<BtDeviceInfo> bt_devices_;
-    bool bt_discovering_ = false;
-    /// Fills the Bluetooth dropdown from bt_devices_ and selects the stored address, which is
-    /// the only one marked "(Saved)".
-    void set_bt_device_options(lv_obj_t* dropdown);
+    helix::bluetooth::DeviceList bt_; ///< printers only: scanners are not listed
+    /// The Bluetooth row's dropdown, or nullptr with no page.
+    lv_obj_t* bt_dropdown() const;
+    /// Fills the dropdown from bt_ and selects the stored address, which is the only one
+    /// marked "(Saved)".
+    void show_bt_devices(lv_obj_t* dropdown);
+    void pair_bt_printer(const std::string& mac);
     helix::Subject bt_scanning_subject_{};   ///< 0=idle, 1=scanning
     helix::Subject test_printing_subject_{}; ///< 0=idle, 1=printing
 

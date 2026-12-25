@@ -4,7 +4,6 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_event_safety.h"
-#include "ui_modal.h"
 #include "ui_row_text.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
@@ -23,7 +22,6 @@
 #include "usb_scanner_monitor.h"
 #include "webcam_selection.h"
 
-#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -77,7 +75,7 @@ void BarcodeScannerSettingsOverlay::register_callbacks() {
              auto* self = OverlayBase::from_event<BarcodeScannerSettingsOverlay>(e);
              if (!self)
                  return;
-             if (self->bt_discovering_)
+             if (self->bt_.scanning())
                  self->stop_bt_discovery();
              else
                  self->start_bt_discovery();
@@ -130,10 +128,10 @@ void BarcodeScannerSettingsOverlay::register_callbacks() {
              // Persist the selection if the chosen device is already paired — that's
              // the user's "use this scanner" choice. Unpaired entries are skipped here;
              // they get persisted in the post-pair callback instead.
-             const int idx = self->selected_bt_index();
-             if (idx < 0 || idx >= static_cast<int>(self->bt_devices_.size()))
+             const auto* found = self->bt_.at(self->selected_bt_index());
+             if (!found)
                  return;
-             const auto& dev = self->bt_devices_[idx];
+             const auto& dev = *found;
              if (!dev.paired || dev.mac.empty())
                  return;
              auto& s = helix::SettingsManager::instance();
@@ -151,10 +149,10 @@ void BarcodeScannerSettingsOverlay::register_callbacks() {
              auto* self = OverlayBase::from_event<BarcodeScannerSettingsOverlay>(e);
              if (!self)
                  return;
-             const int idx = self->selected_bt_index();
-             if (idx < 0)
+             const auto* found = self->bt_.at(self->selected_bt_index());
+             if (!found)
                  return;
-             const auto& dev = self->bt_devices_[idx];
+             const auto& dev = *found;
              if (dev.paired)
                  return; // already paired; button should be disabled
              self->pair_bt_device(dev.mac, dev.name);
@@ -164,10 +162,10 @@ void BarcodeScannerSettingsOverlay::register_callbacks() {
              auto* self = OverlayBase::from_event<BarcodeScannerSettingsOverlay>(e);
              if (!self)
                  return;
-             const int idx = self->selected_bt_index();
-             if (idx < 0)
+             const auto* found = self->bt_.at(self->selected_bt_index());
+             if (!found)
                  return;
-             const auto& dev = self->bt_devices_[idx];
+             const auto& dev = *found;
              if (dev.mac.empty())
                  return;
              self->handle_bt_forget(dev.mac);
@@ -189,17 +187,17 @@ void BarcodeScannerSettingsOverlay::on_activate() {
     btn_bt_pair_ = find_required(overlay_root_, "btn_bt_pair", get_name());
     btn_bt_forget_ = find_required(overlay_root_, "btn_bt_forget", get_name());
 
-    bt_devices_.clear();
+    bt_.devices.clear();
     // The saved scanner shows at once, even with the plugin unavailable;
     // seed_known_bt_devices() later merges in what BlueZ knows.
     const auto saved_mac = helix::SettingsManager::instance().get_scanner_bt_address();
     const auto saved_name = helix::SettingsManager::instance().get_scanner_device_name();
     if (!saved_mac.empty()) {
-        BtDeviceInfo saved;
+        helix::bluetooth::ListedDevice saved;
         saved.mac = saved_mac;
         saved.name = saved_name.empty() ? saved_mac : saved_name;
         saved.paired = true;
-        bt_devices_.push_back(saved);
+        bt_.devices.push_back(saved);
     }
 
     refresh_current_selection_label();
@@ -219,7 +217,7 @@ void BarcodeScannerSettingsOverlay::seed_known_bt_devices() {
     auto tok = lifetime_.token();
     try {
         helix::make_thread([this, shared_ctx, tok]() {
-            std::vector<BtDeviceInfo> known;
+            std::vector<helix::bluetooth::ListedDevice> known;
             auto& ldr = helix::bluetooth::BluetoothLoader::instance();
             if (auto* ctx = shared_ctx->get()) {
                 ldr.enumerate_known(
@@ -227,12 +225,13 @@ void BarcodeScannerSettingsOverlay::seed_known_bt_devices() {
                     [](const helix_bt_device* dev, void* ud) {
                         if (!dev || !dev->is_scanner)
                             return;
-                        BtDeviceInfo info;
+                        helix::bluetooth::ListedDevice info;
                         info.mac = dev->mac ? dev->mac : "";
                         info.name = dev->name ? dev->name : "Unknown";
                         info.paired = dev->paired;
                         info.is_ble = dev->is_ble;
-                        static_cast<std::vector<BtDeviceInfo>*>(ud)->push_back(info);
+                        static_cast<std::vector<helix::bluetooth::ListedDevice>*>(ud)->push_back(
+                            info);
                     },
                     &known);
             }
@@ -240,13 +239,10 @@ void BarcodeScannerSettingsOverlay::seed_known_bt_devices() {
                       [this, known = std::move(known)]() {
                           // BlueZ's entry replaces one seeded from settings or a scan.
                           for (const auto& info : known) {
-                              auto it = std::find_if(
-                                  bt_devices_.begin(), bt_devices_.end(),
-                                  [&](const BtDeviceInfo& d) { return d.mac == info.mac; });
-                              if (it != bt_devices_.end())
-                                  *it = info;
+                              if (auto* listed = bt_.find(info.mac))
+                                  *listed = info;
                               else
-                                  bt_devices_.push_back(info);
+                                  bt_.devices.push_back(info);
                           }
                           populate_device_list();
                           populate_bt_dropdown();
@@ -342,10 +338,8 @@ void BarcodeScannerSettingsOverlay::populate_device_list() {
 int BarcodeScannerSettingsOverlay::selected_bt_index() const {
     if (!bt_dropdown_)
         return -1;
-    if (bt_devices_.empty())
-        return -1;
     const uint32_t sel = lv_dropdown_get_selected(bt_dropdown_);
-    if (sel >= bt_devices_.size())
+    if (sel >= bt_.devices.size())
         return -1;
     return static_cast<int>(sel);
 }
@@ -354,36 +348,24 @@ void BarcodeScannerSettingsOverlay::populate_bt_dropdown() {
     if (!bt_dropdown_)
         return;
 
-    const auto saved_mac = helix::SettingsManager::instance().get_scanner_bt_address();
-
-    if (bt_devices_.empty()) {
+    if (bt_.devices.empty()) {
         lv_dropdown_set_options(bt_dropdown_, "(none)");
         lv_dropdown_set_selected(bt_dropdown_, 0);
         update_bt_action_buttons();
         return;
     }
 
-    std::string options;
-    int selected_idx = 0;
-    for (size_t i = 0; i < bt_devices_.size(); ++i) {
-        const auto& d = bt_devices_[i];
-        if (!options.empty())
-            options += "\n";
-        options += d.name;
-        if (d.paired)
-            options += " (paired)";
-        if (!d.mac.empty() && d.mac == saved_mac)
-            selected_idx = static_cast<int>(i);
-    }
-    lv_dropdown_set_options(bt_dropdown_, options.c_str());
-    lv_dropdown_set_selected(bt_dropdown_, selected_idx);
+    bt_.show(bt_dropdown_, helix::SettingsManager::instance().get_scanner_bt_address(),
+             [](const helix::bluetooth::ListedDevice& d) {
+                 return d.paired ? d.name + " (paired)" : d.name;
+             });
     update_bt_action_buttons();
 }
 
 void BarcodeScannerSettingsOverlay::update_bt_action_buttons() {
-    const int idx = selected_bt_index();
-    const bool has_sel = (idx >= 0);
-    const bool paired = has_sel && bt_devices_[idx].paired;
+    const auto* device = bt_.at(selected_bt_index());
+    const bool has_sel = device != nullptr;
+    const bool paired = has_sel && device->paired;
 
     if (btn_bt_pair_) {
         if (has_sel && !paired)
@@ -490,25 +472,8 @@ void BarcodeScannerSettingsOverlay::handle_keymap_changed(int dropdown_index) {
 }
 
 void BarcodeScannerSettingsOverlay::start_bt_discovery() {
-    auto& loader = helix::bluetooth::BluetoothLoader::instance();
-    if (!loader.is_available() || !loader.discover) {
-        spdlog::warn("[{}] BT discovery unavailable", get_name());
+    if (!bt_.begin_scan(&bt_discovering_subject_))
         return;
-    }
-
-    if (bt_discovering_) {
-        spdlog::debug("[{}] BT discovery already in progress", get_name());
-        return;
-    }
-
-    bt_discovering_ = true;
-
-    // Keep already-paired devices; remove unpaired (stale discovery results)
-    bt_devices_.erase(std::remove_if(bt_devices_.begin(), bt_devices_.end(),
-                                     [](const BtDeviceInfo& d) { return !d.paired; }),
-                      bt_devices_.end());
-
-    lv_subject_set_int(&bt_discovering_subject_, 1);
 
     // Refresh device list immediately so paired BT devices are visible
     // while discovery is in progress.
@@ -518,134 +483,83 @@ void BarcodeScannerSettingsOverlay::start_bt_discovery() {
     helix::bluetooth::DiscoveryRun::Callbacks callbacks;
     callbacks.accept = [](const helix_bt_device& dev) { return dev.is_scanner; };
     callbacks.on_device = [this](const helix::bluetooth::DiscoveredDevice& found) {
-        for (const auto& existing : bt_devices_) {
-            if (existing.mac == found.mac)
-                return;
-        }
-        BtDeviceInfo info;
-        info.mac = found.mac;
-        info.name = found.name;
-        info.paired = found.paired;
-        info.is_ble = found.is_ble;
-        bt_devices_.push_back(info);
-        spdlog::debug("[BarcodeScannerSettings] BT discovered: {} ({})", info.name,
-                      helix::redact::mac(info.mac));
+        if (!bt_.add(found))
+            return;
+        spdlog::debug("[BarcodeScannerSettings] BT discovered: {} ({})", found.name,
+                      helix::redact::mac(found.mac));
         populate_bt_dropdown();
     };
-    callbacks.on_finished = [this](bool ok) {
-        if (!ok)
-            ToastManager::instance().show(ToastSeverity::ERROR,
-                                          lv_tr("Could not start Bluetooth discovery"), 3000);
-        bt_discovering_ = false;
-        lv_subject_set_int(&bt_discovering_subject_, 0);
+    callbacks.on_finished = [this](bool) {
         spdlog::info("[BarcodeScannerSettings] BT discovery finished, {} scanner(s) found",
-                     bt_devices_.size());
+                     bt_.devices.size());
         populate_bt_dropdown();
     };
 
-    if (!bt_discovery_.start(bt_ctx_, 15000, lifetime_.token(), std::move(callbacks))) {
-        bt_discovering_ = false;
-        lv_subject_set_int(&bt_discovering_subject_, 0);
-        ToastManager::instance().show(ToastSeverity::ERROR,
-                                      lv_tr("Could not start Bluetooth discovery"), 3000);
-        return;
-    }
-
-    spdlog::info("[{}] Started Bluetooth scanner discovery", get_name());
+    bt_.run_scan(bt_ctx_, lifetime_.token(), std::move(callbacks));
 }
 
 void BarcodeScannerSettingsOverlay::stop_bt_discovery() {
-    if (!bt_discovering_)
-        return;
-
-    bt_discovery_.cancel();
-    bt_discovering_ = false;
-    lv_subject_set_int(&bt_discovering_subject_, 0);
-
-    spdlog::debug("[{}] Stopped Bluetooth discovery", get_name());
+    bt_.stop_scan();
 }
 
 void BarcodeScannerSettingsOverlay::pair_bt_device(const std::string& mac,
                                                    const std::string& name) {
-    auto msg = fmt::format("{} {}?", lv_tr("Pair with"), name);
-    // mac/name ride in the capture, so nothing on the heap needs freeing on dismissal.
-    helix::ui::ConfirmOptions opts;
-    opts.owner_token = lifetime_.token(); // gates the confirm on this overlay
-    auto* dialog = helix::ui::modal_confirm(
-        lv_tr("Pair Bluetooth Scanner"), msg.c_str(), ModalSeverity::Info, lv_tr("Pair"),
-        [this, mac, name] {
-            auto& loader = helix::bluetooth::BluetoothLoader::instance();
-            if (!loader.is_available() || !loader.pair) {
-                ToastManager::instance().show(ToastSeverity::ERROR,
-                                              lv_tr("Bluetooth not available"));
-            } else {
-                ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Pairing..."), 5000);
+    helix::bluetooth::confirm_pair(
+        lv_tr("Pair Bluetooth Scanner"), name, lifetime_.token(), [this, mac, name] {
+            // The confirm is gated on lifetime_, so this overlay is live here; the
+            // worker's completion defers through the same token.
+            const bool spawned = helix::bluetooth::pair_on_worker(
+                bt_ctx_, mac,
+                [this, mac, name, token = lifetime_.token()](helix_bt_context* bt_ctx, int ret,
+                                                             const std::string& err) {
+                    auto& ldr = helix::bluetooth::BluetoothLoader::instance();
+                    int paired_r = -1;
+                    int bonded_r = -1;
+                    // sd_bus_call_method returns any non-negative integer on success.
+                    if (ret >= 0) {
+                        paired_r = ldr.is_paired ? ldr.is_paired(bt_ctx, mac.c_str()) : -1;
+                        bonded_r = ldr.is_bonded ? ldr.is_bonded(bt_ctx, mac.c_str()) : -1;
+                        spdlog::info("[BarcodeScannerSettings] Post-pair: ret={} is_paired={} "
+                                     "is_bonded={}",
+                                     ret, paired_r, bonded_r);
+                    }
 
-                // The confirm is gated on lifetime_ (owner_token above), so this
-                // overlay is live here; the thread's completion defers through the
-                // same token and is dropped once the overlay deactivates.
-                auto shared_ctx = bt_ctx_;
-                auto token = lifetime_.token();
-
-                // Thread spawn can fail, so it sits in try/catch (#724).
-                try {
-                    helix::make_thread([this, mac, name, shared_ctx, token]() {
-                        auto& ldr = helix::bluetooth::BluetoothLoader::instance();
-                        auto* bt_ctx = shared_ctx->get();
-                        int ret = bt_ctx ? ldr.pair(bt_ctx, mac.c_str()) : -ENODEV;
-                        std::string err;
-                        if (ret < 0)
-                            err = bt_ctx && ldr.last_error ? ldr.last_error(bt_ctx)
-                                                           : "Bluetooth not initialized";
-                        int paired_r = -1;
-                        int bonded_r = -1;
-                        // sd_bus_call_method returns any non-negative integer on success.
-                        if (ret >= 0) {
-                            paired_r = ldr.is_paired ? ldr.is_paired(bt_ctx, mac.c_str()) : -1;
-                            bonded_r = ldr.is_bonded ? ldr.is_bonded(bt_ctx, mac.c_str()) : -1;
-                            spdlog::info("[BarcodeScannerSettings] Post-pair: ret={} is_paired={} "
-                                         "is_bonded={}",
-                                         ret, paired_r, bonded_r);
-                        }
-
-                        // After BlueZ reports Pair success, the kernel still has to
-                        // bring up the HID profile and create /dev/input/eventN.
-                        // Always poll - even when Bonded=false, operators who set
-                        // ClassicBondedOnly=false in /etc/bluetooth/input.conf can
-                        // still get HID to attach, and we don't want to falsely
-                        // report failure in that case. bonded_r is used below only
-                        // to pick the right toast wording when HID does not appear.
-                        bool hid_ok = false;
-                        if (ret >= 0) {
-                            for (int i = 0; i < 25; ++i) {
-                                if (helix::input::find_bt_hid_device_by_mac(mac)) {
-                                    hid_ok = true;
-                                    break;
-                                }
-                                std::this_thread::sleep_for(std::chrono::milliseconds(200));
+                    // After BlueZ reports Pair success, the kernel still has to
+                    // bring up the HID profile and create /dev/input/eventN.
+                    // Always poll - even when Bonded=false, operators who set
+                    // ClassicBondedOnly=false in /etc/bluetooth/input.conf can
+                    // still get HID to attach, and we don't want to falsely
+                    // report failure in that case. bonded_r is used below only
+                    // to pick the right toast wording when HID does not appear.
+                    bool hid_ok = false;
+                    if (ret >= 0) {
+                        for (int i = 0; i < 25; ++i) {
+                            if (helix::input::find_bt_hid_device_by_mac(mac)) {
+                                hid_ok = true;
+                                break;
                             }
-                            spdlog::info("[BarcodeScannerSettings] Post-pair HID probe: hid_ok={}",
-                                         hid_ok);
+                            std::this_thread::sleep_for(std::chrono::milliseconds(200));
                         }
+                        spdlog::info("[BarcodeScannerSettings] Post-pair HID probe: hid_ok={}",
+                                     hid_ok);
+                    }
 
-                        // Clean up broken pairing: if we paired but didn't bond,
-                        // the device is stuck in a "paired" state that will cause
-                        // AlreadyExists on the next attempt and still won't work.
-                        // Remove it so the user gets a clean slate on retry.
-                        if (ret >= 0 && !hid_ok && bonded_r != 1) {
-                            spdlog::info("[BarcodeScannerSettings] Removing unbonded device {} "
-                                         "to allow clean re-pair",
-                                         helix::redact::mac(mac));
-                            if (ldr.remove_device) {
-                                ldr.remove_device(bt_ctx, mac.c_str());
-                            }
+                    // Clean up broken pairing: if we paired but didn't bond,
+                    // the device is stuck in a "paired" state that will cause
+                    // AlreadyExists on the next attempt and still won't work.
+                    // Remove it so the user gets a clean slate on retry.
+                    if (ret >= 0 && !hid_ok && bonded_r != 1) {
+                        spdlog::info("[BarcodeScannerSettings] Removing unbonded device {} "
+                                     "to allow clean re-pair",
+                                     helix::redact::mac(mac));
+                        if (ldr.remove_device) {
+                            ldr.remove_device(bt_ctx, mac.c_str());
                         }
+                    }
 
-                        token.defer("BarcodeScannerSettingsOverlay::pair_bt_device", [this, ret,
-                                                                                      mac, name,
-                                                                                      err, paired_r,
-                                                                                      bonded_r,
-                                                                                      hid_ok]() {
+                    token.defer(
+                        "BarcodeScannerSettingsOverlay::pair_bt_device",
+                        [this, ret, mac, name, err, paired_r, bonded_r, hid_ok]() {
                             if (ret >= 0 && hid_ok) {
                                 ToastManager::instance().show(ToastSeverity::SUCCESS,
                                                               lv_tr("Paired successfully"), 2000);
@@ -680,12 +594,8 @@ void BarcodeScannerSettingsOverlay::pair_bt_device(const std::string& mac,
                             }
 
                             if (ret >= 0) {
-                                for (auto& dev : bt_devices_) {
-                                    if (dev.mac == mac) {
-                                        dev.paired = (paired_r == 1);
-                                        break;
-                                    }
-                                }
+                                if (auto* dev = bt_.find(mac))
+                                    dev->paired = (paired_r == 1);
 
                                 // Only adopt this scanner as the active one when
                                 // the HID link actually came up. Persisting a
@@ -705,98 +615,30 @@ void BarcodeScannerSettingsOverlay::pair_bt_device(const std::string& mac,
                                                               lv_tr("Pairing failed"), 3000);
                             }
                         });
-                    }).detach();
-                } catch (const std::system_error& ex) {
-                    spdlog::error("[BarcodeScannerSettings] Failed to spawn BT pair thread: {}",
-                                  ex.what());
-                    // Dismiss the "Pairing..." progress toast shown above so the user
-                    // doesn't see a stale "in progress" message alongside the error.
-                    ToastManager::instance().hide();
-                    ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Pairing failed"),
-                                                  3000);
-                    // Re-sync Pair/Forget button enable state. Selection + paired
-                    // flags are unchanged by the spawn failure, but call this so
-                    // any ambient state (e.g. selection updated while the modal
-                    // was open) is reflected - matches what the normal failure
-                    // path achieves implicitly via populate_bt_dropdown().
-                    update_bt_action_buttons();
-                }
-            }
-        },
-        opts);
-    if (!dialog) {
-        spdlog::warn("[{}] Failed to show pairing confirmation modal", get_name());
-    }
+                });
+            // Selection may have changed while the confirm was open.
+            if (!spawned)
+                update_bt_action_buttons();
+        });
 }
 
 void BarcodeScannerSettingsOverlay::handle_bt_forget(const std::string& mac) {
     spdlog::info("[{}] Forgetting BT scanner {}", get_name(), helix::redact::mac(mac));
 
-    auto tok = lifetime_.token();
-    // Thread spawn can fail, so it sits in try/catch (#724).
-    // `this` is captured so the inner tok.defer lambda can access member state;
-    // it is never dereferenced on the BG thread, and tok.defer silently drops
-    // if the overlay has been destroyed (singleton lifetime + token guard).
-    try {
-        helix::make_thread([this, tok, mac]() {
-            bool bluez_ok = false;
-            auto& loader = helix::bluetooth::BluetoothLoader::instance();
-            if (!loader.is_available() || !loader.remove_device) {
-                spdlog::error("[BarcodeScannerSettings] remove_device symbol missing");
-            } else {
-                auto* ctx = loader.get_or_create_context();
-                if (!ctx) {
-                    spdlog::error(
-                        "[BarcodeScannerSettings] Failed to get BT context for remove_device");
-                } else {
-                    int r = loader.remove_device(ctx, mac.c_str());
-                    if (r < 0) {
-                        const char* err = loader.last_error ? loader.last_error(ctx) : "unknown";
-                        spdlog::error(
-                            "[BarcodeScannerSettings] remove_device failed for {}: r={} err={}",
-                            helix::redact::mac(mac), r, err);
-                        // Fall through — clear settings so UI doesn't show a stale entry
-                    } else {
-                        spdlog::info("[BarcodeScannerSettings] BlueZ unpair succeeded for {}",
-                                     helix::redact::mac(mac));
-                        bluez_ok = true;
-                    }
-                }
-            }
+    helix::bluetooth::forget_device(mac, lifetime_.token(), lv_tr("Bluetooth scanner forgotten"),
+                                    [this, mac]() {
+                                        auto& settings = helix::SettingsManager::instance();
+                                        if (settings.get_scanner_bt_address() == mac) {
+                                            settings.set_scanner_bt_address("");
+                                            settings.set_scanner_device_id("");
+                                            settings.set_scanner_device_name("");
+                                        }
 
-            tok.defer([this, mac, bluez_ok]() {
-                auto& settings = helix::SettingsManager::instance();
-                if (settings.get_scanner_bt_address() == mac) {
-                    settings.set_scanner_bt_address("");
-                    settings.set_scanner_device_id("");
-                    settings.set_scanner_device_name("");
-                }
-
-                bt_devices_.erase(
-                    std::remove_if(bt_devices_.begin(), bt_devices_.end(),
-                                   [&mac](const BtDeviceInfo& d) { return d.mac == mac; }),
-                    bt_devices_.end());
-
-                refresh_current_selection_label();
-                populate_device_list();
-                populate_bt_dropdown();
-
-                if (bluez_ok) {
-                    ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                                  lv_tr("Bluetooth scanner forgotten"), 2000);
-                } else {
-                    ToastManager::instance().show(
-                        ToastSeverity::WARNING,
-                        lv_tr(
-                            "Cleared from settings — system unpair failed, may need OS Bluetooth"),
-                        5000);
-                }
-            });
-        }).detach();
-    } catch (const std::system_error& e) {
-        spdlog::error("[{}] Failed to spawn forget thread: {}", get_name(), e.what());
-        ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Could not forget device"), 3000);
-    }
+                                        bt_.remove(mac);
+                                        refresh_current_selection_label();
+                                        populate_device_list();
+                                        populate_bt_dropdown();
+                                    });
 }
 
 } // namespace helix::ui
