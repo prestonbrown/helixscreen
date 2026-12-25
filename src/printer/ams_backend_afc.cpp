@@ -5004,8 +5004,10 @@ void AmsBackendAfc::parse_lane_data(const nlohmann::json& lane_data) {
 
     for (auto it = lane_data.begin(); it != lane_data.end(); ++it) {
         const std::string& key = it.key();
-        if (!it.value().is_object()) {
-            continue; // not a record; the field loop below requires an object
+        // The field loop below requires an object, and a firmware copy describes
+        // another backend's slot, not this lane.
+        if (!it.value().is_object() || ams::is_firmware_copy(it.value())) {
+            continue;
         }
 
         // Lane-name reading first (see comment above).

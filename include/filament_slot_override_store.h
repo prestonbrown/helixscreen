@@ -82,6 +82,10 @@ struct ExtrasFields {
 /// record with no writer is legacy and replaceable.
 [[nodiscard]] bool written_by_another_producer(const nlohmann::json& wire);
 
+/// True for a record under our writer name that only repeats what the firmware
+/// reports (`helix_firmware_copy`, written by 1.2). Nobody edited it.
+[[nodiscard]] bool is_firmware_copy(const nlohmann::json& wire);
+
 /// The namespace HelixScreen's own plain keys live in (save_key_async()).
 inline constexpr const char* kHelixKeysNamespace = "helix-screen";
 

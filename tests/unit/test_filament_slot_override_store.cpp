@@ -266,6 +266,22 @@ TEST_CASE("a read hands back every record, matched by its lane field", "[filamen
     REQUIRE(records.size() == 1);
     REQUIRE(records.count(3) == 1);
     CHECK(records.at(3).record.material == "ABS");
+
+    // A firmware copy under our name is nobody's edit; another writer's is a record.
+    json copy = {{"lane", "0"}, {"writer", "helixscreen"}, {"helix_firmware_copy", true}};
+    printer.client.mock_db_set("lane_data", "lane1", copy);
+    copy["lane"] = "1";
+    copy["writer"] = "openams_spoolman";
+    printer.client.mock_db_set("lane_data", "lane2", copy);
+    const auto marked = read_back(store);
+    CHECK(marked.count(0) == 0);
+    CHECK(marked.count(1) == 1);
+
+    store.adopt_read(marked);
+    store.save_async(0, polymaker_pla(), nullptr);
+    const json edited = printer.client.mock_db_get("lane_data", "lane1");
+    CHECK(edited["vendor_name"] == "Polymaker");
+    CHECK_FALSE(edited.contains("helix_firmware_copy"));
 }
 
 TEST_CASE("two records naming one slot: the one under our key wins", "[filament_slot_override]") {

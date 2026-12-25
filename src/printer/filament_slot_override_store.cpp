@@ -292,6 +292,11 @@ bool written_by_another_producer(const nlohmann::json& wire) {
     return !writer.empty() && writer != kLaneDataWriter;
 }
 
+bool is_firmware_copy(const nlohmann::json& wire) {
+    return helix::json_util::safe_bool(wire, "helix_firmware_copy", false) &&
+           helix::json_util::safe_string(wire, "writer") == kLaneDataWriter;
+}
+
 std::unordered_map<int, LaneDataRecord>
 parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_style,
                          const std::string& log_tag) {
@@ -306,7 +311,7 @@ parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_s
     std::unordered_map<int, bool> canonical_seen;
     for (auto it = namespace_doc.begin(); it != namespace_doc.end(); ++it) {
         const std::string& key = it.key();
-        if (!it.value().is_object())
+        if (!it.value().is_object() || is_firmware_copy(it.value()))
             continue;
         const auto parsed = from_lane_data_record(it.value());
         if (!parsed) {
