@@ -42,6 +42,17 @@ struct FilamentInsertContext {
            !c.operation_busy && !c.editor_open;
 }
 
+/// An insert edge only the busy guard blocks: it waits for the guard to clear
+/// instead of being dropped. Any other guard (setting, print, editor) still drops it.
+[[nodiscard]] constexpr bool insert_held_by_busy(const FilamentInsertContext& c) {
+    return c.operation_busy && !should_open_editor_on_insert(c) &&
+           should_open_editor_on_insert([&c] {
+               FilamentInsertContext idle = c;
+               idle.operation_busy = false;
+               return idle;
+           }());
+}
+
 /// What a lane's insert does to the slot editor once its presence edge passed
 /// should_open_editor_on_insert().
 enum class InsertEditorAction { Ignore, Open, Wait };
