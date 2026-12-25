@@ -381,6 +381,7 @@ subject:is_measuring_has_chart
 subject:is_measuring_has_progress
 subject:is_measuring_progress
 subject:is_measuring_step_label
+subject:is_no_chart_reason
 subject:is_result_x_explanation
 subject:is_result_x_shaper
 subject:is_result_y_explanation
