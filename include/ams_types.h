@@ -418,6 +418,11 @@ inline bool ams_action_is_busy(AmsAction action) {
     }
 }
 
+/// Is @p action taking filament out of the path (unloading, or forming the tip first)?
+inline bool ams_action_is_unload(AmsAction action) {
+    return action == AmsAction::UNLOADING || action == AmsAction::FORMING_TIP;
+}
+
 /**
  * @brief What a cancel offered now would reach, for the surfaces that offer one.
  *

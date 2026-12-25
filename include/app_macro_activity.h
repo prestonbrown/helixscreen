@@ -58,27 +58,51 @@ class AppMacroActivity {
      */
     static constexpr std::chrono::minutes kMaxInflightAge{10};
 
-    void note_sent(clock::time_point now = clock::now()) {
+    /// @p unload marks an unload macro; unload_active() reads only those sends.
+    void note_sent(clock::time_point now = clock::now(), bool unload = false) {
         last_sent_ns_.store(now.time_since_epoch().count(), std::memory_order_relaxed);
         inflight_.fetch_add(1, std::memory_order_relaxed);
+        if (unload) {
+            last_unload_sent_ns_.store(now.time_since_epoch().count(), std::memory_order_relaxed);
+            unload_inflight_.fetch_add(1, std::memory_order_relaxed);
+        }
     }
 
-    void note_done(clock::time_point now = clock::now()) {
+    void note_done(clock::time_point now = clock::now(), bool unload = false) {
         last_done_ns_.store(now.time_since_epoch().count(), std::memory_order_relaxed);
         // Clamp at zero if a done arrives without a matching send.
         int prev = inflight_.fetch_sub(1, std::memory_order_relaxed);
         if (prev <= 0) {
             inflight_.store(0, std::memory_order_relaxed);
         }
+        if (unload) {
+            last_unload_done_ns_.store(now.time_since_epoch().count(), std::memory_order_relaxed);
+            prev = unload_inflight_.fetch_sub(1, std::memory_order_relaxed);
+            if (prev <= 0) {
+                unload_inflight_.store(0, std::memory_order_relaxed);
+            }
+        }
     }
 
     bool recently_active(clock::time_point now = clock::now()) const {
-        if (inflight_.load(std::memory_order_relaxed) > 0) {
+        return active(inflight_, last_sent_ns_, last_done_ns_, now);
+    }
+
+    /// An unload macro is in flight (including one waiting on its prompt) or ended
+    /// within the grace window.
+    bool unload_active(clock::time_point now = clock::now()) const {
+        return active(unload_inflight_, last_unload_sent_ns_, last_unload_done_ns_, now);
+    }
+
+  private:
+    static bool active(const std::atomic<int>& inflight, const std::atomic<long long>& sent_ns_a,
+                       const std::atomic<long long>& done_ns_a, clock::time_point now) {
+        if (inflight.load(std::memory_order_relaxed) > 0) {
             // Self-healing ceiling: if even the NEWEST send is older than
             // kMaxInflightAge, the counter is stuck, not busy. Treat it as
             // inactive so the toast comes back rather than staying suppressed
             // for the rest of the session.
-            const auto sent_ns = last_sent_ns_.load(std::memory_order_relaxed);
+            const auto sent_ns = sent_ns_a.load(std::memory_order_relaxed);
             if (sent_ns != 0) {
                 const clock::time_point sent{clock::duration{sent_ns}};
                 if ((now - sent) < kMaxInflightAge) {
@@ -86,7 +110,7 @@ class AppMacroActivity {
                 }
             }
         }
-        const auto last_ns = last_done_ns_.load(std::memory_order_relaxed);
+        const auto last_ns = done_ns_a.load(std::memory_order_relaxed);
         if (last_ns == 0) {
             return false;
         }
@@ -94,10 +118,12 @@ class AppMacroActivity {
         return (now - last) < kGraceWindow;
     }
 
-  private:
     std::atomic<int> inflight_{0};
     std::atomic<long long> last_done_ns_{0};
     std::atomic<long long> last_sent_ns_{0};
+    std::atomic<int> unload_inflight_{0};
+    std::atomic<long long> last_unload_done_ns_{0};
+    std::atomic<long long> last_unload_sent_ns_{0};
 };
 
 } // namespace helix

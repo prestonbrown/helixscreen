@@ -388,9 +388,10 @@ void MoonrakerAPI::execute_gcode(const std::string& gcode, SuccessCallback on_su
     // Every early return above (klippy halted, homing-during-print, the whole
     // discretionary branch) is behind us, so a refused send never leaks a stamp.
     const bool stamp = !helix::is_discretionary_gcode(gcode);
+    const bool unload = stamp && helix::gcode_is_unload(gcode);
     helix::PrinterState* ps = &state_;
     if (stamp) {
-        ps->app_macro_activity().note_sent();
+        ps->app_macro_activity().note_sent(helix::AppMacroActivity::clock::now(), unload);
     }
     // A silent send is the app's own housekeeping (LedAutoState reacting to a
     // printer state change), so it may follow an external op's start closely
@@ -414,9 +415,9 @@ void MoonrakerAPI::execute_gcode(const std::string& gcode, SuccessCallback on_su
     // settle nothing at all (client destructor, cancel_request).
     helix::SharedCallback<void(const json&)> success_wrapper;
     if (on_success || stamp) {
-        success_wrapper = [on_success, ps, stamp](json) {
+        success_wrapper = [on_success, ps, stamp, unload](json) {
             if (stamp) {
-                ps->app_macro_activity().note_done();
+                ps->app_macro_activity().note_done(helix::AppMacroActivity::clock::now(), unload);
             }
             if (on_success) {
                 on_success();
@@ -425,8 +426,8 @@ void MoonrakerAPI::execute_gcode(const std::string& gcode, SuccessCallback on_su
     }
     ErrorCallback error_wrapper = on_error;
     if (stamp) {
-        error_wrapper = [on_error, ps](const MoonrakerError& err) {
-            ps->app_macro_activity().note_done();
+        error_wrapper = [on_error, ps, unload](const MoonrakerError& err) {
+            ps->app_macro_activity().note_done(helix::AppMacroActivity::clock::now(), unload);
             if (on_error) {
                 on_error(err);
             }

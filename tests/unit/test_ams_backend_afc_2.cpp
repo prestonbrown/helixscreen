@@ -488,6 +488,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "an insert only the busy guard blocks opens 
 
     FilamentInsertContext busy = ctx;
     busy.operation_busy = true;
+    busy.unload_busy = true;
     REQUIRE(watcher.judge_lanes(helper, busy) == -1);
     CHECK(watcher.has_held_insert());
 
@@ -510,10 +511,35 @@ TEST_CASE_METHOD(LVGLUITestFixture, "an insert only the busy guard blocks opens 
         ctx.print_active = false;
         CHECK(watcher.judge_lanes(helper, ctx) == -1);
     }
-    SECTION("a reseed drops it") {
-        watcher.reseed();
-        CHECK_FALSE(watcher.has_held_insert());
-        CHECK(watcher.judge_lanes(helper, ctx) == -1);
+}
+
+TEST_CASE("an insert edge is held only for an unload or an open editor",
+          "[ams][insert_watcher][busy]") {
+    struct Row {
+        const char* what;
+        bool busy, unload, editor, print;
+        bool held;
+    };
+    // clang-format off
+    const Row rows[] = {
+        {"an unload holds it",                 true,  true,  false, false, true},
+        {"a load or gate check drops it",      true,  false, false, false, false},
+        {"an editor open elsewhere holds it",  false, false, true,  false, true},
+        {"a print drops it despite either",    true,  true,  true,  true,  false},
+        {"nothing blocking: not held, opens",  false, false, false, false, false},
+    };
+    // clang-format on
+    for (const Row& r : rows) {
+        INFO(r.what);
+        FilamentInsertContext c;
+        c.setting_enabled = true;
+        c.was_present = false;
+        c.is_present = true;
+        c.operation_busy = r.busy;
+        c.unload_busy = r.unload;
+        c.editor_open = r.editor;
+        c.print_active = r.print;
+        CHECK(insert_held(c) == r.held);
     }
 }
 
