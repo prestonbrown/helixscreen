@@ -75,6 +75,9 @@ states, marked `helix_firmware_copy: true`. HelixScreen is its only writer.
 - **It never carries a hub's fill-in.** ACEPRO states `Unknown` and black for a
   slot nobody set, and GoKlipper can state `PLA` and black with `source: 3`
   (neither a tag, `1`, nor a user, `2`). Neither is copied.
+- **It can outlive the hub.** Only a HelixScreen driving an ACE deletes copies.
+  Unplug or replace the ACE and its last copies stay until something writes or
+  deletes those keys.
 - **It yields to any other record.** ACEPRO's own lane sync (on by default in
   current releases) writes a record without `writer` for every slot, and no copy
   is written beside one.

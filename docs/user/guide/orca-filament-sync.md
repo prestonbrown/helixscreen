@@ -61,6 +61,7 @@ With a new, empty project, Orca may sync without asking.
 - **Preferences > Filament sync mode** set to **Color only** never changes materials.
 - **Precise names get shorter.** "ASA-GF" or "PLA Silk" on HelixScreen may arrive as ASA or PLA.
 - **Check the preset before slicing when Orca has no family for a material, such as PEEK.** Orca 2.5.0 and older usually picks PLA; 2.5.1 and later keeps your earlier preset or picks a Generic one.
+- **After you remove an ACE, Orca may still show its last spools.** They stay until another filament system writes those slots.
 - **Lane data does not choose by brand name.** Picking a product from HelixScreen's filament list can select Orca's exact preset (Orca 2.5.0 or later).
 
 ---
