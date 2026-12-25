@@ -988,6 +988,8 @@ translations:
   "Can't save: the value is set in another file": "Can't save: the value is set in another file"
   Can't talk to stepper driver {1}: Can't talk to stepper driver {1}
   "Run {}": "Run {}"
+  "You can leave this for later. A notice stays to reopen it.": "You can leave this for later. A notice stays to reopen it."
+  "You can leave this for later. The print stays paused.": "You can leave this for later. The print stays paused."
   Cancel: Cancel
   Cancel Escalation: Cancel Escalation
   Cancel Print: Cancel Print

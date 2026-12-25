@@ -1,9 +1,12 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- A filament system's fault with up to three answers: the message, AFC's position
-     line when it names a stop point, and the actions as the button row. A fault with a
-     fourth action or the hub card opens recovery_fault_overlay instead. -->
+<!-- A filament system's fault: the message, AFC's position line when it names a stop
+     point, and the actions as the button row. Four actions make two rows of two: four
+     words side by side do not fit every language. A fault with the hub card opens
+     recovery_fault_overlay instead.
+     The X leaves the fault unanswered, behind a notice that reopens it. hide_leave="true"
+     drops it, with the line that says so, when an answer already closes the fault. -->
 <component>
   <api>
     <prop name="title" type="string" default=""/>
@@ -15,19 +18,34 @@
     <prop name="hide_secondary" type="string" default="true"/>
     <prop name="tertiary_text" type="string" default=""/>
     <prop name="tertiary_variant" type="string" default="secondary"/>
+    <!-- "false" for exactly three actions; with four, the third sits in the upper row -->
     <prop name="hide_tertiary" type="string" default="true"/>
+    <prop name="quaternary_text" type="string" default=""/>
+    <prop name="quaternary_variant" type="string" default="secondary"/>
+    <prop name="hide_quaternary" type="string" default="true"/>
+    <prop name="hide_leave" type="string" default="false"/>
   </api>
   <view name="recovery_fault_modal"
-        extends="dialog_frame" width="92%" title="$title" icon="alert_octagon" icon_variant="danger">
+        extends="dialog_frame" width="92%" title="$title" icon="alert_octagon" icon_variant="danger"
+        hide_close="$hide_leave">
     <text_body name="dialog_message" width="100%" text="$message" style_text_align="left" long_mode="wrap"/>
     <pause_countdown_line name="pause_countdown"/>
     <fault_path name="fault_path"/>
+    <text_small name="leave_note"
+                width="100%" text="You can leave this for later. A notice stays to reopen it."
+                style_text_color="#text_muted" style_text_align="left" long_mode="wrap" hidden="$hide_leave"/>
     <dialog_frame-footer>
+      <!-- The slots a row leaves hidden are named apart: C++ wires each button by name. -->
+      <modal_button_row name="upper_row"
+                        hidden="$hide_quaternary" secondary_name="btn_quaternary" secondary_text="$quaternary_text"
+                        secondary_variant="$quaternary_variant" primary_name="btn_upper_tertiary"
+                        primary_text="$tertiary_text" primary_variant="$tertiary_variant" primary_solid="false"
+                        tertiary_name="btn_upper_spare" quaternary_name="btn_upper_spare_2"/>
       <modal_button_row primary_text="$primary_text"
                         primary_variant="$primary_variant" secondary_text="$secondary_text"
                         secondary_variant="$secondary_variant" hide_secondary="$hide_secondary"
                         tertiary_text="$tertiary_text" tertiary_variant="$tertiary_variant"
-                        hide_tertiary="$hide_tertiary"/>
+                        hide_tertiary="$hide_tertiary" quaternary_name="btn_lower_spare"/>
     </dialog_frame-footer>
   </view>
 </component>

@@ -22,13 +22,14 @@ namespace helix::ui {
 /**
  * @brief A filament system's fault and its recovery actions
  *
- * A message with up to kMaxDialogActions answers is a dialog (recovery_fault_modal):
- * it leaves the screen it interrupts in place and stays above any panel opened later.
- * A fourth action, or the hub card (RecoveryHubBlock, when a load was refused because
- * another lane's filament is in the hub), is a slide-in panel.
+ * It is a dialog (recovery_fault_modal) at any number of answers: it leaves the screen it
+ * interrupts in place and stays above any panel opened later. Only the hub card
+ * (RecoveryHubBlock, when a load was refused because another lane's filament is in the
+ * hub) needs a slide-in panel's room.
  *
  * Either way the actions are the button row: the first action takes the primary slot
- * at the right, the next ones the secondary, tertiary and quaternary slots leftward.
+ * at the right, the next ones the secondary, tertiary and quaternary slots leftward (four
+ * in the dialog are two rows of two).
  * Each button takes its action's style ("primary", "danger", neutral). Both embed the
  * fault-path diagram, which shows when the fault text names a stop point.
  *
@@ -37,7 +38,7 @@ namespace helix::ui {
  * it (Print Status) leaves it open beneath. The dialog covers no view, so the views are
  * told of the fault through IPanelLifecycle::on_fault_raised(). How it ends tells the
  * owner what to do: an action button answers the fault, the owner's own hide() is
- * silent, and anything else (Back, a tap beside the dialog, another screen's sweep of
+ * silent, and anything else (Back, the dialog's X or a tap beside it, another screen's sweep of
  * the stack) leaves the fault unanswered, which the owner parks behind a way to reopen
  * it.
  *
@@ -55,9 +56,8 @@ class RecoveryFaultOverlay : public OverlayBase {
     /// so it must not show another fault.
     using DismissCallback = std::function<void(bool answered)>;
 
-    /// The panel's button slots, and how many of them a dialog has room for.
+    /// The button slots of either shape.
     static constexpr size_t kMaxActions = 4;
-    static constexpr size_t kMaxDialogActions = 3;
 
     RecoveryFaultOverlay() = default;
     ~RecoveryFaultOverlay() override = default;
@@ -154,9 +154,9 @@ class RecoveryFaultOverlay : public OverlayBase {
     /// How the panel is closing, set before a close this class asked for.
     enum class Leaving { Nobody, Owner, Answer };
 
-    /// The XML attributes for title_, message_ and @p actions in @p slots button slots.
+    /// The XML attributes for title_, message_ and @p actions.
     [[nodiscard]] std::vector<std::string>
-    fault_attrs(const std::vector<helix::RecoveryAction>& actions, size_t slots) const;
+    fault_attrs(const std::vector<helix::RecoveryAction>& actions) const;
 
     /// Hand back what a fault published: the hub card and the diagram.
     void end_fault();

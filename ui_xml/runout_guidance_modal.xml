@@ -42,6 +42,15 @@
        show, so inheriting would latch. -->
   <view name="runout_guidance_modal"
         extends="dialog_frame" width="80%" title="$title" title_tag="$title" icon="alert" icon_variant="warning">
+    <!-- While paused the row below only cancels or resumes; this X leaves the print paused
+         and the dialog closed. Same button as modal_header's own X. -->
+    <dialog_frame-header_extra>
+      <ui_button name="btn_leave"
+                 width="#button_height_sm" height="#button_height_sm" icon="close" variant="ghost" focusable="false"
+                 ext_click_area="#dialog_close_hit" style_margin_right="#dialog_close_inset">
+        <bind_flag_if cond="print_state_enum ne 2 or runout_switch_in_progress eq 1" flag="hidden"/>
+      </ui_button>
+    </dialog_frame-header_extra>
     <!-- Default message (prop-driven), shown only on basic-sensor backends.
            Hidden when autofeed-capable (runout_autofeed_capable == 1). -->
     <text_body name="dialog_message"
@@ -106,6 +115,13 @@
         <bind_state_if_eq subject="runout_switch_in_progress" state="disabled" ref_value="1"/>
       </ui_button>
     </lv_obj>
+    <text_small name="leave_note"
+                width="100%" text="You can leave this for later. The print stays paused." style_text_color="#text_muted"
+                style_text_align="left" long_mode="wrap">
+      <!-- On the smallest screens the other-toolhead button needs this line's room. -->
+      <bind_flag_if cond="print_state_enum ne 2 or runout_switch_in_progress eq 1 or (runout_other_head_offered eq 1 and ui_breakpoint eq 0)"
+                    flag="hidden"/>
+    </text_small>
     <dialog_frame-footer>
       <!-- CLOSE BUTTON ROW (only when NOT paused - hidden when print_state_enum == 2).
          Close is wired programmatically by RunoutGuidanceModal::on_show → wire_senary_button. -->

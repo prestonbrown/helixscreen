@@ -10,7 +10,9 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "action_prompt_modal.h"
+#include "app_globals.h"
 #include "core/update_queue.h"
+#include "printer_state.h"
 #include "recovery_fault_overlay.h"
 #include "recovery_modal_presenter.h"
 
@@ -21,6 +23,7 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 // Helper to create a test entry
 static NotificationHistoryEntry make_entry(ToastSeverity severity, const char* message,
@@ -211,7 +214,7 @@ TEST_CASE_METHOD(DuplicateTitleFixture,
     modal_.hide();
     drain();
 
-    // A fault is a dialog, or with a fourth answer a panel, which needs a screen below it.
+    // A fault is a dialog, or with a lane in the hub a panel, which needs a screen below it.
     ToastManager::instance().init();
     lv_obj_t* below = lv_obj_create(test_screen());
     NavigationManager::instance().register_overlay_instance(below, nullptr);
@@ -225,7 +228,8 @@ TEST_CASE_METHOD(DuplicateTitleFixture,
     e.recovery_actions = {{"Resume", "RESUME", "t::resume", "primary"}};
     const bool panel = GENERATE(false, true);
     if (panel) {
-        e.recovery_actions.resize(4, e.recovery_actions.front());
+        get_printer_state().update_from_status({{"pause_resume", {{"is_paused", true}}}});
+        e.hub_blocked = helix::HubBlockedLoad{2, 1, "lane2", "The hub is clear."};
     }
     presenter.present(e);
     drain();

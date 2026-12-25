@@ -80,7 +80,7 @@ the edge.
 
 | Mechanism | Use Case | Examples |
 |-----------|----------|---------|
-| **Dialog** (`Modal`) | A confirmation, a message with up to three answers, or one value to enter | Print cancel, Z-offset save, a filament fault, rename, WiFi password, a macro with one or two parameters |
+| **Dialog** (`Modal`) | A confirmation, a message with up to four answers, or one value to enter | Print cancel, Z-offset save, a filament fault, rename, WiFi password, a macro with one or two parameters |
 | **Slide-in panel** (`OverlayBase`) | Settings, a list to pick from, a form, anything with a picture | Camera settings, network settings, print tune |
 | **Panel** | Main navigation content | Home, controls, settings, print select |
 
@@ -97,7 +97,7 @@ the edge.
 **A panel that opens by itself returns true from `opens_unasked()`.** The view it covers is told
 `Suspended`, not `NavigateAway`, so a running calibration goes on and an edit is kept. The user
 leaving from that panel still sends `NavigateAway`. `RecoveryFaultOverlay` is the example: a fault
-with up to three answers is a dialog, one with a fourth or the hub card a panel. A dialog covers no
+is a dialog at any number of answers, and a panel only with the hub card. A dialog covers no
 view, so it tells every open one with `IPanelLifecycle::on_fault_raised()`, where a view drops
 what would otherwise finish by itself behind the fault. Code in
 a view that can finish while covered closes its own root with `close()`: `go_back()` would pop

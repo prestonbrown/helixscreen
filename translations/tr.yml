@@ -980,6 +980,8 @@ translations:
   "Can't save: the value is set in another file": "Kaydedilemiyor: değer başka dosyada tanımlı"
   "Can't talk to stepper driver {1}": "{1} adım motoru sürücüsüyle iletişim kurulamıyor"
   "Run {}": "{} çalıştır"
+  "You can leave this for later. A notice stays to reopen it.": "Bunu sonraya bırakabilirsiniz. Yeniden açmak için bir bildirim kalır."
+  "You can leave this for later. The print stays paused.": "Bunu sonraya bırakabilirsiniz. Baskı duraklatılmış kalır."
   "Cancel": "İptal"
   "Cancel Escalation": "İptal Yanıt Vermezse Acil Durdur"
   "Cancel Print": "Baskıyı İptal Et"

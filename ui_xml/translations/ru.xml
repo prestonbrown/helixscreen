@@ -7132,6 +7132,8 @@
   <translation tag="You are needed for the first {} min" ru="Вы нужны первые {} мин"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" ru="Вы нужны первые {} мин, дальше всё идёт само"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." ru="Вы поднялись во время печати этой полоски: это слишком низкая. Выберите из полосок перед ней."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." ru="Можно отложить. Уведомление останется, чтобы открыть это снова."/>
+  <translation tag="You can leave this for later. The print stays paused." ru="Можно отложить. Печать останется на паузе."/>
   <translation tag="You can skip this and calibrate later in Settings." ru="Вы можете пропустить это и откалибровать позже в настройках."/>
   <translation tag="You have unsaved changes. Discard them?" ru="У вас есть несохранённые изменения. Отменить их?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." ru="Вы щипаете каждый передний ремень, и акселерометр слышит его тон. Согласованные ремни звучат на одной высоте."/>

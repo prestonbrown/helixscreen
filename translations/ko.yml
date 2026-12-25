@@ -983,6 +983,8 @@ translations:
   "Can't save: the value is set in another file": "저장할 수 없습니다: 다른 파일에 값이 설정되어 있습니다"
   Can't talk to stepper driver {1}: 스테퍼 드라이버 {1}과(와) 통신할 수 없습니다
   "Run {}": "{} 실행"
+  "You can leave this for later. A notice stays to reopen it.": "나중에 처리해도 됩니다. 알림에서 다시 열 수 있습니다."
+  "You can leave this for later. The print stays paused.": "나중에 처리해도 됩니다. 출력은 일시정지 상태로 유지됩니다."
   Cancel: 취소
   Cancel Escalation: 비상 정지 전환 취소
   Cancel Print: 출력 취소

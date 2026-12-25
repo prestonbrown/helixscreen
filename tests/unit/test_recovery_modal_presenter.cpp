@@ -71,10 +71,12 @@ helix::ErrorEvent make_afc_jam() {
     return e;
 }
 
-/// The jam with a fourth action: a fault too big for a dialog.
+/// The jam in a paused print, with a lane in the hub: its card needs a panel.
 helix::ErrorEvent make_panel_fault() {
+    get_printer_state().update_from_status({{"pause_resume", {{"is_paused", true}}}});
     helix::ErrorEvent e = make_afc_jam();
-    e.recovery_actions.push_back({"Unlock", "MMU_UNLOCK", "hh::unlock", "danger"});
+    e.detail = "lane3 couldn't load";
+    e.hub_blocked = helix::HubBlockedLoad{2, 1, "lane2", "The hub is clear."};
     return e;
 }
 
@@ -118,6 +120,7 @@ class RecoveryPreheatFixture : public LVGLUITestFixture {
     ~RecoveryPreheatFixture() override {
         presenter_.reset();
         helix::SafetySettingsManager::instance().set_allow_cold_extrude(prev_cold_extrude_);
+        get_printer_state().update_from_status({{"pause_resume", {{"is_paused", false}}}});
     }
 
     void set_nozzle_c(int celsius) {
@@ -264,15 +267,17 @@ void press(const char* name) {
 } // namespace
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
-                 "Up to three answers are a dialog, a fourth a panel, one button per action",
+                 "A fault is a dialog with one button per action, four of them included",
                  "[error-center][recovery-presenter][1838][2448]") {
     const bool four = GENERATE(false, true);
     CAPTURE(four);
-    presenter().present(four ? make_panel_fault() : make_afc_jam());
+    auto fault = make_afc_jam();
+    fault.recovery_actions.resize(four ? 4 : 3, {"Unlock", "MMU_UNLOCK", "hh::unlock", "danger"});
+    presenter().present(fault);
     process_lvgl(20);
 
     REQUIRE(fault_dialog() != nullptr);
-    CHECK((ModalStack::instance().backdrop_for(fault_dialog()) == nullptr) == four);
+    CHECK(ModalStack::instance().backdrop_for(fault_dialog()) != nullptr);
     CHECK_THAT(helix::test::subtree_text(fault_dialog()),
                Catch::Matchers::ContainsSubstring("toolhead jam", Catch::CaseSensitive::No) &&
                    Catch::Matchers::ContainsSubstring("tool_end jam detected"));
@@ -280,12 +285,10 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     // First action at the right in the primary slot, the rest leftward.
     CHECK_THAT(helix::test::subtree_text(fault_button("btn_primary")),
                Catch::Matchers::StartsWith("Resume"));
-    CHECK_THAT(helix::test::subtree_text(fault_button("btn_tertiary")),
-               Catch::Matchers::StartsWith("Recover"));
-    CHECK(shown(fault_button("btn_quaternary")) == four);
-
-    presenter().dismiss();
-    process_lvgl(20);
+    CHECK(shown(fault_button("btn_tertiary")) == !four);
+    CHECK(shown(fault_button("leave_note")));
+    press(four ? "btn_upper_tertiary" : "btn_tertiary");
+    CHECK(gcode_count(mock_client_, "AFC_RESET") == 1);
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button sends its own gcode and closes",
@@ -327,7 +330,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "Closing a fault without an action send
         lv_obj_t* ok = fault_button("btn_primary");
         CHECK(helix::test::subtree_text(ok).find(lv_tr("OK")) != std::string::npos);
         CHECK(shown(ok));
-        CHECK_FALSE(shown(fault_button("btn_secondary")));
+        CHECK_FALSE(shown(fault_button("btn_close"))); // OK is already the way out
         press("btn_primary");
     }
     process_lvgl(20);
@@ -353,8 +356,8 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     process_lvgl(20);
     REQUIRE(presenter().is_visible());
 
-    SECTION("Back parks it behind a toast that opens it again") {
-        TA::user_dismiss(presenter());
+    SECTION("the X parks it behind a toast that opens it again") {
+        press("btn_close");
         process_lvgl(20);
         CHECK_FALSE(presenter().is_visible());
         CHECK(TA::parked(presenter()));
@@ -510,7 +513,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     REQUIRE(helix::nav::is_in_stack(panel_root));
     REQUIRE_FALSE(helix::nav::is_on_top(panel_root));
 
-    SECTION("a different fault, small enough for a dialog, leaves one set of buttons") {
+    SECTION("a different fault, which is a dialog, leaves one set of buttons") {
         presenter().present(make_afc_jam());
         process_lvgl(1500);
         CHECK(ModalStack::instance().backdrop_for(fault_dialog()) != nullptr);

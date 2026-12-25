@@ -45,12 +45,13 @@ void RunoutGuidanceModal::on_show() {
     // - btn_purge → on_quinary() (purge after loading)
     // - btn_resume → on_cancel() (resume paused print)
     // - btn_cancel_print → on_tertiary() (cancel print)
-    // - btn_ok → on_senary() (dismiss when idle)
+    // - btn_ok → on_senary() (dismiss when idle), btn_leave the same while paused
     wire_ok_button("btn_load_filament");
     wire_quaternary_button("btn_unload_filament");
     wire_quinary_button("btn_purge");
     wire_cancel_button("btn_resume");
     wire_tertiary_button("btn_cancel_print");
     wire_senary_button("btn_ok");
+    wire_senary_button("btn_leave");
     wire_button("btn_other_head", "OtherHead", other_head_button_cb);
 }

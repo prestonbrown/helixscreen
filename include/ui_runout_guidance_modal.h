@@ -28,7 +28,7 @@
  * - btn_purge           -> on_quinary()   (purge after loading)
  * - btn_resume          -> on_cancel()    (resume paused print)
  * - btn_cancel_print    -> on_tertiary()  (cancel print)
- * - btn_ok              -> on_senary()    (dismiss when idle)
+ * - btn_ok, btn_leave   -> on_senary()    (dismiss when idle, leave while paused)
  *
  * @example
  *   runout_modal_.set_on_load_filament([this]() { start_load(); });

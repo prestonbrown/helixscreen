@@ -7068,6 +7068,8 @@
   <translation tag="You are needed for the first {} min" fr="On a besoin de vous les {} premières min"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" fr="On a besoin de vous les {} premières min, puis tout se fait seul"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." fr="Vous avez remonté pendant cette bande : c&apos;est celle qui est trop basse. Choisissez parmi les bandes d&apos;avant."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." fr="Vous pouvez y revenir plus tard. Une notification reste pour le rouvrir."/>
+  <translation tag="You can leave this for later. The print stays paused." fr="Vous pouvez y revenir plus tard. L&apos;impression reste en pause."/>
   <translation tag="You can skip this and calibrate later in Settings." fr="Vous pouvez ignorer cette étape et calibrer plus tard dans les paramètres."/>
   <translation tag="You have unsaved changes. Discard them?" fr="Vous avez des modifications non enregistrées. Les abandonner ?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." fr="Vous pincez chaque courroie avant et l&apos;accéléromètre en capte la tonalité. Des courroies accordées vibrent à la même hauteur."/>

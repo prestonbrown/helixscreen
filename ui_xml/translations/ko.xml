@@ -7060,6 +7060,8 @@
   <translation tag="You are needed for the first {} min" ko="처음 {}분 동안 사용자 조작이 필요합니다"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" ko="처음 {}분 동안 사용자 조작이 필요하며 이후에는 자동으로 진행됩니다"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." ko="이 스트립을 출력할 때 중단하셨습니다: 노즐이 너무 낮은 구간이므로 그 이전 스트립 중에서 선택하세요."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." ko="나중에 처리해도 됩니다. 알림에서 다시 열 수 있습니다."/>
+  <translation tag="You can leave this for later. The print stays paused." ko="나중에 처리해도 됩니다. 출력은 일시정지 상태로 유지됩니다."/>
   <translation tag="You can skip this and calibrate later in Settings." ko="이 단계를 건너뛰고 나중에 설정에서 보정할 수 있습니다."/>
   <translation tag="You have unsaved changes. Discard them?" ko="저장하지 않은 변경 사항이 있습니다. 버릴까요?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." ko="전면 벨트를 각각 튕기면 가속도계가 진동음을 측정합니다. 장력이 일치하는 벨트는 동일한 음높이로 울립니다."/>

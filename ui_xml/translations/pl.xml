@@ -7132,6 +7132,8 @@
   <translation tag="You are needed for the first {} min" pl="Potrzebny jesteś przez pierwsze {} min"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" pl="Potrzebny jesteś przez pierwsze {} min, potem działa samo"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." pl="Wycofałeś się podczas druku tego paska: to ten za niski. Wybierz spośród pasków przed nim."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." pl="Możesz to zostawić na później. Powiadomienie pozwoli otworzyć to ponownie."/>
+  <translation tag="You can leave this for later. The print stays paused." pl="Możesz to zostawić na później. Wydruk pozostaje wstrzymany."/>
   <translation tag="You can skip this and calibrate later in Settings." pl="Możesz to pominąć i skalibrować później w Ustawieniach."/>
   <translation tag="You have unsaved changes. Discard them?" pl="Masz niezapisane zmiany. Odrzucić je?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." pl="Szarpiesz każdy przedni pasek, a akcelerometr słyszy jego dźwięk. Zgodne paski brzmią na tej samej wysokości."/>

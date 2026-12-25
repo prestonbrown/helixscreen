@@ -987,6 +987,8 @@ translations:
   'Can''t save: the value is set in another file': 'Nie można zapisać: wartość jest ustawiona w innym pliku'
   Can't talk to stepper driver {1}: Brak komunikacji ze sterownikiem silnika {1}
   "Run {}": "Uruchom {}"
+  "You can leave this for later. A notice stays to reopen it.": "Możesz to zostawić na później. Powiadomienie pozwoli otworzyć to ponownie."
+  "You can leave this for later. The print stays paused.": "Możesz to zostawić na później. Wydruk pozostaje wstrzymany."
   Cancel: Anuluj
   Cancel Escalation: Anuluj eskalację
   Cancel Print: Anuluj druk

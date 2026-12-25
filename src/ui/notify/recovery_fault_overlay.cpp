@@ -9,6 +9,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <utility>
@@ -20,6 +21,11 @@ namespace {
 /// The button row's slots in the order actions fill them.
 constexpr std::array<const char*, RecoveryFaultOverlay::kMaxActions> kSlots = {
     "primary", "secondary", "tertiary", "quaternary"};
+
+/// An action with nothing to run closes the fault and sends nothing.
+bool only_closes(const helix::RecoveryAction& action) {
+    return action.gcode.empty() && action.guided_flow.empty();
+}
 
 } // namespace
 
@@ -47,10 +53,12 @@ void RecoveryFaultOverlay::register_callbacks() {
 }
 
 std::vector<std::string>
-RecoveryFaultOverlay::fault_attrs(const std::vector<helix::RecoveryAction>& actions,
-                                  size_t slots) const {
-    std::vector<std::string> attrs = {"title", title_, "message", message_};
-    for (size_t i = 0; i < slots; ++i) {
+RecoveryFaultOverlay::fault_attrs(const std::vector<helix::RecoveryAction>& actions) const {
+    // An answer that sends nothing is itself the way out, so leaving is not offered twice.
+    const bool has_close_answer = std::any_of(actions.begin(), actions.end(), only_closes);
+    std::vector<std::string> attrs = {"title",  title_,       "message",
+                                      message_, "hide_leave", has_close_answer ? "true" : "false"};
+    for (size_t i = 0; i < kSlots.size(); ++i) {
         const std::string slot = kSlots[i];
         const bool used = i < actions.size();
         attrs.insert(attrs.end(),
@@ -98,6 +106,9 @@ class RecoveryFaultOverlay::FaultDialog : public Modal {
         wire_ok_button("btn_primary");
         wire_cancel_button("btn_secondary");
         wire_tertiary_button("btn_tertiary");
+        wire_tertiary_button("btn_upper_tertiary");
+        wire_quaternary_button("btn_quaternary");
+        wire_quinary_button("btn_close");
     }
     void on_hide() override {
         if (close_reason_ != ModalCloseReason::Programmatic) {
@@ -112,6 +123,13 @@ class RecoveryFaultOverlay::FaultDialog : public Modal {
     }
     void on_tertiary() override {
         answer(2);
+    }
+    void on_quaternary() override {
+        answer(3);
+    }
+    /// The X leaves the fault as ESC does.
+    void on_quinary() override {
+        on_escape();
     }
     /// ESC decides nothing: the secondary slot holds a recovery action, not a cancel.
     void on_escape() override {
@@ -134,7 +152,7 @@ lv_obj_t* RecoveryFaultOverlay::create(lv_obj_t* parent) {
     // The labels and the actions a tap runs are taken from one list in one place: a tree
     // can only ever send what it says.
     built_actions_ = actions_;
-    const std::vector<std::string> attrs = fault_attrs(built_actions_, kMaxActions);
+    const std::vector<std::string> attrs = fault_attrs(built_actions_);
     if (!create_overlay_from_xml(parent, xml_component(), attr_pointers(attrs).data())) {
         return nullptr;
     }
@@ -148,7 +166,10 @@ bool RecoveryFaultOverlay::dialog_open() const {
 }
 
 bool RecoveryFaultOverlay::show_dialog() {
-    const std::vector<std::string> attrs = fault_attrs(actions_, kMaxDialogActions);
+    std::vector<std::string> attrs = fault_attrs(actions_);
+    // With four answers the third shares the upper row with the fourth. The XML engine
+    // takes the first pair of a name.
+    attrs.insert(attrs.begin(), {"hide_tertiary", actions_.size() == 3 ? "false" : "true"});
     auto dialog = std::make_unique<FaultDialog>(*this, actions_);
     Modal* raw = dialog.get();
     if (!Modal::show_owned(std::move(dialog), lv_screen_active(), attr_pointers(attrs).data())) {
@@ -271,7 +292,7 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
         hub_block_.begin(*hub_blocked, &fault_path_, actions_.front().waits_for_clear_hub);
     }
 
-    if (!hub_blocked && actions_.size() <= kMaxDialogActions) {
+    if (!hub_blocked) {
         // Closes the fault before, whichever shape it had; its panel's host wakes.
         close_surfaces();
         const bool shown = show_dialog();
@@ -319,7 +340,7 @@ void RecoveryFaultOverlay::on_dismissed() {
 void RecoveryFaultOverlay::send(const helix::RecoveryAction& action) {
     // Nothing to run is the dismiss affordance: close, send nothing. The callback must
     // not present a new fault synchronously: it would be closed with this one.
-    if ((!action.gcode.empty() || !action.guided_flow.empty()) && action_callback_) {
+    if (!only_closes(action) && action_callback_) {
         action_callback_(action);
     }
 }

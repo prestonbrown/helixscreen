@@ -7060,6 +7060,8 @@
   <translation tag="You are needed for the first {} min" nl="Je bent de eerste {} min nodig"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" nl="Je bent de eerste {} min nodig, daarna loopt het vanzelf"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." nl="Je draaide terug terwijl deze strook printte: dit is de te lage. Kies uit de stroken ervoor."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." nl="Dit kan later. Een melding blijft staan om het weer te openen."/>
+  <translation tag="You can leave this for later. The print stays paused." nl="Dit kan later. De print blijft gepauzeerd."/>
   <translation tag="You can skip this and calibrate later in Settings." nl="Je kunt dit overslaan en later kalibreren in Instellingen."/>
   <translation tag="You have unsaved changes. Discard them?" nl="Je hebt niet-opgeslagen wijzigingen. Verwerpen?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." nl="Je tokkelt elke voorste riem en de accelerometer hoort de toon. Gelijke riemen klinken op dezelfde toonhoogte."/>
