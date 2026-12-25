@@ -11,6 +11,7 @@
 #include "ui_spinner.h"
 #include "ui_toast_manager.h"
 
+#include "action_prompt_modal.h"
 #include "app_globals.h"
 #include "core/http_executor.h"
 #include "core/subject.h"
@@ -568,6 +569,9 @@ nlohmann::json RemoteControlServer::handle_reset(const nlohmann::json& /*params*
                          "{} dismissals -- hit the safety cap, something isn't draining",
                          kMaxModalDepth);
         }
+
+        // A prompt in its panel form closes as its dialog does here: sending nothing.
+        helix::ui::get_action_prompt_overlay().end_externally();
 
         // Toasts: ToastManager::hide() dismisses every visible toast (also via
         // safe_delete_deferred_raw internally). There is no public exact count --

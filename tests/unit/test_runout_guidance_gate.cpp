@@ -26,7 +26,9 @@
 
 #include "ui_filament_runout_handler.h"
 #include "ui_modal.h"
+#include "ui_nav.h"
 #include "ui_runout_guidance_modal.h"
+#include "ui_runout_other_head_overlay.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/filament_runout_handler_test_access.h"
@@ -589,8 +591,9 @@ lv_obj_t* guidance_dialog() {
     return ModalStack::instance().dialog_for_component("runout_guidance_modal");
 }
 
-lv_obj_t* chooser_dialog() {
-    return ModalStack::instance().dialog_for_component("runout_other_head_modal");
+lv_obj_t* chooser_panel() {
+    auto& chooser = helix::ui::get_runout_other_head_overlay();
+    return chooser.is_open() ? chooser.get_root() : nullptr;
 }
 
 /// One second on the printer: the test clock runs no periodic timer, so run
@@ -736,7 +739,7 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
 
     lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_other_head"), LV_EVENT_CLICKED, nullptr);
     settle();
-    lv_obj_t* chooser = chooser_dialog();
+    lv_obj_t* chooser = chooser_panel();
     REQUIRE(chooser != nullptr);
     REQUIRE(subject_int("runout_other_head_row_state_3") == 1);
 
@@ -757,13 +760,27 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
         CHECK(subject_int("runout_other_head_confirming") == 0);
         CHECK_FALSE(widget_disabled(chooser, "runout_other_head_row_3"));
         CHECK(subject_int("runout_switch_in_progress") == 0);
+        // Closed under the chooser: out of reach of ESC and Enter.
+        CHECK(guidance_dialog() == nullptr);
+        const bool left = GENERATE(false, true);
+        if (left)
+            handler->hide_modal(); // what Print Status does when a navbar tab leaves it
+        else
+            helix::nav::go_back();
+        process_lvgl(500); // the chooser slides out
+        settle();
+        CHECK(handler->is_modal_visible() != left);
+        CHECK(handler->is_parked() == left);
     }
 
     SECTION("Continue shows the switch until the print resumes on the new head") {
         lv_obj_send_event(lv_obj_find_by_name(confirm, "btn_primary"), LV_EVENT_CLICKED, nullptr);
         settle();
         CHECK(subject_int("runout_other_head_confirming") == 0);
+        process_lvgl(500); // the chooser slides out
+        settle();
         REQUIRE(handler->is_modal_visible());
+        dialog = guidance_dialog();
         CHECK(subject_int("runout_switch_in_progress") == 1);
         const std::string switching =
             lv_subject_get_string(RunoutGuidanceModal::switch_message_subject());
@@ -794,8 +811,10 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
 
     SECTION("a dialog closed mid-switch leaves nothing behind") {
         lv_obj_send_event(lv_obj_find_by_name(confirm, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+        process_lvgl(500); // the chooser slides out
         settle();
         REQUIRE(subject_int("runout_switch_in_progress") == 1);
+        dialog = guidance_dialog();
         // Neither ESC nor the backdrop closes it while the switch runs.
         lv_obj_t* backdrop = lv_obj_get_parent(dialog);
         lv_obj_send_event(backdrop, LV_EVENT_CLICKED, nullptr);
@@ -822,8 +841,10 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
 
     SECTION("a switch the printer never makes gives the guidance back") {
         lv_obj_send_event(lv_obj_find_by_name(confirm, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+        process_lvgl(500); // the chooser slides out
         settle();
         REQUIRE(subject_int("runout_switch_in_progress") == 1);
+        dialog = guidance_dialog();
         // The reply settles, then the watch calls it: the routing never moved.
         for (int s = 0; s < 200 && RunoutGuidanceModal::switch_in_progress(); ++s) {
             settle();

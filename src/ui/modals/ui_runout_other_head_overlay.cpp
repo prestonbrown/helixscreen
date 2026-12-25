@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_runout_other_head_modal.h"
+#include "ui_runout_other_head_overlay.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_modal.h"
 #include "ui_toast_manager.h"
 
 #include "ams_backend.h"
@@ -10,6 +11,7 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/observer_factory.h"
+#include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
 #include "core/timer_guard.h"
 #include "core/update_queue.h"
@@ -142,7 +144,7 @@ struct SwitchJob {
     roh::ContinuePlan plan;
     std::string runout_name;
     std::string target_name;
-    RunoutOtherHeadModal::SwitchHooks hooks;
+    RunoutOtherHeadOverlay::SwitchHooks hooks;
 };
 
 /// Watches one sent switch until the printer shows it or it is clearly not
@@ -253,7 +255,7 @@ class SwitchWatch {
             !roh::load_failed_by_switch(job_.before, *now, job_.target)) {
             show_stranded();
         }
-        RunoutOtherHeadModal::settle_pending_restore();
+        RunoutOtherHeadOverlay::settle_pending_restore();
     }
 
     void show_stranded() {
@@ -350,20 +352,11 @@ std::string variant_note(const roh::FilamentRecord& now, const roh::FilamentReco
 
 } // namespace
 
-RunoutOtherHeadModal* RunoutOtherHeadModal::shown_ = nullptr;
-
-RunoutOtherHeadModal::RunoutOtherHeadModal(int runout_head, SwitchHooks hooks)
-    : runout_head_(runout_head), hooks_(std::move(hooks)) {
-    init_subjects();
+RunoutOtherHeadOverlay& get_runout_other_head_overlay() {
+    return lazy_global<RunoutOtherHeadOverlay>("RunoutOtherHeadOverlay");
 }
 
-RunoutOtherHeadModal::~RunoutOtherHeadModal() {
-    if (shown_ == this) {
-        shown_ = nullptr;
-    }
-}
-
-void RunoutOtherHeadModal::init_subjects() {
+void RunoutOtherHeadOverlay::init_subjects() {
     Subjects& s = subjects();
     if (s.initialized) {
         return;
@@ -383,13 +376,8 @@ void RunoutOtherHeadModal::init_subjects() {
         UI_MANAGED_SUBJECT_COLOR(s.color[idx], theme_manager_get_color("text_muted"),
                                  ("runout_other_head_row_color_" + n).c_str(), s.manager);
     }
-    lv_xml_register_event_cb(nullptr, "runout_other_head_pick_cb", [](lv_event_t* e) {
-        if (shown_ != nullptr) {
-            shown_->pick(event_user_int(e).value_or(-1));
-        }
-    });
     s.initialized = true;
-    StaticSubjectRegistry::instance().register_deinit("RunoutOtherHeadModal", [] {
+    StaticSubjectRegistry::instance().register_deinit("RunoutOtherHeadOverlay", [] {
         Subjects& subs = subjects();
         if (!subs.initialized) {
             return;
@@ -399,20 +387,46 @@ void RunoutOtherHeadModal::init_subjects() {
     });
 }
 
-bool RunoutOtherHeadModal::available(int runout_head) {
+bool RunoutOtherHeadOverlay::available(int runout_head) {
     const auto facts = facts_for(runout_head);
     return facts && roh::worth_offering(*facts);
 }
 
-bool RunoutOtherHeadModal::show_owned(int runout_head, SwitchHooks hooks) {
+bool RunoutOtherHeadOverlay::open_for(int runout_head, SwitchHooks hooks) {
     if (!available(runout_head)) {
         return false;
     }
-    return Modal::show_owned(std::make_unique<RunoutOtherHeadModal>(runout_head, std::move(hooks)),
-                             lv_screen_active());
+    auto& chooser = get_runout_other_head_overlay();
+    chooser.ensure_subjects();
+    chooser.runout_head_ = runout_head;
+    chooser.hooks_ = std::move(hooks);
+    return chooser.ask();
 }
 
-bool RunoutOtherHeadModal::show_stranded(int onto) {
+void RunoutOtherHeadOverlay::register_callbacks() {
+    register_xml_callbacks({{"runout_other_head_pick_cb", [](lv_event_t* e) {
+                                 if (auto* self = from_event<RunoutOtherHeadOverlay>(e)) {
+                                     self->pick(event_user_int(e).value_or(-1));
+                                 }
+                             }}});
+}
+
+lv_obj_t* RunoutOtherHeadOverlay::create(lv_obj_t* parent) {
+    if (!create_overlay_from_xml(parent, xml_component())) {
+        return nullptr;
+    }
+    set_confirming(false);
+    publish();
+    return overlay_root_;
+}
+
+void RunoutOtherHeadOverlay::closed(bool /*left*/) {
+    if (hooks_.on_closed) {
+        hooks_.on_closed();
+    }
+}
+
+bool RunoutOtherHeadOverlay::show_stranded(int onto) {
     AmsBackend* backend = AmsState::instance().get_backend();
     const std::string resume =
         backend != nullptr ? roh::resume_on_gcode(backend->get_type(), onto) : std::string{};
@@ -423,11 +437,11 @@ bool RunoutOtherHeadModal::show_stranded(int onto) {
     return true;
 }
 
-void RunoutOtherHeadModal::set_confirming(bool confirming) {
+void RunoutOtherHeadOverlay::set_confirming(bool confirming) {
     lv_subject_set_int(&subjects().confirming, confirming ? 1 : 0);
 }
 
-void RunoutOtherHeadModal::settle_pending_restore() {
+void RunoutOtherHeadOverlay::settle_pending_restore() {
     if (!pending_restore_observer() && AmsState::instance().get_endless_spool_on_subject()) {
         pending_restore_observer() = helix::ui::observe<int>(
             AmsState::instance().get_endless_spool_on_subject(), &pending_restore_observer(),
@@ -453,14 +467,7 @@ void RunoutOtherHeadModal::settle_pending_restore() {
     }
 }
 
-void RunoutOtherHeadModal::on_show() {
-    shown_ = this;
-    wire_ok_button("btn_primary");
-    set_confirming(false);
-    publish();
-}
-
-void RunoutOtherHeadModal::publish() {
+void RunoutOtherHeadOverlay::publish() {
     Subjects& s = subjects();
     const auto facts = facts_for(runout_head_);
     AmsBackend* backend = AmsState::instance().get_backend();
@@ -519,7 +526,7 @@ void RunoutOtherHeadModal::publish() {
     lv_subject_set_int(&s.any_eligible, any ? 1 : 0);
 }
 
-void RunoutOtherHeadModal::pick(int row) {
+void RunoutOtherHeadOverlay::pick(int row) {
     const auto facts = user_facts_for(runout_head_);
     AmsBackend* backend = AmsState::instance().get_backend();
     if (!facts || backend == nullptr) {
@@ -567,7 +574,8 @@ void RunoutOtherHeadModal::pick(int row) {
     }
     const bool warn = verdict.color_differs || verdict.variant_differs;
     ConfirmOptions options;
-    options.owner_token = lifetime_.token();
+    // The object's lifetime: the screen may sleep while the confirmation is up.
+    options.owner_token = object_lifetime_.token();
     // Every row waits on this answer; one that is not Continue frees them.
     options.on_cancel = [] { set_confirming(false); };
     options.on_dismiss = [] { set_confirming(false); };
@@ -578,8 +586,11 @@ void RunoutOtherHeadModal::pick(int row) {
         [this, row]() { start(row); }, options);
 }
 
-void RunoutOtherHeadModal::start(int head) {
+void RunoutOtherHeadOverlay::start(int head) {
     set_confirming(false);
+    if (!is_open()) {
+        return; // the chooser was left while the confirmation was up
+    }
     // Re-plan at the moment of sending: the pause or the heads may have moved
     // while the confirmation was up.
     const auto facts = user_facts_for(runout_head_);
@@ -638,7 +649,7 @@ void RunoutOtherHeadModal::start(int head) {
         },
         kSwitchSendTimeoutMs, /*silent=*/true, /*on_queued=*/nullptr,
         /*caller_surfaces_errors=*/false);
-    hide();
+    answer();
 }
 
 } // namespace helix::ui

@@ -1,10 +1,9 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- NOTE: Backdrop created programmatically by Modal system -->
 <!--
   Continue a runout-paused print on another loaded toolhead (#2137).
-  One row per head, all C++-owned global subjects set by RunoutOtherHeadModal:
+  One row per head, all C++-owned global subjects set by RunoutOtherHeadOverlay:
     runout_other_head_row_state_<i>  0 hidden (the head that ran out, or no head),
                                      1 eligible, 2 eligible with a warning (a different
                                      color or variant),
@@ -22,9 +21,9 @@
     <style name="runout_other_head_warn" text_color="#warning"/>
     <style name="runout_other_head_row_off" opa="50%"/>
   </styles>
-  <view name="runout_other_head_modal"
-        extends="dialog_frame" width="80%" title="Continue on Another Toolhead" icon="swap_horizontal">
-    <dialog_frame-body style_pad_bottom="#space_md" style_pad_gap="#space_sm">
+  <view name="runout_other_head_overlay"
+        extends="overlay_panel" title="Continue on Another Toolhead" z_offset_save_subject="">
+    <overlay_panel-overlay_content style_pad_all="#space_md" style_pad_gap="#space_sm" scroll_dir="ver">
       <text_body width="100%" bind_text="runout_other_head_message" style_text_align="left" long_mode="wrap"/>
       <repeat count="4">
         <lv_obj name="runout_other_head_row_${i}"
@@ -59,9 +58,6 @@
                   long_mode="wrap">
         <bind_flag_if_eq subject="runout_other_head_any_eligible" flag="hidden" ref_value="1"/>
       </text_small>
-    </dialog_frame-body>
-    <dialog_frame-footer>
-      <modal_button_row primary_text="Back" primary_variant="secondary" hide_secondary="true"/>
-    </dialog_frame-footer>
+    </overlay_panel-overlay_content>
   </view>
 </component>

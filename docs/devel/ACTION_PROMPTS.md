@@ -1,6 +1,6 @@
 # Action Prompts (Developer Guide)
 
-How HelixScreen turns Klipper's `// action:prompt_*` console lines into an interactive modal, what
+How HelixScreen turns Klipper's `// action:prompt_*` console lines into an interactive dialog or panel, what
 the parser accepts, and how to extend it.
 
 Klipper macros raise a prompt by echoing protocol lines through `RESPOND`:
@@ -26,7 +26,9 @@ protocol itself is Klipper's: [G-Codes: action commands](https://www.klipper3d.o
 | `src/printer/action_prompt_manager.cpp` | Line parser, button-spec parser, command handlers, test prompt helpers |
 | `include/action_prompt_modal.h` | `helix::ui::ActionPromptModal` (a `Modal` subclass) and `report_action_prompt_gcode_failure()` |
 | `src/ui/notify/action_prompt_modal.cpp` | Builds text labels and buttons from `PromptData`, button layout, color mapping, click handling |
-| `ui_xml/action_prompt_modal.xml` | Dialog shell: title, one scroll area holding the text, AFC fault diagram and button rows, footer row |
+| `ui_xml/action_prompt_modal.xml` | Dialog shell: title, one scroll area holding the body, footer row |
+| `ui_xml/action_prompt_overlay.xml` | Panel shell for a prompt whose card would scroll: title bar, scroll area, pinned footer |
+| `ui_xml/components/action_prompt_body.xml` | The body of both: severity icon, text, AFC fault diagram, button rows |
 | `ui_xml/action_prompt_button_row.xml` | One row of regular buttons: a button group, or a run of ungrouped buttons |
 | `src/application/gcode_response_routing.cpp#attach` | Wiring: creates manager and modal, registers the `notify_gcode_response` handler, sends button gcode and `prompt_end` |
 | `src/application/application_sdl_shortcuts.cpp` | `A` and `N` keys raise a test prompt and a test notification in `--test` |
@@ -175,6 +177,13 @@ Rules worth knowing before writing a macro or a test:
   the life of the manager, not per prompt. Buttons outside a group have `group_id == -1`.
 
 ### Modal UI
+
+A prompt is a dialog while its card holds it without scrolling at the current screen size, and a
+slide-in panel (`ActionPromptOverlay`) when it would scroll (`prompt_opens_as_panel()`). It stays a
+dialog while another dialog is up, which a panel would open behind. `ActionPromptModal` is the
+owner of both forms and `PromptContent` builds both. Back, Home and a navbar tab on the panel are
+a `UserDismiss`, `ctl reset` is `External`, `prompt_end` closes either form, and the panel comes
+back after a lost connection sweeps it off or a screen (Print Status) is pushed over it unasked.
 
 `on_show` and `on_close` run on the main thread, so `init_action_prompt` shows and hides the
 modal directly. The manager's state and the modal's visibility change together, with no queued

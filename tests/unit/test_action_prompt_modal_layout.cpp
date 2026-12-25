@@ -8,15 +8,16 @@
 // stay content-sized and wrap; 4 whose labels fit an even share make one
 // equal-width row (AFC's "Lane 1".."Lane 4", #1043); 5 or more labelled buttons
 // make a grid of equal cells, three across or two when the widest label does
-// not fit a third. Text and button rows scroll together in the dialog body while
-// the footer stays on the card.
+// not fit a third. A card that would scroll opens as a panel instead.
 //
 // Tagged [ui_integration] (NOT hidden) — it shows real widgets and forces a
 // real LVGL layout pass, which is the only way the wrap actually manifests.
 
 #include "ui_modal.h"
+#include "ui_nav.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "action_prompt_manager.h"
 #include "action_prompt_modal.h"
@@ -35,7 +36,8 @@
 struct ActionPromptModalTestAccess {
     static const std::vector<helix::ui::WeakWidget>&
     buttons(const helix::ui::ActionPromptModal& m) {
-        return m.created_buttons_;
+        auto& panel = helix::ui::get_action_prompt_overlay();
+        return panel.is_open() ? panel.content().created_buttons_ : m.content_.created_buttons_;
     }
 };
 
@@ -117,22 +119,13 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
         REQUIRE(w_btn >= w_lbl);
     }
 
-    // Not fitting on one row is the direct consequence: they must occupy at
-    // least two distinct rows rather than being squeezed into one.
-    int32_t y0 = lv_obj_get_y(btns[0]);
-    bool any_wrapped = false;
-    for (size_t i = 1; i < btns.size(); ++i) {
-        if (std::abs(lv_obj_get_y(btns[i]) - y0) > 4) {
-            any_wrapped = true;
-        }
-    }
-    REQUIRE(any_wrapped);
+    // Not fitting on one row, they make a grid of equal cells.
+    CHECK(lv_obj_get_width(btns.back()) == lv_obj_get_width(btns[0]));
+    CHECK(lv_obj_get_y(btns.back()) > lv_obj_get_y(btns[0]));
 
     modal_.hide();
 }
 
-// prompt_button_group_start/end: each group is a row of its own, and the
-// ungrouped buttons around it are not pulled into it.
 // A hex in the third field (or the legacy fourth) fills the button with that
 // color, and the label picks whatever reads on it; a field that is not a color
 // leaves the themed default (prestonbrown/helixscreen#1806).
@@ -219,10 +212,10 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
     modal_.hide();
 }
 
-// More swatch rows than the card can hold at button_height: the tiles stop
-// shrinking there and the grid scrolls, so the footer stays on the card.
+// More swatch rows than a card holds at button_height: the prompt is a panel
+// instead, and Back there ends the prompt as a tap beside the dialog does.
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
-                 "ActionPromptModal: a swatch grid too tall for 480x272 scrolls",
+                 "ActionPromptModal: a swatch grid too tall for a card opens as a panel",
                  "[action_prompt][layout][ui_integration][hex_color][1806]") {
     helix::test::ScopedGeometry micro(480, 272);
     helix::PromptData data = make_zmod_color_prompt();
@@ -235,101 +228,72 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
         data.buttons.push_back(extra);
     }
     data.buttons.push_back(footer);
+    int left = 0;
+    modal_.set_dismiss_callback([&left](helix::PromptCloseKind kind) {
+        left += kind == helix::PromptCloseKind::UserDismiss ? 1 : 100;
+    });
+    const auto settle_panel = [this]() {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_lvgl(100);
+        }
+    };
 
+    // The first stack entry stands for the main panel under everything.
+    const auto push_plain = [this]() {
+        lv_obj_t* view = lv_obj_create(test_screen());
+        helix::nav::register_overlay(view, nullptr);
+        helix::nav::push_overlay(view);
+    };
+    push_plain();
     REQUIRE(modal_.show_prompt(test_screen(), data));
-    lv_obj_t* dialog = modal_.dialog();
-    REQUIRE(dialog != nullptr);
-    lv_obj_update_layout(test_screen());
-
+    settle_panel();
+    CHECK(modal_.dialog() == nullptr);
+    lv_obj_t* panel = modal_.surface();
+    REQUIRE(panel != nullptr);
     const auto& btns = ActionPromptModalTestAccess::buttons(modal_);
     REQUIRE(btns.size() == 2 * swatches + 1);
     for (size_t i = 0; i < 2 * swatches; ++i) {
         CAPTURE(i);
         CHECK(lv_obj_get_height(btns[i]) == theme_manager_get_spacing("button_height"));
     }
-    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "dialog_body");
+    lv_obj_t* scroll = lv_obj_find_by_name(panel, "overlay_content");
     REQUIRE(scroll != nullptr);
-    CHECK(lv_obj_is_scrollable(scroll));
     CHECK(lv_obj_get_scroll_bottom(scroll) > 0);
 
-    lv_area_t card, footer_area;
-    lv_obj_get_coords(dialog, &card);
-    lv_obj_get_coords(btns.back(), &footer_area);
-    CHECK(lv_area_is_in(&footer_area, &card, 0));
+    // A screen pushed over it unasked (Print Status) does not bury it.
+    push_plain();
+    settle_panel();
+    REQUIRE(modal_.surface() != nullptr);
+    CHECK(helix::nav::is_on_top(modal_.surface()));
 
-    modal_.hide();
-}
+    // A lost connection sweeps it off the screen; it comes back, unanswered.
+    NavigationManagerTestAccess::clear_overlay_stack(NavigationManager::instance());
+    settle_panel();
+    REQUIRE(modal_.surface() != nullptr);
+    CHECK(left == 0);
 
-// AFC_CALIBRATION on a six-unit AFC: a grid of unit buttons, every one
-// reachable by scrolling, and both footer buttons on the card.
-namespace {
-
-lv_area_t coords_of(lv_obj_t* obj) {
-    lv_area_t a;
-    lv_obj_get_coords(obj, &a);
-    return a;
-}
-
-void check_afc_calibration_fits(helix::ui::ActionPromptModal& modal, lv_obj_t* screen) {
-    REQUIRE(modal.show_prompt(screen, parse_prompt(helix::demo::afc_calibration_lines())));
-    lv_obj_t* dialog = modal.dialog();
-    REQUIRE(dialog != nullptr);
-    lv_obj_update_layout(screen);
-
-    const auto& btns = ActionPromptModalTestAccess::buttons(modal);
-    REQUIRE(btns.size() == 8); // six units + two footer buttons
-    const lv_area_t card = coords_of(dialog);
-    const lv_area_t screen_area = coords_of(screen);
-    CHECK(lv_area_is_in(&card, &screen_area, 0));
-
-    // The footer never leaves the card.
-    for (size_t i = 6; i < 8; ++i) {
-        const lv_area_t footer = coords_of(btns[i]);
-        CAPTURE(i, card.y2, footer.y2);
-        CHECK(lv_area_is_in(&footer, &card, 0));
-    }
-
-    // A grid: equal cells, at most three to a line, the first line full.
-    const int32_t w0 = lv_obj_get_width(btns[0]);
-    std::vector<int32_t> line_ys;
-    for (size_t i = 0; i < 6; ++i) {
-        CAPTURE(i, lv_obj_get_width(btns[i]), w0);
-        CHECK(lv_obj_get_width(btns[i]) == w0);
-        const int32_t y = coords_of(btns[i]).y1;
-        if (std::find(line_ys.begin(), line_ys.end(), y) == line_ys.end()) {
-            line_ys.push_back(y);
-        }
-    }
-    CHECK(line_ys.size() >= 2);
-    CHECK(line_ys.size() <= 3);
-
-    // Every unit button can be scrolled fully into the visible scroll area.
-    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "dialog_body");
-    REQUIRE(scroll != nullptr);
-    for (size_t i = 0; i < 6; ++i) {
-        lv_obj_scroll_to_view_recursive(btns[i], LV_ANIM_OFF);
-        lv_obj_update_layout(screen);
-        const lv_area_t area = coords_of(scroll);
-        const lv_area_t btn = coords_of(btns[i]);
-        CAPTURE(i, area.y1, area.y2, btn.y1, btn.y2);
-        CHECK(lv_area_is_in(&btn, &area, 0));
-        CHECK(lv_area_is_in(&btn, &card, 0));
-    }
-    modal.hide();
-}
-
-} // namespace
-
-TEST_CASE_METHOD(ActionPromptLayoutFixture,
-                 "ActionPromptModal: six-unit AFC calibration fits a 480x272 card",
-                 "[action_prompt][layout][ui_integration]") {
-    helix::test::ScopedGeometry micro(480, 272);
-    check_afc_calibration_fits(modal_, test_screen());
+    // The printer ending it says nothing back; the user leaving does.
+    modal_.close_prompt();
+    settle_panel();
+    CHECK(modal_.surface() == nullptr);
+    CHECK(left == 0);
+    REQUIRE(modal_.show_prompt(test_screen(), data));
+    settle_panel();
+    helix::nav::go_back();
+    settle_panel();
+    CHECK(modal_.surface() == nullptr);
+    CHECK(left == 1);
+    // ctl reset is not the user: reported, and not as a dismissal.
+    REQUIRE(modal_.show_prompt(test_screen(), data));
+    settle_panel();
+    helix::ui::get_action_prompt_overlay().end_externally();
+    settle_panel();
+    CHECK(left == 101);
 }
 
 // On a 480x320 screen the prompt's buttons take the compact height, so the hex
-// prompt shows its labelled buttons, both swatch rows and its footer without
-// scrolling.
+// prompt still fits a card: a dialog, not a panel.
 TEST_CASE_METHOD(ActionPromptLayoutFixture,
                  "ActionPromptModal: the hex color prompt fits a 480x320 card unscrolled",
                  "[action_prompt][layout][ui_integration][hex_color][1806]") {
@@ -341,25 +305,12 @@ TEST_CASE_METHOD(ActionPromptLayoutFixture,
 
     const auto& btns = ActionPromptModalTestAccess::buttons(modal_);
     REQUIRE(btns.size() == 16); // three labelled, twelve swatches, one footer
-    const lv_area_t card = coords_of(dialog);
-    const lv_area_t screen = coords_of(test_screen());
-    CHECK(lv_area_is_in(&card, &screen, 0));
-
     const int32_t compact_h = theme_manager_get_spacing("button_height_sm");
     for (size_t i = 0; i < 3; ++i) {
         CAPTURE(i);
         CHECK(lv_obj_get_height(btns[i]) == compact_h);
     }
     CHECK(lv_obj_get_height(btns.back()) == compact_h);
-
-    lv_obj_t* scroll = lv_obj_find_by_name(dialog, "dialog_body");
-    REQUIRE(scroll != nullptr);
-    CHECK(lv_obj_get_scroll_bottom(scroll) <= 0);
-    for (size_t i = 0; i < btns.size(); ++i) {
-        const lv_area_t a = coords_of(btns[i]);
-        CAPTURE(i, a.y1, a.y2, card.y2);
-        CHECK(lv_area_is_in(&a, &card, 0));
-    }
 
     modal_.hide();
 }

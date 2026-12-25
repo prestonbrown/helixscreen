@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "ui_modal.h"
+#include "ui_pending_question_overlay.h"
 
 #include "runout_other_head.h"
 
@@ -19,7 +19,7 @@ namespace helix::ui {
  * confirmed tap sends the filament system's plan (runout_other_head::build_plan()).
  * Offered only where the active filament system has a plan row.
  */
-class RunoutOtherHeadModal : public Modal {
+class RunoutOtherHeadOverlay : public PendingQuestionOverlay {
   public:
     /// What a sent switch reports to whoever offered it. Each runs on the main
     /// thread at most once per switch; the caller guards its own lifetime.
@@ -32,25 +32,26 @@ class RunoutOtherHeadModal : public Modal {
         /// The switch ended without moving the print, or its watch ended
         /// without an outcome.
         std::function<void()> on_not_moved;
+        /// The chooser closed, however it closed.
+        std::function<void()> on_closed;
     };
 
-    explicit RunoutOtherHeadModal(int runout_head, SwitchHooks hooks = {});
-    ~RunoutOtherHeadModal() override;
+    HELIX_KIND_TAG(RunoutOtherHeadOverlay)
 
     const char* get_name() const override {
         return "Runout Other Head";
     }
-    const char* component_name() const override {
-        return "runout_other_head_modal";
+    const char* xml_component() const override {
+        return "runout_other_head_overlay";
     }
 
     /// Whether the active filament system can continue a runout on @p runout_head
     /// elsewhere: it has a plan row and reports the facts. Main thread only.
     [[nodiscard]] static bool available(int runout_head);
 
-    /// Show the chooser for a runout on @p runout_head, owned by ModalStack.
+    /// Show the chooser for a runout on @p runout_head.
     /// False when available() is not. Main thread only.
-    static bool show_owned(int runout_head, SwitchHooks hooks = {});
+    static bool open_for(int runout_head, SwitchHooks hooks = {});
 
     /// The print sits paused on @p onto after a switch that moved it there
     /// without resuming: offer Resume on that head, the dialog a sent switch
@@ -64,14 +65,12 @@ class RunoutOtherHeadModal : public Modal {
     /// itself when the firmware's runout switching changes. Main thread only.
     static void settle_pending_restore();
 
-    /// Register the subjects and the row callback the XML binds. Idempotent.
-    static void init_subjects();
+    void init_subjects() override;
+    void register_callbacks() override;
+    lv_obj_t* create(lv_obj_t* parent) override;
 
   protected:
-    void on_show() override;
-    void on_ok() override {
-        hide();
-    }
+    void closed(bool left) override;
 
   private:
     void publish();
@@ -81,10 +80,11 @@ class RunoutOtherHeadModal : public Modal {
     /// Rows take no tap while a pick's confirmation is up.
     static void set_confirming(bool confirming);
 
-    int runout_head_;
+    int runout_head_ = -1;
     SwitchHooks hooks_;
     std::vector<helix::runout_other_head::HeadVerdict> verdicts_;
-    static RunoutOtherHeadModal* shown_;
 };
+
+RunoutOtherHeadOverlay& get_runout_other_head_overlay();
 
 } // namespace helix::ui

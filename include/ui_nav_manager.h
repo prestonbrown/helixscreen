@@ -610,6 +610,12 @@ class NavigationManager {
      */
     bool is_panel_in_stack(lv_obj_t* panel) const;
 
+    /// True while the app is taking every overlay down (a lost connection), so a
+    /// view being deactivated can tell that from the user leaving it.
+    bool is_sweeping() const {
+        return sweeping_;
+    }
+
     /// True from push_overlay(panel) until its queued push runs. A caller that
     /// guards against opening twice must ask this too: until then the panel is
     /// neither visible nor in the stack.
@@ -759,6 +765,7 @@ class NavigationManager {
 
     // Clear overlay stack (used during connection loss)
     void clear_overlay_stack();
+    bool sweeping_ = false;
 
     // Internal panel switch implementation (called via queue_update)
     void switch_to_panel_impl(int panel_id);

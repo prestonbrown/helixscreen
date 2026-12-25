@@ -94,6 +94,14 @@ the edge.
   older than the rule are named in `scripts/dialog_content_baseline.txt`, which only shrinks:
   convert one, delete its line. A deliberate exception says `DIALOG_OK: <reason>` in the file.
 
+**A question that is a dialog only while it is short** has one content builder and two forms.
+An action prompt is a dialog unless its card would scroll (`prompt_opens_as_panel()`); the
+pre-print filament check is a dialog for one problem and a panel for several
+(`show_preflight_check()`). Their panels derive from `PendingQuestionOverlay`
+(`include/ui_pending_question_overlay.h`): the user leaving by Back, Home or a navbar tab answers
+as dismissing the dialog does, the owner closing it (`withdraw()`) answers nothing, and a panel
+the app sweeps off the screen (a lost connection) or covers unasked comes back on top.
+
 **A panel that opens by itself returns true from `opens_unasked()`.** The view it covers is told
 `Suspended`, not `NavigateAway`, so a running calibration goes on and an edit is kept. The user
 leaving from that panel still sends `NavigateAway`. `RecoveryFaultOverlay` is the example: a fault

@@ -3469,11 +3469,12 @@ active head, each head's nozzle, feeder, record and `load_failed`, the logical-t
 `printer_busy`. `runout_other_head::supported(type)` gates the whole feature.
 
 The runout dialog (`FilamentRunoutHandler`, `RunoutGuidanceModal`) shows **Use Another Toolhead**
-while `RunoutOtherHeadModal::available()` (`worth_offering()`: the runout head's feeder cannot
+while `RunoutOtherHeadOverlay::available()` (`worth_offering()`: the runout head's feeder cannot
 supply it, the printer is idle inside the pause, the routing has not moved) and re-checks every
-second while the dialog is up. The button stacks the chooser (`RunoutOtherHeadModal`,
-`ui_xml/runout_other_head_modal.xml`) on the runout dialog: one row per head with its verdict,
-then a confirmation naming what differs. After the send, `SwitchWatch` judges the outcome by its
+second while the dialog is up. The button opens the chooser panel (`RunoutOtherHeadOverlay`,
+`ui_xml/runout_other_head_overlay.xml`) and the runout dialog closes under it, keeping its state:
+one row per head with its verdict, then a confirmation dialog naming what differs. Back brings the
+runout dialog back; leaving for another screen parks it as a notice. After the send, `SwitchWatch` judges the outcome by its
 target with `judge_switch()` (`Wait` / `Done` / `Diverted` / `Stranded` / `Fail`) while the runout
 dialog shows a switching state with every action disabled. The U1's rules, timings and
 recovery dialogs are in `FILAMENT_BACKEND_SNAPMAKER_U1.md` § "Continuing a runout on another head".
