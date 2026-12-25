@@ -1,39 +1,43 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The job queue as a slide-in panel: the queue's state, its jobs (tap one to start it,
-     the trash icon removes it) and the Pause / Start toggle in the header. -->
+<!-- The job queue as a slide-in panel: the queue's state, its jobs (tap one to open its
+     file, the trash icon removes it) and the Pause / Start of the whole queue below. -->
 <component>
   <view name="job_queue_overlay"
-        extends="overlay_panel" title="Job Queue" title_transform="none" z_offset_save_subject="">
-    <overlay_panel-actions>
-      <!-- job_queue_run_state 3 is QueueRunState::Paused -->
-      <header_action name="btn_toggle_queue" icon="pause" text="Pause" role="primary" callback="on_jq_toggle_queue">
-        <bind_flag_if_eq subject="job_queue_run_state" flag="hidden" ref_value="3"/>
-      </header_action>
-      <header_action name="btn_start_queue" icon="play" text="Start" role="primary" callback="on_jq_toggle_queue">
-        <bind_flag_if_not_eq subject="job_queue_run_state" flag="hidden" ref_value="3"/>
-      </header_action>
-    </overlay_panel-actions>
+        extends="overlay_panel" title="Job Queue" bg_color="#screen_bg" z_offset_save_subject="">
     <!-- A long queue scrolls in the panel. -->
     <overlay_panel-overlay_content style_pad_left="#space_md"
-                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="0"
                                    flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
-      <text_muted name="queue_state_label" text="Queue: Ready">
-        <bind_flag_if_eq subject="job_queue_run_state" flag="hidden" ref_value="3"/>
-      </text_muted>
-      <text_muted name="queue_paused_label" text="Queue: Paused">
+      <text_body name="queue_state_label" text="Queue: Ready">
+        <bind_flag_if cond="job_queue_run_state eq 3 or job_queue_loaded eq 0 or job_queue_count eq 0" flag="hidden"/>
+      </text_body>
+      <text_body name="queue_paused_label" text="Queue: Paused" style_text_color="#warning">
         <bind_flag_if_not_eq subject="job_queue_run_state" flag="hidden" ref_value="3"/>
-      </text_muted>
+      </text_body>
       <lv_obj name="queue_job_list"
               width="100%" height="content" style_pad_all="0" style_bg_opa="0%" style_border_width="0"
-              flex_flow="column" style_pad_gap="#space_xs" scrollable="false" clickable="false"/>
-      <text_muted name="queue_empty_state"
-                  width="100%" text="No jobs in queue" style_text_align="center" style_pad_top="#space_md"
-                  style_pad_bottom="#space_md">
-        <!-- Disconnected, the count is a stale fetch's: say so rather than show nothing. -->
+              flex_flow="column" style_pad_gap="#space_sm" scrollable="false" clickable="false"/>
+      <!-- Disconnected, the count is a stale fetch's: say so rather than show nothing. -->
+      <lv_obj name="queue_empty_state"
+              width="100%" height="0" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
+              style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center"
+              scrollable="false">
         <bind_flag_if cond="job_queue_loaded eq 1 and job_queue_count gt 0" flag="hidden"/>
-      </text_muted>
+        <icon src="progress_clock" size="lg" variant="muted"/>
+        <text_muted text="No jobs in queue"/>
+      </lv_obj>
     </overlay_panel-overlay_content>
+    <overlay_panel-footer_actions>
+      <!-- job_queue_run_state 3 is QueueRunState::Paused -->
+      <page_action name="btn_toggle_queue"
+                   text="Pause Queue" variant="secondary" solid="false" callback="on_jq_toggle_queue">
+        <bind_flag_if cond="job_queue_run_state eq 3 or job_queue_count eq 0" flag="hidden"/>
+      </page_action>
+      <page_action name="btn_start_queue" text="Start Queue" callback="on_jq_toggle_queue">
+        <bind_flag_if_not_eq subject="job_queue_run_state" flag="hidden" ref_value="3"/>
+      </page_action>
+    </overlay_panel-footer_actions>
   </view>
 </component>

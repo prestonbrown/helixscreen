@@ -142,6 +142,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
                                                        const std::vector<int>& extruder_map);
 
     [[nodiscard]] AmsSystemInfo get_system_info() const override;
+    [[nodiscard]] bool tool_change_running() const override;
     /// Re-words a standing channel fault ("Lane 2: Load failed") in the new language.
     void refresh_translated_texts() override;
 

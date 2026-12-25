@@ -12,6 +12,8 @@
        - collapse="auto" (default): icon + text where the header has room, the icon
          alone on micro and tiny and in portrait below the large breakpoint (a 480px
          wide header); a text-only action keeps its text. "never" keeps it.
+         "narrow" gives it up only in portrait below the medium breakpoint, where
+         a long translation would cut the title.
      Callers give it a name, content, role and callback, never a size or color.
      Bindings written as its children (bind_flag_if*, bind_state_if*) act on the
      button itself, so a Save that greys out while nothing is dirty is one
@@ -60,6 +62,7 @@
          when the action has an icon to collapse to. -->
     <subject_expr name="header_action_collapse_auto"
                   expr="ui_breakpoint le 1 or ui_is_portrait eq 1 and ui_breakpoint lt 4"/>
+    <subject_expr name="header_action_collapse_narrow" expr="ui_is_portrait eq 1 and ui_breakpoint lt 3"/>
     <subject name="header_action_collapse_never" type="int" value="0"/>
   </subjects>
   <styles>

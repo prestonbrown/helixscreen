@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <styles>
+    <style name="keys_side" width="50%"/>
+    <style name="keys_wide" width="62%"/>
+  </styles>
+  <!-- The Z offset on Print Tune's top screen: the value, the height scale and Raise, step size,
+       Lower. A tap anywhere else opens the Z offset screen. PrintTuneOverlay owns the subjects and
+       callbacks. -->
+  <view name="tune_z_tile"
+        extends="lv_obj" style_pad_all="#space_sm" style_pad_gap="#space_sm" style_bg_color="#card_bg"
+        style_bg_opa="255" style_border_width="0" style_radius="#border_radius" flex_flow="column" scrollable="false"
+        clickable="true">
+    <style name="styles.press_wash" selector="pressed"/>
+    <event_cb trigger="clicked" callback="on_tune_open_z"/>
+    <lv_obj width="100%"
+            height="content" style_pad_all="0" style_pad_gap="#space_sm" flex_flow="row" style_flex_cross_place="center"
+            style_flex_track_place="center" scrollable="false" clickable="false" event_bubble="true">
+      <icon src="layers" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
+      <text_small text="Z-Offset" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+      <text_heading name="z_offset_display"
+                    bind_text="tune_z_offset_display" style_text_font="#font_xl" clickable="false" event_bubble="true">
+        <bind_style_if_eq name="styles.text_tone_changed" subject="tune_z_changed" ref_value="1"/>
+      </text_heading>
+      <!-- On a tool changer, whose offset the keys move -->
+      <text_small name="z_tile_target_global"
+                  width="0" flex_grow="1" text="Global" long_mode="dots" style_text_align="right"
+                  style_text_color="#text_muted" clickable="false" event_bubble="true">
+        <bind_flag_if cond="per_tool_z_supported eq 0 or z_tune_target eq 1" flag="hidden"/>
+      </text_small>
+      <text_small name="z_tile_target_tool"
+                  width="0" flex_grow="1" bind_text="tune_z_tool_label" long_mode="dots" style_text_align="right"
+                  style_text_color="#text_muted" clickable="false" event_bubble="true">
+        <bind_flag_if cond="per_tool_z_supported eq 0 or z_tune_target eq 0" flag="hidden"/>
+      </text_small>
+      <lv_obj width="0"
+              height="1" flex_grow="1" style_pad_all="0" scrollable="false" clickable="false" event_bubble="true">
+        <bind_flag_if cond="per_tool_z_supported eq 1" flag="hidden"/>
+      </lv_obj>
+      <icon src="chevron_right" size="xs" variant="muted" clickable="false" event_bubble="true"/>
+    </lv_obj>
+    <lv_obj width="100%"
+            height="0" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" flex_flow="row" scrollable="false"
+            clickable="false" event_bubble="true">
+      <z_offset_indicator name="z_offset_indicator"
+                          width="0" height="100%" flex_grow="1" mode="tape" bed="none"
+                          bind_microns="tune_z_offset_microns" bind_step_microns="tune_z_step_microns" clickable="false"
+                          event_bubble="true"/>
+      <tune_z_keys height="100%">
+        <style name="keys_side"/>
+        <bind_style_if_eq name="keys_wide" subject="ui_is_portrait" ref_value="1"/>
+      </tune_z_keys>
+    </lv_obj>
+  </view>
+</component>

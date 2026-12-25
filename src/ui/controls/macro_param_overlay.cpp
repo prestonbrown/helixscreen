@@ -12,6 +12,8 @@
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "core/text_io.h"
+#include "device_display_name.h"
+#include "form_panel_overlay.h"
 #include "lvgl.h"
 #include "subject_managed_panel.h"
 
@@ -91,7 +93,9 @@ bool MacroParamOverlay::show_for_macro(lv_obj_t* parent, const std::string& macr
     save_mode_ = false;
     register_panel_subjects();
     lv_subject_set_int(&s_save_mode_subject, 0);
-    lv_subject_set_string(&s_title_subject, lv_tr("Run Macro"));
+    // The page carries the name the user tapped; the button says Run.
+    lv_subject_set_string(&s_title_subject,
+                          get_display_name(macro_name_, DeviceType::MACRO).c_str());
     return open(parent);
 }
 
@@ -109,7 +113,9 @@ bool MacroParamOverlay::show_for_unknown_params(lv_obj_t* parent, const std::str
     save_mode_ = false;
     register_panel_subjects();
     lv_subject_set_int(&s_save_mode_subject, 0);
-    lv_subject_set_string(&s_title_subject, lv_tr("Run Macro"));
+    // The page carries the name the user tapped; the button says Run.
+    lv_subject_set_string(&s_title_subject,
+                          get_display_name(macro_name_, DeviceType::MACRO).c_str());
     return open(parent);
 }
 
@@ -178,6 +184,7 @@ void MacroParamOverlay::register_callbacks() {
 
 void MacroParamOverlay::before_show() {
     populate_param_fields();
+    helix::ui::wire_form_fields(lv_obj_find_by_name(get_root(), "overlay_content"));
 }
 
 void MacroParamOverlay::on_run_clicked() {
@@ -264,6 +271,7 @@ void MacroParamOverlay::populate_param_fields() {
         std::string display_name = param.name;
         display_name = helix::text_io::to_lower(display_name);
         if (!display_name.empty()) {
+            std::replace(display_name.begin(), display_name.end(), '_', ' ');
             display_name[0] = static_cast<char>(::toupper(display_name[0]));
         }
 

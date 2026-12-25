@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/sem.'
-  0 = computed: 0 = calculado
+  0 = automatic: 0 = automático
   0 events queued: 0 eventos na fila
   0 slots: '{0} Slots'
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm direct drive, 4-6mm bowden'
@@ -1063,6 +1063,7 @@ translations:
   Change LED color based on printer state: Alterar cor do LED baseado no estado da impressora
   Change PIN: Alterar PIN
   Change Printer Host: Alterar Host da Impressora
+  Change Spool: Trocar carretel
   Change Tool: Trocar Ferramenta
   Change Tool While Paused: Trocar Ferramenta com Impressão Pausada
   Change distance: 'Alterar distância'
@@ -1077,6 +1078,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Alterado por enquanto, mas a escolha não pôde ser salva e pode não durar'
   Changes apply immediately. Adjust during print for tuning.: Alterações aplicadas imediatamente. Ajuste durante a impressão para calibrar.
   Changes are temporary and reset on printer reboot: Alterações são temporárias e resetam ao reiniciar a impressora
+  Changes not saved: 'Alterações não salvas'
   Changes printer.cfg and restarts Klipper first: Primeiro altera o printer.cfg e reinicia o Klipper
   Changing filament: "Trocando filamento"
   Check AFC configuration: 'Verifique a configuração do AFC'
@@ -3891,7 +3893,6 @@ translations:
   Not Enough Filament: Filamento Insuficiente
   Not Enough Memory: "Memória insuficiente"
   Not Initialized: 'Não inicializado'
-  Not Listed? Add New Spool: Não está na lista? Adicionar Carretel Novo
   Not Now: Agora Não
   Not Supported: 'Não suportado'
   Not a tool: 'Não é uma ferramenta'
@@ -3930,6 +3931,14 @@ translations:
   Not removed: Não removido
   Not run: 'Não executado'
   'Choose a material to save this.': 'Escolha um material para salvar.'
+  'Choose a filament to save this.': 'Escolha um filamento para salvar isto.'
+  'Choose a color to save this.': 'Escolha uma cor para salvar isto.'
+  'Your changes to {} won''t be saved.': 'Suas alterações em {} não serão salvas.'
+  'Your changes won''t be saved.': 'Suas alterações não serão salvas.'
+  'Not loaded': 'Não carregado'
+  '{}: changes not saved': '{}: alterações não salvas'
+  '{} now holds {}; your changes to {} were not saved.': '{} agora contém {}; suas alterações em {} não foram salvas.'
+  Not saved until you tap Save: 'Não é salvo até você tocar em Salvar'
   'Not saved: no material was chosen.': 'Não salvo: nenhum material foi escolhido.'
   Not saved: Não salvo
   'Not saved: a different spool is here now.': 'Não salvo: agora há outro carretel aqui.'
@@ -4455,6 +4464,7 @@ translations:
   Print issue detected: Problema de impressão detectado
   Print it again: Imprimir de novo
   Print jobs waiting to run: Trabalhos aguardando impressão
+  Print label: 'Imprimir etiqueta'
   Print paused: Impressão pausada
   Print photos: 'Fotos de impressão'
   'Print preparation failed: {}': 'Falha na preparação da impressão: {}'
@@ -5107,6 +5117,7 @@ translations:
   Save for {}: "Salvar para {}"
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Salvar mantém os valores desta passagem. Tentar novamente usa as mudanças marcadas.'
   Save offsets?: Salvar offsets?
+  Save or discard your changes before scanning a spool: 'Salve ou descarte suas alterações antes de escanear um carretel'
   Save the corrected value: 'Salve o valor corrigido'
   Save the new heater values to printer.cfg?: Salvar os novos valores do aquecedor em printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: Salvar os novos valores do aquecedor em printer.cfg? O Klipper reinicia.
@@ -5220,6 +5231,7 @@ translations:
   Scroll Buttons: Botões de rolagem
   Scroll Engage Distance: Distância de ativação da rolagem
   Scroll Guard: Proteção de rolagem
+  Search brand or product...: Procurar marca ou produto...
   Search filename...: Buscar nome do arquivo...
   Search printers...: Buscar impressoras...
   Search spools...: Procurar bobinas...
@@ -5258,7 +5270,6 @@ translations:
   Select a valid tool: Selecione uma ferramenta válida
   Select a valid {}: 'Selecione um valor válido para {}'
   Select a {}: 'Selecione {}'
-  Select at least one: Selecione pelo menos um
   Select fan: Selecionar ventoinha
   Select gate: 'Selecionar gate'
   Select macro for first button: Selecionar macro para o primeiro botão
@@ -5542,7 +5553,7 @@ translations:
   Spoolman Details: 'Detalhes do Spoolman'
   Spoolman Not Available: 'Spoolman indisponível'
   Spoolman Server: Servidor Spoolman
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "O Spoolman já tem \"{}\" desta marca numa cor próxima. Usá-lo para a lane {} ou adicionar um novo filamento?"
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "O Spoolman já tem \"{}\" desta marca numa cor próxima. Usá-lo para {} ou adicionar um novo filamento?"
   Spoolman connected!: Spoolman conectado!
   'Spoolman filament: {} applies': 'Filamento do Spoolman: vale {}'
   Spoolman found! Configuring...: Spoolman encontrado! Configurando...
@@ -5651,6 +5662,7 @@ translations:
   Step {} of {}: Etapa {} de {}
   Step {} of {} · about {} min left: 'Etapa {} de {} · faltam cerca de {} min'
   Step {} of {} · needs you: "Passo {} de {} · precisa de você"
+  Step size: Tamanho do passo
   Stepper driver {1} detected a short: O driver de passo {1} detectou um curto
   Stepper driver {1} lost motor power: O driver de passo {1} perdeu a alimentação do motor
   Stepper driver {1} overheated: O driver de passo {1} superaqueceu
@@ -6123,7 +6135,7 @@ translations:
   The hub is clear. {} can load now.: 'O hub está livre. {} já pode carregar.'
   "The label didn't print: {}": "A etiqueta não foi impressa: {}"
   The lane did not reach the toolhead: 'A lane não chegou ao cabeçote'
-  The lane forgets this spool. The filament itself stays where it is.: 'A lane esquece este carretel. O filamento continua onde está.'
+  The lane forgets this spool. Nothing is unloaded.: 'A lane esquece este carretel. Nada é descarregado.'
   The lane is empty and ready for a new spool.: 'A lane está vazia e pronta para um novo carretel.'
   The lane is loaded. Resume the print?: 'A lane está carregada. Retomar a impressão?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'As configurações do lane não foram alteradas e o carretel não foi salvo. Altere o carretel novamente para salvá-lo.'
@@ -6272,10 +6284,6 @@ translations:
   : "A impressora faz home de X e Y, leva o cabeçote ao centro da mesa e ajusta cada correia com seu tensor. Ao terminar, os motores ficam liberados, então faça home antes de mover a impressora. Libere a mesa primeiro."
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: A impressora referencia e varre o cortador (cerca de 1 minuto). Mantenha o caminho do filamento livre.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "A impressora referencia se necessário e depois localiza a posição do cortador. Mantenha o caminho do filamento livre."
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : A impressora faz o home e depois afasta a mesa do bico o máximo possível. Alguns carretéis não resistem ao calor o suficiente e podem deformar. Nada se move a partir desta tela até você confirmar que os carretéis saíram da mesa; Mainsail, macros e impressões enviadas por um fatiador não são bloqueados.
-
   The printer homes, then probes each screw position.: "A impressora faz home e depois sonda cada posição de parafuso."
   The printer is already resuming the print: 'A impressora já está retomando a impressão'
   The printer is back: "A impressora voltou"
@@ -6644,6 +6652,7 @@ translations:
   This skew is saved. Prints run with it.: Este skew está salvo. As impressões o usam.
   This skew is too large to be real. Measure the ring again.: Este skew é grande demais para ser real. Meça o anel de novo.
   This slot feeds no tool: 'Este slot não alimenta nenhuma ferramenta'
+  This spool is no longer here. Discard, put it back, then edit it.: 'Este carretel não está mais aqui. Descarte, coloque-o de volta e depois edite-o.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Este carretel acabou, então o CFS não consegue recolher o filamento restante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente.'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Tente novamente.'
@@ -6835,7 +6844,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: As torres são impressas com max_accel. Defina-o como o valor mais alto com que você imprime.
   Trace: Rastreamento
   Trigger: Gatilho
-  Track this spool's weight there: 'Acompanhar lá o peso deste carretel'
   Trailing: Atrasado
   Translucent: 'Translúcido'
   'Tried ports {} and {}.': "Tentadas as portas {} e {}."
@@ -7886,6 +7894,7 @@ translations:
   Remaining distance: 'Distância restante'
   'Remaining weight': 'Peso restante'
   'Reset to tag': 'Restaurar do tag'
+  Save or discard your changes first: 'Salve ou descarte suas alterações primeiro'
   Save skew: Salvar skew
   'Save the Z-offset after the print: saving restarts Klipper.': "Salve o Z-Offset depois da impressão: salvar reinicia o Klipper."
   'Save the changes to this spool?': 'Salvar as alterações deste carrete?'
@@ -7906,6 +7915,7 @@ translations:
   The plugin didn't say why.: "O plugin não informou o motivo."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Abaixo de 100%: o extrusor puxa menos do que a engrenagem alimenta.'
   • It never means the nozzle over-extrudes.: '• Nunca significa que o bico está sobre-extrudando.'
+  · changed: '· alterado'
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. Pequeno demais para separar do erro de medição.
   '• Amber: the reading disagrees with where the filament should be.': '• Âmbar: a leitura não corresponde a onde o filamento deveria estar.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Desativado: ignorado até ser religado, e o firmware se lembra disso.'
@@ -7941,3 +7951,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Instale o plugin HelixPrint para alterar aqui.'
   'Still reading this file. Try again in a moment.': 'O arquivo ainda está sendo lido. Tente daqui a pouco.'
   'Can''t tell which tool {} is for, so it was not run': 'Não é possível saber para qual ferramenta é {}, por isso não foi executado'
+  Camera Settings: Configurações da câmera
+  Toolhead Presets: Predefinições do cabeçote
+  Pause Queue: Pausar fila
+  Start Queue: Iniciar fila
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : A impressora faz o home e afasta a mesa do bico. Alguns carretéis amolecem e deformam com o calor. Nada se move a partir desta tela até você confirmar que os carretéis saíram da mesa. Impressões e macros enviadas de um computador não são bloqueadas.

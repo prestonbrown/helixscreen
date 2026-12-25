@@ -7,6 +7,11 @@
 <!-- layout on the right in landscape; stacked in portrait. (helix::ui::BeltNamesOverlay) -->
 <component>
   <consts>
+    <px name="belt_control_h_micro" value="34"/>
+    <px name="belt_control_h_tiny" value="42"/>
+    <px name="belt_control_h_small" value="48"/>
+    <px name="belt_control_h_medium" value="56"/>
+    <px name="belt_control_h_large" value="64"/>
     <!-- Narrowest a layout choice gets before the pairs stack to one column. -->
     <px name="belt_layout_choice_min_micro" value="130"/>
     <px name="belt_layout_choice_min_tiny" value="140"/>
@@ -25,7 +30,7 @@
   </styles>
   <view name="belt_names_overlay" extends="overlay_panel" title="Which belt is which?" z_offset_save_subject="">
     <overlay_panel-overlay_content style_pad_hor="#space_md"
-                                   style_pad_ver="#space_xs" style_pad_gap="#space_md" scrollable="false">
+                                   style_pad_ver="#space_xs" style_pad_gap="#space_lg" scrollable="false">
       <bind_style_if_eq name="page_beside" subject="ui_is_portrait" ref_value="0"/>
       <bind_style_if_eq name="page_stacked" subject="ui_is_portrait" ref_value="1"/>
       <!-- Identify: one row per path -->
@@ -34,12 +39,12 @@
               scrollable="false">
         <bind_style_if_eq name="part_beside" subject="ui_is_portrait" ref_value="0"/>
         <bind_style_if_eq name="part_stacked" subject="ui_is_portrait" ref_value="1"/>
-        <text_small width="100%" text="Watch which motor turns" long_mode="wrap" style_text_color="#text_muted"/>
+        <text_body width="100%" text="Watch which motor turns" long_mode="wrap"/>
         <lv_obj width="100%"
                 height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
                 style_pad_gap="#space_sm" scrollable="false">
           <text_body flex_grow="1" text="Path A" style_text_font="#font_body_bold" style_text_color="#belt_path_a"/>
-          <ui_button name="btn_identify_a" height="#button_height_sm" icon="vibrate" text="Identify" variant="secondary">
+          <ui_button name="btn_identify_a" height="#belt_control_h" icon="vibrate" text="Identify" variant="secondary">
             <bind_state_if_eq subject="bt_can_start" state="disabled" ref_value="0"/>
             <event_cb trigger="clicked" callback="belt_tension_identify_a_cb"/>
           </ui_button>
@@ -48,7 +53,7 @@
                 height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
                 style_pad_gap="#space_sm" scrollable="false">
           <text_body flex_grow="1" text="Path B" style_text_font="#font_body_bold" style_text_color="#belt_path_b"/>
-          <ui_button name="btn_identify_b" height="#button_height_sm" icon="vibrate" text="Identify" variant="secondary">
+          <ui_button name="btn_identify_b" height="#belt_control_h" icon="vibrate" text="Identify" variant="secondary">
             <bind_state_if_eq subject="bt_can_start" state="disabled" ref_value="0"/>
             <event_cb trigger="clicked" callback="belt_tension_identify_b_cb"/>
           </ui_button>
@@ -66,24 +71,24 @@
               scrollable="false">
         <bind_style_if_eq name="part_beside" subject="ui_is_portrait" ref_value="0"/>
         <bind_style_if_eq name="part_stacked" subject="ui_is_portrait" ref_value="1"/>
-        <text_small width="100%" text="Which belt is each path?" long_mode="wrap" style_text_color="#text_muted"/>
+        <text_body width="100%" text="Which belt is each path?" long_mode="wrap"/>
         <choice_button name="btn_layout_0"
-                       width="100%" height="#button_height_sm" text="Not set" long_mode="dots"
+                       width="100%" height="#belt_control_h" text="Not set" long_mode="dots"
                        subject="settings_belt_layout" value="0" callback="belt_names_layout_cb" user_data="0"/>
         <!-- The four pairings, two to a row where they fit: each row is one axis's two readings. -->
         <responsive_grid min_col_width="#belt_layout_choice_min"
                          max_cols="2" style_pad_row="#space_xs" style_pad_column="#space_xs">
           <choice_button name="btn_layout_1"
-                         height="#button_height_sm" text="A left, B right" long_mode="dots"
-                         subject="settings_belt_layout" value="1" callback="belt_names_layout_cb" user_data="1"/>
+                         height="#belt_control_h" text="A left, B right" long_mode="dots" subject="settings_belt_layout"
+                         value="1" callback="belt_names_layout_cb" user_data="1"/>
           <choice_button name="btn_layout_2"
-                         height="#button_height_sm" text="A right, B left" long_mode="dots"
-                         subject="settings_belt_layout" value="2" callback="belt_names_layout_cb" user_data="2"/>
+                         height="#belt_control_h" text="A right, B left" long_mode="dots" subject="settings_belt_layout"
+                         value="2" callback="belt_names_layout_cb" user_data="2"/>
           <choice_button name="btn_layout_3"
-                         height="#button_height_sm" text="A upper, B lower" long_mode="dots"
+                         height="#belt_control_h" text="A upper, B lower" long_mode="dots"
                          subject="settings_belt_layout" value="3" callback="belt_names_layout_cb" user_data="3"/>
           <choice_button name="btn_layout_4"
-                         height="#button_height_sm" text="A lower, B upper" long_mode="dots"
+                         height="#belt_control_h" text="A lower, B upper" long_mode="dots"
                          subject="settings_belt_layout" value="4" callback="belt_names_layout_cb" user_data="4"/>
         </responsive_grid>
       </lv_obj>

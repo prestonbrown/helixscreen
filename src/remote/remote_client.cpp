@@ -75,7 +75,7 @@ static const HelpEntry HELP[] = {
      "at its root; `cd` alone returns to whatever is frontmost.\n"
      "To make something HAPPEN, use click — cd never fires an event.\n"
      "One-shot: scope a single command with -C <path>."},
-    {nullptr, "go_back, back", "Pop the current overlay/level", nullptr},
+    {nullptr, "go_back, back", "Close the open modal, else pop the current overlay/level", nullptr},
     {nullptr, "current, pwd", "Show the panel, overlay stack, and working directory", nullptr},
     {nullptr, "resolve <target>", "Print the absolute locator a target resolves to", nullptr},
     {nullptr, "list_panels", "List available panels", nullptr},
@@ -105,6 +105,10 @@ static const HelpEntry HELP[] = {
      "preflight-check, runout-modal, lock-screen, print-status,\n"
      "print-live, print-tune, ams, camera"},
 
+    {nullptr, "open <overlay> [arg]", "Open an overlay the way its screen does",
+     "spool-editor external   the external spool's editor\n"
+     "spool-editor <lane>     an AMS lane's editor"},
+
     {"Subjects", "get <subject>", "Read current value of named subject", nullptr},
     {nullptr, "set <subject> <value>", "Set subject value", nullptr},
     {nullptr, "list_subjects", "List all registered subjects", nullptr},
@@ -123,8 +127,10 @@ static const HelpEntry HELP[] = {
     {nullptr, "get_const [scope] [name]", "Read XML design-token constants",
      "#space_lg, #nav_width, ... No name lists the whole scope;\n"
      "scope defaults to 'globals'."},
-    {nullptr, "text <target>", "Read a widget's text (label/textarea/dropdown)",
-     "Descends into a composite (e.g. a button) to find it."},
+    {nullptr, "text [target]", "Read a widget's text (label/textarea/dropdown)",
+     "Descends into a composite (e.g. a button) to find it. With no\n"
+     "target, lists every visible label on screen (modals included) in\n"
+     "reading order: y, x, text, name, path. Hidden and clipped ones are left out."},
     {nullptr, "state <target>", "Read a widget's LVGL states and flags",
      "checked/disabled/focused/pressed as booleans + an active-states\n"
      "array, plus hidden/clickable/scrollable flags. Descends a composite\n"
@@ -425,6 +431,20 @@ static int handle_response(const std::string& raw_response, nlohmann::json* out_
 
         if (const nlohmann::json* result_field =
                 helix::json_util::find_member(response, "result")) {
+            // A plain name that several visible widgets share resolves to the
+            // topmost one, which is often not the one meant: say so on stderr
+            // whatever the output mode, so it is never a silent wrong pick.
+            if (const nlohmann::json* matches =
+                    helix::json_util::find_array(*result_field, "name_matches")) {
+                fprintf(stderr, "Warning: %zu visible widgets share that name; used the first:\n",
+                        matches->size());
+                for (const auto& m : *matches) {
+                    if (m.is_string()) {
+                        fprintf(stderr, "  %s\n", m.get<std::string>().c_str());
+                    }
+                }
+                fprintf(stderr, "Give a longer path to pick another.\n");
+            }
             if (out_result) {
                 *out_result = *result_field;
             } else if (g_json_output) {
@@ -621,6 +641,17 @@ static nlohmann::json build_request_from_tokens(const std::vector<std::string>& 
             return {};
         }
         return build_request("demo", {{"name", tokens[1]}});
+    } else if (cmd == "open") {
+        if (tokens.size() < 2) {
+            fprintf(stderr, "Error: open requires an overlay name (spool-editor "
+                            "[external|<lane>])\n");
+            return {};
+        }
+        nlohmann::json open_params = {{"name", tokens[1]}};
+        if (tokens.size() > 2) {
+            open_params["arg"] = tokens[2];
+        }
+        return build_request("open", open_params);
     } else if (cmd == "get") {
         if (tokens.size() < 2) {
             fprintf(stderr, "Error: get requires a subject name\n");
@@ -811,8 +842,7 @@ static nlohmann::json build_request_from_tokens(const std::vector<std::string>& 
         return build_request("scroll", params);
     } else if (cmd == "text") {
         if (tokens.size() < 2) {
-            fprintf(stderr, "Error: text requires a widget name/@path\n");
-            return {};
+            return build_request("text", nlohmann::json::object());
         }
         return build_request("text", target_param(tokens[1]));
     } else if (cmd == "state") {
@@ -890,6 +920,7 @@ static const char* kReplCommands[] = {"ping",
                                       "wake",
                                       "screensaver",
                                       "demo",
+                                      "open",
                                       "get",
                                       "set",
                                       "list_subjects",
@@ -1038,7 +1069,7 @@ static char* repl_hints(const char* buf, int* color, int* bold) {
     if (input == "click")
         return strdup(" <widget>");
     if (input == "text")
-        return strdup(" <widget>");
+        return strdup(" [widget]");
     if (input == "state")
         return strdup(" <widget>");
     if (input == "set_text")

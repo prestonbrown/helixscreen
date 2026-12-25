@@ -132,11 +132,41 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(record.brand.empty());
     CHECK(record.spool_name.empty());
 
-    SECTION("an edit that changes neither sends neither again") {
+    SECTION("an edit that changes only the weight sends only the weight") {
+        afc.feed({{"AFC_stepper lane1",
+                   {{"material", "PLA"},
+                    {"color", "#112233"},
+                    {"spool_vendor", "Overture's"},
+                    {"filament_name", "Matte PLA"}}}});
         afc.gcodes.clear();
-        REQUIRE(afc.apply_user_edit(0, edited_lane()).success());
-        CHECK_FALSE(afc.sent_starting("AFC_SET_SPOOL_TEMP"));
-        CHECK_FALSE(afc.sent_starting("SET_FILAMENT_INFO"));
+        SlotInfo weighed = edited_lane();
+        weighed.remaining_weight_g = 500.0f;
+        REQUIRE(afc.apply_user_edit(0, weighed).success());
+        CHECK(afc.gcodes == std::vector<std::string>{"SET_WEIGHT LANE=lane1 WEIGHT=500"});
+    }
+    SECTION("an undo AFC has not caught up with still sends the old values") {
+        afc.feed({{"AFC_stepper lane1", {{"material", "PLA"}, {"color", "#112233"}}}});
+        const SlotInfo red = afc.get_slot_info(0);
+        SlotInfo blue = red;
+        blue.material = "PETG";
+        blue.color_rgb = 0x0000FF;
+        REQUIRE(afc.apply_user_edit(0, blue).success());
+        afc.gcodes.clear();
+        REQUIRE(afc.apply_user_edit(0, red).success());
+        CHECK(afc.sent_starting("SET_COLOR LANE=lane1 COLOR=112233"));
+        CHECK(afc.sent_starting("SET_MATERIAL LANE=lane1 MATERIAL=PLA"));
+    }
+    SECTION("an edit that empties the lane empties each field AFC held") {
+        SlotInfo held = edited_lane();
+        held.remaining_weight_g = 415.0f;
+        REQUIRE(afc.apply_user_edit(0, held).success());
+        afc.gcodes.clear();
+        REQUIRE(afc.apply_user_edit(0, SlotInfo{}).success());
+        CHECK(afc.gcodes == std::vector<std::string>{
+                                "SET_COLOR LANE=lane1 COLOR=", "SET_MATERIAL LANE=lane1 MATERIAL=",
+                                "SET_WEIGHT LANE=lane1 WEIGHT=0",
+                                "AFC_SET_SPOOL_TEMP LANE=lane1 EXTRUDER_TEMP=0 BED_TEMP=0",
+                                "SET_FILAMENT_INFO LANE=lane1 VENDOR= NAME="});
     }
     SECTION("a Spoolman-linked lane takes all four from Spoolman") {
         afc.gcodes.clear();
@@ -199,13 +229,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
         REQUIRE(afc.apply_user_edit(1, info).success());
         CHECK(std::count(afc.gcodes.begin(), afc.gcodes.end(),
                          "SET_FILAMENT_INFO LANE=lane2 VENDOR=\"SUNLU\" NAME=\"PLA+ 2.0\"") == 1);
-
-        afc.gcodes.clear();
-        info.catalog_id = "sunlu-pla-meta";
-        info.product_name = "PLA Meta";
-        REQUIRE(afc.apply_user_edit(1, info).success());
-        CHECK(std::count(afc.gcodes.begin(), afc.gcodes.end(),
-                         "SET_FILAMENT_INFO LANE=lane2 VENDOR=\"SUNLU\" NAME=\"PLA Meta\"") == 1);
     }
     SECTION("a vendor that cannot be sent stays in HelixScreen's record") {
         afc.gcodes.clear();

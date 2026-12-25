@@ -381,13 +381,14 @@ void DryerSpoolPlaces::open_link_list(lv_obj_t* anchor, int place, const std::st
 }
 
 void DryerSpoolPlaces::open_editor(int place, const std::string& place_label, bool open_on_picker) {
-    get_ams_edit_overlay().show_for_target(lv_screen_active(), editor_target(place, place_label),
-                                           get_moonraker_api(), open_on_picker);
+    get_ams_edit_overlay().show_for_place(
+        lv_screen_active(), editor_target(place, place_label), get_moonraker_api(),
+        open_on_picker ? EditorEvent::Entry::List : EditorEvent::Entry::Holder);
 }
 
-AmsEditOverlay::SpoolTarget DryerSpoolPlaces::editor_target(int place,
-                                                            const std::string& place_label) {
-    AmsEditOverlay::SpoolTarget target;
+SpoolPlace DryerSpoolPlaces::editor_target(int place, const std::string& place_label) {
+    SpoolPlace target;
+    target.slot_index = AmsEditOverlay::kSpoolTargetSlot;
     target.label = place_label;
     auto tok = lifetime_.token();
     const std::string dryer = dryer_id_;

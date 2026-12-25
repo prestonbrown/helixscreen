@@ -11,8 +11,13 @@
 
 namespace helix::ui {
 
+/// Typing in @p content's text fields scrolls the form, never the page, so the header
+/// stays on screen; Enter goes to the next one-line or notes field, and on the last
+/// closes the keyboard, which uncovers the footer. Safe to call again on the same tree.
+void wire_form_fields(lv_obj_t* content);
+
 /**
- * A slide-in panel for a form that composes one thing: a header Save, nothing
+ * A slide-in panel for a form that composes one thing: a Save, nothing
  * written until Save, and a question before the user's Back drops what was typed.
  *
  * A subclass says whether the form holds edits (form_dirty()), writes them from its
@@ -53,8 +58,6 @@ class FormPanelOverlay : public OverlayBase {
     }
 
   private:
-    void keep_header_above_keyboard();
-
     /// Raise the discard question; @p discard runs if the user confirms.
     bool ask_to_discard(std::function<void()> discard);
 

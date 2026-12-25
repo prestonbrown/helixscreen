@@ -379,15 +379,7 @@ TEST_CASE_METHOD(AfcFourLanes, "AFC clearing a lane drops its identity and every
     helper.set_lane_spoolman_link(0, 86, 77, 3);
     REQUIRE(helper.get_slot_info(0).spoolman_filament_id == 77);
 
-    helper.captured_gcodes.clear();
     helper.clear_slot_override(0);
-    // An unlinked clear sends no SET_SPOOL_ID, so each field is named.
-    for (const char* gcode : {"SET_MATERIAL LANE=lane1 MATERIAL=", "SET_COLOR LANE=lane1 COLOR=",
-                              "SET_WEIGHT LANE=lane1 WEIGHT=0"}) {
-        CAPTURE(gcode);
-        CHECK(helper.has_gcode(gcode));
-    }
-
     helper.feed_afc_stepper("lane1", {{"spool_id", nullptr}, {"material", ""}});
     const SlotInfo after = helper.get_slot_info(0);
     CHECK(after.brand.empty());

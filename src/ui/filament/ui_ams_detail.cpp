@@ -1824,6 +1824,12 @@ AmsError start_slot_clear(int slot, SlotClear& clear) {
     // The catalog pick names a product of the material cleared above.
     cleared.catalog_id.clear();
     cleared.product_name.clear();
+    cleared.spool_name.clear();
+    // The temperatures were the spool's that left.
+    cleared.nozzle_temp_min = 0;
+    cleared.nozzle_temp_max = 0;
+    cleared.nozzle_temp_recommended = 0;
+    cleared.bed_temp = 0;
     // Drops spoolman_id AND the filament/vendor handles: left behind,
     // they feed a later repoint comparison against a spool this lane is
     // no longer linked to.

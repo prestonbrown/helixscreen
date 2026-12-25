@@ -22,7 +22,8 @@
     <!-- The host's Confirm (ColorPickerConfig::confirm): the only way a pick is kept. -->
     <overlay_panel-actions>
       <header_action name="btn_cpp_confirm"
-                     icon="check" text="Confirm" role="primary" callback="color_picker_page_confirm_cb" hidden="true">
+                     text="Confirm" collapse="never" role="primary" callback="color_picker_page_confirm_cb"
+                     hidden="true">
         <bind_flag_if cond="color_picker_confirm_shown eq 0" flag="hidden"/>
       </header_action>
     </overlay_panel-actions>

@@ -242,6 +242,15 @@ void PrinterMotionState::update_from_status(const nlohmann::json& status) {
             int vel_mm_s = static_cast<int>(std::lround(*velocity));
             lv_subject_set_int(&live_velocity_, vel_mm_s);
         }
+        const int speed = lv_subject_get_int(&live_velocity_);
+        const int filament = lv_subject_get_int(&live_extruder_velocity_);
+        const int speed_pct = lv_subject_get_int(&speed_factor_);
+        const int flow_pct = lv_subject_get_int(&flow_factor_);
+        if (speed > 0 && filament > 0 && speed_pct > 0 && flow_pct > 0) {
+            const uint32_t now = lv_tick_get();
+            print_speed_peak_.note(speed * 100.0 / speed_pct, now);
+            extrude_speed_peak_.note(filament / static_cast<double>(flow_pct), now);
+        }
     }
 }
 

@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/wk'
-  0 = computed: 0 = computed
+  0 = automatic: 0 = automatic
   0 events queued: 0 events queued
   0 slots: 0 slots
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm direct drive, 4-6mm bowden'
@@ -1068,6 +1068,7 @@ translations:
   Change LED color based on printer state: Change LED color based on printer state
   Change PIN: Change PIN
   Change Printer Host: Change Printer Host
+  Change Spool: Change Spool
   Change Tool: Change Tool
   Change Tool While Paused: Change Tool While Paused
   Change distance: Change distance
@@ -1082,6 +1083,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: Changed for now, but the choice could not be saved and may not last
   Changes apply immediately. Adjust during print for tuning.: Changes apply immediately. Adjust during print for tuning.
   Changes are temporary and reset on printer reboot: Changes are temporary and reset on printer reboot
+  Changes not saved: 'Changes not saved'
   Changes printer.cfg and restarts Klipper first: Changes printer.cfg and restarts Klipper first
   Changing filament: Changing filament
   Check AFC configuration: Check AFC configuration
@@ -3868,7 +3870,6 @@ translations:
   Not Enough Filament: Not Enough Filament
   Not Enough Memory: Not Enough Memory
   Not Initialized: Not Initialized
-  Not Listed? Add New Spool: Not Listed? Add New Spool
   Not Now: Not Now
   Not Supported: Not Supported
   Not a tool: Not a tool
@@ -3907,6 +3908,14 @@ translations:
   Not removed: Not removed
   Not run: Not run
   'Choose a material to save this.': 'Choose a material to save this.'
+  'Choose a filament to save this.': 'Choose a filament to save this.'
+  'Choose a color to save this.': 'Choose a color to save this.'
+  'Your changes to {} won''t be saved.': 'Your changes to {} won''t be saved.'
+  'Your changes won''t be saved.': 'Your changes won''t be saved.'
+  'Not loaded': 'Not loaded'
+  '{}: changes not saved': '{}: changes not saved'
+  '{} now holds {}; your changes to {} were not saved.': '{} now holds {}; your changes to {} were not saved.'
+  Not saved until you tap Save: 'Not saved until you tap Save'
   'Not saved: no material was chosen.': 'Not saved: no material was chosen.'
   Not saved: Not saved
   'Not saved: a different spool is here now.': 'Not saved: a different spool is here now.'
@@ -4432,6 +4441,7 @@ translations:
   Print issue detected: Print issue detected
   Print it again: Print it again
   Print jobs waiting to run: Print jobs waiting to run
+  Print label: 'Print label'
   Print paused: Print paused
   Print photos: Print photos
   'Print preparation failed: {}': 'Print preparation failed: {}'
@@ -5082,6 +5092,8 @@ translations:
   Save for {}: Save for {}
   Save keeps the values this pass ran. Try again runs the marked changes.: Save keeps the values this pass ran. Try again runs the marked changes.
   Save offsets?: Save offsets?
+  Save or discard your changes before scanning a spool: Save or discard your changes before scanning a spool
+  Save or discard your changes first: Save or discard your changes first
   Save skew: Save skew
   'Save the Z-offset after the print: saving restarts Klipper.': 'Save the Z-offset after the print: saving restarts Klipper.'
   Save the changes to this spool?: Save the changes to this spool?
@@ -5197,6 +5209,7 @@ translations:
   Scroll Buttons: Scroll Buttons
   Scroll Engage Distance: Scroll Engage Distance
   Scroll Guard: Scroll Guard
+  Search brand or product...: Search brand or product...
   Search filename...: Search filename...
   Search printers...: Search printers...
   Search spools...: Search spools...
@@ -5235,7 +5248,6 @@ translations:
   Select a valid tool: Select a valid tool
   Select a valid {}: Select a valid {}
   Select a {}: Select a {}
-  Select at least one: Select at least one
   Select fan: Select fan
   Select gate: Select gate
   Select macro for first button: Select macro for first button
@@ -5519,7 +5531,7 @@ translations:
   Spoolman Details: Spoolman Details
   Spoolman Not Available: Spoolman Not Available
   Spoolman Server: Spoolman Server
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?
   Spoolman connected!: Spoolman connected!
   'Spoolman filament: {} applies': 'Spoolman filament: {} applies'
   Spoolman found! Configuring...: Spoolman found! Configuring...
@@ -5624,6 +5636,7 @@ translations:
   Step {} of {}: Step {} of {}
   Step {} of {} · about {} min left: Step {} of {} · about {} min left
   Step {} of {} · needs you: Step {} of {} · needs you
+  Step size: Step size
   Stepper driver {1} detected a short: Stepper driver {1} detected a short
   Stepper driver {1} lost motor power: Stepper driver {1} lost motor power
   Stepper driver {1} overheated: Stepper driver {1} overheated
@@ -6093,7 +6106,7 @@ translations:
   The hub is clear. {} can load now.: The hub is clear. {} can load now.
   "The label didn't print: {}": "The label didn't print: {}"
   The lane did not reach the toolhead: The lane did not reach the toolhead
-  The lane forgets this spool. The filament itself stays where it is.: The lane forgets this spool. The filament itself stays where it is.
+  The lane forgets this spool. Nothing is unloaded.: The lane forgets this spool. Nothing is unloaded.
   The lane is empty and ready for a new spool.: The lane is empty and ready for a new spool.
   The lane is loaded. Resume the print?: The lane is loaded. Resume the print?
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.
@@ -6237,8 +6250,6 @@ translations:
   : The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first.
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: The printer homes if needed, then finds the cutter's position. Keep the filament path clear.
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-  : The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
   The printer homes, then probes each screw position.: The printer homes, then probes each screw position.
   The printer is already resuming the print: The printer is already resuming the print
   The printer is back: The printer is back
@@ -6604,6 +6615,7 @@ translations:
   This skew is saved. Prints run with it.: This skew is saved. Prints run with it.
   This skew is too large to be real. Measure the ring again.: This skew is too large to be real. Measure the ring again.
   This slot feeds no tool: This slot feeds no tool
+  This spool is no longer here. Discard, put it back, then edit it.: This spool is no longer here. Discard, put it back, then edit it.
   This spool ran out, so the CFS cannot pull the leftover filament back.: This spool ran out, so the CFS cannot pull the leftover filament back.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: This spool's details haven't loaded from Spoolman yet. Try Save again.
   This spool's details haven't loaded from Spoolman yet. Try again.: This spool's details haven't loaded from Spoolman yet. Try again.
@@ -6795,7 +6807,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Towers print at max_accel. Set it to the highest you print with.
   Trace: Trace
   Trigger: Trigger
-  Track this spool's weight there: Track this spool's weight there
   Trailing: Trailing
   Translucent: Translucent
   'Tried ports {} and {}.': 'Tried ports {} and {}.'
@@ -7842,6 +7853,7 @@ translations:
   The plugin didn't say why.: "The plugin didn't say why."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Below 100%: the extruder pulls less than the gear feeds.'
   • It never means the nozzle over-extrudes.: • It never means the nozzle over-extrudes.
+  · changed: '· changed'
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. Too small to tell from the measuring error.
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: the reading disagrees with where the filament should be.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Disabled: ignored until switched back on, and the firmware remembers it.'
@@ -7877,3 +7889,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Install the HelixPrint plugin to change it here.'
   'Still reading this file. Try again in a moment.': 'Still reading this file. Try again in a moment.'
   'Can''t tell which tool {} is for, so it was not run': 'Can''t tell which tool {} is for, so it was not run'
+  Camera Settings: Camera Settings
+  Toolhead Presets: Toolhead Presets
+  Pause Queue: Pause Queue
+  Start Queue: Start Queue
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.

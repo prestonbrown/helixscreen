@@ -167,6 +167,7 @@ class RemoteControlServer {
     nlohmann::json handle_screenshot(const nlohmann::json& params);
     nlohmann::json handle_status(const nlohmann::json& params);
     nlohmann::json handle_demo(const nlohmann::json& params);
+    nlohmann::json handle_open(const nlohmann::json& params);
 
     // Subject and unfreeze handlers
     nlohmann::json handle_get_subject(const nlohmann::json& params);

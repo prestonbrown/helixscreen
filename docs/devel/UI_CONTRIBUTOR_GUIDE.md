@@ -314,7 +314,7 @@ HelixScreen uses 16 semantic color tokens. These work across light and dark mode
 | `#tertiary` | Tertiary accent |
 | `#info` | Info state (blue) |
 | `#success` | Success state (green) |
-| `#warning` | Warning state (amber) |
+| `#warning` | Warning state (amber): something needs attention, or heat. A value the user changed is `styles.text_tone_changed` (the accent), never this |
 | `#danger` | Error/danger (red) |
 | `#focus` | Focus ring outline |
 
@@ -503,11 +503,40 @@ The tokens behind it, per breakpoint:
 
 The actions slot pads its ends by `#header_action_hit` and spaces its buttons by
 `#header_action_gap`. `collapse="auto"` (the default) hides the label on micro and tiny and in
-portrait below the large breakpoint; `collapse="never"` keeps it. A header holds three actions
+portrait below the large breakpoint; `collapse="never"` keeps it, `collapse="narrow"` hides it only in portrait below medium. A header holds three actions
 at most and one primary. The `header-actions` rule of `scripts/check_xml_rules.py`, run as
 `qc_xml_rules`, fails anything else in the slot and any styling attribute on an action, and
 warns past three actions or one primary. The full prop table and gate rules are in
 [LVGL9_XML_GUIDE.md § header_action](LVGL9_XML_GUIDE.md#header_action).
+
+### page_action (the buttons at a page's foot)
+
+A page's own actions sit in one full-width row at its foot, with their words, at every screen size.
+Each is a `<page_action>` in `<overlay_panel-footer_actions>`; `ui_xml/page_action.xml` owns the look.
+
+```xml
+<overlay_panel-footer_actions>
+  <page_action name="btn_reset" text="Reset" variant="secondary" solid="false" callback="on_reset"/>
+  <page_action name="btn_save" text="Save" callback="on_save">
+    <bind_state_if_eq subject="form_dirty" state="disabled" ref_value="0"/>
+  </page_action>
+</overlay_panel-footer_actions>
+```
+
+- The main action is last (right) and the only solid one. A second action sits left of it, unfilled;
+  a destructive one takes `variant="danger" solid="false"`. Two buttons that replace each other by a
+  binding (Done / Print) may each be solid.
+- What belongs to the action (an "I understand" box, checkboxes) goes in
+  `<overlay_panel-overlay_footer>`, pinned above the row.
+- The keyboard covers the row while the user types. Enter goes to the next field and closes the
+  keyboard on the last (`helix::ui::wire_form_fields()`, which `FormPanelOverlay` calls).
+- A row whose buttons are all hidden takes no height, so a Save that comes and goes moves the page.
+  Keep a button in the row, or keep Save there disabled.
+- A page whose content needs its full height (the color grid, the filament catalog) keeps its action
+  in the header with its words: `<header_action collapse="never">`.
+
+The `footer-actions` rule of `scripts/check_xml_rules.py` refuses anything else in the slot, a button
+without words, a styling attribute on one, and a solid button that is not the last.
 
 ### icon
 
@@ -925,6 +954,9 @@ every screen size. To change a dialog's layout:
 that keep their own card.
 
 ### Overlay headers: the `actions` slot
+
+A page's main action is not a header button: it sits at the foot (§ page_action). What stays
+in the header is a tool of the page (refresh, settings, search).
 
 An overlay's header buttons are not props of the header. They sit in the header's
 `actions` slot at its right end, `<overlay_panel-actions>` in a view extending

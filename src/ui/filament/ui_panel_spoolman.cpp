@@ -314,12 +314,13 @@ bool SpoolmanPanel::add_spool_by_hand() {
     spdlog::info("[SpoolmanPanel] Add spool clicked: opening the add form");
     // The spool belongs to no lane and no place: the editor saves it with the source's
     // create, and the source's change notice refreshes the list.
-    helix::ui::AmsEditOverlay::SpoolTarget target;
-    target.label = lv_tr("Filament Management");
-    target.read = []() { return helix::SlotInfo{}; };
-    helix::ui::get_ams_edit_overlay().show_for_target(lv_screen_active(), std::move(target),
-                                                      get_moonraker_api(), /*open_on_picker=*/false,
-                                                      /*open_on_add_form=*/true);
+    helix::ui::SpoolPlace place;
+    place.slot_index = helix::ui::AmsEditOverlay::kSpoolTargetSlot;
+    place.label = lv_tr("Filament Management");
+    place.read = []() { return helix::SlotInfo{}; };
+    helix::ui::get_ams_edit_overlay().show_for_place(lv_screen_active(), std::move(place),
+                                                     get_moonraker_api(),
+                                                     helix::ui::EditorEvent::Entry::New);
     return true;
 }
 

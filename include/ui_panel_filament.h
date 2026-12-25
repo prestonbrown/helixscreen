@@ -467,6 +467,7 @@ class FilamentPanel : public PanelBase {
     void handle_target_tool_action();
     /// Drops a pickup's waiting step when the panel leaves the screen.
     void on_deactivating(DeactivateReason reason) override;
+    void on_fault_raised() override;
     /// Deactivating withdraws a step waiting on a tool pickup; otherwise the
     /// hosted guest decides.
     [[nodiscard]] bool rebuild_safe() const override {

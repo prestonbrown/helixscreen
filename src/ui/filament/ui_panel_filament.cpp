@@ -8,9 +8,11 @@
 #include "ui_component_keypad.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
+#include "ui_external_spool_menu.h"
 #include "ui_guided_load_modal.h"
 #include "ui_icon.h"
 #include "ui_manual_pull_prompt.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_overlay_temp_graph.h"
 #include "ui_panel_ams.h"
@@ -55,6 +57,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "quick_action_buttons.h"
+#include "recovery_fault_overlay.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
 #include "spool_remaining_format.h"
@@ -1223,6 +1226,10 @@ void FilamentPanel::on_deactivating(DeactivateReason reason) {
     PanelBase::on_deactivating(reason);
 }
 
+void FilamentPanel::on_fault_raised() {
+    drop_pending_pickup("a printer fault opened over it");
+}
+
 void FilamentPanel::update_target_tool_action() {
     if (!subjects_initialized_) {
         return;
@@ -2312,18 +2319,7 @@ void FilamentPanel::show_external_spool_edit_modal() {
         return;
     }
 
-    auto ext = AmsState::instance().get_external_spool_info();
-    SlotInfo initial_info = ext.value_or(SlotInfo{});
-    initial_info.slot_index = -2;
-    initial_info.global_index = -2;
-
-    helix::ui::get_ams_edit_overlay().show_for_slot(
-        parent_screen_, -2, initial_info, api_,
-        [](const helix::ui::AmsEditOverlay::EditResult& result) {
-            if (result.saved) {
-                AmsState::instance().commit_external_spool_edit(result.slot_info);
-            }
-        });
+    helix::ui::open_external_spool_editor(parent_screen_);
 }
 
 int FilamentPanel::selected_op_slot() const {
@@ -2933,7 +2929,11 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
     // The panel outlives every dispatch, but the user may have left it: a
     // parameter prompt for a load that waited on the nozzle belongs only on the
     // screen it was asked from.
-    surface.alive = [this]() { return panel_ && helix::nav::is_on_top(panel_); };
+    // A fault dialog covers the panel without joining the navigation stack.
+    surface.alive = [this]() {
+        return panel_ && helix::nav::is_on_top(panel_) &&
+               !ModalStack::instance().dialog_for_component("recovery_fault_modal");
+    };
 
     // No guard: FilamentPanel is an immortal singleton [L012], so a macro
     // parameter panel answered arbitrarily later still finds a live panel.

@@ -623,6 +623,8 @@ Tap **Save skew**. The screen lists every change to your Klipper configuration b
 
 When a macro cannot be changed from the screen, it shows the lines to add yourself. This happens with a cancel macro that comes with Mainsail or Fluidd, because that file is read-only. To undo it all, tap **Remove** on the first page.
 
+**On COSMOS (Elegoo Centauri Carbon)** the firmware's own macros turn the correction on and off, using a profile named `my_skew_profile`. Saving there writes only that profile and changes no macro. It replaces the skew in a `my_skew_profile` you made yourself, and **Remove** sets that one to zero. Saving is not offered there together with AFC.
+
 **With a filament system**, saving is only offered where its cutter and waste moves are known to work with skew correction. Otherwise you still get the measurements, but nothing is saved.
 
 If the screen says there is a lot of skew, square the gantry first and measure again. Correction is for what is left after that.

@@ -27,9 +27,7 @@
     <prop name="step_up" type="string" default="5"/>
   </api>
   <styles>
-    <style name="sf_warn" text_color="#warning"/>
     <style name="sf_normal" text_color="#text"/>
-    <style name="sf_danger" text_color="#danger"/>
     <style name="sf_fill" width="100%"/>
     <style name="sf_shrink" width="content"/>
     <style name="sf_small_font" text_font="#font_xs"/>
@@ -61,8 +59,7 @@
       </text_body>
       <text_body name="speed_flow_value" bind_text="$value_subject" clickable="false" event_bubble="true">
         <bind_style_if_lt name="sf_small_font" subject="${inst}_rung" ref_value="3"/>
-        <bind_style_if_eq name="sf_warn" subject="$status_subject" ref_value="1"/>
-        <bind_style_if_eq name="sf_danger" subject="$status_subject" ref_value="2"/>
+        <bind_style_if_eq name="styles.text_tone_changed" subject="$status_subject" ref_value="3"/>
       </text_body>
       <text_small name="speed_flow_measured_right"
                   bind_text="$measured_subject" style_text_color="#text_muted" clickable="false" event_bubble="true">
@@ -104,8 +101,7 @@
                       bind_text="$value_subject" flex_grow="1" style_text_align="center" clickable="true"
                       event_bubble="true">
           <bind_style_if_eq name="sf_normal" subject="$status_subject" ref_value="0"/>
-          <bind_style_if_eq name="sf_warn" subject="$status_subject" ref_value="1"/>
-          <bind_style_if_eq name="sf_danger" subject="$status_subject" ref_value="2"/>
+          <bind_style_if_eq name="styles.text_tone_changed" subject="$status_subject" ref_value="3"/>
           <event_cb trigger="long_pressed" callback="$reset_callback"/>
         </text_heading>
         <ui_button name="speed_flow_plus" width="#button_height_sm" height="#button_height_sm" text="+">

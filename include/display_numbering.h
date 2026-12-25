@@ -449,6 +449,11 @@ ToolNumberStyle tool_number_style_with_setting(ToolNumberStyle backend_hint);
 /// active backend's lane owns: a lane label on a screen.
 std::string active_tool_lane_label(LaneNoun noun, int index);
 
+/// @brief What a message calls the place a spool sits: "External Spool" for the
+/// external holder (kExternalSpoolSlot), else the lane as active_tool_lane_label()
+/// names it under the active backend's noun for @p slot. Never a bare number.
+std::string active_place_label(int slot);
+
 /// @brief active_tool_lane_label() with a unit name.
 std::string active_tool_lane_label(LaneNoun noun, std::string_view unit_display_name, int index);
 

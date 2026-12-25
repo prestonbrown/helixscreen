@@ -2,15 +2,14 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Clear Lane asks first: "Clear Lane 3?". The lane's own spool, with its tracker there
-     (Spoolman, or the local registry), adds the archive checkbox, pre-checked when the spool ran out or its tracker says
+     (Spoolman, or the local registry), adds the archive checkbox, pre-checked only when the spool's remaining weight says
      it is all but empty. The subject is 1 for Spoolman, 2 for the registry. Subjects and callbacks: ui_ams_edit_overlay.cpp. -->
 <component>
   <view name="ams_clear_lane_modal"
         extends="dialog_frame" title="Clear Lane?" title_subject="ams_edit_clear_title" icon="alert"
         icon_variant="danger">
     <dialog_frame-body>
-      <text_body width="100%"
-                 text="The lane forgets this spool. The filament itself stays where it is." long_mode="wrap"/>
+      <text_body width="100%" text="The lane forgets this spool. Nothing is unloaded." long_mode="wrap"/>
       <lv_checkbox name="clear_archive_check"
                    text="Spool is empty, archive it in Spoolman" bind_checked="ams_edit_clear_archive"
                    style_margin_top="#space_sm" hidden="true">

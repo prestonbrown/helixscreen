@@ -10,6 +10,10 @@ in the ui_xml files, so they share one script. It lists ui_xml/ once, opens
 each file at most once per run and hands every rule the same text; each rule
 keeps its own section below with its reason, scope and marker.
 
+  footer-actions            anything but <page_action> in a page's footer_actions
+                            slot, one without words, a styling attribute on it, or
+                            a solid button that is not the last (the look and the
+                            order live in ui_xml/page_action.xml)
   header-actions            anything but <header_action> in a header's actions
                             slot, or one styled, unlabelled or dead (no marker;
                             skips ui_xml/translations/ and
@@ -327,7 +331,7 @@ class Run:
 #       role, collapse, callback, hidden): a width, height or color is the
 #       component's call
 #     - a role other than primary / neutral / danger, a collapse other than
-#       auto / never, or a header_action with neither icon nor text
+#       auto / never / narrow, or a header_action with neither icon nor text
 #     - a header_action with neither callback= nor an event_cb child: a dead
 #       button
 #   warnings (exit 0)
@@ -345,7 +349,7 @@ ACTION_ATTRS = {
     "name", "icon", "text", "text_tag", "role", "collapse", "callback", "hidden", "click_sound"
 }
 ROLES = {"primary", "neutral", "danger"}
-COLLAPSE = {"auto", "never"}
+COLLAPSE = {"auto", "never", "narrow"}
 ACTION_CHILDREN_EXTRA = {"event_cb"}
 MAX_ACTIONS = 3
 
@@ -484,6 +488,66 @@ def header_actions(run: Run) -> int:
         )
         return 1
     return 0
+
+
+# footer-actions
+# overlay_panel's footer_actions slot holds the page's own actions: words at every
+# screen size, the main one last and the only solid one, a second one left of it.
+# ui_xml/page_action.xml owns the look, so the slot takes nothing else and an
+# action sets nothing but its API.
+FOOTER_SLOT = "overlay_panel-footer_actions"
+PAGE_ACTION = "page_action"
+PAGE_ACTION_ATTRS = {
+    "name", "text", "text_tag", "bind_text", "variant", "solid", "callback", "user_data",
+    "moves_machine", "hidden",
+}
+
+
+def footer_action_findings(tree: LineTree, rel: str) -> list[str]:
+    """Errors of one file, in document order."""
+    errors: list[str] = []
+    pending = [tree.root] if tree.root is not None else []
+    while pending:
+        node = pending.pop()
+        pending.extend(reversed(node.children))
+        if node.tag != FOOTER_SLOT:
+            continue
+        buttons = []
+        for child in node.children:
+            where = f"{rel}:{child.line}"
+            if child.tag == PAGE_ACTION:
+                buttons.append((child, where))
+            elif not is_binding(child.tag):
+                errors.append(f"{where}: <{child.tag}> in <{FOOTER_SLOT}>: the slot takes only "
+                              f"<{PAGE_ACTION}> (and bind_* on the slot itself)")
+        for i, (button, where) in enumerate(buttons):
+            name = button.attrs.get("name", "<unnamed>")
+            for attr in sorted(set(button.attrs) - PAGE_ACTION_ATTRS):
+                errors.append(f"{where}: page_action {name} sets {attr}=: its look belongs to "
+                              f"ui_xml/page_action.xml")
+            if not button.attrs.get("text") and not button.attrs.get("bind_text"):
+                errors.append(f"{where}: page_action {name} has no words")
+            # Buttons that replace each other by a binding may each be the main one.
+            swaps = any(c.tag.startswith("bind_flag_if") for c in button.children)
+            solid = button.attrs.get("solid", "true") != "false"
+            if solid and i + 1 < len(buttons) and not swaps:
+                errors.append(f"{where}: page_action {name} is solid but not last: the main "
+                              f"action is the last button; give this one solid=\"false\"")
+    return errors
+
+
+def footer_actions(run: Run) -> int:
+    files = run.xml(RULES["footer-actions"])
+    errors: list[str] = []
+    for path in files.paths:
+        rel = files.rel(path)
+        if not rel.startswith("ui_xml/translations/"):
+            errors += footer_action_findings(files.lines(path), rel)
+    for e in errors:
+        print(f"error: {e}")
+    if errors:
+        print(f"{len(errors)} footer action error(s): see ui_xml/page_action.xml")
+    return 1 if errors else 0
 
 
 # overlay-width
@@ -1587,6 +1651,11 @@ def last_line(output: str) -> str:
 
 
 RULES = {
+    "footer-actions": Rule(
+        footer_actions,
+        header="🔘 Checking footer actions are page_action...",
+        passed=lambda out: f"{out}✅ Every footer button is a page_action",
+    ),
     "header-actions": Rule(
         header_actions,
         header="🔘 Checking header actions are header_action...",

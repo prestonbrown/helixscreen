@@ -1770,7 +1770,8 @@ void PrintStatusPanel::update_preview_camera() {
     const bool available =
         kCameraBuild &&
         is_set(printer_state_.capabilities_state().subject(helix::Capability::HasWebcam)) &&
-        is_set(printer_state_.network_state().get_moonraker_is_remote_subject()) &&
+        (is_set(printer_state_.network_state().get_moonraker_is_remote_subject()) ||
+         is_set(lv_xml_get_subject(nullptr, "platform_print_camera"))) &&
         is_set(lv_xml_get_subject(nullptr, "platform_extras_available"));
     const bool showing = available &&
                          DisplaySettingsManager::instance().get_print_status_show_camera() &&
@@ -2298,9 +2299,8 @@ void PrintStatusPanel::sync_inline_tune() {
 
 void PrintStatusPanel::on_tune_build_changed(bool built) {
     if (built && overlay_root_) {
-        // The stacked section takes its content height, which grows with rows
-        // that come and go (a tool changer's Z target, the PA Tuner button, the
-        // saved-offset line): the tiles give it room again each time.
+        // The stacked section takes its content height: the tiles give it room again whenever
+        // that changes.
         if (lv_obj_t* section = tune_section()) {
             // DECLARATIVE_OK: SIZE_CHANGED has no XML binding equivalent.
             lv_obj_add_event_cb(section, on_tune_size_changed, LV_EVENT_SIZE_CHANGED, this);

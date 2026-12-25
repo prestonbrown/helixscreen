@@ -46,19 +46,9 @@ void open_external_spool_editor(lv_obj_t* parent_screen, bool open_on_picker) {
         return;
     }
 
-    auto ext = helix::AmsState::instance().get_external_spool_info();
-    SlotInfo initial = ext.value_or(SlotInfo{});
-    initial.slot_index = kExternalSpoolSlot;
-    initial.global_index = kExternalSpoolSlot;
-
-    get_ams_edit_overlay().show_for_slot(
-        parent_screen, kExternalSpoolSlot, initial, get_moonraker_api(),
-        [](const AmsEditOverlay::EditResult& result) {
-            if (result.saved) {
-                helix::AmsState::instance().commit_external_spool_edit(result.slot_info);
-            }
-        },
-        open_on_picker);
+    get_ams_edit_overlay().show_for_place(parent_screen, external_place(), get_moonraker_api(),
+                                          open_on_picker ? EditorEvent::Entry::List
+                                                         : EditorEvent::Entry::Holder);
 }
 
 ExternalSpoolMenuHooks sidebar_external_spool_hooks(AmsOperationSidebar* sidebar) {

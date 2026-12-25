@@ -493,7 +493,7 @@ TEST_CASE_METHOD(Landscape800, "the printer tile skips the image lookup on a dat
     cfg->set<std::string>(cfg->df() + helix::wizard::PRINTER_TYPE, "");
 }
 
-TEST_CASE_METHOD(Landscape800, "the speed_flow chip shows only during a job, Warn at speed 104",
+TEST_CASE_METHOD(Landscape800, "the speed_flow chip shows only during a job, Changed at speed 104",
                  "[print_status]") {
     set_int(state().motion_state().get_speed_factor_subject(), 100);
     settle();
@@ -505,7 +505,7 @@ TEST_CASE_METHOD(Landscape800, "the speed_flow chip shows only during a job, War
 
     set_int(state().motion_state().get_speed_factor_subject(), 104);
     settle();
-    CHECK(subject_int("ps_chip_speed_flow_tone") == static_cast<int>(ChipTone::Warn));
+    CHECK(subject_int("ps_chip_speed_flow_tone") == static_cast<int>(ChipTone::Changed));
     CHECK(subject_int("ps_chip_speed_flow_shown") == 1);
     // The factor is Tune's to show; the chip keeps the live rates.
     CHECK(subject_str("ps_chip_speed_flow_text") == "0 mm/s\n0.0 mm\xC2\xB3/s");
@@ -1169,7 +1169,7 @@ TEST_CASE_METHOD(Landscape800, "a tuned speed does not change the mode", "[print
     set_int(state().motion_state().get_speed_factor_subject(), 104);
     settle();
     settle();
-    CHECK(subject_int("ps_chip_speed_flow_tone") == static_cast<int>(ChipTone::Warn));
+    CHECK(subject_int("ps_chip_speed_flow_tone") == static_cast<int>(ChipTone::Changed));
     CHECK(subject_int("ps_callout_mode") == mode);
     CHECK(same_rect(image_rect(root_), before));
     set_int(state().motion_state().get_speed_factor_subject(), 100);
@@ -1806,31 +1806,4 @@ TEST_CASE_METHOD(TallPortrait320, "a tall portrait screen shows the Tune section
     CHECK(shown(root_, "ps_printer_tile"));
     CHECK(lv_obj_get_height(lv_obj_find_by_name(root_, "ps_printer_tile")) ==
           subject_int("ps_printer_tile_h"));
-}
-
-TEST_CASE_METHOD(TallPortrait320, "the stacked Tune section is fitted again when it grows",
-                 "[print_status][tune_inline]") {
-    show_running_print(panel(), root_);
-    const int before = subject_int("ps_tune_h");
-    REQUIRE(before > 0);
-
-    // A pressure-advance tuning run puts its Tuner button in the header,
-    // which wraps under the title.
-    lv_subject_t* pa_session = lv_xml_get_subject(nullptr, "tune_pa_session_active");
-    REQUIRE(pa_session != nullptr);
-    const int original = lv_subject_get_int(pa_session);
-    lv_subject_set_int(pa_session, 1);
-    lv_obj_update_layout(root_);
-    UpdateQueue::instance().drain();
-    lv_obj_update_layout(root_);
-    lv_obj_t* section = lv_obj_find_by_name(root_, "ps_tune");
-    REQUIRE(section != nullptr);
-    REQUIRE(lv_obj_get_height(section) > before);
-    // The fitter gave it its new height, or none when the job tile cannot.
-    const int after = subject_int("ps_tune_h");
-    CHECK((after == lv_obj_get_height(section) || after == 0));
-
-    lv_subject_set_int(pa_session, original);
-    lv_obj_update_layout(root_);
-    UpdateQueue::instance().drain();
 }

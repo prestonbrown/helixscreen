@@ -11,26 +11,17 @@
   </styles>
   <view name="change_host_overlay"
         extends="overlay_panel" title="Host" title_subject="change_host_title" z_offset_save_subject="">
-    <overlay_panel-actions>
-      <header_action name="btn_test_connection"
-                     icon="lan" text="Test Connection" role="neutral" callback="on_change_host_test">
-        <bind_state_if_eq subject="change_host_testing" state="disabled" ref_value="1"/>
-      </header_action>
-      <header_action name="btn_change_host_save" icon="check" text="Save" role="primary" callback="on_change_host_save">
-        <bind_state_if_eq subject="change_host_save_locked" state="disabled" ref_value="1"/>
-      </header_action>
-    </overlay_panel-actions>
     <overlay_panel-overlay_content style_pad_left="#space_md"
-                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="0"
                                    flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
       <style name="form_scrollbar_edge" selector="scrollbar"/>
       <!-- Printers found on the network (mDNS and the LAN sweep); shown while discovery runs -->
       <lv_obj name="discovery_section"
-              width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="column"
+              width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xxs" flex_flow="column"
               scrollable="false">
         <bind_flag_if_eq subject="change_host_discovery_active" flag="hidden" ref_value="0"/>
         <text_body width="100%" text="Discovered Printers"/>
-        <lv_dropdown name="printer_dropdown" width="100%">
+        <lv_dropdown name="printer_dropdown" width="100%" height="#input_height">
           <event_cb trigger="value_changed" callback="on_change_host_printer_picked"/>
           <event_cb trigger="cancel" callback="on_change_host_dropdown_closed"/>
         </lv_dropdown>
@@ -39,19 +30,20 @@
       <lv_obj width="100%"
               height="content" scrollable="false" style_pad_all="0" style_pad_gap="#space_sm" flex_flow="row">
         <lv_obj height="content"
-                flex_grow="3" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="column"
+                flex_grow="3" style_pad_all="0" style_pad_gap="#space_xxs" flex_flow="column"
                 style_flex_main_place="start" style_flex_cross_place="start" scrollable="false">
           <text_body width="100%" text="Host"/>
           <text_input name="host_input"
-                      width="100%" bind_text="change_host_ip" placeholder_text="192.168.1.100"
+                      width="100%" height="#input_height" bind_text="change_host_ip" placeholder_text="192.168.1.100"
                       placeholder_tag="192.168.1.100"/>
         </lv_obj>
         <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="column"
+                flex_grow="1" style_pad_all="0" style_pad_gap="#space_xxs" flex_flow="column"
                 style_flex_main_place="start" style_flex_cross_place="start" scrollable="false">
           <text_body width="100%" text="Port"/>
           <text_input name="port_input"
-                      width="100%" bind_text="change_host_port" placeholder_text="7125" keyboard_hint="numeric"/>
+                      width="100%" height="#input_height" bind_text="change_host_port" placeholder_text="7125"
+                      keyboard_hint="numeric"/>
         </lv_obj>
       </lv_obj>
       <!-- API key for a Moonraker that requires a login: the active printer's, or the one being added -->
@@ -60,6 +52,7 @@
       <lv_obj width="100%"
               height="content" style_pad_all="0" style_pad_column="#space_sm" flex_flow="row"
               style_flex_main_place="start" style_flex_cross_place="center" scrollable="false">
+        <bind_flag_if_eq subject="change_host_status_kind" flag="hidden" ref_value="0"/>
         <!-- One icon per status kind (ChangeHostOverlay::StatusKind); none for 0 -->
         <lv_obj name="status_icon"
                 width="content" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0"
@@ -80,5 +73,14 @@
         <text_body name="status_text" width="0" bind_text="change_host_status_text" flex_grow="1" long_mode="wrap"/>
       </lv_obj>
     </overlay_panel-overlay_content>
+    <overlay_panel-footer_actions>
+      <page_action name="btn_test_connection"
+                   text="Test Connection" variant="secondary" solid="false" callback="on_change_host_test">
+        <bind_state_if_eq subject="change_host_testing" state="disabled" ref_value="1"/>
+      </page_action>
+      <page_action name="btn_change_host_save" text="Save" callback="on_change_host_save">
+        <bind_state_if_eq subject="change_host_save_locked" state="disabled" ref_value="1"/>
+      </page_action>
+    </overlay_panel-footer_actions>
   </view>
 </component>

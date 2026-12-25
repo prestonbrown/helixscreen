@@ -505,11 +505,12 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     view_.show_delete_confirmation(file.name());
     REQUIRE_FALSE(ModalStack::instance().empty());
 
-    // Under a screen that opened over it (a printer fault) the tap is dropped instead.
-    const bool covered = GENERATE(false, true);
-    CAPTURE(covered);
+    // Under a screen that opened over it, or a printer fault's dialog, the tap is dropped.
+    enum { kSuspended, kCovered, kFaultDialog };
+    const int over = GENERATE(kSuspended, kCovered, kFaultDialog);
+    CAPTURE(over);
     lv_obj_t* cover = nullptr;
-    if (covered) {
+    if (over == kCovered) {
         cover = lv_obj_create(lv_screen_active());
         NavigationManager::instance().register_overlay_instance(cover, nullptr);
         helix::nav::push_overlay(cover);
@@ -517,21 +518,23 @@ TEST_CASE_METHOD(DetailDownloadFixture,
         REQUIRE(helix::nav::is_on_top(cover));
         // The cover told the view it was left; a tap waits again, as under a Suspended one.
         view_.run_when_preflight_ready([&taps]() { ++taps; });
+    } else if (over == kFaultDialog) {
+        NavigationManager::instance().tell_views_fault_raised();
     } else {
         view_.on_deactivate(DeactivateReason::Suspended);
     }
     transfers_.release_held_partials();
     drain_queue_chain();
-    if (covered) {
+    if (cover) {
         CHECK(taps == 0);
         helix::nav::close_overlay(cover);
-    } else {
+    } else if (over == kSuspended) {
         view_.on_activate();
     }
     drain_queue_chain();
 
-    CHECK(taps == (covered ? 0 : 1));
-    if (covered) {
+    CHECK(taps == (over == kSuspended ? 1 : 0));
+    if (over != kSuspended) {
         view_.hide_delete_confirmation();
         pop_and_drain();
         return;

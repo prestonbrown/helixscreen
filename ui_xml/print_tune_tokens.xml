@@ -2,29 +2,14 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  Print-tune feature tokens.
-
-  Own file rather than <consts> inside a component: components/tune_z_offset.xml
-  references them from both the Print Tuning overlay and Print Status's inline
-  Tune section, so parking them in one consumer would be the backward-coupling
-  ams_tokens.xml warns about.
-
-  Both tokens are HORIZONTAL, so they resolve from the cramped axis with no
-  entry in VERTICAL_AXIS_TOKENS — see docs/devel/UI_CONTRIBUTOR_GUIDE.md
-  § "Adding New Tokens". In portrait the cramped axis IS the width, which is
-  exactly the axis these two need to track.
-
-  theme_manager scans every file in ui_xml/ for responsive px tokens and
-  registers the bare base name per current breakpoint, so any component can
-  reference #z_tune_indicator_w regardless of which file declares the tiers.
+  Print-tune feature tokens. Their own file: the Print Tuning screens and Print Status's inline Tune
+  section share them. theme_manager scans every file in ui_xml/ for responsive px tokens and
+  registers the base name for the current breakpoint.
 -->
 <component>
   <consts>
-    <!-- Nozzle-over-bed indicator width. It draws proportionally (tick spacing
-         is w/16, the scale column is measured off the tick labels), so it
-         survives shrinking; what it must not do is eat the width the z-step
-         buttons need. At MICRO/TINY it was a flat 170px, which left the four
-         step buttons ~36px each in landscape and nothing at all in portrait. -->
+    <!-- The resume wizard's Z tape. It draws proportionally (tick spacing is w/16, the scale
+         column is measured off the tick labels), so it survives shrinking. -->
     <px name="z_tune_indicator_w_micro" value="120"/>
     <px name="z_tune_indicator_w_tiny" value="140"/>
     <px name="z_tune_indicator_w_small" value="150"/>
@@ -44,22 +29,29 @@
     <px name="z_tune_indicator_h_large" value="176"/>
     <px name="z_tune_indicator_h_xlarge" value="192"/>
 
-    <!-- Width of the stacked closer/farther direction buttons. Icon-only, so it
-         needs far less than the 90px the landscape layout hardcoded once the
-         display gets narrow. -->
-    <px name="z_tune_dir_col_w_micro" value="64"/>
-    <px name="z_tune_dir_col_w_tiny" value="72"/>
-    <px name="z_tune_dir_col_w_small" value="80"/>
-    <px name="z_tune_dir_col_w_medium" value="90"/>
-    <px name="z_tune_dir_col_w_large" value="96"/>
-    <px name="z_tune_dir_col_w_xlarge" value="104"/>
+    <!-- The pressure advance line under Print Tune's tiles: rarely used, so slim. -->
+    <px name="tune_pa_line_h_micro" value="32"/>
+    <px name="tune_pa_line_h_tiny" value="38"/>
+    <px name="tune_pa_line_h_small" value="42"/>
+    <px name="tune_pa_line_h_medium" value="52"/>
+    <px name="tune_pa_line_h_large" value="60"/>
+    <px name="tune_pa_line_h_xlarge" value="68"/>
 
-    <!-- Pressure advance step buttons: four in a row beside the readout. -->
-    <px name="tune_pa_btn_w_micro" value="42"/>
-    <px name="tune_pa_btn_w_tiny" value="46"/>
-    <px name="tune_pa_btn_w_small" value="52"/>
-    <px name="tune_pa_btn_w_medium" value="60"/>
-    <px name="tune_pa_btn_w_large" value="68"/>
-    <px name="tune_pa_btn_w_xlarge" value="76"/>
+    <!-- The Raise / Lower keys and pressure advance steps on their own screens, and the height of
+         the Z keys in Print Status's inline section. -->
+    <px name="tune_z_key_h_micro" value="44"/>
+    <px name="tune_z_key_h_tiny" value="48"/>
+    <px name="tune_z_key_h_small" value="52"/>
+    <px name="tune_z_key_h_medium" value="64"/>
+    <px name="tune_z_key_h_large" value="72"/>
+    <px name="tune_z_key_h_xlarge" value="80"/>
+
+    <!-- A row of the step-size menu -->
+    <px name="tune_step_choice_w_micro" value="110"/>
+    <px name="tune_step_choice_w_tiny" value="120"/>
+    <px name="tune_step_choice_w_small" value="130"/>
+    <px name="tune_step_choice_w_medium" value="170"/>
+    <px name="tune_step_choice_w_large" value="200"/>
+    <px name="tune_step_choice_w_xlarge" value="220"/>
   </consts>
 </component>

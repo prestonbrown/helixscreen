@@ -467,10 +467,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         REQUIRE(fault.show_fault(lv_screen_active(), "Jam", "Lane 1 jammed", {}));
         settle(h);
         REQUIRE(fault.is_open());
+        // No step waits for the tool any more.
+        CHECK(static_cast<IPanelLifecycle*>(h.panel.get())->rebuild_safe());
         h.mount(2);
         settle(h, 200);
         CHECK_FALSE(h.sent("MY_LOAD"));
-        CHECK(ModalStack::instance().top_dialog() == nullptr);
         fault.hide();
         settle(h, 400);
         nav.register_panel_instance(helix::PanelId::Filament, nullptr);

@@ -65,8 +65,6 @@ struct SpoolChange {
     /// The spool's own record, on a lane whose firmware identity contradicts it: the record is
     /// then edited from its own values, so the lane's never reach it.
     std::optional<SpoolInfo> contradicting_record;
-    /// CreateSpoolman files the spool already in the lane: its contents stay as the lane has them.
-    bool files_lane_spool = false;
     /// The user answered "Different filament?" with "update the spool".
     bool update_record = false;
 
@@ -79,6 +77,8 @@ struct SpoolChange {
     /// toast names it and offers Undo, whether or not the editor is still open.
     bool announce = false;
     std::optional<SpoolInfo> listed; ///< the picked spool's record, for its label
+    /// The user asked for a label: it prints once the change is saved.
+    bool print_label = false;
 
     std::vector<uint32_t> picked_colors; ///< join the recents once the change is saved
     /// Shows the outcome in the editor that confirmed the change. False when that editor is
@@ -120,16 +120,19 @@ namespace spool_change {
 /// Whether @p a and @p b are one spool with, at most, a different amount left on it.
 [[nodiscard]] bool only_weight_differs(const SlotInfo& a, const SlotInfo& b);
 
+/// Whether @p a and @p b describe the same filament: material, brand and color agree.
+[[nodiscard]] bool same_description(const SlotInfo& a, const SlotInfo& b);
+
 /// Whether @p a and @p b are the same filament in the same place, whatever is left of it: both
 /// hold something or neither does, and material, brand and color agree.
 [[nodiscard]] bool same_filament(const SlotInfo& a, const SlotInfo& b);
 
 /// Whether the place @p change was made for, which now reads @p now, still holds the spool the
-/// user saw. A link says so by itself. Without one the filament has to match, except for a
-/// spool going in, which replaces whatever is there.
+/// user saw. A link says so by itself. Without one the filament has to match (for an Edit,
+/// loaded or not), except for a spool going in, which replaces whatever is there.
 [[nodiscard]] bool still_holds(const SpoolChange& change, const SlotInfo& now);
 
-/// @p onto with every field the user edits (identity, color, temperatures, weights) that
+/// @p onto with every field the user edits (identity, color, temperatures, weights, K) that
 /// @p edited changed from @p base. Never the link.
 [[nodiscard]] SlotInfo rebase_edits(const SlotInfo& base, const SlotInfo& edited, SlotInfo onto);
 

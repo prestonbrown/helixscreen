@@ -14,10 +14,9 @@
     <style name="stage" width="100%" height="0" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
     <style name="side_column" width="0" height="100%" flex_grow="1" pad_all="0" bg_opa="0" border_width="0"/>
     <style name="plain_row" width="100%" height="content" pad_all="0" bg_opa="0" border_width="0"/>
-    <!-- The value turns amber once a tap holds it: styles, so the bound one wins. -->
+    <!-- The value takes the accent once a tap holds it: styles, so the bound one wins. -->
     <style name="card_title" text_font="#font_body_bold"/>
     <style name="pa_value_plain" text_color="#text"/>
-    <style name="pa_value_held" text_color="#warning"/>
     <!-- The flow note's color lives in styles only: an inline color would outrank
          the warning style bound over it. -->
     <style name="pa_flow_note" text_color="#text_muted"/>
@@ -255,7 +254,7 @@
                 </text_small>
                 <lv_label name="pa_k_big" bind_text="pa_tune_k_big" style_text_font="#pa_tune_value_font">
                   <style name="pa_value_plain"/>
-                  <bind_style_if_eq name="pa_value_held" subject="pa_tune_manual" ref_value="1"/>
+                  <bind_style_if_eq name="styles.text_tone_changed" subject="pa_tune_manual" ref_value="1"/>
                 </lv_label>
               </lv_obj>
               <ui_button name="pa_btn_plus"

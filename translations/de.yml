@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/Wo.'
-  0 = computed: 0 = berechnet
+  0 = automatic: 0 = automatisch
   0 events queued: 0 Ereignisse in Warteschlange
   0 slots: 0 Slots
   '0.4-2mm direct drive, 4-6mm bowden': '0,4-2mm Direct Drive, 4-6mm Bowden'
@@ -1063,6 +1063,7 @@ translations:
   Change LED color based on printer state: LED-Farbe basierend auf Druckerstatus ändern
   Change PIN: PIN ändern
   Change Printer Host: Drucker-Host ändern
+  Change Spool: Spule wechseln
   Change Tool: Werkzeug wechseln
   Change Tool While Paused: Werkzeug während Pause wechseln
   Change distance: 'Abstand ändern'
@@ -1077,6 +1078,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Vorerst geändert, aber die Auswahl konnte nicht gespeichert werden und bleibt eventuell nicht erhalten'
   Changes apply immediately. Adjust during print for tuning.: Änderungen werden sofort angewendet. Während des Drucks zur Feinabstimmung anpassen.
   Changes are temporary and reset on printer reboot: Änderungen sind temporär und werden beim Neustart des Druckers zurückgesetzt
+  Changes not saved: 'Änderungen nicht gespeichert'
   Changes printer.cfg and restarts Klipper first: Ändert zuerst printer.cfg und startet Klipper neu
   Changing filament: "Filament wird gewechselt"
   Check AFC configuration: 'Prüfen Sie die AFC-Konfiguration'
@@ -3891,7 +3893,6 @@ translations:
   Not Enough Filament: Nicht genug Filament
   Not Enough Memory: "Nicht genug Speicher"
   Not Initialized: 'Nicht initialisiert'
-  Not Listed? Add New Spool: Nicht dabei? Neue Spule hinzufügen
   Not Now: Nicht jetzt
   Not Supported: 'Nicht unterstützt'
   Not a tool: 'Kein Werkzeug'
@@ -3930,6 +3931,14 @@ translations:
   Not removed: Nicht entfernt
   Not run: 'Nicht ausgeführt'
   'Choose a material to save this.': 'Wähle ein Material, um dies zu speichern.'
+  'Choose a filament to save this.': 'Wähle ein Filament, um dies zu speichern.'
+  'Choose a color to save this.': 'Wähle eine Farbe, um dies zu speichern.'
+  'Your changes to {} won''t be saved.': 'Deine Änderungen an {} werden nicht gespeichert.'
+  'Your changes won''t be saved.': 'Deine Änderungen werden nicht gespeichert.'
+  'Not loaded': 'Nicht geladen'
+  '{}: changes not saved': '{}: Änderungen nicht gespeichert'
+  '{} now holds {}; your changes to {} were not saved.': '{} enthält jetzt {}; deine Änderungen an {} wurden nicht gespeichert.'
+  Not saved until you tap Save: 'Erst gespeichert, wenn du auf Speichern tippst'
   'Not saved: no material was chosen.': 'Nicht gespeichert: Es wurde kein Material gewählt.'
   Not saved: Nicht gespeichert
   'Not saved: a different spool is here now.': 'Nicht gespeichert: Hier ist jetzt eine andere Spule.'
@@ -4455,6 +4464,7 @@ translations:
   Print issue detected: Druckproblem erkannt
   Print it again: Erneut drucken
   Print jobs waiting to run: Wartende Druckaufträge
+  Print label: 'Etikett drucken'
   Print paused: Druck pausiert
   Print photos: 'Druckfotos'
   'Print preparation failed: {}': 'Druckvorbereitung fehlgeschlagen: {}'
@@ -5107,6 +5117,7 @@ translations:
   Save for {}: "Für {} speichern"
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Speichern behält die Werte dieses Durchgangs. Erneut versuchen nutzt die markierten Änderungen.'
   Save offsets?: Offsets speichern?
+  Save or discard your changes before scanning a spool: 'Speichern oder verwerfen Sie Ihre Änderungen, bevor Sie eine Spule scannen'
   Save the corrected value: 'Speichere den korrigierten Wert'
   Save the new heater values to printer.cfg?: Die neuen Heizungswerte in printer.cfg speichern?
   Save the new heater values to printer.cfg? Klipper restarts.: Die neuen Heizungswerte in printer.cfg speichern? Klipper startet neu.
@@ -5220,6 +5231,7 @@ translations:
   Scroll Buttons: Bildlauf-Schaltflächen
   Scroll Engage Distance: Scroll-Auslöseabstand
   Scroll Guard: Scroll-Schutz
+  Search brand or product...: Marke oder Produkt suchen...
   Search filename...: Dateiname suchen...
   Search printers...: Drucker suchen...
   Search spools...: Spulen suchen...
@@ -5258,7 +5270,6 @@ translations:
   Select a valid tool: Wählen Sie ein gültiges Werkzeug
   Select a valid {}: 'Wählen Sie einen gültigen Wert für {}'
   Select a {}: 'Wählen Sie {} aus'
-  Select at least one: Mindestens eines auswählen
   Select fan: Lüfter auswählen
   Select gate: 'Gate auswählen'
   Select macro for first button: Makro für erste Taste auswählen
@@ -5537,12 +5548,12 @@ translations:
   Spool scanned: 'Spule gescannt'
   Spool switching per tool and lane: 'Spulenwechsel pro Werkzeug und Spur'
   'Spool tag read: {}': 'Spulen-Tag gelesen: {}'
-  Spool wt (g): Spulengewicht (g)
+  Spool wt (g): Leergewicht (g)
   Spoolman: Spoolman
   Spoolman Details: 'Spoolman-Details'
   Spoolman Not Available: 'Spoolman nicht verfügbar'
   Spoolman Server: Spoolman-Server
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman hat bereits „{}“ von dieser Marke in einer ähnlichen Farbe. Dieses für Spur {} verwenden oder ein neues Filament hinzufügen?"
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "Spoolman hat bereits „{}“ von dieser Marke in einer ähnlichen Farbe. Dieses für {} verwenden oder ein neues Filament hinzufügen?"
   Spoolman connected!: Spoolman verbunden!
   'Spoolman filament: {} applies': 'Spoolman-Filament: {} gilt'
   Spoolman found! Configuring...: Spoolman gefunden! Wird konfiguriert...
@@ -5651,6 +5662,7 @@ translations:
   Step {} of {}: Schritt {} von {}
   Step {} of {} · about {} min left: 'Schritt {} von {} · noch etwa {} Min.'
   Step {} of {} · needs you: "Schritt {} von {} · braucht dich"
+  Step size: Schrittweite
   Stepper driver {1} detected a short: Schrittmotortreiber {1} hat einen Kurzschluss erkannt
   Stepper driver {1} lost motor power: Schrittmotortreiber {1} hat die Motorstromversorgung verloren
   Stepper driver {1} overheated: Schrittmotortreiber {1} ist überhitzt
@@ -6123,7 +6135,7 @@ translations:
   The hub is clear. {} can load now.: 'Der Hub ist frei. {} kann jetzt laden.'
   "The label didn't print: {}": "Das Etikett wurde nicht gedruckt: {}"
   The lane did not reach the toolhead: 'Die Spur hat den Werkzeugkopf nicht erreicht'
-  The lane forgets this spool. The filament itself stays where it is.: 'Die Spur vergisst diese Spule. Das Filament selbst bleibt, wo es ist.'
+  The lane forgets this spool. Nothing is unloaded.: 'Die Spur vergisst diese Spule. Es wird nichts entladen.'
   The lane is empty and ready for a new spool.: 'Die Spur ist leer und bereit für eine neue Spule.'
   The lane is loaded. Resume the print?: 'Die Spur ist geladen. Druck fortsetzen?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Die Lane-Einstellungen wurden nicht geändert und die Spule wurde nicht gespeichert. Ändere die Spule erneut, um sie zu speichern.'
@@ -6272,10 +6284,6 @@ translations:
   : "Der Drucker referenziert X und Y, fährt den Druckkopf in die Mitte des Betts und stellt jeden Riemen mit seinem Spanner ein. Danach sind die Motoren stromlos, referenzieren Sie also, bevor Sie den Drucker bewegen. Räume zuerst das Heizbett ab."
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: Der Drucker referenziert und vermisst den Schneider (ca. 1 Minute). Halten Sie den Filamentweg frei.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "Der Drucker referenziert bei Bedarf und ermittelt dann die Position des Schneiders. Halten Sie den Filamentweg frei."
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : Der Drucker referenziert und fährt das Heizbett dann so weit wie möglich von der Düse weg. Manche Spulen sind nicht hitzebeständig genug und können sich verformen. Von diesem Bildschirm aus bewegt sich nichts, bis du bestätigst, dass die Spulen vom Heizbett sind; Mainsail, Makros und von einem Slicer gesendete Drucke werden nicht blockiert.
-
   The printer homes, then probes each screw position.: "Der Drucker fährt die Referenz an und misst dann jede Schraubenposition."
   The printer is already resuming the print: 'Der Drucker setzt den Druck bereits fort'
   The printer is back: "Der Drucker ist wieder da"
@@ -6644,6 +6652,7 @@ translations:
   This skew is saved. Prints run with it.: Diese Schräglage ist gespeichert. Drucke laufen damit.
   This skew is too large to be real. Measure the ring again.: Diese Schräglage ist zu groß, um echt zu sein. Miss den Ring erneut.
   This slot feeds no tool: 'Dieser Slot versorgt kein Werkzeug'
+  This spool is no longer here. Discard, put it back, then edit it.: 'Diese Spule ist nicht mehr hier. Verwerfen Sie, legen Sie sie zurück und bearbeiten Sie sie dann.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Diese Spule ist leer, daher kann das CFS das restliche Filament nicht zurückziehen.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Die Spulendetails wurden noch nicht aus Spoolman geladen. Tippe erneut auf Speichern.'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Die Details dieser Spule wurden noch nicht von Spoolman geladen. Versuche es erneut.'
@@ -6835,7 +6844,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Türme drucken mit max_accel. Setze es auf den höchsten Wert, mit dem du druckst.
   Trace: Trace
   Trigger: Auslöser
-  Track this spool's weight there: 'Gewicht dieser Spule dort verfolgen'
   Trailing: Nachlaufend
   Translucent: 'Transluzent'
   'Tried ports {} and {}.': "Versucht: Ports {} und {}."
@@ -7886,6 +7894,7 @@ translations:
   Remaining distance: 'Restabstand'
   'Remaining weight': 'Restgewicht'
   'Reset to tag': 'Auf Tag zurücksetzen'
+  Save or discard your changes first: 'Speichern oder verwerfen Sie zuerst Ihre Änderungen'
   Save skew: Schräglage speichern
   'Save the Z-offset after the print: saving restarts Klipper.': "Speichere den Z-Offset nach dem Druck: Speichern startet Klipper neu."
   'Save the changes to this spool?': 'Änderungen an dieser Spule speichern?'
@@ -7906,6 +7915,7 @@ translations:
   The plugin didn't say why.: "Das Plugin hat keinen Grund genannt."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Unter 100 %: Der Extruder zieht weniger, als das Zahnrad vorschiebt.'
   • It never means the nozzle over-extrudes.: '• Es bedeutet nie, dass die Düse überextrudiert.'
+  · changed: '· geändert'
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. Zu klein, um es vom Messfehler zu unterscheiden.
   '• Amber: the reading disagrees with where the filament should be.': '• Bernsteinfarben: Die Messung passt nicht dazu, wo das Filament sein sollte.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Deaktiviert: ignoriert, bis er wieder eingeschaltet wird, und die Firmware merkt sich das.'
@@ -7941,3 +7951,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Zum Ändern hier das HelixPrint-Plugin installieren.'
   'Still reading this file. Try again in a moment.': 'Datei wird noch gelesen. Gleich erneut versuchen.'
   'Can''t tell which tool {} is for, so it was not run': 'Es ist nicht erkennbar, für welches Werkzeug {} gedacht ist, daher wurde es nicht ausgeführt'
+  Camera Settings: Kameraeinstellungen
+  Toolhead Presets: Werkzeugkopf-Voreinstellungen
+  Pause Queue: Warteschlange pausieren
+  Start Queue: Warteschlange starten
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : Der Drucker referenziert und fährt das Bett von der Düse weg. Spulen können in der Hitze weich werden. Hier bewegt sich nichts, bis du bestätigst, dass die Spulen vom Bett sind. Drucke und Makros vom Computer werden nicht blockiert.

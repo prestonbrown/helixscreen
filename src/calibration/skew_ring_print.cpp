@@ -145,6 +145,13 @@ class Placer {
 
         if (m.e && *m.e > 0.0 && (m.x || m.y)) {
             (in_marks_ ? marks_mm_ : ring_mm_) += *m.e;
+            if (z_ > layer_z_ + kLayerToleranceMm) {
+                // RESUME may load a skew profile, so a pause costs one layer at most.
+                if (job_.clear_skew && layer_z_ > 0.0) {
+                    out("SET_SKEW CLEAR=1");
+                }
+                layer_z_ = z_;
+            }
             // By an extrusion, since travel lifts over the first layer too.
             if (on_first_layer_ && z_ > first_layer_mm_ + kLayerToleranceMm) {
                 on_first_layer_ = false;
@@ -242,6 +249,7 @@ class Placer {
     double x_ = 0.0;
     double y_ = 0.0;
     double z_ = 0.0;
+    double layer_z_ = 0.0; ///< of the last layer that extruded
     double file_feed_ = 0.0;
     double sent_feed_ = 0.0;
     bool in_marks_ = false;

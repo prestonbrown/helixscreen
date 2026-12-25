@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/нед.'
-  0 = computed: 0 = вычислено
+  0 = automatic: 0 = автоматически
   0 events queued: 0 событий в очереди
   0 slots: '{0} Слотов'
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2мм для директа, 4-6мм для боудена'
@@ -1063,6 +1063,7 @@ translations:
   Change LED color based on printer state: Менять цвет LED в зависимости от состояния принтера
   Change PIN: Изменить PIN
   Change Printer Host: Изменить хост принтера
+  Change Spool: Сменить катушку
   Change Tool: Сменить инструмент
   Change Tool While Paused: Смена инструмента при паузе
   Change distance: 'Изменить расстояние'
@@ -1077,6 +1078,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Пока изменено, но выбор не удалось сохранить, и он может не сохраниться'
   Changes apply immediately. Adjust during print for tuning.: Изменения применяются немедленно. Корректируйте во время печати.
   Changes are temporary and reset on printer reboot: Изменения временные и сбрасываются при перезагрузке принтера
+  Changes not saved: 'Изменения не сохранены'
   Changes printer.cfg and restarts Klipper first: Сначала изменяет printer.cfg и перезапускает Klipper
   Changing filament: "Смена филамента"
   Check AFC configuration: 'Проверьте конфигурацию AFC'
@@ -3891,7 +3893,6 @@ translations:
   Not Enough Filament: Недостаточно филамента
   Not Enough Memory: "Недостаточно памяти"
   Not Initialized: 'Не инициализировано'
-  Not Listed? Add New Spool: Нет в списке? Добавить новую катушку
   Not Now: Не сейчас
   Not Supported: 'Не поддерживается'
   Not a tool: 'Не инструмент'
@@ -3930,6 +3931,14 @@ translations:
   Not removed: Не удалено
   Not run: 'Не выполнено'
   'Choose a material to save this.': 'Выберите материал, чтобы сохранить.'
+  'Choose a filament to save this.': 'Выберите филамент, чтобы сохранить.'
+  'Choose a color to save this.': 'Выберите цвет, чтобы сохранить.'
+  'Your changes to {} won''t be saved.': 'Изменения в {} не будут сохранены.'
+  'Your changes won''t be saved.': 'Изменения не будут сохранены.'
+  'Not loaded': 'Не загружено'
+  '{}: changes not saved': '{}: изменения не сохранены'
+  '{} now holds {}; your changes to {} were not saved.': 'В {} теперь {}; ваши изменения {} не сохранены.'
+  Not saved until you tap Save: 'Не сохранится, пока вы не нажмёте «Сохранить»'
   'Not saved: no material was chosen.': 'Не сохранено: материал не выбран.'
   Not saved: Не сохранено
   'Not saved: a different spool is here now.': 'Не сохранено: сейчас здесь другая катушка.'
@@ -4455,6 +4464,7 @@ translations:
   Print issue detected: Обнаружена проблема печати
   Print it again: Напечатать снова
   Print jobs waiting to run: Задания печати в очереди
+  Print label: 'Печать этикетки'
   Print paused: Печать приостановлена
   Print photos: 'Фото печати'
   'Print preparation failed: {}': 'Ошибка подготовки печати: {}'
@@ -5107,6 +5117,7 @@ translations:
   Save for {}: "Сохранить для {}"
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Сохранить оставит значения этого прохода. Повторить запустит отмеченные изменения.'
   Save offsets?: Сохранить смещения?
+  Save or discard your changes before scanning a spool: 'Сохраните или отмените изменения перед сканированием катушки'
   Save the corrected value: 'Сохраните исправленное значение'
   Save the new heater values to printer.cfg?: Сохранить новые значения нагревателя в printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: Сохранить новые значения нагревателя в printer.cfg? Klipper перезапустится.
@@ -5220,6 +5231,7 @@ translations:
   Scroll Buttons: Кнопки прокрутки
   Scroll Engage Distance: Расстояние активации прокрутки
   Scroll Guard: Защита прокрутки
+  Search brand or product...: Поиск по бренду или продукту...
   Search filename...: Поиск файла...
   Search printers...: Поиск принтеров...
   Search spools...: Поиск катушек...
@@ -5258,7 +5270,6 @@ translations:
   Select a valid tool: Выберите корректный инструмент
   Select a valid {}: 'Выберите допустимое значение для {}'
   Select a {}: 'Выберите {}'
-  Select at least one: Выберите хотя бы один
   Select fan: Выберите вентилятор
   Select gate: 'Выбор шлюза'
   Select macro for first button: Выберите макрос для первой кнопки
@@ -5542,7 +5553,7 @@ translations:
   Spoolman Details: 'Сведения Spoolman'
   Spoolman Not Available: 'Spoolman недоступен'
   Spoolman Server: Сервер Spoolman
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "В Spoolman уже есть «{}» этой марки близкого цвета. Использовать его для канала {} или добавить новый филамент?"
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "В Spoolman уже есть «{}» этой марки близкого цвета. Использовать его для {} или добавить новый филамент?"
   Spoolman connected!: Spoolman подключен!
   'Spoolman filament: {} applies': 'Филамент Spoolman: применяется {}'
   Spoolman found! Configuring...: Spoolman найден! Настройка...
@@ -5651,6 +5662,7 @@ translations:
   Step {} of {}: Шаг {} из {}
   Step {} of {} · about {} min left: 'Шаг {} из {} · осталось около {} мин'
   Step {} of {} · needs you: "Шаг {} из {} · нужны вы"
+  Step size: Размер шага
   Stepper driver {1} detected a short: Драйвер шагового мотора {1} обнаружил замыкание
   Stepper driver {1} lost motor power: Драйвер шагового мотора {1} потерял питание мотора
   Stepper driver {1} overheated: Драйвер шагового мотора {1} перегрелся
@@ -6123,7 +6135,7 @@ translations:
   The hub is clear. {} can load now.: 'Хаб свободен. {} теперь можно загрузить.'
   "The label didn't print: {}": "Этикетка не напечатана: {}"
   The lane did not reach the toolhead: 'Канал не дошёл до печатающей головки'
-  The lane forgets this spool. The filament itself stays where it is.: 'Канал забудет эту катушку. Сам филамент останется на месте.'
+  The lane forgets this spool. Nothing is unloaded.: 'Канал забудет эту катушку. Ничего не выгружается.'
   The lane is empty and ready for a new spool.: 'Канал пуст и готов к новой катушке.'
   The lane is loaded. Resume the print?: 'Канал загружен. Продолжить печать?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Настройки канала не изменены, катушка не сохранена. Измените катушку снова, чтобы сохранить её.'
@@ -6272,10 +6284,6 @@ translations:
   : "Принтер паркует X и Y, переводит головку в центр стола и настраивает каждый ремень его натяжителем. По окончании моторы отключаются, поэтому выполните парковку перед перемещением принтера. Сначала освободите стол."
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: Принтер ищет ноль и прощупывает резак (около 1 минуты). Держите путь филамента свободным.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "Принтер при необходимости ищет ноль, затем определяет положение резака. Держите путь филамента свободным."
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : Принтер выполнит парковку, затем отведёт стол как можно дальше от сопла. Некоторые катушки недостаточно термостойкие и могут деформироваться. С этого экрана ничего не будет двигаться, пока вы не подтвердите, что катушки сняты со стола; Mainsail, макросы и печать, отправленная из слайсера, не блокируются.
-
   The printer homes, then probes each screw position.: "Принтер выполняет парковку, затем измеряет каждую позицию винта."
   The printer is already resuming the print: 'Принтер уже продолжает печать'
   The printer is back: "Принтер снова на связи"
@@ -6644,6 +6652,7 @@ translations:
   This skew is saved. Prints run with it.: Этот перекос сохранён. Печать идёт с ним.
   This skew is too large to be real. Measure the ring again.: Этот перекос слишком велик, чтобы быть настоящим. Измерьте кольцо снова.
   This slot feeds no tool: 'Этот слот не подаёт филамент ни в один инструмент'
+  This spool is no longer here. Discard, put it back, then edit it.: 'Этой катушки здесь больше нет. Отмените, верните её на место, затем измените.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз.'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Данные этой катушки ещё не загружены из Spoolman. Повторите попытку.'
@@ -6835,7 +6844,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Башни печатаются с max_accel. Задайте максимум, с которым вы печатаете.
   Trace: Трассировка
   Trigger: Триггер
-  Track this spool's weight there: 'Отслеживать там вес этой катушки'
   Trailing: Отставание
   Translucent: 'Полупрозрачный'
   'Tried ports {} and {}.': "Проверены порты {} и {}."
@@ -7886,6 +7894,7 @@ translations:
   Remaining distance: 'Оставшееся расстояние'
   'Remaining weight': 'Остаток веса'
   'Reset to tag': 'Восстановить по метке'
+  Save or discard your changes first: 'Сначала сохраните или отмените изменения'
   Save skew: Сохранить перекос
   'Save the Z-offset after the print: saving restarts Klipper.': "Сохраните Z-Offset после печати: сохранение перезапускает Klipper."
   'Save the changes to this spool?': 'Сохранить изменения этой катушки?'
@@ -7906,6 +7915,7 @@ translations:
   The plugin didn't say why.: "Плагин не указал причину."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Ниже 100%: экструдер тянет меньше, чем подаёт шестерня.'
   • It never means the nozzle over-extrudes.: '• Это никогда не означает переэкструзию сопла.'
+  · changed: '· изменено'
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. Слишком мало, чтобы отличить от погрешности измерения.
   '• Amber: the reading disagrees with where the filament should be.': '• Янтарный: показание не совпадает с ожидаемым положением филамента.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Отключён: игнорируется до повторного включения, и прошивка это запоминает.'
@@ -7941,3 +7951,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Чтобы изменить здесь, установите плагин HelixPrint.'
   'Still reading this file. Try again in a moment.': 'Файл ещё читается. Повторите чуть позже.'
   'Can''t tell which tool {} is for, so it was not run': 'Не удалось определить, для какого инструмента предназначен {}, поэтому он не выполнен'
+  Camera Settings: Настройки камеры
+  Toolhead Presets: Пресеты головки
+  Pause Queue: Приостановить очередь
+  Start Queue: Запустить очередь
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : Принтер выполнит парковку и отведёт стол от сопла. Некоторые катушки размягчаются и деформируются от нагрева. С этого экрана ничего не будет двигаться, пока вы не подтвердите, что катушки сняты со стола. Печать и макросы, отправленные с компьютера, не блокируются.

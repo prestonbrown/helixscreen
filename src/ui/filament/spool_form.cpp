@@ -1,0 +1,310 @@
+// Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "spool_form.h"
+
+#include "color_utils.h"
+#include "core/text_io.h"
+#include "filament_catalog.h"
+#include "filament_color_mode.h"
+#include "filament_database.h"
+#include "filament_variants.h"
+#include "lane_translation.h"
+#include "linked_spool.h"
+#include "spoolman_slot_saver.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "hv/json.hpp"
+
+namespace helix::ui {
+
+SpoolEditSelection SpoolForm::selection_from_slot(const SlotInfo& info) {
+    SpoolEditSelection out;
+    out.family = filament::display_family(info.material);
+    out.variant = filament::variant_label(info.material, out.family);
+    out.brand = info.brand.empty() ? "Generic" : info.brand;
+    out.product_id = info.catalog_id;
+    return out;
+}
+
+SpoolEditSelection SpoolForm::apply_family_change(const SpoolEditSelection& sel,
+                                                  const std::string& new_family,
+                                                  const printer::FilamentCatalog& catalog) {
+    SpoolEditSelection out;
+    out.family = new_family;
+    out.variant = "Basic";
+    // Keep the brand when it makes the new material, else Generic. A first material answers for
+    // the brand already there.
+    const auto makers = catalog.brands_in_family(new_family);
+    bool maker = sel.family.empty() || helix::text_io::equals_ignore_case(sel.brand, "Generic");
+    for (const auto& brand : makers) {
+        if (helix::text_io::equals_ignore_case(brand, sel.brand)) {
+            maker = true;
+            break;
+        }
+    }
+    out.brand = maker ? sel.brand : "Generic";
+    // Any previously chosen product described the old material.
+    out.product_id = "";
+    return out;
+}
+
+std::string SpoolForm::selected_type(const SpoolEditSelection& sel,
+                                     const printer::FilamentCatalog& catalog) {
+    if (sel.family.empty()) {
+        return {};
+    }
+    for (const auto& variant : catalog.variants_in_family(sel.family)) {
+        if (helix::text_io::equals_ignore_case(variant.label, sel.variant)) {
+            return variant.sample_type;
+        }
+    }
+    return filament::compose_family_type(sel.family, sel.variant);
+}
+
+std::vector<uint32_t> SpoolForm::split_color_list(const std::string& csv) {
+    std::vector<uint32_t> out;
+    size_t start = 0;
+    while (start <= csv.size()) {
+        const size_t comma = csv.find(',', start);
+        const std::string item =
+            csv.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+        if (const auto rgb = helix::parse_hex_color(item)) {
+            out.push_back(*rgb);
+        }
+        if (comma == std::string::npos) {
+            break;
+        }
+        start = comma + 1;
+    }
+    return out;
+}
+
+std::string SpoolForm::join_color_list(const std::vector<uint32_t>& colors) {
+    std::string out;
+    for (uint32_t c : colors) {
+        out += (out.empty() ? "" : ",") + helix::color_to_hex_string(c);
+    }
+    return out;
+}
+
+uint32_t SpoolForm::pending_color() const {
+    return details_color_set ? details_color : working.color_rgb;
+}
+
+std::vector<uint32_t> SpoolForm::draft_colors() const {
+    const std::string& csv = multi_set           ? multi_colors
+                             : details_color_set ? std::string()
+                                                 : working.multi_color_hexes;
+    std::vector<uint32_t> list = split_color_list(csv);
+    if (list.size() >= 2) {
+        return list;
+    }
+    return {pending_color()};
+}
+
+std::string SpoolForm::draft_mode() const {
+    const std::string mode =
+        helix::color_mode::normalize(multi_set ? multi_mode : working.color_mode);
+    return mode.empty() ? std::string(helix::color_mode::kGradient) : mode;
+}
+
+void SpoolForm::rest_selection(bool assigning) {
+    sel = selection_from_slot(working);
+    if (sel.family.empty() && assigning) {
+        sel.family = "PLA"; // a spool going in is described from the common case
+    }
+}
+
+void SpoolForm::reset_color_draft() {
+    details_color = working.color_rgb;
+    details_color_set = false;
+    multi_set = false;
+    multi_colors.clear();
+    multi_mode.clear();
+    translucent_set = false;
+    translucent_value = false;
+}
+
+void SpoolForm::reseed_details() {
+    detail_original = SpoolInfo{};
+    detail_original.id = working.spoolman_id;
+    detail_original.filament_id = working.spoolman_filament_id;
+    detail_original.vendor = working.brand;
+    detail_original.material = working.material;
+    detail_original.filament_name = working.spool_name;
+    detail_original.remaining_weight_g = working.remaining_weight_g;
+    detail_original.initial_weight_g = working.total_weight_g;
+    detail_original.spool_weight_g = working.total_weight_g;
+    detail_working = detail_original;
+    details_spool_id = 0;
+}
+
+void SpoolForm::set_draft_colors(const std::vector<uint32_t>& picked) {
+    if (picked.empty()) {
+        return;
+    }
+    // Every color goes through the same mapping as a single pick, so no entry
+    // is the no-color marker.
+    std::vector<uint32_t> colors = picked;
+    for (uint32_t& c : colors) {
+        c = helix::ams::picked_color(c);
+    }
+    const std::string mode = draft_mode();
+    multi_set = true;
+    details_color = colors.front();
+    details_color_set = true;
+    if (colors.size() >= 2) {
+        multi_colors = join_color_list(colors);
+        multi_mode = mode;
+    } else {
+        multi_colors.clear();
+        multi_mode.clear();
+    }
+}
+
+bool SpoolForm::lane_settings_dirty() const {
+    return (lane_working.tool >= 0 && lane_working.tool != lane_original.tool) ||
+           lane_working.backup != lane_original.backup;
+}
+
+bool SpoolForm::details_changed() const {
+    nlohmann::json spool_patch;
+    nlohmann::json filament_patch;
+    SpoolmanSlotSaver::build_spool_patches(detail_original, detail_working, spool_patch,
+                                           filament_patch);
+    return !spool_patch.empty();
+}
+
+SpoolForm::ChangedFields SpoolForm::changed_fields() const {
+    ChangedFields changed;
+    changed.filament =
+        selection_moved || working.material != original.material || working.brand != original.brand;
+    changed.color = details_color_set || multi_set ||
+                    (translucent_set && translucent_value != working.translucent) ||
+                    working.color_rgb != original.color_rgb ||
+                    working.translucent != original.translucent;
+    changed.remaining = std::abs(working.remaining_weight_g - original.remaining_weight_g) > 0.1f ||
+                        std::abs(working.total_weight_g - original.total_weight_g) > 0.1f;
+    return changed;
+}
+
+bool SpoolForm::is_dirty() const {
+    return spool_dirty() || lane_settings_dirty();
+}
+
+bool SpoolForm::spool_dirty() const {
+    const ChangedFields fields = changed_fields();
+    const bool identity_dirty = fields.filament || fields.color ||
+                                working.spoolman_id != original.spoolman_id ||
+                                working.pressure_advance != original.pressure_advance;
+    // The More-section fields ride the same save (build_spool_patches), so an
+    // edit there alone must light Save and prompt on Back.
+    const bool details_dirty = detail_working.price != detail_original.price ||
+                               detail_working.location != detail_original.location ||
+                               detail_working.lot_nr != detail_original.lot_nr ||
+                               detail_working.comment != detail_original.comment;
+    return identity_dirty || fields.remaining || details_dirty;
+}
+
+void SpoolForm::apply_material_defaults(const std::string& material) {
+    working.nozzle_temp_recommended = 0;
+    working.catalog_id.clear();
+    working.product_name.clear();
+    if (auto mat = filament::find_material(material)) {
+        working.nozzle_temp_min = mat->nozzle_min;
+        working.nozzle_temp_max = mat->nozzle_max;
+        working.bed_temp = mat->bed_temp;
+    }
+}
+
+void SpoolForm::stage_shown_selection(const printer::FilamentCatalog* catalog) {
+    // A spool going in with nothing picked is the one the form shows. A linked one's
+    // material is its record's.
+    if (working.material.empty() && !has_tracked_spool(working)) {
+        selection_moved = true;
+    }
+    stage_selection(catalog);
+}
+
+void SpoolForm::stage_selection(const printer::FilamentCatalog* catalog) {
+    if (!selection_moved || !catalog) {
+        return;
+    }
+    const std::string type = selected_type(sel, *catalog);
+    working.material = type;
+    working.brand = helix::text_io::equals_ignore_case(sel.brand, "Generic")
+                        ? std::string("Generic")
+                        : sel.brand;
+    if (!sel.product_id.empty()) {
+        if (const auto* ef = catalog->resolve_id(sel.product_id)) {
+            working.nozzle_temp_min = ef->nozzle_min;
+            working.nozzle_temp_max = ef->nozzle_max;
+            working.nozzle_temp_recommended = ef->nozzle_recommended;
+            working.bed_temp = ef->bed_temp;
+            working.catalog_id = ef->id;
+            working.product_name = ef->name;
+            // A Spoolman name describes the spool the old identity named.
+            helix::ams::drop_stale_spool_name(original, working);
+            return;
+        }
+    }
+    apply_material_defaults(type);
+    helix::ams::drop_stale_spool_name(original, working);
+}
+
+void SpoolForm::stage_pending_color() {
+    if (translucent_set) {
+        working.translucent = translucent_value;
+    }
+    if (multi_set) {
+        std::vector<uint32_t> list = split_color_list(multi_colors);
+        if (list.size() >= 2) {
+            for (uint32_t& c : list) {
+                c = helix::ams::picked_color(c);
+            }
+            working.color_rgb = list.front();
+            working.color_name.clear();
+            working.multi_color_hexes = join_color_list(list);
+            working.color_mode = draft_mode();
+            return;
+        }
+    }
+    if (!details_color_set)
+        return;
+    working.color_rgb = details_color;
+    // The hex is the color. A stored name would describe the previous one,
+    // and every label that wants words computes them from the hex.
+    working.color_name.clear();
+    working.multi_color_hexes.clear();
+    working.color_mode.clear();
+}
+
+void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradicts,
+                                bool spoolman_set_up) const {
+    change.seen = lane_baseline;
+    change.base = original;
+    change.wanted = working;
+    change.op = op;
+    if (contradicts) {
+        change.contradicting_record = detail_original;
+    }
+    if (op == SpoolOp::Edit && working.spoolman_id > 0 && details_changed()) {
+        if (spoolman_set_up && details_spool_id == working.spoolman_id) {
+            // The More fields are all spool-level, so the shared filament record is never
+            // written from here.
+            nlohmann::json filament_patch;
+            SpoolmanSlotSaver::build_spool_patches(detail_original, detail_working,
+                                                   change.details_patch, filament_patch);
+        } else {
+            change.details_held_back = true;
+        }
+    }
+    if (details_color_set || multi_set) {
+        change.picked_colors = draft_colors();
+    }
+}
+
+} // namespace helix::ui

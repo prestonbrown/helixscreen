@@ -123,7 +123,7 @@ translations:
   "--°C": "--°C"
   "...": "..."
   "/wk": "/hafta"
-  "0 = computed": "0 = hesaplanan"
+  "0 = automatic": "0 = otomatik"
   "0 events queued": "Sırada 0 olay"
   "0 slots": "0 yuva"
   "0.4-2mm direct drive, 4-6mm bowden": "0,4–2 mm doğrudan tahrik, 4–6 mm Bowden"
@@ -1058,6 +1058,7 @@ translations:
   "Change LED color based on printer state": "Yazıcı durumuna göre LED rengini değiştir"
   "Change PIN": "PIN Değiştir"
   "Change Printer Host": "Yazıcı Sunucu Ayarları"
+  Change Spool: Makarayı değiştir
   "Change Tool": "Baskı Kafasını Değiştir"
   "Change Tool While Paused": "Duraklatılmışken Kafayı Değiştir"
   Change distance: 'Mesafeyi değiştir'
@@ -1072,6 +1073,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Şimdilik değiştirildi, ancak seçim kaydedilemedi ve kalıcı olmayabilir'
   "Changes apply immediately. Adjust during print for tuning.": "Değişiklikler hemen uygulanır. İnce ayar için baskı sırasında düzenleyebilirsiniz."
   "Changes are temporary and reset on printer reboot": "Değişiklikler geçicidir; yazıcı yeniden açılınca sıfırlanır"
+  Changes not saved: 'Değişiklikler kaydedilmedi'
   "Changes printer.cfg and restarts Klipper first": "printer.cfg dosyasını değiştirir ve önce Klipper'ı yeniden başlatır"
   "Changing filament": "Filament değiştiriliyor"
   "Check AFC configuration": "AFC yapılandırmasını kontrol et"
@@ -3833,7 +3835,6 @@ translations:
   "Not Enough Filament": "Yeterli Filament Yok"
   "Not Enough Memory": "Yetersiz Bellek"
   "Not Initialized": "Başlatılmadı"
-  "Not Listed? Add New Spool": "Listede Yok mu? Yeni Makara Ekle"
   "Not Now": "Şimdi Değil"
   "Not Supported": "Desteklenmiyor"
   "Not a tool": "Baskı kafası değil"
@@ -3871,6 +3872,14 @@ translations:
   Not removed: "Kaldırılmadı"
   "Not run": "Çalıştırılmadı"
   'Choose a material to save this.': 'Kaydetmek için bir malzeme seçin.'
+  'Choose a filament to save this.': 'Kaydetmek için bir filament seçin.'
+  'Choose a color to save this.': 'Kaydetmek için bir renk seçin.'
+  'Your changes to {} won''t be saved.': '{} üzerindeki değişiklikleriniz kaydedilmeyecek.'
+  'Your changes won''t be saved.': 'Değişiklikleriniz kaydedilmeyecek.'
+  'Not loaded': 'Yüklenmedi'
+  '{}: changes not saved': '{}: değişiklikler kaydedilmedi'
+  '{} now holds {}; your changes to {} were not saved.': '{} artık {} içeriyor; {} üzerindeki değişiklikleriniz kaydedilmedi.'
+  Not saved until you tap Save: 'Kaydet''e dokunana kadar kaydedilmez'
   'Not saved: no material was chosen.': 'Kaydedilemedi: malzeme seçilmedi.'
   Not saved: "Kaydedilmedi"
   'Not saved: a different spool is here now.': 'Kaydedilemedi: burada artık başka bir makara var.'
@@ -4394,6 +4403,7 @@ translations:
   "Print issue detected": "Baskı sorunu algılandı"
   Print it again: "Yeniden bas"
   "Print jobs waiting to run": "Çalıştırılmayı bekleyen baskılar"
+  Print label: 'Etiket yazdır'
   "Print paused": "Baskı duraklatıldı"
   "Print photos": "Baskı Fotoğrafları"
   "Print preparation failed: {}": "Baskı hazırlığı başarısız: {}"
@@ -5039,6 +5049,8 @@ translations:
   "Save for {}": "{} için kaydet"
   "Save keeps the values this pass ran. Try again runs the marked changes.": "Kaydet, bu denemede kullanılan değerleri korur. Tekrar dene, işaretlenen değişiklikleri uygular."
   "Save offsets?": "Ofsetler kaydedilsin mi?"
+  "Save or discard your changes before scanning a spool": "Makara taramadan önce değişikliklerinizi kaydedin veya atın"
+  "Save or discard your changes first": "Önce değişikliklerinizi kaydedin veya atın"
   Save skew: "Eğikliği kaydet"
   "Save the Z-offset after the print: saving restarts Klipper.": "Z ofsetini baskıdan sonra kaydedin: kaydetmek Klipper'ı yeniden başlatır."
   "Save the changes to this spool?": "Bu makaraya yapılan değişiklikler kaydedilsin mi?"
@@ -5153,6 +5165,7 @@ translations:
   "Scroll Buttons": "Kaydırma Düğmeleri"
   "Scroll Engage Distance": "Kaydırmayı Başlatma Mesafesi"
   "Scroll Guard": "Kaydırma Koruması"
+  Search brand or product...: Marka veya ürün ara...
   "Search filename...": "Dosya adı ara..."
   "Search printers...": "Yazıcı ara..."
   "Search spools...": "Makara ara..."
@@ -5191,7 +5204,6 @@ translations:
   "Select a valid tool": "Geçerli bir baskı kafası seçin"
   "Select a valid {}": "Geçerli bir {} seçin"
   "Select a {}": "Bir {} seçin"
-  "Select at least one": "En az birini seçin"
   "Select fan": "Fan seç"
   "Select gate": "Geçit seç"
   "Select macro for first button": "Birinci düğme için makro seç"
@@ -5473,7 +5485,7 @@ translations:
   "Spoolman Details": "Spoolman ayrıntıları"
   "Spoolman Not Available": "Spoolman kullanılamıyor"
   "Spoolman Server": "Spoolman sunucusu"
-  "Spoolman already has \"{}\" from this brand in a close color. Use it for lane {}, or add a new filament?": "Spoolman'da bu markanın benzer renkte \"{}\" filamenti zaten var. {} kanalı için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"
+  "Spoolman already has \"{}\" from this brand in a close color. Use it for {}, or add a new filament?": "Spoolman'da bu markanın benzer renkte \"{}\" filamenti zaten var. {} için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"
   "Spoolman connected!": "Spoolman bağlantısı kuruldu!"
   'Spoolman filament: {} applies': 'Spoolman filamenti: {} geçerli'
   "Spoolman found! Configuring...": "Spoolman bulundu! Yapılandırılıyor..."
@@ -5576,6 +5588,7 @@ translations:
   "Step {} of {}": "Adım {} / {}'si"
   "Step {} of {} · about {} min left": "Adım {} / {} · yaklaşık {} dakika kaldı"
   "Step {} of {} · needs you": "Adım {} / {} · müdahaleniz gerekiyor"
+  Step size: Adım boyutu
   "Stepper driver {1} detected a short": "{1} step motor sürücüsü kısa devre algıladı"
   "Stepper driver {1} lost motor power": "{1} step motor sürücüsünün motor gücü kesildi"
   "Stepper driver {1} overheated": "{1} step motor sürücüsü aşırı ısındı"
@@ -6033,7 +6046,7 @@ translations:
   "The hub is clear. {} can load now.": "Birleştirme noktası boş. {} artık yüklenebilir."
   "The label didn't print: {}": "Etiket yazdırılamadı: {}"
   "The lane did not reach the toolhead": "Kanaldaki filament baskı kafasına ulaşmadı"
-  "The lane forgets this spool. The filament itself stays where it is.": "Kanal bu makaraya ait eşleştirmeyi unutacak. Filament fiziksel olarak yerinde kalacak."
+  "The lane forgets this spool. Nothing is unloaded.": "Kanal bu makaraya ait eşleştirmeyi unutacak. Hiçbir şey boşaltılmaz."
   "The lane is empty and ready for a new spool.": "Kanal boş ve yeni makara için hazır."
   "The lane is loaded. Resume the print?": "Kanal yüklendi. Baskı sürdürülsün mü?"
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Kanal ayarları değiştirilmedi ve makara kaydedilmedi. Kaydetmek için makarayı yeniden değiştirin.'
@@ -6167,8 +6180,6 @@ translations:
   : "Yazıcı X ve Y eksenlerini referanslar, baskı kafasını tablanın ortasına taşır ve her kayışı gerdiricisiyle ayarlar. İşlem bitince motorlar serbest bırakılır; yazıcıyı hareket ettirmeden önce eksenleri yeniden referanslayın. Önce tablayı boşaltın."
   "The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.": "Yazıcı eksenleri referanslayıp kesiciyi hareket ettirir (yaklaşık 1 dakika). Filament yolunu açık tutun."
   "The printer homes if needed, then finds the cutter's position. Keep the filament path clear.": "Yazıcı gerekirse eksenleri referanslar, ardından kesicinin konumunu belirler. Filament yolunu açık tutun."
-  ? "The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked."
-  : "Yazıcı önce eksenleri referanslar, ardından tablayı nozuldan olabildiğince uzaklaştırır. Bazı makaralar ısıya dayanıklı olmayabilir ve şekilleri bozulabilir. Makaraların tabladan kaldırıldığını onaylayana kadar bu ekrandan hareket başlatılmaz; ancak Mainsail, makrolar ve dilimleyiciden gönderilen baskılar engellenmez."
   "The printer homes, then probes each screw position.": "Yazıcı eksenleri referanslar, ardından her vidanın konumunu problar."
   "The printer is already resuming the print": "Yazıcı baskıyı sürdürme işlemine zaten başladı"
   "The printer is back": "Yazıcı yeniden bağlandı"
@@ -6527,6 +6538,7 @@ translations:
   This skew is saved. Prints run with it.: "Bu eğiklik kaydedildi. Baskılarda kullanılıyor."
   This skew is too large to be real. Measure the ring again.: "Bu eğiklik gerçek olamayacak kadar büyük. Halkayı yeniden ölçün."
   "This slot feeds no tool": "Bu yuva hiçbir baskı kafasına filament beslemiyor"
+  "This spool is no longer here. Discard, put it back, then edit it.": "Bu makara artık burada değil. Vazgeçin, geri takın, sonra düzenleyin."
   "This spool ran out, so the CFS cannot pull the leftover filament back.": "Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."
   "This spool's details haven't loaded from Spoolman yet. Try Save again.": "Bu makaranın bilgileri Spoolman'dan henüz yüklenmedi. Yeniden Kaydet'i deneyin."
   "This system does not support bypass mode": "Bu sistem baypas modunu desteklemiyor"
@@ -6711,7 +6723,6 @@ translations:
   "Towers print at max_accel. Set it to the highest you print with.": "Kuleler max_accel değerinde basılır. Bu değeri kullandığınız en yüksek baskı ivmesine ayarlayın."
   "Trace": "İz"
   "Trigger": "Tetikle"
-  "Track this spool's weight there": "Bu makaranın ağırlığını oradan takip et"
   "Trailing": "Sonda"
   "Translucent": "Yarı saydam"
   "Tried ports {} and {}.": "{} ve {} bağlantı noktaları denendi."
@@ -7842,6 +7853,7 @@ translations:
   "{} is no longer connected. A cycle already running continues on the dryer.": "{} artık bağlı değil. Başlatılmış kurutma döngüsü cihazda devam eder."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• %100''ün altı: ekstrüder dişlinin beslediğinden az çekiyor.'
   • It never means the nozzle over-extrudes.: '• Asla nozülün fazla ekstrüzyon yaptığı anlamına gelmez.'
+  · changed: '· değişti'
   ±{:.2f} mm. Too small to tell from the measuring error.: "±{:.2f} mm. Ölçüm hatasından ayırt edilemeyecek kadar küçük."
   '• Amber: the reading disagrees with where the filament should be.': '• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar.'
@@ -7877,3 +7889,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Burada değiştirmek için HelixPrint eklentisini kurun.'
   'Still reading this file. Try again in a moment.': 'Dosya hâlâ okunuyor. Birazdan yeniden deneyin.'
   'Can''t tell which tool {} is for, so it was not run': '{} makrosunun hangi baskı kafası için olduğu belirlenemedi, bu yüzden çalıştırılmadı'
+  Camera Settings: Kamera Ayarları
+  Toolhead Presets: Baskı Kafası Ön Ayarları
+  Pause Queue: Kuyruğu Duraklat
+  Start Queue: Kuyruğu Başlat
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : Yazıcı eksenleri referanslar ve tablayı nozuldan uzaklaştırır. Bazı makaralar ısıda yumuşayıp şekil bozar. Makaraların tabladan alındığını onaylayana kadar bu ekrandan hiçbir şey hareket etmez. Bilgisayardan gönderilen baskılar ve makrolar engellenmez.

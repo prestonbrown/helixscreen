@@ -21,6 +21,7 @@
 #endif
 
 #include "ui_modal.h"
+#include "ui_print_tune_detail_overlay.h"
 
 #include "ams_state.h"
 #include "core/observer_factory.h"
@@ -32,10 +33,12 @@
 #include "lvgl.h"
 #include "printer_state.h"
 #include "tool_state.h"
+#include "tune_change_log.h"
 #include "tune_controller.h"
 #include "ui/ui_widget_helpers.h"
 #include "z_offset_utils.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -43,12 +46,16 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 using namespace helix;
 
 // CONSTRUCTOR / DESTRUCTOR
 
 PrintTuneOverlay::~PrintTuneOverlay() {
+    if (auto* changes = helix::lazy_global_if_exists<helix::tune::ChangeTracker>()) {
+        changes->set_listener(nullptr);
+    }
     // Clean up observers before subjects
     release_observers();
 
@@ -63,6 +70,7 @@ PrintTuneOverlay::~PrintTuneOverlay() {
 
 void PrintTuneOverlay::release_observers() {
     speed_observer_.reset();
+    flow_observer_.reset();
     tools_version_observer_.reset();
     active_tool_observer_.reset();
     live_velocity_observer_.reset();
@@ -139,22 +147,67 @@ void PrintTuneOverlay::init_subjects() {
                               "tune_z_offset_saved_text", subjects_);
     UI_MANAGED_SUBJECT_INT(tune_z_offset_saved_visible_subject_, 0, "tune_z_offset_saved_visible",
                            subjects_);
+    UI_MANAGED_SUBJECT_INT(tune_speed_changed_subject_, 0, "tune_speed_changed", subjects_);
+    UI_MANAGED_SUBJECT_INT(tune_flow_changed_subject_, 0, "tune_flow_changed", subjects_);
+    UI_MANAGED_SUBJECT_INT(tune_z_changed_subject_, 0, "tune_z_changed", subjects_);
+    UI_MANAGED_SUBJECT_INT(tune_pa_changed_subject_, 0, "tune_pa_changed", subjects_);
+    UI_MANAGED_SUBJECT_INT(tune_any_changed_subject_, 0, "tune_any_changed", subjects_);
+
+    UI_MANAGED_SUBJECT_STRING(tune_speed_step_subject_, tune_speed_step_buf_, "",
+                              "tune_speed_step_text", subjects_);
+    UI_MANAGED_SUBJECT_STRING(tune_flow_step_subject_, tune_flow_step_buf_, "",
+                              "tune_flow_step_text", subjects_);
+    UI_MANAGED_SUBJECT_STRING(tune_z_step_subject_, tune_z_step_buf_, "", "tune_z_step_text",
+                              subjects_);
+    static constexpr const char* kChoiceNames[] = {"tune_step_choice_0", "tune_step_choice_1",
+                                                   "tune_step_choice_2", "tune_step_choice_3"};
+    for (size_t i = 0; i < std::size(kChoiceNames); ++i) {
+        UI_MANAGED_SUBJECT_STRING(step_choice_subjects_[i], step_choice_bufs_[i], "",
+                                  kChoiceNames[i], subjects_);
+    }
+    UI_MANAGED_SUBJECT_INT(step_choice_count_subject_, 0, "tune_step_choice_count", subjects_);
+    UI_MANAGED_SUBJECT_INT(step_choice_selected_subject_, -1, "tune_step_choice_selected",
+                           subjects_);
+    publish_steps();
+
     UI_MANAGED_SUBJECT_STRING(tune_z_tool_label_subject_, tune_z_tool_label_buf_, "T0",
                               "tune_z_tool_label", subjects_);
 }
 
 void PrintTuneOverlay::register_callbacks() {
     register_xml_callbacks({
-        {"on_tune_speed_adjust",
+        {"on_tune_speed_step",
          [](lv_event_t* e) {
-             if (auto delta = helix::ui::event_user_int(e))
-                 get_print_tune_overlay().handle_speed_adjust(*delta);
+             if (auto dir = helix::ui::event_user_int(e))
+                 get_print_tune_overlay().handle_rate_step(helix::tune::StepValue::Speed, *dir);
          }},
-        {"on_tune_flow_adjust",
+        {"on_tune_flow_step",
          [](lv_event_t* e) {
-             if (auto delta = helix::ui::event_user_int(e))
-                 get_print_tune_overlay().handle_flow_adjust(*delta);
+             if (auto dir = helix::ui::event_user_int(e))
+                 get_print_tune_overlay().handle_rate_step(helix::tune::StepValue::Flow, *dir);
          }},
+        {"on_tune_step_menu",
+         [](lv_event_t* e) {
+             if (auto stepper = helix::ui::event_user_int(e))
+                 get_print_tune_overlay().handle_step_menu(static_cast<Stepper>(*stepper),
+                                                           lv_event_get_current_target_obj(e));
+         }},
+        {"on_tune_open_z",
+         [](lv_event_t*) {
+             auto& tune = get_print_tune_overlay();
+             if (tune.printer_state_) {
+                 tune.show_z(tune.parent_screen_, tune.api_, *tune.printer_state_);
+             }
+         }},
+        {"on_tune_open_pa",
+         [](lv_event_t*) {
+             auto& tune = get_print_tune_overlay();
+             if (tune.printer_state_) {
+                 tune.show_pa(tune.parent_screen_, tune.api_, *tune.printer_state_);
+             }
+         }},
+        {"on_tune_reset_z", [](lv_event_t*) { get_print_tune_overlay().handle_reset_z(); }},
+        {"on_tune_reset_pa", [](lv_event_t*) { get_print_tune_overlay().handle_reset_pa(); }},
         {"on_tune_reset_clicked", [](lv_event_t*) { get_print_tune_overlay().handle_reset(); }},
         {"on_tune_pa_adjust",
          [](lv_event_t* e) {
@@ -188,6 +241,8 @@ void PrintTuneOverlay::register_callbacks() {
                  get_print_tune_overlay().handle_z_adjust(*dir);
          }},
     });
+    helix::ui::TuneStepMenu::register_callbacks();
+    helix::tune::ChangeTracker::instance().set_listener([this]() { update_display(); });
 }
 
 // LIFECYCLE HOOKS
@@ -195,6 +250,23 @@ void PrintTuneOverlay::register_callbacks() {
 void PrintTuneOverlay::on_activate() {
     OverlayBase::on_activate();
     overlay_active_ = true;
+    begin_session();
+    spdlog::debug("[PrintTuneOverlay] Activated - synced to state");
+}
+
+void PrintTuneOverlay::set_detail_active(bool shown) {
+    detail_active_ = shown;
+    if (shown) {
+        begin_session();
+    } else {
+        update_observers();
+    }
+}
+
+void PrintTuneOverlay::begin_session() {
+    if (!subjects_initialized_) {
+        return;
+    }
     update_observers();
     sync_to_state();
 #if !defined(HELIX_PLATFORM_ESP32)
@@ -203,12 +275,23 @@ void PrintTuneOverlay::on_activate() {
     // The line naming where the K came from needs the config's and the filament's K, which
     // only a lookup knows at idle.
     helix::lane_pa::applier().refresh_lookups(api_, [this]() {
-        if (overlay_active_) {
+        if (overlay_active_ || detail_active_) {
             update_pa_display();
         }
     });
 #endif
-    spdlog::debug("[PrintTuneOverlay] Activated - synced to state");
+}
+
+void PrintTuneOverlay::show_z(lv_obj_t* parent_screen, IMoonrakerAPI* api,
+                              PrinterState& printer_state) {
+    prepare_inline(api, printer_state, parent_screen);
+    helix::lazy_global<helix::ui::PrintTuneZOverlay>("PrintTuneZOverlay").show(parent_screen);
+}
+
+void PrintTuneOverlay::show_pa(lv_obj_t* parent_screen, IMoonrakerAPI* api,
+                               PrinterState& printer_state) {
+    prepare_inline(api, printer_state, parent_screen);
+    helix::lazy_global<helix::ui::PrintTunePaOverlay>("PrintTunePaOverlay").show(parent_screen);
 }
 
 void PrintTuneOverlay::on_deactivating(DeactivateReason) {
@@ -254,7 +337,7 @@ void PrintTuneOverlay::deactivate_inline() {
 }
 
 void PrintTuneOverlay::update_observers() {
-    if (overlay_active_ || inline_root_.get()) {
+    if (overlay_active_ || detail_active_ || inline_root_.get()) {
         install_observers();
     } else {
         release_observers();
@@ -266,6 +349,10 @@ void PrintTuneOverlay::install_observers() {
     if (printer_state_) {
         speed_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_speed_factor_subject(), this,
+            [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            printer_state_->get_subjects_lifetime());
+        flow_observer_ = helix::ui::observe<int>(
+            printer_state_->motion_state().get_flow_factor_subject(), this,
             [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
             printer_state_->get_subjects_lifetime());
         live_velocity_observer_ = helix::ui::observe<int>(
@@ -317,7 +404,10 @@ void PrintTuneOverlay::install_observers() {
             ts_lifetime);
         active_tool_observer_ = helix::ui::observe<int>(
             ts.get_active_tool_subject(), this,
-            [](PrintTuneOverlay* self, int /*value*/) { self->update_tool_z_displays(); },
+            [](PrintTuneOverlay* self, int /*value*/) {
+                self->update_tool_z_displays();
+                self->publish_changes();
+            },
             ts_lifetime);
     }
 }
@@ -327,11 +417,8 @@ void PrintTuneOverlay::sync_to_state() {
         return;
     }
 
-    int speed = lv_subject_get_int(printer_state_->motion_state().get_speed_factor_subject());
-    int flow = lv_subject_get_int(printer_state_->motion_state().get_flow_factor_subject());
-
-    speed_percent_ = speed;
-    flow_percent_ = flow;
+    speed_at_100_.reset();
+    flow_at_100_.reset();
     update_display();
 
     // Sync Z offset from PrinterState. Firmware that persists the offset itself
@@ -343,8 +430,12 @@ void PrintTuneOverlay::sync_to_state() {
     session_base_z_offset_ = current_z_offset_;
 
     update_pa_display();
+    publish_steps();
+    publish_changes();
 
-    spdlog::debug("[PrintTuneOverlay] Synced to state: speed={}%, flow={}%", speed, flow);
+    const auto& changes = helix::tune::ChangeTracker::instance();
+    spdlog::debug("[PrintTuneOverlay] Synced to state: speed={}%, flow={}%", changes.speed_now(),
+                  changes.flow_now());
 }
 
 // DISPLAY UPDATES
@@ -368,10 +459,12 @@ void PrintTuneOverlay::update_display() {
             lv_subject_get_int(printer_state_->motion_state().get_live_extruder_velocity_subject());
     }
 
-    const auto percent = helix::tune::status_speed_flow_text(false, speed_percent_, flow_percent_,
-                                                             0, 0, diameter_mm);
-    const auto live = helix::tune::status_speed_flow_text(true, speed_percent_, flow_percent_,
-                                                          live_velocity, vel_centimm, diameter_mm);
+    const auto& changes = helix::tune::ChangeTracker::instance();
+    const int speed = changes.speed_now();
+    const int flow = changes.flow_now();
+    const auto percent = helix::tune::status_speed_flow_text(false, speed, flow, 0, 0, diameter_mm);
+    const auto live = helix::tune::status_speed_flow_text(true, speed, flow, live_velocity,
+                                                          vel_centimm, diameter_mm);
 
     // The same preference Print Status shows decides which of each pair leads.
     // As the secondary readout, live speed carries the machine limit and an
@@ -404,15 +497,157 @@ void PrintTuneOverlay::update_display() {
     lv_subject_set_string(&tune_flow_subject_, tune_flow_buf_);
     lv_subject_set_string(&tune_actual_speed_subject_, tune_actual_speed_buf_);
     lv_subject_set_string(&tune_actual_flow_subject_, tune_actual_flow_buf_);
+    note_rate_reference();
+    publish_steps();
+    publish_changes();
 }
 
-void PrintTuneOverlay::update_speed_flow_display(int speed_percent, int flow_percent) {
-    speed_percent_ = speed_percent;
-    flow_percent_ = flow_percent;
+// STEP SIZES
 
-    if (subjects_initialized_) {
-        update_display();
+void PrintTuneOverlay::note_rate_reference() {
+    if (!printer_state_) {
+        return;
     }
+    auto& motion = printer_state_->motion_state();
+    if (const auto speed = motion.recent_print_speed_at_100()) {
+        speed_at_100_ = speed;
+    }
+    if (const auto filament = motion.recent_extrude_speed_at_100()) {
+        flow_at_100_ = *filament * filament::cross_section_mm2(
+                                       printer_state_->get_discovery().filament_diameter_mm());
+    }
+}
+
+bool PrintTuneOverlay::steps_are_physical(helix::tune::StepValue value) const {
+    // Klipper takes a percentage, so a step in mm/s needs a rate to be a share of. Until the
+    // print has run long enough to show one, the steps are the percent ones.
+    return DisplaySettingsManager::instance().get_speed_flow_physical_units() &&
+           (value == helix::tune::StepValue::Speed ? speed_at_100_ : flow_at_100_).has_value();
+}
+
+int PrintTuneOverlay::step_percent_now(helix::tune::StepValue value) const {
+    const int pick = helix::tune::step_pick(value);
+    if (!steps_are_physical(value)) {
+        return helix::tune::kPercentSteps[pick];
+    }
+    return value == helix::tune::StepValue::Speed
+               ? helix::tune::physical_step_percent(helix::tune::kSpeedStepsMmS[pick],
+                                                    *speed_at_100_, helix::tune::kSpeedStepMaxPct)
+               : helix::tune::physical_step_percent(helix::tune::kFlowStepsMm3S[pick],
+                                                    *flow_at_100_, helix::tune::kFlowStepMaxPct);
+}
+
+std::string PrintTuneOverlay::step_label(helix::tune::StepValue value, int pick,
+                                         bool with_unit) const {
+    char text[24];
+    if (!steps_are_physical(value)) {
+        std::snprintf(text, sizeof(text), "%d%%", helix::tune::kPercentSteps[pick]);
+    } else if (value == helix::tune::StepValue::Speed) {
+        std::snprintf(text, sizeof(text), with_unit ? "%.0f mm/s" : "%.0f",
+                      helix::tune::kSpeedStepsMmS[pick]);
+    } else {
+        std::snprintf(text, sizeof(text), with_unit ? "%.1f mm\xC2\xB3/s" : "%.1f",
+                      helix::tune::kFlowStepsMm3S[pick]);
+    }
+    return text;
+}
+
+void PrintTuneOverlay::publish_steps() {
+    if (!tune_z_step_subject_.is_live()) {
+        return;
+    }
+    using helix::tune::StepValue;
+    const auto publish = [](helix::Subject& subject, const std::string& text) {
+        if (text != lv_subject_get_string(&subject)) {
+            lv_subject_set_string(&subject, text.c_str());
+        }
+    };
+    publish(tune_speed_step_subject_,
+            step_label(StepValue::Speed, helix::tune::step_pick(StepValue::Speed), false));
+    publish(tune_flow_step_subject_,
+            step_label(StepValue::Flow, helix::tune::step_pick(StepValue::Flow), false));
+    publish(tune_z_step_subject_,
+            fmt::format("{:g}", helix::zoffset::kZStepAmountsMm[selected_z_step_idx_]));
+}
+
+void PrintTuneOverlay::handle_step_menu(Stepper stepper, lv_obj_t* anchor) {
+    if (!anchor || step_menu_.is_visible()) {
+        return;
+    }
+    std::vector<std::string> choices;
+    int selected = selected_z_step_idx_;
+    if (stepper == Stepper::Z) {
+        for (const double amount : helix::zoffset::kZStepAmountsMm) {
+            choices.push_back(fmt::format("{:g} mm", amount));
+        }
+    } else {
+        const auto value = stepper == Stepper::Speed ? helix::tune::StepValue::Speed
+                                                     : helix::tune::StepValue::Flow;
+        selected = helix::tune::step_pick(value);
+        for (int pick = 0; pick < helix::tune::kStepPickCount; ++pick) {
+            choices.push_back(step_label(value, pick, true));
+        }
+    }
+    for (size_t i = 0; i < choices.size() && i < std::size(step_choice_subjects_); ++i) {
+        lv_subject_set_string(&step_choice_subjects_[i], choices[i].c_str());
+    }
+    lv_subject_set_int(&step_choice_count_subject_, static_cast<int>(choices.size()));
+    lv_subject_set_int(&step_choice_selected_subject_, selected);
+    step_menu_.set_action_callback([this](int action, int item) {
+        if (action != helix::ui::ContextMenu::kActionCancelled) {
+            handle_step_pick(static_cast<Stepper>(item), action);
+        }
+    });
+    step_menu_.show_below_widget(lv_obj_get_screen(anchor), static_cast<int>(stepper), anchor);
+}
+
+void PrintTuneOverlay::handle_step_pick(Stepper stepper, int pick) {
+    if (stepper == Stepper::Z) {
+        handle_z_step_select(pick);
+        return;
+    }
+    helix::tune::set_step_pick(stepper == Stepper::Speed ? helix::tune::StepValue::Speed
+                                                         : helix::tune::StepValue::Flow,
+                               pick);
+    publish_steps();
+}
+
+void PrintTuneOverlay::handle_rate_step(helix::tune::StepValue value, int direction) {
+    const int delta = direction * step_percent_now(value);
+    if (value == helix::tune::StepValue::Speed) {
+        handle_speed_adjust(delta);
+    } else {
+        handle_flow_adjust(delta);
+    }
+}
+
+// CHANGES SINCE THE PRINT'S OWN VALUES
+
+namespace {
+
+/// The offset tool the active tool's own Z belongs to.
+int active_offset_tool() {
+    auto& tools = helix::ToolState::instance();
+    return tools.offset_tool_for(lv_subject_get_int(tools.get_active_tool_subject()));
+}
+
+} // namespace
+
+void PrintTuneOverlay::publish_changes() {
+    if (!subjects_initialized_ || !printer_state_) {
+        return;
+    }
+    const auto& log = helix::tune::ChangeTracker::instance().log();
+    const bool speed = log.speed.has_value();
+    const bool flow = log.flow.has_value();
+    const bool z = log.z || log.tool_z.count(active_offset_tool()) != 0;
+    const bool pa =
+        log.pressure_advance.count(printer_state_->temperature_state().active_extruder_name()) != 0;
+    lv_subject_set_int(&tune_speed_changed_subject_, speed);
+    lv_subject_set_int(&tune_flow_changed_subject_, flow);
+    lv_subject_set_int(&tune_z_changed_subject_, z);
+    lv_subject_set_int(&tune_pa_changed_subject_, pa);
+    lv_subject_set_int(&tune_any_changed_subject_, speed || flow || z || pa);
 }
 
 void PrintTuneOverlay::update_z_offset_display(int microns) {
@@ -436,23 +671,19 @@ void PrintTuneOverlay::update_z_offset_display(int microns) {
 // EVENT HANDLERS
 
 void PrintTuneOverlay::handle_speed_adjust(int delta) {
-    const int next = helix::tune::step_speed_percent(speed_percent_, delta);
-    if (next == speed_percent_) {
-        return;
+    auto& changes = helix::tune::ChangeTracker::instance();
+    const int now = changes.speed_now();
+    if (const int next = helix::tune::step_speed_percent(now, delta); next != now) {
+        changes.change_speed(api_, now, next);
     }
-    speed_percent_ = next;
-    update_display();
-    helix::tune::set_speed_percent(api_, speed_percent_);
 }
 
 void PrintTuneOverlay::handle_flow_adjust(int delta) {
-    const int next = helix::tune::step_flow_percent(flow_percent_, delta);
-    if (next == flow_percent_) {
-        return;
+    auto& changes = helix::tune::ChangeTracker::instance();
+    const int now = changes.flow_now();
+    if (const int next = helix::tune::step_flow_percent(now, delta); next != now) {
+        changes.change_flow(api_, now, next);
     }
-    flow_percent_ = next;
-    update_display();
-    helix::tune::set_flow_percent(api_, flow_percent_);
 }
 
 void PrintTuneOverlay::update_pa_display() {
@@ -468,6 +699,7 @@ void PrintTuneOverlay::update_pa_display() {
     lv_strlcpy(tune_pa_source_buf_, pa_source_text().c_str(), sizeof(tune_pa_source_buf_));
     lv_subject_set_string(&tune_pa_source_subject_, tune_pa_source_buf_);
     lv_subject_set_int(&tune_pa_source_known_subject_, tune_pa_source_buf_[0] != '\0' ? 1 : 0);
+    publish_changes();
 }
 
 std::string PrintTuneOverlay::pa_source_text() const {
@@ -530,8 +762,8 @@ void PrintTuneOverlay::handle_pa_adjust(int steps) {
         return; // nothing reported yet: a nudge would be relative to a guess
     }
     // The readout follows the printer's report, not this request.
-    helix::tune::set_pressure_advance(api_, temps.active_extruder_name(),
-                                      *current + steps * helix::tune::kPaTuneStep);
+    helix::tune::ChangeTracker::instance().change_pressure_advance(
+        api_, temps.active_extruder_name(), *current, *current + steps * helix::tune::kPaTuneStep);
 }
 
 void PrintTuneOverlay::set_pa_session_active(bool active) {
@@ -551,11 +783,47 @@ void PrintTuneOverlay::handle_open_pa_tuner() {
 }
 
 void PrintTuneOverlay::handle_reset() {
-    speed_percent_ = 100;
-    flow_percent_ = 100;
-    update_display();
-    helix::tune::set_speed_percent(api_, 100);
-    helix::tune::set_flow_percent(api_, 100);
+    auto& changes = helix::tune::ChangeTracker::instance();
+    if (const auto speed = changes.speed_to_restore()) {
+        changes.change_speed(api_, changes.speed_now(), *speed);
+    }
+    if (const auto flow = changes.flow_to_restore()) {
+        changes.change_flow(api_, changes.flow_now(), *flow);
+    }
+    handle_reset_pa();
+    handle_reset_z();
+}
+
+void PrintTuneOverlay::handle_reset_pa() {
+    if (!printer_state_) {
+        return;
+    }
+    auto& changes = helix::tune::ChangeTracker::instance();
+    const std::string extruder = printer_state_->temperature_state().active_extruder_name();
+    if (const auto change = changes.pressure_advance_to_restore(extruder)) {
+        changes.change_pressure_advance(api_, extruder, change->left, change->before);
+    }
+}
+
+void PrintTuneOverlay::handle_reset_z() {
+    if (!printer_state_) {
+        return;
+    }
+    auto& changes = helix::tune::ChangeTracker::instance();
+    if (const int moved = changes.z_to_undo(); moved != 0) {
+        // One relative step back. The travel guard bounds runs of taps from where a screen
+        // opened; this ends where the user started, so it is measured from there.
+        const double back = -moved / 1000.0;
+        const auto r = helix::zoffset::adjust(api_, printer_state_, current_z_offset_ + back,
+                                              current_z_offset_, back);
+        current_z_offset_ = r.new_offset_mm;
+    }
+    if (const int moved = changes.tool_z_to_undo(active_offset_tool()); moved != 0) {
+        const int active =
+            lv_subject_get_int(helix::ToolState::instance().get_active_tool_subject());
+        helix::zoffset::adjust_tool_offset(api_, printer_state_, active, -moved / 1000.0);
+    }
+    update_tool_z_displays();
 }
 
 void PrintTuneOverlay::handle_z_offset_changed(double delta) {
@@ -577,6 +845,7 @@ void PrintTuneOverlay::handle_z_step_select(int idx) {
     helix::zoffset::set_persisted_step_index(idx);
     lv_subject_set_int(&z_step_selected_subject_, idx);
     lv_subject_set_int(&z_step_microns_subject_, helix::zoffset::step_microns(idx));
+    publish_steps();
 
     spdlog::debug("[PrintTuneOverlay] Z-offset step selected: {}mm",
                   helix::zoffset::kZStepAmountsMm[idx]);

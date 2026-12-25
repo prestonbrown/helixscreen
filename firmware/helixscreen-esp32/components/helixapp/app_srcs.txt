@@ -668,6 +668,7 @@ src/ui/filament/tool_picker.cpp
 src/ui/tour/first_run_tour.cpp
 src/ui/tour/tour_overlay.cpp
 src/ui/tour/tour_steps.cpp
+src/print/tune_change_log.cpp
 src/print/tune_controller.cpp
 src/ui/filament/ui_ams_context_menu.cpp
 src/ui/filament/ui_ams_current_tool.cpp
@@ -704,6 +705,8 @@ src/ui/filament/ui_ams_slot.cpp
 src/ui/filament/spool_spin.cpp
 src/ui/filament/spool_assign.cpp
 src/ui/filament/spool_change.cpp
+src/ui/filament/spool_editor.cpp
+src/ui/filament/spool_form.cpp
 src/ui/filament/spool_assigned_notice.cpp
 src/ui/filament/spool_save_queue.cpp
 src/ui/filament/ui_ams_slot_spin.cpp
@@ -883,7 +886,9 @@ src/ui/print/ui_print_select_list_view.cpp
 src/ui/print/ui_print_select_path_navigator.cpp
 src/ui/print/ui_print_select_usb_source.cpp
 src/ui/print/ui_print_start_controller.cpp
+src/ui/print/ui_print_tune_detail_overlay.cpp
 src/ui/print/ui_print_tune_overlay.cpp
+src/ui/print/ui_tune_step_menu.cpp
 src/ui/printers/ui_printer_list_overlay.cpp
 src/ui/printers/ui_printer_manager_overlay.cpp
 src/ui/printers/printer_manager_chips.cpp

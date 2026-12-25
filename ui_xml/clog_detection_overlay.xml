@@ -97,7 +97,7 @@
           <bind_style_if_eq name="part_stacked" subject="ui_is_portrait" ref_value="1"/>
           <bind_flag_if_eq subject="clog_meter_mode" flag="hidden" ref_value="4"/>
           <setting_slider_row name="clog_threshold_row"
-                              label="Danger Zone" description="0 = computed" min="0" max="90" value="0"
+                              label="Danger Zone" description="0 = automatic" min="0" max="90" value="0"
                               callback="on_clog_threshold_changed" commit_callback="on_clog_threshold_released"
                               value_subject="clog_cfg_threshold_text" value_format="%s"/>
         </lv_obj>

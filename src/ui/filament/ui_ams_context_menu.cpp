@@ -1110,12 +1110,9 @@ void open_slot_editor(lv_obj_t* parent_screen, IMoonrakerAPI* api, int slot_inde
         return;
     }
 
-    get_ams_edit_overlay().show_for_slot(
-        parent_screen, slot_index, backend->get_slot_info(slot_index), api,
-        [](const AmsEditOverlay::EditResult& result) {
-            AmsEditOverlay::commit_result_to_lane(result);
-        },
-        open_on_picker);
+    get_ams_edit_overlay().show_for_place(parent_screen, lane_place(slot_index), api,
+                                          open_on_picker ? EditorEvent::Entry::List
+                                                         : EditorEvent::Entry::Holder);
 }
 
 namespace {

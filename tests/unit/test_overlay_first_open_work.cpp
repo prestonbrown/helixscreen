@@ -164,7 +164,7 @@ TEST_CASE_METHOD(EditorFixture, "first open: AMS Slot Editor on an empty lane li
     lv_display_t* display = lv_display_get_default();
     const auto before = helix::ui::sample_ui_work(display);
     auto& overlay = get_ams_edit_overlay();
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, &api, nullptr));
+    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, &api));
     settle();
     const UiWork w = helix::ui::ui_work_between(before, helix::ui::sample_ui_work(display));
     // The list loaded: the open reached the list build.

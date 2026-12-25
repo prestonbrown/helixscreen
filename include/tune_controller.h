@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <string>
 
+struct MoonrakerError;
 namespace helix {
 class IMoonrakerAPI;
 }
@@ -25,13 +27,47 @@ int step_percent(int current, int delta, int lo, int hi);
 int step_speed_percent(int current, int delta);
 int step_flow_percent(int current, int delta);
 
+/// The step sizes a Speed, Flow stepper offers, small to large. One stored pick serves the
+/// percent and the physical-unit list, so switching units keeps the size.
+inline constexpr int kStepPickCount = 3;
+inline constexpr int kPercentSteps[kStepPickCount] = {1, 5, 10};
+inline constexpr double kSpeedStepsMmS[kStepPickCount] = {5, 10, 25};
+inline constexpr double kFlowStepsMm3S[kStepPickCount] = {0.1, 0.5, 1.0};
+
+enum class StepValue { Speed, Flow };
+
+/// The stored pick (an index into the lists above) for this printer. Speed starts on the middle
+/// one, flow on the smallest.
+int step_pick(StepValue value);
+void set_step_pick(StepValue value, int pick);
+
+/// The largest share of the whole one physical step may be, however slow the print runs.
+inline constexpr int kSpeedStepMaxPct = 25;
+inline constexpr int kFlowStepMaxPct = 10;
+
+/// A physical step as the whole percentage Klipper takes: its share of @p rate_at_100, from 1 to
+/// @p max_pct.
+int physical_step_percent(double step, double rate_at_100, int max_pct);
+
+/// How a command ended, as far as anyone will ever hear.
+enum class SendResult {
+    Done,       ///< the printer ran it
+    Unanswered, ///< sent, but its answer is lost: it runs once the printer is free
+    Failed,     ///< refused, or never sent
+};
+/// Runs once, on any thread.
+using SendReply = std::function<void(SendResult)>;
+
+/// The SendResult for a gcode error.
+SendResult send_result(const MoonrakerError& err);
+
 /// Send M220. Values below 1 are sent as 1: M220 S0 would stop all motion.
 /// No-op when `api` is null. Errors surface via NOTIFY_ERROR.
-void set_speed_percent(IMoonrakerAPI* api, int pct);
+void set_speed_percent(IMoonrakerAPI* api, int pct, SendReply on_reply = {});
 
 /// Send M221, with the same floor of 1. No-op when `api` is null.
 /// Errors surface via NOTIFY_ERROR.
-void set_flow_percent(IMoonrakerAPI* api, int pct);
+void set_flow_percent(IMoonrakerAPI* api, int pct, SendReply on_reply = {});
 
 /// The Tune overlay's pressure-advance step: one tap is 0.001 of K, two
 /// buttons give 0.005.
@@ -46,7 +82,8 @@ bool pressure_advance_is_nonlinear(const std::string& extruder);
 /// null, or when `extruder` runs a nonlinear model (see above). The printer's reported
 /// pressure_advance is the readback: callers display that, not the value they asked for. Errors
 /// surface via NOTIFY_ERROR.
-void set_pressure_advance(IMoonrakerAPI* api, const std::string& extruder, float k);
+void set_pressure_advance(IMoonrakerAPI* api, const std::string& extruder, float k,
+                          SendReply on_reply = {});
 
 /// K from the active-extruder pressure-advance subject (K x 10000), nullopt
 /// while the extruder has not reported one.

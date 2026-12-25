@@ -382,14 +382,11 @@ TEST_CASE_METHOD(LoadedCardTapFixture, "a tap on the loaded card opens the loade
     lv_obj_send_event(card, LV_EVENT_CLICKED, nullptr);
     settle();
     REQUIRE(overlay.is_visible());
-    lv_subject_t* view = lv_xml_get_subject(nullptr, "ams_edit_view");
-    REQUIRE(view != nullptr);
-    CHECK(lv_subject_get_int(view) == helix::ui::AmsEditOverlay::kViewEditor);
-    // A linked spool opens on Edit Spool; an unlinked lane on Assign Spool, to pick one.
-    lv_subject_t* mode = lv_xml_get_subject(nullptr, "ams_edit_mode");
-    REQUIRE(mode != nullptr);
-    CHECK(lv_subject_get_int(mode) == (linked_id ? helix::ui::AmsEditOverlay::kModeEdit
-                                                 : helix::ui::AmsEditOverlay::kModeAssign));
+    // A linked spool opens on its summary; an unlinked lane on the spools list, to pick one.
+    lv_subject_t* page = lv_xml_get_subject(nullptr, "ams_edit_page");
+    REQUIRE(page != nullptr);
+    CHECK(lv_subject_get_int(page) == (linked_id ? helix::ui::AmsEditOverlay::kPageSummary
+                                                 : helix::ui::AmsEditOverlay::kPageList));
 
     NavigationManager::instance().go_back();
     settle();

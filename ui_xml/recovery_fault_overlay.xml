@@ -1,44 +1,41 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- A filament system's fault, with its recovery actions as an inset button row.
-     RecoveryFaultOverlay passes one action per slot, the first in the primary slot
-     at the right; the slots it does not fill stay hidden. The message scrolls inside
-     its own area when it is long; the hub card, the diagram and the buttons stay put. -->
+<!-- A filament system's fault with a fourth action or the hub card: what a dialog has no
+     room for (RecoveryFaultOverlay picks the shape; recovery_fault_modal is the dialog).
+     One action per slot, the first in the primary slot at the right; the slots it does
+     not fill stay hidden. The message scrolls inside its own area when it is long; the
+     hub card, the diagram and the buttons stay put. -->
 <component>
   <api>
     <prop name="title" type="string" default=""/>
     <prop name="message" type="string" default=""/>
     <prop name="primary_text" type="string" default="OK"/>
     <prop name="primary_variant" type="string" default="primary"/>
-    <prop name="primary_solid" type="string" default="false"/>
-    <prop name="primary_user_data" type="string" default="0"/>
     <prop name="secondary_text" type="string" default=""/>
     <prop name="secondary_variant" type="string" default="secondary"/>
-    <prop name="secondary_solid" type="string" default="false"/>
-    <prop name="secondary_user_data" type="string" default="1"/>
     <prop name="hide_secondary" type="string" default="true"/>
     <prop name="tertiary_text" type="string" default=""/>
     <prop name="tertiary_variant" type="string" default="secondary"/>
-    <prop name="tertiary_solid" type="string" default="false"/>
-    <prop name="tertiary_user_data" type="string" default="2"/>
     <prop name="hide_tertiary" type="string" default="true"/>
     <prop name="quaternary_text" type="string" default=""/>
     <prop name="quaternary_variant" type="string" default="secondary"/>
-    <prop name="quaternary_solid" type="string" default="false"/>
-    <prop name="quaternary_user_data" type="string" default="3"/>
     <prop name="hide_quaternary" type="string" default="true"/>
   </api>
+  <styles>
+    <style name="head_beside_hub" max_height="45%"/>
+  </styles>
   <view name="recovery_fault_overlay" extends="overlay_panel" z_offset_save_subject="" title="$title">
     <overlay_panel-overlay_content style_pad_hor="#space_md"
-                                   style_pad_ver="#space_sm" style_pad_gap="#space_sm" scrollable="false">
+                                   style_pad_ver="#space_sm" style_pad_gap="#space_lg" scrollable="false">
       <lv_obj name="fault_head"
-              width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
-              style_border_width="0" scrollable="false">
+              width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
+              style_border_width="0" scrollable="true" scrollbar_mode="active">
+        <bind_style_if_gt name="head_beside_hub" subject="recovery_hub_state" ref_value="0"/>
         <icon src="alert_circle" size="lg" variant="danger"/>
         <lv_obj name="fault_body"
-                width="0" height="100%" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_sm"
-                style_bg_opa="0" style_border_width="0" scrollable="true">
+                width="0" height="content" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_sm"
+                style_bg_opa="0" style_border_width="0" scrollable="false">
           <text_body name="dialog_message" width="100%" text="$message" style_text_align="left" long_mode="wrap">
             <bind_flag_if_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
           </text_body>
@@ -91,33 +88,20 @@
         <fault_path name="fault_path"/>
       </lv_obj>
     </overlay_panel-overlay_content>
-    <overlay_panel-overlay_footer style_pad_all="#space_md">
-      <lv_obj width="100%"
-              height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
-              style_border_width="0" scrollable="false">
-        <ui_button name="btn_quaternary"
-                   width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
-                   hidden="$hide_quaternary" text="$quaternary_text" variant="$quaternary_variant"
-                   solid="$quaternary_solid">
-          <event_cb trigger="clicked" callback="on_recovery_fault_action" user_data="$quaternary_user_data"/>
-        </ui_button>
-        <ui_button name="btn_tertiary"
-                   width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
-                   hidden="$hide_tertiary" text="$tertiary_text" variant="$tertiary_variant" solid="$tertiary_solid">
-          <event_cb trigger="clicked" callback="on_recovery_fault_action" user_data="$tertiary_user_data"/>
-        </ui_button>
-        <ui_button name="btn_secondary"
-                   width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
-                   hidden="$hide_secondary" text="$secondary_text" variant="$secondary_variant" solid="$secondary_solid">
-          <event_cb trigger="clicked" callback="on_recovery_fault_action" user_data="$secondary_user_data"/>
-        </ui_button>
-        <ui_button name="btn_primary"
-                   width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
-                   text="$primary_text" variant="$primary_variant" solid="$primary_solid">
-          <event_cb trigger="clicked" callback="on_recovery_fault_action" user_data="$primary_user_data"/>
-          <bind_state_if_eq subject="recovery_hub_load_held" state="disabled" ref_value="1"/>
-        </ui_button>
-      </lv_obj>
-    </overlay_panel-overlay_footer>
+    <overlay_panel-footer_actions>
+      <page_action name="btn_quaternary"
+                   text="$quaternary_text" variant="$quaternary_variant" solid="false"
+                   callback="on_recovery_fault_action" user_data="3" hidden="$hide_quaternary"/>
+      <page_action name="btn_tertiary"
+                   text="$tertiary_text" variant="$tertiary_variant" solid="false" callback="on_recovery_fault_action"
+                   user_data="2" hidden="$hide_tertiary"/>
+      <page_action name="btn_secondary"
+                   text="$secondary_text" variant="$secondary_variant" solid="false" callback="on_recovery_fault_action"
+                   user_data="1" hidden="$hide_secondary"/>
+      <page_action name="btn_primary"
+                   text="$primary_text" variant="$primary_variant" callback="on_recovery_fault_action" user_data="0">
+        <bind_state_if_eq subject="recovery_hub_load_held" state="disabled" ref_value="1"/>
+      </page_action>
+    </overlay_panel-footer_actions>
   </view>
 </component>
