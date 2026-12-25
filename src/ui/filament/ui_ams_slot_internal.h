@@ -86,7 +86,6 @@ struct AmsSlotData {
     lv_obj_t* tool_badge_bg = nullptr;   // Tool badge background (top-left corner)
     // The badge as last painted, kept so a layout can repaint it in its compact form.
     int badge_tool = -1;
-    bool badge_override = false;
     std::vector<int> badge_lane_tools;
     bool badge_compact = false;
     lv_obj_t* container = nullptr;          // The ams_slot widget itself

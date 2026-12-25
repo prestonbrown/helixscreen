@@ -2970,7 +2970,7 @@
   <translation tag="Klipper ready" en="Klipper ready"/>
   <translation tag="Klipper reported an error: {}" en="Klipper reported an error: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." en="Klipper reserves &apos;default&apos; for new calibrations. Choose another name."/>
-  <translation tag="Klipper restarted without skew correction." en="Klipper restarted without skew correction."/>
+  <translation tag="Klipper restarted without XY skew correction." en="Klipper restarted without XY skew correction."/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." en="Klipper restarted. PRINT_START now applies each material&apos;s offset."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." en="Klipper restarted. Prints now run with skew correction."/>
   <translation tag="Klipper restarting - macros activating" en="Klipper restarting - macros activating"/>
@@ -7537,6 +7537,7 @@
   <translation tag="{} is out of the unit." en="{} is out of the unit."/>
   <translation tag="{} is out of {}." en="{} is out of {}."/>
   <translation tag="{} is over its service limit" en="{} is over its service limit"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." en="{} is replaced at each firmware update. Add these lines yourself, and again after each update."/>
   <translation tag="{} is still printing. The print keeps running after you switch." en="{} is still printing. The print keeps running after you switch."/>
   <translation tag="{} is tighter" en="{} is tighter"/>
   <translation tag="{} is too cold to extrude" en="{} is too cold to extrude"/>

@@ -170,6 +170,11 @@ std::string skew_save_refusal_text(const skew_save::Outcome& outcome, double ske
             text = fmt::format(fmt::runtime(lv_tr("{} cannot be changed from here. Remove the "
                                                   "lines marked HelixScreen yourself.")),
                                outcome.detail);
+        } else if (by_hand && outcome.reset_by_updates) {
+            text = fmt::format(
+                fmt::runtime(lv_tr("{} is replaced at each firmware update. Add these lines "
+                                   "yourself, and again after each update.")),
+                outcome.detail);
         } else if (by_hand) {
             text = fmt::format(
                 fmt::runtime(lv_tr("{} cannot be changed from here. Add these lines yourself.")),
@@ -321,7 +326,7 @@ void SkewSaveRunner::on_applied(const settings_apply::Result& result) {
     switch (result.outcome) {
     case Outcome::Applied:
         show(SkewSavePage::Finished, removing_ ? lv_tr("Removed") : lv_tr("Saved"),
-             removing_ ? lv_tr("Klipper restarted without skew correction.")
+             removing_ ? lv_tr("Klipper restarted without XY skew correction.")
                        : lv_tr("Klipper restarted. Prints now run with skew correction."));
         break;
     case Outcome::SavedForNextRestart:

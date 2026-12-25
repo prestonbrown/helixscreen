@@ -2970,7 +2970,7 @@
   <translation tag="Klipper ready" nl="Klipper gereed"/>
   <translation tag="Klipper reported an error: {}" nl="Klipper meldde een fout: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." nl="Klipper reserveert &apos;default&apos; voor nieuwe kalibraties. Kies een andere naam."/>
-  <translation tag="Klipper restarted without skew correction." nl="Klipper is herstart zonder scheefstandcorrectie."/>
+  <translation tag="Klipper restarted without XY skew correction." nl="Klipper is herstart zonder XY-scheefstandcorrectie."/>
   <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." nl="Klipper is herstart. PRINT_START past nu de offset van elk materiaal toe."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." nl="Klipper is herstart. Prints gebruiken nu scheefstandcorrectie."/>
   <translation tag="Klipper restarting - macros activating" nl="Klipper herstart - macro&apos;s worden geactiveerd"/>
@@ -7537,6 +7537,7 @@
   <translation tag="{} is out of the unit." nl="{} is uit de unit."/>
   <translation tag="{} is out of {}." nl="{} is uit {}."/>
   <translation tag="{} is over its service limit" nl="{} is over zijn onderhoudslimiet"/>
+  <translation tag="{} is replaced at each firmware update. Add these lines yourself, and again after each update." nl="{} wordt bij elke firmware-update vervangen. Voeg deze regels zelf toe, en na elke update opnieuw."/>
   <translation tag="{} is still printing. The print keeps running after you switch." nl="{} print nog. De print loopt door nadat je wisselt."/>
   <translation tag="{} is tighter" nl="{} is strakker"/>
   <translation tag="{} is too cold to extrude" nl="{} is te koud om te extruderen"/>

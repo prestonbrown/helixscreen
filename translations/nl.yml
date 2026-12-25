@@ -3114,7 +3114,7 @@ translations:
   Klipper ready: Klipper gereed
   'Klipper reported an error: {}': "Klipper meldde een fout: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: Klipper reserveert 'default' voor nieuwe kalibraties. Kies een andere naam.
-  Klipper restarted without skew correction.: Klipper is herstart zonder scheefstandcorrectie.
+  Klipper restarted without XY skew correction.: 'Klipper is herstart zonder XY-scheefstandcorrectie.'
   Klipper restarted. PRINT_START now applies each material's offset.: "Klipper is herstart. PRINT_START past nu de offset van elk materiaal toe."
   Klipper restarted. Prints now run with skew correction.: Klipper is herstart. Prints gebruiken nu scheefstandcorrectie.
   Klipper restarting - macros activating: Klipper herstart - macro's worden geactiveerd
@@ -7876,6 +7876,7 @@ translations:
   '{} is out of the unit.': '{} is uit de unit.'
   '{} is out of {}.': '{} is uit {}.'
   '{} is over its service limit': '{} is over zijn onderhoudslimiet'
+  '{} is replaced at each firmware update. Add these lines yourself, and again after each update.': '{} wordt bij elke firmware-update vervangen. Voeg deze regels zelf toe, en na elke update opnieuw.'
   '{} is still printing. The print keeps running after you switch.': '{} print nog. De print loopt door nadat je wisselt.'
   '{} is looser': '{} is losser'
   '{} is not available on this device. Printing original file.': '{} is niet beschikbaar op dit apparaat. Origineel bestand wordt geprint.'
