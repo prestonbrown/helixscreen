@@ -286,6 +286,13 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     CHECK(shown(fault_button("leave_note")));
     press(four ? "btn_upper_tertiary" : "btn_tertiary");
     CHECK(gcode_count(mock_client_, "AFC_RESET") == 1);
+    if (four) {
+        presenter().dismiss(); // the next fault is a new episode
+        presenter().present(fault);
+        process_lvgl(20);
+        press("btn_quaternary");
+        CHECK(gcode_count(mock_client_, "MMU_UNLOCK") == 1);
+    }
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button sends its own gcode and closes",
