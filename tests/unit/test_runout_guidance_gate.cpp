@@ -32,6 +32,7 @@
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/post_unload_grace_test_access.h"
 #include "../test_helpers/print_status_panel_fixture.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -377,6 +378,36 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
     set_filament_present(false);
     CHECK_FALSE(handler->is_modal_visible());
     CHECK(wakes == 1);
+}
+
+TEST_CASE_METHOD(RunoutGuidanceFixture,
+                 "a runout dialog closed while paused leaves one notice that reopens it",
+                 "[runout_guidance][gate][2448]") {
+    const bool pause_ends = GENERATE(true, false);
+    LiveSensorSubjects live_sensors;
+    const auto dialog = [] {
+        return ModalStack::instance().dialog_for_component("runout_guidance_modal");
+    };
+    set_filament_present(false);
+    transition(::PrintState::Printing, ::PrintState::Paused);
+    lv_obj_send_event(lv_obj_find_by_name(dialog(), "btn_leave"), LV_EVENT_CLICKED, nullptr);
+    settle();
+    REQUIRE(handler->is_parked());
+    REQUIRE(helix::ui::fire_last_toast_action());
+    settle();
+    REQUIRE(handler->is_modal_visible());
+    CHECK_FALSE(handler->is_parked());
+
+    helix::ui::send_tap(ModalStack::instance().backdrop_for(dialog()));
+    settle();
+    REQUIRE(handler->is_parked());
+    if (pause_ends) {
+        transition(::PrintState::Paused, ::PrintState::Printing);
+    } else {
+        set_filament_present(true);
+    }
+    CHECK_FALSE(handler->is_parked());
+    CHECK(helix::ui::last_action_toast_dismissed());
 }
 
 // An idle head's empty switch is not the run-out head's: a pause for a dirty bed with

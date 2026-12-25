@@ -29,6 +29,7 @@ void RunoutGuidanceModal::publish_resume_text() {
 void RunoutGuidanceModal::on_show() {
     // The language may have changed since the label was last published.
     publish_resume_text();
+    set_int_if_changed(&leaves_notice_subject_, on_left_ ? 1 : 0);
 
     // The XML header icon is the runout warning; an advisory show (a tap on the
     // home Filament tile) takes the neutral filament glyph instead.

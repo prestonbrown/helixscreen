@@ -37,11 +37,11 @@ struct RecoveryModalPresenterTestAccess {
     }
     /// Whether the fault is parked behind its reopen toast.
     static bool parked(const helix::ui::RecoveryModalPresenter& p) {
-        return p.parked_;
+        return p.is_parked();
     }
     /// The user closing the parked fault's toast with its X.
     static void close_toast(helix::ui::RecoveryModalPresenter& p) {
-        helix::ui::RecoveryModalPresenter::parked_toast_closed_cb(&p);
+        helix::ui::ParkedNotice::closed_cb(&p.notice_);
     }
     /// The fault the user has already answered, which present() refuses to put
     /// back on screen. Empty when there is none.

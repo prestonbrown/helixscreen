@@ -115,11 +115,18 @@
         <bind_state_if_eq subject="runout_switch_in_progress" state="disabled" ref_value="1"/>
       </ui_button>
     </lv_obj>
+    <!-- What closing does: runout_leaves_notice is 1 where a notice will reopen this dialog.
+         On the smallest screens the other-toolhead button needs this line's room. -->
     <text_small name="leave_note"
+                width="100%" text="You can leave this for later. A notice stays to reopen it."
+                style_text_color="#text_muted" style_text_align="left" long_mode="wrap">
+      <bind_flag_if cond="runout_leaves_notice ne 1 or print_state_enum ne 2 or runout_switch_in_progress eq 1 or (runout_other_head_offered eq 1 and ui_breakpoint eq 0)"
+                    flag="hidden"/>
+    </text_small>
+    <text_small name="leave_note_paused"
                 width="100%" text="You can leave this for later. The print stays paused." style_text_color="#text_muted"
                 style_text_align="left" long_mode="wrap">
-      <!-- On the smallest screens the other-toolhead button needs this line's room. -->
-      <bind_flag_if cond="print_state_enum ne 2 or runout_switch_in_progress eq 1 or (runout_other_head_offered eq 1 and ui_breakpoint eq 0)"
+      <bind_flag_if cond="runout_leaves_notice eq 1 or print_state_enum ne 2 or runout_switch_in_progress eq 1 or (runout_other_head_offered eq 1 and ui_breakpoint eq 0)"
                     flag="hidden"/>
     </text_small>
     <dialog_frame-footer>

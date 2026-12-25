@@ -98,7 +98,7 @@ RecoveryModalPresenter::~RecoveryModalPresenter() {
     // The poll timer outlives the panel that started it, so nothing else can
     // stop it on the way down.
     cancel_preheat_timer();
-    unpark_fault();
+    notice_.end();
     // The panel is a process-wide instance that may already be gone at shutdown.
     if (auto* panel = lazy_global_if_exists<helix::ui::RecoveryFaultOverlay>()) {
         panel->release(this);
@@ -134,7 +134,7 @@ bool RecoveryModalPresenter::is_visible() const {
 }
 
 const helix::ErrorEvent* RecoveryModalPresenter::shown_fault() const {
-    return (is_visible() || parked_) && !shown_detail_.empty() ? &shown_fault_ : nullptr;
+    return (is_visible() || is_parked()) && !shown_detail_.empty() ? &shown_fault_ : nullptr;
 }
 
 bool RecoveryModalPresenter::stands_in_for_prompt(const std::string& title) const {
@@ -219,7 +219,7 @@ void RecoveryModalPresenter::forget_handled_fault() {
 }
 
 void RecoveryModalPresenter::dismiss() {
-    unpark_fault();
+    notice_.end();
     if (is_visible()) {
         panel().hide();
     }
@@ -307,7 +307,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
 
     // Anything we are about to put on screen is new to the user, so the previous
     // answer stops applying, and a fault parked behind a toast is replaced.
-    unpark_fault();
+    notice_.end();
     forget_handled_fault();
 
     if (e.detail != shown_detail_ || e.source != shown_fault_.source ||
@@ -364,32 +364,8 @@ void RecoveryModalPresenter::on_panel_left(bool answered) {
 }
 
 void RecoveryModalPresenter::park_fault() {
-    unpark_fault();
-    parked_ = true;
     spdlog::info("[RecoveryModal] Fault left unanswered; parked behind a toast: {}", shown_detail_);
-    // Sticky: it stays until it is used, closed, or the fault ends.
-    ToastManager::instance().show_with_action(ToastSeverity::WARNING, modal_title_for(shown_fault_),
-                                              lv_tr("Details"),
-                                              &RecoveryModalPresenter::reopen_parked_cb, this, 0,
-                                              &RecoveryModalPresenter::parked_toast_closed_cb);
-}
-
-void RecoveryModalPresenter::unpark_fault() {
-    if (!parked_) {
-        return;
-    }
-    parked_ = false;
-    ToastManager::instance().hide(&RecoveryModalPresenter::reopen_parked_cb, this);
-}
-
-void RecoveryModalPresenter::reopen_parked_cb(void* self) {
-    static_cast<RecoveryModalPresenter*>(self)->reopen_parked_fault();
-}
-
-void RecoveryModalPresenter::parked_toast_closed_cb(void* self) {
-    // The user closed the toast on purpose: the fault stays down, and nothing of it is
-    // tracked from here.
-    static_cast<RecoveryModalPresenter*>(self)->parked_ = false;
+    notice_.park(modal_title_for(shown_fault_));
 }
 
 void RecoveryModalPresenter::note_stood() {
@@ -397,7 +373,7 @@ void RecoveryModalPresenter::note_stood() {
 }
 
 void RecoveryModalPresenter::refresh_parked(const helix::ErrorEvent& e) {
-    if (!parked_) {
+    if (!is_parked()) {
         return;
     }
     shown_fault_ = e;
@@ -405,19 +381,15 @@ void RecoveryModalPresenter::refresh_parked(const helix::ErrorEvent& e) {
 }
 
 void RecoveryModalPresenter::reopen_parked_fault() {
-    if (!parked_) {
-        return;
-    }
     // The fault may have ended, or changed its actions, since it was parked: the owner
     // brings it up to date first, and it ends the parking if the fault is gone.
     if (reopen_check_) {
         reopen_check_();
     }
-    if (!parked_) {
+    if (!is_parked()) {
         return;
     }
-    // The toast dismisses itself on the tap.
-    parked_ = false;
+    notice_.end();
     forget_handled_fault();
     helix::ErrorEvent reopened = shown_fault_;
     if (!stood_ && job_running_unpaused()) {
