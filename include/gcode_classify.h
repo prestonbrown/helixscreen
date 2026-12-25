@@ -162,6 +162,18 @@ inline bool gcode_contains_move(const std::string& script) {
     return false;
 }
 
+/// True if any command line of @p script is an unload macro: its first token holds
+/// "UNLOAD" (UNLOAD_FILAMENT, AFC_UNLOAD, MMU_UNLOAD, T_UNLOAD, ...).
+inline bool gcode_is_unload(const std::string& script) {
+    for (std::string_view line_view : helix::text_io::lines(script)) {
+        const std::string line(line_view);
+        if (detail::gcode_first_token_upper(line).find("UNLOAD") != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /// A short human noun naming what a benign discretionary @p script changes, for
 /// the "queued — runs when it's ready" toast: "temperature change", "fan change",
 /// "LED change", "speed change", "flow change", "display message", or a generic

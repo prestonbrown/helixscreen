@@ -2,8 +2,11 @@
 
 #pragma once
 
+#include "ui_dropdown_subjects.h"
+
 #include "async_lifetime_guard.h"
 #include "bt_discovery_run.h"
+#include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
 #include "input_device_scanner.h"
@@ -82,7 +85,8 @@ class BarcodeScannerSettingsOverlay : public OverlayBase {
     void handle_device_selected(const std::string& vendor_product, const std::string& device_name,
                                 const std::string& bt_mac);
     void handle_keymap_changed(int dropdown_index);
-    void populate_scan_camera_dropdown();
+    /// Publishes the camera dropdown's list and selection from the webcam list.
+    void publish_scan_camera_choices();
     void handle_scan_camera_changed(int dropdown_index);
 
     // Bluetooth
@@ -101,6 +105,10 @@ class BarcodeScannerSettingsOverlay : public OverlayBase {
     helix::Subject bt_available_subject_{};
     helix::Subject bt_discovering_subject_{};
     helix::Subject keymap_index_subject_{};
+    helix::Subject scan_camera_options_subject_{};
+    helix::Subject scan_camera_selected_subject_{};
+    helix::ui::SizedOptions scan_camera_options_buf_;
+    ObserverGuard webcam_list_observer_;
     helix::Subject current_device_label_subject_{};
     char current_device_label_buf_[128]{};
 

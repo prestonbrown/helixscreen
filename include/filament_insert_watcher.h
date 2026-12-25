@@ -45,13 +45,14 @@ class FilamentInsertWatcher {
     /// restart or sensor reconfiguration moves readings with no insert.
     void reseed();
 
-    /// True while an insert waits for the busy guard to clear.
+    /// True while an insert waits for the busy or editor-open guard to clear.
     [[nodiscard]] bool has_held_insert() const;
 
   private:
     void on_ams_changed();
     void on_sensor_changed();
-    [[nodiscard]] bool operation_busy() const;
+    /// Fills the print, operation, setting and editor guards of @p ctx.
+    void fill_guards(FilamentInsertContext& ctx) const;
     /// Re-judges held inserts once the busy guard may have cleared.
     void recheck_held();
     /// Runs the recheck timer exactly while an insert is held.
@@ -70,7 +71,7 @@ class FilamentInsertWatcher {
     std::vector<std::optional<bool>> lane_prev_;
     /// Lanes whose insert waits on the tag reader's verdict (slot_insert_identity).
     std::vector<bool> lane_waiting_;
-    /// Lanes whose insert only the busy guard blocked; judged as an edge until it clears.
+    /// Lanes whose insert only a waiting guard blocked; judged as an edge until it clears.
     std::vector<bool> lane_held_;
     std::optional<bool> sensor_prev_;
     bool sensor_held_ = false;

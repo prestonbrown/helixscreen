@@ -15,6 +15,7 @@
         <setting_dropdown_row name="row_scan_camera"
                               label="Camera for scanning labels" icon="webcam" dropdown_width="45%"
                               description="Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool."
+                              bind_options="scanner_camera_options" bind_selected="scanner_camera_selected"
                               callback="on_bs_scan_camera_changed"/>
       </setting_group>
 

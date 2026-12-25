@@ -18,6 +18,7 @@ struct FilamentInsertContext {
     std::optional<bool> is_present;  ///< Presence now (nullopt = no reading)
     bool print_active = false;       ///< PRINTING or PAUSED
     bool operation_busy = false;     ///< A load/unload/tool change is running or just finished
+    bool unload_busy = false;        ///< The busy operation is an unload (implies operation_busy)
     bool setting_enabled = false;    ///< The user opted in
     bool editor_open = false;        ///< The slot editor is already on screen
 };
@@ -42,15 +43,22 @@ struct FilamentInsertContext {
            !c.operation_busy && !c.editor_open;
 }
 
-/// An insert edge only the busy guard blocks: it waits for the guard to clear
-/// instead of being dropped. Any other guard (setting, print, editor) still drops it.
-[[nodiscard]] constexpr bool insert_held_by_busy(const FilamentInsertContext& c) {
-    return c.operation_busy && !should_open_editor_on_insert(c) &&
-           should_open_editor_on_insert([&c] {
-               FilamentInsertContext idle = c;
-               idle.operation_busy = false;
-               return idle;
-           }());
+/// An insert edge that only a waiting guard blocks: it waits for the guard to clear
+/// instead of being dropped. The waiting guards are an unload in progress (the user
+/// feeds the next spool while the old one retracts, or while the unload waits on its
+/// prompt) and the slot editor open elsewhere. Any other busy operation was started by
+/// the app (a load, a gate check) and owns the filament it moves, so an edge it causes
+/// is dropped; setting and print guards drop too.
+[[nodiscard]] constexpr bool insert_held(const FilamentInsertContext& c) {
+    const bool busy_holds = c.operation_busy && c.unload_busy;
+    const bool busy_drops = c.operation_busy && !c.unload_busy;
+    if (busy_drops || !(busy_holds || c.editor_open)) {
+        return false;
+    }
+    FilamentInsertContext clear = c;
+    clear.operation_busy = false;
+    clear.editor_open = false;
+    return should_open_editor_on_insert(clear);
 }
 
 /// What a lane's insert does to the slot editor once its presence edge passed
