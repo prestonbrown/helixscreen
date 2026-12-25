@@ -2358,6 +2358,7 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     const auto acepro_syncs = [&] {
         printer.client.mock_db_set("lane_data", "lane1",
                                    {{"lane", "0"}, {"material", "PLA"}, {"color", "#010203"}});
+        printer.client.mock_db_set("lane_data", "lane2", nullptr);
         printer.client.mock_db_set("lane_data", "lane5", nullptr);
     };
     const auto poll = [&] {
@@ -2426,6 +2427,12 @@ TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",
     CHECK(record(false, 5).is_null());
     // Off after a move that was cut short: the private copy may be the only one.
     printer.client.mock_db_set("helix-screen", "ace_lane_records", "moving");
+    printer.client.fail_next("server.database.delete_item");
     klipper_restarts(false);
     CHECK(record(true, 1)["spool_id"] == 11);
+    // On again in one session: the copy that delete left does not bring the spool back.
+    CHECK(record(false, 1)["spool_id"] == 11);
+    (*ace)->clear_slot_override(0);
+    klipper_restarts(true);
+    CHECK(record(false, 1).is_null());
 }

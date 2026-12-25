@@ -198,7 +198,7 @@ records move between the two namespaces with it: `bring_lane_records()`
   slot, the later `scan_time` wins.
 - Once the key says `lane_data`, the private copies are deleted, so a slot cleared
   there does not get its old spool back at the next move. A copy left by a failed
-  delete goes the next time the store opens on `lane_data`. A record whose slot
+  delete goes the next time the store opens on `lane_data`, or before the next move out of it. A record whose slot
   another writer holds in `lane_data` stays private.
 - Going back to `lane_data`, a record takes the type and color of the one standing
   there, ACEPRO's last.
