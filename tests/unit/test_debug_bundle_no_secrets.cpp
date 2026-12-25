@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <set>
 #include <string>
 #include <utime.h>
 #include <vector>
@@ -120,15 +121,12 @@ TEST_CASE("Bundled DB namespaces stay an allowlist of filament overrides",
           "[debug-bundle][security]") {
     const auto namespaces = helix::DebugBundleCollector::filament_override_namespaces();
 
-    SECTION("it carries the four override stores and nothing else") {
-        REQUIRE(namespaces.size() == 4);
-        CHECK(std::find(namespaces.begin(), namespaces.end(), "lane_data") != namespaces.end());
-        CHECK(std::find(namespaces.begin(), namespaces.end(), "helix-screen-afc-overrides") !=
-              namespaces.end());
-        CHECK(std::find(namespaces.begin(), namespaces.end(), "helix-screen-hh-overrides") !=
-              namespaces.end());
-        CHECK(std::find(namespaces.begin(), namespaces.end(), "helix-screen-ifs-overrides") !=
-              namespaces.end());
+    SECTION("it carries the five override stores and nothing else") {
+        CHECK(std::set<std::string>(namespaces.begin(), namespaces.end()) ==
+              std::set<std::string>{"lane_data", "helix-screen-ace-overrides",
+                                    "helix-screen-afc-overrides", "helix-screen-hh-overrides",
+                                    "helix-screen-ifs-overrides"});
+        CHECK(namespaces.size() == 5);
     }
 
     SECTION("no credential-bearing or bulk namespace is ever listed") {
