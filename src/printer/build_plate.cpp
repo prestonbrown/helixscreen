@@ -69,8 +69,9 @@ struct Token {
     size_t pos = 0;
 };
 
-/// The line's words ahead of its comment. Empty when quotes span words, where a
-/// word may sit inside a string, or where a `#` starts the comment.
+/// The line's words ahead of its comment; a quoted value is part of its word,
+/// spaces included. Empty where Klipper may split it another way: an open quote,
+/// a backslash, a comment character or `*` inside quotes, or a `#` comment.
 std::vector<Token> tokens_of(std::string_view line) {
     const size_t comment = gcode::gcode_comment_pos(line);
     if (comment != std::string_view::npos && line[comment] == '#') {
@@ -80,13 +81,25 @@ std::vector<Token> tokens_of(std::string_view line) {
     std::vector<Token> out;
     size_t pos = 0;
     while ((pos = code.find_first_not_of(" \t\r\n", pos)) != std::string_view::npos) {
-        const size_t end = std::min(code.find_first_of(" \t\r\n", pos), code.size());
-        const std::string_view word = code.substr(pos, end - pos);
-        if (std::count(word.begin(), word.end(), '"') % 2 != 0 ||
-            std::count(word.begin(), word.end(), '\'') % 2 != 0) {
+        char quote = '\0';
+        size_t end = pos;
+        for (; end < code.size(); ++end) {
+            const char c = code[end];
+            if (quote != '\0') {
+                if (contains("\\;#*", code.substr(end, 1))) {
+                    return {};
+                }
+                quote = c == quote ? '\0' : quote;
+            } else if (c == '"' || c == '\'') {
+                quote = c;
+            } else if (contains(" \t\r\n", code.substr(end, 1))) {
+                break;
+            }
+        }
+        if (quote != '\0') {
             return {};
         }
-        out.push_back({tio::to_upper(word), pos});
+        out.push_back({tio::to_upper(code.substr(pos, end - pos)), pos});
         pos = end;
     }
     return out;
