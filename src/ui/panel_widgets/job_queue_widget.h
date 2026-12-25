@@ -81,7 +81,7 @@ class JobQueueWidget : public PanelWidget {
     ObserverGuard run_state_observer_;
     ObserverGuard automatic_observer_;
     ObserverGuard estimate_observer_;
-    ObserverGuard print_active_observer_;
+    ObserverGuard lifecycle_observer_;
     ObserverGuard language_observer_;
 
     // Declared last so it is torn down first, expiring every token the

@@ -39,7 +39,7 @@ struct JobQueueTileInputs {
     bool loaded = false; ///< a queue response has arrived at least once
     int job_count = 0;
     QueueRunState queue_state = QueueRunState::Paused;
-    bool printer_busy = false; ///< print_active: printing or paused
+    bool printer_busy = false; ///< a job holds the machine
     bool automatic_transition = false;
     bool start_in_flight = false; ///< the tile's own start is checking or starting a job
 };
