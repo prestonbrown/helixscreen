@@ -1280,7 +1280,6 @@ translations:
   Clear Error: 'Effacer l''erreur'
   Clear Lane: Vider la voie
   Clear Lane?: 'Vider la voie ?'
-  Clear Spool: Retirer la bobine
   Clear and clean the build plate, then resume.: 'Dégagez et nettoyez la plaque d''impression, puis reprenez.'
   Clear any debris from the carriage and the head's latch, seat the head again, then home and resume.: 'Retirez les débris du chariot et du verrou de la tête, remettez la tête en place, puis faites la prise d''origine et reprenez.'
   Clear any filament from around the nozzle and the purge area, then load the head again.: 'Retirez le filament autour de la buse et de la zone de purge, puis rechargez la tête.'

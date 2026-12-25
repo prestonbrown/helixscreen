@@ -1249,7 +1249,6 @@ translations:
   Clear Error: 清除错误
   Clear Lane: 清空耗材通道
   Clear Lane?: '清空耗材通道？'
-  Clear Spool: 移除料盘
   Clear and clean the build plate, then resume.: '请清空并清洁打印板，然后恢复。'
   Clear any debris from the carriage and the head's latch, seat the head again, then home and resume.: '请清除滑架和工具头锁定装置上的杂物，重新安装工具头，然后归位并恢复。'
   Clear any filament from around the nozzle and the purge area, then load the head again.: '请清除喷嘴周围和排料区的耗材，然后重新装载该工具头。'

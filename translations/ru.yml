@@ -1249,7 +1249,6 @@ translations:
   Clear Error: Сбросить ошибку
   Clear Lane: Очистить канал
   Clear Lane?: 'Очистить канал?'
-  Clear Spool: Убрать катушку
   Clear and clean the build plate, then resume.: 'Освободите и очистите печатную пластину, затем продолжите.'
   Clear any debris from the carriage and the head's latch, seat the head again, then home and resume.: 'Уберите мусор с каретки и защёлки головки, заново установите головку, затем выполните парковку и продолжите.'
   Clear any filament from around the nozzle and the purge area, then load the head again.: 'Уберите филамент вокруг сопла и в зоне прочистки, затем снова загрузите головку.'
