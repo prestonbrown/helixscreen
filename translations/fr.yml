@@ -7589,6 +7589,7 @@ translations:
   target {}%: 'cible {}%'
   target {}°: 'cible {}°'
   that place is no longer there: 'cet emplacement n''existe plus'
+  that spool is on another lane now: 'cette bobine est maintenant sur une autre voie'
   the ACE can't store '%' in a material name: "l'ACE ne peut pas enregistrer « % » dans un nom de matériau"
   the ACE can't store an apostrophe in a material name: "l'ACE ne peut pas enregistrer d'apostrophe dans un nom de matériau"
   the ACE can't store control characters in a material name: "l'ACE ne peut pas enregistrer de caractères de contrôle dans un nom de matériau"

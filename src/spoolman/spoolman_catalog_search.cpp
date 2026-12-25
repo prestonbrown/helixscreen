@@ -247,9 +247,8 @@ std::vector<ColorChoice> color_choices(const std::vector<FilamentInfo>& filament
     const std::string wanted_material = folded(material);
     const std::string head = normalized_name(product);
     std::vector<ColorChoice> named; // records filed as "<product> <color>"
-    std::vector<ColorChoice> all;   // every record of the vendor and material
-    if (wanted_vendor.empty() || wanted_material.empty()) {
-        return all;
+    if (wanted_vendor.empty() || wanted_material.empty() || head.empty()) {
+        return named;
     }
     for (const FilamentInfo& f : filaments) {
         if (folded(f.vendor_name) != wanted_vendor || folded(f.material) != wanted_material) {
@@ -282,22 +281,30 @@ std::vector<ColorChoice> color_choices(const std::vector<FilamentInfo>& filament
                 choice.mode = std::string(helix::color_mode::kGradient);
             }
         }
-        const std::string trimmed(text_io::trim(f.filament_name));
-        choice.name = trimmed;
-        const std::string name = normalized_name(f.filament_name);
-        if (!head.empty() && name.compare(0, head.size(), head) == 0 &&
-            (name.size() == head.size() || name[head.size()] == ' ')) {
-            // The record's own spelling after the product, in its own case.
-            std::string rest(text_io::trim(trimmed.substr(text_io::trim(product).size())));
-            ColorChoice with_product = choice;
-            if (!rest.empty()) {
-                with_product.name = rest;
+        // The record's name with whitespace runs folded to one space, in its own case: the
+        // same length as normalized_name, so the product's length indexes both.
+        std::string spaced;
+        bool gap = false;
+        for (char c : text_io::trim(f.filament_name)) {
+            if (std::isspace(static_cast<unsigned char>(c)) != 0) {
+                gap = true;
+                continue;
             }
-            named.push_back(std::move(with_product));
+            if (gap && !spaced.empty()) {
+                spaced += ' ';
+            }
+            gap = false;
+            spaced += c;
         }
-        all.push_back(std::move(choice));
+        const std::string name = normalized_name(f.filament_name);
+        if (name.compare(0, head.size(), head) == 0 &&
+            (name.size() == head.size() || name[head.size()] == ' ')) {
+            const std::string rest(text_io::trim(spaced.substr(head.size())));
+            choice.name = rest.empty() ? spaced : rest;
+            named.push_back(std::move(choice));
+        }
     }
-    return named.empty() ? all : named;
+    return named;
 }
 
 } // namespace spoolman

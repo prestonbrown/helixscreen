@@ -7366,6 +7366,7 @@
   <translation tag="target {}%" ko="목표 {}%"/>
   <translation tag="target {}°" ko="목표 {}°"/>
   <translation tag="that place is no longer there" ko="해당 위치가 더 이상 없습니다"/>
+  <translation tag="that spool is on another lane now" ko="해당 스풀은 지금 다른 레인에 있습니다"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" ko="ACE는 재질 이름에 &apos;%&apos; 문자를 저장할 수 없습니다"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" ko="ACE는 재질 이름에 아포스트로피(&apos;)를 저장할 수 없습니다"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" ko="ACE는 재질 이름에 제어 문자를 저장할 수 없습니다"/>

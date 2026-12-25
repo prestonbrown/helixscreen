@@ -7366,6 +7366,7 @@
   <translation tag="target {}%" nl="doel {}%"/>
   <translation tag="target {}°" nl="doel {}°"/>
   <translation tag="that place is no longer there" nl="die plek bestaat niet meer"/>
+  <translation tag="that spool is on another lane now" nl="die spoel zit nu op een andere lane"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" nl="de ACE kan geen &apos;%&apos; in een materiaalnaam opslaan"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" nl="de ACE kan geen apostrof in een materiaalnaam opslaan"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" nl="de ACE kan geen stuurtekens in een materiaalnaam opslaan"/>

@@ -7366,6 +7366,7 @@
   <translation tag="target {}%" zh="目标 {}%"/>
   <translation tag="target {}°" zh="目标 {}°"/>
   <translation tag="that place is no longer there" zh="该位置已不存在"/>
+  <translation tag="that spool is on another lane now" zh="该耗材盘现在在另一条通道上"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" zh="ACE 无法在材料名称中保存“%”"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" zh="ACE 无法在材料名称中保存 &apos; 字符"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" zh="ACE 无法在材料名称中保存控制字符"/>

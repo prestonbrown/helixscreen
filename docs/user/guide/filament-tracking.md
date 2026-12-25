@@ -152,7 +152,7 @@ A slot you set up by hand, or one whose spool came from a tag, isn't in Spoolman
 
 1. Tap the slot and choose **Edit Spool**.
 2. Tap **Add to Spoolman** (**Track this spool's weight there**).
-3. HelixScreen adds the spool to Spoolman with the slot's brand, material, color and weight, and links the slot to it. If Spoolman already has that brand's filament in a close color, it asks whether to use it or add a new one.
+3. HelixScreen adds the spool to Spoolman with the slot's brand, material, color and weight, and links the slot to it. If Spoolman already has an unused spool of that filament, it asks **Use an existing spool?**: **Use #N** puts that spool in the slot, **New spool** adds a new one. In the color view, the product's Spoolman colors show as chips, and the external spool offers colors and multi-color like any lane.
 
 From then on Spoolman tracks the spool's weight. Spoolman needs a brand, a material and a color; if one is missing, a message says which, so you can pick it on the editor's Filament page and try again. See [Adding a slot's spool to Spoolman](filament-ams-panel.md#adding-a-slots-spool-to-spoolman).
 

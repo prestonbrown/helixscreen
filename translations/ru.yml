@@ -7589,6 +7589,7 @@ translations:
   target {}%: 'цель {}%'
   target {}°: 'цель {}°'
   that place is no longer there: 'этого места больше нет'
+  that spool is on another lane now: 'эта катушка теперь на другой линии'
   the ACE can't store '%' in a material name: "ACE не может сохранить «%» в названии материала"
   the ACE can't store an apostrophe in a material name: "ACE не может сохранить апостроф в названии материала"
   the ACE can't store control characters in a material name: "ACE не может сохранить управляющие символы в названии материала"

@@ -125,9 +125,8 @@ struct ColorChoice {
 
 /// The records in @p filaments that are colors of the product @p product: the vendor named
 /// @p vendor_name, the same material, and a name that is @p product followed by the color's
-/// own name (or exactly @p product). Case and spacing do not matter. When no record is named
-/// that way (a database that files bare color names), every record of the vendor and material.
-/// In record order.
+/// own name (or exactly @p product). Case and spacing do not matter. A product no record is
+/// named for gets none: a record of another product is not its color. In record order.
 std::vector<ColorChoice> color_choices(const std::vector<FilamentInfo>& filaments,
                                        const std::string& vendor_name, const std::string& product,
                                        const std::string& material);

@@ -7366,6 +7366,7 @@
   <translation tag="target {}%" ja="目標 {}%"/>
   <translation tag="target {}°" ja="目標 {}°"/>
   <translation tag="that place is no longer there" ja="その場所はもうありません"/>
+  <translation tag="that spool is on another lane now" ja="そのスプールは現在別のレーンにあります"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" ja="ACEは素材名に「%」を保存できません"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" ja="ACEは素材名にアポストロフィを保存できません"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" ja="ACEは素材名に制御文字を保存できません"/>

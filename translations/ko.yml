@@ -7552,6 +7552,7 @@ translations:
   target {}%: '목표 {}%'
   target {}°: '목표 {}°'
   that place is no longer there: '해당 위치가 더 이상 없습니다'
+  that spool is on another lane now: '해당 스풀은 지금 다른 레인에 있습니다'
   the ACE can't store '%' in a material name: 'ACE는 재질 이름에 ''%'' 문자를 저장할 수 없습니다'
   the ACE can't store an apostrophe in a material name: 'ACE는 재질 이름에 아포스트로피('')를 저장할 수 없습니다'
   the ACE can't store control characters in a material name: 'ACE는 재질 이름에 제어 문자를 저장할 수 없습니다'

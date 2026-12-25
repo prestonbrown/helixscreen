@@ -7699,6 +7699,7 @@ translations:
   target {}%: cel {}%
   target {}°: cel {}°
   that place is no longer there: 'tego miejsca już nie ma'
+  that spool is on another lane now: 'ta szpula jest teraz na innym torze'
   the ACE can't store '%' in a material name: "ACE nie może zapisać znaku '%' w nazwie materiału"
   the ACE can't store an apostrophe in a material name: "ACE nie może zapisać apostrofu w nazwie materiału"
   the ACE can't store control characters in a material name: "ACE nie może zapisać znaków sterujących w nazwie materiału"

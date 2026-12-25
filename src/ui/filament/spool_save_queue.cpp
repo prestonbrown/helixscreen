@@ -553,6 +553,12 @@ void SpoolSaveQueue::offer_existing_or_create(const std::shared_ptr<Run>& run,
         [this, run, spool = *match](ExistingSpoolChoice choice) {
             switch (choice) {
             case ExistingSpoolChoice::Use:
+                // The dialog can stay up while another lane takes the spool.
+                if (held_spool_ids().count(spool.id) > 0) {
+                    fail(run, fmt::format(fmt::runtime(lv_tr("Not saved: {}.")),
+                                          lv_tr("that spool is on another lane now")));
+                    return;
+                }
                 use_existing_spool(run, spool);
                 return;
             case ExistingSpoolChoice::NewSpool:

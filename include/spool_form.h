@@ -52,6 +52,11 @@ struct SpoolEditSelection {
  */
 class SpoolForm {
   public:
+    /// chosen_filament_id while the selection still names the product it was picked under, else 0.
+    int live_chosen_filament_id() const;
+    /// Clears chosen_filament_id when the selection has moved off its product.
+    void drop_stale_chosen_filament();
+
     /// The lane's standing settings. Not part of the slot's identity: they are
     /// written to the backend through helix::ui::lane_settings, on Save.
     struct LaneSettings {
@@ -89,6 +94,9 @@ class SpoolForm {
     /// The Spoolman filament record whose color chip the user picked, 0 for none. Any later
     /// color edit drops it: Save files under that record only while the colors are its own.
     int chosen_filament_id = 0;
+    /// The product (family, variant, brand, product) the chip was picked under. A record
+    /// belongs to one product: once the selection moves off it the id no longer applies.
+    std::string chosen_product_key;
 
     // The linked spool's record fields (the More section)
 

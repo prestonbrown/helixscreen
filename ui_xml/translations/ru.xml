@@ -7441,6 +7441,7 @@
   <translation tag="target {}%" ru="цель {}%"/>
   <translation tag="target {}°" ru="цель {}°"/>
   <translation tag="that place is no longer there" ru="этого места больше нет"/>
+  <translation tag="that spool is on another lane now" ru="эта катушка теперь на другой линии"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" ru="ACE не может сохранить «%» в названии материала"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" ru="ACE не может сохранить апостроф в названии материала"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" ru="ACE не может сохранить управляющие символы в названии материала"/>

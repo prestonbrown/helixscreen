@@ -111,6 +111,12 @@ std::string SpoolForm::draft_mode() const {
     return mode.empty() ? std::string(helix::color_mode::kGradient) : mode;
 }
 
+namespace {
+std::string product_key(const SpoolEditSelection& sel) {
+    return sel.family + '\x1f' + sel.variant + '\x1f' + sel.brand + '\x1f' + sel.product_id;
+}
+} // namespace
+
 void SpoolForm::rest_selection(bool assigning) {
     sel = selection_from_slot(working);
     if (sel.family.empty() && assigning) {
@@ -127,6 +133,7 @@ void SpoolForm::reset_color_draft() {
     translucent_set = false;
     translucent_value = false;
     chosen_filament_id = 0;
+    chosen_product_key.clear();
 }
 
 void SpoolForm::reseed_details() {
@@ -184,6 +191,16 @@ void SpoolForm::pick_color_choice(const spoolman::ColorChoice& choice, bool mult
         translucent_value = choice.translucent;
     }
     chosen_filament_id = choice.filament_id;
+    chosen_product_key = product_key(sel);
+}
+
+int SpoolForm::live_chosen_filament_id() const {
+    return chosen_filament_id > 0 && chosen_product_key == product_key(sel) ? chosen_filament_id
+                                                                            : 0;
+}
+
+void SpoolForm::drop_stale_chosen_filament() {
+    chosen_filament_id = live_chosen_filament_id();
 }
 
 bool SpoolForm::lane_settings_dirty() const {
@@ -326,7 +343,7 @@ void SpoolForm::describe_change(SpoolChange& change, SpoolOp op, bool contradict
     if (details_color_set || multi_set) {
         change.picked_colors = draft_colors();
     }
-    change.chosen_filament_id = chosen_filament_id;
+    change.chosen_filament_id = live_chosen_filament_id();
 }
 
 } // namespace helix::ui

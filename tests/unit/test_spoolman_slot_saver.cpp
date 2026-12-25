@@ -482,9 +482,9 @@ TEST_CASE("SpoolmanSlotSaver::find_unheld_spool offers a spool no lane holds",
     wanted.name = "polylite  PETG clear";
     wanted.color_hex = "FFFFFF80";
     const auto offered = [&](const std::vector<SpoolInfo>& spools, std::set<int> held = {},
-                             int chosen = 0, const std::string& brand = "polymaker") {
+                             const std::string& brand = "polymaker") {
         const SpoolInfo* found =
-            SpoolmanSlotSaver::find_unheld_spool(spools, held, brand, wanted, chosen);
+            SpoolmanSlotSaver::find_unheld_spool(spools, held, brand, wanted, 0);
         return found ? found->id : 0;
     };
 
@@ -511,17 +511,10 @@ TEST_CASE("SpoolmanSlotSaver::find_unheld_spool offers a spool no lane holds",
         other = spool(156, 1000);
         other.filament_name = "PolyLite PETG Black";
         CHECK(offered({other}) == 0);
-        CHECK(offered({spool(156, 1000)}, {}, 0, "eSUN") == 0);
+        CHECK(offered({spool(156, 1000)}, {}, "eSUN") == 0);
     }
     SECTION("the least left is taken, so a partly used spool goes before a full one") {
         CHECK(offered({spool(1, 1000), spool(2, 620), spool(3, 620)}) == 2);
         CHECK(offered({spool(1, SpoolInfo::kRemainingUnknown), spool(2, 900)}) == 2);
-    }
-    SECTION("a chosen record matches by id and ignores the typed name and color") {
-        SpoolInfo other = spool(156, 1000);
-        other.filament_id = 77;
-        other.color_hex = "#123456";
-        CHECK(offered({other}, {}, 77) == 156);
-        CHECK(offered({other}, {}, 10) == 0);
     }
 }

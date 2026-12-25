@@ -7711,6 +7711,7 @@ translations:
   target {}%: doel {}%
   target {}°: doel {}°
   that place is no longer there: 'die plek bestaat niet meer'
+  that spool is on another lane now: 'die spoel zit nu op een andere lane'
   the ACE can't store '%' in a material name: de ACE kan geen '%' in een materiaalnaam opslaan
   the ACE can't store an apostrophe in a material name: de ACE kan geen apostrof in een materiaalnaam opslaan
   the ACE can't store control characters in a material name: de ACE kan geen stuurtekens in een materiaalnaam opslaan

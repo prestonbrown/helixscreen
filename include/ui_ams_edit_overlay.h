@@ -694,6 +694,10 @@ class AmsEditOverlay : public OverlayBase {
     std::vector<spoolman::ColorChoice> color_choices_;
     helix::Subject color_chip_count_subject_{};    ///< chips shown ("ams_edit_color_chip_count")
     helix::Subject color_chip_selected_subject_{}; ///< the lit chip, -1 none
+    /// Every Spoolman filament record, fetched once per editor session for the chips.
+    std::optional<std::vector<FilamentInfo>> filament_cache_;
+    uint64_t color_choices_request_ =
+        0; ///< bumped per load; a late reply for an older one is dropped
     void load_color_choices();
     void show_color_choices(std::vector<spoolman::ColorChoice> choices);
     bool brand_panel_open_ = false;

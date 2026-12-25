@@ -441,6 +441,7 @@ void AmsEditOverlay::open_lane_page(const SlotInfo& info, EditorEvent::Entry ent
     open.read = info;
     open.entry = entry;
     open.generation = AmsState::instance().backend_generation();
+    filament_cache_.reset();
     (void)step(editor_, open); // enter_editor() fetches the record, the list loads below
     rest_selection();
     enter_editor();
@@ -3397,7 +3398,7 @@ void AmsEditOverlay::show_color_choices(std::vector<spoolman::ColorChoice> choic
     }
     int lit = -1;
     for (size_t i = 0; i < color_choices_.size(); ++i) {
-        if (color_choices_[i].filament_id == form_.chosen_filament_id) {
+        if (color_choices_[i].filament_id == form_.live_chosen_filament_id()) {
             lit = static_cast<int>(i);
         }
     }
@@ -3406,6 +3407,7 @@ void AmsEditOverlay::show_color_choices(std::vector<spoolman::ColorChoice> choic
 }
 
 void AmsEditOverlay::load_color_choices() {
+    ++color_choices_request_;
     show_color_choices({});
     if (!spoolman_set_up()) {
         return;
@@ -3417,15 +3419,26 @@ void AmsEditOverlay::load_color_choices() {
     if (s.brand.empty() || s.material.empty()) {
         return;
     }
-    // The color page covers the editor, which deactivates it: the answer outlives that.
+    if (filament_cache_) {
+        show_color_choices(
+            spoolman::color_choices(*filament_cache_, s.brand, s.product_name, s.material));
+        return;
+    }
+    // The color page covers the editor, which deactivates it: the answer outlives that. A reply
+    // for an earlier request (another product, lane or page opening) is dropped.
+    const uint64_t request = ++color_choices_request_;
     auto token = object_lifetime_.token();
     api_->spoolman().get_spoolman_filaments(
-        [this, token, brand = s.brand, product = s.product_name,
+        [this, token, request, brand = s.brand, product = s.product_name,
          material = s.material](const std::vector<FilamentInfo>& filaments) {
-            token.defer([this, found = spoolman::color_choices(filaments, brand, product,
-                                                               material)]() mutable {
-                if (overlay_root_ && subjects_initialized_ && color_page_open_) {
-                    show_color_choices(std::move(found));
+            token.defer([this, request, filaments, brand, product, material]() mutable {
+                if (!overlay_root_ || !subjects_initialized_ || request != color_choices_request_) {
+                    return;
+                }
+                filament_cache_ = std::move(filaments);
+                if (color_page_open_) {
+                    show_color_choices(
+                        spoolman::color_choices(*filament_cache_, brand, product, material));
                 }
             });
         },
@@ -3476,7 +3489,7 @@ void AmsEditOverlay::restore_color_draft() {
 void AmsEditOverlay::apply_color(uint32_t rgb) {
     std::vector<uint32_t> colors = form_.draft_colors();
     // Confirm reports the color the page already shows; a chip's pick stays the record's.
-    if (form_.chosen_filament_id > 0 &&
+    if (form_.live_chosen_filament_id() > 0 &&
         colors[static_cast<size_t>(
             std::clamp(selected_seg_, 0, static_cast<int>(colors.size()) - 1))] ==
             helix::ams::picked_color(rgb)) {
@@ -3649,6 +3662,7 @@ void AmsEditOverlay::open_color_page() {
     // One draft: the page edits the editor's pending color (the selected one
     // of several) live, Back keeps it, and only Save commits it. A lane that
     // can store several colors gets the color options row on the page.
+    form_.drop_stale_chosen_filament();
     color_snapshot_ = ColorDraftSnapshot{form_.details_color,
                                          form_.details_color_set,
                                          form_.multi_set,
@@ -3930,6 +3944,7 @@ void AmsEditOverlay::close_editor() {
         return;
     }
     closed_ = true;
+    filament_cache_.reset();
     helix::nav::go_back();
 }
 

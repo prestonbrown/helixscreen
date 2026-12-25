@@ -7366,6 +7366,7 @@
   <translation tag="target {}%" tr="hedef %{}"/>
   <translation tag="target {}°" tr="hedef {}°"/>
   <translation tag="that place is no longer there" tr="o yer artık yok"/>
+  <translation tag="that spool is on another lane now" tr="o makara artık başka bir hatta"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" tr="ACE malzeme adında &apos;%&apos; karakterini saklayamaz"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" tr="ACE malzeme adında kesme işareti saklayamaz"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" tr="ACE malzeme adında kontrol karakterlerini saklayamaz"/>

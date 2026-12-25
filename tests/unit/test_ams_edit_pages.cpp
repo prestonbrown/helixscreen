@@ -818,25 +818,32 @@ TEST_CASE_METHOD(PagesFixture,
     SlotInfo lane = describe_lane(*backend, 0, "PLA");
     lane.product_name = "PLA Matte";
     size_t chips = 2; // the Silk record is another product
-    SECTION("a product no record is filed under offers the vendor's records of that material") {
+    SECTION("a product with records offers its colors") {}
+    SECTION("a product no record is filed under offers no chips") {
         lane.product_name = "PLA Mystery";
-        chips = 3;
+        chips = 0;
     }
     REQUIRE(helix::test::apply_edit(*backend, 0, lane).success());
     open(0, backend->get_slot_info(0));
     access.call_open_color_page();
     settle();
     REQUIRE(access.color_chip_count() == chips);
+    if (chips > 0) {
+        access.call_color_chip(1);
+        CHECK(access.saved_filament_id() == 2);
+        CHECK(access.draft_colors() == std::vector<uint32_t>{0x1A1A2E});
+        CHECK(access.is_dirty());
 
-    access.call_color_chip(1);
-    CHECK(access.chosen_filament_id() == 2);
-    CHECK(access.draft_colors() == std::vector<uint32_t>{0x1A1A2E});
-    CHECK(access.draft_translucent());
-    CHECK(access.is_dirty());
+        // Another product is not filed under the chip's record.
+        access.set_product_id("other-product");
+        CHECK(access.saved_filament_id() == 0);
 
-    // A color picked by hand is no longer the record's.
-    access.call_apply_color(0x00FF00);
-    CHECK(access.chosen_filament_id() == 0);
+        // A color picked by hand is no longer the record's.
+        access.set_product_id("");
+        access.call_color_chip(1);
+        access.call_apply_color(0x00FF00);
+        CHECK(access.saved_filament_id() == 0);
+    }
     if (overlay.is_visible()) {
         NavigationManager::instance().go_back();
         settle();

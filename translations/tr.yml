@@ -7460,6 +7460,7 @@ translations:
   "target {}%": "hedef %{}"
   "target {}°": "hedef {}°"
   that place is no longer there: 'o yer artık yok'
+  that spool is on another lane now: 'o makara artık başka bir hatta'
   "the ACE can't store '%' in a material name": "ACE malzeme adında '%' karakterini saklayamaz"
   "the ACE can't store an apostrophe in a material name": "ACE malzeme adında kesme işareti saklayamaz"
   "the ACE can't store control characters in a material name": "ACE malzeme adında kontrol karakterlerini saklayamaz"

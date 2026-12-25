@@ -7589,6 +7589,7 @@ translations:
   target {}%: '目标 {}%'
   target {}°: '目标 {}°'
   that place is no longer there: '该位置已不存在'
+  that spool is on another lane now: '该耗材盘现在在另一条通道上'
   the ACE can't store '%' in a material name: "ACE 无法在材料名称中保存“%”"
   the ACE can't store an apostrophe in a material name: "ACE 无法在材料名称中保存 ' 字符"
   the ACE can't store control characters in a material name: "ACE 无法在材料名称中保存控制字符"

@@ -2030,6 +2030,13 @@ at once. Tapping the selected dot or the rainbow tile pushes the color page (`Co
 `COLOR_SWATCHES.md` § "The color picker"), which edits the same draft live: Back keeps it and
 the lane takes it when the page confirms, adding every color to the filament recents in one write
 (`ColorRecents::remember_all()`) once the lane holds the save. The spool card shows the draft.
+With Spoolman set up, the page also shows color chips (`load_color_choices()`): the records of
+the picked product, named `<product> <color>` (`spoolman::color_choices()`, none when no record
+matches). The filament list is fetched once per editor session and a reply for an older request
+is dropped. A chip sets the draft color and `SpoolForm::chosen_filament_id`, so Save files the
+spool under that record; the id applies only while the brand, material and product are the ones
+it was picked under (`live_chosen_filament_id()`). The external spool is multi-color capable,
+so every spool gets the color options row.
 
 **Multi-color.** A lane can keep several colors where `multi_color_capable()` holds:
 `AmsBackend::stores_multi_color()` (true where HelixScreen's own full lane record holds them:
@@ -2179,8 +2186,12 @@ set up; ticked, Save files it there (`save_new_spool()`, `SpoolOp::CreateSpoolma
 find-or-create (`LinkIntent::CreateAndRebind`) and puts it in the lane. A draft missing the brand, material or color
 Spoolman needs says so in a toast ("Spoolman needs a brand for this filament.",
 `missing_filament_message()`) and the draft stays. When Spoolman already has
-a filament of that brand in a close color, the save asks **Use existing filament?**
-(`offer_similar_filament()`): **Use existing** or **Add new**.
+an unheld spool of that filament (`SpoolmanSlotSaver::find_unheld_spool()`, by the chip's
+record id when one was chosen), the save asks **Use an existing spool?**
+(`offer_existing_spool()` in `spool_save_queue.cpp`): **Use #N** takes that spool as a list
+pick (`use_existing_spool()`, after rechecking that no lane holds it now) or **New spool**
+files a new one. The More fields are written only for an Edit of a linked spool, so neither
+answer carries them for a new spool.
 
 #### Saving
 

@@ -7589,6 +7589,7 @@ translations:
   target {}%: 'alvo {}%'
   target {}°: 'alvo {}°'
   that place is no longer there: 'esse lugar não existe mais'
+  that spool is on another lane now: 'essa bobina está agora em outra pista'
   the ACE can't store '%' in a material name: "o ACE não pode guardar '%' num nome de material"
   the ACE can't store an apostrophe in a material name: "o ACE não pode guardar um apóstrofo num nome de material"
   the ACE can't store control characters in a material name: "o ACE não pode guardar caracteres de controlo num nome de material"

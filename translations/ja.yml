@@ -7589,6 +7589,7 @@ translations:
   target {}%: '目標 {}%'
   target {}°: '目標 {}°'
   that place is no longer there: 'その場所はもうありません'
+  that spool is on another lane now: 'そのスプールは現在別のレーンにあります'
   the ACE can't store '%' in a material name: "ACEは素材名に「%」を保存できません"
   the ACE can't store an apostrophe in a material name: "ACEは素材名にアポストロフィを保存できません"
   the ACE can't store control characters in a material name: "ACEは素材名に制御文字を保存できません"

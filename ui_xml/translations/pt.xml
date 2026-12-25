@@ -7366,6 +7366,7 @@
   <translation tag="target {}%" pt="alvo {}%"/>
   <translation tag="target {}°" pt="alvo {}°"/>
   <translation tag="that place is no longer there" pt="esse lugar não existe mais"/>
+  <translation tag="that spool is on another lane now" pt="essa bobina está agora em outra pista"/>
   <translation tag="the ACE can&apos;t store &apos;%&apos; in a material name" pt="o ACE não pode guardar &apos;%&apos; num nome de material"/>
   <translation tag="the ACE can&apos;t store an apostrophe in a material name" pt="o ACE não pode guardar um apóstrofo num nome de material"/>
   <translation tag="the ACE can&apos;t store control characters in a material name" pt="o ACE não pode guardar caracteres de controlo num nome de material"/>
