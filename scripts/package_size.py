@@ -20,7 +20,7 @@ the real zips, APKs and AAB the same way.
 
 THE LIMITS (scripts/package_size_limits.tsv)
 
-Growth, against the newest ancestor of HEAD with kept numbers (main's last green run):
+Growth, against HEAD's newest ancestor with kept numbers (main's last green run):
 over growth/warn_kb it is reported, over growth/fail_kb it fails unless a commit since
 then says why on a `Size: <reason>` line. The ESP32 image gate reads the same line.
 Ceilings, per package: nothing passes one. Only Preston raises a row: the commit that does
@@ -207,11 +207,10 @@ def noted(ref: str) -> list[str]:
 
 
 def baseline(ref: str, row: str) -> tuple[str, dict[str, int]]:
-    """The newest ancestor whose numbers hold a row starting with `row`, HEAD's own excepted."""
-    head = git("rev-parse", "HEAD").strip()
+    """HEAD or its newest ancestor whose numbers hold a row starting with `row`."""
     for commit in noted(ref):
         rows = read_note(ref, commit)
-        if commit != head and any(k.startswith(row) for k in rows):
+        if any(k.startswith(row) for k in rows):
             return commit, rows
     return "", {}
 
@@ -258,15 +257,24 @@ class Judge:
             raise CannotMeasure(f"{LIMITS} has no '{row}' row: every package needs a ceiling")
         return self.limit[row] * KB
 
-    def ceiling(self, row: str, size: int, what: str) -> None:
+    def ceilings(self, sizes: dict[str, int]) -> None:
+        """Every {limits row: size} against its ceiling."""
+        over = []
+        for row, size in sizes.items():
+            if size > self.of(row):
+                over.append(f"    {row}: {size / KB / KB:.2f} MB, at most "
+                            f"{self.of(row) / KB / KB:.2f} MB")
+            else:
+                self.loose(row, size)
+        if over:
+            self.fail(f"Over the ceiling in {LIMITS}:\n" + "\n".join(over) +
+                      "\n  A Size: line does not pass a ceiling. Make it smaller. Only Preston "
+                      "raises a row:\n  ask, never edit it on your own.")
+
+    def loose(self, row: str, size: int) -> None:
         most = self.of(row)
-        if size > most:
-            self.fail(f"{what} is over its ceiling: {size / KB / KB:.2f} MB, at most "
-                      f"{most / KB / KB:.2f} MB ({row} in {LIMITS}).\n"
-                      "    A Size: line does not pass a ceiling. Make it smaller. Only Preston "
-                      "raises the row: ask, never edit it on your own.")
-        elif most - size > self.of("ceiling/loose_kb"):
-            print(f"! {row} is loose: {what} is {mb(most - size)} below its ceiling. Lower the "
+        if most - size > self.of("ceiling/loose_kb"):
+            print(f"! {row} is loose: {mb(most - size)} of room in {LIMITS}. Lower the "
                   f"row to {(size + self.of('ceiling/margin_kb')) // KB} so the room does not "
                   "fill up again.")
 
@@ -299,7 +307,9 @@ def growing_files(now: dict[str, dict[str, int]], base: str, grown: set[str]) ->
         if path in where:
             old = meta.split()[2]
             was = int(git("cat-file", "-s", old)) if set(old) != {"0"} else 0
-            grew = size[path] if not was else (ROOT / path).stat().st_size - was
+            raw = (ROOT / path).stat().st_size
+            # The old copy is taken to compress as well as the new one does.
+            grew = size[path] - (size[path] * was // raw if raw else 0)
             rows.append((grew, path, "new" if not was else "bigger"))
     rows = [r for r in rows if r[0] > KB]
     if not rows:
@@ -362,8 +372,7 @@ def cmd_files(args) -> int:
         files = growing_files(now, base, grown)
         judge.growth(most, f"The packages grew by up to {mb(most)} since main at {base[:10]}. "
                      "Largest files behind it:\n" + "\n".join(files), FILES_ADVICE)
-    for pkg in now:
-        judge.ceiling(f"files/{pkg}", rows[f"files/{pkg}"], f"The {pkg} package without its program")
+    judge.ceilings({f"files/{pkg}": rows[f"files/{pkg}"] for pkg in now})
     return finish(judge, rows, args.out)
 
 
@@ -393,8 +402,9 @@ def cmd_program(args) -> int:
                      "platform.", PROGRAM_ADVICE)
     else:
         print("! no kept number for an ancestor of HEAD: growth is not judged, only the ceiling")
-    judge.ceiling(row, size, f"The {args.name} program")
-    if args.local and not git("status", "--porcelain", "--untracked-files=no"):
+    judge.ceilings({row: size})
+    # Only a passing number is kept, or a rerun would be judged against the failure.
+    if args.local and not judge.failed and not git("status", "--porcelain", "--untracked-files=no"):
         write_note(ref, "HEAD", {kept: size})
     return finish(judge, {kept: size}, args.out)
 
@@ -422,7 +432,7 @@ def cmd_release(args) -> int:
         found += sorted(f for f in p.iterdir() if package_name(f)) if p.is_dir() else [p]
     if not found:
         raise CannotMeasure(f"no package in {' '.join(args.path)}")
-    judge = Judge("HEAD")
+    judge, sizes = Judge("HEAD"), {}
     print("Packages about to be published:")
     for f in found:
         row, size = f"package/{package_name(f)}", f.stat().st_size
@@ -431,7 +441,8 @@ def cmd_release(args) -> int:
         for path, n in zip_files(f).items():
             parts[part_of(path)] += n
         print("      " + ", ".join(f"{k} {mb(n)}" for k, n in parts.most_common() if n >= KB))
-        judge.ceiling(row, size, f"{f.name}")
+        sizes[row] = size
+    judge.ceilings(sizes)
     return finish(judge, {}, None)
 
 

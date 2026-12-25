@@ -55,7 +55,7 @@ def judged(monkeypatch, *argv):
     (250, "x", 1000, 0, "is worth a look"),
     (400, "x", 1000, 1, "assets/images/units/new.png  (in the part that grew; pi)"),
     (400, "x\n\nSize: a new unit", 1000, 0, "allowed: a new unit"),
-    (1100, "x\n\nSize: a new unit", 1000, 1, "The pi package without its program is over its ceiling"),
+    (1100, "x\n\nSize: a new unit", 1000, 1, "files/pi: 1.07 MB, at most 0.98 MB"),
     (205, "x\n\nSize: a new unit", 1100, 1, "raises files/pi from 1000 to 1100 KB without"),
     (205, "x\n\nSize-ceiling: approved by Preston, art", 1100, 0, "raised 1000 to 1100"),
 ], ids=["quiet", "warn", "fail", "reason", "ceiling", "raised", "approved"])
