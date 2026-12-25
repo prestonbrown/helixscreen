@@ -935,8 +935,6 @@ class UpdateChecker {
     /// helix::verify_github_fallback_release() on @p info, a release the GitHub API picked
     /// for @p channel because its manifest on R2 could not be reached.
     void verify_github_release(ReleaseInfo& info, std::string_view channel);
-    /// Replace a manifest-read release's sparse notes with its CHANGELOG.md entry.
-    void add_changelog_notes(ReleaseInfo& info);
 
     /// How fetching a channel manifest ended. Unreachable lets stable and beta fall back to
     /// GitHub, whose answer installs only through the release's own signed manifest
