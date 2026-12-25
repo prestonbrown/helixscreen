@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 namespace helix::gcode {
 
@@ -126,7 +127,7 @@ inline void blend(const RasterTarget& t, int x, int y, uint32_t argb) {
 }
 
 /// ceil(2^24 / a) for a in 1..255 (entry 0 unused), so (x * table[a]) >> 24 is
-/// exactly x / a for the 0..255*a numerators blend_coverage() divides, and the
+/// exactly x / a for the 0..255*a numerators composite_coverage() divides, and the
 /// product stays inside 32 bits.
 inline constexpr struct CoverageReciprocalTable {
     uint32_t v[256];
@@ -140,8 +141,14 @@ inline constexpr struct CoverageReciprocalTable {
     }
 } kCoverageReciprocal{};
 
-/// Composite `rgb` (alpha bits ignored) onto one pixel at `coverage`. Zero
-/// coverage is a no-op.
+/// floor(v / 255) of two 0..255*255 values at once, one in each half of `v`.
+/// Exact over that range, and no lane carries into the other.
+inline uint32_t div255_pair(uint32_t v) {
+    return ((v + 0x00010001u + ((v >> 8) & 0x00FF00FFu)) >> 8) & 0x00FF00FFu;
+}
+
+/// Composite `rgb` (its top byte must be 0) onto the ARGB8888 pixel at `pixel`
+/// at `coverage`, 1..255. The caller has checked the pixel is on its surface.
 ///
 /// Alpha accumulates additively, saturating at opaque, rather than src-over.
 /// Coverage here is the fraction of the pixel's area a stroke covers, and two
@@ -150,42 +157,47 @@ inline constexpr struct CoverageReciprocalTable {
 /// at 75% and leave a dense fill reading as a translucent, striped one. The
 /// color mixes in proportion to what each write adds, so onto an opaque pixel
 /// this is the ordinary coverage lerp.
-inline void blend_coverage(const RasterTarget& t, int x, int y, uint32_t rgb, uint8_t coverage) {
-    if (t.data == nullptr || x < 0 || x >= t.w || y < 0 || y >= t.h) {
-        return;
-    }
-    if (coverage == 0) {
-        return;
-    }
-
-    uint8_t* pixel = t.data + static_cast<size_t>(y) * t.stride + static_cast<size_t>(x) * 4;
-
-    const uint8_t src_b = static_cast<uint8_t>(rgb & 0xFF);
-    const uint8_t src_g = static_cast<uint8_t>((rgb >> 8) & 0xFF);
-    const uint8_t src_r = static_cast<uint8_t>((rgb >> 16) & 0xFF);
-
-    if (coverage == 255 || pixel[3] == 0) {
+inline void composite_coverage(uint8_t* pixel, uint32_t rgb, unsigned coverage) {
+    // ARGB8888 is one little-endian word; red and blue share one multiply.
+    uint32_t dst;
+    std::memcpy(&dst, pixel, sizeof(dst));
+    const unsigned dst_a = dst >> 24;
+    uint32_t out;
+    if (coverage == 255 || dst_a == 0) {
         // Full coverage or empty destination: just write
-        pixel[0] = src_b;
-        pixel[1] = src_g;
-        pixel[2] = src_r;
-        pixel[3] = untagged_alpha(coverage);
+        out = (static_cast<uint32_t>(untagged_alpha(static_cast<uint8_t>(coverage))) << 24) | rgb;
     } else {
         // The new write's share of the result is coverage / new_a: all of an
         // opaque pixel's weight is coverage / 255, and a partly covered one
         // mixes by how much each write contributed.
-        const unsigned dst_a = pixel[3];
         const unsigned new_a = std::min(255u, dst_a + coverage);
         const unsigned keep = new_a - coverage;
-        // x / new_a as a multiply and shift: this is the rasterizers' innermost
-        // operation, and a hardware divide is tens of cycles on the MIPS and
-        // ARM boards. Exact for every numerator a channel can produce.
-        const uint32_t recip = kCoverageReciprocal[new_a];
-        pixel[0] = static_cast<uint8_t>(((src_b * coverage + pixel[0] * keep) * recip) >> 24);
-        pixel[1] = static_cast<uint8_t>(((src_g * coverage + pixel[1] * keep) * recip) >> 24);
-        pixel[2] = static_cast<uint8_t>(((src_r * coverage + pixel[2] * keep) * recip) >> 24);
-        pixel[3] = untagged_alpha(static_cast<uint8_t>(new_a));
+        const uint32_t rb = (rgb & 0x00FF00FFu) * coverage + (dst & 0x00FF00FFu) * keep;
+        const uint32_t g = ((rgb >> 8) & 0xFFu) * coverage + ((dst >> 8) & 0xFFu) * keep;
+        if (new_a == 255) {
+            out = 0xFF000000u | div255_pair(rb) | (div255_pair(g) << 8);
+        } else {
+            // x / new_a as a multiply and shift: a hardware divide is tens of
+            // cycles on the MIPS and ARM boards. Exact for every numerator a
+            // channel can produce.
+            const uint32_t recip = kCoverageReciprocal[new_a];
+            const uint32_t r = ((rb >> 16) * recip) >> 24;
+            const uint32_t b = ((rb & 0xFFFFu) * recip) >> 24;
+            out = (static_cast<uint32_t>(untagged_alpha(static_cast<uint8_t>(new_a))) << 24) |
+                  (r << 16) | (((g * recip) >> 24) << 8) | b;
+        }
     }
+    std::memcpy(pixel, &out, sizeof(out));
+}
+
+/// composite_coverage() at (x, y), a no-op off the surface or at zero coverage.
+/// The alpha bits of `rgb` are ignored.
+inline void blend_coverage(const RasterTarget& t, int x, int y, uint32_t rgb, uint8_t coverage) {
+    if (t.data == nullptr || x < 0 || x >= t.w || y < 0 || y >= t.h || coverage == 0) {
+        return;
+    }
+    composite_coverage(t.data + static_cast<size_t>(y) * t.stride + static_cast<size_t>(x) * 4,
+                       rgb & 0x00FFFFFFu, coverage);
 }
 
 /// Draw a one-pixel line. Aa::Off is Bresenham writing through blend(); Aa::On
