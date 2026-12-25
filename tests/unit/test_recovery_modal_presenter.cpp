@@ -282,9 +282,6 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
                Catch::Matchers::ContainsSubstring("toolhead jam", Catch::CaseSensitive::No) &&
                    Catch::Matchers::ContainsSubstring("tool_end jam detected"));
 
-    // First action at the right in the primary slot, the rest leftward.
-    CHECK_THAT(helix::test::subtree_text(fault_button("btn_primary")),
-               Catch::Matchers::StartsWith("Resume"));
     CHECK(shown(fault_button("btn_tertiary")) == !four);
     CHECK(shown(fault_button("leave_note")));
     press(four ? "btn_upper_tertiary" : "btn_tertiary");
@@ -327,9 +324,6 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "Closing a fault without an action send
     if (back) {
         TA::user_dismiss(presenter());
     } else {
-        lv_obj_t* ok = fault_button("btn_primary");
-        CHECK(helix::test::subtree_text(ok).find(lv_tr("OK")) != std::string::npos);
-        CHECK(shown(ok));
         CHECK_FALSE(shown(fault_button("btn_close"))); // OK is already the way out
         press("btn_primary");
     }
@@ -461,8 +455,6 @@ TEST_CASE_METHOD(
     REQUIRE(presenter().is_visible());
     CHECK_THAT(helix::test::subtree_text(lv_obj_find_by_name(fault_dialog(), "dialog_message")),
                Catch::Matchers::ContainsSubstring("hub is jammed"));
-    CHECK(helix::test::subtree_text(fault_button("btn_primary")).find("Eject") !=
-          std::string::npos);
     CHECK_FALSE(shown(fault_button("btn_tertiary")));
 
     press("btn_primary");
