@@ -3171,8 +3171,8 @@ void AmsBackendAce::ask_same_spool(int slot_index, const std::string& material) 
     }
     // Saved before the question: one finding is asked about once, restarts included.
     save_hub_material(slot_index, material);
-    helix::publish_ui_request({helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index,
-                               nullptr, material.empty() ? 0 : 1});
+    helix::publish_ui_request(
+        {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index, nullptr, 0, material});
 }
 
 bool AmsBackendAce::lane_record_is_only_identity() const {

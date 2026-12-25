@@ -2190,10 +2190,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         seated = false;
         rfid = true;
     };
-    const auto acepro_edit = [&] {
+    const auto acepro_send = [&] {
         edit();
-        (*ace)->pending_ack();
         (*ace)->captured_gcodes.clear();
+    };
+    const auto acepro_ack = [&] { (*ace)->pending_ack(); };
+    const auto acepro_edit = [&] {
+        acepro_send();
+        acepro_ack();
     };
     // The answer to the question of the row before.
     const auto tap_clear = [&] {
@@ -2213,6 +2217,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         size_t asked = 0;   // same-spool notices
     };
     helix::test::ToastLog toasts;
+    helix::ui::reset_insert_offers_for_test();
     const Row rows[] = {
         {"unedited", restart, "ready", "PLA", "PLA", "PLA", true},
         {"the reading changes", none, "ready", "PETG", "PETG", "PETG", true},
@@ -2224,6 +2229,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         {"another spelling", none, "ready", "pla+", "ASA", "ASA", false},
         {"no word on the material", none, "ready", "Unknown", "ASA", "ASA", false},
         {"changed in an empty bay", none, "empty", "PETG", "ASA", "ASA", false},
+        {"changed again at once", none, "ready", "PC", "ASA", "ASA", false, 1},
         {"changed while it prints", start_or_end, "loaded", "PETG", "ASA", "ASA", false},
         {"once the print is over", start_or_end, "loaded", "PETG", "ASA", "ASA", false, 1},
         {"pulled", none, "empty", "", "ASA", "ASA", false},
@@ -2250,7 +2256,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         {"ACEPRO reads a tag", acepro, "ready", "ABS", "ABS", "ABS", true},
         {"edited there", acepro_edit, "ready", "ASA", "ASA", "ASA", false},
         {"the tag put back", tagged, "ready", "ABS", "ABS", "ASA", false},
-        {"set again", acepro_edit, "ready", "ASA", "ASA", "ASA", false},
+        {"sent again, no answer yet", acepro_send, "ready", "ASA", "ASA", "ASA", false},
+        {"answered", acepro_ack, "ready", "ASA", "ASA", "ASA", false},
         {"changed in Fluidd", none, "ready", "ABS", "ABS", "ASA", false, 1},
         {"Clear keeps what Fluidd set", tap_clear, nullptr, "ABS", "ABS", "ABS", true},
     };
@@ -2259,7 +2266,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         rfid = false;
         row.act();
         drain();
-        helix::ui::reset_insert_offers_for_test();
         toasts.shown.clear();
         json hub = make_ace_slot_payload(row.status ? row.status : "", 0xFF5500, row.hub, rfid);
         if (!source.is_null()) {

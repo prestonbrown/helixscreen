@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace helix {
 namespace ui {
 
@@ -22,10 +24,12 @@ namespace ui {
  * (notice.h), from the update queue.
  *
  * @param slot Slot index the spool went into
- * @param record_only the firmware describes the new spool already, so Clear
- *        drops HelixScreen's record and leaves the firmware's values
+ * @param firmware_material what the firmware changed the lane to with no
+ *        insert. It describes the new spool already, so Clear drops
+ *        HelixScreen's record and leaves the firmware's values. Another
+ *        material is another question, asked within the five minutes too.
  */
-void offer_clear_after_unverified_insert(int slot, bool record_only = false);
+void offer_clear_after_unverified_insert(int slot, const std::string& firmware_material = {});
 
 /// Forget every lane already asked about, so a test starts with no notice pending.
 void reset_insert_offers_for_test();

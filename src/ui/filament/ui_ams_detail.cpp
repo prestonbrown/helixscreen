@@ -2064,7 +2064,7 @@ struct InsertOfferSnapshot {
 struct InsertOffer {
     InsertOfferSnapshot shown;
     std::chrono::steady_clock::time_point asked_at;
-    bool record_only = false;
+    std::string firmware_material; ///< Empty for an insert
 };
 
 /// A flapping gate sensor reports an insert on every rising edge, so the same
@@ -2089,7 +2089,7 @@ void clear_if_lane_unchanged(int slot) {
         return;
     }
     const InsertOfferSnapshot shown = it->second.shown;
-    const bool record_only = it->second.record_only;
+    const bool record_only = !it->second.firmware_material.empty();
     offers.erase(it);
     auto* backend = helix::AmsState::instance().get_backend();
     if (!backend || !(InsertOfferSnapshot::of(backend->get_slot_info(slot)) == shown)) {
@@ -2126,7 +2126,7 @@ bool insert_prompt_claimed(int slot) {
     return insert_prompt_claims().count(slot) != 0;
 }
 
-void offer_clear_after_unverified_insert(int slot, bool record_only) {
+void offer_clear_after_unverified_insert(int slot, const std::string& firmware_material) {
     if (insert_prompt_claimed(slot)) {
         spdlog::debug("[AMS] Slot {} insert belongs to the slot editor; no same-spool notice",
                       slot);
@@ -2148,11 +2148,12 @@ void offer_clear_after_unverified_insert(int slot, bool record_only) {
     const auto now = std::chrono::steady_clock::now();
     auto& offers = insert_offers();
     if (const auto it = offers.find(slot); it != offers.end() && it->second.shown == snapshot &&
+                                           it->second.firmware_material == firmware_material &&
                                            now - it->second.asked_at < kInsertOfferQuiet) {
         spdlog::debug("[AMS] Slot {} same-spool notice already asked; not re-raised", slot);
         return;
     }
-    offers[slot] = {snapshot, now, record_only};
+    offers[slot] = {snapshot, now, firmware_material};
     const std::string message =
         fmt::format(lv_tr("Same spool in {}? Tap Clear if it is a new one."),
                     active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
@@ -2169,7 +2170,7 @@ void offer_clear_after_unverified_insert(int slot, bool record_only) {
 namespace {
 const UiRequestRegistration s_insert_offer_registration{
     UiRequestKind::OfferClearAfterUnverifiedInsert, [](const UiRequest& request) {
-        offer_clear_after_unverified_insert(request.slot, request.code == 1);
+        offer_clear_after_unverified_insert(request.slot, request.text);
     }};
 } // namespace
 

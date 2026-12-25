@@ -97,8 +97,8 @@ void publish_alert(std::string title, std::string message);
 /// no UI header. The file that owns the UI installs the handler.
 enum class UiRequestKind {
     OfferClearAfterUnverifiedInsert,      ///< Main thread; @ref UiRequest::slot is the lane, @ref
-                                          ///< UiRequest::code 1 when Clear leaves the firmware's
-                                          ///< values alone
+                                          ///< UiRequest::text the material the firmware
+                                          ///< changed it to, empty for an insert
     PromptEndHeldNozzleOffsetCalibration, ///< Main thread
     OpenHardwareHealth,                   ///< Main thread
     OpenSensorSettings,                   ///< Main thread
