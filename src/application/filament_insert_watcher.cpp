@@ -219,24 +219,29 @@ int FilamentInsertWatcher::judge_lanes(const AmsBackend& backend, FilamentInsert
     return open_slot;
 }
 
+bool FilamentInsertWatcher::judge_sensor(FilamentInsertContext ctx) {
+    // An insert held for a guard is judged as the edge it was.
+    ctx.was_present = sensor_held_ ? std::optional<bool>(false) : sensor_prev_;
+    sensor_prev_ = ctx.is_present;
+    sensor_held_ = insert_held(ctx);
+    return !sensor_held_ && should_open_editor_on_insert(ctx);
+}
+
 void FilamentInsertWatcher::on_sensor_changed() {
     FilamentInsertContext ctx;
-    ctx.was_present = sensor_held_ ? std::optional<bool>(false) : sensor_prev_;
     ctx.is_present = sensed_presence();
-    sensor_prev_ = ctx.is_present;
-    sensor_held_ = false;
 
     // With an AMS in charge its lanes (or an operation) own the filament; only a
     // printer without one, or with bypass engaged, is hand-fed.
     auto& ams = AmsState::instance();
     if (ams.get_backend() && !ams.any_bypass_active()) {
+        sensor_prev_ = ctx.is_present;
+        sensor_held_ = false;
         return;
     }
     fill_guards(ctx);
     ctx.editor_on_holder = ctx.editor_open && editor_open_on(ui::kExternalSpoolSlot);
-    if (insert_held(ctx)) {
-        sensor_held_ = true;
-    } else if (should_open_editor_on_insert(ctx)) {
+    if (judge_sensor(ctx)) {
         open_external();
     }
     sync_recheck_timer();

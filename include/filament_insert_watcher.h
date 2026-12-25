@@ -41,6 +41,10 @@ class FilamentInsertWatcher {
     /// (setting, print, operation, editor); its presence fields are per lane.
     int judge_lanes(const AmsBackend& backend, FilamentInsertContext ctx);
 
+    /// Judges a hand-fed insert at the entry or toolhead sensor: true when the
+    /// external spool's editor opens. @p ctx carries the guards and the presence now.
+    bool judge_sensor(FilamentInsertContext ctx);
+
     /// Forget every baseline, held insert and prompt claim: a reconnect, Klipper
     /// restart or sensor reconfiguration moves readings with no insert.
     void reseed();
