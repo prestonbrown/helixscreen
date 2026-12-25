@@ -166,9 +166,7 @@ TEST_CASE("records from other writers read by their own spellings", "[filament_s
     // Happy Hare writes Spoolman's filament id there (RFC 0001 §7).
     CHECK(read({{"filament_id", 17}}).spoolman_filament_id == 17);
     CHECK(read({{"filament_id", 17}}).spoolman_orca_filament_id.empty());
-    // The matchable material, when no precise type is stated.
     CHECK(read({{"material", "ABS"}}).material == "ABS");
-
     // ACEPRO copies an all-digit tag SKU into spool_id, beside the SKU itself.
     const auto linked = [&](const char* sku, int id, const char* writer) {
         return read({{"sku", sku}, {"spool_id", id}, {"writer", writer}}).spoolman_id;
