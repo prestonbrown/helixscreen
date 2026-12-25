@@ -14,7 +14,6 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
-#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -528,88 +527,18 @@ bool append_include_to_local_config(const std::string& config_abs,
     content += line;
     content += '\n';
 
-    // Land the replacement by rename so an interrupted write costs the temp file
-    // rather than Moonraker's config. Same directory, or rename() would cross a
-    // filesystem boundary and fail.
+    // Replaced whole: an interrupted write costs a temp file rather than Moonraker's
+    // config. Fsync'd, because with delayed allocation a power cut can otherwise leave a
+    // zero-length moonraker.conf, which Moonraker refuses to start on.
     //
-    // The rename alone is not enough. It orders the DIRECTORY entry, not the temp
-    // file's DATA: with delayed allocation a power cut between the two leaves a
-    // zero-length moonraker.conf, and Moonraker answers a config that defines no
-    // [server] by refusing to start — taking the printer's whole web stack with it.
-    // Losing mains power mid-write is the ordinary failure on a 3D printer, so the
-    // file is fsync'd before the rename and the directory after it.
-    const std::string tmp_path = target + ".helix-tmp";
-    {
-        const int fd = ::open(tmp_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
-        if (fd < 0) {
-            error = "cannot write " + tmp_path + " (" + std::strerror(errno) + ")";
-            return false;
-        }
-        auto fail = [&](const std::string& what) {
-            ::close(fd);
-            std::error_code rm_ec;
-            fs::remove(tmp_path, rm_ec);
-            error = what + " " + tmp_path + " (" + std::strerror(errno) + ")";
-            return false;
-        };
-        size_t written = 0;
-        while (written < content.size()) {
-            const ssize_t n = ::write(fd, content.data() + written, content.size() - written);
-            if (n < 0) {
-                if (errno == EINTR)
-                    continue;
-                return fail("failed writing");
-            }
-            written += static_cast<size_t>(n);
-        }
-        if (::fsync(fd) != 0)
-            return fail("failed to flush");
-        if (::close(fd) != 0) {
-            // Deferred write errors surface here on some filesystems, so a failing
-            // close is a failed write, not a cleanup detail.
-            std::error_code rm_ec;
-            fs::remove(tmp_path, rm_ec);
-            error = "failed to close " + tmp_path + " (" + std::strerror(errno) + ")";
-            return false;
-        }
-    }
-
-    // The replacement arrives by rename and would otherwise carry the mode above,
-    // not the vendor file's. Moonraker's config can hold an API key, so widening it
-    // silently is a disclosure and narrowing it locks out whatever else on the
+    // The new file keeps the vendor file's mode. Moonraker's config can hold an API key,
+    // so widening it is a disclosure and narrowing it locks out whatever else on the
     // firmware reads the file.
-    if (!perm_ec) {
-        std::error_code mode_ec;
-        fs::permissions(tmp_path, original_mode, fs::perm_options::replace, mode_ec);
-        if (mode_ec)
-            spdlog::warn("[MoonrakerLocalProbe] Could not copy permissions onto {}: {}", tmp_path,
-                         mode_ec.message());
-    }
-
-    std::error_code rename_ec;
-    fs::rename(tmp_path, target, rename_ec);
-    if (rename_ec) {
-        // A separate error_code: reusing rename_ec for the cleanup would discard the
-        // reason the rename failed before anything could report it.
-        std::error_code rm_ec;
-        fs::remove(tmp_path, rm_ec);
-        error = "failed to replace " + config_abs + " (" + rename_ec.message() + ")";
+    text_io::FileIdentity identity;
+    identity.mode = perm_ec ? 0600 : static_cast<mode_t>(original_mode);
+    if (!text_io::write_file_atomic(target, content, text_io::Durability::Fsync, &identity)) {
+        error = "failed to replace " + config_abs + " (" + std::strerror(errno) + ")";
         return false;
-    }
-
-    // Persist the directory entry itself. Without this the rename can still be lost
-    // to a power cut, leaving the original config intact but the include missing —
-    // survivable, unlike the truncation above, but it makes setup a silent no-op.
-    const size_t slash = target.rfind('/');
-    const std::string dir = slash == std::string::npos ? std::string(".") : target.substr(0, slash);
-    const int dir_fd = ::open((dir.empty() ? "/" : dir).c_str(), O_RDONLY | O_DIRECTORY);
-    if (dir_fd >= 0) {
-        if (::fsync(dir_fd) != 0)
-            spdlog::warn("[MoonrakerLocalProbe] Could not fsync {}: {}", dir, std::strerror(errno));
-        ::close(dir_fd);
-    } else {
-        spdlog::warn("[MoonrakerLocalProbe] Could not open {} to fsync: {}", dir,
-                     std::strerror(errno));
     }
     return true;
 }
