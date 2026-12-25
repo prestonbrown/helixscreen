@@ -18,6 +18,7 @@
 #include "ui_print_gate_choice_modal.h"
 #include "ui_print_preparation_manager.h"
 #include "ui_print_select_detail_view.h"
+#include "ui_toast_manager.h"
 
 #include "active_print_media_manager.h"
 #include "ams_print_routing.h"
@@ -1352,6 +1353,13 @@ void PrintStartController::on_gate_choice(helix::GateChoice choice) {
         spdlog::info("[PrintStartController] Gate '{}' answered: the file's plate is on", gate);
         if (const auto plate = gather_print_start_context().plate.file_plate) {
             helix::SettingsManager::instance().set_build_plate(*plate);
+            ToastManager::instance().show(
+                ToastSeverity::INFO,
+                fmt::format(fmt::runtime(lv_tr("Bed plate setting is now {0}, for later prints "
+                                               "too.")),
+                            helix::build_plate::plate_name(*plate))
+                    .c_str(),
+                5000);
         }
         break;
     }

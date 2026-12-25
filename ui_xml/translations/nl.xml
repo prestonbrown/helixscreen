@@ -685,6 +685,7 @@
   <translation tag="Bed mesh..." nl="Bed mesh..."/>
   <translation tag="Bed needs manual leveling" nl="Bed moet handmatig worden geleveld"/>
   <translation tag="Bed plate" nl="Printplaat"/>
+  <translation tag="Bed plate setting is now {0}, for later prints too." nl="De instelling Printplaat is nu {0}, ook voor latere prints."/>
   <translation tag="Bed screws" nl="Bedschroeven"/>
   <translation tag="Bed size unknown" nl="Bedgrootte onbekend"/>
   <translation tag="Bed target set to {}" nl="Beddoel ingesteld op {}"/>
@@ -2583,6 +2584,10 @@
   <translation tag="HelixScreen Macros" nl="HelixScreen-macro&apos;s"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." nl="HelixScreen voegt [include helix-plr/*.cfg] toe aan printer.cfg, zodat hervatten de mesh laadt waarmee de print begon. Er blijft een back-up naast printer.cfg staan, en Klipper moet herstarten om het actief te maken."/>
   <translation tag="HelixScreen can&apos;t change this file." nl="HelixScreen kan dit bestand niet wijzigen."/>
+  <translation tag="HelixScreen can&apos;t change this file: its filaments need different bed temperatures." nl="HelixScreen kan dit bestand niet wijzigen: de filamenten vragen verschillende bedtemperaturen."/>
+  <translation tag="HelixScreen can&apos;t change this file: that is past the bed&apos;s maximum." nl="HelixScreen kan dit bestand niet wijzigen: dat is boven het maximum van het bed."/>
+  <translation tag="HelixScreen can&apos;t change this file: the filament mapping already rewrites it." nl="HelixScreen kan dit bestand niet wijzigen: de filamenttoewijzing herschrijft het al."/>
+  <translation tag="HelixScreen can&apos;t change this file: {0} may set its own bed temperature." nl="HelixScreen kan dit bestand niet wijzigen: {0} stelt mogelijk zelf een bedtemperatuur in."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." nl="HelixScreen kan Klipper op deze printer niet herstarten. Zet de printer uit en weer aan om hem te herstarten."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." nl="HelixScreen kan Moonraker op deze printer niet herstarten. Zet de printer uit en weer aan."/>
   <translation tag="HelixScreen is detecting your display orientation" nl="HelixScreen detecteert je schermoriëntatie"/>
@@ -5039,6 +5044,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" nl="Opslaan herstart Klipper en ANNULEERT elke actieve print!"/>
   <translation tag="Saving {} results" nl="{} resultaten opslaan"/>
   <translation tag="Saving..." nl="Opslaan..."/>
+  <translation tag="Says when a file was sliced for a different printer model" nl="Meldt wanneer een bestand voor een ander printermodel is gesliced"/>
   <translation tag="Scan" nl="Scannen"/>
   <translation tag="Scan Cal" nl="Scan-kal."/>
   <translation tag="Scan Label" nl="Label scannen"/>
@@ -6946,6 +6952,7 @@
   <translation tag="Warm up for a material in one tap" nl="Voorverwarmen voor een materiaal met één tik"/>
   <translation tag="Warming Bed..." nl="Bed opwarmen..."/>
   <translation tag="Warn" nl="Waarschuwing"/>
+  <translation tag="Warn about another printer&apos;s files" nl="Waarschuwen voor bestanden van een andere printer"/>
   <translation tag="Warn if a door is open" nl="Waarschuwen als een deur open is"/>
   <translation tag="Warning" nl="Waarschuwing"/>
   <translation tag="Warnings &amp; errors" nl="Waarschuwingen &amp; fouten"/>
