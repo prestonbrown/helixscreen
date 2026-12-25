@@ -263,6 +263,7 @@ write_fake_servers() {
     : > "$MOCK_ROOT/etc/init.d/S99helixscreen" # an update runs on an installed HelixScreen
     install_k1_creality_backend
     [ -x "$dest" ]
+    wait_for_launches 3 # a late one would read as started by the update
     unset K1_CREALITY_BACKEND_ENABLED # one process, one run: each update starts without it
 
     for how in chmod delete saved-0 saved-0-comment; do

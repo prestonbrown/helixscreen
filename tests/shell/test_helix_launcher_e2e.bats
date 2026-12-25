@@ -223,10 +223,16 @@ run_launcher_timed() {
     local t0 t1
     cp "$LAUNCHER" "$MOCK_INSTALL/bin/helix-launcher.sh"
     rm -f "$MOCK_INSTALL/helix_screen_backend.txt"
-    t0=$(date +%s%3N)
+    t0=$(now_ms)
     MOCK_INSTALL="$MOCK_INSTALL" PATH="$1" /usr/bin/timeout 30 ${2:-/bin/sh} "$MOCK_INSTALL/bin/helix-launcher.sh" >"$BATS_TEST_TMPDIR/launcher.log" 2>&1 || true
-    t1=$(date +%s%3N)
+    t1=$(now_ms)
     echo $((t1 - t0))
+}
+
+# Milliseconds from nanoseconds: uutils date 0.10 drops the
+# leading zeros of %3N.
+now_ms() {
+    echo $(($(date +%s%N) / 1000000))
 }
 
 # The probe answers with MOCK_PROBE_RC, or hangs when MOCK_PROBE_HANG=1.
@@ -300,9 +306,9 @@ probe_egl_with_deadline "$MOCK_INSTALL/bin/helix-screen"
 echo "\$_pe_rc"
 RUNEOF
     local t0 t1 rc
-    t0=$(date +%s%3N)
+    t0=$(now_ms)
     rc=$(/usr/bin/timeout 30 $1 "$BATS_TEST_TMPDIR/deadline_run.sh")
-    t1=$(date +%s%3N)
+    t1=$(now_ms)
     echo "$rc $((t1 - t0))"
 }
 
