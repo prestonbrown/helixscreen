@@ -106,8 +106,7 @@ class BarcodeScannerSettingsOverlay : public OverlayBase {
 
     // Widget references (set in on_activate)
     lv_obj_t* usb_list_ = nullptr;
-    std::vector<DeviceRow> device_rows_; ///< One per row in usb_list_, in order
-    lv_obj_t* scan_camera_dropdown_ = nullptr;
+    std::vector<DeviceRow> device_rows_;         ///< One per row in usb_list_, in order
     std::vector<std::string> scan_camera_names_; ///< dropdown index - 1 -> webcam name; 0 is Auto
     lv_obj_t* bt_dropdown_ = nullptr;
     lv_obj_t* btn_bt_pair_ = nullptr;
