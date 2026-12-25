@@ -79,8 +79,11 @@ states, marked `helix_firmware_copy: true`. HelixScreen is its only writer.
   current releases) writes a record without `writer` for every slot, and no copy
   is written beside one.
 - **A real record replaces it.** An edit writes a whole record without the key.
-  A client writing a user's choice over a copy MUST drop the key, or HelixScreen
-  keeps treating the record as a copy and rewrites it from the hub.
+- **Only HelixScreen's signature makes it a copy.** The key counts only with
+  `writer: "helixscreen"`. A client that rewrites a copy signs the record itself
+  and SHOULD drop the key; if it carries the key through, HelixScreen reads the
+  record as that client's and neither rewrites nor deletes it. A user's edit in
+  HelixScreen over an unsigned record writes a whole record without the key.
 
 ### Producer or interactive client
 
@@ -254,7 +257,7 @@ does not know is `null` (the RFC's V-S2), never `""`, `0` or a placeholder.
 | `helix_fingerprint` | string | The spool identity HelixScreen's swap detection last observed (§6). Not filament metadata; carry it through unchanged on a rewrite. |
 | `helix_spool_link` | string | `"adopted"` when the record's `spool_id` came from a link set outside HelixScreen (a tag reader or the firmware) rather than a user edit, so a later outside link to another spool replaces it. Absent on a spool the user picked. |
 | `helix_cleared_over` | object | `{"filament_type": "PLA", "color": "#8C8C89"}`. The user cleared the lane on firmware that cannot store "nothing" (Z-Mod on the Creator 5 always holds some type in some colour), and this is what the firmware stated then. HelixScreen shows the lane as unset while the firmware still states exactly this pair; any other pair, or an edit, ends it and the key is dropped. Absent otherwise. |
-| `helix_firmware_copy` | bool | `true` on a copy of the firmware's reading for a lane nobody edited (§1 "Firmware copies"). Not a user's choice. Absent on every other record. |
+| `helix_firmware_copy` | bool | `true` beside `writer: "helixscreen"` on a copy of the firmware's reading for a lane nobody edited (§1 "Firmware copies"). Not a user's choice. Without that signature it means nothing. Absent on every other record. |
 | `helix_external` | bool | `true` on the external spool's lane (§4). |
 | `helix_translucent` | bool | Whether the filament is translucent or clear, beside a `color`. `color` stays `#RRGGBB` for every reader. HelixScreen also reads an 8-digit `#RRGGBBAA` `color` from another writer as translucent when its alpha is below `FF`, and that alpha outranks a `helix_translucent: false` beside it, which another writer would not have updated. A record without either says nothing about it. |
 
@@ -549,7 +552,7 @@ Guidelines:
   (§4).
 - **Prefix your own keys** with your tool's name (the RFC's V-S1), and carry a
   record's `helix_`-prefixed keys through unchanged when you rewrite it, except
-  `helix_firmware_copy`, which a write stating a user's choice drops (§1).
+  `helix_firmware_copy`, which only HelixScreen writes (§1).
 
 ---
 

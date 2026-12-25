@@ -352,7 +352,8 @@ is never queued.
 ### Firmware copies
 
 A backend whose `publishes_firmware_copies()` is true (ACE) also publishes the lanes
-nobody edited, so OrcaSlicer sees them. `helix_firmware_copy` marks such a record, and
+nobody edited, so OrcaSlicer sees them. `helix_firmware_copy` under HelixScreen's own
+`writer` marks such a record (`is_firmware_copy()`), and
 `parse_namespace_document()`, which every reader of the namespace goes through, keeps
 marked records out of what it returns: they reach no override map, no `Record` source
 and no swap rule. They come back apart, as `FirmwareCopies`.

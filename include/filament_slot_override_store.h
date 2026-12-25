@@ -113,8 +113,10 @@ struct LaneDataRecord {
 using FirmwareCopies = std::unordered_map<int, nlohmann::json>;
 
 /// Whether the raw record @p record is HelixScreen's copy of a firmware reading
-/// (`helix_firmware_copy`): published so a slicer sees the lane, stating nothing
-/// a user chose. No reader may take it for the lane's record.
+/// (`helix_firmware_copy`, signed by HelixScreen): published so a slicer sees the
+/// lane, stating nothing a user chose. No reader may take it for the lane's
+/// record. Another client's rewrite can carry the key through; without
+/// HelixScreen's signature it is that client's record.
 [[nodiscard]] bool is_firmware_copy(const nlohmann::json& record);
 
 /// The copy HelixScreen publishes for a lane nobody edited: the firmware's

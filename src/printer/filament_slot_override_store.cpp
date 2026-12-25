@@ -113,7 +113,9 @@ bool is_bypass_record(const nlohmann::json& record) {
 }
 
 bool is_firmware_copy(const nlohmann::json& record) {
-    return record.is_object() && helix::json_util::safe_bool(record, "helix_firmware_copy", false);
+    return record.is_object() &&
+           helix::json_util::safe_bool(record, "helix_firmware_copy", false) &&
+           helix::json_util::safe_string(record, "writer") == kLaneDataWriter;
 }
 
 FilamentSlotOverride firmware_copy_record(const std::string& material,

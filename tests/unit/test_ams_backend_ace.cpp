@@ -2170,6 +2170,17 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
     const auto brand_only = [&] {
         printer.client.mock_db_set("lane_data", "lane1", {{"lane", "0"}, {"vendor_name", "Acme"}});
     };
+    // Another client's rewrite of a copy, the key carried through.
+    const auto carried = [&](const char* writer) {
+        return [&, writer] {
+            printer.client.mock_db_set("lane_data", "lane1",
+                                       {{"lane", "0"},
+                                        {"writer", writer},
+                                        {"material", "PC"},
+                                        {"helix_firmware_copy", true}});
+            AceTestAccess::poll_lane_records(**ace);
+        };
+    };
     json source; // GoKlipper's: 1 a tag, 2 a user, 3 neither
     const auto from_user = [&] { source = 2; };
     const auto from_nobody = [&] { source = 3; };
@@ -2181,7 +2192,7 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         const char* hub;   // what the hub states
         const char* shown; // on the slot
         json stored;       // the record's material, null for no record
-        bool copy;
+        bool copy;         // the record carries helix_firmware_copy
     };
     const Row rows[] = {
         {"unedited", restart, "ready", "PLA", "PLA", "PLA", true},
@@ -2197,6 +2208,9 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         {"set again", from_user, "ready", "PLA", "PLA", "PLA", true},
         {"emptied", none, "empty", "PLA", "PLA", nullptr, false},
         {"another tool's record", brand_only, "ready", "PLA", "PLA", nullptr, false},
+        {"another writer's, key carried", carried("acme"), "ready", "PLA", "PC", "PC", true},
+        {"unsigned, key carried", carried(""), "ready", "PLA", "PC", "PC", true},
+        {"edited over it", edit, "ready", "PLA", "ASA", "ASA", false},
     };
     for (const auto& row : rows) {
         INFO(row.name);
