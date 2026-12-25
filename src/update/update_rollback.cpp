@@ -3,6 +3,7 @@
 #include "system/update_rollback.h"
 
 #include "app_globals.h"
+#include "core/file_io.h"
 #include "core/observer_factory.h"
 #include "lvgl.h"
 #include "platform_info.h"
@@ -288,22 +289,8 @@ std::string rollback_value(const std::string& text, const std::string& key) {
 
 bool write_rollback_file(const std::string& dir, const char* name, const std::string& content) {
     const std::string path = path_in(dir, name);
-    const std::string tmp = path + ".tmp";
-    {
-        std::ofstream out(tmp, std::ios::trunc);
-        if (!out) {
-            spdlog::warn("[UpdateRollback] Could not write {}", tmp);
-            return false;
-        }
-        out << content;
-        if (!out.flush()) {
-            spdlog::warn("[UpdateRollback] Could not write {}", tmp);
-            return false;
-        }
-    }
-    if (std::rename(tmp.c_str(), path.c_str()) != 0) {
-        spdlog::warn("[UpdateRollback] Could not move {} into place", path);
-        std::remove(tmp.c_str());
+    if (!helix::text_io::write_file_atomic(path, content)) {
+        spdlog::warn("[UpdateRollback] Could not write {}: {}", path, std::strerror(errno));
         return false;
     }
     return true;

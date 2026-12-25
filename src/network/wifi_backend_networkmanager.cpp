@@ -805,63 +805,31 @@ WifiBackendNetworkManager::try_nmcli_connect(const std::string& ssid, const std:
                                              std::chrono::milliseconds timeout) {
     ConnectAttempt result;
 
-    // SECURITY: fork/exec (no shell) so SSID/password can't be interpreted by sh.
-    // Capture child's stderr via pipe so the caller can distinguish failure modes
+    // SECURITY: argv, no shell, so SSID/password can't be interpreted by sh.
+    // stderr is captured so the caller can distinguish failure modes
     // (polkit denial, stale-profile key-mgmt error, etc.).
-
-    // Built before fork(): the child of a multithreaded process must not
-    // allocate between fork and exec, so it inherits ready-to-use pointers.
     std::vector<std::string> args =
         connect_argv(ssid, password, is_hidden, wifi_interface_, profile_name);
-    std::vector<char*> exec_args;
-    exec_args.reserve(args.size() + 2);
-    exec_args.push_back(const_cast<char*>("nmcli"));
-    for (const std::string& arg : args) {
-        exec_args.push_back(const_cast<char*>(arg.c_str()));
-    }
-    exec_args.push_back(nullptr);
+    std::vector<std::string> argv = {"nmcli"};
+    argv.insert(argv.end(), args.begin(), args.end());
 
-    int stderr_pipe[2];
-    if (pipe(stderr_pipe) < 0) {
-        spdlog::error("[WifiBackend] NM: pipe() failed: {}", strerror(errno));
+    helix::CaptureOptions options;
+    options.capture_stdout = false;
+    options.capture_stderr = true;
+    options.poll_interval = std::chrono::milliseconds(100);
+    options.keep_waiting = [this] { return connect_active_.load(); };
+    const helix::ChildCapture nmcli = helix::run_child_capture(argv, timeout, options);
+    if (!nmcli.started) {
+        spdlog::error("[WifiBackend] NM: could not start nmcli: {}", strerror(nmcli.start_errno));
         return result; // exit_code stays -1
     }
 
-    pid_t pid = fork();
-    if (pid < 0) {
-        spdlog::error("[WifiBackend] NM: Fork failed: {}", strerror(errno));
-        close(stderr_pipe[0]);
-        close(stderr_pipe[1]);
-        return result;
-    }
-
-    if (pid == 0) {
-        // Child: stderr → pipe, exec nmcli with no shell interpretation
-        close(stderr_pipe[0]);
-        dup2(stderr_pipe[1], STDERR_FILENO);
-        close(stderr_pipe[1]);
-
-        execvp("nmcli", exec_args.data());
-        _exit(127); // exec failed
-    }
-
-    close(stderr_pipe[1]);
-
-    constexpr auto kPollInterval = std::chrono::milliseconds(100);
-    constexpr auto kTermGrace = std::chrono::milliseconds(500);
-
-    const helix::ChildWaitResult wait =
-        helix::terminate_and_reap(pid, std::chrono::steady_clock::now() + timeout, kTermGrace,
-                                  kPollInterval, [this] { return connect_active_.load(); });
-
-    switch (wait.outcome) {
+    switch (nmcli.wait.outcome) {
     case helix::ChildWaitOutcome::Cancelled:
-        close(stderr_pipe[0]);
         spdlog::debug("[WifiBackend] NM: Connect cancelled");
         return result; // caller will see !connect_active_ and bail
     case helix::ChildWaitOutcome::WaitFailed:
-        spdlog::error("[WifiBackend] NM: waitpid error: {}", strerror(wait.wait_errno));
-        close(stderr_pipe[0]);
+        spdlog::error("[WifiBackend] NM: waitpid error: {}", strerror(nmcli.wait.wait_errno));
         return result;
     case helix::ChildWaitOutcome::TimedOut:
         result.timed_out = true;
@@ -870,44 +838,19 @@ WifiBackendNetworkManager::try_nmcli_connect(const std::string& ssid, const std:
         break;
     }
 
-    char buf[512];
-    ssize_t n;
-    while ((n = read(stderr_pipe[0], buf, sizeof(buf) - 1)) > 0) {
-        buf[n] = '\0';
-        result.stderr_out += buf;
-    }
-    close(stderr_pipe[0]);
-
-    result.exit_code = wait.exit_code();
+    result.stderr_out = nmcli.output;
+    result.exit_code = nmcli.wait.exit_code();
     return result;
 }
 
 bool WifiBackendNetworkManager::delete_connection_profile(const char* selector,
                                                           const std::string& value) {
-    // SECURITY: fork/exec so profile_id (SSID-derived) can't be shell-interpreted.
-    pid_t pid = fork();
-    if (pid < 0) {
-        spdlog::warn("[WifiBackend] NM: delete profile fork failed: {}", strerror(errno));
-        return false;
-    }
-    if (pid == 0) {
-        // Suppress stdout/stderr — we only care about exit code
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDOUT_FILENO);
-            dup2(devnull, STDERR_FILENO);
-            close(devnull);
-        }
-        execlp("nmcli", "nmcli", "connection", "delete", selector, value.c_str(), nullptr);
-        _exit(127);
-    }
-
-    int status = 0;
-    if (waitpid(pid, &status, 0) < 0) {
-        return false;
-    }
-    int code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-    return code == 0;
+    // SECURITY: argv, so profile_id (SSID-derived) can't be shell-interpreted.
+    helix::CaptureOptions options;
+    options.capture_stdout = false;
+    const helix::ChildCapture nmcli = helix::run_child_capture(
+        {"nmcli", "connection", "delete", selector, value}, helix::kNoChildTimeout, options);
+    return nmcli.exit_code() == 0;
 }
 
 void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::string password,
@@ -1156,7 +1099,8 @@ bool WifiBackendNetworkManager::replaceable_profiles(const std::vector<std::stri
 
 bool WifiBackendNetworkManager::may_retry_on_fresh_profile(const ConnectAttempt& attempt) {
     // nmcli exit codes: 2 bad input, 8 NetworkManager not running, 10 no such
-    // network; 127 is nmcli missing and -1 our own fork, pipe or wait failure.
+    // network; 127 is nmcli that could not exec and -1 one that never started (missing,
+    // or a fork or pipe failure) or could not be waited for.
     // In none of them did nmcli try the network.
     if (attempt.timed_out || attempt.exit_code <= 0 || attempt.exit_code == 2 ||
         attempt.exit_code == 8 || attempt.exit_code == 10 || attempt.exit_code == 127) {
