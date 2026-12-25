@@ -1719,7 +1719,9 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// spool_name and the color list go, and each clear restates the tag's own.
     /// The tag has no colour-name field, so color_name is override-exclusive
     /// and goes.
-    void clear_override_fields(SlotInfo& slot) const override;
+    [[nodiscard]] helix::ams::KeptOnClear kept_on_clear() const override {
+        return {.brand = true, .translucency = true, .total_weight = true};
+    }
 
     /// Whether the connected firmware ships the AUTO_FEEDING_BATCH macro,
     /// cached from the discovery set_discovery() handed over before start().

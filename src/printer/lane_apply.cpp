@@ -4,6 +4,8 @@
 
 #include "filament_slot_override.h"
 
+#include <algorithm>
+
 namespace helix::ams {
 
 SlotStatus narrow_status(SlotStatus backend_status, bool present) {
@@ -73,51 +75,97 @@ void copy_resolver_owned_identity(SlotInfo& dst, const SlotInfo& src) {
     SlotInfo::identity_fields(dst) = SlotInfo::identity_fields(src);
 }
 
+void blank_slot_filament(SlotInfo& slot, const KeptOnClear& kept) {
+    // Every member of SlotInfo, in order. A member added there breaks this
+    // binding: give it a line below, or list it with the ones a clear leaves.
+    auto& [slot_index, global_index, status, motion, color_name, color_rgb, multi_color_hexes,
+           color_mode, translucent, material, brand, catalog_id, product_name, nozzle_temp_min,
+           nozzle_temp_max, bed_temp, nozzle_temp_recommended, material_required, mapped_tool,
+           lane_tools, extruder_name, spoolman_id, spoolman_filament_id, spoolman_vendor_id,
+           spoolman_orca_filament_id, local_spool_id, spool_name, remaining_weight_g,
+           total_weight_g, pressure_advance, pressure_advance_nozzle_mm, pressure_advance_source,
+           endless_spool_group, error, remaining_length_m, scanned_color_rgb, scanned_td,
+           scanned_time, environment, drying_state] = slot;
+
+    // The machine's own readings and wiring, which outlive a spool's identity.
+    (void)slot_index, (void)global_index, (void)status, (void)motion, (void)material_required;
+    (void)mapped_tool, (void)lane_tools, (void)extruder_name, (void)endless_spool_group;
+    (void)error, (void)remaining_length_m, (void)scanned_color_rgb, (void)scanned_td;
+    (void)scanned_time, (void)environment, (void)drying_state;
+
+    catalog_id.clear();
+    product_name.clear();
+    spool_name.clear();
+    spoolman_filament_id = 0;
+    spoolman_vendor_id = 0;
+    spoolman_orca_filament_id.clear();
+    pressure_advance.reset();
+    pressure_advance_nozzle_mm.reset();
+    pressure_advance_source.clear();
+
+    if (!kept.spool_id) {
+        spoolman_id = 0;
+        local_spool_id = 0;
+    }
+    if (!kept.material) {
+        material.clear();
+    }
+    if (!kept.color) {
+        color_rgb = kept.unset_color;
+    }
+    if (!kept.color_name) {
+        color_name.clear();
+    }
+    if (!kept.color_list) {
+        multi_color_hexes.clear();
+        color_mode.clear();
+    }
+    if (!kept.translucency) {
+        translucent = false;
+    }
+    if (!kept.brand) {
+        brand.clear();
+    }
+    if (!kept.remaining_weight) {
+        remaining_weight_g = -1.0f;
+    }
+    if (!kept.total_weight) {
+        total_weight_g = -1.0f;
+    }
+    if (!kept.temperatures) {
+        nozzle_temp_min = 0;
+        nozzle_temp_max = 0;
+        nozzle_temp_recommended = 0;
+        bed_temp = 0;
+    }
+}
+
 void clear_lane_only_identity(SlotInfo& slot, const FilamentSlotOverride* ovr) {
+    // Firmware and the vendor caches can state what is kept here, and a frame
+    // silent about it leaves the last value standing.
+    blank_slot_filament(slot, KeptOnClear{.color_name = true,
+                                          .color_list = true,
+                                          .translucency = true,
+                                          .remaining_weight = true,
+                                          .total_weight = true,
+                                          .spool_id = true});
+    if (ovr == nullptr) {
+        return;
+    }
     // A field the override record carries is restated from it, not kept from
     // the struct: the struct's copy may be a record that has since been
     // dropped, and the override is the surviving statement of that value.
-    if (ovr != nullptr && !ovr->brand.empty()) {
-        slot.brand = ovr->brand;
-    } else {
-        slot.brand.clear();
-    }
-    if (ovr != nullptr && !ovr->spool_name.empty()) {
-        slot.spool_name = ovr->spool_name;
-    } else {
-        slot.spool_name.clear();
-    }
-    if (ovr != nullptr && !ovr->catalog_id.empty()) {
-        slot.catalog_id = ovr->catalog_id;
-    } else {
-        slot.catalog_id.clear();
-    }
-    if (ovr != nullptr && !ovr->product_name.empty()) {
-        slot.product_name = ovr->product_name;
-    } else {
-        slot.product_name.clear();
-    }
-    if (ovr != nullptr && ovr->spoolman_filament_id > 0) {
-        slot.spoolman_filament_id = ovr->spoolman_filament_id;
-    } else {
-        slot.spoolman_filament_id = 0;
-    }
-    if (ovr != nullptr && ovr->spoolman_vendor_id > 0) {
-        slot.spoolman_vendor_id = ovr->spoolman_vendor_id;
-    } else {
-        slot.spoolman_vendor_id = 0;
-    }
-    if (ovr != nullptr && !ovr->spoolman_orca_filament_id.empty()) {
-        slot.spoolman_orca_filament_id = ovr->spoolman_orca_filament_id;
-    } else {
-        slot.spoolman_orca_filament_id.clear();
-    }
-    if (ovr != nullptr && ovr->pressure_advance.has_value()) {
+    slot.brand = ovr->brand;
+    slot.spool_name = ovr->spool_name;
+    slot.catalog_id = ovr->catalog_id;
+    slot.product_name = ovr->product_name;
+    slot.spoolman_filament_id = std::max(0, ovr->spoolman_filament_id);
+    slot.spoolman_vendor_id = std::max(0, ovr->spoolman_vendor_id);
+    slot.spoolman_orca_filament_id = ovr->spoolman_orca_filament_id;
+    if (ovr->pressure_advance.has_value()) {
         slot.pressure_advance = ovr->pressure_advance;
         slot.pressure_advance_nozzle_mm = ovr->pressure_advance_nozzle_mm;
         slot.pressure_advance_source = ovr->pressure_advance_source;
-    } else {
-        slot.clear_pressure_advance();
     }
 }
 

@@ -1170,16 +1170,6 @@ void AmsBackendOpenAms::clear_slot_override(int slot_index) {
     }
     AmsSubscriptionBackend::clear_slot_override(slot_index);
 }
-void AmsBackendOpenAms::clear_override_fields(SlotInfo& slot) const {
-    AmsSubscriptionBackend::clear_override_fields(slot);
-    slot.material.clear();
-    slot.color_rgb = kAmsDefaultSlotColor;
-    slot.nozzle_temp_min = 0;
-    slot.nozzle_temp_max = 0;
-    slot.nozzle_temp_recommended = 0;
-    slot.bed_temp = 0;
-}
-
 // Tool mapping and bypass
 
 AmsError AmsBackendOpenAms::can_set_tool_mapping(int /*tool_number*/, int /*slot_index*/) const {

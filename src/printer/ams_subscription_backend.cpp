@@ -214,7 +214,7 @@ void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slo
     helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
 
     if (slot) {
-        clear_override_fields(*slot);
+        helix::ams::blank_slot_filament(*slot, kept_on_clear());
     }
 
     if (unset_over) {
@@ -234,20 +234,6 @@ void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slo
             }
         });
     }
-}
-
-void AmsSubscriptionBackend::clear_override_fields(SlotInfo& slot) const {
-    slot.brand.clear();
-    slot.clear_spoolman_link();
-    slot.clear_pressure_advance();
-    slot.remaining_weight_g = -1.0f;
-    slot.total_weight_g = -1.0f;
-    slot.color_name.clear();
-    slot.multi_color_hexes.clear();
-    slot.color_mode.clear();
-    slot.translucent = false;
-    slot.catalog_id.clear();
-    slot.product_name.clear();
 }
 
 void AmsSubscriptionBackend::release_subscriptions() {
@@ -738,7 +724,7 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
         it->second = emptied;
         helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
         if (SlotInfo* slot = cached_slot_locked(slot_index)) {
-            clear_override_fields(*slot);
+            helix::ams::blank_slot_filament(*slot, kept_on_clear());
         }
     }
     it->second.loaded = false;

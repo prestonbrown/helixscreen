@@ -676,7 +676,7 @@ expected-echo value with the fingerprint tracker — user edits can never masque
 hardware swap (`include/ams_backend_snapmaker.h#AmsBackendSnapmaker`). Clears preserve
 firmware-populated fields (`brand`, `total_weight_g`) and reset override-exclusive ones
 (`spoolman_*`, `remaining_weight_g`, `color_name`, pressure advance, catalog identity)
-(`src/printer/ams_backend_snapmaker.cpp#clear_override_fields`); `spool_name` and the color
+(`include/ams_backend_snapmaker.h#kept_on_clear`); `spool_name` and the color
 list are reset to what the tag itself states, or blank.
 
 User edits round-trip to firmware through `SET_PRINT_FILAMENT_CONFIG` (see "Commands the

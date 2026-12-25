@@ -1333,7 +1333,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     [[nodiscard]] bool clear_stale_override_on_removal_locked(SlotInfo& slot, int slot_index);
 
     /// Brand is kept: the RFID material database names it.
-    void clear_override_fields(SlotInfo& slot) const override;
+    [[nodiscard]] helix::ams::KeptOnClear kept_on_clear() const override {
+        return {.brand = true};
+    }
 
     /// Runout-episode bookkeeping (#1390). filament_runout is a box-wide
     /// STICKY latch (set by "spool used up", cleared only by a successful

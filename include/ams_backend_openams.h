@@ -313,7 +313,9 @@ class AmsBackendOpenAms : public AmsSubscriptionBackend, public helix::IDryer {
 
     /// OpenAMS states no identity of its own, so a clear blanks every
     /// identity field: nothing will restate them.
-    void clear_override_fields(SlotInfo& slot) const override;
+    [[nodiscard]] helix::ams::KeptOnClear kept_on_clear() const override {
+        return {.material = false, .color = false, .temperatures = false};
+    }
 };
 
 } // namespace helix

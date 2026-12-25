@@ -449,10 +449,12 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     [[nodiscard]] helix::ams::SpoolEvidence
     fingerprint_evidence_locked(const std::string& fingerprint) const;
 
-    /// Blanks everything the slot showed, material and colour included, so it
-    /// reads as no identity the moment the clear lands; the parse restates
-    /// whatever the Box still reports.
-    void clear_override_fields(SlotInfo& slot) const override;
+    /// Keeps nothing, so the slot reads as no identity the moment the clear
+    /// lands; the parse restates whatever the Box still reports. Its own "no
+    /// color" is 0.
+    [[nodiscard]] helix::ams::KeptOnClear kept_on_clear() const override {
+        return {.material = false, .color = false, .temperatures = false, .unset_color = 0};
+    }
 
     // Per-slot last-observed tag fingerprint (the composite of the filament
     // and colour save_variable ids). Shared with the other fingerprint

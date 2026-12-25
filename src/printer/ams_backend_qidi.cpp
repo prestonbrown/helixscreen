@@ -1774,16 +1774,6 @@ AmsBackendQidi::fingerprint_evidence_locked(const std::string& fingerprint) cons
     return evidence;
 }
 
-void AmsBackendQidi::clear_override_fields(SlotInfo& slot) const {
-    AmsSubscriptionBackend::clear_override_fields(slot);
-    slot.material.clear();
-    slot.color_rgb = 0;
-    slot.nozzle_temp_min = 0;
-    slot.nozzle_temp_max = 0;
-    slot.nozzle_temp_recommended = 0;
-    slot.bed_temp = 0;
-}
-
 // Bypass
 
 AmsError AmsBackendQidi::enable_bypass() {

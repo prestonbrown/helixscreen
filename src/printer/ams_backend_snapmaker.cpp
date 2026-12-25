@@ -3256,23 +3256,6 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
     AmsBackendSnapmaker::after_override_cleared_locked(slot_index, slot);
 }
 
-void AmsBackendSnapmaker::clear_override_fields(SlotInfo& slot) const {
-    // All three Spoolman handles go. The spool name and color list go with the
-    // record that named them; after_override_cleared_locked() restates the tag's own.
-    slot.spool_name.clear();
-    set_spool_link(slot, LinkedSpool{});
-    slot.spoolman_vendor_id = 0;
-    slot.spoolman_filament_id = 0;
-    slot.spoolman_orca_filament_id.clear();
-    slot.remaining_weight_g = -1.0f;
-    slot.clear_pressure_advance();
-    slot.color_name.clear();
-    slot.multi_color_hexes.clear();
-    slot.color_mode.clear();
-    slot.catalog_id.clear();
-    slot.product_name.clear();
-}
-
 void AmsBackendSnapmaker::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
     forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
     slot.spool_name = tag_product_line(lane_id(slot_index));

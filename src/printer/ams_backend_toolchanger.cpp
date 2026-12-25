@@ -534,7 +534,7 @@ void AmsBackendToolChanger::file_head_statement_locked(int slot_index,
     helix::ams::ingest(lane_id(slot_index), vendor);
     if (unset) {
         if (SlotInfo* painted = cached_slot_locked(slot_index)) {
-            clear_override_fields(*painted);
+            helix::ams::blank_slot_filament(*painted, kept_on_clear());
         }
     }
     // What the record copies at the next read (on_lane_records_read_locked):
@@ -3660,16 +3660,6 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
     }
 
     return AmsErrorHelper::success();
-}
-
-void AmsBackendToolChanger::clear_override_fields(SlotInfo& slot) const {
-    AmsSubscriptionBackend::clear_override_fields(slot);
-    slot.material.clear();
-    slot.color_rgb = kAmsDefaultSlotColor;
-    slot.nozzle_temp_min = 0;
-    slot.nozzle_temp_max = 0;
-    slot.nozzle_temp_recommended = 0;
-    slot.bed_temp = 0;
 }
 
 AmsError AmsBackendToolChanger::can_set_tool_mapping(int tool_number, int slot_index) const {
