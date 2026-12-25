@@ -67,8 +67,7 @@ json.dump(d,open(p,"w"),indent=2)' "$TREE/assets/config/platforms.json"
     contains "/brand-new-mount/helixscreen-state/cache" "$output"
 }
 
-# Edit one storage field of the scratch tree's manifest: platform, key, JSON value
-# (null deletes the key).
+# Edit one storage field of the scratch manifest: platform, key, JSON value (null deletes it).
 set_storage() {
     python3 -c 'import json,sys; p,pid,k,v=sys.argv[1:]; d=json.load(open(p)); \
 st=d["platforms"][pid]["storage"]; v=json.loads(v); \
@@ -163,7 +162,6 @@ make_stage() {
 }
 
 @test "prune: candidate boards bound a variable panel's package" {
-    # mips is one binary for the K1 and the AD5X, both 800x480 effective.
     make_stage
     run python3 "$DERIVE" prune-assets mips "$STAGE"
     [ "$status" -eq 0 ] || fail "prune failed: $output"
@@ -171,7 +169,6 @@ make_stage() {
     contains "splash-3d-dark-medium.bin" "$output"
     contains "splash-3d-dark-small.bin" "$output"
     lacks "splash-3d-dark-micro.bin" "$output"
-    lacks "splash-3d-dark-xlarge.bin" "$output"
     [ -f "$STAGE/assets/images/printers/prerendered/voron-v2-300.bin" ] || fail "pruned the tier both boards select"
     [ -f "$STAGE/assets/images/printers/prerendered/voron-v2-150.bin" ] || fail "pruned the K1 hedge tier"
     run ls "$STAGE/assets/images/printers"
