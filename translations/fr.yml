@@ -2061,6 +2061,7 @@ translations:
   ID (optional): ID (facultatif)
   IFS updates without polling: 'Mises à jour IFS sans interrogation'
   IMPORT FROM USB: IMPORTER DEPUIS USB
+  "INDX can't load {}: its material name must be one word.": "INDX ne peut pas charger {} : le nom du matériau doit être un seul mot."
   INDX dock positions are not calibrated: "Les positions des docks INDX ne sont pas calibrées"
   INDX macros not recognized: "Macros INDX non reconnues"
   INPUTS: ENTRÉES

@@ -1853,6 +1853,7 @@
   <translation tag="ID (optional)" pt="ID (opcional)"/>
   <translation tag="IFS updates without polling" pt="Atualizações do IFS sem consulta periódica"/>
   <translation tag="IMPORT FROM USB" pt="IMPORTAR DO USB"/>
+  <translation tag="INDX can&apos;t load {}: its material name must be one word." pt="O INDX não pode carregar {}: o nome do material deve ser uma única palavra."/>
   <translation tag="INDX dock positions are not calibrated" pt="As posições das docas do INDX não estão calibradas"/>
   <translation tag="INDX macros not recognized" pt="Macros do INDX não reconhecidas"/>
   <translation tag="INPUTS" pt="ENTRADAS"/>

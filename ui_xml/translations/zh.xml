@@ -1853,6 +1853,7 @@
   <translation tag="ID (optional)" zh="ID（可选）"/>
   <translation tag="IFS updates without polling" zh="无需轮询的 IFS 更新"/>
   <translation tag="IMPORT FROM USB" zh="从 USB 导入"/>
+  <translation tag="INDX can&apos;t load {}: its material name must be one word." zh="INDX 无法装载 {}：材料名称不能包含空格。"/>
   <translation tag="INDX dock positions are not calibrated" zh="INDX 停靠位置未校准"/>
   <translation tag="INDX macros not recognized" zh="无法识别 INDX 宏"/>
   <translation tag="INPUTS" zh="输入"/>

@@ -1853,6 +1853,7 @@
   <translation tag="ID (optional)" ja="ID（任意）"/>
   <translation tag="IFS updates without polling" ja="ポーリングなしの IFS 更新"/>
   <translation tag="IMPORT FROM USB" ja="USBからインポート"/>
+  <translation tag="INDX can&apos;t load {}: its material name must be one word." ja="INDXは{}をロードできません。素材名は1語にしてください。"/>
   <translation tag="INDX dock positions are not calibrated" ja="INDXのドック位置がキャリブレーションされていません"/>
   <translation tag="INDX macros not recognized" ja="INDXマクロを認識できません"/>
   <translation tag="INPUTS" ja="入力"/>

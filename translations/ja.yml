@@ -1938,6 +1938,7 @@ translations:
   ID (optional): ID（任意）
   IFS updates without polling: 'ポーリングなしの IFS 更新'
   IMPORT FROM USB: USBからインポート
+  "INDX can't load {}: its material name must be one word.": "INDXは{}をロードできません。素材名は1語にしてください。"
   INDX dock positions are not calibrated: "INDXのドック位置がキャリブレーションされていません"
   INDX macros not recognized: "INDXマクロを認識できません"
   INPUTS: 入力
