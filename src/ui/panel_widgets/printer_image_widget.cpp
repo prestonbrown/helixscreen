@@ -325,8 +325,13 @@ void PrinterImageWidget::select_light(const std::string& key) {
 
 void PrinterImageWidget::on_activate() {
     on_screen_ = true;
-    update_glow_pulses();
-    update_fan_spin();
+    if (widget_obj_) {
+        // Readings go unread while the tile is hidden. A layout they or the hidden
+        // time leave owing runs in the refresh below, before the first frame.
+        update_callouts();
+        if (std::exchange(layout_owed_, false) || callout_timer_)
+            callouts_unplaced_ = true;
+    }
     // Re-check printer image and name (may have changed in printer manager overlay)
     reload_from_config();
 }
@@ -658,10 +663,10 @@ void PrinterImageWidget::arm_callout_observers() {
     callout_observers_.clear();
     helix::ui::temperature::stop_viewer_leaves(widget_obj_);
     helix::ui::temperature::on_viewer_leaves(
-        widget_obj_, [](void* self) { static_cast<PrinterImageWidget*>(self)->update_callouts(); },
+        widget_obj_, [](void* self) { static_cast<PrinterImageWidget*>(self)->follow_readings(); },
         this);
     auto& ps = get_printer_state();
-    const auto on_change = [](PrinterImageWidget* w, int) { w->update_callouts(); };
+    const auto on_change = [](PrinterImageWidget* w, int) { w->follow_readings(); };
     const SubjectLifetime life = ps.get_subjects_lifetime();
     for (lv_subject_t* s : {ps.temperature_state().get_active_extruder_temp_subject(),
                             ps.temperature_state().get_active_extruder_target_subject(),
@@ -674,7 +679,7 @@ void PrinterImageWidget::arm_callout_observers() {
     // A capability joins the budget, which decides the mode, whether or not any
     // chip text changes with it.
     const auto on_capability = [](PrinterImageWidget* w, int) {
-        w->update_callouts();
+        w->follow_readings();
         w->schedule_callout_layout();
     };
     for (lv_subject_t* s :
@@ -705,7 +710,7 @@ void PrinterImageWidget::arm_callout_observers() {
     // The heater chips read in the display unit, and their width with it.
     callout_observers_.push_back(
         helix::ui::observe_temp_unit_change(this, [](PrinterImageWidget* w) {
-            w->update_callouts();
+            w->follow_readings();
             w->schedule_callout_layout();
         }));
 
@@ -715,6 +720,16 @@ void PrinterImageWidget::arm_callout_observers() {
     bed_binder_.bind_required(chip("callout_chip_bed"), ps, HeaterType::Bed);
     chamber_binder_.bind_required(chip("callout_chip_chamber"), ps, HeaterType::Chamber);
     update_callouts();
+}
+
+bool PrinterImageWidget::tile_visible() const {
+    // Not on_screen_: a transient overlay deactivates the panel and leaves it in view.
+    return widget_obj_ && lv_obj_is_visible(widget_obj_);
+}
+
+void PrinterImageWidget::follow_readings() {
+    if (tile_visible())
+        update_callouts();
 }
 
 void PrinterImageWidget::update_callouts() {
@@ -833,7 +848,10 @@ void PrinterImageWidget::schedule_callout_layout() {
             auto* self = static_cast<PrinterImageWidget*>(lv_timer_get_user_data(timer));
             if (self) {
                 self->callout_timer_ = nullptr;
-                self->apply_callout_layout();
+                if (self->tile_visible())
+                    self->apply_callout_layout();
+                else
+                    self->layout_owed_ = true;
             }
             lv_timer_delete(timer);
             LVGL_SAFE_EVENT_CB_END();

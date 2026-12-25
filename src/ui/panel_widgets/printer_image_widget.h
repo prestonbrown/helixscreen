@@ -173,6 +173,8 @@ class PrinterImageWidget : public PanelWidget {
     /// Live callouts: PrinterState -> chip subjects -> measured layout.
     void arm_callout_observers();
     void update_callouts();         ///< subjects -> chip text/shown; relayout on change
+    void follow_readings();         ///< update_callouts() while the tile is in view
+    bool tile_visible() const;      ///< drawn now, on the shown page
     void schedule_callout_layout(); ///< one-shot deferred apply_callout_layout()
     /// Breathe the bed and chamber glows while they climb and are on screen.
     void update_glow_pulses();
@@ -189,6 +191,7 @@ class PrinterImageWidget : public PanelWidget {
     static void route_callout_click(lv_event_t* e, CalloutKind kind);
 
     lv_timer_t* callout_timer_ = nullptr;
+    bool layout_owed_ = false; ///< a callout layout came due while the tile was hidden
     // Own copies of the granted span: on_size_changed() may be reached directly,
     // which leaves the base class's recorded size at zero.
     int callout_colspan_ = 0;
