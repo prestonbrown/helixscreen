@@ -290,13 +290,14 @@ class PrintSelectCardView : public ContainerDeleteNet {
     }
 
     /**
-     * @brief Get current visible row range
-     * @param start_row Output: first visible row (-1 if uninitialized)
-     * @param end_row Output: last visible row (exclusive)
+     * @brief Get the file indices the shown cards cover
+     * @param start Output: first shown file (-1 if nothing is shown)
+     * @param end Output: one past the last shown file; may exceed the file count
      */
-    void get_visible_range(int& start_row, int& end_row) const {
-        start_row = visible_start_row_;
-        end_row = visible_end_row_;
+    void get_visible_range(int& start, int& end) const {
+        const bool shown = visible_start_row_ >= 0;
+        start = shown ? visible_start_row_ * cards_per_row_ : -1;
+        end = shown ? visible_end_row_ * cards_per_row_ : -1;
     }
 
     /**
