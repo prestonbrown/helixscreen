@@ -591,6 +591,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." fr="Le réapprovisionnement automatique n&apos;a trouvé aucun autre slot avec le même fabricant, la même couleur et le même type."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." fr="Le réapprovisionnement automatique a besoin du fabricant, de la couleur et du type du slot vide, et ils ne sont pas renseignés."/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." fr="Auto fait pivoter l&apos;écran avec l&apos;appareil. Paysage ou Portrait le garde fixe."/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." fr="Auto utilise la caméra de l&apos;imprimante et abaisse le plateau. Une autre caméra se tient devant la bobine."/>
   <translation tag="Auto-Detect" fr="Auto-détection"/>
   <translation tag="Auto-Heat on Load" fr="Préchauffage auto au chargement"/>
   <translation tag="Auto-Replenish" fr="Réapprovisionnement automatique"/>
@@ -825,6 +826,7 @@
   <translation tag="Bypass toggle failed" fr="Échec de la bascule du bypass"/>
   <translation tag="C" fr="C"/>
   <translation tag="CALIBRATION" fr="CALIBRATION"/>
+  <translation tag="CAMERA" fr="CAMÉRA"/>
   <translation tag="CANCELED" fr="ANNULÉ"/>
   <translation tag="CAPABILITIES" fr="CAPACITÉS"/>
   <translation tag="CARTOGRAPHER" fr="CARTOGRAPHER"/>
@@ -945,6 +947,7 @@
   <translation tag="Camera" fr="Caméra"/>
   <translation tag="Camera Settings" fr="Paramètres de la caméra"/>
   <translation tag="Camera checks the bed is empty before each print" fr="La caméra vérifie que le plateau est vide avant chaque impression"/>
+  <translation tag="Camera for scanning labels" fr="Caméra pour scanner les étiquettes"/>
   <translation tag="Camera shutters, latches and fine gears" fr="Obturateurs, loquets et fins engrenages"/>
   <translation tag="Can&apos;t change this while a print is running." fr="Impossible de modifier pendant une impression."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" fr="Connexion impossible — essayez d&apos;oublier et de réappairer l&apos;imprimante"/>

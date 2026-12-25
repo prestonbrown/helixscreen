@@ -584,6 +584,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." pt="O reabastecimento automático não encontrou outro slot com o mesmo fabricante, cor e tipo."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." pt="O reabastecimento automático precisa que o fabricante, a cor e o tipo estejam definidos para o slot vazio, e eles não estão."/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." pt="Automático gira a tela com o dispositivo. Paisagem ou Retrato a mantém fixa."/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." pt="Automático usa a câmera da impressora e abaixa a mesa. Outra câmera é segurada diante do carretel."/>
   <translation tag="Auto-Detect" pt="Auto-Detectar"/>
   <translation tag="Auto-Heat on Load" pt="Aquecer Automaticamente ao Carregar"/>
   <translation tag="Auto-Replenish" pt="Reabastecimento automático"/>
@@ -818,6 +819,7 @@
   <translation tag="Bypass toggle failed" pt="Falha ao alternar bypass"/>
   <translation tag="C" pt="C"/>
   <translation tag="CALIBRATION" pt="CALIBRAÇÃO"/>
+  <translation tag="CAMERA" pt="CÂMERA"/>
   <translation tag="CANCELED" pt="CANCELADO"/>
   <translation tag="CAPABILITIES" pt="CAPACIDADES"/>
   <translation tag="CARTOGRAPHER" pt="CARTOGRAPHER"/>
@@ -938,6 +940,7 @@
   <translation tag="Camera" pt="Câmera"/>
   <translation tag="Camera Settings" pt="Configurações da câmera"/>
   <translation tag="Camera checks the bed is empty before each print" pt="A câmera verifica se a mesa está vazia antes de cada impressão"/>
+  <translation tag="Camera for scanning labels" pt="Câmera para escanear etiquetas"/>
   <translation tag="Camera shutters, latches and fine gears" pt="Obturadores de câmera, trincos e engrenagens finas"/>
   <translation tag="Can&apos;t change this while a print is running." pt="Não é possível alterar durante uma impressão."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" pt="Não foi possível conectar — tente esquecer e parear a impressora novamente"/>

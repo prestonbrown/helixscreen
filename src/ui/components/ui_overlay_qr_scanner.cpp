@@ -21,9 +21,11 @@
 #include "printer_capabilities_state.h"
 #include "printer_motion_state.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 #include "sound_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "volume_key_reader.h"
+#include "webcam_selection.h"
 
 #if HELIX_HAS_CAMERA
 #include "camera_stream.h"
@@ -241,14 +243,18 @@ void QrScannerOverlay::start_scanning() {
     last_decoded_id_ = -1;
     lv_subject_set_int(&success_subject_, 0);
 
-    // A configured, attached barcode scanner reads the label itself, so the
-    // camera and the bed move it needs are skipped.
-    if (helix::UsbScannerMonitor::configured_scanner_present()) {
+    // An attached barcode scanner reads the label itself; otherwise the camera
+    // chosen for scanning (or the default one) does.
+    const auto source =
+        helix::webcam::pick_scan_source(helix::UsbScannerMonitor::configured_scanner_present(),
+                                        helix::SettingsManager::instance().get_scanner_camera(),
+                                        get_printer_state().capabilities_state().get_webcams());
+    if (source.kind == helix::webcam::ScanSource::Kind::Scanner) {
         update_status(lv_tr("Scan the spool label with your barcode scanner"));
         spdlog::info("[{}] Configured barcode scanner present: skipping camera and bed move",
                      get_name());
     } else {
-        start_camera();
+        start_camera(source.camera, source.move_bed);
     }
 
     // Disable LVGL keyboard input while the scanner monitor is active.
@@ -263,13 +269,14 @@ void QrScannerOverlay::start_scanning() {
     spdlog::debug("[{}] USB scanner monitor started", get_name());
 }
 
-void QrScannerOverlay::start_camera() {
+void QrScannerOverlay::start_camera(const std::string& camera, bool move_bed) {
     update_status(lv_tr("Point camera at QR code on spool"));
 
-    // On moving-bed printers, lower the bed to give room for QR scanning
+    // On moving-bed printers, lower the bed to give room for QR scanning. Another
+    // camera than the printer's own is held up to the spool by hand instead.
     auto& state = get_printer_state();
-    bool bed_moves =
-        lv_subject_get_int(state.capabilities_state().subject(Capability::BedMoves)) != 0;
+    bool bed_moves = move_bed && lv_subject_get_int(
+                                     state.capabilities_state().subject(Capability::BedMoves)) != 0;
     const char* homed = lv_subject_get_string(state.motion_state().get_homed_axes_subject());
     bool z_homed = homed && strchr(homed, 'z') != nullptr;
 
@@ -289,7 +296,7 @@ void QrScannerOverlay::start_camera() {
 
 #if HELIX_HAS_CAMERA
     std::string stream_url, snapshot_url;
-    if (camera_->configure_from_printer(stream_url, snapshot_url)) {
+    if (camera_->configure_from_printer(stream_url, snapshot_url, camera)) {
         decode_busy_ = false;
 
         // Decode at display resolution — the QR scanner is fullscreen
@@ -342,7 +349,11 @@ void QrScannerOverlay::start_camera() {
 #else
     {
         auto& state = get_printer_state();
-        std::string snapshot_url = state.capabilities_state().get_webcam_snapshot_url();
+        std::string snapshot_url;
+        if (const auto feed =
+                helix::webcam::select_webcam(state.capabilities_state().get_webcams(), camera)) {
+            snapshot_url = feed->snapshot_url;
+        }
         auto* api = get_moonraker_api();
         if (api && !snapshot_url.empty()) {
             api->resolve_webcam_url(snapshot_url);

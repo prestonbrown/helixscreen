@@ -9,15 +9,19 @@
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
+#include "app_globals.h"
 #include "bluetooth_loader.h"
 #include "config.h"
 #include "core/log_redact.h"
 #include "core/update_queue.h"
 #include "helix_thread.h"
 #include "input_device_scanner.h"
+#include "printer_capabilities_state.h"
+#include "printer_state.h"
 #include "settings_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "usb_scanner_monitor.h"
+#include "webcam_selection.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -73,6 +77,11 @@ void BarcodeScannerSettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              if (auto* self = OverlayBase::from_event<BarcodeScannerSettingsOverlay>(e))
                  self->handle_keymap_changed(event_selected(e));
+         }},
+        {"on_bs_scan_camera_changed",
+         [](lv_event_t* e) {
+             if (auto* self = OverlayBase::from_event<BarcodeScannerSettingsOverlay>(e))
+                 self->handle_scan_camera_changed(event_selected(e));
          }},
         {"on_bs_row_clicked",
          [](lv_event_t* e) {
@@ -158,6 +167,8 @@ void BarcodeScannerSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
 
     usb_list_ = find_required(overlay_root_, "usb_device_list", get_name());
+
+    populate_scan_camera_dropdown();
 
     if (auto* row = find_required(overlay_root_, "row_bt_scanners", get_name()))
         bt_dropdown_ = helix::ui::find_required(row, "dropdown", get_name());
@@ -433,6 +444,35 @@ void BarcodeScannerSettingsOverlay::refresh() {
         lv_subject_get_int(&keymap_index_subject_) != scanner_keymap_index()) {
         lv_subject_set_int(&keymap_index_subject_, scanner_keymap_index());
     }
+}
+
+void BarcodeScannerSettingsOverlay::populate_scan_camera_dropdown() {
+    auto* row = find_required(overlay_root_, "row_scan_camera", get_name());
+    auto* dropdown = row ? helix::ui::find_required(row, "dropdown", get_name()) : nullptr;
+    if (!dropdown)
+        return;
+    const auto& cams = get_printer_state().capabilities_state().get_webcams();
+    const std::string saved = helix::SettingsManager::instance().get_scanner_camera();
+
+    std::string options = lv_tr("Auto");
+    int selected = 0;
+    scan_camera_names_.clear();
+    for (const auto& choice : helix::webcam::camera_choices(cams)) {
+        scan_camera_names_.push_back(choice.name);
+        options += "\n" + choice.name;
+        if (choice.name == saved)
+            selected = static_cast<int>(scan_camera_names_.size());
+    }
+    // A saved camera Moonraker no longer lists reads as Auto, as the scan does.
+    lv_dropdown_set_options(dropdown, options.c_str());
+    lv_dropdown_set_selected(dropdown, selected);
+}
+
+void BarcodeScannerSettingsOverlay::handle_scan_camera_changed(int dropdown_index) {
+    const bool named =
+        dropdown_index > 0 && static_cast<size_t>(dropdown_index) <= scan_camera_names_.size();
+    helix::SettingsManager::instance().set_scanner_camera(
+        named ? scan_camera_names_[static_cast<size_t>(dropdown_index) - 1] : std::string());
 }
 
 void BarcodeScannerSettingsOverlay::handle_keymap_changed(int dropdown_index) {

@@ -584,6 +584,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." tr="Otomatik takviye için aynı üretici, renk ve türde başka yuva bulunamadı."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." tr="Otomatik takviye için boş yuvanın üretici, renk ve malzeme türü tanımlanmış olmalı."/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." tr="Otomatik, ekranı cihazla birlikte döndürür. Yatay veya Dikey sabit tutar."/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." tr="Otomatik, yazıcının kamerasını kullanır ve tablayı indirir. Başka bir kamera makaranın önünde elle tutulur."/>
   <translation tag="Auto-Detect" tr="Otomatik Algıla"/>
   <translation tag="Auto-Heat on Load" tr="Yüklemede Otomatik Isıt"/>
   <translation tag="Auto-Replenish" tr="Otomatik Filament Takviyesi"/>
@@ -818,6 +819,7 @@
   <translation tag="Bypass toggle failed" tr="Harici besleme değiştirilemedi"/>
   <translation tag="C" tr="C"/>
   <translation tag="CALIBRATION" tr="KALİBRASYON"/>
+  <translation tag="CAMERA" tr="KAMERA"/>
   <translation tag="CANCELED" tr="İPTAL EDİLDİ"/>
   <translation tag="CAPABILITIES" tr="ÖZELLİKLER"/>
   <translation tag="CARTOGRAPHER" tr="CARTOGRAPHER"/>
@@ -938,6 +940,7 @@
   <translation tag="Camera" tr="Kamera"/>
   <translation tag="Camera Settings" tr="Kamera Ayarları"/>
   <translation tag="Camera checks the bed is empty before each print" tr="Kamera her baskı öncesi tablanın boş olduğunu kontrol eder"/>
+  <translation tag="Camera for scanning labels" tr="Etiket tarama kamerası"/>
   <translation tag="Camera shutters, latches and fine gears" tr="Kamera deklanşörleri, mandallar ve ince dişliler"/>
   <translation tag="Can&apos;t change this while a print is running." tr="Baskı sırasında değiştirilemez."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" tr="Bağlanılamadı — yazıcıyı kaldırıp yeniden eşleştirin"/>

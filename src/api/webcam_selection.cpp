@@ -241,6 +241,24 @@ std::optional<WebcamInfo> select_webcam(const std::vector<WebcamInfo>& cams,
     return auto_pick(cams);
 }
 
+ScanSource pick_scan_source(bool scanner_present, const std::string& setting,
+                            const std::vector<WebcamInfo>& cams) {
+    ScanSource source;
+    if (scanner_present) {
+        source.kind = ScanSource::Kind::Scanner;
+        return source;
+    }
+    const auto feed = select_webcam(cams, setting);
+    if (!feed) {
+        return source;
+    }
+    const auto own = auto_pick(cams);
+    source.kind = ScanSource::Kind::Camera;
+    source.camera = feed->name;
+    source.move_bed = own && own->name == feed->name;
+    return source;
+}
+
 std::vector<CameraChoice> camera_choices(const std::vector<WebcamInfo>& cams) {
     std::vector<CameraChoice> choices;
     for (const auto& cam : cams) {

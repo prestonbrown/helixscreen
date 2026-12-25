@@ -584,6 +584,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." es="El rellenado automático no encontró otra ranura con el mismo fabricante, color y tipo."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." es="El rellenado automático necesita el fabricante, el color y el tipo de la ranura vacía, y no están configurados."/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." es="Automático gira la pantalla con el dispositivo. Horizontal o Vertical la mantiene fija."/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." es="Automático usa la cámara de la impresora y baja la cama. Otra cámara se sostiene frente a la bobina."/>
   <translation tag="Auto-Detect" es="Auto-Detectar"/>
   <translation tag="Auto-Heat on Load" es="Calentar Automáticamente al Cargar"/>
   <translation tag="Auto-Replenish" es="Rellenado automático"/>
@@ -818,6 +819,7 @@
   <translation tag="Bypass toggle failed" es="Error al alternar bypass"/>
   <translation tag="C" es="C"/>
   <translation tag="CALIBRATION" es="CALIBRACIÓN"/>
+  <translation tag="CAMERA" es="CÁMARA"/>
   <translation tag="CANCELED" es="CANCELADO"/>
   <translation tag="CAPABILITIES" es="CAPACIDADES"/>
   <translation tag="CARTOGRAPHER" es="CARTOGRAPHER"/>
@@ -938,6 +940,7 @@
   <translation tag="Camera" es="Cámara"/>
   <translation tag="Camera Settings" es="Configuración de cámara"/>
   <translation tag="Camera checks the bed is empty before each print" es="La cámara comprueba que la cama esté vacía antes de cada impresión"/>
+  <translation tag="Camera for scanning labels" es="Cámara para escanear etiquetas"/>
   <translation tag="Camera shutters, latches and fine gears" es="Obturadores de cámara, pestillos y engranajes finos"/>
   <translation tag="Can&apos;t change this while a print is running." es="No se puede cambiar durante una impresión."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" es="No se puede conectar — prueba a olvidar y volver a emparejar la impresora"/>

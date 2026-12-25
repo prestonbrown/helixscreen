@@ -120,6 +120,25 @@ bool keep_working(std::vector<WebcamInfo>& cams, const WebcamDetection& before);
 [[nodiscard]] std::optional<WebcamInfo> select_webcam(const std::vector<WebcamInfo>& cams,
                                                       const std::string& source);
 
+/// Where the spool-label scan reads from, and whether the bed moves for it.
+struct ScanSource {
+    enum class Kind {
+        Scanner, ///< a barcode scanner reads the label: no camera, no bed move
+        Camera,  ///< `camera` names the webcam to show (empty: an unnamed local feed)
+        None,    ///< no scanner and no usable camera
+    };
+    Kind kind = Kind::None;
+    std::string camera;
+    bool move_bed = false; ///< the printer's own camera: lower the bed to hold the spool in view
+};
+
+/// The best source for a label scan: an attached scanner, else the camera named by
+/// @p setting ("" = Auto, the default camera), else the default camera when that name
+/// is not listed and usable. Only the default camera moves the bed; any other camera
+/// is held up to the spool by hand.
+[[nodiscard]] ScanSource pick_scan_source(bool scanner_present, const std::string& setting,
+                                          const std::vector<WebcamInfo>& cams);
+
 /// The camera a print's photos are taken with: of the enabled cameras with a
 /// usable snapshot URL (screens excluded), the first MJPEG one, else the
 /// first. The HelixPrint plugin applies the same rule

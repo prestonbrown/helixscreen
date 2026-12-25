@@ -9,6 +9,15 @@
                                    style_pad_left="0" style_pad_right="0" style_pad_bottom="#space_lg" scrollable="true"
                                    flex_flow="column">
 
+      <!-- Camera for scanning labels -->
+      <setting_group name="group_scan_camera">
+        <setting_group_header title="CAMERA"/>
+        <setting_dropdown_row name="row_scan_camera"
+                              label="Camera for scanning labels" icon="webcam" dropdown_width="45%"
+                              description="Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool."
+                              callback="on_bs_scan_camera_changed"/>
+      </setting_group>
+
       <!-- Current Selection -->
       <setting_group name="group_current_selection">
         <setting_group_header title="CURRENT SELECTION"/>

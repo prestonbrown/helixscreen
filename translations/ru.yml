@@ -622,6 +622,7 @@ translations:
   Auto refill found no other slot with the same vendor, color and type.: Автопополнение не нашло другого слота с тем же производителем, цветом и типом.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: Для автопополнения у пустого слота должны быть заданы производитель, цвет и тип, а они не заданы.
   Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Авто поворачивает экран вместе с устройством. Альбомная или Портретная фиксирует его.'
+  Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool.: "Авто использует камеру принтера и опускает стол. Другую камеру нужно держать перед катушкой."
   Auto-Detect: Автоопределение
   Auto-Heat on Load: Автонагрев при загрузке
   Auto-Replenish: Автопополнение
@@ -853,6 +854,7 @@ translations:
   Bypass toggle failed: Не удалось переключить байпас
   C: К
   CALIBRATION: КАЛИБРОВКА
+  CAMERA: "КАМЕРА"
   CANCELED: ОТМЕНЕНО
   CAPABILITIES: ВОЗМОЖНОСТИ
   CARTOGRAPHER: CARTOGRAPHER
@@ -977,6 +979,7 @@ translations:
   Camera: Камера
   Camera checks the bed is empty before each print: 'Камера проверяет, что стол пуст, перед каждой печатью'
   Can't restart Klipper while a print is running.: Нельзя перезапустить Klipper во время печати.
+  Camera for scanning labels: "Камера для сканирования этикеток"
   Camera shutters, latches and fine gears: 'Затворы камер, защёлки и тонкие шестерёнки'
   Can't change this while a print is running.: "Нельзя изменить во время печати."
   Can't connect — try forgetting and re-pairing the printer: Не удаётся подключиться — забудьте принтер и выполните сопряжение заново

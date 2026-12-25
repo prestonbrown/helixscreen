@@ -584,6 +584,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." en="Auto refill found no other slot with the same vendor, color and type."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." en="Auto refill needs the vendor, color and type set for the empty slot, and they are not."/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." en="Auto turns the screen with the device. Landscape or Portrait keeps it fixed."/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." en="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool."/>
   <translation tag="Auto-Detect" en="Auto-Detect"/>
   <translation tag="Auto-Heat on Load" en="Auto-Heat on Load"/>
   <translation tag="Auto-Replenish" en="Auto-Replenish"/>
@@ -818,6 +819,7 @@
   <translation tag="Bypass toggle failed" en="Bypass toggle failed"/>
   <translation tag="C" en="C"/>
   <translation tag="CALIBRATION" en="CALIBRATION"/>
+  <translation tag="CAMERA" en="CAMERA"/>
   <translation tag="CANCELED" en="CANCELED"/>
   <translation tag="CAPABILITIES" en="CAPABILITIES"/>
   <translation tag="CARTOGRAPHER" en="CARTOGRAPHER"/>
@@ -938,6 +940,7 @@
   <translation tag="Camera" en="Camera"/>
   <translation tag="Camera Settings" en="Camera Settings"/>
   <translation tag="Camera checks the bed is empty before each print" en="Camera checks the bed is empty before each print"/>
+  <translation tag="Camera for scanning labels" en="Camera for scanning labels"/>
   <translation tag="Camera shutters, latches and fine gears" en="Camera shutters, latches and fine gears"/>
   <translation tag="Can&apos;t change this while a print is running." en="Can&apos;t change this while a print is running."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" en="Can&apos;t connect — try forgetting and re-pairing the printer"/>

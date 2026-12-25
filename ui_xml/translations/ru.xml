@@ -632,6 +632,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." ru="Автопополнение не нашло другого слота с тем же производителем, цветом и типом."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." ru="Для автопополнения у пустого слота должны быть заданы производитель, цвет и тип, а они не заданы."/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." ru="Авто поворачивает экран вместе с устройством. Альбомная или Портретная фиксирует его."/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." ru="Авто использует камеру принтера и опускает стол. Другую камеру нужно держать перед катушкой."/>
   <translation tag="Auto-Detect" ru="Автоопределение"/>
   <translation tag="Auto-Heat on Load" ru="Автонагрев при загрузке"/>
   <translation tag="Auto-Replenish" ru="Автопополнение"/>
@@ -869,6 +870,7 @@
   <translation tag="Bypass toggle failed" ru="Не удалось переключить байпас"/>
   <translation tag="C" ru="К"/>
   <translation tag="CALIBRATION" ru="КАЛИБРОВКА"/>
+  <translation tag="CAMERA" ru="КАМЕРА"/>
   <translation tag="CANCELED" ru="ОТМЕНЕНО"/>
   <translation tag="CAPABILITIES" ru="ВОЗМОЖНОСТИ"/>
   <translation tag="CARTOGRAPHER" ru="CARTOGRAPHER"/>
@@ -989,6 +991,7 @@
   <translation tag="Camera" ru="Камера"/>
   <translation tag="Camera Settings" ru="Настройки камеры"/>
   <translation tag="Camera checks the bed is empty before each print" ru="Камера проверяет, что стол пуст, перед каждой печатью"/>
+  <translation tag="Camera for scanning labels" ru="Камера для сканирования этикеток"/>
   <translation tag="Camera shutters, latches and fine gears" ru="Затворы камер, защёлки и тонкие шестерёнки"/>
   <translation tag="Can&apos;t change this while a print is running." ru="Нельзя изменить во время печати."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" ru="Не удаётся подключиться — забудьте принтер и выполните сопряжение заново"/>

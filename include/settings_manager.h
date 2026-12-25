@@ -1247,6 +1247,12 @@ class SettingsManager {
      */
     void set_scanner_keymap(const std::string& keymap);
 
+    /** @brief Webcam name the spool-label scan reads from (empty = Auto, the default camera) */
+    std::string get_scanner_camera() const;
+
+    /** @brief Set the webcam the spool-label scan reads from (empty = Auto) */
+    void set_scanner_camera(const std::string& webcam_name);
+
   private:
     SettingsManager();
     ~SettingsManager() = default;
@@ -1342,6 +1348,7 @@ class SettingsManager {
     std::string scanner_device_name_;      // display name for UI
     std::string scanner_bt_address_;       // BT scanner MAC address or empty
     std::string scanner_keymap_{"qwerty"}; // "qwerty" | "qwertz" | "azerty"
+    std::string scanner_camera_;           // webcam name; empty = Auto
 
     // State
     /// set_lane_numbering_default()'s value; number_lanes_from_zero shows it

@@ -622,6 +622,7 @@ translations:
   Auto refill found no other slot with the same vendor, color and type.: 自动续料未找到供应商、颜色和类型相同的其他槽位。
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: 自动续料需要为空槽位设置供应商、颜色和类型，但尚未设置。
   Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: '自动：屏幕随设备旋转。横屏或竖屏：固定方向。'
+  Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool.: "自动使用打印机的摄像头并降低热床。其他摄像头需手持对准料盘。"
   Auto-Detect: 自动检测
   Auto-Heat on Load: 加载时自动加热
   Auto-Replenish: 自动补充
@@ -853,6 +854,7 @@ translations:
   Bypass toggle failed: 旁通切换失败
   C: 腔
   CALIBRATION: 校准
+  CAMERA: "摄像头"
   CANCELED: 已取消
   CAPABILITIES: 功能
   CARTOGRAPHER: CARTOGRAPHER
@@ -977,6 +979,7 @@ translations:
   Camera: 摄像头
   Camera checks the bed is empty before each print: '每次打印前用摄像头检查热床是否为空'
   Can't restart Klipper while a print is running.: 打印期间无法重启 Klipper。
+  Camera for scanning labels: "扫描标签的摄像头"
   Camera shutters, latches and fine gears: '相机快门、门闩与精密齿轮'
   Can't change this while a print is running.: "打印期间无法更改。"
   Can't connect — try forgetting and re-pairing the printer: 无法连接 — 请尝试忘记并重新配对打印机

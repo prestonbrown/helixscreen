@@ -622,6 +622,7 @@ translations:
   "Auto refill found no other slot with the same vendor, color and type.": "Otomatik takviye için aynı üretici, renk ve türde başka yuva bulunamadı."
   "Auto refill needs the vendor, color and type set for the empty slot, and they are not.": "Otomatik takviye için boş yuvanın üretici, renk ve malzeme türü tanımlanmış olmalı."
   Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Otomatik, ekranı cihazla birlikte döndürür. Yatay veya Dikey sabit tutar.'
+  Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool.: "Otomatik, yazıcının kamerasını kullanır ve tablayı indirir. Başka bir kamera makaranın önünde elle tutulur."
   "Auto-Detect": "Otomatik Algıla"
   "Auto-Heat on Load": "Yüklemede Otomatik Isıt"
   "Auto-Replenish": "Otomatik Filament Takviyesi"
@@ -850,6 +851,7 @@ translations:
   "Bypass toggle failed": "Harici besleme değiştirilemedi"
   "C": "C"
   "CALIBRATION": "KALİBRASYON"
+  CAMERA: "KAMERA"
   "CANCELED": "İPTAL EDİLDİ"
   "CAPABILITIES": "ÖZELLİKLER"
   "CARTOGRAPHER": "CARTOGRAPHER"
@@ -974,6 +976,7 @@ translations:
   "Camera": "Kamera"
   "Camera checks the bed is empty before each print": "Kamera her baskı öncesi tablanın boş olduğunu kontrol eder"
   "Can't restart Klipper while a print is running.": "Baskı devam ederken Klipper yeniden başlatılamaz."
+  Camera for scanning labels: "Etiket tarama kamerası"
   Camera shutters, latches and fine gears: 'Kamera deklanşörleri, mandallar ve ince dişliler'
   Can't change this while a print is running.: "Baskı sırasında değiştirilemez."
   "Can't connect — try forgetting and re-pairing the printer": "Bağlanılamadı — yazıcıyı kaldırıp yeniden eşleştirin"
