@@ -6470,6 +6470,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : ''
   The probe was already triggered before the move started.: ''
+  The printer's firmware does not allow tuning it: ''
   The printer's firmware sets this nozzle size: ''
   The printer's map changed: ''
   The printer's motors are calibrated. The switch is saved on the printer.: ''

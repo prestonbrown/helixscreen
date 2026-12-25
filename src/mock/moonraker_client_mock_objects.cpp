@@ -73,6 +73,14 @@ static bool is_mock_kalico() {
     return helix::env_flag("HELIX_MOCK_KALICO");
 }
 
+// Snapmaker's firmware refuses PID calibration of the U1's bed.
+static json pid_lock_configfile_sections(const MoonrakerClientMock* self) {
+    if (self->get_printer_type() != MoonrakerClientMock::PrinterType::SNAPMAKER_U1) {
+        return json::object();
+    }
+    return {{"heater_bed", {{"allow_pid_calibrate", false}}}};
+}
+
 // Configfile sections for the resolved chamber heater, so
 // TemperatureController::ensure_limits sees a real ceiling in --test.
 // VENDOR_OK: the mock simulates a dragonbreath-equipped printer; the 75 C
@@ -614,6 +622,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     self->impl().awd_stepper_sections());
                 status_obj["configfile"]["config"].merge_patch(skip_sections);
                 status_obj["configfile"]["config"].merge_patch(chamber_sections);
+                status_obj["configfile"]["settings"].merge_patch(
+                    pid_lock_configfile_sections(self));
                 for (const auto& [name, settings] : self->impl().extra_config_settings().items()) {
                     status_obj["configfile"]["settings"][name] = settings;
                 }
@@ -1492,6 +1502,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     self->impl().awd_stepper_sections());
                 status_obj["configfile"]["config"].merge_patch(skip_sections);
                 status_obj["configfile"]["config"].merge_patch(chamber_sections);
+                status_obj["configfile"]["settings"].merge_patch(
+                    pid_lock_configfile_sections(self));
                 for (const auto& [name, settings] : self->impl().extra_config_settings().items()) {
                     status_obj["configfile"]["settings"][name] = settings;
                 }

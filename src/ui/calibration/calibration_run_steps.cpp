@@ -67,8 +67,11 @@ class HeatersStep : public CalibrationStep {
         controls_.clear();
         command_sent_ = false;
         values_ = nlohmann::json::object();
-        heaters_.push_back(
-            {ctx.api.printer_state().temperature_state().active_extruder_name(), kRunNozzleTempC});
+        const std::string nozzle =
+            ctx.api.printer_state().temperature_state().active_extruder_name();
+        if (ctx.api.hardware().pid_calibrate_allowed(nozzle)) {
+            heaters_.push_back({nozzle, kRunNozzleTempC});
+        }
         if (info_.tunes_bed) {
             heaters_.push_back({kBedHeater, kRunBedTempC});
         }

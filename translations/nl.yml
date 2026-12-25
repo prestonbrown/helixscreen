@@ -6595,6 +6595,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : 'De probe was al geactiveerd voordat hij bewoog: hij is niet ingetrokken, de nozzle raakt het bed of het signaal is omgekeerd.'
   The probe was already triggered before the move started.: De probe was al geactiveerd voordat de beweging begon.
+  The printer's firmware does not allow tuning it: "De printerfirmware staat afstellen niet toe"
   The printer's firmware sets this nozzle size: De firmware van de printer bepaalt deze nozzlediameter
   The printer's map changed: "De tabel op de printer is gewijzigd"
   The printer's motors are calibrated. The switch is saved on the printer.: 'De motoren van de printer zijn gekalibreerd. De schakelaar wordt op de printer opgeslagen.'

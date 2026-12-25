@@ -131,6 +131,9 @@ struct CatalogInputs {
     /// probe set up to touch the bed (ProbeSensorManager::z_probe_sets_z_by_touch()).
     bool probe_sets_nozzle_height = false;
     bool has_heated_bed = false;
+    /// The firmware lets the heater be calibrated (PrinterDiscovery::pid_calibrate_allowed).
+    bool nozzle_tunable = true;
+    bool bed_tunable = true;
     /// The config holds tuning (PID values or MPC) for the heater the Heaters
     /// step tunes: the active extruder, the bed.
     bool nozzle_tuned = false;

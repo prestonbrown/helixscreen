@@ -6501,6 +6501,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : 'プローブが移動を始める前から反応していました: 格納されていない、ノズルがベッドに接触している、または信号が反転しています。'
   The probe was already triggered before the move started.: '移動開始前からプローブが反応していました。'
+  The printer's firmware does not allow tuning it: "プリンターのファームウェアが調整を許可していません"
   The printer's firmware sets this nozzle size: "このノズルサイズはプリンターのファームウェアが設定します"
   The printer's map changed: "プリンターのマップが変わりました"
   The printer's motors are calibrated. The switch is saved on the printer.: 'プリンターのモーターはキャリブレーション済みです。スイッチはプリンターに保存されます。'

@@ -6170,6 +6170,7 @@
   <translation tag="The printer&apos;s computer fell behind" ja="プリンターのコンピューターの処理が遅れました"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." ja="プリンターの設定を読み取れなかったため、何も変更されていません。"/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ja="フィラメント切れ時の切り替え先はプリンターのファームウェアが選びます"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" ja="プリンターのファームウェアが調整を許可していません"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ja="このノズルサイズはプリンターのファームウェアが設定します"/>
   <translation tag="The printer&apos;s map changed" ja="プリンターのマップが変わりました"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ja="プリンターのモーターはキャリブレーション済みです。スイッチはプリンターに保存されます。"/>

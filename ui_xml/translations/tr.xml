@@ -6170,6 +6170,7 @@
   <translation tag="The printer&apos;s computer fell behind" tr="Yazıcı bilgisayarı işlemlere yetişemedi"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." tr="Yazıcının yapılandırması okunamadı, bu yüzden hiçbir şey değiştirilmedi."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" tr="Filament bittiğinde geçişin nerede yapılacağını yazıcının ürün yazılımı belirler"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" tr="Yazıcının donanım yazılımı ayarlanmasına izin vermiyor"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" tr="Bu nozul boyutunu yazıcının ürün yazılımı belirler"/>
   <translation tag="The printer&apos;s map changed" tr="Yazıcının haritası değişti"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." tr="Yazıcının motorları kalibre edildi. Anahtar yazıcıda kaydedilir."/>

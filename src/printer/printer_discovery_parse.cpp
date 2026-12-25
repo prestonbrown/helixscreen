@@ -1229,6 +1229,7 @@ void PrinterDiscovery::clear() {
     z_position_endstop_.reset();
     calibration_in_config_.clear();
     heater_controls_in_config_.clear();
+    pid_locked_heaters_.clear();
     firmware_runs_start_macro_before_file_ = false;
     fan_max_power_.clear();
     fan_tachometers_.clear();

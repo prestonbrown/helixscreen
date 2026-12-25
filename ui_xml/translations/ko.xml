@@ -6170,6 +6170,7 @@
   <translation tag="The printer&apos;s computer fell behind" ko="프린터 컴퓨터 처리가 지연되었습니다"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." ko="프린터 설정을 읽지 못해 아무것도 변경되지 않았습니다."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ko="소진 시 전환할 슬롯은 프린터 펌웨어에서 자동으로 결정합니다"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" ko="프린터 펌웨어에서 튜닝을 허용하지 않습니다"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ko="프린터 펌웨어에서 이 노즐 크기를 설정합니다"/>
   <translation tag="The printer&apos;s map changed" ko="프린터의 맵이 변경되었습니다"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ko="프린터의 모터가 보정되었습니다. 스위치는 프린터에 저장됩니다."/>
