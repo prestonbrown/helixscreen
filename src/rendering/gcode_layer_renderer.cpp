@@ -1067,6 +1067,12 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             crease_cursor.factor = partial_layer_.crease_factor;
         }
 
+        // Where the previous stroke ended, in the model and on screen: a path's
+        // next segment starts there, so its start needs no projection. NaN
+        // equals no start.
+        glm::vec3 last_end(std::numeric_limits<float>::quiet_NaN());
+        glm::vec2 last_end_px(0.0f);
+
         for (size_t seg_idx = first_segment; seg_idx < segments->size(); ++seg_idx) {
             // A dense layer can cost more than the whole budget, so the box
             // also applies inside a layer. At least kSegmentsPerClockCheck
@@ -1089,10 +1095,14 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             if (!seg.is_extrusion)
                 continue;
 
-            const glm::vec2 f1 =
-                helix::gcode::project_continuous(transform, seg.start.x, seg.start.y, seg.start.z);
+            const glm::vec2 f1 = seg.start == last_end
+                                     ? last_end_px
+                                     : helix::gcode::project_continuous(transform, seg.start.x,
+                                                                        seg.start.y, seg.start.z);
             const glm::vec2 f2 =
                 helix::gcode::project_continuous(transform, seg.end.x, seg.end.y, seg.end.z);
+            last_end = seg.end;
+            last_end_px = f2;
             if (f1 == f2)
                 continue;
             // Whole-pixel positions, as the shading below has always measured them.
@@ -1602,11 +1612,12 @@ bool GCodeLayerRenderer::needs_more_frames() const {
 }
 
 bool GCodeLayerRenderer::should_render_segment(const ToolpathSegment& seg) const {
-    // The support answer is only read for extrusions, and resolving it costs a
-    // name lookup - do not pay that for travel segments.
-    const bool support = seg.is_extrusion && is_support_segment(seg);
-    return segment_drawable(seg, support, show_supports_.load(std::memory_order_relaxed),
-                            show_extrusions_.load(std::memory_order_relaxed),
+    const bool supports = show_supports_.load(std::memory_order_relaxed);
+    const bool extrusions = show_extrusions_.load(std::memory_order_relaxed);
+    // The support answer is only read for extrusions, and only matters when the
+    // two toggles differ. It costs a name lookup, so ask no sooner.
+    const bool support = seg.is_extrusion && supports != extrusions && is_support_segment(seg);
+    return segment_drawable(seg, support, supports, extrusions,
                             show_travels_.load(std::memory_order_relaxed));
 }
 
