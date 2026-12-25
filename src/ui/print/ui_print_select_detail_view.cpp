@@ -264,6 +264,11 @@ void PrintSelectDetailView::init_subjects() {
         [](PrintSelectDetailView* self, int /*plate*/) { self->refresh_fit_check(); },
         helix::SettingsManager::instance().get_subjects_lifetime());
 
+    other_printer_note_observer_ = observe<int>(
+        helix::SettingsManager::instance().subject_warn_other_printer_files(), this,
+        [](PrintSelectDetailView* self, int /*on*/) { self->refresh_fit_check(); },
+        helix::SettingsManager::instance().get_subjects_lifetime());
+
     // Pre-start object picks: a private model and the skip button's subjects.
     exclude_objects_.init_subjects(false);
     UI_MANAGED_SUBJECT_INT(detail_exclude_available_, 0, "detail_exclude_available", subjects_);

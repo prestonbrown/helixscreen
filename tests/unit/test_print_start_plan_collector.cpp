@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_start_plan_collector.cpp
- * @brief How PrintStartCollector consumes a declared plan, through its public paths
- */
-
 #include "../test_helpers/armed_timers.h"
 #include "../test_helpers/preprint_config_scope.h"
 #include "../test_helpers/print_start_collector_fixture.h"
@@ -13,7 +8,6 @@
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "simulated_clock.h"
-#include "thermal_rate_model.h"
 
 #include "../catch_amalgamated.hpp"
 

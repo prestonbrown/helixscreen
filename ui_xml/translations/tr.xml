@@ -685,6 +685,7 @@
   <translation tag="Bed mesh..." tr="Tabla yüzey haritası..."/>
   <translation tag="Bed needs manual leveling" tr="Tabla elle seviyelenmeli"/>
   <translation tag="Bed plate" tr="Baskı plakası"/>
+  <translation tag="Bed plate setting is now {0}, for later prints too." tr="Baskı plakası ayarı artık {0}; sonraki baskılar için de geçerli."/>
   <translation tag="Bed screws" tr="Tabla vidaları"/>
   <translation tag="Bed size unknown" tr="Tabla boyutu bilinmiyor"/>
   <translation tag="Bed target set to {}" tr="Tabla hedefi {} olarak ayarlandı"/>
@@ -2585,6 +2586,10 @@
   <translation tag="HelixScreen Macros" tr="HelixScreen Makroları"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." tr="HelixScreen, baskıya devam edildiğinde başlangıçtaki tabla yüzey haritasının yeniden yüklenmesi için printer.cfg dosyasına [include helix-plr/*.cfg] ekler. printer.cfg yanında yedek tutulur; etkinleşmesi için Klipper yeniden başlatılmalıdır."/>
   <translation tag="HelixScreen can&apos;t change this file." tr="HelixScreen bu dosyayı değiştiremez."/>
+  <translation tag="HelixScreen can&apos;t change this file: its filaments need different bed temperatures." tr="HelixScreen bu dosyayı değiştiremez: filamentler farklı tabla sıcaklıkları istiyor."/>
+  <translation tag="HelixScreen can&apos;t change this file: that is past the bed&apos;s maximum." tr="HelixScreen bu dosyayı değiştiremez: bu, tablanın en yüksek değerini aşıyor."/>
+  <translation tag="HelixScreen can&apos;t change this file: the filament mapping already rewrites it." tr="HelixScreen bu dosyayı değiştiremez: filament eşlemesi onu zaten yeniden yazıyor."/>
+  <translation tag="HelixScreen can&apos;t change this file: {0} may set its own bed temperature." tr="HelixScreen bu dosyayı değiştiremez: {0} kendi tabla sıcaklığını ayarlayabilir."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." tr="HelixScreen bu yazıcıda Klipper’ı yeniden başlatamıyor. Klipper’ı yeniden başlatmak için yazıcıyı kapatıp açın."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." tr="HelixScreen bu yazıcıda Moonraker&apos;ı yeniden başlatamıyor. Yazıcıyı kapatıp açın."/>
   <translation tag="HelixScreen is detecting your display orientation" tr="HelixScreen ekran yönünü algılıyor"/>
@@ -5042,6 +5047,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" tr="Kaydetmek Klipper&apos;ı yeniden başlatır ve etkin baskıyı İPTAL EDER!"/>
   <translation tag="Saving {} results" tr="{} sonuç kaydediliyor"/>
   <translation tag="Saving..." tr="Kaydediliyor..."/>
+  <translation tag="Says when a file was sliced for a different printer model" tr="Dosya farklı bir yazıcı modeli için dilimlendiyse bildirir"/>
   <translation tag="Scan" tr="Tara"/>
   <translation tag="Scan Cal" tr="Tarama Kalibrasyonu"/>
   <translation tag="Scan Label" tr="Etiketi tara"/>
@@ -6949,6 +6955,7 @@
   <translation tag="Warm up for a material in one tap" tr="Malzemeye uygun sıcaklığa tek dokunuşla ısıtın"/>
   <translation tag="Warming Bed..." tr="Tabla ısıtılıyor..."/>
   <translation tag="Warn" tr="Uyar"/>
+  <translation tag="Warn about another printer&apos;s files" tr="Başka yazıcının dosyaları için uyar"/>
   <translation tag="Warn if a door is open" tr="Kapı açıksa uyar"/>
   <translation tag="Warning" tr="Uyarı"/>
   <translation tag="Warnings &amp; errors" tr="Uyarılar ve hatalar"/>

@@ -13,8 +13,6 @@
 #include "helix_sparkline.h"
 #include "performance_state.h"
 
-#include <array>
-
 #include "../catch_amalgamated.hpp"
 
 using helix::perf::McuStat;

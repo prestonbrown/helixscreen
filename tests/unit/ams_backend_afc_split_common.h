@@ -5,11 +5,9 @@
 
 #include "ui_ams_lane_settings.h"
 #include "ui_callback_helpers.h"
-#include "ui_language_refresh.h"
 #include "ui_panel_filament.h"
 #include "ui_print_select_detail_view.h"
 #include "ui_print_start_controller.h"
-#include "ui_test_utils.h"
 
 #include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
@@ -30,9 +28,7 @@
 #include "filament_op_execute.h"
 #include "filament_op_router.h"
 #include "filament_slot_override_store.h"
-#include "gcode_footer_summary.h"
 #include "lane_source_store.h"
-#include "lane_translation.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api.h"
 #include "moonraker_api_mock.h"
@@ -44,24 +40,15 @@
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/backend_user_edit.h"
-#include "test_helpers/config_dir_guard.h"
 #include "test_helpers/log_capture.h"
 #include "test_helpers/mock_printer.h"
 #include "test_helpers/print_select_detail_view_test_access.h"
 #include "test_helpers/print_start_controller_test_access.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_cache_dir.h"
-#include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
 #include "test_helpers/update_queue_test_access.h"
-#include "tools_used_cache.h"
 
-#include <algorithm>
 #include <chrono>
-#include <functional>
-#include <optional>
-#include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

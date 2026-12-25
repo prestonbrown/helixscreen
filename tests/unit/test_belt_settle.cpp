@@ -12,7 +12,6 @@
 #include "helix-xml/src/xml/lv_xml.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <optional>

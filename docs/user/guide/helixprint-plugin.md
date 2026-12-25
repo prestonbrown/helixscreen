@@ -118,7 +118,7 @@ names.
   the softer **Sliced for a Different Setup** warning, with **Start Anyway**. So does a file using a tool that exists only as a tool-change
   macro, since HelixScreen cannot be sure the printer lacks it.
 - A file sliced for a different printer model only shows a note in the file's details. It
-  never stops a print.
+  never stops a print, and **Settings > Printing > Warn about another printer's files** turns it off.
 - A print another app starts shows the nozzle-size warning once it is running, with **Cancel Print** and **Keep Printing**; see [Print Monitoring](print-monitoring.md#file-does-not-fit-this-printer).
 
 Everything found shows in a card at the top of the file's details, before you tap **Start

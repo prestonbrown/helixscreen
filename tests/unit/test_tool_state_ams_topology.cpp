@@ -12,7 +12,6 @@
 #include "ams_tool_topology.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
-#include "display_numbering.h"
 #include "lvgl_test_fixture.h"
 #include "printer_discovery.h"
 #include "test_helpers/afc_wire.h"

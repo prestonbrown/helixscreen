@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_z_offset_tape.cpp
- * @brief The Z offset step's tape: step sizes, the drag-point estimate and the guide line.
- */
-
 #include "src/ui/calibration/z_offset_tape.h"
 
 #include "../catch_amalgamated.hpp"

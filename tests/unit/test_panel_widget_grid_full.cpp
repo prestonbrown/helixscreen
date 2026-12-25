@@ -16,7 +16,6 @@
 #include "../ui_test_utils.h"
 #include "config.h"
 #include "grid_layout.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
 #include "layout_manager.h"
 #include "panel_widget.h"

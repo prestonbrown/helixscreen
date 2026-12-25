@@ -1,25 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../../include/netd_protocol.h"
-#include "hv/base64.h"
 #include "lan_sweep.h"
 #include "netd_protocol.h"
 #include "netd_test_server.h"
 #include "platform_info.h"
 #include "utils/network_validation.h"
 
-#include <cerrno>
 #include <cstring>
-#include <fcntl.h>
 #include <filesystem>
-#include <fstream>
-#include <optional>
 #include <poll.h>
 #include <string>
 #include <sys/socket.h>
-#include <sys/stat.h>
 #include <sys/un.h>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 

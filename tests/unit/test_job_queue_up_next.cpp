@@ -26,7 +26,6 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "job_queue_start.h"
 #include "job_queue_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/print_status_widget.h"

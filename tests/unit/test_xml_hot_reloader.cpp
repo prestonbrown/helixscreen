@@ -8,7 +8,6 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/navigation_manager_test_access.h"
 #include "core/data_root_resolver.h"
-#include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"

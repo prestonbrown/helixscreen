@@ -4,17 +4,10 @@
 // A runtime breakpoint change moves the type and the preset sizes, not just the boxes (#1210),
 // registering the larger faces startup skipped.
 
-#include "ui_breakpoint.h"
-#include "ui_button.h"
-#include "ui_icon.h"
-#include "ui_switch.h"
-
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
 #include "asset_manager.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
-#include "theme_manager.h"
 
 #include <cstdlib>
 #include <fstream>

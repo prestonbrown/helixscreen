@@ -9,7 +9,6 @@
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
 
-#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <vector>

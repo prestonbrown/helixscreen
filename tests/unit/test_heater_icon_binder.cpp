@@ -10,9 +10,6 @@
 #include "heater_type.h"
 #include "printer_state.h"
 
-#include <spdlog/sinks/ringbuffer_sink.h>
-#include <spdlog/spdlog.h>
-
 #include "../catch_amalgamated.hpp"
 
 using helix::HeaterType;

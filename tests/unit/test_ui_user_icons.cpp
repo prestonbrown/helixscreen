@@ -1,12 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_user_icons.cpp
- * @brief The user's icon folder on screen: `custom:` sources in the icon widget, the
- *        tile default when a file is gone, and the pickers' "Your icons" section.
- */
-
 #include "ui_icon_picker.h"
 
 #include "../lvgl_test_fixture.h"

@@ -5,19 +5,14 @@
 #include "../test_helpers/gcode_layer_renderer_test_access.h"
 #include "../test_helpers/streaming_test_sources.h"
 #include "gcode_crease_shading.h"
-#include "gcode_data_source.h"
 #include "gcode_layer_renderer.h"
 #include "gcode_streaming_controller.h"
-#include "gcode_viewer_watchdog.h"
 
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <fstream>
 #include <memory>
 #include <optional>
-#include <string>
-#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

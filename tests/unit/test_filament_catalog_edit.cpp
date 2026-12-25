@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_filament_product_edit_overlay.h"
-#include "ui_modal.h"
 #include "ui_nav.h"
-#include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/overlay_nav_scope.h"
 #include "filament_catalog.h"
 #include "filament_variants.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "helix_test_fixture.h"
 #include "scope_exit.h"
 #include "spoolman_types.h"
 
-#include <fstream>
 #include <string>
 #include <vector>
 

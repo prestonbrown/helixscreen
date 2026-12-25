@@ -1,17 +1,10 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_display_manager.cpp
- * @brief DisplayManager's presets, input devices, rotation and teardown
- */
-
-#include "app_constants.h"
 #include "application_test_fixture.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
 #include "display_manager.h"
-#include "display_settings_manager.h"
 #include "lib/lvgl/src/indev/lv_indev_private.h"
 #include "lib/lvgl/src/misc/lv_timer_private.h"
 #include "runtime_config.h"

@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <glm/glm.hpp>
 #include <string>
 #include <thread>
 #include <unordered_set>

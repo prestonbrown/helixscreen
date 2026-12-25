@@ -5,7 +5,6 @@
 // [commands], [dryer], [openams_spoolman], [fault], [openams_spoolman][review], and more
 
 #include "ui_ams_detail.h"
-#include "ui_test_utils.h"
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/ams_backend_openams_fixtures.h"
@@ -37,7 +36,6 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

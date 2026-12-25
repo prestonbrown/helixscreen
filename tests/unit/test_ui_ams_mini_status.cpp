@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_ams_mini_status.cpp
- * @brief Tests for the ams_mini_status home dashboard widget (wide spool view)
- */
-
 #include "ui_ams_lane_bar.h"
 #include "ui_ams_mini_status.h"
 
@@ -19,9 +14,7 @@
 #include "ams_backend_mock.h"
 #include "ams_mini_test_helpers.h"
 #include "ams_state.h"
-#include "config.h"
 #include "core/update_queue.h"
-#include "grid_layout.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "spool_remaining_format.h"

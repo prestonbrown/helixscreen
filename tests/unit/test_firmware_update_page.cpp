@@ -17,7 +17,6 @@
 #include <atomic>
 #include <filesystem>
 #include <fstream>
-#include <mutex>
 #include <string>
 #include <unistd.h>
 #include <vector>

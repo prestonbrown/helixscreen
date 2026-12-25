@@ -21,7 +21,6 @@
 #include <string>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::ToolState;
 using nlohmann::json;

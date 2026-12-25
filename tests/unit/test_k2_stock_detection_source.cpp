@@ -8,8 +8,6 @@
 #include "printer_state.h"
 #include "settings_manager.h"
 
-#include <cstdio>
-#include <cstdlib>
 #include <fstream>
 #include <optional>
 

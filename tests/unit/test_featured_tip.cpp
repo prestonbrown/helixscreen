@@ -3,11 +3,7 @@
 #include "../lvgl_test_fixture.h"
 #include "featured_tip.h"
 
-#include <string>
-#include <vector>
-
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 

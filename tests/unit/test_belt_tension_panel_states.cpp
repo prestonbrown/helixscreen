@@ -1,31 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_belt_tension_panel_states.cpp
- * @brief The belt tension panel's four view states, its run queue and its gate.
- *
- * Drives the real singleton panel through MoonrakerClientMock's TEST_RESONANCES
- * transcript and asserts on the bt_* subjects the XML binds:
- *
- * 1. Start queues both paths, runs them in order and lands on RESULTS with
- *    the similarity headline, verdict, paired-peak facts and chart markers
- *    derived from compare_belt_paths() over the printer's sweep range.
- * 2. Re-test keeps the sibling path's run and ghosts the re-measured path's
- *    previous curve.
- * 3. Every mock failure mode and a silent sweep reach ERROR; a path whose
- *    sweep never rises above the peak floor is an error naming the path.
- * 4. Deactivating mid-run cancels listening and returns to START.
- * 5. Start is disabled while klippy is not READY, and re-arms.
- * 6. EMBEDDED tier never creates a chart.
- * 7. Tune walks the guided tuning loop: the already-matched offer, the
- *    calibration turn's full sweeps, the narrow baseline pair and each
- *    round's narrow sweeps, with advice and outcome lines from
- *    BeltTuneSession, then Confirm or Good Enough.
- */
-
 #include "ui_belt_gap_gauge.h"
 #include "ui_belt_names_overlay.h"
-#include "ui_belt_path_names.h"
 #include "ui_belt_path_sketch.h"
 #include "ui_belt_pluck.h"
 #include "ui_emergency_stop.h"
@@ -70,7 +46,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <limits>
 #include <optional>
 #include <string>
 #include <unistd.h>

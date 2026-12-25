@@ -16,7 +16,6 @@
 #include "user_icons.h"
 #include "web_setup_files.h"
 #include "web_setup_icons.h"
-#include "web_setup_sounds.h"
 
 #include <algorithm>
 #include <filesystem>

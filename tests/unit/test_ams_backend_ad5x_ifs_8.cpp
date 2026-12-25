@@ -6,7 +6,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_fixtures.h"
 #include "../test_helpers/mock_printer.h"
-#include "../test_helpers/unique_temp_dir.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
@@ -15,7 +14,6 @@
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/http_executor.h"
-#include "filament_database.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "filament_variants.h"
@@ -36,7 +34,6 @@
 #include <optional>
 #include <string>
 #include <thread>
-#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

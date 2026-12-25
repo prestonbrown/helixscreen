@@ -17,7 +17,6 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lib/lvgl/src/misc/lv_timer_private.h"
 #include "platform_capabilities.h"
-#include "remote_screen_settings_manager.h"
 
 #include <memory>
 #include <string>

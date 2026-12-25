@@ -14,7 +14,6 @@
 #include "panel_widget.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
-#include "scope_exit.h"
 #include "subject_debug_registry.h"
 
 #include <map>

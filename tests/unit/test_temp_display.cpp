@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2025-2026 356C LLC
 
-#include "ui_fonts.h"
 #include "ui_temp_display.h"
 
 #include "../test_fixtures.h"

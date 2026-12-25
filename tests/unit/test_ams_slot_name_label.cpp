@@ -1,25 +1,17 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_slot_name_label.cpp
- * @brief The AMS slot card names its spool above its material: the pure decision
- * (slot_card_name() / slot_card_lines()) and the ams_slot widget painting it.
- */
-
 #include "ui_ams_slot.h"
 #include "ui_spool_canvas.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_lane_state.h"
 #include "ams_state.h"
 #include "filament_display_name.h"
 #include "helix/ui/text_metrics.h"
 #include "lvgl.h"
-#include "theme_manager.h"
 
 #include <memory>
 #include <string>

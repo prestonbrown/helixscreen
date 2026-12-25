@@ -1,12 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_loaded_spool_sidebar.cpp
- * @brief The AMS sidebar: the loaded card's spool takes the loaded filament's color and
- *        fill, and at 480x320 the action labels stay inside their buttons.
- */
-
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_button.h"

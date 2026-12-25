@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_swatch.cpp
- * @brief The swatch painter (include/ui_swatch.h): its pure decisions, its
- *        pixels on a canvas, and the object paint contract.
- */
-
 #include "ui_swatch.h"
 
 #include "../lvgl_test_fixture.h"

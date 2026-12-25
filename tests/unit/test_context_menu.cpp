@@ -19,7 +19,6 @@
 #include "theme_manager.h"
 #include "translation_loader.h"
 
-#include <algorithm>
 #include <string>
 #include <vector>
 

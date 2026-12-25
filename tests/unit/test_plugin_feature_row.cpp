@@ -1,15 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_plugin_feature_row.cpp
- * @brief A plugin_feature_toggle_row switched through plugin_features
- *
- * Run with: ./build/bin/helix-tests "[plugin_feature][settings]"
- *
- * The Printing page's print_hooks row: its switch shows the plugin's
- * `enabled`, and flipping it writes helix-screen/plugin_features.print_hooks.
- */
-
 #include "ui_panel_settings.h"
 #include "ui_plugin_feature_row.h"
 #include "ui_plugin_overview_overlay.h"

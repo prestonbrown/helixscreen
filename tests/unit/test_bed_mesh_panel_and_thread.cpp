@@ -16,7 +16,6 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
-#include "ui/ui_widget_helpers.h"
 
 #include <atomic>
 #include <chrono>

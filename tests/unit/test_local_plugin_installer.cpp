@@ -1,14 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_local_plugin_installer.cpp
- * @brief The shared local plugin installer's command sequence, run with each plugin's recipe,
- *        and the timelapse setup wizard's route
- *
- * Run with: ./build/bin/helix-tests "[timelapse][local_install]"
- */
-
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "platform_info.h"

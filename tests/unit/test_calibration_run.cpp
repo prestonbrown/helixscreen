@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_calibration_result.h"
-#include "ui_calibration_time.h"
 
 #include "../lvgl_test_fixture.h"
 #include "calibration_catalog.h"
@@ -23,7 +22,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix::calibration;
 using helix::ZOffsetCalibrationStrategy;

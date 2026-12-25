@@ -1,13 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_camera_frame.cpp
- * @brief Where a still of the camera comes from: a running stream's frame, else
- *        one snapshot fetched off-thread, else nothing; and that a snapshot
- *        landing after its owner is gone is dropped.
- */
-
 #include "../lvgl_test_fixture.h"
 #include "async_lifetime_guard.h"
 #include "camera_frame.h"

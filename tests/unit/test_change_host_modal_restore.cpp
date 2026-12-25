@@ -28,14 +28,11 @@
 #include "lan_sweep.h"
 #include "moonraker_auth.h"
 #include "moonraker_manager.h"
-#include "platform_info.h"
 #include "printer_discovery_list.h"
 #include "printer_retarget.h"
 #include "printer_switch_flow.h"
 #include "theme_manager.h"
-#include "utils/network_validation.h"
 
-#include <algorithm>
 #include <lvgl.h>
 #include <memory>
 #include <string>

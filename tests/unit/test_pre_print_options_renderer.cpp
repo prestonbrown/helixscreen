@@ -2,14 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_pre_print_options_renderer.h"
-#include "ui_print_preparation_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "core/subject.h"
-#include "macro_param_cache.h"
 #include "pre_print_option.h"
 #include "printer_detector.h"
-#include "theme_manager.h"
 
 #include "../catch_amalgamated.hpp"
 

@@ -37,8 +37,6 @@
 #include "test_helpers/log_capture.h"
 #include "ui/ams_drawing_utils.h"
 
-#include <spdlog/spdlog.h>
-
 #include <fstream>
 #include <string>
 #include <unordered_map>

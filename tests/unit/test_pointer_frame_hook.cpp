@@ -12,7 +12,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../mock_input_tree.h"
-#include "indev_delete_watch.h"
 #include "pointer_frame_hook.h"
 #include "touch_calibration_wrapper.h"
 

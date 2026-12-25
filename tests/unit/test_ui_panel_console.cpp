@@ -1,14 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_panel_console.cpp
- * @brief Unit tests for ConsolePanel G-code history functionality
- *
- * Tests the static helpers that parse G-code console entries as pure C++, and
- * the overlay's input and history list over the mock printer.
- */
-
 #include "ui_nav_manager.h"
 #include "ui_utils.h"
 

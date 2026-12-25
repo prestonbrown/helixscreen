@@ -4,7 +4,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/mock_client_subclass.h"
-#include "display_format.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_file_api.h"

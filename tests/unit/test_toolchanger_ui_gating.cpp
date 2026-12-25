@@ -1,12 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_toolchanger_ui_gating.cpp
- * @brief What the AMS screens offer for a tool changer: Device Operations'
- *        Home, Recover and Abort, and the head picker's loaded wording.
- */
-
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_head_picker_overlay.h"
 
@@ -30,7 +24,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using json = nlohmann::json;
 using namespace helix;

@@ -1,11 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_web_setup_plugins.cpp
- * @brief Web Setup's plugin routes against a real PluginHost over the fixture plugins.
- */
-
 #include "web_setup_files.h"
 #include "web_setup_plugins.h"
 

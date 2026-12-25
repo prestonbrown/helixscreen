@@ -4,7 +4,6 @@
 #include "ui_nav_manager.h"
 #include "ui_panel_base.h"
 
-#include "../../include/theme_manager.h"
 #include "../../include/ui_nav_manager.h"
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
@@ -16,15 +15,10 @@
 #include "display_settings_manager.h"
 #include "lvgl/lvgl.h"
 #include "panel_lifecycle.h"
-#include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
-#include <spdlog/spdlog.h>
-
 #include <algorithm>
-#include <array>
-#include <cstdlib>
 
 #include "../catch_amalgamated.hpp"
 

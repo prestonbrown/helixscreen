@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tool_offset_calibration.cpp
- * @brief Tests for the automatic tool offset calibration module.
- *
- * helix::tool_offset_calibration names each firmware's procedure and command.
- */
-
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"

@@ -7,7 +7,6 @@
  * classify_device() is what bt_discovery.cpp calls.
  */
 
-#include "bt_discovery_utils.h"
 #include "bt_scanner_discovery_utils.h"
 
 #include "../catch_amalgamated.hpp"

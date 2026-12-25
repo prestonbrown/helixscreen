@@ -22,7 +22,6 @@
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
-#include "post_op_cooldown_manager.h"
 #include "preflight_validator.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -35,7 +34,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"

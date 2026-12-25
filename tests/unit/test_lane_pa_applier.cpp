@@ -42,7 +42,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::AmsBackendMock;
 using helix::AmsBackendToolChanger;

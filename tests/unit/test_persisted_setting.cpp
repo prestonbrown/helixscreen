@@ -14,7 +14,6 @@
 #include "bed_drying.h"
 #include "completion_alert_mode.h"
 #include "config.h"
-#include "core/subject.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "input_settings_manager.h"

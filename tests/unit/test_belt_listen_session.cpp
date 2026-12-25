@@ -12,7 +12,6 @@
 
 #include "../../include/belt_listen_session.h"
 #include "../../include/belt_tension_types.h"
-#include "../../include/pluck_onsets.h"
 #include "belt_test_signals.h"
 
 #include <algorithm>

@@ -5,7 +5,6 @@
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_int_subject.h"
-#include "../test_helpers/xml_stand_in_subject.h"
 #include "ams_state.h"
 #include "core/data_root_resolver.h"
 #include "core/update_queue.h"
@@ -28,7 +27,6 @@ extern "C" void lv_xml_component_init(void);
 #include <fstream>
 #include <functional>
 #include <map>
-#include <optional>
 #include <set>
 #include <string>
 #include <unistd.h>

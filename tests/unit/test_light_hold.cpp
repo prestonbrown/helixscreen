@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_light_hold.cpp
- * @brief The chamber light hold: the firmware provider table, the lifecycle rule, and
- *        the controller that switches the light on, holds it and lets it go.
- */
-
 #include "klippy_state.h"
 #include "led/light_hold.h"
 

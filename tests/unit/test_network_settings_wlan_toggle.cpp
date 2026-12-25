@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_network_settings_wlan_toggle.cpp
- * @brief The WiFi switch shows the tapped state at once and takes no further tap
- *        until the radio has answered.
- */
-
 #include "ui_overlay_network_settings.h"
 
 #include "../lvgl_ui_test_fixture.h"

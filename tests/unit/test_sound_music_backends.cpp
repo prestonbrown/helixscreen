@@ -1,8 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file test_sound_music_backends.cpp
- * @brief Music plays only on backends that can carry it
- */
 
 #ifdef HELIX_HAS_TRACKER
 

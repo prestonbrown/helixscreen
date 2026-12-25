@@ -1,17 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_moonraker_api_belt_resonance.cpp
- * @brief Unit tests for the BeltResonanceCollector behind test_belt_resonance()
- *
- * Drives TEST_RESONANCES OUTPUT=resonances through the mock client and checks
- * the collector's contract: progress from the printer's configured range, the
- * parsed curves on Klipper's "Resonances data written to" line, error lines and
- * unreadable result files failing the run, and the cancel handle silencing
- * every later callback.
- */
-
 #include "../../include/belt_tension_types.h"
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client_mock.h"

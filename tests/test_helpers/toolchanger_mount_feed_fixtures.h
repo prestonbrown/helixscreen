@@ -17,9 +17,7 @@
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
 #include "app_globals.h"
-#include "cleanup_hold.h"
 #include "config.h"
-#include "connection_state.h"
 #include "core/update_queue.h"
 #include "filament_op_slot_resolver.h"
 #include "macro_param_cache.h"
@@ -30,18 +28,11 @@
 #include "test_helpers/step_operation_helpers.h"
 #include "test_helpers/toolchanger_test_access.h"
 #include "test_helpers/toolchanger_test_helper.h"
-#include "test_helpers/zero_lane_numbering.h"
 #include "toolchanger_addon.h"
 #include "wizard_config_paths.h"
 
-#include <algorithm>
 #include <chrono>
-#include <functional>
-#include <future>
-#include <memory>
 #include <string>
-#include <thread>
-#include <unordered_set>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

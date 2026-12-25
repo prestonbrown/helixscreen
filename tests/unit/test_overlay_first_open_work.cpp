@@ -16,7 +16,6 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_edit_overlay_view_access.h"
-#include "../ui_test_utils.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/static_panel_registry.h"

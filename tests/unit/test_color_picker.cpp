@@ -11,22 +11,15 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/sample_checks.h"
-#include "../test_helpers/scoped_breakpoint.h"
-#include "../test_helpers/scoped_geometry.h"
-#include "../ui_test_utils.h"
 #include "color_picker_model.h"
 #include "color_recents.h"
 #include "color_utils.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
-#include "core/update_queue.h"
-#include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/src/misc/lv_area_private.h" // lv_area_is_in
-#include "theme_manager.h"
 
 #include <algorithm>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>

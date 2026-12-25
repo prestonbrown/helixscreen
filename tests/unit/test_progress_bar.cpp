@@ -8,8 +8,6 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "theme_manager.h"
 
-#include <string>
-
 #include "../catch_amalgamated.hpp"
 
 // A theme's progress_style as a progress_bar draws it, and the sheen that moves

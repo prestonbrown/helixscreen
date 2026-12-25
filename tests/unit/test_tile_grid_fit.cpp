@@ -5,7 +5,6 @@
 // the icon-plus-label minimum by the most, so the same tile count lays out
 // differently in a wide, a tall and a large box.
 
-#include "../test_helpers/sample_checks.h"
 #include "tile_grid_fit.h"
 
 #include "../catch_amalgamated.hpp"

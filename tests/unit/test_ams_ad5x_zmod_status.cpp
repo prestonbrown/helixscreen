@@ -15,7 +15,6 @@
 #include "ams_state.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "preflight_validator.h"
 #include "printer_discovery.h"
 #include "printer_state.h"

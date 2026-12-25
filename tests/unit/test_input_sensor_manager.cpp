@@ -1,14 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_input_sensor_manager.cpp
- * @brief InputSensorManager: discovery, default roles, state parsing, saved
- *        settings, the door-check default and the Settings rows.
- *
- * Run with: ./build/bin/helix-tests "[input_sensors]"
- */
-
 #include "ui_toast_manager.h"
 
 #include "../lvgl_test_fixture.h"

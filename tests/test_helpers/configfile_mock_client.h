@@ -8,7 +8,6 @@
 #include "mock_client_subclass.h"
 #include "moonraker_client_mock.h"
 
-#include <functional>
 #include <optional>
 #include <string>
 

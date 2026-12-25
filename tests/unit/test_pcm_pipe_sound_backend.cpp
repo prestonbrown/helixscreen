@@ -4,7 +4,6 @@
 #include "test_helpers/render_source_probe.h"
 
 #include <algorithm>
-#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdint>

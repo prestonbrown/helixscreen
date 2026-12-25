@@ -5,7 +5,6 @@
 #include "ui_settings_display.h"
 #include "ui_switch.h"
 #include "ui_wizard.h"
-#include "ui_wizard_appearance.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
@@ -18,8 +17,6 @@
 #include "display_metrics.h"
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "helix-xml/src/xml/lv_xml_component.h"
-#include "helix-xml/src/xml/lv_xml_px_scale.h"
 #include "lvgl/lvgl.h"
 #include "platform_info.h"
 #include "settings_manager.h"

@@ -685,6 +685,7 @@
   <translation tag="Bed mesh..." ko="베드 메시..."/>
   <translation tag="Bed needs manual leveling" ko="수동 베드 레벨링 필요"/>
   <translation tag="Bed plate" ko="빌드 플레이트"/>
+  <translation tag="Bed plate setting is now {0}, for later prints too." ko="빌드 플레이트 설정: {0}. 이후 출력에도 적용됩니다."/>
   <translation tag="Bed screws" ko="베드 나사"/>
   <translation tag="Bed size unknown" ko="베드 크기를 알 수 없음"/>
   <translation tag="Bed target set to {}" ko="베드 목표 온도가 {}(으)로 설정됨"/>
@@ -2585,6 +2586,10 @@
   <translation tag="HelixScreen Macros" ko="HelixScreen 매크로"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." ko="HelixScreen이 printer.cfg에 [include helix-plr/*.cfg]를 추가하여 재개 시 출력 시작 당시의 메시를 다시 불러옵니다. printer.cfg 옆에 백업이 보관되며 적용하려면 Klipper를 재시작해야 합니다."/>
   <translation tag="HelixScreen can&apos;t change this file." ko="HelixScreen에서 이 파일을 변경할 수 없습니다."/>
+  <translation tag="HelixScreen can&apos;t change this file: its filaments need different bed temperatures." ko="HelixScreen에서 이 파일을 변경할 수 없습니다. 필라멘트마다 필요한 베드 온도가 다릅니다."/>
+  <translation tag="HelixScreen can&apos;t change this file: that is past the bed&apos;s maximum." ko="HelixScreen에서 이 파일을 변경할 수 없습니다. 베드의 최대 온도를 초과합니다."/>
+  <translation tag="HelixScreen can&apos;t change this file: the filament mapping already rewrites it." ko="HelixScreen에서 이 파일을 변경할 수 없습니다. 필라멘트 매핑이 이미 파일을 다시 씁니다."/>
+  <translation tag="HelixScreen can&apos;t change this file: {0} may set its own bed temperature." ko="HelixScreen에서 이 파일을 변경할 수 없습니다. {0}에서 자체 베드 온도를 설정할 수 있습니다."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." ko="HelixScreen에서 이 프린터의 Klipper를 재시작할 수 없습니다. 프린터 전원을 껐다가 다시 켜서 재시작하세요."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ko="HelixScreen에서 이 프린터의 Moonraker를 재시작할 수 없습니다. 프린터 전원을 껐다가 다시 켜세요."/>
   <translation tag="HelixScreen is detecting your display orientation" ko="HelixScreen이 디스플레이 방향을 감지하고 있습니다"/>
@@ -5042,6 +5047,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" ko="저장하면 Klipper가 재시작되며 진행 중인 모든 출력이 취소됩니다!"/>
   <translation tag="Saving {} results" ko="결과 {}개 저장 중"/>
   <translation tag="Saving..." ko="저장 중..."/>
+  <translation tag="Says when a file was sliced for a different printer model" ko="다른 프린터 모델용으로 슬라이싱된 파일을 알려 줍니다"/>
   <translation tag="Scan" ko="스캔"/>
   <translation tag="Scan Cal" ko="스캔 보정"/>
   <translation tag="Scan Label" ko="라벨 스캔"/>
@@ -6949,6 +6955,7 @@
   <translation tag="Warm up for a material in one tap" ko="한 번의 터치로 재질에 맞게 예열"/>
   <translation tag="Warming Bed..." ko="베드 예열 중..."/>
   <translation tag="Warn" ko="경고"/>
+  <translation tag="Warn about another printer&apos;s files" ko="다른 프린터용 파일 경고"/>
   <translation tag="Warn if a door is open" ko="도어가 열려 있을 때 경고 표시"/>
   <translation tag="Warning" ko="경고"/>
   <translation tag="Warnings &amp; errors" ko="경고 및 오류"/>

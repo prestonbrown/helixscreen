@@ -5,8 +5,6 @@
 // install at all (writable parent, writable root, or root obtainable).
 
 #include "app_globals.h"
-#include "env_knobs.h"
-#include "platform_info.h"
 
 #include <filesystem>
 #include <string>

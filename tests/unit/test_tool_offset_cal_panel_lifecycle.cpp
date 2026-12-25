@@ -11,11 +11,9 @@
  */
 
 #include "ui_guided_device_flow.h"
-#include "ui_modal.h"
 #include "ui_panel_calibration_tool_offset.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../toolchanger_panel_fixture.h"
 #include "app_globals.h"
@@ -246,23 +244,14 @@ TEST_CASE_METHOD(ToolCalPanelFixture,
     get_printer_state().set_hardware(helix::PrinterDiscovery{});
 }
 
-TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: a saved calibration is recorded as run",
+TEST_CASE_METHOD(ToolCalSaveFixture, "tool offset panel: a saved calibration is recorded as run",
                  "[ui_integration][toolchanger][tool_offset_cal][history]") {
     auto& history = helix::calibration::CalibrationHistory::instance();
     history.clear();
-    helix::ToolState::instance().set_tool_offset_local(1, helix::Axis::X, -120);
-    REQUIRE_FALSE(helix::ToolState::instance().dirty_tool_indices().empty());
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    client->clear_gcode_script_history();
+    open_panel(0.0, true);
     REQUIRE(history.entry("tool_offsets") == nullptr);
 
-    panel.save_offsets(); // the Save button's handler
-    if (ModalStack::instance().top_dialog()) {
-        helix::test::answer_top_modal("btn_primary"); // the restart warning
-    }
+    panel->send_save();
     // Nothing is recorded until the printer has taken the save.
     // The save ends in SAVE_CONFIG, which restarts Klipper; the restart confirms it.
     REQUIRE(pump_until(
@@ -277,7 +266,5 @@ TEST_CASE_METHOD(ToolCalPanelFixture, "tool offset panel: a saved calibration is
     ps.set_klippy_state_sync(helix::KlippyState::READY);
     REQUIRE(pump_until([&] { return history.entry("tool_offsets") != nullptr; }, 50));
 
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    panel.cleanup();
     history.clear();
 }

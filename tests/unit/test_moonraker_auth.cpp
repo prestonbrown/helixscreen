@@ -1,14 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_moonraker_auth.cpp
- * @brief The Moonraker API key reaches the printer it belongs to, over HTTP and
- *        the WebSocket upgrade, and nothing else.
- *
- * Run with: ./build/bin/helix-tests "[moonraker-auth]"
- */
-
 #include "../mocks/mock_websocket_server.h"
 #include "../test_helpers/loopback_http_server.h"
 #include "config.h"

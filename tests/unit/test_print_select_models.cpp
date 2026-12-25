@@ -11,7 +11,6 @@
 #include "print_history_data.h"
 #include "print_select_button_view.h"
 #include "translation_loader.h"
-#include "usb_backend.h"
 
 #include <atomic>
 #include <optional>

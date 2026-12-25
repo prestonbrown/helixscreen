@@ -3,12 +3,9 @@
 
 #include "../../lvgl_test_fixture.h"
 #include "../../test_helpers/ams_state_test_access.h"
-#include "ams_state.h"
 #include "core/static_subject_registry.h"
-#include "filament_sensor_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "runtime_config.h"
-#include "settings_manager.h"
 #include "subject_initializer.h"
 
 #include "../../catch_amalgamated.hpp"

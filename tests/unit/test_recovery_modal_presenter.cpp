@@ -24,7 +24,6 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_unit_link.h"
-#include "app_constants.h"
 #include "app_globals.h"
 #include "cold_pull_runner.h"
 #include "core/update_queue.h"
@@ -42,7 +41,6 @@
 #include "scope_exit.h"
 #include "theme_manager.h"
 
-#include <algorithm>
 #include <array>
 #include <memory>
 #include <string>

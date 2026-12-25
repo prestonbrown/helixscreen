@@ -4,8 +4,6 @@
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../ui_test_utils.h"
-#include "app_constants.h"
 #include "app_globals.h"
 #include "board_identity.h"
 #include "config.h"

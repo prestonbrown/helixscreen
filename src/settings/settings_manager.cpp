@@ -213,6 +213,9 @@ static constexpr settings::PersistedSetting kSettings[] = {
     // On: a tag read opens the lane picker here; off leaves it to another screen.
     {"spool_tag_pick_here", "spool_tags/pick_here", Scope::PerPrinter, true, 1, 0, 1,
      "spool_tag_pick_here"},
+    // On: the file page says when a file names another printer model.
+    {"warn_other_printer_files", "fit/warn_other_printer", Scope::PerPrinter, true, 1, 0, 1,
+     "warn_other_printer_files"},
 };
 
 namespace {

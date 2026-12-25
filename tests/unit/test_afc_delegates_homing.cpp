@@ -3,12 +3,9 @@
 #include "../lvgl_test_fixture.h"
 #include "afc_config_manager.h"
 #include "ams_backend_afc.h"
-#include "ams_types.h"
 #include "printer_state.h"
 #include "test_helpers/afc_test_access.h"
 
-#include <algorithm>
-#include <functional>
 #include <lvgl.h>
 #include <memory>
 #include <string>

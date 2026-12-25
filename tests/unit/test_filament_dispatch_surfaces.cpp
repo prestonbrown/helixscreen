@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_dispatch_surfaces.cpp
- * @brief The AMS sidebar, runout dialog and bed drying on the shared filament dispatch ladder:
- *        backend, then macro, then raw G-code.
- */
-
 #include "ui_ams_sidebar.h"
 #include "ui_bed_drying_modal.h"
 #include "ui_filament_runout_handler.h"

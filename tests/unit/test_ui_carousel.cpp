@@ -1,17 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_carousel.cpp
- * @brief Unit tests for ui_carousel XML widget
- *
- * Tests carousel creation, state management, and tile management.
- */
-
 #include "ui_carousel.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/widget_in_tree.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
 

@@ -22,7 +22,6 @@
 #include "core/http_executor.h"
 #include "file_analysis.h"
 #include "fit_check.h"
-#include "gcode_parser.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix_plugin_features.h"
 #include "moonraker_api_mock.h"
@@ -262,22 +261,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the screen's limits take the nozzles the extr
     state.set_hardware(PrinterDiscovery{});
 }
 
-TEST_CASE("High Flow G-code on a standard nozzle asks before the start, never stops it",
-          "[plugin_fitcheck]") {
-    FitMachine machine = fit_machine_from_settings(kSettings);
-    machine.nozzle_volume_types = {"standard"};
-    PrintStartContext ctx;
-    ctx.fit_machine = machine;
-    ctx.fit_file.tools = {0};
-    ctx.fit_file.nozzle_diameters = {0.4};
-    ctx.fit_file.nozzle_volume_types = {"high_flow"};
-    const CheckResult r = gate_fit_check(ctx);
-    CHECK(r.verdict == CheckResult::Verdict::Warn);
-    CHECK(r.body.find("High Flow") != std::string::npos);
-    // One extruder: no tool number.
-    CHECK(r.body.find("T0") == std::string::npos);
-}
-
 TEST_CASE("the screen names a known model and drops the tool count for a filament system",
           "[plugin_fitcheck]") {
     const FitMachine base = fit_machine_from_settings(kSettings);
@@ -428,6 +411,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "a head's flow type: unset, set by the user, t
         for (const FitFinding& f : findings) {
             CHECK(f.kind == FitKind::NozzleFlowMismatch);
         }
+        // One extruder: the start asks, never stops, and names no tool number.
+        PrintStartContext ctx;
+        ctx.fit_machine = machine;
+        ctx.fit_file = file;
+        const CheckResult r = gate_fit_check(ctx);
+        CHECK(r.verdict ==
+              (findings.empty() ? CheckResult::Verdict::Pass : CheckResult::Verdict::Warn));
+        CHECK(r.body.find("T0") == std::string::npos);
         return findings.size();
     };
     CHECK(flow_findings("high_flow") == 0); // nobody has said
@@ -440,6 +431,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "a head's flow type: unset, set by the user, t
     // A flow type the extruder reports wins over the stored one.
     temperatures.update_from_status({{"extruder", {{"nozzle_volume_type", "standard"}}}});
     CHECK(flow_findings("standard") == 0);
+
+    // The other-printer note has a switch: off, the screen names no model to compare.
+    state.set_printer_type_sync("Voron 0.2");
+    CHECK(current_fit_machine()->model == "Voron 0.2");
+    settings.set_warn_other_printer_files(false);
+    CHECK(current_fit_machine()->model.empty());
+    settings.set_warn_other_printer_files(true);
+    state.set_printer_type_sync("");
 
     settings.clear_nozzle_flow(0);
     temperatures.init_extruders({});

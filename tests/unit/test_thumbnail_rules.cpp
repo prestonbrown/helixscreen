@@ -7,7 +7,6 @@
 
 #include "../helix_test_fixture.h"
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/thumbnail_processor_test_access.h"
 #include "async_lifetime_guard.h"
 #include "core/update_queue.h"
 #include "http_request_epoch.h"

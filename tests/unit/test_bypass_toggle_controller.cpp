@@ -25,8 +25,6 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/bypass_widget.h"
-#include "theme_manager.h"
-#include "translation_loader.h"
 #include "ui/ams_drawing_utils.h"
 
 #include <algorithm>

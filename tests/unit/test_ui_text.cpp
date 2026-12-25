@@ -8,9 +8,6 @@
 
 #include <spdlog/spdlog.h>
 
-#include <algorithm>
-#include <climits>
-#include <cmath>
 #include <string>
 
 #include "../catch_amalgamated.hpp"

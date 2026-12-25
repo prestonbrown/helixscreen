@@ -6,7 +6,6 @@
 #include "image_cache_env.h"
 #include "prerendered_images.h"
 #include "printer_image_manager.h"
-#include "thumbnail_processor.h"
 
 #include <chrono>
 #include <cstdint>

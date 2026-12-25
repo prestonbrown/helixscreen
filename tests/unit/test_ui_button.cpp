@@ -1,28 +1,17 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_button.cpp
- * @brief Unit tests for ui_button XML widget
- *
- * Tests bind_icon attribute functionality and other ui_button features.
- */
-
 #include "ui_button.h"
-#include "ui_fonts.h"
 #include "ui_icon_codepoints.h"
-#include "ui_variant.h"
 
 #include "../test_fixtures.h"
 #include "../test_helpers/invalidation_count.h"
 #include "../test_helpers/scoped_breakpoint.h"
-#include "../test_helpers/widget_in_tree.h"
 #include "../ui_test_utils.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "theme_manager.h"
 
-#include <algorithm>
 #include <cstring>
 #include <string>
 #include <vector>

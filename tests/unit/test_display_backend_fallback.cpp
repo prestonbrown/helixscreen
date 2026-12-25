@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_display_backend_fallback.cpp
- * @brief Backend selection, the fbdev fallback, and the rotation a start uses
- */
-
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_board.h"

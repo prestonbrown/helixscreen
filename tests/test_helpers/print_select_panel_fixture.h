@@ -39,7 +39,6 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
-#include <string>
 
 #include "../catch_amalgamated.hpp"
 

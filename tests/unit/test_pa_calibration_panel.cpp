@@ -18,7 +18,6 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
-#include "calibration_history_store.h"
 #include "cleanup_hold.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"

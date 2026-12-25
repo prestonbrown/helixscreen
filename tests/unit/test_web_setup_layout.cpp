@@ -1,17 +1,10 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_web_setup_layout.cpp
- * @brief Web Setup's layout API: the schema, body validation, the placement diff,
- * the apply/revert endpoint on a real PanelWidgetConfig, and the server routes.
- */
-
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/raw_http_client.h"
 #include "config.h"
 #include "panel_widget_config.h"
-#include "panel_widget_registry.h"
 #include "remote_screen_control.h"
 #include "remote_screen_http_server.h"
 #include "remote_screen_server_sink.h"
@@ -27,7 +20,6 @@
 #include <string>
 #include <sys/socket.h>
 #include <sys/time.h>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 

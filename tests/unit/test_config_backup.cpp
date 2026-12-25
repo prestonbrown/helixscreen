@@ -3,14 +3,12 @@
 
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/unique_temp_dir.h"
-#include "app_constants.h"
 #include "config_backup.h"
 #include "core/file_io.h"
 
 #include <spdlog/sinks/ringbuffer_sink.h>
 #include <spdlog/spdlog.h>
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>

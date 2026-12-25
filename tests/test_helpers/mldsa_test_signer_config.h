@@ -10,6 +10,4 @@
 #define MLD_CONFIG_NO_RANDOMIZED_API
 #define MLD_CONFIG_INTERNAL_API_QUALIFIER static
 
-#include "mldsa-native/mldsa/mldsa_native_config.h"
-
 #endif

@@ -3,7 +3,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_language.h"
-#include "../test_helpers/unique_temp_dir.h"
 #include "compact_translation_pack.h"
 #include "core/data_root_resolver.h"
 #include "helix-xml/src/xml/lv_xml.h"

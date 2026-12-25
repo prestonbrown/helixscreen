@@ -4,7 +4,6 @@
 #include "ui_exclude_object_map_view.h"
 
 #include "../test_fixtures.h"
-#include "theme_manager.h"
 
 #include "../catch_amalgamated.hpp"
 

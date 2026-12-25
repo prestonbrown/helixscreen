@@ -7,7 +7,6 @@
 #include "test_helpers/unique_temp_dir.h"
 
 #include <algorithm>
-#include <clocale>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>

@@ -5,11 +5,6 @@
 #include "../test_helpers/log_capture.h"
 #include "ui/ui_widget_helpers.h"
 
-#include <csignal>
-#include <cstdio>
-#include <sys/wait.h>
-#include <unistd.h>
-
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::find_required;

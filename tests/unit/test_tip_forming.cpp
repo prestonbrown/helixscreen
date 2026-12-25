@@ -1,13 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tip_forming.cpp
- * @brief The tip forming tuner's model: hotend zones, suggestions, the change a
- *        judged tip implies, and the command and config lines (#2187).
- *
- * Run with: ./build/bin/helix-tests "[tip_forming]"
- */
-
 #include "tip_forming.h"
 
 #include "../catch_amalgamated.hpp"

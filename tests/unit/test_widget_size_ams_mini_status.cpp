@@ -1,19 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_ams_mini_status.cpp
- * @brief ams_mini_status picks bar or spool view from its pixel width and lays
- *        spool cells out from its container's real laid-out size.
- */
-
 #include "ui_ams_mini_status.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../ui_test_utils.h"
 #include "ams_mini_test_helpers.h"
 #include "core/update_queue.h"
-#include "panel_widget_size.h"
 #include "theme_manager.h"
 
 #include <string>

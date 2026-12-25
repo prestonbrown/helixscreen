@@ -18,9 +18,7 @@
 #include "ams_state.h"
 #include "ams_types.h"
 #include "cfs_daemon_sync.h"
-#include "core/observer_factory.h"
 #include "core/update_queue.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "indx_contract.h"
 #include "lane_observation.h"
 #include "lane_source_store.h"
@@ -41,7 +39,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 

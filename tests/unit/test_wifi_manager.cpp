@@ -15,10 +15,7 @@
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../ui_test_utils.h"
-#include "core/log_redact.h"
 #include "wifi_backend.h"
-
-#include <spdlog/spdlog.h>
 
 #include <atomic>
 #include <filesystem>

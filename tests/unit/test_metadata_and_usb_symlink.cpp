@@ -12,9 +12,7 @@
 #include "core/update_queue.h"
 #include "printer_state.h"
 
-#include <atomic>
 #include <chrono>
-#include <thread>
 
 #include "../catch_amalgamated.hpp"
 

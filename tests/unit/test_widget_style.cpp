@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_button.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_utils.h"
@@ -19,7 +18,6 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
-#include "helix/ui/shared_font_style.h"
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "settings_manager.h"

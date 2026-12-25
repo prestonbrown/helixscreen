@@ -26,7 +26,6 @@
 #include "../test_helpers/queued_job_starter_test_access.h"
 #include "../test_helpers/queued_start_fixture.h"
 #include "../test_helpers/scoped_macros_read.h"
-#include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "gcode_ops_detector.h"

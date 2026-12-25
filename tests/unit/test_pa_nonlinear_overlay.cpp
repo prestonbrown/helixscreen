@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_button.h"
 #include "ui_component_keypad.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
@@ -24,7 +23,6 @@
 #include "printer_temperature_state.h"
 #include "setting_rules.h"
 
-#include <algorithm>
 #include <array>
 #include <initializer_list>
 

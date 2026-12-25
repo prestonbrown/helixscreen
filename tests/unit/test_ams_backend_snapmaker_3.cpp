@@ -16,7 +16,6 @@
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_state.h"
-#include "ams_step_operation.h"
 #include "ams_types.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
@@ -28,8 +27,6 @@
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
-#include "post_op_cooldown_manager.h"
-#include "preflight_validator.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
@@ -40,7 +37,6 @@
 
 #include <optional>
 #include <string>
-#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"

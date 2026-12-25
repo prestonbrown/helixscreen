@@ -4,9 +4,6 @@
 
 #include "skew_ring_session.h"
 
-#include <cmath>
-#include <limits>
-
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 

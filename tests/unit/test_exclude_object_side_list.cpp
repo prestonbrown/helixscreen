@@ -14,9 +14,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_excluded_objects_state.h"
 #include "printer_state.h"
-#include "theme_manager.h"
 
-#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <string>

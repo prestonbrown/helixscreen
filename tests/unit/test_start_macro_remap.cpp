@@ -32,7 +32,6 @@
 #include <string>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::PrinterState;
 using helix::PrintStartPhase;

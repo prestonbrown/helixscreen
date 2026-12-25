@@ -4,7 +4,6 @@
 
 #include "thumbnail_cache.h"
 
-#include <mutex>
 #include <string>
 
 /// Friend access to ThumbnailCache internals a test cannot reach otherwise.

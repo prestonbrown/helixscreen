@@ -17,7 +17,6 @@
 #include "watchdog_restart_policy.h"
 
 #include <cerrno>
-#include <string>
 
 #include "../catch_amalgamated.hpp"
 

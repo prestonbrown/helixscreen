@@ -1,13 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_exclude_map.cpp
- * @brief The exclude_map widget's wiring of exclude_map_layout.h: blocks and texts per rung,
- *        when it holds the mini map, and that every tap only navigates.
- */
-
-#include "ui_language_refresh.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_print_status.h"
@@ -26,7 +19,6 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/exclude_map_widget.h"
-#include "system_settings_manager.h"
 
 #include "../catch_amalgamated.hpp"
 

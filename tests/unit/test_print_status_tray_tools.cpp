@@ -12,7 +12,6 @@
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "print_status_tile_layout.h"
 #include "target_tool.h"
 

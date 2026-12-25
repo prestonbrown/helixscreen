@@ -28,7 +28,6 @@
 #include "temperature_sensor_manager.h"
 #include "width_sensor_manager.h"
 
-#include <cstring>
 #include <functional>
 #include <set>
 #include <string>

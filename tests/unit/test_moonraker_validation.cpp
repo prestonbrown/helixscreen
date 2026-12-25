@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../../src/api/moonraker_api_internal.h"
-#include "filament_database.h"
 #include "i_moonraker_api.h"
 #include "moonraker_file_api.h"
 

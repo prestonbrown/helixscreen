@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_unit_type_override.cpp
- * @brief A unit's picked drawing (Unit Type): the resolver input, its menu, and its setting.
- */
-
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_color_picker_view.h"
 #include "ui_nav_manager.h"

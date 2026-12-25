@@ -1,12 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_user_icons.cpp
- * @brief The user icon folder: the name rule, the converter's formats and limits, and
- *        what a scan offers.
- */
-
 #include "../test_helpers/icon_test_images.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "stb_alloc_budget.h"

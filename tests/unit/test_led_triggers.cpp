@@ -9,7 +9,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/scoped_home_layout.h"
-#include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"

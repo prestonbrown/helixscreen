@@ -21,7 +21,6 @@
 #include "connection_state.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
 #include "panel_lifecycle.h"
 #include "platform_capabilities.h"

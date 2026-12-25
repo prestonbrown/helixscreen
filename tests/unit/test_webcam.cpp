@@ -9,7 +9,6 @@
 #include "../../lvgl/lvgl.h"
 #include "../test_helpers/loopback_http_server.h"
 #include "../ui_test_utils.h"
-#include "host_identity.h"
 #include "system/platform_tls.h"
 #include "webcam_selection.h"
 

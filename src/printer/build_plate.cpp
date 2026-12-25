@@ -229,6 +229,17 @@ std::optional<BedTemps> agreed_temps(const FilePlate& file, Plate plate,
     return BedTemps{*first, *rest};
 }
 
+/// Whether two of the used filaments ask for different bed temperatures.
+bool differ(const std::vector<double>& per_tool, const std::set<int>& tools) {
+    std::set<double> seen;
+    for (size_t i = 0; i < per_tool.size(); ++i) {
+        if (per_tool[i] > 0.0 && (tools.empty() || tools.count(static_cast<int>(i)) > 0)) {
+            seen.insert(per_tool[i]);
+        }
+    }
+    return seen.size() > 1;
+}
+
 /// Whether every used filament prints at the same bed temperatures on both plates.
 bool same_temps(const FilePlate& file, Plate a, Plate b, const std::set<int>& tools) {
     const FilePlate::PerFilament& ta = file.temps[static_cast<size_t>(a)];
@@ -262,28 +273,47 @@ const char* route_reason(EditRoute route) {
     return "this start cannot carry edits";
 }
 
-/// The change to @p wanted, or why there is none. @p blocked is set to the
-/// route when it is the only thing known to stand in the way.
-std::pair<std::optional<BedChange>, std::string> plan_change(const Inputs& in,
-                                                             const std::optional<BedTemps>& sliced,
-                                                             const std::optional<BedTemps>& wanted,
-                                                             EditRoute& blocked) {
-    const auto no = [](std::string why) {
+/// The change to @p wanted, or why there is none, noted in @p out.
+std::pair<std::optional<BedChange>, std::string> plan_change(const Inputs& in, Check& out) {
+    const std::optional<BedTemps>& sliced = out.sliced;
+    const std::optional<BedTemps>& wanted = out.wanted;
+    const auto no = [&out](std::string why, NoChange told = NoChange::Other) {
+        out.why = told;
         return std::make_pair(std::optional<BedChange>{}, std::move(why));
+    };
+    // A command of the file's own that heats as it likes; a plain bed command
+    // is not one the user could do anything about.
+    const auto no_macro = [&](std::string why, const std::string& command) {
+        if (klipper_bed_command(command)) {
+            return no(std::move(why));
+        }
+        out.macro = command;
+        return no(std::move(why), NoChange::MacroBed);
     };
     // First what neither installing the plugin nor waiting for it would change.
     if (in.remap_rewrites_file) {
-        return no("a filament mapping rewrites the same file");
+        return no("a filament mapping rewrites the same file", NoChange::Mapping);
     }
     if (!sliced || !wanted) {
-        return no("the filaments used do not share one believable temperature");
+        bool mixed = false;
+        for (const Plate plate : {*out.file_plate, out.on_printer}) {
+            const FilePlate::PerFilament& t = in.file.temps[static_cast<size_t>(plate)];
+            mixed = mixed || differ(t.first, in.tools_used) || differ(t.rest, in.tools_used);
+        }
+        return no("the filaments used do not share one believable temperature",
+                  mixed ? NoChange::FilamentsDiffer : NoChange::Other);
     }
-    if (!in.max_bed_temp || wanted->first > *in.max_bed_temp || wanted->rest > *in.max_bed_temp) {
-        return no("past the bed's limit, or the limit is unknown");
+    if (!in.max_bed_temp) {
+        return no("the bed's limit is unknown");
+    }
+    if (wanted->first > *in.max_bed_temp || wanted->rest > *in.max_bed_temp) {
+        return no("past the bed's limit", NoChange::BedLimit);
     }
     if (in.edit_route != EditRoute::Plugin) {
-        blocked = in.edit_route;
-        return no(route_reason(in.edit_route));
+        return no(route_reason(in.edit_route),
+                  in.edit_route == EditRoute::PluginMissing  ? NoChange::PluginMissing
+                  : in.edit_route == EditRoute::StillReading ? NoChange::StillReading
+                                                             : NoChange::Other);
     }
     if (!in.scan || !in.scan->complete) {
         return no("no complete record of the file's bed lines");
@@ -315,11 +345,12 @@ std::pair<std::optional<BedChange>, std::string> plan_change(const Inputs& in,
             const char* why = use.kind != MacroBedUse::Kind::Known ? " cannot be read"
                               : use.fixed ? " sets a bed temperature of its own"
                                           : " does not read the parameter";
-            return no(where + s.command + why);
+            return no_macro(where + s.command + why, s.command);
         }
         if (s.value == 0.0) {
             if (!klipper_bed_command(s.command)) {
-                return no(where + "a macro given no bed temperature may choose one");
+                return no_macro(where + "a macro given no bed temperature may choose one",
+                                s.command);
             }
             continue; // off stays off
         }
@@ -334,19 +365,7 @@ std::pair<std::optional<BedChange>, std::string> plan_change(const Inputs& in,
             change.edits.push_back({line.line_number, line.text, s.value, to});
         }
     }
-    if (first_lines == 0) {
-        return no("nothing sets the bed for the first layer");
-    }
-    const bool steps = sliced->first != sliced->rest || wanted->first != wanted->rest;
-    if (steps && later_lines == 0) {
-        return no("nothing sets the bed after the first layer");
-    }
-    // With one temperature for the whole file, a second later line can be another
-    // object's first layer, and nothing in the file tells them apart.
-    if (steps && sliced->first == sliced->rest && later_lines > 1) {
-        return no("several later lines, and the file does not tell their layers apart");
-    }
-
+    // Ahead of the missing lines: a macro that heats on its own is why they are missing.
     for (const std::string& command : in.scan->commands) {
         if (handled.count(command) > 0 || klipper_bed_command(command)) {
             continue;
@@ -360,11 +379,26 @@ std::pair<std::optional<BedChange>, std::string> plan_change(const Inputs& in,
                              (start_macro_name(command) ||
                               (contains(command, "BED") && command.rfind("BED_MESH_", 0) != 0)));
         if (unread) {
-            return no(command + " cannot be read");
+            // A line number is not a name anyone would recognize.
+            return numbered ? no(command + " cannot be read")
+                            : no_macro(command + " cannot be read", command);
         }
         if (use.kind == MacroBedUse::Kind::Known && use.heats) {
-            return no(command + " heats the bed by itself");
+            return no_macro(command + " heats the bed by itself", command);
         }
+    }
+
+    if (first_lines == 0) {
+        return no("nothing sets the bed for the first layer");
+    }
+    const bool steps = sliced->first != sliced->rest || wanted->first != wanted->rest;
+    if (steps && later_lines == 0) {
+        return no("nothing sets the bed after the first layer");
+    }
+    // With one temperature for the whole file, a second later line can be another
+    // object's first layer, and nothing in the file tells them apart.
+    if (steps && sliced->first == sliced->rest && later_lines > 1) {
+        return no("several later lines, and the file does not tell their layers apart");
     }
     if (change.edits.empty()) {
         return no("no line to change");
@@ -483,7 +517,7 @@ Check check(const Inputs& in) {
          std::fabs(out.wanted->rest - out.sliced->rest) > kMaxStepC)) {
         out.wanted.reset();
     }
-    auto [change, why] = plan_change(in, out.sliced, out.wanted, out.blocked);
+    auto [change, why] = plan_change(in, out);
     out.change = std::move(change);
     out.no_change_reason = std::move(why);
     return out;

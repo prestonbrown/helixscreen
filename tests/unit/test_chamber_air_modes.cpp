@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_heater_icon_binder.h"
-#include "ui_temp_display.h"
 #include "ui_temperature_utils.h"
 
 #include "../test_fixtures.h"

@@ -1,13 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_lane_pull_out_modal.cpp
- * @brief An unload on a unit whose feeder keeps the strand offers "Remove filament"
- *        once it has finished: a prompt to press the lane's lever and pull the strand
- *        out, done once the lane reads empty.
- */
-
 #include "ui_ams_context_menu.h"
 #include "ui_ams_detail.h"
 #include "ui_ams_device_operations_overlay.h"

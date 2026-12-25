@@ -22,7 +22,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
-#include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_lane_faults.h"
 #include "ams_state.h"

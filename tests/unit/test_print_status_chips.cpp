@@ -12,7 +12,6 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/callout_chip.h"
-#include "tune_controller.h"
 
 #include <memory>
 

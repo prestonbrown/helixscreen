@@ -6,7 +6,6 @@
 #include "../../include/theme_manager.h"
 #include "../../include/ui_temp_graph.h"
 #include "../lvgl_test_fixture.h"
-#include "../ui_test_utils.h"
 #include "lvgl/lvgl.h"
 
 #include "../catch_amalgamated.hpp"

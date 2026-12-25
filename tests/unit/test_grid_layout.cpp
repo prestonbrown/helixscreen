@@ -10,10 +10,8 @@
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/measured_grids.h"
 #include "../test_helpers/scoped_widget_factory.h"
-#include "../ui_test_utils.h"
 #include "config.h"
 #include "grid_layout.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
 #include "lvgl/lvgl.h"
 #include "lvgl_log_handler.h"
@@ -22,8 +20,6 @@
 #include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "theme_manager.h"
-
-#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <filesystem>
@@ -268,10 +264,10 @@ TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid with an empty template does no
         {kEmptyDsc, kOneFrDsc}, {kOneFrDsc, kEmptyDsc}, {kEmptyDsc, kEmptyDsc}};
     for (const auto& dsc : templates) {
         lv_obj_clean(screen);
-        make_grid_with_templates(dsc.first, dsc.second);
+        lv_obj_t* grid = make_grid_with_templates(dsc.first, dsc.second);
         lv_obj_update_layout(screen);
+        CHECK(lv_obj_get_width(grid) == 400);
     }
-    SUCCEED("Survived layout of every zero-track grid");
 }
 
 // Auto-placement honors the half-cell rule edit mode enforces (prestonbrown/helixscreen#1126): a

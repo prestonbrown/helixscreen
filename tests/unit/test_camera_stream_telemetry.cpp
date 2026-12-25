@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_camera_stream_telemetry.cpp
- * @brief How a camera view session is judged (started, failed, frame rate,
- *        snapshot fallback), and that each session lands in panel_usage under
- *        its webcam service.
- */
-
 #include "../test_helpers/telemetry_manager_test_access.h"
 #include "../test_helpers/telemetry_test_fixture.h"
 #include "lvgl.h"

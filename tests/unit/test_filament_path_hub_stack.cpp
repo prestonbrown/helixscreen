@@ -1,17 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_path_hub_stack.cpp
- * @brief HUB topology with the bypass hidden: the hub and buffer stack down
- *        onto the toolhead, and the output run reaches the nozzle as one
- *        contiguous route.
- */
-
 #include "ui_filament_path_canvas.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_toolhead_style.h"
 #include "lvgl/lvgl.h"
 #include "path_view_scale.h"
@@ -21,8 +13,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

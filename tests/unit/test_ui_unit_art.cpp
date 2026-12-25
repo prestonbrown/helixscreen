@@ -13,7 +13,6 @@
 #include "printer_discovery.h"
 #include "src/ui/filament/unit_art_internal.h"
 #include "standalone_dryer_providers.h"
-#include "theme_manager.h"
 #include "unit_art_geometry.h"
 
 #include <algorithm>

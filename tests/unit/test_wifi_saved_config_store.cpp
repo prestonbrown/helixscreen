@@ -4,7 +4,6 @@
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/unique_temp_dir.h"
-#include "core/data_root_resolver.h"
 #include "core/file_io.h"
 #include "wifi_backend_mock.h"
 #include "wifi_backend_wpa_supplicant.h"
@@ -12,7 +11,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <climits>
 #include <fstream>
 #include <future>
 #include <string>

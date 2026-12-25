@@ -127,6 +127,17 @@ struct Inputs {
     std::function<MacroBedUse(const std::string& command)> macro_use;
 };
 
+/// Why no change is offered, as far as the user is told.
+enum class NoChange {
+    Other,           ///< nothing worth naming
+    MacroBed,        ///< Check::macro sets, or may set, a bed temperature of its own
+    Mapping,         ///< the filament mapping already rewrites the file
+    FilamentsDiffer, ///< the filaments used need different bed temperatures
+    BedLimit,        ///< past the bed's maximum
+    PluginMissing,   ///< it could, were the HelixPrint plugin installed
+    StillReading,    ///< it can once the plugin has read the file
+};
+
 struct Check {
     bool other_plate = false;  ///< the file is for another plate than the one set
     bool temps_differ = false; ///< and its bed temperatures are not that plate's
@@ -137,9 +148,10 @@ struct Check {
     std::optional<BedTemps> wanted;  ///< the file's for the plate on the printer, when believable
     std::optional<BedChange> change; ///< set only when every check passed
     std::string no_change_reason;    ///< for the log, when change is unset
-    /// The route when it is the only thing known to stand in the way of a change
-    /// (PluginMissing or StillReading); None for every other reason.
-    EditRoute blocked = EditRoute::None;
+    /// PluginMissing and StillReading only where nothing else is known to stand
+    /// in the way.
+    NoChange why = NoChange::Other;
+    std::string macro; ///< the command MacroBed names, upper-case
 };
 
 /// Compare the file's plate with the printer's. Every field stays at its default

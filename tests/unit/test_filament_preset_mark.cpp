@@ -27,14 +27,12 @@
 #include "settings_manager.h"
 #include "tool_state.h"
 
-#include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 // The mark on a material preset whose material runs a macro: it shows only
 // then, it leaves every other name where it was, and it takes no press from

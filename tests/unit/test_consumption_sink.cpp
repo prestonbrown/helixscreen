@@ -8,23 +8,18 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
-#include "app_constants.h"
 #include "app_globals.h"
 #include "config.h"
 #include "consumption_sink.h"
 #include "core/update_queue.h"
 #include "filament_consumption_tracker.h"
 #include "filament_consumption_tracker_test_access.h"
-#include "filament_database.h"
 #include "lane_source_store.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "settings_manager.h"
-#include "test_helpers/unique_temp_dir.h"
 
-#include <cstdlib>
-#include <filesystem>
 #include <string>
 #include <vector>
 

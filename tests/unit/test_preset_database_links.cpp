@@ -12,10 +12,8 @@
 // misses every setting it carries. That is how the Elegoo Centauri Carbon shipped
 // with an orphaned cc1.json (#1260).
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
-#include <map>
 #include <set>
 #include <string>
 #include <vector>

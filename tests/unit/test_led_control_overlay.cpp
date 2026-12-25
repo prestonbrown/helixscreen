@@ -1,14 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_led_control_overlay.cpp
- * @brief The LEDs overlay model: which device is focused, the subjects its page
- * publishes, and that every control acts on the focused device alone.
- *
- * @see ui_led_control_overlay.h
- */
-
 #include "ui_color_picker_page.h"
 #include "ui_color_picker_view.h"
 #include "ui_modal.h"
@@ -43,7 +35,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::led;

@@ -3,7 +3,6 @@
 
 // A burst of one failure must not leave a stack of dialogs to dismiss.
 
-#include "ui_modal.h"
 #include "ui_notification.h"
 #include "ui_toast_manager.h"
 

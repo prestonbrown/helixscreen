@@ -15,7 +15,6 @@
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_home_layout.h"
 #include "core/update_queue.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "humidity_sensor_manager.h"
 #include "panel_widget_manager.h"
 #include "src/ui/panel_widgets/unit_tile_widget.h"

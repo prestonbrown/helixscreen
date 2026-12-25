@@ -4,7 +4,6 @@
 #include "ui_nav_manager.h"
 #include "ui_overlay_open_trace.h"
 #include "ui_panel_calibration_pid.h"
-#include "ui_panel_common.h"
 #include "ui_panel_macros.h"
 
 #include "../lvgl_test_fixture.h"
@@ -20,10 +19,7 @@
 #include "system/telemetry_manager.h"
 #include "ui/ui_widget_helpers.h"
 
-#include <csignal>
 #include <memory>
-#include <sys/wait.h>
-#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 

@@ -20,7 +20,6 @@
 #include "../test_helpers/scoped_pointer_indev.h"
 #include "core/http_executor.h"
 #include "core/update_queue.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_types.h"

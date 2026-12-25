@@ -4,7 +4,6 @@
 // helix::diagnostics, the producer behind the startup log block, the About panel
 // and the debug bundle's `diagnostics` section.
 
-#include "../test_helpers/log_capture.h"
 #include "../test_helpers/scoped_env.h"
 #include "system/debug_bundle_collector.h"
 #include "system/diagnostics.h"
@@ -12,7 +11,6 @@
 #include "test_helpers/unique_temp_dir.h"
 
 #include <cstdint>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>

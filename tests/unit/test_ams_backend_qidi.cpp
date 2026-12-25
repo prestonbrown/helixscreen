@@ -11,13 +11,10 @@
 #include "ams_error.h"
 #include "ams_types.h"
 #include "app_globals.h"
-#include "core/text_io.h"
 #include "core/update_queue.h"
 #include "filament_slot_override_store.h"
-#include "lane_source_store.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
-#include "notice.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "test_helpers/backend_harness.h"
@@ -30,7 +27,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::AmsBackendQidi;
 using helix::DryerInfo;

@@ -1,14 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_modal_from_event.cpp
- * @brief An XML callback finds its instance by the widget that fired:
- *        Modal::from_event() and OverlayBase::from_event() (prestonbrown/helixscreen#1957).
- *
- * Run with: ./build/bin/helix-tests "[from_event]"
- */
-
 #include "ui_crash_report_modal.h"
 #include "ui_debug_bundle_modal.h"
 #include "ui_guided_load_modal.h"

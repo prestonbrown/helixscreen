@@ -1,15 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_touch_point_mapping.cpp
- * @brief Multi-touch gesture points land where the single pointer's samples land
- *
- * A gesture's fingers reach the recognizers in the driver's frame. These map them
- * through calibration, the scanout plane and LVGL's display rotation, and check the
- * reader hands the gesture callbacks screen-frame pan and anchor.
- */
-
 #include "../lvgl_test_fixture.h"
 #include "lvgl/src/indev/lv_indev_gesture_private.h"
 #include "lvgl/src/indev/lv_indev_private.h"

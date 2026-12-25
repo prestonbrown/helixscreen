@@ -7,7 +7,6 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/sensor_manager_test_access.h"
-#include "../ui_test_utils.h"
 #include "ams_state.h"
 #include "config.h"
 #include "core/observer_factory.h"
@@ -22,8 +21,6 @@
 #include "printer_discovery.h"
 #include "settings_manager.h"
 #include "theme_manager.h"
-
-#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <cmath>

@@ -1,14 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_sensor_manager_base.cpp
- * @brief SensorManager base against a small test manager: discovery, reconcile,
- *        role exclusivity, publish threading, settings persistence, row model,
- *        the and DynamicSubjectMap.
- *
- * Run with: ./build/bin/helix-tests "[sensor_manager_base]"
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/golden_json.h"
 #include "../test_helpers/sensor_manager_test_access.h"

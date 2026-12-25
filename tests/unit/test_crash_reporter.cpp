@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_crash_reporter.cpp
- * @brief Tests for CrashReporter - crash report collection,
- *        formatting, GitHub URL generation, and file lifecycle.
- */
-
 #include "system/crash_history.h"
 #include "system/crash_record.h"
 #include "system/crash_reporter.h"
@@ -15,7 +9,6 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
-#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

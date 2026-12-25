@@ -16,7 +16,6 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
-#include "core/subject.h"
 #include "core/update_queue.h"
 #include "file_analysis.h"
 #include "helix-xml/src/xml/lv_xml.h"

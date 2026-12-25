@@ -2,12 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_print_start_collector.cpp
- * @brief Unit tests for PrintStartCollector pattern matching
- *
- * Tests the regex patterns used to detect PRINT_START phases.
- * Includes test cases from real Voron V2 PRINT_START macro output.
- * These tests don't require LVGL or Moonraker - they test pure regex logic.
+ * Some cases use real Voron V2 PRINT_START macro output.
  */
 
 #include "../test_helpers/print_start_collector_test_access.h"

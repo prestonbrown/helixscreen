@@ -44,7 +44,6 @@
 #include "src/ui/panel_widgets/thermistor_widget.h"
 #include "temperature_sensor_manager.h"
 
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>

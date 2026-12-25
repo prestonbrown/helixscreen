@@ -4,7 +4,6 @@
 #include "console_filter_engine.h"
 #include "printer_detector.h"
 
-#include <algorithm>
 #include <string>
 #include <vector>
 

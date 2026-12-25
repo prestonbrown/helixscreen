@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_breakpoint.h"
 #include "ui_button.h"
 #include "ui_panel_filament.h"
 #include "ui_temperature_utils.h"

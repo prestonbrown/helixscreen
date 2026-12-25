@@ -23,7 +23,6 @@
 #include <algorithm>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::PrinterDiscovery;
 using json = nlohmann::json;

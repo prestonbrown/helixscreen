@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_fan_stack.cpp
- * @brief fan_stack picks fonts, names and arrangement from physical pixels, not colspan/rowspan.
- */
-
 #include "ui_fonts.h"
 #include "ui_icon_codepoints.h"
 
@@ -18,7 +13,6 @@
 #include "printer_fan_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/fan_stack_widget.h"
-#include "system_settings_manager.h"
 #include "ui/fan_spin_animation.h"
 
 #include <array>

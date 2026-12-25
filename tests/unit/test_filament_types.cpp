@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ams_types.h" // SlotInfo, the slot the label is resolved from
-#include "core/data_root_resolver.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
 #include "filament_display_name.h"

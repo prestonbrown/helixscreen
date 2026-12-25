@@ -18,7 +18,6 @@
 #include "discovery_wiring.h"
 #include "filament_sensor_manager.h"
 #include "first_run_tour.h"
-#include "glass_painter.h"
 #include "http_request_epoch.h"
 #include "led/led_auto_state.h"
 #include "led/led_controller.h"

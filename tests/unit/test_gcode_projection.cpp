@@ -5,7 +5,6 @@
 #include "gcode_projection.h"
 
 #include <fstream>
-#include <glm/gtc/matrix_transform.hpp>
 #include <limits>
 #include <string>
 

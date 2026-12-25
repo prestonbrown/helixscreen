@@ -26,7 +26,6 @@
 #include <string>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 // The Material Temperatures edit view's commit: Save in the header,
 //        enabled once something changes, and a Back that asks before it drops

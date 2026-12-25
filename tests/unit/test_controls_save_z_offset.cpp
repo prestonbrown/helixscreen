@@ -28,7 +28,6 @@
 #include <thread>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 // The Controls panel's Save Z-Offset button, end to end: the XML binding that
 // shows it and the handler that runs when it is clicked both ask

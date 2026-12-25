@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_endless_spool.cpp
- * @brief The shared endless-spool abstraction: types, projection, base-class
- *        validation/reset, per-backend capability states and eligibility.
- */
-
 #include "ams_backend_afc.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_mock.h"

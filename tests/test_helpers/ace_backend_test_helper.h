@@ -13,7 +13,6 @@
 #include "json_fwd.h"
 #include "moonraker_types.h"
 
-#include <functional>
 #include <string>
 #include <vector>
 

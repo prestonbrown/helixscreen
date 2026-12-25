@@ -24,7 +24,6 @@
 #include "lvgl/lvgl.h"
 #include "moonraker_types.h"
 #include "printer_state.h"
-#include "theme_manager.h"
 
 #include <memory>
 #include <vector>

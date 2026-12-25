@@ -18,7 +18,6 @@
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "app_globals.h"
-#include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "job_queue_state.h"
 #include "moonraker_api_mock.h"

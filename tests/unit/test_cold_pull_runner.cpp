@@ -1,14 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_cold_pull_runner.cpp
- * @brief ColdPullRunner against a mock printer: what reaches Moonraker, and when
- *        (prestonbrown/helixscreen#2011).
- *
- * Run with: ./build/bin/helix-tests "[cold_pull]"
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_shared_resource.h"
 #include "ams_backend_mock.h"

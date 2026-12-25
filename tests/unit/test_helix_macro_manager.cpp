@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
-#include "core/text_io.h"
 #include "core/update_queue.h"
 #include "macro_manager.h"
 #include "moonraker_api.h"

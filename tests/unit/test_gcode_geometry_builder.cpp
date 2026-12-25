@@ -3,7 +3,6 @@
 
 #include "gcode_geometry_builder.h"
 #include "gcode_parser.h"
-#include "gcode_selection_style.h"
 #include "geometry_budget_manager.h"
 
 #include <cmath>

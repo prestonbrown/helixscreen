@@ -43,7 +43,6 @@
 #include "thermal_rate_model.h"
 #include "wizard_config_paths.h"
 
-#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <optional>

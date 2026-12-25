@@ -395,7 +395,8 @@ names a plate only with `support_multi_bed_types = 1`: with it off OrcaSlicer st
 or the plugin's record (`bed.settings`); with no plate set, neither is asked for.
 
 `gate_build_plate` warns when the temperatures differ. It offers the file's own
-temperatures for the plate on the printer only when `Check::change` is set, which needs all of:
+temperatures for the plate on the printer only when `Check::change` is set; otherwise `Check::why`
+picks the dialog's sentence. A change needs all of:
 
 1. the plugin edits files here (`PrintPreparationManager::plugin_can_edit`), and its record
    lists the file's bed lines completely (`bed.complete`, record revision 2)

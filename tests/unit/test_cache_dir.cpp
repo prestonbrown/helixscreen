@@ -13,7 +13,6 @@
 #include "platform_info.h"
 #include "system/helix_cache_dir_internal.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>

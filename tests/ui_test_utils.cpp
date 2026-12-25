@@ -6,14 +6,9 @@
 #include "ui_modal.h"
 
 #include "core/update_queue.h"
-#include "env_knobs.h"
 #include "lib/lvgl/src/misc/lv_timer_private.h"
-#include "platform_info.h"
 #include "spdlog/spdlog.h"
 
-#include <algorithm>
-#include <atomic>
-#include <cctype>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>

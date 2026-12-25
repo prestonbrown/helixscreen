@@ -13,7 +13,6 @@
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_calibration_zoffset.h"
-#include "ui_z_offset_indicator.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"

@@ -685,6 +685,7 @@
   <translation tag="Bed mesh..." ja="ベッドメッシュ..."/>
   <translation tag="Bed needs manual leveling" ja="ベッドの手動レベリングが必要です"/>
   <translation tag="Bed plate" ja="ビルドプレート"/>
+  <translation tag="Bed plate setting is now {0}, for later prints too." ja="ビルドプレート設定を{0}にしました。今後の印刷にも適用されます。"/>
   <translation tag="Bed screws" ja="ベッドネジ"/>
   <translation tag="Bed size unknown" ja="ベッドサイズが不明です"/>
   <translation tag="Bed target set to {}" ja="ベッド目標温度を {} に設定しました"/>
@@ -2585,6 +2586,10 @@
   <translation tag="HelixScreen Macros" ja="HelixScreenマクロ"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." ja="HelixScreen は printer.cfg に [include helix-plr/*.cfg] を追加し、再開時に印刷開始時のメッシュを読み込み直せるようにします。printer.cfg の横にバックアップが保存され、反映には Klipper の再起動が必要です。"/>
   <translation tag="HelixScreen can&apos;t change this file." ja="HelixScreenはこのファイルを変更できません。"/>
+  <translation tag="HelixScreen can&apos;t change this file: its filaments need different bed temperatures." ja="HelixScreenはこのファイルを変更できません。フィラメントごとに必要なベッド温度が異なります。"/>
+  <translation tag="HelixScreen can&apos;t change this file: that is past the bed&apos;s maximum." ja="HelixScreenはこのファイルを変更できません。ベッドの最高温度を超えています。"/>
+  <translation tag="HelixScreen can&apos;t change this file: the filament mapping already rewrites it." ja="HelixScreenはこのファイルを変更できません。フィラメント割り当てですでに書き換えられます。"/>
+  <translation tag="HelixScreen can&apos;t change this file: {0} may set its own bed temperature." ja="HelixScreenはこのファイルを変更できません。{0}が独自のベッド温度を設定する可能性があります。"/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." ja="HelixScreenはこのプリンターのKlipperを再起動できません。プリンターの電源を一度切ってから入れ直して再起動してください。"/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ja="HelixScreenはこのプリンターのMoonrakerを再起動できません。プリンターの電源を一度切ってから入れ直してください。"/>
   <translation tag="HelixScreen is detecting your display orientation" ja="HelixScreenがディスプレイの向きを検出しています"/>
@@ -5042,6 +5047,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" ja="保存すると Klipper が再起動し、アクティブな印刷がキャンセルされます！"/>
   <translation tag="Saving {} results" ja="{}件の結果を保存"/>
   <translation tag="Saving..." ja="保存中..."/>
+  <translation tag="Says when a file was sliced for a different printer model" ja="別の機種向けにスライスされたファイルを知らせます"/>
   <translation tag="Scan" ja="スキャン"/>
   <translation tag="Scan Cal" ja="スキャンキャリブレーション"/>
   <translation tag="Scan Label" ja="ラベルをスキャン"/>
@@ -6949,6 +6955,7 @@
   <translation tag="Warm up for a material in one tap" ja="素材に合わせてワンタップで予熱"/>
   <translation tag="Warming Bed..." ja="ベッド予熱中..."/>
   <translation tag="Warn" ja="警告"/>
+  <translation tag="Warn about another printer&apos;s files" ja="別のプリンター用ファイルを警告"/>
   <translation tag="Warn if a door is open" ja="ドアが開いていたら警告"/>
   <translation tag="Warning" ja="警告"/>
   <translation tag="Warnings &amp; errors" ja="警告とエラー"/>

@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_camera.cpp
- * @brief camera picks icon, compact or live form from its pixel width and track span, and starts
- *        or stops its MJPEG stream only when it crosses that edge.
- */
-
 #include "lvgl.h"
 #include "panel_widget.h"
 #include "panel_widget_registry.h"

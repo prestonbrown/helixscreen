@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../../include/temp_graph_internal.h"
-#include "../../include/theme_manager.h"
 #include "../../include/ui_temp_graph.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/process_async_timers.h"
 #include "../test_helpers/scoped_lvgl_print_cb.h"
-#include "../ui_test_utils.h"
 #include "lvgl/lvgl.h"
 #include "lvgl/lvgl_private.h"
 

@@ -4,7 +4,6 @@
 #include "filament_op_dispatch.h"
 #include "filament_op_slot_resolver.h"
 
-#include <optional>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

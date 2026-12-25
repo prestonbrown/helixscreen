@@ -1,13 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_tiles.cpp
- * @brief Centred-icon tiles resolve their icon face, value font, label
- *        visibility and direction from the per-instance subjects their sizing
- *        helper publishes.
- */
-
 #include "ui_ams_mini_status.h"
 #include "ui_humidity_drop.h"
 #include "ui_tile_rung.h"
@@ -22,8 +15,6 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "helix-xml/src/xml/lv_xml_component.h"
-#include "helix/ui/shared_font_style.h"
 #include "lvgl.h"
 #include "panel_widget.h"
 #include "panel_widget_registry.h"
@@ -32,7 +23,6 @@
 #include "src/ui/panel_widgets/led_widget.h"
 #include "src/ui/panel_widgets/tile_layout.h"
 #include "src/ui/panel_widgets/tile_sizing.h"
-#include "system_settings_manager.h"
 #include "theme_manager.h"
 
 #include <memory>

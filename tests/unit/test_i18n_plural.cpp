@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_i18n_plural.cpp
- * @brief CLDR plural categories, and count strings picking their per-category
- *        form from a translation pack (prestonbrown/helixscreen#1808).
- */
-
 #include "../lvgl_test_fixture.h"
 #include "display_format.h"
 #include "display_numbering.h"

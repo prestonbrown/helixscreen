@@ -15,7 +15,6 @@
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 
-#include <cstring>
 #include <string>
 
 #include "../catch_amalgamated.hpp"

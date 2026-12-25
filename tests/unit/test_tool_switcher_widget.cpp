@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tool_switcher_widget.cpp
- * @brief The rail, face and sheet the tool_switcher widget draws keep every target
- *        finger-sized and route each tap where it belongs.
- */
-
 #include "ui_modal.h"
 #include "ui_swatch.h"
 
@@ -17,8 +11,6 @@
 #include "../test_helpers/tool_switcher_test_access.h"
 #include "../test_helpers/tool_topologies.h"
 #include "display_numbering.h"
-#include "helix/ui/text_metrics.h"
-#include "panel_widget_registry.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"

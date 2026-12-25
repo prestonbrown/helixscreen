@@ -1,15 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_probe_sensor_manager.cpp
- * @brief ProbeSensorManager on the SensorManager base: discovery from objects and
- *        config sections, the single-probe Z_PROBE default, status parsing, the
- *        per-type subscriptions, the z_offset seed and the persisted settings shape.
- */
-
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/golden_json.h"
 #include "../test_helpers/sensor_manager_test_access.h"
 #include "config.h"
 #include "core/update_queue.h"
@@ -19,8 +11,6 @@
 #include "printer_state.h"
 #include "probe_sensor_manager.h"
 #include "probe_sensor_types.h"
-
-#include <spdlog/spdlog.h>
 
 #include <cmath>
 #include <optional>

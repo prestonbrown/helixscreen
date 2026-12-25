@@ -10,7 +10,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <mutex>
 #include <shared_mutex>
 #include <stdexcept>
 #include <thread>

@@ -23,7 +23,6 @@
 #include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
-#include "tuning_test_print.h"
 
 #include <algorithm>
 #include <lvgl.h>

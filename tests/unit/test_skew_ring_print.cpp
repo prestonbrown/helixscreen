@@ -3,7 +3,6 @@
 #include "skew_ring_print.h"
 
 #include <algorithm>
-#include <cmath>
 #include <sstream>
 #include <string>
 #include <vector>

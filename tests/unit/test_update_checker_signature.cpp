@@ -4,7 +4,6 @@
 // verify (docs/devel/RELEASE_SIGNING.md). Fixtures: tests/fixtures/release_signing/README.md.
 
 #include "../test_helpers/loopback_http_server.h"
-#include "../test_helpers/minisign_test_key.h"
 #include "../test_helpers/scoped_update_urls.h"
 #include "../test_helpers/update_checker_test_access.h"
 #include "config.h"

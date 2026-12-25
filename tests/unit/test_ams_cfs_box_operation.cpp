@@ -24,7 +24,6 @@
 #include "test_helpers/ams_sidebar_xml.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/cfs_test_access.h"
-#include "test_helpers/log_capture.h"
 #include "test_helpers/notice_capture.h"
 #include "test_helpers/registered_backend.h"
 

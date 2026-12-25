@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_host_health.cpp
- * @brief The host_health widget's wiring of host_health_layout.h: block, texts and MCU rows per
- *        rung, the status from the performance subjects, and the tap.
- */
-
 #include "ui_overlay_performance.h"
 
 #include "../lvgl_ui_test_fixture.h"

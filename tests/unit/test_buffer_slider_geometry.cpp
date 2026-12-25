@@ -1,12 +1,6 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_buffer_slider_geometry.cpp
- * @brief Where the buffer slider's block, target window and end stops land,
- *        and how its trace is laid out. Pure, no LVGL.
- */
-
 #include "buffer_slider_geometry.h"
 
 #include <cmath>

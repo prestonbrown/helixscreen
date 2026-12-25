@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_network_tester.cpp
- * @brief The connectivity test's sequencing, and how the network test modal's steps show it.
- */
-
 #include "ui_overlay_network_settings.h"
 
 #include "../lvgl_test_fixture.h"

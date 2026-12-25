@@ -6,18 +6,13 @@
 #include "../test_helpers/backend_user_edit.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
-#include "ams_device_action_value.h"
 #include "ams_error.h"
 #include "ams_types.h"
-#include "app_globals.h"
 #include "core/temperature_units.h"
-#include "core/text_io.h"
-#include "core/update_queue.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "lane_source_store.h"
 #include "moonraker_api_mock.h"
-#include "notice.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/qidi_box_test_access.h"
@@ -31,7 +26,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::AmsBackendQidi;
 using helix::DryerInfo;

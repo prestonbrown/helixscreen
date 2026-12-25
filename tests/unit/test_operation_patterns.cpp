@@ -3,7 +3,6 @@
 #include "../helix_test_fixture.h"
 #include "capability_overrides.h"
 #include "config.h"
-#include "macro_patterns.h"
 #include "operation_patterns.h"
 #include "printer_discovery.h"
 #include "standard_macros.h"

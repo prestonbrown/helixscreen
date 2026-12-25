@@ -24,9 +24,7 @@
 #include "spoolman_types.h"
 #include "test_helpers/unique_temp_dir.h"
 
-#include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>

@@ -32,7 +32,6 @@
 #include "../test_helpers/post_unload_grace_test_access.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "../test_helpers/print_status_preview_fixture.h"
-#include "../test_helpers/scoped_env.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
@@ -41,14 +40,8 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 
-#include <chrono>
-#include <cstdlib>
-#include <filesystem>
-#include <functional>
 #include <memory>
 #include <string>
-#include <thread>
-#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

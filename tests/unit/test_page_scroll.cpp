@@ -7,7 +7,6 @@
 #include "display_settings_manager.h"
 #include "page_scroll_auto_inject.h"
 #include "page_scroll_controller.h"
-#include "page_scroll_math.h"
 #include "panel_widget.h"
 
 #include "../catch_amalgamated.hpp"

@@ -1,18 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_remote_screen_service.cpp
- * @brief The screen server's settings and the service that starts and stops it.
- */
-
 #include "ui_panel_settings.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/display_manager_test_access.h"
 #include "../test_helpers/raw_http_client.h"
-#include "../test_helpers/unique_temp_dir.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
@@ -41,7 +35,6 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>

@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_action_set.cpp
- * @brief The backend-neutral filament action decision and the backend answers
- *        it is built from.
- */
-
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "filament_action_set.h"

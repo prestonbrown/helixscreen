@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_printer_fan_char.cpp
- * @brief PrinterState's fans: types, speeds (Klipper's 0.0-1.0 as percent), RPM,
- *        configured roles and display names.
- */
-
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"

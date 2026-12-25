@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../helix_test_fixture.h"
-#include "../test_helpers/scoped_tz.h"
 #include "display_format.h"
 #include "format_utils.h"
 #include "locale_formats.h"

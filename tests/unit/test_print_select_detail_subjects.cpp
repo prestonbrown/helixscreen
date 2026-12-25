@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_select_detail_subjects.cpp
- * @brief The print file detail view: its subjects, mapping card, preflight, estimate and
- *        pre-start object exclusion
- */
-
 #include "ui_button.h"
 #include "ui_callback_helpers.h"
 #include "ui_gcode_viewer.h"

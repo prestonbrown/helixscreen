@@ -5,7 +5,6 @@
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_state.h"
-#include "runtime_config.h"
 #include "system/moonraker_local_probe.h"
 
 #include <filesystem>

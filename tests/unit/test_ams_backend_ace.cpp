@@ -18,7 +18,6 @@
 #include "filament_slot_override_store.h"
 #include "lane_translation.h"
 #include "lvgl_ui_test_fixture.h"
-#include "macro_choice.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_types.h"
 #include "printer_discovery.h"

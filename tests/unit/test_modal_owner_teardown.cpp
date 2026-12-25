@@ -15,14 +15,10 @@
  * overload can delegate.
  */
 
-#include "ui_button.h"
-#include "ui_icon_codepoints.h"
 #include "ui_modal.h"
 
 #include "../test_helpers/widget_in_tree.h"
 #include "async_lifetime_guard.h"
-#include "core/update_queue.h"
-#include "system/telemetry_manager.h"
 
 // LVGLUITestFixture registers ALL XML components, so print_cancel_confirm_modal
 // (a self-contained dialog with no subject bindings) builds its real widget
@@ -31,10 +27,8 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../ui_test_utils.h"
 
-#include <functional>
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

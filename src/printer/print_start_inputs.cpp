@@ -218,9 +218,12 @@ std::optional<FitMachine> current_fit_machine() {
         return std::nullopt;
     }
     AmsState& ams = AmsState::instance();
+    // With the note switched off the model is left unknown, which checks nothing.
+    const std::string model = SettingsManager::instance().get_warn_other_printer_files()
+                                  ? known_printer_model(state.profile_state().printer_type())
+                                  : std::string();
     const FitMachine config_machine =
-        fit_machine_for_screen(*base, known_printer_model(state.profile_state().printer_type()),
-                               ams.is_available(), ams.printable_y_shrink_mm());
+        fit_machine_for_screen(*base, model, ams.is_available(), ams.printable_y_shrink_mm());
     FitMachine machine = fit_machine_with_live_nozzles(
         config_machine, live_nozzles(nozzle_size::inputs_from_state(state)));
     log_live_nozzle_change(config_machine, machine);

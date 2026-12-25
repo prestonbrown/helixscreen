@@ -9,8 +9,6 @@
 #include "print_detail_layout.h"
 #include "print_status_tile_layout.h"
 
-#include <string>
-
 #include "../catch_amalgamated.hpp"
 
 using helix::ui::decide_detail_portrait_preview;

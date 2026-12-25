@@ -8,7 +8,6 @@
 #include "ui_ams_slot.h"
 #include "ui_bypass_spool_widget.h"
 #include "ui_filament_path_canvas.h"
-#include "ui_humidity_drop.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_ams.h"
 #include "ui_panel_ams_overview.h"
@@ -24,13 +23,9 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
-#include "scoped_geometry.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_system_path_plan.h"
-#include "theme_manager.h"
 
-#include <array>
-#include <chrono>
 #include <cstdlib>
 #include <memory>
 #include <optional>

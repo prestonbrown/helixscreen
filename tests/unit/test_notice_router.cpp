@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_notice_router.cpp
- * @brief A published notice becomes the toast it describes, on the thread rules
- * ToastManager already has, through the subscriber the UI installs for itself.
- */
-
-#include "ui_button.h"
 #include "ui_emergency_stop.h"
 #include "ui_notification.h"
 #include "ui_notification_history.h"
@@ -17,17 +10,13 @@
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/toast_log.h"
 #include "../ui_test_utils.h"
-#include "ams_error.h"
-#include "core/error_reporting.h"
 #include "core/update_queue.h"
 #include "hardware_inventory.h"
 #include "hardware_validator.h"
 #include "notice.h"
 #include "print_completion.h"
 #include "print_start_navigation.h"
-#include "u1_stock_screen.h"
 
-#include <cstdlib>
 #include <string>
 #include <thread>
 #include <vector>

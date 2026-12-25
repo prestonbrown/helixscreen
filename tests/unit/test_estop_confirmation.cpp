@@ -22,7 +22,6 @@
 #include "printer_state.h"
 
 #include <lvgl.h>
-#include <optional>
 #include <string>
 #include <vector>
 

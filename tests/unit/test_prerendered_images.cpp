@@ -1,18 +1,10 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_prerendered_images.cpp
- * @brief Unit tests for pre-rendered image path selection
- *
- * Selection of pre-rendered image sizes and the caches built from them
- */
-
 #include "../../include/lvgl_image_writer.h"
 #include "../../include/prerendered_images.h"
 #include "../../include/printer_image_manager.h"
 #include "core/data_root_resolver.h"
-#include "helix_fs.h"
 
 #include <array>
 #include <cstdint>

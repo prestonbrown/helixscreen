@@ -16,11 +16,7 @@
 
 #include <atomic>
 #include <chrono>
-#include <functional>
-#include <mutex>
 #include <string>
-#include <thread>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

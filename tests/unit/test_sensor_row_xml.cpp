@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_sensor_row_xml.cpp
- * @brief sensor_row.xml binds every part of a Settings > Sensors row to the
- *        per-index subjects sensor_<section>_row_<field>_<index>.
- */
-
 #include "ui_switch.h"
 
 #include "../lvgl_ui_test_fixture.h"

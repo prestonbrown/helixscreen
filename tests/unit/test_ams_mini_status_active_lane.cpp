@@ -1,12 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_mini_status_active_lane.cpp
- * @brief The mini-status strip's lanes: the active one comes from per-slot authority, an ejected
- * one reads as assigned, and an absent unit's bays draw nothing
- */
-
 #include "ui_ams_mini_status.h"
 
 #include "../lvgl_ui_test_fixture.h"

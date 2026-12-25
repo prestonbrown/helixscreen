@@ -9,7 +9,6 @@
  * process_*), which the parser must skip.
  */
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/scoped_env.h"
 #include "active_material_provider.h"
 #include "ams_types.h"
 #include "core/update_queue.h"

@@ -10,16 +10,11 @@
 #include "core/update_queue.h"
 #include "i_moonraker_client.h"
 #include "panel_widget_manager.h"
-#include "panel_widget_registry.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
-#include "src/ui/panel_widgets/display_message_layout.h"
 #include "src/ui/panel_widgets/display_message_widget.h"
 
-#include <optional>
-
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::ui;

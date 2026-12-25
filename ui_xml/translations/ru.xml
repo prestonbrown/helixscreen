@@ -736,6 +736,7 @@
   <translation tag="Bed mesh..." ru="Сетка стола..."/>
   <translation tag="Bed needs manual leveling" ru="Стол требует ручного выравнивания"/>
   <translation tag="Bed plate" ru="Печатная пластина"/>
+  <translation tag="Bed plate setting is now {0}, for later prints too." ru="Настройка пластины теперь {0}, в том числе для следующих печатей."/>
   <translation tag="Bed screws" ru="Винты стола"/>
   <translation tag="Bed size unknown" ru="Размер стола неизвестен"/>
   <translation tag="Bed target set to {}" ru="Целевая температура стола {}"/>
@@ -2645,6 +2646,10 @@
   <translation tag="HelixScreen Macros" ru="Макросы HelixScreen"/>
   <translation tag="HelixScreen adds [include helix-plr/*.cfg] to printer.cfg, so a resume reloads the mesh the print started with. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect." ru="HelixScreen добавляет [include helix-plr/*.cfg] в printer.cfg, чтобы при возобновлении снова загружалась сетка, с которой началась печать. Рядом с printer.cfg хранится резервная копия, а чтобы изменение вступило в силу, нужно перезапустить Klipper."/>
   <translation tag="HelixScreen can&apos;t change this file." ru="HelixScreen не может изменить этот файл."/>
+  <translation tag="HelixScreen can&apos;t change this file: its filaments need different bed temperatures." ru="HelixScreen не может изменить этот файл: филаментам нужны разные температуры стола."/>
+  <translation tag="HelixScreen can&apos;t change this file: that is past the bed&apos;s maximum." ru="HelixScreen не может изменить этот файл: это выше максимума стола."/>
+  <translation tag="HelixScreen can&apos;t change this file: the filament mapping already rewrites it." ru="HelixScreen не может изменить этот файл: назначение филаментов уже переписывает его."/>
+  <translation tag="HelixScreen can&apos;t change this file: {0} may set its own bed temperature." ru="HelixScreen не может изменить этот файл: {0} может задавать свою температуру стола."/>
   <translation tag="HelixScreen cannot restart Klipper on this printer. Turn the printer off and on again to restart it." ru="HelixScreen не может перезапустить Klipper на этом принтере. Выключите и снова включите принтер, чтобы перезапустить его."/>
   <translation tag="HelixScreen has no way to restart Moonraker on this printer. Turn the printer off and on again." ru="HelixScreen не может перезапустить Moonraker на этом принтере. Выключите и снова включите принтер."/>
   <translation tag="HelixScreen is detecting your display orientation" ru="HelixScreen определяет ориентацию дисплея"/>
@@ -5114,6 +5119,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" ru="Сохранение перезапустит Klipper и ОТМЕНИТ любую активную печать!"/>
   <translation tag="Saving {} results" ru="Сохранение результатов: {}"/>
   <translation tag="Saving..." ru="Сохранение..."/>
+  <translation tag="Says when a file was sliced for a different printer model" ru="Сообщает, если файл нарезан для другой модели принтера"/>
   <translation tag="Scan" ru="Поиск"/>
   <translation tag="Scan Cal" ru="Кал. скана"/>
   <translation tag="Scan Label" ru="Сканировать этикетку"/>
@@ -7021,6 +7027,7 @@
   <translation tag="Warm up for a material in one tap" ru="Преднагрев под материал одним нажатием"/>
   <translation tag="Warming Bed..." ru="Прогрев стола..."/>
   <translation tag="Warn" ru="Предупреждение"/>
+  <translation tag="Warn about another printer&apos;s files" ru="Предупреждать о файлах другого принтера"/>
   <translation tag="Warn if a door is open" ru="Предупреждать, если дверь открыта"/>
   <translation tag="Warning" ru="Предупреждение"/>
   <translation tag="Warnings &amp; errors" ru="Предупреждения и ошибки"/>

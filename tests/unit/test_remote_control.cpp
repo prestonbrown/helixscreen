@@ -3,7 +3,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
-#include "input_settings_manager.h"
 #include "lvgl/src/indev/lv_indev_private.h"
 #include "remote_control_server.h"
 #include "remote_pointer.h"

@@ -6,12 +6,10 @@
 #include "ui_panel_filament.h"
 #include "ui_print_select_detail_view.h"
 #include "ui_print_start_controller.h"
-#include "ui_test_utils.h"
 
 #include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/afc_test_fixtures.h"
-#include "../test_helpers/filament_accounting_cases.h"
 #include "ams_backend_afc.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -36,16 +34,12 @@
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/backend_user_edit.h"
-#include "test_helpers/config_dir_guard.h"
-#include "test_helpers/log_capture.h"
 #include "test_helpers/mock_printer.h"
 #include "test_helpers/print_select_detail_view_test_access.h"
 #include "test_helpers/print_start_controller_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
-#include "test_helpers/update_queue_test_access.h"
-#include "tools_used_cache.h"
 
 #include <functional>
 #include <optional>

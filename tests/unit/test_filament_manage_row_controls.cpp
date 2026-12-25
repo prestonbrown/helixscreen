@@ -13,7 +13,6 @@
  */
 
 #include "ui_ams_mini_status.h"
-#include "ui_filament_motion_glyph.h"
 #include "ui_overlay_temp_graph.h"
 #include "ui_panel_filament.h"
 
@@ -26,7 +25,6 @@
 #include "ams_state.h"
 #include "ams_types.h"
 #include "core/update_queue.h"
-#include "helix/ui/text_metrics.h"
 #include "printer_discovery.h"
 #include "target_tool.h"
 #include "theme_manager.h"
@@ -34,7 +32,6 @@
 #include "tool_state.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <lvgl.h>
 #include <memory>
 #include <string>

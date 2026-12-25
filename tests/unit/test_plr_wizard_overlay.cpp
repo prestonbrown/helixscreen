@@ -35,7 +35,6 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "standing_print_options.h"
-#include "system/usage_actions.h"
 #include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>

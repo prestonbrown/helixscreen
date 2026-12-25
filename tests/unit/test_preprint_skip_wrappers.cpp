@@ -7,7 +7,6 @@
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
-#include "bed_mesh_presence.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "macro_param_cache.h"

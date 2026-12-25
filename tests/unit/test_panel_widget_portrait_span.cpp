@@ -10,7 +10,6 @@
 #include "../test_helpers/scoped_xml_component_stub.h"
 #include "config.h"
 #include "grid_layout.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
 #include "layout_manager.h"
 #include "panel_widget.h"

@@ -25,13 +25,10 @@
 #include "test_helpers/scoped_env.h"
 
 #include <filesystem>
-#include <fstream>
 #include <string>
-#include <unistd.h>
 #include <utility>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix::update;
 

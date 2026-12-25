@@ -1,11 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_multiselect.cpp
- * @brief Unit tests for UiMultiselect widget
- */
-
 #include "ui_multiselect.h"
 
 #include "../lvgl_ui_test_fixture.h"
