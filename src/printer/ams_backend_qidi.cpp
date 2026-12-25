@@ -1780,6 +1780,8 @@ void AmsBackendQidi::clear_override_fields(SlotInfo& slot) const {
     slot.color_rgb = 0;
     slot.nozzle_temp_min = 0;
     slot.nozzle_temp_max = 0;
+    slot.nozzle_temp_recommended = 0;
+    slot.bed_temp = 0;
 }
 
 // Bypass

@@ -675,9 +675,9 @@ Because the UID is a hardware identifier the UI cannot write, this backend regis
 expected-echo value with the fingerprint tracker — user edits can never masquerade as a
 hardware swap (`include/ams_backend_snapmaker.h#AmsBackendSnapmaker`). Clears preserve
 firmware-populated fields (`brand`, `total_weight_g`) and reset override-exclusive ones
-(`spoolman_*`, `remaining_weight_g`, `color_name`, catalog identity)
-(`src/printer/ams_backend_snapmaker.cpp#clear_override_fields`); `spool_name` is reset to
-the product line the tag itself states, or blank.
+(`spoolman_*`, `remaining_weight_g`, `color_name`, pressure advance, catalog identity)
+(`src/printer/ams_backend_snapmaker.cpp#clear_override_fields`); `spool_name` and the color
+list are reset to what the tag itself states, or blank.
 
 User edits round-trip to firmware through `SET_PRINT_FILAMENT_CONFIG` (see "Commands the
 Backend Emits"); the override persists to `lane_data` whatever the firmware takes

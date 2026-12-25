@@ -194,7 +194,9 @@ TEST_CASE("Clear Spool blanks a tool's record live and after rediscovery",
     picked.spoolman_id = 0;
     picked.multi_color_hexes = "1E5AA8,FFFFFF";
     picked.color_mode = "gradient";
+    picked.pressure_advance = 0.045f;
     helix::test::edit_slot_as_user(h, 1, picked);
+    REQUIRE(h.get_slot_info(1).pressure_advance.has_value());
     REQUIRE(h.get_slot_info(1).color_rgb == 0x1E5AA8);
     REQUIRE(h.get_slot_info(1).remaining_weight_g == 730);
     REQUIRE_FALSE(h.get_slot_info(1).multi_color_hexes.empty());
@@ -226,6 +228,8 @@ TEST_CASE("Clear Spool blanks a tool's record live and after rediscovery",
         // A mode without its colors would draw a one-color spool as a gradient.
         CHECK(slot.multi_color_hexes.empty());
         CHECK(slot.color_mode.empty());
+        // The next spool must not print with the last one's K.
+        CHECK_FALSE(slot.pressure_advance.has_value());
         if (commits_blank || rediscovered) {
             CHECK(slot.color_rgb == helix::kAmsDefaultSlotColor);
             CHECK(slot.material.empty());

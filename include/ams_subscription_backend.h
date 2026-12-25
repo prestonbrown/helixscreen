@@ -783,7 +783,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// get_slot_info(). Fields firmware reports are left for the parse.
     ///
     /// The default fits firmware that reports colour and material but no
-    /// brand, spool name, weights, colour name, Spoolman link or catalog pick.
+    /// brand, spool name, weights, colour name, color list, translucency, pressure
+    /// advance, Spoolman link or catalog pick.
     /// The catalog pick is override-exclusive on every backend: no AMS
     /// firmware carries a branded product id.
     virtual void clear_override_fields(SlotInfo& slot) const;

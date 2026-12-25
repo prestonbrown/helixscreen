@@ -6199,6 +6199,11 @@ void AmsBackendCfs::clear_override_fields(SlotInfo& slot) const {
     slot.clear_spoolman_link();
     slot.clear_pressure_advance();
     slot.remaining_weight_g = -1.0f;
+    slot.total_weight_g = -1.0f;
+    slot.color_name.clear();
+    slot.multi_color_hexes.clear();
+    slot.color_mode.clear();
+    slot.translucent = false;
     slot.catalog_id.clear();
     slot.product_name.clear();
 }

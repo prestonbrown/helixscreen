@@ -3004,12 +3004,6 @@ void AmsBackendAce::clear_slot_override(int slot_index) {
     AmsSubscriptionBackend::clear_slot_override(slot_index);
 }
 
-void AmsBackendAce::clear_override_fields(SlotInfo& slot) const {
-    AmsSubscriptionBackend::clear_override_fields(slot);
-    slot.multi_color_hexes.clear();
-    slot.color_mode.clear();
-}
-
 void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
     forget_user_temps_locked(slot_index);
     records_before_restart_.erase(slot_index);

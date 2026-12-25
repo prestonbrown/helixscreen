@@ -1332,8 +1332,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Returns true iff the override was cleared.
     [[nodiscard]] bool clear_stale_override_on_removal_locked(SlotInfo& slot, int slot_index);
 
-    /// Brand / color_name / total_weight_g are kept: firmware populates them
-    /// from the RFID material database.
+    /// Brand is kept: the RFID material database names it.
     void clear_override_fields(SlotInfo& slot) const override;
 
     /// Runout-episode bookkeeping (#1390). filament_runout is a box-wide

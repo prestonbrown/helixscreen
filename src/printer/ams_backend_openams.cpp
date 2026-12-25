@@ -1174,8 +1174,10 @@ void AmsBackendOpenAms::clear_override_fields(SlotInfo& slot) const {
     AmsSubscriptionBackend::clear_override_fields(slot);
     slot.material.clear();
     slot.color_rgb = kAmsDefaultSlotColor;
-    slot.multi_color_hexes.clear();
-    slot.color_mode.clear();
+    slot.nozzle_temp_min = 0;
+    slot.nozzle_temp_max = 0;
+    slot.nozzle_temp_recommended = 0;
+    slot.bed_temp = 0;
 }
 
 // Tool mapping and bypass

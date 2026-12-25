@@ -1715,8 +1715,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     }
 
   private:
-    /// Brand / total_weight_g are kept: firmware populates them from the RFID
-    /// tag. spool_name goes, and each clear restates the tag's product line.
+    /// Brand, total_weight_g and translucency are kept: firmware states them.
+    /// spool_name and the color list go, and each clear restates the tag's own.
     /// The tag has no colour-name field, so color_name is override-exclusive
     /// and goes.
     void clear_override_fields(SlotInfo& slot) const override;
