@@ -203,18 +203,7 @@ TEST_CASE("Clear Spool blanks a tool's record live and after rediscovery",
     REQUIRE(h.get_slot_info(1).color_mode == "gradient");
 
     if (commits_blank) {
-        helix::SlotInfo cleared = h.get_slot_info(1);
-        cleared.material.clear();
-        cleared.color_rgb = helix::kAmsDefaultSlotColor;
-        cleared.color_name.clear();
-        cleared.multi_color_hexes.clear();
-        cleared.brand.clear();
-        cleared.catalog_id.clear();
-        cleared.product_name.clear();
-        cleared.clear_spoolman_link();
-        cleared.remaining_weight_g = -1;
-        cleared.total_weight_g = -1;
-        helix::test::edit_slot_as_user(h, 1, cleared);
+        helix::test::edit_slot_as_user(h, 1, helix::test::funnel_cleared_copy(h.get_slot_info(1)));
     }
     h.clear_slot_override(1);
 
@@ -228,7 +217,6 @@ TEST_CASE("Clear Spool blanks a tool's record live and after rediscovery",
         // A mode without its colors would draw a one-color spool as a gradient.
         CHECK(slot.multi_color_hexes.empty());
         CHECK(slot.color_mode.empty());
-        // The next spool must not print with the last one's K.
         CHECK_FALSE(slot.pressure_advance.has_value());
         if (commits_blank || rediscovered) {
             CHECK(slot.color_rgb == helix::kAmsDefaultSlotColor);
