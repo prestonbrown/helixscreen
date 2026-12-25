@@ -18,6 +18,7 @@
 #include "moonraker_api.h"
 #include "motion_presets.h"
 #include "observer_factory.h"
+#include "print_lifecycle_state.h"
 #include "printer_state.h"
 #include "probe_preparation.h"
 #include "probe_sensor_manager.h"
@@ -572,7 +573,7 @@ bool ZOffsetCalibrationPanel::can_begin_now() const {
     PrinterState& ps = get_printer_state();
     lv_subject_t* klippy = ps.network_state().get_klippy_state_subject();
     return api_ && is_visible() && state_ == State::IDLE &&
-           lv_subject_get_int(ps.print_state().get_print_active_subject()) == 0 && klippy &&
+           !job_holds_machine(ps.print_state().get_print_lifecycle()) && klippy &&
            lv_subject_get_int(klippy) == static_cast<int>(KlippyState::READY) &&
            !ps.profile_state().z_offset_cal_refused();
 }

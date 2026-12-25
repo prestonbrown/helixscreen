@@ -16,7 +16,7 @@ namespace helix {
 struct FilamentInsertContext {
     std::optional<bool> was_present; ///< Last stated presence (nullopt = no reading yet)
     std::optional<bool> is_present;  ///< Presence now (nullopt = no reading)
-    bool print_active = false;       ///< PRINTING or PAUSED
+    bool print_active = false;       ///< a job holds the machine
     bool operation_busy = false;     ///< A load/unload/tool change is running or just finished
     bool setting_enabled = false;    ///< The user opted in
     bool editor_open = false;        ///< The slot editor is already on screen

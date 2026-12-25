@@ -52,7 +52,7 @@ struct DiscoveryContext {
     long n;
     /// The hardware shape differs from the previous discovery of this printer session.
     bool hw_changed;
-    /// A print is running. Computed once for the pass: the print_active subject is not
+    /// A job holds the machine. Computed once for the pass: the print lifecycle is not
     /// updated from this discovery's status until a tick after the pass ends, so a
     /// mid-print reconnect must read the status itself.
     bool print_active;
@@ -102,8 +102,8 @@ DiscoveryStepRange discovery_tail_steps();
 /// when ctx.hw_changed is false; its breadcrumb is recorded either way.
 void run_discovery_steps(DiscoveryStepRange steps, DiscoveryContext& ctx);
 
-/// Whether a print is running during this discovery pass. The status that arrived with
-/// the discovery wins over the print_active subject, which still holds its pre-connect
+/// Whether a job runs during this discovery pass. The status that arrived with
+/// the discovery wins over the print lifecycle, which still holds its pre-connect
 /// value on a fresh connection.
 bool discovery_print_active(bool subject_active, const nlohmann::json& status);
 

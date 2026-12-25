@@ -19,6 +19,7 @@
 #include "memory_utils.h"
 #include "observe_language.h"
 #include "observer_factory.h"
+#include "print_lifecycle_state.h"
 #include "printer_detector.h"
 #include "printer_state.h"
 #include "resonance_console.h"
@@ -120,7 +121,7 @@ BeltTensionPanel::~BeltTensionPanel() {
     preview_.stop();
 
     accel_observer_.reset();
-    print_active_observer_.reset();
+    lifecycle_observer_.reset();
     connected_observer_.reset();
     klippy_observer_.reset();
     max_velocity_observer_.reset();
@@ -384,7 +385,7 @@ void BeltTensionPanel::deinit_subjects() {
     // Drop the gate observers before the subjects they watch can go: they are
     // re-attached on the next create()/on_activate().
     accel_observer_.reset();
-    print_active_observer_.reset();
+    lifecycle_observer_.reset();
     connected_observer_.reset();
     klippy_observer_.reset();
     max_velocity_observer_.reset();
@@ -601,7 +602,7 @@ void BeltTensionPanel::cleanup() {
 
     // ObserverGuard::reset(), never release() (#579)
     accel_observer_.reset();
-    print_active_observer_.reset();
+    lifecycle_observer_.reset();
     connected_observer_.reset();
     klippy_observer_.reset();
     max_velocity_observer_.reset();
@@ -2144,7 +2145,7 @@ void BeltTensionPanel::refresh_gate() {
     in.detecting = detection_pending_ &&
                    detected_hw_.kinematics == helix::calibration::KinematicsType::UNKNOWN;
     in.klippy_socket_reachable = klippy_socket_reachable_;
-    in.print_active = lv_subject_get_int(ps.print_state().get_print_active_subject()) != 0;
+    in.print_active = job_holds_machine(ps.print_state().get_print_lifecycle());
 
     const auto gate = helix::calibration::evaluate_belt_gate(in);
     const bool calibrator_idle =
@@ -2200,8 +2201,8 @@ void BeltTensionPanel::ensure_gate_observers() {
     accel_observer_ = helix::ui::observe<int>(
         accel_subj, this, [](BeltTensionPanel* self, int) { self->refresh_gate(); },
         ps.get_subjects_lifetime());
-    print_active_observer_ = helix::ui::observe<int>(
-        ps.print_state().get_print_active_subject(), this,
+    lifecycle_observer_ = helix::ui::observe<int>(
+        ps.print_state().get_print_lifecycle_subject(), this,
         [](BeltTensionPanel* self, int) { self->refresh_gate(); }, ps.get_subjects_lifetime());
     connected_observer_ = helix::ui::observe<int>(
         ps.network_state().get_nav_buttons_enabled_subject(), this,

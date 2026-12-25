@@ -99,7 +99,7 @@ class BeltPanelFixture : public XMLTestFixture {
         get_printer_state().set_printer_connection_state(
             static_cast<int>(ConnectionState::CONNECTED), nullptr);
         get_printer_state().set_klippy_state_sync(KlippyState::READY);
-        lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 0);
+        lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(), 0);
         lv_subject_copy_string(get_printer_state().motion_state().get_homed_axes_subject(), "xyz");
         // The settling laps plan from the toolhead's limits and max velocity.
         set_toolhead_limits(500.0);
@@ -1875,7 +1875,8 @@ TEST_CASE("a closed gate stops the tuning sweeps", "[belt][panel][tune][gating]"
     const auto close_gate = [&] {
         REQUIRE(fx.state_int("bt_can_start") == 1);
         // A print starts while the user is turning a screw.
-        lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 1);
+        lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                           static_cast<int>(PrintState::Printing));
         fx.pump_ms(200);
         CHECK(fx.state_int("bt_can_start") == 0);
         CHECK(lv_obj_has_state(named(fx, "btn_tune_measure"), LV_STATE_DISABLED));
@@ -2155,7 +2156,8 @@ TEST_CASE("Continue on the low-RAM warning re-checks the gate", "[belt][panel][t
         REQUIRE(dialog != nullptr);
         REQUIRE(fx.panel_low_ram_dialog() == dialog);
         // A print starts from another client while the warning is up.
-        lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 1);
+        lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                           static_cast<int>(PrintState::Printing));
         fx.pump_ms(200);
         fx.mock().clear_gcode_script_history();
         lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
@@ -2195,7 +2197,7 @@ TEST_CASE("Continue on the low-RAM warning re-checks the gate", "[belt][panel][t
         CHECK(fx.state_int("belt_tension_state") == kResults);
         CHECK(fx.text("bt_slot_0_note") == note_a);
         // Path A's result survived: Tune can still start from the comparison.
-        lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 0);
+        lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(), 0);
         fx.pump_ms(200);
         fx.panel().handle_tune_clicked();
         CHECK(fx.state_int("belt_tension_state") == kTuning);
@@ -2323,11 +2325,11 @@ TEST_CASE("an untouched stepper is a repeat check", "[belt][panel][tune]") {
 
 TEST_CASE("the gate re-reads the calibrator when a sweep ends", "[belt][panel][gating]") {
     BeltPanelFixture fx;
-    lv_subject_t* print_active = get_printer_state().print_state().get_print_active_subject();
+    lv_subject_t* lifecycle = get_printer_state().print_state().get_print_lifecycle_subject();
     // A gate subject notifying mid-sweep reads the calibrator as busy.
     const auto notify_mid_sweep = [&] {
         fx.pump_ms(300);
-        lv_subject_notify(print_active);
+        lv_subject_notify(lifecycle);
         fx.pump_ms(100);
         REQUIRE(fx.state_int("bt_can_start") == 0);
     };
@@ -2844,7 +2846,8 @@ TEST_CASE("a gate that closes during a tuning sweep ends it in ERROR",
     fx.panel().handle_tune_measure_clicked();
     REQUIRE(fx.state_int("bt_tune_phase") == kPhaseSweeping);
 
-    lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 1);
+    lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                       static_cast<int>(PrintState::Preparing));
     fx.pump_ms(200);
     CHECK(fx.state_int("belt_tension_state") ==
           static_cast<int>(BeltTensionPanel::ViewState::ERROR));
@@ -2886,7 +2889,8 @@ TEST_CASE("a closed gate stops a Re-test", "[belt][panel][gating]") {
     fx.panel().handle_start_clicked();
     REQUIRE(fx.pump_until_state(kResults));
 
-    lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(), 1);
+    lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                       static_cast<int>(PrintState::Preparing));
     fx.pump_ms(200);
     REQUIRE(fx.state_int("bt_can_start") == 0);
 

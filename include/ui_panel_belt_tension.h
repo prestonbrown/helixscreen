@@ -484,7 +484,7 @@ class BeltTensionPanel : public OverlayBase {
     // the observe<V> factory requires it as its fourth parameter; a
     // default-constructed token leaves the guard tokenless (#705).
     ObserverGuard accel_observer_;
-    ObserverGuard print_active_observer_;
+    ObserverGuard lifecycle_observer_;
     ObserverGuard connected_observer_;
     ObserverGuard klippy_observer_;
     ObserverGuard max_velocity_observer_;

@@ -15,6 +15,7 @@
 #include "connection_state.h"
 #include "filament_insert_policy.h"
 #include "filament_sensor_manager.h"
+#include "print_lifecycle_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 
@@ -89,8 +90,7 @@ void FilamentInsertWatcher::on_ams_changed() {
         return;
     }
     FilamentInsertContext ctx;
-    ctx.print_active =
-        lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) != 0;
+    ctx.print_active = job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
     ctx.operation_busy = operation_busy();
     ctx.setting_enabled = SettingsManager::instance().get_filament_auto_open_editor();
     ctx.editor_open = editor_open();
@@ -156,8 +156,7 @@ void FilamentInsertWatcher::on_sensor_changed() {
     if (ams.get_backend() && !ams.any_bypass_active()) {
         return;
     }
-    ctx.print_active =
-        lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) != 0;
+    ctx.print_active = job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
     ctx.operation_busy = operation_busy();
     ctx.setting_enabled = SettingsManager::instance().get_filament_auto_open_editor();
     ctx.editor_open = editor_open();

@@ -14,6 +14,7 @@
 #include "gcode_help.h"
 #include "i_moonraker_api.h"
 #include "lvgl/src/others/translation/lv_translation.h"
+#include "print_lifecycle_state.h"
 #include "save_config_restart.h"
 #include "settings_manager.h"
 #include "state/subject_macros.h"
@@ -309,7 +310,7 @@ void fire_idle_store(lv_timer_t* /*timer*/) {
     // A print that began meanwhile has its own start macro applying the stored
     // value, and mid-start the live offset is not the user's: storing it then
     // would overwrite the stored offset.
-    if (lv_subject_get_int(ps.print_state().get_print_active_subject()) != 0) {
+    if (job_holds_machine(ps.print_state().get_print_lifecycle())) {
         spdlog::info("[zoffset] Idle Z-offset store skipped: a print started");
         return;
     }
@@ -479,7 +480,8 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
     // by it (ghzserg/zmod#699; fixed upstream after 1.7.2, where the clear
     // becomes a no-op). Clear it on the same script, before the override reads
     // it. Never mid-print: there the subtraction excludes the live per-print
-    // transient and is correct.
+    // transient and is correct. A job still preparing on the host is not mid-print:
+    // the firmware has not probed for it, so the delta is still the last print's.
     if (ps && lv_subject_get_int(ps->print_state().get_print_active_subject()) == 0) {
         const std::string clear = stale_probe_delta_clear_gcode(ps->get_discovery());
         if (!clear.empty()) {
