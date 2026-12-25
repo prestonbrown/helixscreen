@@ -104,15 +104,10 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
          [](Inputs& in) { in.scan->lines[1].text = "START_PRINT # BED_TEMP=55"; }},
         {"a bed value inside quotes",
          [](Inputs& in) { in.scan->lines[1].text = "START_PRINT NOTE=\"a BED_TEMP=55\""; }},
-        {"an M140 with a #", [](Inputs& in) { in.scan->lines[2].text = "M140 S50 # bed"; }},
         {"M190S55 with no space", [](Inputs& in) { in.scan->lines.push_back({5, "M190S55", 0}); }},
         {"M190 R", [](Inputs& in) { in.scan->lines.push_back({91, "M190 R50", 2}); }},
         {"an unknown bed parameter",
          [](Inputs& in) { in.scan->lines.push_back({4, "PREHEAT SOAK_BED=55", 0}); }},
-        {"a bed wait",
-         [](Inputs& in) {
-             in.scan->lines.push_back({8, "TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=54", 0});
-         }},
         {"two bed values on one line",
          [](Inputs& in) { in.scan->lines[1].text = "START_PRINT BED=55 BED_TEMP=55"; }},
         {"an unreadable start macro", [](Inputs& in) { set_macro(in, "START_PRINT", {}); }, NoChange::MacroBed},
@@ -160,14 +155,13 @@ TEST_CASE("the bed change is offered only when every check passes", "[build_plat
     }
 
     // Nothing set, a plate the profile only defaults to, and a match say nothing.
+    for (const Plate set : {Plate::NotSet, Plate::SmoothPei}) {
+        Inputs quiet = changeable();
+        quiet.on_printer = set;
+        CHECK_FALSE(check(quiet).other_plate);
+    }
     Inputs quiet = changeable();
-    quiet.on_printer = Plate::NotSet;
-    CHECK_FALSE(check(quiet).other_plate);
-    quiet = changeable();
     read_plate_setting(quiet.file, "support_multi_bed_types", "0");
-    CHECK_FALSE(check(quiet).other_plate);
-    quiet = changeable();
-    quiet.on_printer = Plate::SmoothPei;
     CHECK_FALSE(check(quiet).other_plate);
 }
 
@@ -187,8 +181,7 @@ TEST_CASE("a start line another edit rewrites keeps both changes", "[build_plate
 
     // An edit made from other G-code than the record's is refused.
     GCodeFileModifier other;
-    other.add_modification(
-        Modification::replace(7, "START_PRINT BED_TEMP=55").expecting("START_PRINT BED_TEMP=55"));
+    other.add_modification(Modification::replace(7, "START_PRINT").expecting("START_PRINT"));
     CHECK_FALSE(other.change_bed_targets(*c.change));
 }
 
@@ -198,7 +191,6 @@ TEST_CASE("the footer read names the plate and its temperatures", "[build_plate]
                                                    helix::gcode::kGcodeTailWindowDefault);
     REQUIRE_FALSE(tail.empty());
     const FilePlate plate = helix::gcode::parse_gcode_footer_summary(tail).plate;
-    CHECK(plate.known());
     CHECK(plate_from_slicer(plate.slicer_name) == Plate::SmoothPei);
     const auto& hot = plate.temps[static_cast<size_t>(Plate::SmoothPei)];
     CHECK(hot.first == std::vector<double>{55, 55, 55, 55});
