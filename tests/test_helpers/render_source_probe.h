@@ -53,6 +53,12 @@ class RenderSourceProbe {
     [[nodiscard]] std::chrono::nanoseconds last_call() const {
         return last_call_.load();
     }
+    /// clear() starves only while further calls keep starting. A stalled machine makes one
+    /// call's wait long, but starts none, so a long wait counts only together with new calls.
+    [[nodiscard]] bool cleared_within_one_call(std::chrono::nanoseconds clear_wait,
+                                               int calls_before) const {
+        return within_one_call(clear_wait, last_call()) || calls() <= calls_before + 1;
+    }
     [[nodiscard]] bool captured_gone() const {
         return captured_gone_.load();
     }
