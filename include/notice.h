@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 /**
@@ -96,7 +97,10 @@ void publish_alert(std::string title, std::string message);
 /// Something only the UI can do, named here so the layer asking for it includes
 /// no UI header. The file that owns the UI installs the handler.
 enum class UiRequestKind {
-    OfferClearAfterUnverifiedInsert,      ///< Main thread; @ref UiRequest::slot is the lane
+    OfferClearAfterUnverifiedInsert,      ///< Main thread; @ref UiRequest::slot is the lane, @ref
+                                          ///< UiRequest::text the material the firmware
+                                          ///< changed it to, empty for an insert, and
+                                          ///< @ref UiRequest::declined the notice's X
     PromptEndHeldNozzleOffsetCalibration, ///< Main thread
     OpenHardwareHealth,                   ///< Main thread
     OpenSensorSettings,                   ///< Main thread
@@ -120,6 +124,10 @@ struct UiRequest {
     IMoonrakerAPI* api = nullptr;
     int code = 0;       ///< Kind-specific value, read only by a kind that names it
     std::string text{}; ///< Kind-specific text, read only by a kind that names it
+    /// The user said no to the offer, on the main thread, any time later: it
+    /// carries its own guard for whatever it touches. Read only by a kind that
+    /// names it.
+    std::function<void()> declined{};
 };
 
 using UiRequestHandler = void (*)(const UiRequest&);

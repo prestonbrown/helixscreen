@@ -23,6 +23,8 @@
 #include "core/update_queue.h"
 #include "dryer_request.h"
 #include "exception_policy.h"
+#include "filament_op_slot_resolver.h"
+#include "filament_variants.h"
 #include "helix_thread.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
@@ -36,6 +38,8 @@
 #include "notice.h"
 #include "post_op_cooldown_manager.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "rest_response.h"
 #include "settings_manager.h"
 #include "spdlog/spdlog.h"
@@ -189,10 +193,12 @@ void AmsBackendAce::on_started() {
         std::lock_guard<std::mutex> lock(mutex_);
         user_temps_.clear();
         prev_slot_status_.clear();
+        edited_over_tag_.clear();
         park_states_.clear();
         hub_readings_.clear();
         last_spool_evidence_.clear();
         pending_insert_reads_.clear();
+        unjudged_inserts_.clear();
         surface_ = Surface::SingleObject;
         rest_instance_ = 0;
         // The bootstrap answer restates every unit's status word, link, feed
@@ -941,6 +947,22 @@ std::optional<AmsError> ace_material_refusal(const std::string& material, int sl
     return std::nullopt;
 }
 
+/// Whether the hub's material name @p now is another spool's than @p before:
+/// another polymer (ASA for ABS), filler (PLA-CF) or finish (Matte for Silk).
+/// A plain name says less than a finish or a rating of it, not something else.
+bool names_another_material(const std::string& before, const std::string& now) {
+    using helix::text_io::equals_ignore_case;
+    const std::string family = filament::display_family(before);
+    if (!equals_ignore_case(family, filament::display_family(now)) ||
+        !filament::grades_match(before, now)) {
+        return true;
+    }
+    const std::string was = filament::variant_label(before, family);
+    const std::string is = filament::variant_label(now, family);
+    const std::string plain = filament::variant_label(family, family);
+    return !equals_ignore_case(was, is) && was != plain && is != plain;
+}
+
 /// The look of a slot nobody has said the filament of: no material, and the
 /// color that stands for none (is_declarable_color()).
 void show_no_filament_identity(SlotInfo& slot) {
@@ -981,6 +1003,9 @@ void AmsBackendAce::note_tag_frame_locked(int slot_index, const helix::ace::Slot
     if (tag_readings_.size() <= idx) {
         tag_readings_.resize(idx + 1);
     }
+    if (present.has_value() && !*present) {
+        edited_over_tag_.erase(slot_index);
+    }
     // An emptied bay holds no spool to have a tag, and a finished read that
     // found none, or a frame stating the hub's memory instead of a read, ends
     // the last one. A read not finished yet leaves it standing.
@@ -1008,6 +1033,11 @@ void AmsBackendAce::note_tag_frame_locked(int slot_index, const helix::ace::Slot
     if (reading.empty()) {
         tag_readings_[idx].reset();
     } else {
+        // The edit can precede the read that states the tag's material.
+        if (const auto edited = edited_over_tag_.find(slot_index);
+            edited != edited_over_tag_.end() && edited->second.empty()) {
+            edited->second = reading.material.value_or("");
+        }
         tag_readings_[idx] = std::move(reading);
     }
 }
@@ -1063,14 +1093,22 @@ void AmsBackendAce::apply_edit_to_slot(int slot_index, const SlotInfo& info) {
 
 AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
     bool hub_stores_edits = false;
+    bool names_spool = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (!mutable_slot_locked(slot_index)) {
+        const SlotInfo* slot = mutable_slot_locked(slot_index);
+        if (!slot) {
             return AmsErrorHelper::invalid_slot(lane_noun(), slot_index,
                                                 highest_slot_index(system_info_));
         }
+        names_spool =
+            slot->material != info.material || !(spool_link_of(*slot) == spool_link_of(info));
         hub_stores_edits = names_unit_in_commands();
         if (hub_stores_edits) {
+            const auto idx = static_cast<size_t>(slot_index);
+            if (idx < tag_readings_.size() && tag_readings_[idx]) {
+                edited_over_tag_.try_emplace(slot_index, tag_readings_[idx]->material.value_or(""));
+            }
             // The write names the slot's INSTANCE=: a slot no reported unit
             // holds, or one on a gap in the chain, has no instance to answer.
             const AmsUnit* unit = system_info_.get_unit_for_slot(slot_index);
@@ -1102,8 +1140,16 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
         // The record is saved once the driver has run the write: one it
         // rejects saves nothing.
         auto record = record_once_written(slot_index, info);
-        auto on_written = [this, slot_index, info, record]() {
+        auto on_written = [this, slot_index, info, record, names_spool]() {
             apply_edit_to_slot(slot_index, info);
+            {
+                // The inventory holds the edit now; its next frame says so.
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (const auto it = hub_readings_.find(slot_index); it != hub_readings_.end()) {
+                    it->second.material = info.material;
+                }
+                describe_hub_material_locked(slot_index, names_spool);
+            }
             record();
         };
         return execute_gcode(gcode, on_written, withdraw_edit_if_rejected(slot_index),
@@ -1112,6 +1158,7 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        describe_hub_material_locked(slot_index, names_spool);
         persist_user_record_locked(slot_index, info);
     }
     apply_edit_to_slot(slot_index, info);
@@ -1876,6 +1923,8 @@ void AmsBackendAce::apply_unit_slots_locked(const helix::ace::ObjectDelta& d, in
         prev_slot_status_.clear();
         pending_insert_reads_.clear();
         last_spool_evidence_.clear();
+        unjudged_inserts_.clear();
+        edited_over_tag_.clear();
         hub_readings_.clear();
     }
 
@@ -2895,27 +2944,34 @@ void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
         prev_reading != last_spool_evidence_.end()) {
         before = prev_reading->second;
     }
+    if (!lane_records_ready()) {
+        // The reading before the first of them is the record's spool.
+        unjudged_inserts_.try_emplace(slot_index, before, inserted).first->second.second = inserted;
+        return;
+    }
+    judge_insert_locked(slot, slot_index, before, inserted);
+}
+
+bool AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
+                                        const std::optional<helix::ams::SpoolEvidence>& before,
+                                        const helix::ams::SpoolEvidence& inserted) {
     const auto verdict = helix::ams::classify_insert(before, inserted);
 
     if (verdict == helix::ams::InsertVerdict::NoEvidence) {
         // An insert the hardware read nothing about: the bay said no rfid, or
         // the previous occupant left no reading. Nothing contradicts the
         // record and nothing confirms it either, so ask rather than clear.
-        // The UI re-checks every guard
-        // (print-feeding lane, lane with nothing to clear) on the UI thread.
         spdlog::debug("[ACE] Slot {} inserted with no comparable tag reading; "
                       "offering the same-spool notice",
                       slot_index);
-        helix::ui::queue_update("AmsBackendAce::judge_insert_locked", [slot_index]() {
-            helix::publish_ui_request(
-                {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index});
-        });
-        return;
+        lifetime_.token().defer("AmsBackendAce::judge_insert_locked",
+                                [this, slot_index]() { ask_same_spool(slot_index, {}); });
+        return false;
     }
     if (verdict != helix::ams::InsertVerdict::DifferentSpool) {
         spdlog::debug("[ACE] Slot {} inserted with the same tag reading; record stands",
                       slot_index);
-        return;
+        return false;
     }
 
     auto ovr_it = overrides_.find(slot_index);
@@ -2923,7 +2979,7 @@ void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
         spdlog::debug("[ACE] Slot {} inserted with a different tag reading; "
                       "no override to clear",
                       slot_index);
-        return;
+        return false;
     }
 
     spdlog::info("[ACE] Slot {} inserted with a different tag reading; clearing override",
@@ -2935,6 +2991,7 @@ void AmsBackendAce::judge_insert_locked(SlotInfo& slot, int slot_index,
     (void)ovr_it;
     clear_override_locked(slot_index, &slot);
     forget_user_temps_locked(slot_index);
+    return true;
 }
 
 void AmsBackendAce::clear_slot_override(int slot_index) {
@@ -2958,8 +3015,16 @@ void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& slot
 
 void AmsBackendAce::repaint_slot_from_lane(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (SlotInfo* slot = cached_slot_locked(slot_index)) {
-        paint_slot_from_lane_locked(slot_index, *slot);
+    SlotInfo* slot = mutable_slot_locked(slot_index);
+    if (slot == nullptr) {
+        return;
+    }
+    const std::string material = slot->material;
+    const uint32_t color = slot->color_rgb;
+    paint_slot_from_lane_locked(slot_index, *slot);
+    if (names_unit_in_commands()) {
+        slot->material = material;
+        slot->color_rgb = color;
     }
 }
 
@@ -3006,6 +3071,146 @@ void AmsBackendAce::on_lane_records_read_locked() {
     for (const auto& reading : hub_readings_) {
         refile_hub_reading_locked(reading.first);
     }
+    lifetime_.token().defer("AmsBackendAce::compare_hub_materials", [this]() {
+        judge_waiting_inserts();
+        compare_hub_materials();
+    });
+}
+
+void AmsBackendAce::describe_hub_material_locked(int slot_index, bool names_spool) {
+    std::string& described = overrides_[slot_index].fingerprint;
+    if (!names_spool && !described.empty()) {
+        return;
+    }
+    const auto reading = hub_readings_.find(slot_index);
+    const std::string material = reading == hub_readings_.end()
+                                     ? std::string{}
+                                     : reading->second.material.value_or(std::string{});
+    described = filament::is_placeholder_type(material) ? std::string{} : material;
+}
+
+void AmsBackendAce::judge_waiting_inserts() {
+    std::vector<int> cleared;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& [slot_index, readings] : std::exchange(unjudged_inserts_, {})) {
+            SlotInfo* slot = mutable_slot_locked(slot_index);
+            if (slot == nullptr) {
+                continue;
+            }
+            // The spool nothing was read about has left again: no question.
+            if (slot_status_reports_filament(slot->status) != true &&
+                helix::ams::classify_insert(readings.first, readings.second) ==
+                    helix::ams::InsertVerdict::NoEvidence) {
+                continue;
+            }
+            if (judge_insert_locked(*slot, slot_index, readings.first, readings.second)) {
+                after_override_cleared_locked(slot_index, *slot);
+                cleared.push_back(slot_index);
+            }
+        }
+    }
+    for (const int slot_index : cleared) {
+        emit_event(kEventSlotChanged, std::to_string(slot_index));
+    }
+}
+
+bool AmsBackendAce::tag_put_back_locked(int slot_index, const std::string& material) const {
+    const auto idx = static_cast<size_t>(slot_index);
+    const auto edited = edited_over_tag_.find(slot_index);
+    return edited != edited_over_tag_.end() && edited->second == material &&
+           idx < tag_readings_.size() && tag_readings_[idx].has_value();
+}
+
+void AmsBackendAce::compare_hub_materials() {
+    std::vector<std::pair<int, std::string>> first;
+    std::vector<std::pair<int, std::string>> changed;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto& [slot_index, reading] : hub_readings_) {
+            const std::string material = reading.material.value_or(std::string{});
+            const SlotInfo* slot = mutable_slot_locked(slot_index);
+            if (!own_record_locked(slot_index) || filament::is_placeholder_type(material) ||
+                slot == nullptr || slot_status_reports_filament(slot->status) != true) {
+                continue;
+            }
+            const std::string& described = overrides_[slot_index].fingerprint;
+            if (described.empty()) {
+                first.emplace_back(slot_index, material);
+            } else if (tag_put_back_locked(slot_index, material)) {
+                if (described != material) {
+                    first.emplace_back(slot_index, material);
+                }
+            } else if (names_another_material(described, material)) {
+                changed.emplace_back(slot_index, material);
+            }
+        }
+    }
+    // An edit on its way to the hub is no news from it.
+    const auto edit_out = [this](int slot_index) {
+        return firmware_edit_out(slot_index) ||
+               helix::ams::lane_sources(lane_id(slot_index)).pending.has_value();
+    };
+    for (const auto& [slot_index, material] : first) {
+        if (!edit_out(slot_index)) {
+            save_hub_material(slot_index, material);
+        }
+    }
+    for (const auto& [slot_index, material] : changed) {
+        if (!edit_out(slot_index)) {
+            ask_same_spool(slot_index, material);
+        }
+    }
+}
+
+bool AmsBackendAce::own_record_locked(int slot_index) const {
+    const auto held = overrides_.find(slot_index);
+    const json* wire = lane_record_wire(slot_index);
+    return override_store_ && held != overrides_.end() && !held->second.external_mirror &&
+           wire != nullptr &&
+           json_util::safe_string(*wire, "writer") == helix::ams::kLaneDataWriter &&
+           !helix::ams::is_blank_own_record(*wire, held->second);
+}
+
+void AmsBackendAce::save_hub_material(int slot_index, const std::string& material) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!own_record_locked(slot_index) || overrides_[slot_index].fingerprint == material) {
+            return;
+        }
+        overrides_[slot_index].fingerprint = material;
+    }
+    persist_override(slot_index, "Hub material");
+}
+
+void AmsBackendAce::ask_same_spool(int slot_index, const std::string& material) {
+    // The notice stays away from the lane that feeds a print; a changed material
+    // is asked about once the print is over.
+    if (api_ && helix::ui::clear_spool_blocked_by_print(
+                    api_->printer_state().print_state().get_print_lifecycle(),
+                    slot_is_actively_loaded(slot_index))) {
+        return;
+    }
+    spdlog::debug("[ACE] Slot {}: asking whether its record still describes the spool", slot_index);
+    helix::publish_ui_request(
+        {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index, nullptr, 0, material,
+         [this, token = lifetime_.token(), slot_index, material]() {
+             token.defer("AmsBackendAce::confirm_slot_record", [this, slot_index, material]() {
+                 confirm_slot_record(slot_index, material);
+             });
+         }});
+}
+
+void AmsBackendAce::confirm_slot_record(int slot_index, const std::string& material) {
+    {
+        // A hub that states something else by now was not what the user saw.
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto reading = hub_readings_.find(slot_index);
+        if (reading == hub_readings_.end() || reading->second.material != material) {
+            return;
+        }
+    }
+    save_hub_material(slot_index, material);
 }
 
 bool AmsBackendAce::lane_record_is_only_identity() const {
