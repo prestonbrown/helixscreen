@@ -332,7 +332,9 @@ Where an edit goes depends on the driver:
   a different spool going in clears the record and the hub's reading shows again. A record
   that comes, changes or goes between two `slots` frames (Clear Spool, another client's write
   or delete) files the kept reading again beside it, so the slot follows at once
-  (`src/printer/ams_backend_ace.cpp#refile_hub_reading_locked`).
+  (`src/printer/ams_backend_ace.cpp#refile_hub_reading_locked`). The repaint drops every field
+  no source states any more and keeps the seated slot LOADED
+  (`src/printer/ams_backend_ace.cpp#paint_slot_from_lane_locked`).
 
 Either way the lane record carries the rest: brand, spool, weights, temperatures.
 
