@@ -1132,7 +1132,7 @@ void ZOffsetCalibrationPanel::send_accept() {
         // excludes the live transient and is correct.
         const std::string cmd = helix::zoffset::firmware_managed_offset_gcode(
             cumulative_z_delta_, get_printer_state().get_discovery(),
-            job_holds_machine(get_printer_state().print_state().get_print_lifecycle()),
+            lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) != 0,
             get_printer_state().get_persisted_z_offset_microns().has_value());
         spdlog::info("[ZOffsetCal] Applying gcode_offset: {}", cmd);
 
