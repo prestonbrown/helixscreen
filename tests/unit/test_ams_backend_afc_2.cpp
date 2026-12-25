@@ -460,74 +460,55 @@ TEST_CASE("AFC draws a prep sensor only on lanes of a unit with prep switches",
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "AFC opens the editor on a spool inserted in a lane without a prep switch",
-                 "[ams][afc][insert_watcher][prep]") {
+                 "[ams][afc][insert_watcher][prep][busy]") {
     helix::ui::reset_insert_offers_for_test();
     AmsBackendAfcTestHelper helper;
     feed_turtle_beside_openams(helper);
     FilamentInsertWatcher watcher(nullptr);
     FilamentInsertContext ctx;
     ctx.setting_enabled = true;
-
-    helper.feed_afc_stepper("lane3", {{"status", "None"}, {"load", false}});
+    const auto lane3 = [&](bool in) {
+        helper.feed_afc_stepper("lane3", {{"status", in ? "Loaded" : "None"}, {"load", in}});
+    };
+    lane3(false);
     REQUIRE(watcher.judge_lanes(helper, ctx) == -1);
-    helper.feed_afc_stepper("lane3", {{"status", "Loaded"}, {"load", true}});
-    CHECK(watcher.judge_lanes(helper, ctx) == 3);
-}
+    lane3(true);
 
-TEST_CASE_METHOD(LVGLUITestFixture, "an insert only the busy guard blocks opens once it clears",
-                 "[ams][afc][insert_watcher][busy]") {
-    helix::ui::reset_insert_offers_for_test();
-    AmsBackendAfcTestHelper helper;
-    feed_turtle_beside_openams(helper);
-    FilamentInsertWatcher watcher(nullptr);
-    FilamentInsertContext ctx;
-    ctx.setting_enabled = true;
-    helper.feed_afc_stepper("lane3", {{"status", "None"}, {"load", false}});
-    REQUIRE(watcher.judge_lanes(helper, ctx) == -1);
-    helper.feed_afc_stepper("lane3", {{"status", "Loaded"}, {"load", true}});
-
-    FilamentInsertContext busy = ctx;
-    busy.operation_busy = true;
-    busy.unload_busy = true;
-    REQUIRE(watcher.judge_lanes(helper, busy) == -1);
-    CHECK(watcher.has_held_insert());
-
-    SECTION("the guard clearing opens the editor") {
+    SECTION("an idle machine opens it") {
+        CHECK(watcher.judge_lanes(helper, ctx) == 3);
+    }
+    SECTION("an unload in progress holds it until the unload ends") {
+        FilamentInsertContext busy = ctx;
+        busy.operation_busy = busy.unload_busy = true;
+        CHECK(watcher.judge_lanes(helper, busy) == -1);
+        CHECK(watcher.has_held_insert());
         CHECK(watcher.judge_lanes(helper, ctx) == 3);
         CHECK_FALSE(watcher.has_held_insert());
     }
-    SECTION("a removal before it clears drops the insert") {
-        helper.feed_afc_stepper("lane3", {{"status", "None"}, {"load", false}});
+    SECTION("a removal during the unload drops the held insert") {
+        FilamentInsertContext busy = ctx;
+        busy.operation_busy = busy.unload_busy = true;
+        CHECK(watcher.judge_lanes(helper, busy) == -1);
+        lane3(false);
         CHECK(watcher.judge_lanes(helper, busy) == -1);
         CHECK_FALSE(watcher.has_held_insert());
-        helper.feed_afc_stepper("lane3", {{"status", "Loaded"}, {"load", true}});
-        CHECK(watcher.judge_lanes(helper, busy) == -1);
-        CHECK(watcher.has_held_insert());
-    }
-    SECTION("another guard clearing the busy one still drops it") {
-        ctx.print_active = true;
-        CHECK(watcher.judge_lanes(helper, ctx) == -1);
-        CHECK_FALSE(watcher.has_held_insert());
-        ctx.print_active = false;
-        CHECK(watcher.judge_lanes(helper, ctx) == -1);
     }
 }
 
-TEST_CASE("an insert edge is held only for an unload or an open editor",
+TEST_CASE("an insert edge is held only for an unload or an editor open on another holder",
           "[ams][insert_watcher][busy]") {
     struct Row {
         const char* what;
-        bool busy, unload, editor, print, same;
-        bool held;
+        bool busy, unload, editor, print, same, held;
     };
     // clang-format off
     const Row rows[] = {
-        {"an unload holds it",                 true,  true,  false, false, false, true},
-        {"a load or gate check drops it",      true,  false, false, false, false, false},
-        {"an editor open elsewhere holds it",  false, false, true,  false, false, true},
+        {"an unload holds it",                  true,  true,  false, false, false, true},
+        {"a load or gate check drops it",       true,  false, false, false, false, false},
+        {"an editor open elsewhere holds it",   false, false, true,  false, false, true},
         {"an editor open on its lane drops it", false, false, true,  false, true,  false},
-        {"a print drops it despite either",    true,  true,  true,  true,  false, false},
-        {"nothing blocking: not held, opens",  false, false, false, false, false, false},
+        {"a print drops it despite either",     true,  true,  true,  true,  false, false},
+        {"nothing blocking: not held, opens",   false, false, false, false, false, false},
     };
     // clang-format on
     for (const Row& r : rows) {

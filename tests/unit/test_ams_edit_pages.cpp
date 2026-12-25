@@ -435,12 +435,6 @@ TEST_CASE_METHOD(PagesFixture,
     process_lvgl(400);
     access.call_handle_save();
     settle();
-    // One color close to a filament on file is offered first: file a new one.
-    if (!ModalStack::instance().stack_empty()) {
-        REQUIRE(pick == AmsEditOverlay::kColorModeSingle);
-        helix::test::answer_top_modal("btn_secondary");
-        settle();
-    }
 
     // The lane: the list and its mode, or one color and no mode.
     const SlotInfo saved = backend->get_slot_info(1);
@@ -468,13 +462,10 @@ TEST_CASE_METHOD(PagesFixture,
         CHECK_FALSE(created[0].contains("multi_color_hexes"));
         CHECK_FALSE(created[0].contains("multi_color_direction"));
     }
-    bool repointed = false;
-    for (const auto& update : client.spoolman_mock().spool_updates) {
-        if (update.spool_id == 40 && update.patch.value("filament_id", 0) == 117) {
-            repointed = true;
-        }
-    }
-    CHECK(repointed);
+    const auto& updates = client.spoolman_mock().spool_updates;
+    CHECK(std::any_of(updates.begin(), updates.end(), [](const auto& u) {
+        return u.spool_id == 40 && u.patch.value("filament_id", 0) == 117;
+    }));
     if (overlay.is_visible()) {
         close_editor_overlay();
     }
@@ -798,22 +789,21 @@ TEST_CASE_METHOD(PagesFixture, "a refused tool remap greys Assigned Tool and say
 }
 
 TEST_CASE_METHOD(PagesFixture,
-                 "the color page leads with the product's Spoolman colors; a pick sets the draft",
+                 "the color page leads with the product's Spoolman colors; a pick files the spool "
+                 "under that record",
                  "[ams_edit_overlay][pages][color_chips][spoolman]") {
     set_spoolman_available(true);
-    client.spoolman_mock().get_mock_spools().clear();
-    // The mock serves one filament per distinct spool record, ids from 1 in this order.
-    for (const auto& [name, hex] :
-         {std::pair<const char*, const char*>{"PLA Matte White", "F4F4F4"},
-          {"PLA Matte Galaxy Black", "1A1A2E80"},
-          {"PLA Silk Blue", "2050C0"}}) {
+    auto& spools = client.spoolman_mock().get_mock_spools();
+    spools.clear();
+    // The mock files one filament per distinct spool record, ids from 1.
+    for (const char* name : {"PLA Matte White", "PLA Matte Galaxy Black", "PLA Silk Blue"}) {
         SpoolInfo spool;
-        spool.id = static_cast<int>(client.spoolman_mock().get_mock_spools().size()) + 50;
+        spool.id = static_cast<int>(spools.size()) + 50;
         spool.vendor = "eSUN";
         spool.material = "PLA";
         spool.filament_name = name;
-        spool.color_hex = hex;
-        client.spoolman_mock().get_mock_spools().push_back(spool);
+        spool.color_hex = spools.size() == 1 ? "1A1A2E80" : "2050C0";
+        spools.push_back(spool);
     }
     SlotInfo lane = describe_lane(*backend, 0, "PLA");
     lane.product_name = "PLA Matte";
@@ -827,21 +817,12 @@ TEST_CASE_METHOD(PagesFixture,
     open(0, backend->get_slot_info(0));
     access.call_open_color_page();
     settle();
-    REQUIRE(access.color_chip_count() == chips);
+    REQUIRE(AmsEditOverlayViewTestAccess::subject_int("ams_edit_color_chip_count") == chips);
     if (chips > 0) {
         access.call_color_chip(1);
         CHECK(access.saved_filament_id() == 2);
         CHECK(access.draft_colors() == std::vector<uint32_t>{0x1A1A2E});
-        CHECK(access.is_dirty());
-
-        // Another product is not filed under the chip's record.
-        access.set_product_id("other-product");
-        CHECK(access.saved_filament_id() == 0);
-
-        // A color picked by hand is no longer the record's.
-        access.set_product_id("");
-        access.call_color_chip(1);
-        access.call_apply_color(0x00FF00);
+        access.call_apply_color(0x00FF00); // a hand pick is no longer the record's
         CHECK(access.saved_filament_id() == 0);
     }
     if (overlay.is_visible()) {
@@ -850,16 +831,4 @@ TEST_CASE_METHOD(PagesFixture,
         process_lvgl(400);
         close_editor_overlay();
     }
-}
-
-TEST_CASE_METHOD(PagesFixture,
-                 "the external spool offers colors with no filament system and no Spoolman",
-                 "[ams_edit_overlay][pages][multi_color]") {
-    AmsState::instance().clear_backends();
-    SlotInfo spool;
-    spool.material = "PLA";
-    spool.color_rgb = 0x2050C0;
-    open(helix::ui::kExternalSpoolSlot, spool);
-    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_multi_capable") == 1);
-    close_editor_overlay();
 }

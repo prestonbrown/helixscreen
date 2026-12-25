@@ -352,18 +352,12 @@ class AmsEditOverlayViewTestAccess {
     void call_open_color_page() {
         overlay_.open_color_page();
     }
-    size_t color_chip_count() {
-        return static_cast<size_t>(lv_subject_get_int(&overlay_.color_chip_count_subject_));
-    }
     void call_color_chip(int index) {
         overlay_.handle_color_chip(index);
     }
     /// The filament record Save would file the spool under, 0 for none.
     int saved_filament_id() {
         return overlay_.change_from_form(SpoolOp::Edit).chosen_filament_id;
-    }
-    void set_product_id(const std::string& id) {
-        overlay_.form_.sel.product_id = id;
     }
     /// The color row's shown swatches after the spool's dots, in order.
     std::vector<lv_obj_t*> row_swatches() {

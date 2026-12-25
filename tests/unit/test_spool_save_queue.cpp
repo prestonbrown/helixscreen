@@ -681,33 +681,25 @@ TEST_CASE_METHOD(QueueFixture, "a spool Spoolman already has is offered before a
     settle();
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
     REQUIRE(reports.empty());
+    const auto& created = client.spoolman_mock().created_spools;
 
-    SECTION("Use takes that spool into the lane and makes none") {
-        helix::test::answer_top_modal("btn_primary");
-        settle();
-        REQUIRE(reports.size() == 1);
-        CHECK(reports[0].saved);
-        CHECK(lane(1).spoolman_id == 6);
-        CHECK(lane(1).remaining_weight_g == Catch::Approx(620.0f));
-        CHECK(client.spoolman_mock().created_spools.empty());
-    }
-    SECTION("New spool makes one, under the chosen record") {
-        helix::test::answer_top_modal("btn_secondary");
-        settle();
-        REQUIRE(reports.size() == 1);
-        CHECK(reports[0].saved);
-        CHECK(lane(1).spoolman_id == 500);
-        REQUIRE(client.spoolman_mock().created_spools.size() == 1);
-        CHECK(client.spoolman_mock().created_spools[0]["filament_id"] == 40);
-    }
-    SECTION("dismissing it cancels the save") {
+    const int answer = GENERATE(0, 1, 2); // Use, New spool, dismissed
+    CAPTURE(answer);
+    if (answer == 2) {
         helix::test::dismiss_top_modal();
-        settle();
-        REQUIRE(reports.size() == 1);
-        CHECK_FALSE(reports[0].saved);
-        CHECK(reports[0].declined);
-        CHECK(lane(1).spoolman_id == 0);
-        CHECK(client.spoolman_mock().created_spools.empty());
+    } else {
+        helix::test::answer_top_modal(answer == 0 ? "btn_primary" : "btn_secondary");
+    }
+    settle();
+    REQUIRE(reports.size() == 1);
+    CHECK(reports[0].saved == (answer != 2));
+    CHECK(reports[0].declined == (answer == 2));
+    CHECK(lane(1).spoolman_id == (answer == 0 ? 6 : answer == 1 ? 500 : 0));
+    REQUIRE(created.size() == (answer == 1 ? 1u : 0u));
+    if (answer == 0) {
+        CHECK(lane(1).remaining_weight_g == Catch::Approx(620.0f));
+    } else if (answer == 1) {
+        CHECK(created[0]["filament_id"] == 40);
     }
 }
 

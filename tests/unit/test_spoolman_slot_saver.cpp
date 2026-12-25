@@ -465,16 +465,18 @@ TEST_CASE_METHOD(SaverApiFixture, "SpoolmanSlotSaver: a color that is not hex re
 
 TEST_CASE("SpoolmanSlotSaver::find_unheld_spool offers a spool no lane holds",
           "[spoolman][slot_saver][spool_match]") {
-    const auto spool = [](int id, double left) {
+    const auto spool = [](int id, double left, const char* name = "PolyLite PETG Clear",
+                          const char* color = "#FFFFFF80", bool archived = false) {
         SpoolInfo s;
         s.id = id;
         s.filament_id = 10;
         s.vendor = "Polymaker";
         s.material = "PETG";
-        s.filament_name = "PolyLite PETG Clear";
-        s.color_hex = "#FFFFFF80";
+        s.filament_name = name;
+        s.color_hex = color;
         s.initial_weight_g = 1000;
         s.remaining_weight_g = left;
+        s.archived = archived;
         return s;
     };
     NewFilament wanted;
@@ -487,34 +489,18 @@ TEST_CASE("SpoolmanSlotSaver::find_unheld_spool offers a spool no lane holds",
             SpoolmanSlotSaver::find_unheld_spool(spools, held, brand, wanted, 0);
         return found ? found->id : 0;
     };
-
-    SECTION("a matching spool nobody holds is offered") {
-        CHECK(offered({spool(156, 1000)}) == 156);
-    }
-    SECTION("a spool a lane holds is not") {
-        CHECK(offered({spool(156, 1000)}, {156}) == 0);
-        CHECK(offered({spool(156, 1000), spool(157, 1000)}, {156}) == 157);
-    }
-    SECTION("an archived spool is not") {
-        SpoolInfo away = spool(156, 1000);
-        away.archived = true;
-        CHECK(offered({away}) == 0);
-    }
-    SECTION("an empty spool is not, one of unknown weight is") {
-        CHECK(offered({spool(156, 0)}) == 0);
-        CHECK(offered({spool(156, SpoolInfo::kRemainingUnknown)}) == 156);
-    }
-    SECTION("another color, product or brand is not") {
-        SpoolInfo other = spool(156, 1000);
-        other.color_hex = "#000000";
-        CHECK(offered({other}) == 0);
-        other = spool(156, 1000);
-        other.filament_name = "PolyLite PETG Black";
-        CHECK(offered({other}) == 0);
-        CHECK(offered({spool(156, 1000)}, {}, "eSUN") == 0);
-    }
-    SECTION("the least left is taken, so a partly used spool goes before a full one") {
-        CHECK(offered({spool(1, 1000), spool(2, 620), spool(3, 620)}) == 2);
-        CHECK(offered({spool(1, SpoolInfo::kRemainingUnknown), spool(2, 900)}) == 2);
-    }
+    constexpr double kUnknown = SpoolInfo::kRemainingUnknown;
+    // clang-format off
+    CHECK(offered({spool(156, 1000)}) == 156);                                    // nobody holds it
+    CHECK(offered({spool(156, 1000)}, {156}) == 0);                               // a lane holds it
+    CHECK(offered({spool(156, 1000), spool(157, 1000)}, {156}) == 157);
+    CHECK(offered({spool(156, 1000, "PolyLite PETG Clear", "#FFFFFF80", true)}) == 0);  // archived
+    CHECK(offered({spool(156, 0)}) == 0);                                         // empty
+    CHECK(offered({spool(156, kUnknown)}) == 156);                                // weight unknown
+    CHECK(offered({spool(156, 1000, "PolyLite PETG Clear", "#000000")}) == 0);    // other color
+    CHECK(offered({spool(156, 1000, "PolyLite PETG Black")}) == 0);               // other product
+    CHECK(offered({spool(156, 1000)}, {}, "eSUN") == 0);                          // other brand
+    CHECK(offered({spool(1, 1000), spool(2, 620), spool(3, 620)}) == 2);          // least left
+    CHECK(offered({spool(1, kUnknown), spool(2, 900)}) == 2);
+    // clang-format on
 }

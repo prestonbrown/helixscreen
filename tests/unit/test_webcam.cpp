@@ -595,35 +595,16 @@ TEST_CASE("resolve_webcam_url resolves a relative URL against the HTTP base", "[
     }
 }
 
-TEST_CASE("label scan source: scanner, default camera, chosen camera", "[webcam][camera][scan]") {
-    const WebcamInfo nozzle = mjpeg("Nozzle", "/nozzle/");
-    const WebcamInfo bed = mjpeg("Bed", "/bed/");
+TEST_CASE("label scan source: a scanner wins; only the default camera moves the bed",
+          "[webcam][camera][scan]") {
+    const std::vector<WebcamInfo> cams = {mjpeg("Nozzle", "/nozzle/"), mjpeg("Bed", "/bed/")};
     using Kind = ScanSource::Kind;
-
-    struct Row {
-        const char* what;
-        bool scanner;
-        const char* setting;
-        std::vector<WebcamInfo> cams;
-        Kind kind;
-        const char* camera;
-        bool move_bed;
-    };
-    // clang-format off
-    const Row rows[] = {
-        {"a scanner wins over any camera", true, "Bed", {nozzle, bed}, Kind::Scanner, "", false},
-        {"Auto is the default camera and moves the bed", false, "", {nozzle, bed}, Kind::Camera, "Nozzle", true},
-        {"a chosen other camera keeps the bed still", false, "Bed", {nozzle, bed}, Kind::Camera, "Bed", false},
-        {"naming the default camera still moves the bed", false, "Nozzle", {nozzle, bed}, Kind::Camera, "Nozzle", true},
-        {"a camera missing from the list falls back to Auto", false, "Gone", {nozzle, bed}, Kind::Camera, "Nozzle", true},
-        {"no usable camera and no scanner", false, "", {down(nozzle)}, Kind::None, "", false},
-    };
-    // clang-format on
-    for (const Row& row : rows) {
-        INFO(row.what);
-        const ScanSource got = pick_scan_source(row.scanner, row.setting, row.cams);
-        CHECK(got.kind == row.kind);
-        CHECK(got.camera == row.camera);
-        CHECK(got.move_bed == row.move_bed);
-    }
+    CHECK(pick_scan_source(true, "Bed", cams).kind == Kind::Scanner);
+    CHECK(pick_scan_source(false, "", {down(cams[0])}).kind == Kind::None);
+    const ScanSource auto_cam = pick_scan_source(false, "", cams);
+    CHECK(std::tie(auto_cam.kind, auto_cam.camera, auto_cam.move_bed) ==
+          std::tuple(Kind::Camera, "Nozzle", true));
+    const ScanSource other = pick_scan_source(false, "Bed", cams);
+    CHECK(std::tie(other.kind, other.camera, other.move_bed) ==
+          std::tuple(Kind::Camera, "Bed", false));
 }

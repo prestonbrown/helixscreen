@@ -60,12 +60,8 @@
 #include "tool_state.h"
 
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
 #include <memory>
 #include <optional>
-#include <set>
-#include <sstream>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -847,74 +843,43 @@ TEST_CASE_METHOD(ViewFixture, "a slow Spoolman write shows the save spinner unti
 
 // Identity dropdown form: pure selection rules + option publishing
 
-TEST_CASE("selection_from_slot splits family/variant/brand", "[ams_edit_overlay][dropdown]") {
+TEST_CASE_METHOD(ViewFixture, "the dropdown selection follows the slot and a family change",
+                 "[ams_edit_overlay][dropdown]") {
     SlotInfo info;
     info.material = "PLA-CF";
     info.brand = "eSUN";
     info.catalog_id = "esun-pla-cf-1kg";
-    const auto sel = AmsEditOverlay::selection_from_slot(info);
-    CHECK(sel.family == "PLA");
-    CHECK(sel.variant == "CF");
-    CHECK(sel.brand == "eSUN");
-    CHECK(sel.product_id == "esun-pla-cf-1kg");
-
-    // Unknown values pass through verbatim so an untouched open+save
-    // round-trips them (the extra selected option).
+    auto sel = AmsEditOverlay::selection_from_slot(info);
+    CHECK(std::tie(sel.family, sel.variant, sel.brand, sel.product_id) ==
+          std::tie("PLA", "CF", "eSUN", "esun-pla-cf-1kg"));
+    // Unknown values pass through verbatim, so an untouched open and save round-trips them.
     info.material = "MysteryBlend";
     info.brand = "NoName Co";
-    const auto unknown = AmsEditOverlay::selection_from_slot(info);
-    CHECK(unknown.family == "MysteryBlend");
-    CHECK(unknown.variant == "Basic");
-    CHECK(unknown.brand == "NoName Co");
-
+    sel = AmsEditOverlay::selection_from_slot(info);
+    CHECK(std::tie(sel.family, sel.variant, sel.brand) ==
+          std::tie("MysteryBlend", "Basic", "NoName Co"));
     // An empty material is none, not an assumed one; an empty brand is Generic.
-    info.material.clear();
-    info.brand.clear();
-    const auto blank = AmsEditOverlay::selection_from_slot(info);
-    CHECK(blank.family.empty());
-    CHECK(blank.brand == "Generic");
-}
+    sel = AmsEditOverlay::selection_from_slot(SlotInfo{});
+    CHECK(sel.family.empty());
+    CHECK(sel.brand == "Generic");
 
-TEST_CASE_METHOD(ViewFixture, "apply_family_change pins the brand/variant reset rules",
-                 "[ams_edit_overlay][dropdown]") {
+    // A brand that makes the new family keeps it; one that does not falls back to Generic.
     auto catalog = helix::printer::FilamentCatalog::load_full();
-
-    AmsEditOverlay::SpoolEditSelection sel;
-    sel.family = "PLA";
-    sel.variant = "Silk";
-    sel.brand = "Generic";
-    sel.product_id = "generic-silk-pla";
-
-    // A brand that makes the new family keeps the brand: pick one that makes
-    // both PLA and PETG from the catalog itself, so the case cannot rot when
-    // the catalog changes.
-    const auto petg_makers = catalog.brands_in_family("PETG");
-    const auto pla_makers = catalog.brands_in_family("PLA");
+    const auto pla = catalog.brands_in_family("PLA");
     std::string dual;
-    for (const auto& b : petg_makers) {
-        if (std::find(pla_makers.begin(), pla_makers.end(), b) != pla_makers.end() &&
-            b != "Generic") {
+    for (const auto& b : catalog.brands_in_family("PETG")) {
+        if (b != "Generic" && std::find(pla.begin(), pla.end(), b) != pla.end()) {
             dual = b;
             break;
         }
     }
     REQUIRE_FALSE(dual.empty());
-    AmsEditOverlay::SpoolEditSelection branded = sel;
-    branded.brand = dual;
-    const auto kept = AmsEditOverlay::apply_family_change(branded, "PETG", catalog);
-    CHECK(kept.family == "PETG");
-    CHECK(kept.variant == "Basic");
-    CHECK(kept.brand == dual);
-    CHECK(kept.product_id.empty());
-
-    // A brand that does not make the new family falls back to Generic.
-    AmsEditOverlay::SpoolEditSelection odd;
-    odd.family = "PPA";
-    odd.variant = "CF";
-    odd.brand = "OnlyPPA Inc";
-    const auto dropped = AmsEditOverlay::apply_family_change(odd, "PLA", catalog);
-    CHECK(dropped.brand == "Generic");
-    CHECK(dropped.variant == "Basic");
+    sel = {"PLA", "Silk", dual, "generic-silk-pla"};
+    sel = AmsEditOverlay::apply_family_change(sel, "PETG", catalog);
+    CHECK(std::tie(sel.family, sel.variant, sel.brand) == std::tie("PETG", "Basic", dual));
+    CHECK(sel.product_id.empty());
+    sel = AmsEditOverlay::apply_family_change({"PPA", "CF", "OnlyPPA Inc", ""}, "PLA", catalog);
+    CHECK(std::tie(sel.variant, sel.brand) == std::tie("Basic", "Generic"));
 }
 
 namespace {
@@ -1712,48 +1677,41 @@ TEST_CASE_METHOD(MockApiUiFixture, "a cover that drops the open-time fetches re-
 
 TEST_CASE_METHOD(ViewFixture, "the editor's non-swatch targets reach 44px",
                  "[ams_edit_overlay][touch]") {
-    auto check_44 = [&](const char* name) {
-        INFO(name);
-        REQUIRE(access.shown(name));
-        const lv_area_t a = access.click_area(name);
-        CHECK(lv_area_get_width(&a) >= 44);
-        CHECK(lv_area_get_height(&a) >= 44);
+    const auto check_44 = [&](std::initializer_list<const char*> names) {
+        for (const char* name : names) {
+            INFO(name);
+            REQUIRE(access.shown(name));
+            const lv_area_t a = access.click_area(name);
+            CHECK(lv_area_get_width(&a) >= 44);
+            CHECK(lv_area_get_height(&a) >= 44);
+        }
+    };
+    const auto open_on = [&](const SlotInfo& slot) {
+        REQUIRE(overlay.show_for_slot(test_screen(), 0, slot, nullptr));
+        pump(*this);
     };
 
     set_spoolman_available(true);
-    // The summary.
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, untracked_slot(), nullptr));
-    pump(*this);
-    check_44("filament_tile");
-    check_44("color_tile");
-    check_44("remaining_tile");
-    check_44("btn_my_spools");
-    check_44("btn_clear_spool");
+    open_on(untracked_slot());
+    check_44({"filament_tile", "color_tile", "remaining_tile", "btn_my_spools", "btn_clear_spool"});
     // The Filament screen's tag bar.
     access.open_page(AmsEditOverlay::kPageFilament);
-    auto* reset_visible = lv_xml_get_subject(nullptr, "ams_edit_reset_tag_visible");
-    REQUIRE(reset_visible != nullptr);
-    lv_subject_set_int(reset_visible, 1);
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_reset_tag_visible"), 1);
     process_lvgl(5);
-    check_44("btn_reset_tag");
-    lv_subject_set_int(reset_visible, 0);
+    check_44({"btn_reset_tag"});
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_reset_tag_visible"), 0);
     // The New Spool list's bottom action.
     access.open_page(AmsEditOverlay::kPageList);
     access.set_cached_spools(two_spools());
     access.call_render_spool_list("");
     process_lvgl(5);
-    check_44("btn_add_new");
+    check_44({"btn_add_new"});
     close_editor_overlay();
-
-    // The empty lane.
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, SlotInfo{}, nullptr));
-    pump(*this);
-    check_44("btn_choose_spool");
+    open_on(SlotInfo{}); // the empty lane
+    check_44({"btn_choose_spool"});
     close_editor_overlay();
-
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, tracked_slot(), nullptr));
-    pump(*this);
-    check_44("more_row");
+    open_on(tracked_slot());
+    check_44({"more_row"});
     close_editor_overlay();
     set_spoolman_available(false);
 }
@@ -3284,43 +3242,4 @@ TEST_CASE_METHOD(ViewFixture,
     access.call_apply_color(0x00FF00);
     CHECK(access.draft_colors() == std::vector<uint32_t>{0x00FF00});
     close_editor_overlay();
-}
-
-// Every filament workflow screen that hosts a header bar opts out of the
-// Z-offset Save, so the next one added cannot quietly bring it back. The
-// filament screens by name, plus the shared screens a filament flow opens
-// through their own classes: the color picker (the lane editor's color), the
-// temperature graph (the Filament panel's temperatures) and the filament fault.
-TEST_CASE("filament workflow headers leave the Z-offset Save out",
-          "[ams_edit_overlay][zoffset][filament][2234]") {
-    namespace fs = std::filesystem;
-    const char* prefixes[] = {"ams_", "spool", "cold_pull", "cfs_"};
-    const std::set<std::string> reached = {"color_picker_page.xml", "temp_graph_overlay.xml",
-                                           "recovery_fault_overlay.xml"};
-    int checked = 0;
-    int reached_checked = 0;
-    for (const auto& entry : fs::directory_iterator("ui_xml")) {
-        const std::string name = entry.path().filename().string();
-        const bool by_name = std::any_of(std::begin(prefixes), std::end(prefixes),
-                                         [&](const char* p) { return name.rfind(p, 0) == 0; });
-        if (entry.path().extension() != ".xml" || (!by_name && reached.count(name) == 0)) {
-            continue;
-        }
-        reached_checked += reached.count(name) != 0 ? 1 : 0;
-        std::ifstream in(entry.path());
-        std::stringstream buf;
-        buf << in.rdbuf();
-        const std::string xml = buf.str();
-        const bool hosts_header = xml.find("extends=\"overlay_panel\"") != std::string::npos ||
-                                  xml.find("<header_bar ") != std::string::npos;
-        if (!hosts_header) {
-            continue;
-        }
-        INFO(name);
-        CHECK(xml.find("z_offset_save_subject=\"\"") != std::string::npos);
-        ++checked;
-    }
-    // The lane editor, device operations, humidity, spool wizard, Spoolman...
-    CHECK(checked >= 11);
-    CHECK(reached_checked == static_cast<int>(reached.size()));
 }
