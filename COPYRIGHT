@@ -45,6 +45,8 @@ This project includes third-party components with their own licenses:
 - libhv (lib/libhv) - BSD 3-Clause License
 - http_parser, inside libhv (lib/libhv/http/http_parser.h) - MIT License
 - multipart-parser, inside libhv (third_party_licenses/multipart-parser.txt) - MIT License
+- websocket-parser, inside libhv (third_party_licenses/websocket-parser.txt) - BSD 3-Clause License
+- base64 by WEI Zhicheng, inside libhv (third_party_licenses/base64.txt) - Public Domain
 - Linux red-black tree, inside libhv (lib/libhv/base/rbtree.c) - GNU General Public
   License 2.0 or later
 - SHA-1 by Steve Reid, inside libhv (lib/libhv/util/sha1.c) - Public Domain
