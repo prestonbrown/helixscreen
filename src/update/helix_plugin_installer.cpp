@@ -51,7 +51,7 @@ namespace helix {
 // Process Execution Helpers
 
 /**
- * @brief Wait result from wait_for_child_with_timeout()
+ * @brief What run_sh() made of its child
  */
 struct WaitResult {
     bool timed_out = false;
