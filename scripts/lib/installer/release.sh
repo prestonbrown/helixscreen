@@ -1295,7 +1295,7 @@ download_release() {
         log_warn "No release manifest for ${version} — SHA256 verification unavailable."
     fi
 
-    log_info "Downloading HelixScreen ${version} for ${platform}..."
+    log_info "Downloading HelixScreen ${version} for $(platform_label "$platform")..."
 
     local size https_ok=false
     check_https_capability && https_ok=true
@@ -1386,7 +1386,7 @@ download_release() {
     fi
     log_error ""
     log_error "Possible causes:"
-    log_error "  - Version ${version} may not exist for platform ${platform}"
+    log_error "  - Version ${version} may not exist for platform $(platform_label "$platform")"
     log_error "  - Network connectivity issues"
     log_error "  - CDN, GitHub, and HTTP mirror may be unavailable"
     if [ "$_UNVERIFIED_HTTP_REFUSED" = true ]; then
@@ -1764,7 +1764,7 @@ validate_binary_architecture() {
 
     if [ "$elf_class" != "$expected_class" ] || [ "$machine_lo" != "$expected_machine_lo" ]; then
         log_error "Architecture mismatch!"
-        log_error "  Expected: $expected_desc (for platform '$platform')"
+        log_error "  Expected: $expected_desc (for platform '$(platform_label "$platform")')"
         log_error "  Got:      $actual_desc"
         log_error "  This binary was built for the wrong platform."
         return 1
@@ -2138,12 +2138,11 @@ _refuse_without_kept_copy() {
 
 # Put the board's own preset in place of the packaged one, on a first install.
 # One cc1 package serves both Centauri Carbons and is baked with the first one's
-# preset, whose white balance corrects that printer's panel only. COSMOS names the
-# Centauri Carbon 2 in its device tree. HELIX_DT_MODEL redirects the probe in tests.
+# preset, whose white balance corrects that printer's panel only.
 # Args: $1 = platform
 select_board_preset() {
     [ "$1" = cc1 ] || return 0
-    grep -q "Centauri Carbon 2" "${HELIX_DT_MODEL:-/proc/device-tree/model}" 2>/dev/null || return 0
+    is_centauri_carbon_2 || return 0
     local preset="${INSTALL_DIR}/assets/config/presets/cc2.json"
     if [ -f "$preset" ] && $(file_sudo "${INSTALL_DIR}/config") cp "$preset" "${INSTALL_DIR}/config/settings.json"; then
         log_info "Centauri Carbon 2 detected: using its own defaults"

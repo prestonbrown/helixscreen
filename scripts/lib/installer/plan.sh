@@ -50,7 +50,7 @@ _plan_sep() { if [ "$UI_UTF8" = 1 ]; then printf ' · '; else printf ', '; fi; }
 
 # The Printer line: board, firmware flavor, init system, Klipper user.
 plan_printer_line() { # platform
-    _ppl="${HARDWARE_LABEL:-$1}"
+    _ppl="${HARDWARE_LABEL:-$(platform_label "$1")}"
     _ppl_fw="${MOD_FLAVOR:-${K1_FIRMWARE:-}}"
     [ -n "$_ppl_fw" ] && _ppl="$_ppl$(_plan_sep)$_ppl_fw"
     [ -n "${INIT_SYSTEM:-}" ] && _ppl="$_ppl$(_plan_sep)$INIT_SYSTEM"
