@@ -113,8 +113,9 @@ class SoundManager {
     void play(const std::string& sound_name, SoundPriority priority);
 
     /// Play a named sound the user asked to hear: the master switch applies,
-    /// the UI-sounds toggle does not.
-    void audition(const std::string& sound_name, SoundPriority priority = SoundPriority::UI);
+    /// the UI-sounds toggle does not. Returns the playback's ticket for
+    /// is_sounding() and stop_playback(), 0 when nothing was started.
+    uint32_t audition(const std::string& sound_name, SoundPriority priority = SoundPriority::UI);
 
     /// Play a raw SoundDefinition directly (for hardcoded SFX)
     void play(const SoundDefinition& sound, SoundPriority priority);
@@ -128,8 +129,9 @@ class SoundManager {
     /// Backward compatibility: calls play("error_alert", EVENT)
     void play_error_alert();
 
-    /// Set active theme by name (loads from config/sounds/<name>.json)
-    void set_theme(const std::string& theme_name);
+    /// Set active theme by name (loads from config/sounds/<name>.json). False,
+    /// keeping the current theme, when that file does not load.
+    bool set_theme(const std::string& theme_name);
 
     std::string get_current_theme() const;
 
@@ -157,11 +159,11 @@ class SoundManager {
         return current_theme_.description;
     }
 
-    /// Whether a sound is queued or sounding. Tracker music does not count.
-    [[nodiscard]] bool is_sounding() const;
+    /// Whether the playback behind @p ticket is queued or sounding.
+    [[nodiscard]] bool is_sounding(uint32_t ticket) const;
 
-    /// Cut off whatever sound is playing.
-    void stop_playback();
+    /// Cut off the playback behind @p ticket; a sound that replaced it plays on.
+    void stop_playback(uint32_t ticket);
 
     /// Check if sound playback is available (backend exists + sounds enabled)
     [[nodiscard]] bool is_available() const;
@@ -217,8 +219,9 @@ class SoundManager {
     /// start sequencer, mark initialized. Idempotent.
     void finalize_backend_setup();
 
-    /// Load theme JSON from config/sounds/
-    void load_theme(const std::string& theme_name);
+    /// Load theme JSON from config/sounds/. False when @p theme_name did not load;
+    /// with no theme loaded yet, "default" then stands in.
+    bool load_theme(const std::string& theme_name);
 
     /// Check if a sound name is a UI sound (affected by ui_sounds_enabled)
     static bool is_ui_sound(const std::string& name);

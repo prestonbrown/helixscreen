@@ -208,6 +208,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60 seconds
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8-bit chiptune: square waves, fast arpeggios and game-style chirps'
   90°: 90°
   90° Clockwise: 90° Clockwise
   ": the rest prints at the original's temperature.": ": the rest prints at the original's temperature."
@@ -682,6 +683,7 @@ translations:
   Backup Toolhead: Backup Toolhead
   Backup lane name contains invalid characters: Backup lane name contains invalid characters
   Balanced: Balanced
+  Balanced, tasteful sound theme: Balanced, tasteful sound theme
   Band: Band
   Band {}: Band {}
   Barcode Scanner: Barcode Scanner
@@ -981,6 +983,7 @@ translations:
   Camera: Camera
   Camera checks the bed is empty before each print: Camera checks the bed is empty before each print
   Can't restart Klipper while a print is running.: Can't restart Klipper while a print is running.
+  Camera shutters, latches and fine gears: Camera shutters, latches and fine gears
   Can't change this while a print is running.: Can't change this while a print is running.
   Can't connect — try forgetting and re-pairing the printer: Can't connect — try forgetting and re-pairing the printer
   Can't move filament while the print is paused: Can't move filament while the print is paused
@@ -1339,6 +1342,7 @@ translations:
   Completed {}d ago: Completed {}d ago
   Completed {}h ago: Completed {}h ago
   Completed {}m ago: Completed {}m ago
+  Completion and error sounds only, no UI interaction sounds: Completion and error sounds only, no UI interaction sounds
   Compressed: Compressed
   'Compressed: filament arrives faster than it is used': 'Compressed: filament arrives faster than it is used'
   Computing calibration...: Computing calibration...
@@ -1555,6 +1559,7 @@ translations:
   Could not free space: Could not free space
   Could not initialize WiFi hardware. Check system configuration.: Could not initialize WiFi hardware. Check system configuration.
   Could not load printer database: Could not load printer database
+  Could not load this sound theme: Could not load this sound theme
   Could not move the plate: Could not move the plate
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.
   Could not open a browser for the update: Could not open a browser for the update
@@ -1676,6 +1681,7 @@ translations:
   Danger: Danger
   Danger Zone: Danger Zone
   Dark Mode: Dark Mode
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps'
   Date (newest): Date (newest)
   Date (oldest): Date (oldest)
   Date Format: Date Format
@@ -5454,6 +5460,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: Soaking hot enough to melt what is left in the nozzle.
   Soft: Soft
   Soft filament is never unloaded: Soft filament is never unloaded
+  Soft struck-glass bells that ring and fade: Soft struck-glass bells that ring and fade
   Software Updates: Software Updates
   Solid: Solid
   Some backup files could not be restored.: Some backup files could not be restored.
@@ -5464,6 +5471,7 @@ translations:
   Something is on the build plate: Something is on the build plate
   Something on the bed?: Something on the bed?
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: Something rests on the bed, the nozzle is touching it, or the load cell has a fault.
+  Sonar pings, bubbles and whale calls: Sonar pings, bubbles and whale calls
   Sound: Sound
   Sound Theme: Sound Theme
   Sounds: Sounds

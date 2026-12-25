@@ -184,6 +184,7 @@
   <translation tag="50W" zh="50W"/>
   <translation tag="5V" zh="5V"/>
   <translation tag="60 seconds" zh="60 秒"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" zh="8 位芯片音乐：方波、快速琶音和游戏风格音效"/>
   <translation tag="90°" zh="90°"/>
   <translation tag="90° Clockwise" zh="顺时针 90°"/>
   <translation tag=": the rest prints at the original&apos;s temperature." zh=": 其余部分按原耗材的温度打印。"/>
@@ -639,6 +640,7 @@
   <translation tag="Backup Toolhead" zh="备用工具头"/>
   <translation tag="Backup lane name contains invalid characters" zh="备用耗材通道名称包含无效字符"/>
   <translation tag="Balanced" zh="平衡"/>
+  <translation tag="Balanced, tasteful sound theme" zh="均衡雅致的声音主题"/>
   <translation tag="Band" zh="条带"/>
   <translation tag="Band {}" zh="条带 {}"/>
   <translation tag="Barcode Scanner" zh="条码扫描器"/>
@@ -936,6 +938,7 @@
   <translation tag="Cam" zh="摄像"/>
   <translation tag="Camera" zh="摄像头"/>
   <translation tag="Camera checks the bed is empty before each print" zh="每次打印前用摄像头检查热床是否为空"/>
+  <translation tag="Camera shutters, latches and fine gears" zh="相机快门、门闩与精密齿轮"/>
   <translation tag="Can&apos;t change this while a print is running." zh="打印期间无法更改。"/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" zh="无法连接 — 请尝试忘记并重新配对打印机"/>
   <translation tag="Can&apos;t move filament while the print is paused" zh="打印暂停期间无法移动耗材"/>
@@ -1283,6 +1286,7 @@
   <translation tag="Completed {}h ago" zh="{} 小时前完成"/>
   <translation tag="Completed {}m ago" zh="{} 分钟前完成"/>
   <translation tag="Completed: {}" zh="已完成：{}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" zh="仅打印完成和错误提示音，无界面操作音"/>
   <translation tag="Compressed" zh="压缩"/>
   <translation tag="Compressed: filament arrives faster than it is used" zh="压缩：耗材送入快于消耗"/>
   <translation tag="Computing calibration..." zh="正在计算校准..."/>
@@ -1443,6 +1447,7 @@
   <translation tag="Could not free space" zh="无法释放空间"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." zh="无法初始化 WiFi 硬件。请检查系统配置。"/>
   <translation tag="Could not load printer database" zh="无法加载打印机数据库"/>
+  <translation tag="Could not load this sound theme" zh="无法加载此声音主题"/>
   <translation tag="Could not move the plate" zh="无法移动热床"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." zh="无法打开 Klipper 的加速度计数据流。请检查 Klipper 是否在运行，然后重试。"/>
   <translation tag="Could not open a browser for the update" zh="无法打开浏览器进行更新"/>
@@ -1568,6 +1573,7 @@
   <translation tag="Danger" zh="危险"/>
   <translation tag="Danger Zone" zh="危险区域"/>
   <translation tag="Dark Mode" zh="深色模式"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" zh="C 小调暗黑合成器浪潮：空灵闷音主旋律、锯齿波和弦与滤波扫频"/>
   <translation tag="Date (newest)" zh="日期（最新）"/>
   <translation tag="Date (oldest)" zh="日期（最早）"/>
   <translation tag="Date Format" zh="日期格式"/>
@@ -5326,6 +5332,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." zh="保温到足以熔化喷嘴内的残留物。"/>
   <translation tag="Soft" zh="柔和"/>
   <translation tag="Soft filament is never unloaded" zh="软性耗材不会卸载"/>
+  <translation tag="Soft struck-glass bells that ring and fade" zh="轻敲玻璃钟，余音渐散"/>
   <translation tag="Software Updates" zh="软件更新"/>
   <translation tag="Solid" zh="实心"/>
   <translation tag="Some backup files could not be restored." zh="部分备份文件无法恢复。"/>
@@ -5336,6 +5343,7 @@
   <translation tag="Something is on the build plate" zh="打印板上有异物"/>
   <translation tag="Something on the bed?" zh="热床上有东西？"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." zh="热床上有物体、喷嘴接触到热床，或称重传感器出现故障。"/>
+  <translation tag="Sonar pings, bubbles and whale calls" zh="声呐声、气泡声和鲸鸣"/>
   <translation tag="Sound" zh="声音"/>
   <translation tag="Sound Theme" zh="声音主题"/>
   <translation tag="Sounds" zh="声音"/>

@@ -208,6 +208,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60 sekund
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8-bitowy chiptune: fale prostokątne, szybkie arpeggia i dźwięki z gier'
   90°: 90°
   90° Clockwise: 90° zgodnie z zegarem
   ': the rest prints at the original''s temperature.': ': reszta drukuje się w temperaturze oryginału.'
@@ -681,6 +682,7 @@ translations:
   Backup Toolhead: Głowica zapasowa
   Backup lane name contains invalid characters: Nazwa toru zapasowego zawiera niedozwolone znaki
   Balanced: Zrównoważony
+  Balanced, tasteful sound theme: 'Wyważony, gustowny motyw dźwiękowy'
   Band: Pasmo
   Band {}: Pasmo {}
   Barcode Scanner: Skaner kodów kreskowych
@@ -980,6 +982,7 @@ translations:
   Camera: Kamera
   Camera checks the bed is empty before each print: Kamera sprawdza przed każdym drukiem, czy stół jest pusty
   Can't restart Klipper while a print is running.: Nie można zrestartować Klippera w trakcie drukowania.
+  Camera shutters, latches and fine gears: 'Migawki aparatów, zatrzaski i drobne tryby'
   Can't change this while a print is running.: "Nie można tego zmienić podczas druku."
   Can't connect — try forgetting and re-pairing the printer: Nie można się połączyć — spróbuj zapomnieć drukarkę i sparować ją ponownie
   Can't move filament while the print is paused: Nie można ruszać filamentem, gdy druk jest wstrzymany
@@ -1338,6 +1341,7 @@ translations:
   Completed {}d ago: Zakończono {}d temu
   Completed {}h ago: Zakończono {}h temu
   Completed {}m ago: Zakończono {}m temu
+  Completion and error sounds only, no UI interaction sounds: 'Tylko dźwięki zakończenia i błędów, bez dźwięków interfejsu'
   Compressed: Ściśnięty
   'Compressed: filament arrives faster than it is used': 'Ściśnięty: filament dochodzi szybciej, niż jest zużywany'
   Computing calibration...: Obliczanie kalibracji...
@@ -1559,6 +1563,7 @@ translations:
   Could not free space: Nie udało się zwolnić miejsca
   Could not initialize WiFi hardware. Check system configuration.: Nie udało się zainicjalizować sprzętu Wi-Fi. Sprawdź konfigurację systemu.
   Could not load printer database: Nie udało się wczytać bazy drukarek
+  Could not load this sound theme: 'Nie udało się wczytać tego motywu dźwiękowego'
   Could not move the plate: Nie udało się przesunąć płyty
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Nie udało się otworzyć strumienia akcelerometru Klippera. Sprawdź, czy Klipper działa, i spróbuj ponownie.'
   Could not open a browser for the update: Nie udało się otworzyć przeglądarki dla aktualizacji
@@ -1680,6 +1685,7 @@ translations:
   Danger: Niebezpieczeństwo
   Danger Zone: Strefa niebezpieczna
   Dark Mode: Tryb ciemny
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'Mroczny synthwave w c-moll: pusty, stłumiony lead, piłokształtne akordy i przemiatanie filtrem'
   Date (newest): Data (najnowsze)
   Date (oldest): Data (najstarsze)
   Date Format: Format daty
@@ -5567,6 +5573,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: Wygrzewanie do temperatury topiącej resztki w dyszy.
   Soft: Miękki
   Soft filament is never unloaded: Miękki filament nigdy nie jest rozładowywany
+  Soft struck-glass bells that ring and fade: 'Delikatne szklane dzwonki, które brzmią i cichną'
   Software Updates: Aktualizacje oprogramowania
   Solid: 'Pełny'
   Some backup files could not be restored.: "Nie udało się przywrócić niektórych plików kopii zapasowej."
@@ -5577,6 +5584,7 @@ translations:
   Something is on the build plate: Coś leży na płycie roboczej
   Something on the bed?: Coś na stole?
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: Coś leży na stole, dysza go dotyka albo czujnik nacisku ma usterkę.
+  Sonar pings, bubbles and whale calls: 'Sygnały sonaru, bąbelki i śpiew wielorybów'
   Sound: Dźwięk
   Sound Theme: Motyw dźwięków
   Sounds: Dźwięki

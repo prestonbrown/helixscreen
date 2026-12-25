@@ -182,6 +182,8 @@ void AudioSettingsManager::refresh_sound_lists() {
         lv_subject_set_string(&sound_theme_options_subject_, options.c_str());
     }
     lv_subject_set_int(&sound_theme_index_subject_, selected);
+    // A dropdown keeps a pick that did not apply until the index is pushed again.
+    lv_subject_notify(&sound_theme_index_subject_);
 
     options.clear();
     selected = 0;

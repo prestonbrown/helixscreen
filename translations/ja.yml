@@ -210,6 +210,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60秒
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8ビットチップチューン：矩形波、速いアルペジオ、ゲーム風の効果音'
   90°: 90°
   90° Clockwise: 90° 時計回り
   ": the rest prints at the original's temperature.": ': 残りは元のフィラメントの温度で印刷します。'
@@ -677,6 +678,7 @@ translations:
   Backup Toolhead: 予備ツールヘッド
   Backup lane name contains invalid characters: 'バックアップレーン名に無効な文字が含まれています'
   Balanced: 均衡
+  Balanced, tasteful sound theme: 'バランスのとれた上品なサウンドテーマ'
   Band: "帯"
   Band {}: "帯 {}"
   Barcode Scanner: バーコードスキャナー
@@ -976,6 +978,7 @@ translations:
   Camera: カメラ
   Camera checks the bed is empty before each print: '印刷を始める前にカメラでベッドが空か確認します'
   Can't restart Klipper while a print is running.: 印刷中はKlipperを再起動できません。
+  Camera shutters, latches and fine gears: 'カメラのシャッター、掛け金、精密な歯車'
   Can't change this while a print is running.: "印刷中は変更できません。"
   Can't connect — try forgetting and re-pairing the printer: 接続できません — プリンターの登録を解除して再ペアリングしてください
   Can't move filament while the print is paused: 印刷の一時停止中はフィラメントを動かせません
@@ -1336,6 +1339,7 @@ translations:
   Completed {}d ago: '{} 日前に完了'
   Completed {}h ago: '{} 時間前に完了'
   Completed {}m ago: '{} 分前に完了'
+  Completion and error sounds only, no UI interaction sounds: '完了音とエラー音のみ。操作音なし'
   Compressed: 圧縮
   'Compressed: filament arrives faster than it is used': '圧縮: フィラメントの供給が消費より速い'
   Computing calibration...: キャリブレーション計算中...
@@ -1552,6 +1556,7 @@ translations:
   Could not free space: '空き容量を確保できませんでした'
   Could not initialize WiFi hardware. Check system configuration.: WiFi ハードウェアを初期化できませんでした。システム設定を確認してください。
   Could not load printer database: プリンターデータベースを読み込めませんでした
+  Could not load this sound theme: 'このサウンドテーマを読み込めませんでした'
   Could not move the plate: ベッドを動かせませんでした
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Klipper の加速度センサーストリームを開けませんでした。Klipper が動作しているか確認して、再試行してください。'
@@ -1676,6 +1681,7 @@ translations:
   Danger: 危険
   Danger Zone: 危険ゾーン
   Dark Mode: ダークモード
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'ハ短調のダークなシンセウェイブ：こもったリード、ノコギリ波の和音、フィルタースイープ'
   Date (newest): 日付（新しい順）
   Date (oldest): 日付（古い順）
   Date Format: 日付形式
@@ -5477,6 +5483,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: "ノズル内の残留物が溶ける温度で保持します。"
   Soft: ソフト
   Soft filament is never unloaded: "ソフトフィラメントは排出されません"
+  Soft struck-glass bells that ring and fade: '鳴り響いて消えていく、やわらかなガラスのベル'
   Software Updates: ソフトウェア更新
   Solid: '塗りつぶし'
   Some backup files could not be restored.: "一部のバックアップファイルを復元できませんでした。"
@@ -5487,6 +5494,7 @@ translations:
   Something is on the build plate: 'ビルドプレートに何かあります'
   Something on the bed?: 'ベッドに何かありますか？'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: ベッドに何かが載っている、ノズルが接触している、またはロードセルに異常があります。
+  Sonar pings, bubbles and whale calls: 'ソナー音、泡、クジラの鳴き声'
   Sound: サウンド
   Sound Theme: サウンドテーマ
   Sounds: サウンド

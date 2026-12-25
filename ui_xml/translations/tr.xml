@@ -184,6 +184,7 @@
   <translation tag="50W" tr="50W"/>
   <translation tag="5V" tr="5V"/>
   <translation tag="60 seconds" tr="60 saniye"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" tr="8 bit chiptune: kare dalgalar, hızlı arpejler ve oyun tarzı sesler"/>
   <translation tag="90°" tr="90°"/>
   <translation tag="90° Clockwise" tr="90° Saat Yönünde"/>
   <translation tag=": the rest prints at the original&apos;s temperature." tr=": kalan kısım özgün sıcaklıkta basılır."/>
@@ -639,6 +640,7 @@
   <translation tag="Backup Toolhead" tr="Yedek Baskı Kafası"/>
   <translation tag="Backup lane name contains invalid characters" tr="Yedek kanal adında geçersiz karakterler var"/>
   <translation tag="Balanced" tr="Dengeli"/>
+  <translation tag="Balanced, tasteful sound theme" tr="Dengeli, zevkli bir ses teması"/>
   <translation tag="Band" tr="Bant"/>
   <translation tag="Band {}" tr="Bant {}"/>
   <translation tag="Barcode Scanner" tr="Barkod Okuyucu"/>
@@ -936,6 +938,7 @@
   <translation tag="Cam" tr="Kamera"/>
   <translation tag="Camera" tr="Kamera"/>
   <translation tag="Camera checks the bed is empty before each print" tr="Kamera her baskı öncesi tablanın boş olduğunu kontrol eder"/>
+  <translation tag="Camera shutters, latches and fine gears" tr="Kamera deklanşörleri, mandallar ve ince dişliler"/>
   <translation tag="Can&apos;t change this while a print is running." tr="Baskı sırasında değiştirilemez."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" tr="Bağlanılamadı — yazıcıyı kaldırıp yeniden eşleştirin"/>
   <translation tag="Can&apos;t move filament while the print is paused" tr="Baskı duraklatılmışken filament hareket ettirilemez"/>
@@ -1283,6 +1286,7 @@
   <translation tag="Completed {}h ago" tr="{} saat önce tamamlandı"/>
   <translation tag="Completed {}m ago" tr="{} dakika önce tamamlandı"/>
   <translation tag="Completed: {}" tr="Tamamlandı: {}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" tr="Yalnızca tamamlanma ve hata sesleri, arayüz sesi yok"/>
   <translation tag="Compressed" tr="Sıkışmış"/>
   <translation tag="Compressed: filament arrives faster than it is used" tr="Sıkışmış: Filament, tüketildiğinden daha hızlı geliyor"/>
   <translation tag="Computing calibration..." tr="Kalibrasyon hesaplanıyor..."/>
@@ -1443,6 +1447,7 @@
   <translation tag="Could not free space" tr="Depolama alanı açılamadı"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." tr="Wi-Fi donanımı başlatılamadı. Sistem yapılandırmasını kontrol edin."/>
   <translation tag="Could not load printer database" tr="Yazıcı veritabanı yüklenemedi"/>
+  <translation tag="Could not load this sound theme" tr="Bu ses teması yüklenemedi"/>
   <translation tag="Could not move the plate" tr="Tabla hareket ettirilemedi"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." tr="Klipper ivmeölçer veri akışı açılamadı. Klipper&apos;ın çalıştığını kontrol edip tekrar deneyin."/>
   <translation tag="Could not open a browser for the update" tr="Güncelleme için tarayıcı açılamadı"/>
@@ -1568,6 +1573,7 @@
   <translation tag="Danger" tr="Tehlike"/>
   <translation tag="Danger Zone" tr="Tehlikeli Bölge"/>
   <translation tag="Dark Mode" tr="Koyu Mod"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" tr="Do minörde karanlık synthwave: boğuk solo, testere dalgası akorları ve filtre süpürmeleri"/>
   <translation tag="Date (newest)" tr="Tarih (en yeni)"/>
   <translation tag="Date (oldest)" tr="Tarih (en eski)"/>
   <translation tag="Date Format" tr="Tarih Biçimi"/>
@@ -5326,6 +5332,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." tr="Nozulda kalan malzemeyi eritecek sıcaklıkta bekletiliyor."/>
   <translation tag="Soft" tr="Yumuşak"/>
   <translation tag="Soft filament is never unloaded" tr="Yumuşak filament hiçbir zaman geri boşaltılmaz"/>
+  <translation tag="Soft struck-glass bells that ring and fade" tr="Çınlayıp sönen yumuşak cam çanlar"/>
   <translation tag="Software Updates" tr="Yazılım Güncellemeleri"/>
   <translation tag="Solid" tr="Dolgulu"/>
   <translation tag="Some backup files could not be restored." tr="Bazı yedek dosyaları geri yüklenemedi."/>
@@ -5336,6 +5343,7 @@
   <translation tag="Something is on the build plate" tr="Baskı tablasının üzerinde bir şey var"/>
   <translation tag="Something on the bed?" tr="Tablanın üzerinde bir şey mi var?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." tr="Tablanın üzerinde bir nesne var, nozul tablaya temas ediyor veya yük hücresinde arıza var."/>
+  <translation tag="Sonar pings, bubbles and whale calls" tr="Sonar sinyalleri, baloncuklar ve balina sesleri"/>
   <translation tag="Sound" tr="Ses"/>
   <translation tag="Sound Theme" tr="Ses teması"/>
   <translation tag="Sounds" tr="Sesler"/>
@@ -6574,7 +6582,7 @@
   <translation tag="Total" tr="Toplam"/>
   <translation tag="Total Prints" tr="Toplam Baskı"/>
   <translation tag="Total print time: {} h" tr="Toplam baskı süresi: {} sa"/>
-  <translation tag="Touch" tr="Dokunma"/>
+  <translation tag="Touch" tr="Arayüz"/>
   <translation tag="Touch &amp; Input" tr="Dokunmatik ve Giriş"/>
   <translation tag="Touch Cal" tr="Dokunmatik Kalibrasyon"/>
   <translation tag="Touch Calibration" tr="Dokunmatik Ekran Kalibrasyonu"/>

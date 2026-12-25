@@ -64,6 +64,7 @@ class SoundPreviewOverlay : public OverlayBase {
     std::vector<std::string> tiles_;  ///< sound names, in on-screen order
     helix::ui::LvglTimerGuard timer_; ///< runs only while previewing
     uint32_t since_ = 0;              ///< when the lit tile, or the gap, began
+    uint32_t ticket_ = 0;             ///< the playback behind the last tile played
     int next_ = 0;                    ///< the tile "Play all" plays next
 
     SubjectManager subjects_;
@@ -75,7 +76,7 @@ class SoundPreviewOverlay : public OverlayBase {
     helix::Subject touch_count_subject_{};
     helix::Subject other_count_subject_{};
     helix::Subject description_subject_{};
-    char description_buf_[192] = {};
+    char description_buf_[384] = {};
 };
 
 inline SoundPreviewOverlay& get_sound_preview_overlay() {

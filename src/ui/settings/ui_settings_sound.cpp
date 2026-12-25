@@ -5,6 +5,7 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_sound_preview_overlay.h"
+#include "ui_toast_manager.h"
 
 #include "alsa_device_enum.h"
 #include "audio_settings_manager.h"
@@ -90,12 +91,17 @@ void open_output_device(const helix::audio::AudioOutputDevice& device) {
     AudioSettingsManager::instance().refresh_sound_lists();
 }
 
-void switch_sound_theme(const std::string& theme_name, const char* then_play) {
+bool switch_sound_theme(const std::string& theme_name, const char* then_play) {
+    if (!SoundManager::instance().set_theme(theme_name)) {
+        ToastManager::instance().show(ToastSeverity::ERROR,
+                                      lv_tr("Could not load this sound theme"));
+        return false;
+    }
     AudioSettingsManager::instance().set_sound_theme(theme_name);
-    SoundManager::instance().set_theme(theme_name);
     if (then_play) {
         SoundManager::instance().play(then_play);
     }
+    return true;
 }
 
 } // namespace
@@ -163,9 +169,9 @@ bool apply_sound_theme(const std::string& name, const char* then_play) {
         return false;
     }
     spdlog::info("[SoundSettings] Sound theme changed: {}", name);
-    switch_sound_theme(name, then_play);
+    const bool switched = switch_sound_theme(name, then_play);
     AudioSettingsManager::instance().refresh_sound_lists();
-    return true;
+    return switched;
 }
 
 void SoundSettingsOverlay::handle_preview_sounds() {

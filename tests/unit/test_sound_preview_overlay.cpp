@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 #include "../catch_amalgamated.hpp"
 
@@ -109,7 +110,8 @@ class SilentBackend : public SoundBackend {
 TEST_CASE_METHOD(SoundPreviewFixture, "A tapped Sound preview tile sounds with UI Sounds off",
                  "[sound_preview]") {
     std::ofstream(config_path() + "/sounds/tappy.json")
-        << R"({"name":"tappy","sounds":{"button_tap":{"steps":[{"freq":440,"dur":5000}]}}})";
+        << R"({"name":"tappy","sounds":{"button_tap":{"steps":[{"freq":440,"dur":5000}]},)"
+           R"("print_complete":{"steps":[{"freq":440,"dur":5000}]}}})";
     auto& sm = SoundManager::instance();
     SoundManagerTestAccess::reset(sm);
     SoundManagerTestAccess::install_backend(sm, std::make_shared<SilentBackend>());
@@ -120,8 +122,17 @@ TEST_CASE_METHOD(SoundPreviewFixture, "A tapped Sound preview tile sounds with U
     helix::settings::apply_sound_theme("tappy", nullptr);
     get_sound_preview_overlay().on_activate();
 
-    get_sound_preview_overlay().pick_tile(0);
-    CHECK(sm.is_sounding());
+    // Tile 0 is print_complete, tile 1 button_tap.
+    get_sound_preview_overlay().pick_tile(1);
+    run_preview_timer(500);
+    CHECK(subject("sound_preview_playing") == 1);
+
+    // Closing on a sound that has replaced the preview lets it play on.
+    const uint32_t alert = sm.audition("print_complete", SoundPriority::EVENT);
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    get_sound_preview_overlay().stop_preview();
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    CHECK(sm.is_sounding(alert));
 
     audio.set_ui_sounds_enabled(true);
     SoundManagerTestAccess::reset(sm);
@@ -152,6 +163,12 @@ TEST_CASE_METHOD(SoundPreviewFixture, "Tapping a theme in Sound preview makes it
     CHECK(AudioSettingsManager::instance().get_sound_theme() == themes.front());
     CHECK(SoundManager::instance().get_current_theme() == themes.front());
     CHECK(subject("sound_preview_theme") == 0);
+
+    // A theme file that does not load changes nothing.
+    std::ofstream(config_path() + "/sounds/broken.json") << "{";
+    CHECK_FALSE(helix::settings::apply_sound_theme("broken", nullptr));
+    CHECK(AudioSettingsManager::instance().get_sound_theme() == themes.front());
+    CHECK(SoundManager::instance().get_current_theme() == themes.front());
 }
 
 TEST_CASE_METHOD(SoundPreviewFixture, "Closing Sound preview ends Play all", "[sound_preview]") {

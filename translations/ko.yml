@@ -204,6 +204,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60초
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8비트 칩튠: 사각파, 빠른 아르페지오, 게임 효과음'
   90°: 90°
   90° Clockwise: 시계 방향 90°
   ": the rest prints at the original's temperature.": ": 나머지는 원본 온도로 출력됩니다."
@@ -677,6 +678,7 @@ translations:
   Backup Toolhead: 백업 툴헤드
   Backup lane name contains invalid characters: 백업 레인 이름에 잘못된 문자가 포함되어 있습니다
   Balanced: 균형
+  Balanced, tasteful sound theme: '균형 잡힌 세련된 사운드 테마'
   Band: 구간
   Band {}: 구간 {}
   Barcode Scanner: 바코드 스캐너
@@ -976,6 +978,7 @@ translations:
   Camera: 카메라
   Camera checks the bed is empty before each print: 출력 전마다 카메라로 베드가 비어 있는지 확인합니다
   Can't restart Klipper while a print is running.: 출력이 진행 중일 때는 Klipper를 재시작할 수 없습니다.
+  Camera shutters, latches and fine gears: '카메라 셔터, 걸쇠, 정밀 기어'
   Can't change this while a print is running.: "출력 중에는 변경할 수 없습니다."
   Can't connect — try forgetting and re-pairing the printer: 연결할 수 없습니다 — 프린터를 등록 해제한 후 다시 페어링해 보세요
   Can't move filament while the print is paused: 출력이 일시정지된 상태에서는 필라멘트를 이동할 수 없습니다
@@ -1334,6 +1337,7 @@ translations:
   Completed {}d ago: '{}일 전 완료됨'
   Completed {}h ago: '{}시간 전 완료됨'
   Completed {}m ago: '{}분 전 완료됨'
+  Completion and error sounds only, no UI interaction sounds: '완료음과 오류음만, 조작음 없음'
   Compressed: '압축됨'
   'Compressed: filament arrives faster than it is used': '압축됨: 필라멘트가 소모되는 속도보다 빠르게 공급됨'
   Computing calibration...: '보정 값 계산 중...'
@@ -1550,6 +1554,7 @@ translations:
   Could not free space: '공간을 확보할 수 없습니다'
   Could not initialize WiFi hardware. Check system configuration.: 'WiFi 하드웨어를 초기화할 수 없습니다. 시스템 구성을 확인하세요.'
   Could not load printer database: '프린터 데이터베이스를 로드할 수 없습니다'
+  Could not load this sound theme: '이 사운드 테마를 불러올 수 없습니다'
   Could not move the plate: '플레이트를 이동할 수 없습니다'
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Klipper의 가속도계 스트림을 열 수 없습니다. Klipper가 실행 중인지 확인한 후 다시 시도하세요.'
   Could not open a browser for the update: '업데이트를 위해 브라우저를 열 수 없습니다'
@@ -1671,6 +1676,7 @@ translations:
   Danger: '위험'
   Danger Zone: '위험 구역'
   Dark Mode: '다크 모드'
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': '다단조의 어두운 신스웨이브: 속이 빈 듯한 리드, 톱니파 화음, 필터 스윕'
   Date (newest): '날짜 (최신순)'
   Date (oldest): '날짜 (오래된순)'
   Date Format: '날짜 형식'
@@ -5451,6 +5457,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: '노즐 내부에 남은 잔여물이 녹을 수 있도록 충분한 온도로 유지하는 중입니다.'
   Soft: '부드러움'
   Soft filament is never unloaded: '연질 필라멘트는 자동으로 언로드하지 않음'
+  Soft struck-glass bells that ring and fade: '울리다 사라지는 부드러운 유리 종소리'
   Software Updates: '소프트웨어 업데이트'
   Solid: '단색'
   Some backup files could not be restored.: "일부 백업 파일을 복원하지 못했습니다."
@@ -5461,6 +5468,7 @@ translations:
   Something is on the build plate: '빌드 플레이트 위에 물체가 감지됨'
   Something on the bed?: '베드 위에 물체가 있나요?'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: '베드 위에 물체가 놓여 있거나, 노즐이 베드에 닿아 있거나, 로드셀에 오류가 있습니다.'
+  Sonar pings, bubbles and whale calls: '소나 신호음, 거품, 고래 울음소리'
   Sound: '사운드'
   Sound Theme: '사운드 테마'
   Sounds: '사운드'

@@ -184,6 +184,7 @@
   <translation tag="50W" es="50W"/>
   <translation tag="5V" es="5V"/>
   <translation tag="60 seconds" es="60 segundos"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" es="Chiptune de 8 bits: ondas cuadradas, arpegios rápidos y pitidos de videojuego"/>
   <translation tag="90°" es="90°"/>
   <translation tag="90° Clockwise" es="90° en sentido horario"/>
   <translation tag=": the rest prints at the original&apos;s temperature." es=": el resto se imprime a la temperatura del original."/>
@@ -639,6 +640,7 @@
   <translation tag="Backup Toolhead" es="Cabezal de reserva"/>
   <translation tag="Backup lane name contains invalid characters" es="El nombre del carril de reserva contiene caracteres no válidos"/>
   <translation tag="Balanced" es="Equilibrado"/>
+  <translation tag="Balanced, tasteful sound theme" es="Tema de sonido equilibrado y discreto"/>
   <translation tag="Band" es="Banda"/>
   <translation tag="Band {}" es="Banda {}"/>
   <translation tag="Barcode Scanner" es="Escáner de Código de Barras"/>
@@ -936,6 +938,7 @@
   <translation tag="Cam" es="Cám."/>
   <translation tag="Camera" es="Cámara"/>
   <translation tag="Camera checks the bed is empty before each print" es="La cámara comprueba que la cama esté vacía antes de cada impresión"/>
+  <translation tag="Camera shutters, latches and fine gears" es="Obturadores de cámara, pestillos y engranajes finos"/>
   <translation tag="Can&apos;t change this while a print is running." es="No se puede cambiar durante una impresión."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" es="No se puede conectar — prueba a olvidar y volver a emparejar la impresora"/>
   <translation tag="Can&apos;t move filament while the print is paused" es="No se puede mover el filamento con la impresión en pausa"/>
@@ -1283,6 +1286,7 @@
   <translation tag="Completed {}h ago" es="Completado hace {} h"/>
   <translation tag="Completed {}m ago" es="Completado hace {} min"/>
   <translation tag="Completed: {}" es="Completado: {}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" es="Solo sonidos de fin y de error, sin sonidos de la interfaz"/>
   <translation tag="Compressed" es="Comprimido"/>
   <translation tag="Compressed: filament arrives faster than it is used" es="Comprimido: el filamento llega más rápido de lo que se usa"/>
   <translation tag="Computing calibration..." es="Calculando calibración..."/>
@@ -1443,6 +1447,7 @@
   <translation tag="Could not free space" es="No se pudo liberar espacio"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." es="No se pudo inicializar el hardware WiFi. Comprueba la configuración del sistema."/>
   <translation tag="Could not load printer database" es="No se pudo cargar la base de datos de impresoras"/>
+  <translation tag="Could not load this sound theme" es="No se pudo cargar este tema de sonido"/>
   <translation tag="Could not move the plate" es="No se pudo mover la cama"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." es="No se pudo abrir el flujo del acelerómetro de Klipper. Compruebe que Klipper esté en marcha y reintente."/>
   <translation tag="Could not open a browser for the update" es="No se pudo abrir un navegador para la actualización"/>
@@ -1568,6 +1573,7 @@
   <translation tag="Danger" es="Peligro"/>
   <translation tag="Danger Zone" es="Zona de peligro"/>
   <translation tag="Dark Mode" es="Modo Oscuro"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" es="Synthwave oscuro en do menor: melodía hueca y apagada, acordes de sierra y barridos de filtro"/>
   <translation tag="Date (newest)" es="Fecha (más reciente)"/>
   <translation tag="Date (oldest)" es="Fecha (más antiguo)"/>
   <translation tag="Date Format" es="Formato de fecha"/>
@@ -5326,6 +5332,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." es="Remojo a temperatura suficiente para fundir lo que queda en la boquilla."/>
   <translation tag="Soft" es="Suave"/>
   <translation tag="Soft filament is never unloaded" es="El filamento suave nunca se descarga"/>
+  <translation tag="Soft struck-glass bells that ring and fade" es="Suaves campanas de cristal que suenan y se desvanecen"/>
   <translation tag="Software Updates" es="Actualizaciones de software"/>
   <translation tag="Solid" es="Sólido"/>
   <translation tag="Some backup files could not be restored." es="No se pudieron restaurar algunos archivos de respaldo."/>
@@ -5336,6 +5343,7 @@
   <translation tag="Something is on the build plate" es="Hay algo en la placa de impresión"/>
   <translation tag="Something on the bed?" es="¿Algo en la cama?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." es="Hay algo sobre la cama, la boquilla la está tocando o la celda de carga tiene un fallo."/>
+  <translation tag="Sonar pings, bubbles and whale calls" es="Pings de sonar, burbujas y cantos de ballena"/>
   <translation tag="Sound" es="Sonido"/>
   <translation tag="Sound Theme" es="Tema de sonido"/>
   <translation tag="Sounds" es="Sonidos"/>

@@ -26,11 +26,11 @@
     <overlay_panel-actions>
       <header_action name="sound_preview_play_all"
                      icon="play" text="Play all" callback="on_sound_preview_play_all" click_sound="false">
-        <bind_flag_if_eq subject="sound_preview_playing_all" flag="hidden" ref_value="1"/>
+        <bind_flag_if cond="sound_preview_playing_all eq 1 or sound_preview_playing ge 0" flag="hidden"/>
       </header_action>
       <header_action name="sound_preview_stop"
                      icon="stop" text="Stop" callback="on_sound_preview_stop" click_sound="false">
-        <bind_flag_if_eq subject="sound_preview_playing_all" flag="hidden" ref_value="0"/>
+        <bind_flag_if cond="sound_preview_playing_all eq 0 and sound_preview_playing lt 0" flag="hidden"/>
       </header_action>
     </overlay_panel-actions>
     <overlay_panel-overlay_content scrollable="false" style_pad_all="#space_md" style_pad_gap="#space_md">
@@ -40,7 +40,7 @@
         <!-- DUPLICATE_NAME_OK: only one of the two <if> branches builds -->
         <lv_obj name="sound_theme_chips"
                 width="100%" height="content" flex_flow="row_wrap" style_pad_all="0" style_pad_gap="#space_xs"
-                scrollable="false"/>
+                style_max_height="33%" scrollable="true" scroll_dir="ver"/>
       </if>
       <if cond="ui_is_portrait eq 0 and ui_breakpoint le 1">
         <!-- DUPLICATE_NAME_OK: only one of the two <if> branches builds -->

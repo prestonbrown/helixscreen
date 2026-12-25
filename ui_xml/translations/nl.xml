@@ -184,6 +184,7 @@
   <translation tag="50W" nl="50W"/>
   <translation tag="5V" nl="5V"/>
   <translation tag="60 seconds" nl="60 seconden"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" nl="8-bits chiptune: blokgolven, snelle arpeggio’s en spelgeluidjes"/>
   <translation tag="90°" nl="90°"/>
   <translation tag="90° Clockwise" nl="90° rechtsom"/>
   <translation tag=": the rest prints at the original&apos;s temperature." nl=": de rest print op de temperatuur van het origineel."/>
@@ -639,6 +640,7 @@
   <translation tag="Backup Toolhead" nl="Reserveprintkop"/>
   <translation tag="Backup lane name contains invalid characters" nl="Naam van reservebaan bevat ongeldige tekens"/>
   <translation tag="Balanced" nl="Gebalanceerd"/>
+  <translation tag="Balanced, tasteful sound theme" nl="Evenwichtig, smaakvol geluidsthema"/>
   <translation tag="Band" nl="Strook"/>
   <translation tag="Band {}" nl="Strook {}"/>
   <translation tag="Barcode Scanner" nl="Barcodescanner"/>
@@ -936,6 +938,7 @@
   <translation tag="Cam" nl="Cam"/>
   <translation tag="Camera" nl="Camera"/>
   <translation tag="Camera checks the bed is empty before each print" nl="Camera controleert voor elke print of het bed leeg is"/>
+  <translation tag="Camera shutters, latches and fine gears" nl="Camerasluiters, grendels en fijne tandwielen"/>
   <translation tag="Can&apos;t change this while a print is running." nl="Dit kan niet worden gewijzigd tijdens een print."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" nl="Kan geen verbinding maken — vergeet de printer en koppel hem opnieuw"/>
   <translation tag="Can&apos;t move filament while the print is paused" nl="Kan filament niet verplaatsen terwijl de print gepauzeerd is"/>
@@ -1283,6 +1286,7 @@
   <translation tag="Completed {}h ago" nl="{}u geleden voltooid"/>
   <translation tag="Completed {}m ago" nl="{}m geleden voltooid"/>
   <translation tag="Completed: {}" nl="Voltooid: {}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" nl="Alleen geluiden voor voltooiing en fouten, geen bedieningsgeluiden"/>
   <translation tag="Compressed" nl="Ingedrukt"/>
   <translation tag="Compressed: filament arrives faster than it is used" nl="Ingedrukt: filament komt sneller aan dan het wordt verbruikt"/>
   <translation tag="Computing calibration..." nl="Kalibratie berekenen..."/>
@@ -1443,6 +1447,7 @@
   <translation tag="Could not free space" nl="Kon geen ruimte vrijmaken"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." nl="Kon WiFi-hardware niet initialiseren. Controleer de systeemconfiguratie."/>
   <translation tag="Could not load printer database" nl="Kon printerdatabase niet laden"/>
+  <translation tag="Could not load this sound theme" nl="Dit geluidsthema kon niet worden geladen"/>
   <translation tag="Could not move the plate" nl="Kon de plaat niet verplaatsen"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." nl="Kon de accelerometerstream van Klipper niet openen. Controleer of Klipper draait en probeer opnieuw."/>
   <translation tag="Could not open a browser for the update" nl="Kon geen browser openen voor de update"/>
@@ -1568,6 +1573,7 @@
   <translation tag="Danger" nl="Gevaar"/>
   <translation tag="Danger Zone" nl="Gevarenzone"/>
   <translation tag="Dark Mode" nl="Donkere modus"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" nl="Duistere synthwave in c-mineur: holle gedempte lead, zaagtandakkoorden en filtersweeps"/>
   <translation tag="Date (newest)" nl="Datum (nieuwste)"/>
   <translation tag="Date (oldest)" nl="Datum (oudste)"/>
   <translation tag="Date Format" nl="Datumnotatie"/>
@@ -5326,6 +5332,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." nl="Doorwarmen tot heet genoeg om de resten in de nozzle te smelten."/>
   <translation tag="Soft" nl="Zacht"/>
   <translation tag="Soft filament is never unloaded" nl="Zacht filament wordt nooit ontladen"/>
+  <translation tag="Soft struck-glass bells that ring and fade" nl="Zachte glazen klokjes die klinken en wegsterven"/>
   <translation tag="Software Updates" nl="Software-updates"/>
   <translation tag="Solid" nl="Effen"/>
   <translation tag="Some backup files could not be restored." nl="Sommige back-upbestanden konden niet worden hersteld."/>
@@ -5336,6 +5343,7 @@
   <translation tag="Something is on the build plate" nl="Er ligt iets op de bouwplaat"/>
   <translation tag="Something on the bed?" nl="Iets op het bed?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." nl="Er ligt iets op het bed, de nozzle raakt het aan, of de loadcel heeft een fout."/>
+  <translation tag="Sonar pings, bubbles and whale calls" nl="Sonarpings, bubbels en walvisgezang"/>
   <translation tag="Sound" nl="Geluid"/>
   <translation tag="Sound Theme" nl="Geluidsthema"/>
   <translation tag="Sounds" nl="Geluiden"/>

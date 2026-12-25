@@ -210,6 +210,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60 秒
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8 位芯片音乐：方波、快速琶音和游戏风格音效'
   90°: 90°
   90° Clockwise: 顺时针 90°
   ": the rest prints at the original's temperature.": ': 其余部分按原耗材的温度打印。'
@@ -677,6 +678,7 @@ translations:
   Backup Toolhead: 备用工具头
   Backup lane name contains invalid characters: '备用耗材通道名称包含无效字符'
   Balanced: 平衡
+  Balanced, tasteful sound theme: '均衡雅致的声音主题'
   Band: "条带"
   Band {}: "条带 {}"
   Barcode Scanner: 条码扫描器
@@ -976,6 +978,7 @@ translations:
   Camera: 摄像头
   Camera checks the bed is empty before each print: '每次打印前用摄像头检查热床是否为空'
   Can't restart Klipper while a print is running.: 打印期间无法重启 Klipper。
+  Camera shutters, latches and fine gears: '相机快门、门闩与精密齿轮'
   Can't change this while a print is running.: "打印期间无法更改。"
   Can't connect — try forgetting and re-pairing the printer: 无法连接 — 请尝试忘记并重新配对打印机
   Can't move filament while the print is paused: 打印暂停期间无法移动耗材
@@ -1336,6 +1339,7 @@ translations:
   Completed {}d ago: '{} 天前完成'
   Completed {}h ago: '{} 小时前完成'
   Completed {}m ago: '{} 分钟前完成'
+  Completion and error sounds only, no UI interaction sounds: '仅打印完成和错误提示音，无界面操作音'
   Compressed: 压缩
   'Compressed: filament arrives faster than it is used': '压缩：耗材送入快于消耗'
   Computing calibration...: 正在计算校准...
@@ -1552,6 +1556,7 @@ translations:
   Could not free space: '无法释放空间'
   Could not initialize WiFi hardware. Check system configuration.: 无法初始化 WiFi 硬件。请检查系统配置。
   Could not load printer database: 无法加载打印机数据库
+  Could not load this sound theme: '无法加载此声音主题'
   Could not move the plate: 无法移动热床
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: '无法打开 Klipper 的加速度计数据流。请检查 Klipper 是否在运行，然后重试。'
@@ -1676,6 +1681,7 @@ translations:
   Danger: 危险
   Danger Zone: 危险区域
   Dark Mode: 深色模式
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'C 小调暗黑合成器浪潮：空灵闷音主旋律、锯齿波和弦与滤波扫频'
   Date (newest): 日期（最新）
   Date (oldest): 日期（最早）
   Date Format: 日期格式
@@ -5477,6 +5483,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: "保温到足以熔化喷嘴内的残留物。"
   Soft: 柔和
   Soft filament is never unloaded: "软性耗材不会卸载"
+  Soft struck-glass bells that ring and fade: '轻敲玻璃钟，余音渐散'
   Software Updates: 软件更新
   Solid: '实心'
   Some backup files could not be restored.: "部分备份文件无法恢复。"
@@ -5487,6 +5494,7 @@ translations:
   Something is on the build plate: '打印板上有异物'
   Something on the bed?: '热床上有东西？'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: 热床上有物体、喷嘴接触到热床，或称重传感器出现故障。
+  Sonar pings, bubbles and whale calls: '声呐声、气泡声和鲸鸣'
   Sound: 声音
   Sound Theme: 声音主题
   Sounds: 声音

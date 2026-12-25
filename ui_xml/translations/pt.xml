@@ -184,6 +184,7 @@
   <translation tag="50W" pt="50W"/>
   <translation tag="5V" pt="5V"/>
   <translation tag="60 seconds" pt="60 segundos"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" pt="Chiptune de 8 bits: ondas quadradas, arpejos rápidos e bipes de videogame"/>
   <translation tag="90°" pt="90°"/>
   <translation tag="90° Clockwise" pt="90° no sentido horário"/>
   <translation tag=": the rest prints at the original&apos;s temperature." pt=": o restante imprime na temperatura do original."/>
@@ -639,6 +640,7 @@
   <translation tag="Backup Toolhead" pt="Cabeçote de reserva"/>
   <translation tag="Backup lane name contains invalid characters" pt="O nome do lane de reserva contém caracteres inválidos"/>
   <translation tag="Balanced" pt="Equilibrado"/>
+  <translation tag="Balanced, tasteful sound theme" pt="Tema sonoro equilibrado e discreto"/>
   <translation tag="Band" pt="Faixa"/>
   <translation tag="Band {}" pt="Faixa {}"/>
   <translation tag="Barcode Scanner" pt="Leitor de Código de Barras"/>
@@ -936,6 +938,7 @@
   <translation tag="Cam" pt="Cam"/>
   <translation tag="Camera" pt="Câmera"/>
   <translation tag="Camera checks the bed is empty before each print" pt="A câmera verifica se a mesa está vazia antes de cada impressão"/>
+  <translation tag="Camera shutters, latches and fine gears" pt="Obturadores de câmera, trincos e engrenagens finas"/>
   <translation tag="Can&apos;t change this while a print is running." pt="Não é possível alterar durante uma impressão."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" pt="Não foi possível conectar — tente esquecer e parear a impressora novamente"/>
   <translation tag="Can&apos;t move filament while the print is paused" pt="Não é possível mover o filamento com a impressão pausada"/>
@@ -1283,6 +1286,7 @@
   <translation tag="Completed {}h ago" pt="Concluído há {} h"/>
   <translation tag="Completed {}m ago" pt="Concluído há {} min"/>
   <translation tag="Completed: {}" pt="Concluído: {}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" pt="Apenas sons de conclusão e erro, sem sons de interface"/>
   <translation tag="Compressed" pt="Comprimido"/>
   <translation tag="Compressed: filament arrives faster than it is used" pt="Comprimido: o filamento chega mais rápido do que é usado"/>
   <translation tag="Computing calibration..." pt="Calculando calibração..."/>
@@ -1443,6 +1447,7 @@
   <translation tag="Could not free space" pt="Não foi possível liberar espaço"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." pt="Não foi possível inicializar o hardware WiFi. Verifique a configuração do sistema."/>
   <translation tag="Could not load printer database" pt="Não foi possível carregar o banco de dados de impressoras"/>
+  <translation tag="Could not load this sound theme" pt="Não foi possível carregar este tema sonoro"/>
   <translation tag="Could not move the plate" pt="Não foi possível mover a mesa"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." pt="Não foi possível abrir o fluxo do acelerômetro do Klipper. Verifique se o Klipper está em execução e tente novamente."/>
   <translation tag="Could not open a browser for the update" pt="Não foi possível abrir um navegador para a atualização"/>
@@ -1568,6 +1573,7 @@
   <translation tag="Danger" pt="Perigo"/>
   <translation tag="Danger Zone" pt="Zona de Perigo"/>
   <translation tag="Dark Mode" pt="Modo Escuro"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" pt="Synthwave sombrio em dó menor: solo oco e abafado, acordes dente de serra e varreduras de filtro"/>
   <translation tag="Date (newest)" pt="Data (mais recente)"/>
   <translation tag="Date (oldest)" pt="Data (mais antigo)"/>
   <translation tag="Date Format" pt="Formato de data"/>
@@ -5326,6 +5332,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." pt="Aquecimento suficiente para derreter o que restou no bico."/>
   <translation tag="Soft" pt="Suave"/>
   <translation tag="Soft filament is never unloaded" pt="Filamento flexível nunca é descarregado"/>
+  <translation tag="Soft struck-glass bells that ring and fade" pt="Suaves sinos de vidro que soam e se dissipam"/>
   <translation tag="Software Updates" pt="Atualizações de Software"/>
   <translation tag="Solid" pt="Sólido"/>
   <translation tag="Some backup files could not be restored." pt="Alguns ficheiros de cópia de segurança não puderam ser restaurados."/>
@@ -5336,6 +5343,7 @@
   <translation tag="Something is on the build plate" pt="Há algo na placa"/>
   <translation tag="Something on the bed?" pt="Algo na mesa?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." pt="Algo está apoiado na mesa, o bico está tocando nela ou a célula de carga tem um defeito."/>
+  <translation tag="Sonar pings, bubbles and whale calls" pt="Pings de sonar, bolhas e cantos de baleia"/>
   <translation tag="Sound" pt="Som"/>
   <translation tag="Sound Theme" pt="Tema de Som"/>
   <translation tag="Sounds" pt="Sons"/>
@@ -6574,7 +6582,7 @@
   <translation tag="Total" pt="Total"/>
   <translation tag="Total Prints" pt="Total de Impressões"/>
   <translation tag="Total print time: {} h" pt="Tempo total de impressão: {} h"/>
-  <translation tag="Touch" pt="Toque"/>
+  <translation tag="Touch" pt="Interface"/>
   <translation tag="Touch &amp; Input" pt="Toque e entrada"/>
   <translation tag="Touch Cal" pt="Cal de Toque"/>
   <translation tag="Touch Calibration" pt="Calibração de Toque"/>

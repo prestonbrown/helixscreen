@@ -208,6 +208,7 @@ translations:
   "50W": "50W"
   "5V": "5V"
   "60 seconds": "60 saniye"
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': '8 bit chiptune: kare dalgalar, hızlı arpejler ve oyun tarzı sesler'
   "90°": "90°"
   "90° Clockwise": "90° Saat Yönünde"
   ": the rest prints at the original's temperature.": ": kalan kısım özgün sıcaklıkta basılır."
@@ -675,6 +676,7 @@ translations:
   "Backup Toolhead": "Yedek Baskı Kafası"
   "Backup lane name contains invalid characters": "Yedek kanal adında geçersiz karakterler var"
   "Balanced": "Dengeli"
+  Balanced, tasteful sound theme: 'Dengeli, zevkli bir ses teması'
   "Band": "Bant"
   "Band {}": "Bant {}"
   "Barcode Scanner": "Barkod Okuyucu"
@@ -973,6 +975,7 @@ translations:
   "Camera": "Kamera"
   "Camera checks the bed is empty before each print": "Kamera her baskı öncesi tablanın boş olduğunu kontrol eder"
   "Can't restart Klipper while a print is running.": "Baskı devam ederken Klipper yeniden başlatılamaz."
+  Camera shutters, latches and fine gears: 'Kamera deklanşörleri, mandallar ve ince dişliler'
   Can't change this while a print is running.: "Baskı sırasında değiştirilemez."
   "Can't connect — try forgetting and re-pairing the printer": "Bağlanılamadı — yazıcıyı kaldırıp yeniden eşleştirin"
   "Can't move filament while the print is paused": "Baskı duraklatılmışken filament hareket ettirilemez"
@@ -1328,6 +1331,7 @@ translations:
   "Completed {}d ago": "{} gün önce tamamlandı"
   "Completed {}h ago": "{} saat önce tamamlandı"
   "Completed {}m ago": "{} dakika önce tamamlandı"
+  Completion and error sounds only, no UI interaction sounds: 'Yalnızca tamamlanma ve hata sesleri, arayüz sesi yok'
   "Compressed": "Sıkışmış"
   "Compressed: filament arrives faster than it is used": "Sıkışmış: Filament, tüketildiğinden daha hızlı geliyor"
   "Computing calibration...": "Kalibrasyon hesaplanıyor..."
@@ -1543,6 +1547,7 @@ translations:
   "Could not free space": "Depolama alanı açılamadı"
   "Could not initialize WiFi hardware. Check system configuration.": "Wi-Fi donanımı başlatılamadı. Sistem yapılandırmasını kontrol edin."
   "Could not load printer database": "Yazıcı veritabanı yüklenemedi"
+  Could not load this sound theme: 'Bu ses teması yüklenemedi'
   "Could not move the plate": "Tabla hareket ettirilemedi"
   "Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.": "Klipper ivmeölçer veri akışı açılamadı. Klipper'ın çalıştığını kontrol edip tekrar deneyin."
   "Could not open a browser for the update": "Güncelleme için tarayıcı açılamadı"
@@ -1664,6 +1669,7 @@ translations:
   "Danger": "Tehlike"
   "Danger Zone": "Tehlikeli Bölge"
   "Dark Mode": "Koyu Mod"
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'Do minörde karanlık synthwave: boğuk solo, testere dalgası akorları ve filtre süpürmeleri'
   "Date (newest)": "Tarih (en yeni)"
   "Date (oldest)": "Tarih (en eski)"
   "Date Format": "Tarih Biçimi"
@@ -5408,6 +5414,7 @@ translations:
   "Soaking hot enough to melt what is left in the nozzle.": "Nozulda kalan malzemeyi eritecek sıcaklıkta bekletiliyor."
   "Soft": "Yumuşak"
   "Soft filament is never unloaded": "Yumuşak filament hiçbir zaman geri boşaltılmaz"
+  Soft struck-glass bells that ring and fade: 'Çınlayıp sönen yumuşak cam çanlar'
   "Software Updates": "Yazılım Güncellemeleri"
   Solid: 'Dolgulu'
   Some backup files could not be restored.: "Bazı yedek dosyaları geri yüklenemedi."
@@ -5418,6 +5425,7 @@ translations:
   "Something is on the build plate": "Baskı tablasının üzerinde bir şey var"
   "Something on the bed?": "Tablanın üzerinde bir şey mi var?"
   "Something rests on the bed, the nozzle is touching it, or the load cell has a fault.": "Tablanın üzerinde bir nesne var, nozul tablaya temas ediyor veya yük hücresinde arıza var."
+  Sonar pings, bubbles and whale calls: 'Sonar sinyalleri, baloncuklar ve balina sesleri'
   "Sound": "Ses"
   "Sound Theme": "Ses teması"
   "Sounds": "Sesler"
@@ -6689,7 +6697,7 @@ translations:
   Total: 'Toplam'
   "Total Prints": "Toplam Baskı"
   "Total print time: {} h": "Toplam baskı süresi: {} sa"
-  Touch: 'Dokunma'
+  Touch: 'Arayüz'
   "Touch & Input": "Dokunmatik ve Giriş"
   "Touch Cal": "Dokunmatik Kalibrasyon"
   "Touch Calibration": "Dokunmatik Ekran Kalibrasyonu"

@@ -3,6 +3,7 @@
 
 #include "ui_sound_preview_overlay.h"
 
+#include "ui_button.h"
 #include "ui_callback_helpers.h"
 #include "ui_settings_sound.h"
 #include "ui_utils.h"
@@ -49,16 +50,33 @@ constexpr KnownSound kKnownSounds[] = {
     {"test_beep", kTouch, TR_NOOP("Test Beep"), "volume_high"},
 };
 
+/// Descriptions of the shipped themes (assets/config/sounds), as translation keys.
+/// A theme saying anything else shows its own text.
+constexpr const char* kShippedDescriptions[] = {
+    TR_NOOP("Sonar pings, bubbles and whale calls"),
+    TR_NOOP("Balanced, tasteful sound theme"),
+    TR_NOOP("Soft struck-glass bells that ring and fade"),
+    TR_NOOP("Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps"),
+    TR_NOOP("Completion and error sounds only, no UI interaction sounds"),
+    TR_NOOP("Camera shutters, latches and fine gears"),
+    TR_NOOP("8-bit chiptune: square waves, fast arpeggios and game-style chirps"),
+};
+
 constexpr const char* kTileContainers[kGroupCount] = {"sound_tiles_printing", "sound_tiles_alerts",
                                                       "sound_tiles_touch", "sound_tiles_other"};
 
 void add_tile(lv_obj_t* parent, int index, const char* label, const char* tag, const char* icon) {
     const std::string value = std::to_string(index);
-    const char* attrs[] = {"value",    value.c_str(), "user_data", value.c_str(), "text", label,
+    // The label is set on the built tile: as an attribute, a name starting with
+    // '#', '$' or '@' reads as a reference.
+    const char* attrs[] = {"value",    value.c_str(), "user_data", value.c_str(), "text", " ",
                            "text_tag", tag,           "icon",      icon,          nullptr};
-    if (!lv_xml_create(parent, "sound_preview_tile", attrs)) {
+    auto* tile = static_cast<lv_obj_t*>(lv_xml_create(parent, "sound_preview_tile", attrs));
+    if (!tile) {
         spdlog::warn("[SoundPreview] Failed to create a tile for '{}'", label);
+        return;
     }
+    ui_button_set_text(lv_obj_find_by_name(tile, "sound_tile_button"), label);
 }
 
 } // namespace
@@ -163,7 +181,12 @@ void SoundPreviewOverlay::populate_themes() {
 void SoundPreviewOverlay::populate_sounds() {
     auto& sound = helix::SoundManager::instance();
     std::vector<std::string> unknown = sound.get_sound_names();
-    lv_subject_set_string(&description_subject_, sound.current_theme_description().c_str());
+    const std::string description = sound.current_theme_description();
+    const bool shipped =
+        std::any_of(std::begin(kShippedDescriptions), std::end(kShippedDescriptions),
+                    [&](const char* text) { return description == text; });
+    lv_subject_set_string(&description_subject_,
+                          shipped ? lv_tr(description.c_str()) : description.c_str());
 
     lv_obj_t* containers[kGroupCount] = {};
     for (int g = 0; g < kGroupCount; ++g) {
@@ -236,10 +259,7 @@ void SoundPreviewOverlay::play_all() {
 }
 
 void SoundPreviewOverlay::stop_preview() {
-    // Only our own sound is cut: with nothing lit, what plays is the app's.
-    if (lv_subject_get_int(&lit_subject_) >= 0) {
-        helix::SoundManager::instance().stop_playback();
-    }
+    helix::SoundManager::instance().stop_playback(ticket_);
     set_playing_all(false);
     set_lit(-1);
     timer_.reset();
@@ -249,7 +269,7 @@ void SoundPreviewOverlay::play_tile(int index) {
     if (index < 0 || index >= static_cast<int>(tiles_.size())) {
         return;
     }
-    helix::SoundManager::instance().audition(tiles_[static_cast<size_t>(index)]);
+    ticket_ = helix::SoundManager::instance().audition(tiles_[static_cast<size_t>(index)]);
     set_lit(index);
     since_ = lv_tick_get();
     if (!timer_) {
@@ -263,7 +283,8 @@ void SoundPreviewOverlay::play_tile(int index) {
 
 void SoundPreviewOverlay::tick() {
     if (lv_subject_get_int(&lit_subject_) >= 0) {
-        if (lv_tick_elaps(since_) < kMinLitMs || helix::SoundManager::instance().is_sounding()) {
+        if (lv_tick_elaps(since_) < kMinLitMs ||
+            helix::SoundManager::instance().is_sounding(ticket_)) {
             return;
         }
         set_lit(-1);

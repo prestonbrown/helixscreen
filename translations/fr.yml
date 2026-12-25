@@ -252,6 +252,7 @@ translations:
   50W: 50W
   5V: 5V
   60 seconds: 60 secondes
+  '8-bit chiptune: square waves, fast arpeggios and game-style chirps': 'Chiptune 8 bits : ondes carrées, arpèges rapides et bips de jeu vidéo'
   90°: 90°
   90° Clockwise: 90° dans le sens horaire
   ": the rest prints at the original's temperature.": ' : le reste s''imprime à la température de l''original.'
@@ -716,6 +717,7 @@ translations:
   Backup Toolhead: Tête d'outil de secours
   Backup lane name contains invalid characters: 'Le nom de la voie de secours contient des caractères non valides'
   Balanced: Équilibré
+  Balanced, tasteful sound theme: 'Thème sonore équilibré et discret'
   Band: "Bande"
   Band {}: "Bande {}"
   Barcode Scanner: Scanner de codes-barres
@@ -1011,6 +1013,7 @@ translations:
   Camera: Caméra
   Camera checks the bed is empty before each print: 'La caméra vérifie que le plateau est vide avant chaque impression'
   Can't restart Klipper while a print is running.: Impossible de redémarrer Klipper pendant une impression.
+  Camera shutters, latches and fine gears: 'Obturateurs, loquets et fins engrenages'
   Can't change this while a print is running.: "Impossible de modifier pendant une impression."
   Can't connect — try forgetting and re-pairing the printer: Connexion impossible — essayez d'oublier et de réappairer l'imprimante
   Can't move filament while the print is paused: Impossible de déplacer le filament pendant une impression en pause
@@ -1367,6 +1370,7 @@ translations:
   Completed {}d ago: 'Terminé il y a {} j'
   Completed {}h ago: 'Terminé il y a {} h'
   Completed {}m ago: 'Terminé il y a {} min'
+  Completion and error sounds only, no UI interaction sounds: 'Sons de fin et d’erreur uniquement, aucun son d’interface'
   Compressed: Comprimé
   'Compressed: filament arrives faster than it is used': 'Comprimé : le filament arrive plus vite qu''il n''est utilisé'
   Computing calibration...: Calcul de la calibration...
@@ -1582,6 +1586,7 @@ translations:
   Could not free space: 'Impossible de libérer de l''espace'
   Could not initialize WiFi hardware. Check system configuration.: Impossible d'initialiser le matériel WiFi. Vérifiez la configuration du système.
   Could not load printer database: Impossible de charger la base de données d'imprimantes
+  Could not load this sound theme: 'Impossible de charger ce thème sonore'
   Could not move the plate: Impossible de déplacer le plateau
 
   Could not open Klipper's accelerometer stream. Check that Klipper is running, then retry.: 'Impossible d''ouvrir le flux de l''accéléromètre de Klipper. Vérifiez que Klipper fonctionne, puis réessayez.'
@@ -1706,6 +1711,7 @@ translations:
   Danger: Danger
   Danger Zone: Zone dangereuse
   Dark Mode: Mode sombre
+  'Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps': 'Synthwave sombre en do mineur : solo creux et feutré, accords en dents de scie et balayages de filtre'
   Date (newest): Date (plus récent)
   Date (oldest): Date (plus ancien)
   Date Format: Format de date
@@ -5482,6 +5488,7 @@ translations:
   Soaking hot enough to melt what is left in the nozzle.: "Maintien assez chaud pour faire fondre ce qui reste dans la buse."
   Soft: Doux
   Soft filament is never unloaded: "Le filament souple n'est jamais déchargé"
+  Soft struck-glass bells that ring and fade: 'Cloches de verre délicates qui tintent puis s’éteignent'
   Software Updates: Mises à jour logicielles
   Solid: 'Plein'
   Some backup files could not be restored.: "Certains fichiers de sauvegarde n'ont pas pu être restaurés."
@@ -5492,6 +5499,7 @@ translations:
   Something is on the build plate: 'Un objet est sur la plaque d''impression'
   Something on the bed?: 'Quelque chose sur le plateau ?'
   Something rests on the bed, the nozzle is touching it, or the load cell has a fault.: Quelque chose repose sur le plateau, la buse le touche, ou la cellule de charge est défaillante.
+  Sonar pings, bubbles and whale calls: 'Pings de sonar, bulles et chants de baleine'
   Sound: Son
   Sound Theme: Thème sonore
   Sounds: Sons

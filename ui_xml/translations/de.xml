@@ -184,6 +184,7 @@
   <translation tag="50W" de="50W"/>
   <translation tag="5V" de="5V"/>
   <translation tag="60 seconds" de="60 Sekunden"/>
+  <translation tag="8-bit chiptune: square waves, fast arpeggios and game-style chirps" de="8-Bit-Chiptune: Rechteckwellen, schnelle Arpeggios und Spielsounds"/>
   <translation tag="90°" de="90°"/>
   <translation tag="90° Clockwise" de="90° im Uhrzeigersinn"/>
   <translation tag=": the rest prints at the original&apos;s temperature." de=": der Rest wird mit der Temperatur des Originals gedruckt."/>
@@ -639,6 +640,7 @@
   <translation tag="Backup Toolhead" de="Ersatz-Werkzeugkopf"/>
   <translation tag="Backup lane name contains invalid characters" de="Der Name der Backup-Spur enthält ungültige Zeichen"/>
   <translation tag="Balanced" de="Ausgeglichen"/>
+  <translation tag="Balanced, tasteful sound theme" de="Ausgewogenes, dezentes Klangthema"/>
   <translation tag="Band" de="Band"/>
   <translation tag="Band {}" de="Band {}"/>
   <translation tag="Barcode Scanner" de="Barcode-Scanner"/>
@@ -936,6 +938,7 @@
   <translation tag="Cam" de="Kam."/>
   <translation tag="Camera" de="Kamera"/>
   <translation tag="Camera checks the bed is empty before each print" de="Die Kamera prüft vor jedem Druck, ob das Heizbett leer ist"/>
+  <translation tag="Camera shutters, latches and fine gears" de="Kameraverschlüsse, Riegel und feine Zahnräder"/>
   <translation tag="Can&apos;t change this while a print is running." de="Das lässt sich während eines Drucks nicht ändern."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" de="Verbindung nicht möglich — versuchen Sie, den Drucker zu vergessen und erneut zu koppeln"/>
   <translation tag="Can&apos;t move filament while the print is paused" de="Filament kann bei pausiertem Druck nicht bewegt werden"/>
@@ -1283,6 +1286,7 @@
   <translation tag="Completed {}h ago" de="Vor {} Std. abgeschlossen"/>
   <translation tag="Completed {}m ago" de="Vor {} Min. abgeschlossen"/>
   <translation tag="Completed: {}" de="Abgeschlossen: {}"/>
+  <translation tag="Completion and error sounds only, no UI interaction sounds" de="Nur Töne für Druckende und Fehler, keine Bediengeräusche"/>
   <translation tag="Compressed" de="Komprimiert"/>
   <translation tag="Compressed: filament arrives faster than it is used" de="Komprimiert: Filament kommt schneller an, als es verbraucht wird"/>
   <translation tag="Computing calibration..." de="Kalibrierung wird berechnet..."/>
@@ -1443,6 +1447,7 @@
   <translation tag="Could not free space" de="Speicher konnte nicht freigegeben werden"/>
   <translation tag="Could not initialize WiFi hardware. Check system configuration." de="WiFi-Hardware konnte nicht initialisiert werden. Prüfe die Systemkonfiguration."/>
   <translation tag="Could not load printer database" de="Druckerdatenbank konnte nicht geladen werden"/>
+  <translation tag="Could not load this sound theme" de="Dieses Klangthema konnte nicht geladen werden"/>
   <translation tag="Could not move the plate" de="Heizbett konnte nicht bewegt werden"/>
   <translation tag="Could not open Klipper&apos;s accelerometer stream. Check that Klipper is running, then retry." de="Der Beschleunigungssensor-Stream von Klipper konnte nicht geöffnet werden. Prüfen Sie, ob Klipper läuft, und versuchen Sie es erneut."/>
   <translation tag="Could not open a browser for the update" de="Browser für das Update konnte nicht geöffnet werden"/>
@@ -1568,6 +1573,7 @@
   <translation tag="Danger" de="Gefahr"/>
   <translation tag="Danger Zone" de="Gefahrenbereich"/>
   <translation tag="Dark Mode" de="Dunkelmodus"/>
+  <translation tag="Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps" de="Düsterer Synthwave in c-Moll: hohler, gedämpfter Lead, Sägezahnakkorde und Filterfahrten"/>
   <translation tag="Date (newest)" de="Datum (neueste)"/>
   <translation tag="Date (oldest)" de="Datum (älteste)"/>
   <translation tag="Date Format" de="Datumsformat"/>
@@ -5326,6 +5332,7 @@
   <translation tag="Soaking hot enough to melt what is left in the nozzle." de="Heiß genug einweichen, um die Reste in der Düse zu schmelzen."/>
   <translation tag="Soft" de="Weich"/>
   <translation tag="Soft filament is never unloaded" de="Weiches Filament wird nie entladen"/>
+  <translation tag="Soft struck-glass bells that ring and fade" de="Sanft angeschlagene Glasglocken, die klingen und verhallen"/>
   <translation tag="Software Updates" de="Software-Updates"/>
   <translation tag="Solid" de="Gefüllt"/>
   <translation tag="Some backup files could not be restored." de="Einige Sicherungsdateien konnten nicht wiederhergestellt werden."/>
@@ -5336,6 +5343,7 @@
   <translation tag="Something is on the build plate" de="Etwas liegt auf der Druckplatte"/>
   <translation tag="Something on the bed?" de="Etwas auf dem Heizbett?"/>
   <translation tag="Something rests on the bed, the nozzle is touching it, or the load cell has a fault." de="Etwas liegt auf dem Bett, die Düse berührt es, oder die Wägezelle hat einen Fehler."/>
+  <translation tag="Sonar pings, bubbles and whale calls" de="Sonar-Pings, Blasen und Walgesänge"/>
   <translation tag="Sound" de="Ton"/>
   <translation tag="Sound Theme" de="Klangthema"/>
   <translation tag="Sounds" de="Töne"/>
