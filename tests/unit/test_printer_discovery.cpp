@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <initializer_list>
 #include <json.hpp> // nlohmann/json from libhv
-#include <optional>
 #include <string>
 #include <vector>
 

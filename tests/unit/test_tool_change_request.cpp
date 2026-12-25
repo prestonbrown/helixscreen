@@ -21,7 +21,6 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
-#include "spool_latch_gate.h"
 #include "tool_change_request.h"
 #include "tool_state.h"
 #include "toolchanger_addon.h"
@@ -30,7 +29,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 using helix::ui::ToolChangeVerdict;

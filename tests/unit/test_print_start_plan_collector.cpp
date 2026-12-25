@@ -13,7 +13,6 @@
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "simulated_clock.h"
-#include "thermal_rate_model.h"
 
 #include "../catch_amalgamated.hpp"
 

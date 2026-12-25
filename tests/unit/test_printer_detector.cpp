@@ -8,8 +8,6 @@
 #include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
 #include "config.h"
-#include "core/data_root_resolver.h"
-#include "klipper_extruder_naming.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
 #include "printer_profile_state.h"
@@ -19,7 +17,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>

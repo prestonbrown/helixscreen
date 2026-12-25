@@ -12,7 +12,6 @@
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "ams_error.h"
 #include "config.h"
-#include "core/subject.h"
 #include "core/temperature_units.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
@@ -23,8 +22,6 @@
 #include "printer_state.h"
 #include "region_defaults.h"
 #include "settings_manager.h"
-#include "system_settings_manager.h"
-#include "unit_conversions_json.h"
 
 #include <ctime>
 #include <optional>

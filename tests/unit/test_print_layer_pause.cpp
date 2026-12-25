@@ -21,7 +21,6 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
-#include "system_settings_manager.h"
 
 #include <lvgl.h>
 #include <memory>
@@ -29,7 +28,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using namespace helix;
 using helix::ui::layer_pause_status_text;

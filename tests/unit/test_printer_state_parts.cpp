@@ -25,12 +25,10 @@
 #include "temperature_sensor_manager.h"
 #include "test_helpers/fresh_printer_state.h"
 
-#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::Capability;
 using helix::PrinterCapabilitiesState;

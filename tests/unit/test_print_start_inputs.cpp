@@ -12,7 +12,6 @@
 #include "../test_helpers/scoped_cache_dir.h"
 #include "../test_helpers/scoped_mock_ams.h"
 #include "../test_helpers/snapmaker_test_access.h"
-#include "../ui_test_utils.h"
 #include "ams_backend_snapmaker.h"
 #include "app_globals.h"
 #include "core/update_queue.h"

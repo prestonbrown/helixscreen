@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../helix_test_fixture.h"
-#include "../test_helpers/printer_state_test_access.h"
 #include "print_status_chips.h"
 #include "printer_fan_state.h"
 #include "tool_state.h"

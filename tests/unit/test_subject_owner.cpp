@@ -23,9 +23,6 @@
 #include "subject_managed_panel.h"
 
 #include <cstdlib>
-#include <fcntl.h>
-#include <signal.h>
-#include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
 

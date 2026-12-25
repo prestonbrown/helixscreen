@@ -26,7 +26,6 @@
 #include <string>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using json = nlohmann::json;
 using namespace helix;

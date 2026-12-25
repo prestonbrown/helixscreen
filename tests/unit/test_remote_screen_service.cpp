@@ -12,7 +12,6 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/display_manager_test_access.h"
 #include "../test_helpers/raw_http_client.h"
-#include "../test_helpers/unique_temp_dir.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
@@ -41,7 +40,6 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>

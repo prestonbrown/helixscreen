@@ -8,7 +8,6 @@
 
 #include "ui_modal.h"
 #include "ui_nav.h"
-#include "ui_nav_manager.h"
 #include "ui_overlay_retraction_settings.h"
 #include "ui_panel_calibration_tool_offset.h"
 #include "ui_printer_manager_overlay.h"

@@ -10,7 +10,6 @@
  */
 
 #include "../test_helpers/config_dir_guard.h"
-#include "../test_helpers/log_capture.h"
 #include "../test_helpers/print_start_profile_test_access.h"
 #include "print_start_profile.h"
 

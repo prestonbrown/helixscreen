@@ -7,7 +7,6 @@
 #include "config.h"
 #include "gcode_preview_cache.h"
 #include "gcode_render_mode_policy.h"
-#include "print_status_preview_decision.h"
 
 #include <fstream>
 

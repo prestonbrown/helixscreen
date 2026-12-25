@@ -20,7 +20,6 @@
 #include "lvgl/lvgl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
-#include "printer_cache_registry.h"
 #include "printer_name_sync.h"
 #include "printer_network_state.h"
 #include "printer_state.h"

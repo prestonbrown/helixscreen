@@ -22,7 +22,6 @@
 #include "printer_detector.h"
 
 #include <algorithm>
-#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <map>

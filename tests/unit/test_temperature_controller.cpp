@@ -17,7 +17,6 @@
 #include "temperature_controller.h"
 
 #include <limits>
-#include <memory>
 #include <string>
 #include <vector>
 

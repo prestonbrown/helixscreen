@@ -3,7 +3,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
-#include "../test_helpers/golden_json.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/notice_capture.h"
 #include "../test_helpers/sensor_manager_test_access.h"
@@ -17,7 +16,6 @@
 #include "temperature_sensor_manager.h"
 #include "temperature_sensor_types.h"
 #include "width_sensor_manager.h"
-#include "width_sensor_types.h"
 
 #include <spdlog/spdlog.h>
 

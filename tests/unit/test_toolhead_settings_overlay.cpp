@@ -42,7 +42,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <lvgl.h>
 #include <string>
 

@@ -2,19 +2,15 @@
 
 #include "ui_exclude_object_badges.h"
 #include "ui_fonts.h"
-#include "ui_text.h"
 #include "ui_utils.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/zero_lane_numbering.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

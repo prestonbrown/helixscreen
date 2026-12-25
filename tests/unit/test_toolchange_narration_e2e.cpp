@@ -5,7 +5,6 @@
 // GcodeNarrationRouter, and the step templates the AMS sidebar renders.
 
 #include "ui_ams_sidebar.h"
-#include "ui_step_progress.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"

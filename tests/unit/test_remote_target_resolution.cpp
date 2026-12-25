@@ -5,7 +5,6 @@
 // name or a row resolves to, and whether a tap would reach it.
 
 #include "ui_modal.h"
-#include "ui_obj_flags.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"

@@ -18,10 +18,8 @@
  *     higher tool indices.
  */
 
-#include "ams_types.h"
 #include "filament_mapper.h"
 #include "gcode_color_palette.h"
-#include "gcode_layer_index.h"
 #include "gcode_parser.h"
 #include "gcode_streaming_controller.h"
 

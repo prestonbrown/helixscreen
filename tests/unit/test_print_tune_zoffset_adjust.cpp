@@ -4,12 +4,10 @@
 // SET_GCODE_OFFSET form it sends. The helper choosing the form is tested in
 // test_z_offset_helpers.cpp. The pressure advance and speed/flow cases share the fixture.
 
-#include "ui_button.h"
 #include "ui_nav_manager.h"
 #include "ui_print_tune_detail_overlay.h"
 #include "ui_print_tune_overlay.h"
 #include "ui_utils.h"
-#include "ui_z_offset_indicator.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "ams_backend_mock.h"
@@ -41,7 +39,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::Capability;
 using helix::PrinterState;

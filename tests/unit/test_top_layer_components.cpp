@@ -7,14 +7,12 @@
 
 #include "ui_busy_overlay.h"
 #include "ui_lock_screen.h"
-#include "ui_nav_transitions.h"
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/lock_manager_test_access.h"
 #include "core/update_queue.h"
 #include "remote_screen_settings_manager.h"
-#include "theme_manager.h"
 
 #include <cstring>
 #include <string>

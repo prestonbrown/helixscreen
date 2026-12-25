@@ -7,7 +7,6 @@
 #include "../test_helpers/moonraker_client_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../test_helpers/scoped_env.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "mock/moonraker_client_mock_impl.h"

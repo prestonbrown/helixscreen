@@ -17,8 +17,6 @@
 #include "../test_helpers/tool_switcher_test_access.h"
 #include "../test_helpers/tool_topologies.h"
 #include "display_numbering.h"
-#include "helix/ui/text_metrics.h"
-#include "panel_widget_registry.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"

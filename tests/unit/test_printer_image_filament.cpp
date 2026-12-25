@@ -19,7 +19,6 @@
 #include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl_private.h"
-#include "panel_widget_registry.h"
 #include "printer_image_filament.h"
 #include "printer_image_filament_palette.h"
 #include "printer_image_regions.h"

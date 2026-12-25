@@ -9,7 +9,6 @@
 #include "../test_helpers/nozzle_temps_test_access.h"
 #include "../test_helpers/tool_switcher_rig.h"
 #include "../test_helpers/tool_switcher_test_access.h"
-#include "../test_helpers/update_queue_test_access.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_discovery.h"
@@ -24,7 +23,6 @@
 #include "tool_picker.h"
 #include "tool_state.h"
 
-#include <memory>
 #include <string>
 #include <vector>
 

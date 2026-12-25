@@ -17,11 +17,9 @@
 
 #include "ui_print_start_controller.h"
 
-#include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/print_start_controller_test_access.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
-#include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"

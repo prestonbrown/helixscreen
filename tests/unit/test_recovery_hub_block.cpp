@@ -14,10 +14,8 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "error_event.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "printer_state.h"
 #include "recovery_fault_overlay.h"
-#include "recovery_hub_block.h"
 #include "recovery_modal_presenter.h"
 
 #include <functional>

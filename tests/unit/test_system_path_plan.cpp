@@ -10,7 +10,6 @@
 #include "ui_toolhead_badge.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/sample_checks.h"
 #include "filament_path_test_helpers.h"
 #include "settings_manager.h"
 #include "src/ui/filament/ui_system_path_plan.h"

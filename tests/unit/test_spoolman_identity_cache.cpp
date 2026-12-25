@@ -11,7 +11,6 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_display_name.h"
-#include "lane_source_store.h"
 #include "lvgl.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"

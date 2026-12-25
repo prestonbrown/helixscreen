@@ -12,7 +12,6 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/discovery_of_objects.h"
 #include "../test_helpers/keypad_reset_key.h"
-#include "../test_helpers/one_line_label.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_home_layout.h"
 #include "../test_helpers/thermistor_test_access.h"

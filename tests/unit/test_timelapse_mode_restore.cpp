@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::ReportedPrintActivity;
 using helix::TimelapseState;

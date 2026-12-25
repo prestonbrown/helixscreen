@@ -25,7 +25,6 @@
 #include "webcam_selection.h"
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <memory>
 #include <mutex>

@@ -9,7 +9,6 @@
 #include "../test_helpers/filament_panel_test_access.h"
 #include "../test_helpers/temperature_controller_test_access.h"
 #include "../test_helpers/update_queue_test_access.h"
-#include "../ui_test_utils.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"

@@ -43,7 +43,6 @@
 
 #include <algorithm>
 #include <string>
-#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 

@@ -7,7 +7,6 @@
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/printer_image_regions_test_access.h"
 #include "../test_helpers/process_async_timers.h"
@@ -40,10 +39,8 @@
 #include "printer_images.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
-#include "remote_screen_settings_manager.h"
 #include "src/ui/panel_widgets/callout_chip.h"
 #include "src/ui/panel_widgets/printer_image_widget.h"
-#include "src/ui/panel_widgets/text_measure.h"
 #include "theme_manager.h"
 #include "tool_state.h"
 #include "wizard_config_paths.h"

@@ -22,7 +22,6 @@
 #include "test_helpers/backend_harness.h"
 #include "ui/ams_drawing_utils.h"
 
-#include <algorithm>
 #include <array>
 #include <fstream>
 #include <memory>
