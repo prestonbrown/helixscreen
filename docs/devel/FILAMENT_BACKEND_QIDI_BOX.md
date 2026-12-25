@@ -122,7 +122,8 @@ brand as `SAVE_VARIABLE`s, and the lane shows what the Box holds:
 
 The lane record (`lane_data`, `backend_id` `qidi`) carries the rest: spool, name,
 weights, temperatures, colour name, catalog pick, and a copy of the material and snapped
-colour for slicers. Reading it back, `drop_firmware_held_fields()` takes the material and
+colour for slicers. The Box has nowhere to put a weight, so an unlinked spool's metered
+weight persists to this record alone. Reading it back, `drop_firmware_held_fields()` takes the material and
 colour off, so a record never fills a field the Box states as unset.
 
 Slot identity is the three save_variables row indices `filament_slot<N>` /

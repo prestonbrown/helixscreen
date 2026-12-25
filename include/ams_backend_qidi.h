@@ -201,8 +201,6 @@ class AmsBackendQidi : public AmsSubscriptionBackend {
     /// The Box's saved RFID ids, resolved, kept while our own write-back holds
     /// the saved ids (helix::ams::fold_tag_frame).
     [[nodiscard]] std::optional<helix::ams::TagReading> tag_reading(int slot_index) const override;
-    void update_slot_weight_impl(int slot_index, float remaining_weight_g, float total_weight_g,
-                                 bool persist) override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
     AmsError set_tool_mapping_impl(int tool_number, int slot_index) override;
     void clear_slot_override(int slot_index) override;
