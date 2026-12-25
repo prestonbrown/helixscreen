@@ -245,7 +245,6 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     AmsError stop_drying(int unit = 0) override;
     AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
                            int unit = 0) override;
-    [[nodiscard]] std::vector<DryingPreset> get_drying_presets() const override;
 
     // Device Actions
 

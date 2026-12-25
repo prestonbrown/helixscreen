@@ -1190,10 +1190,6 @@ AmsError AmsBackendMultiAce::update_drying(float temp_c, int duration_min, int f
     return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
 }
 
-std::vector<DryingPreset> AmsBackendMultiAce::get_drying_presets() const {
-    return get_default_drying_presets();
-}
-
 // Errors
 
 std::optional<helix::ErrorEvent>
