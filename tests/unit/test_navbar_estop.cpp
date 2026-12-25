@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_component_keypad.h"
 #include "ui_effects.h"
 #include "ui_keyboard_manager.h"
-#include "ui_lock_screen.h"
 #include "ui_modal.h"
 #include "ui_motors_off.h"
 #include "ui_nav_manager.h"
@@ -14,7 +12,6 @@
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
-#include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_api.h"
@@ -22,10 +19,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "safety_settings_manager.h"
-#include "theme_manager.h"
 
-#include <algorithm>
-#include <array>
 #include <fstream>
 #include <sstream>
 #include <string>

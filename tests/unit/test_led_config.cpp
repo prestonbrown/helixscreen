@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../helix_test_fixture.h"
-#include "color_utils.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "led/led_auto_state.h"

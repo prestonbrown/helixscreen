@@ -10,11 +10,9 @@
 #include "display_settings_manager.h"
 #include "glass_gate.h"
 #include "glass_painter.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "theme_manager.h"
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::ui::GlassGateFacts;
 

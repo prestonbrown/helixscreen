@@ -19,7 +19,6 @@
 #include "../test_helpers/print_start_grace.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/queued_job_starter_test_access.h"
-#include "../test_helpers/scoped_env.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "gcode_ops_detector.h"

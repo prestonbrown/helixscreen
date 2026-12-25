@@ -33,7 +33,6 @@
 #include "../test_helpers/slow_lane_settle.h"
 #include "../ui_test_utils.h"
 #include "config.h"
-#include "core/http_executor.h"
 #include "discovery_steps.h"
 #include "display_manager.h"
 #include "display_settings_manager.h"

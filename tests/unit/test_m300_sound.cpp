@@ -12,8 +12,6 @@
 #include "sound_manager.h"
 #include "test_fixtures.h"
 
-#include <spdlog/spdlog.h>
-
 #include <memory>
 #include <string>
 #include <vector>

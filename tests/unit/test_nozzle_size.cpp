@@ -11,14 +11,9 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock.h"
 #include "nozzle_size.h"
-#include "print_lifecycle_state.h"
-#include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_properties.h"
-
-#include <cmath>
-#include <limits>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"

@@ -17,7 +17,6 @@
 #include "../test_helpers/page_default_record.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "config.h"
-#include "core/breakpoint.h"
 #include "default_layout_resolver.h"
 #include "panel_widget_config.h"
 #include "panel_widget_registry.h"

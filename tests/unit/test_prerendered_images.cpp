@@ -12,7 +12,6 @@
 #include "../../include/prerendered_images.h"
 #include "../../include/printer_image_manager.h"
 #include "core/data_root_resolver.h"
-#include "helix_fs.h"
 
 #include <array>
 #include <cstdint>

@@ -14,10 +14,8 @@
 #include "core/update_queue.h"
 #include "printer_motion_state.h"
 
-#include <atomic>
 #include <chrono>
 #include <cstdlib>
-#include <cstring>
 #include <functional>
 #include <memory>
 #include <regex>

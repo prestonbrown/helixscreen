@@ -10,7 +10,6 @@
 #include "src/ui/panel_widgets/nozzle_layout.h"
 
 #include <cstdint>
-#include <cstring>
 #include <optional>
 #include <vector>
 

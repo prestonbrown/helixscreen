@@ -14,7 +14,6 @@
 #include "runtime_config.h"
 
 #include <array>
-#include <cstdlib>
 #include <lvgl.h>
 #include <string>
 

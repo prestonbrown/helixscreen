@@ -10,7 +10,6 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "grid_layout.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
 #include "moonraker_client.h"
 #include "panel_widget.h"

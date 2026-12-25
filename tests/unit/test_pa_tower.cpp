@@ -12,7 +12,6 @@
 #include "app_globals.h"
 #include "bed_occupancy_state.h"
 #include "bed_plate_context.h"
-#include "display_settings_manager.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "pa_tower_plan.h"
 #include "pa_tower_start.h"

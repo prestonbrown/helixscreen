@@ -16,7 +16,6 @@
 #include "home_edit_mode_test_helpers.h"
 #include "home_layout_share.h"
 #include "input_settings_manager.h"
-#include "lock_manager.h"
 #include "lvgl_test_fixture.h"
 #include "panel_widget.h"
 #include "panel_widget_manager.h"

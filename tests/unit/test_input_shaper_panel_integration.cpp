@@ -30,9 +30,6 @@
 #include "printer_motion_state.h"
 #include "theme_manager.h"
 
-#include <spdlog/sinks/ringbuffer_sink.h>
-#include <spdlog/spdlog.h>
-
 #include <algorithm>
 #include <cstdio>
 #include <functional>

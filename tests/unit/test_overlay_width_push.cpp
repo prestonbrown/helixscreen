@@ -5,12 +5,10 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/navigation_manager_test_access.h"
-#include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "layout_manager.h"
 #include "lvgl/lvgl.h"
-#include "overlay_class.h"
 #include "panel_lifecycle.h"
 #include "theme_manager.h"
 

@@ -10,8 +10,6 @@
 #include "../test_helpers/scoped_pointer_indev.h"
 #include "../test_helpers/scoped_whole_cell_def.h"
 #include "../test_helpers/widget_in_tree.h"
-#include "../ui_test_utils.h"
-#include "config.h"
 #include "core/lv_obj_private.h"        // scr_layout_inv is private state
 #include "display/lv_display_private.h" // inv_areas / inv_p are private state
 #include "display_settings_manager.h"

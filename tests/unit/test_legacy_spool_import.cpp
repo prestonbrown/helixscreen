@@ -19,7 +19,6 @@
 #include "core/file_io.h"
 #include "core/update_queue.h"
 #include "helix_fs.h"
-#include "lane_source_store.h"
 #include "legacy_spool_import.h"
 #include "test_helpers/registered_backend.h"
 

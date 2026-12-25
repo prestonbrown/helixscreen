@@ -17,7 +17,6 @@
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
 #include "ams_types.h"
-#include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_slot_override.h"
 #include "lane_apply.h"
@@ -37,7 +36,6 @@
 #include "test_helpers/toolchanger_test_access.h"
 #include "toolchanger_addon.h"
 
-#include <chrono>
 #include <filesystem>
 #include <mutex>
 #include <optional>

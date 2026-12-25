@@ -8,7 +8,6 @@
 #include "printer_state.h"
 
 #include <algorithm>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>

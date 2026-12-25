@@ -3,7 +3,6 @@
 
 #include "../../include/core/gcode_filename.h"
 #include "../../include/core/update_queue.h"
-#include "../../include/json_utils.h"
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client_mock.h"
 #include "../../include/moonraker_history_api.h"

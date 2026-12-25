@@ -12,7 +12,6 @@
 #include "moonraker_events.h"
 #include "moonraker_request.h"
 #include "moonraker_request_tracker.h"
-#include "rpc_error_policy.h"
 
 #include <spdlog/fmt/fmt.h>
 

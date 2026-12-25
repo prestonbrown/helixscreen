@@ -31,7 +31,6 @@
 #include <atomic>
 #include <iterator>
 #include <memory>
-#include <unistd.h>
 #include <utility>
 #include <vector>
 

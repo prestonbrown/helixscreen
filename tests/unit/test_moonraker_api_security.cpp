@@ -2,7 +2,6 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
-#include "gcode_homing.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_print_state.h"

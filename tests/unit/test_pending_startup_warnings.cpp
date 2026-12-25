@@ -3,7 +3,6 @@
 
 #include "../../include/pending_startup_warnings.h"
 
-#include <atomic>
 #include <string>
 #include <thread>
 #include <vector>

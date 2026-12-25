@@ -7,7 +7,6 @@
 #include "moonraker_performance_source.h"
 #include "performance_state.h"
 
-#include <chrono>
 #include <lvgl.h>
 
 #include "../catch_amalgamated.hpp"

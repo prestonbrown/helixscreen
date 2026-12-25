@@ -22,7 +22,6 @@
 #include "ams_backend_qidi.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
-#include "ams_types.h"
 #include "lane_observation.h"
 #include "lane_source_store.h"
 #include "test_helpers/ace_test_access.h"
@@ -36,7 +35,6 @@
 #include "test_helpers/snapmaker_test_access.h"
 #include "test_helpers/toolchanger_test_access.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <string>

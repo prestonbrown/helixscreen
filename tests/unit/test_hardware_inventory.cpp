@@ -18,7 +18,6 @@
 #include "tool_state.h"
 
 #include <algorithm>
-#include <fstream>
 #include <string>
 #include <vector>
 

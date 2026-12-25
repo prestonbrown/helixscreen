@@ -18,7 +18,6 @@
  */
 
 #include "../../include/prerender_size_class.h"
-#include "../../include/ui_breakpoint.h"
 #include "../test_helpers/sample_checks.h"
 
 #include <algorithm>

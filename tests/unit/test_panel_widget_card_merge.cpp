@@ -8,7 +8,6 @@
 #include "../test_helpers/scoped_widget_factory.h"
 #include "config.h"
 #include "grid_layout.h"
-#include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_component.h"
 #include "panel_widget.h"
 #include "panel_widget_config.h"

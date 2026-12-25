@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 // The "Turn off when idle" picker for a firmware's idle light timer: which printers have
 // one (the provider table), what a status reading selects, what a pick sends, and that the

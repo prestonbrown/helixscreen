@@ -27,8 +27,6 @@
 #include "../../include/printer_state.h"
 #include "../busy_guard_fixture.h"
 
-#include <chrono>
-
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;

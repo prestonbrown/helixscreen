@@ -8,7 +8,6 @@
 #include "core/http_executor.h"
 #include "http_range_reader.h"
 #include "http_request_epoch.h"
-#include "hv/requests.h"
 #include "mock_http_file_server.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
