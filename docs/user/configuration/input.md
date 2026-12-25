@@ -73,5 +73,6 @@ These sit in the top-level `scanner` section and apply to the machine HelixScree
 | `scanner.usb_device_name` | `""` | Its name, for display. |
 | `scanner.bt_address` | `""` | The chosen Bluetooth scanner. |
 | `scanner.keymap` | `"qwerty"` | The scanner's keyboard layout: `qwerty`, `qwertz` or `azerty`. Any other value reads as `qwerty`. |
+| `scanner.camera` | `""` | The webcam name the spool-label scan reads from. Empty is Auto: the printer's default camera, with the bed lowered. A name that Moonraker no longer lists reads as Auto. |
 
 See the [Barcode Scanner guide](../guide/barcode-scanner.md).

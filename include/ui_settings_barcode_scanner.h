@@ -82,6 +82,8 @@ class BarcodeScannerSettingsOverlay : public OverlayBase {
     void handle_device_selected(const std::string& vendor_product, const std::string& device_name,
                                 const std::string& bt_mac);
     void handle_keymap_changed(int dropdown_index);
+    void populate_scan_camera_dropdown();
+    void handle_scan_camera_changed(int dropdown_index);
 
     // Bluetooth
     void start_bt_discovery();
@@ -105,6 +107,8 @@ class BarcodeScannerSettingsOverlay : public OverlayBase {
     // Widget references (set in on_activate)
     lv_obj_t* usb_list_ = nullptr;
     std::vector<DeviceRow> device_rows_; ///< One per row in usb_list_, in order
+    lv_obj_t* scan_camera_dropdown_ = nullptr;
+    std::vector<std::string> scan_camera_names_; ///< dropdown index - 1 -> webcam name; 0 is Auto
     lv_obj_t* bt_dropdown_ = nullptr;
     lv_obj_t* btn_bt_pair_ = nullptr;
     lv_obj_t* btn_bt_forget_ = nullptr;

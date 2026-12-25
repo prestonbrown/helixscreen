@@ -585,6 +585,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." de="Automatisches Nachfüllen hat keinen anderen Slot mit demselben Hersteller, derselben Farbe und demselben Typ gefunden."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." de="Automatisches Nachfüllen benötigt Hersteller, Farbe und Typ für den leeren Slot, und diese sind nicht gesetzt."/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." de="Automatisch dreht den Bildschirm mit dem Gerät. Querformat oder Hochformat hält ihn fest."/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." de="Automatisch nutzt die Druckerkamera und senkt das Heizbett. Eine andere Kamera hältst du an die Spule."/>
   <translation tag="Auto-Detect" de="Auto-Erkennung"/>
   <translation tag="Auto-Heat on Load" de="Automatisches Heizen beim Laden"/>
   <translation tag="Auto-Replenish" de="Automatisch nachfüllen"/>
@@ -819,6 +820,7 @@
   <translation tag="Bypass toggle failed" de="Bypass-Umschaltung fehlgeschlagen"/>
   <translation tag="C" de="K"/>
   <translation tag="CALIBRATION" de="KALIBRIERUNG"/>
+  <translation tag="CAMERA" de="KAMERA"/>
   <translation tag="CANCELED" de="ABGEBROCHEN"/>
   <translation tag="CAPABILITIES" de="FÄHIGKEITEN"/>
   <translation tag="CARTOGRAPHER" de="CARTOGRAPHER"/>
@@ -939,6 +941,7 @@
   <translation tag="Camera" de="Kamera"/>
   <translation tag="Camera Settings" de="Kameraeinstellungen"/>
   <translation tag="Camera checks the bed is empty before each print" de="Die Kamera prüft vor jedem Druck, ob das Heizbett leer ist"/>
+  <translation tag="Camera for scanning labels" de="Kamera zum Scannen von Etiketten"/>
   <translation tag="Camera shutters, latches and fine gears" de="Kameraverschlüsse, Riegel und feine Zahnräder"/>
   <translation tag="Can&apos;t change this while a print is running." de="Das lässt sich während eines Drucks nicht ändern."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" de="Verbindung nicht möglich — versuchen Sie, den Drucker zu vergessen und erneut zu koppeln"/>

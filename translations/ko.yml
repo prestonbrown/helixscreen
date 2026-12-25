@@ -623,6 +623,7 @@ translations:
   Auto refill found no other slot with the same vendor, color and type.: 자동 리필할 동일한 제조사, 색상 및 재질의 다른 슬롯을 찾지 못했습니다.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: 자동 리필을 사용하려면 빈 슬롯에 제조사, 색상 및 재질이 설정되어 있어야 합니다.
   Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 자동은 기기 방향에 따라 화면을 회전합니다. 가로 또는 세로는 방향을 고정합니다.
+  Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool.: "자동은 프린터 카메라를 사용하고 베드를 내립니다. 다른 카메라는 스풀 앞에 직접 들고 있어야 합니다."
   Auto-Detect: 자동 감지
   Auto-Heat on Load: 로드 시 자동 가열
   Auto-Replenish: 자동 보충
@@ -854,6 +855,7 @@ translations:
   Bypass toggle failed: 바이패스 전환 실패
   C: C
   CALIBRATION: 보정
+  CAMERA: "카메라"
   CANCELED: 취소됨
   CAPABILITIES: 지원 기능
   CARTOGRAPHER: CARTOGRAPHER
@@ -978,6 +980,7 @@ translations:
   Camera: 카메라
   Camera checks the bed is empty before each print: 출력 전마다 카메라로 베드가 비어 있는지 확인합니다
   Can't restart Klipper while a print is running.: 출력이 진행 중일 때는 Klipper를 재시작할 수 없습니다.
+  Camera for scanning labels: "라벨 스캔용 카메라"
   Camera shutters, latches and fine gears: '카메라 셔터, 걸쇠, 정밀 기어'
   Can't change this while a print is running.: "출력 중에는 변경할 수 없습니다."
   Can't connect — try forgetting and re-pairing the printer: 연결할 수 없습니다 — 프린터를 등록 해제한 후 다시 페어링해 보세요

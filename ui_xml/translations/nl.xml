@@ -585,6 +585,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." nl="Automatisch bijvullen vond geen ander slot met dezelfde fabrikant, kleur en type."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." nl="Automatisch bijvullen heeft fabrikant, kleur en type van het lege slot nodig, en die zijn niet ingesteld."/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." nl="Auto draait het scherm mee met het apparaat. Liggend of Staand houdt het vast."/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." nl="Auto gebruikt de camera van de printer en laat het bed zakken. Een andere camera houd je voor de spoel."/>
   <translation tag="Auto-Detect" nl="Auto-detectie"/>
   <translation tag="Auto-Heat on Load" nl="Auto-verwarmen bij laden"/>
   <translation tag="Auto-Replenish" nl="Automatisch aanvullen"/>
@@ -819,6 +820,7 @@
   <translation tag="Bypass toggle failed" nl="Bypass schakelen mislukt"/>
   <translation tag="C" nl="C"/>
   <translation tag="CALIBRATION" nl="KALIBRATIE"/>
+  <translation tag="CAMERA" nl="CAMERA"/>
   <translation tag="CANCELED" nl="GEANNULEERD"/>
   <translation tag="CAPABILITIES" nl="MOGELIJKHEDEN"/>
   <translation tag="CARTOGRAPHER" nl="CARTOGRAPHER"/>
@@ -939,6 +941,7 @@
   <translation tag="Camera" nl="Camera"/>
   <translation tag="Camera Settings" nl="Camera-instellingen"/>
   <translation tag="Camera checks the bed is empty before each print" nl="Camera controleert voor elke print of het bed leeg is"/>
+  <translation tag="Camera for scanning labels" nl="Camera voor het scannen van labels"/>
   <translation tag="Camera shutters, latches and fine gears" nl="Camerasluiters, grendels en fijne tandwielen"/>
   <translation tag="Can&apos;t change this while a print is running." nl="Dit kan niet worden gewijzigd tijdens een print."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" nl="Kan geen verbinding maken — vergeet de printer en koppel hem opnieuw"/>

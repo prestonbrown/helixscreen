@@ -161,8 +161,9 @@ std::optional<WebcamInfo> CameraStream::resolve_from_printer(const std::string& 
     return feed;
 }
 
-bool CameraStream::configure_from_printer(std::string& stream_url, std::string& snapshot_url) {
-    auto feed = resolve_from_printer("");
+bool CameraStream::configure_from_printer(std::string& stream_url, std::string& snapshot_url,
+                                          const std::string& source) {
+    auto feed = resolve_from_printer(source);
     if (!feed) {
         stream_url.clear();
         snapshot_url.clear();

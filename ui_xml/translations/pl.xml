@@ -633,6 +633,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." pl="Automatyczne doładowanie nie znalazło innego slotu z tym samym producentem, kolorem i typem."/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." pl="Automatyczne doładowanie wymaga ustawienia producenta, koloru i typu dla pustego slotu, a nie są ustawione."/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." pl="Auto obraca ekran razem z urządzeniem. Poziomo lub Pionowo blokuje go."/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." pl="Auto używa kamery drukarki i opuszcza stół. Inną kamerę trzymasz przed szpulą."/>
   <translation tag="Auto-Detect" pl="Wykryj automatycznie"/>
   <translation tag="Auto-Heat on Load" pl="Automatyczne grzanie przy ładowaniu"/>
   <translation tag="Auto-Replenish" pl="Auto-Replenish"/>
@@ -870,6 +871,7 @@
   <translation tag="Bypass toggle failed" pl="Przełączenie obejścia nieudane"/>
   <translation tag="C" pl="C"/>
   <translation tag="CALIBRATION" pl="KALIBRACJA"/>
+  <translation tag="CAMERA" pl="KAMERA"/>
   <translation tag="CANCELED" pl="ANULOWANO"/>
   <translation tag="CAPABILITIES" pl="MOŻLIWOŚCI"/>
   <translation tag="CARTOGRAPHER" pl="CARTOGRAPHER"/>
@@ -990,6 +992,7 @@
   <translation tag="Camera" pl="Kamera"/>
   <translation tag="Camera Settings" pl="Ustawienia kamery"/>
   <translation tag="Camera checks the bed is empty before each print" pl="Kamera sprawdza przed każdym drukiem, czy stół jest pusty"/>
+  <translation tag="Camera for scanning labels" pl="Kamera do skanowania etykiet"/>
   <translation tag="Camera shutters, latches and fine gears" pl="Migawki aparatów, zatrzaski i drobne tryby"/>
   <translation tag="Can&apos;t change this while a print is running." pl="Nie można tego zmienić podczas druku."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" pl="Nie można się połączyć — spróbuj zapomnieć drukarkę i sparować ją ponownie"/>

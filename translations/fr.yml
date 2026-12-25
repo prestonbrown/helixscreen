@@ -662,6 +662,7 @@ translations:
   Auto refill found no other slot with the same vendor, color and type.: Le réapprovisionnement automatique n'a trouvé aucun autre slot avec le même fabricant, la même couleur et le même type.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: Le réapprovisionnement automatique a besoin du fabricant, de la couleur et du type du slot vide, et ils ne sont pas renseignés.
   Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: 'Auto fait pivoter l''écran avec l''appareil. Paysage ou Portrait le garde fixe.'
+  Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool.: "Auto utilise la caméra de l'imprimante et abaisse le plateau. Une autre caméra se tient devant la bobine."
   Auto-Detect: Auto-détection
   Auto-Heat on Load: Préchauffage auto au chargement
   Auto-Replenish: Réapprovisionnement automatique
@@ -892,6 +893,7 @@ translations:
   Bypass toggle failed: Échec de la bascule du bypass
   C: C
   CALIBRATION: CALIBRATION
+  CAMERA: "CAMÉRA"
   CANCELED: ANNULÉ
   CAPABILITIES: CAPACITÉS
   CARTOGRAPHER: CARTOGRAPHER
@@ -1013,6 +1015,7 @@ translations:
   Camera: Caméra
   Camera checks the bed is empty before each print: 'La caméra vérifie que le plateau est vide avant chaque impression'
   Can't restart Klipper while a print is running.: Impossible de redémarrer Klipper pendant une impression.
+  Camera for scanning labels: "Caméra pour scanner les étiquettes"
   Camera shutters, latches and fine gears: 'Obturateurs, loquets et fins engrenages'
   Can't change this while a print is running.: "Impossible de modifier pendant une impression."
   Can't connect — try forgetting and re-pairing the printer: Connexion impossible — essayez d'oublier et de réappairer l'imprimante

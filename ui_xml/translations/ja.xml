@@ -585,6 +585,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." ja="自動補充で、ベンダー・色・種類が同じ他のスロットが見つかりませんでした。"/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." ja="自動補充には空のスロットのベンダー・色・種類の設定が必要ですが、設定されていません。"/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." ja="自動では端末に合わせて画面が回転します。横向きまたは縦向きで固定します。"/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." ja="自動ではプリンターのカメラを使い、ベッドを下げます。ほかのカメラはスプールに向けて手で持ちます。"/>
   <translation tag="Auto-Detect" ja="自動検出"/>
   <translation tag="Auto-Heat on Load" ja="装填時に自動加熱"/>
   <translation tag="Auto-Replenish" ja="自動補充"/>
@@ -819,6 +820,7 @@
   <translation tag="Bypass toggle failed" ja="バイパス切替に失敗しました"/>
   <translation tag="C" ja="C"/>
   <translation tag="CALIBRATION" ja="キャリブレーション"/>
+  <translation tag="CAMERA" ja="カメラ"/>
   <translation tag="CANCELED" ja="キャンセル済み"/>
   <translation tag="CAPABILITIES" ja="機能"/>
   <translation tag="CARTOGRAPHER" ja="CARTOGRAPHER"/>
@@ -939,6 +941,7 @@
   <translation tag="Camera" ja="カメラ"/>
   <translation tag="Camera Settings" ja="カメラ設定"/>
   <translation tag="Camera checks the bed is empty before each print" ja="印刷を始める前にカメラでベッドが空か確認します"/>
+  <translation tag="Camera for scanning labels" ja="ラベルのスキャン用カメラ"/>
   <translation tag="Camera shutters, latches and fine gears" ja="カメラのシャッター、掛け金、精密な歯車"/>
   <translation tag="Can&apos;t change this while a print is running." ja="印刷中は変更できません。"/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" ja="接続できません — プリンターの登録を解除して再ペアリングしてください"/>

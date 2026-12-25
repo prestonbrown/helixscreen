@@ -105,7 +105,7 @@ class QrScannerOverlay : public OverlayBase {
     void handle_close();
     void start_scanning();
     /// Lowers a moving bed for camera clearance and starts the camera or snapshot decode.
-    void start_camera();
+    void start_camera(const std::string& camera, bool move_bed);
     void stop_scanning();
     void on_spool_id_detected(int spool_id);
     void lookup_spool(int spool_id);

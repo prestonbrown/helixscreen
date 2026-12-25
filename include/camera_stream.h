@@ -138,13 +138,15 @@ class CameraStream {
     /**
      * @brief Configure stream URLs from printer state (the auto-pick).
      *
-     * resolve_from_printer("") for callers with no camera preference.
+     * resolve_from_printer(@p source); the default has no camera preference.
      *
+     * @param source Webcam name; empty = the auto-pick
      * @param[out] stream_url Resolved stream URL (empty if no webcam)
      * @param[out] snapshot_url Resolved snapshot URL (empty if no webcam)
      * @return true if at least one URL is available
      */
-    bool configure_from_printer(std::string& stream_url, std::string& snapshot_url);
+    bool configure_from_printer(std::string& stream_url, std::string& snapshot_url,
+                                const std::string& source = "");
 
     /**
      * @brief Copy pixels to LVGL BGR format with optional flip.

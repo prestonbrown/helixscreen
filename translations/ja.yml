@@ -623,6 +623,7 @@ translations:
   Auto refill found no other slot with the same vendor, color and type.: 自動補充で、ベンダー・色・種類が同じ他のスロットが見つかりませんでした。
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: 自動補充には空のスロットのベンダー・色・種類の設定が必要ですが、設定されていません。
   Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: '自動では端末に合わせて画面が回転します。横向きまたは縦向きで固定します。'
+  Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool.: "自動ではプリンターのカメラを使い、ベッドを下げます。ほかのカメラはスプールに向けて手で持ちます。"
   Auto-Detect: 自動検出
   Auto-Heat on Load: 装填時に自動加熱
   Auto-Replenish: 自動補充
@@ -854,6 +855,7 @@ translations:
   Bypass toggle failed: バイパス切替に失敗しました
   C: C
   CALIBRATION: キャリブレーション
+  CAMERA: "カメラ"
   CANCELED: キャンセル済み
   CAPABILITIES: 機能
   CARTOGRAPHER: CARTOGRAPHER
@@ -978,6 +980,7 @@ translations:
   Camera: カメラ
   Camera checks the bed is empty before each print: '印刷を始める前にカメラでベッドが空か確認します'
   Can't restart Klipper while a print is running.: 印刷中はKlipperを再起動できません。
+  Camera for scanning labels: "ラベルのスキャン用カメラ"
   Camera shutters, latches and fine gears: 'カメラのシャッター、掛け金、精密な歯車'
   Can't change this while a print is running.: "印刷中は変更できません。"
   Can't connect — try forgetting and re-pairing the printer: 接続できません — プリンターの登録を解除して再ペアリングしてください

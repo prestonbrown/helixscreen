@@ -631,6 +631,7 @@ translations:
   Auto refill found no other slot with the same vendor, color and type.: ''
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: ''
   Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: ''
+  Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool.: ''
   Auto-Detect: ''
   Auto-Heat on Load: ''
   Auto-Replenish: ''
@@ -862,6 +863,7 @@ translations:
   Bypass toggle failed: ''
   C: ''
   CALIBRATION: ''
+  CAMERA: ''
   CANCELED: CANCELLED
   CAPABILITIES: ''
   CARTOGRAPHER: ''
@@ -986,6 +988,7 @@ translations:
   Camera: ''
   Camera checks the bed is empty before each print: ''
   Can't restart Klipper while a print is running.: ''
+  Camera for scanning labels: ''
   Camera shutters, latches and fine gears: ''
   Can't change this while a print is running.: ''
   Can't connect — try forgetting and re-pairing the printer: ''

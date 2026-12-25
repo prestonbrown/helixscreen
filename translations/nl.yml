@@ -623,6 +623,7 @@ translations:
   Auto refill found no other slot with the same vendor, color and type.: Automatisch bijvullen vond geen ander slot met dezelfde fabrikant, kleur en type.
   Auto refill needs the vendor, color and type set for the empty slot, and they are not.: Automatisch bijvullen heeft fabrikant, kleur en type van het lege slot nodig, en die zijn niet ingesteld.
   Auto turns the screen with the device. Landscape or Portrait keeps it fixed.: Auto draait het scherm mee met het apparaat. Liggend of Staand houdt het vast.
+  Auto uses the printer's camera and lowers the bed. Another camera is held up to the spool.: "Auto gebruikt de camera van de printer en laat het bed zakken. Een andere camera houd je voor de spoel."
   Auto-Detect: Auto-detectie
   Auto-Heat on Load: Auto-verwarmen bij laden
   Auto-Replenish: Automatisch aanvullen
@@ -854,6 +855,7 @@ translations:
   Bypass toggle failed: Bypass schakelen mislukt
   C: C
   CALIBRATION: KALIBRATIE
+  CAMERA: "CAMERA"
   CANCELED: GEANNULEERD
   CAPABILITIES: MOGELIJKHEDEN
   CARTOGRAPHER: CARTOGRAPHER
@@ -978,6 +980,7 @@ translations:
   Camera: Camera
   Camera checks the bed is empty before each print: Camera controleert voor elke print of het bed leeg is
   Can't restart Klipper while a print is running.: Kan Klipper niet herstarten tijdens een print.
+  Camera for scanning labels: "Camera voor het scannen van labels"
   Camera shutters, latches and fine gears: 'Camerasluiters, grendels en fijne tandwielen'
   Can't change this while a print is running.: "Dit kan niet worden gewijzigd tijdens een print."
   Can't connect — try forgetting and re-pairing the printer: Kan geen verbinding maken — vergeet de printer en koppel hem opnieuw

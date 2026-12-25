@@ -585,6 +585,7 @@
   <translation tag="Auto refill found no other slot with the same vendor, color and type." zh="自动续料未找到供应商、颜色和类型相同的其他槽位。"/>
   <translation tag="Auto refill needs the vendor, color and type set for the empty slot, and they are not." zh="自动续料需要为空槽位设置供应商、颜色和类型，但尚未设置。"/>
   <translation tag="Auto turns the screen with the device. Landscape or Portrait keeps it fixed." zh="自动：屏幕随设备旋转。横屏或竖屏：固定方向。"/>
+  <translation tag="Auto uses the printer&apos;s camera and lowers the bed. Another camera is held up to the spool." zh="自动使用打印机的摄像头并降低热床。其他摄像头需手持对准料盘。"/>
   <translation tag="Auto-Detect" zh="自动检测"/>
   <translation tag="Auto-Heat on Load" zh="加载时自动加热"/>
   <translation tag="Auto-Replenish" zh="自动补充"/>
@@ -819,6 +820,7 @@
   <translation tag="Bypass toggle failed" zh="旁通切换失败"/>
   <translation tag="C" zh="腔"/>
   <translation tag="CALIBRATION" zh="校准"/>
+  <translation tag="CAMERA" zh="摄像头"/>
   <translation tag="CANCELED" zh="已取消"/>
   <translation tag="CAPABILITIES" zh="功能"/>
   <translation tag="CARTOGRAPHER" zh="CARTOGRAPHER"/>
@@ -939,6 +941,7 @@
   <translation tag="Camera" zh="摄像头"/>
   <translation tag="Camera Settings" zh="摄像头设置"/>
   <translation tag="Camera checks the bed is empty before each print" zh="每次打印前用摄像头检查热床是否为空"/>
+  <translation tag="Camera for scanning labels" zh="扫描标签的摄像头"/>
   <translation tag="Camera shutters, latches and fine gears" zh="相机快门、门闩与精密齿轮"/>
   <translation tag="Can&apos;t change this while a print is running." zh="打印期间无法更改。"/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" zh="无法连接 — 请尝试忘记并重新配对打印机"/>
