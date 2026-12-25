@@ -156,12 +156,6 @@ class AmsBackendOpenAms : public AmsSubscriptionBackend, public helix::IDryer {
     AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override;
     AmsError stop_drying(int unit = 0) override;
 
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
-    [[nodiscard]] bool is_bypass_active() const override {
-        return false;
-    }
-
   protected:
     AmsError do_load_filament(int slot_index) override;
     AmsError do_unload_filament(int slot_index) override;

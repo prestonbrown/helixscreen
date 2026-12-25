@@ -1032,10 +1032,6 @@ void AmsBackendQidi::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot)
     helix::ams::clear_lane_only_identity(slot, it == overrides_.end() ? nullptr : &it->second);
 }
 
-bool AmsBackendQidi::is_bypass_active() const {
-    return false;
-}
-
 // Path visualisation
 
 PathSegment AmsBackendQidi::get_filament_segment() const {
@@ -1772,18 +1768,6 @@ AmsBackendQidi::fingerprint_evidence_locked(const std::string& fingerprint) cons
         evidence.color_rgb = listed_color ? *listed_color : color_row->second;
     }
     return evidence;
-}
-
-// Bypass
-
-AmsError AmsBackendQidi::enable_bypass() {
-    spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
-    return AmsErrorHelper::not_supported("QIDI Box enable_bypass");
-}
-
-AmsError AmsBackendQidi::disable_bypass() {
-    spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
-    return AmsErrorHelper::not_supported("QIDI Box disable_bypass");
 }
 
 // Dryer / box-heater control (issue #1019)

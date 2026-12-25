@@ -631,11 +631,6 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     // Tool mapping via klipper-toolchanger ASSIGN_TOOL command
     AmsError reset_tool_mappings() override;
 
-    // Bypass mode (not applicable for tool changers)
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
-    [[nodiscard]] bool is_bypass_active() const override;
-
     /**
      * @brief Declare the filament feeder this machine exposes, if any
      *

@@ -136,7 +136,6 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     [[nodiscard]] bool owns_tool_mapping_table() const override {
         return true;
     }
-    [[nodiscard]] bool is_bypass_active() const override;
 
     /// The lane eject distance and speed FORCE_MOVE uses, as two sliders.
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
@@ -226,9 +225,6 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
     AmsError set_tool_mapping_impl(int tool_number, int slot_index) override;
     void clear_slot_override(int slot_index) override;
-
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
 
     // Dryer / box-heater control (issue #1019)
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;

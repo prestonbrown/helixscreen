@@ -3839,20 +3839,6 @@ AmsError AmsBackendToolChanger::reset_tool_mappings() {
     return last_error;
 }
 
-// Bypass Mode (Not Applicable)
-
-AmsError AmsBackendToolChanger::enable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass mode");
-}
-
-AmsError AmsBackendToolChanger::disable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass mode");
-}
-
-bool AmsBackendToolChanger::is_bypass_active() const {
-    return false; // Tool changers never have bypass
-}
-
 // Device Actions
 
 std::vector<helix::printer::DeviceSection> AmsBackendToolChanger::get_device_sections() const {

@@ -1798,16 +1798,6 @@ AmsError AmsBackendSnapmaker::can_set_tool_mapping(int /*tool_number*/, int /*sl
     return AmsErrorHelper::not_supported("Tool mapping not supported on Snapmaker");
 }
 
-// Bypass (not applicable)
-
-AmsError AmsBackendSnapmaker::enable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass not supported on Snapmaker");
-}
-
-AmsError AmsBackendSnapmaker::disable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass not supported on Snapmaker");
-}
-
 namespace {
 
 /// The tracker fingerprint for one RFID reading, built from exactly the fields

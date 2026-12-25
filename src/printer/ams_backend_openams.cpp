@@ -1200,12 +1200,4 @@ helix::printer::EndlessSpoolConfig AmsBackendOpenAms::get_endless_spool_config()
     return helix::printer::endless_spool_config_from_groups(system_info_.endless_spool_group_ids);
 }
 
-AmsError AmsBackendOpenAms::enable_bypass() {
-    return AmsErrorHelper::not_supported("OpenAMS bypass");
-}
-
-AmsError AmsBackendOpenAms::disable_bypass() {
-    return AmsErrorHelper::not_supported("OpenAMS bypass");
-}
-
 } // namespace helix

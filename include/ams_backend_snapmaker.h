@@ -498,13 +498,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     // CARD_UID change confirms a physical swap.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
 
-    // Bypass (not applicable for tool changers)
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
-    [[nodiscard]] bool is_bypass_active() const override {
-        return false;
-    }
-
     // Builds the firmware-native pre-print command sequence for print_task_config.
     // tools_used: logical tools the gcode body uses (ParsedGCodeFile::tools_used_indices).
     // remap:      logical tool -> physical head, ONLY for tools the user changed from identity.

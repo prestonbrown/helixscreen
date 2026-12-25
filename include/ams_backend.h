@@ -2276,11 +2276,14 @@ class AmsBackend : public AmsCapabilityHost {
      * Activates bypass mode where an external spool feeds directly to the
      * toolhead, bypassing the MMU/hub system. Sets current_slot to -2.
      *
-     * Not all backends support bypass mode - check supports_bypass flag.
+     * Not all backends support bypass mode - check supports_bypass flag. The
+     * defaults of these three are a backend that has none.
      *
      * @return AmsError indicating if bypass was enabled
      */
-    virtual AmsError enable_bypass() = 0;
+    virtual AmsError enable_bypass() {
+        return AmsErrorHelper::not_supported("Bypass");
+    }
 
     /**
      * @brief Disable bypass mode
@@ -2289,13 +2292,17 @@ class AmsBackend : public AmsCapabilityHost {
      *
      * @return AmsError indicating if bypass was disabled
      */
-    virtual AmsError disable_bypass() = 0;
+    virtual AmsError disable_bypass() {
+        return AmsErrorHelper::not_supported("Bypass");
+    }
 
     /**
      * @brief Check if bypass mode is currently active
      * @return true if bypass is active (current_slot == -2)
      */
-    [[nodiscard]] virtual bool is_bypass_active() const = 0;
+    [[nodiscard]] virtual bool is_bypass_active() const {
+        return false;
+    }
 
     /**
      * @brief What the firmware itself reports about its external spool holder.
