@@ -23,13 +23,14 @@ class FilamentMappingOverlayTestAccess {
         modal.on_toggle_changed(auto_color);
     }
 
-    /// The user's Back: the page pops with nothing confirmed.
-    static void cancel(helix::ui::FilamentMappingOverlay&) {
-        helix::nav::go_back();
+    /// The Cancel button: the page pops with nothing confirmed.
+    static void cancel(helix::ui::FilamentMappingOverlay& page) {
+        helix::ui::UpdateQueue::instance().drain(); // a page takes taps once its push has run
+        lv_obj_send_event(lv_obj_find_by_name(page.get_root(), "btn_mapping_cancel"),
+                          LV_EVENT_CLICKED, nullptr);
         UITest::advance_ms(400);
     }
 
-    /// The header action.
     static void ok(helix::ui::FilamentMappingOverlay& modal) {
         modal.confirm();
         UITest::advance_ms(400);

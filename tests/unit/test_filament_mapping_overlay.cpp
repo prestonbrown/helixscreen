@@ -81,7 +81,7 @@ TEST_CASE_METHOD(MappingCancelFixture,
                  "OK keeps the toggled auto-color preference; every other "
                  "close restores the stored one",
                  "[filament_mapping][page][cancel][dismiss]") {
-    enum class Close { Ok, Back, Refused };
+    enum class Close { Ok, Cancel, Refused };
     struct Row {
         const char* name;
         bool stored;
@@ -90,9 +90,9 @@ TEST_CASE_METHOD(MappingCancelFixture,
         bool after;
     };
     const Row row = GENERATE(values<Row>({
-        {"cancel, on", true, true, Close::Back, true},
-        {"cancel, off", false, true, Close::Back, false},
-        {"cancel, untouched", true, false, Close::Back, true},
+        {"cancel, on", true, true, Close::Cancel, true},
+        {"cancel, off", false, true, Close::Cancel, false},
+        {"cancel, untouched", true, false, Close::Cancel, true},
         {"OK", true, true, Close::Ok, false},
         {"Print refused by the printer's state", true, true, Close::Refused, true},
     }));
@@ -120,11 +120,11 @@ TEST_CASE_METHOD(MappingCancelFixture,
         FilamentMappingOverlayTestAccess::ok(page); // a second tap answers nothing more
         break;
     case Close::Refused:
-        // The page stays up with its picks until the user leaves it.
         FilamentMappingOverlayTestAccess::ok(page);
         REQUIRE(helix::nav::is_open(root));
-        [[fallthrough]];
-    case Close::Back:
+        helix::nav::go_back();
+        break;
+    case Close::Cancel:
         FilamentMappingOverlayTestAccess::cancel(page);
         break;
     }

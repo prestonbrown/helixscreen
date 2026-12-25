@@ -2,8 +2,8 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Filament Mapping as a slide-in panel (helix::ui::FilamentMappingOverlay): one row per tool, -->
-<!-- each picking a lane, with the auto-color toggle above them. The header action is Print when -->
-<!-- confirming starts the print and Done when it stores the picks; Back drops the picks. -->
+<!-- each picking a lane, with the auto-color toggle above them. The main action is Print when -->
+<!-- confirming starts the print and Done when it stores the picks; Cancel and Back drop the picks. -->
 <component>
   <view name="filament_mapping_overlay" extends="overlay_panel" title="Filament Mapping" z_offset_save_subject="">
     <overlay_panel-overlay_content style_pad_left="#space_md"
@@ -39,6 +39,8 @@
       </lv_obj>
     </overlay_panel-overlay_content>
     <overlay_panel-footer_actions>
+      <page_action name="btn_mapping_cancel"
+                   text="Cancel" variant="secondary" solid="false" callback="filament_mapping_cancel_cb"/>
       <page_action name="btn_mapping_done" text="Done" callback="filament_mapping_confirm_cb">
         <bind_flag_if_eq subject="filament_mapping_prints" flag="hidden" ref_value="1"/>
       </page_action>

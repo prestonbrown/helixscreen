@@ -526,6 +526,9 @@ Each is a `<page_action>` in `<overlay_panel-footer_actions>`; `ui_xml/page_acti
 - The main action is last (right) and the only solid one. A second action sits left of it, unfilled;
   a destructive one takes `variant="danger" solid="false"`. Two buttons that replace each other by a
   binding (Done / Print) may each be solid.
+- A page that keeps edits until its main action shows how to leave without them: a form asks when
+  Back would drop a draft (`FormPanelOverlay`), and a page that just drops them has a Cancel left of
+  the main action (`filament_mapping_overlay.xml`).
 - What belongs to the action (an "I understand" box, checkboxes) goes in
   `<overlay_panel-overlay_footer>`, pinned above the row.
 - The keyboard covers the row while the user types. Enter goes to the next field and closes the
