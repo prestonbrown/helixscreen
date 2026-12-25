@@ -196,6 +196,7 @@ void AmsBackendAce::on_started() {
         edited_over_tag_.clear();
         park_states_.clear();
         hub_readings_.clear();
+        hub_material_saved_.clear();
         last_spool_evidence_.clear();
         pending_insert_reads_.clear();
         unjudged_inserts_.clear();
@@ -3003,6 +3004,12 @@ void AmsBackendAce::clear_slot_override(int slot_index) {
     AmsSubscriptionBackend::clear_slot_override(slot_index);
 }
 
+void AmsBackendAce::clear_override_fields(SlotInfo& slot) const {
+    AmsSubscriptionBackend::clear_override_fields(slot);
+    slot.multi_color_hexes.clear();
+    slot.color_mode.clear();
+}
+
 void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
     forget_user_temps_locked(slot_index);
     records_before_restart_.erase(slot_index);
@@ -3152,7 +3159,8 @@ void AmsBackendAce::compare_hub_materials() {
                helix::ams::lane_sources(lane_id(slot_index)).pending.has_value();
     };
     for (const auto& [slot_index, material] : first) {
-        if (!edit_out(slot_index)) {
+        if (!edit_out(slot_index) && hub_material_saved_[slot_index] != material) {
+            hub_material_saved_[slot_index] = material;
             save_hub_material(slot_index, material);
         }
     }

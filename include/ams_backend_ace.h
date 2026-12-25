@@ -197,6 +197,8 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     // the hub's next frame). The hardware-event detector runs the clear once an
     // EMPTY -> present transition confirms a physical swap.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
+    /// The color list goes with a cleared record: no ACE frame restates it.
+    void clear_override_fields(SlotInfo& slot) const override;
 
     /// Keeps the seated slot's LOADED mark over the repaint. On ACEPRO, whose
     /// frames carry the slots only when the inventory changes, it paints all but
@@ -829,6 +831,10 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// The user closed that notice: the record stands, and @p material is its own.
     void confirm_slot_record(int slot_index, const std::string& material);
     void save_hub_material(int slot_index, const std::string& material);
+    /// The material each slot's record was last given without the user. A
+    /// refused write reads the records again, so repeating it would never end.
+    /// Main thread.
+    std::unordered_map<int, std::string> hub_material_saved_;
     /// ACE_SET_SLOT makes ACEPRO read a tagged spool again, and the tag's
     /// material then replaces the one just set: the material of the tag each
     /// slot was edited over, until the bay empties. Guarded by mutex_.
