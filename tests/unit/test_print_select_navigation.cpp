@@ -154,10 +154,12 @@ TEST_CASE_METHOD(PrintSelectFilelistFixture,
 // Long-press delete: the detail overlay is never pushed
 
 TEST_CASE_METHOD(PrintSelectPanelFixture,
-                 "Confirmed long-press delete with the detail view never opened stays on "
-                 "print-select",
+                 "Confirmed delete returns to the list, with or without the detail view open",
                  "[print_select][delete][navigation]") {
-    PlantedGcode file("delete_guard_longpress.gcode");
+    // Long press deletes without ever pushing the detail overlay; a file tap pushes it.
+    const bool from_detail = GENERATE(false, true);
+    CAPTURE(from_detail);
+    PlantedGcode file("delete_guard.gcode");
     REQUIRE(file.on_disk());
 
     panel_->refresh_files(true);
@@ -165,50 +167,33 @@ TEST_CASE_METHOD(PrintSelectPanelFixture,
     REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
     REQUIRE_FALSE(PrintSelectPanelTestAccess::detail_view_visible(*panel_));
 
-    // The long-press chain minus its private trampolines: selection state,
-    // confirmation modal (which does NOT need the detail view), then the
-    // confirm handler's body. The detail overlay is never shown or pushed.
-    panel_->set_selected_file(file.name().c_str(), "", "1h", "10 g", 0, "--", 0.2, "PLA");
+    if (from_detail) {
+        // Open the detail view the way a file tap does.
+        REQUIRE(panel_->select_file_by_name(file.name()));
+        drain();
+        REQUIRE(PrintSelectPanelTestAccess::detail_view_visible(*panel_));
+        REQUIRE(NavigationManagerTestAccess::panel_stack(NavigationManager::instance()).size() ==
+                2);
+    } else {
+        // The long-press chain minus its private trampolines: selection state,
+        // confirmation modal (which does NOT need the detail view), then the
+        // confirm handler's body.
+        panel_->set_selected_file(file.name().c_str(), "", "1h", "10 g", 0, "--", 0.2, "PLA");
+    }
     panel_->show_delete_confirmation();
     panel_->delete_file();
     drain();
 
-    // Nothing pushed the overlay, so hide_detail_view() must not reach
-    // go_back(): the only stack entry is the print-select panel itself, and
-    // popping it leaves the empty-stack fallback to choose a panel, Home.
-    REQUIRE(NavigationManager::instance().get_active() == PanelId::PrintSelect);
-    REQUIRE(NavigationManagerTestAccess::panel_stack(NavigationManager::instance()).size() == 1);
-    REQUIRE_FALSE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
-    REQUIRE_FALSE(file.on_disk());
-}
-
-// The guard must not overcorrect: detail view open, delete from it
-
-TEST_CASE_METHOD(PrintSelectPanelFixture,
-                 "Confirmed delete from the open detail view closes it and returns to the list",
-                 "[print_select][delete][navigation]") {
-    PlantedGcode file("delete_guard_detail.gcode");
-    panel_->refresh_files(true);
-    drain();
-    REQUIRE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
-
-    // Open the detail view the way a file tap does, this pushes the overlay.
-    REQUIRE(panel_->select_file_by_name(file.name()));
-    drain();
-    REQUIRE(PrintSelectPanelTestAccess::detail_view_visible(*panel_));
-    REQUIRE(NavigationManagerTestAccess::panel_stack(NavigationManager::instance()).size() == 2);
-
-    // The detail view's delete button + the modal's confirm handler.
-    panel_->show_delete_confirmation();
-    panel_->delete_file();
-    drain();
-
+    // With nothing pushed, hide_detail_view() must not reach go_back(): the only
+    // stack entry is print-select, and popping it falls back to Home.
     REQUIRE(NavigationManager::instance().get_active() == PanelId::PrintSelect);
     REQUIRE(NavigationManagerTestAccess::panel_stack(NavigationManager::instance()).size() == 1);
     REQUIRE_FALSE(PrintSelectPanelTestAccess::detail_view_visible(*panel_));
     REQUIRE_FALSE(PrintSelectPanelTestAccess::list_contains(*panel_, file.name()));
     REQUIRE_FALSE(file.on_disk());
 }
+
+// The guard must not overcorrect: detail view open, delete from it
 
 // The mock: server.files.delete_file must behave like the other file methods
 

@@ -229,51 +229,39 @@ TEST_CASE("wizard initial step: --wizard-step, then the stored step, then the fi
 }
 
 TEST_CASE_METHOD(AppearanceNextFixture,
-                 "wizard Next on Appearance: a changed UI size stores the next step and restarts",
+                 "wizard Next on Appearance: restarts only for a changed size it can resume from",
                  "[wizard][ui_scale][restart]") {
-    pick_other_size();
+    struct Row {
+        const char* name;
+        bool sandboxed, pick, unsaveable, restarts;
+    };
+    const Row row = GENERATE(Row{"a changed size", false, true, false, true},
+                             Row{"an unchanged size", false, false, false, false},
+                             Row{"a sandboxed app", true, true, false, false},
+                             Row{"a resume step that cannot be saved", false, true, true, false});
+    CAPTURE(row.name);
+    if (row.sandboxed) {
+        helix::set_app_platform_override(helix::AppPlatform::Android);
+    }
+    if (row.pick) {
+        pick_other_size();
+    }
+    if (row.sandboxed) {
+        // Nor is the restart note shown.
+        lv_subject_t* note = lv_xml_get_subject(nullptr, "wizard_appearance_scale_restart");
+        REQUIRE(note != nullptr);
+        CHECK(lv_subject_get_int(note) == 0);
+    }
+    helix::ConfigTestAccess::read_only_mode(*helix::Config::get_instance()) = row.unsaveable;
     press_next();
 
-    CHECK(stored_resume() == static_cast<int>(StepId::RegionUnits));
-    CHECK(app_quit_requested());
-    // The page stays until the restart takes over.
-    CHECK(current_step() == static_cast<int>(StepId::Appearance));
-}
-
-TEST_CASE_METHOD(AppearanceNextFixture,
-                 "wizard Next on Appearance: an unchanged size just moves on",
-                 "[wizard][ui_scale][restart]") {
-    press_next();
-
-    CHECK(stored_resume() == -1);
-    CHECK_FALSE(app_quit_requested());
-    CHECK(current_step() == static_cast<int>(StepId::RegionUnits));
-}
-
-TEST_CASE_METHOD(AppearanceNextFixture,
-                 "wizard Next on Appearance: a sandboxed app neither restarts nor shows the note",
-                 "[wizard][ui_scale][restart]") {
-    helix::set_app_platform_override(helix::AppPlatform::Android);
-    pick_other_size();
-    lv_subject_t* restart = lv_xml_get_subject(nullptr, "wizard_appearance_scale_restart");
-    REQUIRE(restart != nullptr);
-    CHECK(lv_subject_get_int(restart) == 0);
-
-    press_next();
-    CHECK(stored_resume() == -1);
-    CHECK_FALSE(app_quit_requested());
-    CHECK(current_step() == static_cast<int>(StepId::RegionUnits));
-}
-
-TEST_CASE_METHOD(AppearanceNextFixture,
-                 "wizard Next on Appearance: a resume step that cannot be saved leaves normally",
-                 "[wizard][ui_scale][restart]") {
-    pick_other_size();
-    helix::ConfigTestAccess::read_only_mode(*helix::Config::get_instance()) = true;
-    press_next();
-
-    CHECK_FALSE(app_quit_requested());
-    CHECK(current_step() == static_cast<int>(StepId::RegionUnits));
+    if (!row.unsaveable) {
+        CHECK(stored_resume() == (row.restarts ? static_cast<int>(StepId::RegionUnits) : -1));
+    }
+    CHECK(app_quit_requested() == row.restarts);
+    // A restarting page stays until the restart takes over.
+    CHECK(current_step() ==
+          static_cast<int>(row.restarts ? StepId::Appearance : StepId::RegionUnits));
 }
 
 // The UI scale moves the whole layout together.
