@@ -613,10 +613,12 @@ void PrintSelectCardView::populate(const std::vector<PrintFileData>& file_list,
     visible_start_row_ = -1;
     visible_end_row_ = -1;
 
-    // Invalidate card pool indices to force reconfiguration
-    // This is critical when the file list content changes (e.g., directory navigation)
-    // even though indices might match, the underlying data is different
-    std::fill(card_pool_indices_.begin(), card_pool_indices_.end(), -1);
+    // Rebind every card. One that stays on screen keeps its widget, so a press held on it
+    // still releases onto the same index; a list going back to the top fills in order.
+    total_items_ = -1;
+    if (!preserve_scroll) {
+        std::fill(card_pool_indices_.begin(), card_pool_indices_.end(), -1);
+    }
 
     // Update visible cards (this also updates spacer heights)
     update_visible(file_list, dims);

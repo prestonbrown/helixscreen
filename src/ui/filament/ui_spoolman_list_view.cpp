@@ -253,8 +253,12 @@ void SpoolmanListView::populate(const std::vector<SpoolInfo>& spools, int active
     last_leading_height_ = -1;
     last_trailing_height_ = -1;
 
-    // Invalidate pool indices to force reconfiguration on data change
-    std::fill(pool_indices_.begin(), pool_indices_.end(), static_cast<ssize_t>(-1));
+    // Rebind every row. One that stays on screen keeps its widget, so a press held on it
+    // still releases onto the same index; a list going back to the top fills in order.
+    total_items_ = -1;
+    if (!preserve_scroll) {
+        std::fill(pool_indices_.begin(), pool_indices_.end(), static_cast<ssize_t>(-1));
+    }
 
     if (!preserve_scroll) {
         lv_obj_scroll_to_y(container_, 0, LV_ANIM_OFF);
