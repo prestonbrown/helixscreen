@@ -108,7 +108,11 @@ LIBHV_PATCHED_FILES := \
 	base/hlog.c \
 	base/dns_resolv.c \
 	base/dns_resolv.h \
+	base/hv_list.h \
 	cpputil/hthreadpool.h \
+	event/hdns.c \
+	event/hevent.h \
+	event/nlog.c \
 	evpp/EventLoop.h \
 	evpp/EventLoopThread.h \
 	evpp/TcpClient.h \
@@ -677,6 +681,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-http-truncated-body-error.patch "libhv truncated HTTP body patch" "Without it a sync request whose connection closes before the body reaches its Content-Length or final chunk returns the cut-off body as a success (tests/unit/test_moonraker_transfer_range.cpp cuts one)."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-upgrade-deadline.patch "libhv WebSocket upgrade deadline patch" "Without it a peer that accepts TCP and never answers the upgrade holds the client in CONNECTING forever, with no reconnect (tests/unit/test_moonraker_connect_failure.cpp dials one)."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-openssl3-old-peers.patch "libhv OpenSSL 3 old TLS peers patch" "Without it cameras and proxies with TLS 1.0 or 1.1, SHA-1 or 1024-bit certificates or no secure renegotiation are refused."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-own-list-header.patch "libhv own list header patch" "Without it the build compiles the GPL-2.0-only list header libhv ships, which GPL-3.0-or-later cannot be combined with."
 	$(Q)if [ -d "$(LIBHV_DIR)/include/hv" ]; then \
 		for h in evpp/EventLoop.h evpp/EventLoopThread.h evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
 			base=$$(basename $$h); \
