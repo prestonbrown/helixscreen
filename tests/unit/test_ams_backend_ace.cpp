@@ -902,17 +902,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ACE judges an insert by the tag reading",
         AceTestAccess::inject_override_store(
             backend,
             std::make_unique<helix::ams::FilamentSlotOverrideStore>(&mock_printer.api, "ace"));
-        mock_printer.client.mock_db_set("lane_data", "lane1",
-                                        json{{"vendor", "Polymaker"},
-                                             {"spool_id", 42},
-                                             {"material", "PLA"},
-                                             {"color", "#FF5500"}});
         helix::ams::FilamentSlotOverride ovr;
         ovr.brand = "Polymaker";
         ovr.spool_name = "PolyLite Orange";
         ovr.spoolman_id = 42;
         ovr.material = "PLA";
         ovr.color_rgb = 0xFF5500;
+        mock_printer.client.mock_db_set("lane_data", "lane1",
+                                        helix::ams::to_lane_data_record(0, ovr));
         AceTestAccess::seed_override(backend, 0, ovr);
 
         std::vector<ToastSeverity> toasts;
@@ -1839,6 +1836,8 @@ TEST_CASE("ACE on the ACEPRO driver writes edits to the hub's inventory",
     CHECK(b.captured_gcodes ==
           std::vector<std::string>{"ACE_SET_SLOT INSTANCE=0 INDEX=0 COLOR=0,255,128 "
                                    "MATERIAL=\"PETG\" TEMP=245"});
+    b.pending_ack();
+    CHECK(AceTestAccess::get_override(b, 0)->fingerprint == "PETG"); // no news from the hub
     // The hub restates what it was told: the edit is no longer waiting.
     hub_reads("PETG", "#00FF80");
     CHECK_FALSE(helix::ams::lane_sources(harness.lane(0)).pending.has_value());
@@ -2155,8 +2154,9 @@ TEST_CASE("ACE started backend stores an edit in lane_data", "[ams][ace][filamen
     CHECK(stored["vendor_name"] == "Polymaker");
 }
 
-TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an edit",
-          "[ams][ace][filament_slot_override]") {
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ACE publishes an unedited slot as a copy that never reads back as an edit",
+                 "[ams][ace][filament_slot_override]") {
     MockPrinter printer;
     std::optional<helix::test::RegisteredBackend<AmsBackendAceTestHelper>> ace;
     const auto drain = [] { helix::ui::UpdateQueue::instance().drain_until_empty(); };
@@ -2224,6 +2224,13 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
     const auto from_nobody = [&] { source = 3; };
     json tool;
     const auto by_tool = [&] { tool = 3; };
+    bool printing = false;
+    const auto start_or_end = [&] {
+        const char* state = (printing = !printing) ? "printing" : "complete";
+        printer.state.update_from_status({{"print_stats", {{"state", state}}}});
+    };
+    json rfid = false;
+    const auto no_tag = [&] { rfid = 1; };
     const auto none = [] {};
     struct Row {
         const char* name;
@@ -2233,14 +2240,26 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         const char* shown;  // on the slot, nullptr to leave unchecked
         json stored;        // the record's material, null for no record
         bool copy;          // the record carries helix_firmware_copy
+        size_t asked = 0;   // same-spool notices
     };
+    size_t asked = 0;
+    helix::ui::set_test_toast_hook([&](ToastSeverity, const std::string&, uint32_t) { ++asked; });
     const Row rows[] = {
         {"unedited", restart, "ready", "PLA", "PLA", "PLA", true},
         {"the reading changes", none, "ready", "PETG", "PETG", "PETG", true},
         {"it changes across a restart", restart, "ready", "TPU", "TPU", "TPU", true},
         {"a state word the hub does not explain", none, "odd", "TPU", "TPU", "TPU", true},
         {"edited on top of the copy", edit, "ready", "TPU", "ASA", "ASA", false},
-        {"the edit outlives a restart", restart, "ready", "PLA", "ASA", "ASA", false},
+        {"the edit outlives a restart", restart, "ready", "PLA", "ASA", "ASA", false, 1},
+        {"asked about once", restart, "ready", "PLA", "ASA", "ASA", false},
+        {"another spelling", none, "ready", "pla+", "ASA", "ASA", false},
+        {"no word on the material", none, "ready", "Unknown", "ASA", "ASA", false},
+        {"changed in an empty bay", none, "empty", "PETG", "ASA", "ASA", false},
+        {"changed while it prints", start_or_end, "loaded", "PETG", "ASA", "ASA", false},
+        {"once the print is over", start_or_end, "loaded", "PETG", "ASA", "ASA", false, 1},
+        {"pulled", none, "empty", "", "ASA", "ASA", false},
+        {"an insert asks for itself", no_tag, "ready", "Unknown", "ASA", "ASA", false, 1},
+        {"and for the material set next", none, "ready", "PLA", "ASA", "ASA", false},
         {"cleared, no new frame", clear, nullptr, "PLA", "PLA", "PLA", true},
         {"ACEPRO's fill-in", none, "ready", "Unknown", "Unknown", nullptr, false},
         {"set at the hub", from_user, "ready", "PLA", "PLA", "PLA", true},
@@ -2262,9 +2281,12 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
     };
     for (const auto& row : rows) {
         INFO(row.name);
+        asked = 0;
+        rfid = false;
+        helix::ui::reset_insert_offers_for_test();
         row.act();
         drain();
-        json hub = make_ace_slot_payload(row.status ? row.status : "", 0xFF5500, row.hub);
+        json hub = make_ace_slot_payload(row.status ? row.status : "", 0xFF5500, row.hub, rfid);
         if (!source.is_null()) {
             hub["slots"][0]["source"] = source;
         }
@@ -2276,6 +2298,7 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         }
         AceTestAccess::poll_lane_records(**ace);
         drain();
+        CHECK(asked == row.asked);
         json record = printer.client.mock_db_get("lane_data", "lane1");
         if (row.shown != nullptr) {
             const SlotInfo shown = (*ace)->get_slot_info(0);
@@ -2296,6 +2319,7 @@ TEST_CASE("ACE publishes an unedited slot as a copy that never reads back as an 
         CHECK(printer.client.mock_db_get("lane_data", "lane1").contains("untouched"));
         CHECK((!seated || (*ace)->get_slot_info(0).status == SlotStatus::LOADED));
     }
+    helix::ui::set_test_toast_hook(nullptr);
 }
 
 TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",

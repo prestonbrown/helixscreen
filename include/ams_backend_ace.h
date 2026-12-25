@@ -798,6 +798,25 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     void judge_insert_locked(SlotInfo& slot, int slot_index,
                              const helix::ams::SpoolEvidence& inserted);
 
+    // The record's `fingerprint` is the material the hub stated for the spool it
+    // describes. Another material from the hub (an ACE_SET_SLOT of someone
+    // else's, a swap while HelixScreen was off) makes the record doubtful, and
+    // the user is asked. A color alone, a placeholder, an empty bay and another
+    // spelling of one material say nothing; the first material a record without
+    // one meets is taken as its own.
+
+    /// Compare every hub reading with its record, after each read of the
+    /// records. Main thread, mutex_ not held; so are the two below it.
+    void compare_hub_materials();
+    /// Offer the same-spool notice and make @p material the record's.
+    void ask_same_spool(int slot_index, const std::string& material);
+    void save_hub_material(int slot_index, const std::string& material);
+    /// The user is describing the spool: the hub's present material goes with it.
+    void describe_hub_material_locked(int slot_index);
+    /// A record HelixScreen signed that says something about the slot's spool.
+    /// Another client's is not ours to write a material into.
+    [[nodiscard]] bool own_record_locked(int slot_index) const;
+
     /// The live slot at global index @p slot_index on whichever unit holds it,
     /// or nullptr. Caller holds mutex_.
     SlotInfo* mutable_slot_locked(int slot_index);

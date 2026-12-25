@@ -357,6 +357,20 @@ driver fails to build its status. `FILAMENT_SLOT_METADATA.md` § "Extras namespa
 Happy Hare" has the move between the two. The private record has no color, material,
 temperature or multi-color list: the first three are the driver's.
 
+**Another material from the hub.** The record's `helix_fingerprint` holds the material the hub
+stated for the spool the record describes: an edit sets it, and a record without one takes the
+first material it meets. After every read of the records
+(`src/printer/ams_backend_ace.cpp#compare_hub_materials`), on every driver, a hub material that
+is another polymer or grade (`filament::materials_compatible`, `filament::grades_match`) asks the
+same-spool question, so an `ACE_SET_SLOT` from Fluidd or a swap while HelixScreen was off does not
+leave the old spool linked unnoticed. Nothing is cleared without the user.
+
+- Silent: a color alone, an empty or `Unknown` material, an empty bay, an edit of ours the hub has
+  not restated, and two polymers of one compatibility group (ABS and ASA).
+- One finding is asked about once, restarts included. On the lane feeding a print it waits for the
+  end of the print.
+- An insert that asked drops the material, so what is set for that spool next is not asked about.
+
 In `lane_data`, a slot nobody edited gets a firmware copy instead, which no read takes for an edit
 (`FILAMENT_SLOT_METADATA.md` § "Firmware copies"). Clear Spool on a slot whose hub still states
 a material therefore leaves a copy at the next poll, from the reading kept in
