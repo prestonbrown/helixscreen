@@ -14,7 +14,6 @@
 #include "../test_helpers/planted_gcode.h"
 #include "../test_helpers/print_status_preview_fixture.h"
 #include "config.h"
-#include "core/gcode_filename.h"
 #include "core/update_queue.h"
 #include "gcode_preview_cache.h"
 #include "gcode_preview_fetcher.h"

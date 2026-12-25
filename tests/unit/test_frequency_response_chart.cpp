@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_fonts.h"
-
 #include "../../include/platform_capabilities.h"
 #include "../../include/theme_manager.h"
 #include "../../include/ui_frequency_response_chart.h"
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
-#include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "lvgl/lvgl.h"
 #include "lvgl/src/core/lv_obj_draw_private.h"
@@ -16,11 +13,9 @@
 #include "theme_manager.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <limits>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

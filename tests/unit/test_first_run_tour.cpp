@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_button.h"
-#include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_print_select.h"
 #include "ui_wizard.h"
@@ -14,13 +13,11 @@
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "first_run_tour.h"
-#include "printer_image_manager.h"
 #include "tour_overlay.h"
 #include "tour_steps.h"
 
 #include <algorithm>
 #include <array>
-#include <fstream>
 #include <string>
 #include <vector>
 

@@ -8,10 +8,8 @@
 #include "filament_chip_model.h"
 #include "filament_motion.h"
 #include "filament_path_geometry.h"
-#include "settings_manager.h"
 #include "test_helpers/zero_lane_numbering.h"
 
-#include <cmath>
 #include <optional>
 #include <set>
 #include <string>

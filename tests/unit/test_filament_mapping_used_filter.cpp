@@ -23,10 +23,8 @@
 #include "print_start_checks.h"
 #include "print_start_inputs.h"
 #include "settings_manager.h"
-#include "system_settings_manager.h"
 #include "theme_manager.h"
 
-#include <algorithm>
 #include <optional>
 #include <set>
 #include <string>

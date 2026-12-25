@@ -8,7 +8,6 @@
 
 #include <cstring>
 #include <set>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

@@ -9,7 +9,6 @@
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/happy_hare_test_access.h"
 
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"

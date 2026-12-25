@@ -16,7 +16,6 @@
 
 #include <lvgl.h>
 #include <memory>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

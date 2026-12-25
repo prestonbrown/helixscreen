@@ -4,7 +4,6 @@
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client.h"
 #include "../../include/moonraker_client_mock.h"
-#include "app_globals.h"
 #include "core/gcode_params.h"
 #include "gcode_file_modifier.h"
 #include "gcode_ops_detector.h"

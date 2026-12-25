@@ -24,7 +24,6 @@
 #include "settings_manager.h"
 
 #include <algorithm>
-#include <memory>
 #include <string>
 #include <vector>
 

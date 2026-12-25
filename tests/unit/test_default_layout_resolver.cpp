@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "default_layout_resolver.h"
-#include "panel_widget_registry.h"
 
 #include <algorithm>
 #include <string>

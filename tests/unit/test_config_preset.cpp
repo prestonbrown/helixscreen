@@ -7,7 +7,6 @@
 #include "test_helpers/config_migration_fixture.h"
 #include "wizard_config_paths.h"
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <string>

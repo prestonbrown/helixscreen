@@ -2,14 +2,11 @@
 // TEST_MIRROR_OK: exercises libhv/base/dns_resolv.h, a file created by
 // patches/libhv_dns_resolver.patch SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../test_helpers/unique_temp_dir.h"
 #include "libhv/base/dns_resolv.h"
 
 #include <arpa/inet.h>
-#include <cstdio>
 #include <cstring>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

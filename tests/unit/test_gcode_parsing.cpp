@@ -5,7 +5,6 @@
 #include "gcode_parser.h"
 
 #include <cmath>
-#include <glm/glm.hpp>
 #include <string>
 
 #include "../catch_amalgamated.hpp"

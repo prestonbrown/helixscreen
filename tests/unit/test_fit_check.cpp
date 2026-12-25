@@ -22,7 +22,6 @@
 #include "core/http_executor.h"
 #include "file_analysis.h"
 #include "fit_check.h"
-#include "gcode_parser.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix_plugin_features.h"
 #include "moonraker_api_mock.h"

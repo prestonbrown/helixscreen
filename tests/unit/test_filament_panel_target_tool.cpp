@@ -10,13 +10,11 @@
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/scoped_int_subject.h"
 #include "../test_helpers/scoped_shared_resource.h"
-#include "../test_helpers/zero_lane_numbering.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_numbering.h"
-#include "filament_database.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "macro_param_overlay.h"
 #include "material_settings_manager.h"
@@ -39,7 +37,6 @@
 #include <array>
 #include <lvgl.h>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 

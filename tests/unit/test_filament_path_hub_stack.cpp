@@ -11,7 +11,6 @@
 #include "ui_filament_path_canvas.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_toolhead_style.h"
 #include "lvgl/lvgl.h"
 #include "path_view_scale.h"
@@ -21,8 +20,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

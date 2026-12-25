@@ -18,12 +18,10 @@
 #include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "temperature_sensor_manager.h"
-#include "unit_conversions_json.h"
 
 #include <cstdio>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::PrinterDiscovery;
 using helix::temperature_rules::build_heater_gcode;

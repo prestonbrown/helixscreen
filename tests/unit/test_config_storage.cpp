@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/config_dir_guard.h"
-#include "../test_helpers/mock_config_storage.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "app_constants.h"
@@ -9,13 +8,10 @@
 #include "config_storage.h"
 #include "core/file_io.h"
 #include "helix_test_fixture.h"
-#include "json_utils.h"
 #include "moonraker_config_manager.h"
 #include "panel_widget_config.h"
 #include "test_helpers/config_dir_guard.h"
 
-#include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>

@@ -17,8 +17,6 @@
 #include "test_helpers/configfile_mock_client.h"
 
 #include <algorithm>
-#include <functional>
-#include <optional>
 #include <string>
 #include <vector>
 

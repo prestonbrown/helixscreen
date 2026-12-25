@@ -25,7 +25,6 @@
 #include "system/debug_bundle_collector.h"
 #include "system/diag_upload_gate.h"
 
-#include <arpa/inet.h>
 #include <atomic>
 #include <chrono>
 #include <cstring>

@@ -11,8 +11,6 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/filament_panel_test_access.h"
-#include "../test_helpers/log_capture.h"
-#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/scoped_shared_resource.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"

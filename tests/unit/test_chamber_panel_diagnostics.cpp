@@ -11,7 +11,6 @@
 #include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
 #include "chamber_heater_backend.h"
-#include "core/subject.h"
 #include "core/update_queue.h"
 #include "lvgl/src/widgets/label/lv_label_private.h" // lv_label_t::dot_begin: the ellipsization signal
 #include "moonraker_api.h"
@@ -20,9 +19,7 @@
 #include "printer_state.h"
 #include "temperature_controller.h"
 #include "temperature_service.h"
-#include "theme_manager.h"
 
-#include <algorithm>
 #include <cstring>
 #include <lvgl.h>
 #include <string>
@@ -30,7 +27,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::test::ScopedGeometry;
 

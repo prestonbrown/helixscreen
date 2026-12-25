@@ -9,13 +9,11 @@
 #include "core/file_io.h"
 #include "gcode_geometry_builder.h"
 #include "gcode_parser.h"
-#include "gcode_preview_cache.h"
 #include "gcode_preview_gate.h"
 #include "gcode_preview_sweep.h"
 #include "gcode_render_mode_policy.h"
 #include "gcode_ssao_policy.h"
 #include "geometry_budget_manager.h"
-#include "helix_fs.h"
 
 #include <chrono>
 #include <filesystem>

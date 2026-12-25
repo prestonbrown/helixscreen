@@ -20,7 +20,6 @@
 #include <functional>
 #include <set>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 

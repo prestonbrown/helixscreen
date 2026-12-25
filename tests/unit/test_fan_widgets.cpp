@@ -3,11 +3,9 @@
 #include "ui_fan_arc_resize.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
-#include "ui_progress_arc.h"
 #include "ui_settings_fans.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/log_capture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "app_globals.h"
@@ -23,17 +21,13 @@
 #include "src/ui/panel_widgets/fan_widget.h"
 #include "xml_registration.h"
 
-#include <spdlog/spdlog.h>
-
 #include <array>
 #include <lvgl.h>
-#include <memory>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 // FanSettingsOverlay rename confirmation: input resolution and revert
 //

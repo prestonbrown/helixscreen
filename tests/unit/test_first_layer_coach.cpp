@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "first_layer_coach.h"
-#include "z_offset_utils.h"
 
 #include <optional>
 #include <string>

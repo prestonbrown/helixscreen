@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_filament_path_canvas.h"
-#include "ui_spool_canvas.h"
-#include "ui_system_path_canvas.h"
 
 #include "../lvgl_test_fixture.h"
 #include "ams_types.h"

@@ -13,9 +13,6 @@
 #include "test_helpers/zero_lane_numbering.h"
 #include "tool_state.h"
 
-#include <optional>
-#include <vector>
-
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::ui;

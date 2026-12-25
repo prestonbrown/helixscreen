@@ -11,7 +11,6 @@
 #include "core/update_queue.h"
 #include "theme_manager.h"
 
-#include <algorithm>
 #include <filesystem>
 #include <thread>
 

@@ -22,7 +22,6 @@
 #include "printer_state.h"
 #include "theme_manager.h"
 
-#include <algorithm>
 #include <cstring>
 #include <string>
 

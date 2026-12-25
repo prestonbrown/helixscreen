@@ -6,16 +6,11 @@
 
 #include "board_identity.h"
 #include "display_metrics.h"
-#include "test_helpers/unique_temp_dir.h"
 
-#include <cmath>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"

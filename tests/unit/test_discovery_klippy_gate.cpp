@@ -28,7 +28,6 @@
 #include "timelapse_state.h"
 
 #include <algorithm>
-#include <atomic>
 #include <optional>
 #include <string>
 #include <tuple>

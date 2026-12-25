@@ -4,7 +4,6 @@
 #include "printer_detector.h"
 #include "printer_discovery.h"
 
-#include <algorithm>
 #include <vector>
 
 #include "catch_amalgamated.hpp"

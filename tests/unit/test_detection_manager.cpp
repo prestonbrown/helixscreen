@@ -9,7 +9,6 @@
 #include "detection_manager.h"
 #include "detection_source_table.h"
 #include "moonraker_client_mock.h"
-#include "non_filament_pause.h"
 #include "settings_manager.h"
 #include "u1_stock_detection_source.h"
 

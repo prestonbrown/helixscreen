@@ -9,16 +9,11 @@
 #include "gcode_projection.h"
 #include "gcode_selection_style.h"
 #include "gcode_streaming_controller.h"
-#include "system/crash_handler.h"
 #include "test_helpers/gcode_layer_renderer_test_access.h"
 
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <cstdio>
 #include <fstream>
-#include <glm/glm.hpp>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
