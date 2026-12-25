@@ -27,6 +27,7 @@
 #include "ui_filament_runout_handler.h"
 #include "ui_modal.h"
 #include "ui_runout_guidance_modal.h"
+#include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
