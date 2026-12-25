@@ -620,10 +620,16 @@ void PrintSelectCardView::populate(const std::vector<PrintFileData>& file_list,
         std::fill(card_pool_indices_.begin(), card_pool_indices_.end(), -1);
     }
 
+    // Back to the top before the window is read, so rows are bound and metadata is
+    // fetched for the rows that will show.
+    if (!preserve_scroll) {
+        lv_obj_scroll_to_y(container_, 0, LV_ANIM_OFF);
+    }
+
     // Update visible cards (this also updates spacer heights)
     update_visible(file_list, dims);
 
-    // Restore or reset scroll position.
+    // Restore the scroll position.
     //
     // Note on the clamp: lv_obj_get_scroll_bottom() returns the *remaining* scrollable
     // distance below the current position, NOT the total max scroll offset. The total
@@ -634,8 +640,6 @@ void PrintSelectCardView::populate(const std::vector<PrintFileData>& file_list,
         int32_t current_y = lv_obj_get_scroll_y(container_);
         int32_t max_scroll = current_y + lv_obj_get_scroll_bottom(container_);
         lv_obj_scroll_to_y(container_, std::min(saved_scroll, max_scroll), LV_ANIM_OFF);
-    } else {
-        lv_obj_scroll_to_y(container_, 0, LV_ANIM_OFF);
     }
 
     int total_rows = (static_cast<int>(file_list.size()) + cards_per_row_ - 1) / cards_per_row_;

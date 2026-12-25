@@ -284,6 +284,12 @@ void PrintSelectListView::populate(const std::vector<PrintFileData>& file_list,
         std::fill(list_pool_indices_.begin(), list_pool_indices_.end(), static_cast<ssize_t>(-1));
     }
 
+    // Back to the top before the window is read, so rows are bound and metadata is
+    // fetched for the rows that will show.
+    if (!preserve_scroll) {
+        lv_obj_scroll_to_y(container_, 0, LV_ANIM_OFF);
+    }
+
     // Update visible rows (this also updates spacer heights)
     update_visible(file_list);
 
@@ -293,8 +299,6 @@ void PrintSelectListView::populate(const std::vector<PrintFileData>& file_list,
         const int32_t max_scroll =
             lv_obj_get_scroll_y(container_) + lv_obj_get_scroll_bottom(container_);
         lv_obj_scroll_to_y(container_, std::min(saved_scroll, max_scroll), LV_ANIM_OFF);
-    } else {
-        lv_obj_scroll_to_y(container_, 0, LV_ANIM_OFF);
     }
 
     spdlog::debug("[PrintSelectListView] Populated: {} files, pool size {}", file_list.size(),
