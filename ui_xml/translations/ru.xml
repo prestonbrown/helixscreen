@@ -1931,7 +1931,7 @@
   <translation tag="Entry Sensor" ru="Датчик входа"/>
   <translation tag="Entry to Extruder" ru="Вход к экструдеру"/>
   <translation tag="Error" ru="Ошибка"/>
-  <translation tag="Error Alert" ru="Сигнал ошибки"/>
+  <translation tag="Error Alert" ru="Сигнал сбоя"/>
   <translation tag="Error at chunk {} (code={})" ru="Ошибка в блоке {} (код={})"/>
   <translation tag="Error in macro {1}" ru="Ошибка в макросе {1}"/>
   <translation tag="Error loading file" ru="Ошибка загрузки файла"/>
@@ -5757,7 +5757,7 @@
   <translation tag="Tertiary" ru="Третичный"/>
   <translation tag="Test" ru="Тест"/>
   <translation tag="Test All Lanes" ru="Проверить все каналы"/>
-  <translation tag="Test Beep" ru="Тестовый сигнал"/>
+  <translation tag="Test Beep" ru="Тест сигнала"/>
   <translation tag="Test Both" ru="Тест обоих"/>
   <translation tag="Test Connection" ru="Тест соединения"/>
   <translation tag="Test Grip" ru="Проверить захват"/>

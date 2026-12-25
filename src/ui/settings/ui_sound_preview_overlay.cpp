@@ -35,8 +35,8 @@ struct KnownSound {
 // Table order is tile order within a group.
 constexpr KnownSound kKnownSounds[] = {
     {"startup", kPrinting, TR_NOOP("Startup"), "power"},
-    {"print_complete", kPrinting, TR_NOOP("Print Complete"), "check_circle"},
-    {"print_cancelled", kPrinting, TR_NOOP("Print Canceled"), "close_circle"},
+    {"print_complete", kPrinting, TR_NOOP("Complete"), "check_circle"},
+    {"print_cancelled", kPrinting, TR_NOOP("Canceled"), "close_circle"},
     {"error_tone", kAlerts, TR_NOOP("Error"), "alert_circle"},
     {"error_alert", kAlerts, TR_NOOP("Error Alert"), "alert"},
     {"alarm_urgent", kAlerts, TR_NOOP("Alarm"), "bell"},

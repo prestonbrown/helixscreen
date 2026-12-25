@@ -1987,7 +1987,7 @@ translations:
   Entry Sensor: Датчик входа
   Entry to Extruder: 'Вход к экструдеру'
   Error: Ошибка
-  Error Alert: 'Сигнал ошибки'
+  Error Alert: 'Сигнал сбоя'
   Error at chunk {} (code={}): Ошибка в блоке {} (код={})
   Error in macro {1}: Ошибка в макросе {1}
   Error loading file: Ошибка загрузки файла
@@ -5853,7 +5853,7 @@ translations:
   Test RS-485 link to CFS units: 'Проверить связь RS-485 с блоками CFS'
   Test Screensaver: Проверить заставку
   Test Tracker: Трекер тестов
-  Test Beep: 'Тестовый сигнал'
+  Test Beep: 'Тест сигнала'
   Test Both: Тест обоих
   Test label printed: Тестовая этикетка напечатана
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Тестовая башня шириной {:.0f} мм и высотой {:.0f} мм, около {} мин плюс нагрев: {} полос по {:.0f} мм при {}.'

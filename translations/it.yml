@@ -1987,7 +1987,7 @@ translations:
   Entry Sensor: Sensore ingresso
   Entry to Extruder: 'Ingresso all''estrusore'
   Error: Errore
-  Error Alert: 'Avviso di errore'
+  Error Alert: 'Allerta errore'
   Error at chunk {} (code={}): Errore al chunk {} (code={})
   Error in macro {1}: Errore nella macro {1}
   Error loading file: Errore caricamento file

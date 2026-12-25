@@ -5853,7 +5853,7 @@ translations:
   Test RS-485 link to CFS units: 'Probar el enlace RS-485 con las unidades CFS'
   Test Screensaver: Probar Salvapantallas
   Test Tracker: Rastreador de Pruebas
-  Test Beep: 'Pitido de prueba'
+  Test Beep: 'Bip de prueba'
   Test Both: "Ambos"
   Test label printed: Etiqueta de prueba impresa
   'Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}.': 'Torre de prueba de {:.0f} mm de ancho y {:.0f} mm de alto, unos {} min más el calentamiento: {} franjas de {:.0f} mm a {}.'

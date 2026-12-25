@@ -1874,7 +1874,7 @@
   <translation tag="Entry Sensor" it="Sensore ingresso"/>
   <translation tag="Entry to Extruder" it="Ingresso all&apos;estrusore"/>
   <translation tag="Error" it="Errore"/>
-  <translation tag="Error Alert" it="Avviso di errore"/>
+  <translation tag="Error Alert" it="Allerta errore"/>
   <translation tag="Error at chunk {} (code={})" it="Errore al chunk {} (code={})"/>
   <translation tag="Error in macro {1}" it="Errore nella macro {1}"/>
   <translation tag="Error loading file" it="Errore caricamento file"/>

@@ -2191,6 +2191,7 @@ const char k_token_values[] =
     "92\0"
     "264\0"
     "304\0"
+    "188\0"
     "50\0"
     "147\0";
 
@@ -4002,14 +4003,14 @@ const TokenEntry k_token_table[] = {
     {41309, 89, 1}, // px sound_theme_list_width_micro
     {41338, 89, 1}, // px sound_theme_list_width_tiny
     {41366, 39, 1}, // px sound_theme_list_width_small
-    {41395, 797, 1}, // px sound_theme_list_width_medium
+    {41395, 1822, 1}, // px sound_theme_list_width_medium
     {41425, 168, 1}, // px sound_theme_list_width_large
     {41454, 184, 1}, // px sound_theme_list_width_xlarge
     {41484, 851, 1}, // px sound_theme_list_width_xxlarge
     {41515, 20, 1}, // px sound_tile_height_micro
-    {41539, 1822, 1}, // px sound_tile_height_tiny
-    {41562, 352, 1}, // px sound_tile_height_small
-    {41586, 444, 1}, // px sound_tile_height_medium
+    {41539, 1826, 1}, // px sound_tile_height_tiny
+    {41562, 367, 1}, // px sound_tile_height_small
+    {41586, 367, 1}, // px sound_tile_height_medium
     {41611, 23, 1}, // px sound_tile_height_large
     {41635, 26, 1}, // px sound_tile_height_xlarge
     {41660, 386, 1}, // px sound_tile_height_xxlarge
@@ -4060,7 +4061,7 @@ const TokenEntry k_token_table[] = {
     {42751, 1793, 1}, // px timelapse_card_max_w_xxlarge
     {42780, 4, 1}, // px timelapse_card_height_tiny
     {42807, 108, 1}, // px timelapse_card_height_small
-    {42835, 1825, 1}, // px timelapse_card_height_medium
+    {42835, 1829, 1}, // px timelapse_card_height_medium
     {42864, 112, 1}, // px timelapse_card_height_large
     {42892, 436, 1}, // px timelapse_card_height_xlarge
     {42921, 440, 1}, // px timelapse_card_height_xxlarge
