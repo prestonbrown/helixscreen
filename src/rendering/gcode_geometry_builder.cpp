@@ -27,6 +27,19 @@ namespace gcode {
 static_assert(GeometryBudgetManager::kUploadBytesPerStrip == 6 * PackedVertex::stride(),
               "the budget's GPU copy per strip must match the PackedVertex expansion");
 
+namespace {
+
+// The unused tail of a reserve is never written, so it costs address space rather
+// than memory, while shrink_to_fit writes a second copy of the data beside the
+// first. Worth it only when most of the buffer is unused.
+template <typename T> void release_unused(std::vector<T>& buffer) {
+    if (buffer.capacity() - buffer.size() > buffer.size()) {
+        buffer.shrink_to_fit();
+    }
+}
+
+} // namespace
+
 // PackedVertex Encoding Helpers
 
 void PackedVertex::encode_normal(const glm::vec3& n_in, int8_t out[2]) {
@@ -603,9 +616,22 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
 
     geometry.layer_bboxes.resize(gcode.layers.size());
 
-    // Pre-size the output buffers: every extrusion segment emits exactly 5N vertices and
-    // (2N-2) strips (the extra start-cap vertices/strips on the very first segment are
-    // absorbed by the steady-state figure). Travel moves are skipped entirely.
+    // Whether simplified[i]'s tube carries on from the previous tube's end cap rather
+    // than starting a chain with a cap of its own. The pre-size below and the
+    // emission loop both ask, so the reserve counts what gets emitted.
+    const auto continues_tube = [&](size_t i) {
+        if (i == 0) {
+            return false;
+        }
+        const ToolpathSegment& prev = simplified[i - 1];
+        return prev.is_extrusion && !draws_as_ribbon(prev) &&
+               glm::distance(simplified[i].start, prev.end) < simplified[i].width * 0.5f;
+    };
+
+    // Pre-size the output buffers so none reallocates mid-build, which would hold two
+    // copies at once. A tube emits 5N vertices and (2N-2) strips, plus N and (N-2) for
+    // the start cap that opens a chain. A wall ribbon emits 2 strips and at most 8
+    // vertices (wall and tread, both ends). Travel moves are skipped entirely.
     //
     // Only pre-size when the projection fits the budget. A build that is going to
     // blow the budget must be allowed to grow incrementally so the progressive
@@ -613,18 +639,26 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
     // would hand the allocator the whole request up front and OOM the device
     // instead of falling back to the 2D renderer.
     {
-        const size_t extrusion_segments = static_cast<size_t>(
-            std::count_if(simplified.begin(), simplified.end(),
-                          [](const ToolpathSegment& s) { return s.is_extrusion; }));
-        // A wall ribbon emits at most 8 vertices (wall and tread, both ends) and 2 strips.
-        const size_t ribbon_segments = static_cast<size_t>(
-            std::count_if(simplified.begin(), simplified.end(), [this](const ToolpathSegment& s) {
-                return s.is_extrusion && draws_as_ribbon(s);
-            }));
-        const size_t tube_segments = extrusion_segments - ribbon_segments;
+        size_t tube_segments = 0;
+        size_t tube_chains = 0;
+        size_t ribbon_segments = 0;
+        for (size_t i = 0; i < simplified.size(); ++i) {
+            if (!simplified[i].is_extrusion) {
+                continue;
+            }
+            if (draws_as_ribbon(simplified[i])) {
+                ++ribbon_segments;
+                continue;
+            }
+            ++tube_segments;
+            if (!continues_tube(i)) {
+                ++tube_chains;
+            }
+        }
         const size_t n = static_cast<size_t>(tube_sides_);
-        const size_t vertex_count = tube_segments * 5 * n + ribbon_segments * 8;
-        const size_t strip_count = tube_segments * (2 * n - 2) + ribbon_segments * 2;
+        const size_t vertex_count = tube_segments * 5 * n + tube_chains * n + ribbon_segments * 8;
+        const size_t strip_count =
+            tube_segments * (2 * n - 2) + tube_chains * (n - 2) + ribbon_segments * 2;
         const size_t projected_bytes = vertex_count * sizeof(RibbonVertex) +
                                        strip_count * sizeof(decltype(geometry.strips)::value_type) +
                                        strip_count * sizeof(uint16_t) + // strip_layer_index
@@ -727,15 +761,6 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
             layer_bbox.expand(segment.end + expand_vec);
         }
 
-        bool can_share = false;
-        if (prev_end_cap.has_value()) {
-            // Segments must connect spatially (within epsilon) and be same type
-            float dist = glm::distance(segment.start, prev_end_pos);
-            float connection_tolerance = segment.width * 0.5f;
-            can_share = (dist < connection_tolerance) &&
-                        (segment.is_extrusion == simplified[i - 1].is_extrusion);
-        }
-
         size_t strips_before = geometry.strips.size();
 
         const bool as_ribbon = draws_as_ribbon(segment);
@@ -755,10 +780,10 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
         } else {
             prev_ribbon_end.reset();
         }
-        TubeCap end_cap = as_ribbon
-                              ? TubeCap{}
-                              : generate_ribbon_vertices(segment, geometry, quant_params_,
-                                                         can_share ? prev_end_cap : std::nullopt);
+        TubeCap end_cap =
+            as_ribbon ? TubeCap{}
+                      : generate_ribbon_vertices(segment, geometry, quant_params_,
+                                                 continues_tube(i) ? prev_end_cap : std::nullopt);
 
         size_t strips_after = geometry.strips.size();
         for (size_t s = strips_before; s < strips_after; ++s) {
@@ -821,11 +846,10 @@ RibbonGeometry GeometryBuilder::build(const ParsedGCodeFile& gcode,
         prev_end_pos = segment.end;
     }
 
-    // Release the over-reserve: an early budget abort leaves the reserved tail unused.
-    geometry.vertices.shrink_to_fit();
-    geometry.strips.shrink_to_fit();
-    geometry.strip_layer_index.shrink_to_fit();
-    geometry.strip_color_index.shrink_to_fit();
+    release_unused(geometry.vertices);
+    release_unused(geometry.strips);
+    release_unused(geometry.strip_layer_index);
+    release_unused(geometry.strip_color_index);
 
     // The palette is final; the lookup cache is build-only scratch. Drop it entirely —
     // ->clear() would keep the bucket arrays alive for the lifetime of the geometry.
