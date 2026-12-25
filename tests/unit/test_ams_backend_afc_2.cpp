@@ -474,6 +474,49 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(watcher.judge_lanes(helper, ctx) == 3);
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture, "an insert only the busy guard blocks opens once it clears",
+                 "[ams][afc][insert_watcher][busy]") {
+    helix::ui::reset_insert_offers_for_test();
+    AmsBackendAfcTestHelper helper;
+    feed_turtle_beside_openams(helper);
+    FilamentInsertWatcher watcher(nullptr);
+    FilamentInsertContext ctx;
+    ctx.setting_enabled = true;
+    helper.feed_afc_stepper("lane3", {{"status", "None"}, {"load", false}});
+    REQUIRE(watcher.judge_lanes(helper, ctx) == -1);
+    helper.feed_afc_stepper("lane3", {{"status", "Loaded"}, {"load", true}});
+
+    FilamentInsertContext busy = ctx;
+    busy.operation_busy = true;
+    REQUIRE(watcher.judge_lanes(helper, busy) == -1);
+    CHECK(watcher.has_held_insert());
+
+    SECTION("the guard clearing opens the editor") {
+        CHECK(watcher.judge_lanes(helper, ctx) == 3);
+        CHECK_FALSE(watcher.has_held_insert());
+    }
+    SECTION("a removal before it clears drops the insert") {
+        helper.feed_afc_stepper("lane3", {{"status", "None"}, {"load", false}});
+        CHECK(watcher.judge_lanes(helper, busy) == -1);
+        CHECK_FALSE(watcher.has_held_insert());
+        helper.feed_afc_stepper("lane3", {{"status", "Loaded"}, {"load", true}});
+        CHECK(watcher.judge_lanes(helper, busy) == -1);
+        CHECK(watcher.has_held_insert());
+    }
+    SECTION("another guard clearing the busy one still drops it") {
+        ctx.print_active = true;
+        CHECK(watcher.judge_lanes(helper, ctx) == -1);
+        CHECK_FALSE(watcher.has_held_insert());
+        ctx.print_active = false;
+        CHECK(watcher.judge_lanes(helper, ctx) == -1);
+    }
+    SECTION("a reseed drops it") {
+        watcher.reseed();
+        CHECK_FALSE(watcher.has_held_insert());
+        CHECK(watcher.judge_lanes(helper, ctx) == -1);
+    }
+}
+
 TEST_CASE("AFC clearing a fault drops the lane's stale Error marking",
           "[ams][afc][recovery][stale_fault][slow]") {
     StaleFaultRig rig;
