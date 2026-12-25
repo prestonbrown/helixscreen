@@ -78,85 +78,13 @@ static void log_script_output(const std::string& output, bool succeeded) {
     log_command_output("install.sh", output, succeeded);
 }
 
-#if !defined(ESP_PLATFORM)
 // install.sh prints a handful of lines; anything past this is noise.
 constexpr size_t kMaxScriptOutputBytes = 16 * 1024;
 
 /**
- * @brief Append whatever the child has written so far; fd is non-blocking.
- */
-static void drain_output(int fd, std::string& out) {
-    char buf[512];
-    while (true) {
-        ssize_t n = read(fd, buf, sizeof(buf));
-        if (n > 0) {
-            if (out.size() < kMaxScriptOutputBytes) {
-                out.append(buf,
-                           std::min(static_cast<size_t>(n), kMaxScriptOutputBytes - out.size()));
-            }
-            continue;
-        }
-        if (n < 0 && errno == EINTR) {
-            continue;
-        }
-        return;
-    }
-}
-
-/**
- * @brief Wait for the child, draining its output, and end it at the timeout.
- *
- * @param pid Child process ID to wait for
- * @param timeout_seconds Maximum time to wait
- * @param operation_name Name for the log lines
- * @param out_fd Non-blocking read end of the child's stdout/stderr, drained
- *               while waiting so a full pipe can never stall the child
- * @param cancel When set and it turns true, the child is ended as at a timeout
- * @return WaitResult with exit code, captured output, or error info
- */
-static WaitResult wait_for_child_with_timeout(pid_t pid, int timeout_seconds,
-                                              const char* operation_name, int out_fd,
-                                              const std::atomic<bool>* cancel) {
-    constexpr auto kPollInterval = std::chrono::milliseconds(10);
-    constexpr auto kTermGrace = std::chrono::milliseconds(500);
-    WaitResult result;
-
-    const ChildWaitResult wait = terminate_and_reap(
-        pid, std::chrono::steady_clock::now() + std::chrono::seconds(timeout_seconds), kTermGrace,
-        kPollInterval, [&] {
-            drain_output(out_fd, result.output);
-            return cancel == nullptr || !cancel->load();
-        });
-    drain_output(out_fd, result.output);
-
-    switch (wait.outcome) {
-    case ChildWaitOutcome::Exited:
-        result.exit_code = wait.exit_code();
-        break;
-    case ChildWaitOutcome::TimedOut:
-        spdlog::error("[PluginInstaller] {} timed out after {} seconds", operation_name,
-                      timeout_seconds);
-        result.timed_out = true;
-        break;
-    case ChildWaitOutcome::Cancelled:
-        spdlog::warn("[PluginInstaller] {} stopped by its cancel flag", operation_name);
-        result.cancelled = true;
-        break;
-    case ChildWaitOutcome::WaitFailed:
-        result.error = true;
-        result.error_message = strerror(wait.wait_errno);
-        spdlog::error("[PluginInstaller] waitpid error: {}", result.error_message);
-        break;
-    }
-    return result;
-}
-
-#endif // !ESP_PLATFORM
-
-/**
  * @brief Run /bin/sh with @p sh_args, capturing and returning its output.
  *
- * fork/exec instead of popen(): every word reaches sh as its own argument,
+ * argv instead of popen(): every word reaches sh as its own argument,
  * never as a command string, so nothing inside a path is interpreted. An
  * inherited HELIX_JOB_STATE is left out of the child's environment: install.sh
  * asks Moonraker for the print state itself. The child reads /dev/null and
@@ -176,40 +104,45 @@ static WaitResult run_sh(const std::vector<std::string>& sh_args, int timeout_se
     result.error_message = "not supported on this device";
     return result;
 #else
-    int fds[2];
-    if (pipe(fds) != 0) {
-        result.error = result.spawn_failed = true;
-        result.error_message = strerror(errno);
-        spdlog::error("[PluginInstaller] pipe failed: {}", result.error_message);
-        return result;
-    }
-    fcntl(fds[0], F_SETFD, FD_CLOEXEC);
-    fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL) | O_NONBLOCK);
-
-    // Built before the fork: the child of a threaded process may not allocate.
     auto env = ChildEnvironment::snapshot();
     env.unset("HELIX_JOB_STATE");
-    std::vector<const char*> argv = {"sh"};
-    for (const auto& arg : sh_args) {
-        argv.push_back(arg.c_str());
-    }
-    argv.push_back(nullptr);
-    ChildIo io;
-    io.stdout_fd = fds[1];
-    io.stderr_fd = fds[1];
-    const pid_t pid = spawn_child("/bin/sh", argv.data(), env.envp(), io);
-    if (pid < 0) {
+    std::vector<std::string> argv = {"/bin/sh"};
+    argv.insert(argv.end(), sh_args.begin(), sh_args.end());
+
+    CaptureOptions options;
+    options.capture_stderr = true;
+    options.max_output = kMaxScriptOutputBytes;
+    options.env = &env;
+    options.poll_interval = std::chrono::milliseconds(10);
+    options.keep_waiting = [cancel] { return cancel == nullptr || !cancel->load(); };
+    ChildCapture run = run_child_capture(argv, std::chrono::seconds(timeout_seconds), options);
+    if (!run.started) {
         result.error = result.spawn_failed = true;
-        result.error_message = strerror(errno);
-        spdlog::error("[PluginInstaller] Fork failed: {}", result.error_message);
-        close(fds[0]);
-        close(fds[1]);
+        result.error_message = strerror(run.start_errno);
+        spdlog::error("[PluginInstaller] Could not start /bin/sh: {}", result.error_message);
         return result;
     }
+    result.output = std::move(run.output);
 
-    close(fds[1]);
-    result = wait_for_child_with_timeout(pid, timeout_seconds, operation_name, fds[0], cancel);
-    close(fds[0]);
+    switch (run.wait.outcome) {
+    case ChildWaitOutcome::Exited:
+        result.exit_code = run.wait.exit_code();
+        break;
+    case ChildWaitOutcome::TimedOut:
+        spdlog::error("[PluginInstaller] {} timed out after {} seconds", operation_name,
+                      timeout_seconds);
+        result.timed_out = true;
+        break;
+    case ChildWaitOutcome::Cancelled:
+        spdlog::warn("[PluginInstaller] {} stopped by its cancel flag", operation_name);
+        result.cancelled = true;
+        break;
+    case ChildWaitOutcome::WaitFailed:
+        result.error = true;
+        result.error_message = strerror(run.wait.wait_errno);
+        spdlog::error("[PluginInstaller] waitpid error: {}", result.error_message);
+        break;
+    }
     return result;
 #endif
 }
