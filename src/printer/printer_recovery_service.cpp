@@ -208,10 +208,16 @@ void PrinterRecoveryService::run_local_recovery(uint32_t timeout_ms, SuccessCall
     // Slow lane: this can block 30s+ on K2's klipper_mcu bounce. Fast lane
     // workers are scarce and meant for REST round-trips.
     http::HttpExecutor::slow().submit([script, timeout_ms, on_success, on_error]() {
-        pid_t pid = ::fork();
+        // Argv0 is the script itself; no other args. It keeps the app's stdout and
+        // stderr (the syslog under the SysV init script, the console standalone)
+        // and none of its other descriptors, so nothing it restarts can hold a
+        // socket of ours open.
+        const char* argv[] = {script.c_str(), nullptr};
+        const pid_t pid =
+            spawn_child(script.c_str(), argv, nullptr, ChildIo{-1, STDOUT_FILENO, STDERR_FILENO});
         if (pid < 0) {
             const int e = errno;
-            spdlog::error("[Recovery] fork() for helix-recover.sh failed: {}", strerror(e));
+            spdlog::error("[Recovery] spawning helix-recover.sh failed: {}", strerror(e));
             ui::queue_update("PrinterRecoveryService::run_local_recovery(fork-fail)", [on_error,
                                                                                        e]() {
                 on_error(MoonrakerError{MoonrakerErrorType::UNKNOWN, -1,
@@ -220,17 +226,7 @@ void PrinterRecoveryService::run_local_recovery(uint32_t timeout_ms, SuccessCall
             });
             return;
         }
-        if (pid == 0) {
-            // Child: exec the script. Argv0 is the script itself; no other args.
-            // We don't redirect stderr — let the script's output go to whatever
-            // the parent inherited (typically the syslog if launched under the
-            // SysV init script, console if run standalone).
-            const char* argv[] = {script.c_str(), nullptr};
-            ::execv(script.c_str(), const_cast<char* const*>(argv));
-            _exit(127); // execv only returns on failure
-        }
-
-        // Parent: wait on the slow-lane worker, bounded. A script that never
+        // Wait on this slow-lane worker, bounded. A script that never
         // exits would hold the recovery chain, and with it every later
         // recovery, for the life of the process.
         constexpr auto kPollInterval = std::chrono::milliseconds(100);
