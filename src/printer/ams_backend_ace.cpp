@@ -1779,34 +1779,6 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
         evidence.tag_read_complete = true;
     }
 
-    // Insert-edge verdict. Must run BEFORE apply_resolved_lane so
-    // the check sees firmware-truth (not the resolved view); once a
-    // DifferentSpool clear has run, the lane declares nothing for
-    // those fields and apply_resolved_lane leaves them as firmware
-    // set them.
-    //
-    // First observation (no prev_slot_status_ entry) is a
-    // BASELINE and must never fire a clear, matching IFS/Snapmaker
-    // baseline semantics. Only call the helper when a prior status
-    // was already recorded for this slot.
-    auto prev_it = prev_slot_status_.find(idx);
-    if (prev_it != prev_slot_status_.end()) {
-        check_hardware_event_clear(slot, idx, prev_it->second, slot.status, evidence);
-    }
-    prev_slot_status_[idx] = slot.status;
-    // Remember the reading for the spool now in the bay, and keep
-    // it across the empty interval: the reading of the spool that
-    // left is the comparison side of the insert rule when the next
-    // one arrives. Only a frame carrying a read writes it: a
-    // no-read frame states hub memory, not what the reader got
-    // off the occupant, and overwriting with it would lose the
-    // comparison side while an insert is still pending. Must
-    // follow the check, which reads the previous entry.
-    if ((slot.status == SlotStatus::AVAILABLE || slot.status == SlotStatus::LOADED) &&
-        evidence.tag_read_complete) {
-        last_spool_evidence_[idx] = evidence;
-    }
-
     // The hub reports an occupancy status and a colour. Neither is
     // an identity reading, so the colour is the hub's own memory of
     // what was last in the bay rather than proof of what is there.
@@ -1817,10 +1789,42 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
     // A status ACE does not recognise DOES file one, with `present`
     // unset - the hub saying it does not know is news, and a record
     // whose field is unset is the only way to retract a reading.
+    //
+    // Filed ahead of the insert verdict: a repaint there would take a spool
+    // that just arrived for absent.
     if (frame_states_status) {
         helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
         sensed.present = observed_present;
         helix::ams::ingest(lane_id(idx), sensed);
+    }
+
+    // Insert-edge verdict. Must run BEFORE apply_resolved_lane so
+    // the check sees firmware-truth (not the resolved view); once a
+    // DifferentSpool clear has run, the lane declares nothing for
+    // those fields and apply_resolved_lane leaves them as firmware
+    // set them.
+    //
+    // First observation (no prev_slot_status_ entry) is a
+    // BASELINE and must never fire a clear, matching IFS/Snapmaker
+    // baseline semantics. Only call the helper when a prior status
+    // was already recorded for this slot.
+    const SlotStatus hub_status = slot.status;
+    auto prev_it = prev_slot_status_.find(idx);
+    if (prev_it != prev_slot_status_.end()) {
+        check_hardware_event_clear(slot, idx, prev_it->second, hub_status, evidence);
+    }
+    prev_slot_status_[idx] = hub_status;
+    // Remember the reading for the spool now in the bay, and keep
+    // it across the empty interval: the reading of the spool that
+    // left is the comparison side of the insert rule when the next
+    // one arrives. Only a frame carrying a read writes it: a
+    // no-read frame states hub memory, not what the reader got
+    // off the occupant, and overwriting with it would lose the
+    // comparison side while an insert is still pending. Must
+    // follow the check, which reads the previous entry.
+    if ((hub_status == SlotStatus::AVAILABLE || hub_status == SlotStatus::LOADED) &&
+        evidence.tag_read_complete) {
+        last_spool_evidence_[idx] = evidence;
     }
 
     // The cache record is filed on every pass, with only what this
