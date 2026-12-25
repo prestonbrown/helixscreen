@@ -1691,11 +1691,13 @@ void AmsBackendAce::apply_unit_slots_locked(const helix::ace::ObjectDelta& d, in
     }
     unit.connected = unit_state_locked(unit_index).link.value_or(true);
     if (index_units_locked()) {
-        // The insert edge compares a bay with itself only, so a unit that moved
-        // re-baselines as after a restart.
+        // The insert edge compares a bay with itself only, and a kept reading
+        // is its own slot's, so a unit that moved re-baselines as after a
+        // restart.
         prev_slot_status_.clear();
         pending_insert_reads_.clear();
         last_spool_evidence_.clear();
+        hub_readings_.clear();
     }
 
     bool tools_changed = false;
