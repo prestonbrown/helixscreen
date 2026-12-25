@@ -2065,6 +2065,7 @@ struct InsertOffer {
     InsertOfferSnapshot shown;
     std::chrono::steady_clock::time_point asked_at;
     std::string firmware_material; ///< Empty for an insert
+    std::function<void()> same_spool;
 };
 
 /// A flapping gate sensor reports an insert on every rising edge, so the same
@@ -2111,10 +2112,10 @@ void keep_lane_record(int slot) {
     if (it == offers.end() || it->second.firmware_material.empty()) {
         return;
     }
-    const std::string material = it->second.firmware_material;
+    const auto same_spool = std::move(it->second.same_spool);
     offers.erase(it);
-    if (auto* backend = helix::AmsState::instance().get_backend()) {
-        backend->confirm_slot_record(slot, material);
+    if (same_spool) {
+        same_spool();
     }
 }
 
@@ -2149,7 +2150,8 @@ bool insert_prompt_claimed(int slot) {
     return insert_prompt_claims().count(slot) != 0;
 }
 
-void offer_clear_after_unverified_insert(int slot, const std::string& firmware_material) {
+void offer_clear_after_unverified_insert(int slot, const std::string& firmware_material,
+                                         std::function<void()> same_spool) {
     if (insert_prompt_claimed(slot)) {
         spdlog::debug("[AMS] Slot {} insert belongs to the slot editor; no same-spool notice",
                       slot);
@@ -2186,7 +2188,7 @@ void offer_clear_after_unverified_insert(int slot, const std::string& firmware_m
         // insert's dismiss timer.
         ToastManager::instance().hide(on_insert_offer_clear, lane);
     }
-    offers[slot] = {snapshot, now, firmware_material};
+    offers[slot] = {snapshot, now, firmware_material, std::move(same_spool)};
     const std::string message =
         fmt::format(lv_tr("Same spool in {}? Tap Clear if it is a new one."),
                     active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
@@ -2200,7 +2202,7 @@ void offer_clear_after_unverified_insert(int slot, const std::string& firmware_m
 namespace {
 const UiRequestRegistration s_insert_offer_registration{
     UiRequestKind::OfferClearAfterUnverifiedInsert, [](const UiRequest& request) {
-        offer_clear_after_unverified_insert(request.slot, request.text);
+        offer_clear_after_unverified_insert(request.slot, request.text, request.declined);
     }};
 } // namespace
 

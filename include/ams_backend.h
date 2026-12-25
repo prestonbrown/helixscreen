@@ -2226,18 +2226,6 @@ class AmsBackend : public AmsCapabilityHost {
         (void)slot_index;
     }
 
-    /**
-     * @brief The user closed a same-spool notice that named a firmware material
-     *
-     * @p slot_index still holds the spool its record describes, and the
-     * firmware calls it @p material: that material raises no further notice.
-     * Main thread.
-     */
-    virtual void confirm_slot_record(int slot_index, const std::string& material) {
-        (void)slot_index;
-        (void)material;
-    }
-
     /// Whether an edit can give a lane several colors here: this backend keeps
     /// a lane's multi-color list and its mode (SlotInfo::multi_color_hexes,
     /// color_mode) in a record of its own. Where it cannot, a lane linked to a

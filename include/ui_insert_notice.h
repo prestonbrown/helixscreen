@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <functional>
 #include <string>
 
 namespace helix {
@@ -27,11 +28,12 @@ namespace ui {
  * @param firmware_material what the firmware changed the lane to with no
  *        insert. It describes the new spool already, so Clear drops
  *        HelixScreen's record and leaves the firmware's values. This notice
- *        stays until answered, and its X tells the backend the record stands
- *        (AmsBackend::confirm_slot_record). Another material is another
- *        question, asked within the five minutes too.
+ *        stays until answered, and its X runs @p same_spool. Another material is
+ *        another question, asked within the five minutes too.
+ * @param same_spool the record still describes the spool. Main thread
  */
-void offer_clear_after_unverified_insert(int slot, const std::string& firmware_material = {});
+void offer_clear_after_unverified_insert(int slot, const std::string& firmware_material = {},
+                                         std::function<void()> same_spool = {});
 
 /// Forget every lane already asked about, so a test starts with no notice pending.
 void reset_insert_offers_for_test();

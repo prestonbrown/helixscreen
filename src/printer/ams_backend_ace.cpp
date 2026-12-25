@@ -3193,7 +3193,12 @@ void AmsBackendAce::ask_same_spool(int slot_index, const std::string& material) 
     }
     spdlog::debug("[ACE] Slot {}: asking whether its record still describes the spool", slot_index);
     helix::publish_ui_request(
-        {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index, nullptr, 0, material});
+        {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index, nullptr, 0, material,
+         [this, token = lifetime_.token(), slot_index, material]() {
+             token.defer("AmsBackendAce::confirm_slot_record", [this, slot_index, material]() {
+                 confirm_slot_record(slot_index, material);
+             });
+         }});
 }
 
 void AmsBackendAce::confirm_slot_record(int slot_index, const std::string& material) {

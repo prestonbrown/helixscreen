@@ -189,7 +189,6 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// Clear Spool's lane half; on ACEPRO it waits for the hub's own clear
     /// when one is still out.
     void clear_slot_override(int slot_index) override;
-    void confirm_slot_record(int slot_index, const std::string& material) override;
 
     // clear_slot_override()'s ACE half: the user's temperature claims go with
     // the override. ACE firmware doesn't populate brand / spool_name /
@@ -827,6 +826,8 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// comparison asks and the notice's quiet time spaces the questions.
     /// Without one (an insert) Clear clears the hub's values too.
     void ask_same_spool(int slot_index, const std::string& material);
+    /// The user closed that notice: the record stands, and @p material is its own.
+    void confirm_slot_record(int slot_index, const std::string& material);
     void save_hub_material(int slot_index, const std::string& material);
     /// ACE_SET_SLOT makes ACEPRO read a tagged spool again, and the tag's
     /// material then replaces the one just set: the material of the tag each
