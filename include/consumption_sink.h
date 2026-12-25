@@ -158,6 +158,10 @@ class AmsSlotSink : public IConsumptionSink {
     uint32_t persist_interval_override_ms_ = 0;
 
     [[nodiscard]] uint32_t persist_interval_ms() const;
+    /// Whether the slot's weight is someone else's: neither the meter's last
+    /// count nor its last persist. The lane's record outranks the meter, so a
+    /// status frame between persists puts the persisted weight back on the slot.
+    [[nodiscard]] bool externally_written(float remaining_weight_g) const;
     /// Fetch the current SlotInfo from the backend, or nullopt if the backend
     /// is no longer registered / the slot went away.
     [[nodiscard]] std::optional<SlotInfo> current_info() const;
