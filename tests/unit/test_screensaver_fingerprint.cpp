@@ -326,9 +326,10 @@ void check_fingerprint(const std::string& name, uint64_t value) {
     if (std::getenv("HELIX_SCREENSAVER_FINGERPRINT_WRITE") != nullptr) {
         std::map<std::string, std::string> values = read_fingerprints();
         std::string& accepted = values[name];
-        if (!accepts(accepted, hex(value))) {
-            accepted += accepted.empty() ? hex(value) : " " + hex(value);
+        if (accepts(accepted, hex(value))) {
+            return;
         }
+        accepted += accepted.empty() ? hex(value) : " " + hex(value);
         write_fingerprints(values);
         FAIL("recorded " << name << " " << hex(value) << " in " << kFingerprintFile
                          << "; unset HELIX_SCREENSAVER_FINGERPRINT_WRITE to compare");
