@@ -29,9 +29,12 @@
          next step is feeding. Unset, Feed stays secondary like Retract. -->
     <prop name="feed_main_subject" type="string" default=""/>
     <prop name="button_font" type="string" default="#font_small"/>
+    <!-- While this holds, Retract and Feed are taller, for a page with the room. -->
+    <prop name="tall_cond" type="string" default="ui_breakpoint lt 0"/>
   </api>
   <styles>
     <style name="feed_main" bg_color="#primary" bg_opa="255" border_color="#primary"/>
+    <style name="buttons_tall" min_height="#button_height_repeat"/>
   </styles>
   <view extends="lv_obj"
         width="100%" height="content" flex_flow="row_wrap" style_flex_cross_place="center" style_pad_all="0"
@@ -43,6 +46,7 @@
     <lv_obj name="jog_buttons"
             width="0" height="#cal_button_h" flex_grow="2" style_min_width="content" flex_flow="row" style_pad_all="0"
             style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+      <bind_style_if name="buttons_tall" cond="$tall_cond"/>
       <ui_button name="btn_jog_retract"
                  width="0" height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
                  icon="arrow_up" icon_size="sm" text="Retract" variant="secondary" style_text_font="$button_font">

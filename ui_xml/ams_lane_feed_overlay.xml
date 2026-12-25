@@ -32,9 +32,9 @@
       <!-- Feed is the next step whenever it may run, which it may not once the sensor
            reads filament: then Load takes the accent. -->
       <lane_jog_controls button_font="#font_body"
-                         feed_main_subject="ams_feed_feed_ok" steps_subject="ams_feed_step"
-                         steps_callback="on_ams_feed_step" text0="10 mm" text1="20 mm" text2="50 mm" text3="100 mm"
-                         retract_ok="ams_feed_retract_ok" feed_ok="ams_feed_feed_ok"
+                         tall_cond="ui_breakpoint ge 3 or ui_is_portrait eq 1" feed_main_subject="ams_feed_feed_ok"
+                         steps_subject="ams_feed_step" steps_callback="on_ams_feed_step" text0="10 mm" text1="20 mm"
+                         text2="50 mm" text3="100 mm" retract_ok="ams_feed_retract_ok" feed_ok="ams_feed_feed_ok"
                          retract_callback="on_ams_feed_retract" feed_callback="on_ams_feed_feed"/>
     </overlay_panel-overlay_content>
     <overlay_panel-footer_actions>

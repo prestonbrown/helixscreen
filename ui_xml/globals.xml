@@ -751,6 +751,15 @@
     <px name="chamber_header_gap_medium" value="5"/>
     <px name="chamber_header_gap_large" value="6"/>
 
+    <!-- A button tapped again and again (the filament jog), where the page has the room. -->
+    <px name="button_height_repeat_micro" value="60"/>
+    <px name="button_height_repeat_tiny" value="60"/>
+    <px name="button_height_repeat_small" value="60"/>
+    <px name="button_height_repeat_medium" value="60"/>
+    <px name="button_height_repeat_large" value="72"/>
+    <px name="button_height_repeat_xlarge" value="84"/>
+    <px name="button_height_repeat_xxlarge" value="96"/>
+
     <px name="button_height_lg_micro" value="34"/>
     <px name="button_height_lg_tiny" value="40"/>
     <px name="button_height_lg_small" value="64"/>
