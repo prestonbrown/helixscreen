@@ -54,7 +54,7 @@ std::string format_time_left(int minutes) {
     if (minutes >= 600)
         return fmt::format("{}h", (minutes + 30) / 60);
     if (minutes >= 60)
-        return fmt::format("{}:{:02d}", minutes / 60, minutes % 60);
+        return helix::format::hours_minutes(minutes);
     return fmt::format("{}m", minutes);
 }
 

@@ -167,6 +167,12 @@ std::string clock(double seconds) {
     return buf;
 }
 
+std::string hours_minutes(int minutes) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%d:%02d", minutes / 60, minutes % 60);
+    return buf;
+}
+
 std::string duration_padded(int total_seconds) {
     const int clamped = total_seconds > 0 ? total_seconds : 0;
     const int hours = clamped / 3600;
