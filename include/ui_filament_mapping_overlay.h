@@ -81,7 +81,7 @@ class FilamentMappingOverlay : public OverlayBase {
         before_show();
     }
     void on_deactivating(DeactivateReason reason) override;
-    /// A close the header action did not answer reverts the picks.
+    /// A close the main action did not answer reverts the picks.
     void on_dismissed() override;
 
   private:
@@ -126,7 +126,7 @@ class FilamentMappingOverlay : public OverlayBase {
     bool starts_print_ = false;
     /// Asked at the header action when it starts a print; false keeps the page open.
     std::function<bool()> may_start_;
-    /// The header action answered: the close that follows must not revert.
+    /// The main action answered: the close that follows must not revert.
     bool confirmed_ = false;
 
     // UI

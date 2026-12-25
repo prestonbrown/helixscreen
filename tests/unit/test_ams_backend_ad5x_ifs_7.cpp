@@ -448,7 +448,7 @@ TEST_CASE_METHOD(Ad5xRunoutFixture,
         REQUIRE(ev->source == helix::ErrorSource::IFS);
         REQUIRE(ev->severity == helix::ErrorSeverity::CRITICAL);
         REQUIRE(ev->sticky);
-        REQUIRE(ev->title == std::string("Filament runout"));
+        REQUIRE(ev->title == std::string("Filament Runout"));
         CHECK(ev->detail.find("Load filament to the toolhead, then tap Resume.") !=
               std::string::npos);
 

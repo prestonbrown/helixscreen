@@ -986,6 +986,9 @@ translations:
   Can't reach this printer. Save anyway?: 无法连接到此打印机。仍要保存吗？
   "Can't save: the value is set in another file": 无法保存：该值在另一个文件中设置
   Can't talk to stepper driver {1}: 无法与步进驱动 {1} 通信
+  "Run {}": "运行 {}"
+  "You can leave this for later. A notice stays to reopen it.": "可以稍后处理。通知会保留，可重新打开。"
+  "You can leave this for later. The print stays paused.": "可以稍后处理。打印保持暂停。"
   Cancel: 取消
   Cancel Escalation: 取消升级
   Cancel Print: 取消打印

@@ -249,6 +249,8 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         modal->set_other_head_offered(helix::ui::RunoutOtherHeadModal::available(head));
         modal->set_on_use_other_head(
             [head]() { helix::ui::RunoutOtherHeadModal::show_owned(head); });
+        // Reads as the handler's own showing, whose notice reopens the dialog.
+        modal->set_on_left([] {});
         Modal::show_owned(std::move(modal), screen);
         return true;
     }
@@ -314,7 +316,7 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
         // own fault. The AFC one carries a lane fault, so the position diagram
         // shows; the Happy Hare one fills all four button slots.
         const bool afc = name == "recovery-fault-afc";
-        const std::string title = afc ? "Filament System Error" : "Filament runout";
+        const std::string title = afc ? "Filament System Error" : "Filament Runout";
         const std::string detail =
             afc ? "lane1 filament failed to trigger pre extruder gear toolhead sensor, "
                   "CHECK FILAMENT PATH"

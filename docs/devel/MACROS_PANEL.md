@@ -56,7 +56,7 @@ MacrosPanel (overlay)
 | `include/macro_param_cache.h` | Pre-parsed macro parameters (populated during discovery) |
 | `include/macro_param_defaults.h` | Saved per-macro parameter defaults + the Ask toggle |
 | `include/macro_executor.h` | `decide_macro_run()`: the one run decision every surface shares |
-| `include/macro_param_overlay.h` | Slide-in panel for user input when macro has parameters |
+| `include/macro_param_overlay.h` | The run prompt for a macro's parameters: a dialog for one or two fields, else a slide-in panel |
 | `include/standard_macros.h` | 10 standard macro slots with auto-detection |
 | `include/macro_manager.h` | HelixScreen helper macro (helix_macros.cfg) install/update |
 | `include/ui_settings_macro_buttons.h` | Settings overlay for quick buttons + standard macro config |
@@ -315,8 +315,14 @@ api->execute_gcode(gcode,
 
 ### Parameter Panel
 
-The parameter panel is a slide-in `OverlayBase` that covers the Macros panel. Run answers
-after the Macros panel was deactivated, so the callback holds an `object_lifetime_` token,
+`MacroParamOverlay` has two shapes over one set of fields (`ui_xml/macro_param_fields.xml`).
+A run prompt with one or two fields is a dialog (`ui_xml/macro_param_modal.xml`), lifted so that
+its fields and buttons stay above the keyboard. More fields, save mode, and every prompt on the
+micro and tiny tiers, where half a screen cannot hold the dialog, are the slide-in page
+(`ui_xml/macro_param_overlay.xml`). `MacroParamOverlay::fits_dialog()` decides; both are titled
+"Run <macro>".
+
+The page covers the Macros panel. Run answers after the Macros panel was deactivated, so the callback holds an `object_lifetime_` token,
 which survives navigation and expires with the panel:
 
 ```cpp

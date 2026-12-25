@@ -3086,7 +3086,7 @@ std::optional<helix::ErrorEvent> AmsBackendAd5xIfs::current_error() const {
         // same on screen. operation_detail carries build_runout_detail_locked()'s
         // text, including the plugin sentence.
         return helix::make_ams_fault_event(
-            helix::ErrorSource::IFS, lv_tr("Filament runout"),
+            helix::ErrorSource::IFS, lv_tr("Filament Runout"),
             with_link_note(system_info_.operation_detail.empty()
                                ? std::string(lv_tr("Filament ran out at the toolhead"))
                                : std::string(lv_tr(system_info_.operation_detail.c_str()))),

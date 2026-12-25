@@ -28,7 +28,7 @@
  * - btn_purge           -> on_quinary()   (purge after loading)
  * - btn_resume          -> on_cancel()    (resume paused print)
  * - btn_cancel_print    -> on_tertiary()  (cancel print)
- * - btn_ok              -> on_senary()    (dismiss when idle)
+ * - btn_ok, btn_leave   -> on_senary()    (dismiss when idle, leave while paused)
  *
  * @example
  *   runout_modal_.set_on_load_filament([this]() { start_load(); });
@@ -288,6 +288,13 @@ class RunoutGuidanceModal : public Modal {
         on_hidden_ = std::move(cb);
     }
 
+    /// Runs after set_on_hidden()'s callback when the user closed the dialog without
+    /// answering it: its X or Close button, ESC, or a tap beside it. Installing it says
+    /// a notice will stay to reopen the dialog, and the line under the buttons says so.
+    void set_on_left(Callback cb) {
+        on_left_ = std::move(cb);
+    }
+
     /// @name Which handlers are currently installed
     ///
     /// Every on_*() below null-checks its callback and then hide()s (or stays
@@ -341,6 +348,11 @@ class RunoutGuidanceModal : public Modal {
     void on_hide() override {
         if (on_hidden_) {
             on_hidden_();
+        }
+        if (on_left_ && (close_reason_ == ModalCloseReason::ButtonPress ||
+                         close_reason_ == ModalCloseReason::EscKey ||
+                         close_reason_ == ModalCloseReason::BackdropTap)) {
+            on_left_();
         }
     }
 
@@ -423,15 +435,16 @@ class RunoutGuidanceModal : public Modal {
     }
 
     /**
-     * @brief Called when user clicks OK button (dismiss when idle)
+     * @brief Called when user clicks Close (idle) or the X (paused)
      *
-     * Invokes the ok dismiss callback if set, then hides the modal.
+     * Invokes the ok dismiss callback if set, then hides the modal. The only button
+     * that closes with ButtonPress: Resume and Cancel Print answer the dialog.
      */
     void on_senary() override {
         if (on_ok_dismiss_) {
             on_ok_dismiss_();
         }
-        hide();
+        hide(ModalCloseReason::ButtonPress);
     }
 
   private:
@@ -443,6 +456,7 @@ class RunoutGuidanceModal : public Modal {
     Callback on_ok_dismiss_;
     Callback on_use_other_head_;
     Callback on_hidden_;
+    Callback on_left_;
 
     static void other_head_button_cb(lv_event_t* e) {
         auto* self = static_cast<RunoutGuidanceModal*>(lv_event_get_user_data(e));
@@ -485,6 +499,8 @@ class RunoutGuidanceModal : public Modal {
     // 1 while set_manual_reload_guidance() holds a message.
     static inline helix::Subject manual_reload_subject_{};
     static inline char refill_message_buf_[256] = {};
+    // 1 when this showing leaves a notice behind (set_on_left()).
+    static inline helix::Subject leaves_notice_subject_{};
     // btn_resume's label: Resume also loads the head on an autofeed backend.
     static inline helix::Subject resume_text_subject_{};
     static inline char resume_text_buf_[64] = {};
@@ -522,6 +538,7 @@ class RunoutGuidanceModal : public Modal {
         refill_message_subject_.init_string(refill_message_buf_, "");
         refilled_subject_.init_int(0);
         manual_reload_subject_.init_int(0);
+        leaves_notice_subject_.init_int(0);
         resume_text_subject_.init_string(resume_text_buf_, "");
         publish_resume_text();
         port_blocks_resume_ = false;
@@ -538,6 +555,7 @@ class RunoutGuidanceModal : public Modal {
         lv_xml_register_subject(nullptr, "runout_refilled", &refilled_subject_);
         lv_xml_register_subject(nullptr, "runout_manual_reload", &manual_reload_subject_);
         lv_xml_register_subject(nullptr, "runout_resume_text", &resume_text_subject_);
+        lv_xml_register_subject(nullptr, "runout_leaves_notice", &leaves_notice_subject_);
 
         StaticSubjectRegistry::instance().register_deinit("RunoutGuidanceModal", []() {
             if (!subjects_initialized_)
@@ -553,6 +571,7 @@ class RunoutGuidanceModal : public Modal {
             lv_xml_unregister_subject(nullptr, "runout_refilled");
             lv_xml_unregister_subject(nullptr, "runout_manual_reload");
             lv_xml_unregister_subject(nullptr, "runout_resume_text");
+            lv_xml_unregister_subject(nullptr, "runout_leaves_notice");
             autofeed_capable_subject_.reset();
             resume_blocked_subject_.reset();
             advisory_subject_.reset();
@@ -563,6 +582,7 @@ class RunoutGuidanceModal : public Modal {
             refill_message_subject_.reset();
             refilled_subject_.reset();
             manual_reload_subject_.reset();
+            leaves_notice_subject_.reset();
             resume_text_subject_.reset();
             subjects_initialized_ = false;
         });

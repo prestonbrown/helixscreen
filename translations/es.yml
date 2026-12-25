@@ -986,6 +986,9 @@ translations:
   Can't reach this printer. Save anyway?: No se puede conectar con esta impresora. ¿Guardar de todos modos?
   "Can't save: the value is set in another file": 'No se puede guardar: el valor está definido en otro archivo'
   Can't talk to stepper driver {1}: No hay comunicación con el driver de motor {1}
+  "Run {}": "Ejecutar {}"
+  "You can leave this for later. A notice stays to reopen it.": "Puedes dejarlo para más tarde. Un aviso queda para volver a abrirlo."
+  "You can leave this for later. The print stays paused.": "Puedes dejarlo para más tarde. La impresión sigue en pausa."
   Cancel: Cancelar
   Cancel Escalation: Cancelar Escalado
   Cancel Print: Cancelar Impresión

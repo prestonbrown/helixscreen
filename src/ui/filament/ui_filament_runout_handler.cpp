@@ -64,6 +64,7 @@ FilamentRunoutHandler::FilamentRunoutHandler(IMoonrakerAPI* api) : api_(api) {
                          "runout guidance");
             hide_runout_guidance_modal();
         }
+        end_parked();
     });
     spdlog::debug("[FilamentRunoutHandler] Constructed");
 }
@@ -73,6 +74,7 @@ FilamentRunoutHandler::~FilamentRunoutHandler() {
     if (runout_modal_.is_visible()) {
         helix::FilamentSensorManager::instance().set_runout_explained(std::nullopt);
     }
+    end_parked();
     stop_watching_for_runout();
     // lifetime_ destructor calls invalidate() automatically
     spdlog::trace("[FilamentRunoutHandler] Destroyed");
@@ -104,6 +106,7 @@ void FilamentRunoutHandler::on_print_state_changed(::PrintState old_state, ::Pri
         runout_lane_ = -1;
         user_took_manual_action_ = false;
         hide_runout_guidance_modal();
+        end_parked();
     }
 }
 
@@ -450,10 +453,16 @@ void FilamentRunoutHandler::show_runout_guidance_modal() {
         end_guidance();
     });
 
+    runout_modal_.set_on_left([this, token]() {
+        if (token.expired())
+            return;
+        park_guidance();
+    });
+
     runout_modal_.set_on_ok_dismiss([token]() {
         if (token.expired())
             return;
-        spdlog::info("[FilamentRunoutHandler] User dismissed runout modal (idle mode)");
+        spdlog::info("[FilamentRunoutHandler] User dismissed runout modal");
         // Just hide the modal - no action needed
     });
 
@@ -691,6 +700,40 @@ void FilamentRunoutHandler::hide_runout_guidance_modal() {
         runout_modal_.hide();
     }
     end_guidance();
+}
+
+void FilamentRunoutHandler::park_guidance() {
+    auto& sensors = helix::FilamentSensorManager::instance();
+    if (!runout_modal_shown_for_pause_ || !sensors.has_any_runout()) {
+        return;
+    }
+    spdlog::info("[FilamentRunoutHandler] Guidance left unanswered - a notice stays to reopen it");
+    notice_.park(lv_tr("Filament Runout"));
+    // The notice is the account of the runout while it is up.
+    sensors.set_runout_explained(runout_lane_);
+    // The signature moves with every reading. The any-runout subject reads 0 for a runout
+    // that was already there when the app started, until some sensor changes.
+    parked_cleared_observer_ = helix::ui::observe<int>(
+        sensors.get_runout_signature_subject(), this,
+        [](FilamentRunoutHandler* self, int /*signature*/) {
+            if (!helix::FilamentSensorManager::instance().has_any_runout()) {
+                self->end_parked();
+            }
+        },
+        sensors.subjects_lifetime());
+}
+
+void FilamentRunoutHandler::reopen_guidance() {
+    end_parked();
+    show_runout_guidance_modal();
+}
+
+void FilamentRunoutHandler::end_parked() {
+    if (notice_.parked()) {
+        helix::FilamentSensorManager::instance().set_runout_explained(std::nullopt);
+    }
+    notice_.end();
+    parked_cleared_observer_.reset();
 }
 
 void FilamentRunoutHandler::end_guidance() {

@@ -994,6 +994,9 @@ translations:
   Can't reach this printer. Save anyway?: ''
   "Can't save: the value is set in another file": ''
   Can't talk to stepper driver {1}: ''
+  "Run {}": ""
+  "You can leave this for later. A notice stays to reopen it.": ""
+  "You can leave this for later. The print stays paused.": ""
   Cancel: ''
   Cancel Escalation: ''
   Cancel Print: ''

@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The run prompt of a macro with one or two parameters (helix::MacroParamOverlay
+     picks the shape; macro_param_overlay is the page). The footer stays above the
+     keyboard while a field is typed in. -->
+<component>
+  <consts>
+    <!-- Widest the dialog gets: two fields side by side, never a page-wide one. -->
+    <px name="macro_param_dialog_max_micro" value="440"/>
+    <px name="macro_param_dialog_max_tiny" value="440"/>
+    <px name="macro_param_dialog_max_small" value="440"/>
+    <px name="macro_param_dialog_max_medium" value="560"/>
+    <px name="macro_param_dialog_max_large" value="720"/>
+    <px name="macro_param_dialog_max_xlarge" value="840"/>
+    <px name="macro_param_dialog_max_xxlarge" value="1000"/>
+  </consts>
+  <view name="macro_param_modal"
+        extends="dialog_frame" width="92%" style_max_width="#macro_param_dialog_max" title_subject="macro_param_title"
+        icon="code_tags">
+    <macro_param_fields name="param_list"/>
+    <dialog_frame-footer>
+      <modal_button_row primary_text="Run" primary_name="btn_run"/>
+    </dialog_frame-footer>
+  </view>
+</component>

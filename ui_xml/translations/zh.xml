@@ -4892,6 +4892,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." zh="请重新运行原厂固件更新，使每块主板都得到更新，然后重启。"/>
   <translation tag="Run the pass" zh="运行本轮"/>
   <translation tag="Run when needed" zh="需要时运行"/>
+  <translation tag="Run {}" zh="运行 {}"/>
   <translation tag="Run {}?" zh="运行 {}？"/>
   <translation tag="Running loose" zh="偏松"/>
   <translation tag="Running over" zh="已超时"/>
@@ -7079,6 +7080,8 @@
   <translation tag="You are needed for the first {} min" zh="前 {} 分钟需要您参与"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" zh="前 {} 分钟需要您参与，之后自动运行"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." zh="你在打印这条时后退了：它就是太低的那条。请从它之前的测试条中选择。"/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." zh="可以稍后处理。通知会保留，可重新打开。"/>
+  <translation tag="You can leave this for later. The print stays paused." zh="可以稍后处理。打印保持暂停。"/>
   <translation tag="You can skip this and calibrate later in Settings." zh="您可以跳过此步骤，稍后在设置中进行校准。"/>
   <translation tag="You have unsaved changes. Discard them?" zh="您有未保存的更改。是否丢弃？"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." zh="您拨动每条前侧皮带，加速度计会听取其音调。一致的皮带振动音调相同。"/>

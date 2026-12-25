@@ -1021,6 +1021,9 @@ translations:
   Can't reach this printer. Save anyway?: "Imprimante injoignable. Enregistrer quand même ?"
   "Can't save: the value is set in another file": 'Enregistrement impossible : la valeur est définie dans un autre fichier'
   Can't talk to stepper driver {1}: Impossible de communiquer avec le pilote moteur {1}
+  "Run {}": "Exécuter {}"
+  "You can leave this for later. A notice stays to reopen it.": "Vous pouvez y revenir plus tard. Une notification reste pour le rouvrir."
+  "You can leave this for later. The print stays paused.": "Vous pouvez y revenir plus tard. L'impression reste en pause."
   Cancel: Annuler
   Cancel Escalation: Annuler l'escalade
   Cancel Print: Annuler l'impression

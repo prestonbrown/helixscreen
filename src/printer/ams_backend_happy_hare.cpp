@@ -2354,7 +2354,7 @@ AmsBackendHappyHare::classify_error(const std::string& raw_line,
     const std::string detail = fault_detail(reason);
     auto ev = helix::make_ams_fault_event(helix::ErrorSource::HAPPY_HARE,
                                           helix::text_io::contains_ignore_case(detail, "runout")
-                                              ? lv_tr("Filament runout")
+                                              ? lv_tr("Filament Runout")
                                               : lv_tr("Filament System Error"),
                                           detail, recovery_actions_locked(ctx.is_paused, reason));
     // HH's own dialog shows the hint under the reason, and the recovery popup

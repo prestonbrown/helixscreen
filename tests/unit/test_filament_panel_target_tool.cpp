@@ -18,6 +18,7 @@
 #include "display_numbering.h"
 #include "filament_database.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "macro_param_overlay.h"
 #include "material_settings_manager.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -358,7 +359,7 @@ int sent_index(const TargetToolHarness& h, const std::string& needle) {
 /// A macro the printer does not describe opens the Run Macro prompt; run it.
 void run_macro_prompt(TargetToolHarness& h) {
     settle(h, 50); // the push settles and the panel answers taps
-    lv_obj_t* prompt = lv_obj_find_by_name(lv_screen_active(), "macro_param_overlay");
+    lv_obj_t* prompt = helix::get_macro_param_overlay().surface();
     REQUIRE(prompt != nullptr);
     lv_obj_send_event(lv_obj_find_by_name(prompt, "btn_run"), LV_EVENT_CLICKED, nullptr);
     settle(h, 200);

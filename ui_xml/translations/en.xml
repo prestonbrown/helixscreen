@@ -4892,6 +4892,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." en="Run the official firmware update again so every board is updated, then restart."/>
   <translation tag="Run the pass" en="Run the pass"/>
   <translation tag="Run when needed" en="Run when needed"/>
+  <translation tag="Run {}" en="Run {}"/>
   <translation tag="Run {}?" en="Run {}?"/>
   <translation tag="Running loose" en="Running loose"/>
   <translation tag="Running over" en="Running over"/>
@@ -7079,6 +7080,8 @@
   <translation tag="You are needed for the first {} min" en="You are needed for the first {} min"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" en="You are needed for the first {} min, then it runs on its own"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." en="You backed off while this strip printed: it is the too-low one. Pick from the strips before it."/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." en="You can leave this for later. A notice stays to reopen it."/>
+  <translation tag="You can leave this for later. The print stays paused." en="You can leave this for later. The print stays paused."/>
   <translation tag="You can skip this and calibrate later in Settings." en="You can skip this and calibrate later in Settings."/>
   <translation tag="You have unsaved changes. Discard them?" en="You have unsaved changes. Discard them?"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." en="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch."/>

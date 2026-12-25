@@ -14,7 +14,9 @@ namespace helix::ui {
 /// Typing in @p content's text fields scrolls the form, never the page, so the header
 /// stays on screen; Enter goes to the next one-line or notes field, and on the last
 /// closes the keyboard, which uncovers the footer. Safe to call again on the same tree.
-void wire_form_fields(lv_obj_t* content);
+/// With @p reveal (a dialog's button row) the page is lifted instead, far enough that
+/// @p reveal stays above the keyboard too.
+void wire_form_fields(lv_obj_t* content, lv_obj_t* reveal = nullptr);
 
 /**
  * A slide-in panel for a form that composes one thing: a Save, nothing

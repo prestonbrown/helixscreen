@@ -45,14 +45,18 @@ void enter_pressed_cb(lv_event_t* e) {
 
 } // namespace
 
-void wire_form_fields(lv_obj_t* content) {
+void wire_form_fields(lv_obj_t* content, lv_obj_t* reveal) {
     if (!content) {
         return;
     }
     std::vector<lv_obj_t*> fields;
     collect_fields(content, fields);
     for (lv_obj_t* field : fields) {
-        KeyboardManager::instance().set_scroll_container(field, content);
+        if (reveal) {
+            KeyboardManager::instance().set_reveal_target(field, reveal);
+        } else {
+            KeyboardManager::instance().set_scroll_container(field, content);
+        }
         lv_obj_remove_event_cb(field, enter_pressed_cb);
         // DECLARATIVE_OK: one rule for every field of every form, which knows its form.
         lv_obj_add_event_cb(field, enter_pressed_cb, LV_EVENT_READY, content);

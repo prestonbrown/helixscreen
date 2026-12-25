@@ -4892,6 +4892,7 @@
   <translation tag="Run the official firmware update again so every board is updated, then restart." ja="すべてのボードが更新されるよう公式ファームウェアの更新を再実行してから、再起動してください。"/>
   <translation tag="Run the pass" ja="パスを実行"/>
   <translation tag="Run when needed" ja="必要なときに実行"/>
+  <translation tag="Run {}" ja="{} を実行"/>
   <translation tag="Run {}?" ja="{} を実行しますか？"/>
   <translation tag="Running loose" ja="緩み気味"/>
   <translation tag="Running over" ja="超過中"/>
@@ -7079,6 +7080,8 @@
   <translation tag="You are needed for the first {} min" ja="最初の{}分は操作が必要です"/>
   <translation tag="You are needed for the first {} min, then it runs on its own" ja="最初の{}分は操作が必要で、その後は自動で進みます"/>
   <translation tag="You backed off while this strip printed: it is the too-low one. Pick from the strips before it." ja="このストリップの印刷中に戻しました: これが低すぎるものです。それより前のストリップから選んでください。"/>
+  <translation tag="You can leave this for later. A notice stays to reopen it." ja="後で対応できます。通知から再び開けます。"/>
+  <translation tag="You can leave this for later. The print stays paused." ja="後で対応できます。印刷は一時停止のままです。"/>
   <translation tag="You can skip this and calibrate later in Settings." ja="スキップして後で設定でキャリブレーションできます。"/>
   <translation tag="You have unsaved changes. Discard them?" ja="保存されていない変更があります。破棄しますか？"/>
   <translation tag="You pluck each front belt and the accelerometer hears its tone. Matched belts ring at the same pitch." ja="前側の各ベルトを弾くと、加速度センサーがその音を拾います。張りが揃ったベルトは同じ音程で鳴ります。"/>

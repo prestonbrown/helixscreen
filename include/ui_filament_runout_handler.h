@@ -26,6 +26,7 @@
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
 #include "core/timer_guard.h"
+#include "parked_notice.h"
 #include "runout_other_head.h"
 
 #include <cstdint>
@@ -108,7 +109,8 @@ class FilamentRunoutHandler {
     /**
      * @brief Hide the runout guidance modal if visible
      *
-     * Called when panel is deactivated or navigated away from.
+     * Called when panel is deactivated or navigated away from. A notice the user
+     * already left the guidance behind stays: the pause goes on.
      */
     void hide_modal();
 
@@ -139,6 +141,11 @@ class FilamentRunoutHandler {
         return runout_modal_.is_visible();
     }
 
+    /// Whether the user left the guidance unanswered and its notice waits to reopen it.
+    bool is_parked() const {
+        return notice_.parked();
+    }
+
   private:
     /// For a backend that raises its own runout fault: whether that fault has
     /// failed to appear within the grace (helix::runout_ownership). While the
@@ -158,6 +165,13 @@ class FilamentRunoutHandler {
 
     /// Runout guidance modal (RAII - auto-hides when destroyed)
     RunoutGuidanceModal runout_modal_;
+
+    /// The notice that reopens the guidance the user closed unanswered. Up only during
+    /// that pause: it ends with the pause, when the runout clears, or when another
+    /// cause explains the pause.
+    ParkedNotice notice_{[this] { reopen_guidance(); }};
+    /// Watches the runout while the notice is up.
+    ObserverGuard parked_cleared_observer_;
 
     /// Flag to track if runout modal was shown for current pause
     /// Reset when print resumes or ends, prevents repeated modal popups
@@ -287,6 +301,16 @@ class FilamentRunoutHandler {
     /// in progress, the observers, and the explained runout. Never hides the
     /// dialog itself; its on_hidden hook calls this.
     void end_guidance();
+
+    /// The user closed the guidance unanswered while its pause lasts: leave the notice,
+    /// unless the runout has cleared already.
+    void park_guidance();
+
+    /// The notice's button: show the guidance again.
+    void reopen_guidance();
+
+    /// The runout or its pause is over: take the notice down.
+    void end_parked();
 
     /**
      * @brief Show the runout guidance modal
