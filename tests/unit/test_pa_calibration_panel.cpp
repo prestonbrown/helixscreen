@@ -265,25 +265,20 @@ TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: SIGTERM sees the heater held 
 
 TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: a disconnect mid-heat turns the nozzle off",
                  "[pa_cal][sigterm]") {
-    begin_heating();
+    const bool target_reported = GENERATE(true, false);
+    CAPTURE(target_reported);
+    if (target_reported) {
+        begin_heating();
+    } else {
+        panel().begin_run_for_test();
+        REQUIRE(panel().get_state() == PACalibrationPanel::HEATING);
+        client_.clear_gcode_script_history();
+    }
 
     panel().before_disconnect();
 
     CHECK(heater_off_sent());
     CHECK(panel().get_state() == PACalibrationPanel::IDLE);
-}
-
-TEST_CASE_METHOD(PAHeaterFixture,
-                 "PA calibration: a disconnect before the target is reported "
-                 "still turns the nozzle off",
-                 "[pa_cal][sigterm]") {
-    panel().begin_run_for_test();
-    REQUIRE(panel().get_state() == PACalibrationPanel::HEATING);
-    client_.clear_gcode_script_history();
-
-    panel().before_disconnect();
-
-    CHECK(heater_off_sent());
 }
 
 TEST_CASE_METHOD(PAHeaterFixture,

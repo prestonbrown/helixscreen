@@ -789,50 +789,38 @@ struct WarningLog {
 
 } // namespace
 
-TEST_CASE_METHOD(MoveTabFixture, "motion: Z down at Z 0 is refused whole with a warning",
+TEST_CASE_METHOD(MoveTabFixture, "motion: the Z 0 floor refuses the arrow that goes below it",
                  "[motion][z-floor]") {
+    // Where the bed moves, screen-up raises it toward the nozzle: G-code Z-.
+    const bool bed_moves = GENERATE(false, true);
+    CAPTURE(bed_moves);
+    const char* lowering = bed_moves ? "z_up_large" : "z_down_large";
+    const char* raising = bed_moves ? "z_down_large" : "z_up_large";
     HoldingAPI held_api{client_, get_printer_state()};
     set_moonraker_api(&held_api);
     auto& motion = held_api.holding_;
     auto& panel = get_global_motion_panel();
     panel.set_jog_mode(helix::JogMode::Coarse);
+    lv_subject_t* kind = get_printer_state().capabilities_state().subject(Capability::BedMoves);
+    lv_subject_set_int(kind, bed_moves ? 1 : 0);
     reach_below_bed_at(0.0);
     WarningLog log;
 
-    CHECK_FALSE(panel.handle_jog_button("z_down_large"));
+    CHECK_FALSE(panel.handle_jog_button(lowering));
     CHECK(motion.held.empty());
     CHECK(log.floor_warned());
-    // The buttons show it: down is disabled at the floor, up is not.
-    CHECK(lv_obj_has_state(panel_widget("z_down_large"), LV_STATE_DISABLED));
-    CHECK_FALSE(lv_obj_has_state(panel_widget("z_up_large"), LV_STATE_DISABLED));
+    if (!bed_moves) {
+        // The buttons show it: down is disabled at the floor, up is not.
+        CHECK(lv_obj_has_state(panel_widget(lowering), LV_STATE_DISABLED));
+        CHECK_FALSE(lv_obj_has_state(panel_widget(raising), LV_STATE_DISABLED));
+    }
 
-    // Up from the floor moves the full step.
-    REQUIRE(panel.handle_jog_button("z_up_large"));
-    REQUIRE(motion.held_relative.size() == 1);
-    CHECK(motion.held_relative[0].dz > 0.0);
-    set_moonraker_api(&api_);
-}
-
-TEST_CASE_METHOD(MoveTabFixture, "motion: on a bed-moves printer the floor guards the up arrow",
-                 "[motion][z-floor]") {
-    HoldingAPI held_api{client_, get_printer_state()};
-    set_moonraker_api(&held_api);
-    auto& motion = held_api.holding_;
-    auto& panel = get_global_motion_panel();
-    panel.set_jog_mode(helix::JogMode::Coarse);
-    lv_subject_set_int(get_printer_state().capabilities_state().subject(Capability::BedMoves), 1);
-    reach_below_bed_at(0.0);
-    WarningLog log;
-
-    // Screen-up raises the bed toward the nozzle: G-code Z-, refused at Z 0.
-    CHECK_FALSE(panel.handle_jog_button("z_up_large"));
-    CHECK(motion.held.empty());
-    CHECK(log.floor_warned());
-    REQUIRE(panel.handle_jog_button("z_down_large"));
+    // Away from the floor moves the full step.
+    REQUIRE(panel.handle_jog_button(raising));
     REQUIRE(motion.held_relative.size() == 1);
     CHECK(motion.held_relative[0].dz > 0.0);
 
-    lv_subject_set_int(get_printer_state().capabilities_state().subject(Capability::BedMoves), 0);
+    lv_subject_set_int(kind, 0);
     drain();
     set_moonraker_api(&api_);
 }

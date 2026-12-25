@@ -3130,19 +3130,28 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
 // A profile pattern can name a capture group holding minutes the printer will
 // spend without a word (cosmos_cc1: "Heatsoak: 10.0m", then a silent G4).
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "A declared hold counts as the printer talking until it ends",
+namespace {
+class CosmosHoldFixture : public PrintStartCollectorHeaterFixture {
+  protected:
+    /// A COSMOS pre-print @p elapsed_s in, with no prediction.
+    void start_cosmos_hold(int bed, int bed_target, int nozzle, int nozzle_target, int elapsed_s) {
+        auto profile = PrintStartProfile::load("cosmos_cc1");
+        REQUIRE_FALSE(profile->is_default());
+        collector().set_profile(std::move(profile));
+        set_all_temps(bed, bed_target, nozzle, nozzle_target);
+        collector().start();
+        drain_async_updates();
+        collector().enable_fallbacks();
+        PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
+        PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), elapsed_s);
+    }
+};
+} // namespace
+
+TEST_CASE_METHOD(CosmosHoldFixture, "A declared hold counts as the printer talking until it ends",
                  "[print][collector][timeout][hold]") {
-    auto profile = PrintStartProfile::load("cosmos_cc1");
-    REQUIRE_FALSE(profile->is_default());
-    collector().set_profile(std::move(profile));
     helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    set_all_temps(1050, 1050, 2600, 2600);
-    collector().start();
-    drain_async_updates();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 400);
+    start_cosmos_hold(1050, 1050, 2600, 2600, 400);
 
     SECTION("announced on the console") {
         send_gcode_response("// Heatsoak: 10.0m");
@@ -3164,22 +3173,13 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
     REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
 }
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "A declared hold is left out of the time the ceiling measures",
+TEST_CASE_METHOD(CosmosHoldFixture, "A declared hold is left out of the time the ceiling measures",
                  "[print][collector][timeout][ceiling][hold]") {
     // A soak announced late in a long pre-print does not spend the ceiling:
     // the minutes it holds are the printer doing what it said it would.
-    auto profile = PrintStartProfile::load("cosmos_cc1");
-    REQUIRE_FALSE(profile->is_default());
-    collector().set_profile(std::move(profile));
     helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
     // A bed that never comes within 2C, so only the ceiling can end this.
-    set_all_temps(1000, 1050, 2600, 2600);
-    collector().start();
-    drain_async_updates();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 1700);
+    start_cosmos_hold(1000, 1050, 2600, 2600, 1700);
 
     // The console line and its display copy announce one hold, not two.
     send_gcode_response("// Heatsoak: 10.0m");
@@ -3197,22 +3197,14 @@ TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
     REQUIRE(get_current_phase() == PrintStartPhase::COMPLETE);
 }
 
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
+TEST_CASE_METHOD(CosmosHoldFixture,
                  "A printer that keeps announcing holds still ends at the backstop",
                  "[print][collector][timeout][ceiling][hold]") {
     // Each announcement extends the hold by the minute since the last one, so
     // held time keeps pace with the clock. The backstop leaves out at most one
     // ceiling of it: without predictions, 1800s held and 3600s unheld.
-    auto profile = PrintStartProfile::load("cosmos_cc1");
-    REQUIRE_FALSE(profile->is_default());
-    collector().set_profile(std::move(profile));
     helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
-    set_all_temps(1000, 1050, 2600, 2600);
-    collector().start();
-    drain_async_updates();
-    collector().enable_fallbacks();
-    PrintStartCollectorTestAccess::set_predicted_total(collector(), 0.0f);
-    PrintStartCollectorTestAccess::set_elapsed_seconds(collector(), 3500);
+    start_cosmos_hold(1000, 1050, 2600, 2600, 3500);
 
     int elapsed_s = 3500;
     for (; elapsed_s < 5400; elapsed_s += 60) {
