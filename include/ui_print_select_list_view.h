@@ -25,7 +25,7 @@ namespace helix::ui {
  * Similar to PrintSelectCardView but for tabular list display.
  *
  * ## Key Features:
- * - Fixed widget pool (kPoolSize rows created once)
+ * - Widget pool sized from the viewport, capped at kPoolSize rows
  * - Spacer-based virtualization for smooth scrolling
  * - Per-row subjects for declarative text binding
  * - Staggered entrance animation on population
@@ -91,7 +91,7 @@ class PrintSelectListView : public ContainerDeleteNet {
 
     // Configuration
 
-    static constexpr int kPoolSize = 40;                ///< Fixed pool of list row widgets
+    static constexpr int kPoolSize = 40;                ///< Most list row widgets the pool grows to
     static constexpr int kBufferRows = 2;               ///< Extra rows above/below viewport
     static constexpr int32_t kEntranceDurationMs = 150; ///< Animation duration for row entrance
     static constexpr int32_t kStaggerDelayMs = 40;      ///< Delay between row animations
@@ -186,7 +186,8 @@ class PrintSelectListView : public ContainerDeleteNet {
     MetadataFetchCallback on_metadata_fetch_;
 
     // Internal Methods
-    void init_pool();
+    /// Build one hidden pool row; false when the row component fails to create
+    bool add_pool_row();
     void configure_row(lv_obj_t* row, size_t pool_index, size_t file_index,
                        const PrintFileData& file);
     /// Drop every cached pointer/counter WITHOUT touching any widget. Safe to
