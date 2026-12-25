@@ -1937,37 +1937,6 @@ TEST_CASE("ACE on the ACEPRO driver refuses a material the inventory cannot save
     }
 }
 
-TEST_CASE("ACE on a driver that stores no edit shows the record over the hub's memory",
-          "[ams][ace][filament_slot_override]") {
-    helix::test::RegisteredBackend<AmsBackendAceTestHelper> harness;
-    AmsBackendAceTestHelper& b = *harness;
-    b.test_handle_status_update(
-        status_notification("ace", json{{"slots", slot_reading("PLA", "#FF5500")}}));
-
-    SlotInfo edit = b.get_slot_info(0);
-    edit.material = "PETG";
-    edit.color_rgb = 0x00FF80;
-    REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
-    CHECK(b.captured_gcodes.empty());
-
-    // The record is what Moonraker holds about the edit; the hub keeps
-    // restating its own memory.
-    const auto record = AceTestAccess::get_override(b, 0);
-    REQUIRE(record.has_value());
-    helix::test::file_override_as_lane_records(b, 0, *record);
-    b.test_handle_status_update(
-        status_notification("ace", json{{"slots", slot_reading("PLA", "#FF5500")}}));
-    CHECK(b.get_slot_info(0).material == "PETG");
-    CHECK(b.get_slot_info(0).color_rgb == 0x00FF80u);
-
-    // Cleared, the hub's reading shows again.
-    b.clear_slot_override(0);
-    b.test_handle_status_update(
-        status_notification("ace", json{{"slots", slot_reading("PLA", "#FF5500")}}));
-    CHECK(b.get_slot_info(0).material == "PLA");
-    CHECK(b.get_slot_info(0).color_rgb == 0xFF5500u);
-}
-
 // ACEPRO: each instance is its own unit
 
 namespace {
@@ -2151,6 +2120,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const auto edit = [&] {
         SlotInfo asa = (*ace)->get_slot_info(0);
         asa.material = "ASA";
+        asa.color_rgb = 0x00FF80;
         helix::test::edit_slot_as_user(**ace, 0, asa);
     };
     const auto clear = [&] { (*ace)->clear_slot_override(0); };
@@ -2212,6 +2182,25 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     };
     json rfid = false;
     const auto no_tag = [&] { rfid = 1; };
+    const auto tagged = [&] { rfid = true; };
+    const auto acepro = [&] {
+        restart();
+        (*ace)->test_parse_status_response(make_acepro_rest_status_result());
+        tool = json();
+        seated = false;
+        rfid = true;
+    };
+    const auto acepro_edit = [&] {
+        edit();
+        (*ace)->pending_ack();
+        (*ace)->captured_gcodes.clear();
+    };
+    // The answer to the question of the row before.
+    const auto tap_clear = [&] {
+        REQUIRE(helix::ui::fire_last_toast_action());
+        drain();
+        CHECK((*ace)->captured_gcodes.empty());
+    };
     const auto none = [] {};
     struct Row {
         const char* name;
@@ -2223,8 +2212,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         bool copy;          // the record carries helix_firmware_copy
         size_t asked = 0;   // same-spool notices
     };
-    size_t asked = 0;
-    helix::ui::set_test_toast_hook([&](ToastSeverity, const std::string&, uint32_t) { ++asked; });
+    helix::test::ToastLog toasts;
     const Row rows[] = {
         {"unedited", restart, "ready", "PLA", "PLA", "PLA", true},
         {"the reading changes", none, "ready", "PETG", "PETG", "PETG", true},
@@ -2259,14 +2247,20 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         {"numbered by tool, not by slot", by_tool, "ready", "PETG", "PETG", nullptr, false},
         {"runs out while it feeds", feed, "empty", "PETG", "ASA", "ASA", false},
         {"cleared while it feeds", clear, nullptr, "PETG", "PETG", nullptr, false},
+        {"ACEPRO reads a tag", acepro, "ready", "ABS", "ABS", "ABS", true},
+        {"edited there", acepro_edit, "ready", "ASA", "ASA", "ASA", false},
+        {"the tag put back", tagged, "ready", "ABS", "ABS", "ASA", false},
+        {"set again", acepro_edit, "ready", "ASA", "ASA", "ASA", false},
+        {"changed in Fluidd", none, "ready", "ABS", "ABS", "ASA", false, 1},
+        {"Clear keeps what Fluidd set", tap_clear, nullptr, "ABS", "ABS", "ABS", true},
     };
     for (const auto& row : rows) {
         INFO(row.name);
-        asked = 0;
         rfid = false;
-        helix::ui::reset_insert_offers_for_test();
         row.act();
         drain();
+        helix::ui::reset_insert_offers_for_test();
+        toasts.shown.clear();
         json hub = make_ace_slot_payload(row.status ? row.status : "", 0xFF5500, row.hub, rfid);
         if (!source.is_null()) {
             hub["slots"][0]["source"] = source;
@@ -2279,12 +2273,17 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         }
         AceTestAccess::poll_lane_records(**ace);
         drain();
-        CHECK(asked == row.asked);
+        CHECK(toasts.shown.size() == row.asked);
         json record = printer.client.mock_db_get("lane_data", "lane1");
         if (row.shown != nullptr) {
             const SlotInfo shown = (*ace)->get_slot_info(0);
             CHECK(shown.material == row.shown);
             CHECK((!shown.material.empty() || shown.color_rgb == kAmsDefaultSlotColor));
+            CHECK((*ace)->captured_gcodes.empty());
+            // The color comes from where the material does: the edit, else the hub.
+            CHECK((shown.material != "PLA" || shown.color_rgb == 0xFF5500));
+            CHECK((shown.material != "ASA" || shown.material == row.hub ||
+                   shown.color_rgb == 0x00FF80));
         }
         CHECK((record.is_null() ? json() : record.value("material", json())) == row.stored);
         CHECK((record.is_object() && record.contains("helix_firmware_copy")) == row.copy);
@@ -2300,7 +2299,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(printer.client.mock_db_get("lane_data", "lane1").contains("untouched"));
         CHECK((!seated || (*ace)->get_slot_info(0).status == SlotStatus::LOADED));
     }
-    helix::ui::set_test_toast_hook(nullptr);
 }
 
 TEST_CASE("ACE lane records survive ACEPRO's lane sync and its switch",

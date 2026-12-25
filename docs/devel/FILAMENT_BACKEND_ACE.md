@@ -361,12 +361,18 @@ temperature or multi-color list: the first three are the driver's.
 stated for the spool the record describes: an edit sets it, and a record without one takes the
 first material it meets. After every read of the records
 (`src/printer/ams_backend_ace.cpp#compare_hub_materials`), on every driver, a hub material that
-is another polymer or grade (`filament::materials_compatible`, `filament::grades_match`) asks the
+names another polymer, filler or finish
+(`src/printer/ams_backend_ace.cpp#names_another_material`; ASA for ABS counts) asks the
 same-spool question, so an `ACE_SET_SLOT` from Fluidd or a swap while HelixScreen was off does not
-leave the old spool linked unnoticed. Nothing is cleared without the user.
+leave the old spool linked unnoticed. Nothing is cleared without the user, and Clear here drops
+HelixScreen's record alone (`src/printer/ams_state.cpp#drop_slot_record`): the hub's new values are
+the truth, so no `ACE_SET_SLOT ... EMPTY=1` goes out.
 
 - Silent: a color alone, an empty or `Unknown` material, an empty bay, an edit of ours the hub has
-  not restated, and two polymers of one compatibility group (ABS and ASA).
+  not restated, and a plain name beside its own finish or rating (PLA, PLA+).
+- Silent: the tag's material coming back after an edit. ACEPRO keeps the material we send as it
+  is, but `ACE_SET_SLOT` marks the slot unread, so a tagged spool is read again and the tag's
+  material replaces ours (`src/printer/ams_backend_ace.cpp#tag_put_back_locked`).
 - One finding is asked about once, restarts included. On the lane feeding a print it waits for the
   end of the print.
 - An insert read before the records open is judged once they are, against the spool the bay held

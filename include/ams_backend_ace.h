@@ -819,9 +819,16 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// Compare every hub reading with its record, after each read of the
     /// records. Main thread, mutex_ not held; so are the two below it.
     void compare_hub_materials();
-    /// Offer the same-spool notice and make @p material the record's.
+    /// Offer the same-spool notice and make @p material the record's. With a
+    /// material the hub already describes the new spool, so Clear drops our
+    /// record alone; without one (an insert) it clears the hub's values too.
     void ask_same_spool(int slot_index, const std::string& material);
     void save_hub_material(int slot_index, const std::string& material);
+    /// ACE_SET_SLOT makes ACEPRO read a tagged spool again, and the tag's
+    /// material then replaces the one just set: the material of the tag each
+    /// slot was edited over, until the bay empties. Guarded by mutex_.
+    std::unordered_map<int, std::string> edited_over_tag_;
+    [[nodiscard]] bool tag_put_back_locked(int slot_index, const std::string& material) const;
     /// The user is describing the spool: the hub's present material goes with it.
     void describe_hub_material_locked(int slot_index);
     /// A record HelixScreen signed that says something about the slot's spool.

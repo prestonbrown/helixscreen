@@ -193,6 +193,7 @@ void AmsBackendAce::on_started() {
         std::lock_guard<std::mutex> lock(mutex_);
         user_temps_.clear();
         prev_slot_status_.clear();
+        edited_over_tag_.clear();
         park_states_.clear();
         hub_readings_.clear();
         last_spool_evidence_.clear();
@@ -946,6 +947,22 @@ std::optional<AmsError> ace_material_refusal(const std::string& material, int sl
     return std::nullopt;
 }
 
+/// Whether the hub's material name @p now is another spool's than @p before:
+/// another polymer (ASA for ABS), filler (PLA-CF) or finish (Matte for Silk).
+/// A plain name says less than a finish or a rating of it, not something else.
+bool names_another_material(const std::string& before, const std::string& now) {
+    using helix::text_io::equals_ignore_case;
+    const std::string family = filament::display_family(before);
+    if (!equals_ignore_case(family, filament::display_family(now)) ||
+        !filament::grades_match(before, now)) {
+        return true;
+    }
+    const std::string was = filament::variant_label(before, family);
+    const std::string is = filament::variant_label(now, family);
+    const std::string plain = filament::variant_label(family, family);
+    return !equals_ignore_case(was, is) && was != plain && is != plain;
+}
+
 /// The look of a slot nobody has said the filament of: no material, and the
 /// color that stands for none (is_declarable_color()).
 void show_no_filament_identity(SlotInfo& slot) {
@@ -985,6 +1002,9 @@ void AmsBackendAce::note_tag_frame_locked(int slot_index, const helix::ace::Slot
     const auto idx = static_cast<size_t>(slot_index);
     if (tag_readings_.size() <= idx) {
         tag_readings_.resize(idx + 1);
+    }
+    if (present.has_value() && !*present) {
+        edited_over_tag_.erase(slot_index);
     }
     // An emptied bay holds no spool to have a tag, and a finished read that
     // found none, or a frame stating the hub's memory instead of a read, ends
@@ -1076,6 +1096,10 @@ AmsError AmsBackendAce::apply_user_edit(int slot_index, const SlotInfo& info) {
         }
         hub_stores_edits = names_unit_in_commands();
         if (hub_stores_edits) {
+            const auto idx = static_cast<size_t>(slot_index);
+            if (idx < tag_readings_.size() && tag_readings_[idx]) {
+                edited_over_tag_.try_emplace(slot_index, tag_readings_[idx]->material.value_or(""));
+            }
             // The write names the slot's INSTANCE=: a slot no reported unit
             // holds, or one on a gap in the chain, has no instance to answer.
             const AmsUnit* unit = system_info_.get_unit_for_slot(slot_index);
@@ -1891,6 +1915,7 @@ void AmsBackendAce::apply_unit_slots_locked(const helix::ace::ObjectDelta& d, in
         pending_insert_reads_.clear();
         last_spool_evidence_.clear();
         unjudged_inserts_.clear();
+        edited_over_tag_.clear();
         hub_readings_.clear();
     }
 
@@ -3062,6 +3087,13 @@ void AmsBackendAce::judge_waiting_inserts() {
     }
 }
 
+bool AmsBackendAce::tag_put_back_locked(int slot_index, const std::string& material) const {
+    const auto idx = static_cast<size_t>(slot_index);
+    const auto edited = edited_over_tag_.find(slot_index);
+    return edited != edited_over_tag_.end() && edited->second == material &&
+           idx < tag_readings_.size() && tag_readings_[idx].has_value();
+}
+
 void AmsBackendAce::compare_hub_materials() {
     std::vector<std::pair<int, std::string>> first;
     std::vector<std::pair<int, std::string>> changed;
@@ -3077,8 +3109,11 @@ void AmsBackendAce::compare_hub_materials() {
             const std::string& described = overrides_[slot_index].fingerprint;
             if (described.empty()) {
                 first.emplace_back(slot_index, material);
-            } else if (!filament::materials_compatible(described, material) ||
-                       !filament::grades_match(described, material)) {
+            } else if (tag_put_back_locked(slot_index, material)) {
+                if (described != material) {
+                    first.emplace_back(slot_index, material);
+                }
+            } else if (names_another_material(described, material)) {
                 changed.emplace_back(slot_index, material);
             }
         }
@@ -3136,7 +3171,8 @@ void AmsBackendAce::ask_same_spool(int slot_index, const std::string& material) 
     }
     // Saved before the question: one finding is asked about once, restarts included.
     save_hub_material(slot_index, material);
-    helix::publish_ui_request({helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index});
+    helix::publish_ui_request({helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index,
+                               nullptr, material.empty() ? 0 : 1});
 }
 
 bool AmsBackendAce::lane_record_is_only_identity() const {

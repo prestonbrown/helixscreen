@@ -22,8 +22,10 @@ namespace ui {
  * (notice.h), from the update queue.
  *
  * @param slot Slot index the spool went into
+ * @param record_only the firmware describes the new spool already, so Clear
+ *        drops HelixScreen's record and leaves the firmware's values
  */
-void offer_clear_after_unverified_insert(int slot);
+void offer_clear_after_unverified_insert(int slot, bool record_only = false);
 
 /// Forget every lane already asked about, so a test starts with no notice pending.
 void reset_insert_offers_for_test();

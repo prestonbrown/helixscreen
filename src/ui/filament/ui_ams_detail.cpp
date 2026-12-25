@@ -1839,6 +1839,14 @@ AmsError start_slot_clear(int slot, SlotClear& clear) {
     return AmsState::instance().commit_slot_edit(slot, clear.original, cleared);
 }
 
+namespace {
+void notify_slot_cleared(int slot) {
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    NOTIFY_INFO(lv_tr("{} spool cleared"),
+                active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
+}
+} // namespace
+
 void finish_slot_clear(const SlotClear& clear) {
     AmsBackend* backend = AmsState::instance().get_backend();
     if (!backend) {
@@ -1857,11 +1865,10 @@ void finish_slot_clear(const SlotClear& clear) {
     // of it. Backends whose firmware keeps its own per-slot profile
     // clear that here too.
     backend->clear_slot_override(clear.slot);
-    NOTIFY_INFO(lv_tr("{} spool cleared"),
-                active_tool_lane_label(helix::lane_noun_for(*backend, clear.slot), clear.slot));
+    notify_slot_cleared(clear.slot);
 }
 
-bool clear_slot_spool(int slot) {
+bool clear_slot_spool(int slot, bool record_only) {
     if (const std::string refusal = clear_slot_refusal(slot); !refusal.empty()) {
         NOTIFY_WARNING("{}", refusal);
         return false;
@@ -1881,9 +1888,12 @@ bool clear_slot_spool(int slot) {
         return true;
     }
     SlotClear clear;
-    const AmsError error = start_slot_clear(slot, clear);
+    const AmsError error =
+        record_only ? AmsState::instance().drop_slot_record(slot) : start_slot_clear(slot, clear);
     const bool cleared = error.success() || error.partially_applied;
-    if (cleared) {
+    if (cleared && record_only) {
+        notify_slot_cleared(slot);
+    } else if (cleared) {
         finish_slot_clear(clear);
     }
     if (!error.success()) {
@@ -2054,6 +2064,7 @@ struct InsertOfferSnapshot {
 struct InsertOffer {
     InsertOfferSnapshot shown;
     std::chrono::steady_clock::time_point asked_at;
+    bool record_only = false;
 };
 
 /// A flapping gate sensor reports an insert on every rising edge, so the same
@@ -2078,10 +2089,15 @@ void clear_if_lane_unchanged(int slot) {
         return;
     }
     const InsertOfferSnapshot shown = it->second.shown;
+    const bool record_only = it->second.record_only;
     offers.erase(it);
     auto* backend = helix::AmsState::instance().get_backend();
     if (!backend || !(InsertOfferSnapshot::of(backend->get_slot_info(slot)) == shown)) {
         spdlog::debug("[AMS] Slot {} changed since the same-spool notice; Clear ignored", slot);
+        return;
+    }
+    if (record_only) {
+        (void)clear_slot_spool(slot, record_only);
         return;
     }
     ams_dispatch_backend_action(AmsContextMenu::MenuAction::CLEAR_SPOOL, slot, nullptr);
@@ -2110,7 +2126,7 @@ bool insert_prompt_claimed(int slot) {
     return insert_prompt_claims().count(slot) != 0;
 }
 
-void offer_clear_after_unverified_insert(int slot) {
+void offer_clear_after_unverified_insert(int slot, bool record_only) {
     if (insert_prompt_claimed(slot)) {
         spdlog::debug("[AMS] Slot {} insert belongs to the slot editor; no same-spool notice",
                       slot);
@@ -2136,7 +2152,7 @@ void offer_clear_after_unverified_insert(int slot) {
         spdlog::debug("[AMS] Slot {} same-spool notice already asked; not re-raised", slot);
         return;
     }
-    offers[slot] = {snapshot, now};
+    offers[slot] = {snapshot, now, record_only};
     const std::string message =
         fmt::format(lv_tr("Same spool in {}? Tap Clear if it is a new one."),
                     active_tool_lane_label(helix::lane_noun_for(*backend, slot), slot));
@@ -2152,8 +2168,9 @@ void offer_clear_after_unverified_insert(int slot) {
 
 namespace {
 const UiRequestRegistration s_insert_offer_registration{
-    UiRequestKind::OfferClearAfterUnverifiedInsert,
-    [](const UiRequest& request) { offer_clear_after_unverified_insert(request.slot); }};
+    UiRequestKind::OfferClearAfterUnverifiedInsert, [](const UiRequest& request) {
+        offer_clear_after_unverified_insert(request.slot, request.code == 1);
+    }};
 } // namespace
 
 } // namespace ui
