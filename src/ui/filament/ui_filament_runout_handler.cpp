@@ -51,12 +51,6 @@ std::optional<helix::runout_other_head::RunoutFacts> printer_facts(int runout_he
     return reporter != nullptr ? reporter->runout_other_head_facts(runout_head) : std::nullopt;
 }
 
-/// @p any_runout reads clear, and not only because the sensors are still settling.
-bool runout_cleared(int any_runout) {
-    return any_runout == 0 &&
-           !helix::FilamentSensorManager::instance().is_in_startup_grace_period();
-}
-
 } // namespace
 
 // FilamentRunoutHandler Implementation
@@ -710,18 +704,19 @@ void FilamentRunoutHandler::hide_runout_guidance_modal() {
 
 void FilamentRunoutHandler::park_guidance() {
     auto& sensors = helix::FilamentSensorManager::instance();
-    lv_subject_t* any_runout_subject = sensors.get_any_runout_subject();
-    if (!runout_modal_shown_for_pause_ || runout_cleared(lv_subject_get_int(any_runout_subject))) {
+    if (!runout_modal_shown_for_pause_ || !sensors.has_any_runout()) {
         return;
     }
     spdlog::info("[FilamentRunoutHandler] Guidance left unanswered - a notice stays to reopen it");
     notice_.park(lv_tr("Filament Runout"));
     // The notice is the account of the runout while it is up.
     sensors.set_runout_explained(runout_lane_);
+    // The signature moves with every reading. The any-runout subject reads 0 for a runout
+    // that was already there when the app started, until some sensor changes.
     parked_cleared_observer_ = helix::ui::observe<int>(
-        any_runout_subject, this,
-        [](FilamentRunoutHandler* self, int any_runout) {
-            if (runout_cleared(any_runout)) {
+        sensors.get_runout_signature_subject(), this,
+        [](FilamentRunoutHandler* self, int /*signature*/) {
+            if (!helix::FilamentSensorManager::instance().has_any_runout()) {
                 self->end_parked();
             }
         },
