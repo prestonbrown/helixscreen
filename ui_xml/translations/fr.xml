@@ -7539,6 +7539,8 @@
   <translation tag="{} has no filament" fr="{} n&apos;a pas de filament"/>
   <translation tag="{} has no filament type set" fr="{} n&apos;a aucun type de filament défini"/>
   <translation tag="{} has no hotend" fr="{} n&apos;a pas de hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." fr="Aucun matériau n’est défini pour {}. Chargez-le seul pour en choisir un."/>
+  <translation tag="{} has no material set. Pick what you are loading." fr="Aucun matériau n’est défini pour {}. Choisissez ce que vous chargez."/>
   <translation tag="{} heard, 3 must agree" fr="{} captés, 3 doivent concorder"/>
   <translation tag="{} heater turned off" fr="Chauffage {} désactivé"/>
   <translation tag="{} heats this lane to about" fr="{} chauffe cette voie à environ"/>

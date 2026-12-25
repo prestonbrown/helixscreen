@@ -7531,6 +7531,8 @@
   <translation tag="{} has no filament" ja="{} にフィラメントがありません"/>
   <translation tag="{} has no filament type set" ja="{} にフィラメントの種類が設定されていません"/>
   <translation tag="{} has no hotend" ja="{}にはホットエンドがありません"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." ja="{}に素材が設定されていません。単独でロードすると選択できます。"/>
+  <translation tag="{} has no material set. Pick what you are loading." ja="{}に素材が設定されていません。ロードする素材を選んでください。"/>
   <translation tag="{} heard, 3 must agree" ja="{} 回検出、3 回の一致が必要"/>
   <translation tag="{} heater turned off" ja="{} ヒーターをオフにしました"/>
   <translation tag="{} heats this lane to about" ja="{}はこのレーンを約"/>

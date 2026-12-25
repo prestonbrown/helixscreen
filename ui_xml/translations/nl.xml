@@ -7531,6 +7531,8 @@
   <translation tag="{} has no filament" nl="{} heeft geen filament"/>
   <translation tag="{} has no filament type set" nl="{} heeft geen filamenttype ingesteld"/>
   <translation tag="{} has no hotend" nl="{} heeft geen hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." nl="Voor {} is geen materiaal ingesteld. Laad het apart om er een te kiezen."/>
+  <translation tag="{} has no material set. Pick what you are loading." nl="Voor {} is geen materiaal ingesteld. Kies wat je laadt."/>
   <translation tag="{} heard, 3 must agree" nl="{} gehoord, 3 moeten overeenkomen"/>
   <translation tag="{} heater turned off" nl="{}-verwarming uitgeschakeld"/>
   <translation tag="{} heats this lane to about" nl="{} verwarmt deze baan tot ca."/>

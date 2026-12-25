@@ -32,7 +32,8 @@
 #include "buffer_reading.h"
 #include "clog_meter_geometry.h"
 #include "display_numbering.h"
-#include "filament_op_dispatch.h"      // kExternalSpoolSlot: the bypass sentinel
+#include "filament_op_dispatch.h" // kExternalSpoolSlot: the bypass sentinel
+#include "filament_op_execute.h"
 #include "filament_op_slot_resolver.h" // clear_spool_blocked_by_print: the print guard
 #include "filament_tube_stroker.h"
 #include "notice.h"
@@ -2025,9 +2026,18 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv
         break;
 
     case MenuAction::LOAD_MEASURED: {
-        AmsError error = backend->load_filament_measured(slot);
-        if (error.result != AmsResult::SUCCESS) {
-            notify_ams_error(error, lv_tr("Load failed"));
+        auto measured = [slot]() {
+            AmsBackend* live = AmsState::instance().get_backend();
+            if (!live) {
+                return;
+            }
+            AmsError error = live->load_filament_measured(slot);
+            if (error.result != AmsResult::SUCCESS) {
+                notify_ams_error(error, lv_tr("Load failed"));
+            }
+        };
+        if (!helix::ui::ask_load_material(backend, slot, measured)) {
+            measured();
         }
         break;
     }

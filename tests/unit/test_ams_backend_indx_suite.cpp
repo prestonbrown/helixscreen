@@ -255,7 +255,7 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load asks by the material and color
         Row{"PETG", "PETG", false, 0, "INDX_LOAD TOOL=1 TYPE=PETG", nullptr},
         Row{"Unobtainium", "Unobtainium", false, 0, "INDX_LOAD TOOL=1 TYPE=UNOBTAINIUM TEMP=", ""},
         Row{nullptr, "PETG", false, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG", nullptr},
-        Row{nullptr, "Unobtainium", false, 0, "LOAD_FILAMENT TOOL=1 TEMP=", ""},
+        Row{nullptr, "Unobtainium", false, 0, "LOAD_FILAMENT TOOL=1 TYPE=UNOBTAINIUM TEMP=", ""},
         Row{nullptr, "PETG", false, 0x2040C0, "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0",
             nullptr},
         Row{"PETG", "PETG", false, 0x2040C0, "INDX_LOAD TOOL=1 TYPE=PETG COLOR=2040c0", nullptr},
@@ -288,8 +288,22 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a batch load refuses a tool INDX woul
     const AmsError refused = b.load_filament_batch({1, 2});
     CHECK(refused.result == AmsResult::WRONG_STATE);
     CHECK_THAT(refused.user_msg, Catch::Matchers::ContainsSubstring("T2"));
-    // Empty tools get past it, to a send this backend has no API for.
-    CHECK(b.load_filament_batch({0, 1}).result != AmsResult::WRONG_STATE);
+    // A tool INDX records empty with no lane material is never sent without TYPE.
+    tools = tool_records();
+    tools[1]["material"] = nullptr;
+    b.feed(json{{"indx_api", {{"tools", tools}}}});
+    REQUIRE(b.load_needs_material(1));
+    const size_t before = b.sent().size();
+    CHECK_FALSE(b.load_filament(1).success());
+    CHECK(b.sent().size() == before);
+    // Naming one records it on the lane alone, so the load that follows is unasked.
+    SlotInfo named = b.get_slot_info(1);
+    named.material = "PETG";
+    REQUIRE(b.name_load_material(1, named).success());
+    CHECK(b.sent().size() == before);
+    CHECK_FALSE(b.load_needs_material(1));
+    REQUIRE(b.load_filament(1).success());
+    CHECK(b.sent().back().rfind("LOAD_FILAMENT TOOL=1 TYPE=PETG", 0) == 0);
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure is offered where the load macro measures",

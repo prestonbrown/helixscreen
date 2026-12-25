@@ -7531,6 +7531,8 @@
   <translation tag="{} has no filament" en="{} has no filament"/>
   <translation tag="{} has no filament type set" en="{} has no filament type set"/>
   <translation tag="{} has no hotend" en="{} has no hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." en="{} has no material set. Load it on its own to choose one."/>
+  <translation tag="{} has no material set. Pick what you are loading." en="{} has no material set. Pick what you are loading."/>
   <translation tag="{} heard, 3 must agree" en="{} heard, 3 must agree"/>
   <translation tag="{} heater turned off" en="{} heater turned off"/>
   <translation tag="{} heats this lane to about" en="{} heats this lane to about"/>

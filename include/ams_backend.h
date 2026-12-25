@@ -1357,6 +1357,18 @@ class AmsBackend : public AmsCapabilityHost {
         return false;
     }
 
+    /// Whether a load of @p slot_index is refused until the lane names a material.
+    /// A surface asks for one, records it with name_load_material() and loads.
+    [[nodiscard]] virtual bool load_needs_material(int /*slot_index*/) const {
+        return false;
+    }
+
+    /// Record the material of @p info on the lane as what is about to be loaded.
+    /// Nothing is written to firmware: the load itself states the material.
+    virtual AmsError name_load_material(int /*slot_index*/, const SlotInfo& /*info*/) {
+        return AmsErrorHelper::not_supported("Naming a load material");
+    }
+
     /**
      * @brief Unload filament from a specific slot (async)
      *

@@ -146,6 +146,13 @@ class AmsBackendIndx : public AmsBackendToolChanger,
     /// `indx_api.tools` states back.
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
 
+    /// On the Suite a load states TYPE, so one of a tool whose lane and INDX
+    /// record name no usable material waits for one.
+    [[nodiscard]] bool load_needs_material(int slot_index) const override;
+    /// Saves the lane record only: INDX_SET_MATERIAL would record the tool as
+    /// loaded, and INDX then asks before it loads it.
+    AmsError name_load_material(int slot_index, const SlotInfo& info) override;
+
   protected:
     /// A print is paused. Virtual so tests can pause without a printer.
     [[nodiscard]] virtual bool print_paused() const;
@@ -230,6 +237,9 @@ class AmsBackendIndx : public AmsBackendToolChanger,
         std::string line; ///< empty when the material cannot go on a G-code line
         std::string type; ///< as INDX states it back
     };
+
+    /// Set while name_load_material() edits the lane. Guarded by mutex_.
+    bool naming_load_material_ = false;
 
     /// The INDX_SET_MATERIAL write for an edit from @p before to @p info on
     /// the Suite: nullopt when none is owed (no screen API or macro, the
