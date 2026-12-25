@@ -132,15 +132,6 @@ struct SpoolTile {
 [[nodiscard]] std::vector<SpoolTile> spool_tiles(const std::vector<FavoriteTile>& favorites,
                                                  size_t count = kSpoolTiles);
 
-enum class LaneScreen { Assign, Edit };
-
-/// A lane holding a spool (filament its status reports, or a spool it records
-/// by link or material) opens on its summary (Edit), an unrecorded one in its
-/// unknown state to be described; an empty lane opens on the empty page
-/// (Assign). A lane its sensor reports empty is empty, whatever filament it
-/// still records: that is what it last held.
-[[nodiscard]] LaneScreen screen_for_lane(const SlotInfo& lane);
-
 /// What a lane's summary row says a runout will do, where its backup is
 /// not the user's to set.
 enum class RunoutLine {

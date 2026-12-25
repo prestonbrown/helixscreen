@@ -3,6 +3,7 @@
 // skew_save: what saving a measured XY skew changes in a printer's config, what it refuses,
 // and that removal gives the config back byte for byte.
 
+#include "../test_helpers/afc_test_access.h"
 #include "../test_helpers/happy_hare_test_access.h"
 #include "ams_backend_afc.h"
 #include "ams_backend_cfs.h"
@@ -506,10 +507,13 @@ TEST_CASE("AFC and Happy Hare answer for skew from their config", "[calibration]
     const auto response = [](const nlohmann::json& settings) {
         return nlohmann::json{{"result", {{"status", {{"configfile", {{"settings", settings}}}}}}}};
     };
-    CHECK(AmsBackendAfc::parse_configfile_topology(
-              response({{"gcode_macro _afc_global_vars",
-                         {{"variable_disable_skew_correction", "False"}}}}))
-              .disables_skew);
+    AmsBackendAfc afc(nullptr, nullptr);
+    helix::AfcTestAccess::apply_configfile_topology(
+        afc,
+        AmsBackendAfc::parse_configfile_topology(response(
+            {{"gcode_macro _afc_global_vars", {{"variable_disable_skew_correction", "False"}}}})));
+    REQUIRE(afc.as<helix::ISkewSupport>());
+    CHECK(afc.as<helix::ISkewSupport>()->skew_support().kind == Kind::TurnsOff);
     CHECK_FALSE(AmsBackendAfc::parse_configfile_topology(
                     response({{"gcode_macro _afc_global_vars", {{"variable_accel", "2000"}}}}))
                     .disables_skew);

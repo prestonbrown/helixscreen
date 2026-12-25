@@ -289,20 +289,21 @@ LaneTap lane_tap(bool lane_editable, bool refill_switchable) {
                                : LaneTap::None;
 }
 
-LaneScreen screen_for_lane(const SlotInfo& lane) {
+namespace {
+/// A lane holds a spool when filament its status reports is there, or it records
+/// one by link or material. A lane its sensor reports empty holds none, whatever
+/// filament it still records: that is what it last held.
+bool lane_holds_spool(const SlotInfo& lane) {
     if (lane.status == SlotStatus::EMPTY) {
-        return LaneScreen::Assign;
+        return false;
     }
-    // Filament the lane reports is a spool, recorded or not: a tagless spool
-    // opens on its summary to be described, never on the empty page.
+    // Filament the lane reports is a spool, recorded or not.
     if (slot_status_reports_filament(lane.status).value_or(false)) {
-        return LaneScreen::Edit;
+        return true;
     }
-    return (has_tracked_spool(lane) || !lane.material.empty()) ? LaneScreen::Edit
-                                                               : LaneScreen::Assign;
+    return has_tracked_spool(lane) || !lane.material.empty();
 }
 
-namespace {
 /// The chip a spool with @p remaining_g of @p total_g left lights: a full
 /// spool of a chip's size lights that chip, anything else lights Partial.
 int size_chip_for(float remaining_g, float total_g) {
@@ -328,7 +329,7 @@ SpoolSize size_for_reading(float remaining_g, float total_g) {
 }
 
 SpoolSize size_for_history_pick(const SlotInfo& lane, const SpoolSize& staged) {
-    if (screen_for_lane(lane) != LaneScreen::Edit || lane.remaining_weight_g < 0) {
+    if (!lane_holds_spool(lane) || lane.remaining_weight_g < 0) {
         return staged;
     }
     return size_for_reading(lane.remaining_weight_g, lane.total_weight_g);

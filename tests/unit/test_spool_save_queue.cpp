@@ -6,6 +6,7 @@
 #include "ui_ams_edit_overlay.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_fixtures.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/modal_answer.h"
@@ -666,6 +667,13 @@ TEST_CASE_METHOD(QueueFixture, "adding again after an answer that never came mak
 
 TEST_CASE_METHOD(QueueFixture, "a spool Spoolman already has is offered before a new one is made",
                  "[live_save][ams][spool_match]") {
+    // The dialog is the app's XML; the theme behind it initializes with no screen up.
+    lv_obj_delete(m_test_screen);
+    m_test_screen = nullptr;
+    XMLTestFixture::setup_global_xml_registrations_once();
+    create_test_screen();
+    REQUIRE(lv_xml_register_component_from_file("A:ui_xml/modal_dialog.xml") == LV_RESULT_OK);
+    helix::ui::modal_init_subjects();
     describe_lane(1, "PETG", 500.0f);
     SpoolInfo have;
     have.id = 6;
