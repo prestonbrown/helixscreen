@@ -177,7 +177,7 @@ does not know is `null` (RFC 0001 V-S2), never `""`, `0` or a placeholder.
 | `filament_type` | string or null | The precise type the user chose (`ASA-GF`, `PLA Silk`), which `material` may have reduced for matching. |
 | `vendor_name` | string or null | Manufacturer. |
 | `name` | string or null | Product name. |
-| `spool_id` | int or null | Spoolman spool id. |
+| `spool_id` | int or null | Spoolman spool id. In a record with no `writer` whose `sku` is the same number, it is the tag's SKU (ACEPRO's lane sync), and HelixScreen reads no spool from it. |
 | `spoolman_filament_id` | int or null | The Spoolman filament record behind `spool_id`. |
 | `filament_id` | string or null | OrcaSlicer's filament id. On a lane linked to a Spoolman spool whose filament carries the `orca_filament_id` extra (RFC 0001 §6), HelixScreen writes that id, since the tracker wins on identity, and marks it with `helix_filament_id_source: "spoolman"`. Otherwise it writes the id its catalog records for the user's catalog pick when no other product carries the same id. Failing both, it writes the id of the material family's Generic preset, the same `Generic <family> @System` preset OrcaSlicer's own fallback targets, and marks it `helix_filament_id_source: "generic"`; that names the material, not a product. With no Generic preset for the family the field is `null`. It never derives an id from a brand or product name, and never writes a Bambu `GF*` code or a numeric value. |
 | `bed_temp`, `nozzle_temp` | int or null | Celsius. From the user's entry, the linked spool's filament, or HelixScreen's material table, in that order; a range is written as its midpoint. |

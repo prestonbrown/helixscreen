@@ -83,6 +83,17 @@ nlohmann::json weight_or_null(float grams) {
     return grams >= 0.0f ? nlohmann::json(grams) : nlohmann::json(nullptr);
 }
 
+/// Whether the record's `spool_id` is its tag's SKU read as a number. ACEPRO's
+/// lane sync has no Spoolman link: it copies an all-digit SKU into `spool_id`,
+/// and always writes that SKU beside it, in a record with no writer.
+bool spool_id_is_tag_sku(const nlohmann::json& j) {
+    const std::string sku = helix::json_util::safe_string(j, "sku");
+    return !sku.empty() && sku.find_first_not_of("0123456789") == std::string::npos &&
+           helix::json_util::safe_string(j, "writer").empty() &&
+           helix::text_io::parse_leading<int>(sku).value_or(0) ==
+               helix::json_util::safe_int(j, "spool_id", 0);
+}
+
 } // namespace
 
 nlohmann::json to_lane_data_record(int slot_index, const FilamentSlotOverride& o,
@@ -229,7 +240,7 @@ std::optional<std::pair<int, FilamentSlotOverride>> from_lane_data_record(const 
         o.material = helix::json_util::safe_string(j, "material");
     o.brand = string_with_alias(j, "vendor_name", "vendor");
     o.spool_name = string_with_alias(j, "name", "spool_name");
-    o.spoolman_id = helix::json_util::safe_int(j, "spool_id", 0);
+    o.spoolman_id = spool_id_is_tag_sku(j) ? 0 : helix::json_util::safe_int(j, "spool_id", 0);
     o.bed_temp = helix::json_util::safe_int(j, "bed_temp", 0);
     o.nozzle_temp = helix::json_util::safe_int(j, "nozzle_temp", 0);
     o.spoolman_vendor_id = int_with_alias(j, "helix_spoolman_vendor_id", "spoolman_vendor_id");
