@@ -3434,7 +3434,7 @@ class AmsState {
     /// Publish the detail_env_unit_'s indicator into the ams_env_ind_detail_*
     /// subjects, computed from @p info directly so any unit index works. A null
     /// backend or info publishes the empty indicator.
-    void mirror_detail_env_subjects(AmsBackend* backend, const AmsSystemInfo* info);
+    void mirror_detail_env_subjects(const UnitEnvIndicator& e);
 };
 
 } // namespace helix
