@@ -1108,14 +1108,7 @@ void LabelPrinterSettingsOverlay::init_bt_printer_dropdown() {
                                     lv_obj_t* dd =
                                         helix::ui::find_required(row, "dropdown", "Label Printer");
                                     if (dd) {
-                                        std::string options;
-                                        for (const auto& d : ov.bt_devices_) {
-                                            if (!options.empty())
-                                                options += "\n";
-                                            options += bt_device_label(d.name, d.paired,
-                                                                       !d.mac.empty(), d.connected);
-                                        }
-                                        lv_dropdown_set_options(dd, options.c_str());
+                                        ov.set_bt_device_options(dd);
                                     }
                                 }
                                 // Update connect button
@@ -1143,6 +1136,17 @@ void LabelPrinterSettingsOverlay::init_bt_printer_dropdown() {
             lv_obj_add_state(forget_btn, LV_STATE_DISABLED);
         }
     }
+}
+
+void LabelPrinterSettingsOverlay::set_bt_device_options(lv_obj_t* dropdown) {
+    const std::string saved = LabelPrinterSettingsManager::instance().get_bt_address();
+    std::string options;
+    for (const auto& d : bt_devices_) {
+        if (!options.empty())
+            options += "\n";
+        options += bt_device_label(d.name, d.paired, d.mac == saved, d.connected);
+    }
+    lv_dropdown_set_options(dropdown, options.c_str());
 }
 
 void LabelPrinterSettingsOverlay::start_bt_discovery() {
@@ -1268,14 +1272,8 @@ void LabelPrinterSettingsOverlay::start_bt_discovery() {
             if (row) {
                 lv_obj_t* dropdown = helix::ui::find_required(row, "dropdown", get_name());
                 if (dropdown) {
-                    std::string options;
-                    for (const auto& d : bt_devices_) {
-                        if (!options.empty())
-                            options += "\n";
-                        options += bt_device_label(d.name, d.paired, !d.mac.empty(), d.connected);
-                    }
                     lv_dropdown_close(dropdown);
-                    lv_dropdown_set_options(dropdown, options.c_str());
+                    set_bt_device_options(dropdown);
                 }
             }
         }
@@ -1299,16 +1297,7 @@ void LabelPrinterSettingsOverlay::start_bt_discovery() {
                         // Refresh dropdown with final device list (handles case where
                         // all discovered devices were already known — dropdown still
                         // shows "Scanning..." without this)
-                        std::string options;
-                        for (const auto& d : bt_devices_) {
-                            if (!options.empty())
-                                options += "\n";
-                            options += bt_device_label(
-                                d.name, d.paired,
-                                d.mac == LabelPrinterSettingsManager::instance().get_bt_address(),
-                                d.connected);
-                        }
-                        lv_dropdown_set_options(dropdown, options.c_str());
+                        set_bt_device_options(dropdown);
                     }
                 }
             }
@@ -1437,18 +1426,7 @@ void LabelPrinterSettingsOverlay::handle_bt_printer_selected(int index) {
                                                 row, "dropdown", "Label Printer");
                                             if (dropdown) {
                                                 lv_dropdown_close(dropdown);
-                                                std::string options;
-                                                for (const auto& d : ov.bt_devices_) {
-                                                    if (!options.empty())
-                                                        options += "\n";
-                                                    options += bt_device_label(
-                                                        d.name, d.paired,
-                                                        d.mac ==
-                                                            LabelPrinterSettingsManager::instance()
-                                                                .get_bt_address(),
-                                                        d.connected);
-                                                }
-                                                lv_dropdown_set_options(dropdown, options.c_str());
+                                                ov.set_bt_device_options(dropdown);
                                             }
                                         }
                                     }
@@ -1600,17 +1578,7 @@ void LabelPrinterSettingsOverlay::handle_bt_connect() {
                         lv_obj_t* dropdown =
                             helix::ui::find_required(row, "dropdown", "Label Printer");
                         if (dropdown) {
-                            std::string options;
-                            for (const auto& d : ov.bt_devices_) {
-                                if (!options.empty())
-                                    options += "\n";
-                                options += bt_device_label(
-                                    d.name, d.paired,
-                                    d.mac ==
-                                        LabelPrinterSettingsManager::instance().get_bt_address(),
-                                    d.connected);
-                            }
-                            lv_dropdown_set_options(dropdown, options.c_str());
+                            ov.set_bt_device_options(dropdown);
                         }
                     }
 
