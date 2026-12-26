@@ -223,6 +223,9 @@ void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slo
             },
             cause);
     }
+    if (cause == helix::ams::WriteCause::Reading) {
+        on_spool_replaced_locked(slot_index);
+    }
 }
 
 void AmsSubscriptionBackend::release_subscriptions() {
@@ -900,6 +903,11 @@ void AmsSubscriptionBackend::clear_slot_override(int slot_index) {
         }
     }
     emit_event(kEventSlotChanged, std::to_string(slot_index));
+}
+
+void AmsSubscriptionBackend::on_spool_replaced(int slot_index) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    on_spool_replaced_locked(slot_index);
 }
 
 void AmsSubscriptionBackend::repaint_slot_from_lane(int slot_index) {

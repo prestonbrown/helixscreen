@@ -134,6 +134,19 @@ std::optional<EditUndoLog::Refused> EditUndoLog::refuse(const std::shared_ptr<Ed
     return refused;
 }
 
+void EditUndoLog::spool_replaced(int slot_index, const helix::ams::KeptOnClear& kept,
+                                 const std::optional<helix::ams::FilamentSlotOverride>& record) {
+    const auto edits = edits_.find(slot_index);
+    if (edits == edits_.end()) {
+        return;
+    }
+    for (Edit& edit : edits->second) {
+        helix::ams::blank_slot_filament(edit.before.shown, kept);
+        edit.before.record = record;
+        edit.before.spoolman.reset();
+    }
+}
+
 bool EditUndoLog::answer_out(int slot_index) const {
     const auto edits = edits_.find(slot_index);
     return edits != edits_.end() &&

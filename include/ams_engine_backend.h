@@ -358,6 +358,8 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     void settle_dryer(int unit, const std::optional<DryingRequest>& start, uint64_t place,
                       std::optional<JobOutcome> outcome);
 
+    void on_spool_replaced_locked(int slot_index) override;
+
     EditUndoLog edit_undos_; ///< Guarded by mutex_
     /// The last failure is a refusal with RefusalReport::Console. Guarded by mutex_.
     bool refusal_on_console_ = false;

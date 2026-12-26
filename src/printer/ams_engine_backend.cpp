@@ -753,6 +753,13 @@ void AmsEngineBackend::undo_edit(const std::shared_ptr<EditUndo>& undo, const st
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }
 
+void AmsEngineBackend::on_spool_replaced_locked(int slot_index) {
+    const auto left = overrides_.find(slot_index);
+    edit_undos_.spool_replaced(slot_index, kept_on_clear(),
+                               left == overrides_.end() ? std::nullopt
+                                                        : std::optional(left->second));
+}
+
 bool AmsEngineBackend::edit_answer_out_locked(int slot_index) const {
     return edit_undos_.answer_out(slot_index);
 }

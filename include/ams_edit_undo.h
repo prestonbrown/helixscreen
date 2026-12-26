@@ -5,6 +5,7 @@
 
 #include "ams_types.h"
 #include "filament_slot_override.h"
+#include "lane_apply.h"
 #include "lane_observation.h"
 
 #include <functional>
@@ -78,6 +79,11 @@ class EditUndoLog {
     /// lane itself has to stay: the edit is settled already, or a later one is still unanswered
     /// and its refusal goes back past both.
     [[nodiscard]] std::optional<Refused> refuse(const std::shared_ptr<EditUndo>& undo);
+
+    /// Another spool is in the lane, which was cleared down to @p kept and @p record: a refused
+    /// edit made before this goes back to the lane as it was then, cleared the same way.
+    void spool_replaced(int slot_index, const helix::ams::KeptOnClear& kept,
+                        const std::optional<helix::ams::FilamentSlotOverride>& record);
 
     /// An edit of @p slot_index was sent and nothing has answered it yet.
     [[nodiscard]] bool answer_out(int slot_index) const;

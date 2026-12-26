@@ -182,6 +182,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Clears the slot identity_slot_locked() names, then after_override_cleared_locked(). A
     /// backend whose firmware keeps its own copy clears that in an override around this.
     void clear_slot_override(int slot_index) override;
+    void on_spool_replaced(int slot_index) override;
 
   protected:
     /// What the current operation step projects to, for a backend whose action follows a step
@@ -521,6 +522,10 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Forget the slot's record in memory and in the store, and reset its lane. @p slot, when
     /// given, loses all but kept_on_clear(). Caller holds mutex_.
     void clear_override_locked(int slot_index, SlotInfo* slot, helix::ams::WriteCause cause);
+
+    /// on_spool_replaced(), and a record cleared because the machine reports another spool. Caller
+    /// holds mutex_.
+    virtual void on_spool_replaced_locked(int /*slot_index*/) {}
 
     /// Call before taking a link off a record without an edit, so take_dropped_local_links() names
     /// the registry spool that left. Caller holds mutex_.
