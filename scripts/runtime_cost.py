@@ -403,8 +403,7 @@ def judge_landing(path: str) -> int:
     print(f"What the app costs to run, on {kind}" + (f", against main at {base[:10]}:" if base else ":"))
     judge(j, base, rows, {k.removeprefix(f"{kind}/"): v for k, v in was.items()})
     if not base:
-        print("! no commit of main was measured on this kind of machine yet: growth is not "
-              "judged, only the ceilings")
+        gg.no_baseline(False, "this kind of machine")
     if not j.failed and gg.tree_clean():
         gg.write_note(NOTES, "HEAD", {f"{kind}/{k}": v for k, v in rows.items()})
     return finish(j)

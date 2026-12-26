@@ -817,9 +817,10 @@ if [ -z "$RERUN" ] || { [ "$SWEEP_WHERE" = remote ] && { reruns ci-shards || rer
 fi
 
 # print_table <rows dir>: one row per step with its duration and log, then the
-# tail of each red log. Sets failed unless every step has a PASS row.
+# tail of each red log. Sets failed unless every step has a PASS row. A growth gate
+# that had nothing to compare with (growth_gate.py no_baseline) passes, and shows as WARN.
 print_table() {
-    local dir=$1 s status secs log dur
+    local dir=$1 s status secs log dur unjudged=""
     failed=0 unpassed=""
     for s in $STEPS; do
         if [ -f "$dir/$s" ]; then
@@ -829,8 +830,13 @@ print_table() {
         fi
         case "$status" in PASS | SKIP) ;; *) failed=1; unpassed+=",$s" ;; esac
         if [ "$secs" = - ]; then dur=-; else dur="${secs}s"; fi
+        if [ "$status" = PASS ] && grep -q '^! no baseline' "$log" 2>/dev/null; then
+            status=WARN unjudged+=" $s"
+        fi
         printf '  %-7s  %-17s %7s  %s\n' "$status" "$s" "$dur" "$log"
     done
+    [ -z "$unjudged" ] || echo "  ! growth was NOT judged in:$unjudged. No ancestor on main was measured on this" \
+        "kind of machine, so only the ceilings held. Look at the numbers in the log yourself"
     for s in $STEPS; do
         [ -f "$dir/$s" ] || continue
         read -r status _ log <"$dir/$s"
