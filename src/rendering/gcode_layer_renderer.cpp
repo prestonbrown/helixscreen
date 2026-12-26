@@ -562,8 +562,8 @@ void GCodeLayerRenderer::destroy_cache() {
         // v0.99.54 production telemetry pinned the source pointer to a freed
         // mmap'd cache_buf_). safe_draw_buf_destroy() owns the drain.
         helix::safe_draw_buf_destroy(cache_buf_, "cache_buf");
-        // Offsets into a buffer that no longer exists.
-        ssao_undo_.clear();
+        // Positions in a buffer that no longer exists.
+        forget_ssao_edges();
         note_pixels_changed();
     }
     cached_up_to_layer_ = -1;
@@ -579,7 +579,7 @@ void GCodeLayerRenderer::invalidate_solid_cache() {
     }
     // The pixels the undo log describes are gone, so there is nothing to put
     // back. Replaying here would paint the old shading onto a cleared canvas.
-    ssao_undo_.clear();
+    forget_ssao_edges();
     cached_up_to_layer_ = -1;
     partial_layer_ = {};
     ssao_cache_valid_ = false;
@@ -762,18 +762,26 @@ void GCodeLayerRenderer::log_memory_report(const char* when) const {
     spdlog::debug("[GCodeLayerRenderer] memory after {}: {}", when, r.format());
 }
 
+void GCodeLayerRenderer::forget_ssao_edges() {
+    ssao_undo_.clear();
+    ssao_applied_ = false;
+    ssao_dirty_ = kEmptyArea;
+}
+
 void GCodeLayerRenderer::restore_ssao_shading() {
-    if (ssao_undo_.empty()) {
+    if (!ssao_applied_) {
         return;
     }
-    if (cache_buf_) {
-        auto* px = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(cache_buf_->data));
+    const helix::gcode::RasterTarget t = cache_target();
+    if (t.data) {
+        const size_t stride_px = t.stride / 4;
+        auto* px = reinterpret_cast<uint32_t*>(t.data);
         for (const auto& e : ssao_undo_) {
-            px[e.offset_px] = e.original;
+            px[e.y * stride_px + e.x] = e.original;
         }
         note_pixels_changed();
     }
-    ssao_undo_.clear();
+    ssao_applied_ = false;
     ssao_cache_valid_ = false;
 }
 
@@ -781,26 +789,12 @@ void GCodeLayerRenderer::apply_ssao() {
     if (!cache_buf_)
         return;
 
-    const int w = cached_width_;
-    const int h = cached_height_;
-
-    // Start from a pristine buffer, always. Defence rather than mechanism: every
-    // path that invalidates the shading today already restores it first
-    // (render_layers_to_cache before it draws, set_ssao_enabled on toggle), and
-    // removing this line leaves the whole suite green. It stays because the
-    // failure it prevents is silent and cumulative - the darkening is a MULTIPLY,
-    // so a second pass over its own output gives 0.3 * 0.3 and the model creeps
-    // darker - and because restore_ssao_shading() costs one branch when there is
-    // nothing to undo. A new invalidation path that forgets to restore is caught
-    // here instead of shipping.
+    // The darkening is a multiply, so it must never run over its own output.
+    // Every path that invalidates the shading restores first; this costs one
+    // branch then, and catches a path that forgets.
     restore_ssao_shading();
 
-    auto* data = static_cast<uint8_t*>(cache_buf_->data);
-    const uint32_t stride = cache_buf_->header.stride;
-    const uint32_t stride_px = stride / 4;
-    auto* px = reinterpret_cast<uint32_t*>(data);
-
-    uint32_t start_ms = lv_tick_get();
+    const uint32_t start_ms = lv_tick_get();
 
     // Silhouette outline: 1px dark border on alpha boundary.
     //
@@ -814,57 +808,78 @@ void GCodeLayerRenderer::apply_ssao() {
     // outermost of those leaves an outline too faint to see.
     constexpr uint32_t kOutsideBelowAlpha = 128;
 
-    size_t filled_px = 0; // pixels with any coverage at all
+    const int w = cached_width_;
+    const int h = cached_height_;
+    const size_t stride_px = cache_buf_->header.stride / 4;
+    auto* px = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(cache_buf_->data));
 
-    // One allocation per pass at most: the edge population is stable frame to
-    // frame, so after the first scan the vector is already big enough.
-    ssao_undo_.clear();
+    auto darkened = [](uint32_t pixel) {
+        const uint8_t r = static_cast<uint8_t>(((pixel >> 16) & 0xFF) * kOutlineDarken);
+        const uint8_t g = static_cast<uint8_t>(((pixel >> 8) & 0xFF) * kOutlineDarken);
+        const uint8_t b = static_cast<uint8_t>((pixel & 0xFF) * kOutlineDarken);
+        return (pixel & 0xFF000000u) | (static_cast<uint32_t>(r) << 16) |
+               (static_cast<uint32_t>(g) << 8) | b;
+    };
 
-    for (int y = 1; y < h - 1; y++) {
-        for (int x = 1; x < w - 1; x++) {
-            const uint32_t offset = static_cast<uint32_t>(y) * stride_px + static_cast<uint32_t>(x);
-            const uint32_t pixel = px[offset];
-            const uint8_t alpha = (pixel >> 24) & 0xFF;
+    // Only pixels drawn on since the last pass, and their direct neighbours,
+    // can have become or stopped being an edge. A layer covers a fraction of
+    // the canvas, so scanning just that part is most of what a layer change
+    // saves. The canvas's outermost ring is never an edge.
+    const lv_area_t scan = {
+        std::max<int32_t>(ssao_dirty_.x1 - 1, 1), std::max<int32_t>(ssao_dirty_.y1 - 1, 1),
+        std::min<int32_t>(ssao_dirty_.x2 + 1, w - 2), std::min<int32_t>(ssao_dirty_.y2 + 1, h - 2)};
 
-            if (alpha == helix::gcode::kSelectedAlpha) {
-                // Selected object. Its edge is the white rim stroke_selection_rim()
-                // already wrote; darkening it here would turn the rim grey, and
-                // darkening the rest of its boundary would put a dark line just
-                // inside the white one.
+    // Edges found outside that area still stand: shade them again and drop the
+    // rest, which the scan looks at afresh. The color is re-read because the
+    // exclusion stripes may have repainted it since.
+    size_t kept = 0;
+    for (const SsaoUndoEntry& e : ssao_undo_) {
+        if (e.x >= scan.x1 && e.x <= scan.x2 && e.y >= scan.y1 && e.y <= scan.y2) {
+            continue;
+        }
+        uint32_t& pixel = px[e.y * stride_px + e.x];
+        ssao_undo_[kept++] = SsaoUndoEntry{e.x, e.y, pixel};
+        pixel = darkened(pixel);
+    }
+    ssao_undo_.resize(kept);
+
+    for (int y = scan.y1; y <= scan.y2; y++) {
+        uint32_t* const row = px + static_cast<size_t>(y) * stride_px;
+        const uint32_t* const above = row - stride_px;
+        const uint32_t* const below = row + stride_px;
+        for (int x = scan.x1; x <= scan.x2; x++) {
+            const uint32_t pixel = row[x];
+            const uint32_t alpha = pixel >> 24;
+            // Empty, or the selected object. The latter's edge is the white rim
+            // stroke_selection_rim() already wrote; darkening it here would
+            // turn the rim grey, and darkening the rest of its boundary would
+            // put a dark line just inside the white one.
+            if (alpha == 0 || alpha == helix::gcode::kSelectedAlpha) {
                 continue;
             }
-
-            if (alpha > 0) {
-                ++filled_px;
-                // Filled pixel: check if it's on the silhouette edge
-                // (has at least one outside neighbor in 4-connected)
-                const bool on_edge = ((px[offset - stride_px] >> 24) < kOutsideBelowAlpha) ||
-                                     ((px[offset + stride_px] >> 24) < kOutsideBelowAlpha) ||
-                                     ((px[offset - 1] >> 24) < kOutsideBelowAlpha) ||
-                                     ((px[offset + 1] >> 24) < kOutsideBelowAlpha);
-
-                if (on_edge) {
-                    ssao_undo_.push_back(SsaoUndoEntry{offset, pixel});
-                    const uint8_t r = static_cast<uint8_t>(((pixel >> 16) & 0xFF) * kOutlineDarken);
-                    const uint8_t g = static_cast<uint8_t>(((pixel >> 8) & 0xFF) * kOutlineDarken);
-                    const uint8_t b = static_cast<uint8_t>((pixel & 0xFF) * kOutlineDarken);
-                    px[offset] = (static_cast<uint32_t>(alpha) << 24) |
-                                 (static_cast<uint32_t>(r) << 16) |
-                                 (static_cast<uint32_t>(g) << 8) | b;
-                }
+            // On the silhouette: at least one outside neighbor, 4-connected.
+            const bool on_edge =
+                (above[x] >> 24) < kOutsideBelowAlpha || (below[x] >> 24) < kOutsideBelowAlpha ||
+                (row[x - 1] >> 24) < kOutsideBelowAlpha || (row[x + 1] >> 24) < kOutsideBelowAlpha;
+            if (on_edge) {
+                ssao_undo_.push_back(
+                    SsaoUndoEntry{static_cast<uint16_t>(x), static_cast<uint16_t>(y), pixel});
+                row[x] = darkened(pixel);
             }
         }
     }
 
-    uint32_t elapsed = lv_tick_elaps(start_ms);
     spdlog::debug("[GCodeLayerRenderer] SSAO (outline) applied in {}ms ({}x{}), "
-                  "edge_px={} filled_px={}, undo_log={}KB",
-                  elapsed, w, h, ssao_undo_.size(), filled_px,
+                  "scanned {}x{}, edge_px={}, undo_log={}KB",
+                  lv_tick_elaps(start_ms), w, h, std::max<int32_t>(0, scan.x2 - scan.x1 + 1),
+                  std::max<int32_t>(0, scan.y2 - scan.y1 + 1), ssao_undo_.size(),
                   (ssao_undo_.size() * sizeof(SsaoUndoEntry) + 1023) / 1024);
 
     if (!ssao_undo_.empty()) {
         note_pixels_changed();
     }
+    ssao_dirty_ = kEmptyArea;
+    ssao_applied_ = true;
     ssao_cache_valid_ = true;
 }
 
@@ -943,6 +958,10 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
     crash_handler::breadcrumb::note("gcode", "render_cache", static_cast<long>(to_layer));
 
     const float line_width = get_extrusion_pixel_width();
+    // Endpoint bounds of what this batch draws; the stroke's own reach is added
+    // once at the end.
+    glm::vec2 drawn_min(std::numeric_limits<float>::max());
+    glm::vec2 drawn_max(std::numeric_limits<float>::lowest());
 
     const bool crease_on = crease_shading_.load(std::memory_order_relaxed) &&
                            depth_shading_.load(std::memory_order_relaxed) &&
@@ -995,11 +1014,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             spdlog::debug("[GCodeLayerRenderer] Streaming load missed layer {}, "
                           "stopping at {} for retry",
                           layer_idx, last_rendered);
-            if (last_rendered >= from_layer) {
-                ssao_cache_valid_ = false;
-                exclusion_hatch_stamped_ = false;
-            }
-            return last_rendered;
+            break;
         }
 
         if (streamed_read_failed(layer_idx, segments)) {
@@ -1052,6 +1067,12 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             crease_cursor.factor = partial_layer_.crease_factor;
         }
 
+        // Where the previous stroke ended, in the model and on screen: a path's
+        // next segment starts there, so its start needs no projection. NaN
+        // equals no start.
+        glm::vec3 last_end(std::numeric_limits<float>::quiet_NaN());
+        glm::vec2 last_end_px(0.0f);
+
         for (size_t seg_idx = first_segment; seg_idx < segments->size(); ++seg_idx) {
             // A dense layer can cost more than the whole budget, so the box
             // also applies inside a layer. At least kSegmentsPerClockCheck
@@ -1074,10 +1095,14 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             if (!seg.is_extrusion)
                 continue;
 
-            const glm::vec2 f1 =
-                helix::gcode::project_continuous(transform, seg.start.x, seg.start.y, seg.start.z);
+            const glm::vec2 f1 = seg.start == last_end
+                                     ? last_end_px
+                                     : helix::gcode::project_continuous(transform, seg.start.x,
+                                                                        seg.start.y, seg.start.z);
             const glm::vec2 f2 =
                 helix::gcode::project_continuous(transform, seg.end.x, seg.end.y, seg.end.z);
+            last_end = seg.end;
+            last_end_px = f2;
             if (f1 == f2)
                 continue;
             // Whole-pixel positions, as the shading below has always measured them.
@@ -1165,6 +1190,8 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             const uint32_t color = (static_cast<uint32_t>(style.opa) << 24) | rgb;
             helix::gcode::thick_line(cache_target(), f1.x, f1.y, f2.x, f2.y, color, line_width,
                                      aa ? helix::gcode::Aa::On : helix::gcode::Aa::Off);
+            drawn_min = glm::min(drawn_min, glm::min(f1, f2));
+            drawn_max = glm::max(drawn_max, glm::max(f1, f2));
             ++segments_rendered;
         }
 
@@ -1184,6 +1211,21 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
 
     if (last_rendered >= from_layer || segments_rendered > 0) {
         note_pixels_changed();
+    }
+    if (segments_rendered > 0) {
+        // Half a stroke at any angle, plus the pixel an endpoint falls in and
+        // an aliased stroke's rounding.
+        const float reach = line_width + 2.0f;
+        const float w = static_cast<float>(cached_width_);
+        const float h = static_cast<float>(cached_height_);
+        ssao_dirty_.x1 = std::min(ssao_dirty_.x1,
+                                  static_cast<int32_t>(std::clamp(drawn_min.x - reach, 0.0f, w)));
+        ssao_dirty_.y1 = std::min(ssao_dirty_.y1,
+                                  static_cast<int32_t>(std::clamp(drawn_min.y - reach, 0.0f, h)));
+        ssao_dirty_.x2 = std::max(ssao_dirty_.x2,
+                                  static_cast<int32_t>(std::clamp(drawn_max.x + reach, -1.0f, w)));
+        ssao_dirty_.y2 = std::max(ssao_dirty_.y2,
+                                  static_cast<int32_t>(std::clamp(drawn_max.y + reach, -1.0f, h)));
     }
     // Cache content changed, so the shading is stale. apply_ssao() restores
     // before it re-scans, so simply marking it invalid is enough here.
@@ -1570,11 +1612,12 @@ bool GCodeLayerRenderer::needs_more_frames() const {
 }
 
 bool GCodeLayerRenderer::should_render_segment(const ToolpathSegment& seg) const {
-    // The support answer is only read for extrusions, and resolving it costs a
-    // name lookup - do not pay that for travel segments.
-    const bool support = seg.is_extrusion && is_support_segment(seg);
-    return segment_drawable(seg, support, show_supports_.load(std::memory_order_relaxed),
-                            show_extrusions_.load(std::memory_order_relaxed),
+    const bool supports = show_supports_.load(std::memory_order_relaxed);
+    const bool extrusions = show_extrusions_.load(std::memory_order_relaxed);
+    // The support answer is only read for extrusions, and only matters when the
+    // two toggles differ. It costs a name lookup, so ask no sooner.
+    const bool support = seg.is_extrusion && supports != extrusions && is_support_segment(seg);
+    return segment_drawable(seg, support, supports, extrusions,
                             show_travels_.load(std::memory_order_relaxed));
 }
 
@@ -2029,6 +2072,24 @@ std::vector<uint8_t> GCodeLayerRenderer::copy_ghost_pixels(int& width, int& heig
     height = ghost_raw_height_;
     const size_t bytes = ghost_raw_stride_ * static_cast<size_t>(ghost_raw_height_);
     return std::vector<uint8_t>(ghost_raw_buffer_.get(), ghost_raw_buffer_.get() + bytes);
+}
+
+std::vector<uint8_t> GCodeLayerRenderer::copy_solid_pixels(int& width, int& height) const {
+    width = 0;
+    height = 0;
+    const helix::gcode::RasterTarget src = cache_target();
+    if (!src.data) {
+        return {};
+    }
+    width = src.w;
+    height = src.h;
+    const size_t row_bytes = static_cast<size_t>(src.w) * 4;
+    std::vector<uint8_t> out(row_bytes * static_cast<size_t>(src.h));
+    for (int y = 0; y < src.h; ++y) {
+        std::memcpy(out.data() + row_bytes * static_cast<size_t>(y),
+                    src.data + src.stride * static_cast<size_t>(y), row_bytes);
+    }
+    return out;
 }
 
 void GCodeLayerRenderer::cancel_background_ghost_render() {

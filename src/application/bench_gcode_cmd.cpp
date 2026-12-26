@@ -3,6 +3,7 @@
 
 #include "bench_gcode_cmd.h"
 
+#include "gcode_crease_shading.h"
 #include "gcode_layer_renderer.h"
 #include "gcode_streaming_controller.h"
 #include "stb_image_write.h"
@@ -14,6 +15,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace helix::bench {
@@ -25,6 +27,8 @@ constexpr int kDefaultCanvasWidth = 320;
 constexpr int kDefaultCanvasHeight = 240;
 /// Single-layer parses timed from the middle of the file, where layers are typical.
 constexpr size_t kSingleLayerSamples = 20;
+/// Layers each side of the drawn one the crease shading reads.
+constexpr int kNeighbourLayers = gcode::crease::kNeighbourDepth;
 
 struct Clock {
     double wall_s;
@@ -52,6 +56,23 @@ void print_row(const char* name, const Clock& c, double mb) {
                 mb_per_cpu_s);
 }
 
+/// Write `channels`-byte pixels (RGB or RGBA) as a PNG.
+void write_png(const char* path, const std::vector<uint8_t>& pixels, int w, int h, int channels) {
+    std::FILE* f = std::fopen(path, "wb");
+    if (!f) {
+        std::fprintf(stderr, "bench-gcode: could not open %s\n", path);
+        return;
+    }
+    // The app's stb build has no stdio entry points; stream the PNG instead.
+    auto sink = [](void* ctx, void* data, int size) {
+        std::fwrite(data, 1, static_cast<size_t>(size), static_cast<std::FILE*>(ctx));
+    };
+    if (stbi_write_png_to_func(sink, f, w, h, channels, pixels.data(), w * channels) == 0) {
+        std::fprintf(stderr, "bench-gcode: could not encode %s\n", path);
+    }
+    std::fclose(f);
+}
+
 /// The ghost as the print-status screen shows it: blitted at 30% over a dark
 /// card, so sampling choices can be compared by eye.
 void write_ghost_png(const gcode::GCodeLayerRenderer& renderer, const char* path) {
@@ -72,19 +93,62 @@ void write_ghost_png(const gcode::GCodeLayerRenderer& renderer, const char* path
             rgb[i * 3 + c] = static_cast<uint8_t>((px[2 - c] * a + kBackground * (255 - a)) / 255);
         }
     }
-    std::FILE* f = std::fopen(path, "wb");
-    if (!f) {
-        std::fprintf(stderr, "bench-gcode: could not open %s\n", path);
+    write_png(path, rgb, w, h, 3);
+}
+
+/// The printed layers' pixels as they are, alpha included, so two builds can be
+/// compared exactly.
+void write_solid_png(const gcode::GCodeLayerRenderer& renderer, const char* path) {
+    int w = 0;
+    int h = 0;
+    std::vector<uint8_t> px = renderer.copy_solid_pixels(w, h);
+    if (px.empty()) {
+        std::fprintf(stderr, "bench-gcode: no layers to write\n");
         return;
     }
-    // The app's stb build has no stdio entry points; stream the PNG instead.
-    auto sink = [](void* ctx, void* data, int size) {
-        std::fwrite(data, 1, static_cast<size_t>(size), static_cast<std::FILE*>(ctx));
-    };
-    if (stbi_write_png_to_func(sink, f, w, h, 3, rgb.data(), w * 3) == 0) {
-        std::fprintf(stderr, "bench-gcode: could not encode %s\n", path);
+    for (size_t i = 0; i < px.size(); i += 4) {
+        std::swap(px[i], px[i + 2]); // B, G, R, A in memory
     }
-    std::fclose(f);
+    write_png(path, px, w, h, 4);
+}
+
+/// Draw the printed layers the way a print does, one layer at a time with each
+/// one finished and shaded before the next. Layers are loaded outside the
+/// clock, so this is drawing alone: what a layer change costs the main thread.
+void bench_layer_steps(gcode::GCodeStreamingController& controller, int width, int height) {
+    gcode::GCodeLayerRenderer renderer;
+    renderer.set_canvas_size(width, height);
+    renderer.set_extrusion_color(lv_color_hex(0xFF8A3D));
+    renderer.set_streaming_controller(&controller);
+    renderer.set_ghost_mode(false);
+
+    const int layers = renderer.get_layer_count();
+    std::vector<double> step_ms;
+    double total_s = 0;
+    for (int l = 0; l < layers; ++l) {
+        for (int n = std::max(0, l - kNeighbourLayers);
+             n <= std::min(layers - 1, l + kNeighbourLayers); ++n) {
+            controller.load_layer_segments_no_prefetch(static_cast<size_t>(n));
+        }
+        renderer.set_current_layer(l);
+        const double start = read_clock(CLOCK_THREAD_CPUTIME_ID);
+        do {
+            renderer.advance_cache();
+        } while (renderer.get_cached_up_to_layer() < l);
+        const double cpu_s = read_clock(CLOCK_THREAD_CPUTIME_ID) - start;
+        step_ms.push_back(cpu_s * 1000.0);
+        total_s += cpu_s;
+    }
+    if (step_ms.empty()) {
+        return;
+    }
+    if (const char* png = std::getenv("HELIX_BENCH_SOLID_PNG")) {
+        write_solid_png(renderer, png);
+    }
+    std::sort(step_ms.begin(), step_ms.end());
+    std::printf("step     median %.2f ms cpu, max %.2f ms, total %.2fs (%zu layers drawn one "
+                "at a time)\n",
+                step_ms[step_ms.size() / 2], step_ms.back(), total_s, step_ms.size());
 }
 
 } // namespace
@@ -156,6 +220,10 @@ int run_bench_gcode(int argc, char** argv) {
         std::printf("layer    median %.1f ms cpu, max %.1f ms (%zu mid-file layers)\n",
                     layer_ms[layer_ms.size() / 2], layer_ms.back(), layer_ms.size());
     }
+
+    // The renderer keeps the printed layers in an LVGL draw buffer.
+    lv_init();
+    bench_layer_steps(controller, width, height);
     return 0;
 }
 
