@@ -526,7 +526,7 @@ TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS coerces a material name to the fir
     }
 }
 
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS IFS_STATUS Chan seats a lane and ends an unload",
+TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS IFS_STATUS Chan seats a lane and never ends an unload",
                  "[ams][ad5x_ifs][phase]") {
     int changes = 0;
     backend.set_event_callback([&](const std::string& event, const std::string&) {

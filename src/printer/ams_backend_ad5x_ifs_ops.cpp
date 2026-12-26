@@ -339,7 +339,8 @@ AmsError AmsBackendAd5xIfs::plan_unload_locked(int slot_index, JobPlan& plan) co
         plan.gcode = clear_toolhead_gcode(module, last_extruder_target_deci_);
         break;
     case UnloadRoute::To::Toolhead: {
-        const std::string slot = " SLOT=" + std::to_string(route.lane + 1);
+        const int port = route.lane + 1; // DISPLAY_NUMBERING_OK: 1-based SLOT= gcode parameter
+        const std::string slot = " SLOT=" + std::to_string(port);
         if (module) {
             plan.gcode = route.lane >= 0 ? "IFS_UNLOAD" + slot : "IFS_UNLOAD";
         } else {

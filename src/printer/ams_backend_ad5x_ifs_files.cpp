@@ -52,7 +52,8 @@ std::string ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(int slot_index, con
     } else if (!material.empty()) {
         color = std::string{"#"} + kZmodDefaultHex;
     }
-    const std::string port = std::to_string(slot_index + 1);
+    const std::string port =
+        std::to_string(slot_index + 1); // DISPLAY_NUMBERING_OK: ffmColorN / ffmTypeN file key
     return json{{"ffmColor" + port, color},
                 {"ffmType" + port, material.empty() ? std::string{kZmodNoType} : material}}
         .dump();
@@ -61,7 +62,8 @@ std::string ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(int slot_index, con
 std::pair<std::string, std::string>
 ams_backend_ad5x_ifs_detail::ffm_field_values(int slot_index, const std::string& fields) {
     const json doc = json::parse(fields, nullptr, false);
-    const std::string port = std::to_string(slot_index + 1);
+    const std::string port =
+        std::to_string(slot_index + 1); // DISPLAY_NUMBERING_OK: ffmColorN / ffmTypeN file key
     std::string color = json_util::safe_string(doc, ("ffmColor" + port).c_str());
     std::string type = json_util::safe_string(doc, ("ffmType" + port).c_str());
     return {color.empty() ? color : color.substr(1), type == kZmodNoType ? std::string{} : type};

@@ -383,9 +383,10 @@ helix::ams::EditPlan AmsBackendAd5xIfs::plan_edit_locked(int slot_index, const S
     if (ifs_module_live_.load()) {
         // The module owns Adventurer5M.json. An empty value clears, and Klipper's parser would
         // eat a '#' as a comment.
-        plan.command = fmt::format("IFS_SET_MATERIAL SLOT={} TYPE={} COLOR={}", slot_index + 1,
-                                   material, hex) +
-                       firmware_identity_params_locked(slot_index, before, edited, material);
+        const int port = slot_index + 1; // DISPLAY_NUMBERING_OK: 1-based SLOT= gcode parameter
+        plan.command =
+            fmt::format("IFS_SET_MATERIAL SLOT={} TYPE={} COLOR={}", port, material, hex) +
+            firmware_identity_params_locked(slot_index, before, edited, material);
     } else {
         plan.command = ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(slot_index, hex, material);
     }
