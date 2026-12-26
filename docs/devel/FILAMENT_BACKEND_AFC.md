@@ -266,7 +266,8 @@ writes `lane_data` on AFC. The lane shows what AFC reports (`AFC_stepper` / `AFC
   `set_spoolID()` branches rewrite the lane), `SET_COLOR`, `SET_MATERIAL`, `SET_WEIGHT` and
   `SET_MAP`, plus `AFC_SET_SPOOL_TEMP` and `SET_FILAMENT_INFO` on an unlinked lane when AFC
   registers them ([Lane temperatures, vendor and filament name](#lane-temperatures-vendor-and-filament-name)).
-  A refused `SET_COLOR` / `SET_MATERIAL` withdraws the lane's pending edit.
+  They go out as one script, and a refusal takes the whole edit back on our side, the tool mapping
+  included. A command AFC itself rejects still answers OK, and then only the echo tells.
 - **Vendor and filament name** are held by AFC itself on DEV, which has
   `SET_FILAMENT_INFO LANE=<lane> VENDOR=<vendor> NAME=<name>` (AFC #893) and keeps them across
   restarts; a Spoolman-linked lane takes both from Spoolman. On v1.2.0, and for a value
@@ -418,6 +419,20 @@ refusal. v1.2.0, the latest release, still falls through.
 every v1.2.0 install, not a politeness mirror of an upstream guard.* Do not remove it as
 redundant.
 
+**`lane_data`'s `weight` is never read.** v1.1.x does not send it. v1.2.0 sends a stale one:
+`SET_WEIGHT` updates the lane without publishing it, and a cleared lane keeps its old weight there.
+Later AFC (AFCProject/AFC-Klipper-Add-On#805) sends a good one that looks just the same, and no
+version it reports can tell them apart. `AFC_stepper` has the live `weight` on every version.
+
+**No reported version can be trusted.** `AFC_VERSION` is bumped by hand and stood at 1.1.37 through
+the whole v1.2.0 release, and AFC stopped writing the `afc-install` namespace in its #451, so a value
+there is as old as the install. Capabilities are detected from the data and from `printer.gcode.help`.
+
+**`AFC_LANE_RESET` starts with a 50 mm retract** (its `DISTANCE` default) and tests the lane's load
+switch only after it. On a lane already behind its switch, which is how a failed reset leaves it, every
+further try drags the filament out of its gears (#1187). So a lane is offered only with that switch
+triggered.
+
 **A filament swap resets lane identity when `remember_spool` is false.** AFC re-applies
 `[afc] default_material_type` and `full_weight`, discarding material, colour and weight. Lanes
 carrying a Spoolman `spool_id` survive; lanes without one silently revert. HelixScreen follows
@@ -435,6 +450,34 @@ are `T(n)` per mapping on the virtual-tools firmware, `laneN` before):
   "T1": {"color": "00FF00", "material": "PETG", "loaded": true}
 }
 ```
+
+### Tool change hold
+
+One `CHANGE_TOOL` reports `Idle` between its steps: after the unload, through a heater wait, between
+a dock and a pickup. `next_lane` is set for all of it. So while a change is in progress an `Idle`
+keeps the action the change was in (`AmsBackendAfc::report_afc_state_locked`), for at most the
+heating budget of 5 minutes. Before v1.2.0 a `CHANGE_TOOL` that failed, or found its lane already
+loaded, left `next_lane` set, so only a lane newly named, and not the one in the toolhead, starts a
+change, and `error_state` ends it.
+
+### Order of a tool change
+
+`CHANGE_TOOL` is `TOOL_UNLOAD` of the old lane, then `TOOL_LOAD` of the new one (AFC.py, the same in
+v1.1.0 and v1.2.0):
+
+- The unload cuts (`tool_cut`), then forms the tip (`form_tip`), then retracts
+  (`do_tool_cut_tip_form()`). A hub cut comes after the retract and prints nothing.
+- The load feeds, and then `do_poop_kick_wipe()` runs poop, wipe, kick, wipe. The poop pushes the
+  old color out through the new filament, so it cannot come before the feed. The wipe is one macro
+  that runs twice; the step bar only advances, so its phases stand in the order they first occur.
+
+### Heat
+
+`CHANGE_TOOL` and `TOOL_UNLOAD` set the nozzle's target and do not turn it off when they fail. Only
+`restore_extruder_temp_on_load_or_unload` (off by default, never in a print) puts the earlier target
+back. A real failure (`handle_lane_failure`) sets `error_state`, pauses and still answers OK; a simple
+refusal ("already loaded") leaves `Idle` and answers OK. HelixScreen turns the nozzle off after a
+script of its own that Klipper refused or that ended in AFC's error, unless a print holds the printer.
 
 ### G-code Commands
 
