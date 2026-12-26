@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,9 @@ class PlainBackend : public AmsEngineBackend {
     std::vector<std::string> events;
     bool connected = true;
     bool keeps_record = true;
+    bool holds_nozzle_temp = false;
+    int edits_under_way = 0;
+    std::vector<JobOutcome> ended;
     DryerInfo dryer{.supported = true, .active = false};
     EngineDryer dryers{*this};
 
@@ -67,11 +71,23 @@ class PlainBackend : public AmsEngineBackend {
         std::lock_guard<std::mutex> lock(mutex_);
         report_action_locked(action);
     }
+    bool put_in(std::optional<bool> present) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return spool_put_in_locked(0, present);
+    }
     void dryer_reads(bool active, int minutes_left) {
         std::lock_guard<std::mutex> lock(mutex_);
         dryer.active = active;
         dryer.remaining_min = minutes_left;
         watch_dryer_locked(0, dryer);
+    }
+    /// The lane laid over a frame that states @p nozzle_temp.
+    SlotInfo overlaid(int nozzle_temp) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        SlotInfo frame = *cached_slot_locked(0);
+        frame.nozzle_temp_min = frame.nozzle_temp_max = nozzle_temp;
+        overlay_lane_locked(0, frame);
+        return frame;
     }
     std::string recorded_material() {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -89,10 +105,6 @@ class PlainBackend : public AmsEngineBackend {
 
     AmsType get_type() const override {
         return AmsType::OPENAMS;
-    }
-    AmsSystemInfo get_system_info() const override {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return system_info_;
     }
     AmsError can_set_tool_mapping(int, int) const override {
         return AmsErrorHelper::not_supported("Tool mapping");
@@ -115,14 +127,18 @@ class PlainBackend : public AmsEngineBackend {
     const char* backend_log_tag() const override {
         return "[AMS Plain]";
     }
-    SlotInfo* cached_slot_locked(int slot_index) override {
-        return system_info_.get_slot_global(slot_index);
-    }
-
     AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override {
         switch (want.kind) {
         case JobKind::Load:
             plan = {"LOAD", AmsAction::LOADING, want.target, kEventLoadComplete};
+            break;
+        case JobKind::Unload:
+            plan = {"UNLOAD", AmsAction::UNLOADING};
+            plan.firmware_phases = true;
+            break;
+        case JobKind::BypassOn:
+            plan.gcode = "BYPASS";
+            plan.needs_idle = true;
             break;
         case JobKind::Cancel:
             plan.gcode = "CANCEL";
@@ -144,6 +160,16 @@ class PlainBackend : public AmsEngineBackend {
     AmsError send_edit(int, const std::string& command,
                        SharedCallback<void(const MoonrakerError&)> refused) override {
         return execute_gcode(command, nullptr, std::move(refused), true);
+    }
+    void on_job_ended_locked(JobKind, const JobPlan&, JobOutcome outcome) override {
+        ended.push_back(outcome);
+    }
+    std::function<void()> on_edit_started_locked(int, const SlotInfo&, const SlotInfo&) override {
+        ++edits_under_way;
+        return [this] { --edits_under_way; };
+    }
+    bool firmware_holds_nozzle_temp_locked() const override {
+        return holds_nozzle_temp;
     }
     const DryerInfo* dryer_locked(int unit) const override {
         return unit == 0 ? &dryer : nullptr;
@@ -231,6 +257,50 @@ TEST_CASE_METHOD(HelixTestFixture,
     CHECK(backend.get_system_info().pending_target_slot == 1);
 }
 
+TEST_CASE_METHOD(HelixTestFixture, "Engine: the firmware moves a job between its phases only",
+                 "[ams][ams_engine]") {
+    PlainBackend backend;
+    REQUIRE(backend.unload_active_filament().success());
+    backend.firmware_does(AmsAction::CUTTING);
+    CHECK(backend.get_current_action() == AmsAction::CUTTING);
+    backend.firmware_does(AmsAction::IDLE);
+    CHECK(backend.get_current_action() == AmsAction::UNLOADING);
+
+    SECTION("a phase ends with the script") {
+        backend.firmware_does(AmsAction::CUTTING);
+        backend.ran(0);
+        CHECK(backend.get_current_action() == AmsAction::IDLE);
+        CHECK(backend.ended == std::vector<JobOutcome>{JobOutcome::Ran});
+    }
+    SECTION("an error waits for the end, and only the firmware takes it back") {
+        backend.firmware_does(AmsAction::ERROR);
+        CHECK(backend.get_current_action() == AmsAction::UNLOADING);
+        backend.ran(0);
+        CHECK(backend.clear_fault(-1).result == AmsResult::NOT_SUPPORTED);
+        CHECK(backend.get_current_action() == AmsAction::ERROR);
+    }
+    SECTION("a stopped backend waits for nothing") {
+        backend.stop();
+        CHECK(backend.get_current_action() == AmsAction::IDLE);
+    }
+    SECTION("a job that needs an idle system is refused") {
+        CHECK(backend.enable_bypass().result == AmsResult::BUSY);
+        backend.ran(0);
+        CHECK(backend.enable_bypass().success());
+        CHECK(backend.sent.back().gcode == "BYPASS");
+    }
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "Engine: a spool is put in only where a bay was seen empty",
+                 "[ams][ams_engine]") {
+    PlainBackend backend;
+    CHECK_FALSE(backend.put_in(true)); // the first look
+    CHECK_FALSE(backend.put_in(false));
+    CHECK_FALSE(backend.put_in(std::nullopt));
+    CHECK(backend.put_in(true));
+    CHECK_FALSE(backend.put_in(true));
+}
+
 TEST_CASE_METHOD(HelixTestFixture, "Engine: a failure stands until it is answered",
                  "[ams][ams_engine]") {
     PlainBackend backend;
@@ -292,17 +362,20 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: a refused edit goes back whole, a ti
     };
     edit_to("PLA");
     REQUIRE(backend->recorded_material() == "PLA");
+    backend->edits_under_way = 0;
 
     SECTION("lane and record") {
         edit_to("PETG");
         CHECK(backend->recorded_material() == "PETG");
         backend->failed(1, error(Error::JSON_RPC_ERROR, "no"));
         CHECK(backend->recorded_material() == "PLA");
+        CHECK(backend->edits_under_way == 0);
         CHECK_FALSE(ams::lane_sources(backend->lane_id(0)).pending.has_value());
     }
     SECTION("timed out") {
         edit_to("PETG");
         backend->failed(1, error(Error::TIMEOUT));
+        CHECK(backend->edits_under_way == 1);
         CHECK(backend->recorded_material() == "PETG");
     }
     SECTION("kept on the printer's side only") {
@@ -310,6 +383,20 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: a refused edit goes back whole, a ti
         edit_to("PETG");
         CHECK(backend->recorded_material() == "PLA");
     }
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "Engine: the record's nozzle temperature stands unless the firmware keeps one",
+                 "[ams][ams_engine]") {
+    test::RegisteredBackend<PlainBackend> backend;
+    const SlotInfo before = backend->get_slot_info(0);
+    SlotInfo edited = before;
+    edited.material = "PLA";
+    edited.nozzle_temp_min = edited.nozzle_temp_max = 231;
+    REQUIRE(backend->commit_user_edit(0, before, edited).success());
+    const bool firmware = GENERATE(false, true);
+    backend->holds_nozzle_temp = firmware;
+    CHECK(backend->overlaid(215).nozzle_temp_max == (firmware ? 215 : 231));
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "Engine: only its own stop, once run, ends a dryer cycle",

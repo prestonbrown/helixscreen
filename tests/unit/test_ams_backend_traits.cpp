@@ -90,9 +90,11 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
     // An engine backend's dryer is a member of it, not the backend itself.
     const AmsBackend& openams_backend = openams;
     const IDryer* const openams_dryer = openams_backend.as<IDryer>();
-    REQUIRE(openams_dryer != nullptr);
+    const AmsBackend& ace_backend = ace;
+    const IDryer* const ace_dryer = ace_backend.as<IDryer>();
+    REQUIRE((openams_dryer != nullptr && ace_dryer != nullptr));
     const Row rows[] = {
-        {.backend = &ace, .dryer = &ace},
+        {.backend = &ace, .dryer = ace_dryer},
         {.backend = &ad5x, .steps = &ad5x, .insert = &ad5x, .routing = &ad5x},
         {.backend = &multi_ace,
          .steps = &multi_ace,
