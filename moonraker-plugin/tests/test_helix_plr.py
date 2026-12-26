@@ -2768,13 +2768,19 @@ def test_commit_after_losing_what_prepare_set_needs_a_new_prepare(plr, helix, re
     assert not any(s.endswith("M24") for s in sent(helix))
 
 
-def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume):
+@pytest.mark.parametrize("lost_mesh", [0.0, 0.25])
+def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume, lost_mesh):
+    """Without the job's mesh the frame sits lower by what it added, once."""
+    if lost_mesh:
+        plr.job["mesh"] = {"profile": "adaptive", "saved": False, "min": [0, 0], "max": [1, 1],
+                           "points": [[lost_mesh]]}
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     plr.printer.fail("G28", "Endstop x still triggered")
     with pytest.raises(Exception):
         run(plr.handle_prepare(Req(plan_id=plan_id)))
     plr.printer.fail_on = None
     before = len(sent(helix))
+    assert plr.printer.z == pytest.approx(5.8 - lost_mesh)
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     retry = sent(helix)[before:]
     assert not any(s.startswith("SET_KINEMATIC_POSITION") for s in retry)   # Z still homed
@@ -2784,8 +2790,14 @@ def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume):
     before = len(sent(helix))
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     retry = sent(helix)[before:]
-    assert "SET_KINEMATIC_POSITION Z=10.8 SET_HOMED=Z" in retry
+    assert "SET_KINEMATIC_POSITION Z=%s SET_HOMED=Z" % (10.8 - lost_mesh) in retry
     assert not any("G1 Z5 F300" in s for s in retry)
+    # Homed by hand after a restart: a true Z, which the lost mesh still lowers.
+    plr.on_klippy_gone()
+    plr.klippy_ready, plr.firmware_prompt = True, False
+    plr.printer.homed, plr.printer.z = "xyz", 50.0
+    run(plr.handle_prepare(Req(plan_id=plan_id)))
+    assert plr.printer.z == pytest.approx(55.0 - lost_mesh)
 
 
 @pytest.mark.parametrize("lift, expected", [(0, 5.0), (-3, 5.0), (0.5, 2.0), (8, 8.0)])

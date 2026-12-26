@@ -272,6 +272,18 @@ def _touch_xy(plan: ResumePlan) -> Tuple[float, float]:
     return plan.touch_xy if plan.touch_xy is not None else _resume_xyz(plan.state)[:2]
 
 
+def lost_mesh_z(plan: ResumePlan) -> float:
+    """What the job's mesh added at the resume line, when the resume cannot
+    load that mesh. No move follows the bed then, so the Z frame has to sit
+    this much lower for the resume line to meet the plastic."""
+    if plan.mesh_loadable:
+        return 0.0
+    offset = plan.snapshot.get("gcode_offset") or [0.0, 0.0, 0.0]
+    x, y, z = _resume_xyz(plan.state)
+    return mesh_adjustment(plan.mesh, x + offset[0], y + offset[1], z + offset[2],
+                           plan.mesh_fade) or 0.0
+
+
 def _resume_xyz(state: ModalState) -> Tuple[float, float, float]:
     gx, gy, gz, _ = state.gcode_position()
     return gx, gy, gz
@@ -489,18 +501,13 @@ def render_commit_script(plan: ResumePlan, profile: Any,
     if z_reference == "part_top":
         # The nozzle rests on the plastic: declare the height that plastic was
         # printed at, through the offset and the mesh the resume runs with.
-        # Without the job's mesh no move follows the bed, so the height is
-        # declared true for the resume spot instead.
         offset = plan.snapshot.get("gcode_offset") or [0.0, 0.0, 0.0]
         top = plan.part_top_z if plan.part_top_z is not None else rz
         z = top + offset[2]
         tx, ty = _touch_xy(plan)
-        at_touch = mesh_adjustment(plan.mesh, tx + offset[0], ty + offset[1], z,
-                                   plan.mesh_fade) or 0.0
-        if not plan.mesh_loadable:
-            at_touch -= mesh_adjustment(plan.mesh, rx + offset[0], ry + offset[1],
-                                        rz + offset[2], plan.mesh_fade) or 0.0
-        z += at_touch
+        z += mesh_adjustment(plan.mesh, tx + offset[0], ty + offset[1], z,
+                             plan.mesh_fade) or 0.0
+        z -= lost_mesh_z(plan)
         lines = ["SET_KINEMATIC_POSITION Z=%s SET_HOMED=Z" % _f(z)]
         lines += ["G91", "G1 Z%s F%d" % (_f(lift_from(plan, z)), Z_FEED), "G90"]
         steps.append(("z_reference", lines))

@@ -702,6 +702,11 @@ start macro and first layer included, with the part on the bed.
    recorded lifted Z when nothing has moved the nozzle since, and is refused otherwise
    (`plr_stale_plan: position_unknown`). The lift record is invalidated when a tier-1
    prepare ends and when a commit starts.
+   At tier 2 with no loadable mesh, the Z frame is declared lower by what the job's mesh
+   added at the resume line (`lost_mesh_z`), because no move follows the bed then; a Z
+   that is already homed is declared again for this. The lift record keeps the shift, so a
+   retry does not apply it twice. Without known mesh points the frame stays as it was,
+   under the same `accept_no_mesh` tick.
 3. `nozzle_standby`: retract 1 mm while still at print temperature, then drop to
    standby: the print temperature less `nozzle_standby_drop_c`, no lower than 140 °C and
    never above the print temperature.

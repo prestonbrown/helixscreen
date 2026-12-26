@@ -1777,6 +1777,7 @@ class HelixPlr:
         self._ready_settled = False
         self._ready_token = None
         self._klippy_generation += 1
+        self._z_frame_lost()
 
     def _klippy_connection_ready(self) -> bool:
         conn = self.server.lookup_component("klippy_connection", None)
@@ -2459,7 +2460,7 @@ class HelixPlr:
                         await self._send(plan_id, step, lines)
                         if step == "lift":
                             await self._note_lift((declare if declare is not None else z_now)
-                                                  + lift)
+                                                  + lift, self._frame_shift(plan))
                 self._check_abort()
             except Exception:
                 if self._sequence == "preparing":
@@ -2481,24 +2482,51 @@ class HelixPlr:
         travel). Z unhomed: the snapshot's Z on the first prepare, the
         recorded lifted Z when nothing has moved the nozzle since that lift,
         and otherwise nothing is known: refuse.
+
+        At tier 2 the frame is also shifted by _frame_shift: a Z that is homed
+        without the shift, or with another one, is declared again.
         """
+        shift = self._frame_shift(plan)
+        lifted = (self.job or {}).get("lifted")
+        if not isinstance(lifted, dict) or lifted.get("seq") != self._plan_seq:
+            lifted = {}
+        applied = _num(lifted.get("shift")) or 0.0
         if "z" in homed:
+            declare = None
+            if z_now is not None:
+                more = shift - (applied if lifted.get("in_force") else 0.0)
+                if abs(more) > 1e-6:
+                    declare = z_now = z_now - more
             room = plan.lift_mm if z_now is None else helix_plr_render.lift_from(plan, z_now)
             if self.axis_max and z_now is not None:
                 room = min(room, self.axis_max[2] - z_now - helix_plr_render.SAG_ALLOWANCE_MM)
-            return None, max(0.0, room)
-        lifted = (self.job or {}).get("lifted")
-        if not isinstance(lifted, dict) or lifted.get("seq") != self._plan_seq:
-            return plan.z_physical, helix_plr_render.lift_from(plan, plan.z_physical)
+            return declare, max(0.0, room)
+        if not lifted:
+            z = plan.z_physical - shift
+            return z, helix_plr_render.lift_from(plan, z)
         if lifted.get("valid") and _num(lifted.get("z")) is not None:
-            return _num(lifted.get("z")), 0.0
+            return _num(lifted.get("z")) + applied - shift, 0.0
+        self._z_frame_lost()
         raise self._error("plr_stale_plan", "position_unknown: the nozzle moved after its lift "
                           "and Klipper lost Z; home Z away from the part, then resume", 409)
 
-    async def _note_lift(self, z: float) -> None:
-        """The nozzle is lifted at kinematic `z`, valid until something moves it down."""
+    def _frame_shift(self, plan: Any) -> float:
+        """How far below the true height prepare declares Z. A tier-1 commit
+        declares its own Z, so only tier 2 needs it."""
+        return helix_plr_render.lost_mesh_z(plan) if plan.tier != 1 else 0.0
+
+    def _z_frame_lost(self) -> None:
+        """Klipper forgot the Z it was given: one homed later is a true one."""
+        lifted = (self.job or {}).get("lifted")
+        if isinstance(lifted, dict):
+            lifted["in_force"] = False
+
+    async def _note_lift(self, z: float, shift: float) -> None:
+        """The nozzle is lifted at kinematic `z`, valid until something moves
+        it down, in a frame declared `shift` low."""
         if self.job is not None:
-            self.job["lifted"] = {"seq": self._plan_seq, "z": z, "valid": True}
+            self.job["lifted"] = {"seq": self._plan_seq, "z": z, "valid": True,
+                                  "shift": shift, "in_force": True}
             await self._ns_put(JOB_KEY, self.job)
 
     async def _forget_lift(self) -> None:
