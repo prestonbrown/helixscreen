@@ -67,6 +67,11 @@ void SkewRingOverlay::register_callbacks() {
              const int slot = event_user_int(e).value_or(0);
              with_runner([slot](SkewRingRunner& r) { r.select_preset(slot); });
          }},
+        {"on_skew_ring_flow",
+         [](lv_event_t* e) {
+             const int steps = event_user_int(e).value_or(0);
+             with_runner([steps](SkewRingRunner& r) { r.step_flow(steps); });
+         }},
         {"on_skew_ring_lane", [](lv_event_t* e) { pick_lane(e, false); }},
         {"on_skew_ring_marks", [](lv_event_t* e) { pick_lane(e, true); }},
         {"on_skew_ring_print",

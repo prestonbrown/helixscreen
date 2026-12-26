@@ -8,6 +8,7 @@
 #include "config.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
+#include "flow_ratio.h"
 #include "material_settings_manager.h"
 #include "max_flow.h"
 
@@ -17,6 +18,7 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+using Catch::Approx;
 using helix::max_flow::Source;
 
 namespace {
@@ -70,6 +72,22 @@ TEST_CASE("The most specific source states the limit, and a lower head cap wins"
             CHECK(limit.mm3_s == row.mm3_s);
         }
     }
+}
+
+TEST_CASE_METHOD(MaxFlowFixture, "A test print's flow follows its material and the user's change",
+                 "[max_flow][flow_ratio]") {
+    // OrcaSlicer's: the type's own, a family's for a type that states none, a product's.
+    CHECK(flow_ratio::ratio_for("PLA", "") == Approx(0.98));
+    CHECK(flow_ratio::ratio_for("ASA", "") == Approx(0.926));
+    CHECK(flow_ratio::ratio_for("ABS-CF", "") == Approx(0.926));
+    CHECK(flow_ratio::ratio_for("No such material", "") == Approx(flow_ratio::kDefault));
+
+    flow_ratio::step("ASA", "", -3);
+    CHECK(flow_ratio::ratio_for("asa", "") == Approx(0.90));
+    CHECK(flow_ratio::ratio_for("ABS", "") == Approx(0.926));
+    // Stepped back to where it began, it is the material's own again.
+    flow_ratio::step("ASA", "", 3);
+    CHECK(flow_ratio::ratio_for("ASA", "") == Approx(0.926));
 }
 
 TEST_CASE("A max flow field reads empty as the default and refuses what no hotend melts",

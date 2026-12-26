@@ -61,10 +61,14 @@
                           bind_label="preset_material_3_name" no_detail="true" choice="test_cube_preset" value="3"
                           index="3" callback="on_test_cube_preset"/>
         </lv_obj>
+        <test_print_flow_row name="test_cube_flow" bind_value="test_cube_flow" callback="on_test_cube_flow"/>
       </calibration_intro-settings>
       <calibration_intro-badges>
         <cal_intro_badge name="test_cube_badge_time" bind="test_cube_time"/>
-        <cal_intro_badge name="test_cube_badge_filament" bind="test_cube_filament"/>
+        <!-- Two rows of presets leave the smallest screen one line of badges. -->
+        <cal_intro_badge name="test_cube_badge_filament" bind="test_cube_filament">
+          <bind_flag_if cond="ui_breakpoint eq 0 and test_cube_has_lanes eq 0" flag="hidden"/>
+        </cal_intro_badge>
         <cal_intro_badge name="test_cube_badge_heat" bind="test_cube_heat" variant="warm"/>
       </calibration_intro-badges>
     </calibration_intro>

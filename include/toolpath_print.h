@@ -69,6 +69,10 @@ using ToolpathLines = std::function<bool(const LineSink&)>;
 /// The lines of toolpath text, which must outlive the result.
 [[nodiscard]] ToolpathLines lines_of_text(std::string_view text);
 
+/// The flow the shipped toolpaths are sliced at; assemble() scales it to the print's
+/// (MachineSetup::flow_ratio). scripts/toolpath_assets.py refuses any other.
+inline constexpr double kSlicedFlowRatio = 0.98;
+
 struct PrintJob {
     tuning::MachineSetup machine;
     tuning::PrintArea bed;

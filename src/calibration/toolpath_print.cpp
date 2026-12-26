@@ -93,7 +93,8 @@ class Placer {
     Placer(const PrintJob& job, double first_layer_mm, bool primed)
         : job_(job), first_layer_mm_(first_layer_mm), cx_((job.bed.x_min + job.bed.x_max) / 2.0),
           cy_((job.bed.y_min + job.bed.y_max) / 2.0), max_flow_(job.max_flow_mm3_s),
-          drop_retract_(primed), machine_(job.machine), marks_tool_(job.marks_tool) {}
+          flow_scale_(job.machine.flow_ratio / kSlicedFlowRatio), drop_retract_(primed),
+          machine_(job.machine), marks_tool_(job.marks_tool) {}
 
     void line(std::string_view in, const LineSink& out) {
         if (in == kMarksLine) {
@@ -113,7 +114,11 @@ class Placer {
             }
             return;
         }
-        const Move& m = *parsed;
+        Move m = *parsed;
+        // Lines only: a retraction and its return move the filament, whatever the flow.
+        if (m.e && *m.e > 0.0 && (m.x || m.y)) {
+            *m.e *= flow_scale_;
+        }
         if (m.f) {
             file_feed_ = *m.f;
         }
@@ -231,6 +236,7 @@ class Placer {
     double cx_;
     double cy_;
     double max_flow_;
+    double flow_scale_;
     bool drop_retract_;
     const tuning::MachineSetup& machine_;
     std::optional<int> marks_tool_;
@@ -293,7 +299,8 @@ void open_file(const Model& model, const ToolpathInfo& info, const PrintJob& job
     out(fmt::format("; first_layer_temperature = {}", m.nozzle_temp));
     out(fmt::format("; first_layer_bed_temperature = {}", m.bed_temp));
     if (!job.filament_tool) { // else tool_usage() ends the file with it
-        out(fmt::format("; filament used [mm] = {:.1f}", info.filament_mm));
+        out(fmt::format("; filament used [mm] = {:.1f}",
+                        info.filament_mm * m.flow_ratio / kSlicedFlowRatio));
     }
     if (!m.material.empty()) {
         out(fmt::format("; filament_type = {}", m.material));
@@ -321,7 +328,7 @@ void open_file(const Model& model, const ToolpathInfo& info, const PrintJob& job
     if (primed) {
         for (const auto& l : tuning::prime_line_lines(
                  job.bed, static_cast<float>(info.first_layer_mm), info.line_width_mm,
-                 static_cast<float>(kFilamentDiameterMm), job.max_flow_mm3_s)) {
+                 static_cast<float>(kFilamentDiameterMm), job.max_flow_mm3_s, m.flow_ratio)) {
             out(l);
         }
     } else {

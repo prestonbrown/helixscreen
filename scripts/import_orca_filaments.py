@@ -42,6 +42,11 @@ BED_PRIORITY = ("textured_plate_temp", "hot_plate_temp", "cool_plate_temp")
 
 # Orca's per-filament melt limit in mm^3/s, emitted as `max_volumetric_speed`.
 FLOW_KEY = "filament_max_volumetric_speed"
+# Orca's extrusion multiplier, emitted as `flow_ratio`.
+RATIO_KEY = "filament_flow_ratio"
+# Our fields a type row states and a product repeats only where it differs, each with its
+# Orca key and decimals.
+TYPE_NUMBERS = {"max_volumetric_speed": (FLOW_KEY, 2), "flow_ratio": (RATIO_KEY, 3)}
 
 
 def load_profiles(root: str) -> dict:
@@ -117,21 +122,22 @@ def _slug(brand: str, name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", raw).strip("-")
 
 
-def max_flow(resolved: dict):
-    """The profile's max volumetric speed in mm^3/s, or None when it states none."""
-    v = first_scalar(resolved.get(FLOW_KEY))
+def type_number(resolved: dict, field: str):
+    """The profile's value for our @p field of TYPE_NUMBERS, or None when it states none above 0."""
+    key, digits = TYPE_NUMBERS[field]
+    v = first_scalar(resolved.get(key))
     try:
         f = float(v)
     except (TypeError, ValueError):
         return None
-    return round(f, 2) if f > 0 else None
+    return round(f, digits) if f > 0 else None
 
 
-def build_product(resolved: dict, base_type_range, base_type_flow=None):
+def build_product(resolved: dict, base_type_range, base_numbers=None):
     """Turn a resolved Orca profile into a filaments.json product dict.
 
-    `max_volumetric_speed` is emitted only where it differs from the type's own
-    (`base_type_flow`), as the nozzle range is: a product inherits its type's.
+    Each of TYPE_NUMBERS is emitted only where it differs from the type's own
+    (`base_numbers`), as the nozzle range is: a product inherits its type's.
     """
     orca_type = first_scalar(resolved.get("filament_type")) or ""
     brand = first_scalar(resolved.get("filament_vendor")) or "Generic"
@@ -184,9 +190,10 @@ def build_product(resolved: dict, base_type_range, base_type_flow=None):
     dval = first_scalar(density)
     if dval and float(dval) > 0:
         product["density"] = round(float(dval), 3)
-    flow = max_flow(resolved)
-    if flow is not None and flow != base_type_flow:
-        product["max_volumetric_speed"] = flow
+    for field in TYPE_NUMBERS:
+        value = type_number(resolved, field)
+        if value is not None and value != (base_numbers or {}).get(field):
+            product[field] = value
     if orca_id:
         product["orca_id"] = orca_id
     return product
@@ -232,13 +239,13 @@ def _display_name(profile_name: str, brand: str) -> str:
     return name or profile_name
 
 
-def _add_product(products, seen, resolved, profile_name, type_ranges, flows):
+def _add_product(products, seen, resolved, profile_name, type_ranges, numbers):
     """Build one product from a resolved profile, collapsing per-color duplicates."""
     brand = first_scalar(resolved.get("filament_vendor")) or "Generic"
     resolved["_product_name"] = _display_name(profile_name, brand)
     orca_type = first_scalar(resolved.get("filament_type")) or ""
     our_type = map_type(orca_type)
-    product = build_product(resolved, type_ranges.get(our_type), flows.get(our_type))
+    product = build_product(resolved, type_ranges.get(our_type), numbers.get(our_type))
     if product.get("orca_id") and resolved.get("_filament_id_inherited"):
         product["_orca_id_inherited"] = True
     key = (product["brand"], product["name"])
@@ -302,54 +309,56 @@ def _orca_names_for_type(type_name):
     return names
 
 
-def type_flows(by_name, type_names):
-    """Each type's max volumetric speed from Orca's generic profiles.
+def type_numbers(by_name, type_names):
+    """Each type's TYPE_NUMBERS from Orca's generic profiles, as {type: {field: value}}.
 
     For each Orca spelling of the type (_orca_names_for_type), in order: the
     library's "Generic <type> @System" product, then a base template that
-    declares that filament_type itself. A type neither covers gets no entry.
+    declares that filament_type itself. A number neither states is left out.
     """
-    flows = {}
+    def generic_number(orca, field):
+        generic = by_name.get(f"Generic {orca} @System")
+        value = type_number(resolve_inherits(generic, by_name), field) if generic else None
+        if value is not None:
+            return value
+        for name in sorted(by_name):
+            p = by_name[name]
+            if p.get("instantiation") != "true" and first_scalar(p.get("filament_type")) == orca:
+                value = type_number(resolve_inherits(p, by_name), field)
+                if value is not None:
+                    return value
+        return None
+
+    numbers = {}
     for t in type_names:
-        for orca in _orca_names_for_type(t):
-            generic = by_name.get(f"Generic {orca} @System")
-            flow = max_flow(resolve_inherits(generic, by_name)) if generic else None
-            if flow is None:
-                for name in sorted(by_name):
-                    p = by_name[name]
-                    if (p.get("instantiation") != "true"
-                            and first_scalar(p.get("filament_type")) == orca):
-                        flow = max_flow(resolve_inherits(p, by_name))
-                        if flow is not None:
-                            break
-            if flow is not None:
-                flows[t] = flow
-                break
-    return flows
+        for field in TYPE_NUMBERS:
+            for orca in _orca_names_for_type(t):
+                value = generic_number(orca, field)
+                if value is not None:
+                    numbers.setdefault(t, {})[field] = value
+                    break
+    return numbers
 
 
-def apply_type_flows(types, flows):
-    """Write each type row's `max_volumetric_speed` from @p flows, dropping a stale one."""
+def apply_type_numbers(types, numbers):
+    """Write each type row's TYPE_NUMBERS from @p numbers, dropping a stale one."""
     for t in types:
-        flow = flows.get(t["name"])
-        if flow is None:
-            t.pop("max_volumetric_speed", None)
-        else:
-            t["max_volumetric_speed"] = flow
+        for field in TYPE_NUMBERS:
+            t.pop(field, None)
+        t.update(numbers.get(t["name"], {}))
     return types
 
 
 def build_catalog(orca_root, seed, type_ranges, library_marker="OrcaFilamentLibrary",
-                  vendor_packs=None, id_products=None, flows=None):
+                  vendor_packs=None, id_products=None, numbers=None):
     """Products and library types from one Orca tree, plus the seed.
 
     `id_products`, the products of a second tag's tree, replaces the orca_ids
-    (overlay_orca_ids) before the seed merges in. `flows` maps a type to
-    its max volumetric speed, which its products then carry only where theirs
-    differs.
+    (overlay_orca_ids) before the seed merges in. `numbers` maps a type to
+    its TYPE_NUMBERS, which its products then carry only where theirs differ.
     """
-    if flows is None:
-        flows = {}
+    if numbers is None:
+        numbers = {}
     if vendor_packs is None:
         vendor_packs = VENDOR_PACKS
     # The OrcaFilamentLibrary is self-contained (its own base/ dir). Resolve
@@ -371,7 +380,7 @@ def build_catalog(orca_root, seed, type_ranges, library_marker="OrcaFilamentLibr
         # map_type()'d: our catalog deliberately carries finer types than Orca.
         if orca_type:
             library_types.add(orca_type)
-        _add_product(products, seen, resolved, pname, type_ranges, flows)
+        _add_product(products, seen, resolved, pname, type_ranges, numbers)
     # Vendor packs add products only. Their types are not library types: Orca
     # shows a vendor pack's presets on that vendor's printers alone, so a lane
     # material matched against them would miss on every other printer.
@@ -386,7 +395,7 @@ def build_catalog(orca_root, seed, type_ranges, library_marker="OrcaFilamentLibr
             if profile.get("instantiation") != "true" or "@" in pname:
                 continue
             resolved = _own_filament_id(resolve_vendor_profile(profile, vendor_by_name), profile)
-            _add_product(products, seen, resolved, pname, type_ranges, flows)
+            _add_product(products, seen, resolved, pname, type_ranges, numbers)
     _drop_shared_inherited_orca_ids(products)
     if id_products is not None:
         overlay_orca_ids(products, id_products)
@@ -617,11 +626,11 @@ def main(argv=None):
     _check_id_tag(attributed_id_tag(existing), args.orca_id_tag, args.allow_id_tag_change,
                   args.out)
     ranges = _type_ranges(types)
-    flows = type_flows(_library_profiles(args.orca), [t["name"] for t in types])
-    apply_type_flows(types, flows)
+    numbers = type_numbers(_library_profiles(args.orca), [t["name"] for t in types])
+    apply_type_numbers(types, numbers)
     id_products = build_catalog(args.orca_ids, [], ranges)[0] if args.orca_ids else None
     catalog, library_types = build_catalog(args.orca, seed, ranges, id_products=id_products,
-                                           flows=flows)
+                                           numbers=numbers)
     doc = {
         "_attribution": attribution(args.orca_tag, args.orca_id_tag),
         "orca_library_types": library_types,

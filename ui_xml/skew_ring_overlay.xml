@@ -93,9 +93,12 @@
                             bind_label="preset_material_3_name" no_detail="true" choice="skew_ring_preset" value="3"
                             index="3" callback="on_skew_ring_preset"/>
           </lv_obj>
+          <test_print_flow_row name="skew_ring_flow_row" bind_value="skew_ring_flow" callback="on_skew_ring_flow"/>
           <text_small name="skew_ring_size_line"
                       width="100%" bind_text="skew_ring_ring_text" style_text_font="#cal_font_detail"
-                      style_text_color="#text_muted"/>
+                      style_text_color="#text_muted">
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+          </text_small>
         </calibration_intro-settings>
         <calibration_intro-badges>
           <text_small name="skew_ring_refused"
@@ -103,7 +106,9 @@
                       bind_text="skew_ring_refusal_text">
             <bind_flag_if_eq subject="skew_ring_refusal" flag="hidden" ref_value="0"/>
           </text_small>
-          <cal_intro_badge name="skew_ring_badge_caliper" text="needs a caliper"/>
+          <cal_intro_badge name="skew_ring_badge_caliper" text="needs a caliper">
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+          </cal_intro_badge>
           <cal_intro_badge name="skew_ring_badge_time" text="about 1.5 hours"/>
           <cal_intro_badge name="skew_ring_badge_heat" bind="skew_ring_heat" variant="warm"/>
         </calibration_intro-badges>

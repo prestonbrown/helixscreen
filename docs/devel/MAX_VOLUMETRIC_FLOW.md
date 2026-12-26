@@ -63,7 +63,7 @@ ignored, as for `product_nozzle_temp()`.
 ### The shipped defaults
 
 `scripts/import_orca_filaments.py` writes them at `make regen-filaments`, from the pinned
-OrcaSlicer tag (`ORCA_TAG`, v2.4.1): for each type row, `type_flows()` takes the
+OrcaSlicer tag (`ORCA_TAG`, v2.4.1): for each type row, `type_numbers()` takes the
 OrcaFilamentLibrary's `Generic <type> @System` profile, else a base template that declares
 that `filament_type` (`fdm_filament_pps` for PPS), trying each Orca spelling of the type
 (`ORCA_TYPE_OVERRIDES`, `TYPE_MAP`: "Silk PLA" is Orca's "PLA Silk"). A type neither covers

@@ -27,7 +27,9 @@ WORD = re.compile(r"([XYZEF])(-?\d*\.?\d+)")
 # What a toolpath may not have been sliced with: the app cannot undo it.
 REQUIRED_SETTINGS = (("use_relative_e_distances", "1"), ("brim_type", "no_brim"),
                      ("skirt_loops", "0"), ("filament_shrink", "100%"),
-                     ("enable_arc_fitting", "disabled"))
+                     ("enable_arc_fitting", "disabled"),
+                     # toolpath::kSlicedFlowRatio
+                     ("filament_flow_ratio", "0.98"))
 
 
 @dataclass

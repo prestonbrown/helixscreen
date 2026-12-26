@@ -515,13 +515,13 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
                                   ? backend->head_select_gcode(head.tool)
                                   : "T" + std::to_string(head.tool); // DISPLAY_NUMBERING_OK: gcode
     }
-    add_test_print_commands(p);
+    const auto branded = MaterialSettingsManager::instance().get_preset_filament(selected_preset_);
+    const std::string catalog_id = branded ? branded->filament_id : std::string();
+    add_test_print_commands(p, catalog_id);
     p.heater = head.extruder;
     p.restore_k = state.temperature_state().extruder_pressure_advance(head.extruder);
-    const auto branded = MaterialSettingsManager::instance().get_preset_filament(selected_preset_);
-    const auto limit =
-        helix::max_flow::limit_for(p.material, branded ? branded->filament_id : std::string(),
-                                   helix::tool_number_for_extruder(head.extruder).value_or(0));
+    const auto limit = helix::max_flow::limit_for(
+        p.material, catalog_id, helix::tool_number_for_extruder(head.extruder).value_or(0));
     p.max_flow_mm3_s = limit.mm3_s;
     p.max_flow_is_hotend_cap = limit.source == helix::max_flow::Source::Hotend;
     helix::pa::hold_to_flow_limit(p);

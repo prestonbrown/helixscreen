@@ -647,8 +647,9 @@ Prints a 25 mm cube with your printer's own start macro and temperatures. Use it
 
 1. Open **Calibration** and tap **Test cube**.
 2. Pick the filament. The screen shows the time and how much filament it takes.
-3. Tap **Print the cube**. The question names the start and end macros it uses, or says that HelixScreen homes and heats by itself.
-4. Clear the bed and tap **Start**.
+3. Check **Flow**. It starts at the usual value for the material. If your slicer profile for this filament has its own flow ratio, tap **-** or **+** to match it. HelixScreen remembers it for that material and uses it for every test print.
+4. Tap **Print the cube**. The question names the start and end macros it uses, or says that HelixScreen homes and heats by itself.
+5. Clear the bed and tap **Start**.
 
 To print it with your own profile instead, tap **Slice it yourself** and scan the code for the [cube's STL file](../../images/user/test-cube.stl) (0.8 MB).
 
@@ -659,7 +660,7 @@ If the screen says a macro needs a value, give that parameter a default in your 
 - **X, Y and Z**: let the cube cool, then measure each direction with a caliper. Each should be 25.00 mm.
 - **Sharp edge to the left of the name**: shows [pressure advance](#pressure-advance). A bulge at the edge means the value is too low, and a rounded or thin edge means it is too high. The sharp edge at the back is where each layer starts, so expect a line there.
 - **Marks on the Z side**: they sit 5, 10, 15 and 20 mm above the bed. Use them to tell at what height a flaw starts.
-- **X or Y off by the same amount**: usually shrinkage or too much filament. [Skew and Shrinkage](#skew-and-shrinkage) tells the two apart.
+- **X or Y off by the same amount**: usually shrinkage or too much filament. Lower **Flow** if the top or the first layers look overfilled. [Skew and Shrinkage](#skew-and-shrinkage) tells the two apart.
 
 ---
 

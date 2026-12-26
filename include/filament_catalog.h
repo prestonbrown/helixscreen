@@ -113,6 +113,9 @@ class FilamentCatalog {
     /// A product that states none inherits its type's, which the caller reads.
     static float product_max_flow(const std::string& catalog_id, const std::string& material);
 
+    /// The same for the extrusion multiplier; 0 = the product states none.
+    static float product_flow_ratio(const std::string& catalog_id, const std::string& material);
+
     /// Bumped by every successful user-overlay write; the cache keys off it.
     /// Exposed so tests can assert invalidation rather than infer it.
     static uint64_t user_overlay_generation();

@@ -170,6 +170,7 @@ src/printer/afc_fault_position.cpp
 src/printer/ams_device_action_rows.cpp
 src/printer/calibration_routines.cpp
 src/printer/fault_path_position.cpp
+src/printer/flow_ratio.cpp
 src/printer/happy_hare_fault_position.cpp
 src/printer/fan_heaters.cpp
 src/printer/fan_tachometers.cpp

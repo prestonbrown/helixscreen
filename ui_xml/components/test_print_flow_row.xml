@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The flow a test print extrudes at, as minus, value, plus, the height of a
+     cal_intro_chip. `callback` gets -1 or 1 as its user data. -->
+<component>
+  <api>
+    <prop name="bind_value" type="string" default=""/>
+    <prop name="callback" type="string" default=""/>
+  </api>
+  <view extends="lv_obj"
+        width="100%" height="#cal_intro_chip_h" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+        style_border_width="0" flex_flow="row" style_flex_cross_place="center" scrollable="false">
+    <text_small width="0" text="Flow" flex_grow="1" style_text_font="#cal_font_name_bold" long_mode="dots"/>
+    <ui_button name="flow_minus" width="#cal_intro_chip_h" height="100%" icon="minus" variant="outline">
+      <event_cb trigger="clicked" callback="$callback" user_data="-1"/>
+    </ui_button>
+    <text_small name="flow_value"
+                bind_text="$bind_value" style_text_font="#cal_font_name_bold" style_text_align="center"/>
+    <ui_button name="flow_plus" width="#cal_intro_chip_h" height="100%" icon="plus" variant="outline">
+      <event_cb trigger="clicked" callback="$callback" user_data="1"/>
+    </ui_button>
+  </view>
+</component>

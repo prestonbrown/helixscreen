@@ -430,9 +430,9 @@ double line_width_mm(float nozzle_diameter_mm) {
     return nozzle_diameter_mm * 1.125;
 }
 
-double e_per_mm(double w, double h, double filament_diameter_mm) {
+double e_per_mm(double w, double h, double filament_diameter_mm, double flow_ratio) {
     const double r = filament_diameter_mm / 2.0;
-    return (w * h) / (M_PI * r * r);
+    return flow_ratio * (w * h) / (M_PI * r * r);
 }
 
 double move_seconds(double length_mm, double speed_mm_s) {
@@ -440,11 +440,12 @@ double move_seconds(double length_mm, double speed_mm_s) {
 }
 
 bool hold_speed_to_flow(float& speed_mm_s, float max_flow_mm3_s, float layer_mm,
-                        float line_width_mm) {
-    if (max_flow_mm3_s <= 0.0f) {
+                        float line_width_mm, double flow_ratio) {
+    if (max_flow_mm3_s <= 0.0f || flow_ratio <= 0.0) {
         return false;
     }
-    const float most = max_flow::whole_speed_for_flow(max_flow_mm3_s, layer_mm, line_width_mm);
+    const float most = max_flow::whole_speed_for_flow(
+        max_flow_mm3_s, layer_mm, static_cast<float>(line_width_mm * flow_ratio));
     if (most >= 1.0f && speed_mm_s > most) {
         speed_mm_s = most;
         return true;
@@ -454,17 +455,18 @@ bool hold_speed_to_flow(float& speed_mm_s, float max_flow_mm3_s, float layer_mm,
 
 std::vector<std::string> prime_line_lines(const PrintArea& bed, float first_layer_mm,
                                           double line_width_mm, float filament_diameter_mm,
-                                          float max_flow_mm3_s) {
+                                          float max_flow_mm3_s, double flow_ratio) {
     const double travel_f = 150.0 * 60.0;
     const double cx = (bed.x_min + bed.x_max) / 2.0;
     const double prime_x0 = std::max<double>(bed.x_min + 10.0, cx - 40.0);
     const double prime_y = bed.y_min + 5.0;
     const double prime_len = 60.0;
     const double prime_width = line_width_mm * kPrimeWidthFactor;
-    const double prime_epm = e_per_mm(prime_width, first_layer_mm, filament_diameter_mm);
+    const double prime_epm =
+        e_per_mm(prime_width, first_layer_mm, filament_diameter_mm, flow_ratio);
     float prime_speed = kPrimeSpeedMmS;
-    hold_speed_to_flow(prime_speed, max_flow_mm3_s, first_layer_mm,
-                       static_cast<float>(prime_width));
+    hold_speed_to_flow(prime_speed, max_flow_mm3_s, first_layer_mm, static_cast<float>(prime_width),
+                       flow_ratio);
     return {
         "G1 Z5 F600",
         fmt::format("G1 X{:.3f} Y{:.3f} F{:.0f}", prime_x0, prime_y, travel_f),

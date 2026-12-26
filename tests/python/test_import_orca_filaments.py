@@ -317,7 +317,7 @@ def test_main_carries_the_types_table_through_a_regen(tmp_path, monkeypatch):
     seed.write_text("[]")
     seen = {}
 
-    def fake_build(orca, seed, type_ranges, library_marker="x", id_products=None, flows=None):
+    def fake_build(orca, seed, type_ranges, library_marker="x", id_products=None, numbers=None):
         seen["ranges"] = type_ranges
         return [], []
 
@@ -416,13 +416,13 @@ def test_main_takes_ids_from_the_ids_tag_and_keeps_seed_rows(tmp_path):
 def test_build_product_carries_max_flow_only_where_it_differs_from_its_type():
     r = {"filament_type": ["PLA"], "filament_vendor": ["Acme"], "_product_name": ["PLA"],
          "nozzle_temperature": ["210"], "filament_max_volumetric_speed": ["21"]}
-    assert imp.build_product(r, (190, 220), base_type_flow=12.0)["max_volumetric_speed"] == 21.0
-    assert "max_volumetric_speed" not in imp.build_product(r, (190, 220), base_type_flow=21.0)
+    assert imp.build_product(r, (190, 220), base_numbers={"max_volumetric_speed": 12.0})["max_volumetric_speed"] == 21.0
+    assert "max_volumetric_speed" not in imp.build_product(r, (190, 220), base_numbers={"max_volumetric_speed": 21.0})
     # A type with no flow of its own: the product's stands.
     assert imp.build_product(r, (190, 220))["max_volumetric_speed"] == 21.0
 
 
-def test_type_flows_take_the_generic_profile_then_a_base_template(tmp_path):
+def test_type_numbers_take_the_generic_profile_then_a_base_template(tmp_path):
     root = _write_library(tmp_path, [
         {"name": "fdm_filament_common", "instantiation": "false",
          "filament_type": ["PLA"], "filament_max_volumetric_speed": ["12"]},
@@ -436,13 +436,14 @@ def test_type_flows_take_the_generic_profile_then_a_base_template(tmp_path):
         # Orca spells our "Silk PLA" as "PLA Silk".
         {"name": "Generic PLA Silk @System", "instantiation": "true",
          "inherits": "fdm_filament_common", "filament_type": ["PLA"],
-         "filament_max_volumetric_speed": ["7.5"]},
+         "filament_max_volumetric_speed": ["7.5"], "filament_flow_ratio": ["0.95"]},
     ])
-    flows = imp.type_flows(imp._library_profiles(root), ["TPU", "PPS", "Silk PLA", "PEEK"])
-    assert flows == {"TPU": 3.6, "PPS": 4.0, "Silk PLA": 7.5}
+    numbers = imp.type_numbers(imp._library_profiles(root), ["TPU", "PPS", "Silk PLA", "PEEK"])
+    assert numbers == {"TPU": {"max_volumetric_speed": 3.6}, "PPS": {"max_volumetric_speed": 4.0},
+                       "Silk PLA": {"max_volumetric_speed": 7.5, "flow_ratio": 0.95}}
 
 
-def test_apply_type_flows_writes_each_row_and_drops_a_stale_one():
+def test_apply_type_numbers_writes_each_row_and_drops_a_stale_one():
     types = [{"name": "PLA"}, {"name": "PEEK", "max_volumetric_speed": 9.0}]
-    imp.apply_type_flows(types, {"PLA": 12.0})
+    imp.apply_type_numbers(types, {"PLA": {"max_volumetric_speed": 12.0}})
     assert types == [{"name": "PLA", "max_volumetric_speed": 12.0}, {"name": "PEEK"}]

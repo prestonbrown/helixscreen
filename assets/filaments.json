@@ -57,7 +57,8 @@
       "dry_time": 240,
       "density": 1.24,
       "compat_group": "PLA",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.98
     },
     {
       "name": "PLA+",
@@ -70,7 +71,8 @@
       "dry_time": 240,
       "density": 1.24,
       "compat_group": "PLA",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.98
     },
     {
       "name": "PLA-CF",
@@ -84,7 +86,8 @@
       "density": 1.24,
       "compat_group": "PLA",
       "note": "Carbon fiber PLA",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95
     },
     {
       "name": "PLA-GF",
@@ -111,7 +114,8 @@
       "density": 1.24,
       "compat_group": "PLA",
       "note": "Shiny finish PLA",
-      "max_volumetric_speed": 7.5
+      "max_volumetric_speed": 7.5,
+      "flow_ratio": 0.98
     },
     {
       "name": "Matte PLA",
@@ -136,7 +140,8 @@
       "dry_time": 360,
       "density": 1.27,
       "compat_group": "PETG",
-      "max_volumetric_speed": 10.0
+      "max_volumetric_speed": 10.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PETG-CF",
@@ -150,7 +155,8 @@
       "density": 1.27,
       "compat_group": "PETG",
       "note": "Carbon fiber PETG",
-      "max_volumetric_speed": 11.5
+      "max_volumetric_speed": 11.5,
+      "flow_ratio": 1.0
     },
     {
       "name": "PETG-GF",
@@ -177,7 +183,8 @@
       "density": 1.23,
       "compat_group": "PETG",
       "note": "PETG variant, clearer",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PET-CF",
@@ -191,7 +198,8 @@
       "density": 1.3,
       "compat_group": "PETG",
       "note": "Carbon fiber PET (Polymaker Fiberon)",
-      "max_volumetric_speed": 8.0
+      "max_volumetric_speed": 8.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PET-GF",
@@ -231,7 +239,8 @@
       "density": 1.25,
       "compat_group": "PLA",
       "note": "Polyhydroxyalkanoate, usually sold as a PLA/PHA blend",
-      "max_volumetric_speed": 6.0
+      "max_volumetric_speed": 6.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "ABS",
@@ -244,7 +253,8 @@
       "dry_time": 240,
       "density": 1.04,
       "compat_group": "ABS_ASA",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.926
     },
     {
       "name": "ABS+",
@@ -257,7 +267,8 @@
       "dry_time": 240,
       "density": 1.04,
       "compat_group": "ABS_ASA",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.926
     },
     {
       "name": "ABS-CF",
@@ -284,7 +295,8 @@
       "density": 1.15,
       "compat_group": "ABS_ASA",
       "note": "Glass fiber ABS",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95
     },
     {
       "name": "ASA",
@@ -298,7 +310,8 @@
       "density": 1.07,
       "compat_group": "ABS_ASA",
       "note": "UV-resistant ABS alternative",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.926
     },
     {
       "name": "ASA+",
@@ -312,7 +325,8 @@
       "density": 1.07,
       "compat_group": "ABS_ASA",
       "note": "Enhanced ASA",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.926
     },
     {
       "name": "ASA-CF",
@@ -326,7 +340,8 @@
       "density": 1.12,
       "compat_group": "ABS_ASA",
       "note": "Carbon fiber ASA",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.9
     },
     {
       "name": "ASA-GF",
@@ -353,7 +368,8 @@
       "density": 1.2,
       "compat_group": "PC",
       "note": "Polycarbonate",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.94
     },
     {
       "name": "PC-CF",
@@ -406,7 +422,8 @@
       "density": 1.14,
       "compat_group": "PA",
       "note": "Generic nylon",
-      "max_volumetric_speed": 8.0
+      "max_volumetric_speed": 8.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PA6",
@@ -457,7 +474,8 @@
       "density": 1.14,
       "compat_group": "PA",
       "note": "Carbon fiber nylon",
-      "max_volumetric_speed": 8.0
+      "max_volumetric_speed": 8.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PA-GF",
@@ -471,7 +489,8 @@
       "density": 1.14,
       "compat_group": "PA",
       "note": "Glass fiber nylon",
-      "max_volumetric_speed": 8.0
+      "max_volumetric_speed": 8.0,
+      "flow_ratio": 0.96
     },
     {
       "name": "PA6-CF",
@@ -485,7 +504,8 @@
       "density": 1.15,
       "compat_group": "PA",
       "note": "Carbon fiber nylon 6",
-      "max_volumetric_speed": 8.0
+      "max_volumetric_speed": 8.0,
+      "flow_ratio": 0.96
     },
     {
       "name": "PPA",
@@ -512,7 +532,8 @@
       "density": 1.17,
       "compat_group": "PA",
       "note": "Carbon fiber polyphthalamide",
-      "max_volumetric_speed": 6.5
+      "max_volumetric_speed": 6.5,
+      "flow_ratio": 0.96
     },
     {
       "name": "PPA-GF",
@@ -526,7 +547,8 @@
       "density": 1.25,
       "compat_group": "PA",
       "note": "Glass fiber polyphthalamide",
-      "max_volumetric_speed": 6.0
+      "max_volumetric_speed": 6.0,
+      "flow_ratio": 0.96
     },
     {
       "name": "PP",
@@ -540,7 +562,8 @@
       "density": 0.9,
       "compat_group": "PP",
       "note": "Polyolefins keep their OWN compat group so endless spool never swaps them with a chemically unrelated material. Poor bed adhesion.",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PP-CF",
@@ -554,7 +577,8 @@
       "density": 0.98,
       "compat_group": "PP",
       "note": "Carbon fiber PP",
-      "max_volumetric_speed": 6.0
+      "max_volumetric_speed": 6.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PP-GF",
@@ -568,7 +592,8 @@
       "density": 1.05,
       "compat_group": "PP",
       "note": "Glass fiber PP",
-      "max_volumetric_speed": 6.0
+      "max_volumetric_speed": 6.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PE",
@@ -582,7 +607,8 @@
       "density": 0.95,
       "compat_group": "PE",
       "note": "Polyethylene - negligible moisture uptake, no drying",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "TPU",
@@ -596,7 +622,8 @@
       "density": 1.21,
       "compat_group": "TPU",
       "note": "Shore 95A typical",
-      "max_volumetric_speed": 3.2
+      "max_volumetric_speed": 3.2,
+      "flow_ratio": 1.0
     },
     {
       "name": "TPU-Soft",
@@ -622,7 +649,8 @@
       "dry_time": 240,
       "density": 1.21,
       "compat_group": "TPU",
-      "max_volumetric_speed": 3.2
+      "max_volumetric_speed": 3.2,
+      "flow_ratio": 1.0
     },
     {
       "name": "PEBA",
@@ -635,8 +663,7 @@
       "dry_time": 360,
       "density": 1.01,
       "compat_group": "TPU",
-      "note": "Polyether block amide; Shore 70A-90A typical",
-      "max_volumetric_speed": 3.2
+      "note": "Polyether block amide; Shore 70A-90A typical"
     },
     {
       "name": "TPU-95A",
@@ -650,7 +677,8 @@
       "density": 1.21,
       "compat_group": "TPU",
       "note": "Shore 95A hardness",
-      "max_volumetric_speed": 3.2
+      "max_volumetric_speed": 3.2,
+      "flow_ratio": 1.0
     },
     {
       "name": "TPU-85A",
@@ -664,7 +692,8 @@
       "density": 1.19,
       "compat_group": "TPU",
       "note": "Shore 85A hardness (softer)",
-      "max_volumetric_speed": 3.2
+      "max_volumetric_speed": 3.2,
+      "flow_ratio": 1.0
     },
     {
       "name": "CoPE",
@@ -678,7 +707,8 @@
       "density": 1.29,
       "compat_group": "CoPE",
       "note": "Semi-flexible but does NOT interchange with TPU, so it has its own compat group. Nozzle range taken from the only shipped product, uncertain.",
-      "max_volumetric_speed": 16.0
+      "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.98
     },
     {
       "name": "EVA",
@@ -692,7 +722,8 @@
       "density": 0.95,
       "compat_group": "EVA",
       "note": "Semi-flexible but does NOT interchange with TPU, so it has its own compat group. Conservative range, uncertain; low Vicat so no drying.",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "SBS",
@@ -706,7 +737,8 @@
       "density": 1.02,
       "compat_group": "SBS",
       "note": "Semi-flexible but does NOT interchange with TPU, so it has its own compat group.",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PVA",
@@ -720,7 +752,8 @@
       "density": 1.23,
       "compat_group": "PLA",
       "note": "Water-soluble",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95
     },
     {
       "name": "HIPS",
@@ -734,7 +767,8 @@
       "density": 1.05,
       "compat_group": "ABS_ASA",
       "note": "Limonene-soluble",
-      "max_volumetric_speed": 8.0
+      "max_volumetric_speed": 8.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "BVOH",
@@ -748,7 +782,8 @@
       "density": 1.1,
       "compat_group": "PLA",
       "note": "Water-soluble (better than PVA)",
-      "max_volumetric_speed": 8.0
+      "max_volumetric_speed": 8.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "Wood PLA",
@@ -814,7 +849,8 @@
       "density": 1.24,
       "compat_group": "PLA",
       "note": "Temperature reactive",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.98
     },
     {
       "name": "PLA-AERO",
@@ -828,7 +864,8 @@
       "density": 1.21,
       "compat_group": "PLA",
       "note": "Foaming/lightweight grade: the wide nozzle range IS the control knob (hotter = more foaming). Density is the UNFOAMED value, so length-from-weight is approximate.",
-      "max_volumetric_speed": 6.0
+      "max_volumetric_speed": 6.0,
+      "flow_ratio": 0.6
     },
     {
       "name": "ASA-AERO",
@@ -842,7 +879,8 @@
       "density": 0.99,
       "compat_group": "ABS_ASA",
       "note": "Foaming/lightweight grade: the wide nozzle range IS the control knob (hotter = more foaming). Density is the UNFOAMED value, so length-from-weight is approximate.",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.52
     },
     {
       "name": "rPLA",
@@ -856,7 +894,8 @@
       "density": 1.24,
       "compat_group": "PLA",
       "note": "Recycled PLA",
-      "max_volumetric_speed": 12.0
+      "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.98
     },
     {
       "name": "rPETG",
@@ -870,7 +909,8 @@
       "density": 1.27,
       "compat_group": "PETG",
       "note": "Recycled PETG",
-      "max_volumetric_speed": 10.0
+      "max_volumetric_speed": 10.0,
+      "flow_ratio": 1.0
     },
     {
       "name": "PEEK",
@@ -936,7 +976,8 @@
       "density": 1.35,
       "compat_group": "HIGH_TEMP",
       "note": "Polyphenylene sulfide",
-      "max_volumetric_speed": 4.0
+      "max_volumetric_speed": 4.0,
+      "flow_ratio": 0.96
     },
     {
       "name": "PPS-CF",
@@ -950,7 +991,8 @@
       "density": 1.42,
       "compat_group": "HIGH_TEMP",
       "note": "Carbon fiber PPS",
-      "max_volumetric_speed": 6.0
+      "max_volumetric_speed": 6.0,
+      "flow_ratio": 0.96
     }
   ],
   "filaments": [
@@ -1540,13 +1582,6 @@
       "source": "cfs-seed"
     },
     {
-      "id": "generic-peba",
-      "brand": "Generic",
-      "name": "PEBA",
-      "type": "PEBA",
-      "source": "helix-seed"
-    },
-    {
       "id": "generic-pet",
       "brand": "Generic",
       "name": "PET",
@@ -1754,6 +1789,13 @@
       "source": "helix-seed"
     },
     {
+      "id": "generic-peba",
+      "brand": "Generic",
+      "name": "PEBA",
+      "type": "PEBA",
+      "source": "helix-seed"
+    },
+    {
       "id": "generic-pet-gf",
       "brand": "Generic",
       "name": "PET-GF",
@@ -1903,6 +1945,7 @@
       "nozzle_max": 280,
       "density": 1.04,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFhuaUQB"
     },
     {
@@ -1929,6 +1972,7 @@
       "nozzle_min": 240,
       "nozzle_max": 280,
       "density": 1.05,
+      "flow_ratio": 0.95,
       "orca_id": "OFfBpSRI"
     },
     {
@@ -1964,6 +2008,7 @@
       "nozzle_min": 260,
       "nozzle_max": 300,
       "density": 1.09,
+      "flow_ratio": 0.96,
       "orca_id": "OFFNYwWR"
     },
     {
@@ -2004,6 +2049,7 @@
       "nozzle_min": 260,
       "nozzle_max": 300,
       "density": 1.06,
+      "flow_ratio": 0.96,
       "orca_id": "OF2VFe4J"
     },
     {
@@ -2057,6 +2103,7 @@
       "nozzle_max": 270,
       "density": 1.25,
       "max_volumetric_speed": 13.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFFvzqcd"
     },
     {
@@ -2071,6 +2118,7 @@
       "nozzle_max": 270,
       "density": 1.28,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFovEIbw"
     },
     {
@@ -2085,6 +2133,7 @@
       "nozzle_max": 270,
       "density": 1.25,
       "max_volumetric_speed": 6.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFwPrlCM"
     },
     {
@@ -2096,6 +2145,7 @@
       "bed": 70,
       "source": "orca",
       "density": 1.25,
+      "flow_ratio": 0.95,
       "orca_id": "OFTRZ8Y4"
     },
     {
@@ -2177,6 +2227,7 @@
       "nozzle_max": 240,
       "density": 1.24,
       "max_volumetric_speed": 23.2,
+      "flow_ratio": 0.95,
       "orca_id": "OFTGHyNC"
     },
     {
@@ -2298,6 +2349,7 @@
       "nozzle_max": 250,
       "density": 1.22,
       "max_volumetric_speed": 15.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFEswT5W"
     },
     {
@@ -2338,6 +2390,7 @@
       "source": "orca",
       "density": 1.04,
       "max_volumetric_speed": 6.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFf6mfQO"
     },
     {
@@ -2641,6 +2694,7 @@
       "nozzle_max": 300,
       "density": 1.25,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFsoykbm"
     },
     {
@@ -2669,6 +2723,7 @@
       "nozzle_max": 280,
       "density": 1.04,
       "max_volumetric_speed": 15.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFCoRobU"
     },
     {
@@ -2711,6 +2766,7 @@
       "nozzle_max": 240,
       "density": 1.24,
       "max_volumetric_speed": 13.0,
+      "flow_ratio": 1.025,
       "orca_id": "OFaYz8iE"
     },
     {
@@ -2725,6 +2781,7 @@
       "nozzle_max": 280,
       "density": 1.1,
       "max_volumetric_speed": 18.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFxOHhZw"
     },
     {
@@ -2738,6 +2795,7 @@
       "nozzle_min": 240,
       "nozzle_max": 280,
       "density": 1.1,
+      "flow_ratio": 0.98,
       "orca_id": "OFobDOW5"
     },
     {
@@ -2752,6 +2810,7 @@
       "nozzle_max": 280,
       "density": 1.1,
       "max_volumetric_speed": 18.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFryjl35"
     },
     {
@@ -2766,6 +2825,7 @@
       "nozzle_max": 290,
       "density": 1.25,
       "max_volumetric_speed": 6.0,
+      "flow_ratio": 0.96,
       "orca_id": "OF20kXr5"
     },
     {
@@ -2780,6 +2840,7 @@
       "nozzle_max": 270,
       "density": 1.25,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFUyDDNv"
     },
     {
@@ -2794,6 +2855,7 @@
       "nozzle_max": 290,
       "density": 1.1,
       "max_volumetric_speed": 18.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFlsTpJG"
     },
     {
@@ -2807,6 +2869,7 @@
       "nozzle_min": 260,
       "nozzle_max": 290,
       "density": 1.25,
+      "flow_ratio": 0.98,
       "orca_id": "OFe98A1y"
     },
     {
@@ -2821,6 +2884,7 @@
       "nozzle_max": 270,
       "density": 1.25,
       "max_volumetric_speed": 11.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFLcd093"
     },
     {
@@ -2835,6 +2899,7 @@
       "nozzle_max": 250,
       "density": 1.26,
       "max_volumetric_speed": 18.0,
+      "flow_ratio": 0.99,
       "orca_id": "OFlP3KWq"
     },
     {
@@ -2849,6 +2914,7 @@
       "nozzle_max": 270,
       "density": 1.25,
       "max_volumetric_speed": 5.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFOsHDnB"
     },
     {
@@ -2862,6 +2928,7 @@
       "nozzle_min": 230,
       "nozzle_max": 270,
       "density": 1.25,
+      "flow_ratio": 0.98,
       "orca_id": "OF6Ll8lK"
     },
     {
@@ -2876,6 +2943,7 @@
       "nozzle_max": 270,
       "density": 1.26,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.99,
       "orca_id": "OFuUuIhR"
     },
     {
@@ -2889,6 +2957,7 @@
       "nozzle_min": 240,
       "nozzle_max": 270,
       "density": 1.26,
+      "flow_ratio": 0.98,
       "orca_id": "OFmveLWz"
     },
     {
@@ -2983,6 +3052,7 @@
       "nozzle_max": 240,
       "density": 1.25,
       "max_volumetric_speed": 20.0,
+      "flow_ratio": 0.99,
       "orca_id": "OF1hznGB"
     },
     {
@@ -3009,6 +3079,7 @@
       "source": "orca",
       "density": 1.25,
       "max_volumetric_speed": 18.0,
+      "flow_ratio": 0.99,
       "orca_id": "OFhcYzR8"
     },
     {
@@ -3079,6 +3150,7 @@
       "nozzle_max": 270,
       "density": 1.26,
       "max_volumetric_speed": 18.0,
+      "flow_ratio": 0.99,
       "orca_id": "OFLXvuMr"
     },
     {
@@ -3107,6 +3179,7 @@
       "nozzle_max": 230,
       "density": 1.21,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.96,
       "orca_id": "OF30Ftju"
     },
     {
@@ -3120,6 +3193,7 @@
       "nozzle_min": 200,
       "nozzle_max": 250,
       "density": 1.21,
+      "flow_ratio": 0.96,
       "orca_id": "OFqHQNoZ"
     },
     {
@@ -3376,6 +3450,7 @@
       "nozzle_max": 290,
       "density": 1.04,
       "max_volumetric_speed": 15.0,
+      "flow_ratio": 0.92,
       "orca_id": "OFOzwywz"
     },
     {
@@ -3389,6 +3464,7 @@
       "nozzle_min": 240,
       "nozzle_max": 290,
       "max_volumetric_speed": 10.0,
+      "flow_ratio": 0.92,
       "orca_id": "OFQ1zgm3"
     },
     {
@@ -3402,6 +3478,7 @@
       "nozzle_min": 240,
       "nozzle_max": 290,
       "max_volumetric_speed": 14.0,
+      "flow_ratio": 0.92,
       "orca_id": "OFVtIasg"
     },
     {
@@ -3415,6 +3492,7 @@
       "nozzle_min": 240,
       "nozzle_max": 290,
       "max_volumetric_speed": 8.0,
+      "flow_ratio": 0.92,
       "orca_id": "OFwyt1xt"
     },
     {
@@ -3427,6 +3505,7 @@
       "source": "orca",
       "nozzle_min": 240,
       "nozzle_max": 280,
+      "flow_ratio": 0.92,
       "orca_id": "OFS4jbj3"
     },
     {
@@ -3439,6 +3518,7 @@
       "source": "orca",
       "nozzle_min": 240,
       "nozzle_max": 280,
+      "flow_ratio": 0.94,
       "orca_id": "OFp9wdmf"
     },
     {
@@ -3452,6 +3532,7 @@
       "nozzle_min": 240,
       "nozzle_max": 280,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.94,
       "orca_id": "OFkq7rPy"
     },
     {
@@ -3465,6 +3546,7 @@
       "nozzle_min": 225,
       "nozzle_max": 270,
       "max_volumetric_speed": 14.0,
+      "flow_ratio": 0.98,
       "orca_id": "OF8kJys9"
     },
     {
@@ -3478,6 +3560,7 @@
       "nozzle_min": 225,
       "nozzle_max": 270,
       "max_volumetric_speed": 14.0,
+      "flow_ratio": 0.94,
       "orca_id": "OFNstOna"
     },
     {
@@ -3518,6 +3601,7 @@
       "nozzle_min": 225,
       "nozzle_max": 270,
       "max_volumetric_speed": 10.0,
+      "flow_ratio": 0.95,
       "orca_id": "OF5oNRED"
     },
     {
@@ -3529,6 +3613,7 @@
       "bed": 100,
       "source": "orca",
       "max_volumetric_speed": 8.0,
+      "flow_ratio": 0.92,
       "orca_id": "OFbh7HcA"
     },
     {
@@ -3551,6 +3636,7 @@
       "bed": 50,
       "source": "orca",
       "max_volumetric_speed": 5.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFhUjPA5"
     },
     {
@@ -3564,6 +3650,7 @@
       "nozzle_min": 190,
       "nozzle_max": 270,
       "density": 1.2,
+      "flow_ratio": 0.48,
       "orca_id": "OFRzR5mi"
     },
     {
@@ -3577,6 +3664,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.98,
       "orca_id": "OF3kBrdA",
       "codes": {
         "cfs": "E2001"
@@ -3624,6 +3712,7 @@
       "nozzle_max": 240,
       "density": 1.27,
       "max_volumetric_speed": 8.0,
+      "flow_ratio": 0.99,
       "orca_id": "OF7H3VJM"
     },
     {
@@ -3638,6 +3727,7 @@
       "nozzle_max": 240,
       "density": 1.32,
       "max_volumetric_speed": 8.0,
+      "flow_ratio": 0.99,
       "orca_id": "OFDETOM6",
       "codes": {
         "cfs": "E1003"
@@ -3654,6 +3744,7 @@
       "nozzle_min": 245,
       "nozzle_max": 260,
       "density": 1.04,
+      "flow_ratio": 0.95,
       "orca_id": "OFjorDcx"
     },
     {
@@ -3667,6 +3758,7 @@
       "nozzle_min": 250,
       "nozzle_max": 270,
       "density": 1.26,
+      "flow_ratio": 0.98,
       "orca_id": "OFmJAd3A"
     },
     {
@@ -3681,6 +3773,7 @@
       "nozzle_max": 240,
       "density": 1.27,
       "max_volumetric_speed": 20.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFfJSCzm"
     },
     {
@@ -3707,6 +3800,7 @@
       "nozzle_min": 225,
       "nozzle_max": 240,
       "density": 1.26,
+      "flow_ratio": 0.98,
       "orca_id": "OFtRn8X8"
     },
     {
@@ -3720,6 +3814,7 @@
       "nozzle_min": 175,
       "nozzle_max": 190,
       "density": 1.26,
+      "flow_ratio": 0.98,
       "orca_id": "OFfmZrI3"
     },
     {
@@ -3733,6 +3828,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFt6e0US"
     },
     {
@@ -3746,6 +3842,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OF0Vtzaw"
     },
     {
@@ -3759,6 +3856,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFNU9YIW"
     },
     {
@@ -3772,6 +3870,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OF44VYzK"
     },
     {
@@ -3785,6 +3884,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OF2Z1nT5"
     },
     {
@@ -3798,6 +3898,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFsXQXbs"
     },
     {
@@ -3811,6 +3912,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFnejEt4"
     },
     {
@@ -3824,6 +3926,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFysxCep"
     },
     {
@@ -3837,6 +3940,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFJQDUk3"
     },
     {
@@ -3850,6 +3954,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFybzvQN"
     },
     {
@@ -3863,6 +3968,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFgpLTMR"
     },
     {
@@ -3876,6 +3982,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFurdQxc"
     },
     {
@@ -3889,6 +3996,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFq8gfS4"
     },
     {
@@ -3902,6 +4010,7 @@
       "nozzle_min": 230,
       "nozzle_max": 250,
       "density": 1.27,
+      "flow_ratio": 0.95,
       "orca_id": "OFPbyOSk"
     },
     {
@@ -4514,6 +4623,7 @@
       "nozzle_max": 300,
       "density": 1.04,
       "max_volumetric_speed": 18.0,
+      "flow_ratio": 0.975,
       "orca_id": "OFJNeELv"
     },
     {
@@ -4528,6 +4638,7 @@
       "nozzle_max": 285,
       "density": 1.27,
       "max_volumetric_speed": 28.0,
+      "flow_ratio": 0.94,
       "orca_id": "OFQbjX3s"
     },
     {
@@ -4542,6 +4653,7 @@
       "nozzle_max": 265,
       "density": 1.3,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFOiJfLM"
     },
     {
@@ -4556,6 +4668,7 @@
       "nozzle_max": 240,
       "density": 1.24,
       "max_volumetric_speed": 54.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFDpW3J8"
     },
     {
@@ -4584,6 +4697,7 @@
       "nozzle_max": 300,
       "density": 0.93,
       "max_volumetric_speed": 14.0,
+      "flow_ratio": 1.045,
       "orca_id": "OFPWPlSC"
     },
     {
@@ -4598,6 +4712,7 @@
       "nozzle_max": 300,
       "density": 0.97,
       "max_volumetric_speed": 17.0,
+      "flow_ratio": 1.015,
       "orca_id": "OFg8hMzT"
     },
     {
@@ -4612,6 +4727,7 @@
       "nozzle_max": 280,
       "density": 1.08,
       "max_volumetric_speed": 18.0,
+      "flow_ratio": 0.92,
       "orca_id": "OFmn9NZL"
     },
     {
@@ -5063,6 +5179,7 @@
       "nozzle_min": 240,
       "nozzle_max": 280,
       "density": 1.04,
+      "flow_ratio": 0.95,
       "orca_id": "OFhWc5Bv"
     },
     {
@@ -5077,6 +5194,7 @@
       "nozzle_max": 250,
       "density": 1.27,
       "max_volumetric_speed": 20.0,
+      "flow_ratio": 0.98,
       "orca_id": "OFJu1XwK"
     },
     {
@@ -5104,6 +5222,7 @@
       "nozzle_max": 255,
       "density": 1.24,
       "max_volumetric_speed": 18.0,
+      "flow_ratio": 0.99,
       "orca_id": "OFqGRZyH"
     },
     {
@@ -5118,6 +5237,7 @@
       "nozzle_max": 265,
       "density": 1.15,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFDvqJ6n"
     },
     {
@@ -5130,6 +5250,7 @@
       "source": "orca",
       "density": 0.82,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFcfQk4h"
     },
     {
@@ -5142,6 +5263,7 @@
       "source": "orca",
       "density": 1.14,
       "max_volumetric_speed": 8.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFM91vZs"
     },
     {
@@ -5154,6 +5276,7 @@
       "source": "orca",
       "density": 1.2,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OF1Pke8t"
     },
     {
@@ -5192,6 +5315,7 @@
       "source": "orca",
       "density": 1.27,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFxA1p01"
     },
     {
@@ -5206,6 +5330,7 @@
       "nozzle_max": 230,
       "density": 1.3,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFMZvH0z"
     },
     {
@@ -5220,6 +5345,7 @@
       "nozzle_max": 220,
       "density": 1.19,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFGkyftV"
     },
     {
@@ -5234,6 +5360,7 @@
       "nozzle_max": 230,
       "density": 1.21,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OF2pj5l5"
     },
     {
@@ -5248,6 +5375,7 @@
       "nozzle_max": 230,
       "density": 1.18,
       "max_volumetric_speed": 8.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFcvKkrs"
     },
     {
@@ -5262,6 +5390,7 @@
       "nozzle_max": 300,
       "density": 1.06,
       "max_volumetric_speed": 14.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFX0ycRQ"
     },
     {
@@ -5276,6 +5405,7 @@
       "nozzle_max": 300,
       "density": 1.17,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFkOviHk"
     },
     {
@@ -5290,6 +5420,7 @@
       "nozzle_max": 300,
       "density": 1.2,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFwaYjL6"
     },
     {
@@ -5303,6 +5434,7 @@
       "nozzle_min": 260,
       "nozzle_max": 300,
       "density": 1.06,
+      "flow_ratio": 0.96,
       "orca_id": "OFS2tn6G"
     },
     {
@@ -5315,6 +5447,7 @@
       "source": "orca",
       "density": 1.34,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFHWSM21"
     },
     {
@@ -5329,6 +5462,7 @@
       "nozzle_max": 290,
       "density": 1.24,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFcytyoA"
     },
     {
@@ -5341,6 +5475,7 @@
       "source": "orca",
       "density": 1.3,
       "max_volumetric_speed": 12.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFk8t9mz"
     },
     {
@@ -5397,6 +5532,7 @@
       "nozzle_max": 240,
       "density": 1.32,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFsRDvTM"
     },
     {
@@ -5523,6 +5659,7 @@
       "nozzle_max": 240,
       "density": 1.24,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFPkCJKE"
     },
     {
@@ -5605,6 +5742,7 @@
       "nozzle_min": 240,
       "nozzle_max": 280,
       "density": 1.03,
+      "flow_ratio": 0.95,
       "orca_id": "OFOvv91M"
     },
     {
@@ -5618,6 +5756,7 @@
       "nozzle_min": 240,
       "nozzle_max": 280,
       "density": 1.02,
+      "flow_ratio": 0.95,
       "orca_id": "OFvrXuV7"
     },
     {
@@ -5631,6 +5770,7 @@
       "nozzle_min": 190,
       "nozzle_max": 240,
       "density": 1.24,
+      "flow_ratio": 0.95,
       "orca_id": "OFYGbPHX"
     },
     {
@@ -5645,6 +5785,7 @@
       "nozzle_max": 270,
       "density": 1.27,
       "max_volumetric_speed": 11.5,
+      "flow_ratio": 0.95,
       "orca_id": "OF0UJcb6"
     },
     {
@@ -5659,6 +5800,7 @@
       "nozzle_max": 240,
       "density": 1.24,
       "max_volumetric_speed": 15.0,
+      "flow_ratio": 0.95,
       "orca_id": "OF5CgdDq"
     },
     {
@@ -5671,6 +5813,7 @@
       "source": "orca",
       "density": 1.22,
       "max_volumetric_speed": 16.0,
+      "flow_ratio": 0.95,
       "orca_id": "OFF9OKoY"
     },
     {
@@ -5712,6 +5855,7 @@
       "nozzle_max": 280,
       "density": 1.27,
       "max_volumetric_speed": 14.0,
+      "flow_ratio": 0.95,
       "orca_id": "OF2GCW1l"
     },
     {
@@ -5751,6 +5895,7 @@
       "nozzle_min": 190,
       "nozzle_max": 240,
       "density": 1.23,
+      "flow_ratio": 1.0,
       "orca_id": "OFMUWNkp"
     },
     {
@@ -5764,6 +5909,7 @@
       "nozzle_min": 190,
       "nozzle_max": 240,
       "density": 1.21,
+      "flow_ratio": 1.0,
       "orca_id": "OFHmPYRy"
     },
     {
@@ -5790,6 +5936,7 @@
       "nozzle_min": 190,
       "nozzle_max": 240,
       "density": 1.1,
+      "flow_ratio": 1.0,
       "orca_id": "OFLJ8S6I"
     },
     {
@@ -5843,6 +5990,7 @@
       "nozzle_min": 200,
       "nozzle_max": 250,
       "density": 1.24,
+      "flow_ratio": 0.98,
       "orca_id": "OFfq5YXA"
     },
     {

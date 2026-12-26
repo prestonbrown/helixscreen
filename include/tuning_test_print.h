@@ -151,6 +151,9 @@ struct MachineSetup {
     std::string material;
     /// The tool (T<n>) whose filament the print starts with, or -1 when nothing says.
     int start_tool = -1;
+    /// How much filament goes down for each line, 1 being the line's own volume
+    /// (helix::flow_ratio::ratio_for()). Every extrusion of a test print carries it.
+    double flow_ratio = 1.0;
     /// The rectangle the print stays inside, for commands that ask for it.
     PrintArea covers;
 };
@@ -191,18 +194,19 @@ std::vector<std::string> machine_finish_lines(const MachineSetup& m,
 /// The line width a test print extrudes at: the usual slicer default for a nozzle.
 [[nodiscard]] double line_width_mm(float nozzle_diameter_mm);
 
-/// Filament length per mm of travel for a line of width @p w and height @p h.
-[[nodiscard]] double e_per_mm(double w, double h, double filament_diameter_mm);
+/// Filament length per mm of travel for a line of width @p w and height @p h at
+/// @p flow_ratio.
+[[nodiscard]] double e_per_mm(double w, double h, double filament_diameter_mm, double flow_ratio);
 
 /// Seconds to extrude or travel @p length_mm at @p speed_mm_s, at least 1 mm/s.
 [[nodiscard]] double move_seconds(double length_mm, double speed_mm_s);
 
 /// Lowers @p speed_mm_s, in whole mm/s, until a line @p line_width_mm wide and
-/// @p layer_mm tall at that speed fits @p max_flow_mm3_s. Nothing changes while
+/// @p layer_mm tall at that speed and @p flow_ratio fits @p max_flow_mm3_s. Nothing changes while
 /// the limit is unknown (0 or less), and a speed the limit would take under
 /// 1 mm/s stays as it is. @return true when the speed was lowered.
 bool hold_speed_to_flow(float& speed_mm_s, float max_flow_mm3_s, float layer_mm,
-                        float line_width_mm);
+                        float line_width_mm, double flow_ratio);
 
 /// The prime line's speed before any flow limit, mm/s.
 inline constexpr float kPrimeSpeedMmS = 20.0f;
@@ -215,11 +219,12 @@ inline constexpr double kPrimeWidthFactor = 1.5;
 inline constexpr double kPrimeRetractMm = 0.8;
 
 /// The prime line along the front edge of @p bed, clear of a test print
-/// centred on it: lift, travel, draw, retract and lift off. The nozzle is left
+/// centered on it: lift, travel, draw, retract and lift off. The nozzle is left
 /// kPrimeRetractMm retracted. The line prints kPrimeSpeedMmS, lowered (whole
-/// mm/s) until its flow fits @p max_flow_mm3_s; 0 leaves the speed alone.
+/// mm/s) until its flow fits @p max_flow_mm3_s; 0 leaves the speed alone. It extrudes at
+/// @p flow_ratio like the print it starts.
 std::vector<std::string> prime_line_lines(const PrintArea& bed, float first_layer_mm,
                                           double line_width_mm, float filament_diameter_mm,
-                                          float max_flow_mm3_s = 0.0f);
+                                          float max_flow_mm3_s, double flow_ratio);
 
 } // namespace helix::tuning
