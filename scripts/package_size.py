@@ -40,6 +40,10 @@ expires, and `git fetch origin refs/notes/package-size:refs/notes/package-size` 
 of them. `program --local` keeps its numbers in refs/notes/package-size-local, never
 pushed: another machine's compiler gives another size.
 
+On GitHub a run without a baseline fails, since it would keep whatever it measured. The first
+run ever passes with --first-run, which the workflows add while the repository variable
+GROWTH_GATE_FIRST_RUN is true.
+
 Exit 0 within the limits, 1 over one, 2 when something cannot be measured.
 """
 from __future__ import annotations
@@ -311,7 +315,7 @@ def cmd_files(args) -> int:
             key = f"files/{pkg}/{part_of(path)}"
             rows[key] = rows.get(key, 0) + n
 
-    gg.fetch_notes(NOTES)
+    gg.fetch_notes(NOTES, args.first_run)
     base, was = gg.baseline(NOTES, "files/")
     judge = SizeJudge(base)
     print("Package files, without the program" +
@@ -335,7 +339,7 @@ def cmd_files(args) -> int:
     if not args.android:
         print("  android        not staged here: GitHub's Package Size run measures it")
     if not base:
-        print("! no kept numbers for an ancestor of HEAD: growth is not judged, only the ceilings")
+        gg.no_baseline(args.first_run, "files/")
     elif most > judge.bytes_of("growth/warn_kb"):
         files = growing_files(now, base, grown)
         judge.growth(most, f"The packages grew by up to {mb(most)} since main at {base[:10]}. "
@@ -357,7 +361,7 @@ def cmd_program(args) -> int:
                               text=True).stdout
         kept = " ".join([row, *sorted(set(re.findall(r"\]\s+(\S.*)", made)))])
     else:
-        gg.fetch_notes(NOTES)
+        gg.fetch_notes(NOTES, args.first_run)
         kept = row
     base, was = gg.baseline(ref, kept)
     judge = SizeJudge(base)
@@ -369,7 +373,7 @@ def cmd_program(args) -> int:
         judge.growth(delta, f"The program grew by {mb(delta)} since {base[:10]}, on every "
                      "platform.", PROGRAM_ADVICE)
     else:
-        print("! no kept number for an ancestor of HEAD: growth is not judged, only the ceiling")
+        gg.no_baseline(args.first_run, row)
     judge.ceilings({row: size})
     # Only a passing number is kept, or a rerun would be judged against the failure.
     if args.local and not judge.failed and gg.tree_clean():
@@ -425,7 +429,7 @@ def cmd_lower(args) -> int:
         print("! ANDROID_HOME is not set: Android's files are not measured, its rows stay")
     was = gg.limits(LIMITS)
     size = {f"files/{pkg}": sum(files.values()) for pkg, files in package_files(android).items()}
-    gg.fetch_notes(NOTES)
+    gg.fetch_notes(NOTES, missing_ok=True)
     for row in (r for r in was if r.startswith("program/")):
         for ref in (NOTES, LOCAL_NOTES):
             kept = [n for c in gg.noted(ref)[:1] for k, n in gg.read_note(ref, c).items()
@@ -465,7 +469,7 @@ def cmd_record(args) -> int:
 
 
 def cmd_trend(args) -> int:
-    gg.fetch_notes(NOTES)
+    gg.fetch_notes(NOTES, missing_ok=True)
     cols = args.row or ["files/pi", "files/mips", "files/cc1", "files/android", "program/ubuntu"]
     print("  ".join(["commit    ", "date      ", *cols]) + "   (MB)")
     for commit in gg.noted(NOTES)[:args.n]:
@@ -481,12 +485,14 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("files")
     p.add_argument("--android", action="store_true", help="judge the tree Gradle staged too")
+    p.add_argument("--first-run", action="store_true", help="on GitHub: main has no number yet")
     p.add_argument("--out", help="write the numbers here, for `record`")
     p.set_defaults(run=cmd_files)
     p = sub.add_parser("program")
     p.add_argument("name")
     p.add_argument("binary")
     p.add_argument("--local", action="store_true", help="compare with this machine's own numbers")
+    p.add_argument("--first-run", action="store_true", help="on GitHub: main has no number yet")
     p.add_argument("--out", help="write the number here, for `record`")
     p.set_defaults(run=cmd_program)
     p = sub.add_parser("release")

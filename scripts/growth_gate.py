@@ -61,24 +61,43 @@ def write_note(ref: str, commit: str, rows: dict[str, int]) -> None:
         stdin="".join(f"{k} {v}\n" for k, v in sorted(rows.items())))
 
 
-def fetch_notes(ref: str) -> None:
-    """Bring origin's numbers here. Offline, the ones already here are used, and it says so."""
+def on_github() -> bool:
+    return os.environ.get("GITHUB_ACTIONS") == "true"
+
+
+def fetch_notes(ref: str, missing_ok: bool = False) -> None:
+    """Bring origin's numbers here. A machine offline uses the ones it has, and says so. A
+    GitHub runner has none, so there it is an error, and so is a ref origin does not have
+    unless `missing_ok`."""
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -oBatchMode=yes"}
     try:
         r = subprocess.run(["git", "fetch", "--no-tags", "-q", "origin", f"+{ref}:{ref}"],
                            cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
-        if not r.returncode or "couldn't find remote ref" in r.stderr:
+        absent = "couldn't find remote ref" in r.stderr
+        if not r.returncode or (absent and (missing_ok or not on_github())):
             return
-        why = r.stderr.strip()
+        why = f"origin has no {ref}" if absent else r.stderr.strip()
     except subprocess.TimeoutExpired:
         why = "no answer in 60 s"
+    if on_github():
+        raise CannotMeasure(f"could not fetch {ref} ({why}), so growth cannot be judged")
     print(f"! could not fetch {ref} ({why}); judging against the numbers already here")
+
+
+def no_baseline(first_run: bool, what: str) -> None:
+    """Say that growth is not judged. On GitHub it passes only as a declared first run."""
+    if on_github() and not first_run:
+        raise CannotMeasure(f"no kept number of {what} for an ancestor of HEAD, so growth cannot be "
+                            "judged. If this is the first run ever, set the repository variable "
+                            "GROWTH_GATE_FIRST_RUN to true until main has kept one")
+    print(f"! no baseline: {what} was never measured on an ancestor of HEAD. Growth is not judged, "
+          "only the ceilings")
 
 
 def push_notes(ref: str, rows: dict[str, int]) -> None:
     """Keep `rows` on HEAD and push them, again when another workflow pushed first."""
     for _ in range(5):
-        fetch_notes(ref)
+        fetch_notes(ref, missing_ok=True)
         write_note(ref, "HEAD", rows)
         r = subprocess.run(["git", "push", "-q", "origin", f"{ref}:{ref}"], cwd=ROOT,
                            capture_output=True, text=True)

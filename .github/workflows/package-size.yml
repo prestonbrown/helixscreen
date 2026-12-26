@@ -60,7 +60,7 @@ jobs:
     - name: Measure and judge every package
       run: |
         rc=0
-        python3 scripts/package_size.py files --android --out rows.txt > size.txt 2>&1 || rc=$?
+        python3 scripts/package_size.py files --android ${{ vars.GROWTH_GATE_FIRST_RUN == 'true' && '--first-run' || '' }} --out rows.txt > size.txt 2>&1 || rc=$?
         cat size.txt
         { echo '```'; cat size.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         exit "$rc"

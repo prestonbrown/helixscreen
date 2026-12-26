@@ -474,7 +474,7 @@ jobs:
         GIT_COMMITTER_NAME: github-actions[bot]
         GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       run: |
-        python3 scripts/package_size.py program ubuntu build/bin/helix-screen --out rows.txt
+        python3 scripts/package_size.py program ubuntu build/bin/helix-screen ${{ vars.GROWTH_GATE_FIRST_RUN == 'true' && '--first-run' || '' }} --out rows.txt
         python3 scripts/package_size.py record rows.txt
 
   build-macos:

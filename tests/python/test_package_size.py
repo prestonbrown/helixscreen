@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """scripts/package_size.py: what a landing's growth, a ceiling and a raised row do."""
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -25,6 +26,7 @@ def package(path, kb, name="new"):
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     """A repo whose first commit is main with kept numbers: 200 KB in each of two packages."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     for name in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{name}_NAME", "t")
         monkeypatch.setenv(f"GIT_{name}_EMAIL", "t@t")
@@ -68,6 +70,24 @@ def test_a_landing(repo, monkeypatch, tmp_path, capsys, kb, message, pi_limit, r
     package(ps.STAGED / "cc1/helixscreen-cc1.zip", 200, "old")
     assert judged(monkeypatch, "files") == rc
     assert said in capsys.readouterr().out
+
+
+def test_on_github_only_a_declared_first_run_passes_without_a_baseline(repo, monkeypatch, tmp_path):
+    git = tmp_path / "bin/git"  # answers the fetch, passes the rest on
+    git.parent.mkdir()
+    git.write_text(f'#!/bin/sh\n[ "$1" != fetch ] || {{ echo "$FETCH_SAYS" >&2; exit 128; }}\n'
+                   f'exec {shutil.which("git")} "$@"\n')
+    git.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{git.parent}:{os.environ['PATH']}")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    subprocess.run(["git", "update-ref", "-d", ps.NOTES], cwd=tmp_path, check=True)
+    package(ps.STAGED / "pi/helixscreen-pi.zip", 900)
+    package(ps.STAGED / "cc1/helixscreen-cc1.zip", 200)
+    monkeypatch.setenv("FETCH_SAYS", "fatal: unable to access origin")
+    assert judged(monkeypatch, "files", "--first-run") == 2
+    monkeypatch.setenv("FETCH_SAYS", "fatal: couldn't find remote ref")
+    assert judged(monkeypatch, "files") == 2
+    assert judged(monkeypatch, "files", "--first-run") == 0
 
 
 def test_lower_brings_each_row_down_to_its_size_and_raises_none(repo, monkeypatch, tmp_path):
