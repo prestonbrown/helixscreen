@@ -44,6 +44,7 @@ import hashlib
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import zipfile
@@ -54,7 +55,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import growth_gate as gg  # noqa: E402
 from growth_gate import CannotMeasure, git  # noqa: E402
-from linux_perf_check import text_data_bytes  # noqa: E402
 
 LIMITS = "scripts/package_size_limits.tsv"
 NOTES = "refs/notes/package-size"
@@ -63,6 +63,9 @@ ROOT = gg.ROOT
 STAGED = ROOT / "build/package-size"
 ANDROID_STAGED = ROOT / "android/app/src/main/assets"
 KB = 1024
+SHF_WRITE = 0x1
+SHF_ALLOC = 0x2
+SHT_NOBITS = 8
 LISTED = 10
 
 # First match names the part of a package a file belongs to.
@@ -123,6 +126,45 @@ def apk_tree_files(tree: Path) -> dict[str, int]:
             stored = f.suffix.lower() in APK_STORED
             out[name] = (len(data) if stored else len(zlib.compress(data))) + 76 + 2 * len(name)
     return out
+
+
+def text_data_bytes(binary: str) -> int:
+    """text + data as `size` (Berkeley format) counts them, read from the ELF section headers.
+
+    Every allocated section that is not writable is text (code and read-only data); every
+    allocated, writable section with file contents is data; .bss and other NOBITS sections
+    are neither. Parsing the headers here reads a MIPS or ARM binary on any host, where the
+    host's `size` may not know the target.
+    """
+    with open(binary, "rb") as fh:
+        ident = fh.read(16)
+        if ident[:4] != b"\x7fELF":
+            raise ValueError(f"{binary}: not an ELF file")
+        is64 = ident[4] == 2
+        end = "<" if ident[5] == 1 else ">"
+        if is64:
+            fh.seek(0x28)
+            shoff, = struct.unpack(end + "Q", fh.read(8))
+            fh.seek(0x3A)
+        else:
+            fh.seek(0x20)
+            shoff, = struct.unpack(end + "I", fh.read(4))
+            fh.seek(0x2E)
+        shentsize, shnum = struct.unpack(end + "HH", fh.read(4))
+        total = 0
+        for i in range(shnum):
+            fh.seek(shoff + i * shentsize)
+            raw = fh.read(shentsize)
+            if is64:
+                _, sh_type, flags, _, _, size = struct.unpack(end + "IIQQQQ", raw[:40])
+            else:
+                _, sh_type, flags, _, _, size = struct.unpack(end + "IIIIII", raw[:24])
+            if not flags & SHF_ALLOC:
+                continue
+            if flags & SHF_WRITE and sh_type == SHT_NOBITS:
+                continue
+            total += size
+    return total
 
 
 def generate_images() -> None:

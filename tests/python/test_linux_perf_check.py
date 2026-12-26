@@ -1,12 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""scripts/linux_perf_check.py: the baseline verdict, callgrind parsing, settings and size."""
+"""scripts/linux_perf_check.py: the baseline verdict, callgrind parsing, settings."""
 import json
-import shutil
-import subprocess
 import sys
 from pathlib import Path
-
-import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -17,7 +13,6 @@ BASELINE = {
     "mode": "warn",
     "instructions": {"tolerance_pct": 10,
                      "scenarios": {"print-status": {"callgrind": 100_000_000}}},
-    "size": {"tolerance_kb": 256, "targets": {"native": 10_000_000}},
 }
 
 
@@ -38,13 +33,6 @@ def test_instructions_within_tolerance_pass_and_beyond_it_are_over():
     assert over["status"] == "over"
 
 
-def test_size_over_its_kilobyte_allowance_is_over():
-    limit = 10_000_000 + 256 * 1024
-    assert by_name(lpc.compare({"sizes": {"native": limit}}, BASELINE))["native"]["status"] == "ok"
-    assert by_name(lpc.compare({"sizes": {"native": limit + 1024}},
-                               BASELINE))["native"]["status"] == "over"
-
-
 def test_callgrind_totals_are_filed_per_thread(tmp_path):
     for tid, ir in ((1, 300), (2, 40)):
         (tmp_path / f"cg.out.1.{tid:02d}").write_text("")  # unrelated name, ignored below
@@ -54,30 +42,30 @@ def test_callgrind_totals_are_filed_per_thread(tmp_path):
     assert lpc.callgrind_thread_totals(files) == {1: 300, 2: 40}
 
 
-def run_cli(tmp_path, mode, size_kb_over):
-    base = dict(BASELINE, mode=mode)
-    base["size"] = {"tolerance_kb": 0, "targets": {"self": 1}}
+def run_cli(tmp_path, monkeypatch, mode):
+    """A scenario measured at twice its baseline."""
+    monkeypatch.setattr(lpc, "measure", lambda *a: scenario_result(200_000_000, "perf"))
     bp = tmp_path / "baseline.json"
-    bp.write_text(json.dumps(base))
+    bp.write_text(json.dumps({"mode": mode, "instructions": {
+        "scenarios": {"print-status": {"perf": 100_000_000}}}}))
     out = tmp_path / "out.json"
     md = tmp_path / "summary.md"
-    rc = lpc.main(["--size", f"self={sys.executable}", "--baseline", str(bp), "--out", str(out),
+    rc = lpc.main(["--binary", "x", "--root", str(tmp_path), "--scenario", "print-status",
+                   "--counter", "perf", "--baseline", str(bp), "--out", str(out),
                    "--markdown", str(md)])
     return rc, json.loads(out.read_text()), md.read_text()
 
 
-@pytest.mark.skipif(not shutil.which("size"), reason="binutils size not installed")
-def test_warn_mode_reports_an_overrun_and_exits_zero(tmp_path, capsys):
-    rc, data, md = run_cli(tmp_path, "warn", 1)
+def test_warn_mode_reports_an_overrun_and_exits_zero(tmp_path, monkeypatch, capsys):
+    rc, data, md = run_cli(tmp_path, monkeypatch, "warn")
     assert rc == 0
     assert data["findings"][0]["status"] == "over"
     assert "::warning::" in capsys.readouterr().out
     assert "| over |" in md
 
 
-@pytest.mark.skipif(not shutil.which("size"), reason="binutils size not installed")
-def test_enforce_mode_fails_on_an_overrun(tmp_path, capsys):
-    rc, _, _ = run_cli(tmp_path, "enforce", 1)
+def test_enforce_mode_fails_on_an_overrun(tmp_path, monkeypatch, capsys):
+    rc, _, _ = run_cli(tmp_path, monkeypatch, "enforce")
     assert rc == 1
     assert "::error::" in capsys.readouterr().out
 

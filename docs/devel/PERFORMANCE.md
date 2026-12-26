@@ -18,7 +18,7 @@ in [`SCREENSAVERS.md`](SCREENSAVERS.md). They are linked here, not copied.
 | `scripts/perf-farm-scheduled.sh` | The same gate run unattended: a lock, a kept log per run, one JSON record per device per run in `~/.local/state/helix-perf-farm/results.jsonl`, and `--trend [device] [N]` |
 | `scripts/perf-farm/` | A systemd user timer for the scheduled run, not installed anywhere |
 | `config/perf_budgets.json` | Per-board budgets for that gate, with the calibration each budget came from |
-| `scripts/linux_perf_check.py`, `tests/perf/linux_baseline.json` | Nightly main-thread instruction counts of scripted mock scenarios and binary sizes, against a baseline |
+| `scripts/linux_perf_check.py`, `tests/perf/linux_baseline.json` | Nightly main-thread instruction counts of scripted mock scenarios, against a baseline |
 | `scripts/screensaver-perf/` | Screensaver and Pi 3B measurement harness (see `SCREENSAVERS.md`) |
 | `scripts/telemetry-pull.sh`, `scripts/telemetry-analyze.py` | Field memory and frame-time data from opted-in installs |
 | `include/refresh_timing.h` | Main-loop sleep caps and the timer periods that change while the display sleeps |
@@ -110,7 +110,7 @@ hidden flags). Symbolize the addresses with `nm -C build/mips/bin/helix-screen.d
 Never commit the block. On x86, gdb against the full debug binary takes many minutes to
 load; `gdb --readnever` and raw struct reads are the fast path.
 
-## The nightly instruction and size trend
+## The nightly instruction trend
 
 `scripts/linux_perf_check.py` (#2217) watches the desktop build between farm runs. CPU percent
 needs a printer and moves by a point between identical runs; instructions retired by the
@@ -144,24 +144,21 @@ that drew 37-39 read 141-144M, so its tolerance is wider. What still varies is a
 by the wall clock rather than by work: the mock's simulation tick, LVGL's refresh timer, and
 where a periodic update falls relative to the window.
 
-Sizes are text+data as `size` counts them, read from the ELF section headers so a MIPS or
-ARM binary reads on any host. What a package may weigh is `scripts/package_size.py`'s
-(`BUILD_SYSTEM.md` § "Package size").
+Program and package sizes are `scripts/package_size.py`'s (`BUILD_SYSTEM.md` § "Package size").
 
 ```bash
 scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario print-status
 scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario all --runs 3 \
-    --counter callgrind --size native=build/bin/helix-screen --out /tmp/perf.json
+    --counter callgrind --out /tmp/perf.json
 ```
 
 A debug build loads slowly under valgrind; `objcopy --strip-debug` a copy and pass
 `--root <tree>` so it still finds `ui_xml/` and `assets/`.
 
 **Updating a baseline.** `tests/perf/linux_baseline.json` holds one median per scenario and
-counter and one byte count per size target, with `tolerance_pct` for instructions and
-`tolerance_kb` for sizes. A change that costs more on purpose raises the number in the same
+counter, with its `tolerance_pct`. A change that costs more on purpose raises the number in the same
 commit and says why in the body. `"mode": "warn"` reports an overrun as a warning and exits
-0; `"enforce"` fails the nightly `perf-size` job naming the scenario. It is never part of a
+0; `"enforce"` fails the nightly `perf` job naming the scenario. It is never part of a
 landing gate.
 
 ## CPU, measured
