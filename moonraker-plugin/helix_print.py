@@ -71,7 +71,7 @@ PRINT_START_TOOLS_FEATURE = "print_start_tools"
 PRINT_START_TOOLS_FEATURE_VERSION = 1
 
 # Plugin version - used for API version detection by clients
-PLUGIN_VERSION = "1.5.6"
+PLUGIN_VERSION = "1.5.7"
 
 # Shape of the status reply; 2 added the `features` map
 STATUS_API = 2
@@ -161,6 +161,7 @@ helix_gcode_reader = _load_sibling("helix_gcode_reader")
 helix_config = _load_sibling("helix_config")
 helix_printer_cfg = _load_sibling("helix_printer_cfg")
 helix_3mf = _load_sibling("helix_3mf")
+helix_plr_homing = _load_sibling("helix_plr_homing")
 helix_plr_scan = _load_sibling("helix_plr_scan")
 helix_plr_render = _load_sibling("helix_plr_render")
 helix_plr_qidi = _load_sibling("helix_plr_qidi")
