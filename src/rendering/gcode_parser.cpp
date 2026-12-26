@@ -673,44 +673,47 @@ bool GCodeParser::parse_exclude_object_command(const std::string& line) {
         refresh_current_object_entry();
         return true;
     }
-    // EXCLUDE_OBJECT_START NAME=...
-    else if (line.find("EXCLUDE_OBJECT_START") == 0) {
-        if (!extract_string_param(line, "NAME", current_object_)) {
-            current_object_.clear();
-            current_object_index_ = -1;
-            refresh_current_object_entry();
-            return false;
+    if (!update_current_object(line, current_object_)) {
+        return false;
+    }
+    on_current_object_changed();
+    return true;
+}
+
+bool GCodeParser::update_current_object(const std::string& line, std::string& current) {
+    if (starts_with(line, "EXCLUDE_OBJECT_START")) {
+        if (!extract_string_param(line, "NAME", current)) {
+            current.clear();
         }
-        refresh_current_object_entry();
-        // Intern the object name for segment tagging
-        auto it = object_name_lookup_.find(current_object_);
-        if (it != object_name_lookup_.end()) {
-            current_object_index_ = it->second;
-        } else if (object_name_table_.size() >= static_cast<size_t>(INT16_MAX)) {
-            spdlog::warn("[GCode Parser] Object name table full ({} entries), ignoring: {}",
-                         object_name_table_.size(), current_object_);
-            current_object_index_ = -1;
-        } else {
-            current_object_index_ = static_cast<int16_t>(object_name_table_.size());
-            object_name_table_.push_back(current_object_);
-            object_name_lookup_[current_object_] = current_object_index_;
-        }
-        spdlog::trace("[GCode Parser] Started object: {}", current_object_);
         return true;
     }
-    // EXCLUDE_OBJECT_END NAME=...
-    else if (line.find("EXCLUDE_OBJECT_END") == 0) {
+    if (starts_with(line, "EXCLUDE_OBJECT_END")) {
         std::string name;
-        if (extract_string_param(line, "NAME", name) && name == current_object_) {
-            spdlog::trace("[GCode Parser] Ended object: {}", current_object_);
-            current_object_.clear();
-            current_object_index_ = -1;
-            refresh_current_object_entry();
+        if (extract_string_param(line, "NAME", name) && name == current) {
+            current.clear();
             return true;
         }
     }
-
     return false;
+}
+
+void GCodeParser::on_current_object_changed() {
+    refresh_current_object_entry();
+    current_object_index_ = -1;
+    if (current_object_.empty()) {
+        return;
+    }
+    auto it = object_name_lookup_.find(current_object_);
+    if (it != object_name_lookup_.end()) {
+        current_object_index_ = it->second;
+    } else if (object_name_table_.size() >= static_cast<size_t>(INT16_MAX)) {
+        spdlog::warn("[GCode Parser] Object name table full ({} entries), ignoring: {}",
+                     object_name_table_.size(), current_object_);
+    } else {
+        current_object_index_ = static_cast<int16_t>(object_name_table_.size());
+        object_name_table_.push_back(current_object_);
+        object_name_lookup_[current_object_] = current_object_index_;
+    }
 }
 
 void GCodeParser::parse_metadata_comment(const std::string& line) {
