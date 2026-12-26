@@ -171,8 +171,10 @@ Klipper object `AFC` in `printer.objects.list` sets `AmsType::AFC`. Lane names c
 
 **The sensors AFC owns.** `AmsBackendAfc::owns_filament_sensor()` claims every filament sensor AFC
 registers, so none of them is offered as a standalone runout switch in sensor settings or the
-setup wizard: the bare `tool_start` / `tool_end`, each lane's `<lane>_prep`, `<lane>_load` and
-`<lane>_selector`, and each `[AFC_extruder <name>]`'s `<name>_tool_start` / `<name>_tool_end`.
+setup wizard: the bare `tool_start` / `tool_end`, `quiet_mode`, each lane's `<lane>_prep`,
+`<lane>_load` and `<lane>_selector`, each hub's `<hub>_Hub`, each buffer's `<buffer>_expanded` /
+`<buffer>_compressed`, every `*_home_pin`, and each `[AFC_extruder <name>]`'s `<name>_tool_start` /
+`<name>_tool_end`. On a CANVAS it also claims the stock `filament_sensor` and `filament_motion`.
 The per-extruder names are matched against `PrinterDiscovery::afc_extruder_names()`, collected
 from the `AFC_extruder <name>` objects. Claiming them is a safety matter, not tidiness: AFC DEV's
 `pin_tool_start: virtual` sensor is a software switch whose `ENABLE` sets AFC's toolhead load
@@ -267,7 +269,10 @@ writes `lane_data` on AFC. The lane shows what AFC reports (`AFC_stepper` / `AFC
   `SET_MAP`, plus `AFC_SET_SPOOL_TEMP` and `SET_FILAMENT_INFO` on an unlinked lane when AFC
   registers them ([Lane temperatures, vendor and filament name](#lane-temperatures-vendor-and-filament-name)).
   They go out as one script, and a refusal takes the whole edit back on our side, the tool mapping
-  included. A command AFC itself rejects still answers OK, and then only the echo tells.
+  included. A command AFC itself rejects still answers OK, and then only the echo tells. An edit
+  Klipper has not answered by the timeout is kept. What HelixScreen records itself (the extras
+  below) is saved at once and put back on a refusal: only a backend that owns the public
+  `lane_data` record waits for the answer (`AmsEngineBackend::hold_record_save_locked`).
 - **Vendor and filament name** are held by AFC itself on DEV, which has
   `SET_FILAMENT_INFO LANE=<lane> VENDOR=<vendor> NAME=<name>` (AFC #893) and keeps them across
   restarts; a Spoolman-linked lane takes both from Spoolman. On v1.2.0, and for a value
@@ -434,7 +439,7 @@ further try drags the filament out of its gears (#1187). So a lane is offered on
 triggered.
 
 **A filament swap resets lane identity when `remember_spool` is false.** AFC re-applies
-`[afc] default_material_type` and `full_weight`, discarding material, colour and weight. Lanes
+`[afc] default_material_type` and `full_weight`, discarding material, color and weight. Lanes
 carrying a Spoolman `spool_id` survive; lanes without one silently revert. HelixScreen follows
 AFC: a lane whose `remember_spool` is `false` that empties drops HelixScreen's extras record and
 lane sources too (`forget_lane_spool_locked`), and the Keep Spool Info switch writes
@@ -450,6 +455,32 @@ are `T(n)` per mapping on the virtual-tools firmware, `laneN` before):
   "T1": {"color": "00FF00", "material": "PETG", "loaded": true}
 }
 ```
+
+### Operations
+
+Planned in `src/printer/ams_backend_afc_jobs.cpp#plan_job_locked` and run by `AmsEngineBackend`.
+Load, unload, tool change and park home an unhomed printer first (see Homing delegation below)
+and are refused while AFC or another command of ours is busy, and while printing.
+
+| Operation | Sent | Refused or not offered |
+|-----------|------|------------------------|
+| Load | `CHANGE_TOOL LANE=<lane>` | Lane empty; bypass on |
+| Unload | `TOOL_UNLOAD`, or `TOOL_UNLOAD LANE=<lane>` for a named lane | Nothing loaded |
+| Tool change | `T<n>`; on a toolchanger `AFC_SELECT_TOOL TOOL=<extruder>`, which mounts without loading | Tool not registered; bypass on, except on a toolchanger |
+| Park the tool | `AFC_UNSELECT_TOOL` | Toolchanger units only; no tool mounted; also refused while paused |
+| Eject a lane | `LANE_UNLOAD LANE=<lane>`, without homing. Several wait their turn and go out one at a time | Busy or printing |
+| Recover, Reset | `AFC_RESET`, AFC's lane picker | Reset while busy. Recover is not |
+| Reset a lane | `AFC_LANE_RESET LANE=<lane>` | Busy; hub not triggered |
+| Cancel | `RESET_FAILURE`. It also drops the ejects still waiting | Not offered while a script of ours runs. With nothing under way it sends nothing |
+| Bypass on, off | `SET_FILAMENT_SENSOR SENSOR=<bypass sensor> ENABLE=1`, `0` | On: busy, or filament in the toolhead. Off: a strand the toolhead sensor sees |
+
+Selecting a lane without loading it, and loading or unloading several heads at once, are not
+offered. A command Klipper refuses shows as an error with Klipper's words until the next
+operation, a Recover or Reset that ran, or a fault clear. AFC reports most of its own failures
+in `message` and answers OK, so those come from AFC's status. A command with no answer at its
+timeout is waited out with `M400`, then dropped without an error. An action AFC goes on
+reporting past its budget turns into an error: 5 minutes for selecting or heating, 4 for
+purging, 3 for loading or unloading, 2 for the rest (`AmsBackendAfc::action_budget`).
 
 ### Tool change hold
 
@@ -477,7 +508,7 @@ v1.1.0 and v1.2.0):
 `restore_extruder_temp_on_load_or_unload` (off by default, never in a print) puts the earlier target
 back. A real failure (`handle_lane_failure`) sets `error_state`, pauses and still answers OK; a simple
 refusal ("already loaded") leaves `Idle` and answers OK. HelixScreen leaves the
-nozzle hot after a failure too, for the retry.
+nozzle hot after a failure too, for the retry, and the backend schedules no cooldown after a success.
 
 ### G-code Commands
 
@@ -502,7 +533,7 @@ given machine. `BT_*` macros are BoxTurtle-specific and do not exist on other un
 | `UNSET_LANE_LOADED` | Python | Clear the toolhead-loaded marker |
 | `SET_MAP LANE={name} MAP=T{n}` | Python | Set lane-to-tool mapping |
 | `SET_MATERIAL LANE={name} MATERIAL={type}` | Python | Set a lane's material |
-| `SET_COLOR LANE={name} COLOR={hex}` | Python | Set a lane's colour |
+| `SET_COLOR LANE={name} COLOR={hex}` | Python | Set a lane's color |
 | `SET_WEIGHT LANE={name} WEIGHT={g}` | Python | Set a lane's remaining weight |
 | `SET_SPOOL_ID LANE={name} SPOOL_ID={id}` | Python | Link a lane to a Spoolman spool |
 | `SET_BOWDEN_LENGTH HUB={hub} LENGTH={mm}` | Python | Set bowden length (mux keyed on `HUB`) |
@@ -511,7 +542,7 @@ given machine. `BT_*` macros are BoxTurtle-specific and do not exist on other un
 | `AFC_CALIBRATION` | Python | Run calibration wizard |
 | `AFC_TOOLHEAD_CALIBRATION` | Python | Guided calibration of `tool_stn`, `tool_stn_unload` and the cutter retract, run through AFC's own action prompts. **AFC DEV only**, and `AFC_VERSION` did not change with it, so the backend asks `printer.gcode.help` once at start (`AmsBackendAfc::detect_afc_commands`) and adds the **Calibrate Toolhead** button at the head of the Toolhead section only when the command is registered. Older AFC answers it with `Unknown command` |
 | `AFC_RESET_MOTOR_TIME LANE={name}` | Python | Reset motor run-time counter |
-| `AFC_QUIET_MODE` | Python | Toggle quiet mode |
+| `AFC_QUIET_MODE ENABLE={0\|1}` | Python | Set quiet mode. Without `ENABLE` it keeps the value it has |
 | `TURN_ON_AFC_LED` / `TURN_OFF_AFC_LED` | Python | Toggle LED strip |
 | `AFC_CUT` / `AFC_PARK` / `AFC_BRUSH` / `AFC_POOP` / `AFC_KICK` | config macro | Toolhead servicing. Ship in AFC's config templates; may be absent or edited. |
 | `BT_LANE_MOVE` / `BT_LANE_EJECT` / `BT_TOOL_UNLOAD` / `BT_CHANGE_TOOL` / `BT_PREP` | config macro | **BoxTurtle only.** Thin wrappers over the Python commands above — prefer the Python command. |
@@ -520,16 +551,14 @@ given machine. `BT_*` macros are BoxTurtle-specific and do not exist on other un
 `cmd_LANE_MOVE_options` dict (extras/AFC.py:1010) labels it `{"type": "int"}`, but nothing
 consumes that dict for parsing — the command body does `gcmd.get_float('DISTANCE', 0)`. Read the
 function body, not the options metadata, when documenting any AFC command; the metadata is
-descriptive and can be wrong about its own command. (This exact mistake was made and caught
-while writing this section.)
+descriptive and can be wrong about its own command.
 
 `LANE_MOVE` also returns early with *"Cannot move lane while printer is printing"* unless
 `FORCE=1`, and rejects a zero distance. Anything automating a lane move during a paused print
 needs to account for both.
 
-**Commands that do NOT exist.** These appeared in earlier revisions of this document and were
-never real — verified absent from both AFC's Python registrations and its shipped config macros.
-Do not reintroduce them:
+**Commands that do NOT exist.** These are absent from both AFC's Python registrations and its
+shipped config macros. Do not send or document them:
 
 | Fiction | Use instead |
 |---------|-------------|
@@ -552,9 +581,8 @@ strings: `tests/unit/test_afc_fixture_contract.cpp`.
 #### Channel 1 — bare lines (no `//`, no `!!`)
 
 `AmsBackendAfc::match_bare_narration_phase()`. These carry the *semantically important* half of a
-toolchange. Klipper's `respond_raw` gives them no prefix at all, so before this was split out the
-router's `//`-only filter discarded every one of them and the step bar could only ever advance on
-the decorative cut/brush lines.
+toolchange. Klipper's `respond_raw` gives them no prefix at all, so a `//`-only filter would
+discard every one of them and the step bar could only advance on the decorative cut/brush lines.
 
 | Shape | Phase | Source |
 |-------|-------|--------|
@@ -700,7 +728,7 @@ prep sensor. Happy Hare's `Runout detected on T0 (gate 0) by mmu_entry_0` (Happy
 Matching is case-insensitive and **anchored on word boundaries** — the same open-console hazard as
 Channel 1 applies, and `File opened: check filament at triggering.gcode` must not resolve to a
 position. Anything else returns `std::nullopt`, and `afc_strip_position_diagram()` is gated on that
-optional: an unrecognised message is returned byte-for-byte, so upstream rewording degrades to the
+optional: an unrecognized message is returned byte-for-byte, so upstream rewording degrades to the
 plain-text rendering we had before rather than mangling the sentence. Tests drive the exact strings:
 `tests/unit/test_afc_fault_position.cpp`.
 
@@ -826,7 +854,7 @@ console, is anchored.
 4. Drive a real toolchange with `-vv` and grep the log for `[GcodeNarration] no phase matched`.
    That line is deduped and is the only automatic signal that a string moved; a *silent* log with
    a stalled step bar means the wording changed to something `is_narration_drift_candidate()`
-   does not recognise as AFC's either, which is the worst case and needs the hint widened too.
+   does not recognize as AFC's either, which is the worst case and needs the hint widened too.
 
 **The permanent fix is upstream, not here.** AFC's macros already know which step they are on —
 they are the ones emitting the `RESPOND` — so publishing that step as a status field would let
@@ -854,7 +882,7 @@ no sensor         -> SPOOL or NONE, by slot status
 
 #### Hub Bowden Length
 
-The bowden tube length from hub to toolhead is read from `AFC_hub.afc_bowden_length` and exposed as a slider in the device actions UI. Adjustable via `SET_BOWDEN_LENGTH LENGTH={mm}` G-code. The generic calibration-section `bowden_length` slider is advertised only when a hub has been discovered (`AFC.hubs` non-empty or an `AFC_hub` object seen): `SET_BOWDEN_LENGTH` is HUB-keyed, so a hub-less topology (PARALLEL / direct_load) has nothing it can address.
+The bowden tube length from hub to toolhead is read from `AFC_hub.afc_bowden_length` and exposed as a slider in the device actions UI. Adjustable via `SET_BOWDEN_LENGTH HUB={hub} LENGTH={mm}` G-code. The generic `bowden_length` slider in the Setup section is advertised only when a hub has been discovered (`AFC.hubs` non-empty or an `AFC_hub` object seen): `SET_BOWDEN_LENGTH` is HUB-keyed, so a hub-less topology (PARALLEL / direct_load) has nothing it can address.
 
 #### Hub-blocked load (#2186)
 
@@ -922,7 +950,7 @@ resolving the first lane that maps to a unit. Two invariants make that work:
   gone. Sensors and topology are re-derived inside the loop; buffer health is re-derived
   after it by calling `apply_buffer_health_to_units()` again. A field whose only writer is
   a status-delta parser can never be "preserved" across a rebuild, because that parser may
-  not run again for minutes - which is exactly why the reading used to go blank and stay
+  not run again for minutes - which is exactly why the reading would go blank and stay
   blank until AFC happened to push a changed buffer field.
 
 Attribution is logged only when it **changes** (`buffer_unit_attribution_`).
@@ -967,7 +995,7 @@ The device operations overlay exposes AFC maintenance actions:
 | Change Blade | `AFC_CHANGE_BLADE` | Initiate blade change procedure |
 | Park | `AFC_PARK` | Park the AFC system |
 | Clean Brush | `AFC_BRUSH` | Run nozzle cleaning brush cycle |
-| Reset Motor Timer | `AFC_RESET_MOTOR_TIME LANE={name}` | Reset motor run-time counter. The command is **per-lane**, so `execute_device_action("reset_motor")` loops every configured lane and sends one `AFC_RESET_MOTOR_TIME LANE=<name>` each, aborting on the first failure. No lanes configured is a `not_supported` error, not a silent success |
+| Reset Motor Timer | `AFC_RESET_MOTOR_TIME LANE={name}` | Reset motor run-time counter. The command is **per-lane**, so `execute_device_action("reset_motor")` sends one script with an `AFC_RESET_MOTOR_TIME LANE=<name>` line for every configured lane. No lanes configured is a `not_supported` error, not a silent success |
 
 #### LED Toggle
 
@@ -975,19 +1003,23 @@ The LED toggle sends `TURN_ON_AFC_LED` or `TURN_OFF_AFC_LED` based on the curren
 
 #### Quiet Mode
 
-Quiet mode reduces motor noise at the cost of speed. Toggled via `AFC_QUIET_MODE` G-code. The current state is tracked via `afc_quiet_mode_` from the `AFC.quiet_mode` printer object field.
+Quiet mode reduces motor noise at the cost of speed. Set with `AFC_QUIET_MODE ENABLE=0` or `ENABLE=1`. The current state is tracked via `afc_quiet_mode_` from the `AFC.quiet_mode` printer object field.
 
 #### Fault Clear vs Lane-Position Recovery
 
 AFC does not have a genuine per-lane reset. The backend offers two unrelated operations instead:
 
 - **Fault clear** (`clear_fault(slot_index)`) is bookkeeping only — it never moves
-  filament. AFC has no per-lane fault clear, so `slot_index` is ignored: it sends
+  filament. AFC has no per-lane fault clear, so `slot_index` is ignored. When the only fault
+  shown is a command of ours that Klipper refused, it dismisses that and sends nothing. For a
+  fault AFC holds (`error_state`, a queued message, a lane in error, a stuck action) it sends
   `RESET_FAILURE` followed by `AFC_CLEAR_MESSAGE` and arms a drain of
   `printer.AFC.message`, which is a FIFO queue — a second queued error is not visible
   until the first is popped, so a single clear only pops one entry. The drain runs until
   the queue empties rather than for a fixed count — nothing but `AFC_CLEAR_MESSAGE` ever
-  pops an entry, so depth is a function of the whole session, not of the current fault.
+  pops an entry, so depth is a function of the whole session, not of the current fault. It
+  gives up after 5 seconds or `kMessageDrainMaxClears` clears. Ejects still waiting their
+  turn are dropped.
 - **Lane-position recovery** (`recover_lane_position(slot_index)`) is a physical
   retract: it sends `AFC_LANE_RESET LANE={name}` to pull filament stranded in the
   bowden back to its lane. AFC's firmware refuses this unless that lane's hub sensor
@@ -1122,9 +1154,9 @@ gets the dialog with manual **Load** kept prominent, because Resume alone does n
 **Homing delegation.** With `[AFC] auto_home: True` in AFC.cfg, AFC's
 macros home-if-needed themselves. `AmsBackendAfc` surfaces this via
 `AmsBackend::delegates_homing_to_printer()` (false until AFC.cfg has
-loaded), and all three home-first prompt sites — the AMS sidebar, the
-filament panel, and `ensure_homed_then()` — skip both the prompt and the
-synthesized G28. Distinct from `filament_ops_self_home()`, which governs
+loaded), and `AmsSubscriptionBackend::ensure_homed_then()` then sends no G28 of its own.
+With it off, an unhomed printer gets a `G28` before the command, without asking: the tap is
+the consent. Distinct from `filament_ops_self_home()`, which governs
 paused-print refusal.
 
 ### AFC DEV unit and lane fields
@@ -1158,7 +1190,7 @@ backend is an `IDryer`: `get_dryer_info(unit)` answers for the ACE units that ha
 
 | Action | Command |
 |--------|---------|
-| Start | `AFC_ACE_DRY UNIT=<name> TEMP=<°C> DURATION=<minutes>`. `FAN` is left at AFC's default: the ACE Pro firmware ignores it and runs its fan at 7000 rpm. `ROTATE=1` is not offered |
+| Start | `AFC_ACE_DRY UNIT=<name> TEMP=<°C> DURATION=<minutes>`. Refused while anything is under way (`src/printer/ams_backend_afc_jobs.cpp#dryer_start_gcode_locked`); a stop is not. `FAN` is left at AFC's default: the ACE Pro firmware ignores it and runs its fan at 7000 rpm. `ROTATE=1` is not offered |
 | Stop | `AFC_ACE_DRY_STOP UNIT=<name>` |
 | Change temp or time | Stop, then start again with what is left (`src/ui/filament/ui_ams_environment_overlay.cpp#restart_cycle`) |
 
