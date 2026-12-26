@@ -3,7 +3,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
   <!--
-    One centred glyph over one label, filling its tile: the shape six home
+    One centred glyph over one label, filling its tile: the shape seven home
     widgets share.
 
     button_name and icon_name are props because C++ finds these by name

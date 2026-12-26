@@ -1756,6 +1756,7 @@
   <translation tag="During auto refill, the old filament would not purge out of the toolhead." pt="Durante o reabastecimento automático, o filamento antigo não foi purgado do cabeçote."/>
   <translation tag="Dust and old grease on the X and Y rails or rods cause noise, ringing and wear." pt="Pó e graxa velha nos trilhos ou varões X e Y causam ruído, ringing e desgaste."/>
   <translation tag="Dusty board and power supply fans run hot and fail early." pt="Ventoinhas da placa e da fonte com pó aquecem e falham cedo."/>
+  <translation tag="E-Stop" pt="Emergência"/>
   <translation tag="E-Stop (M112)" pt="Parada de Emergência (M112)"/>
   <translation tag="E-Stop Confirmation" pt="Confirmação de Parada de Emergência"/>
   <translation tag="EDDY CURRENT" pt="EDDY CURRENT"/>
@@ -5545,6 +5546,7 @@
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." pt="Parar a impressão de &quot;{}&quot;?&#10;&#10;Isso não pode ser desfeito após 5 segundos."/>
   <translation tag="Stop reloading the saved bed mesh?" pt="Parar de recarregar a malha salva?"/>
   <translation tag="Stop the check?" pt="Parar a verificação?"/>
+  <translation tag="Stop the printer at once" pt="Parar a impressora imediatamente"/>
   <translation tag="Stop the running cycle before starting another" pt="Pare o ciclo em andamento antes de iniciar outro"/>
   <translation tag="Stop the tower?" pt="Parar a torre?"/>
   <translation tag="Stop tuning" pt="Parar o ajuste"/>

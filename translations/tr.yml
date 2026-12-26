@@ -1865,6 +1865,7 @@ translations:
   "During auto refill, the old filament would not purge out of the toolhead.": "Otomatik takviye sırasında eski filament baskı kafasından akıtılamadı."
   "Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.": "X ve Y raylarındaki/toz millerindeki kir ve eskimiş gres ses, titreşim izi ve aşınmaya neden olur."
   "Dusty board and power supply fans run hot and fail early.": "Tozlu kart ve güç kaynağı fanları aşırı ısınır ve erken arızalanabilir."
+  E-Stop: Acil Stop
   "E-Stop (M112)": "Acil Durdurma (M112)"
   "E-Stop Confirmation": "Acil Durdurma Onayı"
   "EDDY CURRENT": "GİRDAP AKIMI"
@@ -5636,6 +5637,7 @@ translations:
   : "\"{}\" baskısı durdurulsun mu?\n\n5 saniye sonra bu işlem geri alınamaz."
   "Stop reloading the saved bed mesh?": "Kayıtlı tabla yüzey haritasının yeniden yüklenmesi durdurulsun mu?"
   "Stop the check?": "Kontrol durdurulsun mu?"
+  Stop the printer at once: Yazıcıyı hemen durdur
   "Stop the running cycle before starting another": "Başka bir döngü başlatmadan önce devam eden döngüyü durdurun"
   "Stop the tower?": "Kule durdurulsun mu?"
   "Stop tuning": "Ayarlamayı durdur"

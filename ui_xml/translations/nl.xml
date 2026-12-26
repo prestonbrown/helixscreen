@@ -1756,6 +1756,7 @@
   <translation tag="During auto refill, the old filament would not purge out of the toolhead." nl="Bij automatisch bijvullen kon het oude filament niet uit de printkop gepurged worden."/>
   <translation tag="Dust and old grease on the X and Y rails or rods cause noise, ringing and wear." nl="Stof en oud vet op de X- en Y-rails of -stangen veroorzaken geluid, ringing en slijtage."/>
   <translation tag="Dusty board and power supply fans run hot and fail early." nl="Stoffige ventilatoren van board en voeding worden heet en gaan vroeg stuk."/>
+  <translation tag="E-Stop" nl="Noodstop"/>
   <translation tag="E-Stop (M112)" nl="Noodstop (M112)"/>
   <translation tag="E-Stop Confirmation" nl="Noodstop bevestigen"/>
   <translation tag="EDDY CURRENT" nl="EDDY CURRENT"/>
@@ -5545,6 +5546,7 @@
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." nl="&quot;{}&quot; stoppen met printen?&#10;&#10;Dit kan na 5 seconden niet ongedaan worden gemaakt."/>
   <translation tag="Stop reloading the saved bed mesh?" nl="Stoppen met herladen van de opgeslagen bed mesh?"/>
   <translation tag="Stop the check?" nl="Controle stoppen?"/>
+  <translation tag="Stop the printer at once" nl="Stop de printer onmiddellijk"/>
   <translation tag="Stop the running cycle before starting another" nl="Stop de lopende cyclus voordat je een nieuwe start"/>
   <translation tag="Stop the tower?" nl="Toren stoppen?"/>
   <translation tag="Stop tuning" nl="Afstellen stoppen"/>

@@ -10,7 +10,7 @@ are built on the shared size ladder (`speed_flow`, `z_offset`, `dryer`, `host_he
 `src/ui/panel_widgets/speed_flow_layout.h`, and its two XML components. The ladder,
 the helpers around it and the checklist every one of them satisfies are in
 [Shared helpers: the size ladder, content chrome, tile ownership and value status](#shared-helpers-the-size-ladder-content-chrome-tile-ownership-and-value-status)
-and [The sized-widget family](#the-sized-widget-family). The eighteen
+and [The sized-widget family](#the-sized-widget-family). The nineteen
 centred-icon tiles run the same pattern one instance deeper; see
 [The tile instance of the pattern](#the-tile-instance-of-the-pattern) below, and the
 printer image's live callouts are a third instance
@@ -361,7 +361,7 @@ These are the checks a new widget in this family has to pass. The ones with a ga
 
 ### The tile instance of the pattern
 
-The eighteen centred-icon tiles run the same four layers one instance deeper: a tile has
+The nineteen centred-icon tiles run the same four layers one instance deeper: a tile has
 no content of its own to arrange, so the rung its glyph draws at IS the layout
 (prestonbrown/helixscreen#1559). Pure decision: `helix::decide_tile_layout()`
 (`src/ui/panel_widgets/tile_layout.h`) takes measured content widths per icon rung and
@@ -407,7 +407,7 @@ rung that fits wins, so a tile grows its glyph rather than its text.
   arguments to the base initializer; a tile with its own fit rule overrides `fits_at()`.
 - **`helix::TileWidget`** (`src/ui/panel_widgets/tile_widget.h`) is a `TiledPanelWidget`
   for a tile that has no widget class of its own: `notifications`, `firmware_restart`,
-  `humidity`, `width_sensor` and `lock` (rows of `kPureXmlTiles` in `tile_widget.cpp`).
+  `humidity`, `width_sensor`, `lock` and `estop` (rows of `kPureXmlTiles` in `tile_widget.cpp`).
   Every other centred-icon tile owns one on its own class, including the three heaters,
   which share `HeaterTempWidget`, and `power_device` and `filament`, whose classes sit
   outside `src/ui/panel_widgets/`. It is registered LAST and skips any id a class

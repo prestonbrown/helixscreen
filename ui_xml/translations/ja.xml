@@ -1756,6 +1756,7 @@
   <translation tag="During auto refill, the old filament would not purge out of the toolhead." ja="自動補充中に、古いフィラメントがツールヘッドからパージされませんでした。"/>
   <translation tag="Dust and old grease on the X and Y rails or rods cause noise, ringing and wear." ja="XYレールやロッドのほこりと古いグリスは騒音、リンギング、劣化の原因です。"/>
   <translation tag="Dusty board and power supply fans run hot and fail early." ja="ほこりの多いボードと電源のファンは高温になり早く故障します。"/>
+  <translation tag="E-Stop" ja="緊急停止"/>
   <translation tag="E-Stop (M112)" ja="緊急停止 (M112)"/>
   <translation tag="E-Stop Confirmation" ja="緊急停止の確認"/>
   <translation tag="EDDY CURRENT" ja="EDDY CURRENT"/>
@@ -5545,6 +5546,7 @@
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." ja="&quot;{}&quot; の印刷を停止しますか？&#10;&#10;5秒後は取り消せません。"/>
   <translation tag="Stop reloading the saved bed mesh?" ja="保存されたベッドメッシュの再読み込みを停止しますか？"/>
   <translation tag="Stop the check?" ja="チェックを停止しますか？"/>
+  <translation tag="Stop the printer at once" ja="プリンターを直ちに停止"/>
   <translation tag="Stop the running cycle before starting another" ja="新しく開始する前に、実行中のサイクルを停止してください"/>
   <translation tag="Stop the tower?" ja="タワーを停止しますか？"/>
   <translation tag="Stop tuning" ja="調整を終了"/>

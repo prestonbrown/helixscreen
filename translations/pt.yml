@@ -1884,6 +1884,7 @@ translations:
   During auto refill, the old filament would not purge out of the toolhead.: Durante o reabastecimento automático, o filamento antigo não foi purgado do cabeçote.
   Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.: "Pó e graxa velha nos trilhos ou varões X e Y causam ruído, ringing e desgaste."
   Dusty board and power supply fans run hot and fail early.: "Ventoinhas da placa e da fonte com pó aquecem e falham cedo."
+  E-Stop: Emergência
   E-Stop (M112): Parada de Emergência (M112)
   E-Stop Confirmation: Confirmação de Parada de Emergência
   EDDY CURRENT: EDDY CURRENT
@@ -5710,6 +5711,7 @@ translations:
   : "Parar a impressão de \"{}\"?\n\nIsso não pode ser desfeito após 5 segundos."
   Stop reloading the saved bed mesh?: Parar de recarregar a malha salva?
   Stop the check?: Parar a verificação?
+  Stop the printer at once: Parar a impressora imediatamente
   Stop the running cycle before starting another: 'Pare o ciclo em andamento antes de iniciar outro'
   Stop the tower?: "Parar a torre?"
   Stop tuning: 'Parar o ajuste'

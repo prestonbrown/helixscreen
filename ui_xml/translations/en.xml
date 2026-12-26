@@ -1756,6 +1756,7 @@
   <translation tag="During auto refill, the old filament would not purge out of the toolhead." en="During auto refill, the old filament would not purge out of the toolhead."/>
   <translation tag="Dust and old grease on the X and Y rails or rods cause noise, ringing and wear." en="Dust and old grease on the X and Y rails or rods cause noise, ringing and wear."/>
   <translation tag="Dusty board and power supply fans run hot and fail early." en="Dusty board and power supply fans run hot and fail early."/>
+  <translation tag="E-Stop" en="E-Stop"/>
   <translation tag="E-Stop (M112)" en="E-Stop (M112)"/>
   <translation tag="E-Stop Confirmation" en="E-Stop Confirmation"/>
   <translation tag="EDDY CURRENT" en="EDDY CURRENT"/>
@@ -5545,6 +5546,7 @@
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." en="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds."/>
   <translation tag="Stop reloading the saved bed mesh?" en="Stop reloading the saved bed mesh?"/>
   <translation tag="Stop the check?" en="Stop the check?"/>
+  <translation tag="Stop the printer at once" en="Stop the printer at once"/>
   <translation tag="Stop the running cycle before starting another" en="Stop the running cycle before starting another"/>
   <translation tag="Stop the tower?" en="Stop the tower?"/>
   <translation tag="Stop tuning" en="Stop tuning"/>

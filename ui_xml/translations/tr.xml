@@ -1756,6 +1756,7 @@
   <translation tag="During auto refill, the old filament would not purge out of the toolhead." tr="Otomatik takviye sırasında eski filament baskı kafasından akıtılamadı."/>
   <translation tag="Dust and old grease on the X and Y rails or rods cause noise, ringing and wear." tr="X ve Y raylarındaki/toz millerindeki kir ve eskimiş gres ses, titreşim izi ve aşınmaya neden olur."/>
   <translation tag="Dusty board and power supply fans run hot and fail early." tr="Tozlu kart ve güç kaynağı fanları aşırı ısınır ve erken arızalanabilir."/>
+  <translation tag="E-Stop" tr="Acil Stop"/>
   <translation tag="E-Stop (M112)" tr="Acil Durdurma (M112)"/>
   <translation tag="E-Stop Confirmation" tr="Acil Durdurma Onayı"/>
   <translation tag="EDDY CURRENT" tr="GİRDAP AKIMI"/>
@@ -5545,6 +5546,7 @@
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." tr="&quot;{}&quot; baskısı durdurulsun mu?&#10;&#10;5 saniye sonra bu işlem geri alınamaz."/>
   <translation tag="Stop reloading the saved bed mesh?" tr="Kayıtlı tabla yüzey haritasının yeniden yüklenmesi durdurulsun mu?"/>
   <translation tag="Stop the check?" tr="Kontrol durdurulsun mu?"/>
+  <translation tag="Stop the printer at once" tr="Yazıcıyı hemen durdur"/>
   <translation tag="Stop the running cycle before starting another" tr="Başka bir döngü başlatmadan önce devam eden döngüyü durdurun"/>
   <translation tag="Stop the tower?" tr="Kule durdurulsun mu?"/>
   <translation tag="Stop tuning" tr="Ayarlamayı durdur"/>

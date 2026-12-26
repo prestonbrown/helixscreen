@@ -1874,6 +1874,7 @@ translations:
   During auto refill, the old filament would not purge out of the toolhead.: '자동 리필 중 기존 필라멘트가 툴헤드에서 퍼지되지 않았습니다.'
   Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.: 'X축 및 Y축 레일이나 로드의 먼지와 오래된 그리스는 소음, 링잉 및 마모의 원인이 됩니다.'
   Dusty board and power supply fans run hot and fail early.: '메인보드 및 전원 공급 장치 팬에 먼지가 쌓이면 과열되어 수명이 단축됩니다.'
+  E-Stop: 비상 정지
   E-Stop (M112): '비상 정지 (M112)'
   E-Stop Confirmation: '비상 정지 확인'
   EDDY CURRENT: '와전류 (EDDY CURRENT)'
@@ -5681,6 +5682,7 @@ translations:
   : "\"{}\" 출력을 중지할까요?\n\n5초가 지나면 되돌릴 수 없습니다."
   Stop reloading the saved bed mesh?: '저장된 베드 메시 다시 불러오기를 중지할까요?'
   Stop the check?: '점검을 중지할까요?'
+  Stop the printer at once: 프린터를 즉시 정지
   Stop the running cycle before starting another: '다른 주기를 시작하기 전에 실행 중인 주기를 중지하세요'
   Stop the tower?: '타워 출력을 중지할까요?'
   Stop tuning: '튜닝 중지'

@@ -1884,6 +1884,7 @@ translations:
   During auto refill, the old filament would not purge out of the toolhead.: 自动续料时，旧耗材无法从工具头中排出。
   Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.: "X、Y 导轨或光杆上的灰尘和旧油脂会导致噪音、振纹和磨损。"
   Dusty board and power supply fans run hot and fail early.: "积灰的主板和电源风扇温度高，易早期损坏。"
+  E-Stop: 急停
   E-Stop (M112): 急停 (M112)
   E-Stop Confirmation: 急停确认
   EDDY CURRENT: EDDY CURRENT
@@ -5710,6 +5711,7 @@ translations:
   : "停止打印 \"{}\"？\n\n5秒后将无法撤销。"
   Stop reloading the saved bed mesh?: 停止重新加载已保存的热床网格？
   Stop the check?: 停止检查？
+  Stop the printer at once: 立即停止打印机
   Stop the running cycle before starting another: '请先停止当前周期，再启动新的周期'
   Stop the tower?: "停止测试塔？"
   Stop tuning: '停止调整'

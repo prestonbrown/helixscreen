@@ -167,6 +167,15 @@ class EmergencyStopOverlay {
     void create();
 
     /**
+     * @brief Act on a press of an emergency stop control
+     *
+     * Stops at once, or opens the confirmation dialog when the setting requires
+     * it; a press while that dialog is up confirms. Never refuses for an idle
+     * printer. Main thread only.
+     */
+    void handle_click();
+
+    /**
      * @brief Force visibility update
      *
      * Recalculates and applies estop_visible subject based on current
@@ -377,7 +386,6 @@ class EmergencyStopOverlay {
     ObserverGuard wizard_observer_;
 
     // Event handlers
-    void handle_click();
     void execute_emergency_stop();
     void begin_lock_hold();
     /// Advances the hold's fill; true when it completed and fired the stop.

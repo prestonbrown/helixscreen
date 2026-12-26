@@ -1884,6 +1884,7 @@ translations:
   During auto refill, the old filament would not purge out of the toolhead.: 自動補充中に、古いフィラメントがツールヘッドからパージされませんでした。
   Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.: "XYレールやロッドのほこりと古いグリスは騒音、リンギング、劣化の原因です。"
   Dusty board and power supply fans run hot and fail early.: "ほこりの多いボードと電源のファンは高温になり早く故障します。"
+  E-Stop: 緊急停止
   E-Stop (M112): 緊急停止 (M112)
   E-Stop Confirmation: 緊急停止の確認
   EDDY CURRENT: EDDY CURRENT
@@ -5710,6 +5711,7 @@ translations:
   : "\"{}\" の印刷を停止しますか？\n\n5秒後は取り消せません。"
   Stop reloading the saved bed mesh?: 保存されたベッドメッシュの再読み込みを停止しますか？
   Stop the check?: チェックを停止しますか？
+  Stop the printer at once: プリンターを直ちに停止
   Stop the running cycle before starting another: '新しく開始する前に、実行中のサイクルを停止してください'
   Stop the tower?: "タワーを停止しますか？"
   Stop tuning: '調整を終了'

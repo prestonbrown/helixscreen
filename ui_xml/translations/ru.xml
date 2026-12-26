@@ -1813,6 +1813,7 @@
   <translation tag="During auto refill, the old filament would not purge out of the toolhead." ru="Во время автопополнения не удалось прочистить печатающую головку от старого филамента."/>
   <translation tag="Dust and old grease on the X and Y rails or rods cause noise, ringing and wear." ru="Пыль и старая смазка на рельсах или валах X и Y вызывают шум, рябь и износ."/>
   <translation tag="Dusty board and power supply fans run hot and fail early." ru="Пыльные вентиляторы платы и БП перегреваются и быстро выходят из строя."/>
+  <translation tag="E-Stop" ru="Авар. стоп"/>
   <translation tag="E-Stop (M112)" ru="Авар. стоп (M112)"/>
   <translation tag="E-Stop Confirmation" ru="Подтверждение аварийной остановки"/>
   <translation tag="EDDY CURRENT" ru="EDDY CURRENT"/>
@@ -5617,6 +5618,7 @@
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." ru="Остановить печать &quot;{}&quot;?&#10;&#10;Это нельзя будет отменить через 5 секунд."/>
   <translation tag="Stop reloading the saved bed mesh?" ru="Больше не загружать сохранённую сетку?"/>
   <translation tag="Stop the check?" ru="Остановить проверку?"/>
+  <translation tag="Stop the printer at once" ru="Немедленно остановить принтер"/>
   <translation tag="Stop the running cycle before starting another" ru="Остановите текущий цикл, прежде чем запускать новый"/>
   <translation tag="Stop the tower?" ru="Остановить башню?"/>
   <translation tag="Stop tuning" ru="Завершить настройку"/>
