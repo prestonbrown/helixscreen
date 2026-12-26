@@ -185,7 +185,8 @@ void AmsSubscriptionBackend::note_local_link_dropped_locked(int slot_index) {
     }
 }
 
-void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slot) {
+void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slot,
+                                                   helix::ams::WriteCause cause) {
     note_local_link_dropped_locked(slot_index);
     edit_awaiting_echo_.erase(slot_index);
     // A record saying the lane is unset over the firmware's stand-in stays: deleted, it would bring
@@ -213,11 +214,14 @@ void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slo
     } else if (override_store_) {
         // The answer can come after the backend is gone.
         const std::string tag = backend_log_tag();
-        override_store_->clear_async(slot_index, [tag, slot_index](bool ok, std::string err) {
-            if (!ok) {
-                spdlog::warn("{} clear_async failed for slot {}: {}", tag, slot_index, err);
-            }
-        });
+        override_store_->clear_async(
+            slot_index,
+            [tag, slot_index](bool ok, std::string err) {
+                if (!ok) {
+                    spdlog::warn("{} clear_async failed for slot {}: {}", tag, slot_index, err);
+                }
+            },
+            cause);
     }
 }
 
@@ -889,7 +893,7 @@ void AmsSubscriptionBackend::clear_slot_override(int slot_index) {
             return;
         }
         spdlog::info("{} Slot {} override cleared by user request", backend_log_tag(), slot_index);
-        clear_override_locked(slot_index, slot);
+        clear_override_locked(slot_index, slot, helix::ams::WriteCause::User);
         if (slot) {
             after_override_cleared_locked(slot_index, *slot);
         }

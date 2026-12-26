@@ -1587,7 +1587,7 @@ bool AmsBackendAce::judge_insert_locked(SlotInfo& slot,
         return false;
     }
     spdlog::info("[ACE] Slot {} inserted with a different tag reading; clearing override", idx);
-    clear_override_locked(idx, &slot);
+    clear_override_locked(idx, &slot, helix::ams::WriteCause::Reading);
     return true;
 }
 

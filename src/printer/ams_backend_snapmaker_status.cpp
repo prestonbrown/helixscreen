@@ -1174,7 +1174,7 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
                  fingerprint_from_evidence(observed));
 
     (void)ovr_it; // erased inside clear_override_locked
-    clear_override_locked(slot_index, &slot);
+    clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
     AmsBackendSnapmaker::after_override_cleared_locked(slot_index, slot);
 }
 

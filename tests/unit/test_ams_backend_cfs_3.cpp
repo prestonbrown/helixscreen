@@ -424,6 +424,8 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
         const char* color;
         const char* fingerprint;
         bool kept;
+        // Another screen's edit causes the frame: its record is stored first, and read or not.
+        enum { Here, Elsewhere, ElsewhereRead } edited = Here;
     };
     struct Row {
         const char* name;
@@ -432,6 +434,7 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
     };
     const Frame pla{true, "PLA", "#FF5500", "PLA|FF5500", true};
     const Frame petg_swap{true, "PETG", "#00FF00", "PETG|00FF00", false};
+    const Frame pla_swap{true, "PLA", "#FF5500", "PLA|FF5500", false};
     const Frame stock{false, "101001", "0FF5500", "101001|0FF5500", true};
     const Row row = GENERATE_REF(
         Row{"flat swap", "", {pla, pla, petg_swap}},
@@ -451,6 +454,12 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
         Row{"a reading either schema could spell",
             "",
             {pla, {false, "unknown", "-1", "unknown|", false}}},
+        Row{"edited on another screen",
+            "",
+            {pla, {true, "PETG", "#00FF00", "PETG|00FF00", true, Frame::Elsewhere}, pla_swap}},
+        Row{"edited on another screen, its record read before the box says so",
+            "",
+            {pla, {true, "PETG", "#00FF00", "PETG|00FF00", true, Frame::ElsewhereRead}, pla_swap}},
         Row{"swapped while the app was down", "PLA|FF5500", {petg_swap}},
         Row{"same spool across a restart", "PLA|FF5500", {pla}},
         Row{"no stored fingerprint is a first observation",
@@ -474,6 +483,18 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
 
     for (const auto& f : row.frames) {
         INFO(f.fingerprint);
+        if (f.edited != Frame::Here) {
+            auto theirs = saved;
+            theirs.material = f.material;
+            theirs.color_rgb = 0x00FF00;
+            theirs.fingerprint = f.fingerprint;
+            mock_printer.client.mock_db_set("lane_data", "lane1",
+                                            helix::ams::to_lane_data_record(0, theirs));
+            if (f.edited == Frame::ElsewhereRead) {
+                session->request_resync();
+                helix::ui::UpdateQueue::instance().drain_until_empty();
+            }
+        }
         session->fire_status(make_cfs_notification(
             f.flat ? make_flat_box(f.material, "Polymaker", "PolyLite", f.color)
                    : make_single_unit_box({f.material, "101001", "101001", "101001"},

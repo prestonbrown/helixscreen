@@ -196,7 +196,7 @@ void AmsBackendSnapmaker::release_moved_spools_locked(FrameEffects& fx) {
         }
         spdlog::info("{} head {} lets go of spool {}: the firmware names it on head {}",
                      backend_log_tag(), head, linked, holder);
-        clear_override_locked(head, slot);
+        clear_override_locked(head, slot, helix::ams::WriteCause::Reading);
         after_override_cleared_locked(head, *slot);
         fx.changed = true;
     }

@@ -664,9 +664,10 @@ void FilamentSlotOverrideStore::reload_async(ReloadCallback cb,
 void FilamentSlotOverrideStore::adopt_read(const std::unordered_map<int, LaneDataRecord>& records) {
     std::lock_guard<std::mutex> lock(mutex_);
     read_adopted_ = true;
-    writers_.clear();
+    std::lock_guard<std::mutex> held(clock_->mutex);
+    clock_->held.clear();
     for (const auto& [slot, entry] : records) {
-        writers_[slot] = helix::json_util::safe_string(entry.wire, "writer");
+        clock_->held[slot] = entry.wire;
     }
 }
 
@@ -694,34 +695,19 @@ std::string FilamentSlotOverrideStore::write_gate(int slot_index) const {
 }
 
 std::string FilamentSlotOverrideStore::writer_refusal(int slot_index) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    const auto it = writers_.find(slot_index);
-    if (it == writers_.end() || it->second.empty() || it->second == kLaneDataWriter) {
+    std::lock_guard<std::mutex> held(clock_->mutex);
+    const auto it = clock_->held.find(slot_index);
+    const std::string writer = it == clock_->held.end()
+                                   ? std::string{}
+                                   : helix::json_util::safe_string(it->second, "writer");
+    if (writer.empty() || writer == kLaneDataWriter) {
         return {};
     }
-    return fmt::format("lane {} in {} is written by {}", slot_index, namespace_, it->second);
+    return fmt::format("lane {} in {} is written by {}", slot_index, namespace_, writer);
 }
 
 void FilamentSlotOverrideStore::save_async(int slot_index, const FilamentSlotOverride& ovr,
-                                           SaveCallback cb) {
-    if (!api_) {
-        if (cb)
-            cb(false, "no API");
-        return;
-    }
-    if (slot_index < 0) {
-        if (cb)
-            cb(false, "invalid slot_index");
-        return;
-    }
-    if (std::string refusal = write_gate(slot_index); !refusal.empty()) {
-        spdlog::warn("[FilamentSlotOverrideStore:{}] save refused: {}", backend_id_, refusal);
-        if (cb)
-            cb(false, refusal);
-        if (on_write_failed_)
-            on_write_failed_(slot_index);
-        return;
-    }
+                                           SaveCallback cb, WriteCause cause) {
     ExtrasFields fields;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -730,35 +716,15 @@ void FilamentSlotOverrideStore::save_async(int slot_index, const FilamentSlotOve
     nlohmann::json record = to_lane_data_record(
         slot_index, holds_extras_only() ? extras_only(ovr, fields) : ovr, key_style_);
     record["scan_time"] = format_iso8601(std::chrono::system_clock::now());
-    // One key per slot: no read-modify-write, so edits on different slots
-    // cannot race. Callbacks carry copies only; the store may be gone first.
-    const std::string key = format_lane_key(slot_index, key_style_);
-    const std::string backend_id_copy = backend_id_;
-    ++clock_->in_flight;
-    api_->database_post_item(
-        namespace_, key, record,
-        [cb, on_written = on_written_, clock = clock_]() {
-            --clock->in_flight;
-            ++clock->landed;
-            if (on_written)
-                on_written();
-            if (cb)
-                cb(true, "");
-        },
-        [cb, backend_id_copy, key, slot_index, on_failed = on_write_failed_,
-         clock = clock_](const MoonrakerError& err) {
-            --clock->in_flight;
-            ++clock->landed;
-            spdlog::warn("[FilamentSlotOverrideStore:{}] save failed for key {}: {}",
-                         backend_id_copy, key, err.message);
-            if (cb)
-                cb(false, err.message);
-            if (on_failed)
-                on_failed(slot_index);
-        });
+    write_record(slot_index, std::move(record), cause, std::move(cb));
 }
 
-void FilamentSlotOverrideStore::clear_async(int slot_index, SaveCallback cb) {
+void FilamentSlotOverrideStore::clear_async(int slot_index, SaveCallback cb, WriteCause cause) {
+    write_record(slot_index, nullptr, cause, std::move(cb));
+}
+
+void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json record,
+                                             WriteCause cause, SaveCallback cb) {
     if (!api_) {
         if (cb)
             cb(false, "no API");
@@ -769,38 +735,102 @@ void FilamentSlotOverrideStore::clear_async(int slot_index, SaveCallback cb) {
             cb(false, "invalid slot_index");
         return;
     }
+    const char* what = record.is_null() ? "clear" : "save";
     if (std::string refusal = write_gate(slot_index); !refusal.empty()) {
-        spdlog::warn("[FilamentSlotOverrideStore:{}] clear refused: {}", backend_id_, refusal);
+        spdlog::warn("[FilamentSlotOverrideStore:{}] {} refused: {}", backend_id_, what, refusal);
         if (cb)
             cb(false, refusal);
         if (on_write_failed_)
             on_write_failed_(slot_index);
         return;
     }
+    // One key per slot: no read-modify-write, so edits on different slots
+    // cannot race. Callbacks carry copies only; the store may be gone first.
     const std::string key = format_lane_key(slot_index, key_style_);
-    const std::string backend_id_copy = backend_id_;
     ++clock_->in_flight;
-    api_->database_delete_item(
-        namespace_, key,
-        [cb, on_written = on_written_, clock = clock_]() {
-            --clock->in_flight;
-            ++clock->landed;
-            if (on_written)
-                on_written();
-            if (cb)
-                cb(true, "");
-        },
-        [cb, backend_id_copy, key, slot_index, on_failed = on_write_failed_,
-         clock = clock_](const MoonrakerError& err) {
-            --clock->in_flight;
-            ++clock->landed;
-            spdlog::warn("[FilamentSlotOverrideStore:{}] clear failed for key {}: {}",
-                         backend_id_copy, key, err.message);
-            if (cb)
-                cb(false, err.message);
-            if (on_failed)
-                on_failed(slot_index);
-        });
+    std::uint64_t turn = 0;
+    {
+        std::lock_guard<std::mutex> held(clock_->mutex);
+        turn = ++clock_->turns[slot_index];
+    }
+    // The write is over, landed or not needed: the owner reads what is there now.
+    auto settled = [cb, on_written = on_written_, clock = clock_]() {
+        --clock->in_flight;
+        ++clock->landed;
+        if (on_written)
+            on_written();
+        if (cb)
+            cb(true, "");
+    };
+    auto failed = [cb, id = backend_id_, key, what, slot_index, on_failed = on_write_failed_,
+                   clock = clock_](const MoonrakerError& err) {
+        --clock->in_flight;
+        ++clock->landed;
+        spdlog::warn("[FilamentSlotOverrideStore:{}] {} failed for key {}: {}", id, what, key,
+                     err.message);
+        if (cb)
+            cb(false, err.message);
+        if (on_failed)
+            on_failed(slot_index);
+    };
+    auto send = [api = api_, ns = namespace_, key, record, slot_index, clock = clock_, settled,
+                 failed]() {
+        auto landed = [clock, slot_index, record, settled]() {
+            {
+                std::lock_guard<std::mutex> held(clock->mutex);
+                if (record.is_null()) {
+                    clock->held.erase(slot_index);
+                } else {
+                    clock->held[slot_index] = record;
+                }
+            }
+            settled();
+        };
+        if (record.is_null()) {
+            api->database_delete_item(ns, key, landed, failed);
+        } else {
+            api->database_post_item(ns, key, record, landed, failed);
+        }
+    };
+    bool read_adopted = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        read_adopted = read_adopted_;
+    }
+    if (cause == WriteCause::User || !read_adopted) {
+        send();
+        return;
+    }
+
+    auto send_if_unchanged = [clock = clock_, slot_index, turn, id = backend_id_, key, what, send,
+                              settled](const nlohmann::json& now) {
+        bool unchanged = false;
+        bool superseded = false;
+        {
+            std::lock_guard<std::mutex> held(clock->mutex);
+            const auto it = clock->held.find(slot_index);
+            unchanged = it == clock->held.end() ? now.is_null() : now == it->second;
+            superseded = clock->turns[slot_index] != turn;
+        }
+        if (unchanged && !superseded) {
+            send();
+            return;
+        }
+        if (!superseded) {
+            spdlog::info("[FilamentSlotOverrideStore:{}] {} of {} dropped: another client has "
+                         "written the record since",
+                         id, what, key);
+        }
+        settled();
+    };
+    api_->database_get_item(namespace_, key, send_if_unchanged,
+                            [send_if_unchanged, failed](const MoonrakerError& err) {
+                                if (err.is_not_found()) {
+                                    send_if_unchanged(nullptr);
+                                } else {
+                                    failed(err);
+                                }
+                            });
 }
 
 // Seated-lane persistence
@@ -1065,13 +1095,15 @@ bool mirror_firmware_to_lane_data(FilamentSlotOverrideStore* store,
         // backend by reference: the backend may outlive its store, but the
         // store will outlive the scheduled save by design.
         const std::string tag_copy = log_tag;
-        store->save_async(slot_index, snapshot,
-                          [tag_copy, slot_index](bool success, const std::string& err) {
-                              if (!success) {
-                                  spdlog::warn("{} lane_data auto-mirror failed for slot {}: {}",
-                                               tag_copy, slot_index, err);
-                              }
-                          });
+        store->save_async(
+            slot_index, snapshot,
+            [tag_copy, slot_index](bool success, const std::string& err) {
+                if (!success) {
+                    spdlog::warn("{} lane_data auto-mirror failed for slot {}: {}", tag_copy,
+                                 slot_index, err);
+                }
+            },
+            WriteCause::Reading);
     }
     return true;
 }
@@ -1142,13 +1174,16 @@ void bind_fingerprint_persistence(SlotFingerprintTracker& tracker,
                 return;
             it->second.fingerprint = fingerprint;
             const FilamentSlotOverride snapshot = it->second;
-            store->save_async(slot, snapshot, [slot](bool success, const std::string& err) {
-                if (!success) {
-                    spdlog::warn("[FilamentSlotOverrideStore] fingerprint persist for slot {} "
-                                 "failed: {}",
-                                 slot, err);
-                }
-            });
+            store->save_async(
+                slot, snapshot,
+                [slot](bool success, const std::string& err) {
+                    if (!success) {
+                        spdlog::warn("[FilamentSlotOverrideStore] fingerprint persist for slot {} "
+                                     "failed: {}",
+                                     slot, err);
+                    }
+                },
+                WriteCause::Reading);
         });
 }
 

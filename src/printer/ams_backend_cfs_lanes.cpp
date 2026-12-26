@@ -6,6 +6,7 @@
 #include "ams_backend_cfs.h"
 #include "ams_backend_cfs_internal.h"
 #include "cfs_status_parse.h"
+#include "core/text_io.h"
 #include "filament_catalog.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
@@ -276,6 +277,14 @@ std::optional<uint32_t> stated_color(uint32_t color_rgb) {
                                                       : std::nullopt;
 }
 
+/// Whether @p record already describes what the box now reads from @p slot.
+bool record_states_reading(const helix::ams::FilamentSlotOverride& record, const SlotInfo& slot) {
+    return record.color_set && record.color_rgb == slot.color_rgb && !record.material.empty() &&
+           helix::text_io::equals_ignore_case(record.material, slot.material) &&
+           (slot.brand.empty() || record.brand.empty() ||
+            helix::text_io::equals_ignore_case(record.brand, slot.brand));
+}
+
 } // namespace
 
 bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
@@ -338,7 +347,15 @@ bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
         return false;
     }
 
-    if (overrides_.count(slot_index) == 0) {
+    const auto record = overrides_.find(slot_index);
+    if (record != overrides_.end() && record_states_reading(record->second, slot)) {
+        // Another client's edit: its record was read before the box reported what it wrote.
+        spdlog::debug("{} Slot {} RFID fingerprint {} -> {} is what its record already says",
+                      backend_log_tag(), slot_index, old_uid, observed_uid);
+        return false;
+    }
+
+    if (record == overrides_.end()) {
         spdlog::debug("{} Slot {} RFID fingerprint changed {} -> {} (no override to clear)",
                       backend_log_tag(), slot_index, old_uid, observed_uid);
         return false;
@@ -348,7 +365,7 @@ bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
                  "(physical spool swap detected)",
                  backend_log_tag(), slot_index, old_uid, observed_uid);
 
-    clear_override_locked(slot_index, &slot);
+    clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
     return true;
 }
 
@@ -372,7 +389,7 @@ bool AmsBackendCfs::clear_stale_override_on_removal_locked(SlotInfo& slot, int s
     // What is left describes a spool that is gone, and OrcaSlicer would go on reading it.
     spdlog::info("{} Slot {} reads EMPTY — clearing auto-mirrored override for the removed spool",
                  backend_log_tag(), slot_index);
-    clear_override_locked(slot_index, &slot);
+    clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
     return true;
 }
 
@@ -384,7 +401,7 @@ bool AmsBackendCfs::judge_insert_locked(SlotInfo& slot, int slot_index,
         spdlog::info("{} Slot {} insert carries a different spool's reading - dropping what "
                      "described the previous one",
                      backend_log_tag(), slot_index);
-        clear_override_locked(slot_index, &slot);
+        clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
         return true;
     case helix::ams::InsertVerdict::NoEvidence:
         offer_same_spool(slot_index);
@@ -566,7 +583,7 @@ void AmsBackendCfs::clear_slot_override(int slot_index) {
             return;
         }
         spdlog::info("{} Slot {} override cleared by user request", backend_log_tag(), slot_index);
-        clear_override_locked(slot_index, slot);
+        clear_override_locked(slot_index, slot, helix::ams::WriteCause::User);
     }
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }

@@ -735,7 +735,7 @@ helix::ams::InsertVerdict AmsBackendQidi::check_hardware_event_clear(SlotInfo& s
     spdlog::info("{} Slot {} ids {} -> {}{}", backend_log_tag(), slot_index, before, now,
                  clears ? ": another spool, its record goes" : "");
     if (clears) {
-        clear_override_locked(slot_index, &slot);
+        clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
     }
     return verdict;
 }
