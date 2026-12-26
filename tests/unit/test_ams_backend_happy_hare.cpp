@@ -392,6 +392,22 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare loads the gate it is asked for, wherev
     }
 }
 
+TEST_CASE_METHOD(HhFourGates, "Happy Hare's ok to a load it did not run never cools the nozzle",
+                 "[ams][happy_hare][load]") {
+    helper.set_running(true);
+    helper.feed_mmu_status(
+        {{"gate", 1}, {"tool", 1}, {"ttg_map", {1, 1, 2, 3}}, {"filament", "Loaded"}});
+    // Tool 0 feeds from the gate that is loaded; tool 2 is ignored, as while paused.
+    for (const int tool : {0, 2}) {
+        INFO(tool);
+        helper.captured_gcodes.clear();
+        REQUIRE(helper.change_tool(tool).success());
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(helper.captured_gcodes == std::vector<std::string>{"T" + std::to_string(tool)});
+        CHECK((helper.get_current_action() == AmsAction::ERROR) == (tool == 2));
+    }
+}
+
 TEST_CASE("Happy Hare eject_lane and clear_fault address one gate or refuse",
           "[ams][happy_hare][eject][recovery][slot_index]") {
     // MMU_RECOVER is bookkeeping, not a filament move, so clear_fault is a

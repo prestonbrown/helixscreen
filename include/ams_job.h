@@ -109,9 +109,10 @@ struct JobVerdict {
         Done,    ///< as the outcome says
         Stopped, ///< ended early on purpose, or nobody knows how: idle, with no error
         Failed,  ///< ERROR with `why`, whatever Klipper answered
+        Ignored, ///< ERROR with `why`; the firmware did nothing, so the nozzle stays as it was
     };
     Kind kind = Kind::Done;
-    std::string why; ///< for Failed
+    std::string why; ///< for Failed and Ignored
 };
 
 /// How long the firmware may report one action before it counts as stuck.

@@ -109,19 +109,28 @@ AmsError AmsBackendHappyHare::plan_bypass_locked(JobPlan& plan) const {
     return AmsErrorHelper::success();
 }
 
-void AmsBackendHappyHare::on_job_started_locked(const JobRequest& /*want*/, const JobPlan& plan) {
+void AmsBackendHappyHare::on_job_started_locked(const JobRequest& want, const JobPlan& plan) {
+    job_kind_ = want.kind;
     job_phase_ = plan.action;
     job_moved_ = false;
 }
 
 JobVerdict AmsBackendHappyHare::judge_job_locked(const JobPlan& plan, JobOutcome outcome) {
     // Happy Hare answers a load, an unload or a T<n> only when it is over, and answers ok to one
-    // it ignores (paused, disabled, bypass selected), so one it ran has shown an action by then.
+    // it ignores (paused, disabled, bypass selected) or finds done already, so one it ran has
+    // shown an action by then.
     if (plan.action == AmsAction::IDLE || outcome != JobOutcome::Ran || job_moved_) {
         return {};
     }
+    const bool done_already = job_kind_ == JobKind::Unload
+                                  ? !system_info_.filament_loaded
+                                  : plan.target_slot >= 0 && system_info_.filament_loaded &&
+                                        system_info_.current_slot == plan.target_slot;
+    if (done_already) {
+        return {};
+    }
     spdlog::warn("[AMS HappyHare] '{}' answered ok but never started", plan.gcode);
-    return {JobVerdict::Kind::Failed,
+    return {JobVerdict::Kind::Ignored,
             lv_tr("The filament system didn't start the operation. Check the console.")};
 }
 

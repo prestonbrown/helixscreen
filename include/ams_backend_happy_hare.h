@@ -729,6 +729,7 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     AmsAction job_phase_ = AmsAction::IDLE;
     /// The action has left Idle since our job was sent. Guarded by mutex_.
     bool job_moved_ = false;
+    JobKind job_kind_ = JobKind::Load; ///< of the job under way
     /// Each gate's LaneMotion from the action word.
     void refresh_lane_motion_locked();
     /// system_info_.bowden_travel from bowden_progress_ and the current gate's

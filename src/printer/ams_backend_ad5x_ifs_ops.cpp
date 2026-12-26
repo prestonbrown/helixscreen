@@ -167,6 +167,10 @@ std::string AmsBackendAd5xIfs::runout_purge_gcode(const BinPurgeMacros& macros,
 
 AmsError AmsBackendAd5xIfs::plan_job_locked(const JobRequest& want, JobPlan& plan) const {
     const bool module = ifs_module_live_.load();
+    // Z-Mod's own change is moving filament that IFS_UNLOCK would let go of.
+    const auto change_holds_filament = [] {
+        return AmsErrorHelper::busy("a Z-Mod filament change");
+    };
     switch (want.kind) {
     case JobKind::Load: {
         // Each load macro first takes out whatever lane is seated, then heats, feeds and purges.
@@ -203,15 +207,17 @@ AmsError AmsBackendAd5xIfs::plan_job_locked(const JobRequest& want, JobPlan& pla
         plan.gcode = "SET_EXTRUDER_SLOT SLOT=" + std::to_string(want.target + 1);
         return AmsErrorHelper::success();
     case JobKind::Cancel:
-        // Z-Mod's own change is moving filament that IFS_UNLOCK would let go of.
         if (reported_action_ == AmsAction::SELECTING) {
-            return AmsErrorHelper::busy("a Z-Mod filament change");
+            return change_holds_filament();
         }
         // Sent with the IFS offline too: Klipper gives up on it after about 25 s.
         plan.gcode = module ? "IFS_STOP" : "IFS_UNLOCK";
         return AmsErrorHelper::success();
     case JobKind::Recover:
     case JobKind::Reset:
+        if (reported_action_ == AmsAction::SELECTING) {
+            return change_holds_filament();
+        }
         // The firmware's hard reset (F15) has no safe macro, so both send the same.
         plan.gcode = module ? "IFS_RESET_DRIVER" : "IFS_UNLOCK";
         plan.needs_idle = want.kind == JobKind::Reset;
@@ -681,6 +687,8 @@ void AmsBackendAd5xIfs::retire_fault_locked(const char* why) {
 
 AmsError AmsBackendAd5xIfs::clear_fault(int slot_index) {
     if (AmsError refused = check_preconditions(); !refused.success()) {
+        // With the IFS offline nothing can be sent, but a failure of our own can still go.
+        AmsEngineBackend::clear_fault(slot_index);
         return refused;
     }
     {

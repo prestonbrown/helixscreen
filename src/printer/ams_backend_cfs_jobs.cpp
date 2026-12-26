@@ -293,9 +293,10 @@ void AmsBackendCfs::on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOu
         return; // the bypass was off already
     }
     const bool ran = outcome == JobOutcome::Ran || outcome == JobOutcome::Unanswered;
-    if (kind == JobKind::BypassOn) {
-        declare_bypass_locked(ran || outcome == JobOutcome::Lost);
-    } else if (kind == JobKind::BypassOff && ran) {
+    const bool never_ran = outcome == JobOutcome::Refused || outcome == JobOutcome::NotSent;
+    // enable_bypass() declared it at the send. A load since then has withdrawn it, which a late
+    // ok to the older command does not undo.
+    if ((kind == JobKind::BypassOn && never_ran) || (kind == JobKind::BypassOff && ran)) {
         declare_bypass_locked(false);
     }
 }

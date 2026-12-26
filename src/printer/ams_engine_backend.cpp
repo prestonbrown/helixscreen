@@ -350,7 +350,8 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
         job_.settle(verdict);
         on_job_ended_locked(kind, plan, outcome);
         refusal_on_console_ = refused && plan.refusal_report == RefusalReport::Console;
-        if (plan.heats_nozzle && outcome != JobOutcome::NotSent && outcome != JobOutcome::Lost) {
+        if (plan.heats_nozzle && outcome != JobOutcome::NotSent && outcome != JobOutcome::Lost &&
+            verdict.kind != JobVerdict::Kind::Ignored) {
             heated_until_ = AmsJob::Clock::now();
             if (refused || verdict.kind == JobVerdict::Kind::Failed ||
                 job_.reported() == AmsAction::ERROR) {
