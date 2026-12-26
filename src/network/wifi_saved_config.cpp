@@ -95,7 +95,8 @@ FileIdentity identity_to_mirror(const std::string& path) {
     return id;
 }
 
-bool write_mirrored(const std::string& path, const std::string& contents, const FileIdentity& id) {
+bool write_mirrored(const std::string& path, const std::string& contents, FileIdentity id) {
+    id.staging_suffix = ".helix.tmp"; // every file saved here holds passwords
     if (!helix::text_io::write_file_atomic(path, contents, helix::text_io::Durability::None, &id)) {
         spdlog::error("[WifiSavedConfig] Cannot replace {}: {}", path, std::strerror(errno));
         return false;

@@ -49,6 +49,10 @@ struct FileIdentity {
     mode_t mode = 0644;
     uid_t uid = static_cast<uid_t>(-1); ///< -1 leaves the owner and group alone
     gid_t gid = static_cast<gid_t>(-1);
+    /// Name for the staging file, appended to the target, in place of one per call. For
+    /// a file that holds a password: the next save overwrites what a power cut left
+    /// behind. The caller keeps its writers of one path from overlapping.
+    const char* staging_suffix = nullptr;
 };
 
 /// Replace `path` atomically: write a staging file unique to this call
