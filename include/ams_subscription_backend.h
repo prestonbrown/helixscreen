@@ -28,21 +28,11 @@
 
 namespace helix {
 
-/// Base class for AMS backends that use Moonraker subscription-based status updates.
-/// Extracts common lifecycle, event, and state query logic from AFC/HappyHare/ToolChanger.
-///
-/// Derived classes MUST implement:
-///   - get_type() - return backend-specific AmsType
-///   - handle_status() - parse the backend-specific status object
-///   - backend_log_tag() - return log prefix like "[AMS AFC]"
-///
-/// Derived classes MAY override:
-///   - on_started() - post-start initialization (version detection, config loading, etc.)
-///   - on_stopping() - pre-stop cleanup
-///   - on_stopped() - post-stop work that needs mutex_ or emits
-///   - additional_start_checks() - extra preconditions before subscribing
-///   - get_system_info() - if they need to build info from SlotRegistry
-///   - slot_index_bound_locked() - if the valid index range is not total_slots
+/// A filament backend's connection to Moonraker. Here belongs what every backend on a printer
+/// needs whatever it can do: the lifecycle, status frames in, G-code out (homed first where
+/// asked), who may act right now, and the lane records. What an operation, an edit or a drying
+/// cycle is belongs to AmsEngineBackend, the base of every backend but AmsBackendLaneStatus,
+/// which shows lanes another program runs.
 class AmsSubscriptionBackend : public AmsBackend {
   public:
     /// HelixScreen's full lane record holds the colors; the narrowed record
@@ -198,16 +188,6 @@ class AmsSubscriptionBackend : public AmsBackend {
                                    helix::SharedCallback<void(const MoonrakerError&)> on_error,
                                    bool silent = true);
 
-    /// For a script whose answer timed out: Klipper may still be running it, so
-    /// the operation is not over and nothing may be queued behind it yet. Sends
-    /// M400, which Klipper's gcode queue answers only after that script, and
-    /// asks again for as long as that times out too. @p on_ended runs once the
-    /// script is over, which says nothing of how it went; @p on_error runs when
-    /// the printer went away instead. Both on the main thread. Call without
-    /// holding mutex_.
-    void wait_out_script(helix::SharedCallback<void()> on_ended,
-                         helix::SharedCallback<void(const MoonrakerError&)> on_error);
-
     /// Whether the toolhead is homed. Virtual purely as a test seam: fixtures
     /// override it to exercise the homed and unhomed branches of
     /// ensure_homed_then() without a live Moonraker connection or a PrinterState.
@@ -319,14 +299,6 @@ class AmsSubscriptionBackend : public AmsBackend {
         (void)slot_index;
         (void)slot;
     }
-
-    /// Lay the temperatures @p slot_index's record states onto @p slot. The lane
-    /// sources carry none (apply_resolved_lane()), so a backend whose firmware
-    /// holds none of its own for an edit calls this wherever it paints a slot,
-    /// or the next edit saves the firmware's temperatures over the picked
-    /// product's. Skipped when the lane shows another material than the record
-    /// names. Caller holds mutex_.
-    void apply_record_temps_locked(int slot_index, SlotInfo& slot) const;
 
     /// The SlotInfo get_slot_info() copies for @p slot_index, or nullptr when
     /// there is none. The default reads system_info_; a backend keeping its
@@ -533,12 +505,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// and the load unloads nothing first (load_unloads_toolhead_now()).
     AmsError refuse_load_if_printing() const;
 
-    /// refuse_if_printing() for a TOOL CHANGE: PAUSED refuses only where
-    /// filament_ops_self_home(). A backend whose loads mount a head
-    /// (filament_ops_mount_head()) runs no home in a plain swap, so the
-    /// paused-swap recovery stays open to it.
-    AmsError refuse_tool_change_if_printing() const;
-
     /// Refuse anything that moves the printer while a print holds it, paused or
     /// not: what a `moves_machine` control greys for. AmsErrorHelper::busy_with_print()
     /// when refused; success when api_ is null (print state unknown).
@@ -589,11 +555,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// send.
     [[nodiscard]] bool begin_tracked_run();
     void end_tracked_run();
-
-    /// Why @p action_id may not run now (not listed, listed disabled, moving
-    /// the machine while a print holds it or while a tracked run is in flight),
-    /// or success when it may.
-    [[nodiscard]] AmsError device_action_refusal(const std::string& action_id) const;
 
     /// Build the store for this backend's lane records (lane_data, or the
     /// extras namespace on a backend whose firmware owns lane_data) and read
@@ -720,62 +681,10 @@ class AmsSubscriptionBackend : public AmsBackend {
                                    const std::string& material,
                                    std::optional<float> remaining_weight_g = std::nullopt,
                                    std::optional<float> total_weight_g = std::nullopt);
-    /// For an edit whose record is saved ahead of the firmware write, because
-    /// the record also holds what the firmware takes no part of: names the edit
-    /// to undo_edit() when the printer refuses it. Its answer is out for as long
-    /// as a callback holds this.
-    struct EditUndo {
-        int slot_index = -1;
-        /// Puts back what the backend itself moved for the edit. Main thread.
-        std::function<void()> also_undo;
-        /// The edit wrote the lane record. False leaves the record alone on the way back: it
-        /// may describe something else (openams_spoolman keeps lane_data per tool).
-        bool recorded = true;
-    };
-    /// Keeps the lane as it is before the edit. Call before @p edited touches
-    /// @p shown or the record, also for an edit that turns out to send nothing:
-    /// a refused earlier one is then undone without it. Caller holds mutex_.
-    [[nodiscard]] std::shared_ptr<EditUndo>
-    begin_edit_undo_locked(int slot_index, const SlotInfo& shown, const SlotInfo& edited);
-    /// One edit of a lane: the lane as it was before it.
-    struct EditSnapshot {
-        std::weak_ptr<EditUndo> answer;
-        SlotInfo shown;
-        /// The weight the edit left on the lane; a print meters it down from there.
-        float edited_weight_g = -1.0f;
-        std::optional<helix::ams::FilamentSlotOverride> record;
-        std::optional<helix::ams::Observation> spoolman;
-    };
-    /// A refused edit, to take off a state of its lane that has it: every field
-    /// goes back to what it was before the edit, except what a later edit moved.
-    struct RefusedEdit {
-        EditSnapshot before;
-        /// The lane as the next edit found it; unset when there was none.
-        std::optional<EditSnapshot> next;
-        /// A later edit stated its own weight.
-        bool reweighed = false;
-        void take_off(SlotInfo& shown,
-                      std::optional<helix::ams::FilamentSlotOverride>& record) const;
-    };
-    /// Takes @p undo's edit off what every later edit of the lane goes back to.
-    /// Unset when the lane itself has to stay: the edit is settled already, or a
-    /// later one is still unanswered and its refusal goes back past both.
-    /// Caller holds mutex_.
-    [[nodiscard]] std::optional<RefusedEdit>
-    settle_refused_edit_locked(const std::shared_ptr<EditUndo>& undo);
-    /// What a lane weighing @p before_g goes back to when an edit to @p edited_g is
-    /// refused and a print has metered it down to @p live_g since: less what was used.
-    [[nodiscard]] static float undone_weight(float before_g, float edited_g, float live_g);
-    /// Puts the lane, its record and its spool back as @p undo has them,
-    /// withdraws the pending edit with @p reason and repaints, less what later
-    /// edits changed (settle_refused_edit_locked()). Main thread, without mutex_.
-    void undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason);
-    /// An edit of @p slot_index was sent and nothing has answered it yet. Caller holds mutex_.
-    [[nodiscard]] bool edit_answer_out_locked(int slot_index) const;
-    /// The error answer to the edit's firmware write: undo_edit(), except when
-    /// nothing answered and Klipper may still run the write.
-    [[nodiscard]] helix::SharedCallback<void(const MoonrakerError&)>
-    undo_edit_if_rejected(std::shared_ptr<EditUndo> undo, std::function<void()> also_undo = {});
+    /// Put @p slot_index's record back as it was before an edit the printer refused (none:
+    /// delete it). Caller holds mutex_.
+    void put_record_back_locked(int slot_index,
+                                const std::optional<helix::ams::FilamentSlotOverride>& record);
 
     /// Save @p slot_index's staged record. A failure is reported to the user
     /// and withdraws the lane's pending edit. Takes mutex_; call without it.
@@ -910,9 +819,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// reading from before the edit, and clears them. Guarded by mutex_.
     std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
     friend class Ad5xIfsTestAccess;
-    /// Per slot, oldest first, from the oldest edit still unanswered on. Guarded
-    /// by mutex_.
-    std::unordered_map<int, std::vector<EditSnapshot>> edit_undos_;
     /// A read is out, and another was asked for while it was. Main thread.
     bool refresh_in_flight_ = false;
     bool refresh_again_ = false;
@@ -925,6 +831,17 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     /// Motion classification, stated ONCE for every backend.
     [[nodiscard]] bool op_moves_toolhead(FilamentOp op) const;
+
+    /// refuse_if_printing() for a TOOL CHANGE: PAUSED refuses only where
+    /// filament_ops_self_home(). A backend whose loads mount a head
+    /// (filament_ops_mount_head()) runs no home in a plain swap, so the
+    /// paused-swap recovery stays open to it.
+    AmsError refuse_tool_change_if_printing() const;
+
+    /// Why @p action_id may not run now (not listed, listed disabled, moving
+    /// the machine while a print holds it or while a tracked run is in flight),
+    /// or success when it may.
+    [[nodiscard]] AmsError device_action_refusal(const std::string& action_id) const;
 
     /// cancel()'s question: an action other than IDLE (ERROR and PAUSED
     /// included: each is an operation left standing), system_info_.hidden_operation,

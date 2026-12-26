@@ -28,6 +28,7 @@
 #pragma once
 
 #include "ams_dryer.h"
+#include "ams_edit_undo.h"
 #include "ams_job.h"
 #include "ams_lane_plan.h"
 #include "ams_subscription_backend.h"
@@ -38,6 +39,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -54,6 +56,9 @@ class SlotRegistry;
 /// running it, so nothing has ended (a timeout).
 [[nodiscard]] std::optional<JobOutcome> job_outcome_of(const MoonrakerError& err);
 
+/// Decides what happens when the user acts. Here belongs what a job, an edit, a dryer cycle or
+/// a setting is and how it ends; how a command reaches the printer and what a lane's record
+/// holds belong to AmsSubscriptionBackend.
 class AmsEngineBackend : public AmsSubscriptionBackend {
   public:
     using AmsSubscriptionBackend::AmsSubscriptionBackend;
@@ -308,6 +313,9 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         return system_info_.get_slot_global(slot_index);
     }
 
+    /// An edit of @p slot_index was sent and nothing has answered it yet.
+    [[nodiscard]] bool edit_answer_out_locked(int slot_index) const;
+
   private:
     struct DryerCycle {
         ChamberCycle watched; ///< what the frames showed
@@ -316,8 +324,30 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     };
 
     AmsError run_job(const JobRequest& want);
+    /// For a script whose answer timed out: Klipper may still be running it, so
+    /// the operation is not over and nothing may be queued behind it yet. Sends
+    /// M400, which Klipper's gcode queue answers only after that script, and
+    /// asks again for as long as that times out too. @p on_ended runs once the
+    /// script is over, which says nothing of how it went; @p on_error runs when
+    /// the printer went away instead. Both on the main thread. Call without
+    /// holding mutex_.
+    void wait_out_script(helix::SharedCallback<void()> on_ended,
+                         helix::SharedCallback<void(const MoonrakerError&)> on_error);
+
     void finish_job(uint64_t id, JobKind kind, const JobPlan& plan, JobOutcome outcome,
                     const std::string& why);
+    /// Puts the lane, its record and its spool back as @p undo has them, withdraws the pending
+    /// edit with @p reason and repaints, less what later edits changed. Main thread, without
+    /// mutex_.
+    void undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason);
+    /// Lay the temperatures @p slot_index's record states onto @p slot. The lane
+    /// sources carry none (apply_resolved_lane()), so a backend whose firmware
+    /// holds none of its own for an edit calls this wherever it paints a slot,
+    /// or the next edit saves the firmware's temperatures over the picked
+    /// product's. Skipped when the lane shows another material than the record
+    /// names. Caller holds mutex_.
+    void apply_record_temps_locked(int slot_index, SlotInfo& slot) const;
+
     [[nodiscard]] bool offers(JobKind kind) const;
     void publish_job_locked();
     /// Words the stuck action's error in the current language.
@@ -333,6 +363,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     void settle_dryer(int unit, const std::optional<DryingRequest>& start, uint64_t place,
                       std::optional<JobOutcome> outcome);
 
+    EditUndoLog edit_undos_; ///< Guarded by mutex_
     /// The last failure is a refusal with RefusalReport::Console. Guarded by mutex_.
     bool refusal_on_console_ = false;
     std::string stuck_doing_; ///< the status line the stuck action had
