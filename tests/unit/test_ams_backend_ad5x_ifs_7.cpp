@@ -53,8 +53,8 @@ using json = nlohmann::json;
 // firmware's own "no filament" pair (ffmColor "", ffmType "?"). A real material
 // never persists an empty ffmColor: zmod builds the "Change type" button as
 // `CHANGE_ZCOLOR SLOT=n HEX={zhex}`, which an empty colour turns into a command
-// cmd_CHANGE_ZCOLOR rejects after it has closed the dialog, so the empty and the
-// 808080 placeholder colours become zmod's default #161616.
+// cmd_CHANGE_ZCOLOR rejects after it has closed the dialog, so an empty colour
+// becomes zmod's default #161616.
 TEST_CASE("AD5X IFS write_adventurer_json_local writes the firmware's slot encoding",
           "[ams][ad5x_ifs][local_write]") {
     struct Row {
@@ -67,17 +67,14 @@ TEST_CASE("AD5X IFS write_adventurer_json_local writes the firmware's slot encod
         const char* expected_type;
     };
     const Row rows[] = {
-        {"a cleared slot", R"({"FFMInfo":{"ffmColor1":"#FF0000","ffmType1":"PLA"}})", 0, "808080",
-         "", "", "?"},
+        {"a cleared slot", R"({"FFMInfo":{"ffmColor1":"#FF0000","ffmType1":"PLA"}})", 0, "", "", "",
+         "?"},
         {"an explicitly empty colour", R"({"FFMInfo":{"ffmColor2":"#00FF00","ffmType2":"PETG"}})",
          1, "", "", "", "?"},
         {"empty slot, empty hex", R"({"FFMInfo":{}})", 2, "", "", "", "?"},
-        {"empty slot, placeholder hex", R"({"FFMInfo":{}})", 2, "808080", "", "", "?"},
         {"a normal slot", R"({"FFMInfo":{}})", 2, "AABBCC", "TPU", "#AABBCC", "TPU"},
         {"a fully-specified slot", R"({"FFMInfo":{}})", 3, "FF7700", "ABS", "#FF7700", "ABS"},
         {"material with an empty colour", R"({"FFMInfo":{}})", 0, "", "PLA", "#161616", "PLA"},
-        {"material with the placeholder colour", R"({"FFMInfo":{}})", 1, "808080", "PETG",
-         "#161616", "PETG"},
     };
     for (const Row& r : rows) {
         DYNAMIC_SECTION(r.name) {

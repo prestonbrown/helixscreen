@@ -290,13 +290,9 @@ TEST_CASE("clearing an AD5X port takes the linked spool's brand off it",
     // The clear the context menu performs: ui_ams_detail blanks the identity
     // fields, drops the Spoolman handles, and commits that as a user edit.
     //
-    // apply_user_edit() paints the lane onto the port while it runs, and at
-    // that moment the lane still carries the record for the spool being
-    // unlinked - commit_user_edit() drops it only once apply_user_edit() has
-    // returned. Without settle_port_locked() holding the caller's identity
-    // across that paint, the outgoing spool's brand lands back on a port the
-    // user just cleared, and no later paint can retire it: nothing states a
-    // brand any more, and apply_resolved() leaves an unobserved field standing.
+    // While the edit is applied the lane still carries the record of the spool being
+    // unlinked. A paint from it would bring that brand back, and no later one could
+    // retire it: nothing states a brand any more.
     Ad5xIfsTmpCacheDir tmp("clear_takes_the_brand");
     MockPrinter mock_printer;
     auto& api = mock_printer.api;

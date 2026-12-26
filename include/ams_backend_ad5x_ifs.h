@@ -480,6 +480,11 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
     }
     [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
                                                         const SlotInfo& edited) const override;
+    [[nodiscard]] std::function<void()>
+    on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
+    void record_edit_locked(int slot_index, const SlotInfo& edited) override;
+    AmsError send_edit(int slot_index, const std::string& command,
+                       helix::SharedCallback<void(const MoonrakerError&)> refused) override;
     /// Ejects the lane when what was asked for is not at the toolhead.
     AmsError do_unload_filament(int slot_index) override;
 
@@ -686,7 +691,6 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
     /// else Adventurer5M.json plus the plugin's _IFS_VARS); everything else
     /// goes in the lane_data record, which takes colour and type only from the
     /// firmware's echo.
-    AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
     AmsError set_tool_mapping_impl(int tool_number, int slot_index) override;
 
@@ -915,21 +919,7 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
     void parse_filament_json(const std::string& content);
     void update_slot_from_state(int slot_index);
 
-    /// Put @p info on port @p slot_index's caches and on @p slot, the half an
-    /// edit and a sync share, and return the firmware-valid material spelling
-    /// written. Colors and materials stay untouched here: they are
-    /// firmware-truth caches only a printer frame (a parse) moves, and a write
-    /// through them would repaint the Firmware record with the caller's own
-    /// values before any gcode has left the process. Caller holds mutex_.
-    std::string write_port_locked(int slot_index, SlotInfo& slot, const SlotInfo& info);
-
-    /// Rebuild @p slot_index's status and paint, then lay @p color_rgb and
-    /// @p material back over the identity update_slot_from_state() took from
-    /// the firmware caches: the write that led here is on neither the caches
-    /// nor the lane yet (an edit's declaration is filed by
-    /// commit_user_edit() once apply_user_edit() returns; a sync files
-    /// nothing). Caller holds mutex_.
-    void settle_port_locked(int slot_index);
+    [[nodiscard]] SlotStatus slot_status_locked(int slot_index) const;
     // Layer any configured FilamentSlotOverride for `slot_index` over `slot`,
     // mutating `slot` in place. Override wins for every non-default field;
     // default values (empty string, 0, -1.0 weights) fall through to the parsed
@@ -989,10 +979,6 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
     // Drop the temperatures a person set for the slot once @p observed_material,
     // the type the firmware states, is another material's than theirs.
     void drop_outgoing_temps_locked(int slot_index, const std::string& observed_material);
-    // The temperatures a person set, laid on the slot: no firmware frame
-    // carries them. Only where they are those of the material the slot shows.
-    void paint_record_temps_locked(int slot_index, SlotInfo& slot,
-                                   const helix::ams::FilamentSlotOverride& ovr) const;
     // Copy the firmware's colour and type into the slot's lane_data record
     // (mirror_firmware_identity_locked()) and count the sync for the _IFS_VARS
     // push. Caller must hold mutex_. True when the record changed.
@@ -1034,13 +1020,12 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
     // Returns whether a slot's reading changed on a firmware that writes
     // lane_data, so the frame repaints every slot. Caller holds mutex_.
     bool apply_firmware_identities_locked(const nlohmann::json& status);
-    // The firmware edit command's identity parameters for the slot's staged
-    // record, on a firmware that writes lane_data; empty elsewhere. A
-    // temperature goes out only when it differs from @p prior, the slot's
-    // record before the edit. Caller holds mutex_.
-    [[nodiscard]] std::string
-    firmware_identity_params_locked(int slot_index, const std::string& material,
-                                    const helix::ams::FilamentSlotOverride& prior) const;
+    /// The identity parameters of the module's edit command, on a firmware that writes lane_data;
+    /// empty elsewhere. @p material is the type as the firmware will store it.
+    [[nodiscard]] std::string firmware_identity_params_locked(int slot_index,
+                                                              const SlotInfo& before,
+                                                              const SlotInfo& edited,
+                                                              const std::string& material) const;
     void parse_adventurer_json(const std::string& content);
     void read_adventurer_json();
     void register_zcolor_listener();
@@ -1173,20 +1158,15 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
     /// because execute_gcode() blocks.
     void dispatch_ifs_vars_repair();
     AmsError write_ifs_var(const std::string& key, const std::string& value);
-    /// Persist @p hex (bare, no '#') and @p material to the slot's FFMInfo
-    /// entry. The values are the caller's — an edit's own, not the
-    /// firmware-truth caches, which still hold the printer's last reading
-    /// until the echo parse moves them.
-    AmsError write_adventurer_json(int slot_index, const std::string& hex,
-                                   const std::string& material);
-    // Direct filesystem write to the resolved AD5X-stock-ZMOD config path. Used
-    // when helix-screen runs on the same host as Moonraker AND the canonical
-    // config path is present + writable; bypasses Moonraker's HTTP upload (which
-    // does an os.rename across mount points on AD5X stock-ZMOD and corrupts the
-    // file via EXDEV on the symlinked /usr/prog/config target). Returns
-    // command_failed if the path isn't set or the read-modify-write fails.
-    AmsError write_adventurer_json_local(int slot_index, const std::string& hex,
-                                         const std::string& material);
+    /// Send both lists to the plugin's _IFS_VARS. A failure is only logged: the file is what
+    /// counts.
+    void push_ifs_vars(const std::string& colors, const std::string& types,
+                       const std::string& suffix = {});
+    /// Put @p fields (ffm_fields_for_slot()) into the file's FFMInfo.
+    AmsError write_adventurer_json(int slot_index, const std::string& fields);
+    /// The same on the printer itself. Moonraker's upload there renames across mount points and
+    /// corrupts the file, and Klipper does not start without it.
+    AmsError write_adventurer_json_local(int slot_index, const std::string& fields);
     // Resolve the on-disk Adventurer5M.json path when running on the same host
     // as Moonraker. Sets local_adventurer_json_path_ to the realpath of the
     // file if it exists and is regular; otherwise leaves it empty so we fall

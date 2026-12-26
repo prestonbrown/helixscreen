@@ -321,43 +321,35 @@ void AmsBackendAd5xIfs::carry_over_lane_extras_locked() {
     }
 }
 
-std::string AmsBackendAd5xIfs::firmware_identity_params_locked(
-    int slot_index, const std::string& material,
-    const helix::ams::FilamentSlotOverride& prior) const {
+std::string AmsBackendAd5xIfs::firmware_identity_params_locked(int slot_index,
+                                                               const SlotInfo& before,
+                                                               const SlotInfo& edited,
+                                                               const std::string& material) const {
     if (firmware_writes_lane_records_ != true) {
         return {};
     }
-    const auto staged = overrides_.find(slot_index);
-    if (staged == overrides_.end()) {
-        return {};
+    // The lane_data record this edit would leave were it ours to write.
+    std::unordered_map<int, helix::ams::FilamentSlotOverride> staged;
+    if (const auto held = overrides_.find(slot_index); held != overrides_.end()) {
+        staged.insert(*held);
     }
-    // The record's identity as the edit leaves it, with the type the firmware
-    // will store: the Orca id and temperatures are the ones a lane_data record
-    // of ours would carry.
-    helix::ams::FilamentSlotOverride o = staged->second;
-    o.material = material;
+    const helix::ams::FilamentSlotOverride& record =
+        helix::ams::stage_user_override(staged, slot_index, edited, material);
     helix::lane_writer::SlotIdentity identity;
-    identity.spool_id = o.spoolman_id;
-    identity.vendor = o.brand;
-    identity.name = o.spool_name;
+    identity.spool_id = record.spoolman_id;
+    identity.vendor = record.brand;
+    identity.name = record.spool_name;
     // A Generic preset is only a material claim: sent empty, the firmware
     // names its own profile for the type.
-    const helix::ams::OrcaFilamentId orca = helix::ams::orca_filament_id_for(o);
+    const helix::ams::OrcaFilamentId orca = helix::ams::orca_filament_id_for(record);
     identity.filament_id = orca.generic ? std::string() : orca.id;
-    // A temperature goes out only when this edit set or cleared it: one set on
-    // the printer's own screen is the firmware's to keep. The firmware states
-    // the bed temperature it holds, which is what the edit changes; it states
-    // no user nozzle temperature, so that one is compared with our record.
-    int bed_before = prior.bed_temp;
-    if (const auto stated = firmware_identities_.find(slot_index);
-        stated != firmware_identities_.end() && stated->second.bed_temp) {
-        bed_before = *stated->second.bed_temp;
+    // A temperature goes out only when this edit set or cleared it: one set on the printer's own
+    // screen is the firmware's to keep.
+    if (edited.bed_temp != before.bed_temp) {
+        identity.bed_temp = edited.bed_temp;
     }
-    if (o.bed_temp != bed_before) {
-        identity.bed_temp = o.bed_temp;
-    }
-    if (o.nozzle_temp != prior.nozzle_temp) {
-        identity.nozzle_temp = o.nozzle_temp;
+    if (edited.nozzle_print_temp() != before.nozzle_print_temp()) {
+        identity.nozzle_temp = edited.nozzle_print_temp();
     }
     return helix::lane_writer::slot_identity_params(identity);
 }
@@ -385,219 +377,89 @@ helix::FirmwareRouting AmsBackendAd5xIfs::firmware_default_routing() const {
     return routing;
 }
 
-std::string AmsBackendAd5xIfs::write_port_locked(int slot_index, SlotInfo& slot,
-                                                 const SlotInfo& info) {
-    auto idx = static_cast<size_t>(slot_index);
+helix::ams::EditPlan AmsBackendAd5xIfs::plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                         const SlotInfo& edited) const {
+    helix::ams::EditPlan plan;
+    // Which command and which record an edit takes depend on who writes lane_data.
+    if (lane_writer_awaited_ && !firmware_writes_lane_records_) {
+        plan.refusal = AmsError(AmsResult::BUSY, "apply_user_edit: lane_data writer not known yet",
+                                lv_tr("Still reading the printer's lane records"),
+                                lv_tr("Try again in a moment."));
+        return plan;
+    }
+    // The firmware refuses a type outside its list ("Invalid material type").
+    const std::string material =
+        edited.material.empty() ? std::string{} : normalize_material(edited.material);
+    if (material != edited.material) {
+        plan.stored = edited;
+        plan.stored->material = material;
+    }
+    if (firmware_writes_lane_records_ == true) {
+        // The firmware keeps the bed's temperature and states it back.
+        plan.recorded = plan.stored.value_or(edited);
+        plan.recorded->bed_temp = 0;
+    }
+    // An unknown color goes out as none, never as gray: the printer purges in full after one,
+    // and shorter after a close color.
+    const std::string hex = ams::is_declarable_color(edited.color_rgb)
+                                ? fmt::format("{:06X}", edited.color_rgb & 0xFFFFFF)
+                                : std::string{};
+    if (ifs_module_live_.load()) {
+        // The module owns Adventurer5M.json. An empty value clears, and Klipper's parser would
+        // eat a '#' as a comment.
+        plan.command = fmt::format("IFS_SET_MATERIAL SLOT={} TYPE={} COLOR={}", slot_index + 1,
+                                   material, hex) +
+                       firmware_identity_params_locked(slot_index, before, edited, material);
+    } else {
+        plan.command = ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(slot_index, hex, material);
+    }
+    return plan;
+}
 
-    // colors_[idx] / materials_[idx] are firmware-truth caches: only a printer
-    // frame (a parse) moves them. The edit's own values travel with the
-    // callers below and the firmware writers in apply_user_edit(); the echo
-    // parse is what finally lands them in the caches.
-
-    // Normalize material to a value the IFS firmware will accept.
-    // Empty input stays empty (an empty slot has no material), but any
-    // non-empty input is coerced to the firmware whitelist so we never
-    // send "PLA+" or "Silk PLA" and hit "Invalid material type".
-    const std::string normalized_material =
-        info.material.empty() ? std::string{} : normalize_material(info.material);
-
-    // With no presence reading of any kind, infer it from the identity the
-    // caller supplied: colour or material means occupied, neither means
-    // empty. This is a last resort for devices that report nothing, and it
-    // must stand down the moment a real reading exists. Identity survives an
-    // eject by design (#1071), so on a device whose silk sensors have
-    // spoken, inferring from it resurrects a lane the sensors reported
-    // empty. Same guard as the three other inference sites: apply_zcolor's
-    // slot lines, the Adventurer5M.json poll, and schedule_zcolor_query.
+std::function<void()> AmsBackendAd5xIfs::on_edit_started_locked(int slot_index,
+                                                                const SlotInfo& /*before*/,
+                                                                const SlotInfo& edited) {
+    // Only where nothing senses the lanes: an identity survives an eject by design (#1071), so
+    // it must not bring back a lane a sensor reads empty.
     if (!has_per_port_sensors_ && !ifs_status_ports_seen_.load()) {
-        bool has_data = !normalized_material.empty() || ams::is_declarable_color(info.color_rgb);
-        port_presence_[idx] = has_data;
+        port_presence_[static_cast<size_t>(slot_index)] =
+            !edited.material.empty() || ams::is_declarable_color(edited.color_rgb);
+        if (auto* entry = slots_.get_mut(slot_index)) {
+            entry->info.status = slot_status_locked(slot_index);
+        }
     }
-
-    spdlog::debug("{} slot {} written: color={:06X}, material={} (raw={}), "
-                  "presence={}",
-                  backend_log_tag(), slot_index, info.color_rgb & 0xFFFFFF, normalized_material,
-                  info.material, port_presence_[idx]);
-
-    // Update entry directly. Covers every resolver-owned SlotInfo field the
-    // caller may have set, not just the IFS-native color/material, otherwise a
-    // sync would silently drop brand / spool_name / spoolman_* / color_name and
-    // the UI would snap back to the previous values on the next
-    // get_slot_info(). material comes from normalized_material: firmware
-    // re-reads the spelling it issued, not the string the user typed.
-    helix::ams::copy_resolver_owned_identity(slot, info);
-    slot.material = normalized_material;
-
-    return normalized_material;
+    return {};
 }
 
-void AmsBackendAd5xIfs::settle_port_locked(int slot_index) {
-    auto* entry = slots_.get_mut(slot_index);
-    if (!entry) {
-        return;
-    }
-
-    // write_port_locked() has already put the caller's identity on the slot.
-    // Recalculate slot status now that port_presence may have changed, and
-    // keep that identity across the recalculation.
-    //
-    // update_slot_from_state() repaints identity from the firmware-truth
-    // caches and the lane's filed records. The write that led here is on
-    // neither: an edit's declaration is filed by commit_user_edit() once
-    // apply_user_edit() returns, and a sync files nothing at all. Worse, on a
-    // re-bind the lane still holds the records describing the spool this write
-    // replaces, and user_edit_observation() declares the id alone, so those
-    // records never speak for the new binding at all. A paint run here
-    // therefore lays the OUTGOING spool's identity over the incoming one
-    // (prestonbrown/helixscreen#1672).
-    //
-    // So snapshot what the caller wrote, let the parse run for the status and
-    // presence it recomputes, and put the identity back over its answer. The
-    // repaint commit_user_edit() runs once the declaration is filed is what
-    // lays down the lane's real verdict.
-    const SlotInfo caller = entry->info;
-    update_slot_from_state(slot_index);
-
-    if (auto* settled = slots_.get_mut(slot_index)) {
-        helix::ams::copy_resolver_owned_identity(settled->info, caller);
-    }
+void AmsBackendAd5xIfs::record_edit_locked(int slot_index, const SlotInfo& edited) {
+    // Color and type reach the record with the firmware's echo, so it never names one the
+    // firmware refused.
+    persist_record_beside_firmware_locked(slot_index, edited);
 }
 
-helix::ams::EditPlan AmsBackendAd5xIfs::plan_edit_locked(int /*slot_index*/,
-                                                         const SlotInfo& /*before*/,
-                                                         const SlotInfo& /*edited*/) const {
-    return {}; // apply_user_edit() stores the edit itself
-}
-
-AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info) {
-    if (auto err = validate_slot_index(slot_index); !err.success()) {
+AmsError AmsBackendAd5xIfs::send_edit(int slot_index, const std::string& command,
+                                      helix::SharedCallback<void(const MoonrakerError&)> refused) {
+    if (ifs_module_live_.load()) {
+        return AmsEngineBackend::send_edit(slot_index, command, std::move(refused));
+    }
+    // Z-Mod reads the file anew on every GET_ZCOLOR. Its CHANGE_ZCOLOR would open a dialog in
+    // Mainsail and on the printer's own screen.
+    if (AmsError err = write_adventurer_json(slot_index, command); !err.success()) {
         return err;
     }
-
-    // Assigned inside the locked block below; hoisted here so the write paths
-    // (outside the lock, further down) carry the same normalized value
-    // write_port_locked() returned.
-    std::string normalized_material;
-    // What the firmware edit command takes beyond type and color, where the
-    // firmware writes lane_data.
-    std::string identity_params;
-    std::shared_ptr<EditUndo> undo;
-
+    if (!has_ifs_vars_) {
+        return AmsErrorHelper::success();
+    }
+    // The plugins keep a copy of their own, for their purge skip and runout swap.
+    const auto [color, type] = ams_backend_ad5x_ifs_detail::ffm_field_values(slot_index, command);
+    std::string colors;
+    std::string types;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-
-        auto* entry = slots_.get_mut(slot_index);
-        if (!entry) {
-            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index, port_count() - 1);
-        }
-        // Which command and which record an edit takes depend on who writes
-        // lane_data, so it waits, refused, until the firmware has said.
-        if (lane_writer_awaited_ && !firmware_writes_lane_records_) {
-            spdlog::info("{} slot {} edit refused: the lane records are not open yet",
-                         backend_log_tag(), slot_index);
-            return AmsError(AmsResult::BUSY, "apply_user_edit: lane_data writer not known yet",
-                            lv_tr("Still reading the printer's lane records"),
-                            lv_tr("Try again in a moment."));
-        }
-        undo = begin_edit_undo_locked(slot_index, entry->info, info);
-        normalized_material = write_port_locked(slot_index, entry->info, info);
-
-        // Brand, spool, weights, colour name and temperatures go in the
-        // lane_data record. Colour and type go to the firmware below; the
-        // record takes them from the firmware's echo, so it never names a
-        // colour the firmware refused.
-        // The record before this edit: what the edit changed is sent.
-        const auto prior = overrides_.find(slot_index);
-        const helix::ams::FilamentSlotOverride prior_record =
-            prior != overrides_.end() ? prior->second : helix::ams::FilamentSlotOverride{};
-        persist_record_beside_firmware_locked(slot_index, info);
-        identity_params =
-            firmware_identity_params_locked(slot_index, normalized_material, prior_record);
-
-        settle_port_locked(slot_index);
+        colors = build_ifs_list_value(/*colors=*/true, slot_index, color);
+        types = build_ifs_list_value(/*colors=*/false, slot_index, type);
     }
-
-    restate_pending_as_stored(slot_index, std::nullopt, normalized_material);
-
-    // Bare-hex spelling of the edit's colour — the wire form IFS_SET_MATERIAL,
-    // Adventurer5M.json and the _IFS_VARS payloads all carry. The caches still
-    // hold the printer's last reading until the echo parse; every writer below
-    // takes the edit's own values, not theirs.
-    char color_hex[7];
-    snprintf(color_hex, sizeof(color_hex), "%06X", info.color_rgb & 0xFFFFFF);
-
-    if (ifs_module_live_.load()) {
-        // Standalone module: IFS_SET_MATERIAL is the writer. The module
-        // owns Adventurer5M.json itself ("a stock UI that writes it stays
-        // in agreement" is its design rule), so writing the file directly
-        // from here would race the module's own mtime-cached view — and
-        // the _IFS_VARS mirror below has no plugin to talk to. TYPE=/
-        // COLOR= absent means leave-alone and empty means clear; we hold
-        // the full post-edit state, so always send both. COLOR is bare
-        // hex because klipper's parser eats '#' as a comment start — the
-        // module re-prefixes it on its side. An unknown color goes out empty:
-        // the module purges in full after one, and shorter after a close one.
-        auto err = execute_gcode(
-            "IFS_SET_MATERIAL SLOT=" +
-                std::to_string(slot_index + 1) + // DISPLAY_NUMBERING_OK: gcode wire, not a label
-                " TYPE=" + normalized_material + " COLOR=" +
-                (ams::is_declarable_color(info.color_rgb) ? color_hex : "") + identity_params,
-            nullptr, undo_edit_if_rejected(undo));
-        if (!err.success()) {
-            undo_edit(undo, err.user_msg);
-            return err;
-        }
-    } else {
-        // Write directly to Adventurer5M.json — zmod's authoritative store.
-        // CHANGE_ZCOLOR is the macro-level equivalent but always emits the
-        // Mainsail "Select print materials" prompt and (on display=True
-        // setups) a native AD5X-screen popup, both of which the user must
-        // dismiss manually. zmod re-reads Adventurer5M.json on every
-        // GET_ZCOLOR call (no in-memory cache), so direct file writes are
-        // picked up without ceremony.
-        auto err = write_adventurer_json(slot_index, color_hex, normalized_material);
-        if (!err.success()) {
-            undo_edit(undo, err.user_msg);
-            return err;
-        }
-
-        // lessWaste/bambufy users: also persist to the plugin's save_variables
-        // store so its purge-skip logic sees consistent colors. zmod does not
-        // read these — both writes are required for fully-synchronized state.
-        // Best-effort: a failure here doesn't fail the operation because zmod's
-        // truth (Adventurer5M.json) is already current.
-        if (has_ifs_vars_) {
-            std::string colors_val;
-            std::string types_val;
-            // The color the file got, without its '#'.
-            std::string plugin_color =
-                ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(color_hex, normalized_material)
-                    .color;
-            if (!plugin_color.empty()) {
-                plugin_color.erase(0, 1);
-            }
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                // The payload replaces the plugin's whole list, so splice the
-                // edited lane's values over the firmware-truth arrays; every
-                // other lane keeps what the printer last said.
-                colors_val = build_ifs_list_value(/*colors=*/true, slot_index, plugin_color);
-                types_val = build_ifs_list_value(/*colors=*/false, slot_index, normalized_material);
-            }
-            auto colors_err = write_ifs_var("colors", colors_val);
-            if (!colors_err.success()) {
-                spdlog::warn("{} _IFS_VARS colors write failed for slot {}: {}", backend_log_tag(),
-                             slot_index, colors_err.technical_msg);
-            }
-            auto types_err = write_ifs_var("types", types_val);
-            if (!types_err.success()) {
-                spdlog::warn("{} _IFS_VARS types write failed for slot {}: {}", backend_log_tag(),
-                             slot_index, types_err.technical_msg);
-            }
-        }
-    } // zmod/plugin write path (module path dispatched above)
-
-    emit_event(kEventSlotChanged, std::to_string(slot_index));
+    push_ifs_vars(colors, types);
     return AmsErrorHelper::success();
 }
 
@@ -630,46 +492,6 @@ void AmsBackendAd5xIfs::prepare_lane_repaint_locked(int slot_index, SlotInfo& sl
     // A firmware that writes lane_data states the bed temperature it holds.
     if (firmware_writes_lane_records_ != true) {
         slot.bed_temp = 0;
-    }
-    if (ovr != nullptr) {
-        paint_record_temps_locked(slot_index, slot, *ovr);
-    }
-}
-
-void AmsBackendAd5xIfs::paint_record_temps_locked(
-    int slot_index, SlotInfo& slot, const helix::ams::FilamentSlotOverride& ovr) const {
-    const auto& pending = helix::ams::lane_sources(lane_id(slot_index)).pending;
-    const std::string& firmware_material = materials_[static_cast<size_t>(slot_index)];
-    std::string material;
-    if (pending && pending->material) {
-        // The record already holds the edit's temperatures.
-        material = *pending->material;
-    } else if (ovr.material.empty() || ovr.material == firmware_material) {
-        material = firmware_material;
-    } else {
-        return;
-    }
-
-    int nozzle = ovr.nozzle_temp;
-    int bed = ovr.bed_temp;
-    if (firmware_writes_lane_records_ == true) {
-        bed = 0;
-    } else {
-        // Our lane_data record always names temperatures, the material's own
-        // where nobody set any. Those stay unsaid: as one number they would
-        // narrow the material's range.
-        helix::ams::FilamentSlotOverride unset;
-        unset.material = material;
-        const helix::ams::ResolvedTemps defaults = helix::ams::resolved_temps(unset);
-        nozzle = nozzle == defaults.nozzle_temp ? 0 : nozzle;
-        bed = bed == defaults.bed_temp ? 0 : bed;
-    }
-    if (nozzle > 0) {
-        slot.nozzle_temp_min = nozzle;
-        slot.nozzle_temp_max = nozzle;
-    }
-    if (bed > 0) {
-        slot.bed_temp = bed;
     }
 }
 
@@ -976,31 +798,29 @@ AmsError AmsBackendAd5xIfs::write_ifs_var(const std::string& key, const std::str
     return execute_gcode(gcode);
 }
 
+void AmsBackendAd5xIfs::push_ifs_vars(const std::string& colors, const std::string& types,
+                                      const std::string& suffix) {
+    for (const std::string& list : {"colors=" + colors, "types=" + types}) {
+        if (AmsError err = execute_gcode("_IFS_VARS " + list + suffix); !err.success()) {
+            spdlog::warn("{} _IFS_VARS {} failed: {}", backend_log_tag(), list, err.technical_msg);
+        }
+    }
+}
+
 void AmsBackendAd5xIfs::dispatch_ifs_vars_repair() {
-    // lessWaste-only by construction (only apply_save_variables_locked' lessWaste
-    // branch stages it). Re-check the gate under the lock so a macro that went
-    // missing between staging and dispatch (FIRMWARE_RESTART mid-frame) can't
-    // get an _IFS_VARS write — the Unknown-command self-heal path relies on us
-    // not prodding a dead macro.
-    std::string colors_val, types_val;
+    std::string colors;
+    std::string types;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        // A Klipper restart between staging and here can have taken the macro away.
         if (!has_ifs_vars_) {
             return;
         }
-        colors_val = build_color_list_value();
-        types_val = build_type_list_value();
+        colors = build_color_list_value();
+        types = build_type_list_value();
     }
-    spdlog::info("{} Repairing truncated lessWaste colors/types arrays "
-                 "(_IFS_VARS mirror, #1247)",
-                 backend_log_tag());
-    // No SHOW=0 suffix — lessWaste's _IFS_VARS has no SHOW param (bambufy-only).
-    if (auto err = execute_gcode("_IFS_VARS colors=" + colors_val); !err.success()) {
-        spdlog::warn("{} repair colors write failed: {}", backend_log_tag(), err.technical_msg);
-    }
-    if (auto err = execute_gcode("_IFS_VARS types=" + types_val); !err.success()) {
-        spdlog::warn("{} repair types write failed: {}", backend_log_tag(), err.technical_msg);
-    }
+    spdlog::info("{} Repairing truncated lessWaste colors/types arrays (#1247)", backend_log_tag());
+    push_ifs_vars(colors, types);
 }
 
 } // namespace helix

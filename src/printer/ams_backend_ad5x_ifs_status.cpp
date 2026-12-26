@@ -654,6 +654,23 @@ bool AmsBackendAd5xIfs::load_unloads_toolhead_now() const {
     return !head_empty_for_unload_routing_locked();
 }
 
+SlotStatus AmsBackendAd5xIfs::slot_status_locked(int slot_index) const {
+    // The seated lane needs no reading of its own port: a runout drops that while the lane's
+    // filament is still in the toolhead (#995), and native ZMOD publishes no port sensor.
+    // head_filament_ is also what system_info_.filament_loaded says, so the two agree.
+    const bool active = system_info_.current_slot == slot_index;
+    if (active && head_filament_) {
+        return SlotStatus::LOADED;
+    }
+    // The head switch is on the printer's own board and stays live; the port reading comes over
+    // the IFS link and does not.
+    if (!ifs_answering()) {
+        return active && head_reads_loaded_locked() ? SlotStatus::LOADED : SlotStatus::UNKNOWN;
+    }
+    return port_presence_[static_cast<size_t>(slot_index)] ? SlotStatus::AVAILABLE
+                                                           : SlotStatus::EMPTY;
+}
+
 void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
     if (!valid_slot(slot_index))
         return;
@@ -696,43 +713,18 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
         entry->info.material = materials_[idx];
     }
 
-    bool is_active_slot = (system_info_.current_slot == slot_index);
-    bool has_filament = port_presence_[idx];
-    // The head switch is on the printer's own board and stays live; the port
-    // reading comes over the IFS link and does not.
     const bool ports_live = ifs_answering();
 
     SlotStatus prev_status = entry->info.status;
-    // The seated lane is LOADED whenever the head sensor sees filament,
-    // WITHOUT requiring the lane's own port sensor. Two reasons:
-    //
-    //  - A runout drops port_presence_ while the filament that lane already fed
-    //    is still in the toolhead (#995) — the state can_unload_from_toolhead()
-    //    keeps the unload gate open for. Requiring the port sensor demotes the
-    //    lane to EMPTY at exactly the moment the user needs to recover it.
-    //  - Native ZMOD publishes no per-port sensors at all, so port_presence_ is
-    //    false for every lane; this is what keeps the seated one off EMPTY
-    //
-    // head_filament_ is also what system_info_.filament_loaded is assigned from,
-    // so the per-slot status and the aggregate pair agree by construction —
-    // the precondition for has_per_slot_loaded_authority().
-    if (is_active_slot && head_filament_) {
-        entry->info.status = SlotStatus::LOADED;
-    } else if (!ports_live) {
-        entry->info.status =
-            is_active_slot && head_reads_loaded_locked() ? SlotStatus::LOADED : SlotStatus::UNKNOWN;
-    } else if (has_filament) {
-        entry->info.status = SlotStatus::AVAILABLE;
-    } else {
-        entry->info.status = SlotStatus::EMPTY;
-    }
+    entry->info.status = slot_status_locked(slot_index);
 
     if (entry->info.status != prev_status) {
         spdlog::debug("{} Slot {} status: {} → {} (port_presence={}, active={}, head={}, "
                       "per_port_sensors={}, color={}, material={})",
                       backend_log_tag(), slot_index, static_cast<int>(prev_status),
-                      static_cast<int>(entry->info.status), port_presence_[idx], is_active_slot,
-                      head_filament_, has_per_port_sensors_, colors_[idx], materials_[idx]);
+                      static_cast<int>(entry->info.status), port_presence_[idx],
+                      system_info_.current_slot == slot_index, head_filament_,
+                      has_per_port_sensors_, colors_[idx], materials_[idx]);
     }
 
     entry->info.mapped_tool = find_first_tool_for_port(slot_index + 1);
@@ -831,8 +823,7 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
     // The clear runs first because the struct persists across frames: without
     // it, a field an earlier frame's paint wrote outlives the record that
     // stated it, and the paint below faithfully keeps it there.
-    prepare_lane_repaint_locked(slot_index, entry->info);
-    apply_resolved_lane(entry->info, slot_index);
+    paint_lane_locked(slot_index, entry->info);
 }
 
 bool AmsBackendAd5xIfs::check_external_color_change(int slot_index,

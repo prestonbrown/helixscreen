@@ -7,6 +7,7 @@
 // the move changes nothing about how the friend resolves).
 #pragma once
 
+#include "../../src/printer/ams_backend_ad5x_ifs_internal.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_error.h"
 #include "ams_types.h"
@@ -466,7 +467,9 @@ class Ad5xIfsTestAccess {
     static AmsError write_adventurer_json_local(AmsBackendAd5xIfs& b, int slot_index,
                                                 const std::string& hex,
                                                 const std::string& material) {
-        return b.write_adventurer_json_local(slot_index, hex, material);
+        return b.write_adventurer_json_local(
+            slot_index,
+            ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(slot_index, hex, material));
     }
     // tool_map snapshot: copy out for comparison without holding mutex_.
     static std::array<int, AmsBackendAd5xIfs::kToolMapSize> tool_map(const AmsBackendAd5xIfs& b) {

@@ -31,31 +31,50 @@ namespace {
 /// zmod_color.py's cmd_RUN_ZCOLOR.
 constexpr const char* kZmodDefaultHex = "161616";
 
-} // namespace
+/// What the file holds as the type of a lane with none.
+constexpr const char* kZmodNoType = "?";
 
-ams_backend_ad5x_ifs_detail::FfmSlotFields
-ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(const std::string& hex,
-                                                 const std::string& material) {
-    const bool no_color = hex.empty() || hex == "808080";
-    const bool no_material = material.empty();
-    std::string color;
-    if (!no_color) {
-        color = "#" + hex;
-    } else if (!no_material) {
-        color = std::string{"#"} + kZmodDefaultHex;
+/// Put @p fields into the file's FFMInfo.
+void merge_ffm_fields(json& doc, const std::string& fields) {
+    if (!json_util::find_object(doc, "FFMInfo")) {
+        doc["FFMInfo"] = json::object();
     }
-    return {std::move(color), no_material ? std::string{"?"} : material};
+    doc["FFMInfo"].update(json::parse(fields, nullptr, false));
 }
 
-AmsError AmsBackendAd5xIfs::write_adventurer_json(int slot_index, const std::string& hex,
-                                                  const std::string& material) {
+} // namespace
+
+std::string ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(int slot_index, const std::string& hex,
+                                                             const std::string& material) {
+    std::string color;
+    if (!hex.empty()) {
+        color = "#" + hex;
+    } else if (!material.empty()) {
+        color = std::string{"#"} + kZmodDefaultHex;
+    }
+    const std::string port = std::to_string(slot_index + 1);
+    return json{{"ffmColor" + port, color},
+                {"ffmType" + port, material.empty() ? std::string{kZmodNoType} : material}}
+        .dump();
+}
+
+std::pair<std::string, std::string>
+ams_backend_ad5x_ifs_detail::ffm_field_values(int slot_index, const std::string& fields) {
+    const json doc = json::parse(fields, nullptr, false);
+    const std::string port = std::to_string(slot_index + 1);
+    std::string color = json_util::safe_string(doc, ("ffmColor" + port).c_str());
+    std::string type = json_util::safe_string(doc, ("ffmType" + port).c_str());
+    return {color.empty() ? color : color.substr(1), type == kZmodNoType ? std::string{} : type};
+}
+
+AmsError AmsBackendAd5xIfs::write_adventurer_json(int slot_index, const std::string& fields) {
     // Same-host fast path: write the file via direct filesystem access.
     // Avoids Moonraker's HTTP upload, which on AD5X stock-ZMOD does an
     // os.rename across mount points (/root/printer_data/tmp →
     // /usr/prog/config via symlink) and corrupts the file with EXDEV.
     // This exact failure mode leaves Klipper bricked at boot.
     if (!local_adventurer_json_path_.empty()) {
-        return write_adventurer_json_local(slot_index, hex, material);
+        return write_adventurer_json_local(slot_index, fields);
     }
 
     if (!api_) {
@@ -63,10 +82,6 @@ AmsError AmsBackendAd5xIfs::write_adventurer_json(int slot_index, const std::str
     }
 
     int port = slot_index + 1; // JSON uses 1-based slot numbering
-
-    auto fields = ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(hex, material);
-    const std::string color_field = std::move(fields.color);
-    const std::string type_field = std::move(fields.type);
 
     spdlog::info("{} Writing slot {} to Adventurer5M.json (native ZMOD)", backend_log_tag(), port);
 
@@ -76,7 +91,7 @@ AmsError AmsBackendAd5xIfs::write_adventurer_json(int slot_index, const std::str
 
     api_->transfers().download_file(
         "config", "Adventurer5M.json",
-        [this, token, port, color_field, type_field, result, done](const std::string& content) {
+        [this, token, port, fields, result, done](const std::string& content) {
             if (token.expired()) { // L081_OK: sync wait wrapper called from main; defer would
                                    // deadlock against caller
                 *result =
@@ -94,12 +109,7 @@ AmsError AmsBackendAd5xIfs::write_adventurer_json(int slot_index, const std::str
                 return;
             }
 
-            if (!doc.contains("FFMInfo")) {
-                doc["FFMInfo"] = json::object();
-            }
-
-            doc["FFMInfo"]["ffmColor" + std::to_string(port)] = color_field;
-            doc["FFMInfo"]["ffmType" + std::to_string(port)] = type_field;
+            merge_ffm_fields(doc, fields);
 
             // Serialize with indentation to match zmod's format
             std::string updated = helix::json_util::safe_dump(doc, 4);
@@ -138,18 +148,13 @@ AmsError AmsBackendAd5xIfs::write_adventurer_json(int slot_index, const std::str
     return *result;
 }
 
-AmsError AmsBackendAd5xIfs::write_adventurer_json_local(int slot_index, const std::string& hex,
-                                                        const std::string& material) {
+AmsError AmsBackendAd5xIfs::write_adventurer_json_local(int slot_index, const std::string& fields) {
     if (local_adventurer_json_path_.empty()) {
         return AmsErrorHelper::command_failed("write_adventurer_json_local",
                                               "Local path not resolved");
     }
 
     int port = slot_index + 1;
-
-    auto fields = ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(hex, material);
-    const std::string color_field = std::move(fields.color);
-    const std::string type_field = std::move(fields.type);
 
     // Read-modify-write. An empty / unparseable existing file is treated as
     // "fresh start with empty FFMInfo" so we auto-repair the bricked-printer
@@ -171,11 +176,7 @@ AmsError AmsBackendAd5xIfs::write_adventurer_json_local(int slot_index, const st
         }
     }
 
-    if (!helix::json_util::find_object(doc, "FFMInfo")) {
-        doc["FFMInfo"] = json::object();
-    }
-    doc["FFMInfo"]["ffmColor" + std::to_string(port)] = color_field;
-    doc["FFMInfo"]["ffmType" + std::to_string(port)] = type_field;
+    merge_ffm_fields(doc, fields);
 
     const std::string updated = helix::json_util::safe_dump(doc, 4);
 
@@ -696,16 +697,7 @@ void AmsBackendAd5xIfs::parse_adventurer_json(const std::string& content) {
         // RESPOND line; lessWaste does not). Echo on lessWaste is debounced
         // by kJsonPollInterval (5s).
         const std::string suffix = (ifs_var_prefix_snapshot == "bambufy") ? " SHOW=0" : "";
-        auto colors_err = execute_gcode("_IFS_VARS colors=" + ifs_colors_payload + suffix);
-        if (!colors_err.success()) {
-            spdlog::warn("{} _IFS_VARS colors mirror failed: {}", backend_log_tag(),
-                         colors_err.technical_msg);
-        }
-        auto types_err = execute_gcode("_IFS_VARS types=" + ifs_types_payload + suffix);
-        if (!types_err.success()) {
-            spdlog::warn("{} _IFS_VARS types mirror failed: {}", backend_log_tag(),
-                         types_err.technical_msg);
-        }
+        push_ifs_vars(ifs_colors_payload, ifs_types_payload, suffix);
     }
 
     if (parsed_count > 0) {
