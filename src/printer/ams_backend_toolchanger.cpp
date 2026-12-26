@@ -2926,6 +2926,8 @@ AmsError AmsBackendToolChanger::plan_job_locked(const JobRequest& want, JobPlan&
         }
         plan.gcode = tool_feed_.head_gcode[head];
         plan.action = AmsAction::LOADING;
+        plan.nozzle_done = true;
+        plan.heater = helix::mount_feed::heater_name(want.target);
         break;
     }
     case JobKind::Unload:
@@ -2934,6 +2936,10 @@ AmsError AmsBackendToolChanger::plan_job_locked(const JobRequest& want, JobPlan&
         // tool: that is Park.
         plan.gcode = tool_feed_.unload_for(head_to_unload_locked(want.target));
         plan.action = AmsAction::UNLOADING;
+        plan.nozzle_done = true;
+        if (const int head = head_to_unload_locked(want.target); head >= 0) {
+            plan.heater = helix::mount_feed::heater_name(head);
+        }
         if (plan.gcode.empty()) {
             return AmsError(
                 AmsResult::NOT_SUPPORTED, "No filament unload on this tool changer",

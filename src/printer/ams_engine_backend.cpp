@@ -49,13 +49,14 @@ uint64_t AmsJob::begin(const JobPlan& plan) {
     firmware_phases_ = plan.firmware_phases;
     firmware_ends_ = plan.firmware_ends;
     stopped_ = false;
+    let_go_ = false;
     clear_failure();
     return ++id_;
 }
 
 bool AmsJob::end(uint64_t id, JobOutcome outcome, const std::string& why) {
     if (id != 0) {
-        if (id != id_ || !running()) {
+        if (id != id_ || pending_ == AmsAction::IDLE) {
             return false;
         }
         pending_ = AmsAction::IDLE;
@@ -125,6 +126,13 @@ void AmsJob::forget() {
         reported_ = AmsAction::IDLE;
     }
     clear_failure();
+}
+
+void AmsJob::let_go() {
+    let_go_ = true;
+    if (firmware_phases_ && ams_action_is_busy(reported_)) {
+        report(AmsAction::IDLE);
+    }
 }
 
 AmsAction AmsJob::shown() const {
@@ -217,9 +225,6 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
-        if (want.kind == JobKind::Cancel && job_.running()) {
-            return AmsErrorHelper::busy("an operation this screen started");
-        }
         // An unload may also name a sentinel, which is below every slot.
         const bool external =
             want.target == helix::ui::kExternalSpoolSlot && loads_external_spool_locked();
@@ -238,6 +243,12 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         if (AmsError refused = plan_job_locked(want, *plan); !refused.success()) {
             return refused;
         }
+        if (want.kind == JobKind::Cancel && job_.running()) {
+            if (!plan->frees_screen) {
+                return AmsErrorHelper::busy("an operation this screen started");
+            }
+            job_.let_go();
+        }
         if (plan->action != AmsAction::IDLE && job_.running()) {
             return AmsErrorHelper::busy(ams_action_to_string(job_.shown()));
         }
@@ -254,9 +265,12 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
             publish_job_locked();
         } else {
             on_unseen_job_locked(want, *plan);
+            if (plan->frees_screen) {
+                publish_job_locked();
+            }
         }
     }
-    if (id != 0) {
+    if (id != 0 || plan->frees_screen) {
         emit_event(EVENT_STATE_CHANGED);
     }
 
@@ -334,6 +348,7 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
     const bool refused = outcome == JobOutcome::Refused;
     const bool may_have_run = refused || outcome == JobOutcome::Unanswered;
     JobVerdict verdict;
+    bool shows_error = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!job_.end(id, outcome, why)) {
@@ -350,6 +365,7 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
         } else {
             publish_job_locked();
         }
+        shows_error = job_.shown() == AmsAction::ERROR;
     }
     if (const std::string& said = verdict.why.empty() ? why : verdict.why; !said.empty()) {
         spdlog::warn("{} Operation failed: {}", backend_log_tag(), said);
@@ -364,9 +380,10 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
         execute_gcode("M104 S0", nullptr, nullptr, /*silent=*/true);
     }
     const bool done = verdict.kind == JobVerdict::Kind::Done;
-    if (plan.nozzle_done && done &&
+    // Firmware that answers ok to a failure (AFC, Happy Hare) says so in a frame of its own.
+    if (plan.nozzle_done && done && !shows_error &&
         (outcome == JobOutcome::Ran || outcome == JobOutcome::Unanswered)) {
-        PostOpCooldownManager::instance().schedule();
+        PostOpCooldownManager::instance().schedule(plan.heater);
     }
     emit_event(EVENT_STATE_CHANGED);
     if (outcome == JobOutcome::Ran && done && plan.done_event) {
@@ -461,7 +478,8 @@ AmsSystemInfo AmsEngineBackend::get_system_info() const {
 bool AmsEngineBackend::offers(JobKind kind) const {
     std::lock_guard<std::mutex> lock(mutex_);
     JobPlan plan;
-    return !(kind == JobKind::Cancel && job_.running()) && plan_job_locked({kind}, plan).success();
+    return plan_job_locked({kind}, plan).success() &&
+           (kind != JobKind::Cancel || plan.frees_screen || !job_.running());
 }
 
 bool AmsEngineBackend::recover_available() const {

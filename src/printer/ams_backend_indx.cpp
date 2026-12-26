@@ -775,6 +775,7 @@ AmsError AmsBackendIndx::plan_unload_locked(int tool, JobPlan& plan) const {
     plan.gcode = screen_line_locked(indx::Op::Unload, {tool, {}, {}, {}}, /*user_asked=*/true)
                      .value_or(std::string());
     plan.action = AmsAction::UNLOADING;
+    plan.nozzle_done = true;
     return plan.gcode.empty() ? AmsErrorHelper::not_supported("INDX unload action")
                               : AmsErrorHelper::success();
 }
@@ -930,6 +931,7 @@ AmsError AmsBackendIndx::plan_load_locked(const std::vector<int>& slots, bool me
         plan.gcode += (plan.gcode.empty() ? "" : "\n") + *line;
     }
     plan.action = AmsAction::LOADING;
+    plan.nozzle_done = true; // one heater serves whichever tool is on the head
     plan.operations = static_cast<int>(slots.size());
     return AmsErrorHelper::success();
 }

@@ -491,6 +491,13 @@ AmsError AmsBackendOpenAms::plan_job_locked(const JobRequest& want, JobPlan& pla
     return plan.gcode.empty() ? not_offered(want) : AmsErrorHelper::success();
 }
 
+void AmsBackendOpenAms::cool_slot_nozzle_locked(int slot_index, JobPlan& plan) const {
+    plan.nozzle_done = true;
+    if (const SlotInfo* slot = system_info_.get_slot_global(slot_index)) {
+        plan.heater = slot->extruder_name;
+    }
+}
+
 AmsError AmsBackendOpenAms::plan_load_locked(int slot_index, JobPlan& plan) const {
     if (AmsError accepts = manager_accepts_locked(); !accepts.success()) {
         return accepts;
@@ -525,6 +532,7 @@ AmsError AmsBackendOpenAms::plan_load_locked(int slot_index, JobPlan& plan) cons
     plan.action = AmsAction::LOADING;
     plan.target_slot = slot_index;
     plan.done_event = kEventLoadComplete;
+    cool_slot_nozzle_locked(slot_index, plan);
     return AmsErrorHelper::success();
 }
 
@@ -562,6 +570,7 @@ AmsError AmsBackendOpenAms::plan_unload_locked(int slot_index, JobPlan& plan) co
     plan.action = AmsAction::UNLOADING;
     plan.target_slot = slot_index;
     plan.done_event = kEventUnloadComplete;
+    cool_slot_nozzle_locked(slot_index, plan);
     return unload_lane_gcode_locked(lane, plan.gcode);
 }
 

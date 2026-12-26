@@ -212,6 +212,7 @@ AmsError AmsBackendAd5xIfs::plan_job_locked(const JobRequest& want, JobPlan& pla
         }
         // Sent with the IFS offline too: Klipper gives up on it after about 25 s.
         plan.gcode = module ? "IFS_STOP" : "IFS_UNLOCK";
+        plan.frees_screen = true;
         return AmsErrorHelper::success();
     case JobKind::Recover:
     case JobKind::Reset:
@@ -408,6 +409,10 @@ void AmsBackendAd5xIfs::on_job_started_locked(const JobRequest& want, const JobP
 }
 
 void AmsBackendAd5xIfs::on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) {
+    if (want.kind == JobKind::Cancel) {
+        show_action_locked(); // no job is running now, so its phases end
+        return;
+    }
     if ((want.kind != JobKind::BypassOn && want.kind != JobKind::BypassOff) || plan.gcode.empty()) {
         return;
     }
