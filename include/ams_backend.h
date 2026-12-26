@@ -1284,7 +1284,7 @@ class AmsBackend : public AmsCapabilityHost {
      *   1. AmsUnit::lane_is_hub_routed — AFC's per-lane `hub` field ("direct" /
      *      "direct_load" vs a hub name). Consulted ONLY on a MIXED unit: the
      *      vector stores `false` for lanes whose routing has not been parsed yet
-     *      (ams_backend_afc.cpp, #1229 defect 4), and on a uniform unit that
+     *      (ams_backend_afc_units.cpp, #1229), and on a uniform unit that
      *      unknown would masquerade as "direct" and skip a swap the machine
      *      needs. On a MIXED unit an out-of-range or unknown lane answers false
      *      (shared), which is the conservative direction.

@@ -3,6 +3,7 @@
 
 #include "ams_backend_afc.h"
 #include "ams_backend_afc_split_common.h"
+#include "notice.h"
 
 // Upstream follow-ups: version in status (#807) and lane vendor_name (#808)
 
@@ -28,6 +29,25 @@ TEST_CASE("AFC lane_data's vendor_name is the brand, and an empty one clears it 
     helper.feed_afc_state({{"lanes", lanes}});
     CHECK(helper.get_slot_info(0).brand.empty());
     CHECK(helper.get_slot_info(1).brand == "Polymaker");
+}
+
+TEST_CASE("AFC asks about a spool put into a lane it links to none", "[ams][afc]") {
+    static std::vector<int> s_offered;
+    s_offered.clear();
+    const auto previous = helix::set_ui_request_handler(
+        helix::UiRequestKind::OfferClearAfterUnverifiedInsert,
+        [](const helix::UiRequest& request) { s_offered.push_back(request.slot); });
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(3);
+    // lane1 is loaded from its first frame on; lane2 and lane3 fill, lane3 with a linked spool.
+    helper.feed_afc_stepper("lane1", {{"prep", true}, {"load", true}, {"spool_id", nullptr}});
+    helper.feed_afc_stepper("lane2", {{"prep", false}, {"load", false}, {"spool_id", nullptr}});
+    helper.feed_afc_stepper("lane3", {{"prep", false}, {"load", false}, {"spool_id", 7}});
+    helper.feed_afc_stepper("lane2", {{"prep", true}, {"load", true}});
+    helper.feed_afc_stepper("lane3", {{"prep", true}, {"load", true}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(s_offered == std::vector<int>{1});
+    helix::set_ui_request_handler(helix::UiRequestKind::OfferClearAfterUnverifiedInsert, previous);
 }
 
 TEST_CASE("AFC clears the operation detail when its message empties", "[ams][afc][recovery]") {

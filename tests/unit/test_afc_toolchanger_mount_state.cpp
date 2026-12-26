@@ -76,7 +76,7 @@ class AfcToolchangerHelper : public AmsBackendAfc {
             }
         }
         // Only the discovery half. The backend initializes its own slots on the
-        // first status frame (ams_backend_afc.cpp:1872, :2892) — going through
+        // first status frame — going through
         // that path rather than calling initialize_slots() directly keeps the
         // slot ordering whatever production would actually produce, which is the
         // entire point of the exercise.
