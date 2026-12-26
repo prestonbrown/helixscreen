@@ -280,6 +280,25 @@ TEST_CASE("AFC persistence writes each edited field in AFC's format", "[ams][afc
     }
 }
 
+TEST_CASE("AFC gives both lanes their tools back when it refuses the edit that moved one",
+          "[ams][afc][persistence]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    for (int i = 0; i < 4; ++i) {
+        AfcTestAccess::slots(helper).set_tool_mapping(i, i);
+    }
+    SlotInfo info = helper.get_slot_info(0);
+    info.mapped_tool = 2;
+    REQUIRE(helix::test::apply_edit(helper, 0, info).success());
+    REQUIRE(helper.get_slot_mapped_tool(0) == 2);
+
+    MoonrakerError err;
+    err.type = MoonrakerErrorType::JSON_RPC_ERROR;
+    std::exchange(helper.pending_gcode_error, nullptr)(err);
+    CHECK(helper.get_slot_mapped_tool(0) == 0);
+    CHECK(helper.get_tool_mapping() == std::vector<int>{0, 1, 2, 3});
+}
+
 // On AFC, SET_SPOOL_ID with an empty value is not a narrow unlink: AFC_spool.py's
 // set_spoolID() routes an empty/None id into clear_values(), which wipes material,
 // color, weight and both temps (and calls clear_lane_data()). Emitting it LAST

@@ -127,7 +127,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .recovery = &afc,
          .narration = &afc,
          .insert = &afc,
-         .dryer = &afc,
+         .dryer = afc.as<IDryer>(),
          .retention = &afc,
          .lane_faults = &afc,
          .park = &afc},

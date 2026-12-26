@@ -188,18 +188,6 @@ TEST_CASE_METHOD(KlipperRestartFixture, "CFS ends its operation and phase tracki
     CHECK_FALSE(helix::CfsTestAccess::phase_active(backend));
 }
 
-TEST_CASE_METHOD(KlipperRestartFixture, "AFC drops its optimistic dispatch on a Klipper restart",
-                 "[ams][afc][klipper_restart_expiry]") {
-    helix::AmsBackendAfc backend(nullptr, nullptr);
-    helix::AfcTestAccess::system_info(backend).action = AmsAction::SELECTING;
-    helix::AfcTestAccess::pending_dispatch_action(backend) = AmsAction::SELECTING;
-
-    backend.on_klipper_restarted();
-
-    CHECK_FALSE(helix::AfcTestAccess::pending_dispatch_action(backend).has_value());
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-}
-
 TEST_CASE_METHOD(KlipperRestartFixture,
                  "ToolChanger drops its optimistic dispatch on a Klipper restart",
                  "[ams][toolchanger][klipper_restart_expiry]") {

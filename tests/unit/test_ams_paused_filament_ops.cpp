@@ -297,9 +297,12 @@ class AfcEjectPrintGateHelper : public AmsBackendAfc {
         AfcTestAccess::initialize_slots(*this, std::vector<std::string>{"lane1", "lane2"});
     }
 
-    void dispatch_lane_unload(const std::string& lane_name) override {
-        dispatched.push_back(lane_name);
-        on_lane_unload_done();
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
+                           helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
+                           bool /*silent*/) override {
+        dispatched.push_back(gcode);
+        on_complete();
+        return AmsErrorHelper::success();
     }
 
     std::vector<std::string> dispatched;

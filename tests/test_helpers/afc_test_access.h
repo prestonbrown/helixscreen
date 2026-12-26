@@ -171,23 +171,14 @@ class AfcTestAccess {
     template <class B> static auto& tool_states(B& b) {
         return b.tool_states_;
     }
-    template <class B> static auto& eject_queue_mutex(B& b) {
-        return b.eject_queue_mutex_;
+    template <class B> static auto& eject_queue(B& b) {
+        return b.eject_queue_;
     }
-    template <class B> static auto& pending_eject_lanes(B& b) {
-        return b.pending_eject_lanes_;
-    }
-    template <class B> static auto& pending_dispatch_action(B& b) {
-        return b.pending_dispatch_action_;
-    }
-    template <class B> static auto& action_start_time(B& b) {
-        return b.action_start_time_;
+    template <class B> static auto& job(B& b) {
+        return b.job_;
     }
     template <class B> static auto& toolchange_hold_since(B& b) {
         return b.toolchange_hold_since_;
-    }
-    template <class B> static auto& timed_out_state(B& b) {
-        return b.timed_out_state_;
     }
     template <class B> static auto& error_state(B& b) {
         return b.error_state_;
@@ -270,9 +261,6 @@ class AfcTestAccess {
     }
     template <class B, class... A> static decltype(auto) reorganize_slots(B& b, A&&... a) {
         return b.reorganize_slots(std::forward<A>(a)...);
-    }
-    template <class B, class... A> static decltype(auto) dispatch_lane_unload(B& b, A&&... a) {
-        return b.dispatch_lane_unload(std::forward<A>(a)...);
     }
     template <class B, class... A> static decltype(auto) on_lane_unload_done(B& b, A&&... a) {
         return b.on_lane_unload_done(std::forward<A>(a)...);

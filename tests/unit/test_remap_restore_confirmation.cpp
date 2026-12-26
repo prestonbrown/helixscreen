@@ -98,8 +98,8 @@ class CountingAfcBackend : public AmsBackendAfc {
     }
 
     // The lanes the backend reports, when a test sets reported_slots.
-    AmsSystemInfo get_system_info() const override {
-        AmsSystemInfo info = AmsBackendAfc::get_system_info();
+    AmsSystemInfo system_info_locked() const override {
+        AmsSystemInfo info = AmsBackendAfc::system_info_locked();
         if (reported_slots >= 0) {
             info.total_slots = reported_slots;
         }

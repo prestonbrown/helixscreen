@@ -62,11 +62,6 @@ namespace helix {
 
 namespace {
 
-/// "<what was happening> (timed out)" in the current language.
-std::string timed_out_line(const std::string& what) {
-    return std::string(lv_tr(what.c_str())) + lv_tr(" (timed out)");
-}
-
 /// Whether an AFC.units type token names a unit AFC_ACE.py drives ("ACE", "ACE2").
 bool is_ace_unit_type(const std::string& type) {
     return type.rfind("ACE", 0) == 0;
@@ -243,7 +238,7 @@ std::string afc_state_detail(std::string_view raw) {
 // Construction / Destruction
 
 AmsBackendAfc::AmsBackendAfc(IMoonrakerAPI* api, IMoonrakerClient* client)
-    : AmsSubscriptionBackend(api, client) {
+    : AmsEngineBackend(api, client) {
     system_info_.type = AmsType::AFC;
     system_info_.type_name = "AFC";
     auto caps = helix::printer::afc_default_capabilities();
@@ -576,26 +571,7 @@ void AmsBackendAfc::set_discovered_sensors(const std::vector<std::string>& senso
 
 // State Queries
 
-void AmsBackendAfc::refresh_translated_texts() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (timed_out_what_.empty() || system_info_.action != AmsAction::ERROR ||
-        system_info_.operation_detail != timed_out_detail_) {
-        return;
-    }
-    timed_out_detail_ = timed_out_line(timed_out_what_);
-    system_info_.operation_detail = timed_out_detail_;
-}
-
-AmsSystemInfo AmsBackendAfc::get_system_info() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    // Check for stuck operations on every UI poll, not just on status updates.
-    // The sidebar's stall watchdog polls this whenever the action is non-IDLE,
-    // which is the only clock AFC has left when the printer goes silent
-    // mid-operation (network drop, Klipper shutdown). Must run BEFORE the
-    // uninitialized-registry early return below or that path skips it.
-    const_cast<AmsBackendAfc*>(this)->check_action_timeout();
-
+AmsSystemInfo AmsBackendAfc::system_info_locked() const {
     if (!slots_.is_initialized()) {
         return system_info_;
     }
@@ -664,22 +640,11 @@ AmsError AmsBackendAfc::clear_fault(int slot_index) {
     (void)slot_index;
     std::vector<std::string> errored_lanes;
 
-    // Drop any queued LANE_UNLOAD requests, exactly as cancel() does. Clearing a
-    // fault means the user wants to stop, not to chain through a pile of pending
-    // ejects afterwards. eject_in_flight_ is deliberately NOT cleared — the
-    // in-flight LANE_UNLOAD's completion callback still fires and clears it once
-    // it sees the empty queue.
-    {
-        std::lock_guard<std::mutex> lock(eject_queue_mutex_);
-        if (!pending_eject_lanes_.empty()) {
-            spdlog::info("[AMS AFC] Clear fault: discarding {} queued LANE_UNLOAD request(s)",
-                         pending_eject_lanes_.size());
-            pending_eject_lanes_.clear();
-        }
-    }
-
+    bool cleared_ours = false;
+    bool afc_faulted = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        drop_waiting_ejects_locked();
         // Arm the drain. printer.AFC.message is a FIFO head — one clear pops one
         // entry, so a second queued error would otherwise stay on screen and look
         // exactly like the Reset having done nothing. The drain runs until the
@@ -691,25 +656,28 @@ AmsError AmsBackendAfc::clear_fault(int slot_index) {
         // below never fires and the budget would otherwise persist indefinitely.
         message_drain_deadline_ = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 
-        // Drop the stuck-action latch: the user dismissed the error, so AFC's
-        // own state string drives the action again. If AFC is genuinely still
-        // stuck the clock restarts from here and re-fires after a full budget,
-        // which is bounded and correct.
-        if (timed_out_state_.has_value()) {
-            spdlog::debug("[AMS AFC] Clear fault: releasing stuck-action latch on '{}'",
-                          *timed_out_state_);
-            timed_out_state_.reset();
-            timed_out_detail_.clear();
-            timed_out_what_.clear();
-        }
-        action_start_time_ = std::chrono::steady_clock::now();
-
         for (int i = 0; i < slots_.slot_count(); ++i) {
             const auto* entry = slots_.get(i);
             if (entry && entry->info.error.has_value()) {
                 errored_lanes.push_back(slots_.name_of(i));
             }
         }
+        afc_faulted = error_state_ || !last_seen_message_.empty() || !errored_lanes.empty() ||
+                      job_.failure().empty() || job_.stuck();
+        if (!job_.failure().empty()) {
+            clear_failure_locked();
+            cleared_ours = true;
+        }
+        if (!afc_faulted) {
+            message_drain_budget_ = 0;
+        }
+    }
+    if (cleared_ours) {
+        emit_event(EVENT_STATE_CHANGED);
+    }
+    // A command Klipper refused left AFC with nothing to clear.
+    if (!afc_faulted) {
+        return AmsErrorHelper::success();
     }
 
     // Deliberately does NOT route through cancel(): cancel() returns early when
@@ -2335,16 +2303,7 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
         apply_mount_state(extruder_set_active_slot, afc_stated_unloaded);
         refresh_carriage_can_be_empty_locked();
         arm_strand_hold = track_hub_strand_locked();
-
-        // Backstop for a frame that never terminates the operation. Runs with
-        // mutex_ held; the emit happens below, outside it. A flip to ERROR is
-        // itself a state change worth publishing even on a frame that touched
-        // nothing else.
-        const AmsAction action_before_timeout = system_info_.action;
-        check_action_timeout();
-        if (system_info_.action != action_before_timeout) {
-            state_changed = true;
-        }
+        refresh_tag_readings_locked();
     }
 
     if (arm_strand_hold) {
@@ -2365,362 +2324,93 @@ void AmsBackendAfc::handle_status(const nlohmann::json& params) {
     }
 }
 
-void AmsBackendAfc::apply_state_string(const std::string& raw, const char* source) {
+AmsAction AmsBackendAfc::apply_state_string(const std::string& raw) {
     bool recognized = true;
-    system_info_.action = ams_action_from_string(raw, &recognized);
+    const AmsAction action = ams_action_from_string(raw, &recognized);
     system_info_.operation_detail = afc_state_detail(raw);
-    // Keys the stuck-action latch. Deliberately the raw wire token, not the
-    // humanized detail: two different states can share a display label.
     last_raw_state_ = raw;
-
-    // AFC reporting anything busy means it has taken the operation over, so its
-    // own state machine owns completion from here and the pending macro ack must
-    // keep its hands off — forcing IDLE underneath a live 67s toolchange would
-    // truncate it. A re-echoed "Idle" is deliberately NOT taking over: that is
-    // exactly the no-op this mechanism exists to catch (#1183), so it leaves the
-    // pending dispatch alone. (The ack's own value guard makes that case a
-    // no-op anyway, since the frame already produced the IDLE transition the UI
-    // needed.)
-    if (pending_dispatch_action_.has_value() && system_info_.action != AmsAction::IDLE) {
-        spdlog::debug("[AMS AFC] AFC took over the dispatched operation ({} from {} '{}')",
-                      ams_action_to_string(system_info_.action), source, raw);
-        pending_dispatch_action_.reset();
-    }
-
     if (!recognized && !raw.empty() && unknown_state_warned_.insert(raw).second) {
-        // Schema drift: AFC reported a state outside our known vocabulary. The
-        // fuzzy fallback picked an action, but the mapping is a guess and the
-        // detail text is machine-humanized rather than translated. Logged once
-        // per distinct string so a rename shows up in logs instead of silently
-        // reading as IDLE.
-        spdlog::warn("[AMS AFC] Unrecognized {} '{}' — mapped to {} by fallback. AFC may have "
-                     "reworded its state vocabulary; update ams_action_from_string().",
-                     source, raw, ams_action_to_string(system_info_.action));
+        spdlog::warn("[AMS AFC] Unrecognized current_state '{}', read as {}. AFC may have reworded "
+                     "its states; update ams_action_from_string().",
+                     raw, ams_action_to_string(action));
     }
-
-    spdlog::trace("[AMS AFC] {}: {} ({} -> '{}')", source,
-                  ams_action_to_string(system_info_.action), raw, system_info_.operation_detail);
+    return action;
 }
 
-void AmsBackendAfc::apply_toolchange_hold_locked(AmsAction action_at_frame_start,
-                                                 const std::string& detail_at_frame_start) {
+void AmsBackendAfc::report_afc_state_locked(std::optional<AmsAction> stated,
+                                            const std::string& detail_before) {
     if (error_state_) {
-        // The change is over: AFC's CHANGE_TOOL returns on an error, and one
-        // older than v1.2.0 leaves next_lane set behind it.
+        // CHANGE_TOOL returns on an error, and before v1.2.0 leaves next_lane set behind it.
         toolchange_in_progress_ = false;
     }
-
-    const bool afc_reports_idle = ams_action_from_string(last_raw_state_) == AmsAction::IDLE;
-    if (!afc_reports_idle) {
-        // AFC's own busy state drives the action again.
-        toolchange_hold_.reset();
-        return;
-    }
-
-    if (!toolchange_in_progress_) {
-        if (toolchange_hold_.has_value()) {
-            release_toolchange_hold_locked();
+    AmsAction action = stated.value_or(job_.reported());
+    if (ams_action_from_string(last_raw_state_) != AmsAction::IDLE) {
+        toolchange_hold_since_.reset();
+    } else if (toolchange_in_progress_ && ams_action_is_busy(job_.reported()) && !job_.stuck()) {
+        if (!toolchange_hold_since_) {
+            toolchange_hold_since_ = std::chrono::steady_clock::now();
         }
-        return;
-    }
-
-    if (!toolchange_hold_.has_value()) {
-        const AmsAction a = action_at_frame_start;
-        if (a == AmsAction::IDLE || a == AmsAction::ERROR || a == AmsAction::PAUSED) {
-            return;
+        action = job_.reported();
+        // A message that came with the Idle is news; the Idle's own label is not.
+        if (system_info_.operation_detail == afc_state_detail(last_raw_state_)) {
+            system_info_.operation_detail = detail_before;
         }
-        toolchange_hold_ = a;
-        toolchange_hold_detail_ = detail_at_frame_start;
-        toolchange_hold_since_ = std::chrono::steady_clock::now();
-        spdlog::debug("[AMS AFC] Idle mid toolchange: holding {}", ams_action_to_string(a));
+    } else {
+        action = AmsAction::IDLE;
+        if (toolchange_hold_since_) {
+            toolchange_hold_since_.reset();
+            system_info_.operation_detail = afc_state_detail(last_raw_state_);
+        }
     }
 
-    system_info_.action = *toolchange_hold_;
-    // A message arriving with the Idle is newer than the held detail; only the
-    // Idle's own label is replaced.
-    if (system_info_.operation_detail == afc_state_detail(last_raw_state_)) {
-        system_info_.operation_detail = toolchange_hold_detail_;
+    // next_lane names the incoming lane for a whole change. A plain load names none, so it
+    // keeps the one it was started for.
+    int target_slot = -1;
+    if (action != AmsAction::IDLE && action != AmsAction::ERROR) {
+        target_slot = toolchange_in_progress_ && system_info_.next_slot >= 0
+                          ? system_info_.next_slot
+                          : job_.target_slot();
     }
+    report_action_locked(action, target_slot, last_raw_state_);
 }
 
-void AmsBackendAfc::apply_load_target_locked() {
-    // AFC reports the lane in the toolhead, which during a lane change is the outgoing one;
-    // next_lane names the incoming one for the whole change, including a T-change from gcode.
-    if (toolchange_in_progress_ && system_info_.next_slot >= 0 &&
-        ams_action_is_busy(system_info_.action)) {
-        system_info_.pending_target_slot = system_info_.next_slot;
-    } else if (system_info_.action == AmsAction::IDLE || system_info_.action == AmsAction::ERROR) {
-        system_info_.pending_target_slot = -1;
+void AmsBackendAfc::expire_action_locked() {
+    if (!toolchange_hold_since_) {
+        AmsEngineBackend::expire_action_locked();
+        return;
     }
-}
-
-void AmsBackendAfc::release_toolchange_hold_locked() {
-    spdlog::debug("[AMS AFC] Toolchange hold on {} released",
-                  ams_action_to_string(*toolchange_hold_));
-    toolchange_hold_.reset();
-    toolchange_hold_detail_.clear();
-    system_info_.action = AmsAction::IDLE;
-    system_info_.pending_target_slot = -1;
+    // The gap a hold covers is a heater wait or a tool pickup.
+    if (std::chrono::steady_clock::now() - *toolchange_hold_since_ <
+        action_budget(AmsAction::HEATING)) {
+        return;
+    }
+    spdlog::warn("[AMS AFC] Toolchange hold ran out; showing AFC's Idle");
+    toolchange_hold_since_.reset();
+    // A next_lane left set behind a change that ended must not hold the next load too.
+    toolchange_in_progress_ = false;
     system_info_.operation_detail = afc_state_detail(last_raw_state_);
+    report_action_locked(AmsAction::IDLE, -1, last_raw_state_);
 }
 
-void AmsBackendAfc::apply_action_timeout_latch_locked() {
-    if (!timed_out_state_.has_value()) {
-        return;
-    }
-
-    if (*timed_out_state_ != last_raw_state_) {
-        // AFC moved on to a genuinely different state: the stuck operation
-        // resolved, or something replaced it. Stop overriding and let the
-        // firmware drive the action again.
-        spdlog::info("[AMS AFC] Stuck-action latch released: '{}' -> '{}'", *timed_out_state_,
-                     last_raw_state_);
-        timed_out_state_.reset();
-        timed_out_detail_.clear();
-        timed_out_what_.clear();
-        return;
-    }
-
-    // Same stuck string as when the budget blew. AFC re-derives the action from
-    // that string on every frame, so without this override the normal mapping
-    // would put the backend straight back into the busy action, the frame-level
-    // change would restart the clock, and the whole thing would flap between
-    // busy and ERROR for as long as AFC stays stuck.
-    system_info_.action = AmsAction::ERROR;
-    system_info_.pending_target_slot = -1;
-    system_info_.operation_detail = timed_out_detail_;
-}
-
-void AmsBackendAfc::check_action_timeout() {
-    // Already latched: the budget has fired for this state string and the clock
-    // means nothing until AFC reports something else. apply_action_timeout_
-    // latch_locked() owns the state from here.
-    if (timed_out_state_.has_value()) {
-        return;
-    }
-
-    // A held action is not AFC's: it reports Idle, so latching that token as
-    // stuck would force ERROR onto every later Idle frame. The hold has its own
-    // bound and ends on the Idle AFC is actually reporting.
-    if (toolchange_hold_.has_value()) {
-        if (std::chrono::steady_clock::now() - toolchange_hold_since_ >=
-            std::chrono::seconds(kHeatingTimeoutSeconds)) {
-            spdlog::warn("[AMS AFC] Toolchange hold on {} outlived {}s; showing AFC's Idle",
-                         ams_action_to_string(*toolchange_hold_), kHeatingTimeoutSeconds);
-            release_toolchange_hold_locked();
-            // A next_lane left set behind a change that ended must not hold the
-            // next plain load or unload too.
-            toolchange_in_progress_ = false;
-        }
-        return;
-    }
-
-    const AmsAction a = system_info_.action;
-    // IDLE has no operation to time out and ERROR is already the terminal state
-    // this would produce. PAUSED is legitimately indefinite — AFC is waiting on
-    // the user to clear a jam or swap a spool, and failing that into ERROR would
-    // discard a prompt they are in the middle of answering.
-    if (a == AmsAction::IDLE || a == AmsAction::ERROR || a == AmsAction::PAUSED) {
-        return;
-    }
-
-    int limit = kActionTimeoutSeconds;
-    if (a == AmsAction::SELECTING) {
-        limit = kSelectingTimeoutSeconds;
-    } else if (a == AmsAction::HEATING) {
-        limit = kHeatingTimeoutSeconds;
-    } else if (a == AmsAction::PURGING) {
-        limit = kPurgingTimeoutSeconds;
-    } else if (a == AmsAction::LOADING || a == AmsAction::UNLOADING) {
-        limit = kLoadUnloadTimeoutSeconds;
-    }
-
-    const auto elapsed = std::chrono::steady_clock::now() - action_start_time_;
-    if (elapsed < std::chrono::seconds(limit)) {
-        return;
-    }
-
-    spdlog::warn("[AMS AFC] {} (state '{}') timed out after {}s of a {}s budget, surfacing ERROR",
-                 ams_action_to_string(a), last_raw_state_,
-                 std::chrono::duration_cast<std::chrono::seconds>(elapsed).count(), limit);
-
-    // Preserve what was happening as the error description so the error-center
-    // bridge shows more than a bare failure.
-    // The bare timeout is a catalog key; the suffixed form joins two phrases, so
-    // it is composed here and re-worded by refresh_translated_texts().
-    timed_out_what_ = system_info_.operation_detail;
-    timed_out_detail_ = timed_out_what_.empty()
-                            ? std::string(TR_NOOP("Filament operation timed out"))
-                            : timed_out_line(timed_out_what_);
-    system_info_.operation_detail = timed_out_detail_;
-    system_info_.action = AmsAction::ERROR;
-    system_info_.pending_target_slot = -1;
-
-    // Only latch when AFC itself is driving the action. The latch keys on
-    // last_raw_state_, and for an action this backend set optimistically at
-    // dispatch that token is still AFC's previous state — usually "Idle".
-    // Latching it would have apply_action_timeout_latch_locked() re-force ERROR
-    // on every subsequent "Idle" frame for the rest of the session. There is
-    // nothing to flap against in that case anyway: AFC is not re-deriving this
-    // action from a string, so the next frame simply maps "Idle" to IDLE and
-    // the operation ends.
-    if (pending_dispatch_action_.has_value() && a == *pending_dispatch_action_) {
-        pending_dispatch_action_.reset();
-        return;
-    }
-    timed_out_state_ = last_raw_state_;
-}
-
-uint64_t AmsBackendAfc::begin_dispatch_locked(AmsAction action, int target_slot) {
-    // A newer dispatch supersedes any older one whose ack is still in flight:
-    // that ack presents a stale generation and finalize_dispatch_after_macro()
-    // drops it, so it can never resolve the operation now running.
-    const uint64_t generation = ++dispatch_generation_;
-    pending_dispatch_action_ = action;
-
-    // The user starting a new operation supersedes the previous one's stuck
-    // state, exactly as clear_fault() does. Leaving the latch armed would have
-    // the next status frame re-force ERROR over the action just set and the new
-    // operation would never be visible at all. If AFC really is still wedged,
-    // the clock restarts here and the budget re-fires — bounded and correct.
-    if (timed_out_state_.has_value()) {
-        spdlog::debug("[AMS AFC] New dispatch: releasing stuck-action latch on '{}'",
-                      *timed_out_state_);
-        timed_out_state_.reset();
-        timed_out_detail_.clear();
-        timed_out_what_.clear();
-    }
-
-    system_info_.action = action;
-    system_info_.pending_target_slot = target_slot;
-    // Otherwise the sidebar keeps showing the finished operation's detail until
-    // AFC's first frame, which for a no-op never comes.
+std::chrono::seconds AmsBackendAfc::action_budget(AmsAction action) const {
+    using std::chrono::seconds;
     switch (action) {
+    case AmsAction::SELECTING: // every toolchanger state, so a whole tool change
+    case AmsAction::HEATING:
+        return seconds(300);
+    case AmsAction::PURGING:
+        return seconds(240);
+    case AmsAction::LOADING:
     case AmsAction::UNLOADING:
-        system_info_.operation_detail = TR_NOOP("Unloading");
-        break;
-    case AmsAction::SELECTING:
-        system_info_.operation_detail = TR_NOOP("Tool swap");
-        break;
+        return seconds(180);
     default:
-        system_info_.operation_detail = TR_NOOP("Loading");
-        break;
+        return seconds(120);
     }
-
-    // apply_afc_state() stamps the action clock once per status frame; a
-    // dispatch happens outside any frame, so it has to stamp its own. Without
-    // this the new action inherits however long the previous one had already
-    // been running and check_action_timeout() can fire on its first poll.
-    action_start_time_ = std::chrono::steady_clock::now();
-
-    spdlog::debug("[AMS AFC] Dispatch #{}: action set optimistically to {}", generation,
-                  ams_action_to_string(action));
-    return generation;
-}
-
-void AmsBackendAfc::abandon_dispatch(uint64_t generation) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (generation != dispatch_generation_ || !pending_dispatch_action_.has_value()) {
-            return;
-        }
-        pending_dispatch_action_.reset();
-        system_info_.action = AmsAction::IDLE;
-        system_info_.pending_target_slot = -1;
-        system_info_.operation_detail.clear();
-        action_start_time_ = std::chrono::steady_clock::now();
-    }
-    emit_event(EVENT_STATE_CHANGED);
-}
-
-void AmsBackendAfc::finalize_dispatch_after_macro(uint64_t generation) {
-    bool changed = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        // "Is the action still mine?" — three ways it can be someone else's:
-        //   * a newer dispatch bumped the generation;
-        //   * AFC reported a busy state, so apply_state_string() handed the
-        //     operation to AFC's own state machine and cleared the pending mark;
-        //   * something moved the action off the value this dispatch set —
-        //     AFC echoing "Idle" (which already produced the transition the UI
-        //     needed), or the stuck-action timeout latching ERROR.
-        // In all three the operation is already resolved or is still legitimately
-        // running, and forcing IDLE would either lie or truncate it.
-        if (generation != dispatch_generation_ || !pending_dispatch_action_.has_value() ||
-            system_info_.action != *pending_dispatch_action_) {
-            spdlog::debug("[AMS AFC] Macro ack for dispatch #{} resolves nothing (current action "
-                          "{}, generation {})",
-                          generation, ams_action_to_string(system_info_.action),
-                          dispatch_generation_);
-            return;
-        }
-
-        // The macro ran to completion and AFC never reported doing anything —
-        // the "lane3 already loaded" no-op. The gcode ack is the only completion
-        // signal that exists for it (#1183).
-        spdlog::info("[AMS AFC] Macro complete (gcode ack) with no AFC state change -> IDLE");
-        pending_dispatch_action_.reset();
-        system_info_.action = AmsAction::IDLE;
-        system_info_.pending_target_slot = -1;
-        system_info_.operation_detail.clear();
-        action_start_time_ = std::chrono::steady_clock::now();
-        changed = true;
-    }
-    if (changed) {
-        emit_event(EVENT_STATE_CHANGED);
-    }
-}
-
-AmsError AmsBackendAfc::dispatch_operation(std::string gcode, AmsAction action, int target_slot) {
-    uint64_t generation;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        generation = begin_dispatch_locked(action, target_slot);
-    }
-    // Publish the optimistic action immediately: this is the transition the
-    // filament panel's completion observer needs to see start before it can
-    // ever see one end.
-    emit_event(EVENT_STATE_CHANGED);
-
-    // A failed homing move means the payload never ships, so no ack or AFC state follows it,
-    // and none follows a macro Klipper rejects. Both errors still reach the gcode error
-    // router: these legs only unwind.
-    AmsError result = ensure_homed_then(
-        std::move(gcode), [this, generation]() { finalize_dispatch_after_macro(generation); },
-        [this, generation](const MoonrakerError& err) {
-            // The macro may still be running; AFC's own state or the stuck-action budget ends it.
-            if (err.type == MoonrakerErrorType::TIMEOUT) {
-                return;
-            }
-            spdlog::warn("[AMS AFC] Dispatch #{} rejected: {}", generation, err.message);
-            abandon_dispatch(generation);
-        },
-        IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false,
-        /*silent=*/true, /*caller_surfaces_errors=*/false,
-        [this, generation](const MoonrakerError& err) {
-            spdlog::error("[AMS AFC] Homing before dispatch #{} failed: {}", generation,
-                          err.message);
-            abandon_dispatch(generation);
-        });
-
-    if (!result) {
-        // The gcode never left: no IMoonrakerAPI, or the send was refused. No ack
-        // will ever arrive, so undo the optimistic action instead of leaving the
-        // UI busy until the stuck-action budget expires.
-        spdlog::warn("[AMS AFC] Dispatch #{} failed to send ({}), reverting optimistic action",
-                     generation, result.technical_msg);
-        abandon_dispatch(generation);
-    }
-    return result;
 }
 
 void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& deferred_error_event,
                                     bool& current_slot_set_by_afc_state,
                                     bool& afc_stated_unloaded) {
-    // Stuck-action clock: captured here and compared at the very bottom of this
-    // function. See the tail block for why the comparison is frame-scoped.
-    const AmsAction action_at_frame_start = system_info_.action;
     const std::string detail_at_frame_start = system_info_.operation_detail;
     const int extruders_at_frame_start = num_extruders_;
 
@@ -2822,8 +2512,9 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
 
     // current_state is the only state key the AFC object publishes; "status"
     // exists only on AFC_lane and AFC_extruder.
+    std::optional<AmsAction> stated;
     if (afc.current_state) {
-        apply_state_string(*afc.current_state, "current_state");
+        stated = apply_state_string(*afc.current_state);
     }
 
     if (afc.toolchange_index) {
@@ -2905,9 +2596,10 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
             // Only suppress during states that actively move filament.
             // Heating, tip forming, cutting, purging are stationary —
             // a sensor change there indicates a real problem.
-            const bool operation_active = system_info_.action == AmsAction::LOADING ||
-                                          system_info_.action == AmsAction::UNLOADING ||
-                                          system_info_.action == AmsAction::SELECTING;
+            const AmsAction doing = stated.value_or(system_info_.action);
+            const bool operation_active = doing == AmsAction::LOADING ||
+                                          doing == AmsAction::UNLOADING ||
+                                          doing == AmsAction::SELECTING;
 
             // Prompt lines apply on the main thread, so whether an AFC prompt
             // is up is only known after the lines queued ahead of this
@@ -3161,30 +2853,8 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         system_info_.operation_detail.clear();
     }
 
-    // Needs next_lane and error_state, both parsed above, and runs before the
-    // latch so a latched ERROR still outranks a held action.
-    apply_toolchange_hold_locked(action_at_frame_start, detail_at_frame_start);
-    apply_load_target_locked();
-
-    // Stuck-action bookkeeping (see check_action_timeout)
-    //
-    // Re-assert the latch last so it outranks both the state->action mapping
-    // above and the AFC.message block, which also writes operation_detail.
-    apply_action_timeout_latch_locked();
-
-    // Stamp the action clock once per status frame, and only when the action
-    // actually changed across the WHOLE frame.
-    //
-    // This deliberately does NOT live in apply_state_string(). That helper runs
-    // on every frame AFC sends and up to twice within one (the legacy "status"
-    // field, then the authoritative "current_state"). An unconditional stamp
-    // there would restart the budget on every delta so it could never elapse;
-    // an "action changed" stamp there would misfire whenever those two fields
-    // disagree inside a single frame. Either way the timeout would never fire,
-    // which is the bug this whole mechanism exists to prevent.
-    if (system_info_.action != action_at_frame_start) {
-        action_start_time_ = std::chrono::steady_clock::now();
-    }
+    // Last: it needs next_lane and error_state, and a standing failure's text outranks AFC's.
+    report_afc_state_locked(stated, detail_at_frame_start);
 }
 
 // AFC Object Parsing (AFC_stepper, AFC_hub, AFC_extruder)
@@ -3846,86 +3516,40 @@ const AmsBackendAfc::AfcAceUnit* AmsBackendAfc::ace_unit_locked(int unit) const 
     return it != ace_units_.end() && it->second.has_dryer ? &it->second : nullptr;
 }
 
-DryerInfo AmsBackendAfc::get_dryer_info(int unit) const {
-    std::lock_guard<std::mutex> lock(mutex_);
+std::optional<DryerInfo> AmsBackendAfc::dryer_locked(int unit) const {
     const AfcAceUnit* ace = ace_unit_locked(unit);
-    return ace ? ace->dryer : DryerInfo{};
+    return ace ? std::optional(ace->dryer) : std::nullopt;
 }
 
-AmsError AmsBackendAfc::start_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    (void)fan_pct;
-    auto err = check_preconditions();
-    if (!err.success()) {
-        return err;
-    }
-    std::string name;
-    DryerInfo dryer;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        const AfcAceUnit* ace = ace_unit_locked(unit);
-        if (!ace) {
-            return AmsErrorHelper::not_supported("Dryer");
-        }
-        name = ace->name;
-        dryer = ace->dryer;
-    }
+AmsError AmsBackendAfc::ace_dryer_gcode_locked(int unit, const char* command,
+                                               std::string& gcode) const {
+    const std::string& name = ace_unit_locked(unit)->name;
     if (!IMoonrakerAPI::is_safe_gcode_param(name)) {
         return AmsErrorHelper::invalid_parameter("unit name " + name);
     }
-    const auto limits = DryerLimits::of(dryer);
-    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
-    if (!verdict.accepted()) {
-        return dryer_refusal_error(verdict, limits);
-    }
-    spdlog::info("[AMS AFC] Starting ACE dryer on {}: {}°C for {} minutes", name, temp_c,
-                 duration_min);
-    return execute_gcode(fmt::format("AFC_ACE_DRY UNIT={} TEMP={} DURATION={}", name,
-                                     static_cast<int>(temp_c), duration_min));
+    gcode = fmt::format("{} UNIT={}", command, name);
+    return AmsErrorHelper::success();
 }
 
-AmsError AmsBackendAfc::stop_drying(int unit) {
-    std::string name;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        const AfcAceUnit* ace = ace_unit_locked(unit);
-        if (!ace) {
-            return AmsErrorHelper::not_supported("Dryer");
-        }
-        name = ace->name;
+AmsError AmsBackendAfc::dryer_start_gcode_locked(const DryingRequest& request,
+                                                 std::string& gcode) const {
+    // AFC runs it as a script of its own, behind whatever load is under way.
+    if (AmsError refused = check_preconditions(); !refused.success()) {
+        return refused;
     }
-    if (!IMoonrakerAPI::is_safe_gcode_param(name)) {
-        return AmsErrorHelper::invalid_parameter("unit name " + name);
-    }
-    spdlog::info("[AMS AFC] Stopping ACE dryer on {}", name);
-    return execute_gcode("AFC_ACE_DRY_STOP UNIT=" + name);
+    AmsError named = ace_dryer_gcode_locked(request.unit, "AFC_ACE_DRY", gcode);
+    gcode +=
+        fmt::format(" TEMP={} DURATION={}", static_cast<int>(request.temp_c), request.duration_min);
+    return named;
 }
 
-AmsError AmsBackendAfc::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
+AmsError AmsBackendAfc::dryer_stop_gcode_locked(int unit, std::string& gcode) const {
+    return ace_dryer_gcode_locked(unit, "AFC_ACE_DRY_STOP", gcode);
 }
 
 bool AmsBackendAfc::supports_tool_park() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return has_toolchanger_unit_locked();
-}
-
-AmsError AmsBackendAfc::do_park_active_tool() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!has_toolchanger_unit_locked()) {
-            return AmsErrorHelper::not_supported("Tool park");
-        }
-        if (system_info_.mount_state == MountState::CHANGING) {
-            return AmsErrorHelper::busy("tool change");
-        }
-        if (system_info_.mount_state != MountState::MOUNTED) {
-            return AmsErrorHelper::not_loaded();
-        }
-    }
-    // AFC's own command, never raw UNSELECT_TOOL: it also updates AFC's extruder status,
-    // lane LEDs and active spool.
-    spdlog::info("[AMS AFC] Parking the current tool: AFC_UNSELECT_TOOL");
-    return dispatch_operation("AFC_UNSELECT_TOOL", AmsAction::UNLOADING);
 }
 
 bool AmsBackendAfc::has_toolchanger_unit_locked() const {
@@ -5518,8 +5142,7 @@ void AmsBackendAfc::reorder_slots_by_name_unlocked(
     // Every slot index system_info_ holds names a lane, and the reorder moves
     // lanes to new indices. Each one is carried across by its lane's name; a
     // negative index (none, bypass) is not a lane and stays as it is.
-    std::array<int*, 4> indices = {&system_info_.current_slot, &system_info_.next_slot,
-                                   &system_info_.pending_target_slot,
+    std::array<int*, 3> indices = {&system_info_.current_slot, &system_info_.next_slot,
                                    &system_info_.operation_working_slot};
     std::array<std::string, indices.size()> names;
     for (size_t i = 0; i < indices.size(); ++i) {
@@ -5733,93 +5356,134 @@ AmsError AmsBackendAfc::lane_load_refusal_locked() const {
                     lv_tr("Bypass mode is on"), lv_tr("Turn off bypass mode to load from a lane"));
 }
 
-AmsError AmsBackendAfc::do_load_filament(int slot_index) {
-    std::string lane_name;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        AmsError gate_valid = validate_slot_index_locked(slot_index);
-        if (!gate_valid) {
-            return gate_valid;
-        }
-        if (AmsError refusal = lane_load_refusal_locked(); !refusal) {
-            return refusal;
-        }
-
-        const auto* entry = slots_.get(slot_index);
-        if (entry && entry->info.status == SlotStatus::EMPTY) {
-            return AmsErrorHelper::slot_not_available(lane_noun(), slot_index);
-        }
-
-        lane_name = slots_.name_of(slot_index);
-        if (lane_name.empty()) {
-            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index,
-                                                system_info_.total_slots - 1);
-        }
-    }
-
-    // CHANGE_TOOL LANE={name} on every topology. AFC resolves the lane's own
-    // extruder and, on a toolchanger, swaps to that head before loading. A T
-    // number cannot stand in for the lane: T numbers belong to lanes, SET_MAP
-    // moves them, and several lanes can feed one head.
-    std::string cmd = "CHANGE_TOOL LANE=" + lane_name;
-
-    spdlog::info("[AMS AFC] Loading from lane {} (slot {})", lane_name, slot_index);
-    // The load names its incoming lane until AFC's own next_lane takes over.
-    return dispatch_operation(cmd, AmsAction::LOADING, slot_index);
-}
-
-AmsError AmsBackendAfc::do_unload_filament(int slot_index) {
-    std::string lane_name;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
+AmsError AmsBackendAfc::plan_job_locked(const JobRequest& want, JobPlan& plan) const {
+    switch (want.kind) {
+    case JobKind::Load:
+        return plan_load_locked(want.target, plan);
+    case JobKind::Unload: {
         if (!system_info_.filament_loaded) {
             return AmsErrorHelper::not_loaded();
         }
-
-        // Resolve the requested lane so AFC unloads THAT lane, picking up its
-        // tool first if it isn't the one on the shuttle (#999). slot_index < 0
-        // (the default) means "unload whatever is loaded" and leaves lane_name
-        // empty. An index no slot has is refused before this hook runs.
-        lane_name = slots_.name_of(slot_index);
+        // With LANE, AFC picks up that lane's tool first; without it, it unloads the active
+        // lane (#999). A sentinel names no lane.
+        const std::string lane = slots_.name_of(want.target);
+        plan.gcode = lane.empty() ? "TOOL_UNLOAD" : "TOOL_UNLOAD LANE=" + lane;
+        plan.action = AmsAction::UNLOADING;
+        plan.heats_nozzle = true;
+        break;
     }
-
-    // TOOL_UNLOAD [LANE=<lane>]: with LANE, AFC selects that lane's tool and
-    // unloads it from the toolhead; without it, AFC unloads the active lane.
-    // The lane parameter subsumes the toolchanger case, so there is no branch
-    // to AFC_UNSELECT_TOOL (which parks the active tool while ignoring the
-    // requested lane).
-    std::string cmd = "TOOL_UNLOAD";
-    if (!lane_name.empty()) {
-        cmd += " LANE=" + lane_name;
+    case JobKind::ChangeTool:
+        if (AmsError refused = plan_tool_change_locked(want.target, plan); !refused.success()) {
+            return refused;
+        }
+        break;
+    case JobKind::Park:
+        if (!has_toolchanger_unit_locked()) {
+            return not_offered(want);
+        }
+        if (system_info_.mount_state == MountState::CHANGING) {
+            return AmsErrorHelper::busy("tool change");
+        }
+        if (system_info_.mount_state != MountState::MOUNTED) {
+            return AmsErrorHelper::not_loaded();
+        }
+        // Never raw UNSELECT_TOOL: AFC's own also updates its extruder status, lane LEDs and
+        // active spool.
+        plan.gcode = "AFC_UNSELECT_TOOL";
+        plan.action = AmsAction::UNLOADING;
+        break;
+    case JobKind::Cancel:
+        plan.gcode = "RESET_FAILURE";
+        return AmsErrorHelper::success();
+    case JobKind::Recover:
+    case JobKind::Reset:
+        plan.gcode = "AFC_RESET";
+        plan.needs_idle = want.kind == JobKind::Reset;
+        return AmsErrorHelper::success();
+    case JobKind::BypassOn:
+    case JobKind::BypassOff:
+        return plan_bypass_locked(want.kind == JobKind::BypassOn, plan);
+    case JobKind::Select: // only CHANGE_TOOL loads filament, and nothing selects without loading
+        return not_offered(want);
     }
-
-    spdlog::info("[AMS AFC] Unloading: {}", cmd);
-    return dispatch_operation(std::move(cmd), AmsAction::UNLOADING);
+    plan.firmware_phases = true;
+    plan.home_first = true;
+    return AmsErrorHelper::success();
 }
 
-AmsError AmsBackendAfc::do_select_slot(int slot_index) {
-    std::string lane_name;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
+AmsError AmsBackendAfc::plan_load_locked(int slot_index, JobPlan& plan) const {
+    if (AmsError refusal = lane_load_refusal_locked(); !refusal) {
+        return refusal;
+    }
+    const auto* entry = slots_.get(slot_index);
+    if (entry && entry->info.status == SlotStatus::EMPTY) {
+        return AmsErrorHelper::slot_not_available(lane_noun(), slot_index);
+    }
+    const std::string lane = slots_.name_of(slot_index);
+    if (lane.empty()) {
+        return AmsErrorHelper::invalid_slot(lane_noun(), slot_index, slots_.slot_count() - 1);
+    }
+    // By lane on every machine: AFC finds the lane's extruder and swaps to that head itself. A
+    // T number is no name for a lane, since SET_MAP moves it and several lanes can feed a head.
+    plan.gcode = "CHANGE_TOOL LANE=" + lane;
+    plan.action = AmsAction::LOADING;
+    plan.target_slot = slot_index;
+    plan.heats_nozzle = true;
+    plan.firmware_phases = true;
+    plan.home_first = true;
+    return AmsErrorHelper::success();
+}
 
-        AmsError gate_valid = validate_slot_index_locked(slot_index);
-        if (!gate_valid) {
-            return gate_valid;
+AmsError AmsBackendAfc::plan_bypass_locked(bool on, JobPlan& plan) const {
+    if (on) {
+        plan.needs_idle = true;
+        if (!helix::bypass_available_for(system_info_)) {
+            return AmsError(AmsResult::WRONG_STATE, "Bypass not supported",
+                            lv_tr("This AFC system does not support bypass mode"), "");
         }
-
-        lane_name = slots_.name_of(slot_index);
-        if (lane_name.empty()) {
-            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index,
-                                                system_info_.total_slots - 1);
+        // AFC would answer OK and change nothing.
+        if (system_info_.filament_loaded) {
+            return AmsError(AmsResult::WRONG_STATE, "Unload filament first",
+                            lv_tr("Filament is loaded at the toolhead. Unload it before enabling "
+                                  "bypass."),
+                            "");
+        }
+    } else {
+        if (!bypass_active_) {
+            return AmsError(AmsResult::WRONG_STATE, "Bypass not active",
+                            lv_tr("Bypass mode is not currently active"), "");
+        }
+        // With bypass off AFC would feed a lane into the strand still in the toolhead.
+        if (bypass_strand_at_toolhead_locked()) {
+            return AmsError(AmsResult::WRONG_STATE, "Unload bypass filament first",
+                            lv_tr("Bypass filament is at the toolhead. Unload it before turning "
+                                  "off bypass."),
+                            "");
         }
     }
+    plan.gcode = fmt::format("SET_FILAMENT_SENSOR SENSOR={} ENABLE={}",
+                             system_info_.has_hardware_bypass_sensor ? "bypass" : "virtual_bypass",
+                             on ? 1 : 0);
+    return AmsErrorHelper::success();
+}
 
-    // AFC does not have a "select without load" command — only CHANGE_TOOL loads filament
-    spdlog::debug("[AMS AFC] Select-only requested for lane {} (slot {}), not supported", lane_name,
-                  slot_index);
-    return AmsErrorHelper::not_supported("AFC does not support select without load");
+void AmsBackendAfc::on_job_ended_locked(JobKind kind, const JobPlan& /*plan*/, JobOutcome outcome) {
+    if (outcome != JobOutcome::Ran) {
+        return;
+    }
+    const char* done = nullptr;
+    if (kind == JobKind::Recover) {
+        done = TR_NOOP("AFC recovery complete");
+    } else if (kind == JobKind::Reset) {
+        done = TR_NOOP("AFC reset complete");
+    } else if (kind == JobKind::Cancel) {
+        done = TR_NOOP("AFC failure reset complete");
+        clear_failure_locked();
+    }
+    if (done) {
+        helix::ui::queue_update("AmsBackendAfc::job_done",
+                                [done] { NOTIFY_SUCCESS("{}", lv_tr(done)); });
+    }
 }
 
 namespace {
@@ -5850,94 +5514,40 @@ std::string AmsBackendAfc::head_select_gcode(int tool) const {
     return tool_change_gcode(has_toolchanger_unit_locked(), lane_extruder, tool);
 }
 
-AmsError AmsBackendAfc::do_change_tool(int tool_number) {
-    bool toolchanger = false;
-    bool warn_unmountable = false;
-    std::string lane_extruder;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!tool_registered_locked(tool_number)) {
-            return AmsErrorHelper::tool_out_of_range(tool_number);
-        }
-        const int lane = lane_carrying_tool_locked(tool_number);
-        if (const auto* entry = lane >= 0 ? slots_.get(lane) : nullptr) {
-            lane_extruder = entry->info.extruder_name;
-        }
-        toolchanger = has_toolchanger_unit_locked();
-        // T{n} runs CHANGE_TOOL; a toolchanger's AFC_SELECT_TOOL moves no filament.
-        if (!toolchanger) {
-            if (AmsError refusal = lane_load_refusal_locked(); !refusal) {
-                return refusal;
-            }
-        }
-        if (toolchanger && !lane_extruder.empty() && !head_is_mountable_locked(lane_extruder)) {
-            warn_unmountable = unmountable_head_warned_.insert(lane_extruder).second;
-        }
+AmsError AmsBackendAfc::plan_tool_change_locked(int tool_number, JobPlan& plan) const {
+    if (!tool_registered_locked(tool_number)) {
+        return AmsErrorHelper::tool_out_of_range(tool_number);
     }
-
-    // tool_number is a T number, never a head index. On a toolchanger a tool
-    // change mounts the head that T number's lane feeds and moves no filament:
-    // T{n} runs AFC's CHANGE_TOOL, which unloads the current lane and loads
-    // the new one, so selecting a parked head would swap filament. Filament
-    // moves only through load_filament() / unload_filament().
-    if (toolchanger) {
-        if (lane_extruder.empty()) {
-            return AmsErrorHelper::invalid_parameter(
-                "T" + std::to_string(tool_number) +
-                " has no lane with a known extruder; cannot choose a toolhead");
-        }
-        // Sent anyway: configfile is the only evidence, and a wrong refusal
-        // would block mounts on a working printer, where a wrong send only
-        // waits out the toolchange budget.
-        if (warn_unmountable) {
-            spdlog::warn("[AMS AFC] T{} feeds {}, whose AFC_extruder sets no toolchanger_unit; "
-                         "AFC will not mount it and HelixScreen will wait for the tool change",
-                         tool_number, lane_extruder);
-        }
+    const int lane = lane_carrying_tool_locked(tool_number);
+    const auto* entry = lane >= 0 ? slots_.get(lane) : nullptr;
+    const std::string lane_extruder = entry ? entry->info.extruder_name : std::string();
+    const bool toolchanger = has_toolchanger_unit_locked();
+    plan.gcode = tool_change_gcode(toolchanger, lane_extruder, tool_number);
+    // Every state of AFC's tool change reads as SELECTING, and so does its time limit.
+    plan.action = AmsAction::SELECTING;
+    if (!toolchanger) {
+        // T<n> runs CHANGE_TOOL.
+        plan.target_slot = lane;
+        plan.heats_nozzle = true;
+        return lane_load_refusal_locked();
     }
-    std::string cmd = tool_change_gcode(toolchanger, lane_extruder, tool_number);
-
-    spdlog::info("[AMS AFC] Tool change: {}", cmd);
-    // SELECTING, not LOADING: every AFC toolchanger state (ToolSwap, ToolDock,
-    // ToolPickup, Moving, Restoring) maps to SELECTING, so the optimistic value
-    // matches what AFC is about to echo and the operation carries the 300s
-    // toolchange budget rather than the 180s load one.
-    return dispatch_operation(std::move(cmd), AmsAction::SELECTING);
+    if (lane_extruder.empty()) {
+        return AmsErrorHelper::invalid_parameter(
+            "T" + std::to_string(tool_number) +
+            " has no lane with a known extruder; cannot choose a toolhead");
+    }
+    // Sent all the same: the config is the only evidence, and a wrong refusal blocks a working
+    // printer where a wrong send only waits.
+    if (!head_is_mountable_locked(lane_extruder) &&
+        unmountable_head_warned_.insert(lane_extruder).second) {
+        spdlog::warn("[AMS AFC] T{} feeds {}, whose AFC_extruder sets no toolchanger_unit; AFC "
+                     "will not mount it",
+                     tool_number, lane_extruder);
+    }
+    return AmsErrorHelper::success();
 }
 
 // Recovery Operations
-
-AmsError AmsBackendAfc::recover() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        // Only check running_, NOT is_busy() — recovery must work even when
-        // the system is stuck in a busy/error state
-        if (!running_) {
-            return AmsErrorHelper::not_connected("AFC backend not started");
-        }
-    }
-
-    spdlog::info("[AMS AFC] Initiating recovery");
-    return execute_gcode_notify("AFC_RESET", lv_tr("AFC recovery complete"),
-                                lv_tr("AFC recovery failed"));
-}
-
-AmsError AmsBackendAfc::reset() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        AmsError precondition = check_preconditions();
-        if (!precondition) {
-            return precondition;
-        }
-    }
-
-    spdlog::info("[AMS AFC] Resetting AFC system");
-    return execute_gcode_notify("AFC_RESET", lv_tr("AFC reset complete"),
-                                lv_tr("AFC reset failed"));
-}
 
 void AmsBackendAfc::clear_slot_override(int slot_index) {
     // The clear's commit has already emptied AFC's own fields one by one
@@ -6486,163 +6096,69 @@ AmsError AmsBackendAfc::eject_lane(int slot_index) {
 }
 
 AmsError AmsBackendAfc::enqueue_lane_unload(const std::string& lane_name) {
-    bool fire_now = false;
     {
-        std::lock_guard<std::mutex> lock(eject_queue_mutex_);
-        if (eject_in_flight_) {
-            // Avoid enqueuing duplicate consecutive entries — UI repeat-tap.
-            if (pending_eject_lanes_.empty() || pending_eject_lanes_.back() != lane_name) {
-                pending_eject_lanes_.push_back(lane_name);
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!eject_queue_.empty()) {
+            if (eject_queue_.back() != lane_name) { // a repeated tap
+                eject_queue_.push_back(lane_name);
             }
-            spdlog::info("[AMS AFC] Queued LANE_UNLOAD lane={} (queue depth: {})", lane_name,
-                         pending_eject_lanes_.size());
-        } else {
-            eject_in_flight_ = true;
-            fire_now = true;
+            return AmsErrorHelper::success();
         }
+        eject_queue_.push_back(lane_name);
     }
-    if (fire_now) {
-        // The queue sets no action, and AFC reports Idle between its
-        // LANE_UNLOADs: the queue is the operation cancel() and Abort reach.
-        set_eject_queue_running(true);
-        set_ejecting_lane(lane_name);
-        dispatch_lane_unload(lane_name);
-    }
-    return AmsErrorHelper::success();
+    return send_next_eject();
 }
 
-void AmsBackendAfc::dispatch_lane_unload(const std::string& lane_name) {
-    if (!api_) {
-        spdlog::error("[AMS AFC] Cannot fire LANE_UNLOAD: api_ is null");
-        on_lane_unload_done();
-        return;
-    }
-    spdlog::info("[AMS AFC] Ejecting lane {}", lane_name);
-    auto tok = lifetime_.token();
-    api_->execute_gcode(
-        "LANE_UNLOAD LANE=" + lane_name,
-        [this, tok, lane_name]() {
-            // L081 Mechanism C: on_lane_unload_done touches members under lock + redispatches.
-            tok.defer("AmsBackendAfc::dispatch_lane_unload_done", [this, lane_name]() {
-                spdlog::debug("[AMS AFC] LANE_UNLOAD lane={} completed", lane_name);
-                on_lane_unload_done();
-            });
-        },
-        [this, tok, lane_name](const MoonrakerError& err) {
-            // L081 Mechanism C: on_lane_unload_done touches members under lock + redispatches.
-            tok.defer("AmsBackendAfc::dispatch_lane_unload_error", [this, lane_name,
-                                                                    err_type = err.type,
-                                                                    err_msg = err.message]() {
-                if (err_type == MoonrakerErrorType::TIMEOUT) {
-                    spdlog::warn("[AMS AFC] LANE_UNLOAD lane={} response timed out (may still be "
-                                 "running): {}",
-                                 lane_name, err_msg);
-                } else {
-                    spdlog::error("[AMS AFC] LANE_UNLOAD lane={} failed: {}", lane_name, err_msg);
-                }
-                on_lane_unload_done();
-            });
-        },
-        IMoonrakerAPI::kAmsOperationTimeoutMs, /*silent=*/false, /*on_queued=*/nullptr,
-        // The error callback logs and pumps the eject queue; it shows the user
-        // nothing, so GcodeErrorRouter keeps the report for a rejected
-        // LANE_UNLOAD. See include/rpc_error_policy.h.
-        /*caller_surfaces_errors=*/false);
-}
-
-void AmsBackendAfc::on_lane_unload_done() {
-    std::string next_lane;
-    bool queue_done = false;
-    {
-        std::lock_guard<std::mutex> lock(eject_queue_mutex_);
-        if (pending_eject_lanes_.empty()) {
-            eject_in_flight_ = false;
-            queue_done = true;
-        } else {
-            next_lane = std::move(pending_eject_lanes_.front());
-            pending_eject_lanes_.pop_front();
-        }
-    }
-    if (queue_done) {
-        set_ejecting_lane(std::string());
-        set_eject_queue_running(false);
-        return;
-    }
-    set_ejecting_lane(next_lane);
-    dispatch_lane_unload(next_lane);
-}
-
-void AmsBackendAfc::set_ejecting_lane(const std::string& lane_name) {
+AmsError AmsBackendAfc::send_next_eject() {
+    std::string lane;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        const int slot = lane_name.empty() ? -1 : slots_.index_of(lane_name);
-        if (system_info_.operation_working_slot == slot) {
-            return;
-        }
-        system_info_.operation_working_slot = slot;
+        // AFC reports Idle between two ejects, so the queue is the operation Cancel reaches.
+        system_info_.hidden_operation = !eject_queue_.empty();
+        lane = eject_queue_.empty() ? std::string() : eject_queue_.front();
+        system_info_.operation_working_slot = lane.empty() ? -1 : slots_.index_of(lane);
     }
     emit_event(EVENT_STATE_CHANGED);
+    if (lane.empty()) {
+        return AmsErrorHelper::success();
+    }
+    const auto over = [this] {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            eject_queue_.pop_front();
+        }
+        send_next_eject();
+    };
+    return execute_gcode(
+        "LANE_UNLOAD LANE=" + lane, over, [over](const MoonrakerError&) { over(); },
+        /*silent=*/false);
 }
 
-void AmsBackendAfc::set_eject_queue_running(bool running) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (system_info_.hidden_operation == running) {
-            return;
-        }
-        system_info_.hidden_operation = running;
+void AmsBackendAfc::drop_waiting_ejects_locked() {
+    // The first is with Klipper already; its answer empties the queue.
+    if (eject_queue_.size() > 1) {
+        spdlog::info("[AMS AFC] Dropping {} waiting LANE_UNLOAD", eject_queue_.size() - 1);
+        eject_queue_.resize(1);
     }
-    emit_event(EVENT_STATE_CHANGED);
 }
 
 void AmsBackendAfc::on_klipper_restarted() {
-    bool target_dropped = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        pending_dispatch_action_.reset();
-        ++dispatch_generation_;
         runtime_settings_.clear();
-        target_dropped = system_info_.pending_target_slot >= 0;
-        system_info_.pending_target_slot = -1;
     }
-    AmsSubscriptionBackend::on_klipper_restarted();
-    if (target_dropped) {
-        emit_event(EVENT_STATE_CHANGED);
-    }
+    AmsEngineBackend::on_klipper_restarted();
 }
 
 AmsError AmsBackendAfc::do_cancel() {
-    // Drop any queued LANE_UNLOAD requests — the user wants to abort, not chain
-    // through a pile of pending ejects after RESET_FAILURE. We deliberately do
-    // NOT clear `eject_in_flight_`: the in-flight LANE_UNLOAD's completion
-    // callback will still fire and call on_lane_unload_done(), which sees the
-    // empty queue and clears the flag itself. Clearing the flag here would
-    // leave us out of sync with the (still pending) callback.
-    {
-        std::lock_guard<std::mutex> lock(eject_queue_mutex_);
-        if (!pending_eject_lanes_.empty()) {
-            spdlog::info("[AMS AFC] Cancel: discarding {} queued LANE_UNLOAD request(s)",
-                         pending_eject_lanes_.size());
-            pending_eject_lanes_.clear();
-        }
-    }
-
     {
         std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!running_) {
-            return AmsErrorHelper::not_connected("AFC backend not started");
-        }
-
+        drop_waiting_ejects_locked();
         if (system_info_.action == AmsAction::IDLE) {
-            return AmsErrorHelper::success(); // Nothing to cancel
+            return AmsErrorHelper::success(); // the queue was all there was
         }
     }
-
-    // AFC uses RESET_FAILURE to cancel/recover from error state
-    spdlog::info("[AMS AFC] Cancelling current operation");
-    return execute_gcode_notify("RESET_FAILURE", lv_tr("AFC failure reset complete"),
-                                lv_tr("AFC failure reset failed"));
+    return AmsEngineBackend::do_cancel();
 }
 
 // Configuration Operations
@@ -6740,255 +6256,173 @@ std::string AmsBackendAfc::link_spool_refusal() const {
     return link_spool_refusal_locked();
 }
 
-AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
-    // Set when the material could not be expressed as a G-code parameter. Reported
-    // after every other write has gone out, so a name AFC cannot store costs the user
-    // only the material rather than the whole save — but is never silent.
-    std::string rejected_material;
+bool AmsBackendAfc::edit_fetches_spool(const SlotInfo& before, const SlotInfo& edited) {
+    return edited.spoolman_id > 0 &&
+           (edited.spoolman_id != before.spoolman_id || spool_record_moved(before, edited));
+}
 
-    {
+helix::ams::EditPlan AmsBackendAfc::plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                     const SlotInfo& edited) const {
+    helix::ams::EditPlan plan;
+    // Without Spoolman, AFC drops SET_SPOOL_ID and answers OK, so the link would only time out.
+    if (const std::string refusal = link_spool_refusal_locked();
+        !refusal.empty() && edited.spoolman_id > 0 && edited.spoolman_id != before.spoolman_id) {
+        plan.refusal =
+            AmsError(AmsResult::COMMAND_FAILED,
+                     "AFC has no Spoolman configured; SET_SPOOL_ID would be ignored", refusal, "");
+        return plan;
+    }
+
+    const std::string lane = slots_.name_of(slot_index);
+    const auto send = [&plan](const std::string& command) {
+        plan.command += (plan.command.empty() ? "" : "\n") + command;
+    };
+    // SET_SPOOL_ID with an id has AFC take the spool's fields from Spoolman, on some versions
+    // after anything sent here: AFC is then their one writer. An empty id wipes the lane's
+    // fields, so whatever the edit keeps of them goes out again behind it.
+    const bool fetch_spool = edit_fetches_spool(before, edited);
+    const bool unlinked = edited.spoolman_id <= 0;
+    const bool unlinking = unlinked && before.spoolman_id > 0;
+
+    // HelixScreen's record keeps what AFC has no field for, and what its clear_values() drops
+    // on an eject. SET_FILAMENT_INFO stores vendor and name both or, with one it cannot carry,
+    // neither.
+    const std::string& name = edited.firmware_filament_name();
+    const bool info_sendable =
+        unlinked && has_filament_info_command_ &&
+        (edited.brand.empty() || IMoonrakerAPI::is_safe_text_param(edited.brand)) &&
+        (name.empty() || IMoonrakerAPI::is_safe_text_param(name));
+    if (info_sendable) {
+        plan.recorded = edited;
+        plan.recorded->brand.clear();
+        plan.recorded->spool_name.clear();
+    }
+    if (lane.empty()) {
+        return plan;
+    }
+
+    // First: either form of it rewrites the fields the other commands set.
+    if (fetch_spool) {
+        send(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID={}", lane, edited.spoolman_id));
+    } else if (unlinking) {
+        send(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID=", lane));
+    }
+
+    if (!fetch_spool) {
+        // A field AFC holds as the edit states it, with no write of ours on its way, is not
+        // sent again.
+        const auto held = ams::lane_sources(lane_id(slot_index)).firmware;
+        const bool keeps_fields = !unlinking;
+        const uint32_t color = edited.color_rgb & 0xFFFFFF;
+        const bool color_held = keeps_fields && held && held->color_rgb &&
+                                *held->color_rgb == color && (before.color_rgb & 0xFFFFFF) == color;
+        if (ams::is_declarable_color(edited.color_rgb)) {
+            if (!color_held) {
+                send(fmt::format("SET_COLOR LANE={} COLOR={:06X}", lane, color));
+            }
+        } else if (ams::is_declarable_color(before.color_rgb)) {
+            send(fmt::format("SET_COLOR LANE={} COLOR=", lane)); // AFC stores a bare '#'
+        }
+
+        // AFC copies the material into lane_data, where the slicer matches it word for word. A
+        // linked spool's is the type the slicer knows ("ABS" for "ABS+"), as Spoolman records
+        // it; an unlinked lane has no other store for the precise one.
+        const bool material_sendable = IMoonrakerAPI::is_safe_material_param(edited.material);
+        const std::string material = !unlinked && material_sendable
+                                         ? filament::slicer_material(edited.material)
+                                         : edited.material;
+        const bool material_held = keeps_fields && held && held->material &&
+                                   *held->material == material &&
+                                   before.material == edited.material;
+        if (material.empty()) {
+            if (!before.material.empty()) {
+                send(fmt::format("SET_MATERIAL LANE={} MATERIAL=", lane));
+            }
+        } else if (!material_held && material_sendable) {
+            send(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane,
+                             IMoonrakerAPI::gcode_param_value(material)));
+        } else if (!material_held) {
+            spdlog::warn("[AMS AFC] Not sending a material with unsafe characters: {}",
+                         edited.material);
+            plan.left_out =
+                AmsErrorHelper::material_not_sendable(edited.material, /*rest_saved=*/true);
+        }
+
+        // AFC meters the weight down while it prints, so only one the edit moved goes out.
+        const float grams = edited.remaining_weight_g;
+        if (grams > 0 && !(keeps_fields && before.remaining_weight_g == grams)) {
+            send(set_weight_command(lane, grams));
+            if (set_weight_grams(grams) != grams) {
+                plan.stored = edited;
+                plan.stored->remaining_weight_g = set_weight_grams(grams);
+            }
+        } else if (grams <= 0 && edited.material.empty() && before.remaining_weight_g > 0) {
+            send(set_weight_command(lane, 0.0f)); // beside no material it reads as unknown
+        }
+    }
+
+    // A linked lane takes its temperatures, vendor and name from Spoolman.
+    if (unlinked && has_spool_temp_command_) {
+        if (const auto temps = spool_temp_command(lane, before, edited, unlinking)) {
+            send(*temps);
+        }
+    }
+    // A vendor or name still in the record has never reached AFC, so it goes out once before
+    // the record lets go of it.
+    const auto prior = overrides_.find(slot_index);
+    const bool record_holds_info = prior != overrides_.end() && (!prior->second.brand.empty() ||
+                                                                 !prior->second.spool_name.empty());
+    if (info_sendable && (unlinking || record_holds_info || edited.brand != before.brand ||
+                          name != before.firmware_filament_name())) {
+        const auto quoted = [](const std::string& v) {
+            return v.empty() ? std::string() : IMoonrakerAPI::quoted_gcode_param_value(v);
+        };
+        send(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane, quoted(edited.brand),
+                         quoted(name)));
+    }
+
+    // Only an id the edit changed, or one AFC just wiped. An empty id clears the field.
+    if (has_filament_id_command_) {
+        const std::string id = afc_filament_id(edited);
+        const bool wiped = fetch_spool || unlinking;
+        if (id != afc_filament_id(before) || (wiped && !id.empty())) {
+            if (id.empty() || IMoonrakerAPI::is_safe_gcode_param(id)) {
+                send(fmt::format("SET_FILAMENT_ID LANE={} FILAMENT_ID={}", lane, id));
+            } else {
+                spdlog::warn("[AMS AFC] Not sending an unsafe filament id: {}", id);
+            }
+        }
+    }
+
+    if (edited.mapped_tool != before.mapped_tool && edited.mapped_tool >= 0 &&
+        !firmware_maps_tools_per_print_.load(std::memory_order_relaxed) &&
+        !afc_multiple_tool_mapping_) {
+        send(fmt::format("SET_MAP LANE={} MAP=T{}", lane, edited.mapped_tool));
+    }
+    return plan;
+}
+
+std::function<void()> AmsBackendAfc::on_edit_started_locked(int slot_index, const SlotInfo& before,
+                                                            const SlotInfo& edited) {
+    if (edit_fetches_spool(before, edited)) {
+        release_fetched_fields(lane_id(slot_index)); // the lane shows what AFC takes from Spoolman
+    }
+    const int tool = edited.mapped_tool;
+    if (tool < 0 || tool == before.mapped_tool) {
+        return {};
+    }
+    const int was = before.mapped_tool;
+    const int displaced = slots_.slot_for_tool(tool);
+    slots_.set_tool_mapping(slot_index, tool);
+    return [this, slot_index, was, displaced, tool] {
         std::lock_guard<std::mutex> lock(mutex_);
-
-        auto* entry = slots_.get_mut(slot_index);
-        if (!entry) {
-            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index,
-                                                system_info_.total_slots - 1);
+        if (was >= 0) {
+            slots_.set_tool_mapping(slot_index, was);
         }
-
-        // Capture old spoolman_id before updating for clear detection
-        const SlotInfo before = entry->info;
-        const int old_spoolman_id = entry->info.spoolman_id;
-        const int old_mapped_tool = entry->info.mapped_tool;
-        // Without Spoolman, AFC drops SET_SPOOL_ID and answers OK, so the link
-        // would only time out. Refused before anything is written.
-        if (const std::string refusal = link_spool_refusal_locked();
-            !refusal.empty() && info.spoolman_id > 0 && info.spoolman_id != old_spoolman_id) {
-            return AmsError(AmsResult::COMMAND_FAILED,
-                            "AFC has no Spoolman configured; SET_SPOOL_ID would be ignored",
-                            refusal, "");
+        if (displaced >= 0 && displaced != slot_index) {
+            slots_.set_tool_mapping(displaced, tool);
         }
-        const std::shared_ptr<EditUndo> undo = begin_edit_undo_locked(slot_index, before, info);
-        if (slots_.write_edit(slot_index, info)) {
-            spdlog::info("[AMS AFC] Updated slot {} info: {} {}", slot_index, info.material,
-                         info.color_name);
-        }
-
-        // A Spoolman-linked lane takes its temperatures, vendor and filament name
-        // from Spoolman when AFC links it (AFC_spool.py set_spoolID), and that
-        // fetch lands after anything sent here, so only an unlinked lane sends them.
-        const std::string& edited_lane = slots_.name_of(slot_index);
-        const bool unlinked = info.spoolman_id <= 0;
-        // An unlink is an empty SET_SPOOL_ID, and AFC's clear_values() then wipes
-        // the lane's temperatures, vendor and filament name (unless the lane
-        // remembers its spool), so whatever the edit keeps of them goes out again.
-        const bool unlinking = unlinked && before.spoolman_id > 0;
-        const auto temp_command = unlinked && has_spool_temp_command_
-                                      ? spool_temp_command(edited_lane, before, info, unlinking)
-                                      : std::nullopt;
-        // SET_FILAMENT_INFO stores both; a value it cannot carry keeps both in
-        // HelixScreen's own record instead.
-        const bool info_sendable =
-            unlinked && has_filament_info_command_ &&
-            (info.brand.empty() || IMoonrakerAPI::is_safe_text_param(info.brand)) &&
-            (info.firmware_filament_name().empty() ||
-             IMoonrakerAPI::is_safe_text_param(info.firmware_filament_name()));
-        // A vendor or name still in HelixScreen's record has never reached AFC, so
-        // it goes out once, edited or not, before the record lets go of it.
-        const auto prior_record = overrides_.find(slot_index);
-        const bool record_holds_info =
-            prior_record != overrides_.end() &&
-            (!prior_record->second.brand.empty() || !prior_record->second.spool_name.empty());
-        const bool info_changed =
-            info.brand != before.brand ||
-            info.firmware_filament_name() != before.firmware_filament_name() || record_holds_info ||
-            unlinking;
-
-        // Record the user's identity in the override store as well. AFC cannot
-        // hold total_weight / color name / filament+vendor ids at all, nor a
-        // vendor or filament name without SET_FILAMENT_INFO, and the fields it
-        // DOES hold get cleared by its own clear_values() on eject.
-        if (info_sendable) {
-            SlotInfo recorded = info;
-            recorded.brand.clear();
-            recorded.spool_name.clear();
-            persist_user_record_locked(slot_index, recorded, info.material);
-        } else {
-            persist_user_record_locked(slot_index, info);
-        }
-
-        // Persistence is never version-gated. These SET_* commands have existed
-        // since well before any version we would recognize, and the version string
-        // is not a usable signal (AFC stopped writing it — see
-        // apply_afc_version_response). Skipping gcode on an unrecognized version
-        // silently bypasses AFC for spool assignment (#644).
-        std::string lane_name = slots_.name_of(slot_index);
-        if (!lane_name.empty()) {
-            // SET_SPOOL_ID makes AFC fetch the spool from Spoolman and take its
-            // material, color and remaining weight (AFC_spool.py set_spoolID),
-            // on some AFC versions after anything sent here. It goes out when
-            // the edit binds a spool or the spool's record moved, and AFC is
-            // then those fields' one writer, so this edit sends none of them.
-            const bool fetch_spool = info.spoolman_id > 0 && (info.spoolman_id != old_spoolman_id ||
-                                                              spool_record_moved(before, info));
-            // AFC copies the lane's material into lane_data, where the slicer
-            // matches it verbatim. A linked lane's material is the Spoolman
-            // filament's, which records the type the slicer knows ("ABS" for
-            // "ABS+") and keeps the variant in its name, so SET_MATERIAL says
-            // the same. An unlinked lane has no other store, so it keeps the
-            // precise type. A name that cannot be sent is refused whole.
-            const std::string afc_material =
-                info.spoolman_id > 0 && IMoonrakerAPI::is_safe_material_param(info.material)
-                    ? filament::slicer_material(info.material)
-                    : info.material;
-            // A command Klipper refused never reached AFC, so its echo is not
-            // coming: the edit is taken back whole, HelixScreen's own record
-            // included, and the lane shows what AFC holds. An unanswered one may
-            // still land, so it waits for the echo or the pending timeout. Deferred off the
-            // callback's thread: apply_user_edit holds mutex_ across the
-            // dispatches.
-            const auto tok = lifetime_.token();
-            const auto send = [&](const std::string& command) {
-                execute_gcode(command, nullptr,
-                              [tok, this, slot_index, undo, command](const MoonrakerError& err) {
-                                  if (err.unanswered()) {
-                                      return;
-                                  }
-                                  spdlog::warn("[AMS AFC] lane {} edit refused at {}: {}",
-                                               slot_index + 1, command, err.message);
-                                  tok.defer("AmsBackendAfc::apply_user_edit.refused",
-                                            [this, undo, message = err.message]() {
-                                                undo_edit(undo, message);
-                                            });
-                              });
-            };
-
-            // Spoolman ID FIRST — both branches of AFC's set_spoolID() rewrite the
-            // lane's material/color/weight/temps, so this must precede our own
-            // writes or it clobbers them:
-            //   valid id  -> AFC fetches the spool from Spoolman and overwrites
-            //               material, color, weight, temps, density, diameter
-            //   empty id  -> AFC runs clear_values() and wipes all of the above
-            // Emitting it last makes a single save set the data and then destroy it,
-            // which is why an edit needs two passes to stick.
-
-            if (fetch_spool) {
-                send(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID={}", lane_name, info.spoolman_id));
-            } else if (info.spoolman_id == 0 && old_spoolman_id > 0) {
-                // The empty id is AFC's unlink. A lane with remember_spool
-                // keeps its id through it (prestonbrown/helixscreen#1717), and
-                // then shows what AFC holds once the pending unlink times out.
-                send(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID=", lane_name));
-            }
-
-            // A field AFC already holds as the edit states it, that the lane
-            // shows the same way (no write of ours still on its way), and that no
-            // empty SET_SPOOL_ID is about to wipe, is not sent again.
-            const auto held = ams::lane_sources(lane_id(slot_index)).firmware;
-            const bool keeps_fields = !(info.spoolman_id == 0 && old_spoolman_id > 0);
-            const bool color_held = keeps_fields && held && held->color_rgb &&
-                                    *held->color_rgb == (info.color_rgb & 0xFFFFFF) &&
-                                    (before.color_rgb & 0xFFFFFF) == (info.color_rgb & 0xFFFFFF);
-            const bool material_held = keeps_fields && held && held->material &&
-                                       *held->material == afc_material &&
-                                       before.material == info.material;
-            // A field the edit empties is emptied on AFC, as clear_values()
-            // leaves it: an empty COLOR stores a bare '#', and a zero weight
-            // beside no material reads as unknown.
-            const bool emptied = !fetch_spool && info.material.empty();
-
-            // A deliberate pure black (#000000) dispatches to AFC; the
-            // "no color reading" sentinel does not.
-            if (!fetch_spool && ams::is_declarable_color(info.color_rgb) && !color_held) {
-                char color_hex[8];
-                snprintf(color_hex, sizeof(color_hex), "%06X", info.color_rgb & 0xFFFFFF);
-                send(fmt::format("SET_COLOR LANE={} COLOR={}", lane_name, color_hex));
-            } else if (!fetch_spool && !ams::is_declarable_color(info.color_rgb) &&
-                       ams::is_declarable_color(before.color_rgb)) {
-                send(fmt::format("SET_COLOR LANE={} COLOR=", lane_name));
-            }
-
-            // Material (validate to prevent command injection). The material
-            // charset is deliberately wider than an identifier's: `PLA+`,
-            // `PA6-CF` and `Silk PLA` are all in our own filament database, and
-            // gating this on is_safe_gcode_param() drops every one of them.
-            if (fetch_spool) {
-                // The lane shows what AFC takes from Spoolman.
-                release_fetched_fields(lane_id(slot_index));
-            } else if (emptied && !before.material.empty()) {
-                send(fmt::format("SET_MATERIAL LANE={} MATERIAL=", lane_name));
-            } else if (!material_held && !afc_material.empty() &&
-                       IMoonrakerAPI::is_safe_material_param(afc_material)) {
-                send(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane_name,
-                                 IMoonrakerAPI::gcode_param_value(afc_material)));
-            } else if (!material_held && !info.material.empty()) {
-                spdlog::warn("[AMS AFC] Skipping SET_MATERIAL - unsafe characters in: {}",
-                             info.material);
-                rejected_material = info.material;
-            }
-
-            // AFC meters the weight down while it prints, so only a weight the edit
-            // moved goes out, or one the empty SET_SPOOL_ID just wiped.
-            const bool weight_held =
-                keeps_fields && before.remaining_weight_g == info.remaining_weight_g;
-            if (!fetch_spool && !weight_held && info.remaining_weight_g > 0) {
-                send(set_weight_command(lane_name, info.remaining_weight_g));
-                // A weight AFC metered down holds a fraction the write drops.
-                restate_pending_as_stored(slot_index, std::nullopt, std::string(),
-                                          set_weight_grams(info.remaining_weight_g));
-            } else if (emptied && info.remaining_weight_g <= 0 && before.remaining_weight_g > 0) {
-                send(set_weight_command(lane_name, 0.0f));
-            }
-
-            if (temp_command) {
-                send(*temp_command);
-            }
-            // An empty value clears that field on AFC.
-            if (info_sendable && info_changed) {
-                const auto quoted = [](const std::string& v) {
-                    return v.empty() ? std::string() : IMoonrakerAPI::quoted_gcode_param_value(v);
-                };
-                send(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane_name,
-                                 quoted(info.brand), quoted(info.firmware_filament_name())));
-            }
-
-            // The Orca filament id, where AFC has a lane field for it. Only an
-            // id the edit changed goes out, or one AFC just wiped (a spool fetch
-            // rewrites the lane, an unlink runs clear_values()). An empty id
-            // clears the field.
-            if (has_filament_id_command_) {
-                const std::string filament_id = afc_filament_id(info);
-                const bool wiped = fetch_spool || unlinking;
-                if (filament_id != afc_filament_id(before) || (wiped && !filament_id.empty())) {
-                    if (filament_id.empty() || IMoonrakerAPI::is_safe_gcode_param(filament_id)) {
-                        send(fmt::format("SET_FILAMENT_ID LANE={} FILAMENT_ID={}", lane_name,
-                                         filament_id));
-                    } else {
-                        spdlog::warn("[AMS AFC] Skipping SET_FILAMENT_ID - unsafe id: {}",
-                                     filament_id);
-                    }
-                }
-            }
-
-            // Tool mapping (lane → tool number) via SET_MAP.
-            // Mirrors set_tool_mapping() but is reachable from the slot edit modal,
-            // which routes all changes through apply_user_edit().
-            if (info.mapped_tool != old_mapped_tool && info.mapped_tool >= 0 &&
-                !firmware_maps_tools_per_print_.load(std::memory_order_relaxed) &&
-                !afc_multiple_tool_mapping_) {
-                execute_gcode(fmt::format("SET_MAP LANE={} MAP=T{}", lane_name, info.mapped_tool));
-            }
-        }
-    }
-
-    // Emit OUTSIDE the lock to avoid deadlock with callbacks
-    emit_event(kEventSlotChanged, std::to_string(slot_index));
-
-    if (!rejected_material.empty()) {
-        // Every other write above has already gone out, the spool id included.
-        return AmsErrorHelper::material_not_sendable(rejected_material, /*rest_saved=*/true);
-    }
-
-    return AmsErrorHelper::success();
+    };
 }
 
 std::optional<helix::ams::TagReading>
@@ -7059,20 +6493,14 @@ std::string AmsBackendAfc::tag_lane_name(int slot_index) const {
     return slots_.name_of(slot_index);
 }
 
-std::optional<helix::ams::TagReading> AmsBackendAfc::tag_reading(int slot_index) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    const SlotInfo* slot = slot_info_locked(slot_index);
-    if (!slot) {
-        return std::nullopt;
+void AmsBackendAfc::refresh_tag_readings_locked() {
+    tag_readings_.clear();
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        // Only what the spool's tag states: a TD-1 color is the slot's scan.
+        if (auto tag = lane_rfid_tag_locked(slots_.name_of(i)); tag && !tag->empty()) {
+            tag_readings_.emplace(i, std::move(*tag));
+        }
     }
-    // Only what the spool's tag states. A TD-1 measurement is the slot's scan
-    // (SlotInfo::scanned_color_rgb), which the editor offers on its own row.
-    helix::ams::TagReading reading =
-        lane_rfid_tag_locked(slots_.name_of(slot_index)).value_or(helix::ams::TagReading{});
-    if (reading.empty()) {
-        return std::nullopt;
-    }
-    return reading;
 }
 
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
@@ -7237,73 +6665,6 @@ AmsError AmsBackendAfc::apply_tool_mapping_batch(const std::vector<int>& target)
 #endif // HELIX_HAS_TOOL_MAP_EDITOR
 
 // Bypass Mode Operations
-
-AmsError AmsBackendAfc::enable_bypass() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        AmsError precondition = check_preconditions();
-        if (!precondition) {
-            return precondition;
-        }
-
-        if (!helix::bypass_available_for(system_info_)) {
-            return AmsError(AmsResult::WRONG_STATE, "Bypass not supported",
-                            lv_tr("This AFC system does not support bypass mode"), "");
-        }
-
-        // Explicit precondition, not a redundant guard. AmsSubscriptionBackend::
-        // execute_gcode() is fire-and-forget — it returns success before Klipper
-        // answers and passes silent=true — so a bypass request with filament at
-        // the toolhead would report success and change nothing. Refusing here is
-        // what makes allows_implicit_chaining() == false safe: the sidebar does
-        // not unload on AFC's behalf, so AFC has to give the answer (#1229).
-        if (system_info_.filament_loaded) {
-            return AmsError(AmsResult::WRONG_STATE, "Unload filament first",
-                            lv_tr("Filament is loaded at the toolhead. Unload it before enabling "
-                                  "bypass."),
-                            "");
-        }
-    }
-
-    // AFC enables bypass via filament sensor control.
-    // Sensor name depends on hardware vs virtual bypass:
-    //   Hardware: "filament_switch_sensor bypass"
-    //   Virtual:  "filament_switch_sensor virtual_bypass"
-    const char* sensor = system_info_.has_hardware_bypass_sensor ? "bypass" : "virtual_bypass";
-    spdlog::info("[AMS AFC] Enabling bypass mode (sensor={})", sensor);
-    return execute_gcode(fmt::format("SET_FILAMENT_SENSOR SENSOR={} ENABLE=1", sensor));
-}
-
-AmsError AmsBackendAfc::disable_bypass() {
-    const char* sensor = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!running_) {
-            return AmsErrorHelper::not_connected("AFC backend not started");
-        }
-
-        if (!bypass_active_) {
-            return AmsError(AmsResult::WRONG_STATE, "Bypass not active",
-                            lv_tr("Bypass mode is not currently active"), "");
-        }
-
-        // With bypass off AFC would feed a lane into the strand still in the
-        // toolhead, so the strand comes out first, as enable_bypass() asks.
-        if (bypass_strand_at_toolhead_locked()) {
-            return AmsError(AmsResult::WRONG_STATE, "Unload bypass filament first",
-                            lv_tr("Bypass filament is at the toolhead. Unload it before turning "
-                                  "off bypass."),
-                            "");
-        }
-
-        sensor = system_info_.has_hardware_bypass_sensor ? "bypass" : "virtual_bypass";
-    }
-
-    spdlog::info("[AMS AFC] Disabling bypass mode (sensor={})", sensor);
-    return execute_gcode(fmt::format("SET_FILAMENT_SENSOR SENSOR={} ENABLE=0", sensor));
-}
 
 bool AmsBackendAfc::is_bypass_active() const {
     std::lock_guard<std::mutex> lock(mutex_);

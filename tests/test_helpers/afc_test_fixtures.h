@@ -45,6 +45,7 @@
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "test_helpers/afc_test_access.h"
+#include "test_helpers/ams_job_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/backend_user_edit.h"
 #include "test_helpers/config_dir_guard.h"
@@ -55,6 +56,7 @@
 #include "test_helpers/print_start_controller_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/scoped_cache_dir.h"
+#include "test_helpers/script_lines.h"
 #include "test_helpers/seeded_override.h"
 #include "test_helpers/update_queue_test_access.h"
 #include "tools_used_cache.h"
@@ -63,6 +65,7 @@
 #include <chrono>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -333,30 +336,36 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
     // For persistence tests: capture G-code commands
     std::vector<std::string> captured_gcodes;
 
-    // Override execute_gcode to capture commands for testing
+    // A script of several commands is captured one command at a time.
+    void capture(const std::string& gcode) {
+        for (std::string& line : helix::test::script_lines(gcode)) {
+            captured_gcodes.push_back(std::move(line));
+        }
+    }
+
     AmsError execute_gcode(const std::string& gcode) override {
-        captured_gcodes.push_back(gcode);
+        capture(gcode);
         return AmsErrorHelper::success();
     }
 
-    // Filament operations dispatch through the completion-callback form so the
-    // macro's gcode ack can resolve the optimistic action (#1183). Capture it
-    // too, and hold the callback so a test can fire the ack when it wants one.
     AmsError execute_gcode(const std::string& gcode,
                            helix::SharedCallback<void()> on_complete) override {
-        captured_gcodes.push_back(gcode);
-        pending_macro_ack = std::move(on_complete);
+        capture(gcode);
+        pending_gcode_complete = std::move(on_complete);
         return AmsErrorHelper::success();
     }
 
-    helix::SharedCallback<void()> pending_macro_ack;
-
-    // SET_COLOR/SET_MATERIAL dispatch through the error-callback form so a
-    // refused macro can cancel its echo guard. Capture it like the others.
     AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
                            helix::SharedCallback<void(const MoonrakerError&)> on_error,
                            bool /*silent*/ = true) override {
-        captured_gcodes.push_back(gcode);
+        capture(gcode);
+        if (gcode.rfind("LANE_UNLOAD ", 0) == 0) {
+            pending_unload_complete = std::move(on_complete);
+            if (!defer_lane_unload_complete) {
+                complete_pending_unload();
+            }
+            return AmsErrorHelper::success();
+        }
         pending_gcode_complete = std::move(on_complete);
         pending_gcode_error = std::move(on_error);
         return AmsErrorHelper::success();
@@ -383,46 +392,30 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    // LANE_UNLOAD dispatch capture
-    //
-    // The production dispatch_lane_unload() goes through api_->execute_gcode()
-    // with success/error callbacks (the queue drains when Moonraker reports
-    // completion). In tests, api_ is null. Override to capture the gcode AND
-    // immediately signal completion so the queue advances synchronously —
-    // letting tests assert on order/contents without async plumbing.
-    //
-    // Tests that need to inspect serialization should set
-    // `defer_lane_unload_complete = true` and call `complete_pending_unload()`
-    // manually to step through the queue one entry at a time.
+    // A LANE_UNLOAD ends at once unless a test steps through the queue with
+    // complete_pending_unload().
     bool defer_lane_unload_complete = false;
-    int pending_unload_completions = 0;
-
-    void dispatch_lane_unload(const std::string& lane_name) override {
-        captured_gcodes.push_back("LANE_UNLOAD LANE=" + lane_name);
-        if (defer_lane_unload_complete) {
-            ++pending_unload_completions;
-        } else {
-            on_lane_unload_done();
-        }
-    }
+    helix::SharedCallback<void()> pending_unload_complete;
 
     void complete_pending_unload() {
-        if (pending_unload_completions > 0) {
-            --pending_unload_completions;
-        }
-        on_lane_unload_done();
+        REQUIRE(pending_unload_complete);
+        std::exchange(pending_unload_complete, nullptr)();
     }
 
-    // Directly seed pending_eject_lanes_ for clear_fault()'s discard test, taking
-    // eject_queue_mutex_ the same way production code does.
+    /// @p lane_name waits behind an eject that is with Klipper.
     void test_queue_pending_eject(const std::string& lane_name) {
-        std::lock_guard<std::mutex> lock(AfcTestAccess::eject_queue_mutex(*this));
-        AfcTestAccess::pending_eject_lanes(*this).push_back(lane_name);
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto& queue = AfcTestAccess::eject_queue(*this);
+        if (queue.empty()) {
+            queue.push_back("under way");
+        }
+        queue.push_back(lane_name);
     }
 
     int test_pending_eject_count() {
-        std::lock_guard<std::mutex> lock(AfcTestAccess::eject_queue_mutex(*this));
-        return static_cast<int>(AfcTestAccess::pending_eject_lanes(*this).size());
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto& queue = AfcTestAccess::eject_queue(*this);
+        return queue.empty() ? 0 : static_cast<int>(queue.size()) - 1;
     }
 
     void clear_captured_gcodes() {
@@ -1085,13 +1078,10 @@ class AfcDispatchAckHelper : public AmsBackendAfc {
     /// The G28 a dispatch sends ahead of its payload fails.
     bool fail_g28 = false;
 
-    /// Whether an optimistic dispatch is still armed and awaiting resolution
-    /// -- mirrors ToolChangerTestAccess::has_pending_dispatch(). Reachable
-    /// directly here since AfcDispatchAckHelper is already a declared friend
-    /// of AmsBackendAfc.
+    /// A script of ours is still out.
     [[nodiscard]] bool has_pending_dispatch() const {
         std::lock_guard<std::mutex> lock(mutex_);
-        return AfcTestAccess::pending_dispatch_action(*this).has_value();
+        return job_.running();
     }
 
     [[nodiscard]] std::string operation_detail() const {
@@ -1125,7 +1115,7 @@ class AfcDispatchAckHelper : public AmsBackendAfc {
 
     void age_action(std::chrono::seconds elapsed) {
         std::lock_guard<std::mutex> lock(mutex_);
-        AfcTestAccess::action_start_time(*this) = std::chrono::steady_clock::now() - elapsed;
+        AmsJobTestAccess::since(job_) = std::chrono::steady_clock::now() - elapsed;
     }
 
     void mark_filament_loaded(bool loaded) {
@@ -1139,7 +1129,7 @@ class AfcDispatchAckHelper : public AmsBackendAfc {
 
     [[nodiscard]] bool latched() const {
         std::lock_guard<std::mutex> lock(mutex_);
-        return AfcTestAccess::timed_out_state(*this).has_value();
+        return job_.stuck();
     }
 
     [[nodiscard]] const std::vector<std::string>& sent() const {

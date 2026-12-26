@@ -10,6 +10,7 @@
 #endif
 #include "afc_status_parse.h"
 #include "ams_dryer.h"
+#include "ams_engine_backend.h"
 #include "ams_insert_signals.h"
 #include "ams_lane_faults.h"
 #include "ams_lane_move.h"
@@ -22,7 +23,6 @@
 #include "ams_path_sensors.h"
 #include "ams_spool_retention.h"
 #include "ams_statistics_source.h"
-#include "ams_subscription_backend.h"
 #include "ams_tip_forming.h"
 #include "ams_tool_park.h"
 #include "async_lifetime_guard.h"
@@ -195,12 +195,11 @@ struct AfcUnitInfo {
     std::vector<bool> lane_is_hub_routed;
 };
 
-class AmsBackendAfc : public AmsSubscriptionBackend,
+class AmsBackendAfc : public AmsEngineBackend,
                       public helix::ILoadedLaneKey,
                       public helix::ILaneRecovery,
                       public helix::ILaneMove,
                       public helix::INarrationMatcher,
-                      public helix::IDryer,
                       public helix::ISpoolRetention,
                       public helix::IOneLanePerSpool,
                       public helix::ILaneFaults,
@@ -238,7 +237,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
             return static_cast<helix::ISkewSupport*>(this);
         }
         if (tag == helix::type_tag<helix::IDryer>()) {
-            return static_cast<helix::IDryer*>(this);
+            return static_cast<helix::IDryer*>(&dryer_);
         }
         if (tag == helix::type_tag<helix::ILoadSensorPlace>()) {
             return static_cast<helix::ILoadSensorPlace*>(this);
@@ -288,7 +287,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::ILoadedLaneKey>()) {
             return static_cast<helix::ILoadedLaneKey*>(this);
         }
-        return AmsSubscriptionBackend::capability(tag);
+        return AmsEngineBackend::capability(tag);
     }
 
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
@@ -448,9 +447,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] static nlohmann::json required_status_objects(const helix::PrinterDiscovery& hw);
 
     // State queries
-    [[nodiscard]] AmsSystemInfo get_system_info() const override;
-    void refresh_translated_texts() override;
-
     [[nodiscard]] AmsType get_type() const override;
     /// Constant capability answers; see BackendTraits.
     static constexpr BackendTraits kTraits = [] {
@@ -497,20 +493,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         t.carriage_can_be_empty = carriage_can_be_empty_;
         return t;
     }
-
-    // Dryer (ACE Pro units run through AFC; every other unit reports none)
-
-    /// The ACE unit's dryer, supported only once its object has published
-    /// `ace_dryer`; every other unit, and AFC without ACE support, has none.
-    [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
-    /// `AFC_ACE_DRY UNIT=<name> TEMP=<C> DURATION=<min>`. AFC keeps FAN at its
-    /// own default: the ACE Pro firmware runs its fan at a fixed speed.
-    AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override;
-    /// `AFC_ACE_DRY_STOP UNIT=<name>`.
-    AmsError stop_drying(int unit = 0) override;
-    /// Stop and restart: AFC has no command that retargets a running cycle.
-    AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
-                           int unit = 0) override;
 
     /// AFC_CLEAR_MESSAGE. AFC keeps a persistent message queue that will not
     /// clear until it is sent; without it the error dialog re-fires at once
@@ -643,19 +625,31 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     [[nodiscard]] bool is_narration_drift_candidate(const std::string& line) const override;
 
   protected:
-    // Operations. Gated by AmsSubscriptionBackend's NVI wrapper.
-    // select_slot_moves_toolhead() stays false: an AFC select positions a lane,
-    // it does not drive the toolhead.
-    AmsError do_load_filament(int slot_index) override;
-    AmsError do_unload_filament(int slot_index) override;
-    AmsError do_select_slot(int slot_index) override;
-    AmsError do_change_tool(int tool_number) override;
-    AmsError do_park_active_tool() override;
+    /// CHANGE_TOOL, TOOL_UNLOAD, T<n>, AFC_SELECT_TOOL and AFC_UNSELECT_TOOL are all scripts AFC
+    /// reports its own phases of.
+    [[nodiscard]] AmsError plan_job_locked(const helix::JobRequest& want,
+                                           helix::JobPlan& plan) const override;
+    void on_job_ended_locked(helix::JobKind kind, const helix::JobPlan& plan,
+                             helix::JobOutcome outcome) override;
+    [[nodiscard]] std::chrono::seconds action_budget(AmsAction action) const override;
+    void expire_action_locked() override;
+    /// Also drops the ejects still waiting. RESET_FAILURE goes out only for what AFC is doing.
+    AmsError do_cancel() override;
+    [[nodiscard]] AmsSystemInfo system_info_locked() const override;
+
+    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                        const SlotInfo& edited) const override;
+    [[nodiscard]] std::function<void()>
+    on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
+
+    /// An ACE unit's dryer, from its first `ace_dryer` on. No other AFC unit has one.
+    [[nodiscard]] std::optional<DryerInfo> dryer_locked(int unit) const override;
+    [[nodiscard]] AmsError dryer_start_gcode_locked(const helix::DryingRequest& request,
+                                                    std::string& gcode) const override;
+    [[nodiscard]] AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const override;
 
   public:
     // Recovery
-    AmsError recover() override;
-    AmsError reset() override;
     AmsError clear_fault(int slot_index) override;
     /// AFC_LANE_RESET retracts from the bowden to the hub. Needs the lane routed
     /// to a hub, that hub's sensor triggered, a free toolhead, the lane's own
@@ -706,21 +700,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         return true;
     }
 
-  protected:
-    AmsError do_cancel() override;
-
-  public:
-    /// Also drops the optimistic dispatch, whose ack the restart ended, and
-    /// retires its generation so a late ack resolves nothing.
     void on_klipper_restarted() override;
 
     // Configuration
-    AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
     [[nodiscard]] std::string link_spool_refusal() const override;
 
-    /// The lane's inline colour scan (a TD-1), which SlotInfo keeps apart from
-    /// color_rgb: the scanner's colour is the reading.
-    [[nodiscard]] std::optional<helix::ams::TagReading> tag_reading(int slot_index) const override;
     void persist_slot_weight(int slot_index, float remaining_weight_g,
                              float total_weight_g) override;
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
@@ -729,8 +713,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     AmsError set_tool_mapping_impl(int tool_number, int slot_index) override;
 
     // Bypass mode
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
     [[nodiscard]] bool is_bypass_active() const override;
     [[nodiscard]] AmsError can_load_lane(int slot_index) const override;
 
@@ -984,169 +966,40 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// True once configfile shows an AFC_extruder with a toolhead sensor wired.
     [[nodiscard]] bool toolhead_sensor_known_fitted() const;
 
-    /**
-     * @brief Apply an AFC state string to action + operation_detail
-     *
-     * Maps the raw firmware string to an AmsAction via normalized matching and
-     * sets a human, translated detail string (never the raw wire token — AFC
-     * emits camelCase since v1.2.0 and operation_detail reaches the UI
-     * verbatim). Warns once per distinct unrecognized string so a rewording
-     * upstream surfaces in logs instead of silently reading as IDLE.
-     *
-     * @param raw    Raw state string from AFC
-     * @param source Field it came from ("status" / "current_state"), for logs
-     */
-    void apply_state_string(const std::string& raw, const char* source);
+    /// Puts AFC's state string on the status line and returns the action it stands for.
+    AmsAction apply_state_string(const std::string& raw);
 
-    // Stuck-action timeout
-    //
-    // AFC's busy state is re-derived from the firmware-echoed state string on
-    // every status frame. When the terminating frame never arrives — a macro
-    // that silently never completes, a WebSocket bounce mid-toolchange, a
-    // Klipper shutdown — the UI stays pinned busy forever with nothing to
-    // release it (#1188). These budgets flip a genuinely stuck operation to
-    // ERROR, which is what the AmsPanel ams_action observer and the sidebar
-    // both key off.
-    //
-    // Every value is a UI backstop, not a progress tracker: AFC operations are
-    // legitimately long (a measured BoxTurtle toolchange including cut, poop,
-    // kick, brush and purge ran 67s) and a false timeout is far worse than a
-    // late one, so all of them are generous.
+    /// The last step of a frame: AFC's action, the slot it works toward, and whether an Idle
+    /// between the legs of one tool change is held. @p stated is the action this frame named, if
+    /// any; @p detail_before the status line ahead of the frame.
+    void report_afc_state_locked(std::optional<AmsAction> stated, const std::string& detail_before);
 
-    /// Everything busy that has no dedicated budget: RESETTING, FORMING_TIP,
-    /// CUTTING, CHECKING. These are short, bounded macro steps.
-    static constexpr int kActionTimeoutSeconds = 120;
-    /// AFC's toolchanger states (ToolSwap, ToolDock, ToolPickup, Moving,
-    /// Restoring) all map to SELECTING, and a full toolchange is the longest
-    /// thing AFC does — dock, pick up, load, cut, purge, brush, restore
-    /// position. AD5X's busy list omits SELECTING entirely (its firmware never
-    /// reports it); AFC needs it and needs it long.
-    static constexpr int kSelectingTimeoutSeconds = 300;
-    /// Cold nozzle to 300°C for high-temp materials. Klipper's own
-    /// verify_heater aborts a genuinely dead heater well inside this.
-    static constexpr int kHeatingTimeoutSeconds = 300;
-    /// A multi-colour purge legitimately runs minutes on a large purge volume.
-    static constexpr int kPurgingTimeoutSeconds = 240;
-    /// Lane-to-toolhead feed over a long bowden, plus AFC's per-lane speed
-    /// ramps. Shared by LOADING and UNLOADING — the paths are symmetric.
-    static constexpr int kLoadUnloadTimeoutSeconds = 180;
+    [[nodiscard]] AmsError plan_load_locked(int slot_index, helix::JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_tool_change_locked(int tool_number, helix::JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_bypass_locked(bool on, helix::JobPlan& plan) const;
+    /// The edit makes AFC read the spool from Spoolman.
+    [[nodiscard]] static bool edit_fetches_spool(const SlotInfo& before, const SlotInfo& edited);
+    [[nodiscard]] AmsError ace_dryer_gcode_locked(int unit, const char* command,
+                                                  std::string& gcode) const;
+    /// Every lane's RFID tag into tag_readings_, which goes by slot and so follows a reorder.
+    void refresh_tag_readings_locked();
 
-    /// Start of the current action, stamped once per status frame in
-    /// apply_afc_state() when the action changed across the whole frame.
-    std::chrono::steady_clock::time_point action_start_time_{std::chrono::steady_clock::now()};
-
-    /// Raw AFC state string most recently applied by apply_state_string().
-    /// Keys the timeout latch; NOT a display value.
+    /// AFC's state string as last reported.
     std::string last_raw_state_;
 
-    /// Raw AFC state string that blew its budget, and the detail composed when
-    /// it did. While set, the normal state->action mapping is overridden with
-    /// ERROR.
-    ///
-    /// The latch exists because AFC — unlike AD5X, which drives its own action
-    /// state machine — re-derives the action from the firmware string every
-    /// frame. Setting ERROR alone would be undone by the very next frame, whose
-    /// unchanged "Loading" maps straight back to LOADING and restarts the
-    /// clock, flapping between busy and ERROR indefinitely. Released the moment
-    /// AFC reports a genuinely different string, and by clear_fault().
-    std::optional<std::string> timed_out_state_;
-    /// The status line the timeout showed, and what was happening when it fired
-    /// (a catalog key or AFC's own text; empty for the bare timeout key), so a
-    /// language switch re-words the line while it is still the one shown.
-    std::string timed_out_detail_;
-    std::string timed_out_what_;
-
-    /// Flip a busy action that has outlived its budget to ERROR and latch it.
-    /// No-op while already latched, and for IDLE / ERROR / PAUSED. Caller holds
-    /// mutex_.
-    void check_action_timeout();
-
-    /// Re-assert (or release) the timeout latch after the frame's state strings
-    /// have been applied. Caller holds mutex_.
-    void apply_action_timeout_latch_locked();
-
-    // Toolchange hold
-    //
-    // One CHANGE_TOOL reports Idle between its legs: at the end of TOOL_UNLOAD,
-    // through the next extruder's heat wait, and between a toolchanger's dock
-    // and pickup. Published as-is, that Idle ends the operation mid change:
-    // AmsState clears the narration and the step bar restarts for the load.
-    // From AFC v1.2.0 next_lane is set for exactly the CHANGE_TOOL span
-    // (assigned at its top, cleared in its finally block); earlier releases
-    // clear it only after a successful load, so a change that failed or found
-    // its lane already loaded leaves it set. A change therefore begins when
-    // next_lane newly names a lane other than the one in the toolhead, and
-    // ends when next_lane clears, AFC raises an error, or the hold's budget
-    // runs out. While one is in progress an Idle keeps the busy action the
-    // change was already in.
+    // One CHANGE_TOOL reports Idle between its legs: after the unload, through a heater wait,
+    // between a dock and a pickup. next_lane is set for its whole span, so while a change is in
+    // progress an Idle keeps the action the change was in. FILAMENT_BACKEND_AFC.md, "Tool
+    // change hold".
 
     /// A CHANGE_TOOL this backend saw begin is in progress.
     bool toolchange_in_progress_{false};
     /// AFC.next_lane as last reported; empty while unset.
     std::string next_lane_;
-    /// The busy action held over AFC's mid-change Idle, and the detail shown
-    /// with it. Empty while nothing is held.
-    std::optional<AmsAction> toolchange_hold_;
-    std::string toolchange_hold_detail_;
-    /// When the current hold began; bounds it by kHeatingTimeoutSeconds, since
-    /// the gap it covers is a heater wait or a tool pickup.
-    std::chrono::steady_clock::time_point toolchange_hold_since_{};
+    /// Since when an Idle is held; unset while none is.
+    std::optional<std::chrono::steady_clock::time_point> toolchange_hold_since_;
 
-    /// Hold, keep or release the toolchange hold once the frame's fields are
-    /// all parsed. Released by the change ending (see above) and by AFC
-    /// reporting a busy state of its own. Caller holds mutex_.
-    void apply_toolchange_hold_locked(AmsAction action_at_frame_start,
-                                      const std::string& detail_at_frame_start);
-
-    /// Name the lane a load is headed for (pending_target_slot) from the
-    /// frame's final action: AFC's next_lane while a toolchange is under way,
-    /// cleared once the action is IDLE or ERROR. Runs after the hold so a held
-    /// Idle keeps the target. Caller holds mutex_.
-    void apply_load_target_locked();
-
-    /// Drop the hold and show the Idle AFC reported. Caller holds mutex_.
-    void release_toolchange_hold_locked();
-
-    // Optimistic dispatch + macro-ack resolution
-    //
-    // AFC answers a command it has nothing to do about — "lane3 already
-    // loaded" — by acking in 4ms without ever entering a toolchange, so
-    // current_state never leaves "Idle" (#1183). The UI's completion path keys
-    // entirely on an ams_action transition and AmsState::sync_from_backend()
-    // short-circuits on an unchanged value, so a no-op produced no notify at
-    // all and nothing could end the operation.
-    //
-    // Two halves, both of which other backends already have: set the action
-    // optimistically at dispatch so there is a transition to complete, and
-    // resolve it on the macro's own gcode ack (the same signal AD5X IFS uses in
-    // finalize_op_after_macro()).
-
-    /// Action the most recent dispatch set optimistically, cleared once that
-    /// dispatch has been resolved — by its ack, by AFC taking the operation
-    /// over, or by a newer dispatch superseding it.
-    std::optional<AmsAction> pending_dispatch_action_;
-
-    /// Monotonic dispatch counter. The ack carries the generation it was issued
-    /// under, so an ack that lands after a newer dispatch resolves nothing.
-    uint64_t dispatch_generation_{0};
-
-    /// Set @p action and the lane it heads for (@p target_slot, -1 for none)
-    /// optimistically for a dispatch that is about to go out, and return the
-    /// generation its ack must present. Caller holds mutex_.
-    uint64_t begin_dispatch_locked(AmsAction action, int target_slot);
-
-    /// Undo an optimistic set whose gcode never left the building. Caller must
-    /// NOT hold mutex_.
-    void abandon_dispatch(uint64_t generation);
-
-    /// Resolve a dispatch to IDLE on its macro's gcode ack, but only when AFC
-    /// never took the operation over. Main thread; must NOT hold mutex_.
-    void finalize_dispatch_after_macro(uint64_t generation);
-
-    /// Send a filament operation: set @p action (and @p target_slot) optimistically, dispatch
-    /// @p gcode through ensure_homed_then(), and resolve on the macro's ack.
-    /// Caller must NOT hold mutex_ and must have passed check_preconditions().
-    AmsError dispatch_operation(std::string gcode, AmsAction action, int target_slot = -1);
+    helix::EngineDryer dryer_{*this};
 
     /**
      * @brief Query current AFC state from Moonraker
@@ -2067,7 +1920,7 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
 
     /// Heads already reported as off the toolchanger, so a mount warns once
     /// per head rather than on every tool change.
-    std::set<std::string> unmountable_head_warned_;
+    mutable std::set<std::string> unmountable_head_warned_;
 
     // Per-extruder toolhead LED state (for multi-extruder mode)
     std::unordered_map<int, bool> toolhead_led_state_; ///< tool_index → LED on/off
@@ -2177,42 +2030,13 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// Each hub's `cut` from its AFC_hub status object.
     std::unordered_map<std::string, bool> hub_cut_;
 
-    // LANE_UNLOAD serialization
-    //
-    // Firing several LANE_UNLOAD macros back-to-back overlaps their lane LED
-    // animations and stepper steps on AFC's MCU (Turtle_1), which contributed
-    // to Klippy "Timer too close" shutdowns when a user tapped Eject on
-    // multiple lanes in quick succession. We instead queue eject requests and
-    // run them one at a time — when the in-flight LANE_UNLOAD completes
-    // (Moonraker fires our success/error callback), we pop the next from the
-    // queue and dispatch it.
-    std::mutex eject_queue_mutex_;
-    std::deque<std::string> pending_eject_lanes_;
-    bool eject_in_flight_{false};
-
-    /// Queue or immediately fire a LANE_UNLOAD for the given lane. Returns
-    /// success on enqueue — the caller does not need to re-issue if a previous
-    /// eject is still running.
+    // LANE_UNLOADs go out one at a time: several at once overlap their LED and stepper work on
+    // the unit's MCU and can end in "Timer too close".
+    std::deque<std::string> eject_queue_; ///< the first is with Klipper; guarded by mutex_
     AmsError enqueue_lane_unload(const std::string& lane_name);
-
-    /// Publish the eject queue as AmsSystemInfo::hidden_operation, and emit
-    /// a state change when it flips. Takes mutex_; call without it held.
-    void set_eject_queue_running(bool running);
-    /// Publish the lane the eject queue is working as AmsSystemInfo::operation_working_slot
-    /// (empty: none), and emit EVENT_STATE_CHANGED when it moves.
-    void set_ejecting_lane(const std::string& lane_name);
-
-  protected:
-    /// Dispatch a LANE_UNLOAD via api_->execute_gcode with completion callbacks
-    /// that drain the queue. Caller must have set eject_in_flight_ = true.
-    /// Virtual + protected so tests can override (api_ is null in unit tests).
-    virtual void dispatch_lane_unload(const std::string& lane_name);
-
-    /// Called from the gcode-completion callback (success or error). Pops the
-    /// next queued eject (if any) and dispatches it; otherwise clears the
-    /// in-flight flag. Protected so test overrides of dispatch_lane_unload can
-    /// signal completion.
-    void on_lane_unload_done();
+    /// Sends the first of the queue, or shows the queue as done.
+    AmsError send_next_eject();
+    void drop_waiting_ejects_locked();
 };
 
 } // namespace helix
