@@ -18,6 +18,7 @@
 #include "moonraker_rest_api.h"
 
 #include "http_executor.h"
+#include "http_request_epoch.h"
 #include "hv/requests.h"
 #include "json_utils.h"
 #include "moonraker_error.h"
@@ -56,6 +57,24 @@ bool is_safe_endpoint(const std::string& endpoint) {
     return true;
 }
 
+/// Taken when a request starts: a successful reply that arrives after the printer was
+/// switched reaches @p on_complete as a failure.
+MoonrakerRestAPI::RestCallback guard_rest_reply(MoonrakerRestAPI::RestCallback on_complete) {
+    if (!on_complete) {
+        return on_complete;
+    }
+    return [on_complete, started = helix::http_epoch::current()](const RestResponse& resp) {
+        if (resp.success && helix::http_epoch::current() != started) {
+            RestResponse stale;
+            stale.success = false;
+            stale.error = "the printer was switched";
+            on_complete(stale);
+            return;
+        }
+        on_complete(resp);
+    };
+}
+
 } // namespace
 
 // ============================================================================
@@ -73,6 +92,7 @@ MoonrakerRestAPI::~MoonrakerRestAPI() = default;
 // ============================================================================
 
 void MoonrakerRestAPI::call_rest_get(const std::string& endpoint, RestCallback on_complete) {
+    on_complete = guard_rest_reply(std::move(on_complete));
     // Validate endpoint for injection attacks
     if (!is_safe_endpoint(endpoint)) {
         spdlog::error("[MoonrakerRestAPI] call_rest_get: invalid endpoint '{}'", endpoint);
@@ -181,6 +201,7 @@ void MoonrakerRestAPI::call_rest_get(const std::string& endpoint, RestCallback o
 
 void MoonrakerRestAPI::call_rest_post(const std::string& endpoint, const json& params,
                                       RestCallback on_complete) {
+    on_complete = guard_rest_reply(std::move(on_complete));
     // Validate endpoint for injection attacks
     if (!is_safe_endpoint(endpoint)) {
         spdlog::error("[MoonrakerRestAPI] call_rest_post: invalid endpoint '{}'", endpoint);

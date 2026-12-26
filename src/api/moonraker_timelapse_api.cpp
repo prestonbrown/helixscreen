@@ -4,6 +4,7 @@
 #include "moonraker_timelapse_api.h"
 
 #include "http_executor.h"
+#include "http_request_epoch.h"
 #include "hv/requests.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
@@ -55,6 +56,7 @@ MoonrakerTimelapseAPI::~MoonrakerTimelapseAPI() = default;
 
 void MoonrakerTimelapseAPI::get_timelapse_settings(TimelapseSettingsCallback on_success,
                                                    ErrorCallback on_error) {
+    on_success = helix::http_epoch::guard_reply(on_success, on_error, "get_timelapse_settings");
     if (http_base_url_.empty()) {
         spdlog::error("[Timelapse API] HTTP base URL not configured for timelapse");
         if (on_error) {
@@ -114,6 +116,7 @@ void MoonrakerTimelapseAPI::get_timelapse_settings(TimelapseSettingsCallback on_
 void MoonrakerTimelapseAPI::set_timelapse_settings(const TimelapseSettings& settings,
                                                    SuccessCallback on_success,
                                                    ErrorCallback on_error) {
+    on_success = helix::http_epoch::guard_reply(on_success, on_error, "set_timelapse_settings");
     if (http_base_url_.empty()) {
         spdlog::error("[Timelapse API] HTTP base URL not configured for timelapse");
         if (on_error) {
@@ -190,6 +193,7 @@ void MoonrakerTimelapseAPI::set_timelapse_settings(const TimelapseSettings& sett
 
 void MoonrakerTimelapseAPI::set_timelapse_enabled(bool enabled, SuccessCallback on_success,
                                                   ErrorCallback on_error) {
+    on_success = helix::http_epoch::guard_reply(on_success, on_error, "set_timelapse_enabled");
     if (http_base_url_.empty()) {
         spdlog::error("[Timelapse API] HTTP base URL not configured for timelapse");
         if (on_error) {
