@@ -107,7 +107,9 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     void record_edit_locked(int slot_index, const SlotInfo& edited) override;
     /// Unit 0 has no dryer; every ACE unit has the ACE Pro's.
     [[nodiscard]] std::optional<DryerInfo> dryer_locked(int unit) const override;
-    void on_dryer_settled_locked(int unit, const std::optional<DryingRequest>& start) override;
+    /// The ACE index, which a unit keeps wherever the list puts it.
+    [[nodiscard]] int dryer_key_locked(int unit) const override;
+    void on_dryer_settled_locked(int key, const std::optional<DryingRequest>& start) override;
     [[nodiscard]] AmsError dryer_start_gcode_locked(const DryingRequest& request,
                                                     std::string& gcode) const override;
     [[nodiscard]] AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const override;

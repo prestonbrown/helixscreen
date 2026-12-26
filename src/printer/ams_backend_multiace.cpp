@@ -996,11 +996,15 @@ void AmsBackendMultiAce::advance_pending_load() {
 
 // Dryer
 
-void AmsBackendMultiAce::on_dryer_settled_locked(int unit,
+int AmsBackendMultiAce::dryer_key_locked(int unit) const {
+    const bool listed = unit >= 1 && unit <= static_cast<int>(units_.size());
+    return listed ? units_[static_cast<size_t>(unit - 1)].idx : -1;
+}
+
+void AmsBackendMultiAce::on_dryer_settled_locked(int key,
                                                  const std::optional<DryingRequest>& start) {
     // A unit out of reach would show its last reading for good.
-    const multiace::Unit* u = start ? nullptr : unit_for_index_locked(unit);
-    if (const auto dryer = u ? dryers_.find(u->idx) : dryers_.end(); dryer != dryers_.end()) {
+    if (const auto dryer = dryers_.find(key); !start && dryer != dryers_.end()) {
         dryer->second.active = false;
     }
 }
