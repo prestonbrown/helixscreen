@@ -29,6 +29,6 @@ for SIZE in $SIZES; do
     echo "    Generating noto_sans_hangul_${SIZE}.bin"
     lv_font_conv \
         --font "$FONT" --size "$SIZE" --range "$RANGE" \
-        --bpp 4 --format bin \
+        --bpp 3 --format bin \
         -o "$OUT/noto_sans_hangul_${SIZE}.bin"
 done
