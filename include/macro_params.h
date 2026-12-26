@@ -26,8 +26,11 @@ struct MacroParam {
     MacroDefaultKind default_kind = MacroDefaultKind::Absent;
     /// The parameter dialog does not run the macro until this holds a whole number.
     bool number_required = false;
-    /// The macro fails when a call leaves the parameter out: it computes with it or
-    /// sends it on with no default, and nothing in the template checks for it first.
+    /// Some place in the macro reads the parameter with no default and no check, so a
+    /// caller that has a value for it passes it.
+    bool wanted = false;
+    /// The macro surely fails when a call leaves the parameter out: a line that always runs
+    /// computes with it, or the macro raises its own error. Implies nothing when false.
     bool required = false;
 };
 

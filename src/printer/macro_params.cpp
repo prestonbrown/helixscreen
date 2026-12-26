@@ -156,8 +156,11 @@ Read read_of(std::string_view before, std::string_view after) {
                    : Read::Tolerates;
     }
     const std::string_view next = first_word(after);
-    if (next == "is" || next == "or" || next == "if") {
+    if (next == "is" || next == "or" || next == "if" || next == "else") {
         return Read::Guards;
+    }
+    if (starts_with(after, "=") && !starts_with(after, "==")) {
+        return Read::Guards; // set again, to a value of the macro's own
     }
     const bool closes = closes_tag(after);
     if (!closes && !after.empty() &&
@@ -196,23 +199,106 @@ std::string_view copied_to(std::string_view before, std::string_view after) {
     return last_word(before) == "set" ? name : std::string_view{};
 }
 
+/// The words that open a block whose body may not run.
+bool opens_block(std::string_view word) {
+    return word == "if" || word == "for" || word == "macro" || word == "call" || word == "filter" ||
+           word == "raw";
+}
+
+/// Whether the read at @p at of @p text happens on every run: outside every block, in a tag
+/// that has no part it can skip. False when that cannot be told.
+bool always_runs(std::string_view text, size_t at) {
+    int depth = 0;
+    size_t tag = std::string_view::npos;
+    for (size_t open = text.find("{%"); open != std::string_view::npos && open < at;
+         open = text.find("{%", open + 2)) {
+        const size_t close = text.find("%}", open);
+        if (close == std::string_view::npos || close > at) {
+            tag = open;
+            break;
+        }
+        std::string_view body = text.substr(open + 2, close - open - 2);
+        if (!body.empty() && (body.front() == '-' || body.front() == '+')) {
+            body.remove_prefix(1);
+        }
+        const std::string_view word = first_word(helix::text_io::trim(body));
+        if (opens_block(word)) {
+            ++depth;
+        } else if (starts_with(word, "end") && opens_block(word.substr(3))) {
+            --depth;
+        }
+    }
+    if (depth != 0) {
+        return false;
+    }
+    const bool statement = tag != std::string_view::npos;
+    if (!statement) {
+        tag = text.rfind('{', at);
+        const size_t closed = text.rfind('}', at);
+        if (tag == std::string_view::npos || (closed != std::string_view::npos && closed > tag) ||
+            starts_with(text.substr(tag), "{#")) {
+            return false;
+        }
+    }
+    const size_t end = text.find(statement ? "%}" : "}", at);
+    if (end == std::string_view::npos) {
+        return false;
+    }
+    std::string_view body = text.substr(tag + 1, end - tag - 1);
+    bool first = true;
+    while (!body.empty()) {
+        if (!is_word(body.front())) {
+            body.remove_prefix(1);
+            continue;
+        }
+        const std::string_view word = first_word(body);
+        if (word == "and" || word == "or" || word == "else" || (word == "if" && !first)) {
+            return false;
+        }
+        first = false;
+        body.remove_prefix(word.size());
+    }
+    return true;
+}
+
+/// Whether the read before @p after is worked on by Jinja itself, which has no answer for a
+/// missing value. A value only handed to a command may still be taken when it is empty.
+bool computes_with(std::string_view after) {
+    after = helix::text_io::trim(after);
+    return !after.empty() && !closes_tag(after) &&
+           std::string_view("|+-*/<>").find(after.front()) != std::string_view::npos;
+}
+
 struct Reads {
     bool guarded = false;
     bool fails = false;
+    bool surely = false;           ///< one of the failing reads happens on every run
     bool refused_by_macro = false; ///< the template raises its own error without it
 
     void add(Read read) {
         guarded = guarded || read == Read::Guards;
         fails = fails || read == Read::Fails;
     }
-    [[nodiscard]] bool required() const {
+    /// The read at @p at of @p text, which goes on at @p end. @p sure: what gave the value
+    /// its name ran too.
+    void add(std::string_view text, size_t at, size_t end, bool sure) {
+        const Read read = read_of(text.substr(0, at), text.substr(end));
+        add(read);
+        surely = surely || (sure && read == Read::Fails && computes_with(text.substr(end)) &&
+                            always_runs(text, at));
+    }
+    [[nodiscard]] bool wanted() const {
         return refused_by_macro || (fails && !guarded);
+    }
+    [[nodiscard]] bool required() const {
+        return refused_by_macro || (surely && !guarded);
     }
 };
 
-/// Adds every read of the Jinja variable @p name.
-void add_variable_reads(std::string_view text, std::string_view name, Reads& reads) {
-    for (size_t at = text.find(name); at != std::string_view::npos;
+/// Adds every read of the Jinja variable @p name after @p from. @p sure: it is always set.
+void add_variable_reads(std::string_view text, size_t from, std::string_view name, bool sure,
+                        Reads& reads) {
+    for (size_t at = text.find(name, from); at != std::string_view::npos;
          at = text.find(name, at + name.size())) {
         const size_t end = at + name.size();
         const bool whole = (at == 0 || (!is_word(text[at - 1]) && text[at - 1] != '.')) &&
@@ -222,18 +308,24 @@ void add_variable_reads(std::string_view text, std::string_view name, Reads& rea
         const bool in_tag =
             open != std::string_view::npos && (close == std::string_view::npos || close < open);
         if (whole && in_tag) {
-            reads.add(read_of(text.substr(0, at), text.substr(end)));
+            reads.add(text, at, end, sure);
         }
     }
 }
 
-/// Whether the `'NAME' in params` test between @p before and @p after is negated and its
-/// branch raises an error: the macro's own way of requiring a parameter.
-bool raises_when_missing(std::string_view before, std::string_view test, std::string_view after) {
-    const bool negated = last_word(helix::text_io::trim(before)) == "not" ||
-                         test.find("not") != std::string_view::npos;
+/// Whether the `'NAME' in params` test at @p at of @p text, up to @p end, is a whole negated
+/// condition and its branch raises an error: the macro's own way of requiring a parameter.
+bool raises_when_missing(std::string_view text, size_t at, size_t end) {
+    const std::string_view after = text.substr(end);
+    std::string_view before = helix::text_io::trim(text.substr(0, at));
+    bool negated = text.substr(at, end - at).find("not") != std::string_view::npos;
+    if (last_word(before) == "not") {
+        negated = true;
+        before = helix::text_io::trim(before.substr(0, before.size() - 3));
+    }
     const size_t body = after.find("%}");
-    if (!negated || body == std::string_view::npos) {
+    if (!negated || last_word(before) != "if" || !closes_tag(helix::text_io::trim(after)) ||
+        body == std::string_view::npos || !always_runs(text, at)) {
         return false;
     }
     const std::string_view branch = after.substr(body, after.find("{%", body) - body);
@@ -287,9 +379,10 @@ std::vector<MacroParam> helix::parse_macro_params(const std::string& gcode_templ
             }
         } else {
             default_text = default_filter_argument(rest);
-            of_name.add(read_of(before, rest));
+            of_name.add(text, match.position(), match.end(), true);
             if (const auto variable = copied_to(before, rest); !variable.empty()) {
-                add_variable_reads(rest, variable, of_name);
+                add_variable_reads(text, match.end(), variable, always_runs(text, match.position()),
+                                   of_name);
             }
         }
         if (!first) {
@@ -331,8 +424,7 @@ std::vector<MacroParam> helix::parse_macro_params(const std::string& gcode_templ
         Reads& of_name = reads[name];
         of_name.add(Read::Guards);
         of_name.refused_by_macro =
-            of_name.refused_by_macro || raises_when_missing(text.substr(0, match.position()),
-                                                            match.str(), text.substr(match.end()));
+            of_name.refused_by_macro || raises_when_missing(text, match.position(), match.end());
         if (first) {
             // No default value extractable from conditional checks
             result.push_back({name, ""});
@@ -340,6 +432,7 @@ std::vector<MacroParam> helix::parse_macro_params(const std::string& gcode_templ
     }
 
     for (MacroParam& param : result) {
+        param.wanted = reads[param.name].wanted();
         param.required = reads[param.name].required();
     }
     return result;

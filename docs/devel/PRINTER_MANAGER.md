@@ -375,11 +375,12 @@ never begins cold.
 | `{material}` | The material, up to the first character a gcode parameter cannot hold |
 | `{x_min}`, `{x_max}`, `{y_min}`, `{y_max}` | The area the print stays inside, mm. The cube and the ring give their own outline, the others the printable bed |
 
-Any other `{...}` refuses the whole object with a warning in the log, and the printer's macros
-are used.
+Any other `{...}`, a brace that never closes, or a value of the wrong type refuses the whole
+object with a warning in the log, and the printer's macros are used.
 
-**A macro parameter nothing fills.** `parse_macro_params()` marks a parameter `required` when the
-macro computes with it, or sends it on, with no default and no check. A test print whose start or
+**A macro parameter nothing fills.** `parse_macro_params()` marks a parameter `required` only when
+the macro surely fails without it: a line that always runs computes with it, with no default and no
+check anywhere, or the macro raises its own error. A test print whose start or
 end macro requires one it cannot fill is refused before it starts, naming the macro and the
 parameter.
 

@@ -374,7 +374,21 @@ TEST_CASE("the tower calls the printer's start macro with the parameters it read
         {"M140 S{params.BED_TEMP}\n_WAIT BED={params.BED}", -1, "PRINT_START BED_TEMP=60 BED=60",
          ""},
         {"M117 {params.LAYERS|int}", -1, "PRINT_START", "LAYERS"},
-        {"{% set size = params.SIZE %}\nMESH A={size}", -1, "PRINT_START", "SIZE"},
+        {"{% set size = params.SIZE %}\nG1 X{size * 2}", -1, "PRINT_START", "SIZE"},
+        // Not sure to fail: only a run that needs the value reads it.
+        {"{% set s = params.SOAK|int if params.SOAK else 0 %}G4 P{s}", -1, "PRINT_START", ""},
+        {"{% set s = params.SOAK %}G4 P{s|int if s else 3}", -1, "PRINT_START", ""},
+        {"{% if printer.idle %}G4 P{params.SOAK|int}{% endif %}", -1, "PRINT_START", ""},
+        {"{% if params.X|length > 0 %}G1 X{params.X|int}{% endif %}", -1, "PRINT_START", ""},
+        {"{% if 'A' not in params and 'B' not in params %}{action_raise_error('A or B')}{% endif "
+         "%}",
+         -1, "PRINT_START", ""},
+        {"{% if printer.idle and params.X|int > 1 %}G28{% endif %}\nMESH A={params.X}", -1,
+         "PRINT_START", ""},
+        // A temperature under a tool's name, and a diameter under the nozzle's.
+        {"{% set t = params.TOOL|default(210)|int %}", 2, "PRINT_START", ""},
+        {"M109 S{params.EXTRUDER|default(0)|int}\n{% set d = params.NOZZLE|default(0.4) %}", 2,
+         "PRINT_START EXTRUDER=210", ""},
         {"{% if not 'AREA' in params %}{action_raise_error('AREA')}{% endif %}", -1, "PRINT_START",
          "AREA"},
         // Checked before it is used, or only shown.
@@ -417,6 +431,8 @@ TEST_CASE("the tower calls the printer's start macro with the parameters it read
     CHECK(unknown_placeholder(entry).empty());
     entry.end = "BYE {speed}";
     CHECK(unknown_placeholder(entry) == "{speed}");
+    entry.end = "BYE T={tool";
+    CHECK(unknown_placeholder(entry) == "{tool");
 
     CHECK(pick_machine_macros(kStart, kEnd, lookup({{"END_PRINT", {}}})).end == "END_PRINT");
     // The explicit spelling wins when a macro takes both.

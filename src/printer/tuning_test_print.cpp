@@ -35,6 +35,9 @@ constexpr const char* kChamberParams[] = {"CHAMBER_TEMP", "CHAMBER", "CHAMBER_TE
 /// recognizes by their default.
 constexpr const char* kToolParams[] = {"INITIAL_TOOL", "INITIAL_EXTRUDER", "TOOL"};
 
+/// Above every nozzle diameter and below every temperature.
+constexpr double kLargestNozzleMm = 5.0;
+
 constexpr const char* kPlaceholders[] = {"nozzle_temp", "bed_temp", "chamber_temp",
                                          "tool",        "material", "x_min",
                                          "x_max",       "y_min",    "y_max"};
@@ -46,8 +49,9 @@ bool is_param_safe(char c) {
            c == '.';
 }
 
-bool material_is_param_safe(std::string_view material) {
-    return !material.empty() && std::all_of(material.begin(), material.end(), is_param_safe);
+/// The part of @p material a gcode parameter can hold: "PLA Matte" is PLA.
+std::string param_safe_prefix(const std::string& material) {
+    return {material.begin(), std::find_if_not(material.begin(), material.end(), is_param_safe)};
 }
 
 template <size_t N> bool is_one_of(const std::string& name, const char* const (&names)[N]) {
@@ -61,13 +65,33 @@ const MacroParam* find_param(const std::vector<MacroParam>& params, const char* 
     return it == params.end() ? nullptr : &*it;
 }
 
+/// Whether @p param is read as the nozzle temperature: a name it goes by, except a NOZZLE
+/// that defaults to a nozzle diameter, as in `params.NOZZLE|default(0.4)`.
+bool is_nozzle_temp(const MacroParam& param) {
+    if (param.name == "NOZZLE" && param.default_kind == MacroDefaultKind::Literal) {
+        const auto value = text_io::parse_leading<double>(param.default_value);
+        if (value && *value > 0.0 && *value < kLargestNozzleMm) {
+            return false;
+        }
+    }
+    return is_one_of(param.name, kNozzleParams);
+}
+
+/// Whether @p param is read as the first tool. TOOL with a default other than 0 is something
+/// else, such as a temperature in `params.TOOL|default(210)`.
+bool is_first_tool(const MacroParam& param) {
+    return is_one_of(param.name, kToolParams) &&
+           (param.name != "TOOL" || param.default_kind != MacroDefaultKind::Literal ||
+            selects_tool(param));
+}
+
 /// EXTRUDER is a temperature in most start macros and the first tool in those that read
 /// the temperature under another name.
 bool extruder_is_tool(const std::vector<MacroParam>& params) {
     const MacroParam* extruder = find_param(params, "EXTRUDER");
     return extruder && selects_tool(*extruder) &&
            std::any_of(params.begin(), params.end(), [](const MacroParam& p) {
-               return p.name != "EXTRUDER" && is_one_of(p.name, kNozzleParams);
+               return p.name != "EXTRUDER" && is_nozzle_temp(p);
            });
 }
 
@@ -77,7 +101,7 @@ std::vector<StartParam> fill_start_params(const std::vector<MacroParam>& params)
     std::vector<StartParam> out;
     const auto fill = [&](const char* name, StartArg arg, bool& filled) {
         const MacroParam* p = find_param(params, name);
-        if (p && (!filled || p->required)) {
+        if (p && (!filled || p->wanted)) {
             out.push_back({p->name, arg, p->required});
             filled = true;
         }
@@ -88,7 +112,8 @@ std::vector<StartParam> fill_start_params(const std::vector<MacroParam>& params)
         fill(name, StartArg::Bed, bed);
     }
     for (const char* name : kNozzleParams) {
-        if (!(tool_in_extruder && std::string_view(name) == "EXTRUDER")) {
+        const MacroParam* p = find_param(params, name);
+        if (p && is_nozzle_temp(*p) && !(tool_in_extruder && p->name == "EXTRUDER")) {
             fill(name, StartArg::Nozzle, nozzle);
         }
     }
@@ -105,7 +130,9 @@ std::vector<StartParam> fill_start_params(const std::vector<MacroParam>& params)
         fill("EXTRUDER", StartArg::Tool, tool);
     }
     for (const char* name : kToolParams) {
-        fill(name, StartArg::Tool, tool);
+        if (const MacroParam* p = find_param(params, name); p && is_first_tool(*p)) {
+            fill(name, StartArg::Tool, tool);
+        }
     }
     if (const MacroParam* t = find_param(params, "T"); t && selects_tool(*t)) {
         fill("T", StartArg::Tool, tool);
@@ -159,10 +186,7 @@ std::vector<std::string> command_lines(const std::string& commands, const Machin
             return std::to_string(std::max(0, tool)); // DISPLAY_NUMBERING_OK: gcode
         }
         if (name == "material") {
-            // "PLA Matte" goes as PLA.
-            return std::string(
-                m.material.begin(),
-                std::find_if_not(m.material.begin(), m.material.end(), is_param_safe));
+            return param_safe_prefix(m.material);
         }
         const float edge = name == "x_min"   ? m.covers.x_min
                            : name == "x_max" ? m.covers.x_max
@@ -235,12 +259,16 @@ MachineMacros choose_print_commands(const PrintCommands& entry,
 std::string unknown_placeholder(const PrintCommands& commands) {
     std::string unknown;
     for (const std::string* text : {&commands.start, &commands.filament_change, &commands.end}) {
-        replace_placeholders(*text, [&unknown](std::string_view name) {
+        const std::string rest = replace_placeholders(*text, [&unknown](std::string_view name) {
             if (unknown.empty() && !is_one_of(std::string(name), kPlaceholders)) {
                 unknown = fmt::format("{{{}}}", name);
             }
             return std::string();
         });
+        // Only a brace that never closes is left.
+        if (const size_t open = rest.find('{'); unknown.empty() && open != std::string::npos) {
+            unknown = rest.substr(open, rest.find('\n', open) - open);
+        }
     }
     return unknown;
 }
@@ -259,8 +287,11 @@ std::string start_macro_call(const MachineSetup& m) {
             call += fmt::format(" {}=0", p.name);
             break;
         case StartArg::Material:
-            if (material_is_param_safe(m.material)) {
-                call += fmt::format(" {}={}", p.name, m.material);
+            // A cut name would pick another material's settings, so only a macro that
+            // cannot run without one gets it.
+            if (const std::string safe = param_safe_prefix(m.material);
+                p.required || (!safe.empty() && safe == m.material)) {
+                call += fmt::format(" {}={}", p.name, safe.empty() ? "UNKNOWN" : safe);
             }
             break;
         case StartArg::Tool:
