@@ -1,6 +1,7 @@
 # One filament engine under eleven backends
 
-**Issue:** prestonbrown/helixscreen#2422. **Date:** 2026-12-26. **Status:** design and headers, nothing converted.
+**Issue:** prestonbrown/helixscreen#2422. **Date:** 2026-12-26. **Status:** step 1 of 10 built
+(the engine's jobs, edits and dryer, and OpenAMS on it), tested on the mock only.
 **Goal (Preston):** refactor as much as possible and clean up comments, for a clean, maintainable codebase. Bugs first.
 
 Eleven backends (AFC, Happy Hare, CFS, AD5X IFS, Snapmaker U1, MultiACE, ToolChanger, INDX, ACE,
@@ -10,6 +11,12 @@ write an edit. This plan moves that work into one class, `AmsEngineBackend`.
 
 Counts are non-blank lines on `audit/backend-fixes` at 14ce0aa2c3, the four bug-fix lanes merged.
 That branch lands first; this work starts from it.
+
+**Only what a converted backend uses is in the tree.** The design's full headers (readings, field
+rows, device actions, firmware reports, budgets, unwind, nozzle rule) are at commit 15bda1d86b:
+`git show 15bda1d86b:include/ams_engine_backend.h`, and `ams_job.h`, `ams_lane_plan.h`,
+`ams_field_rows.h`, `ams_action_table.h` beside it. A step takes from there what its backend
+needs, corrected by "What step 1 changed".
 
 ## The rule
 
@@ -22,13 +29,13 @@ value range, dryer limits). Anything two backends would decide the same way is t
 **A new backend writes:** `handle_status()`, which fills a `LaneReading` per lane and calls
 `converge_lane_locked()` and `report_action_locked()`; `plan_job_locked()`; `plan_edit_locked()`;
 and its traits. If the hardware has them, also a device action table, `dryer_locked()` with
-`dryer_gcode_locked()`, and path segments. OpenAMS writes 181 lines for jobs, edits and dryer
-together.
+`dryer_start_gcode_locked()` and `dryer_stop_gcode_locked()`, and path segments. OpenAMS writes about 210 lines for jobs, edits and
+dryer together.
 
 ## The types
 
-Headers: `include/ams_job.h`, `include/ams_lane_plan.h`, `include/ams_field_rows.h`,
-`include/ams_action_table.h`, `include/ams_engine_backend.h`. Three studies each sketched an
+In the tree: `include/ams_job.h`, `include/ams_lane_plan.h`, `include/ams_engine_backend.h`, with
+`JobRequest`, `JobPlan`, `JobOutcome`, `AmsJob`, `EditPlan` and `EngineDryer`. Three studies each sketched an
 engine; this is one, and the last column says which overlap it settles.
 
 | Type | What it is | Choice made |
@@ -57,8 +64,8 @@ backend deletes that backend's copy.
 |---|---|---|
 | A refused edit goes back | `begin_edit_undo_locked()`, `undo_edit_if_rejected()`, called only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | Happy Hare `send_gate_edit()`, `gate_edits_` (6). The hand-written calls in AFC (4), ToolChanger and INDX (5), AD5X (7), U1 (9). With the last user, CFS: `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (8) |
 | The record's temperatures on a repainted lane | `apply_record_temps_locked()`, called only by the engine, in both the frame and the repaint. `record_temps_locked()` says which of the two the firmware does not take from an edit | OpenAMS's two calls (1). ACE `user_temps_`, `forget_user_temps_locked()` (2). AD5X `paint_record_temps_locked()` (7). CFS's repaint hook (8) |
-| A stop clears state once Klipper ran it | `send_then()` and `dryer_runs_`. No counter: state moves on the answer for starts too, and answers come in the order of the commands, so the last one is right | QIDI `dry_starts_` and its refusal rollback (3). Happy Hare `send_heater_stop()`, `dry_starts_`, `dry_end_epoch_` (6). CFS `bypass_request_` (8) |
-| A timeout is not an end | `run_job()` calls `wait_out_script()`; the job then ends as `Unanswered`: treated as run, cleaned up as refused | The calls in OpenAMS (1), ACE (2), CFS (8). The early returns in AFC's dispatch (4), ToolChanger's (5), AD5X `fail_op_after_macro()` (7) |
+| A stop clears state once Klipper ran it | `send_dryer()`, `settle_dryer()` and one counter, `dryer_commands_`: a stop answered late never ends a cycle started after it. State where heat is concerned does not rest on the order of answers | QIDI `dry_starts_` and its refusal rollback (3). Happy Hare `send_heater_stop()`, `dry_starts_`, `dry_end_epoch_` (6). CFS `bypass_request_` (8) |
+| A timeout is not an end | `run_job()` calls `wait_out_script()`; the job then ends as `Unanswered`: idle, with neither the done event nor a reason | The calls in OpenAMS (1), ACE (2), CFS (8). The early returns in AFC's dispatch (4), ToolChanger's (5), AD5X `fail_op_after_macro()` (7) |
 | A setting the firmware never reports | `sent_values_`, by device action id, for every backend | AFC `runtime_settings_`, `send_runtime_setting()` (4) |
 | Started, busy, printing | `ready_for_locked(Need)`, under `mutex_`, in the critical section that also plans | `check_preconditions()` and its 27 calls, each with its backend; `state_preconditions_unlocked()` (10) |
 
@@ -105,6 +112,23 @@ The three dialects of CFS differ only in data: the box.py plan sets `failure_rep
 K2 plans set `home_first` and `unwind`, and the script comes from the existing builders. For AD5X
 the menu word (Eject or Unload) and the command now read one function, `unload_route_locked()`;
 today they are two copies kept equal by a test.
+
+### What step 1 changed
+
+Writing the engine for real found these faults in the design. The tree has the right-hand side.
+
+| The design | Wrong because | Now |
+|---|---|---|
+| Undoing an edit always puts the lane record back | An edit that wrote no record would rewrite or delete one: with `openams_spoolman`, a record in the component's own namespace | `EditUndo::recorded` |
+| `send_edit()` gets a `written` callback | The pilot passed an empty `SharedCallback`, and calling one aborts | Gone. OpenAMS acknowledges its own answer |
+| Every frame files a `LaneReading` | OpenAMS states no identity, so its empty reading would wipe what the Spoolman component filed | Lands with the ACE, which states one. The reading needs "says nothing" apart from "says empty" |
+| `temp_c` 0 on `DryingRequest` is a stop | A start with a missing temperature would become a stop | Two calls, two hooks |
+| No dryer counter | See "One of each" | One counter, in the engine |
+| `Unanswered` counts as run | It would announce a load nothing proved | No event |
+| A restart clears dryer cycles | A frame already says whether it runs; clearing only lost the length | Kept |
+| Reset asks for *Idle* | On OpenAMS it works while busy today | Reset asks for *Started*. A backend that refuses it while busy today brings the check with it |
+| `operation_stopped` stays in the system view | A backend that rebuilds the view each frame loses it | `AmsJob::stopped()` |
+| A failure hides when the user acts again | A Reset that ran left the old ERROR standing | A Recover or Reset that ran clears it |
 
 ### The pilot, in short
 
@@ -154,7 +178,7 @@ the cooldown.
 | When it is unclear whether a dryer is on, it is on: only a refused start and a stop that ran count as off | `send_dryer()` |
 | A homing failure ends the job, since nothing of it was sent | `JobOutcome::NotSent` |
 | A script that turns the nozzle off in its last line gets that line sent when it fails, unless a print holds the printer | `NozzleHeat::ScriptTurnsOff` |
-| A Klipper restart ends every job, drops remembered setting values and dryer cycles | `on_klipper_restarted()` |
+| A Klipper restart ends every job and drops remembered setting values. Dryer cycles stay: the next frame says whether the dryer runs | `on_klipper_restarted()` |
 | An action the firmware reports for longer than its budget reads as an error | `AmsJob::expire()`, 15 min default |
 
 ## Behavior that becomes the same
@@ -215,8 +239,8 @@ it replaces, stop there.**
 
 | # | Backend | Engine part that lands | Code now, after | Comments now, after |
 |---|---|---|---|---|
-| 1 | OpenAMS | jobs, edits, dryer, readings, record temperatures | 1,212, 965 | 182, 130 |
-| 2 | ACE | device actions, insert check, bypass | 2,854, 2,430 | 1,010, 650 |
+| 1 | OpenAMS (done) | jobs, edits, dryer, record temperatures | 1,212, **943** | 182, **106** |
+| 2 | ACE | readings, device actions, insert check, bypass | 2,854, 2,430 | 1,010, 650 |
 | 3 | QIDI | field rows, nozzle rule | 1,734, 1,405 | 604, 400 |
 | 4 | AFC | `FirmwareReport`, budgets, remembered values | 6,947, 5,720 | 3,172, 2,070 |
 | 5 | ToolChanger, INDX | none | 4,921, 4,300 | 1,773, 1,170 |
@@ -225,9 +249,10 @@ it replaces, stop there.**
 | 8 | CFS | none; removes the old edit answers | 4,947, 4,285 | 2,795, 1,850 |
 | 9 | Snapmaker, MultiACE | none | 5,397, 4,775 | 2,147, 1,470 |
 | 10 | Shared base folded into one class | removes the old hooks | 3,772, 3,285 | 3,393, 2,430 |
-| | The engine itself | | 0, 1,090 | 0, 265 |
+| | The engine itself, after step 1 | | 0, **523** | 0, **119** |
+| | The engine itself, at the end | | 0, 1,090 | 0, 265 |
 
-"After" for OpenAMS jobs and for AFC, ACE and QIDI samples comes from written-out rewrites; the
+Bold is measured. Step 1 also added 2 lines of code and 3 of comments to the shared base. "After" for AFC, ACE and QIDI samples comes from written-out rewrites; the
 rest is estimated and good to about a third of each saving. Files: `include/ams_backend_<name>*.h`
 and `src/printer/ams_backend_<name>*.cpp`; step 10 is `ams_backend` and `ams_subscription_backend`.
 
@@ -235,7 +260,7 @@ What could break on hardware, and what pins it today (`tests/unit/`):
 
 | # | Could break | Pinned by | Gap to close in the step |
 |---|---|---|---|
-| 1 | Wrong FPS lane unloaded; dryer left on | `test_ams_backend_openams.cpp`, `_2` | Failure tests change from idle to ERROR. A refused dryer stop, and one that times out |
+| 1 | Wrong FPS lane unloaded; dryer left on | `test_ams_backend_openams.cpp`, `_2` | Closed, in `test_ams_engine_backend.cpp` |
 | 2 | Load on the wrong unit; feed assist on the wrong slot | `test_ams_backend_ace.cpp`, `_multiunit` | |
 | 3 | Nozzle left hot; wrong material row written | `test_ams_backend_qidi.cpp`, `_2`, `_3` | Busy at dispatch |
 | 4 | An Idle echo ends a running job; ERROR held over a later Idle; `SET_SPOOL_ID` must stay first in an edit | `test_ams_backend_afc*.cpp`, `test_afc_lane_info_commands.cpp`, `test_afc_toolchanger_mount_state.cpp` | |
@@ -280,7 +305,7 @@ a tenth of what is there.
   capabilities, pointer `any_cast`. JSON through `json_utils.h`.
 - **ESP32 flash:** the tables are `constexpr`, so they sit in flash. New templates are
   `read_rows` (one per struct, a loop) and `take_scalar` (one per field): move repeated ones to a
-  shared function if the size gate shows it. No measurement exists yet; step 1 gets one from a
+  shared function if the size gate shows it. No measurement exists yet; step 1 needs one from a
   `train/**` push before it lands. Expect growth in steps 1 to 3 and a net loss from step 4.
 - **Memory per printer:** an `AmsJob` is roughly 130 bytes and three small maps are empty until
   used. One plan is alive per running job.
@@ -301,19 +326,22 @@ include 1,161 lines of code and 159 of comments in files no step touches.
 Half the code is not reachable. Most of it reads eleven firmwares that really differ, and no
 engine removes that. What changes is where a rule lives: the last round fixed the same six rules in
 three to six backends each, and next time each is one fix. The tree grows by a few hundred lines in step 1
-and is smaller than today from about step 3.
+and is smaller than today from about step 3. Measured, step 1 grew it by 256 code lines and 46
+of comments.
 
 ## Unproven
 
-- Nothing was built or run: headers and proofs pass `scripts/syntax_check.py` only.
+- Step 1 ran against test doubles and never on an OpenAMS. The hard cases are still only
+  syntax-checked.
 - That `M400` waits out every script, including ones that pause inside. It is
   `wait_out_script()`'s rule and has not been on hardware.
 - That ERROR in place of idle on CFS stock firmware does not show a second dialog beside the
-  decoded console one. `fault_surface_correlation` matches exact text; check it in step 8.
+  decoded console one. The same holds for a refused OpenAMS command on the filament panel, whose
+  error dialog now opens. `fault_surface_correlation` matches exact text; check it in step 8.
 - The after-numbers for the seven backends nobody rewrote a sample of.
 - That U1 and ToolChanger fit `on_edit_started_locked()`: read against their code, not written.
-- That Moonraker answers scripts in the order it got them. Dropping the dryer and bypass counters
-  rests on it; step 2 checks it on the ACE.
+- That Moonraker answers scripts in the order it got them. Dropping CFS's bypass counter rests on
+  it; the dryer does not.
 - That joining AD5X's three eject commands behaves as three sends do on native ZMOD.
 - ACE and CFS each mark the seated slot LOADED around a repaint, in two hand-written copies. The
   headers leave both alone; step 2 decides whether the engine takes it.

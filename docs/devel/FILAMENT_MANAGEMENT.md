@@ -4440,7 +4440,7 @@ Add any component discovery (lane names, tool names, etc.) as needed.
 
 ### 3. Implement the Backend Class
 
-Create include/ams_backend_mysystem.h and src/printer/ams_backend_mysystem.cpp. Derive from `AmsSubscriptionBackend` (`include/ams_subscription_backend.h`), as every real backend does: directly, or through a backend it extends (`AmsBackendIndx` through `AmsBackendToolChanger`, `AmsBackendMultiAce` through `AmsBackendSnapmaker`). Only the mock derives from `AmsBackend` directly.
+Create include/ams_backend_mysystem.h and src/printer/ams_backend_mysystem.cpp. Derive from `AmsSubscriptionBackend` (`include/ams_subscription_backend.h`), as every real backend does: directly, through `AmsEngineBackend` (`include/ams_engine_backend.h`; OpenAMS, with the others to follow, prestonbrown/helixscreen#2422), or through a backend it extends (`AmsBackendIndx` through `AmsBackendToolChanger`, `AmsBackendMultiAce` through `AmsBackendSnapmaker`). Only the mock derives from `AmsBackend` directly.
 
 **What the subscription base implements.** Do not write these:
 

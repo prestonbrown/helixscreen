@@ -10,6 +10,9 @@ The contract's constants and its "supported" test live in one place,
 `include/openams_api.h`, shared by discovery and the backend, so the printer is claimed
 exactly when the backend can read it.
 
+The backend sits on `AmsEngineBackend` (`include/ams_engine_backend.h`): it plans commands and
+reads status, and the engine sends, shows, ends and takes back.
+
 ## Discovery and precedence
 
 `printer.objects.list` carries names, not status, and a manager that predates the API still
@@ -126,13 +129,13 @@ unload. While `ready` is false, every action is refused.
   the first member with a spool ready. A group with no ready member is refused before
   anything is sent, rather than failing in `OAMSM_VALIDATE_LOAD`.
 - **Load and unload** stay pending until Moonraker completes the macro call. Completion
-  emits `kEventLoadComplete` or `kEventUnloadComplete`; failure unwinds the pending
-  action and keeps the reason in `operation_detail` until the next action or
-  `clear_fault()`. An answer that times out ends nothing: the action stays pending until
-  Klipper has finished the script (`wait_out_script()`), then ends with neither event nor
-  reason. The macro's own error reaches the user through the G-code error
-  stream, so the dispatch passes `caller_surfaces_errors=false` and only unwinds. Both
-  callbacks hop to the main thread through the lifetime token.
+  emits `kEventLoadComplete` or `kEventUnloadComplete`. A command Klipper rejects, a Reset
+  included, puts the system in `AmsAction::ERROR` with Klipper's words in `operation_detail`
+  until the next action, a Reset that runs, or `clear_fault()`. A lost printer or a Klipper
+  restart ends the action idle with `operation_stopped` set and no reason. An answer that
+  times out ends nothing: the action stays pending until Klipper has finished the script
+  (`wait_out_script()`), then ends with neither event nor reason. The macro's own error also
+  reaches the user through the G-code error stream (`caller_surfaces_errors=false`).
 - **Unload** names the lane the loaded slot sits on (`FPS=<lane id>`), so it empties the
   lane the user acted on even with several lanes loaded. A caller naming no loaded slot
   gets the current slot, else the one lane that is loaded.
@@ -146,7 +149,8 @@ unload. While `ready` is false, every action is refused.
   screen runs, `OPENAMS_LOAD` holds Klipper's G-code queue, and the cancel could not run
   until nothing was left to cancel. That case is refused as busy, and the backend's own
   record of the load is left alone. `can_cancel_operation()` answers false in that case,
-  so Device Operations shows Abort disabled rather than offering one that fails. The
+  so Device Operations shows Abort disabled rather than offering one that fails. It answers
+  false too while no lane reads `loading`, since the command would reach nothing. The
   manager's `openams/cancel_load` webhook can interrupt a load, but Moonraker does not
   expose it.
 - **Homing** is the macro's job, so none is added (`skip_homing`).
@@ -166,7 +170,8 @@ Reset, the recovery dialog and `clear_fault()` send one script: `OAMS_CLEAR_FAUL
 OAMS=<unit id>` for each unit that has a fault advertising `clear_fault`, in unit order,
 then `commands.reset`. A firmware fault is not cleared by `OAMSM_CLEAR_ERRORS`, and while
 it is latched the unit refuses all motion. With no unit fault the script is `commands.reset`
-alone, as before.
+alone. `clear_fault()` also drops a failed operation's ERROR; with no unit fault latched it
+sends nothing.
 
 ## Shared hub
 
@@ -222,7 +227,9 @@ OpenAMS reports no colour, material or spool identity, so a lane's identity is i
     (creating and linking a spool for an unlinked bay) and notifies its new status, which is
     the echo; its answer acknowledges whatever that summary does not restate
     (`acknowledge_pending()`). Its error (409 no spool, 503 Spoolman offline, a validation
-    message) withdraws the edit with that message, which the spool editor shows inline;
+    message) withdraws the edit with that message, which the spool editor shows inline. An
+    answer that times out withdraws nothing: the edit stands until the status confirms it or
+    the pending edit expires;
   - a name, colour name, catalog pick or link change is refused before anything is sent, since
     the component has nowhere to keep it;
   - **Clear Spool is the component's**: `clear_spool_refusal()` answers "OpenAMS manages this
@@ -259,7 +266,10 @@ reports the unit's range (`dryer_target_min_c` / `dryer_target_max_c`), whether 
 temperature (`telemetry.dryer.chamber_c`) and the fan. The generic environment indicator and
 overlay drive it per unit. Start refuses a target outside the unit's range or a duration
 outside 1 minute - 7 days, sending nothing, and otherwise sends `OAMS_DRYER_START OAMS=<units[].id> TARGET=<C> DURATION=<s>`; stop sends
-`OAMS_DRYER_STOP OAMS=<idx>`. A unit with `dryer_requires_unloaded` (the AMS 2 Pro) refuses
+`OAMS_DRYER_STOP OAMS=<idx>`. The unit reports only the time left, so the length of a cycle is
+what a start of ours asked for, once Klipper has run it, else the most time left seen since the
+cycle began. A stop drops that only once it has run: refused or timed out, the dryer still reads
+as on. A unit with `dryer_requires_unloaded` (the AMS 2 Pro) refuses
 to start while any of its bays is loaded. klipper_openams publishes no `devices`, so it shows
 no climate readout and no dryer.
 
@@ -271,8 +281,9 @@ no climate readout and no dryer.
 supported API claims the printer; a pre-API manager, unknown version or failed query does
 not; AFC keeps it in either object order), the snapshot model, partial updates, and the
 public `load_filament()` / `change_tool()` / `unload_filament()` entry points. It checks
-completion and error callbacks, each missing command, `ready=false`, a multi-slot group,
+the commands sent, each missing command, `ready=false`, a multi-slot group,
 cancel in each state, weight persistence with slot-metadata clearing, and the
-insert notice. `tests/unit/test_discovery_klippy_gate.cpp` drives the real discovery
+insert notice. How an operation, an edit or a dryer cycle ends is the engine's:
+`tests/unit/test_ams_engine_backend.cpp` (`[ams_engine]`). `tests/unit/test_discovery_klippy_gate.cpp` drives the real discovery
 sequence through the claim query, and `tests/unit/test_moonraker_subscription_fields.cpp`
 pins the subscribed fields.
