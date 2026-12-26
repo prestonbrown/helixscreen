@@ -3707,6 +3707,8 @@ AmsError AmsBackendCfs::disable_bypass() {
     // declared). The declaration stands until Klipper has run this: a box left
     // stood down with nothing declared would feed no print, and a second
     // disable would find nothing to undo.
+    // ERROR_OWNERSHIP_OK: this execute_gcode() overload sends with
+    // caller_surfaces_errors=false, so Klipper's own error line is shown.
     return execute_gcode(
         "BOX_ENABLE_CFS_PRINT ENABLE=1", withdraw, [withdraw](const MoonrakerError& err) {
             if (err.command_may_still_run()) {
