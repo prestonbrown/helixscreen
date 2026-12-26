@@ -2776,6 +2776,7 @@ translations:
   Home Selector: Selector homen
   Home the printer again so a toolhead is picked up, then retry.: Home de printer opnieuw zodat een printkop wordt opgepakt, en probeer het opnieuw.
   Home the printer again so it detects the toolheads, then retry.: Home de printer opnieuw zodat hij de printkoppen detecteert, en probeer het opnieuw.
+  Home the printer first: 'Home eerst de printer'
   'Home the printer first: the calibration needs X, Y and Z homed': 'Home eerst de printer: de kalibratie vereist dat X, Y en Z gehomed zijn'
   Home the printer so every toolhead is docked, then retry.: Home de printer zodat elke printkop gedockt is, en probeer het opnieuw.
   Home the printer, check that the head moves freely in its dock, then try again.: Home de printer, controleer of de kop vrij in zijn dock beweegt en probeer het opnieuw.
@@ -6268,6 +6269,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: De gemeten offset tussen printkoppen ligt buiten het toegestane bereik.
   The message your printer's macros show (M117): Het bericht dat de macro's van je printer tonen (M117)
   The most this hotend melts, any material: Het maximum dat dit hotend smelt, elk materiaal
+  The motors are already off: 'De motoren zijn al uit'
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : De gemonteerde nozzle warmt op tot {} en koelt weer af terwijl het veiligheidsmodel van de verwarming wordt bepaald. Houd de printventilator uit en brandbaar materiaal weg van de kop. Dit duurt enkele minuten.
   The name your slicer sends as the material, for example PEBA.: De naam die je slicer als materiaal stuurt, bijvoorbeeld PEBA.
@@ -7480,6 +7482,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z homet op een veilige plek boven het bed, dus X en Y moeten eerst gehomed worden.
   Z homing was asked for before X and Y were homed.: Z-homen werd gevraagd voordat X en Y gehomed waren.
   Z is at its limit ({}mm): Z staat op zijn limiet ({}mm)
+  Z is at the end of its travel: 'Z is aan het einde van zijn bereik'
   Z is not measured.: Z wordt niet gemeten.
   Z jog feedrate: Verplaatssnelheid Z
   Z motor: Z-motor

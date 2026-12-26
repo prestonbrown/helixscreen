@@ -1,0 +1,17 @@
+diff --git a/src/indev/lv_indev.c b/src/indev/lv_indev.c
+--- a/src/indev/lv_indev.c
++++ b/src/indev/lv_indev.c
+@@ -1771,6 +1771,13 @@
+                 if(indev_reset_check(indev)) return;
+             }
+         }
++        /*HelixScreen: a short tap on a disabled widget is reported to the input device alone,
++         *so the app can say why the widget is locked. The widget itself never hears of it.*/
++        else if(scroll_obj == NULL && indev->pointer.pressed && indev->long_pr_sent == 0 &&
++                indev->pointer.gesture_sent == 0) {
++            lv_indev_send_event(indev, LV_EVENT_CLICKED, indev_obj_act);
++            if(indev_reset_check(indev)) return;
++        }
+         indev->pointer.act_obj = NULL;
+         indev->pr_timestamp          = 0;
+         indev->longpr_rep_timestamp  = 0;

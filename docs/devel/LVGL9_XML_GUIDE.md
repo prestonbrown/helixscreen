@@ -1458,6 +1458,10 @@ The widget is registered via `ui_markdown_init()` in `xml_registration.cpp`. Thi
 
 **Derived guards.** A control whose toolhead risk depends on what a tap would do *now* cannot carry `moves_machine`, which always applies. It binds a C++-published guard subject instead, `<bind_state_if_eq subject="<name>" state="disabled" ref_value="1"/>`, where the subject reads 1 only while `machine_motion_blocked` does and the tap would command the machine. The census counts such a binding as a guard only when `DERIVED` in `scripts/check_toolhead_census.py` lists it, verbatim, with the exact controls (file and widget name) allowed to carry it, so a jog or home button cannot borrow it. The one entry today is `z_offset_save_motion_blocked` on the Save Z-Offset buttons ([MATERIAL_Z_OFFSET.md](MATERIAL_Z_OFFSET.md#which-material-a-save-writes)). The C++ action must still refuse the blocked case itself.
 
+#### Why a control is locked
+
+A tap on a disabled control shows a toast that says why. The words come from the subject its `bind_state_if*` or `moves_machine` binding is held by: `src/ui/ui_lock_reason.cpp` has one row per subject, in order of priority. A control bound to a subject in that table needs nothing more. For a new condition, add a row whose function checks the condition is true right now and returns the same words the handler refuses with. A subject with no row stays silent, which is right for an incomplete form or nothing to undo. A control disabled from C++ has no binding and stays silent too.
+
 #### key_nav_start
 
 `key_nav_start="true"` marks where keypad, keyboard and TV-remote focus lands when it enters the layer (dialog, overlay, panel) holding the widget. On a container it marks the first control inside it in reading order. Put it on a dialog's natural first stop, so its header close button is never the first thing OK presses: `pin_entry_modal.xml` marks the digit 1.

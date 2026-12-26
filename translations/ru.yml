@@ -2763,6 +2763,7 @@ translations:
   Home Selector: Парковать селектор
   Home the printer again so a toolhead is picked up, then retry.: 'Снова запаркуйте принтер, чтобы печатающая головка была взята, затем повторите.'
   Home the printer again so it detects the toolheads, then retry.: 'Снова запаркуйте принтер, чтобы он обнаружил печатающие головки, затем повторите.'
+  Home the printer first: 'Сначала запаркуйте принтер'
   'Home the printer first: the calibration needs X, Y and Z homed': 'Сначала выполните парковку принтера: для калибровки нужны припаркованные X, Y и Z'
   Home the printer so every toolhead is docked, then retry.: 'Запаркуйте принтер, чтобы все печатающие головки были в доках, затем повторите.'
   Home the printer, check that the head moves freely in its dock, then try again.: Выполните парковку принтера, убедитесь, что головка свободно двигается в доке, затем попробуйте снова.
@@ -6171,6 +6172,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: 'Измеренное смещение между печатающими головками вне допустимого диапазона.'
   The message your printer's macros show (M117): 'Сообщение, которое показывают макросы принтера (M117)'
   The most this hotend melts, any material: "Сколько этот хотенд плавит максимум, любой материал"
+  The motors are already off: 'Моторы уже отключены'
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : Установленное сопло нагреется до {} и снова остынет, пока определяется модель безопасности нагревателя. Держите обдув выключенным, а горючие материалы подальше от головки. Это займёт несколько минут.
   The name your slicer sends as the material, for example PEBA.: "Название, которое слайсер передаёт как материал, например PEBA."
@@ -7351,6 +7353,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z паркуется в безопасной точке над столом, поэтому сначала нужно выполнить парковку X и Y.
   Z homing was asked for before X and Y were homed.: 'Парковка Z запрошена до парковки X и Y.'
   Z is at its limit ({}mm): Z на пределе ({}mm)
+  Z is at the end of its travel: 'Ось Z в конце хода'
   Z is not measured.: Z не измеряется.
   Z jog feedrate: Скорость перемещения по оси Z
   Z motor: "Мотор Z"

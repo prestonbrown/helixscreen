@@ -2763,6 +2763,7 @@ translations:
   Home Selector: Homing selettore
   Home the printer again so a toolhead is picked up, then retry.: 'Esegui di nuovo l''homing della stampante in modo che venga prelevata una testina, poi riprova.'
   Home the printer again so it detects the toolheads, then retry.: 'Esegui di nuovo l''homing della stampante in modo che rilevi le testine, poi riprova.'
+  Home the printer first: 'Esegui prima l''homing della stampante'
   'Home the printer first: the calibration needs X, Y and Z homed': 'Esegui prima l''homing della stampante: la calibrazione richiede X, Y e Z in home'
   Home the printer so every toolhead is docked, then retry.: 'Esegui l''homing della stampante in modo che tutte le testine siano agganciate, poi riprova.'
   Home the printer, check that the head moves freely in its dock, then try again.: Esegui l'homing della stampante, verifica che la testina si muova liberamente nel suo dock, poi riprova.
@@ -6171,6 +6172,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: 'L''offset misurato tra le testine è fuori dall''intervallo consentito.'
   The message your printer's macros show (M117): 'Il messaggio mostrato dalle macro della stampante (M117)'
   The most this hotend melts, any material: "Il massimo che fonde questo hotend, qualsiasi materiale"
+  The motors are already off: 'I motori sono già spenti'
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : L'ugello montato si scalda a {} e si raffredda di nuovo mentre viene adattato il modello di sicurezza del riscaldatore. Tieni spenta la ventola pezzo e il materiale infiammabile lontano dalla testina. Richiede diversi minuti.
   The name your slicer sends as the material, for example PEBA.: "Il nome che lo slicer invia come materiale, ad esempio PEBA."
@@ -7351,6 +7353,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: L'homing di Z avviene in un punto sicuro sopra il piano, quindi prima va eseguito l'homing di X e Y.
   Z homing was asked for before X and Y were homed.: 'L''homing di Z è stato richiesto prima dell''homing di X e Y.'
   Z is at its limit ({}mm): Z è al suo limite ({}mm)
+  Z is at the end of its travel: 'Z è a fine corsa'
   Z is not measured.: Z non viene misurato.
   Z jog feedrate: Velocità di avanzamento del movimento Z
   Z motor: "Motore Z"
