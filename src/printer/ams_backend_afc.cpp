@@ -5124,9 +5124,8 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         }
     }
 
-    // Track whether any lane has tool_loaded — used to update filament_loaded
-    // after scanning all lanes. Without this, filament_loaded could stay stale
-    // if no lane reports tool_loaded, leaving the Unload button stuck disabled.
+    // What the records say about the toolhead, for the ones that carry a lane's status.
+    bool any_status_stated = false;
     bool any_tool_loaded = false;
     int tool_loaded_slot = -1;
 
@@ -5153,6 +5152,7 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         // none, and a default would clobber the status AFC_stepper derived.
         if (record->status) {
             slot.status = *record->status;
+            any_status_stated = true;
             if (slot.status == SlotStatus::LOADED) {
                 any_tool_loaded = true;
                 tool_loaded_slot = i;
@@ -5202,9 +5202,11 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         // can land after the first status snapshot and overwrite fresh with stale.
     }
 
-    // The AFC object may also derive this from current_lane, but lane data is
-    // the authoritative source for which specific slot is loaded.
-    system_info_.filament_loaded = any_tool_loaded;
+    // Records that carry no status say nothing about the toolhead, and what the status
+    // subscription found there stands. On a carriage apply_mount_state() alone decides.
+    if (any_status_stated && num_extruders_ <= 1 && !carriage_can_be_empty_) {
+        system_info_.filament_loaded = any_tool_loaded;
+    }
     // Only set current_slot as fallback when no authoritative value exists.
     // In tool changers, multiple lanes are loaded simultaneously, so the
     // first tool_loaded lane is not necessarily the active one.

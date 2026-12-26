@@ -3,6 +3,7 @@
 
 #include "ams_backend_afc.h"
 #include "ams_backend_afc_split_common.h"
+#include "test_helpers/afc_lane_feed.h"
 
 // LANE_UNLOAD serialization
 //
@@ -76,6 +77,10 @@ TEST_CASE_METHOD(AfcFourLanes, "AFC filament_loaded follows the stepper's tool_l
     REQUIRE(info.filament_loaded);
     REQUIRE(info.current_slot == 3);
     REQUIRE(info.get_slot_global(3)->status == SlotStatus::LOADED);
+
+    // AFC's lane_data records carry no status, so a late reply leaves the lane loaded.
+    helix::test::feed_lane_data(helper, {{"lane4", {{"material", "ABS"}, {"color", "#112233"}}}});
+    CHECK(helper.get_system_info().filament_loaded);
 
     info = lane4(false);
     REQUIRE_FALSE(info.filament_loaded);
