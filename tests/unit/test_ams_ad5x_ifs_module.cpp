@@ -801,6 +801,11 @@ TEST_CASE("AD5X IFS module ops dispatch the module's macros", "[ams][ad5x_ifs][i
         // Bare hex: Klipper reads '#' as a comment. SLOT is 1-based.
         CHECK(backend.has_gcode("IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3"));
         CHECK(backend.wire().fake_client().rpc_count("server.database.post_item") == posts + 1);
+
+        // No color is sent as none: a gray would shorten the module's purge.
+        info.color_rgb = helix::kAmsDefaultSlotColor;
+        REQUIRE(helix::test::apply_edit(backend, 1, info).success());
+        CHECK(backend.has_gcode("IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR="));
     }
     SECTION("the ZMOD polls stand down") {
         // A toolhead unload asks for a GET_ZCOLOR re-read unconditionally.

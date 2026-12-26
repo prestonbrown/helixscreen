@@ -3,6 +3,7 @@
 #if HELIX_HAS_IFS
 
 #include "ams_backend_ad5x_ifs.h"
+#include "ams_backend_ad5x_ifs_internal.h"
 #include "core/run_after.h"
 #include "firmware_lane_writer.h"
 #include "i_moonraker_api.h"
@@ -526,11 +527,13 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
         // COLOR= absent means leave-alone and empty means clear; we hold
         // the full post-edit state, so always send both. COLOR is bare
         // hex because klipper's parser eats '#' as a comment start — the
-        // module re-prefixes it on its side.
+        // module re-prefixes it on its side. An unknown color goes out empty:
+        // the module purges in full after one, and shorter after a close one.
         auto err = execute_gcode(
             "IFS_SET_MATERIAL SLOT=" +
             std::to_string(slot_index + 1) + // DISPLAY_NUMBERING_OK: gcode wire, not a label
-            " TYPE=" + normalized_material + " COLOR=" + color_hex + identity_params);
+            " TYPE=" + normalized_material + " COLOR=" +
+            (ams::is_declarable_color(info.color_rgb) ? color_hex : "") + identity_params);
         if (!err.success()) {
             return err;
         }
@@ -555,12 +558,19 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
         if (has_ifs_vars_) {
             std::string colors_val;
             std::string types_val;
+            // The color the file got, without its '#'.
+            std::string plugin_color =
+                ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(color_hex, normalized_material)
+                    .color;
+            if (!plugin_color.empty()) {
+                plugin_color.erase(0, 1);
+            }
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 // The payload replaces the plugin's whole list, so splice the
                 // edited lane's values over the firmware-truth arrays; every
                 // other lane keeps what the printer last said.
-                colors_val = build_ifs_list_value(/*colors=*/true, slot_index, color_hex);
+                colors_val = build_ifs_list_value(/*colors=*/true, slot_index, plugin_color);
                 types_val = build_ifs_list_value(/*colors=*/false, slot_index, normalized_material);
             }
             auto colors_err = write_ifs_var("colors", colors_val);
@@ -881,6 +891,11 @@ std::string AmsBackendAd5xIfs::build_ifs_list_value(bool colors, int override_sl
             return override_value;
         }
         const auto i = static_cast<size_t>(port - 1);
+        // The parse's "no color" placeholder is no gray to match a lane by.
+        static const std::string kNoColor;
+        if (colors && colors_[i] == "808080") {
+            return kNoColor;
+        }
         return colors ? colors_[i] : materials_[i];
     };
     std::string ss = "\"[";

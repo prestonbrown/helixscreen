@@ -46,7 +46,8 @@ constexpr int kPluginUnmappedPort = kDefaultPorts + 1;
 /// One slot of a GET_ZCOLOR answer, or of a zmod_color / ifs_materials object.
 struct ZColorSlot {
     std::string material;
-    std::string hex; // Empty for old-format zmod responses (no /HEX).
+    std::string hex;       // Empty for old-format zmod responses (no /HEX).
+    bool no_color = false; // The firmware says it holds none, not merely nothing.
 };
 
 /// What one GET_ZCOLOR SILENT=1 / IFS_STATUS response, or one native status

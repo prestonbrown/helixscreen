@@ -302,6 +302,11 @@ TEST_CASE("AD5X IFS apply_user_edit _IFS_VARS payload merges the edited lane wit
     }
     CHECK(colors_ok);
     CHECK(types_ok);
+
+    // No color goes to the plugin as the file has it, never as a gray.
+    edit.color_rgb = helix::kAmsDefaultSlotColor;
+    helix::test::edit_slot_as_user(backend, 0, edit);
+    CHECK(backend.any_gcode_starts_with("_IFS_VARS colors=\"['161616', '112233'"));
 }
 
 // _IFS_VARS mirror: when an external CHANGE_ZCOLOR fires, parse_adventurer_json

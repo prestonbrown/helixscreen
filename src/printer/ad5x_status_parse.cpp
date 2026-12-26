@@ -284,6 +284,8 @@ bool read_ifs_materials_object(const json& obj, ZColorSilentResult& result) {
         }
         if (const auto color = helix::json_util::read_field<std::string>(entry, "color")) {
             slot.hex = normalize_module_color_hex(*color);
+        } else if (const auto stated = entry.find("color"); stated != entry.end()) {
+            slot.no_color = stated->is_null();
         }
         result.slots[static_cast<size_t>(id - 1)] = std::move(slot);
         saw_slot = true;

@@ -1240,6 +1240,10 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             if (!parsed->hex.empty() && colors_[idx] != parsed->hex) {
                 colors_[idx] = parsed->hex;
                 changed = true;
+            } else if (parsed->no_color && !colors_[idx].empty() && colors_[idx] != "808080") {
+                // A color taken back; a slot never read stays unread.
+                colors_[idx] = "808080";
+                changed = true;
             }
             if (!parsed->material.empty() && materials_[idx] != parsed->material) {
                 materials_[idx] = parsed->material;
