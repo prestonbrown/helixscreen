@@ -622,10 +622,7 @@ void AmsBackendAd5xIfs::note_presence_transition_locked(int slot_index, bool was
         // The IFS reads nothing off a spool: its colour and material are its own memory
         // of the last write, so an insert carries no evidence under the slot spec's
         // insert rule and the user is asked instead (docs/specs/filament_slots.md §6).
-        helix::ui::queue_update("AmsBackendAd5xIfs::note_presence_transition_locked", [slot_index] {
-            helix::publish_ui_request(
-                {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index});
-        });
+        offer_same_spool(slot_index, {});
     }
 }
 

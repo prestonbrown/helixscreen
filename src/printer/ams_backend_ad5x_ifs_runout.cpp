@@ -157,16 +157,12 @@ bool AmsBackendAd5xIfs::backup_eligible_locked(int slot, int candidate) const {
     if (materials_[src].empty() || colors_[src].empty()) {
         return false; // Nothing to match against; claim nothing.
     }
-    const auto lower = [](std::string s) {
-        s = helix::text_io::to_lower(s);
-        return s;
-    };
     const auto idx = static_cast<size_t>(candidate);
     // All three conditions, no partial credit: this is the rule the hint text
     // states, and lessWaste's own switchover is type+colour matched. Offering
     // a "close enough" lane would print the wrong colour.
-    return port_presence_[idx] && lower(materials_[idx]) == lower(materials_[src]) &&
-           lower(colors_[idx]) == lower(colors_[src]);
+    return port_presence_[idx] && text_io::equals_ignore_case(materials_[idx], materials_[src]) &&
+           text_io::equals_ignore_case(colors_[idx], colors_[src]);
 }
 
 int AmsBackendAd5xIfs::find_backup_slot_locked(int runout_slot) const {
