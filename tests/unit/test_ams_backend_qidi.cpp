@@ -277,8 +277,7 @@ TEST_CASE("QIDI Box write path sends the stock load, unload and mapping commands
         const auto err = row.op(backend);
         if (row.sent) {
             CHECK(err.success());
-            REQUIRE(backend.sent.size() == 1);
-            CHECK(backend.sent[0] == row.sent);
+            CHECK(backend.script() == row.sent);
         } else {
             CHECK_FALSE(err.success());
             CHECK(backend.sent.empty());

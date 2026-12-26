@@ -186,6 +186,15 @@ class RecordingQidiWithApi : public AmsBackendQidi {
         (void)on_complete;
         return helix::AmsErrorHelper::success();
     }
+    helix::AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()>,
+                                  helix::SharedCallback<void(const MoonrakerError&)> on_error,
+                                  bool /*silent*/) override {
+        sent.push_back(gcode);
+        last_error = std::move(on_error);
+        return helix::AmsErrorHelper::success();
+    }
+    /// Answers the last script sent with an error callback.
+    helix::SharedCallback<void(const MoonrakerError&)> last_error;
     std::vector<std::string> sent;
 };
 
