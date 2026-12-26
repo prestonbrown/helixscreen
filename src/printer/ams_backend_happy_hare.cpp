@@ -1810,7 +1810,6 @@ std::vector<helix::RecoveryAction> AmsBackendHappyHare::build_recovery_actions()
 
 std::vector<helix::RecoveryAction>
 AmsBackendHappyHare::recovery_actions_locked(bool print_paused, const std::string& reason) const {
-    // Caller holds mutex_.
     std::vector<helix::RecoveryAction> actions;
 
     // Resume after the user clears the fault, primary while a print is paused.
@@ -1958,7 +1957,7 @@ AmsBackendHappyHare::toolchange_phase_template(StepOperationType op) const {
 }
 
 void AmsBackendHappyHare::sync_narration_step(AmsAction action) {
-    // Caller holds mutex_. Map the reported action to a phase id.
+    // Map the reported action to a phase id.
     const char* phase_id = nullptr;
     switch (action) {
     case AmsAction::HEATING:

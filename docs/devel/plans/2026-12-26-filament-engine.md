@@ -61,9 +61,9 @@ backend deletes that backend's copy.
 
 | Rule | The one form | Deleted (step) |
 |---|---|---|
-| A refused edit goes back | `begin_edit_undo_locked()`, `undo_edit_if_rejected()`, called only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | Happy Hare `send_gate_edit()`, `gate_edits_` (6). The hand-written calls in AFC (4, gone), ToolChanger and INDX (5), AD5X (7), U1 (9). With the last user, CFS: `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (8) |
+| A refused edit goes back | `begin_edit_undo_locked()`, `undo_edit_if_rejected()`, called only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | Happy Hare `send_gate_edit()`, `gate_edits_` (6, gone). The hand-written calls in AFC (4, gone), ToolChanger and INDX (5), AD5X (7), U1 (9). With the last user, CFS: `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (8) |
 | The record's temperatures on a repainted lane | `apply_record_temps_locked()`, called only by the engine, in both the frame and the repaint. `firmware_holds_nozzle_temp_locked()` says that the firmware takes the nozzle's from an edit | OpenAMS's two calls (1). ACE `user_temps_`, `forget_user_temps_locked()` (2). AD5X `paint_record_temps_locked()` (7). CFS's repaint hook (8) |
-| A stop clears state once Klipper ran it | `send_dryer()`, `settle_dryer()` and one counter, `dryer_commands_`: a stop answered late never ends a cycle started after it. State where heat is concerned does not rest on the order of answers | QIDI `dry_starts_` and its refusal rollback (3, gone). Happy Hare `send_heater_stop()`, `dry_starts_`, `dry_end_epoch_` (6). CFS `bypass_request_` (8) |
+| A stop clears state once Klipper ran it | `send_dryer()`, `settle_dryer()` and one counter, `dryer_commands_`: a stop answered late never ends a cycle started after it. State where heat is concerned does not rest on the order of answers | QIDI `dry_starts_` and its refusal rollback (3, gone). Happy Hare `send_heater_stop()`, `dry_starts_`, `dry_end_epoch_` (6, gone). CFS `bypass_request_` (8) |
 | A failed script does not leave the nozzle hot | `JobPlan::ends_nozzle_off`, sent by `finish_job()` once the script is over, unless a print holds the printer | QIDI `send_nozzle_script()` (3, gone). CFS and AD5X have their own tails (7, 8) |
 | A timeout is not an end | `run_job()` calls `wait_out_script()`; the job then ends as `Unanswered`: idle, with neither the done event nor a reason | The calls in OpenAMS (1), ACE (2), CFS (8). The early returns in AFC's dispatch (4, gone), ToolChanger's (5), AD5X `fail_op_after_macro()` (7) |
 | A setting the firmware never reports | `sent_values_`, by device action id, for every backend | AFC `runtime_settings_`, `send_runtime_setting()` (4, gone) |
@@ -222,6 +222,20 @@ ToolChanger and INDX moved together, since INDX is a tool changer and sent throu
 - The changer keeps its own word (`report_changer_locked()`) beside the job instead of writing
   `system_info_.action` from six places. The mount-to-feed run stays hand-written.
 
+### What step 6 changed
+
+- `JobKind::Eject` and `run_eject()`. A failed job's nozzle goes off also when the backend itself
+  judges the answer a failure: Happy Hare answers *ok* to a command it ignores.
+- `map_tool_with_edit_locked()`: a tool remap inside an edit goes back with the edit, on AFC too.
+- `kEventOperationIgnored` and its subject are gone: an ignored operation is a failed job.
+- The dryer: a request naming gates, rotation or a humidity target the dryer lacks is refused.
+  `stop_dryer_gates()` stops some gates. A dryer that takes a new temperature in place, but no new
+  length, states the command in `dryer_retarget_gcode_locked()`.
+- Happy Hare keeps `OwnDryClock` per unit beside the engine's cycle: three sources tell the time
+  left, and the engine's `dryer_cycles_` knows only one.
+- A whole-machine dryer request on a unit of version 4 is gone; no screen sent one.
+- The backend is six files: status and recovery, configuration, dryer, edits, jobs, device actions.
+
 ### The pilot, in short
 
 ```cpp
@@ -337,7 +351,7 @@ it replaces, stop there.**
 | 3 | QIDI (done) | nozzle rule, homing first, stored edit, readings kept | 1,734, **1,283** | 604, **162** |
 | 4 | AFC (done) | budgets, remembered values, nozzle off after a failed load, park, partly recorded edits | 6,947, **6,667** | 3,172, **1,301** |
 | 5 | ToolChanger, INDX (done) | firmware that ends its own work, batch and park jobs, partly taken edits | 4,921, **4,700** | 1,773, **1,179** |
-| 6 | Happy Hare | dryer cycles by gate | 5,168, 4,255 | 1,391, 955 |
+| 6 | Happy Hare (done) | dryer gates, a new target in place, eject jobs | 5,247, **4,803** | 1,425, **878** |
 | 7 | AD5X | none | 5,188, 4,525 | 3,469, 2,200 |
 | 8 | CFS | none; removes the old edit answers | 4,947, 4,285 | 2,795, 1,850 |
 | 9 | Snapmaker, MultiACE | none | 5,397, 4,775 | 2,147, 1,470 |
@@ -346,6 +360,7 @@ it replaces, stop there.**
 | | The engine itself, after step 2 | | 523, **635** | 117, **140** |
 | | The engine itself, after step 3 | | 641, **714** | 141, **161** |
 | | The engine itself, after step 4 | | 721, **871** | 162, **187** |
+| | The engine itself, after step 6 | | 933, **1,040** | 198, **210** |
 | | The engine itself, at the end | | 0, 1,090 | 0, 265 |
 
 Bold is measured. Step 1 also added 2 lines of code and 3 of comments to the shared base, and step 2
@@ -362,7 +377,7 @@ What could break on hardware, and what pins it today (`tests/unit/`):
 | 3 | Nozzle left hot; wrong material row written | `test_ams_backend_qidi.cpp`, `_2`, `_3` | Closed: a second load is refused, an unanswered start is watched |
 | 4 | An Idle echo ends a running job; ERROR held over a later Idle; `SET_SPOOL_ID` must stay first in an edit | `test_ams_backend_afc*.cpp`, `test_afc_lane_info_commands.cpp`, `test_afc_toolchanger_mount_state.cpp` | |
 | 5 | A swap reported done while the carriage moves | ToolChanger and `test_ams_backend_indx*.cpp` | Closed: the changer's own end is believed over the answer, in `test_ams_engine_backend.cpp` |
-| 6 | Gate map overwritten; a gate's heater left on | `test_ams_backend_happy_hare*.cpp`, `test_dryer_backend_equivalence.cpp` | |
+| 6 | Gate map overwritten; a gate's heater left on | `test_ams_backend_happy_hare*.cpp`, `test_dryer_backend_equivalence.cpp` | Closed: a refused dryer stop leaves the cycle showing |
 | 7 | Cold eject of seated filament (grinds it); heating the wrong lane | `test_ams_backend_ad5x_ifs*.cpp` (the menu word against the route) | A lane left clamped after a failed retract |
 | 8 | A cut on an empty nozzle; fan or G-code state not restored; a bad argument shuts Klipper down | `test_ams_backend_cfs*.cpp`, `test_ams_cfs_failed_command.cpp`, `test_ams_cfs_flat_schema.cpp` | |
 | 9 | A write during a print resets pressure advance; a batch overlaps a print start | `test_ams_backend_snapmaker*.cpp`, `test_snapmaker_batch_filament_ops.cpp`, `test_ams_backend_multiace.cpp` | |

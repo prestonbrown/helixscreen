@@ -438,12 +438,8 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         return helix::printer::hh_default_action_range(id);
     };
 
-    // Simple button actions (no value required)
-    // `per_unit`: v4 resolves the unit from UNIT= (MMU_SERVO, MMU_CALIBRATE_GATE
-    // ALL=1) or infers it from a selected gate (MMU_TEST_GRIP), so these name
-    // a unit: the selected one, or for an action only some units' hardware
-    // takes, the first unit that has it. The calibrations that act on the
-    // selected gate's unit read no UNIT.
+    // `per_unit`: v4 needs UNIT= for these, the selected unit or the first with the hardware.
+    // The other calibrations act on the selected gate's unit and read no UNIT.
     struct ButtonAction {
         const char* id;
         const char* gcode;
