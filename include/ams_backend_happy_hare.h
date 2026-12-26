@@ -87,7 +87,6 @@ struct HappyHareGateSensor {
 class AmsBackendHappyHare : public AmsEngineBackend,
                             public helix::ILoadedLaneKey,
                             public helix::IGateSelector,
-                            public helix::IDryer,
                             public helix::IClogDetectionConfig,
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
                             public helix::INextSpoolAssign,
@@ -120,7 +119,7 @@ class AmsBackendHappyHare : public AmsEngineBackend,
             return static_cast<helix::IGateSelector*>(this);
         }
         if (tag == helix::type_tag<helix::IDryer>()) {
-            return static_cast<helix::IDryer*>(this);
+            return static_cast<helix::IDryer*>(&dryer_);
         }
         if (tag == helix::type_tag<helix::IClogDetectionConfig>()) {
             return static_cast<helix::IClogDetectionConfig*>(this);
@@ -229,6 +228,15 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     [[nodiscard]] AmsError plan_bypass_locked(JobPlan& plan) const;
     void on_job_started_locked(const JobRequest& want, const JobPlan& plan) override;
     void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) override;
+    [[nodiscard]] std::optional<DryerInfo> dryer_locked(int unit) const override;
+    [[nodiscard]] AmsError dryer_start_gcode_locked(const DryingRequest& request,
+                                                    std::string& gcode) const override;
+    [[nodiscard]] AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const override;
+    [[nodiscard]] AmsError dryer_stop_gates_gcode_locked(int unit, const std::vector<int>& gates,
+                                                         std::string& gcode) const override;
+    [[nodiscard]] AmsError dryer_retarget_gcode_locked(int unit, float temp_c,
+                                                       std::string& gcode) const override;
+    void on_dryer_settled_locked(int unit, const std::optional<DryingRequest>& start) override;
     [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
                                                         const SlotInfo& edited) const override;
     [[nodiscard]] std::function<void()>
@@ -445,22 +453,8 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     [[nodiscard]] helix::PauseCountdown get_pause_countdown() const override;
 #endif
 
-    // Dryer support (v4 - KMS/EMU hardware with heaters)
-    [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
     [[nodiscard]] std::vector<helix::printer::EnvironmentZone>
     get_environment_zones(int unit = -1) const override;
-    AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override;
-    /// v4 only: MMU_HEATER HUMIDITY= ends the cycle once the box reads at or below the target.
-    AmsError start_drying_to_humidity(float temp_c, int duration_min, float humidity_pct,
-                                      int fan_pct = -1, int unit = 0) override;
-    AmsError stop_drying(int unit = 0) override;
-    /// v4 per-gate heaters: GATES= names the selection, ROTATE=1 turns those spools.
-    AmsError start_drying_request(const DryingRequest& request) override;
-    /// v4 per-gate heaters: MMU_HEATER STOP=1 GATES= cancels only those gates.
-    AmsError stop_drying_gates(int unit, const std::vector<int>& gates) override;
-    AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
-                           int unit = 0) override;
-
     [[nodiscard]] RemapStrategy get_remap_strategy() const override {
         return RemapStrategy::Native;
     }
@@ -611,33 +605,14 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     // spool_name, total_weight_g, colour name or the Spoolman filament+vendor
     // ids. Those live only here.
 
-    // The MMU_HEATER target for @p unit: UNIT= where unit_suffix_locked() needs
-    // one, then " GATES=g0,g1,..." naming the unit's gates on multi-unit (EMU)
-    // rigs. GATES is omitted for a single-unit MMU or unit<0, so HH defaults to
-    // all non-empty gates. Caller holds mutex_.
+    /// The gates of @p unit, by global index.
+    [[nodiscard]] std::vector<int> unit_gates_locked(int unit) const;
+    /// What MMU_HEATER needs to name @p unit: UNIT= and GATES=, each only on a machine with
+    /// more than one.
     [[nodiscard]] std::string heater_suffix_locked(int unit) const;
-    /// One heater target per command: @p unit's, or for unit<0 on a multi-unit
-    /// v4, one per unit that has a heater. Locks mutex_.
-    [[nodiscard]] std::vector<std::string> heater_targets_for_unit(int unit) const;
-    /// One heater target per unit @p gates fall in: " UNIT=<n>" where needed, then
-    /// " GATES=<the unit's selected gates>". Gates outside every unit are dropped, so an
-    /// empty result means nothing to command. Caller holds mutex_.
-    [[nodiscard]] std::vector<std::string>
-    heater_targets_for_gates_locked(const std::vector<int>& gates) const;
-    /// @p command once per heater target; the first failure stops it.
-    AmsError send_heater_command(const std::string& command, int unit);
-    /// @p command once per entry of @p targets. A failed DRY=1 stops the targets
-    /// already started.
-    AmsError send_heater_command(const std::string& command,
-                                 const std::vector<std::string>& targets);
-    /// MMU_HEATER STOP=1 once per entry of @p targets. @p clear_locked forgets what was
-    /// stopped, under mutex_, once Klipper has run every one of them; a refused or
-    /// unanswered stop leaves the cycle showing. It is skipped when a cycle started since.
-    AmsError send_heater_stop(const std::vector<std::string>& targets,
-                              std::function<void()> clear_locked);
-    /// dryer_info_ with the capabilities derived from the detected version and @p unit's
-    /// hardware. Caller holds mutex_.
-    [[nodiscard]] DryerInfo dryer_capabilities_locked(int unit) const;
+    /// The same for @p gates of @p unit only. Refuses when none of them is on it.
+    [[nodiscard]] AmsError heater_gates_suffix_locked(int unit, const std::vector<int>& gates,
+                                                      std::string& suffix) const;
     /// Does @p unit (any unit for a negative one) give each gate its own heater?
     /// Caller holds mutex_.
     [[nodiscard]] bool unit_has_per_gate_heaters_locked(int unit) const;
@@ -646,12 +621,6 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     [[nodiscard]] bool unit_turns_spools_locked(int unit) const;
     /// Whether @p unit's gear motor turns its spools (any unit when negative).
     [[nodiscard]] bool unit_gear_rotates_spool_locked(int unit) const;
-    /// MMU_HEATER DRY=1 with TEMP and TIMER, plus HUMIDITY when @p humidity_pct is set and
-    /// ROTATE=1 when @p rotate, sent to @p gates (empty: @p unit's whole-unit targets).
-    AmsError start_drying_cycle(float temp_c, int duration_min, std::optional<float> humidity_pct,
-                                int unit, std::vector<int> gates = {}, bool rotate = false);
-    /// Forget the selected gates of a cycle HelixScreen started. Caller holds mutex_.
-    void forget_dry_gates_locked();
     /// One notify_gcode_response line: a drying report in it describes the running cycle.
     void on_console_text(std::string_view text);
     /// The cycle a drying report described for @p unit, or nullptr. Caller holds mutex_.
@@ -659,10 +628,19 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     /// Track drying_state's live gates: a cycle's start and end, and which reports still
     /// describe a running cycle. Caller holds mutex_.
     void track_drying_live_locked();
-    /// Forget everything known of the running cycle once it ends. Caller holds mutex_.
-    void forget_dry_cycle_locked();
-    /// Forget the clock and targets of the cycle HelixScreen started. Caller holds mutex_.
-    void forget_own_dry_cycle_locked();
+    /// @p unit's cycle is over: forget all that described it.
+    void forget_dry_cycle_locked(int unit);
+    /// Forget only what is known of it from our own start.
+    void forget_own_dry_cycle_locked(int unit);
+    /// A cycle this app started, for a Happy Hare that reports neither its end nor its target.
+    struct OwnDryClock {
+        std::time_t end = 0;        ///< epoch s
+        std::time_t settles_at = 0; ///< until then a frame may still show the cycle before it
+        std::optional<float> humidity_target;
+    };
+    /// The cycle we started on @p unit (on any for a negative one), or nullptr.
+    [[nodiscard]] const OwnDryClock* own_dry_clock_locked(int unit) const;
+    [[nodiscard]] bool own_start_settling_locked(int unit, std::time_t now) const;
     /// Whether a report or HelixScreen's own start describes @p unit's cycle. Caller holds
     /// mutex_.
     [[nodiscard]] bool dry_cycle_described_locked(int unit) const;
@@ -995,7 +973,6 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     bool apply_bowden_lengths(const nlohmann::json& status);
     int next_tool_ = -1;       ///< printer.mmu.next_tool: the change under way, -1 between changes
     bool hh_in_print_ = false; ///< printer.mmu.print_state names a running or paused job
-    std::time_t dry_end_epoch_ = 0; ///< HelixScreen-initiated drying end (epoch s), 0 = none
     /// printer.mmu.drying per unit: the cycle Happy Hare is running, whoever
     /// started it. Empty on a Happy Hare that does not publish it.
     std::vector<std::optional<happy_hare::DryingCycle>> drying_cycles_;
@@ -1014,35 +991,20 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     /// reactor clock is not known yet.
     [[nodiscard]] int64_t pending_spool_expires_at_locked() const;
 #endif
-    /// Humidity target of the cycle HelixScreen started, carried across a restart
-    std::optional<float> dry_humidity_target_;
-    /// Gates still drying in a gate-selected cycle HelixScreen started, so a restart or a
-    /// temperature change drives those gates and no others. Empty for a whole-unit cycle,
-    /// and emptied by a stop or once Happy Hare reports every one of them finished.
-    std::vector<int> dry_gates_;
-    bool dry_rotate_ = false;
-    /// Counts drying starts, so a stop's answer never clears a cycle started since.
-    unsigned dry_starts_ = 0;
-    /// Set once a status frame shows one of dry_gates_ queued or active. Until then a
-    /// frame describing the moment before the start must not read as the cycle ending.
-    bool dry_gates_seen_live_ = false;
+    helix::EngineDryer dryer_{*this};
+    std::map<int, OwnDryClock> own_dry_clocks_; ///< by unit
     /// Cycles MMU_HEATER's console report described, by unit (-1: a report that names
     /// no gates), for a Happy Hare that publishes no `drying` status.
     std::map<int, ReportedDryCycle> reported_dry_cycles_;
     /// One unit drying as drying_state shows it, for the query that asks Happy Hare to
     /// describe a cycle nothing has described.
     struct DryUnitWatch {
-        bool live = false;                 ///< a gate of the unit is queued or active
         std::time_t undescribed_since = 0; ///< when the query may be considered, 0 = never
         bool asked = false;                ///< the query for this cycle has gone out
         int failed_sends = 0;
     };
     /// Units with a gate drying, by unit index.
     std::map<int, DryUnitWatch> dry_units_;
-    /// Unit of the cycle HelixScreen started (-1: every unit).
-    int dry_unit_ = -1;
-    /// Until then, HelixScreen's own start may still be settling (see kOwnStartSettleS).
-    std::time_t own_start_settles_at_ = 0;
     /// Whether a print job holds the machine, in place of PrinterState's answer; unset
     /// asks PrinterState. Called on the main thread only.
     std::function<bool()> job_running_fn_;

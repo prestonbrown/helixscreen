@@ -48,17 +48,6 @@ namespace {
 
 constexpr const char* kBlobifierMargin = "variable_skew_correction";
 
-/// The range a drying request is judged against. Happy Hare states only
-/// heater_max_temp; the floor is DryerInfo's default. A ceiling configured below that
-/// floor drops the floor, so every target up to the heater's own ceiling stays open.
-DryerLimits heater_dryer_limits(const DryerInfo& dryer) {
-    DryerLimits limits = DryerLimits::of(dryer);
-    if (limits.max_temp_c > 0.0f && limits.max_temp_c < limits.min_temp_c) {
-        limits.min_temp_c = 0.0f;
-    }
-    return limits;
-}
-
 /// The two printer.mmu filament_pos values Happy Hare's own check_if_loaded()
 /// treats as "not loaded" (mmu.py FILAMENT_POS_UNKNOWN / FILAMENT_POS_UNLOADED).
 /// Every other position, including the intermediate ones, is refused.
@@ -135,9 +124,18 @@ constexpr std::time_t kDryReportGraceS = 3;
 /// A report query that fails to send is tried this many times in all.
 constexpr int kDryReportSendAttempts = 2;
 
-/// How long after HelixScreen starts a cycle its own stop-and-start may still be settling:
-/// the old cycle's end line and the frame between the two commands arrive within it.
+/// How long after a start of ours a frame or an end line may still be about the cycle it
+/// replaced.
 constexpr std::time_t kOwnStartSettleS = 10;
+
+/// " GATES=<list>", empty for none.
+std::string gates_param(const std::vector<int>& gates) {
+    std::string csv;
+    for (const int gate : gates) {
+        csv += (csv.empty() ? " GATES=" : ",") + std::to_string(gate);
+    }
+    return csv;
+}
 
 bool zone_state_live(const std::string& firmware_state) {
     const auto st = helix::printer::zone_drying_state_from_firmware(firmware_state);
@@ -1834,7 +1832,6 @@ AmsError AmsBackendHappyHare::set_path_sensor_enabled(const std::string& id, boo
 
 void AmsBackendHappyHare::apply_mmu_drying_locked(const happy_hare::DryingDelta& drying) {
     if (drying.object) {
-        // Traditional object format: {active, current_temp, target_temp, ...}
         const auto& d = *drying.object;
         dryer_info_.supported = true;
         if (d.active) {
@@ -1858,46 +1855,18 @@ void AmsBackendHappyHare::apply_mmu_drying_locked(const happy_hare::DryingDelta&
         spdlog::trace("[AMS HappyHare] Dryer state (object): active={}, temp={:.1f}°C",
                       dryer_info_.active, dryer_info_.current_temp_c);
     } else if (drying.per_gate) {
-        // EMU per-gate array format: ["", "", ...] or ["active", "", ...]
-        // Values: "active", "queued" = heater on; "complete", "canceled", "" = off.
-        // Presence says the environment manager is loaded, which it always is, so it
-        // does NOT imply a heater exists. Only a configured heater sets `supported`.
-        bool any_active = false;
-        for (const auto& state : *drying.per_gate) {
-            if (state == "active" || state == "queued") {
-                any_active = true;
-            }
-        }
+        // One word per gate. The array is there with the environment manager, which always
+        // loads, so only a configured heater says there is a dryer.
         gate_drying_states_ = *drying.per_gate;
-        dryer_info_.active = any_active;
-        // Once the gates HelixScreen selected have been seen drying, a frame with none of
-        // them queued or active is the cycle ending (complete or cancelled at the
-        // printer), and a later temperature change must not reach them.
-        if (!dry_gates_.empty()) {
-            const bool live = std::any_of(dry_gates_.begin(), dry_gates_.end(), [this](int g) {
-                const auto st = helix::printer::zone_drying_state_from_firmware(
-                    g >= 0 && g < static_cast<int>(gate_drying_states_.size())
-                        ? gate_drying_states_[static_cast<size_t>(g)]
-                        : std::string{});
-                return st == helix::printer::ZoneDryingState::Active ||
-                       st == helix::printer::ZoneDryingState::Queued;
-            });
-            if (live) {
-                dry_gates_seen_live_ = true;
-            } else if (dry_gates_seen_live_) {
-                forget_dry_gates_locked();
-            }
-        }
+        dryer_info_.active =
+            std::any_of(gate_drying_states_.begin(), gate_drying_states_.end(), zone_state_live);
         track_drying_live_locked();
-        spdlog::trace("[AMS HappyHare] Dryer state (array): active={}", any_active);
+        spdlog::trace("[AMS HappyHare] Dryer state (array): active={}", dryer_info_.active);
     }
 }
 
 void AmsBackendHappyHare::track_drying_live_locked() {
     const std::time_t now = now_fn_();
-    // HelixScreen's own stop-and-start is settling: the frame between the two commands is
-    // not the new cycle ending, nor the new cycle one started elsewhere.
-    const bool settling = now < own_start_settles_at_;
     std::set<int> live_units;
     for (size_t g = 0; g < gate_drying_states_.size(); ++g) {
         if (zone_state_live(gate_drying_states_[g])) {
@@ -1918,57 +1887,59 @@ void AmsBackendHappyHare::track_drying_live_locked() {
         if (gates_live(it->second.report.gates)) {
             it->second.seen_live = true;
             ++it;
-        } else if (it->second.seen_live && !settling) {
+        } else if (it->second.seen_live && !own_start_settling_locked(it->first, now)) {
             it = reported_dry_cycles_.erase(it);
         } else {
             ++it;
         }
     }
 
-    const bool was_live = std::any_of(dry_units_.begin(), dry_units_.end(),
-                                      [](const auto& u) { return u.second.live; });
     for (const int unit : live_units) {
-        DryUnitWatch& w = dry_units_[unit];
-        if (!w.live) {
-            w = DryUnitWatch{};
-            w.live = true;
-            w.undescribed_since = now;
+        const auto [watch, began] = dry_units_.try_emplace(unit);
+        if (began) {
+            watch->second.undescribed_since = now;
+            // A cycle nobody here just started is not the one we started before it.
+            if (!own_start_settling_locked(unit, now)) {
+                forget_own_dry_cycle_locked(unit);
+            }
         }
     }
     for (auto it = dry_units_.begin(); it != dry_units_.end();) {
-        it = live_units.count(it->first) != 0 ? std::next(it) : dry_units_.erase(it);
-    }
-
-    if (!was_live && !live_units.empty() && !settling) {
-        // A cycle HelixScreen did not just start: whatever HelixScreen started earlier
-        // never became this one.
-        forget_own_dry_cycle_locked();
-    } else if (was_live && live_units.empty() && !settling) {
-        forget_dry_cycle_locked();
+        if (live_units.count(it->first) != 0) {
+            ++it;
+            continue;
+        }
+        if (!own_start_settling_locked(it->first, now)) {
+            forget_dry_cycle_locked(it->first);
+        }
+        it = dry_units_.erase(it);
     }
 }
 
-void AmsBackendHappyHare::forget_own_dry_cycle_locked() {
-    // The length is HelixScreen's only while it started a cycle; otherwise a firmware that
-    // reports its own (the drying_state object) owns it.
-    if (dry_end_epoch_ > 0) {
-        dryer_info_.duration_min = 0;
-        dryer_info_.remaining_min = 0;
-    }
-    dry_end_epoch_ = 0;
-    dry_humidity_target_.reset();
+bool AmsBackendHappyHare::own_start_settling_locked(int unit, std::time_t now) const {
+    const OwnDryClock* own = own_dry_clock_locked(unit);
+    return own && now < own->settles_at;
 }
 
-void AmsBackendHappyHare::forget_dry_cycle_locked() {
-    // The cycle ended, wherever it was started: its clock and targets go with it, so the
-    // next cycle never shows them as its own.
-    reported_dry_cycles_.clear();
-    forget_own_dry_cycle_locked();
+const AmsBackendHappyHare::OwnDryClock* AmsBackendHappyHare::own_dry_clock_locked(int unit) const {
+    const auto it = unit < 0 ? own_dry_clocks_.begin() : own_dry_clocks_.find(unit);
+    return it == own_dry_clocks_.end() ? nullptr : &it->second;
+}
+
+void AmsBackendHappyHare::forget_own_dry_cycle_locked(int unit) {
+    own_dry_clocks_.erase(unit);
+    watch_dryer_locked(unit, DryerInfo{});
+}
+
+void AmsBackendHappyHare::forget_dry_cycle_locked(int unit) {
+    reported_dry_cycles_.erase(unit);
+    reported_dry_cycles_.erase(-1);
+    forget_own_dry_cycle_locked(unit);
 }
 
 bool AmsBackendHappyHare::dry_cycle_described_locked(int unit) const {
     return reported_dry_cycles_.count(unit) != 0 || reported_dry_cycles_.count(-1) != 0 ||
-           (dry_end_epoch_ > 0 && (dry_unit_ < 0 || dry_unit_ == unit));
+           own_dry_clocks_.count(unit) != 0;
 }
 
 void AmsBackendHappyHare::on_console_text(std::string_view text) {
@@ -1976,16 +1947,19 @@ void AmsBackendHappyHare::on_console_text(std::string_view text) {
         {
             std::lock_guard<std::mutex> lock(mutex_);
             const std::time_t now = now_fn_();
-            if (now < own_start_settles_at_) {
+            if (own_start_settling_locked(-1, now)) {
                 // The cycle HelixScreen just stopped to start again.
                 spdlog::debug("[AMS HappyHare] Drying end while restarting: {}", text);
                 return;
             }
             if (dry_units_.size() <= 1) {
-                forget_dry_cycle_locked();
                 // Ended, so not one to ask about; its drying_state follows.
                 for (auto& [unit, w] : dry_units_) {
                     w.undescribed_since = 0;
+                }
+                reported_dry_cycles_.clear();
+                while (!own_dry_clocks_.empty()) {
+                    forget_own_dry_cycle_locked(own_dry_clocks_.begin()->first);
                 }
             } else {
                 // The line names no unit. Forget every report and ask again about the units
@@ -1993,7 +1967,6 @@ void AmsBackendHappyHare::on_console_text(std::string_view text) {
                 reported_dry_cycles_.clear();
                 for (auto& [unit, w] : dry_units_) {
                     w = DryUnitWatch{};
-                    w.live = true;
                     w.undescribed_since = now;
                 }
             }
@@ -2092,7 +2065,12 @@ void AmsBackendHappyHare::request_dry_report_if_undescribed() {
             spdlog::info("[AMS HappyHare] A drying cycle started elsewhere; asking for its "
                          "report (unit {})",
                          unit);
-            if (send_heater_command("MMU_HEATER", unit).success()) {
+            std::string target;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                target = heater_suffix_locked(unit);
+            }
+            if (execute_gcode("MMU_HEATER" + target).success()) {
                 continue;
             }
             bool retry = false;
@@ -2867,11 +2845,6 @@ void AmsBackendHappyHare::apply_heater_config(const nlohmann::json& settings,
             // A named heater is what a dryer IS, on the shared-enclosure form exactly as
             // on the per-gate one.
             dryer_info_.supported = true;
-            // MMU_HEATER TEMP=<t> with DRY unset re-sends the setpoint and updates the
-            // running cycle's tracked target. TIMER is read only on the DRY=1 path, and
-            // DRY=1 during a cycle is refused, so the duration needs a stop and restart.
-            dryer_info_.supports_live_temp = true;
-            dryer_info_.supports_live_duration = false;
             spdlog::info("[AMS HappyHare] Filament heater: '{}', per-gate heaters: {}",
                          filament_heater_name_, filament_heaters_.size());
         }
@@ -4311,10 +4284,20 @@ namespace {
 constexpr double kSharedHeaterRotationSince = 4.2;
 } // namespace
 
-DryerInfo AmsBackendHappyHare::dryer_capabilities_locked(int unit) const {
+std::optional<DryerInfo> AmsBackendHappyHare::dryer_locked(int unit) const {
+    if (!dryer_info_.supported) {
+        return std::nullopt;
+    }
     DryerInfo out = dryer_info_;
+    // A heater_max_temp below the usual floor leaves every target up to it open.
+    if (out.max_temp_c > 0.0f && out.max_temp_c < out.min_temp_c) {
+        out.min_temp_c = 0.0f;
+    }
+    // MMU_HEATER TEMP= alone moves a running cycle's target. TIMER= is read only with DRY=1,
+    // which a running cycle refuses.
+    out.supports_live_temp = true;
     // MMU_HEATER takes HUMIDITY= from Happy Hare 4 on.
-    out.supports_humidity_target = out.supported && is_v4_locked();
+    out.supports_humidity_target = is_v4_locked();
     if (!out.supports_humidity_target) {
         out.default_humidity_target.reset();
     }
@@ -4323,13 +4306,44 @@ DryerInfo AmsBackendHappyHare::dryer_capabilities_locked(int unit) const {
     // ROTATE=1 needs that explicit list and an eSpooler to turn the spools. From
     // 4.2 a gear that turns its spool counts too, and a shared heater rotates every
     // empty gate with no list.
-    out.supports_gate_selection =
-        out.supported && is_v4_locked() && unit_has_per_gate_heaters_locked(unit);
+    out.supports_gate_selection = is_v4_locked() && unit_has_per_gate_heaters_locked(unit);
     if (machine_layout_.since(kSharedHeaterRotationSince)) {
-        out.supports_rotation = out.supported && (unit_turns_spools_locked(unit) ||
-                                                  unit_gear_rotates_spool_locked(unit));
+        out.supports_rotation =
+            unit_turns_spools_locked(unit) || unit_gear_rotates_spool_locked(unit);
     } else {
         out.supports_rotation = out.supports_gate_selection && unit_turns_spools_locked(unit);
+    }
+
+    const OwnDryClock* own = own_dry_clock_locked(unit);
+    // Happy Hare's own cycle, when it publishes one, covers a cycle started anywhere.
+    if (const auto left = firmware_dry_seconds_left_locked(unit)) {
+        out.remaining_min = std::max(static_cast<int>(*left / 60.0), 0);
+        if (unit >= 0) {
+            const auto& cycle = drying_cycles_[static_cast<size_t>(unit)];
+            if (cycle && cycle->time_min) {
+                out.duration_min = *cycle->time_min;
+            }
+            if (cycle) {
+                out.cycle_humidity_target = cycle->humidity_target;
+            }
+        }
+    } else if (const ReportedDryCycle* reported = reported_dry_cycle_locked(unit)) {
+        // What a report leaves out falls back to the cycle we started, if we did.
+        const auto& r = reported->report;
+        const std::time_t end = reported->end_epoch > 0 ? reported->end_epoch : own ? own->end : 0;
+        out.remaining_min = end > 0 ? dryer_countdown(end, now_fn_()).remaining_min : 0;
+        if (r.time_min) {
+            out.duration_min = *r.time_min;
+        }
+        if (!(out.target_temp_c > 0.0f) && r.temp_c) {
+            out.target_temp_c = *r.temp_c;
+        }
+        out.cycle_humidity_target = r.humidity_target ? r.humidity_target
+                                    : own             ? own->humidity_target
+                                                      : std::nullopt;
+    } else if (own) {
+        out.remaining_min = dryer_countdown(own->end, now_fn_()).remaining_min;
+        out.cycle_humidity_target = own->humidity_target;
     }
     return out;
 }
@@ -4365,43 +4379,6 @@ AmsError AmsBackendHappyHare::assign_next_spool(int spool_id) {
     return execute_gcode(fmt::format("MMU_GATE_MAP NEXT_SPOOLID={}", spool_id));
 }
 #endif // HELIX_HAS_AMS_DEVICE_EXTRAS
-
-DryerInfo AmsBackendHappyHare::get_dryer_info(int unit) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    DryerInfo out = dryer_capabilities_locked(unit);
-    // Happy Hare's own cycle, when it publishes one, covers a cycle started
-    // anywhere; the end HelixScreen computed at its own start is the fallback.
-    if (const auto left = firmware_dry_seconds_left_locked(unit)) {
-        out.remaining_min = std::max(static_cast<int>(*left / 60.0), 0);
-        if (unit >= 0) {
-            const auto& cycle = drying_cycles_[static_cast<size_t>(unit)];
-            if (cycle && cycle->time_min) {
-                out.duration_min = *cycle->time_min;
-            }
-            if (cycle) {
-                out.cycle_humidity_target = cycle->humidity_target;
-            }
-        }
-    } else if (const ReportedDryCycle* reported = reported_dry_cycle_locked(unit)) {
-        // MMU_HEATER's report: a cycle started at the console, by a macro, or by
-        // HelixScreen, on a Happy Hare that publishes no `drying` status.
-        // A value the report lacks falls back to the cycle HelixScreen started, if it did.
-        const auto& r = reported->report;
-        const std::time_t end = reported->end_epoch > 0 ? reported->end_epoch : dry_end_epoch_;
-        out.remaining_min = end > 0 ? dryer_countdown(end, now_fn_()).remaining_min : 0;
-        if (r.time_min) {
-            out.duration_min = *r.time_min;
-        }
-        if (!(out.target_temp_c > 0.0f) && r.temp_c) {
-            out.target_temp_c = *r.temp_c;
-        }
-        out.cycle_humidity_target = r.humidity_target ? r.humidity_target : dry_humidity_target_;
-    } else if (dry_end_epoch_ > 0) {
-        out.remaining_min = dryer_countdown(dry_end_epoch_, now_fn_()).remaining_min;
-        out.cycle_humidity_target = dry_humidity_target_;
-    }
-    return out;
-}
 
 std::vector<helix::printer::EnvironmentZone>
 AmsBackendHappyHare::get_environment_zones(int unit) const {
@@ -4443,7 +4420,7 @@ AmsBackendHappyHare::get_environment_zones(int unit) const {
     for (auto& z : zones) {
         z.unit_index = unit_index_for_gate(info, z.gates.empty() ? -1 : z.gates.front());
         if (!z.heater_name.empty()) {
-            z.dryer = get_dryer_info(z.unit_index);
+            z.dryer = dryer_info_of(z.unit_index);
             z.dryer.supported = true;
             z.dryer.active = z.state == helix::printer::ZoneDryingState::Active;
             if (auto it = heater_temps.find(z.heater_name); it != heater_temps.end()) {
@@ -4548,416 +4525,120 @@ AmsBackendHappyHare::test_config_command_locked(std::string_view key,
                                                           : std::string{});
 }
 
+std::vector<int> AmsBackendHappyHare::unit_gates_locked(int unit) const {
+    std::vector<int> gates;
+    for (const AmsUnit& u : system_info_.units) {
+        for (int i = 0; u.unit_index == unit && i < u.slot_count; ++i) {
+            gates.push_back(u.first_slot_global_index + i);
+        }
+    }
+    return gates;
+}
+
 std::string AmsBackendHappyHare::heater_suffix_locked(int unit) const {
-    const std::string unit_suffix = unit_suffix_locked(unit);
-    // Single-unit MMU: omit GATES so HH targets all non-empty gates, the same
-    // as a whole-MMU request.
-    if (unit < 0 || system_info_.units.size() <= 1) {
-        return unit_suffix;
-    }
-    for (const auto& u : system_info_.units) {
-        if (u.unit_index != unit) {
-            continue;
-        }
-        // Target every gate on this unit. NOTE: includes empty gates; per-gate
-        // occupancy filtering is a future refinement (needs real EMU hardware).
-        std::string csv;
-        for (int i = 0; i < u.slot_count; ++i) {
-            if (i) {
-                csv += ',';
-            }
-            csv += std::to_string(u.first_slot_global_index + i);
-        }
-        return csv.empty() ? unit_suffix : (unit_suffix + " GATES=" + csv);
-    }
-    return unit_suffix;
+    // With one unit, no GATES= means every gate that holds a spool.
+    const std::vector<int> gates =
+        system_info_.units.size() > 1 ? unit_gates_locked(unit) : std::vector<int>{};
+    return unit_suffix_locked(unit) + gates_param(gates);
 }
 
-std::vector<std::string> AmsBackendHappyHare::heater_targets_for_unit(int unit) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (unit >= 0 || unit_suffix_locked(kAllUnits).empty()) {
-        return {heater_suffix_locked(unit)};
-    }
-    // The whole machine on a multi-unit v4: UNIT=ALL stops at the first unit
-    // with no heater, so each heated unit gets its own command.
-    std::vector<std::string> targets;
-    for (int u = 0; u < static_cast<int>(machine_units_.size()); ++u) {
-        const auto& mu = machine_units_[u];
-        const bool heated = !mu.filament_heater.empty() ||
-                            std::any_of(mu.filament_heaters.begin(), mu.filament_heaters.end(),
-                                        [](const std::string& h) { return !h.empty(); });
-        if (heated) {
-            targets.push_back(heater_suffix_locked(u));
-        }
-    }
-    return targets;
-}
-
-std::vector<std::string>
-AmsBackendHappyHare::heater_targets_for_gates_locked(const std::vector<int>& gates) const {
-    std::map<int, std::vector<int>> by_unit;
-    for (int gate : gates) {
-        const int unit = unit_index_for_gate(system_info_, gate);
-        if (unit < 0) {
-            spdlog::warn("[AMS HappyHare] Gate {} is on no unit, left out of MMU_HEATER", gate);
-            continue;
-        }
-        auto& list = by_unit[unit];
-        if (std::find(list.begin(), list.end(), gate) == list.end()) {
-            list.push_back(gate);
-        }
-    }
-    std::vector<std::string> targets;
-    for (auto& [unit, list] : by_unit) {
-        std::sort(list.begin(), list.end());
-        std::string csv;
-        for (int gate : list) {
-            if (!csv.empty()) {
-                csv += ',';
-            }
-            csv += std::to_string(gate);
-        }
-        targets.push_back(unit_suffix_locked(unit) + " GATES=" + csv);
-    }
-    return targets;
-}
-
-AmsError AmsBackendHappyHare::send_heater_command(const std::string& command, int unit) {
-    return send_heater_command(command, heater_targets_for_unit(unit));
-}
-
-AmsError AmsBackendHappyHare::send_heater_command(const std::string& command,
-                                                  const std::vector<std::string>& targets) {
-    AmsError result = AmsErrorHelper::not_supported("No unit with a heater");
-    for (size_t i = 0; i < targets.size(); ++i) {
-        result = execute_gcode(command + targets[i]);
-        if (!result.success()) {
-            // A drying start that failed part-way leaves no unit heating on its
-            // own: the ones already started are stopped again.
-            if (command.rfind("MMU_HEATER DRY=1", 0) == 0) {
-                for (size_t j = 0; j < i; ++j) {
-                    execute_gcode("MMU_HEATER STOP=1" + targets[j]);
-                }
-            }
-            return result;
-        }
-    }
-    return result;
-}
-
-AmsError AmsBackendHappyHare::send_heater_stop(const std::vector<std::string>& targets,
-                                               std::function<void()> clear_locked) {
-    unsigned cycle;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        cycle = dry_starts_;
-    }
-    auto unanswered = std::make_shared<size_t>(targets.size());
-    auto stopped = [this, unanswered, cycle, clear_locked = std::move(clear_locked)] {
-        if (--*unanswered > 0) {
-            return;
-        }
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (dry_starts_ != cycle) {
-                return;
-            }
-            clear_locked();
-        }
-        emit_event(EVENT_STATE_CHANGED);
-    };
-    AmsError result = AmsErrorHelper::not_supported("No unit with a heater");
-    for (const auto& target : targets) {
-        result = execute_gcode("MMU_HEATER STOP=1" + target, stopped, nullptr, /*silent=*/true);
-        if (!result.success()) {
-            return result;
-        }
-    }
-    return result;
-}
-
-AmsError AmsBackendHappyHare::start_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    (void)fan_pct; // Happy Hare MMU_HEATER does not accept a FAN parameter
-    return start_drying_cycle(temp_c, duration_min, std::nullopt, unit);
-}
-
-AmsError AmsBackendHappyHare::start_drying_to_humidity(float temp_c, int duration_min,
-                                                       float humidity_pct, int fan_pct, int unit) {
-    (void)fan_pct; // Happy Hare MMU_HEATER does not accept a FAN parameter
-    std::optional<float> target;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        target = dryer_capabilities_locked(unit).humidity_target(humidity_pct);
-    }
-    if (!target) {
-        return AmsErrorHelper::not_supported("Dryer humidity target");
-    }
-    return start_drying_cycle(temp_c, duration_min, target, unit);
-}
-
-AmsError AmsBackendHappyHare::start_drying_request(const DryingRequest& request) {
-    if (request.gates.empty() && !request.rotate) {
-        return IDryer::start_drying_request(request);
-    }
-
-    std::vector<int> selected;
-    std::optional<float> humidity;
-    bool shared_heater_rotation = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        const DryerInfo caps = dryer_capabilities_locked(request.unit);
-        if (!request.gates.empty() && !caps.supports_gate_selection) {
-            return AmsErrorHelper::not_supported("Drying selected gates");
-        }
-        if (request.rotate && !caps.supports_rotation) {
-            return AmsErrorHelper::not_supported("Rotating spools while drying");
-        }
-        if (request.humidity_pct) {
-            humidity = caps.humidity_target(*request.humidity_pct);
-        }
-        // A shared heater (4.2) rotates every empty gate on its own: no GATES=.
-        shared_heater_rotation = !caps.supports_gate_selection;
-        // ROTATE=1 is refused without an explicit GATES list, so a rotation with no
-        // selection names every gate on the unit.
-        std::vector<int> gates = request.gates;
-        if (gates.empty()) {
-            for (const AmsUnit& u : system_info_.units) {
-                if (u.unit_index == request.unit) {
-                    for (int i = 0; i < u.slot_count; ++i) {
-                        gates.push_back(u.first_slot_global_index + i);
-                    }
-                }
-            }
-        }
-        // Gates on no unit cannot be named in a command; keep the rest, in order.
-        for (int gate : gates) {
-            if (unit_index_for_gate(system_info_, gate) >= 0 &&
-                std::find(selected.begin(), selected.end(), gate) == selected.end()) {
-                selected.push_back(gate);
-            } else if (unit_index_for_gate(system_info_, gate) < 0) {
-                spdlog::warn("[AMS HappyHare] Gate {} is on no unit, left out of MMU_HEATER", gate);
-            }
-        }
-        std::sort(selected.begin(), selected.end());
-    }
-    if (shared_heater_rotation) {
-        return start_drying_cycle(request.temp_c, request.duration_min, humidity, request.unit, {},
-                                  /*rotate=*/true);
-    }
-    if (selected.empty()) {
-        return AmsError{AmsResult::WRONG_STATE, "None of the selected gates exist",
-                        "No gate to dry", "Select a gate on this unit."};
-    }
-    (void)request.fan_pct; // Happy Hare MMU_HEATER does not accept a FAN parameter
-    return start_drying_cycle(request.temp_c, request.duration_min, humidity, request.unit,
-                              std::move(selected), request.rotate);
-}
-
-void AmsBackendHappyHare::forget_dry_gates_locked() {
-    dry_gates_.clear();
-    dry_rotate_ = false;
-    dry_gates_seen_live_ = false;
-}
-
-AmsError AmsBackendHappyHare::start_drying_cycle(float temp_c, int duration_min,
-                                                 std::optional<float> humidity_pct, int unit,
-                                                 std::vector<int> gates, bool rotate) {
-    DryerLimits limits;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!dryer_info_.supported) {
-            return AmsErrorHelper::not_supported("Dryer not available on this hardware");
-        }
-        limits = heater_dryer_limits(dryer_info_);
-    }
-    // Happy Hare states only its heater_max_temp; the floor and the longest cycle are
-    // DryerInfo's defaults, the same range the dryer overlay offers.
-    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
-    if (!verdict.accepted()) {
-        return dryer_refusal_error(verdict, limits);
-    }
-
-    // Happy Hare uses TIMER= (minutes) not DURATION=, and has no FAN parameter.
-    // HUMIDITY= ends the cycle early once the box reads at or below it; TIMER still
-    // bounds it. Left out, Happy Hare applies its own heater_default_dry_humidity.
-    std::string cmd = fmt::format("MMU_HEATER DRY=1 TEMP={:.0f} TIMER={}", temp_c, duration_min);
-    if (humidity_pct) {
-        cmd += fmt::format(" HUMIDITY={:.0f}", *humidity_pct);
-    }
-    const bool gate_selection = !gates.empty();
-    if (rotate) {
-        cmd += " ROTATE=1";
-    }
-
-    // heater_targets_for_unit() locks internally, so it is called with no lock held.
-    std::vector<std::string> targets;
-    if (!gate_selection && !rotate) {
-        targets = heater_targets_for_unit(unit);
-    }
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (gate_selection) {
-            targets = heater_targets_for_gates_locked(gates);
-        } else if (rotate) {
-            // A shared heater rotates every empty gate when GATES= is left out.
-            targets = {unit_suffix_locked(unit)};
-        }
-        ++dry_starts_;
-        dryer_info_.duration_min = duration_min;
-        dry_end_epoch_ = now_fn_() + static_cast<std::time_t>(duration_min) * 60;
-        dry_humidity_target_ = humidity_pct;
-        dry_unit_ = unit;
-        own_start_settles_at_ = now_fn_() + kOwnStartSettleS;
-        // Whatever a report said of the cycle this one replaces is not this one.
-        reported_dry_cycles_.clear();
-        forget_dry_gates_locked();
-        dry_rotate_ = rotate;
-        if (gate_selection) {
-            dry_gates_ = std::move(gates);
-        }
-    }
-
-    spdlog::info(
-        "[AMS HappyHare] Starting dryer: {:.0f}°C for {} min, humidity target {} (unit {}{})",
-        temp_c, duration_min,
-        humidity_pct ? fmt::format("{:.0f}%", *humidity_pct) : std::string("none"), unit,
-        gate_selection ? ", selected gates" : "");
-    return send_heater_command(cmd, targets);
-}
-
-AmsError AmsBackendHappyHare::stop_drying(int unit) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!dryer_info_.supported) {
-            return AmsErrorHelper::not_supported("Dryer not available on this hardware");
-        }
-    }
-
-    spdlog::info("[AMS HappyHare] Stopping dryer (unit {})", unit);
-    return send_heater_stop(heater_targets_for_unit(unit), [this] {
-        dry_end_epoch_ = 0;
-        dry_humidity_target_.reset();
-        forget_dry_gates_locked();
-        dryer_info_.active = false;
-        dryer_info_.remaining_min = 0;
-        dryer_info_.duration_min = 0;
+AmsError AmsBackendHappyHare::heater_gates_suffix_locked(int unit, const std::vector<int>& gates,
+                                                         std::string& suffix) const {
+    const std::vector<int> on_unit = unit_gates_locked(unit);
+    std::vector<int> named;
+    std::copy_if(on_unit.begin(), on_unit.end(), std::back_inserter(named), [&gates](int g) {
+        return std::find(gates.begin(), gates.end(), g) != gates.end();
     });
+    if (named.empty()) {
+        return AmsError{AmsResult::WRONG_STATE, "None of the selected gates exist", "No such gate",
+                        "Select a gate on this unit."};
+    }
+    suffix = unit_suffix_locked(unit) + gates_param(named);
+    return AmsErrorHelper::success();
 }
 
-AmsError AmsBackendHappyHare::stop_drying_gates(int unit, const std::vector<int>& gates) {
-    if (gates.empty()) {
-        return stop_drying(unit);
+AmsError AmsBackendHappyHare::dryer_start_gcode_locked(const DryingRequest& request,
+                                                       std::string& gcode) const {
+    if (request.unit < 0 && !unit_suffix_locked(kAllUnits).empty()) {
+        // UNIT=ALL stops at the first unit with no heater.
+        return AmsErrorHelper::not_supported("Drying every unit at once");
     }
-    std::vector<std::string> targets;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!dryer_capabilities_locked(unit).supports_gate_selection) {
-            return AmsErrorHelper::not_supported("Drying selected gates");
+    std::string target = heater_suffix_locked(request.unit);
+    if (request.rotate && !unit_has_per_gate_heaters_locked(request.unit)) {
+        // A shared heater turns the spool of every empty gate only without GATES=.
+        target = unit_suffix_locked(request.unit);
+    } else if (request.rotate || !request.gates.empty()) {
+        // With a heater per gate, ROTATE=1 needs its gates named.
+        const std::vector<int> gates =
+            request.gates.empty() ? unit_gates_locked(request.unit) : request.gates;
+        if (AmsError refused = heater_gates_suffix_locked(request.unit, gates, target);
+            !refused.success()) {
+            return refused;
         }
-        targets = heater_targets_for_gates_locked(gates);
     }
-    if (targets.empty()) {
-        return AmsError{AmsResult::WRONG_STATE, "None of the selected gates exist",
-                        "No gate to stop", "Select a gate on this unit."};
+    // Happy Hare has no fan speed, and applies its own humidity target when none is named.
+    gcode =
+        fmt::format("MMU_HEATER DRY=1 TEMP={:.0f} TIMER={}", request.temp_c, request.duration_min);
+    if (request.humidity_pct) {
+        gcode += fmt::format(" HUMIDITY={:.0f}", *request.humidity_pct);
     }
-    // The rest of the cycle keeps running, so its clock and targets stay as they are;
-    // the next status frame says which gates are still drying.
-    spdlog::info("[AMS HappyHare] Stopping dryer on selected gates (unit {})", unit);
-    return send_heater_stop(targets, [this, gates] {
-        // A stopped gate leaves the selection, or a later temperature change, which is raw
-        // heater control in Happy Hare, would heat it again outside any cycle.
-        if (dry_gates_.empty()) {
-            return;
-        }
-        dry_gates_.erase(std::remove_if(dry_gates_.begin(), dry_gates_.end(),
-                                        [&gates](int g) {
-                                            return std::find(gates.begin(), gates.end(), g) !=
-                                                   gates.end();
-                                        }),
-                         dry_gates_.end());
-        if (dry_gates_.empty()) {
-            dry_end_epoch_ = 0;
-            dry_humidity_target_.reset();
-            forget_dry_gates_locked();
-        }
-    });
+    if (request.rotate) {
+        gcode += " ROTATE=1";
+    }
+    gcode += target;
+    return AmsErrorHelper::success();
 }
 
-AmsError AmsBackendHappyHare::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    (void)fan_pct; // Happy Hare MMU_HEATER does not accept a FAN parameter
-
-    const bool want_temp = temp_c >= 0.0f;
-    const bool want_duration = duration_min > 0;
-    if (!want_temp && !want_duration) {
-        return AmsErrorHelper::success();
+AmsError AmsBackendHappyHare::dryer_stop_gcode_locked(int unit, std::string& gcode) const {
+    if (unit < 0 && !unit_suffix_locked(kAllUnits).empty()) {
+        return AmsErrorHelper::not_supported("Drying every unit at once");
     }
+    gcode = "MMU_HEATER STOP=1" + heater_suffix_locked(unit);
+    return AmsErrorHelper::success();
+}
 
-    // TIMER is read only on the DRY=1 path and DRY=1 mid-cycle is refused, so moving the
-    // clock means a fresh cycle. Carry the running target when only the duration changed.
-    // The restarted cycle keeps the running one's humidity target.
-    if (want_duration) {
-        // A gate-selected cycle restarts on the same gates, rotating as it was.
-        float target = temp_c;
-        std::optional<float> humidity;
-        std::vector<int> gates;
-        bool rotate = false;
-        DryerLimits limits;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (!want_temp) {
-                target = dryer_info_.target_temp_c;
-                // Happy Hare may publish no heater target; the unit's own cycle names it
-                // while that cycle is still running. A finished cycle's entry restarts nothing.
-                const auto left = firmware_dry_seconds_left_locked(unit);
-                if (!(target > 0.0f) && left && *left > 0.0 && unit >= 0 &&
-                    static_cast<size_t>(unit) < drying_cycles_.size()) {
-                    const auto& cycle = drying_cycles_[static_cast<size_t>(unit)];
-                    if (cycle && cycle->temp_c) {
-                        target = *cycle->temp_c;
-                    }
-                }
+AmsError AmsBackendHappyHare::dryer_stop_gates_gcode_locked(int unit, const std::vector<int>& gates,
+                                                            std::string& gcode) const {
+    std::string target;
+    AmsError named = heater_gates_suffix_locked(unit, gates, target);
+    gcode = "MMU_HEATER STOP=1" + target;
+    return named;
+}
+
+AmsError AmsBackendHappyHare::dryer_retarget_gcode_locked(int unit, float temp_c,
+                                                          std::string& gcode) const {
+    // TEMP= is raw heater control: it turns on every heater it names, and nothing ends that
+    // for a gate no cycle is drying. So it names only the gates drying now.
+    std::string target = heater_suffix_locked(unit);
+    if (!gate_drying_states_.empty()) {
+        std::vector<int> drying;
+        for (const int gate : unit_gates_locked(unit)) {
+            if (gate < static_cast<int>(gate_drying_states_.size()) &&
+                zone_state_live(gate_drying_states_[static_cast<size_t>(gate)])) {
+                drying.push_back(gate);
             }
-            humidity = dry_humidity_target_;
-            gates = dry_gates_;
-            rotate = dry_rotate_;
-            limits = heater_dryer_limits(dryer_info_);
         }
-        // A retime keeps the running target; with none known there is no cycle to retime.
-        if (!want_temp && !(target > 0.0f)) {
-            return AmsError(AmsResult::WRONG_STATE, "No drying target to restart with",
+        if (drying.empty()) {
+            return AmsError(AmsResult::WRONG_STATE, "No gate of the unit is drying",
                             lv_tr("Dryer is not running"));
         }
-        // Judged before the stop, so a restart that would be refused leaves the
-        // running cycle alone.
-        const auto verdict = classify_dryer_request(limits, target, duration_min);
-        if (!verdict.accepted()) {
-            return dryer_refusal_error(verdict, limits);
+        if (is_v4_locked() && unit_has_per_gate_heaters_locked(unit)) {
+            target = unit_suffix_locked(unit) + gates_param(drying);
         }
-        auto stopped = stop_drying(unit);
-        if (!stopped.success()) {
-            return stopped;
-        }
-        return start_drying_cycle(target, duration_min, humidity, unit, std::move(gates), rotate);
     }
+    gcode = fmt::format("MMU_HEATER TEMP={:.0f}", temp_c) + target;
+    return AmsErrorHelper::success();
+}
 
-    // Temperature alone re-sends the setpoint and leaves the cycle and its timer alone. On
-    // per-gate heaters a TEMP= names the heaters it turns on, so it goes only to the
-    // gates drying.
-    std::vector<std::string> gate_targets;
-    DryerLimits limits;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!dry_gates_.empty()) {
-            gate_targets = heater_targets_for_gates_locked(dry_gates_);
-        }
-        limits = heater_dryer_limits(dryer_info_);
+void AmsBackendHappyHare::on_dryer_settled_locked(int unit,
+                                                  const std::optional<DryingRequest>& start) {
+    if (!start) {
+        forget_dry_cycle_locked(unit);
+        return;
     }
-    if (!dryer_temp_in_range(limits, temp_c)) {
-        return dryer_refusal_error({DryerRefusal::Temperature, temp_c, duration_min}, limits);
-    }
-    const std::string cmd = fmt::format("MMU_HEATER TEMP={:.0f}", temp_c);
-    return gate_targets.empty() ? send_heater_command(cmd, unit)
-                                : send_heater_command(cmd, gate_targets);
+    const std::time_t now = now_fn_();
+    own_dry_clocks_[unit] = {now + static_cast<std::time_t>(start->duration_min) * 60,
+                             now + kOwnStartSettleS, start->humidity_pct};
 }
 
 } // namespace helix
