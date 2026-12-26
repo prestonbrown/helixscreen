@@ -141,18 +141,20 @@ struct SpoolInfo {
     /// with neither an initial nor a filament weight). A real remaining weight is never
     /// negative.
     static constexpr double kRemainingUnknown = -1.0;
-    double remaining_weight_g = 0; ///< Remaining filament weight in grams
-    double remaining_length_m = 0; ///< Remaining filament length in meters
-    double spool_weight_g = 0;     ///< Empty spool weight in grams
-    double initial_weight_g = 0;   ///< Initial filament weight when new
-    double price = 0;              ///< Spool price (user currency)
-    double filament_price = 0;     ///< The filament's price, which Spoolman uses when the
-                                   ///< spool has none of its own
-    std::string lot_nr;            ///< Lot/batch number
-    std::string location;          ///< Physical storage location (max 64 chars)
-    std::string comment;           ///< User notes/comment
-    std::string last_used;         ///< ISO 8601 timestamp of last use (empty = never used)
-    std::string registered;        ///< ISO 8601 creation timestamp from Spoolman
+    double remaining_weight_g = 0;      ///< Remaining filament weight in grams
+    double remaining_length_m = 0;      ///< Remaining filament length in meters
+    double spool_weight_g = 0;          ///< Empty spool weight in grams
+    double initial_weight_g = 0;        ///< Initial filament weight when new
+    double price = 0;                   ///< Spool price (user currency)
+    double filament_price = 0;          ///< The filament's price, which Spoolman uses when the
+                                        ///< spool has none of its own
+    double filament_weight_g = 0;       ///< The filament's net weight per spool, 0 when unset
+    double filament_spool_weight_g = 0; ///< The filament's empty spool weight, 0 when unset
+    std::string lot_nr;                 ///< Lot/batch number
+    std::string location;               ///< Physical storage location (max 64 chars)
+    std::string comment;                ///< User notes/comment
+    std::string last_used;              ///< ISO 8601 timestamp of last use (empty = never used)
+    std::string registered;             ///< ISO 8601 creation timestamp from Spoolman
 
     // Temperature recommendations from filament database
     int nozzle_temp_min = 0;

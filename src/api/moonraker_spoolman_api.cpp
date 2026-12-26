@@ -60,6 +60,8 @@ SpoolInfo helix::spoolman_detail::parse_spool_info(const nlohmann::json& spool_j
         info.material = safe_string(filament, "material");
         info.filament_name = safe_string(filament, "name");
         info.filament_price = safe_double(filament, "price");
+        info.filament_weight_g = safe_double(filament, "weight");
+        info.filament_spool_weight_g = safe_double(filament, "spool_weight");
         info.color_hex = safe_string(filament, "color_hex");
         info.multi_color_hexes = safe_string(filament, "multi_color_hexes");
         info.multi_color_direction = safe_string(filament, "multi_color_direction");

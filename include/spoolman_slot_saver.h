@@ -103,6 +103,10 @@ struct NewFilament {
     std::string multi_color_direction;
     int extruder_temp = 0; ///< settings_extruder_temp; 0 = omitted
     int bed_temp = 0;      ///< settings_bed_temp; 0 = omitted
+    /// The linked spool a new record replaces the filament of, 0 for none. The
+    /// spool is the same object it was, so its filament's net weight, empty
+    /// spool weight and price go onto the new record.
+    int replaces_filament_of_spool = 0;
 };
 
 /**
@@ -331,9 +335,14 @@ class SpoolmanSlotSaver {
                           ResolvedCallback on_found, ErrorCallback on_vendor_error,
                           ErrorCallback on_filament_error);
 
-    /// POST @p filament under @p vendor_id.
+    /// POST @p filament under @p vendor_id, carrying what the filament of
+    /// NewFilament::replaces_filament_of_spool held.
     void create_filament(int vendor_id, const NewFilament& filament, FilamentCallback on_found,
                          ErrorCallback on_error);
+    /// POST @p filament, with the net weight, empty spool weight and price of
+    /// @p replaced's filament when it is given.
+    void post_filament(int vendor_id, const NewFilament& filament, const SpoolInfo* replaced,
+                       FilamentCallback on_found, ErrorCallback on_error);
 
     /**
      * @brief Convert uint32_t RGB to Spoolman's hex string, "FF0000" (no #
