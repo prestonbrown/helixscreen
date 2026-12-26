@@ -489,6 +489,10 @@ class MotionPanel : public OverlayBase {
     /// ready) and no print is active.
     bool moves_allowed() const;
 
+    /// Whether a jog or a typed coordinate must not go out now
+    /// (helix::user_jog_allowed()). Says why when it refuses.
+    bool refuse_user_jog() const;
+
     /// Write motion_tab_ into the tab subject and the three per-tab active
     /// subjects.
     void sync_motion_tab_subjects();
@@ -512,6 +516,7 @@ class MotionPanel : public OverlayBase {
     ObserverGuard individual_homing_observer_;
     ObserverGuard homed_axes_observer_;
     ObserverGuard jog_ready_observer_;
+    ObserverGuard jog_blocked_observer_;
     ObserverGuard layout_observer_;
     ObserverGuard portrait_rewire_observer_;
     /// Redraws the plate when the bed-occupancy verdict or outlines change.

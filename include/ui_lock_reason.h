@@ -23,7 +23,8 @@ struct LockReason {
     std::string detail;  ///< Translated: what to do about it, or empty
 };
 
-/// Why @p obj is disabled now, from the bindings holding it. The first row of the
+/// Why @p obj is disabled now, from the bindings holding it, or its nearest
+/// container's when it has none. The first row of the
 /// table that both holds @p obj and is true wins. Main thread only.
 [[nodiscard]] std::optional<LockReason> lock_reason(lv_obj_t* obj);
 
