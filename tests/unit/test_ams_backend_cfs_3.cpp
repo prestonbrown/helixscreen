@@ -441,6 +441,9 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
         Row{"a bay with no identity is no signal",
             "",
             {pla, {true, "None", "None", "PLA|FF5500", true}, pla}},
+        Row{"a stock bay with no identity is no signal",
+            "",
+            {stock, {false, "-1", "-1", "101001|0FF5500", true}, stock}},
         Row{"stock to flat", "", {stock, pla, petg_swap}},
         Row{"flat to stock",
             "",
@@ -481,6 +484,13 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
     helix::test::RegisteredWired<AmsBackendCfs> session(&mock_printer.api);
     REQUIRE(CfsTestAccess::get_override(*session, 0).has_value());
 
+    const auto poll = [&](const Frame& f) {
+        session->fire_status(make_cfs_notification(
+            f.flat ? make_flat_box(f.material, "Polymaker", "PolyLite", f.color)
+                   : make_single_unit_box({f.material, "101001", "101001", "101001"},
+                                          {f.color, "0FFFFFF", "00A2989", "0C12E1F"})));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
     for (const auto& f : row.frames) {
         INFO(f.fingerprint);
         if (f.edited != Frame::Here) {
@@ -495,19 +505,23 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
                 helix::ui::UpdateQueue::instance().drain_until_empty();
             }
         }
-        session->fire_status(make_cfs_notification(
-            f.flat ? make_flat_box(f.material, "Polymaker", "PolyLite", f.color)
-                   : make_single_unit_box({f.material, "101001", "101001", "101001"},
-                                          {f.color, "0FFFFFF", "00A2989", "0C12E1F"})));
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        poll(f);
         CHECK(CfsTestAccess::last_rfid_uid(*session, 0) == f.fingerprint);
         const auto record = mock_printer.client.mock_db_get("lane_data", "lane1");
         CHECK(CfsTestAccess::get_override(*session, 0).has_value() == f.kept);
         REQUIRE(record.is_null() != f.kept);
         if (f.kept) {
             CHECK(CfsTestAccess::get_override(*session, 0)->brand == "Polymaker");
+            CHECK(CfsTestAccess::get_override(*session, 0)->spoolman_id == 42);
             CHECK(record.value("helix_fingerprint", "") == f.fingerprint);
         }
+    }
+    if (const Frame& last = row.frames.back(); last.material == std::string("PETG") && !last.kept) {
+        // The next poll publishes the new spool as the box states it, unlinked.
+        poll(last);
+        const auto record = mock_printer.client.mock_db_get("lane_data", "lane1");
+        CHECK(record.value("color", "") == "#00FF00");
+        CHECK(record.at("spool_id").is_null());
     }
 }
 
