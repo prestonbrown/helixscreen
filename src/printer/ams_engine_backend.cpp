@@ -467,9 +467,11 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
         }
     }
     if (plan.stored) {
-        // The lane waits for the values the printer will echo, not for the ones picked.
-        helix::ams::file_pending(lane_id(slot_index),
-                                 helix::ams::user_edit_observation(edited, *plan.stored));
+        // The lane waits for the values the printer will echo, not for the ones picked. They are
+        // the printer's to change on a linked spool too.
+        helix::ams::file_pending(lane_id(slot_index), helix::ams::user_edit_observation(
+                                                          edited, *plan.stored,
+                                                          /*spool_owns_linked_fields=*/false));
     }
     if (!plan.command.empty()) {
         AmsError sent =
