@@ -662,11 +662,15 @@ jobs:
         restore-keys: |
           ccache-ios-sim-xcode-27-
 
+    # ccache refuses every source that uses the precompiled header unless this
+    # sloppiness allows it, and those are the whole app. With it, and the header
+    # built without timestamps (cmake/helix_app.cmake), a fresh checkout hits.
     - name: Configure ccache
       run: |
         echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
         ccache --set-config=max_size=2G
         ccache --set-config=compression=true
+        ccache --set-config=sloppiness=pch_defines,time_macros,include_file_mtime,include_file_ctime
         ccache -z
 
     - name: Apply submodule patches
@@ -679,6 +683,7 @@ jobs:
           -DCMAKE_OSX_SYSROOT=iphonesimulator \
           -DCMAKE_OSX_ARCHITECTURES=arm64 \
           -DCMAKE_BUILD_TYPE=Debug \
+          -DHELIX_NO_DEBUG_INFO=ON \
           -DCMAKE_C_COMPILER_LAUNCHER=ccache \
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
           -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache \
@@ -902,8 +907,9 @@ jobs:
           libbluetooth-dev \
           ccache
 
-    - name: Cache ccache
-      uses: actions/cache@v5
+    # Saved from main and release/** only, as in compile-ubuntu.
+    - name: Restore ccache
+      uses: actions/cache/restore@v5
       with:
         path: ~/.cache/ccache
         key: ccache-x86-fbdev-${{ github.sha }}
@@ -925,6 +931,13 @@ jobs:
         CXX: ccache clang++
       run: |
         make PLATFORM_TARGET=x86-fbdev SKIP_OPTIONAL_DEPS=1 -j$(nproc) splash watchdog
+
+    - name: Save ccache
+      if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
+      uses: actions/cache/save@v5
+      with:
+        path: ~/.cache/ccache
+        key: ccache-x86-fbdev-${{ github.sha }}
 
     - name: Verify both binaries were actually produced
       run: |
