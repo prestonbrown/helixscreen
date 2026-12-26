@@ -116,6 +116,15 @@
       <!-- ================================================================== -->
       <setting_group name="group_extras">
         <setting_group_header title="EXTRAS"/>
+        <!-- TEST PRINTS (cube, skew ring, towers, first layer) -->
+        <lv_obj name="container_test_print_confirm" width="100%" style_pad_all="0" scrollable="false">
+          <!-- The firmware prints no test prints: platform_extras_available is 0 there -->
+          <bind_flag_if_eq subject="platform_extras_available" flag="hidden" ref_value="0"/>
+          <setting_toggle_row name="row_test_print_confirm"
+                              label="Confirm test prints" icon="printer_3d"
+                              description="Say whose macros a test print follows, and ask before it starts"
+                              subject="settings_test_print_confirm" callback="on_test_print_confirm_changed"/>
+        </lv_obj>
         <!-- TIMELAPSE (conditional) -->
         <lv_obj name="container_timelapse_settings" width="100%" style_pad_all="0" scrollable="false">
           <bind_flag_if_eq subject="timelapse_recorder" flag="hidden" ref_value="0"/>

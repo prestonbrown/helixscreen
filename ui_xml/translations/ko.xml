@@ -1186,7 +1186,6 @@
   <translation tag="Clean the nozzle, then resume." ko="노즐을 청소한 후 재개하세요."/>
   <translation tag="Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries)." ko="노즐을 청소하고 프로브 마운트를 조이거나, 프로빙 속도를 낮추거나, 재시도 횟수(samples_tolerance_retries)를 늘리세요."/>
   <translation tag="Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST)." ko="플레이트를 청소하고 새 베드 메시를 측정하거나, 매 출력 전 ZMOD가 측정하도록 설정하세요(SAVE_ZMOD_DATA MESH_TEST)."/>
-  <translation tag="Clean the plate and the nozzle tip first. Clear the bed." ko="먼저 플레이트와 노즐 끝을 청소하세요. 베드를 비우세요."/>
   <translation tag="Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry." ko="툴헤드와 캐리지의 포고 핀을 청소하고 툴헤드를 다시 장착한 후 재시도하세요."/>
   <translation tag="Clean up" ko="정리"/>
   <translation tag="Clean {}" ko="{} 청소"/>
@@ -1211,19 +1210,17 @@
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it overwrites this value at every print." ko="슬라이서의 필라멘트 프로필에서 압력 선행(Pressure Advance) 값을 지우세요. 슬라이서에 설정되어 있으면 매 출력마다 이 값을 덮어씁니다."/>
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it replaces these values at every print." ko="슬라이서의 필라멘트 프로필에서 압력 선행(Pressure Advance) 값을 지우세요. 슬라이서에 설정되어 있으면 매 출력마다 이 값들을 대체합니다."/>
   <translation tag="Clear the area above and below the plate. Lay the spools on the plate, cover them with a box (a printed lid or the filament&apos;s packaging) and close the door." ko="플레이트 위아래 공간을 비우세요. 스풀을 플레이트 위에 놓고 상자(출력한 덮개나 필라멘트 포장 상자)로 덮은 후 도어를 닫으세요."/>
+  <translation tag="Clear the bed and load {}." ko="베드를 비우고 {}을(를) 로드하세요."/>
   <translation tag="Clear the bed and the nozzle, then restart the firmware." ko="베드와 노즐을 비운 후 펌웨어를 재시작하세요."/>
   <translation tag="Clear the bed and the nozzle, then try again." ko="베드와 노즐을 비운 후 다시 시도하세요."/>
   <translation tag="Clear the bed first." ko="먼저 베드를 비우세요."/>
-  <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." ko="베드를 비우세요. 프린터 곁에서 각 스트립이 출력되는 것을 지켜보세요. 언제든지 중단할 수 있습니다."/>
-  <translation tag="Clear the bed. The cube prints in the middle of it." ko="베드를 비우세요. 블록은 가운데에 출력됩니다."/>
-  <translation tag="Clear the bed. The print takes about an hour and a half." ko="베드를 비우세요. 출력에는 약 1시간 30분이 걸립니다."/>
-  <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." ko="베드를 비우세요. 출력에는 약 1시간 30분이 걸립니다. 새 측정값이 지금까지 입력한 값을 대체합니다."/>
+  <translation tag="Clear the bed, then clean the plate and the nozzle tip." ko="베드를 비운 다음 플레이트와 노즐 끝을 청소하세요."/>
+  <translation tag="Clear the bed, then stay and watch each strip." ko="베드를 비운 다음 곁에서 각 줄을 확인하세요."/>
+  <translation tag="Clear the bed: this replaces the readings typed so far." ko="베드를 비우세요. 지금까지 입력한 측정값이 대체됩니다."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." ko="헤드 T{1}의 막힘을 제거한 후(콜드 풀 권장) 재개하세요."/>
   <translation tag="Clear the extruder?" ko="익스트루더를 비울까요?"/>
   <translation tag="Clear the nozzle and the part, then restart the firmware." ko="노즐과 출력물을 치운 후 펌웨어를 재시작하세요."/>
   <translation tag="Clear the nozzle and the purge chute, load {}, then resume." ko="노즐과 퍼지 슈트를 비우고 {}을(를) 로드한 후 재개하세요."/>
-  <translation tag="Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}." ko="플레이트를 비우고 {}을(를) 로드하세요. 펌웨어가 {} 값을 변경하면서 베드 중앙에 타워를 출력합니다."/>
-  <translation tag="Clear the plate and load {}. The tower prints in the middle of the bed." ko="플레이트를 비우고 {}을(를) 로드하세요. 베드 중앙에 타워가 출력됩니다."/>
   <translation tag="Clear {}?" ko="{}을(를) 비울까요?"/>
   <translation tag="Cleared" ko="지워짐"/>
   <translation tag="Cleared from settings — system unpair failed, may need OS Bluetooth" ko="설정에서 제거됨 — 시스템 페어링 해제에 실패하여 OS Bluetooth 설정이 필요할 수 있습니다"/>
@@ -2655,8 +2652,6 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ko="프린터를 원점 복귀하고 헤드가 도크에서 자유롭게 움직이는지 확인한 후 다시 시도하세요."/>
   <translation tag="Homes X and Y" ko="X축 및 Y축 원점 복귀"/>
   <translation tag="Homes X and Y if needed" ko="필요 시 X축 및 Y축 원점 복귀"/>
-  <translation tag="Homes and heats by itself, ends with {}." ko="홈 이동과 가열을 스스로 하고 {}(으)로 끝납니다."/>
-  <translation tag="Homes and heats by itself." ko="홈 이동과 가열을 스스로 합니다."/>
   <translation tag="Homes the printer" ko="프린터 원점 복귀"/>
   <translation tag="Homes, then probes beside each bed screw" ko="원점 복귀 후 각 베드 나사 옆을 프로빙합니다"/>
   <translation tag="Homing" ko="원점 복귀 중"/>
@@ -3902,8 +3897,6 @@
   <translation tag="Nozzle temp must be %d-%s" ko="노즐 온도는 %d~%s 범위여야 합니다"/>
   <translation tag="Nozzle tip to block top" ko="노즐 끝에서 히터 블록 상단까지 거리"/>
   <translation tag="Nozzle too cold to extrude" ko="노즐 온도가 너무 낮아 압출할 수 없습니다"/>
-  <translation tag="Nozzle {}" ko="노즐 {}"/>
-  <translation tag="Nozzle {}, bed {}" ko="노즐 {}, 베드 {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" ko="노즐, 베드, 챔버 온도를 하나의 위젯에서 확인"/>
   <translation tag="Nozzle:" ko="노즐:"/>
   <translation tag="Nozzles still heating: {}" ko="노즐 가열 중: {}"/>
@@ -4261,7 +4254,6 @@
   <translation tag="Pressure Advance Tuning" ko="프레셔 어드밴스 튜닝"/>
   <translation tag="Pressure advance" ko="프레셔 어드밴스"/>
   <translation tag="Pressure advance by material" ko="재질별 프레셔 어드밴스"/>
-  <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." ko="타워가 높아질수록 프레셔 어드밴스 값이 증가합니다. 모서리를 관찰하다가 원하는 시점에 - 또는 + 를 누르면 증가가 멈추므로 직접 최적 값을 판별할 수 있습니다."/>
   <translation tag="Pressure advance from the nozzle sensor" ko="노즐 센서로 측정한 프레셔 어드밴스"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." ko="프레셔 어드밴스는 모서리를 날카롭게 하고 압출 라인을 균일하게 유지합니다."/>
   <translation tag="Pressure advance per lane" ko="레인별 Pressure Advance"/>
@@ -5055,6 +5047,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" ko="저장하면 Klipper가 재시작되며 진행 중인 모든 출력이 취소됩니다!"/>
   <translation tag="Saving {} results" ko="결과 {}개 저장 중"/>
   <translation tag="Saving..." ko="저장 중..."/>
+  <translation tag="Say whose macros a test print follows, and ask before it starts" ko="테스트 출력이 사용하는 매크로를 알리고 시작 전에 확인합니다"/>
   <translation tag="Says when a file was sliced for a different printer model" ko="다른 프린터 모델용으로 슬라이싱된 파일을 알려 줍니다"/>
   <translation tag="Scan" ko="스캔"/>
   <translation tag="Scan Cal" ko="스캔 보정"/>
@@ -5268,7 +5261,6 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" ko="G-code의 T0 표기에 맞춰 슬롯, 레인, 게이트 및 툴 번호를 0부터 표시"/>
   <translation tag="Show temp for" ko="온도 표시 대상"/>
   <translation tag="Show text labels on icon-only home screen widgets" ko="아이콘 전용 홈 화면 위젯에 텍스트 레이블 표시"/>
-  <translation tag="Show the macros and temperatures before a test print starts" ko="테스트 출력을 시작하기 전에 매크로와 온도를 표시합니다"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" ko="Mainsail 및 Fluidd에서 이 화면을 웹캠으로 표시"/>
   <translation tag="Show this screen in a web browser" ko="웹 브라우저에서 이 화면 보기"/>
   <translation tag="Show time left on screensavers during a print" ko="출력 중 화면 보호기에 남은 시간 표시"/>
@@ -5502,9 +5494,6 @@
   <translation tag="Starts after the current print" ko="현재 출력이 끝난 후 시작됩니다"/>
   <translation tag="Starts automatically" ko="자동으로 시작됩니다"/>
   <translation tag="Starts drying on its own when the box gets humid" ko="박스 내부 습도가 높아지면 자동으로 건조를 시작합니다"/>
-  <translation tag="Starts with this printer&apos;s own commands." ko="이 프린터의 전용 명령으로 시작합니다."/>
-  <translation tag="Starts with {}, ends with {}." ko="{}(으)로 시작해 {}(으)로 끝납니다."/>
-  <translation tag="Starts with {}." ko="{}(으)로 시작합니다."/>
   <translation tag="Startup" ko="시작"/>
   <translation tag="Startup Brightness" ko="시작 시 밝기"/>
   <translation tag="Startup, auto-control, and macro devices" ko="시작 동작, 자동 제어 및 매크로 장치"/>
@@ -6882,7 +6871,10 @@
   <translation tag="Used when a material has no entry" ko="재질 항목이 없을 때 사용됨"/>
   <translation tag="User Guide" ko="사용 설명서"/>
   <translation tag="User intervention required" ko="사용자 조치 필요"/>
+  <translation tag="Uses the start commands this printer&apos;s maker set." ko="프린터 제조사의 시작 명령을 사용합니다."/>
   <translation tag="Uses tool T{}, and this printer&apos;s last tool is T{}." ko="이 파일은 T{0} 툴을 사용하지만, 현재 프린터의 마지막 툴 번호는 T{1}입니다."/>
+  <translation tag="Uses your printer&apos;s {} and {} macros." ko="프린터의 {} 및 {} 매크로를 사용합니다."/>
+  <translation tag="Uses your printer&apos;s {} macro." ko="프린터의 {} 매크로를 사용합니다."/>
   <translation tag="VM Peak" ko="최대 가상 메모리 (VM Peak)"/>
   <translation tag="VM Size" ko="가상 메모리 크기 (VM Size)"/>
   <translation tag="Validating bed mesh..." ko="베드 메시 유효성 검사 중..."/>
@@ -7133,6 +7125,7 @@
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." ko="출력 시작 또는 종료 매크로에서도 LED를 제어하고 있어 자동 LED 제어와 서로 덮어쓸 수 있습니다."/>
   <translation tag="Your printer at a glance" ko="프린터 상태 한눈에 보기"/>
   <translation tag="Your printer has an automatic filament changer" ko="자동 필라멘트 체인저가 장착된 프린터"/>
+  <translation tag="Your printer has no start macro, so HelixScreen homes and heats it." ko="프린터에 시작 매크로가 없어 HelixScreen이 홈 이동과 가열을 합니다."/>
   <translation tag="Your printer was offline during setup, so hardware options were skipped. Set them up now?" ko="초기 설정 중 프린터가 오프라인 상태여서 하드웨어 옵션을 건너뛰었습니다. 지금 설정할까요?"/>
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." ko="프린터 펌웨어가 HelixScreen 소프트웨어를 관리하므로 HelixPrint 플러그인도 펌웨어에서 제공되어야 합니다. 이 화면에서는 설치할 수 없습니다."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." ko="프린터 펌웨어가 구성을 관리하므로 해당 위치에서 이 값을 설정하세요."/>

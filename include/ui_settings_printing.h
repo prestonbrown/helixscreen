@@ -67,6 +67,9 @@ class PrintingSettingsOverlay : public OverlayBase {
     ObserverGuard plr_feature_observer_;
 };
 
+/// Show the connected printer's own default in "Confirm test prints" until the user has chosen.
+void apply_test_print_confirm_default();
+
 inline PrintingSettingsOverlay& get_printing_settings_overlay() {
     return lazy_global<PrintingSettingsOverlay>("PrintingSettingsOverlay");
 }

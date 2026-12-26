@@ -1,23 +1,23 @@
 locale: pt
 translations:
+  'Uses the start commands this printer''s maker set.': 'Usa os comandos de início do fabricante da impressora.'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': 'A sua impressora não tem macro de início, então o HelixScreen faz o homing e a aquece.'
+  'Uses your printer''s {} macro.': 'Usa a macro {} da sua impressora.'
+  'Uses your printer''s {} and {} macros.': 'Usa as macros {} e {} da sua impressora.'
+  'Clear the bed: this replaces the readings typed so far.': 'Libere a mesa: as leituras digitadas até agora serão substituídas.'
+  'Clear the bed, then clean the plate and the nozzle tip.': 'Libere a mesa e depois limpe a placa e a ponta do bico.'
+  'Clear the bed and load {}.': 'Libere a mesa e carregue {}.'
+  'Clear the bed, then stay and watch each strip.': 'Libere a mesa, fique por perto e observe cada faixa.'
+  'Say whose macros a test print follows, and ask before it starts': 'Diz quais macros uma impressão de teste segue e pergunta antes de iniciar'
   'Slice it yourself': 'Fatie você mesmo'
   'Scan to get the cube''s STL file.': 'Escaneie para obter o arquivo STL do cubo.'
-  'Starts with this printer''s own commands.': 'Começa com os comandos próprios desta impressora.'
-  'Homes and heats by itself.': 'Faz o homing e aquece sozinha.'
-  'Homes and heats by itself, ends with {}.': 'Faz o homing e aquece sozinha, termina com {}.'
-  'Starts with {}.': 'Começa com {}.'
-  'Starts with {}, ends with {}.': 'Começa com {}, termina com {}.'
-  'Nozzle {}, bed {}': 'Bico {}, mesa {}'
-  'Nozzle {}': 'Bico {}'
   '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} precisa de um valor para {} que uma impressão de teste não tem. Dê a ele um valor padrão na macro.'
   'Confirm test prints': 'Confirmar impressões de teste'
-  'Show the macros and temperatures before a test print starts': 'Mostra as macros e temperaturas antes de iniciar uma impressão de teste'
   'The cube does not fit this bed.': 'O cubo não cabe nesta mesa.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'O cubo só imprime com bicos de 0,2, 0,4, 0,6 e 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'O cubo é feito para filamento de 1,75 mm.'
   'The cube needs filament in the toolhead. Load it first.': 'O cubo precisa de filamento no cabeçote. Carregue-o primeiro.'
   'Print the cube?': 'Imprimir o cubo?'
-  'Clear the bed. The cube prints in the middle of it.': 'Libere a mesa. O cubo é impresso no centro.'
   'Print the cube': 'Imprimir o cubo'
   'Test cube': 'Cubo de teste'
   'Reading the cube': 'Como ler o cubo'
@@ -1258,7 +1258,6 @@ translations:
   Clean the nozzle, then resume.: 'Limpe o bico e retome.'
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: Limpe o bico, aperte o suporte da sonda, reduza a velocidade de sondagem ou permita mais tentativas (samples_tolerance_retries).
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: Limpe a placa e faça uma nova malha da mesa, ou deixe o ZMOD medir antes de cada impressão (SAVE_ZMOD_DATA MESH_TEST).
-  Clean the plate and the nozzle tip first. Clear the bed.: Limpe primeiro a placa e a ponta do bico. Libere a mesa.
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: 'Limpe os pinos pogo do cabeçote e do carro, encaixe o cabeçote novamente e tente outra vez.'
   Clean up: 'Limpar'
   Clean {}: Limpar {}
@@ -1289,15 +1288,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Limpe a mesa e o bico e reinicie o firmware.
   Clear the bed and the nozzle, then try again.: Limpe a mesa e o bico e tente novamente.
   "Clear the bed first.": "Libere a mesa primeiro."
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Libere a mesa. Fique junto à impressora e observe cada faixa enquanto imprime: você pode recuar a qualquer momento.'
-  Clear the bed. The print takes about an hour and a half.: Libere a mesa. A impressão leva cerca de uma hora e meia.
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: Libere a mesa. A impressão leva cerca de uma hora e meia. As novas leituras substituem as já digitadas.
   Clear the clog in head T{1} (a cold pull works), then resume.: Desobstrua o entupimento do cabeçote T{1} (um cold pull funciona) e retome.
   Clear the extruder?: 'Esvaziar o extrusor?'
   Clear the nozzle and the part, then restart the firmware.: Limpe o bico e a peça e reinicie o firmware.
   Clear the nozzle and the purge chute, load {}, then resume.: Limpe o bico e a calha de purga, carregue {} e retome.
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: "Limpe a mesa e carregue {}. O firmware imprime sua torre no centro da mesa enquanto varia {}."
-  Clear the plate and load {}. The tower prints in the middle of the bed.: Limpe a mesa e carregue {}. A torre é impressa no centro da mesa.
   Clear {}?: 'Limpar {}?'
   Cleared: Liberado
   Cleared from settings — system unpair failed, may need OS Bluetooth: Removido das configurações; falha ao desemparelhar no sistema, pode ser necessário o Bluetooth do SO
@@ -4418,8 +4412,6 @@ translations:
   Pressure Advance Tuning: Ajuste de Pressure Advance
   Pressure advance: Pressure Advance
   Pressure advance by material: 'Pressure Advance por material'
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : 'O Pressure Advance sobe à medida que a torre cresce. Observe os cantos: toque em - ou + quando quiser e a rampa para, para você julgar seu próprio valor.'
   Pressure advance from the nozzle sensor: 'Pressure Advance pelo sensor do bico'
   Pressure advance keeps corners sharp and lines even.: O Pressure Advance mantém os cantos nítidos e as linhas uniformes.
   Pressure advance per lane: 'Pressure advance por lane'

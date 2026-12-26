@@ -417,10 +417,8 @@ void SkewRingRunner::print_ring() {
     }
     confirm_print(lv_tr("Print the ring?"),
                   current_ && has_readings(current_->session)
-                      ? lv_tr("Clear the bed. The print takes about an hour and a half. Its "
-                              "readings replace the "
-                              "ones typed so far.")
-                      : lv_tr("Clear the bed. The print takes about an hour and a half."),
+                      ? lv_tr("Clear the bed: this replaces the readings typed so far.")
+                      : lv_tr("Clear the bed first."),
                   [this]() { begin_print(); });
 }
 
@@ -431,13 +429,8 @@ void SkewRingRunner::confirm_print(const char* title, const char* message,
         set_stage(SkewRingStage::Setup);
         return;
     }
-    std::string text = message;
-    if (state_.get_discovery().has_skew_correction() && !save_.saved()) {
-        text += " ";
-        text += lv_tr("The ring turns skew correction off. If yours loads only when Klipper "
-                      "starts, restart Klipper afterward.");
-    }
-    confirm_test_print(title, text, printer_.machine_setup(), lifetime_.token(), std::move(on_yes));
+    confirm_test_print(title, message, printer_.machine_setup().macros, lifetime_.token(),
+                       std::move(on_yes));
 }
 
 void SkewRingRunner::print_again() {
@@ -445,7 +438,7 @@ void SkewRingRunner::print_again() {
         return;
     }
     confirm_print(lv_tr("Print the ring again?"),
-                  lv_tr("Clean the plate and the nozzle tip first. Clear the bed."), [this]() {
+                  lv_tr("Clear the bed, then clean the plate and the nozzle tip."), [this]() {
                       inspecting_ = false;
                       watch_bed(false);
                       // The bad ring is not to be measured.
@@ -928,6 +921,10 @@ void SkewRingRunner::publish_measure() {
         title = save_.heading();
     } else if (stage_ == SkewRingStage::Cooling && inspecting_) {
         title = lv_tr("Did the ring come out flat and in one piece?");
+        if (state_.get_discovery().has_skew_correction() && !save_.saved()) {
+            detail = lv_tr("The ring turns skew correction off. If yours loads only when Klipper "
+                           "starts, restart Klipper afterward.");
+        }
     } else if (stage_ == SkewRingStage::Cooling) {
         title = lv_tr("Let the ring cool");
         detail = lv_tr("Take it off when it is cool. The side with the letter F is the front.");

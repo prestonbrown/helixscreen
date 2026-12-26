@@ -1186,7 +1186,6 @@
   <translation tag="Clean the nozzle, then resume." ja="ノズルを清掃してから再開してください。"/>
   <translation tag="Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries)." ja="ノズルを清掃する、プローブの取り付けを締める、プローブ速度を下げる、または再試行回数を増やしてください（samples_tolerance_retries）。"/>
   <translation tag="Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST)." ja="プレートを清掃して新しいベッドメッシュを作成するか、毎回の印刷前に ZMOD に測定させてください（SAVE_ZMOD_DATA MESH_TEST）。"/>
-  <translation tag="Clean the plate and the nozzle tip first. Clear the bed." ja="先にプレートとノズル先端を清掃し、ベッドを片付けてください。"/>
   <translation tag="Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry." ja="ツールヘッドとキャリッジのポゴピンを清掃し、ツールヘッドを装着し直してから再試行してください。"/>
   <translation tag="Clean up" ja="クリーンアップ"/>
   <translation tag="Clean {}" ja="{}を清掃"/>
@@ -1211,19 +1210,17 @@
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it overwrites this value at every print." ja="スライサーのフィラメントプロファイルで Pressure Advance をクリアしてください。スライサーが設定すると、印刷のたびにこの値が上書きされます。"/>
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it replaces these values at every print." ja="スライサーのフィラメントプロファイルで Pressure Advance をクリアしてください。スライサーが設定すると、印刷のたびにこれらの値が上書きされます。"/>
   <translation tag="Clear the area above and below the plate. Lay the spools on the plate, cover them with a box (a printed lid or the filament&apos;s packaging) and close the door." ja="ベッドの上と下を片付けてください。スプールをベッドに置き、箱(印刷したふたやフィラメントの梱包箱)でかぶせてドアを閉めてください。"/>
+  <translation tag="Clear the bed and load {}." ja="ベッドを空にして{}をロードしてください。"/>
   <translation tag="Clear the bed and the nozzle, then restart the firmware." ja="ベッドとノズルの周りを片付けてから、ファームウェアを再起動してください。"/>
   <translation tag="Clear the bed and the nozzle, then try again." ja="ベッドとノズルの周りを片付けてから、もう一度お試しください。"/>
   <translation tag="Clear the bed first." ja="先にベッドの上を片付けてください。"/>
-  <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." ja="ベッドを空にしてください。プリンターのそばで各ストリップの印刷を見守ってください。いつでも戻せます。"/>
-  <translation tag="Clear the bed. The cube prints in the middle of it." ja="ベッドを空にしてください。キューブは中央に印刷されます。"/>
-  <translation tag="Clear the bed. The print takes about an hour and a half." ja="ベッドを片付けてください。印刷には約1時間半かかります。"/>
-  <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." ja="ベッドを片付けてください。印刷には約1時間半かかります。その読み値は、これまでに入力した値を置き換えます。"/>
+  <translation tag="Clear the bed, then clean the plate and the nozzle tip." ja="ベッドを空にしてから、プレートとノズル先端を清掃してください。"/>
+  <translation tag="Clear the bed, then stay and watch each strip." ja="ベッドを空にし、そばで各ストリップを確認してください。"/>
+  <translation tag="Clear the bed: this replaces the readings typed so far." ja="ベッドを空にしてください。これまでに入力した測定値は置き換えられます。"/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." ja="ヘッド T{1} の詰まりを取り除いてから（コールドプルが有効です）、再開してください。"/>
   <translation tag="Clear the extruder?" ja="エクストルーダーを空にしますか？"/>
   <translation tag="Clear the nozzle and the part, then restart the firmware." ja="ノズルと造形物の周りを片付けてから、ファームウェアを再起動してください。"/>
   <translation tag="Clear the nozzle and the purge chute, load {}, then resume." ja="ノズルとパージシュートを掃除し、{} を装填してから再開してください。"/>
-  <translation tag="Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}." ja="ベッドを片付けて{}をロードしてください。ファームウェアが{}を変化させながら、ベッド中央にタワーを印刷します。"/>
-  <translation tag="Clear the plate and load {}. The tower prints in the middle of the bed." ja="ベッドを片付けて{}をロードしてください。タワーはベッド中央に印刷されます。"/>
   <translation tag="Clear {}?" ja="{}をクリアしますか？"/>
   <translation tag="Cleared" ja="クリア済み"/>
   <translation tag="Cleared from settings — system unpair failed, may need OS Bluetooth" ja="設定から削除しました。システムのペアリング解除に失敗、OS の Bluetooth 設定が必要な場合があります"/>
@@ -2655,8 +2652,6 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ja="プリンターをホーミングし、ヘッドがドック内でスムーズに動くことを確認してから、もう一度お試しください。"/>
   <translation tag="Homes X and Y" ja="XとYをホーミングします"/>
   <translation tag="Homes X and Y if needed" ja="必要に応じてXとYをホーミングします"/>
-  <translation tag="Homes and heats by itself, ends with {}." ja="ホーミングと加熱を自分で行い、{}で終了します。"/>
-  <translation tag="Homes and heats by itself." ja="ホーミングと加熱を自分で行います。"/>
   <translation tag="Homes the printer" ja="プリンターをホーミングします"/>
   <translation tag="Homes, then probes beside each bed screw" ja="原点復帰してから、各ベッドネジの横を測定"/>
   <translation tag="Homing" ja="ホーミング"/>
@@ -3902,8 +3897,6 @@
   <translation tag="Nozzle temp must be %d-%s" ja="ノズル温度は %d〜%s にしてください"/>
   <translation tag="Nozzle tip to block top" ja="ノズル先端からヒーターブロック上面まで"/>
   <translation tag="Nozzle too cold to extrude" ja="ノズルの温度が低すぎて押し出せません"/>
-  <translation tag="Nozzle {}" ja="ノズル {}"/>
-  <translation tag="Nozzle {}, bed {}" ja="ノズル {}、ベッド {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" ja="ノズル、ベッド、チャンバーをまとめて表示"/>
   <translation tag="Nozzle:" ja="ノズル:"/>
   <translation tag="Nozzles still heating: {}" ja="加熱中のノズル: {}"/>
@@ -4261,7 +4254,6 @@
   <translation tag="Pressure Advance Tuning" ja="Pressure Advance調整"/>
   <translation tag="Pressure advance" ja="Pressure Advance"/>
   <translation tag="Pressure advance by material" ja="素材別 Pressure Advance"/>
-  <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." ja="タワーが高くなるにつれてPressure Advanceが上がります。角を見てください: いつでも-か+をタップするとランプが止まり、自分の値を判断できます。"/>
   <translation tag="Pressure advance from the nozzle sensor" ja="ノズルセンサーによる Pressure Advance"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." ja="Pressure Advance は角をシャープに、線を均一に保ちます。"/>
   <translation tag="Pressure advance per lane" ja="レーンごとの Pressure Advance"/>
@@ -5055,6 +5047,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" ja="保存すると Klipper が再起動し、アクティブな印刷がキャンセルされます！"/>
   <translation tag="Saving {} results" ja="{}件の結果を保存"/>
   <translation tag="Saving..." ja="保存中..."/>
+  <translation tag="Say whose macros a test print follows, and ask before it starts" ja="テスト印刷が使うマクロを示し、開始前に確認します"/>
   <translation tag="Says when a file was sliced for a different printer model" ja="別の機種向けにスライスされたファイルを知らせます"/>
   <translation tag="Scan" ja="スキャン"/>
   <translation tag="Scan Cal" ja="スキャンキャリブレーション"/>
@@ -5268,7 +5261,6 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" ja="スロット、レーン、ゲート、ツールを0から数えます（G-codeのT0と一致）"/>
   <translation tag="Show temp for" ja="温度表示対象"/>
   <translation tag="Show text labels on icon-only home screen widgets" ja="アイコンのみのホーム画面ウィジェットにテキストラベルを表示"/>
-  <translation tag="Show the macros and temperatures before a test print starts" ja="テスト印刷の開始前にマクロと温度を表示します"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" ja="この画面をMainsailとFluiddでウェブカメラとして表示"/>
   <translation tag="Show this screen in a web browser" ja="この画面をウェブブラウザで表示"/>
   <translation tag="Show time left on screensavers during a print" ja="印刷中にスクリーンセーバーに残り時間を表示"/>
@@ -5502,9 +5494,6 @@
   <translation tag="Starts after the current print" ja="現在の印刷が終わったら開始します"/>
   <translation tag="Starts automatically" ja="自動で開始"/>
   <translation tag="Starts drying on its own when the box gets humid" ja="ボックスが湿ると自動で乾燥を開始します"/>
-  <translation tag="Starts with this printer&apos;s own commands." ja="このプリンター専用のコマンドで開始します。"/>
-  <translation tag="Starts with {}, ends with {}." ja="{}で開始し、{}で終了します。"/>
-  <translation tag="Starts with {}." ja="{}で開始します。"/>
   <translation tag="Startup" ja="起動"/>
   <translation tag="Startup Brightness" ja="起動時の明るさ"/>
   <translation tag="Startup, auto-control, and macro devices" ja="起動、自動制御、マクロデバイス"/>
@@ -6882,7 +6871,10 @@
   <translation tag="Used when a material has no entry" ja="素材に項目がない場合に使用"/>
   <translation tag="User Guide" ja="ユーザーガイド"/>
   <translation tag="User intervention required" ja="手動での対応が必要です"/>
+  <translation tag="Uses the start commands this printer&apos;s maker set." ja="プリンターメーカーの開始コマンドを使用します。"/>
   <translation tag="Uses tool T{}, and this printer&apos;s last tool is T{}." ja="ツールT{}を使用しますが、このプリンターの最後のツールはT{}です。"/>
+  <translation tag="Uses your printer&apos;s {} and {} macros." ja="プリンターの{}マクロと{}マクロを使用します。"/>
+  <translation tag="Uses your printer&apos;s {} macro." ja="プリンターの{}マクロを使用します。"/>
   <translation tag="VM Peak" ja="VM ピーク"/>
   <translation tag="VM Size" ja="VM サイズ"/>
   <translation tag="Validating bed mesh..." ja="ベッドメッシュを検証中..."/>
@@ -7133,6 +7125,7 @@
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." ja="印刷開始または終了マクロもLEDを設定しています。マクロと自動LED制御が互いに上書きする可能性があります。"/>
   <translation tag="Your printer at a glance" ja="プリンターを一目で確認"/>
   <translation tag="Your printer has an automatic filament changer" ja="プリンターに自動フィラメントチェンジャーが搭載されています"/>
+  <translation tag="Your printer has no start macro, so HelixScreen homes and heats it." ja="このプリンターには開始マクロがないため、HelixScreenがホーミングと加熱を行います。"/>
   <translation tag="Your printer was offline during setup, so hardware options were skipped. Set them up now?" ja="セットアップ中にプリンターがオフラインだったため、ハードウェアオプションはスキップされました。今すぐ設定しますか？"/>
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." ja="プリンターのファームウェアがHelixScreenのソフトウェアを管理しているため、HelixPrintプラグインはファームウェアから提供される必要があります。この画面からはインストールできません。"/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." ja="プリンターの設定はファームウェアが管理しているため、これらの値はファームウェア側で設定してください。"/>

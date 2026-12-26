@@ -1,23 +1,23 @@
 locale: ja
 translations:
+  'Uses the start commands this printer''s maker set.': 'プリンターメーカーの開始コマンドを使用します。'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': 'このプリンターには開始マクロがないため、HelixScreenがホーミングと加熱を行います。'
+  'Uses your printer''s {} macro.': 'プリンターの{}マクロを使用します。'
+  'Uses your printer''s {} and {} macros.': 'プリンターの{}マクロと{}マクロを使用します。'
+  'Clear the bed: this replaces the readings typed so far.': 'ベッドを空にしてください。これまでに入力した測定値は置き換えられます。'
+  'Clear the bed, then clean the plate and the nozzle tip.': 'ベッドを空にしてから、プレートとノズル先端を清掃してください。'
+  'Clear the bed and load {}.': 'ベッドを空にして{}をロードしてください。'
+  'Clear the bed, then stay and watch each strip.': 'ベッドを空にし、そばで各ストリップを確認してください。'
+  'Say whose macros a test print follows, and ask before it starts': 'テスト印刷が使うマクロを示し、開始前に確認します'
   'Slice it yourself': '自分でスライス'
   'Scan to get the cube''s STL file.': 'スキャンしてキューブのSTLファイルを取得します。'
-  'Starts with this printer''s own commands.': 'このプリンター専用のコマンドで開始します。'
-  'Homes and heats by itself.': 'ホーミングと加熱を自分で行います。'
-  'Homes and heats by itself, ends with {}.': 'ホーミングと加熱を自分で行い、{}で終了します。'
-  'Starts with {}.': '{}で開始します。'
-  'Starts with {}, ends with {}.': '{}で開始し、{}で終了します。'
-  'Nozzle {}, bed {}': 'ノズル {}、ベッド {}'
-  'Nozzle {}': 'ノズル {}'
   '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{}には{}の値が必要ですが、テスト印刷にはありません。マクロでデフォルト値を設定してください。'
   'Confirm test prints': 'テスト印刷を確認する'
-  'Show the macros and temperatures before a test print starts': 'テスト印刷の開始前にマクロと温度を表示します'
   'The cube does not fit this bed.': 'このベッドにはキューブが収まりません。'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'キューブを印刷できるノズルは 0.2、0.4、0.6、0.8 mm のみです。'
   'The cube is made for 1.75 mm filament.': 'キューブは 1.75 mm フィラメント用です。'
   'The cube needs filament in the toolhead. Load it first.': 'キューブの印刷にはツールヘッドにフィラメントが必要です。先にロードしてください。'
   'Print the cube?': 'キューブを印刷しますか？'
-  'Clear the bed. The cube prints in the middle of it.': 'ベッドを空にしてください。キューブは中央に印刷されます。'
   'Print the cube': 'キューブを印刷'
   'Test cube': 'テストキューブ'
   'Reading the cube': 'キューブの見方'
@@ -1258,7 +1258,6 @@ translations:
   Clean the nozzle, then resume.: 'ノズルを清掃してから再開してください。'
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: ノズルを清掃する、プローブの取り付けを締める、プローブ速度を下げる、または再試行回数を増やしてください（samples_tolerance_retries）。
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: プレートを清掃して新しいベッドメッシュを作成するか、毎回の印刷前に ZMOD に測定させてください（SAVE_ZMOD_DATA MESH_TEST）。
-  Clean the plate and the nozzle tip first. Clear the bed.: '先にプレートとノズル先端を清掃し、ベッドを片付けてください。'
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: 'ツールヘッドとキャリッジのポゴピンを清掃し、ツールヘッドを装着し直してから再試行してください。'
   Clean up: 'クリーンアップ'
   Clean {}: '{}を清掃'
@@ -1289,15 +1288,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: ベッドとノズルの周りを片付けてから、ファームウェアを再起動してください。
   Clear the bed and the nozzle, then try again.: ベッドとノズルの周りを片付けてから、もう一度お試しください。
   "Clear the bed first.": "先にベッドの上を片付けてください。"
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': ベッドを空にしてください。プリンターのそばで各ストリップの印刷を見守ってください。いつでも戻せます。
-  Clear the bed. The print takes about an hour and a half.: 'ベッドを片付けてください。印刷には約1時間半かかります。'
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: 'ベッドを片付けてください。印刷には約1時間半かかります。その読み値は、これまでに入力した値を置き換えます。'
   Clear the clog in head T{1} (a cold pull works), then resume.: ヘッド T{1} の詰まりを取り除いてから（コールドプルが有効です）、再開してください。
   Clear the extruder?: 'エクストルーダーを空にしますか？'
   Clear the nozzle and the part, then restart the firmware.: ノズルと造形物の周りを片付けてから、ファームウェアを再起動してください。
   Clear the nozzle and the purge chute, load {}, then resume.: ノズルとパージシュートを掃除し、{} を装填してから再開してください。
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: "ベッドを片付けて{}をロードしてください。ファームウェアが{}を変化させながら、ベッド中央にタワーを印刷します。"
-  Clear the plate and load {}. The tower prints in the middle of the bed.: ベッドを片付けて{}をロードしてください。タワーはベッド中央に印刷されます。
   Clear {}?: '{}をクリアしますか？'
   Cleared: クリア済み
   Cleared from settings — system unpair failed, may need OS Bluetooth: 設定から削除しました。システムのペアリング解除に失敗、OS の Bluetooth 設定が必要な場合があります
@@ -4418,8 +4412,6 @@ translations:
   Pressure Advance Tuning: Pressure Advance調整
   Pressure advance: Pressure Advance
   Pressure advance by material: '素材別 Pressure Advance'
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : 'タワーが高くなるにつれてPressure Advanceが上がります。角を見てください: いつでも-か+をタップするとランプが止まり、自分の値を判断できます。'
   Pressure advance from the nozzle sensor: 'ノズルセンサーによる Pressure Advance'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance は角をシャープに、線を均一に保ちます。
   Pressure advance per lane: 'レーンごとの Pressure Advance'

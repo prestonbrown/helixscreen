@@ -1237,7 +1237,6 @@
   <translation tag="Clean the nozzle, then resume." ru="Очистите сопло, затем продолжите."/>
   <translation tag="Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries)." ru="Очистите сопло, затяните крепление зонда, снизьте скорость зондирования или разрешите больше повторов (samples_tolerance_retries)."/>
   <translation tag="Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST)." ru="Очистите пластину и постройте новую сетку стола или дайте ZMOD измерять стол перед каждой печатью (SAVE_ZMOD_DATA MESH_TEST)."/>
-  <translation tag="Clean the plate and the nozzle tip first. Clear the bed." ru="Сначала очистите пластину и кончик сопла. Освободите стол."/>
   <translation tag="Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry." ru="Очистите пого-контакты на печатающей головке и каретке, заново установите головку, затем повторите."/>
   <translation tag="Clean up" ru="Очистить"/>
   <translation tag="Clean {}" ru="Очистите {}"/>
@@ -1262,19 +1261,17 @@
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it overwrites this value at every print." ru="Очистите Pressure Advance в профиле филамента слайсера. Слайсер, который его задаёт, перезаписывает это значение при каждой печати."/>
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it replaces these values at every print." ru="Очистите Pressure Advance в профиле филамента слайсера. Слайсер, который его задаёт, перезаписывает эти значения при каждой печати."/>
   <translation tag="Clear the area above and below the plate. Lay the spools on the plate, cover them with a box (a printed lid or the filament&apos;s packaging) and close the door." ru="Освободите место над столом и под ним. Положите катушки на стол, накройте их коробкой (напечатанной крышкой или упаковкой филамента) и закройте дверцу."/>
+  <translation tag="Clear the bed and load {}." ru="Освободите стол и загрузите {}."/>
   <translation tag="Clear the bed and the nozzle, then restart the firmware." ru="Освободите стол и сопло, затем перезапустите прошивку."/>
   <translation tag="Clear the bed and the nozzle, then try again." ru="Освободите стол и сопло, затем попробуйте снова."/>
   <translation tag="Clear the bed first." ru="Сначала освободите стол."/>
-  <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." ru="Освободите стол. Оставайтесь у принтера и следите за каждой полоской во время печати: подняться можно в любой момент."/>
-  <translation tag="Clear the bed. The cube prints in the middle of it." ru="Освободите стол. Куб печатается в центре."/>
-  <translation tag="Clear the bed. The print takes about an hour and a half." ru="Освободите стол. Печать займёт около полутора часов."/>
-  <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." ru="Освободите стол. Печать займёт около полутора часов. Новые замеры заменят уже введённые."/>
+  <translation tag="Clear the bed, then clean the plate and the nozzle tip." ru="Освободите стол, затем очистите пластину и кончик сопла."/>
+  <translation tag="Clear the bed, then stay and watch each strip." ru="Освободите стол, затем оставайтесь рядом и следите за каждой полосой."/>
+  <translation tag="Clear the bed: this replaces the readings typed so far." ru="Освободите стол: уже введённые измерения будут заменены."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." ru="Устраните засор в головке T{1} (поможет холодная протяжка), затем продолжите."/>
   <translation tag="Clear the extruder?" ru="Очистить экструдер?"/>
   <translation tag="Clear the nozzle and the part, then restart the firmware." ru="Освободите сопло и деталь, затем перезапустите прошивку."/>
   <translation tag="Clear the nozzle and the purge chute, load {}, then resume." ru="Очистите сопло и лоток прочистки, загрузите {}, затем продолжите."/>
-  <translation tag="Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}." ru="Освободите стол и загрузите {}. Прошивка печатает башню в центре стола, перебирая {}."/>
-  <translation tag="Clear the plate and load {}. The tower prints in the middle of the bed." ru="Освободите стол и загрузите {}. Башня печатается в центре стола."/>
   <translation tag="Clear {}?" ru="Очистить {}?"/>
   <translation tag="Cleared" ru="Очищено"/>
   <translation tag="Cleared from settings — system unpair failed, may need OS Bluetooth" ru="Удалено из настроек; не удалось отменить сопряжение в системе, возможно нужен Bluetooth ОС"/>
@@ -2715,8 +2712,6 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ru="Выполните парковку принтера, убедитесь, что головка свободно двигается в доке, затем попробуйте снова."/>
   <translation tag="Homes X and Y" ru="Паркует X и Y"/>
   <translation tag="Homes X and Y if needed" ru="При необходимости паркует X и Y"/>
-  <translation tag="Homes and heats by itself, ends with {}." ru="Сама выполняет парковку и нагрев, завершается {}."/>
-  <translation tag="Homes and heats by itself." ru="Сама выполняет парковку и нагрев."/>
   <translation tag="Homes the printer" ru="Паркует принтер"/>
   <translation tag="Homes, then probes beside each bed screw" ru="Парковка, затем измерение рядом с каждым винтом стола"/>
   <translation tag="Homing" ru="Парковка"/>
@@ -3962,8 +3957,6 @@
   <translation tag="Nozzle temp must be %d-%s" ru="Температура сопла должна быть %d-%s"/>
   <translation tag="Nozzle tip to block top" ru="От кончика сопла до верха блока"/>
   <translation tag="Nozzle too cold to extrude" ru="Сопло слишком холодное для экструзии"/>
-  <translation tag="Nozzle {}" ru="Сопло {}"/>
-  <translation tag="Nozzle {}, bed {}" ru="Сопло {}, стол {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" ru="Сопло, стол и камера в одном виджете"/>
   <translation tag="Nozzle:" ru="Сопло:"/>
   <translation tag="Nozzles still heating: {}" ru="Сопла всё ещё нагреваются: {}"/>
@@ -4327,7 +4320,6 @@
   <translation tag="Pressure Advance Tuning" ru="Настройка Pressure Advance"/>
   <translation tag="Pressure advance" ru="Pressure Advance"/>
   <translation tag="Pressure advance by material" ru="Pressure Advance по материалу"/>
-  <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." ru="Pressure Advance растёт вместе с башней. Следите за углами: нажмите - или + в любой момент, и рампа остановится, чтобы вы оценили своё значение."/>
   <translation tag="Pressure advance from the nozzle sensor" ru="Pressure Advance по датчику сопла"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." ru="Pressure Advance сохраняет углы чёткими, а линии ровными."/>
   <translation tag="Pressure advance per lane" ru="Pressure advance для каждого канала"/>
@@ -5127,6 +5119,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" ru="Сохранение перезапустит Klipper и ОТМЕНИТ любую активную печать!"/>
   <translation tag="Saving {} results" ru="Сохранение результатов: {}"/>
   <translation tag="Saving..." ru="Сохранение..."/>
+  <translation tag="Say whose macros a test print follows, and ask before it starts" ru="Сообщает, чьи макросы использует тестовая печать, и спрашивает перед началом"/>
   <translation tag="Says when a file was sliced for a different printer model" ru="Сообщает, если файл нарезан для другой модели принтера"/>
   <translation tag="Scan" ru="Поиск"/>
   <translation tag="Scan Cal" ru="Кал. скана"/>
@@ -5340,7 +5333,6 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" ru="Считать слоты, каналы, шлюзы и инструменты с 0, как T0 в G-коде"/>
   <translation tag="Show temp for" ru="Показывать темп. для"/>
   <translation tag="Show text labels on icon-only home screen widgets" ru="Показывать текстовые подписи на виджетах главного экрана"/>
-  <translation tag="Show the macros and temperatures before a test print starts" ru="Показывает макросы и температуры перед началом тестовой печати"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" ru="Показывать этот экран как веб-камеру в Mainsail и Fluidd"/>
   <translation tag="Show this screen in a web browser" ru="Показывать этот экран в веб-браузере"/>
   <translation tag="Show time left on screensavers during a print" ru="Показывать оставшееся время на заставках во время печати"/>
@@ -5574,9 +5566,6 @@
   <translation tag="Starts after the current print" ru="Начнётся после текущей печати"/>
   <translation tag="Starts automatically" ru="Запустится автоматически"/>
   <translation tag="Starts drying on its own when the box gets humid" ru="Сам запускает сушку, когда в коробке становится влажно"/>
-  <translation tag="Starts with this printer&apos;s own commands." ru="Начинается собственными командами этого принтера."/>
-  <translation tag="Starts with {}, ends with {}." ru="Начинается с {}, завершается {}."/>
-  <translation tag="Starts with {}." ru="Начинается с {}."/>
   <translation tag="Startup" ru="Запуск"/>
   <translation tag="Startup Brightness" ru="Яркость при запуске"/>
   <translation tag="Startup, auto-control, and macro devices" ru="Запуск, автоуправление и макро-устройства"/>
@@ -6954,7 +6943,10 @@
   <translation tag="Used when a material has no entry" ru="Используется, если у материала нет записи"/>
   <translation tag="User Guide" ru="Руководство пользователя"/>
   <translation tag="User intervention required" ru="Требуется ручное вмешательство"/>
+  <translation tag="Uses the start commands this printer&apos;s maker set." ru="Используются стартовые команды производителя принтера."/>
   <translation tag="Uses tool T{}, and this printer&apos;s last tool is T{}." ru="Использует инструмент T{}, а последний инструмент этого принтера — T{}."/>
+  <translation tag="Uses your printer&apos;s {} and {} macros." ru="Используются макросы принтера {} и {}."/>
+  <translation tag="Uses your printer&apos;s {} macro." ru="Используется макрос принтера {}."/>
   <translation tag="VM Peak" ru="Пик VM"/>
   <translation tag="VM Size" ru="Размер VM"/>
   <translation tag="Validating bed mesh..." ru="Валидация сетки стола..."/>
@@ -7205,6 +7197,7 @@
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." ru="Ваш макрос начала или окончания печати тоже управляет светодиодами. Он и автоматическое управление светодиодами могут перезаписывать друг друга."/>
   <translation tag="Your printer at a glance" ru="Ваш принтер одним взглядом"/>
   <translation tag="Your printer has an automatic filament changer" ru="Ваш принтер оснащён автоматическим сменщиком филамента"/>
+  <translation tag="Your printer has no start macro, so HelixScreen homes and heats it." ru="У принтера нет стартового макроса, поэтому HelixScreen сам выполнит парковку и нагрев."/>
   <translation tag="Your printer was offline during setup, so hardware options were skipped. Set them up now?" ru="Принтер был не в сети во время настройки, поэтому параметры оборудования пропущены. Настроить их сейчас?"/>
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." ru="Прошивка принтера управляет программным обеспечением HelixScreen, поэтому плагин HelixPrint должен предоставляться прошивкой. Его нельзя установить с этого экрана."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." ru="Конфигурацией принтера управляет его прошивка, поэтому задайте эти значения там."/>
