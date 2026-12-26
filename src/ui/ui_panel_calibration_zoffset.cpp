@@ -11,6 +11,7 @@
 #include "ui_temperature_utils.h"
 #include "ui_z_offset_indicator.h"
 
+#include "ams_error.h"
 #include "app_globals.h"
 #include "config.h"
 #include "display_numbering.h"
@@ -793,6 +794,12 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
 void ZOffsetCalibrationPanel::adjust_z(float delta) {
     if (!api_)
         return;
+
+    // A print can start elsewhere while the paper test waits for the user.
+    if (job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
+        helix::ui::notify_ams_error(AmsErrorHelper::busy_with_print());
+        return;
+    }
 
     const auto strategy = run_strategy();
 

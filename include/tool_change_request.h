@@ -71,6 +71,9 @@ struct ToolChangeDecision {
 /// The refusal every move gets while spools lie on the bed.
 [[nodiscard]] AmsError spools_on_bed_refusal();
 
+/// The refusal a jog gets while user_jog_blocked is set, or success.
+[[nodiscard]] AmsError user_jog_refusal(PrinterState& printer_state);
+
 /// What a tool change ignored while the filament system is mid-operation shows.
 [[nodiscard]] AmsError busy_refusal();
 

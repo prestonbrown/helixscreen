@@ -33,6 +33,7 @@ static const BindGroup kDoubleBindWidgets[] = {
     {"components/home_axis_bar", "btn_home_y", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/home_axis_bar", "btn_home_xy", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/home_axis_bar", "btn_home_z", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
+    {"components/motion_jog_button", "<view>", 0, {}, 0, BindKind::State, "disabled", {{"nav_buttons_enabled", -1}, {"user_jog_blocked", 0}}, 2, {{0, 0}, {1, 1}}, 2, true},
     {"components/motion_leveling_row", "leveling_qgl", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/motion_leveling_row", "leveling_z_tilt", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"components/move_preset_grid", "move_motors_off", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"nav_buttons_enabled", -1}}, 2, {{0, 1}, {1, 0}}, 2, true},
@@ -44,12 +45,12 @@ static const BindGroup kDoubleBindWidgets[] = {
     {"components/tool_switcher_park_segment", "<view>", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"active_tool", 0}}, 2, {{0, 1}, {1, -1}}, 2, true},
     {"micro/controls_panel", "btn_qgl", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"micro/controls_panel", "btn_z_tilt", 0, {}, 0, BindKind::State, "disabled", {{"machine_motion_blocked", 0}, {"controls_operation_in_progress", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
-    {"motion_panel", "header_pos_x_group", 0, {}, 0, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"motion_x_homed", -1}}, 2, {{0, 2}, {1, 0}}, 2, true},
-    {"motion_panel", "header_pos_y_group", 0, {}, 0, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"motion_y_homed", -1}}, 2, {{0, 2}, {1, 0}}, 2, true},
-    {"motion_panel", "header_pos_z_group", 0, {}, 0, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"motion_z_homed", -1}}, 2, {{0, 2}, {1, 0}}, 2, true},
-    {"motion_panel", "row_pos_x_group", 0, {{"ui_is_portrait", 1}}, 1, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"motion_x_homed", -1}}, 2, {{0, 2}, {1, 0}}, 2, true},
-    {"motion_panel", "row_pos_y_group", 0, {{"ui_is_portrait", 1}}, 1, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"motion_y_homed", -1}}, 2, {{0, 2}, {1, 0}}, 2, true},
-    {"motion_panel", "row_pos_z_group", 0, {{"ui_is_portrait", 1}}, 1, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"motion_z_homed", -1}}, 2, {{0, 2}, {1, 0}}, 2, true},
+    {"motion_panel", "header_pos_x_group", 0, {}, 0, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"user_jog_blocked", 0}, {"motion_x_homed", -1}}, 3, {{0, 2}, {1, 1}, {2, 0}}, 3, true},
+    {"motion_panel", "header_pos_y_group", 0, {}, 0, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"user_jog_blocked", 0}, {"motion_y_homed", -1}}, 3, {{0, 2}, {1, 1}, {2, 0}}, 3, true},
+    {"motion_panel", "header_pos_z_group", 0, {}, 0, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"user_jog_blocked", 0}, {"motion_z_homed", -1}}, 3, {{0, 2}, {1, 1}, {2, 0}}, 3, true},
+    {"motion_panel", "row_pos_x_group", 0, {{"ui_is_portrait", 1}}, 1, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"user_jog_blocked", 0}, {"motion_x_homed", -1}}, 3, {{0, 2}, {1, 1}, {2, 0}}, 3, true},
+    {"motion_panel", "row_pos_y_group", 0, {{"ui_is_portrait", 1}}, 1, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"user_jog_blocked", 0}, {"motion_y_homed", -1}}, 3, {{0, 2}, {1, 1}, {2, 0}}, 3, true},
+    {"motion_panel", "row_pos_z_group", 0, {{"ui_is_portrait", 1}}, 1, BindKind::State, "disabled", {{"nav_buttons_enabled", 1}, {"user_jog_blocked", 0}, {"motion_z_homed", -1}}, 3, {{0, 2}, {1, 1}, {2, 0}}, 3, true},
     {"motion_panel", "jog_pad_wrapper", 0, {{"ui_is_portrait", 1}}, 1, BindKind::Flag, "hidden", {{"motion_tab", 0}, {"settings_motion_layout", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
     {"motion_panel", "jog_layout_slot", 0, {{"ui_is_portrait", 1}}, 1, BindKind::Flag, "hidden", {{"motion_tab", 0}, {"settings_motion_layout", -1}}, 2, {{0, 1}, {1, 0}}, 2, true},
     {"motion_panel", "motion_home_bar", 0, {{"ui_is_portrait", 1}}, 1, BindKind::Flag, "hidden", {{"motion_tab", 0}, {"settings_motion_layout", 0}}, 2, {{0, 1}, {1, 1}}, 2, true},
@@ -74,6 +75,6 @@ static const BindGroup kDoubleBindWidgets[] = {
 };
 // clang-format on
 
-// Groups in ui_xml/: 50 drivable, 60 that no test can drive (see the header
-// comment), 110 total. qc_double_binds fails a commit that leaves this file
+// Groups in ui_xml/: 51 drivable, 60 that no test can drive (see the header
+// comment), 111 total. qc_double_binds fails a commit that leaves this file
 // behind ui_xml/.

@@ -66,6 +66,7 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     spdlog::trace("[PrinterPrintState] Initializing subjects (register_xml={})", register_xml);
     mark_status_unproven();
     job_holds_ = false;
+    job_blocks_jog_ = false;
 
     // Print progress subjects
     INIT_SUBJECT_INT(print_progress, 0, subjects_, register_xml);
@@ -114,6 +115,7 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(job_holds_machine, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(machine_motion_blocked, spool_latch_active_.load() ? 1 : 0, subjects_,
                      register_xml);
+    INIT_SUBJECT_INT(user_jog_blocked, spool_latch_active_.load() ? 1 : 0, subjects_, register_xml);
     INIT_SUBJECT_INT(spool_latch, spool_latch_active_.load() ? 1 : 0, subjects_, register_xml);
     INIT_SUBJECT_INT(preparing_epoch, 0, subjects_, false);
     INIT_SUBJECT_INT(preparing_start, static_cast<int>(PreparingStart::None), subjects_, false);
@@ -1870,6 +1872,7 @@ void PrinterPrintState::publish_lifecycle_state() {
     // (bind_state_if_eq), none of which reads print_lifecycle back.
     const int holds = job_holds_machine(static_cast<PrintState>(derived)) ? 1 : 0;
     job_holds_ = holds != 0;
+    job_blocks_jog_ = helix::print_blocks_filament_op(static_cast<PrintState>(derived), false);
     lv_subject_set_int(&job_holds_machine_, holds);
     publish_machine_motion_blocked();
 
@@ -1903,6 +1906,10 @@ void PrinterPrintState::publish_machine_motion_blocked() {
     const int blocked =
         (lv_subject_get_int(&job_holds_machine_) != 0 || spool_latch_active_.load()) ? 1 : 0;
     lv_subject_set_int(&machine_motion_blocked_, blocked);
+    const int jog = (job_blocks_jog_ || spool_latch_active_.load()) ? 1 : 0;
+    if (lv_subject_get_int(&user_jog_blocked_) != jog) {
+        lv_subject_set_int(&user_jog_blocked_, jog);
+    }
     refresh_idle_proof(blocked != 0);
 }
 

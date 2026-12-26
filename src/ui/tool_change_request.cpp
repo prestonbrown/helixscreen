@@ -36,6 +36,17 @@ AmsError spools_on_bed_refusal() {
                     lv_tr(spool_latch_message()), "");
 }
 
+AmsError user_jog_refusal(PrinterState& printer_state) {
+    const auto& print = printer_state.print_state();
+    if (print.spool_latch_active()) {
+        return spools_on_bed_refusal();
+    }
+    if (print_blocks_filament_op(print.get_print_lifecycle(), false)) {
+        return AmsErrorHelper::busy_with_print();
+    }
+    return AmsErrorHelper::success();
+}
+
 AmsError needs_attention_refusal() {
     return AmsError(AmsResult::WRONG_STATE, "Tool change blocked: filament system paused",
                     lv_tr("The filament system needs attention"),
