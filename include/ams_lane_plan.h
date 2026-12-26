@@ -41,6 +41,13 @@ struct LaneReading {
     bool forget_on_eject = false;
 };
 
+/// Which temperatures an edit sets have no home but our record. The firmware's own number for
+/// such a field comes from its material table, so the record's stands over it.
+struct RecordTemps {
+    bool nozzle = true;
+    bool bed = true;
+};
+
 /// What HelixScreen's own lane record keeps of an edit.
 enum class RecordPolicy : uint8_t {
     Whole,          ///< all of it

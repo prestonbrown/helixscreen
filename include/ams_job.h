@@ -77,6 +77,9 @@ struct JobPlan {
     AmsAction action = AmsAction::IDLE;
     int target_slot = -1;
     bool home_first = false; ///< G28 first when unhomed; false when the script homes or needs none
+    /// The script drives the toolhead or the extruder, so a print refuses it. Read for the kinds
+    /// that do not come through run_filament_op(), which has its own print gate.
+    bool moves_toolhead = false;
     NozzleHeat heat = NozzleHeat::Untouched;
     JobEnd ends_on = JobEnd::Answer;
     FailureReport failure_report = FailureReport::Console;
@@ -92,7 +95,11 @@ enum class JobOutcome : uint8_t {
     NotSent, ///< no connection, or the homing before it failed: nothing of it ran
     Ran,     ///< Klipper ran all of it, which is not yet proof that filament moved
     Refused, ///< Klipper stopped it, possibly part way
-    Lost,    ///< the printer went away; nothing says what ran
+    /// Its answer was lost to a timeout: it ran, or was refused part way. Treated as Ran, but
+    /// with the clean-up of Refused. A job on show gets this once Klipper is through the script,
+    /// an unseen one at the timeout, so that its end never comes after a newer command's.
+    Unanswered,
+    Lost, ///< the printer went away; nothing says what ran
 };
 
 /// What a backend makes of a job whose script is over.
@@ -144,6 +151,10 @@ class AmsJob {
     void forget();
     void clear_failure();
 
+    /// @p id is still the job shown, or is an unseen one.
+    [[nodiscard]] bool current(uint64_t id) const {
+        return id == 0 || (id == id_ && script_out_);
+    }
     [[nodiscard]] AmsAction shown() const;
     /// A script of ours holds Klipper's queue, so anything sent now waits behind it.
     [[nodiscard]] bool running() const {
