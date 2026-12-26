@@ -4,8 +4,12 @@
 
 #include "core/log_redact.h"
 #include "helix_regex.h"
+#include "system/public_scrub_rules.h"
 
 #include <spdlog/spdlog.h>
+
+#include <cctype>
+#include <vector>
 
 namespace helix {
 
@@ -19,6 +23,52 @@ namespace helix {
 
 namespace {
 
+/// One array of public_scrub_rules.h, compiled.
+class RuleSet {
+  public:
+    template <size_t N> explicit RuleSet(const scrub_rules::Rule (&rules)[N]) {
+        for (const auto& rule : rules) {
+            Compiled& c = rules_.emplace_back();
+            c.re =
+                helix::Regex(rule.pattern, rule.icase ? helix::Regex::ICase : helix::Regex::None);
+            c.to = rule.to;
+            std::string_view left = rule.triggers;
+            while (!left.empty()) {
+                const size_t nl = left.find('\n');
+                c.triggers.push_back(left.substr(0, nl));
+                left = nl == std::string_view::npos ? std::string_view{} : left.substr(nl + 1);
+            }
+        }
+    }
+
+    /// Rewrite @p line. False when a pattern gave up, so the line is unchecked.
+    bool apply(std::string& line) const {
+        std::string lower = line;
+        for (char& c : lower)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        bool checked = true;
+        for (const Compiled& rule : rules_) {
+            bool wanted = rule.triggers.empty();
+            for (std::string_view trigger : rule.triggers)
+                wanted = wanted || lower.find(trigger) != std::string::npos;
+            if (!wanted)
+                continue;
+            bool aborted = false;
+            line = helix::regex_replace(line, rule.re, rule.to, &aborted);
+            checked = checked && !aborted;
+        }
+        return checked;
+    }
+
+  private:
+    struct Compiled {
+        std::vector<std::string_view> triggers;
+        helix::Regex re;
+        std::string_view to;
+    };
+    std::vector<Compiled> rules_;
+};
+
 /// Everything sanitize_value() removes except IP addresses, which the two
 /// audiences treat differently.
 std::string scrub_secrets(const std::string& value, bool free_text) {
@@ -31,27 +81,12 @@ std::string scrub_secrets(const std::string& value, bool free_text) {
     }
 
     // Check webhook URLs first (full replacement)
-    if (value.find("discord.com/api/webhooks") != std::string::npos ||
-        value.find("hooks.slack.com") != std::string::npos ||
-        value.find("api.telegram.org/bot") != std::string::npos ||
-        value.find("api.pushover.net") != std::string::npos ||
-        value.find("ntfy.sh/") != std::string::npos ||
-        value.find("maker.ifttt.com") != std::string::npos) {
-        return "[REDACTED_WEBHOOK]";
+    for (const char* host : scrub_rules::kWebhookHosts) {
+        if (value.find(host) != std::string::npos)
+            return "[REDACTED_WEBHOOK]";
     }
 
     try {
-        // Check for long token-like strings (36+ chars of hex/base64/alphanum with an
-        // optional prefix)
-        static const helix::Regex token_re(
-            R"(^(?:ghp_|gho_|glpat-|xoxb-|xoxp-)?[A-Za-z0-9+/=_-]{36,}$)");
-        // A lowercase 40-hex string is a git SHA-1 (update_manager hashes),
-        // which identifies a public commit, not a secret.
-        static const helix::Regex git_sha_re(R"(^[0-9a-f]{40}$)");
-        if (!helix::regex_match(value, git_sha_re) && helix::regex_match(value, token_re)) {
-            return "[REDACTED_TOKEN]";
-        }
-
         std::string result = value;
         // A pattern that gives up (the matcher's step limit) has not looked at
         // the rest of the line, so the line is withheld rather than shipped.
@@ -61,6 +96,9 @@ std::string scrub_secrets(const std::string& value, bool free_text) {
             result = helix::regex_replace(result, re, fmt, &aborted);
             gave_up = gave_up || aborted;
         };
+
+        static const RuleSet first_rules(scrub_rules::kFirstRules);
+        gave_up = !first_rules.apply(result);
 
         // A password-hash record is its salt and derived key, enough for an
         // offline guess at what it hashes: `<kdf>$<iterations>$<salt>$<key>`
@@ -153,17 +191,8 @@ std::string scrub_secrets(const std::string& value, bool free_text) {
             R"((\buser["']?\s*[:=]\s*["']?)[A-Za-z0-9_-]{30,})", helix::Regex::ICase);
         redact(opaque_user_re, "$1[REDACTED]");
 
-        // Redact email addresses. The last label must be alphabetic, because a
-        // bare `<word>@<number>.<number><unit>` is a diagnostic value, not an
-        // address: an input shaper logs its result as `mzv@40.2Hz`, and a
-        // pattern that accepts a numeric final label eats it. No TLD is a
-        // single character, so requiring two costs no real address.
-        static const helix::Regex email_re(R"(\b[\w.+-]+@[\w-]+(\.[\w-]+)*\.[A-Za-z]{2,}\b)");
-        redact(email_re, "[REDACTED_EMAIL]");
-
-        // Redact MAC addresses (aa:bb:cc:dd:ee:ff or AA-BB-CC-DD-EE-FF)
-        static const helix::Regex mac_re(R"(\b([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b)");
-        redact(mac_re, "[REDACTED_MAC]");
+        static const RuleSet all_rules(scrub_rules::kAllRules);
+        gave_up = !all_rules.apply(result) || gave_up;
 
         if (gave_up)
             return "[REDACTED]";
@@ -176,61 +205,12 @@ std::string scrub_secrets(const std::string& value, bool free_text) {
 }
 
 /// The rules for text a stranger can read, on top of scrub_secrets(). The crash
-/// worker holds the same rules (server/crash-worker/src/bundle-scrub.ts), and
-/// both are held to server/crash-worker/src/__tests__/public-scrub-cases.json.
+/// worker applies the same list to reports from every version, and both are held
+/// to server/crash-worker/src/__tests__/public-scrub-cases.json.
 std::string scrub_public_line(const std::string& line) {
+    static const RuleSet public_rules(scrub_rules::kPublicRules);
     std::string result = scrub_secrets(line, false);
-    bool gave_up = false;
-    auto redact = [&](const helix::Regex& re, std::string_view fmt) {
-        bool aborted = false;
-        result = helix::regex_replace(result, re, fmt, &aborted);
-        gave_up = gave_up || aborted;
-    };
-
-    // Network names: the shapes log_redact knows, then the quoted ones it does not.
-    result = helix::redact::names_in_text(result);
-    static const helix::Regex ssid_token_re(R"(\bnet#[0-9a-f]{6}\b)");
-    redact(ssid_token_re, "[REDACTED_SSID]");
-    static const helix::Regex ssid_quoted_re(
-        R"re(((?:^|[^\w])(?:ssid|access point)\s*[=:]?\s*["'])[^"'\[][^"']*(?=["']))re",
-        helix::Regex::ICase);
-    redact(ssid_quoted_re, "$1[REDACTED_SSID]");
-
-    // A login name, unless it is one an image ships with.
-    static const helix::Regex home_re(
-        R"re((/(?:home|Users)/)(?!(?:pi|mks|biqu|klipper|printer|sovol|qidi|lava|linaro|creality)(?![\w.-]))[^/\s"':,;()\[\]`]+)re");
-    redact(home_re, "$1[REDACTED_USER]");
-
-    // Interface and BlueZ names that spell out a MAC address.
-    static const helix::Regex mac_name_re(
-        R"(\b(wlx|enx|dev_)(?:[0-9a-fA-F]{12}|(?:[0-9A-F]{2}_){5}[0-9A-F]{2})\b)");
-    redact(mac_name_re, "$1[REDACTED_MAC]");
-
-    // Host names: in a URL, under a LAN suffix, and the one syslog stamps on a line.
-    static const helix::Regex url_host_re(
-        R"re(((?:https?|wss?)://(?:\[REDACTED_CREDENTIALS\]@|[^/\s@"'<>\[]*@)?)(?!(?:localhost|(?:[\w-]+\.)*(?:helixscreen\.org|github\.com|githubusercontent\.com))(?![\w.-]))(?=[\d.-]*[A-Za-z_])[\w-]+(?:\.[\w-]+)*)re",
-        helix::Regex::ICase);
-    redact(url_host_re, "$1[REDACTED_HOST]");
-    static const helix::Regex lan_name_re(
-        R"(\b[A-Za-z0-9_][\w-]*(?:\.[\w-]+)*\.(?:local|lan|home\.arpa|internal|ts\.net)(?![\w(-]|\.\w))");
-    redact(lan_name_re, "[REDACTED_HOST]");
-    static const helix::Regex syslog_host_re(
-        R"(^([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d )[A-Za-z0-9_][\w.-]*(?= ))");
-    redact(syslog_host_re, "$1[REDACTED_HOST]");
-
-    // Every IP address but loopback and netmasks, private ones included. Four
-    // single digits, or a leading v, is a version number.
-    static const helix::Regex ipv4_re(
-        R"((^|[^\w.])(?!(?:127|0|255)\.|\d\.\d\.\d\.\d(?!\.?\d)))"
-        R"(((?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d))(?!\.?\d))");
-    redact(ipv4_re, "$1[REDACTED_IP]");
-    static const helix::Regex ipv6_re(
-        R"((^|[^\w.:])(?!::1?(?![\w:]))(?=[0-9A-Fa-f:]*\d))"
-        R"(((?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)"
-        R"(::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)(?![\w:]))");
-    redact(ipv6_re, "$1[REDACTED_IP]");
-
-    return gave_up ? "[REDACTED]" : result;
+    return public_rules.apply(result) ? result : "[REDACTED]";
 }
 
 /// @p body with @p scrub applied to each of its lines.
