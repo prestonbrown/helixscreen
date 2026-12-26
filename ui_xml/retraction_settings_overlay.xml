@@ -35,137 +35,37 @@
       <!-- ================================================================== -->
       <!-- RETRACT LENGTH SECTION -->
       <!-- ================================================================== -->
-      <lv_obj name="retract_length_section"
-              width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
-              style_pad_gap="#space_sm">
-        <!-- Section Label -->
-        <lv_obj width="100%"
-                height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_main_place="space_between" style_flex_cross_place="center">
-          <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-            <text_body text="Retract Length"/>
-            <text_small text="0.4-2mm direct drive, 4-6mm bowden"/>
-          </lv_obj>
-          <!-- Current value: tap to type an exact number -->
-          <setting_value_field name="retract_length_field"
-                               value_subject="retract_length_display" callback="on_retraction_field_clicked"
-                               user_data="0"/>
-        </lv_obj>
-        <!-- Slider -->
-        <lv_obj width="100%"
-                height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
-                style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
-          <text_small width="30" text="0"/>
-          <lv_slider name="retract_length_slider"
-                     flex_grow="1" min_value="0" max_value="600" value="80" style_margin_left="#space_sm"
-                     style_margin_right="#space_sm">
-            <event_cb trigger="value_changed" callback="on_retraction_setting_changed"/>
-          </lv_slider>
-          <text_small width="40" text="6mm"/>
-        </lv_obj>
-      </lv_obj>
+      <retraction_slider_section name="retract_length_section"
+                                 setting="retract_length" title="Retract Length"
+                                 description="0.4-2mm direct drive, 4-6mm bowden" field_user_data="0" min="0" max="600"
+                                 value="80" min_label="0" min_label_width="30" max_label="6mm" max_label_width="40"/>
       <!-- Divider -->
       <divider_horizontal/>
       <!-- ================================================================== -->
       <!-- RETRACT SPEED SECTION -->
       <!-- ================================================================== -->
-      <lv_obj name="retract_speed_section"
-              width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
-              style_pad_gap="#space_sm">
-        <!-- Section Label -->
-        <lv_obj width="100%"
-                height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_main_place="space_between" style_flex_cross_place="center">
-          <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-            <text_body text="Retract Speed"/>
-            <text_small text="Speed of retraction movement"/>
-          </lv_obj>
-          <!-- Current value: tap to type an exact number -->
-          <setting_value_field name="retract_speed_field"
-                               value_subject="retract_speed_display" callback="on_retraction_field_clicked"
-                               user_data="1"/>
-        </lv_obj>
-        <!-- Slider -->
-        <lv_obj width="100%"
-                height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
-                style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
-          <text_small width="30" text="10"/>
-          <lv_slider name="retract_speed_slider"
-                     flex_grow="1" min_value="10" max_value="80" value="35" style_margin_left="#space_sm"
-                     style_margin_right="#space_sm">
-            <event_cb trigger="value_changed" callback="on_retraction_setting_changed"/>
-          </lv_slider>
-          <text_small width="30" text="80"/>
-        </lv_obj>
-      </lv_obj>
+      <retraction_slider_section name="retract_speed_section"
+                                 setting="retract_speed" title="Retract Speed"
+                                 description="Speed of retraction movement" field_user_data="1" min="10" max="80"
+                                 value="35" min_label="10" min_label_width="30" max_label="80" max_label_width="30"/>
       <!-- Divider -->
       <divider_horizontal/>
       <!-- ================================================================== -->
       <!-- UNRETRACT EXTRA LENGTH SECTION -->
       <!-- ================================================================== -->
-      <lv_obj name="unretract_extra_section"
-              width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
-              style_pad_gap="#space_sm">
-        <!-- Section Label -->
-        <lv_obj width="100%"
-                height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_main_place="space_between" style_flex_cross_place="center">
-          <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-            <text_body text="Unretract Extra"/>
-            <text_small text="Extra prime to compensate ooze"/>
-          </lv_obj>
-          <!-- Current value: tap to type an exact number -->
-          <setting_value_field name="unretract_extra_field"
-                               value_subject="unretract_extra_display" callback="on_retraction_field_clicked"
-                               user_data="2"/>
-        </lv_obj>
-        <!-- Slider -->
-        <lv_obj width="100%"
-                height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
-                style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
-          <text_small width="30" text="0"/>
-          <lv_slider name="unretract_extra_slider"
-                     flex_grow="1" min_value="0" max_value="100" value="0" style_margin_left="#space_sm"
-                     style_margin_right="#space_sm">
-            <event_cb trigger="value_changed" callback="on_retraction_setting_changed"/>
-          </lv_slider>
-          <text_small width="40" text="1mm"/>
-        </lv_obj>
-      </lv_obj>
+      <retraction_slider_section name="unretract_extra_section"
+                                 setting="unretract_extra" title="Unretract Extra"
+                                 description="Extra prime to compensate ooze" field_user_data="2" min="0" max="100"
+                                 value="0" min_label="0" min_label_width="30" max_label="1mm" max_label_width="40"/>
       <!-- Divider -->
       <divider_horizontal/>
       <!-- ================================================================== -->
       <!-- UNRETRACT SPEED SECTION -->
       <!-- ================================================================== -->
-      <lv_obj name="unretract_speed_section"
-              width="100%" height="content" style_pad_all="0" scrollable="false" flex_flow="column"
-              style_pad_gap="#space_sm">
-        <!-- Section Label -->
-        <lv_obj width="100%"
-                height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_main_place="space_between" style_flex_cross_place="center">
-          <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-            <text_body text="Unretract Speed"/>
-            <text_small text="Speed of prime movement"/>
-          </lv_obj>
-          <!-- Current value: tap to type an exact number -->
-          <setting_value_field name="unretract_speed_field"
-                               value_subject="unretract_speed_display" callback="on_retraction_field_clicked"
-                               user_data="3"/>
-        </lv_obj>
-        <!-- Slider -->
-        <lv_obj width="100%"
-                height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
-                style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
-          <text_small width="30" text="10"/>
-          <lv_slider name="unretract_speed_slider"
-                     flex_grow="1" min_value="10" max_value="60" value="35" style_margin_left="#space_sm"
-                     style_margin_right="#space_sm">
-            <event_cb trigger="value_changed" callback="on_retraction_setting_changed"/>
-          </lv_slider>
-          <text_small width="30" text="60"/>
-        </lv_obj>
-      </lv_obj>
+      <retraction_slider_section name="unretract_speed_section"
+                                 setting="unretract_speed" title="Unretract Speed" description="Speed of prime movement"
+                                 field_user_data="3" min="10" max="60" value="35" min_label="10" min_label_width="30"
+                                 max_label="60" max_label_width="30"/>
       <!-- Spacer to push info to bottom -->
       <lv_obj width="100%" flex_grow="1" scrollable="false"/>
       <!-- Info Note at bottom -->
