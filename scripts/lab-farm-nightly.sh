@@ -124,7 +124,7 @@ ln_trend() { # [device] [n]
     [[ "$n" =~ ^[1-9][0-9]*$ ]] || { echo "N must be a positive whole number, not '$n'" >&2; return 2; }
     {
         printf 'time\tdevice\tverdict\tidle\tprint\tprint-off\tmem-start\tmem-tour\tmem-print\tcommit\n'
-        jq -rs --arg device "$device" --argjson n "$n" '
+        jq -Rc 'fromjson? | objects' "$RESULTS" | jq -rs --arg device "$device" --argjson n "$n" '
             def v($m): [.metrics[] | select(.name == $m) | .value][0];
             def cpu($m): v($m) // "-" | tostring;
             def mb: if . == null then "-" else (. / 102.4 | round / 10 | tostring) end;
@@ -133,7 +133,7 @@ ln_trend() { # [device] [n]
             | group_by(.device)[] | .[-$n:][]
             | [.ts, .device, .verdict, cpu("cpu_idle"), cpu("cpu_print"), cpu("cpu_print_anim_off"),
                mem("start"), mem("tour"), mem("print"), .commit[0:12]]
-            | @tsv' "$RESULTS"
+            | @tsv'
     } | column -t -s $'\t'
 }
 

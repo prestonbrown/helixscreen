@@ -560,6 +560,7 @@ farm_pid() {
     "$REAL_TAR" -cf "$PAY/lab-test.tar" -C "$PAY/stage" bin ui_xml config platform assets
     export LAB_RESULTS="$BATS_TEST_TMPDIR/results.jsonl"
     echo '{"kind":"perf","device":"rig","commit":"1111111111111111","metrics":[{"name":"rss_start","state":"ok"}]}' >"$LAB_RESULTS"
+    echo '{"kind":"perf","dev' >>"$LAB_RESULTS"
     before=$(device_tree)
     # A real wait, so each instance has registered before it is sampled.
     SETTLE=0.9 FAKE_MOCK_STATE=standby farm --perf
@@ -569,7 +570,7 @@ farm_pid() {
     # A mock print that never reached printing is no sample, however cheap it looked.
     contains "NOT-MEASURED cpu_print: no usable sample" "$(cat "$OUT/perf.txt")"
     lacks "gcode" "$(cat "$OUT/perf.txt")"
-    [ "$(jq -r 'select(.kind == "perf" and .ts) | .verdict' "$LAB_RESULTS")" = OVER-BUDGET ]
+    [ "$(jq -Rr 'fromjson? | select(.kind == "perf" and .ts) | .verdict' "$LAB_RESULTS")" = OVER-BUDGET ]
     [ "$(device_tree)" = "$before" ]
     [ ! -e "$DEV/helix-lab" ]
     service_running

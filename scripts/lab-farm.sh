@@ -1775,6 +1775,12 @@ lf_perf_rows() {
     done
 }
 
+# Every whole record in LAB_RESULTS: a line cut short by a crash or a full disk is passed
+# over, and costs no more than itself.
+lf_history() {
+    [ -z "$LAB_RESULTS" ] || [ ! -f "$LAB_RESULTS" ] || jq -Rc 'fromjson? | objects' "$LAB_RESULTS"
+}
+
 # lf_perf <row index>: measure the staged build on fresh instances in place of the walked
 # one, inside the same stop and the same restore, then record it.
 lf_perf() {
@@ -1800,7 +1806,13 @@ lf_perf() {
     fi
     rec=$(lf_perf_rows "$1" "$out" | jq -Rnc --arg ts "$(lf_ts)" --arg device "$D_NAME" \
         --arg version "$(sed -n 's/^VERSION //p' <<<"$out")" --arg commit "$COMMIT" --arg detail "$why" \
-        --slurpfile prior <([ -z "$LAB_RESULTS" ] || cat "$LAB_RESULTS" 2>/dev/null) "$LF_PERF_RECORD")
+        --slurpfile prior <(lf_history) "$LF_PERF_RECORD")
+    # No record is no verdict, which must never read as a quiet night.
+    if [ -z "$rec" ]; then
+        echo "- **$D_NAME** NOT-MEASURED: the measurement could not be judged" | tee -a "$OUT/perf.txt"
+        ANY_NOTPASS=1
+        return
+    fi
     printf '%s\n' "$rec" >"$D_OUT/perf.json"
     [ -z "$LAB_RESULTS" ] || printf '%s\n' "$rec" >>"$LAB_RESULTS"
     jq -r "$LF_PERF_LOG" <<<"$rec" | sed "s/^/$D_NAME /"
