@@ -100,7 +100,7 @@ SETTINGS="$(dirname "$(dirname "$BIN")")/config/settings.json"
 # The instance's cache, temp files and HOME stay in the work dir: without these it sweeps and
 # fills the installed app's caches.
 PERF_ENV="HELIX_CACHE_DIR=$WORK/cache HELIX_TMP_DIR=$WORK/tmp HOME=$WORK/home"
-SOCK=""; GO=""; TOUR_PAUSE=0; GCODE=""
+SOCK=""; GO=""; TOUR_PAUSE=0; GCODE=""; MIN_PRINT_KB=""
 
 find_pid() { ps w 2>/dev/null | grep '[h]elix-screen' | grep -v watchdog | grep -v ' ctl ' \
              | awk '{print $1}' | head -n 1; }

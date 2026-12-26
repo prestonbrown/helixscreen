@@ -36,6 +36,8 @@ perf_samples_json() { # "3.6 3.5" -> [3.6,3.5]
 #   SETTINGS  the settings.json each instance starts from, as the app sees it
 #   GCODE     the only file the mock print may load, as the app sees it, or empty: the
 #             printer's own first gcode, else the install's test gcode
+#   MIN_PRINT_KB  a board with less total memory than this gets no print phase (a PRINTSKIP
+#             line says so), or empty for no floor
 #   SETTLE WINDOW SAMPLES IDLE_ONLY
 #   PERF_ENV  more environment for the app (words without spaces)
 #   SOCK      a ctl socket path, or empty: the build's screens are not toured
@@ -164,6 +166,13 @@ perf_phases() {
     if [ "$IDLE_ONLY" = "true" ] || [ "$HAS_MOCK" = "0" ]; then
         _why=$([ "$HAS_MOCK" = "0" ] && echo " (no mock in this build)" || echo "")
         say "MEASURED hz=$HZ idle=$IDLE print= printoff=$_why"
+        return 0
+    fi
+
+    _mem=$(awk '/^MemTotal:/ {print $2}' "$PROC/meminfo" 2>/dev/null)
+    if [ -n "$MIN_PRINT_KB" ] && [ -n "$_mem" ] && [ "$_mem" -lt "$MIN_PRINT_KB" ]; then
+        echo PRINTSKIP
+        say "MEASURED hz=$HZ idle=$IDLE print= printoff= (no print phase: $_mem KB of memory, under $MIN_PRINT_KB)"
         return 0
     fi
 

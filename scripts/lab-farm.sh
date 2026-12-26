@@ -118,7 +118,8 @@
 # of each staged log kept), LAB_LOG_ROOM_KB (8192 KB free beyond the payload for those logs),
 # SETTLE
 # (30 s, --rss and --perf), LAB_PERF_WINDOW (10 s), LAB_PERF_SAMPLES (2), LAB_PERF_TOUR_PAUSE
-# (2 s on each screen), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
+# (2 s on each screen), LAB_PERF_MIN_PRINT_KB (131072: a board with less memory gets no mock
+# print under --perf; empty for no floor), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
 # LAB_LAUNCH_WAIT (30 s for the staged one),
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
@@ -169,6 +170,8 @@ SETTLE="${SETTLE:-30}"
 LAB_PERF_WINDOW="${LAB_PERF_WINDOW:-10}"
 LAB_PERF_SAMPLES="${LAB_PERF_SAMPLES:-2}"
 LAB_PERF_TOUR_PAUSE="${LAB_PERF_TOUR_PAUSE:-2}"
+# The peak of a mock print on a device build is unmeasured, so the small boards go without one.
+LAB_PERF_MIN_PRINT_KB="${LAB_PERF_MIN_PRINT_KB-131072}"
 export LAB_DEVICE_ROOT="${LAB_DEVICE_ROOT:-}"
 LAB_CLOCK=""
 [ -n "$LAB_DEVICE_ROOT" ] && LAB_CLOCK="${LAB_FAKE_CLOCK_FILE:-}"
@@ -699,9 +702,9 @@ launch) # <stage> <drm or ""> <seconds>: start the staged launcher, report the s
     done
     echo "APP none"
     ;;
-perf) # <stage> <flags> <settle> <window> <samples> <tour pause> <moonraker url> <drm or "">
+perf) # <stage> <flags> <settle> <window> <samples> <tour pause> <moonraker url> <drm or ""> <print floor KB>
     BIN="$(ap "$1")/bin/helix-screen"; FLAGS=$2; SETTLE=$3; WINDOW=$4; SAMPLES=$5; TOUR_PAUSE=$6
-    PERF_URL=$7; IDLE_ONLY=false; HROOT=""
+    PERF_URL=$7; IDLE_ONLY=false; HROOT=""; MIN_PRINT_KB=$9
     [ -z "$CHROOT" ] || HROOT="$R$CHROOT"
     WORK="$(ap "$1")/perf"; SETTINGS="$(ap "$1")/config/settings.json"; SOCK=$PERF_SOCK
     PERF_ENV="$(stage_env "$(ap "$1")" "$WORK") HELIX_REMOTE_CONTROL=1${8:+ HELIX_DRM_DEVICE=$8}"
@@ -1752,7 +1755,7 @@ LF_PERF_COMMENT='. as $r | .metrics[] | select(.state == "over" or .state == "no
 
 # lf_perf_rows <row index> <measurement output>: "name<TAB>value<TAB>budget<TAB>unit" per
 # metric the row's build should give. A build with no mock has no print, unless the row
-# budgets one.
+# budgets one, and a board under the print floor has none.
 lf_perf_rows() {
     local i=$1 out=$2 phase name res b_print phases="start tour"
     b_print=$(lf_field "$i" print_budget_pct)
@@ -1761,7 +1764,7 @@ lf_perf_rows() {
     [ -z "$res" ] || perf_parse "$res"
     # shellcheck disable=SC2086
     printf 'cpu_idle\t%s\t%s\t%%\n' "${PERF_IDLE:+$(median $PERF_IDLE)}" "$(lf_field "$i" idle_budget_pct)"
-    if [ -n "$b_print" ] || grep -qx 'MOCK 1' <<<"$out"; then
+    if ! grep -qx PRINTSKIP <<<"$out" && { [ -n "$b_print" ] || grep -qx 'MOCK 1' <<<"$out"; }; then
         phases+=" print"
         # shellcheck disable=SC2086
         printf 'cpu_print\t%s\t%s\t%%\n' "${PERF_PRINT:+$(median $PERF_PRINT)}" "$b_print"
@@ -1795,7 +1798,8 @@ lf_perf() {
     else
         lf_kicker_start
         out=$(lf_remote perf "$D_STAGE" "$(lf_field "$1" extra_flags)" "$SETTLE" "$LAB_PERF_WINDOW" \
-            "$LAB_PERF_SAMPLES" "$LAB_PERF_TOUR_PAUSE" "$(lf_watch_url)" "$D_DRM")
+            "$LAB_PERF_SAMPLES" "$LAB_PERF_TOUR_PAUSE" "$(lf_watch_url)" "$D_DRM" \
+            "$LAB_PERF_MIN_PRINT_KB")
         lf_kicker_stop
         lf_remote taillog "$D_STAGE/perf/run.log" "$LAB_APP_LOG_MAX" >"$D_OUT/perf.log"
         [ -s "$D_OUT/perf.log" ] || rm -f "$D_OUT/perf.log"
