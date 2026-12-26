@@ -41,7 +41,8 @@ perf_samples_json() { # "3.6 3.5" -> [3.6,3.5]
 #   SOCK      a ctl socket path, or empty: the build's screens are not toured
 #   TOUR_PAUSE seconds on each screen of the tour
 #   GO        a file that must still exist for another instance to start, or empty
-# and defines perf_gate, called before each phase, which exits when the printer is not idle.
+# and defines perf_gate, called before each phase and about every 5 s inside one, which
+# exits when the printer is not idle. Its exit path runs perf_cleanup.
 #
 # It prints "VERSION ...", "MOCK 0|1", "MEM <phase> <rss kB> <peak kB>" for the phases start,
 # tour and print, and one "RESULT ..." line.
@@ -82,11 +83,24 @@ perf_mem() { # <phase>
     echo "MEM $1 $(awk '/^VmRSS:/ { r = $2 } /^VmHWM:/ { h = $2 } END { print r, h }' "$PROC/$MYPID/status" 2>/dev/null)"
 }
 
+# Sleeps <seconds>, asking perf_gate every 5 of them: a print that starts gets the screen back
+# within that, not at the next phase.
+perf_wait() {
+    _left=$1
+    case "$_left" in *.*) sleep "$_left"; _left=0 ;; esac
+    while [ "$_left" -gt 5 ]; do
+        sleep 5; _left=$((_left - 5))
+        perf_gate
+    done
+    [ "$_left" = 0 ] || sleep "$_left"
+    perf_gate
+}
+
 # A tour of the main screens on the running instance; nothing when a screen is refused.
 perf_tour() {
     for _p in home controls filament settings advanced print-select home; do
         perf_ctl navigate "$_p" >/dev/null || return 0
-        sleep "$TOUR_PAUSE"
+        perf_wait "$TOUR_PAUSE"
     done
     perf_mem tour
 }
@@ -107,13 +121,17 @@ measure() {
         "$BIN" --test $FLAGS $1 ${SOCK:+--remote-socket "$SOCK"} \
         --log-level=warn --log-dest=file --log-file="$WORK/run.log" >/dev/null 2>&1 &
     MYPID=$!
-    sleep "$SETTLE"
+    perf_wait "$SETTLE"
     [ -d "$PROC/$MYPID" ] || { MYPID=""; return 1; }
     _i=0
     while [ "$_i" -lt "$SAMPLES" ]; do
-        _a=$(cut_stat "$PROC/$MYPID/stat"); sleep "$WINDOW"; _b=$(cut_stat "$PROC/$MYPID/stat")
+        _t0=$(awk '{print $1}' /proc/uptime); _a=$(cut_stat "$PROC/$MYPID/stat")
+        perf_wait "$WINDOW"
+        _t1=$(awk '{print $1}' /proc/uptime); _b=$(cut_stat "$PROC/$MYPID/stat")
         [ -n "$_a" ] && [ -n "$_b" ] || { MYPID=""; return 1; }
-        SAMPLED="$SAMPLED $(awk -v d="$((_b - _a))" -v h="$HZ" -v w="$WINDOW" 'BEGIN{printf "%.1f", d/h/w*100}')"
+        # The window as it ran: asking about the print takes time of its own.
+        SAMPLED="$SAMPLED $(awk -v d="$((_b - _a))" -v h="$HZ" -v t0="$_t0" -v t1="$_t1" -v w="$WINDOW" \
+            'BEGIN{if (t1 > t0) w = t1 - t0; printf "%.1f", d/h/w*100}')"
         _i=$((_i + 1))
     done
     return 0
