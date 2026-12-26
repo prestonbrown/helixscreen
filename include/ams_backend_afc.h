@@ -1960,6 +1960,13 @@ class AmsBackendAfc : public AmsEngineBackend,
     /// listing or any unit file (a later file overrides what was found), or AFC.cfg when no
     /// loaded file has the hub (@p hub_found false).
     [[nodiscard]] bool hub_config_fetch_failed(bool hub_found) const;
+    /// Below, @p tool counts AFC's extruders; -1 is the hub the machine's one slider sets.
+    AmsError set_bowden_length(int tool, const std::any& value);
+    AmsError set_long_move_speed(bool forward, const std::any& value);
+    AmsError toggle_toolhead_led(int tool);
+    AmsError set_toolhead_distance(int tool, const char* param, const std::any& value);
+    AmsError set_hub_distance(const std::string& lane, const std::any& value);
+    AmsError toggle_macro(const std::string& action_id, const char* param, const std::any& value);
 
     /// Write config-backed setting @p action_id to the file that holds it: nothing when the
     /// file already has @p value, a toast when the write fails or waits for a restart.

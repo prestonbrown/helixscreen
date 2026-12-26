@@ -7392,286 +7392,237 @@ AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const
                                           lv_tr("Applies after the next Klipper restart"));
 }
 
+namespace {
+/// The device actions that are one fixed command.
+struct PlainAction {
+    std::string_view id;
+    const char* gcode;
+};
+constexpr PlainAction kPlainActions[] = {
+    {"calibration_wizard", "AFC_CALIBRATION"},
+    {"toolhead_calibration", "AFC_TOOLHEAD_CALIBRATION"},
+    {"test_lanes", "AFC_TEST_LANES"},
+    {"change_blade", "AFC_CHANGE_BLADE"},
+    {"park", "AFC_PARK"},
+    {"brush", "AFC_BRUSH"},
+};
+
+/// A toolhead distance: its action id, and what UPDATE_TOOLHEAD_SENSORS calls it.
+struct ToolheadDistance {
+    std::string_view id;
+    const char* param;
+};
+constexpr ToolheadDistance kToolheadDistances[] = {
+    {"tool_stn", "TOOL_STN"},
+    {"tool_stn_unload", "TOOL_STN_UNLOAD"},
+    {"tool_sensor_after_extruder", "TOOL_AFTER_EXTRUDER"},
+};
+
+/// The head @p action_id is for where it is @p id or "<id>_T<n>", nullopt where it is neither.
+/// @p id alone is the machine's one head.
+std::optional<int> head_of_action(std::string_view action_id, std::string_view id) {
+    if (action_id == id) {
+        return 0;
+    }
+    if (action_id.size() <= id.size() + 2 || action_id.substr(0, id.size()) != id ||
+        action_id.substr(id.size(), 2) != "_T") {
+        return std::nullopt;
+    }
+    return helix::text_io::parse_leading<int>(std::string(action_id.substr(id.size() + 2)))
+        .value_or(-1);
+}
+} // namespace
+
+AmsError AmsBackendAfc::set_bowden_length(int tool, const std::any& value) {
+    const auto [length, bad] = printer::device_action_value<float>(value, "bowden length");
+    if (!bad) {
+        return bad;
+    }
+    std::string hub;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (tool >= static_cast<int>(extruders_.size())) {
+            return AmsErrorHelper::not_supported("Invalid extruder index: " + std::to_string(tool));
+        }
+        hub = bowden_hub_unlocked(tool); // the one whose length the slider shows
+        if (AmsError range = check_bowden_length(length, hub_bowden_length_unlocked(hub)); !range) {
+            return range;
+        }
+    }
+    if (hub.empty()) {
+        return AmsErrorHelper::not_supported("No AFC hub found");
+    }
+    return execute_gcode(fmt::format("SET_BOWDEN_LENGTH HUB={} LENGTH={:g}", hub, length));
+}
+
+AmsError AmsBackendAfc::set_long_move_speed(bool forward, const std::any& value) {
+    const auto [multiplier, bad] = printer::device_action_value<float>(value, "speed multiplier");
+    if (!bad) {
+        return bad;
+    }
+    if (forward && (multiplier < 0.5f || multiplier > 2.0f)) {
+        return AmsError(AmsResult::WRONG_STATE, "Speed multiplier must be 0.5-2.0x",
+                        lv_tr("Invalid value"), lv_tr("Enter a multiplier between 0.5 and 2.0"));
+    }
+    if (!forward && (multiplier < afc::kReverseFactorMin || multiplier > afc::kReverseFactorMax)) {
+        return AmsError(AmsResult::WRONG_STATE, "Reverse multiplier must be 0.5-1.2x",
+                        lv_tr("Invalid value"), "");
+    }
+    // Per lane: FWD_SPEED in mm/s, RWD_FACTOR a multiplier.
+    std::string script;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto speeds = lane_long_move_speeds_locked();
+        for (size_t i = 0; i < speeds.size(); ++i) {
+            script += fmt::format("{}SET_LONG_MOVE_SPEED LANE={} ", script.empty() ? "" : "\n",
+                                  slots_.name_of(static_cast<int>(i)));
+            script += forward ? fmt::format("FWD_SPEED={:.1f}",
+                                            std::clamp(speeds[i].forward_mm_s * multiplier,
+                                                       afc::kLongMoveMinMmS, afc::kLongMoveMaxMmS))
+                              : fmt::format("RWD_FACTOR={:.2f}", multiplier);
+        }
+    }
+    if (script.empty()) {
+        return AmsErrorHelper::not_supported("No AFC lane speeds known");
+    }
+    return send_unreported(forward ? "speed_fwd" : "speed_rev", multiplier, script);
+}
+
+AmsError AmsBackendAfc::toggle_toolhead_led(int tool) {
+    std::string extruder;
+    bool on = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (tool < 0 || (tool > 0 && tool >= static_cast<int>(extruders_.size()))) {
+            return AmsErrorHelper::not_supported("Invalid extruder index: " + std::to_string(tool));
+        }
+        extruder = extruders_.empty() ? "extruder" : extruders_[static_cast<size_t>(tool)].name;
+        on = !toolhead_led_state_[tool];
+    }
+    AmsError sent = execute_gcode(
+        fmt::format("AFC_SET_EXTRUDER_LED EXTRUDER={} TURN_ON={}", extruder, on ? 1 : 0));
+    if (sent) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        toolhead_led_state_[tool] = on;
+    }
+    return sent;
+}
+
+AmsError AmsBackendAfc::set_toolhead_distance(int tool, const char* param, const std::any& value) {
+    const auto [distance, bad] = printer::device_action_value<float>(value, "distance");
+    if (!bad) {
+        return bad;
+    }
+    // Both commands go by the AFC_extruder section's name, which is not Klipper's extruder name.
+    std::string extruder;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (tool < 0 || tool >= static_cast<int>(extruders_.size())) {
+            return AmsErrorHelper::not_supported("Invalid extruder index: " + std::to_string(tool));
+        }
+        extruder = extruders_[static_cast<size_t>(tool)].name;
+    }
+    AmsError sent = execute_gcode(
+        fmt::format("UPDATE_TOOLHEAD_SENSORS EXTRUDER={} {}={:g}", extruder, param, distance));
+    if (sent) {
+        execute_gcode("SAVE_EXTRUDER_VALUES EXTRUDER=" + extruder);
+    }
+    return sent;
+}
+
+AmsError AmsBackendAfc::set_hub_distance(const std::string& lane, const std::any& value) {
+    const auto [distance, bad] = printer::device_action_value<float>(value, "distance");
+    if (!bad) {
+        return bad;
+    }
+    AmsError sent = execute_gcode(fmt::format("SET_HUB_DIST LANE={} LENGTH={:g}", lane, distance));
+    if (sent) {
+        execute_gcode("SAVE_HUB_DIST LANE=" + lane);
+    }
+    return sent;
+}
+
+AmsError AmsBackendAfc::toggle_macro(const std::string& action_id, const char* param,
+                                     const std::any& value) {
+    const auto [on, bad] = printer::device_action_value<bool>(value, param);
+    if (!bad) {
+        return bad;
+    }
+    return send_unreported(action_id, on, fmt::format("AFC_TOGGLE_MACRO {}={}", param, on ? 1 : 0));
+}
+
 AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
                                                  const std::any& value) {
     spdlog::info("[AMS AFC] Executing device action: {}", action_id);
 
+    for (const PlainAction& plain : kPlainActions) {
+        if (action_id == plain.id) {
+            return execute_gcode(plain.gcode);
+        }
+    }
     if (action_id == "unload_at_end") {
-        // AFC unloads from the user's own end macros; the setting records which
-        // they do, so the pre-print check expects an empty toolhead.
-        const auto [unload, value_err] =
+        // AFC unloads from the user's own end macros. The setting says whether they do, so the
+        // pre-print check expects an empty toolhead.
+        const auto [unload, bad] =
             printer::device_action_value<bool>(value, "unload at end setting");
-        if (!value_err) {
-            return value_err;
+        if (!bad) {
+            return bad;
         }
         SettingsManager::instance().set_unload_after_print(unload);
         return AmsErrorHelper::success();
     }
-    if (action_id == "calibration_wizard") {
-        return execute_gcode("AFC_CALIBRATION");
-    } else if (action_id == "toolhead_calibration") {
-        return execute_gcode("AFC_TOOLHEAD_CALIBRATION");
-    } else if (action_id == "bowden_length") {
-        const auto [length, value_err] =
-            printer::device_action_value<float>(value, "bowden length");
-        if (!value_err) {
-            return value_err;
-        }
+    if (action_id == "led_toggle" || action_id == "quiet_mode") {
         std::lock_guard<std::mutex> lock(mutex_);
-        // AFC uses SET_BOWDEN_LENGTH HUB={hub_name} LENGTH={mm}, to the hub the slider shows.
-        const std::string hub_name = bowden_hub_unlocked(-1);
-        if (AmsError range_err = check_bowden_length(length, hub_bowden_length_unlocked(hub_name));
-            !range_err) {
-            return range_err;
+        if (action_id == "led_toggle") {
+            return execute_gcode(afc_led_state_ ? "TURN_OFF_AFC_LED" : "TURN_ON_AFC_LED");
         }
-        if (!hub_name.empty()) {
-            return execute_gcode("SET_BOWDEN_LENGTH HUB=" + hub_name +
-                                 fmt::format(" LENGTH={:g}", length));
-        }
-        return AmsErrorHelper::not_supported("No AFC hubs configured");
-    } else if (action_id.rfind("bowden_T", 0) == 0) {
-        // Per-extruder bowden length (toolchanger): bowden_T0, bowden_T1, etc.
-        const auto [length, value_err] =
-            printer::device_action_value<float>(value, "bowden length");
-        if (!value_err) {
-            return value_err;
-        }
-        std::lock_guard<std::mutex> lock(mutex_);
-        // Extract tool index from action_id (e.g., "bowden_T0" -> 0)
-        const int tool_idx = helix::text_io::parse_leading<int>(action_id.substr(8)).value_or(-1);
-        if (tool_idx >= 0 && tool_idx < static_cast<int>(extruders_.size())) {
-            // The hub of this extruder's unit, whose length the slider showed.
-            const std::string hub_name = bowden_hub_unlocked(tool_idx);
-            if (hub_name.empty()) {
-                return AmsErrorHelper::not_supported("No AFC hub found for extruder");
-            }
-            if (AmsError range_err =
-                    check_bowden_length(length, hub_bowden_length_unlocked(hub_name));
-                !range_err) {
-                return range_err;
-            }
-            return execute_gcode("SET_BOWDEN_LENGTH HUB=" + hub_name +
-                                 fmt::format(" LENGTH={:g}", length));
-        }
-        return AmsErrorHelper::not_supported("Invalid extruder index: " + std::to_string(tool_idx));
-    } else if (action_id == "speed_fwd" || action_id == "speed_rev") {
-        const auto [multiplier, value_err] =
-            printer::device_action_value<float>(value, "speed multiplier");
-        if (!value_err) {
-            return value_err;
-        }
-        const bool forward = action_id == "speed_fwd";
-        if (forward && (multiplier < 0.5f || multiplier > 2.0f)) {
-            return AmsError(AmsResult::WRONG_STATE, "Speed multiplier must be 0.5-2.0x",
-                            lv_tr("Invalid value"),
-                            lv_tr("Enter a multiplier between 0.5 and 2.0"));
-        }
-        if (!forward &&
-            (multiplier < afc::kReverseFactorMin || multiplier > afc::kReverseFactorMax)) {
-            return AmsError(AmsResult::WRONG_STATE, "Reverse multiplier must be 0.5-1.2x",
-                            lv_tr("Invalid value"), "");
-        }
-        // SET_LONG_MOVE_SPEED is per lane: FWD_SPEED in mm/s, RWD_FACTOR a multiplier.
+        // A bare AFC_QUIET_MODE sets the value it already has.
+        return execute_gcode(afc_quiet_mode_ ? "AFC_QUIET_MODE ENABLE=0"
+                                             : "AFC_QUIET_MODE ENABLE=1");
+    }
+    if (action_id == "reset_motor") {
         std::string script;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            const auto speeds = lane_long_move_speeds_locked();
-            for (size_t i = 0; i < speeds.size(); ++i) {
-                const std::string value_text =
-                    forward ? fmt::format("FWD_SPEED={:.1f}",
-                                          std::clamp(speeds[i].forward_mm_s * multiplier,
-                                                     afc::kLongMoveMinMmS, afc::kLongMoveMaxMmS))
-                            : fmt::format("RWD_FACTOR={:.2f}", multiplier);
-                script +=
-                    fmt::format("{}SET_LONG_MOVE_SPEED LANE={} {}", script.empty() ? "" : "\n",
-                                slots_.name_of(static_cast<int>(i)), value_text);
+            for (int i = 0; i < slots_.slot_count(); ++i) {
+                script += (i ? "\n" : "") + ("AFC_RESET_MOTOR_TIME LANE=" + slots_.name_of(i));
             }
         }
-        if (script.empty()) {
-            return AmsErrorHelper::not_supported("No AFC lane speeds known");
-        }
-        return send_unreported(action_id, std::any(multiplier), script);
-    } else if (action_id == "test_lanes") {
-        return execute_gcode("AFC_TEST_LANES");
-    } else if (action_id == "change_blade") {
-        return execute_gcode("AFC_CHANGE_BLADE");
-    } else if (action_id == "park") {
-        return execute_gcode("AFC_PARK");
-    } else if (action_id == "brush") {
-        return execute_gcode("AFC_BRUSH");
-    } else if (action_id == "reset_motor") {
-        // AFC_RESET_MOTOR_TIME is per-lane; reset all lanes
-        if (slots_.slot_count() == 0) {
-            return AmsErrorHelper::not_supported("No AFC lanes configured");
-        }
-        for (int i = 0; i < slots_.slot_count(); ++i) {
-            AmsError err = execute_gcode("AFC_RESET_MOTOR_TIME LANE=" + slots_.name_of(i));
-            if (!err)
-                return err;
-        }
-        return AmsErrorHelper::success();
-    } else if (action_id == "led_toggle") {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return execute_gcode(afc_led_state_ ? "TURN_OFF_AFC_LED" : "TURN_ON_AFC_LED");
-    } else if (action_id == "quiet_mode") {
-        std::lock_guard<std::mutex> lock(mutex_);
-        // ENABLE must be explicit. AFC's cmd_AFC_QUIET_MODE defaults the
-        // parameter to the CURRENT value — `gcmd.get_int("ENABLE",
-        // self._get_quiet_mode(), ...)` (AFC.py v1.2.0:934-953, identical at
-        // v1.1.0:736-756) — so a bare `AFC_QUIET_MODE` sets quiet mode to what
-        // it already was and the button does nothing.
-        //
-        // The `show_macros` wrapper does not supply one either: _create_options
-        // emits `{%set dummy=params.ENABLE|default('0')|int%}` followed by
-        // `_AFC_QUIET_MODE {rawparams}` (AFC_functions.py:637-644), and the
-        // `dummy` assignment is discarded — only rawparams reaches the real
-        // command, and rawparams is empty for a bare call.
-        //
-        // Same shape as led_toggle above: we hold the state, so we send the
-        // value we want rather than asking for a toggle AFC has no verb for.
-        return execute_gcode(afc_quiet_mode_ ? "AFC_QUIET_MODE ENABLE=0"
-                                             : "AFC_QUIET_MODE ENABLE=1");
-    } else if (action_id == "led_extruder") {
-        // Single-extruder toolhead LED toggle. A multi-extruder topology is
-        // served per-extruder instead: get_device_actions() replaces this
-        // action with led_extruder_T<n> when it can see the extruders.
-        std::lock_guard<std::mutex> lock(mutex_);
-        const std::string name = extruders_.empty() ? "extruder" : extruders_[0].name;
-        bool currently_on = toolhead_led_state_[0];
-        int turn_on = currently_on ? 0 : 1;
-        auto err = execute_gcode(
-            fmt::format("AFC_SET_EXTRUDER_LED EXTRUDER={} TURN_ON={}", name, turn_on));
-        if (err) {
-            toolhead_led_state_[0] = !currently_on;
-        }
-        return err;
-    } else if (action_id.rfind("led_extruder_T", 0) == 0) {
-        // Per-extruder toolhead LED toggle: led_extruder_T0, led_extruder_T1, etc.
-        const int tool_idx = helix::text_io::parse_leading<int>(action_id.substr(14)).value_or(-1);
-        if (tool_idx < 0) {
-            return AmsErrorHelper::not_supported("Invalid LED action: " + action_id);
-        }
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (tool_idx >= static_cast<int>(extruders_.size())) {
-            return AmsErrorHelper::not_supported("Invalid extruder index: " +
-                                                 std::to_string(tool_idx));
-        }
-        bool currently_on = toolhead_led_state_[tool_idx];
-        int turn_on = currently_on ? 0 : 1;
-        auto err = execute_gcode(fmt::format("AFC_SET_EXTRUDER_LED EXTRUDER={} TURN_ON={}",
-                                             extruders_[tool_idx].name, turn_on));
-        if (err) {
-            toolhead_led_state_[tool_idx] = !currently_on;
-        }
-        return err;
+        return script.empty() ? AmsErrorHelper::not_supported("No AFC lanes configured")
+                              : execute_gcode(script);
     }
-
-    // Per-lane dist_hub actions
-    if (action_id.rfind("dist_hub_", 0) == 0) {
-        std::string lane_name = action_id.substr(9);
-        const auto [val, value_err] = printer::device_action_value<float>(value, "distance");
-        if (!value_err) {
-            return value_err;
-        }
-        AmsError err =
-            execute_gcode(fmt::format("SET_HUB_DIST LANE={} LENGTH={:g}", lane_name, val));
-        if (!err)
-            return err;
-        AmsError save_err = execute_gcode("SAVE_HUB_DIST LANE=" + lane_name);
-        if (!save_err) {
-            spdlog::warn("[AMS AFC] SAVE_HUB_DIST failed (runtime value was set)");
-        }
-        return AmsErrorHelper::success();
+    if (action_id == "bowden_length") {
+        return set_bowden_length(-1, value);
     }
-
-    // Toolhead distance actions (single + multi-extruder)
-    // Longest-prefix-first: tool_stn is a prefix of tool_stn_unload
-    auto parse_toolhead_action = [](const std::string& id) -> std::pair<std::string, int> {
-        static const std::vector<std::string> fields = {"tool_sensor_after_extruder",
-                                                        "tool_stn_unload", "tool_stn"};
-        for (const auto& field : fields) {
-            if (id == field) {
-                return {field, 0};
-            }
-            if (id.rfind(field + "_T", 0) == 0) {
-                const auto idx = helix::text_io::parse_leading<int>(id.substr(field.size() + 2));
-                if (idx) {
-                    return {field, *idx};
-                }
-            }
-        }
-        return {"", -1};
-    };
-
-    auto [th_field, th_tool] = parse_toolhead_action(action_id);
-    if (!th_field.empty()) {
-        const auto [val, value_err] = printer::device_action_value<float>(value, "distance");
-        if (!value_err) {
-            return value_err;
-        }
-
-        // UPDATE_TOOLHEAD_SENSORS / SAVE_EXTRUDER_VALUES are mux commands
-        // keyed on the AFC_extruder SECTION name (AFC_extruder.py:364-369,
-        // muxed on self.name = the section suffix), not on the Klipper
-        // extruder name. Rebuilding "extruder<N>" here addresses a mux key
-        // that does not exist on a renamed config, so both commands fail.
-        // Same key the sibling AFC_SET_EXTRUDER_LED action already uses.
-        std::string ext_name;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            // The head whose distance the slider showed, by its place in AFC's list.
-            if (th_tool < 0 || th_tool >= static_cast<int>(extruders_.size())) {
-                return AmsErrorHelper::not_supported("Invalid extruder index: " +
-                                                     std::to_string(th_tool));
-            }
-            ext_name = extruders_[static_cast<size_t>(th_tool)].name;
-        }
-
-        std::string param;
-        if (th_field == "tool_stn")
-            param = "TOOL_STN";
-        else if (th_field == "tool_stn_unload")
-            param = "TOOL_STN_UNLOAD";
-        else if (th_field == "tool_sensor_after_extruder")
-            param = "TOOL_AFTER_EXTRUDER";
-
-        std::string cmd =
-            fmt::format("UPDATE_TOOLHEAD_SENSORS EXTRUDER={} {}={:g}", ext_name, param, val);
-        AmsError err = execute_gcode(cmd);
-        if (!err)
-            return err;
-
-        AmsError save_err = execute_gcode("SAVE_EXTRUDER_VALUES EXTRUDER=" + ext_name);
-        if (!save_err) {
-            spdlog::warn("[AMS AFC] SAVE_EXTRUDER_VALUES failed (runtime value was set)");
-        }
-        return AmsErrorHelper::success();
+    if (const auto tool = head_of_action(action_id, "bowden")) {
+        return *tool < 0 ? AmsErrorHelper::not_supported("Unknown action: " + action_id)
+                         : set_bowden_length(*tool, value);
     }
-
-    // Purge/wipe toggles — immediate via AFC_TOGGLE_MACRO G-code
+    if (action_id == "speed_fwd" || action_id == "speed_rev") {
+        return set_long_move_speed(action_id == "speed_fwd", value);
+    }
+    if (const auto tool = head_of_action(action_id, "led_extruder")) {
+        return toggle_toolhead_led(*tool);
+    }
+    for (const ToolheadDistance& distance : kToolheadDistances) {
+        if (const auto tool = head_of_action(action_id, distance.id)) {
+            return set_toolhead_distance(*tool, distance.param, value);
+        }
+    }
+    constexpr std::string_view kHubDistance = "dist_hub_";
+    if (action_id.rfind(kHubDistance, 0) == 0) {
+        return set_hub_distance(action_id.substr(kHubDistance.size()), value);
+    }
     if (action_id == "purge_enabled") {
-        const auto [val, value_err] = printer::device_action_value<bool>(value, "purge state");
-        if (!value_err) {
-            return value_err;
-        }
-        return send_unreported(action_id, std::any(val),
-                               fmt::format("AFC_TOGGLE_MACRO POOP={}", val ? 1 : 0));
+        return toggle_macro(action_id, "POOP", value);
     }
     if (action_id == "brush_enabled") {
-        const auto [val, value_err] = printer::device_action_value<bool>(value, "brush state");
-        if (!value_err) {
-            return value_err;
-        }
-        return send_unreported(action_id, std::any(val),
-                               fmt::format("AFC_TOGGLE_MACRO WIPE={}", val ? 1 : 0));
+        return toggle_macro(action_id, "WIPE", value);
     }
-
     // The other config-backed settings are written at once to the file that holds them.
-    if (find_config_backed_action(action_id) != nullptr) {
-        return write_config_setting(action_id, value);
-    }
-
-    return AmsErrorHelper::not_supported("Unknown action: " + action_id);
+    return find_config_backed_action(action_id) != nullptr
+               ? write_config_setting(action_id, value)
+               : AmsErrorHelper::not_supported("Unknown action: " + action_id);
 }
 
 } // namespace helix
