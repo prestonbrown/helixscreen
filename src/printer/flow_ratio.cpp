@@ -100,7 +100,7 @@ void step(const std::string& material, const std::string& catalog_id, int steps)
                  is_default ? " (default)" : "");
 }
 
-std::string label(double ratio) {
+std::string ratio_text(double ratio) {
     return fmt::format("{:.2f}", ratio);
 }
 

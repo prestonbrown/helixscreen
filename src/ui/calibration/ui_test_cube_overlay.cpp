@@ -266,7 +266,7 @@ void TestCubeOverlay::publish() {
     }
     lv_subject_set_string(&time_, time.c_str());
     lv_subject_set_string(&filament_, filament.c_str());
-    lv_subject_set_string(&flow_, flow_ratio::label(machine.flow_ratio).c_str());
+    lv_subject_set_string(&flow_, flow_ratio::ratio_text(machine.flow_ratio).c_str());
     lv_subject_set_string(&heat_, fmt::format(fmt::runtime(lv_tr("heats to {}")),
                                               units::format_display_temp(machine.nozzle_temp))
                                       .c_str());

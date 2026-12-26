@@ -875,7 +875,7 @@ void SkewRingRunner::publish_setup() {
                                  : fmt::format(fmt::runtime(lv_tr("{} mm ring")), rings.front()));
     publish_lanes();
     const auto machine = printer_.machine_setup();
-    flow_text_.set(flow_ratio::label(machine.flow_ratio));
+    flow_text_.set(flow_ratio::ratio_text(machine.flow_ratio));
     const int nozzle = machine.nozzle_temp;
     heat_badge_.set(nozzle > 0 ? fmt::format(fmt::runtime(lv_tr("heats to {}")),
                                              units::format_display_temp(nozzle))

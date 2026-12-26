@@ -32,6 +32,6 @@ inline constexpr double kStep = 0.01;
 void step(const std::string& material, const std::string& catalog_id, int steps);
 
 /// "0.98".
-[[nodiscard]] std::string label(double ratio);
+[[nodiscard]] std::string ratio_text(double ratio);
 
 } // namespace helix::flow_ratio
