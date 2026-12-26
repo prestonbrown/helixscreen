@@ -319,6 +319,12 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: a failure stands until it is answere
         backend.ran(1);
         CHECK(backend.get_current_action() == AmsAction::IDLE);
     }
+    SECTION("by work the printer starts itself") {
+        backend.firmware_does(AmsAction::LOADING);
+        CHECK(backend.get_system_info().operation_detail.empty());
+        backend.firmware_does(AmsAction::IDLE);
+        CHECK(backend.get_current_action() == AmsAction::IDLE);
+    }
     SECTION("by a recovery that ran, not by one that was rejected") {
         REQUIRE(backend.recover().success());
         backend.failed(1, error(Error::JSON_RPC_ERROR, "still jammed"));

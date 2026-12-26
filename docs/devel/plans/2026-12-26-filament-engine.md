@@ -128,7 +128,7 @@ Writing the engine for real found these faults in the design. The tree has the r
 | A restart clears dryer cycles | A frame already says whether it runs; clearing only lost the length | Kept |
 | Reset asks for *Idle* | On OpenAMS it works while busy today | Reset asks for *Started*. A backend that refuses it while busy today brings the check with it |
 | `operation_stopped` stays in the system view | A backend that rebuilds the view each frame loses it | `AmsJob::stopped()` |
-| A failure hides when the user acts again | A Reset that ran left the old ERROR standing | A Recover or Reset that ran clears it |
+| A failure hides when the user acts again | A Reset that ran left the old ERROR standing, and one outlived later toolchanges of a print | A Recover or Reset that ran clears it, and so does work the printer starts itself |
 
 ### What step 2 changed
 

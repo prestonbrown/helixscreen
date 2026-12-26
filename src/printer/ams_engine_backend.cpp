@@ -65,6 +65,7 @@ bool AmsJob::end(uint64_t id, JobOutcome outcome, const std::string& why) {
 void AmsJob::report(AmsAction action, int target_slot) {
     if (ams_action_is_busy(action) && !ams_action_is_busy(reported_)) {
         stopped_ = false;
+        failure_.clear();
     }
     reported_ = action;
     reported_slot_ = target_slot;
@@ -114,8 +115,13 @@ void AmsEngineBackend::publish_job_locked() {
 }
 
 void AmsEngineBackend::report_action_locked(AmsAction action, int target_slot) {
+    const bool failed = !job_.failure().empty();
     job_.report(action, target_slot);
-    publish_job_locked();
+    if (failed && job_.failure().empty()) {
+        clear_failure_locked();
+    } else {
+        publish_job_locked();
+    }
 }
 
 void AmsEngineBackend::clear_failure_locked() {

@@ -77,9 +77,10 @@ class AmsJob {
   public:
     /// Take @p plan as the job shown. Returns its id, 0 for an unseen one.
     uint64_t begin(const JobPlan& plan);
-    /// End job @p id. A refused or unsent job shows ERROR with @p why until the next job or
-    /// clear_failure(); an empty @p why shows none, for a caller that already has the reason.
-    /// False when a restart or a newer job already ended @p id; an unseen job always ends.
+    /// End job @p id. A refused or unsent job shows ERROR with @p why until the next job, ours
+    /// or the firmware's own, or clear_failure(); an empty @p why shows none, for a caller that
+    /// already has the reason. False when a restart or a newer job already ended @p id; an unseen
+    /// job always ends.
     bool end(uint64_t id, JobOutcome outcome, const std::string& why = {});
     /// The firmware's own action, and the slot it is working toward.
     void report(AmsAction action, int target_slot = -1);
