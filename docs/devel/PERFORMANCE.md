@@ -91,6 +91,10 @@ state directory, with one of these verdicts:
 - `NO-BUDGET`: measured, but the row has no budget for something; not posted
 - `SKIPPED`: the printer was busy with its owner's print; not posted, no effect on the exit code
 
+The night's comment also carries a line when a device has gone 7 nights with no measurement
+(offline, claimed, quarantined, busy), and one, once, when it has five measured nights and still
+no memory budget.
+
 `lab-farm-nightly.sh --trend [device] [N]` prints the last N nights, memory in MB as
 resident/peak.
 

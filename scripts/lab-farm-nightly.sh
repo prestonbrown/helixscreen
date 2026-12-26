@@ -137,6 +137,27 @@ ln_trend() { # [device] [n]
     } | column -t -s $'\t'
 }
 
+# What a device has not said, one line each: no measurement for another 7 nights (offline,
+# claimed, quarantined, busy), and, the night of its fifth measurement, that no memory budget
+# is set. A night is a walk record; a measured night writes its "perf" record first.
+ln_gaps() { # <device> <this run's start>
+    jq -Rc 'fromjson? | objects' "$RESULTS" | jq -rs --arg d "$1" --arg since "$2" '
+        def measured: .kind == "perf" and any(.metrics[]?; .value != null);
+        map(select(.device == $d)) as $r
+        | [$r[] | select(measured)] as $m
+        | (reduce $r[] as $x ({n: 0, fresh: false};
+              if ($x | measured) then {n: 0, fresh: true}
+              elif $x.kind == "perf" then .
+              elif .fresh then .fresh = false
+              else .n += 1 end) | .n) as $quiet
+        | (if $quiet > 0 and $quiet % 7 == 0
+           then "- **\($d)** no CPU or memory measurement for \($quiet) nights" else empty end),
+          (if ($m | length) == 5 and $m[-1].ts >= $since
+              and (any($m[-1].metrics[]; (.name | test("^(rss|peak)_")) and .budget != null) | not)
+           then "- **\($d)** five measured nights and no memory budget: set mem_budget_kb (docs/devel/PERFORMANCE.md)"
+           else empty end)'
+}
+
 # A night that ends before any device ran: one record, one report.
 ln_stop() { # <reason>
     ln_record - BUILD-FAILED "$1" "${sha:-}"
@@ -183,6 +204,7 @@ ln_stop() { # <reason>
     mkdir -p "$RUN"
     exec >>"$RUN/run.log" 2>&1
 
+    started=$(ln_ts)
     ln_log "run $stamp, devices $DEVICES"
     "$DOCKER" info >/dev/null 2>&1 9>&- || ln_stop "docker is not available inside helix-dev"
     if [ ! -d "$REPO/.git" ]; then
@@ -251,7 +273,8 @@ ln_stop() { # <reason>
     bad=$(awk -F'\t' '$3 == "FAIL" || $3 ~ /^RESTORE-/' "$v" 2>/dev/null)
     notpass=$(awk -F'\t' '$3 == "NOT-A-PASS" { printf "- **%s** NOT-A-PASS: %s\n", $2, $4 }' "$v" 2>/dev/null)
     ran=$(awk -F'\t' '$3 == "PASS" || $3 == "FAIL" || $3 ~ /^RESTORE-/' "$v" 2>/dev/null)
-    perf=$(cat "$RUN/out/perf.txt" 2>/dev/null)
+    perf=$(cat "$RUN/out/perf.txt" 2>/dev/null
+        for d in "${want[@]}"; do ln_gaps "$d" "$started"; done)
     if [ -n "$bad$notpass$perf" ] || [ -z "$ran" ]; then
         {
             printf 'Lab farm nightly %s at %s (lab-farm exit %s):\n\n' "$stamp" "$short" "$rc"
