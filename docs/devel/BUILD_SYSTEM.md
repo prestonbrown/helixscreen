@@ -1070,9 +1070,12 @@ the files. A new `tests/ui` file with screens of its own wants a `UI_TRIGGERS` r
 `scripts/gate_select.py`; without one it runs only when it changes, when the change names its
 components, or under a valve. build.yml runs the whole slice on every push to main.
 
-The other steps go by path: `no-mocks` runs when an app input changed, `packaging-link` (the
+The other steps go by path: `runtime-cost` (`PERFORMANCE.md` § "The landing gate") and
+`ui` run when the app, a screen or an asset changed, `package-size` (§ "Package size") runs when something a package
+carries changed, `no-mocks` runs when an app input changed, `packaging-link` (the
 release configuration's link, `HELIX_PACKAGING=1` in `build/packaging-link`, which drops
-`src/remote/`) when a source or build-system path did, `plugin`
+`src/remote/`; it then judges the size of the program it linked) when a source or build-system
+path did, `plugin`
 when `moonraker-plugin/` did, `python` whole for `scripts/` and the data it reads and only
 its C++-reading files for a change to `src/` or `include/`. No step compiles the ESP32
 firmware: CI's `esp32-build` job (`.github/workflows/esp32-build.yml`) is the ESP32 check.
@@ -1081,6 +1084,62 @@ app's C++ and XML, the C++ and pytest suites and docs runs a product file only w
 file names a changed path or drives the built app. A docs-only change builds nothing and
 runs the quality gates whose `QC_TRIGGER` its paths match, plus the untriggered ones (`HELIX_QC_CHANGED_FROM`); a tests-only change runs its tests and the
 quality sweep.
+
+### Package size
+
+`scripts/package_size.py` (#2464) keeps the packages from growing without anyone deciding to
+accept it. The limits are one file, `scripts/package_size_limits.tsv`:
+
+- **Growth.** One landing may add 64 KB to a package unremarked. Up to 256 KB is a warning. Past
+  that it fails, unless commits since the last kept numbers allow it with
+  `Package-size: +400 KB, <reason>`. The amounts add up, and growth above their sum still fails;
+  the failure prints the line to paste. The ESP32 image's `Size:` line does not count here. The
+  report names what grew, on which packages, and the largest files behind it.
+- **No package, no pass.** A platform with a `files/` row and no zip is an error, and so is a
+  GitHub run with no kept number to compare with. For the first run ever, set the repository
+  variable `GROWTH_GATE_FIRST_RUN` to `true`; delete it once main has kept its numbers.
+- **Ceilings**, one per package. No reason passes one. Only Preston raises or adds a row, in a commit with
+  `Package-size-ceiling: approved by Preston, <reason>`. A row more than 3 MB above its package is
+  reported. Lowering needs no approval.
+
+| Where | What it judges |
+|---|---|
+| `make land-gate`, step `package-size` | Every Linux package without its program: `make package-files`, which is the release's own `release-package` with the compiled half left out. About 30 seconds; the first run after a picture changed renders them, about a minute more |
+| `make land-gate`, step `packaging-link` | Code and data of the release-flag program it links, against this machine's own earlier number for the same compiler |
+| `package-size.yml`, on `main` and `train/**` | The same packages plus the APK's assets, as Gradle stages them |
+| `build.yml`, job `program-size`, on `main` | Code and data of the program Build links on Ubuntu |
+| `release.yml` | The real zips, APKs and AAB, before the draft release and the R2 upload |
+
+What each misses: neither program is a device's. Both are x86-64, and GitHub's has the mocks and
+the ctl server in, so they show growth and not a board's size. `make armv7-docker` output can be
+compared by hand (`size build/armv7/bin/helix-screen`). A device program is judged at a release,
+inside its package.
+
+A green run on `main` keeps its numbers in git notes on the commit (`refs/notes/package-size`),
+which never expire. They are the next run's baseline and the trend:
+
+```bash
+scripts/package_size.py files                      # judge this tree
+scripts/package_size.py trend                      # what each landing left the packages at
+scripts/package_size.py trend files/pi "files/pi/unit pictures"
+scripts/package_size.py release releases/          # judge finished packages
+```
+
+The weekly ratchet report prints the trend too.
+
+**After a cleanup, lower every ceiling with one command** and commit the limits file:
+
+```bash
+ANDROID_HOME=<sdk> scripts/package_size.py lower   # name releases/ too when it holds real packages
+```
+
+It measures this tree and brings each row down to its size plus 1 MB. It never raises one.
+Without `ANDROID_HOME` it leaves Android's rows alone and says so. A `package/` row with no
+finished package named goes down by what its files lost, so it keeps the program size it was
+set with; a `program/` row comes from the newest kept number.
+
+`scripts/growth_gate.py` holds what this gate shares with the other growth gates: the kept
+numbers, the search for the baseline, the limits file and the reason lines.
 
 ### Test Harness
 

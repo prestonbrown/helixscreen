@@ -1,0 +1,70 @@
+# What the app may cost, read by scripts/runtime_cost.py. Only Preston raises or adds a row:
+# the commit that does carries `Memory-ceiling:` or `Speed-ceiling: approved by Preston, <reason>`. Lower one freely.
+# Units: KB of 1024 bytes, allocations, millions of instructions (work), tenths of a screen (redraw), frames.
+#
+# growth/: one landing. More than percent AND more than least fails without a line saying how
+# much and why: `Memory: +500 KB, <reason>`, `Speed: +200 M instructions, <reason>`. Both sit
+# well outside what the same program measures twice (PERFORMANCE.md).
+growth/heap_kb/percent	2
+growth/heap_kb/least	400
+growth/peak_kb/percent	3
+growth/peak_kb/least	400
+growth/allocs/percent	6
+growth/allocs/least	2000
+growth/ui_work/percent	8
+growth/ui_work/least	25
+growth/other_work/percent	12
+growth/other_work/least	25
+growth/redraw/percent	15
+growth/redraw/least	10
+# A launch into a print draws the printer's picture at one size or two, whichever comes first.
+growth/print_start/other_work/percent	20
+growth/print_start/redraw/percent	25
+growth/frames/percent	10
+growth/frames/least	10
+# ceiling/: the measured number plus margin_percent, or plus least where that is more. A row well above that
+# is reported, to be lowered.
+ceiling/margin_percent	10
+ceiling/start/allocs	1130000
+ceiling/start/redraw	43
+ceiling/start/frames	41
+ceiling/start/ui_work	2470
+ceiling/start/other_work	271
+ceiling/start/heap_kb	14900
+ceiling/start/peak_kb	15400
+ceiling/tour/allocs	387000
+ceiling/tour/redraw	1100
+ceiling/tour/frames	209
+ceiling/tour/ui_work	1420
+ceiling/tour/other_work	2300
+ceiling/tour/heap_kb	19800
+ceiling/tour/peak_kb	23400
+ceiling/tour_again/allocs	120000
+ceiling/tour_again/redraw	1100
+ceiling/tour_again/frames	217
+ceiling/tour_again/ui_work	789
+ceiling/tour_again/other_work	1280
+ceiling/tour_again/heap_kb	19800
+ceiling/tour_again/peak_kb	20300
+ceiling/tour_again/kept_kb	64
+ceiling/idle/allocs	29600
+ceiling/idle/redraw	17
+ceiling/idle/frames	23
+ceiling/idle/ui_work	97
+ceiling/idle/other_work	84
+ceiling/idle/heap_kb	19800
+ceiling/idle/peak_kb	19900
+ceiling/print_start/allocs	2100000
+ceiling/print_start/redraw	398
+ceiling/print_start/frames	760
+ceiling/print_start/ui_work	3820
+ceiling/print_start/other_work	3920
+ceiling/print_start/heap_kb	15400
+ceiling/print_start/peak_kb	168000
+ceiling/print/allocs	156000
+ceiling/print/redraw	234
+ceiling/print/frames	622
+ceiling/print/ui_work	888
+ceiling/print/other_work	361
+ceiling/print/heap_kb	15400
+ceiling/print/peak_kb	15500

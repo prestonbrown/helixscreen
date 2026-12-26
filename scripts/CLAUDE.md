@@ -58,7 +58,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 ### Performance Measurement
 | Script | Purpose |
 |--------|---------|
-| `linux_perf_check.py` | Nightly main-thread instruction counts of scripted mock scenarios and binary sizes, against `tests/perf/linux_baseline.json` |
+| `runtime_cost.py` | land-gate's `runtime-cost`: memory, instructions and drawing of the app driven through a fixed script on the mock printer, against main's last numbers and `tests/perf/runtime_cost_limits.tsv` (only Preston raises a ceiling); `why PHASE` names the functions behind a number |
 | `screensaver-perf/` | Screensaver cost on real boards (CPU, presented frames, load gate); see its README |
 | `esp32_json_cost.py` | What nlohmann/json costs in a firmware ELF: out-of-line, inlined by construct, per translation unit (#1918) |
 | `hotcode.py` | Hot-code ordering for the armv7 and mips links: device trace to hot list, list to linker script, link coverage (warns, never fails). Tests: `tests/python/test_hotcode.py` |
@@ -137,6 +137,8 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `path_scope.py` | Whether a gate skips a file by directory name, judged on its repo-relative path so a worktree is scanned |
 | `ratchet.py` | The shared ratchet verdicts: under the baseline passes at every stage; `WARN_EXIT` for a warning |
 | `check_test_growth.sh` | Refuses a batch bound for main that adds net test lines without a `Test-growth: <reason>`, or that puts the suite over `tests/ceiling.tsv`; `land-gate` runs it first |
+| `growth_gate.py` | Imported, not run: what the growth gates share. Kept numbers in git notes, the baseline where the branch left main, the limits file and its unapproved-raise check, the `<Key>: <reason>` lines |
+| `package_size.py` | Each platform's package by part, its growth since main's last kept numbers and its ceiling (`package_size_limits.tsv`, only Preston raises a row); land-gate's `package-size`, `package-size.yml`, `build.yml` and `release.yml` run it; `trend` prints the history. `BUILD_SYSTEM.md` § "Package size" |
 | `new_test_value.sh` + `new_test_value.py` | `make new-test-value`, weekly by hand: each test case added since a week ago, and the code breaks only it catches (switchable breaks of `mutant_switches.py`, run by `mutant_run.py` on the test host); reports, never blocks. Tests: `tests/python/test_new_test_value.py` |
 | `ratchet_report.py` | Weekly trend of every count ratchet, and each new design-ratchet site with its commit and stated reason; `.github/workflows/ratchet-report.yml` |
 | `design_ratchets.py` | The architecture ratchets (namespace, layering, vendor, declarative UI, swatches, LVGL 9.6, markers, comment SHAs, AmsBackend virtual count): a warning naming each new site, never a failure |
@@ -212,8 +214,8 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_toolhead_census.py` | Every ui_xml control that moves the machine carries its lock (rows: `toolhead_census.txt`) |
 | `check_theme_artifacts.py` | Fail if the generated theme token table or its golden is stale; `--write-table PATH` writes the table the index's tokens render, for the commit hook to stage |
 | `check_old_toolchain.py` | Syntax-check `src/` against the older cross toolchains' compiler (g++-10) |
+| `perf_budget_gate.py` | A raised printer budget needs Preston's approval line |
 | `perf-farm-check.sh` | Pre-release CPU budget check across the physical test farm |
-| `perf-farm-scheduled.sh` | `perf-farm-check.sh` unattended: locked, logs kept, trend report |
 | `lab-smoke.sh` | Read-only `helix-screen ctl` walk of one running instance: every main panel and key overlay, an assertion set and a PNG each; refuses any ctl verb off its allowlist. Tests: `tests/shell/test_lab_smoke.bats` |
 | `lab-farm.sh` | Lab smoke farm runner: stages a dev-feature build beside each lab printer's install, walks it with `lab-smoke.sh`, restores and proves the printer unchanged; quarantines a printer whose restore failed. Tests: `tests/shell/test_lab_farm.bats` |
 | `lab-farm-nightly.sh` | `lab-farm.sh` unattended on helix-dev: locked, builds main's payloads, runs a frozen copy, appends results, reports failures on #1910 through the thelio gate. Tests: `tests/shell/test_lab_farm_nightly.bats` |
@@ -290,6 +292,7 @@ each screen maps to a navigation recipe in `screenshot-recipes.sh`, the single s
 | `lib/installer/` | Modular installer components sourced by `install-dev.sh` |
 | `lib/lvgl_image_lib.sh` | Shared LVGL image conversion helpers |
 | `lib/farm_devices.sh` | Device rows of `config/perf_budgets.json` plus the untracked `perf_budgets.local.json` overlay, and each row's ssh command; `perf-farm-check.sh` and `lab-farm.sh` |
+| `lib/perf_measure.sh` | CPU and memory of a test instance on a printer; `perf-farm-check.sh` and `lab-farm.sh` |
 | `lib/printer_side.sh` | BusyBox-safe printer-side helpers (`shquote`, the app's `/proc` entry, checksum fallback); `plugin-state-snapshot.sh` and `lab-farm.sh` |
 | `lib/worktree_lib.sh` | Path canonicalization and shared-module pointer repair for the worktree scripts |
 | `kiauh/` | KIAUH integration (Klipper installer plugin) |

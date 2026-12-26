@@ -18,7 +18,7 @@
 #
 # PERF_RESULTS names a file to append one JSON record per device to: its status, the raw
 # samples of each phase, its budgets and the version the device reported.
-# perf-farm-scheduled.sh keeps those records across runs.
+# The lab farm nightly measures the same phases, and memory, on the build it walks.
 #
 #   0  every device inside budget
 #   1  a device over budget
@@ -75,6 +75,8 @@ ONLY="${ONLY:-}"
 IDLE_ONLY="${IDLE_ONLY:-false}"
 # shellcheck source=lib/farm_devices.sh
 . "$HERE/lib/farm_devices.sh"
+# shellcheck source=lib/perf_measure.sh
+. "$HERE/lib/perf_measure.sh"
 farm_ssh_opts "${PERF_SSH_OPTS:-}"
 
 RED=$'\033[0;31m'; GREEN=$'\033[0;32m'; YELLOW=$'\033[0;33m'
@@ -87,33 +89,27 @@ farm_budgets "$BUDGETS" || { echo "${RED}Cannot merge the device overlay${RESET}
 BUDGETS="$FARM_BUDGETS"
 trap farm_budgets_cleanup EXIT
 
-# Everything below runs ON the device under whatever /bin/sh it has. BusyBox-safe:
-# no `pgrep -x`, no `head -c`, no bare `head -N`. The comm field is stripped before
-# indexing so a process name containing a space cannot shift utime/stime.
+# Everything below runs ON the device under whatever /bin/sh it has, after the measuring
+# functions of lib/perf_measure.sh. BusyBox-safe: no `pgrep -x`, no `head -c`.
 read -r -d '' REMOTE <<'REMOTE_EOF'
 set -u
 BIN="$1"; FLAGS="$2"; STOP="$3"; START="$4"; SETTLE="$5"; WINDOW="$6"; SAMPLES="$7"; IDLE_ONLY="$8"
-CHROOT="${9:-}"
-# Unquoted as a command prefix, so a backgrounded launch execs straight into the app
-# and $! is the app's own PID, not a wrapper's.
-INROOT=""
-[ -n "$CHROOT" ] && INROOT="chroot $CHROOT"
+HROOT="${9:-}"
+WORK=/tmp/.hsperf
+SETTINGS="$(dirname "$(dirname "$BIN")")/config/settings.json"
+# The instance's cache, temp files and HOME stay in the work dir: without these it sweeps and
+# fills the installed app's caches.
+PERF_ENV="HELIX_CACHE_DIR=$WORK/cache HELIX_TMP_DIR=$WORK/tmp HOME=$WORK/home"
+SOCK=""; GO=""; TOUR_PAUSE=0; GCODE=""; MIN_PRINT_KB=""
 
-say() { echo "RESULT $*"; }
 find_pid() { ps w 2>/dev/null | grep '[h]elix-screen' | grep -v watchdog | grep -v ' ctl ' \
              | awk '{print $1}' | head -n 1; }
-cut_stat() { sed 's/.*) //' "$1" 2>/dev/null | awk '{print $12+$13}'; }
-
-UP=$(awk '{print $1}' /proc/uptime)
-TJ=$(awk '/^cpu0 /{s=0; for(i=2;i<=8;i++) s+=$i; print s}' /proc/stat)
-HZ=$(awk -v t="$TJ" -v u="$UP" 'BEGIN{r=t/u; if(r<160) print 100; else if(r<400) print 250; else print 1000}')
 
 # Never disturb a machine that is mid-print, so only a state known to be idle passes: a
 # state it cannot read or does not know is a refusal too. Not every board has curl.
 # Asked again right before the stop and before each phase, since a print can start at any
 # time. A refusal after the stop ends the run, and the EXIT trap brings the UI back. A print
-# started inside a phase stays without its UI until that phase ends. Called at the top level
-# only: inside $(measure ...) its exit would end just the subshell.
+# started inside a phase stays without its UI until that phase ends.
 QUERY="http://127.0.0.1:7125/printer/objects/query?print_stats"
 refuse_unless_idle() {
     STATE=$( { curl -s --max-time 5 "$QUERY" 2>/dev/null || wget -q -T 5 -O - "$QUERY" 2>/dev/null; } \
@@ -126,26 +122,16 @@ refuse_unless_idle() {
     esac
     exit 0
 }
+perf_gate() { refuse_unless_idle; }
 refuse_unless_idle
 
 [ -n "$STOP" ] && [ -n "$START" ] && [ -n "$BIN" ] || { say "SKIPPED no service control configured"; exit 0; }
-
-# Does this build carry the mock? CC1 ships without it and cannot do the print phase.
-HAS_MOCK=0
-strings -a "$CHROOT$BIN" 2>/dev/null | grep -q HELIX_MOCK_AUTO_PRINT && HAS_MOCK=1
-echo "VERSION $($INROOT "$BIN" --version 2>/dev/null | head -n 1)"
-
-# WORK is the path the app sees; HWORK is the same directory as the host sees it.
-WORK=/tmp/.hsperf
-HWORK="$CHROOT$WORK"
-rm -rf "$HWORK"; mkdir -p "$HWORK/gc" "$HWORK/cfg"
-MYPID=""
+perf_init
 
 WATCHER=""
 restore() {
     [ -n "$WATCHER" ] && kill "$WATCHER" 2>/dev/null
-    [ -n "$MYPID" ] && { kill "$MYPID" 2>/dev/null; sleep 3; kill -9 "$MYPID" 2>/dev/null; }
-    rm -rf "$HWORK"
+    perf_cleanup
     sh -c "$START" >/dev/null 2>&1
     sleep 4
     if [ -n "$(find_pid)" ]; then echo "RESTORED ok"; else echo "RESTORED FAILED"; fi
@@ -162,85 +148,20 @@ WATCHER=$!
 sh -c "$STOP" >/dev/null 2>&1
 sleep 5
 
-# One sample = SAMPLES windows against a freshly launched instance.
-measure() {
-    _extra="$1"; _anim="$2"; _auto="${3:-0}"
-    rm -rf "$HWORK/cfg"; mkdir -p "$HWORK/cfg"
-    # Copied inside the root: an install's settings.json may be a symlink that only
-    # resolves there.
-    $INROOT cp "$(dirname "$(dirname "$BIN")")/config/settings.json" "$WORK/cfg/settings-test.json" 2>/dev/null
-    [ -f "$HWORK/cfg/settings-test.json" ] || return 1
-    sed -i "s/\"animations_enabled\"[[:space:]]*:[[:space:]]*[a-z]*/\"animations_enabled\": $_anim/" "$HWORK/cfg/settings-test.json"
-    # shellcheck disable=SC2086
-    HELIX_CONFIG_DIR="$WORK/cfg" HELIX_MOCK_AUTO_PRINT="$_auto" \
-        $INROOT $BIN --test $FLAGS $_extra \
-        --log-level=warn --log-dest=file --log-file="$WORK/run.log" >/dev/null 2>&1 &
-    MYPID=$!
-    sleep "$SETTLE"
-    [ -d "/proc/$MYPID" ] || { MYPID=""; return 1; }
-    _out=""; _i=0
-    while [ "$_i" -lt "$SAMPLES" ]; do
-        _a=$(cut_stat "/proc/$MYPID/stat"); sleep "$WINDOW"; _b=$(cut_stat "/proc/$MYPID/stat")
-        [ -n "$_a" ] && [ -n "$_b" ] || { MYPID=""; return 1; }
-        _out="$_out $(awk -v d="$((_b - _a))" -v h="$HZ" -v w="$WINDOW" 'BEGIN{printf "%.1f", d/h/w*100}')"
-        _i=$((_i + 1))
-    done
-    kill "$MYPID" 2>/dev/null; sleep 3; kill -9 "$MYPID" 2>/dev/null; MYPID=""
-    echo "$_out"
-    return 0
-}
-
-refuse_unless_idle
-IDLE=$(measure "" true 0) || { say "INCONCLUSIVE idle instance died within ${SETTLE}s"; exit 0; }
-
-if [ "$IDLE_ONLY" = "true" ] || [ "$HAS_MOCK" = "0" ]; then
-    _why=$([ "$HAS_MOCK" = "0" ] && echo " (no mock in this build)" || echo "")
-    say "MEASURED hz=$HZ idle=$IDLE print= printoff=$_why"
-    exit 0
-fi
-
-# A long name is the point: overflow is what starts the scroll animation.
-# First match in this order: the printer's own files, then the install's test gcode.
-# ls sorts its operands, so the order is kept by testing each candidate in turn.
-GC=""
-for _gc in "$CHROOT"/usr/data/printer_data/gcodes/*.gcode "$CHROOT"/mnt/UDISK/printer_data/gcodes/*.gcode \
-        "$CHROOT"/usr/data/printer_data/gcodes/**/*.gcode "$CHROOT"/usr/data/gcodes/*.gcode \
-        "$CHROOT"/root/printer_data/gcodes/*.gcode \
-        "$CHROOT$(dirname "$(dirname "$BIN")")/assets/test_gcodes/3DBenchy.gcode"; do
-    [ -f "$_gc" ] && { GC="${_gc#"$CHROOT"}"; break; }
-done
-if [ -z "$GC" ]; then
-    say "MEASURED hz=$HZ idle=$IDLE print= printoff= (no gcode on device for the print phase)"
-    exit 0
-fi
-LONG="$WORK/gc/Delta_filament_barrel_base_Hyper_PLA_49m_overflowing_name.gcode"
-# A link, not a copy: /tmp is RAM, and a large gcode copied there squeezes a small board.
-ln -s "$GC" "$CHROOT$LONG" 2>/dev/null || cp "$CHROOT$GC" "$CHROOT$LONG" 2>/dev/null || { say "MEASURED hz=$HZ idle=$IDLE print= printoff= (could not stage a gcode)"; exit 0; }
-
-refuse_unless_idle
-PRINT=$(measure "--sim-speed 3 --gcode-file $LONG" true 1)  || PRINT=""
-refuse_unless_idle
-PRINTOFF=$(measure "--sim-speed 3 --gcode-file $LONG" false 1) || PRINTOFF=""
-say "MEASURED hz=$HZ idle=$IDLE print=$PRINT printoff=$PRINTOFF"
+perf_phases
 REMOTE_EOF
-
-median() { printf '%s\n' "$@" | sort -n | awk '{a[NR]=$1} END{print a[int((NR+1)/2)]}'; }
 
 overall=0
 declare -a SUMMARY=()
 PERF_RESULTS="${PERF_RESULTS:-}"
 RUN_TS="${PERF_RUN_TS:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 
-samples_json() { # "3.6 3.5" -> [3.6,3.5]
-    jq -cn --arg v "$1" '$v | split(" ") | map(select(length > 0) | tonumber)'
-}
-
 # record <device index> <name> <status> [detail version idle print printoff]
 record() {
     [[ -n "$PERF_RESULTS" ]] || return 0
     jq -cn --arg ts "$RUN_TS" --arg device "$2" --arg status "$3" --arg detail "${4:-}" \
-        --arg version "${5:-}" --argjson idle "$(samples_json "${6:-}")" \
-        --argjson print "$(samples_json "${7:-}")" --argjson poff "$(samples_json "${8:-}")" \
+        --arg version "${5:-}" --argjson idle "$(perf_samples_json "${6:-}")" \
+        --argjson print "$(perf_samples_json "${7:-}")" --argjson poff "$(perf_samples_json "${8:-}")" \
         --argjson budget "$(jq -c ".devices[$1] | {idle: .idle_budget_pct, print: .print_budget_pct,
                                     print_anim_off: .print_anim_off_budget_pct}" "$BUDGETS")" \
         '{ts: $ts, device: $device, status: $status, version: $version, detail: $detail,
@@ -285,7 +206,7 @@ for i in $(seq 0 $(($(jq -r '.devices | length' "$BUDGETS") - 1))); do
 
     out=$("${FARM_SSH[@]}" "${FARM_SSH_OPTS[@]}" "$host" \
           "sh -s -- '$bin' '$flags' '$stop' '$start' $SETTLE $WINDOW $SAMPLES $IDLE_ONLY '$croot'" \
-          <<<"$REMOTE" 2>/dev/null)
+          <<<"$PERF_REMOTE"$'\n'"$REMOTE" 2>/dev/null)
     res=$(grep '^RESULT ' <<<"$out" | head -n 1 | sed 's/^RESULT //')
     restored=$(grep '^RESTORED ' <<<"$out" | head -n 1 | sed 's/^RESTORED //')
     version=$(grep '^VERSION ' <<<"$out" | head -n 1 | sed 's/^VERSION //')
@@ -298,9 +219,8 @@ for i in $(seq 0 $(($(jq -r '.devices | length' "$BUDGETS") - 1))); do
 
     case "$res" in
         MEASURED*)
-            idle=$(sed 's/.*idle=//;   s/ print=.*//'    <<<"$res")
-            pr=$(sed   's/.*[^f]print=//; s/ printoff=.*//' <<<"$res")
-            poff=$(sed 's/.*printoff=//; s/(.*//' <<<"$res")
+            perf_parse "$res"
+            idle=$PERF_IDLE pr=$PERF_PRINT poff=$PERF_PRINTOFF
             worst=0
             score "$name" idle     "$idle" "$b_idle";                     r=$?; [[ $r -gt $worst ]] && worst=$r
             if [[ -n "$b_print" && "$IDLE_ONLY" != "true" ]]; then

@@ -436,16 +436,10 @@ jobs:
           "build/${{ matrix.build_dir || matrix.platform }}/bin/helix-verify"
         make release-${{ matrix.platform }} HELIX_VERIFY_PINS=verify-pins.txt
 
-    # The binary's text+data and the zip's bytes against tests/perf/linux_baseline.json
-    # (#2217), into the job summary. A platform with no baseline entry is reported, not
-    # judged, and nothing here can hold up a release.
-    - name: Report ${{ matrix.platform }} size against the baseline
-      continue-on-error: true
-      run: |
-        python3 scripts/linux_perf_check.py \
-          --size "${{ matrix.platform }}=build/${{ matrix.build_dir || matrix.platform }}/bin/helix-screen" \
-          --file-size "${{ matrix.platform }}-zip=releases/helixscreen-${{ matrix.platform }}.zip" \
-          --markdown "$GITHUB_STEP_SUMMARY"
+    # The release job judges every package again, the APKs among them; here an
+    # oversized one stops its own leg first.
+    - name: Check ${{ matrix.platform }} against its size ceiling
+      run: python3 scripts/package_size.py release releases
 
     - name: Upload ${{ matrix.platform }} artifact
       uses: actions/upload-artifact@v7
@@ -1294,6 +1288,17 @@ jobs:
           ls -1 release-files/*android* 2>/dev/null || echo "  (no android artifacts at all)"
           exit 1
         fi
+
+    # Nothing passes a ceiling (scripts/package_size_limits.tsv), and this runs
+    # before the draft release and the R2 upload.
+    - name: Verify every package is under its size ceiling
+      run: |
+        rc=0
+        python3 scripts/package_size.py release release-files > size.txt 2>&1 || rc=$?
+        cat size.txt
+        { echo '```'; cat size.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        rm size.txt
+        exit "$rc"
 
     # GPL and the bundled components' licenses travel with every binary copy.
     - name: Verify packages carry their license files

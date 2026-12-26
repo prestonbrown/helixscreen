@@ -23,6 +23,7 @@ on:
       - esp32-build
       - Code Quality
       - XML Lint
+      - Package Size
       - Nightly Full Test Suite
     types: [completed]
   # A rerun started with GITHUB_TOKEN may not raise its own workflow_run event, and

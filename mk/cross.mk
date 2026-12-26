@@ -1552,7 +1552,8 @@ DEPLOY_TAR_EXCLUDES += --exclude='ui_xml/translations/*.xml'
 # The staged dev-feature build scripts/lab-farm.sh runs beside an install (#1910):
 # build/lab/<LAB_PLATFORM>.tar holding bin/helix-screen, helix-splash, helix-launcher.sh,
 # .build-features and .lab-platform (the name the runner checks: ad5m and cc1 share a build
-# dir), the asset dirs with the deploy excludes, and the prerendered images. It carries no
+# dir), the asset dirs with the deploy excludes, the prerendered images, and the one test
+# gcode lab-farm.sh --perf prints. It carries no
 # helix-watchdog, no platform/hooks.sh and no moonraker-plugin: the staged launcher then arms
 # no rollback guard and runs no platform start hook, and the app's plugin self-heal finds no
 # install.sh to point Moonraker's plugin link at the stage with. It does not compile; build first with
@@ -1581,7 +1582,8 @@ lab-payload:
 	@for d in prerendered printers/prerendered; do \
 		if [ -d build/assets/images/$$d ]; then mkdir -p $(LAB_STAGE_TMP)/assets/images/$$d && cp build/assets/images/$$d/*.bin $(LAB_STAGE_TMP)/assets/images/$$d/ 2>/dev/null; fi; \
 	done; true
-	@tar -cf $(LAB_PAYLOAD) -C $(LAB_STAGE_TMP) bin $(LAB_ASSET_DIRS)
+	@mkdir -p $(LAB_STAGE_TMP)/assets/test_gcodes && cp assets/test_gcodes/3DBenchy.gcode $(LAB_STAGE_TMP)/assets/test_gcodes/
+	@tar -cf $(LAB_PAYLOAD) -C $(LAB_STAGE_TMP) bin $(LAB_ASSET_DIRS) $(if $(filter assets,$(LAB_ASSET_DIRS)),,assets)
 	@rm -rf $(LAB_STAGE_TMP)
 	@echo "$(GREEN)✓ $(LAB_PAYLOAD) from $(LAB_BIN_DIR)$(RESET)"
 
@@ -2889,13 +2891,10 @@ define release-post-mips
 	@cp $(RELEASE_DIR)/helixscreen-mips.zip $(RELEASE_DIR)/helixscreen-ad5x.zip
 endef
 
-# Assemble helixscreen-<plat>.zip from
-# build/<plat>/ and the source tree. $(1) = platform key. The release-<plat>
-# targets below carry only their prerequisites.
-define release-package
-	@echo "$(CYAN)$(BOLD)Packaging $(REL_LABEL.$(1)) release v$(VERSION)...$(RESET)"
+# The compiled half of a package: everything release-package copies out of build/<plat>/bin.
+# Args: $(1) = platform key
+define release-stage-binaries
 	$(call release-assert-features,build/$(call release-build-dir,$(1))/bin)
-	@mkdir -p $(RELEASE_DIR)/helixscreen/bin
 	@cp build/$(call release-build-dir,$(1))/bin/helix-screen $(RELEASE_DIR)/helixscreen/bin/
 	@if [ -f build/$(call release-build-dir,$(1))/bin/helix-splash ]; then cp build/$(call release-build-dir,$(1))/bin/helix-splash $(RELEASE_DIR)/helixscreen/bin/; fi
 	@if [ -f build/$(call release-build-dir,$(1))/bin/helix-watchdog ]; then cp build/$(call release-build-dir,$(1))/bin/helix-watchdog $(RELEASE_DIR)/helixscreen/bin/; fi
@@ -2903,6 +2902,16 @@ define release-package
 	@if [ -f build/$(call release-build-dir,$(1))/bin/helix-verify ]; then cp build/$(call release-build-dir,$(1))/bin/helix-verify $(RELEASE_DIR)/helixscreen/bin/; fi
 	@if [ -f build/$(call release-build-dir,$(1))/bin/libhelix-bluetooth.so ]; then cp build/$(call release-build-dir,$(1))/bin/libhelix-bluetooth.so $(RELEASE_DIR)/helixscreen/bin/; fi
 	$(release-bin-extra-$(1))
+endef
+
+# Assemble helixscreen-<plat>.zip from
+# build/<plat>/ and the source tree. $(1) = platform key. The release-<plat>
+# targets below carry only their prerequisites. PACKAGE_FILES_ONLY leaves the
+# compiled half out (package-files-<plat>).
+define release-package
+	@echo "$(CYAN)$(BOLD)Packaging $(REL_LABEL.$(1)) release v$(VERSION)...$(RESET)"
+	@mkdir -p $(RELEASE_DIR)/helixscreen/bin
+	$(if $(PACKAGE_FILES_ONLY),,$(call release-stage-binaries,$(1)))
 	@cp scripts/helix-launcher.sh $(RELEASE_DIR)/helixscreen/bin/
 	@# The event script for the DHCP client the app starts on a Wi-Fi join (wifi_dhcp_client.cpp).
 	@cp scripts/helix-udhcpc.sh $(RELEASE_DIR)/helixscreen/bin/
@@ -2955,7 +2964,7 @@ define release-package
 	@cd $(RELEASE_DIR)/helixscreen && zip -qr ../helixscreen-$(1).zip .
 	@rm -rf $(RELEASE_DIR)/helixscreen
 	@python3 scripts/third_party_notices.py check $(RELEASE_DIR)/helixscreen-$(1).zip
-	$(release-post-$(1))
+	$(if $(PACKAGE_FILES_ONLY),,$(release-post-$(1)))
 	@echo "$(GREEN)✓ Created $(RELEASE_DIR)/helixscreen-$(1).zip$(if $(REL_NOTE.$(1)), $(REL_NOTE.$(1)))$(RESET)"
 	@ls -lh $(RELEASE_DIR)/helixscreen-$(1).zip
 endef
@@ -3011,6 +3020,22 @@ release-x86: $(INSTALLER_BUNDLES) | build/x86/bin/helix-screen build/x86/bin/hel
 # and no splash or watchdog, which exist to own a framebuffer.
 release-x86-desktop: $(INSTALLER_BUNDLES) | build/x86-desktop/bin/helix-screen
 	$(call release-package,x86-desktop)
+
+# package-files-<plat>: the package without its compiled half, for the size gate
+# (scripts/package_size.py). It is release-package itself, so what the gate
+# measures is what ships. Each platform stages in a directory of its own, so all
+# of them can run at once. Needs gen-all-images' output in build/assets, as the
+# release does; no compile and no container.
+PACKAGE_FILES_DIR := build/package-size
+PACKAGE_PLATFORMS := $(patsubst REL_LABEL.%,%,$(filter REL_LABEL.%,$(.VARIABLES)))
+PACKAGE_FILES_GOALS := $(addprefix package-files-,$(PACKAGE_PLATFORMS))
+.PHONY: package-files $(PACKAGE_FILES_GOALS)
+package-files: $(PACKAGE_FILES_GOALS)
+$(PACKAGE_FILES_GOALS): PACKAGE_FILES_ONLY := 1
+$(PACKAGE_FILES_GOALS): RELEASE_DIR = $(PACKAGE_FILES_DIR)/$(@:package-files-%=%)
+$(PACKAGE_FILES_GOALS): package-files-%: $(INSTALLER_BUNDLES) translation-packs
+	@rm -rf $(RELEASE_DIR)
+	$(call release-package,$*)
 
 # Every goal that copies ui_xml/ to a device or into a package needs the
 # compact translation packs written first (translation-packs, mk/translations.mk).

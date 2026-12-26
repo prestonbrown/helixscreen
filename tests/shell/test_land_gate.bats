@@ -9,7 +9,7 @@ GATE="$REPO_ROOT/scripts/land-gate.sh"
 # What make gate-unit prints between the sweep's output and the slow tier's.
 MARK="=== land-gate slow tier ==="
 
-ALL_STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks splash-link packaging-link quality"
+ALL_STEPS="app-build ci-shards slow runtime-cost bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks package-size splash-link packaging-link quality"
 
 setup() {
     export JOBPOOL=0 LAND_GATE_POLL=0.02
@@ -71,7 +71,9 @@ echo "no-mocks $*" >> "$CALLS"
 echo "output of no-mocks"
 exit "${RC_no_mocks:-0}"'
     export MAKE=fake-make TEST_HOST_RUN=fake-test-host-run HELIX_CLAIM=fake-claim
-    export NO_MOCKS_CHECK=fake-no-mocks LAND_GATE_BASE_REF=HEAD
+    mock_command_script fake-runtime-cost 'echo "output of runtime-cost $*"; exit "${RC_runtime_cost:-0}"'
+    mock_command_script fake-package-size 'echo "output of package-size $*"; exit "${RC_package_size:-0}"'
+    export NO_MOCKS_CHECK=fake-no-mocks PACKAGE_SIZE=fake-package-size RUNTIME_COST=fake-runtime-cost LAND_GATE_BASE_REF=HEAD
     export SPLASH_LINK_BIN_DIR="$BATS_TEST_TMPDIR/splash-bin"
     mkdir -p "$SPLASH_LINK_BIN_DIR"
     touch "$SPLASH_LINK_BIN_DIR/helix-splash" "$SPLASH_LINK_BIN_DIR/helix-watchdog"
@@ -115,7 +117,7 @@ row() { # <status> <step>: the table row for step has that status
     local target step
     for pair in app:app-build unit-sweep:ci-shards test-slow:slow test-shell:bats test-ui-ci:ui test-plugin:plugin test-python:python \
                 check-theme-tokens:theme-tokens check-xml-schema:xml-schema lint-xml:lint-xml \
-                check-lvgl-event-codes:lvgl-event-codes no-mocks:no-mocks; do
+                check-lvgl-event-codes:lvgl-event-codes no-mocks:no-mocks package-size:package-size runtime-cost:runtime-cost; do
         target=${pair%%:*} step=${pair#*:}
         eval "export RC_$(echo "$target" | tr - _)=3"
         run "$GATE"
@@ -196,6 +198,7 @@ esac'
     row BLOCKED ui
     row BLOCKED plugin
     row BLOCKED no-mocks
+    row BLOCKED package-size
     row BLOCKED splash-link
     row BLOCKED packaging-link
     row BLOCKED quality
@@ -432,14 +435,14 @@ gate_in_tree() { run bash -c 'cd "$1" && shift && "$@"' _ "$T" "$GATE" "$@"; }
     [ "$status" -eq 1 ]
     row PASS bats
     : >"$CALLS"
-    RC_test_shell=1 gate_in_tree --rerun app-build,plugin,no-mocks,splash-link,packaging-link
+    RC_test_shell=1 gate_in_tree --rerun app-build,runtime-cost,plugin,no-mocks,package-size,splash-link,packaging-link
     [ "$status" -eq 1 ]
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=without BATS_ALL=1" "$CALLS"
     grep -qx "make test-shell BATS_REQUIRED=1 BATS_APP=needs BATS_ALL=1" "$CALLS"
     row PASS app-build
     row FAIL bats
     [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
-    gate_in_tree --rerun app-build,plugin,no-mocks,splash-link,packaging-link
+    gate_in_tree --rerun app-build,runtime-cost,plugin,no-mocks,package-size,splash-link,packaging-link
     [ "$status" -eq 0 ]
     [ -f "$HELIX_LAND_GATE_STAMP_DIR/$SHA" ]
 }

@@ -472,21 +472,15 @@ jobs:
         retention-days: 7
 
   # ===========================================================================
-  # Main-thread instructions per scripted mock scenario, and the binary's
-  # text+data, against tests/perf/linux_baseline.json (#2217). The baseline's
-  # "mode" decides whether an overrun fails this job ("enforce") or only warns
-  # ("warn"); the job never feeds a landing gate.
+  # Memory, allocations and drawing of the app driven through land-gate's fixed script,
+  # held to the ceilings in tests/perf/runtime_cost_limits.tsv. Growth between landings is
+  # land-gate's to judge, on a machine with an instruction counter.
   # ===========================================================================
-  perf-size:
-    name: Perf and Size Trend
+  perf:
+    name: Memory and Drawing
     needs: build
     runs-on: ubuntu-22.04
-    # Three scenarios under callgrind at about three minutes each, plus setup.
-    timeout-minutes: 30
-    # An unmeasurable scenario (exit 2) or a timeout must not redden the run while
-    # tests/perf/linux_baseline.json is in "warn" mode. Drop this line when the mode
-    # leaves "warn": the job is then blocking.
-    continue-on-error: true
+    timeout-minutes: 20
 
     steps:
     - name: Checkout repository
@@ -504,7 +498,7 @@ jobs:
       run: |
         sudo rm -f /etc/apt/sources.list.d/google-chrome*.list
         helix-apt update
-        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200 valgrind
+        helix-apt install -y libsdl2-dev libfmt-dev libcairo2 libpango-1.0-0 libpng16-16 libjpeg8 libnl-3-200 libnl-genl-3-200
 
     - name: Download build
       uses: actions/download-artifact@v8
@@ -518,27 +512,19 @@ jobs:
     - name: Fix permissions
       run: chmod +x build/bin/helix-screen
 
-    # This runner's valgrind (3.18) cannot read the DWARF 5 debug info clang writes and
-    # gives up before the app starts. Instruction counts and text+data sizes need none of it.
-    - name: Drop debug info
-      run: objcopy --strip-debug build/bin/helix-screen
-
-    # --counter auto takes the hardware counter when the runner exposes one and
-    # callgrind otherwise; the results JSON records which.
     - name: Measure
-      timeout-minutes: 25
-      run: |
-        python3 -u scripts/linux_perf_check.py --binary build/bin/helix-screen \
-          --scenario all --counter auto \
-          --size native=build/bin/helix-screen \
-          --out perf-size.json --markdown "$GITHUB_STEP_SUMMARY"
+      timeout-minutes: 8
+      run: python3 -u scripts/runtime_cost.py measure --each --out runtime-cost.json
+
+    - name: Hold it to the ceilings
+      run: python3 scripts/runtime_cost.py judge runtime-cost.json
 
     - name: Upload results
       if: always()
       uses: actions/upload-artifact@v7
       with:
-        name: perf-size-${{ github.run_id }}
-        path: perf-size.json
+        name: perf-${{ github.run_id }}
+        path: runtime-cost.json
         if-no-files-found: ignore
         retention-days: 90
 
@@ -1097,7 +1083,7 @@ jobs:
   nightly-status:
     name: Nightly Status
     runs-on: ubuntu-latest
-    needs: [build, perf-size, test-all, test-eventloop, test-ui-slow, test-shell, test-asan, test-tsan, test-python, test-unsharded-leaks, suite-report, test-quality-gates, esp32-link, flake-hunt]
+    needs: [build, perf, test-all, test-eventloop, test-ui-slow, test-shell, test-asan, test-tsan, test-python, test-unsharded-leaks, suite-report, test-quality-gates, esp32-link, flake-hunt]
     if: always()
 
     steps:
@@ -1107,8 +1093,7 @@ jobs:
         echo "All C++ tests:    ${{ needs.test-all.result }}"
         echo "Event loop:       ${{ needs.test-eventloop.result }}"
         echo "Slow UI:          ${{ needs.test-ui-slow.result }}"
-        # Reported, not judged, while tests/perf/linux_baseline.json is in "warn" mode.
-        echo "Perf and size:    ${{ needs.perf-size.result }}"
+        echo "Memory, drawing:  ${{ needs.perf.result }}"
         echo "Shell (BATS):     ${{ needs.test-shell.result }}"
         echo "ASAN:             ${{ needs.test-asan.result }}"
         echo "TSAN:             ${{ needs.test-tsan.result }}"
@@ -1122,11 +1107,12 @@ jobs:
         echo "==========================="
 
         FAILED=0
-        for job in test-all test-eventloop test-ui-slow test-shell test-asan test-tsan test-python test-unsharded-leaks suite-report test-quality-gates esp32-link flake-hunt; do
+        for job in perf test-all test-eventloop test-ui-slow test-shell test-asan test-tsan test-python test-unsharded-leaks suite-report test-quality-gates esp32-link flake-hunt; do
           result="${{ needs[job].result }}" 2>/dev/null || result="unknown"
         done
 
-        if [ "${{ needs.test-all.result }}" != "success" ] || \
+        if [ "${{ needs.perf.result }}" != "success" ] || \
+           [ "${{ needs.test-all.result }}" != "success" ] || \
            [ "${{ needs.test-eventloop.result }}" != "success" ] || \
            [ "${{ needs.test-ui-slow.result }}" != "success" ] || \
            [ "${{ needs.test-shell.result }}" != "success" ] || \

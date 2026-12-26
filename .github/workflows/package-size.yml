@@ -1,0 +1,100 @@
+name: Package Size
+
+# How big each platform's package is without its program, against main's last
+# kept numbers and the ceilings of scripts/package_size_limits.tsv
+# (prestonbrown/helixscreen#2464, scripts/package_size.py). The packages are
+# staged by the release's own rules, so nothing is compiled. train/** is judged
+# before it lands. A green main run keeps its numbers as a git note on the
+# commit: the next run's baseline, and the trend `package_size.py trend` prints.
+#
+# The program's own size is judged where it is linked: build.yml's program-size
+# job on main, land-gate's packaging-link step before a landing.
+on:
+  push:
+    branches: [main, "train/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: package-size-${{ github.ref }}
+  # As build.yml: a run on main finishes, and queued ones collapse to the newest.
+  cancel-in-progress: ${{ fromJSON(github.ref != 'refs/heads/main') }}
+
+env:
+  HELIX_PATCHES_FROM_CLEAN: "1"
+
+jobs:
+  package-size:
+    name: Package Size
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+        # The baseline is an ancestor of this commit, and the messages since it
+        # may carry a Package-size: line. File contents are fetched only when read.
+        fetch-depth: 0
+        filter: blob:none
+
+    - name: Initialize submodules
+      uses: ./.github/actions/init-submodules
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 17
+
+    # The assets half of the APK, copied by Gradle's own packaging tasks.
+    - name: Stage the Android assets
+      working-directory: android
+      run: ./gradlew --no-daemon genPackagingManifest
+
+    - name: Setup Python venv for the pre-rendered pictures
+      run: make venv-setup
+
+    - name: Measure and judge every package
+      run: |
+        rc=0
+        python3 scripts/package_size.py files --android ${{ vars.GROWTH_GATE_FIRST_RUN == 'true' && '--first-run' || '' }} --out rows.txt > size.txt 2>&1 || rc=$?
+        cat size.txt
+        { echo '```'; cat size.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit "$rc"
+
+    - name: Hand the numbers to the job that keeps them
+      uses: actions/upload-artifact@v7
+      with:
+        name: package-size-rows
+        path: rows.txt
+        retention-days: 7
+
+  # On its own: it may write to the repository, so it runs nothing but `record`.
+  keep:
+    name: Keep the Numbers
+    needs: package-size
+    if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+
+    - name: Download the numbers
+      uses: actions/download-artifact@v8
+      with:
+        name: package-size-rows
+
+    - name: Push them to refs/notes/package-size
+      env:
+        GIT_AUTHOR_NAME: github-actions[bot]
+        GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        GIT_COMMITTER_NAME: github-actions[bot]
+        GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      run: python3 scripts/package_size.py record rows.txt

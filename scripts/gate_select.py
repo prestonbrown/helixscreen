@@ -140,6 +140,10 @@ APP_INPUTS = (
 STAGE_TRIGGERS = {
     # tests/ui boots the built app and drives it with ctl.
     'ui': APP_INPUTS + ('tests/ui/', 'scripts/screenshot-recipes.sh'),
+    # The app's cost on the mock printer, driven through tests/ui's own client.
+    'runtime-cost': APP_INPUTS + ('scripts/runtime_cost.py', 'scripts/growth_gate.py',
+                                  'tests/perf/cost_probe.c', 'tests/perf/runtime_cost_limits.tsv',
+                                  'tests/ui/helix/'),
     # The plugin suite imports moonraker-plugin/ alone, plus the two repo files
     # its tests read.
     'plugin': ('moonraker-plugin/', 'tests/fixtures/journal/',
@@ -147,6 +151,16 @@ STAGE_TRIGGERS = {
     # check_no_mocks.py compiles the branch's packaged units with mocks off.
     'no-mocks': ('src/', 'include/', 'Makefile', 'mk/', 'lv_conf.h',
                  'scripts/check_no_mocks.py'),
+    # What a package carries besides the program, and the rules that put it there.
+    'package-size': (
+        'assets/', 'ui_xml/', 'config/', 'moonraker-plugin/', 'mk/cross.mk',
+        'mk/images.mk', 'scripts/lib/', 'scripts/kiauh/', 'scripts/helix-*.sh',
+        'scripts/bundle-*.sh', 'scripts/regen_*_images.sh', 'scripts/regen_images.sh',
+        'scripts/k1-creality-services.sh', 'scripts/snapmaker-u1-setup-autostart.sh',
+        'scripts/gen_splash_3d.py', 'scripts/LVGLImage.py', 'scripts/gen-packaging-manifest.sh',
+        'scripts/platform_manifest.py', 'scripts/minify_xml_tree.py',
+        'scripts/compact_translation_pack.py', 'scripts/translation_packs.py',
+        'scripts/third_party_notices.py', 'scripts/package_size*', 'scripts/growth_gate.py'),
     # The release link drops src/remote/ and the mocks, so any source or build change can break it.
     'packaging-link': ('src/', 'include/', 'Makefile', 'mk/', 'lv_conf.h', 'lib/', 'patches/'),
 }
@@ -167,9 +181,9 @@ PYTHON_CXX_READERS = (
 )
 
 # Stages each step of the gate has, in the gate's order.
-STAGES = ('app-build', 'ci-shards', 'slow', 'bats', 'ui', 'plugin', 'python',
+STAGES = ('app-build', 'ci-shards', 'slow', 'runtime-cost', 'bats', 'ui', 'plugin', 'python',
           'theme-tokens', 'xml-schema', 'lint-xml', 'lvgl-event-codes', 'no-mocks',
-          'splash-link', 'packaging-link', 'quality')
+          'package-size', 'splash-link', 'packaging-link', 'quality')
 
 # helix-splash and helix-watchdog: the makefiles naming their sources, the
 # dependency-file directories the app build leaves those sources' .d in, and
