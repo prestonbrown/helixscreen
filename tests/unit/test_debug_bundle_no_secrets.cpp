@@ -42,7 +42,7 @@ using json = nlohmann::json;
  * file of cleartext PSKs must not become a second, worse exit.
  *
  * collect_platform_files() uses an explicit allowlist (see
- * platform_diagnostic_files() in debug_bundle_collector.cpp) and
+ * platform_diagnostic_files() in debug_bundle_collector_moonraker.cpp) and
  * collect_sanitized_settings() reads only settings.json — neither names the
  * wifi store today, so this test is expected to PASS immediately. Its job is
  * to keep that true as a regression guard: something has to fail loudly the

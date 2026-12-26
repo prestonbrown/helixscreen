@@ -83,7 +83,7 @@ bool mirror_to_persistent(const std::string& conf_path);
  *
  * The file lives at store_path(), mode 0600 — it holds every PSK the user has
  * ever entered, so it must never be group- or world-readable, and it must
- * never be swept into a debug bundle (see debug_bundle_collector.cpp's
+ * never be swept into a debug bundle (see debug_bundle_collector_moonraker.cpp's
  * allowlist, which does not name it).
  */
 namespace store {
