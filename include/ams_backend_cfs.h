@@ -1192,6 +1192,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     uint64_t bypass_reads_issued_ = 0;
     std::optional<uint64_t> bypass_write_acked_at_read_;
 
+    /// Counts enable_bypass() and disable_bypass() requests, so the answer to a
+    /// disable cannot withdraw a declaration made after it. Under mutex_.
+    uint64_t bypass_request_ = 0;
+
     /// This session wrote the missing declaration key as false. Under mutex_.
     bool bypass_key_seeded_ = false;
 

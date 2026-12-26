@@ -3327,6 +3327,7 @@ AmsError AmsBackendCfs::enable_bypass() {
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        ++bypass_request_;
         bypass_declared_ = true;
         persist_bypass_declared_locked(true);
         derive_stock_bypass_locked();
@@ -3373,31 +3374,45 @@ AmsError AmsBackendCfs::disable_bypass() {
         return dispatch_action_script(unload_gcode(macro_variant_));
     }
 
+    uint64_t request = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!bypass_declared_ && system_info_.current_slot != -2) {
             return AmsErrorHelper::success();
         }
-        // Only the declaration is cleared. current_slot stays with the
-        // derivation: if the toolhead sensor still sees the external filament,
-        // bypass IS still engaged (the next update would re-derive -2 anyway),
-        // and it clears the moment the user pulls the filament free.
-        bypass_declared_ = false;
-        persist_bypass_declared_locked(false);
+        request = ++bypass_request_;
     }
-    // Re-arm the box's print participation (the enable=0 sent when bypass was
-    // declared). Fire-and-forget restore: if this send fails, the box stays
-    // stood down and the next enable/disable cycle retries — the safer of the
-    // two stale states.
-    {
-        auto err = execute_gcode("BOX_ENABLE_CFS_PRINT ENABLE=1");
-        if (err.result != AmsResult::SUCCESS) {
-            return err;
+    const auto withdraw = [this, request]() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (request != bypass_request_) {
+                return;
+            }
+            // Only the declaration is cleared. current_slot stays with the
+            // derivation: if the toolhead sensor still sees the external
+            // filament, bypass IS still engaged (the next update would
+            // re-derive -2 anyway), and it clears the moment the user pulls the
+            // filament free.
+            bypass_declared_ = false;
+            persist_bypass_declared_locked(false);
         }
-    }
-    spdlog::info("[AMS CFS] Bypass disabled (stock dialect): CFS print feed re-armed, "
-                 "declaration cleared");
-    return AmsErrorHelper::success();
+        spdlog::info("[AMS CFS] Bypass disabled (stock dialect): CFS print feed re-armed, "
+                     "declaration cleared");
+        emit_event(EVENT_STATE_CHANGED);
+    };
+    // Re-arm the box's print participation (the enable=0 sent when bypass was
+    // declared). The declaration stands until Klipper has run this: a box left
+    // stood down with nothing declared would feed no print, and a second
+    // disable would find nothing to undo.
+    return execute_gcode(
+        "BOX_ENABLE_CFS_PRINT ENABLE=1", withdraw, [withdraw](const MoonrakerError& err) {
+            if (err.command_may_still_run()) {
+                // Still queued behind a longer script, and runs after it.
+                withdraw();
+                return;
+            }
+            spdlog::warn("[AMS CFS] CFS print feed not re-armed, bypass stays on: {}", err.message);
+        });
 }
 
 std::optional<SlotInfo> AmsBackendCfs::external_spool_reading() const {
