@@ -23,8 +23,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "hv/json.hpp"
@@ -103,7 +105,8 @@ nlohmann::json link_history_to_json(const LinkHistory& history, bool frequency_a
  * @brief Polls the WiFi manager every 30s regardless of which UI is on screen.
  *
  * Main thread only for start()/stop(). The status read itself runs through
- * WiFiManager::get_status_async(), so the UI thread never waits on the radio.
+ * WiFiManager::get_status_async() and the radio counters are read on a worker,
+ * so the UI thread never waits on the radio.
  */
 class WifiLinkMonitor {
   public:
@@ -122,6 +125,8 @@ class WifiLinkMonitor {
     WifiLinkMonitor() : history_(kHistoryCapacity) {}
     static void timer_cb(lv_timer_t* timer);
     void poll();
+    void take_sample(const WifiBackend::ConnectionStatus& st, const std::string& proc,
+                     const std::string& netdev, bool freq_ok);
 
     static constexpr uint32_t kPollIntervalMs = 30000;
     static constexpr size_t kHistoryCapacity = 40; ///< 20 minutes at the poll interval
@@ -132,6 +137,7 @@ class WifiLinkMonitor {
     LinkHistory history_;
     std::optional<int64_t> last_info_s_;
     bool frequency_available_ = false;
+    std::weak_ptr<char> radio_read_; ///< alive while a radio read is queued or running
 };
 
 } // namespace helix
