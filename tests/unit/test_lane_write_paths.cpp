@@ -127,6 +127,29 @@ TEST_CASE_METHOD(LVGLTestFixture, "A metered weight reaches the lane it was meas
     CHECK(slot.total_weight_g == Catch::Approx(1000.0F));
 }
 
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Naming another filament takes the old registry spool's weight off",
+                 "[lane][writepath][local_spools]") {
+    struct Recording : AmsBackendMock {
+        using AmsBackendMock::AmsBackendMock;
+        SlotInfo applied;
+        helix::AmsError apply_user_edit(int slot_index, const SlotInfo& info) override {
+            applied = info;
+            return AmsBackendMock::apply_user_edit(slot_index, info);
+        }
+    };
+    RegisteredBackend<Recording> harness(4);
+    harness->update_slot_weight(1, 400.0F, 900.0F, /*persist=*/false);
+    SlotInfo original = harness->get_slot_info(1);
+    helix::set_spool_link(original, helix::LinkedSpool::local(7));
+    original.remaining_weight_g = 400.0F;
+    SlotInfo renamed = original;
+    renamed.material = "PETG-CF";
+    (void)harness->commit_user_edit(1, original, renamed);
+    CHECK(harness->applied.local_spool_id == 0);
+    CHECK(harness->applied.remaining_weight_g == -1.0F);
+}
+
 // A spool name describes the spool the rest of the identity named: an edit that
 // re-declares that identity without restating the name does not carry it over.
 TEST_CASE("An edit drops the spool name only when it changes the spool's identity",
