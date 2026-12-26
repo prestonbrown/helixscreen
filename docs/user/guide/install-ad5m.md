@@ -2,7 +2,7 @@
 
 How to run HelixScreen on the built-in 4.3" touchscreen of a Flashforge Adventurer 5M or 5M Pro (AD5M): pick a firmware mod, install HelixScreen, then update or remove it later. HelixScreen replaces the screen your mod uses: Feather, GuppyScreen or the stock screen on Forge-X, KlipperScreen on Klipper Mod, the stock screen on ZMOD.
 
-> **Easy installer:** the HelixScreen easy installer, coming with HelixScreen 1.2, will update HelixScreen on a Forge-X Adventurer 5M from a desktop app. Installing the firmware mod and a first install are done with this guide.
+> **Easy installer:** on a Forge-X Adventurer 5M that already has HelixScreen, the [HelixScreen easy installer](https://helixscreen.org/installer/) updates, removes and backs up. Install the firmware mod and HelixScreen with this guide. See [With the Easy Installer](#with-the-easy-installer).
 
 ---
 
@@ -99,6 +99,16 @@ When the installer finishes, reboot the printer:
 ```bash
 reboot
 ```
+
+---
+
+## With the Easy Installer
+
+The [easy installer](https://helixscreen.org/installer/) handles an Adventurer 5M or 5M Pro on **Forge-X** that already has HelixScreen. It does not do a first install, and it does not handle ZMOD or Klipper Mod. It signs in as `root` with Forge-X's usual password and asks for yours if that fails.
+
+- **Update:** it follows the channel you are on, never installs an older version over a newer one, and restarts the printer so HelixScreen starts.
+- **Remove HelixScreen:** it backs up the printer to your computer, removes HelixScreen and restarts the printer with the screen Forge-X is set to show. If Forge-X was set to show no screen before HelixScreen, the screen stays blank and you use the printer from a browser.
+- **Back up this printer:** print history, settings and config, copied to your computer. The app cannot restore this backup.
 
 ---
 

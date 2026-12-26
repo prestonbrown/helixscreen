@@ -1,7 +1,5 @@
 # Installing HelixScreen on QIDI Printers
 
-> **Status:** updating a QIDI that already runs HelixScreen is the tested path. A first install uses the same steps and is still being tested.
-
 How to put HelixScreen on the built-in screen of a QIDI Q2, Max 4 or Plus 5, with the [HelixScreen easy installer](https://helixscreen.org/installer/) or from the command line. HelixScreen replaces QIDI's own screen program.
 
 > **Which QIDI models?** On-device install works on the **Q2**, **Max 4** and **Plus 5**, whose screens are driven by Linux. The Plus 4 and the 3-series (X-Smart 3, X-Plus 3, X-Max 3, Q1 Pro) use a serial TJC display HelixScreen can't drive; they can still be [controlled from another screen](easy-installer-unsupported.md#qidi-with-a-tjc-screen).
@@ -12,11 +10,9 @@ While HelixScreen runs, QIDI's screen program is off, so QIDI Studio box sync, Q
 
 ## With the Easy Installer
 
-> **Coming with HelixScreen 1.2:** the easy installer is not released yet. Until it is, install from the command line as this page describes.
-
 1. Switch the printer on and make sure it is on the same network as your computer.
 2. Open the installer and pick your printer from the list. If it isn't listed, choose **My printer isn't listed**, pick the QIDI model and type the printer's address.
-3. The installer signs in over SSH with the QIDI logins it knows (`mks` with password `makerbase` on most printers) and asks you if none works.
+3. The installer signs in over SSH with the QIDI logins it knows (`qidi` with password `qiditech`, or `mks` with password `makerbase`) and asks you if none works.
 4. It checks everything first and changes nothing until those checks pass, then installs HelixScreen and waits up to five minutes for it to start on the printer's screen.
 
 **The sudo password.** QIDI logins are not root, so the install needs `sudo`. If the account can use sudo without a password, nothing is asked. Otherwise the installer gives sudo the password you signed in with. If you signed in with an SSH key, it asks for the account's password on a screen titled "Your printer needs your password", checks it with sudo before uploading anything, and lets you try three times. The password is used for this install only and is never saved.
@@ -66,13 +62,15 @@ Then the Home screen appears. Worth doing first:
 
 ## Removing HelixScreen
 
-The easy installer can't remove HelixScreen yet. From an SSH session on the printer:
+**With the easy installer:** pick the printer and choose **Remove HelixScreen**. It backs up the printer to your computer and to the `.helix_backups` folder on the printer, then removes HelixScreen. The same screen offers **Back up this printer** and **Restore from a backup**.
+
+**From the command line**, in an SSH session on the printer:
 
 ```bash
 curl -sSL https://releases.helixscreen.org/install.sh | sh -s -- --uninstall
 ```
 
-This removes HelixScreen and brings QIDI's screen program back, so Studio box sync and the cloud work again. See [Uninstalling](../INSTALL.md#uninstalling) for details.
+Either way removes HelixScreen and brings QIDI's screen program back, so Studio box sync and the cloud work again. See [Uninstalling](../INSTALL.md#uninstalling) for details.
 
 ## If HelixScreen Doesn't Appear
 
