@@ -2,7 +2,7 @@
 
 How to run HelixScreen on the Elegoo Centauri Carbon's built-in 4.3" touchscreen: flash the community [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, install HelixScreen on top of it, then update or remove it later.
 
-> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) does not handle this printer yet. See [what works today](easy-installer-unsupported.md#elegoo-centauri-carbon).
+> **Easy installer:** once COSMOS is on the printer (Step 1), the [HelixScreen easy installer](https://helixscreen.org/installer/) can do the rest. See [With the Easy Installer](#with-the-easy-installer).
 
 ## What You Need
 
@@ -54,6 +54,16 @@ curl -sSL https://releases.helixscreen.org/install.sh | sh
 - Stops the touchscreen program COSMOS was running (GrumpyScreen, AtomScreen or GuppyScreen) and hands the screen to HelixScreen.
 - Makes all three of those COSMOS screen choices start HelixScreen instead. COSMOS's screen setting only accepts those three names, so this is how HelixScreen gets started at boot whichever one is selected. The originals are kept and come back when you uninstall.
 - Adds the boot service `/etc/init.d/helixscreen`.
+
+---
+
+## With the Easy Installer
+
+The [easy installer](https://helixscreen.org/installer/) handles a Centauri Carbon that runs COSMOS. Do [Step 1](#step-1-install-cosmos) first, because the app cannot flash COSMOS. It asks for the `root` password of your COSMOS image (`OpenCentauri` unless you changed it).
+
+- **Install and update:** it does what Step 2 does. An update follows the channel you are on and never installs an older version over a newer one.
+- **Remove HelixScreen:** it backs up the printer to your computer, removes HelixScreen and restarts the printer so COSMOS starts the screen you have selected.
+- **Back up this printer** and **Restore from a backup:** print history, settings and config, kept on your computer.
 
 ---
 

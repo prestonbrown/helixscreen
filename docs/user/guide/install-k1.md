@@ -14,7 +14,7 @@ How to put HelixScreen on the built-in screen of a Creality K1, K1C or K1 Max: g
 
 ## Two Ways to Install
 
-- **The [HelixScreen easy installer](https://helixscreen.org/installer/)**, a desktop app. Today it installs on a K1 that already runs Simple AF or is rooted with Moonraker, and it updates an existing install. The stock-firmware path (it turns on root access and installs Simple AF for you) is coming; until it ships, use the steps on this page. See [With the Easy Installer](#with-the-easy-installer).
+- **The [HelixScreen easy installer](https://helixscreen.org/installer/)**, a desktop app. It installs on a K1 that already runs Simple AF or is rooted with Moonraker, and it updates, removes, backs up and restores. On stock firmware, do Steps 1 to 3 first. See [With the Easy Installer](#with-the-easy-installer).
 - **By hand over SSH**, Steps 1 to 4 below. This works on every K1.
 
 ---
@@ -104,19 +104,18 @@ The installer warns if Moonraker does not seem to be running. If you see that wa
 
 ## With the Easy Installer
 
-The [easy installer](https://helixscreen.org/installer/) recognizes the model by the name the printer reports (`CR-K1`, `K1C` or `CR-K1 Max`) and stops on anything else. It signs in as `root` with the password `creality_2023` (if you changed it, type yours when asked) and picks a path:
+The [easy installer](https://helixscreen.org/installer/) works on a K1, K1C or K1 Max that already has root access and Moonraker (Simple AF or the Helper Script). On stock firmware, do Steps 1 to 3 first. It recognizes the model by the name the printer reports (`CR-K1`, `K1C` or `CR-K1 Max`) and stops on anything else. It signs in as `root` with the password `creality_2023`; if you changed it, type yours when asked.
 
-- **Moonraker is already running** (Simple AF or the Helper Script): it leaves your firmware mod alone and installs HelixScreen into `/usr/data/helixscreen`, exactly as Step 4 does.
-- **HelixScreen is already installed:** it offers an update on the channel you are on, and never installs an older version over a newer one.
-- **Stock Creality software** (once that path ships): it asks you to turn on root access (Step 1), checks the model, the firmware version and that the printer is fresh from a factory reset, installs Simple AF, then installs HelixScreen. Simple AF's install is the long step; do not switch the printer off while it runs.
+- **Install:** it leaves your firmware mod alone and installs HelixScreen into `/usr/data/helixscreen`, as Step 4 does.
+- **Update:** it follows the channel you are on and never installs an older version over a newer one.
+- **Remove HelixScreen:** it backs up the printer to your computer, removes HelixScreen, restarts the printer and brings back GrumpyScreen or your Helper Script screen.
+- **Back up this printer** and **Restore from a backup:** print history, settings and config, kept on your computer.
 
-| What it says | What to do |
+| What happens | What to do |
 |--------------|------------|
-| No root account entry in Settings | Your unit needs a community rooting method first (see Step 1) |
-| Firmware older than 1.3.3.5 | Update the printer first; see [Firmware Upgrade Path](#firmware-upgrade-path) |
-| Something from an earlier mod is on the printer | Factory reset the printer from its Settings, then run the installer again |
-| Another model than K1, K1C or K1 Max | This page does not cover it; see [Supported Printers](supported-printers.md) |
+| It says this is another model | It handles the K1, K1C and K1 Max only; see [Supported Printers](supported-printers.md) |
 | It can't sign in | Check that root access is on (Step 1), and the password |
+| It can't set up the printer as it is | Check that Moonraker is running (Step 3) |
 
 ---
 
@@ -180,7 +179,7 @@ cp /usr/data/helixscreen/install.sh /tmp/install.sh && sh /tmp/install.sh --unin
 
 The installer will not uninstall from inside its own folder, so it is copied to `/tmp` first. This removes HelixScreen and brings back the screen program the printer had before: Creality's own screen, GuppyScreen, or GrumpyScreen on Simple AF.
 
-The easy installer cannot remove HelixScreen yet; use the command above.
+The [easy installer](#with-the-easy-installer) does the same with **Remove HelixScreen**, after backing up the printer.
 
 **Back to Creality's own software:** factory reset the printer from its Settings, or flash Creality's recovery firmware (see below). A factory reset turns root access off again, so repeat Step 1 before installing anything else.
 
