@@ -235,14 +235,9 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         (void)gcode;
         return AmsErrorHelper::not_supported("Dryer");
     }
-    /// What @p unit's dryer is filed under. Another id where the firmware's own unit numbers
-    /// are not the positions the screen counts, so a cycle stays with its box.
-    [[nodiscard]] virtual int dryer_key_locked(int unit) const {
-        return unit;
-    }
-    /// The dryer filed under @p key now counts as heating for @p start, which ran or may have,
-    /// or without one as off, since a stop ran. For what a backend keeps of a cycle beside the
-    /// frames.
+    /// The dryer filed under @p key (DryerInfo::cycle_id, else the unit) now counts as heating
+    /// for @p start, which ran or may have, or without one as off, since a stop ran. For what a
+    /// backend keeps of a cycle beside the frames.
     virtual void on_dryer_settled_locked(int key, const std::optional<DryingRequest>& start) {
         (void)key;
         (void)start;
@@ -372,7 +367,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     std::string stuck_doing_; ///< the status line the stuck action had
     std::unordered_map<std::string, std::any> sent_values_; ///< by device action id
     std::unordered_map<int, bool> bay_present_;             ///< what each bay last read as
-    std::unordered_map<int, DryerCycle> dryer_cycles_;      ///< by dryer_key_locked()
+    std::unordered_map<int, DryerCycle> dryer_cycles_;      ///< by DryerInfo::cycle_id, else unit
     /// Counts the dryer commands sent, so the answer to a stop never ends a cycle started
     /// after it, in whatever order the two answers arrive.
     uint64_t dryer_commands_ = 0;

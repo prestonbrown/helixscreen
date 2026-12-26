@@ -178,6 +178,7 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
             DryerInfo& dryer =
                 dryers_.try_emplace(units_[pos].idx, helix::ace::ace_pro_dryer_info())
                     .first->second;
+            dryer.cycle_id = units_[pos].idx;
             units_[pos].dryer.apply(dryer);
             watch_dryer_locked(static_cast<int>(pos) + 1, dryer);
         }
@@ -995,11 +996,6 @@ void AmsBackendMultiAce::advance_pending_load() {
 }
 
 // Dryer
-
-int AmsBackendMultiAce::dryer_key_locked(int unit) const {
-    const bool listed = unit >= 1 && unit <= static_cast<int>(units_.size());
-    return listed ? units_[static_cast<size_t>(unit - 1)].idx : -1;
-}
 
 void AmsBackendMultiAce::on_dryer_settled_locked(int key,
                                                  const std::optional<DryingRequest>& start) {
