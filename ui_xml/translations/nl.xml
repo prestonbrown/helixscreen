@@ -1566,6 +1566,7 @@
   <translation tag="Cutting" nl="Snijden"/>
   <translation tag="Cutting filament" nl="Filament snijden"/>
   <translation tag="Cutting filament..." nl="Filament snijden..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." nl="Als de stroom uitvalt, kan het bed of de gantry van deze printer scheef zakken, dus een print kan niet worden hervat."/>
   <translation tag="Cycle every tool" nl="Elke tool doorlopen"/>
   <translation tag="Cycling tools..." nl="Tools doorlopen..."/>
   <translation tag="DETECTED USB PRINTERS" nl="GEDETECTEERDE USB-PRINTERS"/>
@@ -6408,7 +6409,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." nl="De firmware van deze printer heeft een eigen herstel na stroomuitval."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." nl="De firmware van deze printer houdt Moonraker alleen-lezen, dus de HelixPrint-plug-in kan er niet op worden geïnstalleerd."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." nl="De firmware van deze printer biedt zelf updates aan zodra er een beschikbaar is."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." nl="De gantry van deze printer zakt in als de stroom uitvalt, dus een print kan niet worden hervat."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." nl="De homing-override van deze printer homet Z samen met X en Y, dus een print kan niet worden hervat."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." nl="De homing-override van deze printer voert commando&apos;s uit die Z kunnen bewegen, dus een print kan niet worden hervat."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." nl="De homing-override van deze printer zet de Z-positie bij het homen van X en Y, dus een print kan niet worden hervat."/>

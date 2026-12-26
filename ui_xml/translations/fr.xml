@@ -1574,6 +1574,7 @@
   <translation tag="Cutting" fr="Coupe"/>
   <translation tag="Cutting filament" fr="Coupe du filament"/>
   <translation tag="Cutting filament..." fr="Coupe du filament..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." fr="Quand le courant est coupé, le plateau ou le portique de cette imprimante peut s&apos;incliner, donc une impression ne peut pas être reprise."/>
   <translation tag="Cycle every tool" fr="Faire tourner tous les outils"/>
   <translation tag="Cycling tools..." fr="Rotation des outils..."/>
   <translation tag="DETECTED USB PRINTERS" fr="IMPRIMANTES USB DÉTECTÉES"/>
@@ -6416,7 +6417,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." fr="Le firmware de cette imprimante a sa propre reprise après coupure de courant."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." fr="Le firmware de cette imprimante garde Moonraker en lecture seule, le plugin HelixPrint ne peut donc pas y être installé."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." fr="Le firmware de cette imprimante propose lui-même les mises à jour lorsqu&apos;il y en a une."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." fr="Le portique de cette imprimante descend quand le courant est coupé, donc une impression ne peut pas être reprise."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." fr="Le homing override de cette imprimante référence Z en même temps que X et Y, donc une impression ne peut pas être reprise."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." fr="Le homing override de cette imprimante exécute des commandes qui peuvent déplacer Z, donc une impression ne peut pas être reprise."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." fr="Le homing override de cette imprimante définit la position Z quand il référence X et Y, donc une impression ne peut pas être reprise."/>

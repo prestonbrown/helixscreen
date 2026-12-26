@@ -6446,8 +6446,9 @@
       "manufacturer": "Sovol",
       "image": "sovol-sv08.png",
       "plr": {
-        "tier": 1,
-        "note": "Four Z lead screws hold the levelled gantry unpowered, so assisted Z resumes it without re-levelling. Listed so the plugin's quad_gantry_level check for unlisted printers does not refuse it. Not yet run on hardware."
+        "tier": 0,
+        "reason": "gantry_drops",
+        "note": "Four belted Z motors (rotation_distance 40, gear_ratio 80:12) hold the gantry, and QUAD_GANTRY_LEVEL would probe over the part to level it again. How far the gantry settles without power is not measured. The Sovol firmware's own resume runs from Sovol's screen, not from HelixScreen."
       },
       "heuristics": [
         {
@@ -6554,8 +6555,9 @@
       },
       "image": "sovol-sv08-max.png",
       "plr": {
-        "tier": 1,
-        "note": "Four Z lead screws hold the levelled gantry unpowered, so assisted Z resumes it without re-levelling. Listed so the plugin's quad_gantry_level check for unlisted printers does not refuse it. Not yet run on hardware."
+        "tier": 0,
+        "reason": "gantry_drops",
+        "note": "Four belted Z motors (rotation_distance 40, gear_ratio 80:12) hold the gantry, and QUAD_GANTRY_LEVEL would probe over the part to level it again. How far the gantry settles without power is not measured. The Sovol firmware's own resume runs from Sovol's screen, not from HelixScreen."
       },
       "heuristics": [
         {

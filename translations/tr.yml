@@ -6517,7 +6517,7 @@ translations:
   "This printer's firmware has its own power-loss recovery.": "Bu yazıcının ürün yazılımında kendi elektrik kesintisi kurtarma özelliği bulunuyor."
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'Bu yazıcının firmware''i Moonraker''ı salt okunur tutuyor, bu nedenle HelixPrint eklentisi bu yazıcıya kurulamaz.'
   "This printer's firmware offers updates by itself when one is available.": "Bu yazıcının firmware’i, güncelleme olduğunda bunu kendi arayüzünden sunar."
-  "This printer's gantry drops when the power is cut, so a print can't be resumed.": "Bu yazıcıda elektrik kesilince köprü aşağı düştüğünden baskı devam ettirilemiyor."
+  "Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.": "Elektrik kesilince bu yazıcının tablası veya köprüsü eğilebildiğinden baskı devam ettirilemiyor."
   "This printer's homing override homes Z along with X and Y, so a print can't be resumed.": "Bu yazıcının referanslama geçersiz kılması, X ve Y ile birlikte Z'yi de referansladığından baskı devam ettirilemiyor."
   "This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.": "Bu yazıcının referanslama geçersiz kılması, X ve Y referanslanırken Z konumunu ayarladığından baskı devam ettirilemiyor."
   "This printer's homing override runs commands that may move Z, so a print can't be resumed.": "Bu yazıcının referanslama geçersiz kılması, Z'yi hareket ettirebilen komutlar çalıştırdığından baskı devam ettirilemiyor."

@@ -6736,7 +6736,7 @@ translations:
   This printer's firmware has its own power-loss recovery.: De firmware van deze printer heeft een eigen herstel na stroomuitval.
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: De firmware van deze printer houdt Moonraker alleen-lezen, dus de HelixPrint-plug-in kan er niet op worden geïnstalleerd.
   This printer's firmware offers updates by itself when one is available.: De firmware van deze printer biedt zelf updates aan zodra er een beschikbaar is.
-  This printer's gantry drops when the power is cut, so a print can't be resumed.: De gantry van deze printer zakt in als de stroom uitvalt, dus een print kan niet worden hervat.
+  Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.: "Als de stroom uitvalt, kan het bed of de gantry van deze printer scheef zakken, dus een print kan niet worden hervat."
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: De homing-override van deze printer homet Z samen met X en Y, dus een print kan niet worden hervat.
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: De homing-override van deze printer zet de Z-positie bij het homen van X en Y, dus een print kan niet worden hervat.
   This printer's homing override runs commands that may move Z, so a print can't be resumed.: De homing-override van deze printer voert commando's uit die Z kunnen bewegen, dus een print kan niet worden hervat.

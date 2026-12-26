@@ -1623,6 +1623,7 @@
   <translation tag="Cutting" pl="Cięcie"/>
   <translation tag="Cutting filament" pl="Cięcie filamentu"/>
   <translation tag="Cutting filament..." pl="Cięcie filamentu..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." pl="Po odcięciu zasilania stół lub brama tej drukarki może się przechylić, więc nie można wznowić wydruku."/>
   <translation tag="Cycle every tool" pl="Przełącz kolejno każde narzędzie"/>
   <translation tag="Cycling tools..." pl="Przełączanie narzędzi..."/>
   <translation tag="DETECTED USB PRINTERS" pl="WYKRYTE DRUKARKI USB"/>
@@ -6480,7 +6481,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." pl="Firmware tej drukarki ma własne odzyskiwanie po zaniku zasilania."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." pl="Firmware tej drukarki utrzymuje Moonraker w trybie tylko do odczytu, więc nie można na niej zainstalować wtyczki HelixPrint."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." pl="Firmware tej drukarki samo proponuje aktualizacje, gdy są dostępne."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." pl="Brama tej drukarki opada po odcięciu zasilania, więc nie można wznowić wydruku."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." pl="Nadpisanie bazowania tej drukarki bazuje Z razem z X i Y, więc nie można wznowić wydruku."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." pl="Nadpisanie bazowania tej drukarki wykonuje polecenia, które mogą ruszyć Z, więc nie można wznowić wydruku."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." pl="Nadpisanie bazowania tej drukarki ustawia pozycję Z przy bazowaniu X i Y, więc nie można wznowić wydruku."/>

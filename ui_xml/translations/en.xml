@@ -1566,6 +1566,7 @@
   <translation tag="Cutting" en="Cutting"/>
   <translation tag="Cutting filament" en="Cutting filament"/>
   <translation tag="Cutting filament..." en="Cutting filament..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." en="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed."/>
   <translation tag="Cycle every tool" en="Cycle every tool"/>
   <translation tag="Cycling tools..." en="Cycling tools..."/>
   <translation tag="DETECTED USB PRINTERS" en="DETECTED USB PRINTERS"/>
@@ -6408,7 +6409,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." en="This printer&apos;s firmware has its own power-loss recovery."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." en="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." en="This printer&apos;s firmware offers updates by itself when one is available."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." en="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." en="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." en="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." en="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed."/>

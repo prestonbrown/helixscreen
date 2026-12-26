@@ -1623,6 +1623,7 @@
   <translation tag="Cutting" ru="Резка"/>
   <translation tag="Cutting filament" ru="Обрезка филамента"/>
   <translation tag="Cutting filament..." ru="Обрезка филамента..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." ru="При отключении питания стол или портал этого принтера может перекоситься, поэтому печать нельзя продолжить."/>
   <translation tag="Cycle every tool" ru="Перебрать все инструменты"/>
   <translation tag="Cycling tools..." ru="Перебор инструментов..."/>
   <translation tag="DETECTED USB PRINTERS" ru="ОБНАРУЖЕННЫЕ USB-ПРИНТЕРЫ"/>
@@ -6480,7 +6481,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." ru="Прошивка этого принтера имеет собственное восстановление после отключения питания."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." ru="Прошивка этого принтера держит Moonraker только для чтения, поэтому плагин HelixPrint на нём установить нельзя."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." ru="Прошивка этого принтера сама предлагает обновления, когда они появляются."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." ru="Портал этого принтера опускается при отключении питания, поэтому печать нельзя продолжить."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." ru="Homing override этого принтера паркует Z вместе с X и Y, поэтому печать нельзя продолжить."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." ru="Homing override этого принтера выполняет команды, которые могут сдвинуть Z, поэтому печать нельзя продолжить."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." ru="Homing override этого принтера задаёт положение Z при парковке X и Y, поэтому печать нельзя продолжить."/>

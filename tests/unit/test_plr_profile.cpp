@@ -251,6 +251,8 @@ TEST_CASE("Printer database: each design's power-loss listing", "[plr][profile]"
         // designs that cannot resume at tier 1
         {"Voron 2.4", true, 0, drops, generic},
         {"PFA Micron", true, 0, drops, generic},
+        {"Sovol SV08", true, 0, drops, generic},
+        {"Sovol SV08 Max", true, 0, drops, generic},
         {"FLSUN V400", true, 0, delta, generic},
         {"FLSUN Super Racer", true, 0, delta, generic},
         {"FLSUN Delta", true, 0, delta, generic},
@@ -275,10 +277,6 @@ TEST_CASE("Printer database: each design's power-loss listing", "[plr][profile]"
         {"Qidi Max 4", true, 0, own, vendor},
         {"Qidi Plus 5", true, 0, own, vendor},
         {"Qidi X-Max 3", true, 0, own, vendor},
-        // Lead screws hold the SV08's leveled gantry; the listing keeps the plugin's gantry
-        // check for unlisted printers from refusing it.
-        {"Sovol SV08", true, 1, nullptr, generic},
-        {"Sovol SV08 Max", true, 1, nullptr, generic},
         // no block: the tier 1 default (#1863)
         {"Voron 0.2", false, 1, nullptr, generic},
         {"Voron Trident", false, 1, nullptr, generic},

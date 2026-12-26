@@ -6631,7 +6631,7 @@ translations:
   This printer's firmware has its own power-loss recovery.: "此打印机的固件自带断电恢复。"
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: '此打印机的固件将 Moonraker 设为只读，因此无法在其上安装 HelixPrint 插件。'
   This printer's firmware offers updates by itself when one is available.: '此打印机的固件会在有可用更新时自行提供更新。'
-  This printer's gantry drops when the power is cut, so a print can't be resumed.: "此打印机的龙门在断电时会下落，因此无法恢复打印。"
+  Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.: "断电时，此打印机的热床或龙门可能会倾斜，因此无法恢复打印。"
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: "此打印机的 homing override 会在 X 和 Y 轴归零时一并将 Z 轴归零，因此无法恢复打印。"
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: "此打印机的 homing override 在 X 和 Y 轴归零时会设定 Z 轴位置，因此无法恢复打印。"
   This printer's homing override runs commands that may move Z, so a print can't be resumed.: "此打印机的 homing override 会运行可能移动 Z 轴的命令，因此无法恢复打印。"

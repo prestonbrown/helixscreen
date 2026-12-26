@@ -1566,6 +1566,7 @@
   <translation tag="Cutting" zh="切割中"/>
   <translation tag="Cutting filament" zh="正在切断耗材"/>
   <translation tag="Cutting filament..." zh="正在切断耗材..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." zh="断电时，此打印机的热床或龙门可能会倾斜，因此无法恢复打印。"/>
   <translation tag="Cycle every tool" zh="依次更换所有工具"/>
   <translation tag="Cycling tools..." zh="正在依次更换工具..."/>
   <translation tag="DETECTED USB PRINTERS" zh="已检测到的 USB 打印机"/>
@@ -6408,7 +6409,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." zh="此打印机的固件自带断电恢复。"/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." zh="此打印机的固件将 Moonraker 设为只读，因此无法在其上安装 HelixPrint 插件。"/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." zh="此打印机的固件会在有可用更新时自行提供更新。"/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." zh="此打印机的龙门在断电时会下落，因此无法恢复打印。"/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." zh="此打印机的 homing override 会在 X 和 Y 轴归零时一并将 Z 轴归零，因此无法恢复打印。"/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." zh="此打印机的 homing override 会运行可能移动 Z 轴的命令，因此无法恢复打印。"/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." zh="此打印机的 homing override 在 X 和 Y 轴归零时会设定 Z 轴位置，因此无法恢复打印。"/>

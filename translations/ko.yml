@@ -6595,7 +6595,7 @@ translations:
   This printer's firmware has its own power-loss recovery.: '이 프린터의 펌웨어에는 자체 정전 복구 기능이 포함되어 있습니다.'
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: '이 프린터의 펌웨어가 Moonraker를 읽기 전용으로 유지하므로 HelixPrint 플러그인을 설치할 수 없습니다.'
   This printer's firmware offers updates by itself when one is available.: '이 프린터의 펌웨어는 새 업데이트가 있을 때 자체적으로 업데이트를 제공합니다.'
-  This printer's gantry drops when the power is cut, so a print can't be resumed.: '전원이 차단되면 갠트리가 아래로 처지는 구조이므로 출력을 재개할 수 없습니다.'
+  Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.: "전원이 차단되면 이 프린터의 베드나 갠트리가 기울어질 수 있으므로 출력을 재개할 수 없습니다."
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: '이 프린터의 homing_override가 X, Y축과 함께 Z축도 원점 복귀하므로 출력을 재개할 수 없습니다.'
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: '이 프린터의 homing_override가 X, Y축 원점 복귀 시 Z 위치를 재설정하므로 출력을 재개할 수 없습니다.'
   This printer's homing override runs commands that may move Z, so a print can't be resumed.: '이 프린터의 homing_override가 Z축을 이동시킬 수 있는 명령을 실행하므로 출력을 재개할 수 없습니다.'
