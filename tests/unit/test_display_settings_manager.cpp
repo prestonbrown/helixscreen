@@ -470,7 +470,7 @@ TEST_CASE("DisplaySettingsManager::match_timezone resolves a browser zone to an 
     }
     SECTION("an unlisted id falls back to the zone with the same January and July offsets") {
         CHECK(M::match_timezone("America/Toronto", -300, -240) == "America/New_York");
-        CHECK(M::match_timezone("America/Edmonton", -420, -360) == "America/Denver");
+        CHECK(M::match_timezone("America/Boise", -420, -360) == "America/Denver");
         CHECK(M::match_timezone("Asia/Calcutta", 330, 330) == "Asia/Kolkata");
         CHECK(M::match_timezone("Australia/Melbourne", 660, 600) == "Australia/Sydney");
         CHECK(M::match_timezone("Europe/Paris", 60, 120) == "Europe/Berlin");
