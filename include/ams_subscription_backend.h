@@ -213,6 +213,16 @@ class AmsSubscriptionBackend : public AmsBackend {
                                    helix::SharedCallback<void(const MoonrakerError&)> on_error,
                                    bool silent = true);
 
+    /// For a script whose answer timed out: Klipper may still be running it, so
+    /// the operation is not over and nothing may be queued behind it yet. Sends
+    /// M400, which Klipper's gcode queue answers only after that script, and
+    /// asks again for as long as that times out too. @p on_ended runs once the
+    /// script is over, which says nothing of how it went; @p on_error runs when
+    /// the printer went away instead. Both on the main thread. Call without
+    /// holding mutex_.
+    void wait_out_script(helix::SharedCallback<void()> on_ended,
+                         helix::SharedCallback<void(const MoonrakerError&)> on_error);
+
     /// Whether the toolhead is homed. Virtual purely as a test seam: fixtures
     /// override it to exercise the homed and unhomed branches of
     /// ensure_homed_then() without a live Moonraker connection or a PrinterState.
@@ -324,6 +334,14 @@ class AmsSubscriptionBackend : public AmsBackend {
         (void)slot_index;
         (void)slot;
     }
+
+    /// Lay the temperatures @p slot_index's record states onto @p slot. The lane
+    /// sources carry none (apply_resolved_lane()), so a backend whose firmware
+    /// holds none of its own for an edit calls this wherever it paints a slot,
+    /// or the next edit saves the firmware's temperatures over the picked
+    /// product's. Skipped when the lane shows another material than the record
+    /// names. Caller holds mutex_.
+    void apply_record_temps_locked(int slot_index, SlotInfo& slot) const;
 
     /// The SlotInfo get_slot_info() copies for @p slot_index, or nullptr when
     /// there is none. The default reads system_info_; a backend keeping its

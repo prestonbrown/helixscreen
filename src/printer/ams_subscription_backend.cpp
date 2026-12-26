@@ -5,9 +5,11 @@
 
 #include "ams_unit_link.h"
 #include "core/http_executor.h"
+#include "core/text_io.h"
 #include "filament_op_dispatch.h"
 #include "filament_variants.h"
 #include "json_utils.h"
+#include "lane_apply.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_error.h"
@@ -953,6 +955,35 @@ void AmsSubscriptionBackend::repaint_slot_from_lane(int slot_index) {
     }
 }
 
+void AmsSubscriptionBackend::apply_record_temps_locked(int slot_index, SlotInfo& slot) const {
+    const auto it = overrides_.find(slot_index);
+    if (it == overrides_.end() || it->second.external_mirror || !lane_records_describe_slots()) {
+        return;
+    }
+    const helix::ams::FilamentSlotOverride& record = it->second;
+    const std::string shown =
+        helix::ams::resolved_lane(lane_id(slot_index)).material.value_or(slot.material);
+    if (!record.material.empty() && !helix::text_io::equals_ignore_case(record.material, shown)) {
+        return;
+    }
+    // A record naming no temperature is saved with its material's defaults
+    // (to_lane_data_record()), so one equal to the default states nothing
+    // against a temperature the firmware gives.
+    helix::ams::FilamentSlotOverride unstated;
+    unstated.material = record.material;
+    const helix::ams::ResolvedTemps defaults = helix::ams::resolved_temps(unstated);
+    const auto stands = [](int recorded, int by_default, int firmware) {
+        return recorded > 0 && recorded != firmware && (firmware == 0 || recorded != by_default);
+    };
+    if (stands(record.nozzle_temp, defaults.nozzle_temp, slot.nozzle_print_temp())) {
+        slot.nozzle_temp_min = record.nozzle_temp;
+        slot.nozzle_temp_max = record.nozzle_temp;
+    }
+    if (stands(record.bed_temp, defaults.bed_temp, slot.bed_temp)) {
+        slot.bed_temp = record.bed_temp;
+    }
+}
+
 void AmsSubscriptionBackend::set_event_callback(EventCallback callback) {
     std::lock_guard<std::mutex> lock(mutex_);
     event_callback_ = std::move(callback);
@@ -1747,6 +1778,23 @@ AmsError AmsSubscriptionBackend::execute_gcode(
         // See include/rpc_error_policy.h.
         /*caller_surfaces_errors=*/false);
     return AmsErrorHelper::success();
+}
+
+void AmsSubscriptionBackend::wait_out_script(
+    helix::SharedCallback<void()> on_ended,
+    helix::SharedCallback<void(const MoonrakerError&)> on_error) {
+    spdlog::warn("{} A script outlasted its answer; waiting for Klipper to finish it",
+                 backend_log_tag());
+    execute_gcode(
+        "M400", on_ended,
+        [this, on_ended, on_error](const MoonrakerError& err) {
+            if (err.command_may_still_run()) {
+                wait_out_script(on_ended, on_error);
+            } else {
+                on_error(err);
+            }
+        },
+        /*silent=*/true);
 }
 
 } // namespace helix

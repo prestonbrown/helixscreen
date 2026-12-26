@@ -153,6 +153,12 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     [[nodiscard]] bool recover_available() const override {
         return reset_available();
     }
+    /// Every ACE operation is one ACE_CHANGE_TOOL holding Klipper's gcode queue
+    /// to its end. A TOOL=-1 sent meanwhile runs after it and unloads what it
+    /// loaded, so no Abort is offered.
+    [[nodiscard]] bool can_cancel_operation() const override {
+        return false;
+    }
 
   protected:
     AmsError do_cancel() override;
@@ -614,6 +620,10 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     /// reported while it ran) is left standing. Caller holds mutex_.
     void end_own_op_locked();
 
+    /// The error answer to a load or unload: ends it, but a timeout only once
+    /// Klipper has finished the script.
+    [[nodiscard]] helix::SharedCallback<void(const MoonrakerError&)> own_op_unanswered();
+
     /// Track the ACEPRO manager's `target_index` (the global tool a toolchange
     /// is heading for, -1 when none is under way). While it names a tool
     /// that is not seated, the target is the pending slot and an idle hub
@@ -757,7 +767,7 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     int rest_instance_ = 0;
 
     /// Guards ACE's own RPC and REST callbacks. Separate from the base
-    /// lifetime_ because cancel() and on_stopping() expire these without
+    /// lifetime_ because on_stopping() expires these without
     /// expiring the status subscription.
     helix::AsyncLifetimeGuard op_lifetime_;
 

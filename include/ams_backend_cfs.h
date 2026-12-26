@@ -919,6 +919,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// a status frame. Not a new session.
     void query_box_state();
     SlotInfo* cached_slot_locked(int slot_index) override;
+    void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override {
+        apply_record_temps_locked(slot_index, slot);
+    }
     /// The attached bay count, or the whole TNN alphabet while the box size
     /// is still unknown. Caller holds mutex_.
     [[nodiscard]] int slot_index_bound_locked() const override;
@@ -1191,6 +1194,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// write. Under mutex_.
     uint64_t bypass_reads_issued_ = 0;
     std::optional<uint64_t> bypass_write_acked_at_read_;
+
+    /// Counts enable_bypass() and disable_bypass() requests, so the answer to a
+    /// disable cannot withdraw a declaration made after it. Under mutex_.
+    uint64_t bypass_request_ = 0;
 
     /// This session wrote the missing declaration key as false. Under mutex_.
     bool bypass_key_seeded_ = false;
@@ -1813,10 +1820,13 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // Body of dispatch_action_script's failure callbacks: log, stop phase
     // tracking and settle the action. Klipper's refusal of the script is a
     // failed operation (ERROR, with the module's fault or the error as its
-    // text); a lost connection, a timeout, or a failure before the script was
-    // sent says nothing of the outcome (IDLE, marked stopped). Takes mutex_
-    // itself.
+    // text); a lost connection or a failure before the script was sent says
+    // nothing of the outcome (IDLE, marked stopped). Takes mutex_ itself.
     void abort_action_state(const MoonrakerError& err, bool script_sent = true);
+
+    // Best-effort restore of the fan and gcode state the script's envelope
+    // saved, for a script that may have raised before its own restore lines.
+    void unwind_action_script();
 
     // Body of dispatch_action_script's success callback: verify the operation
     // achieved what it was asked to, then settle to IDLE (or ERROR when it did
