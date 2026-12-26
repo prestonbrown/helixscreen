@@ -404,6 +404,8 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     std::vector<std::time_t> dry_end_epoch_; ///< Per-unit drying end time (epoch s), 0 = none
     /// Per-unit time end_overrun_heat() turns the heat off, empty = never
     std::vector<std::optional<std::chrono::steady_clock::time_point>> dry_off_at_;
+    /// Drying starts sent per unit, so a stop's answer never clears a cycle started since.
+    std::unordered_map<int, unsigned> dry_starts_;
     bool drying_timer_supported_ = false; ///< box_extras drying timer seen -> use ENABLE_BOX_DRY
     std::function<std::time_t()> now_fn_ = [] { return std::time(nullptr); };
     std::function<std::chrono::steady_clock::time_point()> steady_now_fn_ =
