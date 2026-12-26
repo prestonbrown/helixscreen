@@ -555,6 +555,10 @@ class AmsBackendAce : public AmsSubscriptionBackend {
     /// first unit that is doing something, or IDLE. Caller holds mutex_.
     void set_unit_action_locked(int unit, AmsAction action);
 
+    /// The error answer to a load or unload: ends it, but a timeout only once
+    /// Klipper has finished the script.
+    [[nodiscard]] helix::SharedCallback<void(const MoonrakerError&)> own_op_unanswered();
+
     /// Track the ACEPRO manager's `target_index` (the global tool a toolchange
     /// is heading for, -1 when none is under way). While it names a tool
     /// that is not seated, the target is the pending slot and an idle hub

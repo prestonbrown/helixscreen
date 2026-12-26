@@ -1255,6 +1255,25 @@ TEST_CASE("ACE unload refused at the send unwinds UNLOADING", "[ams][ace][1720]"
     CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
 }
 
+// A timeout is no end: the driver may still be feeding. The unload stands until
+// Klipper answers what was queued behind it, however often that times out in turn.
+TEST_CASE("ACE unload outlasting its answer stays UNLOADING", "[ams][ace]") {
+    AmsBackendAceTestHelper helper;
+    helper.set_running(true);
+    REQUIRE(helper.unload_active_filament().success());
+    for (int i = 0; i < 2; ++i) {
+        auto timed_out = helper.pending_error;
+        timed_out(MoonrakerError::timeout("printer.gcode.script", 300000));
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(helper.captured_gcodes.back() == "M400");
+        CHECK(helper.get_test_system_info().action == AmsAction::UNLOADING);
+    }
+    auto ended = helper.pending_ack;
+    ended();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
+}
+
 // With no on_error to hand the refusal to, the no-API leg touches no backend
 // state: callers may send while holding the backend's mutex.
 TEST_CASE("ACE send refused with no on_error leaves the action alone", "[ams][ace][1720]") {

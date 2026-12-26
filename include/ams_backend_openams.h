@@ -253,6 +253,7 @@ class AmsBackendOpenAms : public AmsSubscriptionBackend {
     void present_nothing_locked();
     AmsError begin_operation(AmsAction action, int slot_index, const std::string& gcode,
                              const char* completion_event);
+    /// @p event is null when the script is over but nothing says how it went.
     void finish_operation(std::uint64_t generation, const char* event);
     void fail_operation(std::uint64_t generation, const MoonrakerError& error);
 

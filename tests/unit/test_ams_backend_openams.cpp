@@ -81,15 +81,26 @@ class OpenAmsHarness : public AmsBackendOpenAms {
         return helix::AmsErrorHelper::success();
     }
 
+    helix::AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> complete,
+                                  helix::SharedCallback<void(const MoonrakerError&)> error,
+                                  bool /*silent*/) override {
+        commands.push_back(gcode);
+        on_complete = std::move(complete);
+        on_error = std::move(error);
+        return helix::AmsErrorHelper::success();
+    }
+
     void complete_operation() {
         REQUIRE(on_complete);
         on_complete();
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    void fail_operation(const std::string& message) {
+    void fail_operation(const std::string& message,
+                        MoonrakerErrorType type = MoonrakerErrorType::UNKNOWN) {
         REQUIRE(on_error);
         MoonrakerError error;
+        error.type = type;
         error.message = message;
         on_error(error);
         helix::ui::UpdateQueue::instance().drain();
@@ -508,6 +519,10 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS load failure unwinds and keeps the r
 
     REQUIRE(backend.load_filament(2).success());
     backend.events.clear();
+    // Unanswered is not over: the load holds until Klipper has finished it.
+    backend.fail_operation("timed out", MoonrakerErrorType::TIMEOUT);
+    REQUIRE(backend.commands == std::vector<std::string>{"M400"});
+    CHECK(backend.get_current_action() == AmsAction::LOADING);
     backend.fail_operation("OpenAMS slot 2 is not ready");
 
     auto info = backend.get_system_info();

@@ -8149,6 +8149,32 @@ TEST_CASE("CFS: a failed pre-op G28 does not send the envelope unwind", "[ams][c
     CHECK_FALSE(api.contains("BOX_RESTORE_FAN"));
 }
 
+TEST_CASE("CFS: a script outlasting its answer holds the operation until it ends",
+          "[ams][cfs][homing]") {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::CREALITY_K1};
+    helix::PrinterState state;
+    GcodeRecordingApi api{client, state};
+    api.time_out = {"CR_BOX_LOAD TNN=0"};
+    api.hold_acks = true;
+
+    UnhomedCfsBackend backend{&api, &client};
+    CfsTestAccess::force_phase_intent(backend, AmsAction::LOADING);
+    CfsTestAccess::dispatch_action_script(backend, "CR_BOX_LOAD TNN=0");
+    api.ack_held(); // G28
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+
+    // Klipper may still be feeding: nothing is over and nothing is restored.
+    REQUIRE(api.sent.back() == "M400");
+    CHECK(backend.get_current_action() == AmsAction::LOADING);
+    CHECK_FALSE(api.contains("RESTORE_GCODE_STATE"));
+
+    api.ack_held(); // the M400 behind the script
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    CHECK(backend.get_current_action() == AmsAction::IDLE);
+    CHECK(api.contains("BOX_RESTORE_FAN"));
+    CHECK(api.contains("RESTORE_GCODE_STATE"));
+}
+
 TEST_CASE("CFS: a failed payload still sends the envelope unwind", "[ams][cfs][homing]") {
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::CREALITY_K1};
     helix::PrinterState state;

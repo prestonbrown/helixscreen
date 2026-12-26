@@ -1513,4 +1513,21 @@ AmsError AmsSubscriptionBackend::execute_gcode(
     return AmsErrorHelper::success();
 }
 
+void AmsSubscriptionBackend::wait_out_script(
+    helix::SharedCallback<void()> on_ended,
+    helix::SharedCallback<void(const MoonrakerError&)> on_error) {
+    spdlog::warn("{} A script outlasted its answer; waiting for Klipper to finish it",
+                 backend_log_tag());
+    execute_gcode(
+        "M400", on_ended,
+        [this, on_ended, on_error](const MoonrakerError& err) {
+            if (err.command_may_still_run()) {
+                wait_out_script(on_ended, on_error);
+            } else {
+                on_error(err);
+            }
+        },
+        /*silent=*/true);
+}
+
 } // namespace helix

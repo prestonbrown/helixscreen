@@ -1568,6 +1568,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend {
     // whether the envelope's unwind gcode follows.
     void abort_action_state(const MoonrakerError& err);
 
+    // Best-effort restore of the fan and gcode state the script's envelope
+    // saved, for a script that may have raised before its own restore lines.
+    void unwind_action_script();
+
     // Body of dispatch_action_script's success callback: verify the operation
     // achieved what it was asked to, then settle to IDLE (or ERROR when it did
     // not). Takes mutex_ itself. Named rather than inline so tests drive the
