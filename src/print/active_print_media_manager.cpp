@@ -601,6 +601,8 @@ void ActivePrintMediaManager::process_filename(const char* raw_filename) {
         thumbnail_retry_count_ = 0;
         self_serve_failed_for_.clear();
         self_serve_pending_for_.clear();
+        // Unknown until this file's metadata says, not the last file's.
+        printer_state_.print_state().set_estimated_print_time(0);
         thumbnail_origin_ = preset_for_this_file ? ThumbnailOrigin::PreSet : ThumbnailOrigin::None;
         load_thumbnail_for_file(effective_filename);
         last_loaded_thumbnail_filename_ = effective_filename;

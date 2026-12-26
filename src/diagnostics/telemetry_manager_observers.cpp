@@ -227,57 +227,61 @@ void on_print_state_changed_for_telemetry(lv_observer_t* observer, lv_subject_t*
         // Note: if print ends before the async callback arrives, filament data
         // will be empty — this is acceptable (benign race, telemetry best-effort).
         // A job with no file behind it (a calibration tower) has no metadata.
-        const char* filename = lv_subject_get_string(ps.print_state().get_print_filename_subject());
-        if (filename && helix::gcode::names_a_print_file(filename)) {
-            std::string fname(filename);
-            spdlog::debug("[Telemetry] Fetching metadata for filament info: {}", fname);
+        // The frame that starts a job publishes its state before its file name.
+        helix::ui::queue_update("telemetry_manager::fetch_print_metadata", []() {
+            const char* filename = lv_subject_get_string(
+                get_printer_state().print_state().get_print_filename_subject());
+            if (filename && helix::gcode::names_a_print_file(filename)) {
+                std::string fname(filename);
+                spdlog::debug("[Telemetry] Fetching metadata for filament info: {}", fname);
 
-            auto* api = get_moonraker_api();
-            if (api) {
-                api->files().get_file_metadata(
-                    fname,
-                    [](const FileMetadata& metadata) {
-                        // Callback runs on background WebSocket thread —
-                        // marshal cache write to main thread via queue_update
-                        std::string ftype = metadata.filament_type;
-                        float ftotal = static_cast<float>(metadata.filament_total);
-                        bool has_thumb = !metadata.thumbnails.empty();
-                        int64_t fsize = metadata.size;
-                        int est_dur = static_cast<int>(metadata.estimated_time);
-                        std::string slicer_name = metadata.slicer;
-                        helix::ui::queue_update(
-                            "telemetry_manager::on_print_state_changed_for_telemetry",
-                            [ftype = std::move(ftype), ftotal, has_thumb, fsize, est_dur,
-                             slicer_name = std::move(slicer_name)]() {
-                                s_telemetry_filament_type = ftype;
-                                s_telemetry_filament_used_mm = ftotal;
-                                spdlog::debug(
-                                    "[Telemetry] Cached filament: type='{}', total={:.1f}mm",
-                                    s_telemetry_filament_type, s_telemetry_filament_used_mm);
+                auto* api = get_moonraker_api();
+                if (api) {
+                    api->files().get_file_metadata(
+                        fname,
+                        [](const FileMetadata& metadata) {
+                            // Callback runs on background WebSocket thread —
+                            // marshal cache write to main thread via queue_update
+                            std::string ftype = metadata.filament_type;
+                            float ftotal = static_cast<float>(metadata.filament_total);
+                            bool has_thumb = !metadata.thumbnails.empty();
+                            int64_t fsize = metadata.size;
+                            int est_dur = static_cast<int>(metadata.estimated_time);
+                            std::string slicer_name = metadata.slicer;
+                            helix::ui::queue_update(
+                                "telemetry_manager::on_print_state_changed_for_telemetry",
+                                [ftype = std::move(ftype), ftotal, has_thumb, fsize, est_dur,
+                                 slicer_name = std::move(slicer_name)]() {
+                                    s_telemetry_filament_type = ftype;
+                                    s_telemetry_filament_used_mm = ftotal;
+                                    spdlog::debug(
+                                        "[Telemetry] Cached filament: type='{}', total={:.1f}mm",
+                                        s_telemetry_filament_type, s_telemetry_filament_used_mm);
 
-                                // Determine print source: "in_app" if we started it,
-                                // "external" otherwise (Mainsail, Fluidd, Obico, etc.)
-                                bool in_app =
-                                    TelemetryManager::instance().consume_print_started_in_app();
-                                std::string source = in_app ? "in_app" : "external";
-                                int tools = ToolState::instance().tool_count();
-                                bool ams = lv_subject_get_int(
-                                               AmsState::instance().get_ams_type_subject()) !=
-                                           static_cast<int>(AmsType::NONE);
+                                    // Determine print source: "in_app" if we started it,
+                                    // "external" otherwise (Mainsail, Fluidd, Obico, etc.)
+                                    bool in_app =
+                                        TelemetryManager::instance().consume_print_started_in_app();
+                                    std::string source = in_app ? "in_app" : "external";
+                                    int tools = ToolState::instance().tool_count();
+                                    bool ams = lv_subject_get_int(
+                                                   AmsState::instance().get_ams_type_subject()) !=
+                                               static_cast<int>(AmsType::NONE);
 
-                                TelemetryManager::instance().record_print_start_context(
-                                    source, has_thumb, fsize, est_dur, slicer_name, tools, ams);
-                            });
-                    },
-                    [](const MoonrakerError& error) {
-                        spdlog::warn(
-                            "[Telemetry] Failed to fetch file metadata for filament info: {}",
-                            error.message);
-                    },
-                    true // silent: no RPC_ERROR event for a file with no metadata
-                );
+                                    TelemetryManager::instance().record_print_start_context(
+                                        source, has_thumb, fsize, est_dur, slicer_name, tools, ams);
+                                });
+                        },
+                        [](const MoonrakerError& error) {
+                            spdlog::warn(
+                                "[Telemetry] Failed to fetch file metadata for filament info: {}",
+                                error.message);
+                        },
+                        true // silent: no RPC_ERROR event for a file with no metadata
+                    );
+                }
             }
-        }
+        });
     }
 
     // Terminal-outcome classification is about what the PRINTER reported, so the
