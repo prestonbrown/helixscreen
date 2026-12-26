@@ -79,49 +79,35 @@ class OpenAmsHarness : public AmsBackendOpenAms {
     }
 
     helix::AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> complete,
-                                  helix::SharedCallback<void(const MoonrakerError&)> error,
+                                  helix::SharedCallback<void(const MoonrakerError&)> /*error*/,
                                   bool /*silent*/) override {
         commands.push_back(gcode);
         on_complete = std::move(complete);
-        on_error = std::move(error);
         return helix::AmsErrorHelper::success();
     }
 
+    /// Klipper ran the last command.
     void complete_operation() {
         REQUIRE(on_complete);
         on_complete();
         helix::ui::UpdateQueue::instance().drain();
     }
 
-    void fail_operation(const std::string& message,
-                        MoonrakerErrorType type = MoonrakerErrorType::UNKNOWN) {
-        REQUIRE(on_error);
-        MoonrakerError error;
-        error.type = type;
-        error.message = message;
-        on_error(error);
-        helix::ui::UpdateQueue::instance().drain();
+    helix::DryerInfo get_dryer_info(int unit) const {
+        return helix::dryer_info(*this, unit);
+    }
+    helix::AmsError start_drying(float temp_c, int duration_min, int fan_pct, int unit) {
+        return as<helix::IDryer>()->start_drying(temp_c, duration_min, fan_pct, unit);
+    }
+    helix::AmsError stop_drying(int unit) {
+        return as<helix::IDryer>()->stop_drying(unit);
     }
 
-    std::vector<std::string> operations;
     std::vector<std::string> commands;
     std::vector<std::string> events;
-    bool send_succeeds = true;
-
-  protected:
-    helix::AmsError
-    send_operation_gcode(const std::string& gcode, helix::SharedCallback<void()> complete,
-                         helix::SharedCallback<void(const MoonrakerError&)> error) override {
-        operations.push_back(gcode);
-        on_complete = std::move(complete);
-        on_error = std::move(error);
-        return send_succeeds ? helix::AmsErrorHelper::success()
-                             : helix::AmsErrorHelper::not_connected("fixture send failure");
-    }
 
   private:
     helix::SharedCallback<void()> on_complete;
-    helix::SharedCallback<void(const MoonrakerError&)> on_error;
 };
 
 struct TmpCacheDir {

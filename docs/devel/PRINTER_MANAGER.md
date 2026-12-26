@@ -345,7 +345,8 @@ towers, the first-layer test. `choose_print_commands()` (`include/tuning_test_pr
 how they start, change filament and end, each from the first source that has it:
 
 1. the printer's `test_print` object
-2. its own start and end macros, with the parameters they read
+2. its own start and end macros, with the parameters they read. A `G28` goes first when neither
+   the start macro nor a macro it calls runs one; if any of their text is missing, none is added
 3. homing and heating by itself, with `T<n>` for a filament change
 
 ```json

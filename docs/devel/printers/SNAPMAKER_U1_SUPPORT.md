@@ -476,7 +476,7 @@ below. A summary with `{}` names the head the index points at ("Toolhead 1 could
 filament"). The rows feed:
 
 - console lines and raise notifications, through the backend
-  (`src/printer/ams_backend_snapmaker.cpp#classify_coded_fault`): the summary is the dialog's or
+  (`src/printer/ams_backend_snapmaker_faults.cpp#classify_coded_fault`): the summary is the dialog's or
   toast's title, the cause and the fix its text. A feeder failure (525) that pauses a print is a
   dialog with Load (Unload for an unload fault; Open Filament when it names no head or has
   no retry), Cancel Print and Close;

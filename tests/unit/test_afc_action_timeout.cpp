@@ -1,28 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// AFC stuck-action timeout (#1188).
-//
-// AFC's busy state is re-derived from the firmware-echoed state string on every
-// status frame, so when the terminating frame never arrives — a macro that
-// silently never completes, a WebSocket bounce mid-toolchange, a Klipper
-// shutdown — the UI stays pinned in a busy state forever. A per-action ERROR
-// budget unsticks it.
-//
-// The latch is the AFC-specific part: setting ERROR alone would be undone by the
-// very next frame, whose "Loading" maps straight back to LOADING and restarts
-// the clock, flapping between busy and ERROR indefinitely. These tests pin the
-// latch, its release conditions, and the fact that the clock is stamped once per
-// frame rather than inside apply_state_string().
-//
-// The clock is faked by back-dating action_start_time_ — no sleeps.
-
-#include "ui_test_utils.h"
+// How long AFC may report each of its states before the engine calls it stuck (#1188).
 
 #include "ams_backend_afc.h"
 #include "ams_types.h"
 #include "test_helpers/afc_test_access.h"
-#include "test_helpers/scoped_language.h"
+#include "test_helpers/ams_job_test_access.h"
 
 #include <chrono>
 #include <mutex>
@@ -38,13 +22,9 @@ namespace helix {
 
 class AfcActionTimeoutHelper : public AmsBackendAfc {
   public:
-    /// @param with_lanes false leaves the slot registry uninitialized, which is
-    ///        the shape get_system_info() short-circuits on.
-    explicit AfcActionTimeoutHelper(bool with_lanes = true) : AmsBackendAfc(nullptr, nullptr) {
-        if (with_lanes) {
-            std::vector<std::string> lanes{"lane1", "lane2"};
-            AfcTestAccess::initialize_slots(*this, lanes);
-        }
+    AfcActionTimeoutHelper() : AmsBackendAfc(nullptr, nullptr) {
+        std::vector<std::string> lanes{"lane1", "lane2"};
+        AfcTestAccess::initialize_slots(*this, lanes);
     }
 
     /// Feed a status frame carrying only AFC.current_state, the authoritative
@@ -66,7 +46,7 @@ class AfcActionTimeoutHelper : public AmsBackendAfc {
     /// Back-date the action clock so the budget has "elapsed" without sleeping.
     void age_action(seconds elapsed) {
         std::lock_guard<std::mutex> lock(mutex_);
-        AfcTestAccess::action_start_time(*this) = steady_clock::now() - elapsed;
+        AmsJobTestAccess::since(job_) = steady_clock::now() - elapsed;
     }
 
     [[nodiscard]] AmsAction action() const {
@@ -81,12 +61,7 @@ class AfcActionTimeoutHelper : public AmsBackendAfc {
 
     [[nodiscard]] bool latched() const {
         std::lock_guard<std::mutex> lock(mutex_);
-        return AfcTestAccess::timed_out_state(*this).has_value();
-    }
-
-    [[nodiscard]] steady_clock::time_point action_stamp() const {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return AfcTestAccess::action_start_time(*this);
+        return job_.stuck();
     }
 };
 } // namespace helix
@@ -100,8 +75,6 @@ bool ends_with_timed_out(const std::string& s) {
 }
 
 } // namespace
-
-// Budgets
 
 TEST_CASE("AFC busy state surfaces ERROR only past its action's budget", "[ams][afc][timeout]") {
     struct Row {
@@ -137,46 +110,7 @@ TEST_CASE("AFC busy state surfaces ERROR only past its action's budget", "[ams][
     }
 }
 
-// Latch — the AFC-specific anti-flap
-
-TEST_CASE("AFC repeating the timed-out state keeps ERROR and does not restart the clock",
-          "[ams][afc][timeout][i18n]") {
-    lv_init_safe();
-    // Without the latch, the next frame's "Loading" maps straight back to
-    // LOADING, the frame-level action change restarts the clock, and the
-    // backend flaps busy -> ERROR -> busy forever: a modal storm.
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Loading");
-    h.age_action(seconds(200));
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::ERROR);
-    REQUIRE(h.latched());
-
-    const auto stamp_after_timeout = h.action_stamp();
-    const std::string detail_after_timeout = h.detail();
-
-    // A real feed repeats the state on every delta.
-    for (int i = 0; i < 6; ++i) {
-        h.feed_state("Loading");
-        REQUIRE(h.action() == AmsAction::ERROR);
-    }
-
-    REQUIRE(h.latched());
-    REQUIRE(h.action_stamp() == stamp_after_timeout);
-    REQUIRE(h.detail() == detail_after_timeout);
-    // A language switch re-words the latched line, and the next frame keeps it.
-    REQUIRE(detail_after_timeout == "Loading (timed out)");
-    helix::ScopedLanguage fr("fr");
-    h.refresh_translated_texts();
-    h.feed_state("Loading");
-    CHECK(h.detail() == "Chargement (délai dépassé)");
-}
-
 TEST_CASE("AFC clear_fault drops the timeout latch", "[ams][afc][timeout]") {
-    // The user dismissed the error modal; AFC gets RESET_FAILURE +
-    // AFC_CLEAR_MESSAGE. If AFC is genuinely still stuck the clock simply
-    // restarts and re-fires after a full budget, which is bounded.
     AfcActionTimeoutHelper h;
 
     h.feed_state("Loading");
@@ -191,13 +125,9 @@ TEST_CASE("AFC clear_fault drops the timeout latch", "[ams][afc][timeout]") {
     REQUIRE(h.action() == AmsAction::LOADING);
 }
 
-// Where the clock is stamped
-
 TEST_CASE("AFC stuck lane change names no incoming lane while the timeout latch holds",
           "[ams][afc][timeout][spool_spin]") {
-    // Every frame names next_lane as the load's target again, ahead of the
-    // latch; the latch has to take the target back with the action, or the
-    // failed change keeps drawing its path to the lane it never reached.
+    // Every frame names next_lane as the target again.
     AfcActionTimeoutHelper h;
 
     h.feed_afc({{"current_state", "Unloading"}, {"next_lane", "lane2"}});

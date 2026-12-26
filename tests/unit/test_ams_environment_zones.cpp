@@ -29,7 +29,6 @@
 
 #include <cstdio>
 #include <ctime>
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -131,23 +130,9 @@ class ZoneSourceHelper : public AmsBackendAfc {
         return system_info_;
     }
 
-    DryerInfo get_dryer_info(int unit = 0) const override {
-        auto it = dryers_.find(unit);
-        return it == dryers_.end() ? DryerInfo{} : it->second;
-    }
-    AmsError start_drying(float, int, int, int) override {
-        return AmsErrorHelper::success();
-    }
-    AmsError stop_drying(int) override {
-        return AmsErrorHelper::success();
-    }
-
     AmsError execute_gcode(const std::string& /*gcode*/) override {
         return AmsErrorHelper::success();
     }
-
-  private:
-    std::map<int, DryerInfo> dryers_;
 };
 
 /// A unit with @p slot_count lanes starting at @p first_global.

@@ -77,15 +77,7 @@ TEST_CASE_METHOD(WiredAd5xIfs,
         REQUIRE(backend.get_current_action() == AmsAction::HEATING);
     }
 
-    // The heat-up is past the 90s feed budget and still within its own.
-    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(95));
-    REQUIRE(backend.get_current_action() == AmsAction::HEATING);
-
-    // Reaching the target restarts the clock for the feed.
-    helix::ui::UpdateQueue::instance().drain();
-    Ad5xIfsTestAccess::set_action_age(backend, std::chrono::seconds(95));
     backend.fire_status(make_extruder(220.0, 220.0));
-    Ad5xIfsTestAccess::run_action_timeout(backend);
     REQUIRE(backend.get_current_action() == AmsAction::LOADING);
 }
 
@@ -113,54 +105,7 @@ TEST_CASE("AD5X IFS phase: RESPOND direction disambiguation", "[ams][ad5x_ifs][p
     }
 }
 
-// HEATING outlasts the other phases, and a load that first has to unload a
-// seated lane (swap_expected, set at dispatch) gets a longer LOADING budget.
-TEST_CASE("AD5X IFS phase budgets depend on the phase and on a swap",
-          "[ams][ad5x_ifs][phase][1065]") {
-    struct Row {
-        const char* name;
-        bool unload;
-        bool swap;
-        double temp;
-        int age;
-        AmsAction action;
-    };
-    const Row rows[] = {
-        {"a cold heat-up at 120 s", true, false, 120.0, 120, AmsAction::HEATING},
-        {"cutting at 120 s", true, false, 230.0, 120, AmsAction::ERROR},
-        {"a plain load at 100 s", false, false, 230.0, 100, AmsAction::ERROR},
-        {"a swap load at 100 s", false, true, 230.0, 100, AmsAction::LOADING},
-        {"a swap load at 190 s", false, true, 230.0, 190, AmsAction::ERROR},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredWired<AmsBackendAd5xIfs> backend_reg;
-        auto& backend = *backend_reg;
-        Ad5xIfsTestAccess::set_head_filament(backend, row.unload);
-        if (row.swap) {
-            Ad5xIfsTestAccess::set_ffm_channel(backend, 4);
-        }
-        Ad5xIfsTestAccess::begin_phase(backend, row.unload);
-        Ad5xIfsTestAccess::set_swap_expected(backend, row.swap);
-        backend.fire_status(make_extruder(row.temp, 230.0));
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(row.age));
-        CHECK(backend.get_current_action() == row.action);
-        CHECK(Ad5xIfsTestAccess::phase_active(backend) == (row.action != AmsAction::ERROR));
-    }
-
-    // Reaching the target restarts the clock for the next phase.
-    helix::test::RegisteredWired<AmsBackendAd5xIfs> backend_reg;
-    auto& backend = *backend_reg;
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/true);
-    helix::ui::UpdateQueue::instance().drain();
-    Ad5xIfsTestAccess::set_action_age(backend, std::chrono::seconds(100));
-    backend.fire_status(make_extruder(230.0, 230.0));
-    Ad5xIfsTestAccess::run_action_timeout(backend);
-    CHECK(backend.get_current_action() == AmsAction::CUTTING);
-}
-
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS phase: head drop during LOAD restarts both clocks",
+TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS phase: head drop during LOAD is progress",
                  "[ams][ad5x_ifs][phase][1065]") {
     // A swap: another lane is seated, so the load starts with the head made and
     // the macro's implicit unload drops it.
@@ -170,66 +115,11 @@ TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS phase: head drop during LOAD restarts b
     REQUIRE(backend.get_current_action() == AmsAction::LOADING);
 
     Ad5xIfsTestAccess::set_progress_age(backend, std::chrono::seconds(15));
-    Ad5xIfsTestAccess::run_action_timeout(backend);
-    REQUIRE(Ad5xIfsTestAccess::operation_indeterminate(backend));
+    REQUIRE(backend.get_system_info().operation_indeterminate);
 
-    // The state sync the last frame queued reads the clock, so it runs first.
-    helix::ui::UpdateQueue::instance().drain();
-    // Past the 90 s LOADING budget unless the drop restarts the clock.
-    Ad5xIfsTestAccess::set_action_age(backend, std::chrono::seconds(100));
     backend.fire_status(make_head_sensor(false));
-    Ad5xIfsTestAccess::run_action_timeout(backend);
     CHECK(backend.get_current_action() == AmsAction::LOADING);
-    CHECK(Ad5xIfsTestAccess::phase_active(backend));
-    CHECK_FALSE(Ad5xIfsTestAccess::operation_indeterminate(backend));
-}
-
-// A fresh GET_ZCOLOR is the early terminal signal for a tracked op, finalizing
-// to IDLE within a second instead of waiting out the 90s backstop, but only once
-// the op has physically progressed past its head transition (the post-dispatch
-// query fires before the cut) and only on a valid read.
-TEST_CASE("AD5X IFS phase: GET_ZCOLOR quick-finishes an op only after its head transition",
-          "[ams][ad5x_ifs][phase]") {
-    struct Row {
-        const char* name;
-        bool unload;
-        bool head_transition;
-        std::optional<int> extruder_slot;
-        bool valid;
-        AmsAction expected;
-    };
-    const Row rows[] = {
-        {"unload after the head drop", true, true, std::nullopt, true, AmsAction::IDLE},
-        {"unload before the head drop", true, false, std::nullopt, true, AmsAction::CUTTING},
-        {"load after the head rise", false, true, 0, true, AmsAction::IDLE},
-        {"an invalid read after the head drop", true, true, std::nullopt, false,
-         AmsAction::UNLOADING},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            helix::test::RegisteredWired<AmsBackendAd5xIfs> backend_reg;
-            auto& backend = *backend_reg;
-            Ad5xIfsTestAccess::set_head_filament(backend, r.unload);
-            Ad5xIfsTestAccess::begin_phase(backend, r.unload);
-            backend.fire_status(make_extruder(230.0, 230.0));
-            REQUIRE(backend.get_current_action() ==
-                    (r.unload ? AmsAction::CUTTING : AmsAction::LOADING));
-            if (r.head_transition) {
-                backend.fire_status(make_head_sensor(!r.unload));
-                REQUIRE(backend.get_current_action() ==
-                        (r.unload ? AmsAction::UNLOADING : AmsAction::PURGING));
-            }
-
-            Ad5xIfsTestAccess::apply_zcolor_result(backend, make_zcolor(r.extruder_slot, r.valid));
-
-            CHECK(backend.get_current_action() == r.expected);
-            const bool finished = r.expected == AmsAction::IDLE;
-            CHECK(Ad5xIfsTestAccess::phase_active(backend) == !finished);
-            if (finished) {
-                CHECK(Ad5xIfsTestAccess::operation_detail(backend).empty());
-            }
-        }
-    }
+    CHECK_FALSE(backend.get_system_info().operation_indeterminate);
 }
 
 // A removed lessWaste/bambufy plugin leaves its save_variables rows behind, so

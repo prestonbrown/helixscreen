@@ -4298,6 +4298,7 @@
     },
     {
       "id": "elegoo_neptune_4",
+      "toolhead_style": "elegoo_neptune4",
       "name": "Elegoo Neptune 4",
       "manufacturer": "Elegoo",
       "image": "elegoo-neptune-4.png",
@@ -4365,6 +4366,7 @@
     },
     {
       "id": "elegoo_neptune_4_pro",
+      "toolhead_style": "elegoo_neptune4",
       "name": "Elegoo Neptune 4 Pro",
       "manufacturer": "Elegoo",
       "image": "elegoo-neptune-4.png",
@@ -4429,6 +4431,7 @@
     },
     {
       "id": "elegoo_neptune_4_plus",
+      "toolhead_style": "elegoo_neptune4",
       "name": "Elegoo Neptune 4 Plus",
       "manufacturer": "Elegoo",
       "image": "elegoo-neptune-4.png",
@@ -4475,6 +4478,7 @@
     },
     {
       "id": "elegoo_neptune_4_max",
+      "toolhead_style": "elegoo_neptune4",
       "name": "Elegoo Neptune 4 Max",
       "manufacturer": "Elegoo",
       "image": "elegoo-neptune-4.png",
@@ -6685,6 +6689,7 @@
     },
     {
       "id": "sovol_sv06",
+      "toolhead_style": "sovol_sv06",
       "name": "Sovol SV06",
       "manufacturer": "Sovol",
       "heater_power": {
@@ -6824,6 +6829,7 @@
     },
     {
       "id": "sovol_sv06_plus",
+      "toolhead_style": "sovol_sv06",
       "name": "Sovol SV06 Plus",
       "manufacturer": "Sovol",
       "image": "sovol-sv06.png",
@@ -6962,6 +6968,7 @@
     },
     {
       "id": "sovol_sv07",
+      "toolhead_style": "sovol_sv07",
       "name": "Sovol SV07",
       "manufacturer": "Sovol",
       "image": "sovol-sv07.png",

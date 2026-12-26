@@ -66,8 +66,8 @@ struct SnapmakerRfidInfo {
     int hotend_max_temp = 0;
     int bed_temp = 0;
     int weight_g = 0; ///< Spool weight in grams
-    /// A multi-colour spool's colours, COLOR_NUMS of RGB_1..RGB_5, as
-    /// "#RRGGBB,#RRGGBB". Empty when the tag states one colour.
+    /// A multi-color spool's colors, COLOR_NUMS of RGB_1..RGB_5, as
+    /// "#RRGGBB,#RRGGBB". Empty when the tag states one color.
     std::string multi_color_hexes;
     /// Canonical string form of CARD_UID (e.g. "144,32,196,2"). Empty when no
     /// tag is present, the RFID reader is disabled, or the field is missing.
@@ -107,7 +107,7 @@ struct FeedChannelDelta {
     std::optional<bool> disable_auto;
 };
 
-/// A head's `filament_color_multi` entry: the colour record the firmware's
+/// A head's `filament_color_multi` entry: the color record the firmware's
 /// Auto-Replenish compares, field for field, when it looks for a replacement.
 struct ColorRecord {
     std::vector<std::string> colors; ///< "RRGGBB" each, as the firmware spells it
@@ -134,13 +134,13 @@ struct PrintTaskConfigDelta {
     std::array<std::optional<bool>, kToolCount> filament_official;
     /// Hex RGBA, as the firmware spells it; see rgb_from_rgba_hex.
     std::array<std::optional<std::string>, kToolCount> filament_color_rgba;
-    /// The full colour record; nullopt where an entry is missing or malformed.
+    /// The full color record; nullopt where an entry is missing or malformed.
     std::array<std::optional<ColorRecord>, kToolCount> filament_color_multi;
     /// The Spoolman spool SpoolLink holds for the head, 0 for none (Extended Firmware only).
     std::array<std::optional<int>, kToolCount> filament_spool_id;
 };
 
-/// The RGB a `filament_color_rgba` entry names (the lane-colour grammar: bare or
+/// The RGB a `filament_color_rgba` entry names (the lane-color grammar: bare or
 /// `#`-prefixed hex, with or without an alpha byte), or nullopt when it names
 /// none.
 [[nodiscard]] std::optional<uint32_t> rgb_from_rgba_hex(const std::string& hex);

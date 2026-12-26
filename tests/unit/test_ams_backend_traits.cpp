@@ -87,21 +87,29 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         const IEditFollowUp* edit_follow_up = nullptr;
         const IToolPark* park = nullptr;
     };
+    // An engine backend's dryer is a member of it, not the backend itself.
+    const AmsBackend& openams_backend = openams;
+    const IDryer* const openams_dryer = openams_backend.as<IDryer>();
+    const AmsBackend& ace_backend = ace;
+    const IDryer* const ace_dryer = ace_backend.as<IDryer>();
+    const AmsBackend& qidi_backend = qidi;
+    const IDryer* const qidi_dryer = qidi_backend.as<IDryer>();
+    REQUIRE((openams_dryer != nullptr && ace_dryer != nullptr && qidi_dryer != nullptr));
     const Row rows[] = {
-        {.backend = &ace, .dryer = &ace},
+        {.backend = &ace, .dryer = ace_dryer},
         {.backend = &ad5x, .steps = &ad5x, .insert = &ad5x, .routing = &ad5x},
         {.backend = &multi_ace,
          .steps = &multi_ace,
          .insert = &multi_ace,
-         .dryer = &multi_ace,
+         .dryer = multi_ace.as<IDryer>(),
          .routing = &multi_ace,
          .shared_spools = &multi_ace,
          .runout_other_head = &multi_ace,
          .runout_reload = &multi_ace,
          .edit_follow_up = &multi_ace,
          .park = &multi_ace},
-        {.backend = &openams, .dryer = &openams},
-        {.backend = &qidi, .dryer = &qidi},
+        {.backend = &openams, .dryer = openams_dryer},
+        {.backend = &qidi, .dryer = qidi_dryer},
         {.backend = &snapmaker,
          .steps = &snapmaker,
          .insert = &snapmaker,
@@ -119,7 +127,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .recovery = &afc,
          .narration = &afc,
          .insert = &afc,
-         .dryer = &afc,
+         .dryer = afc.as<IDryer>(),
          .retention = &afc,
          .lane_faults = &afc,
          .park = &afc},
@@ -130,7 +138,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .tag_links = &cfs},
         {.backend = &happy_hare,
          .gates = &happy_hare,
-         .dryer = &happy_hare,
+         .dryer = happy_hare.as<IDryer>(),
          .clog = &happy_hare,
          .prompt_dedup = &happy_hare},
         {.backend = &mock, .gates = &mock, .dryer = &mock, .routing = &mock},

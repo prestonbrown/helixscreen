@@ -88,6 +88,8 @@ template <typename Base> class GcodeCaptureBackend : public Base {
         err.type = type;
         err.message = message;
         on_error(err);
+        // The dispatch and then the job each hand the answer to the main thread.
+        helix::ui::UpdateQueue::instance().drain();
         helix::ui::UpdateQueue::instance().drain();
     }
 
@@ -99,6 +101,9 @@ template <typename Base> class GcodeCaptureBackend : public Base {
         }
         acks_[index]();
         helix::ui::UpdateQueue::instance().drain();
+    }
+    void ack_last() {
+        ack(acks_.size() - 1);
     }
     [[nodiscard]] size_t ack_count() const {
         return acks_.size();

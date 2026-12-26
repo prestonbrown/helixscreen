@@ -301,6 +301,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "[ams][happy_hare][dryer][drying_cycle][reactor_clock]") {
     WiredBackend<AmsBackendHappyHareTestHelper> backend;
     backend.initialize_test_gates(4);
+    HappyHareTestAccess::dryer_info(backend).supported = true;
     double local_now = 5000.0;
     HappyHareTestAccess::local_clock(backend) = [&local_now] { return at(local_now); };
     REQUIRE(backend.start().success());

@@ -82,17 +82,6 @@ struct DryerRequestVerdict {
 [[nodiscard]] AmsError dryer_refusal_error(const DryerRequestVerdict& verdict,
                                            const DryerLimits& limits);
 
-/// The (temperature, duration) a stop-and-restart adjustment of a running cycle starts
-/// with: a negative @p temp_c keeps the cycle's target, a negative @p duration_min keeps
-/// what is left of it (the session length when the dryer reports no remaining time).
-[[nodiscard]] std::pair<float, int> restart_request(const DryerInfo& dryer, float temp_c,
-                                                    int duration_min);
-
-/// An adjustment by stop and restart: stops @p unit's cycle, then starts the
-/// restart_request() of the state the dryer reports after the stop. The stop's error
-/// is returned as is and nothing is started.
-AmsError restart_drying(IDryer& dryer, float temp_c, int duration_min, int fan_pct, int unit);
-
 /// What is left of a cycle due to end at @p end_epoch, seen at @p now.
 struct DryerCountdown {
     int remaining_min = 0; ///< Whole minutes left, rounded down; 0 once the end has passed

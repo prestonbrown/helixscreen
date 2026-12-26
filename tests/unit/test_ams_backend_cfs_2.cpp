@@ -74,8 +74,7 @@ TEST_CASE("CFS change_tool selects load-vs-swap from filament_loaded (#968)", "[
     CHECK(g.find("BOX_EXTRUDE_MATERIAL TNN=T1A") != std::string::npos);
 }
 
-TEST_CASE("CFS push_slot_identity_to_firmware writes color + material code",
-          "[ams][cfs][firmware_writeback][968]") {
+TEST_CASE("CFS edit writes color + material code", "[ams][cfs][firmware_writeback][968]") {
     struct Row {
         const char* name;
         std::vector<std::string> codes; // unit 1's reported codes; empty = four boxes
@@ -305,7 +304,7 @@ TEST_CASE("CFS refresh_rfid probes each connected unit via BOX_INFO_REFRESH",
     CHECK(h.captured == probes);
 }
 
-// CFS BOX_MODIFY_TN_DATA color firmware-writeback (push_slot_identity_to_firmware)
+// CFS BOX_MODIFY_TN_DATA color write of an edit
 //
 // Format reverse-engineered from K2's master-server binary
 // (`strings /usr/bin/master-server | grep BOX_MODIFY_TN_DATA`):
@@ -315,7 +314,7 @@ TEST_CASE("CFS refresh_rfid probes each connected unit via BOX_INFO_REFRESH",
 // .claude/scratchpad/research/k2-box-firmware-writeback.md.
 //
 // CRITICAL: invalid args trigger box_wrapper TypeError → klippy invoke_shutdown.
-// These tests cover the validation guards in push_slot_identity_to_firmware that
+// These tests cover the validation guards that
 // prevent any out-of-range slot index or zero-color sentinel from reaching the
 // firmware as a malformed gcode.
 
@@ -363,11 +362,6 @@ TEST_CASE("CFS slot bounds before the first box frame (#1623)", "[ams][cfs][slot
         auto err = helper.load_filament(2);
         REQUIRE(err.result == AmsResult::SUCCESS);
         REQUIRE_FALSE(helper.dispatched.empty());
-    }
-
-    SECTION("an identity write before the first box frame still leaves the app") {
-        helper.push(2, "PLA", "Generic", "", 0xFF0000);
-        REQUIRE_FALSE(helper.captured.empty());
     }
 
     SECTION("a slot past the TNN alphabet is refused even unparsed") {

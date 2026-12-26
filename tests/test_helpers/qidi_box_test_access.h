@@ -40,10 +40,10 @@ class QidiBoxTestAccess {
         b.fw_force_move_enabled_ = enabled;
     }
     static int filament_id(const AmsBackendQidi& b, int slot) {
-        return b.slot_rfid_.at(static_cast<size_t>(slot)).filament_id;
+        return b.slot_ids_.at(static_cast<size_t>(slot)).filament_id;
     }
     static int color_id(const AmsBackendQidi& b, int slot) {
-        return b.slot_rfid_.at(static_cast<size_t>(slot)).color_id;
+        return b.slot_ids_.at(static_cast<size_t>(slot)).color_id;
     }
     static void apply_query(AmsBackendQidi& b, const json& response) {
         b.apply_query_response(response);
@@ -51,8 +51,7 @@ class QidiBoxTestAccess {
     static void apply_filas_list(AmsBackendQidi& b, const std::string& content) {
         b.apply_filas_list(content);
     }
-    static std::optional<AmsBackendQidi::FilaProfile> get_profile(const AmsBackendQidi& b,
-                                                                  int fila_id) {
+    static std::optional<qidi::FilaProfile> get_profile(const AmsBackendQidi& b, int fila_id) {
         auto it = b.fila_profiles_.find(fila_id);
         if (it == b.fila_profiles_.end())
             return std::nullopt;
@@ -70,7 +69,7 @@ class QidiBoxTestAccess {
     static size_t vendor_count(const AmsBackendQidi& b) {
         return b.vendor_names_.size();
     }
-    static int resolve_fila_id(const std::map<int, AmsBackendQidi::FilaProfile>& profiles,
+    static int resolve_fila_id(const std::map<int, qidi::FilaProfile>& profiles,
                                const std::string& material, const std::string& name) {
         return AmsBackendQidi::resolve_fila_id(profiles, material, name);
     }
@@ -82,7 +81,7 @@ class QidiBoxTestAccess {
         return AmsBackendQidi::resolve_vendor_id(vendors, brand);
     }
     static DryerInfo get_dryer(const AmsBackendQidi& b, int unit = 0) {
-        return b.get_dryer_info(unit);
+        return b.dryer_.get_dryer_info(unit);
     }
     static void set_clock(AmsBackendQidi& b, std::function<std::time_t()> fn) {
         b.now_fn_ = std::move(fn);

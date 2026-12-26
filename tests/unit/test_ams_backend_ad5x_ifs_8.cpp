@@ -290,13 +290,9 @@ TEST_CASE("clearing an AD5X port takes the linked spool's brand off it",
     // The clear the context menu performs: ui_ams_detail blanks the identity
     // fields, drops the Spoolman handles, and commits that as a user edit.
     //
-    // apply_user_edit() paints the lane onto the port while it runs, and at
-    // that moment the lane still carries the record for the spool being
-    // unlinked - commit_user_edit() drops it only once apply_user_edit() has
-    // returned. Without settle_port_locked() holding the caller's identity
-    // across that paint, the outgoing spool's brand lands back on a port the
-    // user just cleared, and no later paint can retire it: nothing states a
-    // brand any more, and apply_resolved() leaves an unobserved field standing.
+    // While the edit is applied the lane still carries the record of the spool being
+    // unlinked. A paint from it would bring that brand back, and no later one could
+    // retire it: nothing states a brand any more.
     Ad5xIfsTmpCacheDir tmp("clear_takes_the_brand");
     MockPrinter mock_printer;
     auto& api = mock_printer.api;
@@ -462,10 +458,11 @@ TEST_CASE_METHOD(Ad5xRunoutFixture, "AD5X IFS gives up a Z-Mod change that never
     REQUIRE_FALSE(Ad5xIfsTestAccess::evaluate_runout(backend));
     REQUIRE(backend.get_system_info().is_busy());
 
-    // Past the swap budget the action goes back to IDLE, not ERROR.
-    Ad5xIfsTestAccess::set_action_age(backend, std::chrono::seconds(181));
-    Ad5xIfsTestAccess::run_action_timeout(backend);
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
+    // A slow swap is no error, and an abandoned one goes back to IDLE.
+    Ad5xIfsTestAccess::age_reported(backend, std::chrono::seconds(170));
+    CHECK(backend.get_system_info().action == AmsAction::SELECTING);
+    Ad5xIfsTestAccess::age_reported(backend, std::chrono::seconds(181));
+    CHECK(backend.get_system_info().action == AmsAction::IDLE);
     CHECK_FALSE(backend.get_system_info().is_busy());
     CHECK(backend.can_cancel_operation());
 
@@ -496,8 +493,7 @@ TEST_CASE_METHOD(Ad5xRunoutFixture, "AD5X IFS gives up a Z-Mod change when the j
     REQUIRE(backend.get_current_action() == AmsAction::SELECTING);
 
     set_print_state(helix::PrintJobState::CANCELLED);
-    Ad5xIfsTestAccess::run_action_timeout(backend);
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
+    CHECK(backend.get_system_info().action == AmsAction::IDLE);
 }
 
 // Purge over the bin: zMod's stock _G28 + _GOTO_TRASH ahead of a purge

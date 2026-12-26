@@ -65,13 +65,11 @@ class FixedHeadsBackend : public helix::AmsBackendSnapmaker {
     explicit FixedHeadsBackend(std::vector<bool> unloadable,
                                std::vector<helix::SlotStatus> presence = {})
         : helix::AmsBackendSnapmaker(nullptr, nullptr), unloadable_(std::move(unloadable)),
-          presence_(std::move(presence)) {}
-
-    helix::AmsSystemInfo get_system_info() const override {
-        helix::AmsSystemInfo info;
-        info.total_slots = static_cast<int>(unloadable_.size());
-        return info;
+          presence_(std::move(presence)) {
+        system_info_ = {};
+        system_info_.total_slots = static_cast<int>(unloadable_.size());
     }
+
     helix::SlotInfo get_slot_info(int slot_index) const override {
         helix::SlotInfo slot;
         slot.slot_index = slot_index;
@@ -500,11 +498,11 @@ TEST_CASE_METHOD(HelixTestFixture,
 
     SECTION("slot 4 of four") {
         CHECK(backend.unload_filament(4).result == AmsResult::INVALID_SLOT);
-        CHECK(backend.operations.empty());
+        CHECK(backend.commands.empty());
     }
     SECTION("a valid slot still unloads its lane") {
         REQUIRE(backend.unload_filament(3).success());
-        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps1"});
+        CHECK(backend.commands == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps1"});
     }
 }
 

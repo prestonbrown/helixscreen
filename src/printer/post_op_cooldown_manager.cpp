@@ -175,6 +175,7 @@ void PostOpCooldownManager::shutdown() {
         lv_timer_delete(timer_);
         timer_ = nullptr;
     }
+    heaters_.clear();
     heater_hold_.set(false);
 
     initialized_ = false;

@@ -541,7 +541,7 @@ std::string SettingsManager::get_toolhead_style_options() {
            "\nFlashForge AD5\nFlashForge Creator 5\nElegoo Centauri\nArtillery M1"
            "\nQidi\nSovol SV08\nMedusaHC\nSovol Zero"
            "\nAnycubic Kobra S1\nEVA\nQidi X-3\nCreality CR-10\nRatRig EVA 3\nRatRig V-Core "
-           "4\nPrusa MK4";
+           "4\nPrusa MK4\nElegoo Neptune 4\nSovol SV06\nSovol SV07";
 }
 
 void SettingsManager::on_language_changed() {

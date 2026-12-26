@@ -258,7 +258,7 @@ TEST_CASE_METHOD(ToolheadTapFixture, "a refused head tap says why and opens and 
         Row{"spools on the bed", AmsAction::IDLE, false, true, false, ""});
     CAPTURE(row.name);
     set_confirm(row.confirm);
-    rig.backend->report_action = row.action;
+    rig.backend->report_action(row.action);
     if (row.printing) {
         test::set_wire_state(state(), PrintJobState::PRINTING);
     }

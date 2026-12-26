@@ -257,30 +257,6 @@ TEST_CASE("An unsafe type is refused", "[toolchanger][zmod][material][write]") {
     CHECK_FALSE(helix::ams::lane_sources(tc.lane_id(0)).pending.has_value());
 }
 
-TEST_CASE("A failed firmware write still declares the rest of the edit",
-          "[toolchanger][zmod][material][write]") {
-    helix::ams::reset_lane_sources();
-    helix::test::RegisteredBackend<ToolChangerHelper> tc_reg(4);
-    ToolChangerHelper& tc = *tc_reg;
-    wire_zmod(tc);
-    wire_material_source(tc);
-    tc.feed(full_zmod_color_frame());
-
-    SlotInfo info = edited(tc, 0, 0xF72224, "ABS");
-    info.brand = "Polymaker";
-    const SlotInfo before = tc.get_system_info().units[0].slots[0];
-    tc.set_fail_gcode(true);
-    auto err = tc.commit_user_edit(0, before, info);
-    CHECK_FALSE(err.success());
-    // The colour and material reached everything but the firmware; the brand
-    // is still the user's statement and must be declared on the lane.
-    CHECK(err.partially_applied);
-    CHECK(zcolor_sends(tc) == 1);
-    auto user = helix::ams::lane_sources(tc.lane_id(0)).pending;
-    REQUIRE(user.has_value());
-    CHECK(user->brand == std::optional<std::string>("Polymaker"));
-}
-
 TEST_CASE("Z-Mod's COLOR dialog buttons leave the changer idle", "[toolchanger][zmod][steps]") {
     // The buttons name `_T_IN_ZCOLOR` as their gcode; showing one starts no swap.
     ToolChangerHelper tc(4);

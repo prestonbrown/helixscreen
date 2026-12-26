@@ -269,9 +269,9 @@ TEST_CASE("Speed multipliers scale each lane's configured speed into AFC's own u
     REQUIRE(backend.execute_device_action("speed_rev", std::any(1.1f)).success());
     CHECK_FALSE(backend.execute_device_action("speed_rev", std::any(1.5f)).success());
     CHECK(backend.sent ==
-          std::vector<std::string>{"SET_LONG_MOVE_SPEED LANE=lane1 FWD_SPEED=120.0",
+          std::vector<std::string>{"SET_LONG_MOVE_SPEED LANE=lane1 FWD_SPEED=120.0\n"
                                    "SET_LONG_MOVE_SPEED LANE=lane2 FWD_SPEED=450.0",
-                                   "SET_LONG_MOVE_SPEED LANE=lane1 RWD_FACTOR=1.10",
+                                   "SET_LONG_MOVE_SPEED LANE=lane1 RWD_FACTOR=1.10\n"
                                    "SET_LONG_MOVE_SPEED LANE=lane2 RWD_FACTOR=1.10"});
 }
 

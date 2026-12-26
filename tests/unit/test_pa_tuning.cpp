@@ -5,13 +5,16 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/backend_harness.h"
 #include "../test_helpers/registered_backend.h"
+#include "../test_helpers/scoped_macros_read.h"
 #include "ams_backend_snapmaker.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
+#include "pa_tower_start.h"
 #include "pa_tuning.h"
 #include "printer_state.h"
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <utility>
@@ -368,6 +371,21 @@ TEST_CASE("the tower calls the printer's start macro with the parameters it read
         });
         CHECK(start_macro_call(own) == call);
         CHECK(own.macros.unfilled_param == unfilled);
+    }
+    // Homing goes first only when the macro and all it calls are seen not to home.
+    for (const auto& [body, homes_first] :
+         {std::pair{"M117 G28\n# G28", true}, {"PREP", false}, {"UNREAD", false}}) {
+        INFO(body);
+        const test::ScopedMacrosRead macros(
+            {{"gcode_macro PRINT_START", {{"gcode", body}}},
+             {"gcode_macro PREP", {{"gcode", "{% if 1 %}G28{% endif %}"}}}},
+            {"UNREAD"});
+        MachineSetup m;
+        helix::ui::add_test_print_commands(m);
+        const auto lines = machine_ready_lines(m);
+        const auto call = std::find(lines.begin(), lines.end(), "PRINT_START");
+        REQUIRE(call != lines.end());
+        CHECK((std::count(lines.begin(), call, "G28") == 1) == homes_first);
     }
     // A printer's own start command replaces the macro's, and only that.
     own.macros = choose_print_commands({"GO N={nozzle_temp} T={tool}", "", ""}, kStart, kEnd,

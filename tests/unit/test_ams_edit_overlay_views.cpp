@@ -2160,26 +2160,16 @@ class RecordBackedChanger : public helix::AmsBackendToolChanger {
     }
     /// The filament operation the system reports, on the head it works.
     void set_operation(AmsAction action, int working_slot) {
-        operation_ = action;
-        working_slot_ = working_slot;
-    }
-    AmsSystemInfo get_system_info() const override {
-        AmsSystemInfo info = helix::AmsBackendToolChanger::get_system_info();
-        if (operation_ != AmsAction::IDLE) {
-            info.action = operation_;
-            info.operation_working_slot = working_slot_;
-        }
-        return info;
+        std::lock_guard<std::mutex> lock(mutex_);
+        report_changer_locked(action);
+        show_operation_locked();
+        system_info_.operation_working_slot = working_slot;
     }
     BackendTraits traits() const override {
         BackendTraits t = helix::AmsBackendToolChanger::traits();
         t.tool_noun = helix::ui::LaneNoun::Toolhead;
         return t;
     }
-
-  private:
-    AmsAction operation_ = AmsAction::IDLE;
-    int working_slot_ = -1;
 };
 
 void settle() {

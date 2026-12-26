@@ -656,10 +656,14 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a material or color edit is recorded 
     pvb.color_rgb = 0x00FF00u;
     pvb.nozzle_temp_min = 200;
     pvb.nozzle_temp_max = 220;
+    pvb.spoolman_id = 42;
     test::edit_slot_as_user(b, 2, pvb);
-    CHECK(b.sent().back() == "INDX_SET_MATERIAL TOOL=2 TYPE=PVB COLOR=00ff00 TEMP=210");
+    // One script with the link, so a refusal of either undoes both.
+    CHECK(b.sent().back() == "INDX_SET_MATERIAL TOOL=2 TYPE=PVB COLOR=00ff00 TEMP=210\n" +
+                                 helix::indx::set_spool_gcode(2, 42));
     b.reject_last_send(MoonrakerErrorType::JSON_RPC_ERROR, "refused");
     CHECK(b.get_slot_info(2).material == replaced);
+    CHECK(b.get_slot_info(2).spoolman_id != 42);
 
     // A material INDX cannot take on one line: the edit is saved, INDX's
     // record of the tool is not written, and the result says so.

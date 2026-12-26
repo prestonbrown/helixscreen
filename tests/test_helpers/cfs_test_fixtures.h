@@ -101,20 +101,15 @@ struct CfsTmpCacheDir {
     }
 };
 
-// Capturing backend subclass — records execute_gcode / dispatch_action_script
-// without a live Moonraker connection. Defined here (above the TEST_CASEs that
+// Capturing backend subclass — records what it sends without a live Moonraker
+// connection. Defined here (above the TEST_CASEs that
 // use it) so both the #968 selection/material tests and the later remap tests
 // can share it.
-class CfsRemapHelper : public AmsBackendCfs {
+class CfsRemapHelper : public HeldScriptCfs {
   public:
-    using AmsBackendCfs::AmsBackendCfs;
-    CfsRemapHelper() : AmsBackendCfs(nullptr, nullptr) {}
-
-    // Capture gcode instead of dispatching to a real Moonraker connection.
-    AmsError execute_gcode(const std::string& gcode) override {
-        captured.push_back(gcode);
-        return AmsErrorHelper::success();
-    }
+    using HeldScriptCfs::execute_gcode;
+    using HeldScriptCfs::HeldScriptCfs;
+    CfsRemapHelper() : HeldScriptCfs(nullptr, nullptr) {}
 
     // The completion form (the Endless Spool switch) captures into the same list.
     // `reject` answers as Klipper does when a command raises: after the send.
@@ -141,9 +136,7 @@ class CfsRemapHelper : public AmsBackendCfs {
     bool hold = false; // Klipper's answer waits for the test to fire held_ack
     helix::SharedCallback<void()> held_ack;
 
-    // Expose protected firmware-writeback helper for direct test calls.
-    // push_slot_identity_to_firmware is protected (called from apply_user_edit
-    // but not part of the public IAmsBackend surface).
+    /// A user edit naming only these.
     AmsError push(int slot, const std::string& material, const std::string& brand,
                   const std::string& catalog_id, uint32_t color_rgb) {
         SlotInfo info;
@@ -151,26 +144,14 @@ class CfsRemapHelper : public AmsBackendCfs {
         info.brand = brand;
         info.catalog_id = catalog_id;
         info.color_rgb = color_rgb;
-        return push_slot_identity_to_firmware(slot, info);
+        return apply_user_edit(slot, info);
     }
 
-    // Capture the assembled load/swap/unload script that change_tool /
-    // load_filament / unload_filament hand to dispatch_action_script. Returns
-    // success without touching a live Moonraker connection, so the WITH/WITHOUT-
-    // material selection (#968) is observable from tests.
-    AmsError dispatch_action_script(std::string gcode) override {
-        dispatched.push_back(gcode);
-        return AmsErrorHelper::success();
-    }
-
-    // Expose the protected started flag so change_tool's check_preconditions()
+    // Expose the protected started flag so change_tool's ready_for_locked()
     // passes without a live subscription.
     void mark_running() {
         running_ = true;
     }
-
-    std::vector<std::string> captured;
-    std::vector<std::string> dispatched;
 };
 
 // K1-dialect variant of CfsRemapHelper. The macro_variant_ is normally latched

@@ -40,7 +40,8 @@ class AfcAceHelper : public AmsBackendAfc {
     }
 
     std::vector<std::string> gcodes;
-    AmsError execute_gcode(const std::string& gcode) override {
+    AmsError execute_gcode(const std::string& gcode, SharedCallback<void()>,
+                           SharedCallback<void(const MoonrakerError&)>, bool) override {
         gcodes.push_back(gcode);
         return AmsErrorHelper::success();
     }
@@ -208,7 +209,8 @@ TEST_CASE_METHOD(LVGLTestFixture,
         afc.feed(ace_and_turtle(fields));
         CHECK(helix::dryer_info(afc, 0).supported == row.has_dryer);
 
-        const AmsError err = afc.start_drying(row.temp_c, row.duration_min, -1, row.unit);
+        const AmsError err =
+            afc.as<IDryer>()->start_drying(row.temp_c, row.duration_min, -1, row.unit);
         CHECK(err.success() == (row.sent != nullptr));
         CHECK(afc.gcodes ==
               (row.sent ? std::vector<std::string>{row.sent} : std::vector<std::string>{}));
@@ -217,8 +219,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::test::RegisteredBackend<AfcAceHelper> reg{eight_lanes()};
     AfcAceHelper& afc = *reg;
     afc.feed(ace_and_turtle({{"ace_dryer", "stop"}, {"ace_temp", 25.0}}));
-    CHECK(afc.start_drying(34.9f, 60, -1, 0).suggestion == "Set temperature between 35°C and 55°C");
-    REQUIRE(afc.stop_drying(0).success());
+    CHECK(afc.as<IDryer>()->start_drying(34.9f, 60, -1, 0).suggestion ==
+          "Set temperature between 35°C and 55°C");
+    REQUIRE(afc.as<IDryer>()->stop_drying(0).success());
     CHECK(afc.gcodes == std::vector<std::string>{"AFC_ACE_DRY_STOP UNIT=Ace_1"});
 }
 

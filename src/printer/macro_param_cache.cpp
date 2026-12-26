@@ -444,6 +444,14 @@ bool MacroParamCache::macro_runs(const std::string& macro_name, const std::strin
     return runs_command(cache_, macro, helix::text_io::to_upper(command), 0, visited);
 }
 
+std::optional<bool> MacroParamCache::macro_homes(const std::string& macro_name) const {
+    if (macro_runs(macro_name, "G28")) {
+        return true;
+    }
+    return bed_use(macro_name).kind == MacroBedUse::Kind::Known ? std::optional<bool>(false)
+                                                                : std::nullopt;
+}
+
 std::set<std::string> MacroParamCache::macros_running(const std::string& command) const {
     std::lock_guard<std::mutex> lock(mutex_);
     const std::string wanted = helix::text_io::to_upper(command);

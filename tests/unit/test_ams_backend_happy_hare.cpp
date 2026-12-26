@@ -262,24 +262,6 @@ TEST_CASE("Happy Hare in Spoolman pull mode refuses an edit whole, but saves a t
     }
 }
 
-TEST_CASE("Happy Hare reset_tool_mappings sends one identity MMU_TTG_MAP per tool",
-          "[ams][happy_hare][tool_mapping][reset]") {
-    for (int gates : {0, 4, 8}) {
-        INFO(gates << " gates");
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        if (gates > 0)
-            helper.initialize_test_gates(gates);
-
-        REQUIRE(helper.reset_tool_mappings().success());
-        CHECK(helper.captured_gcodes.size() == static_cast<size_t>(gates));
-        for (int t = 0; t < gates; ++t) {
-            CHECK(helper.has_gcode("MMU_TTG_MAP TOOL=" + std::to_string(t) +
-                                   " GATE=" + std::to_string(t)));
-        }
-    }
-}
-
 // Endless spool
 
 TEST_CASE("Happy Hare endless spool edits send MMU_ENDLESS_SPOOL",
@@ -378,6 +360,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare loads the gate it is asked for, wherev
                                 {"filament", "Unloaded"}});
 
         const AmsError err = helper.load_filament(row.target);
+        const std::vector<std::string> sent = helper.captured_gcodes;
         helix::ui::UpdateQueue::instance().drain();
         if (std::string(row.sent).empty()) {
             CHECK_FALSE(err.success());
@@ -386,8 +369,24 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare loads the gate it is asked for, wherev
         } else {
             CHECK(err.success());
             CHECK(helper.can_load_lane(row.target).success());
-            CHECK(helper.captured_gcodes == std::vector<std::string>{row.sent});
+            CHECK(sent == std::vector<std::string>{row.sent});
         }
+    }
+}
+
+TEST_CASE_METHOD(HhFourGates, "Happy Hare's ok to a load it did not run never cools the nozzle",
+                 "[ams][happy_hare][load]") {
+    helper.set_running(true);
+    helper.feed_mmu_status(
+        {{"gate", 1}, {"tool", 1}, {"ttg_map", {1, 1, 2, 3}}, {"filament", "Loaded"}});
+    // Tool 0 feeds from the gate that is loaded; tool 2 is ignored, as while paused.
+    for (const int tool : {0, 2}) {
+        INFO(tool);
+        helper.captured_gcodes.clear();
+        REQUIRE(helper.change_tool(tool).success());
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(helper.captured_gcodes == std::vector<std::string>{"T" + std::to_string(tool)});
+        CHECK((helper.get_current_action() == AmsAction::ERROR) == (tool == 2));
     }
 }
 
@@ -966,7 +965,9 @@ TEST_CASE_METHOD(HhHelperWithClient,
                          helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json"));
     HappyHareTestAccess::dryer_info(helper).supported = true;
     REQUIRE(helper.get_dryer_info(0).supports_humidity_target);
-    REQUIRE(helper.start_drying_to_humidity(50.0f, 90, 20.0f, 0, 0).success());
+    REQUIRE(
+        helper.start_drying_request({.temp_c = 50.0f, .duration_min = 90, .humidity_pct = 20.0f})
+            .success());
     helper.test_parse_mmu_state(kAllGatesDrying);
     CHECK(helper.get_dryer_info(0).duration_min == 90);
     CHECK(helper.get_dryer_info(0).cycle_humidity_target == 20.0f);

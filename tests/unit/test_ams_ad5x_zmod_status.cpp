@@ -185,7 +185,7 @@ struct ZmodChangeIdleFixture : public LVGLTestFixture {
 TEST_CASE_METHOD(ZmodChangeIdleFixture, "AD5X IFS follows a Z-Mod filament change it did not start",
                  "[ams][ad5x_ifs][zmod_status][cancel][1714][2086][2240]") {
     helix::test::GcodeCaptureBackend<AmsBackendAd5xIfs> backend;
-    const auto tick = [&backend] { Ad5xIfsTestAccess::run_action_timeout(backend); };
+    const auto tick = [&backend] { (void)backend.get_system_info(); };
     backend.feed(change_macro_frame(99));
     REQUIRE(backend.get_current_action() == AmsAction::IDLE);
     REQUIRE(backend.can_cancel_operation());

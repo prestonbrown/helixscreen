@@ -78,6 +78,8 @@ struct MachineMacros {
     /// macro that needs it. Both empty when the print can start.
     std::string unfilled_macro;
     std::string unfilled_param;
+    /// The start macro is known not to home, so the print homes before calling it.
+    bool home_before_start = false;
 
     [[nodiscard]] bool start_takes(StartArg arg) const;
 };

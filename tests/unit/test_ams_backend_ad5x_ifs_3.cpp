@@ -526,7 +526,7 @@ TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS coerces a material name to the fir
     }
 }
 
-TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS IFS_STATUS Chan seats a lane and ends an unload",
+TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS IFS_STATUS Chan seats a lane and never ends an unload",
                  "[ams][ad5x_ifs][phase]") {
     int changes = 0;
     backend.set_event_callback([&](const std::string& event, const std::string&) {
@@ -546,11 +546,11 @@ TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS IFS_STATUS Chan seats a lane and ends a
     Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
     CHECK(Ad5xIfsTestAccess::active_tool(backend) == 3);
 
+    // The lane reads empty at the cut, with the retract still to come.
     Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/true);
     backend.fire_status(helix::test::make_extruder(230.0, 230.0));
     backend.fire_status(helix::test::make_head_sensor(false));
     r.ifs_chan = 0;
     Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-    CHECK_FALSE(Ad5xIfsTestAccess::phase_active(backend));
+    CHECK(backend.get_current_action() == AmsAction::UNLOADING);
 }

@@ -146,12 +146,9 @@ struct FatalBoxFault {
 /// no box.
 [[nodiscard]] std::optional<FatalBoxFault> parse_fatal_box_fault(const nlohmann::json& box_state);
 
-/// Whether printer.cfg's saved RS-485 address table names a unit. The K2 keeps
-/// it in the SAVE_CONFIG block as `[auto_addr] mb_addr_table_uniids`, one entry
-/// per address (`[0]` for an empty one, the unit's uuid otherwise), and it is
-/// readable from configfile.settings before the bus discovery that confirms
-/// it. Accepts the table parsed or as its config string; false when the
-/// section or option is absent or unreadable.
+/// printer.cfg's saved address table (`[auto_addr] mb_addr_table_uniids`, `[0]` for an empty
+/// address) names a unit. It can be read before bus discovery confirms it. False when absent or
+/// unreadable.
 [[nodiscard]] bool has_registered_unit(const nlohmann::json& configfile_settings);
 
 /// The nozzle wiper box.cfg places behind the purge chute: `[box]`
@@ -161,47 +158,25 @@ struct FatalBoxFault {
 [[nodiscard]] std::optional<ChuteWiperLine>
 parse_chute_wiper(const nlohmann::json& configfile_settings);
 
-/// True when a per-slot `vender` string carries no occupancy signal. The box
-/// reports one of these for an empty bay; `"none"` (lowercase) is also the
-/// synthetic default when the array is short. A REAL vendor name or the
-/// present-but-unresolved `"unknown"` marker are NOT sentinels: both mean a
-/// spool is seated.
+/// A `vender` that means an empty bay. A name and "unknown" both mean a spool is seated.
 [[nodiscard]] bool is_vender_sentinel(const std::string& v);
 
-/// True when a raw per-slot `material_type` string carries no RFID payload.
-/// Adds `"unknown"` to the vender sentinel set: for `material_type` it means
-/// the reader has nothing for this bay, whereas for `vender` it means a tag IS
-/// seated but its vendor did not resolve (prestonbrown/helixscreen#1077).
-///
-/// Deliberately NOT applied to `color_value`: that field is user-writable
-/// (BOX_MODIFY_TN_DATA PART=color_value, from our identity push or the stock
-/// LCD) and reads a real color on untagged bays, so it cannot tell a tagged bay
-/// from an untagged one. `material_type` is user-writable too, but only ever
-/// with a code the firmware itself reported, so a non-sentinel value means a
-/// tag was read or the user labeled the bay.
+/// A `material_type` with no tag behind it. Here "unknown" counts too: the reader has nothing for
+/// the bay (#1077). Do not use it on `color_value`, which reads a real color on untagged bays.
 [[nodiscard]] bool is_material_code_sentinel(const std::string& v);
 
-/// The brand a stock bay's `vender` entry names, for a bay whose material
-/// code the catalog does not resolve. A tagged bay's entry is the tag's
-/// whole 40-character record, which names its supplier rather than being
-/// a brand: Creality's code reads as Creality and any other as no brand.
-/// `"unknown"` (a seated spool the reader did not resolve) reads as
-/// Creality, a sentinel or a third-party tag's raw UID as no brand, and
-/// anything else is the box's own vendor name.
+/// The brand for a bay whose material code the catalog does not know. A tag record names Creality
+/// by its supplier code, any other supplier as no brand; "unknown" reads as Creality, a sentinel or
+/// a raw tag UID as no brand, and anything else as the name it is.
 [[nodiscard]] std::string brand_from_vender(const std::string& vender);
 
-/// True when @p v is a bare tag UID rather than a name: a third-party tag the
-/// reader could not decode (an Anycubic spool, say) reports its 4, 7 or
-/// 10-byte UID as hex or decimal. Requiring a digit keeps an all-letter brand
-/// like "ACE" a name. A 40-character tag record also matches; callers that
-/// read records check for one first.
+/// A bare tag UID, which a third-party tag the reader could not decode reports, in hex or decimal.
+/// It must hold a digit, so "ACE" stays a name. A 40-character tag record matches too: check for
+/// one first.
 [[nodiscard]] bool is_raw_tag_uid(const std::string& v);
 
-/// The Spoolman spool a stock bay's `vender` tag record names, or nullopt.
-/// Tag writers such as CFTag put the id in the record's serial field
-/// (chars 29-34) as six zero-padded decimal digits. Creality writes its
-/// factory serial 000001 there, so 1 names no spool, and neither does 0,
-/// a serial that is not all digits, or anything but a whole record.
+/// The Spoolman spool a tag record names. CFTag and the like write the id into the serial field
+/// (chars 29-34); Creality writes 000001 there, so 1 names none.
 [[nodiscard]] std::optional<int> tag_record_spoolman_id(std::string_view vender);
 
 /// One bay's `vender` entry in a stock frame. `unit` is the T<n> number and
@@ -225,13 +200,8 @@ void reserve_address_gaps(AmsSystemInfo& info);
 /// No tool routes through an absent unit's bay: the box is not there to feed it.
 void unmap_absent_bays(AmsSystemInfo& info);
 
-/// A stock (`T1`..`T4`) `box` object as the whole system it describes: units,
-/// bays, tool map, auto-refill groups and the seated lane.
-///
-/// `own_labels` maps global slot index -> the material_type code THIS app
-/// wrote to that bay. Firmware echoes it back forever, so without it a user's
-/// own label reads as RFID tag payload and suppresses the untagged presence
-/// fallback. nullptr discounts nothing.
+/// A stock box as the system it describes. @p own_labels: by slot, the material_type codes this app
+/// wrote, which the box echoes like a tag's own.
 [[nodiscard]] AmsSystemInfo
 parse_stock_box(const nlohmann::json& box,
                 const std::unordered_map<int, std::string>* own_labels = nullptr);

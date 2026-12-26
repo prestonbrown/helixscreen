@@ -114,6 +114,11 @@ class MacroParamCache {
     /// carried no body for it.
     [[nodiscard]] bool macro_runs(const std::string& macro_name, const std::string& command) const;
 
+    /// Whether running @p macro_name may home the printer: it, or a macro it calls, runs
+    /// G28, even under a condition. nullopt when none is seen but the macro, or one it
+    /// calls, has no body in configfile.
+    [[nodiscard]] std::optional<bool> macro_homes(const std::string& macro_name) const;
+
     /// What running @p command (case-insensitive) does to the bed, following the
     /// macros it calls.
     [[nodiscard]] MacroBedUse bed_use(const std::string& command) const;

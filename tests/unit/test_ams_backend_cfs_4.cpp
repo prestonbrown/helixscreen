@@ -181,11 +181,10 @@ TEST_CASE("CFS load and unload route the external spool away from the bay script
         return;
     }
     const bool bypass_unload = !row.fork && row.slot == kExternal;
-    CHECK(CfsTestAccess::phase_bypass_unload(backend) == bypass_unload);
     if (bypass_unload) {
         // The external spool stays in the switch, and that is not a failed unload.
         CfsTestAccess::set_filament_sensor(backend, /*seen=*/true, /*detected=*/true);
-        CfsTestAccess::complete_action(backend);
+        backend.end_script();
         CHECK(backend.get_system_info().action == AmsAction::IDLE);
         CHECK(backend.get_system_info().operation_detail.empty());
     }
@@ -295,9 +294,9 @@ namespace {
 
 /// A started CFS standing in a phase fault: ERROR, with the gcode history clear.
 template <typename Backend> void raise_phase_fault(Backend& backend) {
-    CfsTestAccess::force_phase_intent(backend, AmsAction::LOADING);
+    REQUIRE(backend.load_filament(0).success());
     CfsTestAccess::set_filament_sensor(backend, true, false);
-    CfsTestAccess::complete_action(backend);
+    backend.end_script();
     REQUIRE(backend.get_system_info().action == AmsAction::ERROR);
     backend.captured.clear();
 }
@@ -341,7 +340,7 @@ TEST_CASE("CFS phase verify: a failed load raises one fault until something clea
         REQUIRE(canceller.cancel().success());
         CHECK(canceller.captured == std::vector<std::string>{"CANCEL_PRINT"});
     } else if (way == Way::NewOperation) {
-        CfsTestAccess::force_phase_intent(backend, AmsAction::LOADING);
+        REQUIRE(backend.load_filament(0).success());
     } else {
         backend.fire_status(toolhead_sensor_frame(true));
     }
@@ -367,9 +366,9 @@ TEST_CASE("CFS phase verify: clearing the toolhead by hand retires an unload fau
     // Raised in one language, retired in another: the fault text is a catalog
     // key, so the shown text follows the switch and the retire still matches it.
     std::optional<ScopedLanguage> lang(std::in_place, "de");
-    CfsTestAccess::force_phase_intent(backend, AmsAction::UNLOADING);
+    REQUIRE(backend.unload_filament(0).success());
     CfsTestAccess::set_filament_sensor(backend, /*seen=*/true, /*detected=*/true);
-    CfsTestAccess::complete_action(backend);
+    backend.end_script();
     REQUIRE(backend.get_system_info().action == AmsAction::ERROR);
     REQUIRE(backend.current_error().has_value());
     lang.emplace("fr");

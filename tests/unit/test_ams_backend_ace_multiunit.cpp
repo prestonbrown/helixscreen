@@ -423,51 +423,28 @@ TEST_CASE_METHOD(UnitsFixture, "ACE endless spool groups slots on every unit",
 
 TEST_CASE_METHOD(UnitsFixture, "ACE an op sent from here ends with its answer, not a unit's status",
                  "[ams][ace][multiunit][acepro]") {
-    struct Row {
-        const char* name;
-        int seated;
-        int unload;       // slot to unload, -1 = load slot 4
-        const char* word; // unit 0 status sent before the answer, "" = none
-        bool error_answer;
-        AmsAction after;
-    };
-    const Row rows[] = {
-        {"load acked", -1, -1, "", false, AmsAction::IDLE},
-        {"load refused", -1, -1, "", true, AmsAction::IDLE},
-        {"a busy unit", -1, -1, "busy", false, AmsAction::IDLE},
-        {"a ready unit", -1, -1, "ready", false, AmsAction::IDLE},
-        {"a unit's error survives a load ack", 7, -1, "error", false, AmsAction::ERROR},
-        {"and an unload ack", 7, 7, "error", false, AmsAction::ERROR},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        start(2, row.seated);
-        helper.set_running(true);
-        REQUIRE((row.unload < 0 ? helper.load_filament(4) : helper.unload_filament(row.unload))
-                    .success());
-        const AmsAction sent = info().action;
-        REQUIRE(sent != AmsAction::IDLE);
-        if (row.word[0] != '\0') {
-            send_frame(helper, unit_delta(0, json{{"status", row.word}}));
-            CHECK(info().action == (row.after == AmsAction::ERROR ? AmsAction::ERROR : sent));
-        }
-        if (row.error_answer) {
-            REQUIRE(helper.pending_error != nullptr);
-            helper.pending_error(MoonrakerError{});
-        } else {
-            REQUIRE(helper.pending_ack != nullptr);
-            helper.pending_ack();
-        }
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(info().action == row.after);
+    const auto [word, after] =
+        GENERATE(table<std::string, AmsAction>({{"busy", AmsAction::IDLE},
+                                                {"ready", AmsAction::IDLE},
+                                                {"loading", AmsAction::IDLE},
+                                                {"error", AmsAction::ERROR}}));
+    const bool unloads = GENERATE(false, true);
+    CAPTURE(word, unloads);
+    start(2, unloads ? 7 : -1);
+    helper.set_running(true);
+    REQUIRE((unloads ? helper.unload_filament(7) : helper.load_filament(4)).success());
+    send_frame(helper, unit_delta(0, json{{"status", word}}));
+    CHECK(ams_action_is_busy(info().action));
+    helper.pending_ack();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(info().action == after);
 
-        if (row.after == AmsAction::IDLE) {
-            // The finished op leaves a later driver toolchange to run its course.
-            send_frame(helper, manager_delta(json{{"target_index", 1}}));
-            CHECK(info().action == AmsAction::LOADING);
-            send_frame(helper, manager_delta(json{{"target_index", -1}}));
-            CHECK(info().action == AmsAction::IDLE);
-        }
+    if (after == AmsAction::IDLE) {
+        // The finished op leaves a later driver toolchange to run its course.
+        send_frame(helper, manager_delta(json{{"target_index", 1}}));
+        CHECK(ams_action_is_busy(info().action));
+        send_frame(helper, manager_delta(json{{"target_index", -1}}));
+        CHECK(info().action == AmsAction::IDLE);
     }
 }
 

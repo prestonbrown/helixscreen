@@ -79,16 +79,11 @@ class GateBackend : public helix::test::ToolChangerHelper, public ILaneFaults {
     /// Slot reads, which take the backend's mutex: what a widget refresh costs it.
     mutable int slot_info_calls = 0;
 
-    /// The action get_system_info() reports in place of the backend's own; IDLE
-    /// leaves the backend's.
-    AmsAction report_action = AmsAction::IDLE;
-
-    AmsSystemInfo get_system_info() const override {
-        AmsSystemInfo info = ToolChangerHelper::get_system_info();
-        if (report_action != AmsAction::IDLE) {
-            info.action = report_action;
-        }
-        return info;
+    /// What the printer reports the changer doing.
+    void report_action(AmsAction action) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        report_changer_locked(action);
+        show_operation_locked();
     }
 
     SlotInfo get_slot_info(int slot_index) const override {

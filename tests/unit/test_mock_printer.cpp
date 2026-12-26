@@ -371,14 +371,14 @@ struct K2Cfs {
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
 
-    /// Run @p script as an @p intent action with the toolhead switch reading
+    /// Load or unload bay 0 with the toolhead switch reading
     /// @p at_nozzle beforehand, and return where the action settled.
-    AmsSystemInfo run(AmsAction intent, bool at_nozzle, std::string script) {
+    AmsSystemInfo run(AmsAction intent, bool at_nozzle) {
         helix::CfsTestAccess::set_filament_sensor(backend, /*seen=*/true, at_nozzle);
-        helix::CfsTestAccess::force_phase_intent(backend, intent);
         REQUIRE(backend.get_system_info().filament_loaded == at_nozzle);
-        REQUIRE(helix::CfsTestAccess::call_dispatch_action_script(backend, std::move(script))
-                    .success());
+        REQUIRE(
+            (intent == AmsAction::LOADING ? backend.load_filament(0) : backend.unload_filament(0))
+                .success());
         drain();
         return backend.get_system_info();
     }
@@ -388,21 +388,18 @@ struct K2Cfs {
 
 TEST_CASE("A K2 CFS load or unload succeeds when the frame before its answer moved the filament",
           "[ams][cfs][mock][persona][k2][1761]") {
-    using Cfs = helix::printer::AmsBackendCfs;
-    constexpr auto kK2 = helix::printer::CfsMacroVariant::K2;
     struct Row {
         const char* name;
         AmsAction intent;
         bool loaded_before;
-        std::string script;
     };
     const Row row = GENERATE_COPY(values<Row>({
-        {"unload", AmsAction::UNLOADING, true, Cfs::unload_gcode(kK2)},
-        {"load", AmsAction::LOADING, false, Cfs::load_gcode(0, kK2)},
+        {"unload", AmsAction::UNLOADING, true},
+        {"load", AmsAction::LOADING, false},
     }));
     CAPTURE(row.name);
     K2Cfs k2;
-    const auto info = k2.run(row.intent, row.loaded_before, row.script);
+    const auto info = k2.run(row.intent, row.loaded_before);
     CHECK(info.filament_loaded == !row.loaded_before);
     CHECK(info.operation_detail.empty());
     CHECK(info.action == AmsAction::IDLE);

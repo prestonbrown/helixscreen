@@ -89,20 +89,6 @@ json load_fork_box() {
     return j;
 }
 
-class OperationCfs : public AmsBackendCfs {
-  public:
-    using AmsBackendCfs::AmsBackendCfs;
-    AmsError execute_gcode(const std::string& /*gcode*/) override {
-        return AmsErrorHelper::success();
-    }
-    /// The script the app sends; it ends when the test calls complete_action().
-    AmsError dispatch_action_script(std::string gcode) override {
-        dispatched.push_back(std::move(gcode));
-        return AmsErrorHelper::success();
-    }
-    std::vector<std::string> dispatched;
-};
-
 struct OperationFixture : public XMLTestFixture {
     OperationFixture() {
         CfsTestAccess::answer_unit_registration(*backend_reg, json::object());
@@ -130,7 +116,7 @@ struct OperationFixture : public XMLTestFixture {
         feed(operation_frame(op));
     }
 
-    helix::test::WiredBackend<OperationCfs>& backend() {
+    helix::test::WiredBackend<HeldScriptCfs>& backend() {
         return *backend_reg;
     }
 
@@ -210,7 +196,7 @@ struct OperationFixture : public XMLTestFixture {
         return lv_subject_get_string(AmsState::instance().get_ams_action_detail_subject());
     }
 
-    helix::test::RegisteredWired<OperationCfs> backend_reg;
+    helix::test::RegisteredWired<HeldScriptCfs> backend_reg;
     std::unique_ptr<helix::ui::AmsOperationSidebar> sidebar_;
     lv_obj_t* panel_ = nullptr;
 };
@@ -224,7 +210,7 @@ TEST_CASE_METHOD(OperationFixture, "A box that never publishes operation keeps t
 
     // The phase synth still owns the action there.
     CfsTestAccess::set_filament_sensor(backend(), true, true);
-    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
+    REQUIRE(backend().load_filament(1).success());
     feed(json{{"filament_switch_sensor filament_sensor", json{{"filament_detected", false}}}});
     // The switch dropped: the cut is done and the old filament is on its way out.
     CHECK(published_action() == AmsAction::UNLOADING);
@@ -382,7 +368,6 @@ TEST_CASE_METHOD(OperationFixture, "A change clears the old slot after its unloa
     }
     SECTION("one the app dispatched follows the module's kind") {
         REQUIRE(backend().load_filament(1).success());
-        REQUIRE(CfsTestAccess::phase_active(backend()));
         // No step is active yet, so the raw action shows. The dispatch-time
         // synth wrote CUTTING (filament at the toolhead); the module says this
         // is a change (bay -> bay with the head switch clear: unload, load).
@@ -408,7 +393,7 @@ TEST_CASE_METHOD(OperationFixture,
     // The command's end frame arrives before the script's answer.
     feed(box_frame(json{{"operation", nullptr}}));
     CHECK(published_action() == AmsAction::UNLOADING);
-    CfsTestAccess::complete_action(backend());
+    backend().end_script();
     CHECK(published_action() == AmsAction::IDLE);
 }
 
@@ -437,7 +422,7 @@ TEST_CASE_METHOD(OperationFixture, "A stopped command the app dispatched ends wi
     CHECK(published_action() != AmsAction::IDLE);
 
     // A retry starts clean.
-    CfsTestAccess::complete_action(backend());
+    backend().end_script();
     feed_operation(operation("unload", "running", {{"heat", "active"}, {"cut", "pending"}}));
     CHECK_FALSE(backend().get_system_info().operation_stopped);
 }
@@ -530,7 +515,7 @@ TEST_CASE_METHOD(
     // External with nothing inserted, in a print: insert is its first step, and
     // activating it raises the stop in the same slice, so no running frame shows it.
     CfsTestAccess::set_filament_sensor(backend(), true, false);
-    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
+    REQUIRE(backend().load_filament(1).success());
     feed_operation(operation("change", "running",
                              {{"insert", "pending"}, {"load", "pending"}, {"purge", "pending"}}));
     json waiting = operation("change", "waiting",
@@ -539,7 +524,7 @@ TEST_CASE_METHOD(
     feed_operation(waiting);
 
     // The script returns without an error; the toolhead switch still reads empty.
-    CfsTestAccess::complete_action(backend());
+    backend().end_script();
 
     CHECK(published_action() == AmsAction::IDLE);
     CHECK(backend().get_system_info().operation_stopped);
@@ -597,7 +582,7 @@ TEST_CASE_METHOD(ExternalPullFixture,
     run_to_cut();
 
     // The script answers before the frame that drops the command.
-    CfsTestAccess::complete_action(backend());
+    backend().end_script();
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK(published_action() == AmsAction::IDLE);
@@ -644,7 +629,7 @@ TEST_CASE_METHOD(ExternalPullFixture,
     CfsTestAccess::set_filament_sensor(backend(), true, true);
     REQUIRE(backend().load_filament(1).success());
     run_to_cut();
-    CfsTestAccess::complete_action(backend());
+    backend().end_script();
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK(published_action() == AmsAction::IDLE);
@@ -845,10 +830,10 @@ TEST_CASE_METHOD(OperationFixture, "Only a new stop settles the app's dispatched
     CAPTURE(its_own);
     feed_operation(stale_waiting(40));
     CfsTestAccess::set_filament_sensor(backend(), true, !its_own);
-    CfsTestAccess::force_phase_intent(backend(), AmsAction::LOADING);
+    REQUIRE(backend().load_filament(1).success());
 
     feed_operation(stale_waiting(its_own ? 0 : 41));
-    CfsTestAccess::complete_action(backend());
+    backend().end_script();
 
     CHECK(published_action() == AmsAction::IDLE);
     CHECK(backend().get_system_info().operation_stopped == its_own);

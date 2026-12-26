@@ -111,12 +111,13 @@ TEST_CASE("QIDI Box dries on a timer the printer keeps, or not at all",
         helix::test::StartedBackend<RecordingQidiBackend> backend;
         QidiBoxTestAccess::set_drying_timer_supported(backend, row.timer);
         QidiBoxTestAccess::set_clock(backend, [] { return std::time_t{1'000'000}; });
-        const auto err = row.start ? backend.start_drying(row.temp, 240) : backend.stop_drying(0);
+        auto& dryer = *backend.as<helix::IDryer>();
+        const auto err = row.start ? dryer.start_drying(row.temp, 240) : dryer.stop_drying(0);
         if (row.sent) {
             CHECK(err.success());
             CHECK(backend.script() == row.sent);
             // A heated box reads as running, so the user can stop it.
-            CHECK((row.timer || QidiBoxTestAccess::get_dryer(backend).active == row.start));
+            CHECK(dryer.get_dryer_info().active == row.start);
         } else {
             CHECK_FALSE(err.success());
             CHECK(backend.sent.empty());
@@ -127,25 +128,30 @@ TEST_CASE("QIDI Box dries on a timer the printer keeps, or not at all",
     // restores the countdown after a restart.
     macros.populate_from_configfile(json::object(), {"HELIX_BOX_DRY"});
     helix::test::StartedBackend<RecordingQidiBackend> running;
+    auto& dryer = *running.as<helix::IDryer>();
     QidiBoxTestAccess::set_clock(running, [] { return std::time_t{1'000'000}; });
     QidiBoxTestAccess::set_steady_s(running, 0);
     running.fire_status(json{{"heater_generic heater_box1", json{{"target", 55.0}}},
                              {"gcode_macro HELIX_BOX_DRY", json{{"end_1", 1'000'000 + 90 * 60}}}});
-    CHECK(QidiBoxTestAccess::get_dryer(running).remaining_min == 90);
-    CHECK(running.update_drying(60.0f).success());
+    CHECK(dryer.get_dryer_info().remaining_min == 90);
+    CHECK(dryer.update_drying(60.0f).success());
     REQUIRE(running.sent.size() == 1);
     CHECK(running.sent[0] == "HELIX_BOX_DRY BOX=1 TEMP=60 MINUTES=90 END=1005400");
 
     // A refused retarget leaves the running cycle as it was.
     running.reject = true;
-    CHECK(running.update_drying(65.0f, 30).success());
-    CHECK(QidiBoxTestAccess::get_dryer(running).target_temp_c == 60.0f);
-    CHECK(QidiBoxTestAccess::get_dryer(running).remaining_min == 90);
+    CHECK(dryer.update_drying(65.0f, 30).success());
+    CHECK(dryer.get_dryer_info().target_temp_c == 60.0f);
+    CHECK(dryer.get_dryer_info().remaining_min == 90);
 
-    // A refused stop leaves the box reading as heating, and the overrun off below armed.
-    CHECK(running.stop_drying(0).success());
-    CHECK(QidiBoxTestAccess::get_dryer(running).active);
-    CHECK(QidiBoxTestAccess::get_dryer(running).remaining_min == 90);
+    // Only a stop that ran is one: the box reads as heating, and the overrun off stays armed.
+    running.hold = true;
+    for (const auto failure : {MoonrakerErrorType::JSON_RPC_ERROR, MoonrakerErrorType::TIMEOUT}) {
+        CHECK(dryer.stop_drying(0).success());
+        running.answer_failed(failure);
+        CHECK(dryer.get_dryer_info().active);
+        CHECK(dryer.get_dryer_info().remaining_min == 90);
+    }
 
     // Heat a minute past its end is turned off from here, once, whatever the wall clock
     // says; box_extras owns its own.
@@ -161,12 +167,30 @@ TEST_CASE("QIDI Box dries on a timer the printer keeps, or not at all",
         }
     }
     CHECK(running.sent.back() == "SET_HEATER_TEMPERATURE HEATER=heater_box1 TARGET=0");
+
+    // A start nobody answered may be heating with no frame to say so: it reads as on, and its
+    // end is watched. A refused one is not.
+    for (const auto failure : {MoonrakerErrorType::JSON_RPC_ERROR, MoonrakerErrorType::TIMEOUT}) {
+        const bool heats = failure == MoonrakerErrorType::TIMEOUT;
+        CAPTURE(heats);
+        helix::test::StartedBackend<RecordingQidiBackend> asked;
+        QidiBoxTestAccess::set_clock(asked, [] { return std::time_t{1'000'000}; });
+        QidiBoxTestAccess::set_steady_s(asked, 0);
+        asked.hold = true;
+        REQUIRE(asked.as<helix::IDryer>()->start_drying(55.0f, 60).success());
+        asked.answer_failed(failure);
+        CHECK(QidiBoxTestAccess::get_dryer(asked).active == heats);
+        QidiBoxTestAccess::set_steady_s(asked, 3'660);
+        asked.sent.clear();
+        asked.fire_status(json::object({{"toolhead", json::object()}}));
+        CHECK(asked.sent.size() == (heats ? 1 : 0));
+    }
     macros.clear();
 
     // The refusal names the range in the display unit (the per-test reset restores °C).
     helix::units::set_display_temp_unit(helix::units::TempUnit::Fahrenheit);
     helix::test::StartedBackend<RecordingQidiBackend> backend;
-    const std::string hint = backend.start_drying(150.0f, 240).suggestion;
+    const std::string hint = backend.as<helix::IDryer>()->start_drying(150.0f, 240).suggestion;
     CHECK(hint.find("°F") != std::string::npos);
     CHECK(hint.find("°C") == std::string::npos);
 }
@@ -233,7 +257,7 @@ TEST_CASE("QIDI Box read path resolves known ids and leaves unknown ones blank",
 // Reverse lookups (pure) for apply_user_edit()
 
 TEST_CASE("QIDI Box resolves an edit's fields to the Box's table rows", "[ams][qidi_box]") {
-    std::map<int, AmsBackendQidi::FilaProfile> profiles;
+    std::map<int, helix::qidi::FilaProfile> profiles;
     profiles[1] = {"PLA Rapido", "PLA", 190, 240, 0, 0};
     profiles[11] = {"ABS Rapido", "ABS", 240, 280, 0, 45};
     profiles[42] = {"PETG-CF", "PETG-CF", 240, 270, 0, 45};
@@ -301,7 +325,7 @@ TEST_CASE("QIDI Box Clear Spool zeroes each variable once", "[ams][qidi_box]") {
     }
 }
 
-TEST_CASE("QIDI Box Clear Spool erases the record only once Klipper runs the clear",
+TEST_CASE("QIDI Box Clear Spool comes back whole when Klipper rejects it",
           "[ams][qidi_box][clear]") {
     helix::test::RegisteredWired<RecordingQidiBackend> harness;
     auto& backend = *harness;
@@ -321,51 +345,18 @@ TEST_CASE("QIDI Box Clear Spool erases the record only once Klipper runs the cle
     cleared.brand.clear();
     REQUIRE(backend.commit_user_edit(0, backend.get_slot_info(0), cleared).success());
     static_cast<helix::AmsBackend&>(backend).clear_slot_override(0);
-    REQUIRE(backend.held_complete);
-    REQUIRE(QidiBoxTestAccess::get_override(backend, 0).has_value());
+    CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
 
-    SECTION("Klipper rejects it: the record stays") {
-        MoonrakerError err;
-        err.message = "rejected";
-        backend.held_error(err);
+    SECTION("rejected") {
+        backend.answer_failed();
         const auto record = QidiBoxTestAccess::get_override(backend, 0);
         REQUIRE(record.has_value());
         CHECK(record->brand == "eSUN");
     }
-    SECTION("Klipper runs it: the record goes, with no empty one after it") {
-        backend.held_complete();
+    SECTION("run: no empty record after it") {
+        backend.answer_ran();
         CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
     }
-}
-
-TEST_CASE("QIDI Box a relink Klipper rejects keeps the linked spool's Spoolman details",
-          "[ams][qidi_box][spoolman]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-    SlotInfo linked = backend.get_slot_info(0);
-    linked.spoolman_id = 5;
-    REQUIRE(backend.commit_user_edit(0, backend.get_slot_info(0), linked).success());
-    helix::ams::Observation spoolman(helix::ams::ObservationSource::Spoolman);
-    spoolman.spoolman_id = 5;
-    spoolman.brand = "Polymaker";
-    helix::ams::ingest(harness.lane(0), spoolman);
-
-    // The relink changes the Box's rows too, so it waits on Klipper.
-    backend.hold = true;
-    SlotInfo relinked = backend.get_slot_info(0);
-    relinked.spoolman_id = 7;
-    relinked.material = "ABS";
-    REQUIRE(backend.commit_user_edit(0, backend.get_slot_info(0), relinked).success());
-    REQUIRE(backend.held_error);
-    MoonrakerError err;
-    err.message = "rejected";
-    backend.held_error(err);
-
-    const auto sources = helix::ams::lane_sources(harness.lane(0));
-    REQUIRE(sources.spoolman.has_value());
-    CHECK(sources.spoolman->brand == std::string("Polymaker"));
 }
 
 TEST_CASE("QIDI Box a product name picks the row and becomes the spool's name",

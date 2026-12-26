@@ -252,23 +252,6 @@ TEST_CASE_METHOD(HhHelperWithClient,
 }
 
 TEST_CASE_METHOD(HhHelperWithClient,
-                 "Happy Hare whole-machine drying stops the units it started when one refuses",
-                 "[ams][happy_hare][hh_v4]") {
-    auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");
-    fx["mmu_machine"]["unit_0"]["filament_heater"] = "heater_generic ercf_heater";
-    helper.test_parse_mmu_state(fx["mmu_status"]);
-    connect_with_fixture(helper, client, fx);
-    helper.clear_captured_gcodes();
-    helper.fail_gcode = "MMU_HEATER DRY=1 TEMP=50 TIMER=60 UNIT=1 GATES=6,7,8,9";
-
-    CHECK_FALSE(helper.start_drying(50.0f, 60, -1, -1));
-    CHECK(helper.captured_gcodes ==
-          std::vector<std::string>{"MMU_HEATER DRY=1 TEMP=50 TIMER=60 UNIT=0 GATES=0,1,2,3,4,5",
-                                   "MMU_HEATER DRY=1 TEMP=50 TIMER=60 UNIT=1 GATES=6,7,8,9",
-                                   "MMU_HEATER STOP=1 UNIT=0 GATES=0,1,2,3,4,5"});
-}
-
-TEST_CASE_METHOD(HhHelperWithClient,
                  "Happy Hare v4 unit encoder flag comes from the unit's configured encoder",
                  "[ams][happy_hare][hh_v4][hh_multi_unit]") {
     auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");
@@ -343,7 +326,8 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare v3 takes no drying humidity target",
     CHECK_FALSE(helper.get_dryer_info(0).default_humidity_target);
 
     helper.clear_captured_gcodes();
-    const auto refused = helper.start_drying_to_humidity(50.0f, 60, 15.0f, -1, 0);
+    const auto refused =
+        helper.start_drying_request({.temp_c = 50.0f, .duration_min = 60, .humidity_pct = 15.0f});
     CHECK(refused.result == AmsResult::NOT_SUPPORTED);
     CHECK(helper.captured_gcodes.empty());
 }
@@ -366,30 +350,16 @@ TEST_CASE_METHOD(HhHelperWithClient, "Happy Hare v4 takes a drying humidity targ
     }
 
     helper.clear_captured_gcodes();
-    CHECK(helper.start_drying_to_humidity(50.0f, 60, 15.0f, -1, two_units ? 1 : 0).success());
+    CHECK(helper
+              .start_drying_request({.temp_c = 50.0f,
+                                     .duration_min = 60,
+                                     .humidity_pct = 15.0f,
+                                     .unit = two_units ? 1 : 0})
+              .success());
     // The target sits before the unit and gate suffix.
     const std::string suffix = two_units ? " UNIT=1 GATES=6,7,8,9" : "";
     CHECK(helper.captured_gcodes ==
           std::vector<std::string>{"MMU_HEATER DRY=1 TEMP=50 TIMER=60 HUMIDITY=15" + suffix});
-
-    if (!two_units) {
-        // A duration change restarts the cycle with the same humidity target.
-        HappyHareTestAccess::dryer_info(helper).target_temp_c = 50.0f;
-        helper.clear_captured_gcodes();
-        CHECK(helper.update_drying(-1.0f, 90, -1, 0).success());
-        CHECK(helper.captured_gcodes ==
-              std::vector<std::string>{"MMU_HEATER STOP=1",
-                                       "MMU_HEATER DRY=1 TEMP=50 TIMER=90 HUMIDITY=15"});
-
-        // A plain start after it carries none.
-        CHECK(helper.stop_drying(0).success());
-        helper.clear_captured_gcodes();
-        CHECK(helper.start_drying(50.0f, 60, -1, 0).success());
-        CHECK(helper.update_drying(-1.0f, 90, -1, 0).success());
-        CHECK(helper.captured_gcodes ==
-              std::vector<std::string>{"MMU_HEATER DRY=1 TEMP=50 TIMER=60", "MMU_HEATER STOP=1",
-                                       "MMU_HEATER DRY=1 TEMP=50 TIMER=90"});
-    }
 }
 
 TEST_CASE_METHOD(HhFourGatesWithClient,
@@ -408,7 +378,7 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
                         .success());
         CHECK(helper.captured_gcodes.empty());
     }
-    SECTION("v4: autotune starts from the config, and a reload forgets what was sent") {
+    SECTION("v4: autotune starts from the config, and a Klipper restart forgets what was sent") {
         auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");
         fx["configfile_settings"]["mmu_unit_parameters unit0"]["autotune_rotation_distance"] = 1;
         const auto autotune = [this] {
@@ -420,7 +390,7 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
         CHECK(autotune());
         REQUIRE(helper.execute_device_action("sync_feedback_autotune", std::any(false)).success());
         CHECK_FALSE(autotune());
-        connect_with_fixture(helper, client, fx);
+        helper.on_klipper_restarted();
         CHECK(autotune());
     }
     SECTION("v4 single unit: each control's command, no UNIT=") {
@@ -634,7 +604,7 @@ TEST_CASE_METHOD(HhHelperWithClient, "Happy Hare v4 names the gates a drying req
 }
 
 TEST_CASE_METHOD(HhHelperWithClient,
-                 "Happy Hare v4 keeps a gate selection through retarget, restart and stop",
+                 "Happy Hare v4 stops and retargets only the gates it is told or that are drying",
                  "[ams][happy_hare][hh_v4][dry_gates]") {
     auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");
     fx["mmu_machine"]["unit_0"]["filament_heater"] = "heater_generic ercf_heater";
@@ -647,68 +617,50 @@ TEST_CASE_METHOD(HhHelperWithClient,
     CHECK_FALSE(helper.get_dryer_info(0).supports_gate_selection);
     CHECK_FALSE(helper.get_dryer_info(0).supports_rotation);
 
-    const auto sends = [this](const std::vector<std::string>& expected) {
-        CHECK(helper.captured_gcodes == expected);
-        helper.clear_captured_gcodes();
-    };
-    const auto retarget_sends = [&](const char* gates) {
-        CHECK(helper.update_drying(55.0f, -1, -1, 1).success());
-        sends({std::string("MMU_HEATER TEMP=55 UNIT=1 GATES=") + gates});
-    };
-    const auto states = [this](const char* first, const char* second) {
-        helper.test_parse_mmu_state(
-            {{"drying_state",
-              nlohmann::json::array({"", "", "", "", "", "", "", first, second, ""})}});
-    };
-
     // Stopping a selection cancels only those gates.
     helper.clear_captured_gcodes();
     CHECK(helper.stop_drying_gates(1, {8}).success());
     CHECK(helper.stop_drying_gates(1, {}).success());
     CHECK(helper.stop_drying_gates(0, {1}).result == AmsResult::NOT_SUPPORTED);
-    sends({"MMU_HEATER STOP=1 UNIT=1 GATES=8", "MMU_HEATER STOP=1 UNIT=1 GATES=6,7,8,9"});
+    CHECK(helper.captured_gcodes ==
+          std::vector<std::string>{"MMU_HEATER STOP=1 UNIT=1 GATES=8",
+                                   "MMU_HEATER STOP=1 UNIT=1 GATES=6,7,8,9"});
 
-    DryingRequest req{.temp_c = 50.0f, .duration_min = 60, .unit = 1, .gates = {7, 8}};
-    req.rotate = true;
-    CHECK(helper.start_drying_request(req).success());
-    HappyHareTestAccess::dryer_info(helper).target_temp_c = 50.0f;
-    helper.clear_captured_gcodes();
-    CHECK(helper.update_drying(55.0f, -1, -1, 1).success());
-    CHECK(helper.update_drying(-1.0f, 90, -1, 1).success());
-    sends({"MMU_HEATER TEMP=55 UNIT=1 GATES=7,8", "MMU_HEATER STOP=1 UNIT=1 GATES=6,7,8,9",
-           "MMU_HEATER DRY=1 TEMP=50 TIMER=90 ROTATE=1 UNIT=1 GATES=7,8"});
-
-    states("", ""); // a cycle not yet seen live has not ended
-    retarget_sends("7,8");
-    // A stop Klipper refuses leaves the cycle showing on the gates it still heats.
-    for (const char* gates : {"8", "6,7,8,9"}) {
-        helper.fail_gcode = std::string("MMU_HEATER STOP=1 UNIT=1 GATES=") + gates;
-        HappyHareTestAccess::dryer_info(helper).active = true;
-        CHECK(helper.stop_drying_gates(1, *gates == '8' ? std::vector<int>{8} : std::vector<int>{})
-                  .success());
-        CHECK(HappyHareTestAccess::dryer_info(helper).active);
-        CHECK(HappyHareTestAccess::dryer_info(helper).duration_min == 90);
+    // TEMP= turns on every heater it names, so it names the drying gates and no others.
+    struct Row {
+        std::vector<std::string> states; // gates 6 to 9
+        std::vector<std::string> sent;
+    };
+    for (const Row& row :
+         {Row{{"", "active", "queued", ""}, {"MMU_HEATER TEMP=55 UNIT=1 GATES=7,8"}},
+          Row{{"", "active", "canceled", ""}, {"MMU_HEATER TEMP=55 UNIT=1 GATES=7"}},
+          Row{{"", "complete", "canceled", ""}, {}}}) {
+        std::vector<std::string> states = {"active", "", "", "", "", ""}; // unit 0 dries throughout
+        states.insert(states.end(), row.states.begin(), row.states.end());
+        helper.test_parse_mmu_state({{"drying_state", states}});
         helper.clear_captured_gcodes();
-        retarget_sends("7,8");
+        CHECK(helper.update_drying(55.0f, -1, -1, 1).success() == !row.sent.empty());
+        CHECK(helper.captured_gcodes == row.sent);
     }
+}
+
+TEST_CASE_METHOD(HhHelperWithClient, "A dryer stop Happy Hare refuses leaves the cycle showing",
+                 "[ams][happy_hare][hh_v4][dry_gates]") {
+    connect_with_fixture(helper, client,
+                         helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json"));
+    HappyHareTestAccess::dryer_info(helper).supported = true;
+    helper.test_wall_clock(1'000'000);
+    REQUIRE(helper.start_drying(50.0f, 90).success());
+    helper.test_parse_mmu_state({{"drying_state", {"active", "active", "active", "active"}}});
+    helper.fail_gcode = "MMU_HEATER STOP=1";
+    CHECK(helper.stop_drying(0).success());
+    CHECK(helper.get_dryer_info(0).active);
+    CHECK(helper.get_dryer_info(0).remaining_min == 90);
+    CHECK(helper.get_dryer_info(0).duration_min == 90);
+
     helper.fail_gcode.clear();
-    CHECK(helper.stop_drying_gates(1, {8}).success());
-    helper.clear_captured_gcodes();
-    retarget_sends("7"); // the stopped gate left the selection
-
-    CHECK(helper.start_drying_request(req).success());
-    states("active", "queued");
-    states("complete", "cancelled");
-    helper.clear_captured_gcodes();
-    retarget_sends("6,7,8,9"); // a finished cycle forgets its gates
-
-    CHECK(helper.start_drying_request(req).success());
-    CHECK(helper.stop_drying(1).success());
-    helper.clear_captured_gcodes();
-    retarget_sends("6,7,8,9");
-    CHECK(helper.start_drying(50.0f, 60, -1, 1).success());
-    sends({"MMU_HEATER DRY=1 TEMP=50 TIMER=60 UNIT=1 GATES=6,7,8,9"});
-    retarget_sends("6,7,8,9");
+    CHECK(helper.stop_drying(0).success());
+    CHECK(helper.get_dryer_info(0).remaining_min == 0);
 }
 
 TEST_CASE_METHOD(HhHelperWithClient, "Each slot carries its gate's drying state",

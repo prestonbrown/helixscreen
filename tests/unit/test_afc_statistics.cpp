@@ -183,8 +183,8 @@ TEST_CASE_METHOD(StatisticsFixture,
 
     // AFC answers the command before its writer thread stores the zero.
     REQUIRE(stats->reset_counter("blade:extruder").success());
-    REQUIRE(helper.pending_macro_ack);
-    helper.pending_macro_ack();
+    REQUIRE(helper.pending_gcode_complete);
+    helper.pending_gcode_complete();
     settle();
     CHECK(cuts() == 0);
 

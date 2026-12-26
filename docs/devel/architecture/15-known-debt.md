@@ -136,7 +136,7 @@ The vendor rule (chapter 06, [`.claude/rules/vendor-abstraction.md`](../../../.c
 - **Not counted by the gate:**
   - The detection policy setting is stored as `detection_policy_u1` (`detection/policy_u1`, `src/settings/settings_manager.cpp`), a vendor-named persisted key read by the U1 row of `src/printer/detection_source_table.cpp`.
   - The U1 defect-code helpers (`kU1DefectExceptionId`, `kind_from_u1_code()`, `kind_from_u1_exception()`) live in the shared [`include/detection_source.h`](../../../include/detection_source.h) rather than beside `U1StockSource`.
-  - `BOX_ERROR_CLEAR` is spelled twice: `kResetBoxAction` in `src/printer/klipper_error_table.cpp` and the CFS backend's `reset_gcode()` in `src/printer/ams_backend_cfs.cpp`.
+  - `BOX_ERROR_CLEAR` is spelled twice: `kResetBoxAction` in `src/printer/klipper_error_table.cpp` and the CFS backend's `reset_gcode()` in `src/printer/ams_backend_cfs_gcode.cpp`.
 - **QIDI Box gaps, not leaks:** no external-spool load with a box attached, and nothing watches `multi_color_controller.operation.is_waiting_user`, so a box operation that stops for the user waits for another client to answer it. Both need a box to verify; [`../FILAMENT_BACKEND_QIDI_BOX.md`](../FILAMENT_BACKEND_QIDI_BOX.md) § "Follow-up Work".
 
 ### Structural debt tracked as issues

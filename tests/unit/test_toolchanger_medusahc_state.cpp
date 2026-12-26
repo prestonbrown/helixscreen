@@ -68,8 +68,7 @@ bool sent_contains(const ToolChangerHelper& tc, const std::string& needle) {
 
 // No swap against an unknown carriage
 
-TEST_CASE("A rejected swap command clears the optimistic action",
-          "[ams][toolchanger][medusahc][state]") {
+TEST_CASE("A rejected swap command ends the swap", "[ams][toolchanger][medusahc][state]") {
     ToolChangerHelper tc(6);
     wire(tc, standalone_discovery(6));
     tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 0}}}});
@@ -78,8 +77,8 @@ TEST_CASE("A rejected swap command clears the optimistic action",
         REQUIRE(tc.change_tool(3).success());
         REQUIRE(tc.get_current_action() == AmsAction::SELECTING);
         tc.reject_last_send(MoonrakerErrorType::JSON_RPC_ERROR, "MHC_SET: ambiguous sensor state");
-        CHECK(tc.get_current_action() == AmsAction::IDLE);
-        CHECK_FALSE(tc.get_system_info().is_busy());
+        CHECK(tc.get_current_action() == AmsAction::ERROR);
+        CHECK(tc.get_system_info().operation_detail == "MHC_SET: ambiguous sensor state");
         CHECK(tc.change_tool(1).success());
     }
     SECTION("a reply timeout leaves the long swap running") {
@@ -104,9 +103,10 @@ TEST_CASE("A rejected swap command clears the optimistic action",
         CHECK(tc.get_current_action() == AmsAction::SELECTING);
         CHECK(tc.get_system_info().is_busy());
         CHECK(tc.get_system_info().operation_detail == "Picking up tool");
-        // Its own idle frame ends it.
+        // Its own idle frame ends it, and the refusal is still to be read.
         tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-        CHECK(tc.get_current_action() == AmsAction::IDLE);
+        CHECK_FALSE(tc.get_system_info().is_busy());
+        CHECK(tc.get_system_info().operation_detail == "MedusaHC is busy: picking");
     }
 }
 
@@ -212,6 +212,7 @@ TEST_CASE("Beside klipper-toolchanger a MedusaHC mounts with T<n> and parks with
     CHECK(tc.sent().back() == "T2");
 
     tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 2}}}});
+    tc.ack_last();
     REQUIRE(tc.park_active_tool().success());
     // No DROP_TOOL macro in this config: the controller's pair it wraps.
     CHECK(tc.sent().back() == "MHC_DROP\nMHC_CLOSE");

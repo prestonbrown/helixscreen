@@ -122,7 +122,7 @@ struct OpButtonState {
     bool unload_available = false;
 
     /// AmsSystemInfo::is_busy() — an AMS operation is already running. Every
-    /// backend op goes through check_preconditions(), which refuses on busy, so
+    /// backend op goes through ready_for_locked(), which refuses on busy, so
     /// a button offered here is a guaranteed-failure dead end. Without this term
     /// an op started from the AMS panel (or by the printer itself) would leave
     /// the filament panel's Load button lit the whole time.
@@ -146,8 +146,8 @@ struct OpButtonState {
     /// This surface's Unload button runs a COLD lane op (Eject / Recover) rather
     /// than a heated toolhead unload. Deliberate asymmetry, not an oversight:
     /// #995 / #1199 keep the cold lane ops reachable mid-print because they move
-    /// no toolhead — the backend lets them through check_preconditions(false),
-    /// which never consults the print state at all. Do not flatten this into a
+    /// no toolhead: the backend asks them for Need::Idle, which never consults
+    /// the print state. Do not flatten this into a
     /// blanket print gate.
     bool unload_is_cold_lane_op = false;
 };
@@ -179,10 +179,9 @@ using helix::print_blocks_filament_op;
 /**
  * @brief Gate Load / Unload from one rule, for every surface that shows them.
  *
- * Load state alone is not enough. Both operations run through
- * AmsSubscriptionBackend::check_preconditions(true), which refuses while the AMS
- * is busy and — per print_blocks_filament_op() — while a print owns the toolhead
- * in a way the backend will not accept. A button offered in either window is a
+ * Load state alone is not enough. The backend refuses both while
+ * the AMS is busy and, per print_blocks_filament_op(), while a print owns the
+ * toolhead in a way the backend will not accept. A button offered in either window is a
  * guaranteed-failure dead end, which is exactly what a runout-paused user hits
  * since Klipper's own message tells them to load filament.
  *
@@ -207,11 +206,8 @@ struct MachineOpGating {
 /**
  * @brief Gate the AMS sidebar's Reset and Check-slots buttons on the print.
  *
- * Neither button routes through check_preconditions(true): every backend's
- * reset() calls check_preconditions() with the default
- * requires_toolhead_motion = false, and check_all_gates() checks only that the
- * backend is running. refuse_if_printing() therefore never runs for either, and
- * the affordance is the only guard there is.
+ * Neither reset() nor check_all_gates() asks a backend about the print, so the
+ * affordance is the only guard there is.
  *
  * The two answer differently because their hazard does:
  *

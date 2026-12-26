@@ -152,23 +152,6 @@ void ready_c5_loader(ToolChangerHelper& tc, int mounted = -1) {
 
 } // namespace
 
-TEST_CASE("An older macro ack resolves nothing of a newer load", "[toolchanger][zmod][dispatch]") {
-    ToolChangerHelper tc(4);
-    ready_c5_loader(tc);
-    REQUIRE(tc.load_filament(3).success());
-    tc.reject_last_send(MoonrakerErrorType::UNKNOWN, "rejected");
-    REQUIRE_FALSE(tc.get_system_info().is_busy());
-
-    REQUIRE(tc.load_filament(3).success());
-    REQUIRE(tc.ack_count() == 2);
-    replay(tc, kObservedLoadToFeed);
-
-    tc.ack(0);
-    CHECK(tc.get_system_info().is_busy());
-    tc.ack(1);
-    CHECK_FALSE(tc.get_system_info().is_busy());
-}
-
 TEST_CASE("A macro ack does not hide a fault the firmware raised during the load",
           "[toolchanger][zmod][dispatch]") {
     ToolChangerHelper tc(4);

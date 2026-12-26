@@ -524,8 +524,7 @@ StateDelta parse_state(const nlohmann::json& afc) {
     d.maps = read_string_list(afc, "maps");
     // Virtual-tools firmware (#832) publishes this whatever the opt-in's value;
     // presence alone is the signal.
-    d.multiple_tool_mapping = json_util::has_member(afc, "multiple_tool_mapping");
-    d.multiple_tool_mapping_on = ams::read_field<bool>(afc, "multiple_tool_mapping");
+    d.multiple_tool_mapping = ams::read_field<bool>(afc, "multiple_tool_mapping");
     d.quiet_mode = ams::read_field<bool>(afc, "quiet_mode");
     d.led_state = ams::read_field<bool>(afc, "led_state");
 
@@ -952,49 +951,55 @@ StatusFrame parse_status_frame(const nlohmann::json& params) {
     return f;
 }
 
-std::unordered_map<std::string, LongMoveSpeed>
-parse_long_move_speeds(const nlohmann::json& settings) {
+std::vector<LongMoveSpeed> parse_long_move_speeds(const nlohmann::json& settings) {
     struct Section {
-        std::optional<float> forward;
-        std::optional<float> reverse;
+        std::string type; // "afc", "afc_stepper", ...
+        std::string name;
+        std::string unit; // only a lane names one
+        float forward = -1.0f;
+        float reverse = -1.0f;
     };
-    Section machine;
-    std::unordered_map<std::string, Section> units;
-    std::unordered_map<std::string, std::pair<std::string, Section>> lanes;
+    std::vector<Section> sections;
     for (auto it = settings.begin(); it != settings.end(); ++it) {
         const std::string key = text_io::to_lower(it.key());
         if (key.rfind("afc", 0) != 0 || !it.value().is_object()) {
             continue;
         }
-        const Section section{ams::read_field<float>(it.value(), "long_moves_speed"),
-                              ams::read_field<float>(it.value(), "rev_long_moves_speed_factor")};
-        const size_t space = key.find(' ');
-        if (space == std::string::npos) {
-            if (key == "afc") {
-                machine = section;
-            }
-            continue;
-        }
-        const std::string name = key.substr(space + 1);
-        // Only a lane names its unit, with its place in it after a colon ("Turtle_1:1").
-        if (const auto unit = ams::read_field<std::string>(it.value(), "unit")) {
-            lanes[name] = {text_io::to_lower(unit->substr(0, unit->find(':'))), section};
-        } else if (section.forward || section.reverse) {
-            units[name] = section;
-        }
+        const size_t space = std::min(key.find(' '), key.size());
+        // A lane's place in its unit follows a colon: "Turtle_1:1".
+        const std::string unit = text_io::to_lower(
+            ams::read_field<std::string>(it.value(), "unit").value_or(std::string()));
+        sections.push_back(
+            {key.substr(0, space), key.substr(std::min(space + 1, key.size())),
+             unit.substr(0, unit.find(':')),
+             ams::read_field<float>(it.value(), "long_moves_speed").value_or(-1.0f),
+             ams::read_field<float>(it.value(), "rev_long_moves_speed_factor").value_or(-1.0f)});
     }
 
-    std::unordered_map<std::string, LongMoveSpeed> speeds;
-    for (const auto& [name, lane] : lanes) {
-        const auto& [unit_name, own] = lane;
-        const auto it = units.find(unit_name);
-        const Section unit = it == units.end() ? Section{} : it->second;
-        const auto forward =
-            own.forward ? own.forward : (unit.forward ? unit.forward : machine.forward);
-        const auto reverse =
-            own.reverse ? own.reverse : (unit.reverse ? unit.reverse : machine.reverse);
-        if (forward && *forward > 0.0f && reverse) {
-            speeds[name] = {*forward, std::clamp(*reverse, kReverseFactorMin, kReverseFactorMax)};
+    std::vector<LongMoveSpeed> speeds;
+    for (const Section& lane : sections) {
+        if (lane.unit.empty()) {
+            continue;
+        }
+        float forward = lane.forward;
+        float reverse = lane.reverse;
+        const auto fall_back_to = [&](const Section& wider) {
+            forward = forward < 0.0f ? wider.forward : forward;
+            reverse = reverse < 0.0f ? wider.reverse : reverse;
+        };
+        for (const Section& unit : sections) {
+            if (unit.unit.empty() && unit.name == lane.unit) {
+                fall_back_to(unit);
+            }
+        }
+        for (const Section& machine : sections) {
+            if (machine.type == "afc" && machine.name.empty()) {
+                fall_back_to(machine);
+            }
+        }
+        if (forward > 0.0f && reverse >= 0.0f) {
+            speeds.push_back(
+                {lane.name, forward, std::clamp(reverse, kReverseFactorMin, kReverseFactorMax)});
         }
     }
     return speeds;

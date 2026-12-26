@@ -12,6 +12,7 @@
 #include "moonraker_client_mock.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/scoped_env.h"
+#include "test_helpers/script_lines.h"
 
 #include <algorithm>
 #include <string>
@@ -60,7 +61,9 @@ class AfcLaneInfoHelper : public AmsBackendAfc {
     AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()>,
                            helix::SharedCallback<void(const MoonrakerError&)>,
                            bool = true) override {
-        gcodes.push_back(gcode);
+        for (std::string& line : helix::test::script_lines(gcode)) {
+            gcodes.push_back(std::move(line));
+        }
         return AmsErrorHelper::success();
     }
 
@@ -137,7 +140,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
                    {{"material", "PLA"},
                     {"color", "#112233"},
                     {"spool_vendor", "Overture's"},
-                    {"filament_name", "Matte PLA"}}}});
+                    {"filament_name", "Matte PLA"},
+                    {"extruder_temp", 210},
+                    {"bed_temp", 60}}}});
         afc.gcodes.clear();
         SlotInfo weighed = edited_lane();
         weighed.remaining_weight_g = 500.0f;

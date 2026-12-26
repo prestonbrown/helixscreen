@@ -443,10 +443,9 @@ class AmsContextMenu : public ContextMenu {
     //
     // Only the heated toolhead unload is subject to the print gate; the cold lane
     // ops (Eject / RecoverPosition / ForceEject) do not move the toolhead and the
-    // backend permits them via check_preconditions(false), which never consults
-    // print state at all. Blocking the whole button would over-refuse and strand
-    // filament the user could have ejected. That asymmetry is expressed to the
-    // shared rule as OpButtonState::unload_is_cold_lane_op.
+    // backend asks them for Need::Idle, which never consults print state. Blocking the whole button
+    // would over-refuse and strand filament the user could have ejected. That asymmetry is
+    // expressed to the shared rule as OpButtonState::unload_is_cold_lane_op.
     //
     // `print_blocks_op`: see decide_can_load above — the computed predicate, not
     // the raw print_active subject.

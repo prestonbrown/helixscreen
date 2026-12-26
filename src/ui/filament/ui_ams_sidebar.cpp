@@ -752,7 +752,7 @@ void AmsOperationSidebar::stall_watchdog_cb(lv_timer_t* timer) {
     // A blocking load/unload macro can starve the WebSocket status feed on the
     // 2-core AD5X, freezing the live-temp readout and the feed-driven stall
     // check together. Drive the check on this independent clock:
-    // sync_from_backend() -> get_system_info() -> check_action_timeout() flips
+    // sync_from_backend() -> get_system_info() -> expire_action_locked() flips
     // ams_operation_indeterminate, and indeterminate_observer_ swaps the Heat
     // step to "Working…" (#1065 row 14). This is a no-op when a healthy feed is
     // already keeping the flag clear.
@@ -1804,8 +1804,8 @@ void AmsOperationSidebar::refresh_heat_step_display() {
 AmsOperationSidebar::OpInputs AmsOperationSidebar::read_op_inputs() const {
     AmsBackend* backend = AmsState::instance().get_backend();
     const auto info = AmsState::instance().system_info();
-    // AmsSystemInfo::is_busy(): the same predicate check_preconditions()
-    // refuses on, instead of a fourth open-coded `action != IDLE && != ERROR`.
+    // AmsSystemInfo::is_busy(): the same predicate the backend's
+    // ready_for_locked() refuses on.
     return {/*system_busy=*/info && info->is_busy(),
             printer_state_.print_state().get_print_lifecycle(),
             /*backend_self_homes=*/backend && backend->paused_refuses_filament_ops(),
@@ -2172,7 +2172,7 @@ void AmsOperationSidebar::handle_reset() {
 
     // The button is bound to ams_sidebar_reset_disabled, but a tap can still
     // land in the window between a print starting and the subject settling. No
-    // backend's reset() asks check_preconditions() for the print term, so
+    // backend's reset() asks about the print, so
     // nothing downstream would refuse this.
     if (read_machine_op_gating().reset_disabled) {
         spdlog::info("[AmsSidebar] Reset refused — a print owns the toolhead and this "

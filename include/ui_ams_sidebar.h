@@ -296,7 +296,7 @@ class AmsOperationSidebar {
     // On the 2-core AD5X a blocking load/unload macro can starve the WebSocket
     // status feed, freezing the live-temp readout AND the backend's feed-driven
     // stall check together. This timer periodically calls sync_from_backend()
-    // while an op is active, so get_system_info() -> check_action_timeout() flips
+    // while an op is active, so get_system_info() -> expire_action_locked() flips
     // ams_operation_indeterminate on its own clock and the Heat step swaps to
     // "Working…". Created in setup(), deleted in cleanup() (both main-thread), so
     // it never outlives the sidebar. Runs on the LVGL main loop — if the loop
@@ -436,8 +436,8 @@ class AmsOperationSidebar {
     [[nodiscard]] OpInputs read_op_inputs() const;
 
     // The Reset / Check-slots half, likewise re-read by handle_reset() and
-    // handle_check_gates(). Neither backend call asks check_preconditions() for
-    // the print term, so these two reads are the only guard on those paths.
+    // handle_check_gates(). Neither backend call asks about the
+    // print, so these two reads are the only guard on those paths.
     [[nodiscard]] helix::ui::MachineOpGating read_machine_op_gating() const;
 
     // Observers feeding refresh_button_gating(). ams_action / current_slot are

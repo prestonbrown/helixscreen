@@ -65,14 +65,14 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS unload names the lane, for either co
         OpenAmsHarness backend;
         backend.feed(shared_manager(3, map.commands));
         REQUIRE(backend.unload_filament(3).success());
-        CHECK(backend.operations == std::vector<std::string>{map.unload});
+        CHECK(backend.commands == std::vector<std::string>{map.unload});
     }
 
     SECTION("a slot that is not loaded falls back to the loaded one") {
         OpenAmsHarness backend;
         backend.feed(shared_manager(3, toolhead_commands()));
         REQUIRE(backend.unload_filament(-1).success());
-        CHECK(backend.operations == std::vector<std::string>{"OAMSM_UNLOAD_FROM_TOOLHEAD FPS=fps"});
+        CHECK(backend.commands == std::vector<std::string>{"OAMSM_UNLOAD_FROM_TOOLHEAD FPS=fps"});
     }
 
     SECTION("with several lanes loaded, the asked slot's lane is named") {
@@ -81,14 +81,14 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS unload names the lane, for either co
         m["lanes"][1]["id"] = "fps1";
         backend.feed(m);
         REQUIRE(backend.unload_filament(3).success());
-        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps1"});
+        CHECK(backend.commands == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps1"});
     }
 
     SECTION("nothing loaded sends nothing") {
         OpenAmsHarness backend;
         backend.feed(shared_manager(-1));
         CHECK_FALSE(backend.unload_filament(2).success());
-        CHECK(backend.operations.empty());
+        CHECK(backend.commands.empty());
     }
 }
 
@@ -111,13 +111,13 @@ TEST_CASE_METHOD(HelixTestFixture,
             OpenAmsHarness backend;
             backend.feed(shared_manager(-1, map.commands));
             REQUIRE(backend.load_filament(2).success());
-            CHECK(backend.operations == std::vector<std::string>{map.load_alone});
+            CHECK(backend.commands == std::vector<std::string>{map.load_alone});
         }
         {
             OpenAmsHarness backend;
             backend.feed(shared_manager(0, map.commands));
             REQUIRE(backend.load_filament(2).success());
-            CHECK(backend.operations == std::vector<std::string>{map.script});
+            CHECK(backend.commands == std::vector<std::string>{map.script});
             CHECK(backend.get_current_action() == AmsAction::LOADING);
             CHECK(backend.needs_unload_before_load(backend.get_system_info(), 2));
         }
@@ -125,7 +125,7 @@ TEST_CASE_METHOD(HelixTestFixture,
             OpenAmsHarness backend; // a tool change to T2 swaps the same way
             backend.feed(shared_manager(0, map.commands));
             REQUIRE(backend.change_tool(2).success());
-            CHECK(backend.operations == std::vector<std::string>{map.script});
+            CHECK(backend.commands == std::vector<std::string>{map.script});
         }
     }
 
@@ -133,7 +133,7 @@ TEST_CASE_METHOD(HelixTestFixture,
         OpenAmsHarness backend;
         backend.feed(shared_manager(2, toolhead_commands()));
         REQUIRE(backend.load_filament(2).success());
-        CHECK(backend.operations ==
+        CHECK(backend.commands ==
               std::vector<std::string>{"OAMSM_LOAD_TO_TOOLHEAD GROUP=T2 SLOT=2"});
         CHECK_FALSE(backend.needs_unload_before_load(backend.get_system_info(), 2));
     }
@@ -144,7 +144,7 @@ TEST_CASE_METHOD(HelixTestFixture,
         OpenAmsHarness backend;
         backend.feed(shared_manager(0, commands));
         CHECK(backend.load_filament(2).result == AmsResult::NOT_SUPPORTED);
-        CHECK(backend.operations.empty());
+        CHECK(backend.commands.empty());
     }
 
     SECTION("a slot on another lane is loaded without touching the first") {
@@ -156,7 +156,7 @@ TEST_CASE_METHOD(HelixTestFixture,
         m["lanes"].push_back(second);
         backend.feed(m);
         REQUIRE(backend.load_filament(2).success());
-        CHECK(backend.operations ==
+        CHECK(backend.commands ==
               std::vector<std::string>{"OAMSM_LOAD_TO_TOOLHEAD GROUP=T2 SLOT=2"});
         CHECK_FALSE(backend.needs_unload_before_load(backend.get_system_info(), 2));
     }
@@ -316,6 +316,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "openams_spoolman's refusal reaches the edit
     CHECK(heard == helix::ams::PendingOutcome::Failed);
     CHECK(why == "Spoolman is offline");
     CHECK_FALSE(helix::ams::lane_sources(rig.reg.lane(2)).pending.has_value());
+    // The edit wrote no lane record, so taking it back touches none.
+    CHECK(rig.printer.client.call_count("server.database.delete_item") == 0);
+    CHECK(rig.printer.client.call_count("server.database.post_item") == 0);
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS surfaces a latched unit fault in plain words",
@@ -529,6 +532,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS measures dry progress only for a dry
         OpenAmsHarness backend;
         backend.feed(dryer_manager());
         REQUIRE(backend.start_drying(55.0f, 120, -1, 0).success());
+        backend.complete_operation();
         backend.feed(dry("heating", 90));
         CHECK(backend.get_dryer_info(0).duration_min == 120);
         CHECK(backend.get_dryer_info(0).get_progress_pct() == 25);
@@ -541,6 +545,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS measures dry progress only for a dry
         REQUIRE(backend.get_dryer_info(0).duration_min == 50);
         if (stopped) {
             REQUIRE(backend.stop_drying(0).success());
+            backend.complete_operation();
         } else {
             json gone = dryer_manager();
             gone["api_version"] = 2;
@@ -561,6 +566,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS measures dry progress only for a dry
     advertises_start["supported_actions"] = json{"load", "unload", "dryer_start", "dryer_stop"};
     backend.feed(dryer_manager(-1, advertises_start));
     REQUIRE(backend.start_drying(55.0f, 60, -1, 0).success());
+    backend.complete_operation();
     backend.feed(dry("heating", 60));
     CHECK(backend.get_dryer_info(0).duration_min == 60);
 }

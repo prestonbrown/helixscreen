@@ -546,7 +546,7 @@ TEST_CASE_METHOD(HeaterFixture, "A replacement that runs on the replaced heat ke
 // the heat for the recovery.
 TEST_CASE_METHOD(HeaterFixture, "A backend op's end on the action feed schedules the cooldown",
                  "[filament][preheat][heater][cooldown]") {
-    enum class Step { Watch, WatchUnheated, Loading, Idle, Error, OtherOp, Expire, Ignored };
+    enum class Step { Watch, WatchUnheated, Loading, Idle, Error, OtherOp, Expire };
     using S = Step;
     struct Row {
         const char* name;
@@ -558,8 +558,6 @@ TEST_CASE_METHOD(HeaterFixture, "A backend op's end on the action feed schedules
         {"busy, then ERROR", {S::Watch, S::Loading, S::Error}, false},
         {"a new request keeps the watch", {S::Watch, S::Loading, S::OtherOp, S::Idle}, true},
         {"past the watch deadline", {S::Watch, S::Expire, S::Loading, S::Idle}, false},
-        {"answered without starting", {S::Watch, S::Ignored, S::Loading, S::Idle}, false},
-        {"ignored report while running", {S::Watch, S::Loading, S::Ignored, S::Idle}, true},
         {"an unheated ticket", {S::WatchUnheated, S::Loading, S::Idle}, false},
         {"busy from before the dispatch", {S::Loading, S::Watch, S::Idle}, false},
         {"then its own busy", {S::Loading, S::Watch, S::Idle, S::Loading, S::Idle}, true},
@@ -592,11 +590,8 @@ TEST_CASE_METHOD(HeaterFixture, "A backend op's end on the action feed schedules
             other.run = [](helix::ui::FilamentOpTicket) {};
             REQUIRE(heater->get().run_after_preheat(std::move(other)) ==
                     FilamentOpHeater::Outcome::Ran);
-        } else if (step == S::Expire) {
-            fake_now += FilamentOpHeater::kBackendWatchTimeout + std::chrono::seconds(1);
         } else {
-            lv_subject_t* ignored = helix::AmsState::instance().get_ams_operation_ignored_subject();
-            lv_subject_set_int(ignored, lv_subject_get_int(ignored) + 1);
+            fake_now += FilamentOpHeater::kBackendWatchTimeout + std::chrono::seconds(1);
         }
         drain_all();
     }

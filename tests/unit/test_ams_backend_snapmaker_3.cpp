@@ -27,6 +27,7 @@
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
+#include "post_op_cooldown_manager.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
@@ -339,6 +340,41 @@ TEST_CASE_METHOD(SnapmakerFixture,
     const AmsError err = resume_once(h, 0);
     CHECK(err.result == AmsResult::BUSY);
     CHECK(h.client.gcode_script_history().empty());
+}
+
+TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker cools the head it fed, however short the feed",
+                 "[ams][snapmaker]") {
+    ResumeRecoveryHarness h;
+    auto& cooldown = PostOpCooldownManager::instance();
+    cooldown.init();
+    get_printer_state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
+    json waiting = make_feed_status(1, "preload_finish");
+    waiting["filament_feed left"]["extruder1"]["module_exist"] = true;
+    waiting["filament_motion_sensor e1_filament"] = {{"enabled", true}};
+    h.backend.fire_status(waiting);
+    const AmsError load = h.backend.load_filament(1);
+    INFO(load.technical_msg);
+    REQUIRE(load.success());
+    // Its first frame already says it is over.
+    h.backend.fire_status(make_feed_status(1, "load_finish"));
+    ResumeRecoveryHarness::drain();
+    CHECK(cooldown.pending_heaters() == std::vector<std::string>{"extruder1"});
+}
+
+TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker: a feed gets stuck, a hand feed waits on the user",
+                 "[ams][snapmaker]") {
+    const std::string state =
+        GENERATE(std::string("manual_sta_extruding"), std::string("load_extruding"));
+    ResumeRecoveryHarness h;
+    const json frame = {
+        {"filament_feed left",
+         {{"extruder0",
+           {{"filament_detected", true}, {"channel_state", state}, {"channel_error", "ok"}}}}}};
+    h.backend.fire_status(frame);
+    REQUIRE(ams_action_is_busy(h.backend.get_system_info().action));
+    SnapmakerTestAccess::age_action(h.backend, std::chrono::minutes(20));
+    h.backend.fire_status(frame);
+    CHECK((h.backend.get_system_info().action == AmsAction::ERROR) == (state == "load_extruding"));
 }
 
 TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker resume after a paused manual load that failed",
@@ -701,11 +737,11 @@ TEST_CASE("Snapmaker filament config gcode sends a translucent filament's alpha"
     s.color_rgb = 0xD32F2F;
     s.translucent = true;
     CHECK(AmsBackendSnapmaker::build_filament_config_gcode(
-              2, s, false, AmsBackendSnapmaker::RecordLines::Colour) ==
+              2, s, false, AmsBackendSnapmaker::RecordLines::Color) ==
           "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=2 FILAMENT_COLOR_RGBA=D32F2F80");
     s.translucent = false;
     CHECK(AmsBackendSnapmaker::build_filament_config_gcode(
-              2, s, false, AmsBackendSnapmaker::RecordLines::Colour) ==
+              2, s, false, AmsBackendSnapmaker::RecordLines::Color) ==
           "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=2 FILAMENT_COLOR_RGBA=D32F2FFF");
 }
 

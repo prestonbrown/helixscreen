@@ -140,7 +140,7 @@ struct DirectFeedRig : helix::test::Ad5xRunoutFixture {
         err.type = MoonrakerErrorType::JSON_RPC_ERROR;
         err.message = "save failed";
         REQUIRE(backend.wire().fake_client().fail_last("printer.gcode.script", err));
-        helix::ui::UpdateQueue::instance().drain();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
     }
 };
 

@@ -174,7 +174,7 @@ The toolhead picture on the Motion screen, the filament system screens and the Z
 | **RatRig EVA 3** | The RatRig V-Core 3 head: EVA 3 with RatRig's front shroud and an LGX Lite extruder |
 | **RatRig V-Core 4** | The RatRig V-Core 4 head: its own cowl with an Orbiter extruder and cable spine |
 | **MedusaHC** | The MedusaHC hotend changer's printhead: a Dragon Burner cowl with the docked tool in front and the feeder on top |
-| **Creality K1**, **Creality K2**, **Bambu Lab**, **Ender 3**, **XOL**, **Snapmaker U1**, **FlashForge AD5**, **FlashForge Creator 5**, **Elegoo Centauri**, **Artillery M1**, **Qidi**, **Qidi X-3**, **Sovol SV08**, **Sovol Zero**, **Anycubic Kobra S1**, **Creality CR-10**, **Prusa MK4** | That printer's or toolhead's own head |
+| **Creality K1**, **Creality K2**, **Bambu Lab**, **Ender 3**, **XOL**, **Snapmaker U1**, **FlashForge AD5**, **FlashForge Creator 5**, **Elegoo Centauri**, **Artillery M1**, **Qidi**, **Qidi X-3**, **Sovol SV08**, **Sovol Zero**, **Anycubic Kobra S1**, **Creality CR-10**, **Prusa MK4**, **Elegoo Neptune 4**, **Sovol SV06**, **Sovol SV07** | That printer's or toolhead's own head |
 
 Leave it on **Auto** unless HelixScreen shows the wrong toolhead, or you've fitted an aftermarket one. Printers with their own toolhead picture get it automatically on Auto. This choice is remembered separately for each printer you have set up. The `toolhead_style` numbers for `settings.json` are in [Configuration](../../CONFIGURATION.md#toolhead_style).
 

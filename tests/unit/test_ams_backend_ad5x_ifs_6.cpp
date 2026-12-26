@@ -45,22 +45,21 @@ using helix::test::TestableAd5xIfsBackend;
 using helix::test::WiredAd5xIfs;
 using json = nlohmann::json;
 
-// The longer swap budget applies only when the load has another lane to unload
-// first; anywhere else it would mask a stuck load.
-TEST_CASE("AD5X IFS load_filament sets swap_expected only when another lane is seated",
+// A load over another lane takes that one out first, and the console says so. It is still a load.
+TEST_CASE("AD5X IFS the console's unload line turns only a load with no lane to swap",
           "[ams][ad5x_ifs][phase][1065]") {
     struct Row {
         const char* name;
         int seated; // IFS_STATUS Chan, 0 = none
-        bool swap;
+        AmsAction shown;
     };
-    for (const Row& row :
-         {Row{"nothing seated", 0, false}, {"same lane", 2, false}, {"another lane", 4, true}}) {
+    for (const Row& row : {Row{"nothing seated", 0, AmsAction::CUTTING},
+                           {"same lane", 2, AmsAction::CUTTING},
+                           {"another lane", 4, AmsAction::LOADING}}) {
         INFO(row.name);
         TestableAd5xIfsBackend backend;
         Ad5xIfsTestAccess::set_running(backend, true);
         Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
-        Ad5xIfsTestAccess::set_has_ifs_vars(backend, true);
         if (row.seated) {
             AmsBackendAd5xIfs::ZColorSilentResult r;
             r.saw_valid_response = true;
@@ -68,10 +67,10 @@ TEST_CASE("AD5X IFS load_filament sets swap_expected only when another lane is s
             r.ifs_chan = row.seated;
             Ad5xIfsTestAccess::apply_zcolor_result(backend, r);
         }
-        REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == row.seated);
         REQUIRE(backend.load_filament(1).success());
-        CHECK(Ad5xIfsTestAccess::swap_expected(backend) == row.swap);
-        CHECK(Ad5xIfsTestAccess::phase_active(backend));
+        Ad5xIfsTestAccess::on_gcode_response_line(backend, "// Unloading filament from IFS");
+        Ad5xIfsTestAccess::status_frame(backend, helix::test::make_extruder(230.0, 230.0));
+        CHECK(backend.get_current_action() == row.shown);
     }
 }
 
@@ -346,7 +345,7 @@ TEST_CASE_METHOD(QuietRunningAd5xIfs, "AD5X IFS load and unload publish the busy
 
     REQUIRE((unload ? backend.unload_filament(-1) : backend.load_filament(0)).success());
     CHECK(backend.get_current_action() != AmsAction::IDLE);
-    CHECK(Ad5xIfsTestAccess::phase_active(backend));
+    CHECK(Ad5xIfsTestAccess::job_running(backend));
     CHECK(state_changed_events >= 1);
 }
 
@@ -371,23 +370,13 @@ TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS steps project the action its phase
     }
 }
 
-// Error-center bridge: IFS surfaces ERROR on timeout, current_error(), recover
-
-// An operation that times out lands on ERROR, never IDLE, and surfaces a sticky
-// CRITICAL IFS event whose first recovery is IFS_UNLOCK; recover() clears both.
-TEST_CASE_METHOD(WiredAd5xIfs,
-                 "AD5X IFS error-center: a timed-out op raises a recoverable CRITICAL event",
+// A refused operation raises a sticky CRITICAL IFS event whose first recovery is IFS_UNLOCK.
+TEST_CASE_METHOD(QuietRunningAd5xIfs,
+                 "AD5X IFS error-center: a refused op raises a recoverable CRITICAL event",
                  "[ams][ad5x_ifs][error-center]") {
-    REQUIRE(backend.get_current_action() == AmsAction::IDLE);
+    REQUIRE(backend.load_filament(1).success());
     REQUIRE_FALSE(backend.current_error().has_value());
-
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/true);
-    backend.fire_status(make_extruder(230.0, 230.0));
-    REQUIRE(backend.get_current_action() == AmsAction::CUTTING);
-
-    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-    REQUIRE(backend.get_current_action() == AmsAction::ERROR);
+    helix::test::answer(backend, "Cutter jammed");
 
     auto ev = backend.current_error();
     REQUIRE(ev.has_value());
@@ -397,8 +386,8 @@ TEST_CASE_METHOD(WiredAd5xIfs,
     REQUIRE_FALSE(ev->recovery_actions.empty());
     CHECK(ev->recovery_actions[0].gcode == "IFS_UNLOCK");
 
-    backend.recover();
-    CHECK(backend.get_system_info().action != AmsAction::ERROR);
+    REQUIRE(backend.recover().success());
+    helix::test::answer(backend);
     CHECK_FALSE(backend.current_error().has_value());
 }
 
