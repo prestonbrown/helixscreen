@@ -7,7 +7,7 @@ Bambu AMS, not a lane-selector MMU.
 
 ## QIDI Box (QIDI PLUS4 / Q2 / MAX4)
 
-> **Status: shipped, field-validated only.** `AmsBackendQidi` is a factory-registered `AmsSubscriptionBackend` with a full read path (`save_variables` + per-box heater/humidity objects + the RFID profile list) and an implemented write path (load/unload/tool-change/eject/remap/dryer). No Box sits in the local test fleet: the gcode protocol was verified against Q2 1.1.1 stock firmware through field reports, every write op logs its gcode at info for field validation (#1030), and a few operations still return `not_supported` — `recover()`, `reset()`, `cancel()`, and both bypass entry points. The Max 4 box speaks a different dialect for eject/unload (#1083); see Lane Eject below.
+> **Status: shipped, field-validated only.** `AmsBackendQidi` sits on `AmsEngineBackend` (`include/ams_engine_backend.h`), with a full read path (`save_variables` + per-box heater/humidity objects + the RFID profile list) and an implemented write path (load/unload/tool-change/eject/remap/dryer). No Box sits in the local test fleet: the gcode protocol was verified against Q2 1.1.1 stock firmware through field reports, every write op logs its gcode at info for field validation (#1030), and a few operations still return `not_supported` — `recover()`, `reset()`, `cancel()`, and both bypass entry points. The Max 4 box speaks a different dialect for eject/unload (#1083); see Lane Eject below.
 
 The QIDI Box is QIDI's RFID-aware multi-material system: 4 slots per unit, chainable up to 4 units = 16 colors, with active drying and runout/tangle sensors. It is a **hub-style AMS** (like FlashForge IFS or Bambu AMS), not a lane-selector MMU — the closest in-tree analog is `AmsBackendAd5xIfs`, not Happy Hare or AFC.
 
@@ -71,6 +71,14 @@ All control runs through Klipper gcode macros and `SAVE_VARIABLE` — **no dedic
 
 Firmware capabilities (`M603`, `CLEAR_NOZZLE` presence) are fingerprinted from the macro cache at startup; the 1.1.x → 01.01.02 QIDI refactor changes the macro surface, so the backend branches on capability rather than a version string. Slot metadata display comes from a bounded fetch of `officiall_filas_list.cfg` (`[fila<N>]` temperature profiles, `[colordict]` palette, `[vendor_list]`).
 
+**What an operation refuses.** `EXTRUDER_LOAD` neither heats nor takes out what is loaded, so a load
+unloads another loaded slot first in the same script. `M603` unloads whatever is in the extruder,
+so an unload of a slot that is not there is refused. A faulted slot can be the seated one, so it
+still unloads. A tool change loads the slot `value_t<N>` names (there is no `T0`-`T3` for the box's
+own slots on a Q2), and a tool no slot feeds is refused. A script that fails leaves the nozzle on, so
+the engine sends the `M104 S0` its last line would have, unless a print holds the printer
+(`JobPlan::ends_nozzle_off`).
+
 ### Path Topology
 
 ```
@@ -117,9 +125,9 @@ brand as `SAVE_VARIABLE`s, and the lane shows what the Box holds:
   colour anywhere.
 - The brand is written as its `[vendor_list]` row, or `Generic` (row 0) for a brand the
   table lacks. Row 0 states no brand, so the brand the lane record holds stands there.
-- The writes go as one script, and the lane record is saved once Klipper has run it; a write
-  that does not reach the printer, or that Klipper rejects, saves nothing and withdraws the
-  pending edit.
+- The writes go as one script. The lane record is saved at once; a write that does not reach
+  the printer, or that Klipper rejects, puts the lane and its record back as they were. One
+  whose answer never came stands.
 
 The lane record (`lane_data`, `backend_id` `qidi`) carries the rest: spool, name,
 weights, temperatures, colour name, catalog pick, and a copy of the material and snapped
@@ -143,7 +151,7 @@ signal; the vendor id is not part of it). It runs through the shared `SlotFinger
 ([FILAMENT_SLOT_METADATA.md](FILAMENT_SLOT_METADATA.md) § Swap fingerprints):
 a change the insert rule reads as a different spool clears the user's
 override. A change while the lane has an edit of ours in flight (a Pending
-record) is that edit's `SAVE_VARIABLE`s coming back, one field at a time, and
+record, or a script Klipper has yet to answer) is that edit's `SAVE_VARIABLE`s coming back, one field at a time, and
 clears nothing. The record's persisted
 fingerprint is the baseline at startup, so a swap made while HelixScreen was
 down clears the stale override on the first frame.
@@ -215,7 +223,7 @@ observation on a Max 4 (01.01.07.01). Not yet seen on our own Box hardware.
 | Device Actions | Eject params | `get_device_actions()` publishes the user-tunable eject distance and speed as two sliders in Filament Control |
 | Error channel | Yes | A blocked slot (`slot<N>` negative) raises a sticky CRITICAL `ErrorEvent`: worded from `retry_step` with Retry where Faults and Retry below allows it, else dismiss-only (#1172, #1041) |
 
-Not implemented: `recover()` / `reset()` / `cancel()` (return `not_supported`), bypass (above), and path visualization (`get_filament_segment()` returns `NONE`). `clear_slot_override()` IS implemented - see Slot Metadata below. `select_slot()` is deliberately `not_supported` — `load_filament()` is the only path. Filament ops gate at `FilamentOpGate::PrintActiveOnly`, a deliberate narrowing (the box reports `AmsAction::LOADING` itself).
+Not implemented: `recover()` / `reset()` / `cancel()` (return `not_supported`), bypass (above), and path visualization (`get_filament_segment()` returns `NONE`). `clear_slot_override()` IS implemented - see Slot Metadata below. `select_slot()` is deliberately `not_supported` — `load_filament()` is the only path. Filament ops gate at `FilamentOpGate::PrintActiveOnly`: `is_tool_change` is a saved variable, so one left at 1 by a crash would otherwise refuse every load from then on. A second operation is refused only while HelixScreen's own is running.
 
 ### Faults and Retry
 

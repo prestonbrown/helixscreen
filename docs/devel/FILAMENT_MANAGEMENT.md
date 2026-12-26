@@ -3866,7 +3866,7 @@ Where the override lands, by backend:
 | ACE | `true` once the rig publishes `ace_pro_enabled` and has both bypass macros (`src/printer/ams_backend_ace.cpp#set_bypass_macros`) | where it is `false` | Runs the macro; refused where there is none |
 | Snapmaker | Hardcoded `false` (`src/printer/ams_backend_snapmaker.cpp#AmsSubscriptionBackend`) | yes | `not_supported` |
 | Tool Changer | Hardcoded `false` (`src/printer/ams_backend_toolchanger.cpp#AmsSubscriptionBackend`) | yes | `not_supported` |
-| QIDI Box | Hardcoded `false` (`src/printer/ams_backend_qidi.cpp#AmsSubscriptionBackend`) | yes | `not_supported` |
+| QIDI Box | Hardcoded `false` (`src/printer/ams_backend_qidi.cpp#AmsBackendQidi`) | yes | `not_supported` |
 
 Happy Hare is the one backend where the override changes machine behavior rather than only the
 UI: `cmd_MMU_SELECT_BYPASS` never checks `has_bypass`, it deselects the gear steppers and
