@@ -1,4 +1,4 @@
-# How much a package may grow and hold, read by scripts/package_size.py. Only Preston raises a row:
+# How much a package may grow and hold, read by scripts/package_size.py. Only Preston raises or adds a row:
 # the commit that does carries `Package-size-ceiling: approved by Preston, <reason>`. Lower them with
 # `scripts/package_size.py lower`, freely.
 # Every value is in KB of 1024 bytes.

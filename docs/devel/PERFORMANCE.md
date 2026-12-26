@@ -160,7 +160,8 @@ Per phase: memory in use at the end and at its peak, allocations, instructions o
 and on all others (LVGL draws on a thread of its own, so drawing is in the second), tenths of a
 screen flushed, frames drawn. Memory is counted by `tests/perf/cost_probe.c`, preloaded into the
 app, so no measuring code is in any build. LVGL allocates through malloc and is in the same number.
-Five copies of each app run side by side and the median counts.
+Five copies of each app run side by side and the median counts. When most of them outlast a
+phase's time, the machine was too busy: the step fails as not measured and keeps nothing.
 
 **The limits** are `tests/perf/runtime_cost_limits.tsv`:
 
@@ -170,7 +171,7 @@ Five copies of each app run side by side and the median counts.
   amounts add up per unit, any phase may use them, and growth above their sum still fails. The
   failure prints the line to paste. With nothing to compare with, land-gate's table shows WARN.
 - **Ceilings**, one per number, 10% above what it was when set. No reason passes one, so growth
-  under the limit adds up to a stop. Only Preston raises a row, in a commit with
+  under the limit adds up to a stop. Only Preston raises or adds a row, in a commit with
   `Memory-ceiling:` or `Speed-ceiling: approved by Preston, <reason>`. A loose row is reported
   with the number to lower it to.
 - **`tour_again/kept_kb`**, the leak check, has only its ceiling: 64 KB, against 2 KB measured.

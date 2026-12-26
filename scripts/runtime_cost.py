@@ -170,6 +170,7 @@ class CountedApp:
         self.counters: list[int] = []
         self.last: dict[str, float] = {}
         self.rows: dict[str, float] = {}
+        self.late: list[str] = []
 
     def __enter__(self) -> "CountedApp":
         self.began = time.monotonic()
@@ -193,6 +194,7 @@ class CountedApp:
         left = PHASES[phase][1] - (time.monotonic() - self.began)
         if left < 0:
             log(f"{phase} took {-left:.1f} s longer than its {PHASES[phase][1]} s")
+            self.late.append(phase)
         time.sleep(max(0, left))
         self.ended(phase, self)
         live, peak, allocs = TOTALS.unpack_from(self.shared)[:3]
@@ -233,14 +235,14 @@ class CountedApp:
         time.sleep(0.35)  # the slide in or out
 
 
-def run_screens(binary: Path, probe: Path, work: Path, *ended, **env) -> dict[str, float]:
+def run_screens(binary: Path, probe: Path, work: Path, *ended, **env) -> CountedApp:
     with CountedApp(binary, probe, work, [], *ended, **env) as c:
         c.end("start")
         for phase in ("tour", "tour_again"):
             c.tour()
             c.end(phase)
         c.end("idle")
-    return c.rows
+    return c
 
 
 def printing_app(binary: Path, probe: Path, work: Path, *ended, **env) -> CountedApp:
@@ -261,13 +263,13 @@ def scaled_pictures(binary: Path, probe: Path, work: Path) -> Path:
     return work / PICTURES
 
 
-def run_print(binary: Path, probe: Path, work: Path, *ended, **env) -> dict[str, float]:
+def run_print(binary: Path, probe: Path, work: Path, *ended, **env) -> CountedApp:
     with printing_app(binary, probe, work, *ended, **env) as c:
         c.end("print_start")
         c.end("print")
         if "print_status_panel" not in c.app.current()["overlays"]:
             raise CannotMeasure("the mock print is not on the print status screen")
-    return c.rows
+    return c
 
 
 def measure(binary: Path, runs: int) -> tuple[dict[str, int], list[dict[str, float]]]:
@@ -286,15 +288,21 @@ def measure(binary: Path, runs: int) -> tuple[dict[str, int], list[dict[str, flo
 
         jobs = [(i, s) for i in range(runs) for s in (run_screens, run_print)]
         each: list[dict[str, float]] = [{} for _ in range(runs)]
+        late: Counter = Counter()
         # HelixApp's notes would run into the line the numbers are printed on.
         with contextlib.redirect_stdout(sys.stderr), ThreadPoolExecutor(len(jobs)) as pool:
             pictures = scaled_pictures(binary, probe, top / "pictures")
-            for i, rows in pool.map(one, jobs):
-                each[i] |= rows
+            for i, app in pool.map(one, jobs):
+                each[i] |= app.rows
+                late.update(app.late)
     except (HelixAppError, HelixCtlError, OSError) as e:
         raise CannotMeasure(str(e)) from e
     finally:
         shutil.rmtree(top, ignore_errors=True)
+    slow = [phase for phase, n in late.items() if n > runs / 2]
+    if slow:
+        raise CannotMeasure(f"most runs outlasted the time of {', '.join(slow)}, so they cover more "
+                            "than the kept numbers do: the machine is too busy. Run it again")
     return {k: round(statistics.median(r[k] for r in each)) for k in each[0]}, each
 
 
@@ -323,6 +331,7 @@ def cmd_measure(args) -> int:
     if args.each:
         out["each"] = each
     if args.out:
+        out["commit"] = gg.git("rev-parse", "HEAD").strip()
         Path(args.out).write_text(json.dumps(out))
     print(RESULT + json.dumps(out))
     return 0
@@ -330,12 +339,13 @@ def cmd_measure(args) -> int:
 
 # the verdict
 
-def load(path: str) -> tuple[str, dict[str, int]]:
+def load(path: str) -> tuple[str, dict[str, int], str]:
+    """The machine, the numbers, and the commit when `measure --out` wrote them."""
     found = [line for line in Path(path).read_text().splitlines() if '"kind"' in line]
     if not found:
         raise CannotMeasure(f"{path} holds no numbers")
     out = json.loads(found[-1].partition(RESULT)[2] or found[-1])
-    return out["kind"], out["rows"]
+    return out["kind"], out["rows"], out.get("commit", "")
 
 
 def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int]) -> None:
@@ -391,7 +401,8 @@ def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int])
 
 def cmd_judge(args) -> int:
     """The ceilings alone: these numbers may come from a machine nothing was kept for."""
-    _, rows = load(args.file)
+    _, rows, commit = load(args.file)
+    gg.same_commit(commit)
     j = gg.Judge(LIMITS, ("Memory", "Speed"))
     judge(j, "", rows, {})
     return finish(j)
@@ -399,7 +410,7 @@ def cmd_judge(args) -> int:
 
 def judge_landing(path: str) -> int:
     """The ceilings, and the growth since main was last measured on this kind of machine."""
-    kind, rows = load(path)
+    kind, rows, _ = load(path)
     if "start/ui_work" not in rows:
         raise CannotMeasure("no instruction counter: the container needs CAP_PERFMON, a desktop "
                             "kernel.perf_event_paranoid of 2 or less")
@@ -421,6 +432,7 @@ def finish(j: gg.Judge) -> int:
 
 def cmd_gate(args) -> int:
     """Measure where the land gate runs the C++ tests, and judge here, where git is."""
+    head = gg.git("rev-parse", "HEAD").strip()
     if os.environ.get("SWEEP_WHERE", "local") == "remote":
         host = os.environ.get("TEST_HOST_RUN") or str(ROOT / "scripts/test-host-run.sh")
         steps = [[host, "exec", "--", "make", "--no-print-directory"], [host, "runtime-cost"]]
@@ -435,6 +447,7 @@ def cmd_gate(args) -> int:
                 print(line, end="", flush=True)
         if p.returncode:
             raise CannotMeasure(f"{' '.join(step)} exited {p.returncode}")
+    gg.same_commit(head)
     out = ROOT / "build/runtime-cost.txt"
     out.write_text("".join(said))
     return judge_landing(str(out))

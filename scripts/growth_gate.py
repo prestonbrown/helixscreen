@@ -10,7 +10,7 @@ meet. The baseline is searched from where the branch left origin/main: numbers k
 branch's own commits never answer for that branch.
 
 THE LIMITS are a tracked file of "<row><tab><whole number>" lines, `#` for comments. A row
-rises only in a batch where some commit says `<Key>-ceiling: approved by Preston, <reason>`.
+rises, or joins a file that has rows, only in a batch where some commit says `<Key>-ceiling: approved by Preston, <reason>`.
 
 THE REASONS are `<Key>: +<amount> <unit>, <reason>` lines of the commit messages since the
 baseline: `Memory: +500 KB, a cache of decoded thumbnails`. Growth passes up to the sum of
@@ -55,6 +55,14 @@ def branch_point() -> str:
 def read_note(ref: str, commit: str) -> dict[str, int]:
     text = git("notes", "--ref", ref, "show", commit, check=False)
     return {m[1]: int(m[2]) for m in re.finditer(r"^(\S.*) (\d+)$", text, re.M)}
+
+
+def same_commit(measured: str) -> None:
+    """Refuse numbers of another commit than HEAD, where they would be judged and kept."""
+    head = git("rev-parse", "HEAD").strip()
+    if measured != head:
+        raise CannotMeasure(f"these numbers were measured on {measured[:10] or 'no commit'}, and "
+                            f"HEAD is {head[:10]}: measure again")
 
 
 def write_note(ref: str, commit: str, rows: dict[str, int]) -> None:
@@ -171,13 +179,15 @@ class Judge:
             rf"^{k}-ceiling:[ \t]*(approved by Preston, *\S.*)$", said, re.M)]
         was = parse_limits(git("show", f"{since}:{limits_path}", check=False), limits_path) \
             if since else {}
-        for row, value in self.limit.items():
-            if value <= was.get(row, value):
+        for row, value in self.limit.items() if was else ():
+            if row in was and value <= was[row]:
                 continue
+            what = f"raises {row} from {was[row]} to {value}" if row in was \
+                else f"adds {row} at {value}"
             if approved:
-                print(f"→ {row} raised {was[row]} to {value}: {'; '.join(approved)}")
+                print(f"→ {limits_path} {what}: {'; '.join(approved)}")
             else:
-                self.fail(f"{limits_path} raises {row} from {was[row]} to {value} without a "
+                self.fail(f"{limits_path} {what} without a "
                           f"'{keys[0]}-ceiling: approved by Preston, <reason>' line in a commit.")
 
     def fail(self, text: str) -> None:

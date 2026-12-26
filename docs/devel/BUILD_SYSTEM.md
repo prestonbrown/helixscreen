@@ -1098,7 +1098,7 @@ accept it. The limits are one file, `scripts/package_size_limits.tsv`:
 - **No package, no pass.** A platform with a `files/` row and no zip is an error, and so is a
   GitHub run with no kept number to compare with. For the first run ever, set the repository
   variable `GROWTH_GATE_FIRST_RUN` to `true`; delete it once main has kept its numbers.
-- **Ceilings**, one per package. No reason passes one. Only Preston raises a row, in a commit with
+- **Ceilings**, one per package. No reason passes one. Only Preston raises or adds a row, in a commit with
   `Package-size-ceiling: approved by Preston, <reason>`. A row more than 3 MB above its package is
   reported. Lowering needs no approval.
 

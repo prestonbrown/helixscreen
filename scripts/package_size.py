@@ -392,7 +392,8 @@ def cmd_program(args) -> int:
 
 def finish(judge: gg.Judge, rows: dict[str, int], out: str | None) -> int:
     if out:
-        Path(out).write_text("".join(f"{k} {v}\n" for k, v in rows.items()))
+        Path(out).write_text(f"{gg.git('rev-parse', 'HEAD').strip()}\n"
+                             + "".join(f"{k} {v}\n" for k, v in rows.items()))
     print("Package size: " + ("FAIL" if judge.failed else "within the limits"))
     return 1 if judge.failed else 0
 
@@ -471,8 +472,9 @@ def cmd_lower(args) -> int:
 
 
 def cmd_record(args) -> int:
-    rows = {k: int(v) for k, _, v in
-            (line.rpartition(" ") for line in Path(args.file).read_text().splitlines())}
+    commit, *lines = Path(args.file).read_text().splitlines()
+    gg.same_commit(commit)
+    rows = {k: int(v) for k, _, v in (line.rpartition(" ") for line in lines)}
     gg.push_notes(NOTES, rows)
     return 0
 

@@ -61,7 +61,7 @@ def judged(monkeypatch, *argv):
     (400, "x\n\nPackage-size: +150 KB, a new unit", 1000, 1, "Package-size: +56 KB, <why"),
     (1100, "x\n\nPackage-size: +2 MB, a new unit", 1000, 1, "files/pi: 1.07 MB, at most 0.98 MB"),
     (205, "x\n\nPackage-size: +2 MB, a new unit", 1100, 1, "raises files/pi from 1000 to 1100 without"),
-    (205, "x\n\nPackage-size-ceiling: approved by Preston, art", 1100, 0, "raised 1000 to 1100"),
+    (205, "x\n\nPackage-size-ceiling: approved by Preston, art", 1100, 0, "raises files/pi from 1000 to 1100: approved"),
 ], ids=["quiet", "warn", "fail", "reason", "too little", "ceiling", "raised", "approved"])
 def test_a_landing(repo, monkeypatch, tmp_path, capsys, kb, message, pi_limit, rc, said):
     repo(message, pi_limit)
