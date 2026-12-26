@@ -69,6 +69,8 @@ The app updates itself.
 | [Flashforge Creator 5, 5 Pro](guide/easy-installer-unsupported.md#flashforge-creator-5) on Z-Mod | No | No | Switches back to Z-Mod's screen; HelixScreen stays installed | Yes / Yes |
 | [BigTreeTech K-Touch](guide/install-esp32.md#with-the-easy-installer), over USB | Yes | Yes | No | No / No |
 
+Before it removes HelixScreen, the app backs up the printer's print history, settings and config. You can choose to continue without that backup.
+
 A printer the app recognizes but cannot handle gets a link to the guide that says what works instead. See [Printers the easy installer doesn't handle](guide/easy-installer-unsupported.md).
 
 ---
