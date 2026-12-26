@@ -793,16 +793,19 @@ scrape the same console because there is no structured channel to read.
 
 ### Path Topology
 
-`PathTopology::HUB` -- Multiple lanes merge into a common hub/merger. Sensor-based position inference:
+`PathTopology::HUB` -- Multiple lanes merge into a common hub/merger. Sensor-based position inference, furthest first:
 
 ```
-No sensors            -> SPOOL (filament present but not advanced)
-prep only             -> HUB (past prep, approaching hub)
-prep + hub            -> TOOLHEAD (past hub, approaching toolhead)
-prep + hub + toolhead -> NOZZLE (fully loaded)
+tool_end sensor   -> NOZZLE
+tool_start sensor -> TOOLHEAD
+hub sensor        -> OUTPUT (past the hub, heading to the toolhead)
+load sensor       -> LANE (between prep and hub)
+prep sensor       -> PREP (past the spool)
+no sensor         -> SPOOL or NONE, by slot status
 ```
 
-See `path_segment_from_afc_sensors()` in `ams_types.h`.
+`PathSegment::HUB` is not reported: AFC's per-lane `loaded_to_hub` latches at prep. See
+`` `src/printer/ams_backend_afc.cpp#compute_filament_segment_unlocked` ``.
 
 ### AFC-Specific Features
 

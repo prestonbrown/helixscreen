@@ -1471,17 +1471,6 @@ void AmsBackendMock::simulate_error(AmsResult error) {
     emit_event(EVENT_STATE_CHANGED);
 }
 
-void AmsBackendMock::simulate_pause() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        system_info_.action = AmsAction::PAUSED;
-        system_info_.operation_detail = TR_NOOP("User intervention required");
-        spdlog::info("[AmsBackendMock] Simulated pause state");
-    }
-
-    emit_event(EVENT_STATE_CHANGED);
-}
-
 AmsError AmsBackendMock::resume() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1655,12 +1644,6 @@ void AmsBackendMock::inject_mock_errors() {
     }
 
     spdlog::info("[AmsBackendMock] Injected mock error states on {} units", slots_.unit_count());
-}
-
-void AmsBackendMock::set_has_hardware_bypass_sensor(bool has_sensor) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    system_info_.has_hardware_bypass_sensor = has_sensor;
-    spdlog::debug("[AmsBackendMock] Hardware bypass sensor set to {}", has_sensor);
 }
 
 void AmsBackendMock::set_toolchange_progress(int current, int total) {
@@ -1845,12 +1828,6 @@ void AmsBackendMock::set_dryer_enabled(bool enabled) {
 void AmsBackendMock::set_dryer_initial_elapsed_min(int min) {
     std::lock_guard<std::mutex> lock(mutex_);
     dryer_initial_elapsed_min_ = std::max(0, min);
-}
-
-void AmsBackendMock::set_dryer_speed(int speed_x) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    dryer_speed_x_ = std::max(1, speed_x);
-    spdlog::info("[AmsBackendMock] Dryer speed set to {}x", dryer_speed_x_);
 }
 
 void AmsBackendMock::set_dryer_humidity_target(bool enabled) {
@@ -2158,11 +2135,6 @@ void AmsBackendMock::set_realistic_mode(bool enabled) {
     std::lock_guard<std::mutex> lock(mutex_);
     realistic_mode_ = enabled;
     spdlog::info("[AmsBackendMock] Realistic mode {}", enabled ? "enabled" : "disabled");
-}
-
-bool AmsBackendMock::is_realistic_mode() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return realistic_mode_;
 }
 
 void AmsBackendMock::apply_remap_overrides(const std::string& csv) {
@@ -2756,12 +2728,6 @@ std::pair<std::string, std::any> AmsBackendMock::get_last_executed_action() cons
 std::optional<int> AmsBackendMock::last_unload_slot() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return last_unload_slot_;
-}
-
-void AmsBackendMock::clear_last_executed_action() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    last_action_id_.clear();
-    last_action_value_.reset();
 }
 
 void AmsBackendMock::set_gcode_response_callback(std::function<void(const std::string&)> callback) {

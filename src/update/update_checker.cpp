@@ -383,67 +383,34 @@ int UpdateChecker::safe_exec(const std::vector<std::string>& args, const ChildEn
         return -1;
     }
 
-    // Built before the fork: the child of this threaded process may not
-    // allocate or call setenv(). Tools like tar and gunzip spawn subprocesses
-    // (gzip, sh) that need PATH, and systemd services may clear it entirely.
+    // Tools like tar and gunzip spawn subprocesses (gzip, sh) that need PATH,
+    // and systemd services may clear it entirely. A bare name is looked up on
+    // this PATH too (e.g. gunzip on BusyBox).
     ChildEnvironment env = base_env;
     env.ensure_path();
-    // A bare name is looked up here, on the child's PATH (e.g. gunzip on BusyBox).
-    const std::string program = env.find_program(args[0]);
-    if (program.empty()) {
-        spdlog::error("[UpdateChecker] '{}' is not on PATH; not running it", args[0]);
-        return 127;
-    }
-    std::vector<const char*> argv;
-    argv.reserve(args.size() + 1);
-    for (const auto& arg : args) {
-        argv.push_back(arg.c_str());
-    }
-    argv.push_back(nullptr);
 
-    int stderr_pipe[2] = {-1, -1};
-    if (capture_stderr) {
-        if (pipe(stderr_pipe) < 0) {
-            capture_stderr = false; // fall back to /dev/null
+    helix::CaptureOptions options;
+    options.capture_stdout = false;
+    options.capture_stderr = capture_stderr;
+    options.max_output = 4096;
+    options.env = &env;
+    helix::ChildCapture run = helix::run_child_capture(args, helix::kNoChildTimeout, options);
+    if (!run.started) {
+        if (run.start_errno == ENOENT) {
+            spdlog::error("[UpdateChecker] '{}' is not on PATH; not running it", args[0]);
+            return 127;
         }
+        spdlog::error("[UpdateChecker] Could not start {}: {}", args[0], strerror(run.start_errno));
+        return -1;
     }
-
-    ChildIo io;
-    io.stderr_fd = capture_stderr ? stderr_pipe[1] : -1;
-    const pid_t pid = spawn_child(program.c_str(), argv.data(), env.envp(), io);
-    if (capture_stderr) {
-        close(stderr_pipe[1]); // the child holds its own copy
-    }
-    if (pid < 0) {
-        spdlog::error("[UpdateChecker] Could not start {}: {}", program, strerror(errno));
-        if (capture_stderr) {
-            close(stderr_pipe[0]);
-        }
+    if (run.wait.outcome == ChildWaitOutcome::WaitFailed) {
+        spdlog::error("[UpdateChecker] waitpid() failed: {}", strerror(run.wait.wait_errno));
         return -1;
     }
 
-    std::string stderr_output;
-    if (capture_stderr) {
-        char buf[1024];
-        ssize_t n;
-        while ((n = read(stderr_pipe[0], buf, sizeof(buf) - 1)) > 0) {
-            buf[n] = '\0';
-            stderr_output.append(buf, static_cast<size_t>(n));
-            if (stderr_output.size() > 4096)
-                break; // cap captured output
-        }
-        close(stderr_pipe[0]);
-    }
-
-    int status = 0;
-    if (waitpid(pid, &status, 0) < 0) {
-        spdlog::error("[UpdateChecker] waitpid() failed: {}", strerror(errno));
-        return -1;
-    }
-
-    int exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-
-    if (capture_stderr && exit_code != 0 && !stderr_output.empty()) {
+    const int exit_code = run.exit_code();
+    std::string& stderr_output = run.output;
+    if (exit_code != 0 && !stderr_output.empty()) {
         while (!stderr_output.empty() &&
                (stderr_output.back() == '\n' || stderr_output.back() == '\r')) {
             stderr_output.pop_back();

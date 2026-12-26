@@ -1,0 +1,27 @@
+diff --git a/event/nio.c b/event/nio.c
+index 274834f..1d50c34 100644
+--- a/event/nio.c
++++ b/event/nio.c
+@@ -1,3 +1,6 @@
++#if defined(__linux__) && !defined(_GNU_SOURCE)
++#define _GNU_SOURCE 1 // accept4()
++#endif
+ #include "iowatcher.h"
+ #include "hevent.h"
+ #include "hsocket.h"
+@@ -106,7 +109,15 @@ static void nio_accept(hio_t* io) {
+     hio_t* connio = NULL;
+     while (accept_cnt++ < 3) {
+         addrlen = sizeof(sockaddr_u);
++        // An exec'd child must not hold a client's connection open.
++#if defined(__linux__) && defined(SOCK_CLOEXEC)
++        connfd = accept4(io->fd, io->peeraddr, &addrlen, SOCK_CLOEXEC);
++#else
+         connfd = accept(io->fd, io->peeraddr, &addrlen);
++#ifdef FD_CLOEXEC
++        if (connfd >= 0) fcntl(connfd, F_SETFD, FD_CLOEXEC);
++#endif
++#endif
+         if (connfd < 0) {
+             err = socket_errno();
+             if (err == EAGAIN || err == EINTR) {

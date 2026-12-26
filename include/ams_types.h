@@ -335,31 +335,6 @@ inline SlotStatus slot_status_from_happy_hare(int hh_status) {
 }
 
 /**
- * @brief Convert SlotStatus enum to Happy Hare gate_status integer
- * @param status Our SlotStatus enum value
- * @return Happy Hare gate_status value (-1, 0, 1, or 2)
- */
-inline int slot_status_to_happy_hare(SlotStatus status) {
-    switch (status) {
-    case SlotStatus::UNKNOWN:
-        return -1;
-    case SlotStatus::EMPTY:
-        return 0;
-    case SlotStatus::AVAILABLE:
-        return 1;
-    case SlotStatus::FROM_BUFFER:
-        return 2;
-    // LOADED and BLOCKED don't have direct HH equivalents
-    case SlotStatus::LOADED:
-        return 1; // Treat as available
-    case SlotStatus::BLOCKED:
-        return -1; // Treat as unknown
-    default:
-        return -1;
-    }
-}
-
-/**
  * @brief Current AMS action/operation
  *
  * Maps to Happy Hare's action strings:
@@ -849,28 +824,6 @@ inline PathSegment path_segment_from_happy_hare_pos(int filament_pos) {
     if (filament_pos == 10)
         return PathSegment::NOZZLE;
     return PathSegment::NONE;
-}
-
-/**
- * @brief Infer PathSegment from AFC sensor states
- *
- * AFC uses binary sensor states to determine filament position.
- * Logic: filament is at or past the last sensor that detects it.
- *
- * @param prep_sensor Prep sensor triggered (filament at lane entry)
- * @param hub_sensor Hub sensor triggered (filament in hub)
- * @param toolhead_sensor Toolhead sensor triggered (filament at extruder)
- * @return Inferred PathSegment based on sensor states
- */
-inline PathSegment path_segment_from_afc_sensors(bool prep_sensor, bool hub_sensor,
-                                                 bool toolhead_sensor) {
-    if (toolhead_sensor)
-        return PathSegment::NOZZLE;
-    if (hub_sensor)
-        return PathSegment::TOOLHEAD; // Past hub, approaching toolhead
-    if (prep_sensor)
-        return PathSegment::HUB; // Past prep, approaching hub
-    return PathSegment::SPOOL;   // Not yet at prep
 }
 
 /**
@@ -2068,16 +2021,6 @@ struct AmsSystemInfo {
     }
 
     /**
-     * @brief Get the currently active slot info
-     * @return Pointer to active slot or nullptr if none selected
-     */
-    [[nodiscard]] const SlotInfo* get_active_slot() const {
-        if (current_slot < 0)
-            return nullptr;
-        return get_slot_global(current_slot);
-    }
-
-    /**
      * @brief The lane an operation is feeding toward a toolhead it has not reached yet
      *
      * With nothing seated (current_slot < 0) and an operation running: the
@@ -2287,10 +2230,6 @@ struct FilamentRequirement {
     uint32_t color_rgb = kAmsDefaultSlotColor; ///< Color hint from slicer
     std::string material;                      ///< Material hint from slicer (if available)
     int mapped_slot = -1;                      ///< Which slot is mapped to this tool
-
-    [[nodiscard]] bool is_satisfied() const {
-        return mapped_slot >= 0;
-    }
 };
 
 struct PrintColorInfo {

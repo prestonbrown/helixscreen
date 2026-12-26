@@ -221,10 +221,7 @@ shared with the AD5X IFS backend; the plugin side is in
 
 ### Detection
 
-ACE is detected in two ways:
-
-1. **Object list detection**: `filament_hub` (native Anycubic/Rinkhals), `ace` (community drivers, and the ACEPRO manager) **or** any `ace_instance_N` (ACEPRO units) in `printer.objects.list`.
-2. **REST probe fallback**: A probe to `/server/ace/info` via `AmsState::probe_ace()` catches **community** setups where the object list is unavailable. (The native path never needs this — `filament_hub` is always in `objects.list`.)
+ACE is detected from `printer.objects.list`: `filament_hub` (native Anycubic/Rinkhals), `ace` (community drivers, and the ACEPRO manager) **or** any `ace_instance_N` (ACEPRO units).
 
 ### Native `filament_hub` Status Schema
 

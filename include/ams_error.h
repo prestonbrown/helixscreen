@@ -151,30 +151,6 @@ inline const char* ams_result_to_string(AmsResult result) {
 }
 
 /**
- * @brief Check if a result indicates a recoverable error
- *
- * Recoverable errors can potentially be resolved by user intervention
- * (clearing a jam, heating extruder, etc.)
- *
- * @param result The result code to check
- * @return true if the error may be recoverable
- */
-[[nodiscard]] inline bool ams_result_is_recoverable(AmsResult result) {
-    switch (result) {
-    case AmsResult::FILAMENT_JAM:
-    case AmsResult::SLOT_BLOCKED:
-    case AmsResult::EXTRUDER_COLD:
-    case AmsResult::LOAD_FAILED:
-    case AmsResult::UNLOAD_FAILED:
-    case AmsResult::TIP_FORMING_FAILED:
-    case AmsResult::HOMING_FAILED:
-        return true;
-    default:
-        return false;
-    }
-}
-
-/**
  * @brief Detailed error information for AMS operations
  *
  * Combines a result code with human-readable messages suitable for
@@ -217,14 +193,6 @@ struct AmsError {
      */
     operator bool() const {
         return success();
-    }
-
-    /**
-     * @brief Check if error is potentially recoverable
-     * @return true if user intervention might resolve the error
-     */
-    [[nodiscard]] bool is_recoverable() const {
-        return ams_result_is_recoverable(result);
     }
 
     /**
@@ -348,16 +316,6 @@ class AmsErrorHelper {
     }
 
     /**
-     * @brief Create a no AMS detected error
-     * @return AmsError configured for UI display
-     */
-    static AmsError no_ams_detected() {
-        return AmsError(AmsResult::NO_AMS_DETECTED, "No mmu or afc object found in printer state",
-                        lv_tr("No multi-filament system detected"),
-                        lv_tr("Ensure Happy Hare or AFC is installed and configured"));
-    }
-
-    /**
      * @brief Create a timeout error
      * @param operation Name of the operation that timed out
      * @return AmsError configured for UI display
@@ -434,19 +392,6 @@ class AmsErrorHelper {
     }
 
     /**
-     * @brief Create a filament jam error
-     * @param slot Slot index where jam occurred
-     * @param location Description of jam location (e.g., "bowden tube", "extruder")
-     * @return AmsError configured for UI display
-     */
-    static AmsError filament_jam(int slot, const std::string& location = "") {
-        std::string loc_detail = location.empty() ? "" : " at " + location;
-        return AmsError(AmsResult::FILAMENT_JAM, "Filament jam detected" + loc_detail,
-                        lv_tr("Filament jam detected"),
-                        lv_tr("Manually clear the jam and retry the operation"), slot);
-    }
-
-    /**
      * @brief Create an extruder cold error
      * @param current_temp Current extruder temperature
      * @param required_temp Required temperature for operation
@@ -460,18 +405,6 @@ class AmsErrorHelper {
                         fmt::format(lv_tr("Heat the extruder to at least {} before loading "
                                           "filament"),
                                     helix::units::format_display_temp(required_temp)));
-    }
-
-    /**
-     * @brief Create an unload failed error
-     * @param detail Technical detail about the failure
-     * @return AmsError configured for UI display
-     */
-    static AmsError unload_failed(const std::string& detail = "") {
-        return AmsError(
-            AmsResult::UNLOAD_FAILED, detail.empty() ? "Unload operation failed" : detail,
-            lv_tr("Failed to unload filament"),
-            lv_tr("Check extruder temperature and try again. Manual removal may be required."));
     }
 
     /**
