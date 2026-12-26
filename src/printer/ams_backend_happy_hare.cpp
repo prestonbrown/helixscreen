@@ -3886,15 +3886,22 @@ bool edits_gate_map(const SlotInfo& old, const SlotInfo& info, bool weights) {
 } // namespace
 
 AmsError AmsBackendHappyHare::send_gate_edit(const std::string& gcode, int slot_index,
-                                             const SlotInfo& info, SlotInfo before) {
-    const unsigned edit = ++gate_edits_[slot_index];
+                                             const SlotInfo& info, const SlotInfo& before) {
+    std::shared_ptr<EditUndo> undo;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        undo = begin_edit_undo_locked(slot_index, before, info);
+    }
     auto written = record_once_written(slot_index, info);
-    auto refused = [this, slot_index, edit, before = std::move(before),
+    auto refused = [this, slot_index, undo,
                     withdraw = withdraw_edit_if_rejected(slot_index)](const MoonrakerError& err) {
-        if (gate_edits_[slot_index] == edit) {
+        if (!err.unanswered()) {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (auto* entry = slots_.get_mut(slot_index)) {
-                entry->info.assign_filament_fields(before);
+            auto* entry = slots_.get_mut(slot_index);
+            if (const auto edit = settle_refused_edit_locked(undo); edit && entry) {
+                // The record waits for the gate map, so it never held the edit.
+                std::optional<helix::ams::FilamentSlotOverride> unsaved;
+                edit->take_off(entry->info, unsaved);
             }
         }
         withdraw(err);
@@ -4035,7 +4042,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
         const std::string wipe = fmt::format(
             "MMU_GATE_MAP GATE={} MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1{}{} QUIET=1",
             slot_index, temp, weights ? " WEIGHT=-1 INITIAL_WEIGHT=-1" : "");
-        if (auto err = send_gate_edit(wipe, slot_index, info, std::move(before)); !err.success()) {
+        if (auto err = send_gate_edit(wipe, slot_index, info, before); !err.success()) {
             return err;
         }
         spdlog::debug("[AMS HappyHare] Sent: {}", wipe);
@@ -4139,7 +4146,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
     }
 
     if (has_changes) {
-        if (auto err = send_gate_edit(cmd, slot_index, info, std::move(before)); !err.success()) {
+        if (auto err = send_gate_edit(cmd, slot_index, info, before); !err.success()) {
             return err;
         }
         spdlog::debug("[AMS HappyHare] Sent: {}", cmd);

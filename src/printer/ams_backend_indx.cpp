@@ -226,7 +226,7 @@ AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (const SlotInfo* slot = system_info_.get_slot_global(slot_index)) {
-            on_refused = undo_edit_if_rejected(begin_edit_undo_locked(slot_index, *slot));
+            on_refused = undo_edit_if_rejected(begin_edit_undo_locked(slot_index, *slot, info));
             if (!naming_load_material_) {
                 material_line = set_material_line_locked(slot_index, *slot, info);
             }

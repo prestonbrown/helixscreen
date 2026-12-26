@@ -493,7 +493,7 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
                             lv_tr("Still reading the printer's lane records"),
                             lv_tr("Try again in a moment."));
         }
-        undo = begin_edit_undo_locked(slot_index, entry->info);
+        undo = begin_edit_undo_locked(slot_index, entry->info, info);
         normalized_material = write_port_locked(slot_index, entry->info, info);
 
         // Brand, spool, weights, colour name and temperatures go in the

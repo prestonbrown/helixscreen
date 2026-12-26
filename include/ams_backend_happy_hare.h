@@ -637,7 +637,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// Send @p gcode, an MMU_GATE_MAP carrying the edit @p info of @p slot_index. The
     /// edit is recorded once Klipper has run it; a refused one puts @p before back.
     AmsError send_gate_edit(const std::string& gcode, int slot_index, const SlotInfo& info,
-                            SlotInfo before);
+                            const SlotInfo& before);
     /// MMU_HEATER STOP=1 once per entry of @p targets. @p clear_locked forgets what was
     /// stopped, under mutex_, once Klipper has run every one of them; a refused or
     /// unanswered stop leaves the cycle showing. It is skipped when a cycle started since.
@@ -1042,8 +1042,6 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// and emptied by a stop or once Happy Hare reports every one of them finished.
     std::vector<int> dry_gates_;
     bool dry_rotate_ = false;
-    /// Edits sent per gate, so a refused one never undoes a newer one. Main thread only.
-    std::map<int, unsigned> gate_edits_;
     /// Counts drying starts, so a stop's answer never clears a cycle started since.
     unsigned dry_starts_ = 0;
     /// Set once a status frame shows one of dry_gates_ queued or active. Until then a

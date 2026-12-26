@@ -68,7 +68,7 @@ RequestId MoonrakerRequestTracker::send(hv::WebSocketClient& ws, const std::stri
 
     if (queue_full) {
         if (error_cb) {
-            MoonrakerError err = MoonrakerError::connection_lost(
+            MoonrakerError err = MoonrakerError::connection_lost_unsent(
                 method, "Request queue full — too many pending requests");
             try {
                 error_cb(err);
@@ -116,7 +116,7 @@ RequestId MoonrakerRequestTracker::send(hv::WebSocketClient& ws, const std::stri
         // Invoke error callback outside lock (prevents deadlock if callback sends new request)
         if (error_callback_copy) {
             try {
-                error_callback_copy(MoonrakerError::connection_lost(method_name));
+                error_callback_copy(MoonrakerError::connection_lost_unsent(method_name));
             } catch (const std::exception& e) {
                 spdlog::error("[Request Tracker] Error callback threw exception: {}", e.what());
             }

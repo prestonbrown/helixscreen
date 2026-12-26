@@ -31,6 +31,7 @@
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/happy_hare_test_access.h"
+#include "test_helpers/mock_printer.h"
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
@@ -613,7 +614,10 @@ const NamedRun kEditRows[] = {
      }},
     {"Snapmaker",
      [] {
-         SnapmakerHarness harness;
+         // Its record write goes to the API itself, so this row has a printer to take it.
+         MockPrinter printer;
+         printer.state.update_from_status({{"webhooks", {{"state", "ready"}}}});
+         SnapmakerHarness harness(&printer.api);
          snapmaker_idle(*harness); // an edit writes print_task_config only once a state is read
          edit_between_frames(*harness, 0, [&] {
              feed_filament_detect(

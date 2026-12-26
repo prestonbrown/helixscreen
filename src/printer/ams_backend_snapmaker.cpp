@@ -1728,7 +1728,7 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
         }
         // Left standing, a refused edit's own bookkeeping would write it to the
         // head again as a restore.
-        on_refused = undo_edit_if_rejected(begin_edit_undo_locked(slot_index, *slot),
+        on_refused = undo_edit_if_rejected(begin_edit_undo_locked(slot_index, *slot, info),
                                            [this, idx, inserted = insert_since_declaration_[idx],
                                             card = card_linked_past_[idx], spool = spool_edit_[idx],
                                             sent = sent_record_[idx]]() {

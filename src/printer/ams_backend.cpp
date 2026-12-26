@@ -733,7 +733,7 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
     // Nor did an edit that left the weight alone state one: the snapshot's is what the spool
     // weighed when the editor opened, and a print meters it down meanwhile. Binding another
     // spool states that spool's weight, whatever the number.
-    if (requested.remaining_weight_g == original.remaining_weight_g &&
+    if (info.remaining_weight_g == original.remaining_weight_g &&
         !(binding_changed && new_link.any())) {
         applied.remaining_weight_g = get_slot_info(slot_index).remaining_weight_g;
     }

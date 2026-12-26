@@ -290,9 +290,7 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
         if (plan.refusal) {
             return *plan.refusal;
         }
-        // Every edit begins one, sent or not, so an older edit refused later finds it is
-        // not the latest and leaves the lane alone.
-        undo = begin_edit_undo_locked(slot_index, *slot);
+        undo = begin_edit_undo_locked(slot_index, *slot, edited);
         undo->recorded = plan.record;
         slot->assign_filament_fields(edited);
         if (plan.record) {
