@@ -327,7 +327,7 @@ AmsError AmsEngineBackend::send_job(const JobPlan& plan, helix::SharedCallback<v
     // refusal still shows: Klipper's own error line reaches the user.
     constexpr bool kSilent = true;
     const bool job_reports = plan.refusal_report == RefusalReport::Job;
-    if (!plan.home_first && !job_reports) {
+    if (!plan.home_first && !job_reports && plan.operations == 1) {
         return execute_gcode(plan.gcode, std::move(ran), std::move(failed), kSilent);
     }
     return ensure_homed_then(plan.gcode, std::move(ran), std::move(failed),

@@ -81,11 +81,6 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     [[nodiscard]] bool needs_unload_before_load(const AmsSystemInfo& info,
                                                 int target_slot) const override;
 
-    /// A batch load is refused into ACE-fed heads (the engine sequences its
-    /// own swaps), so the picker must not offer them as eligible.
-    [[nodiscard]] FilamentOpEligibility slot_op_eligibility(int slot_index,
-                                                            bool load) const override;
-
     /// A head slot feeds itself; a bay feeds the head its mode routes it to,
     /// and an unrouted bay feeds none.
     [[nodiscard]] std::optional<int> head_for_slot(int slot) const override;
@@ -131,13 +126,17 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
 
   protected:
-    AmsError do_load_filament(int slot_index) override;
-    AmsError do_unload_filament(int slot_index) override;
-    AmsError do_select_slot(int slot_index) override;
-    /// Only the four heads are tools; the bay indices beyond them are not.
-    AmsError do_change_tool(int tool_number) override;
-    AmsError do_park_active_tool() override;
-    AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
+    [[nodiscard]] AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override;
+    void on_job_started_locked(const JobRequest& want, const JobPlan& plan) override;
+    void on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) override;
+    void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) override;
+    [[nodiscard]] int fed_head_locked(int slot_index) const override {
+        return head_for_global_locked(slot_index).value_or(slot_index);
+    }
+    /// A batch load is refused into ACE-fed heads (the engine sequences its
+    /// own swaps), so the picker must not offer them as eligible.
+    [[nodiscard]] FilamentOpEligibility slot_op_eligibility_locked(int slot_index,
+                                                                   bool load) const override;
 
     [[nodiscard]] bool head_is_upstream_fed_locked(int head) const override;
     [[nodiscard]] bool preload_finish_ends_unload_locked(int head) const override;
@@ -202,9 +201,8 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
         /// The bay's unit as the screen named it when the load was asked for,
         /// so a message about a unit that has since left still names it.
         std::string unit_name;
-        uint64_t id = 0;
-        bool unload_answered = false;
-        std::chrono::steady_clock::time_point unload_answered_at{};
+        /// When the unload was over, unset while it runs.
+        std::optional<std::chrono::steady_clock::time_point> unloaded_at;
     };
 
     /// How long after the unload's answer the frames have to show the head
@@ -212,7 +210,7 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     static constexpr std::chrono::seconds kPendingLoadGrace{15};
 
     /// Drops a pending bay load: another filament op owns the heads now.
-    void cancel_pending_load(const char* why);
+    void cancel_pending_load_locked(const char* why);
 
     /// Sends the pending bay load when this frame shows its head empty, and
     /// drops it, raising kEventError, once its grace window has closed, the
@@ -222,8 +220,17 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
 
     /// Why head @p head cannot take a lane load now, or nullopt: filament
     /// already at the head, or for a head the ACE does not feed, the U1's own
-    /// feeder preconditions. Takes mutex_ itself.
-    [[nodiscard]] std::optional<AmsError> head_load_refusal(int head, bool ace_head) const;
+    /// feeder preconditions. Caller holds mutex_.
+    [[nodiscard]] std::optional<AmsError> head_load_refusal_locked(int head, bool ace_head) const;
+    [[nodiscard]] AmsError plan_head_load_locked(int head, JobPlan& plan) const;
+    /// A bay into its head: the load, or for a head that still holds filament its unload, the
+    /// load to follow from advance_pending_load().
+    [[nodiscard]] AmsError plan_bay_load_locked(int slot_index, int head, JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_unload_locked(int slot_index, JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_batch_locked(const JobRequest& want, JobPlan& plan) const;
+    [[nodiscard]] bool unloads_for_a_bay(JobKind kind, const JobPlan& plan) const {
+        return kind == JobKind::Load && plan.action == AmsAction::UNLOADING;
+    }
 
     // Engine state, merged across delta frames. All under mutex_.
     std::optional<int> api_version_;
@@ -271,7 +278,6 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
 
     /// Under mutex_.
     std::optional<PendingBayLoad> pending_load_;
-    uint64_t next_pending_id_ = 1;
 
     /// head_source load-failure notices staged under mutex_ by
     /// apply_extension_locked() and emitted by handle_status() outside it.

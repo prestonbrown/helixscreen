@@ -107,6 +107,13 @@ class CapturingMultiAce : public helix::test::StartedBackend<AmsBackendMultiAce>
         return AmsErrorHelper::success();
     }
 
+    /// A batch asks for a longer answer than execute_gcode() waits.
+    AmsError send_job(const JobPlan& plan, helix::SharedCallback<void()> ran,
+                      helix::SharedCallback<void(const MoonrakerError&)> failed,
+                      helix::SharedCallback<void(const MoonrakerError&)> /*not_sent*/) override {
+        return execute_gcode(plan.gcode, std::move(ran), std::move(failed), true);
+    }
+
     /// The firmware's answer to the last command, delivered as the base
     /// delivers it: on the main thread through the update queue.
     void answer_ok() {
@@ -585,12 +592,15 @@ TEST_CASE_METHOD(MultiAceFixture, "load into an occupied head unloads first", "[
         CHECK(b.sent.size() == 1);
     }
     SECTION("another filament op drops the load") {
+        CHECK(b.unload_filament(1).result == AmsResult::BUSY);
+        b.answer_ok();
         REQUIRE(b.unload_filament(1).success());
         b.frame(json{{"ace", {{"head_source", json::object()}}}});
         REQUIRE(b.sent.size() == 2);
         CHECK(b.sent[1] == "ACE_UNLOAD_HEAD HEAD=1");
     }
     SECTION("a tool change drops the load") {
+        b.answer_ok();
         REQUIRE(b.change_tool(1).success());
         b.frame(json{{"ace", {{"head_source", json::object()}}}});
         REQUIRE(b.sent.size() == 2);

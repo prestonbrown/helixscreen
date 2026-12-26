@@ -83,8 +83,7 @@ struct JobPlan {
     /// The script heats the nozzle and leaves it hot. When it fails, by Klipper's word or the
     /// firmware's, the engine turns the nozzle off, unless a print holds the printer.
     bool heats_nozzle = false;
-    /// With home_first: how many operations the script strings together. Its answer may take
-    /// that much longer.
+    /// How many operations the script strings together. Its answer may take that much longer.
     int operations = 1;
     /// What the script's last lines put back. Klipper has no try/finally, so when the script may
     /// have stopped short each is sent again, as a command of its own.

@@ -65,13 +65,11 @@ class FixedHeadsBackend : public helix::AmsBackendSnapmaker {
     explicit FixedHeadsBackend(std::vector<bool> unloadable,
                                std::vector<helix::SlotStatus> presence = {})
         : helix::AmsBackendSnapmaker(nullptr, nullptr), unloadable_(std::move(unloadable)),
-          presence_(std::move(presence)) {}
-
-    helix::AmsSystemInfo get_system_info() const override {
-        helix::AmsSystemInfo info;
-        info.total_slots = static_cast<int>(unloadable_.size());
-        return info;
+          presence_(std::move(presence)) {
+        system_info_ = {};
+        system_info_.total_slots = static_cast<int>(unloadable_.size());
     }
+
     helix::SlotInfo get_slot_info(int slot_index) const override {
         helix::SlotInfo slot;
         slot.slot_index = slot_index;

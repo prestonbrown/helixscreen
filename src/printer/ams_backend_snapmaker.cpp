@@ -282,7 +282,7 @@ nlohmann::json AmsBackendSnapmaker::required_status_objects(const helix::Printer
 }
 
 AmsBackendSnapmaker::AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerClient* client)
-    : AmsSubscriptionBackend(api, client) {
+    : AmsEngineBackend(api, client) {
     system_info_.type = AmsType::SNAPMAKER;
     system_info_.type_name = "Snapmaker SnapSwap";
     system_info_.supports_bypass = false;
@@ -405,7 +405,7 @@ void AmsBackendSnapmaker::on_started() {
         card_spool_.fill(0);
         card_linked_past_.fill({});
         tag_slot_values_.fill(std::nullopt);
-        tag_readings_.fill(std::nullopt);
+        tag_readings_.clear();
         tag_firmware_.fill(std::nullopt);
         tag_has_card_.fill(std::nullopt);
         card_seen_.fill(false);
@@ -470,14 +470,8 @@ std::string batch_progress_text(const AmsBackendSnapmaker::BatchPlan& plan) {
 }
 } // namespace
 
-AmsSystemInfo AmsBackendSnapmaker::get_system_info() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    AmsSystemInfo info = system_info_;
-    info.action = published_action_locked();
-    return info;
-}
-
 void AmsBackendSnapmaker::refresh_translated_texts() {
+    AmsEngineBackend::refresh_translated_texts();
     std::lock_guard<std::mutex> lock(mutex_);
     if (batch_.active) {
         const bool shown = system_info_.operation_detail == batch_progress_text(batch_);
@@ -498,15 +492,10 @@ void AmsBackendSnapmaker::refresh_translated_texts() {
 }
 
 std::optional<AmsAction> AmsBackendSnapmaker::step_action_locked() const {
-    // system_info_.action stays the operation's direction, because the frame
-    // parser closes an operation by matching LOADING / UNLOADING; the step
-    // under way is what gets published.
+    // system_info_.action holds the operation's direction; the step under way
+    // is what gets published.
     return u1_step_action(system_info_.action == AmsAction::UNLOADING,
                           system_info_.operation_phase);
-}
-
-SlotInfo* AmsBackendSnapmaker::cached_slot_locked(int slot_index) {
-    return system_info_.get_slot_global(slot_index);
 }
 
 OperationStepModel AmsBackendSnapmaker::get_operation_step_model(StepOperationType op) const {
@@ -642,52 +631,145 @@ PathSegment AmsBackendSnapmaker::infer_error_segment() const {
 
 // Filament Operations
 
-AmsError AmsBackendSnapmaker::do_load_filament(int slot_index) {
-    auto err = validate_slot_index(slot_index);
-    if (err.result != AmsResult::SUCCESS)
-        return err;
-
-    // Snapmaker U1 firmware: AUTO_FEEDING is a thin macro wrapper that
-    // forwards to the underlying FEED_AUTO command with module/channel
-    // resolved from _FILAMENT_FEED_VARIABLE. FEED_AUTO has explicit LOAD /
-    // UNLOAD / AUTO parameters — passing none of them is a silent no-op
-    // (cmd_FEED_AUTO falls through every branch and returns).
-    //
-    // We must pass LOAD=1 to actually trigger the feed sequence. PRINTING
-    // is left at the default 0 so we skip the firmware's port-input
-    // filament-detected gate (which silent-returns when PRINTING=1 and the
-    // port sensor reads no filament — the exact runout-recovery state).
-    //
-    // Alternatives, and why each fails as a load:
-    //   T{n} is a no-op when the target tool is already active (Klipper logs
-    //   "Extruder extruderN already active"), which is always the case after
-    //   a runout.
-    //   AUTO_FEEDING EXTRUDER={n} with no LOAD parameter is the silent no-op
-    //   described above.
-    //   SM_PRINT_AUTO_FEED is gated on print_task_config.extruders_used,
-    //   which can be all-false on a partially-extruded paused print.
-    // The firmware's cmd_FEED_AUTO is the definitive reference; see
-    // /home/lava/klipper/klippy/extras/filament_feed.py around line 1681.
-    //
-    // FEED_AUTO answers OK and does nothing for a head that is already loaded,
-    // whose module is absent or out of automatic mode, or whose motion sensor
-    // is disabled. Those are refused here, where the user can be told why.
-    switch (const auto eligibility = slot_op_eligibility(slot_index, /*load=*/true)) {
-    case FilamentOpEligibility::FeederUnavailable:
-        if (auto_load_off(channel_snapshot(slot_index))) {
-            return AmsErrorHelper::slot_ineligible(
-                helix::lane_noun_for(*this, slot_index), slot_index,
-                TR_NOOP("Auto loading is off; turn it on under Print Behavior"));
+AmsError AmsBackendSnapmaker::plan_job_locked(const JobRequest& want, JobPlan& plan) const {
+    switch (want.kind) {
+    case JobKind::Load:
+        // FEED_AUTO answers OK and does nothing for a head it will not feed, so the reasons it
+        // has are given here.
+        switch (const auto eligibility = slot_op_eligibility_locked(want.target, /*load=*/true)) {
+        case FilamentOpEligibility::FeederUnavailable:
+            if (auto_load_off(channel_snapshots_[static_cast<size_t>(want.target)])) {
+                return AmsErrorHelper::slot_ineligible(
+                    helix::lane_noun_for(*this, want.target), want.target,
+                    TR_NOOP("Auto loading is off; turn it on under Print Behavior"));
+            }
+            [[fallthrough]];
+        case FilamentOpEligibility::AlreadyLoaded:
+        case FilamentOpEligibility::SensorDisabled:
+            return AmsErrorHelper::slot_ineligible(helix::lane_noun_for(*this, want.target),
+                                                   want.target,
+                                                   filament_op_eligibility_reason(eligibility));
+        default:
+            break;
         }
-        [[fallthrough]];
-    case FilamentOpEligibility::AlreadyLoaded:
-    case FilamentOpEligibility::SensorDisabled:
-        return AmsErrorHelper::slot_ineligible(helix::lane_noun_for(*this, slot_index), slot_index,
-                                               filament_op_eligibility_reason(eligibility));
-    default:
+        fill_feed_plan(plan, load_head_gcode(want.target), /*load=*/true, want.target);
+        break;
+    case JobKind::Unload: {
+        const int head = want.target < 0 ? system_info_.current_slot : want.target;
+        // With no head known, the bare leaf macro unloads the one picked up rather than a guess.
+        fill_feed_plan(plan, head < 0 ? "INNER_FILAMENT_UNLOAD" : unload_head_gcode(head),
+                       /*load=*/false, head);
         break;
     }
-    return dispatch_feed(load_head_gcode(slot_index), kEventLoadComplete, slot_index);
+    case JobKind::LoadBatch:
+    case JobKind::UnloadBatch: {
+        const bool load = want.kind == JobKind::LoadBatch;
+        // The script's answer can beat the last head's frame, and the firmware refuses a second
+        // ACTION=START until then.
+        if (batch_.active) {
+            return AmsErrorHelper::busy(
+                ams_action_to_string(batch_.load ? AmsAction::LOADING : AmsAction::UNLOADING));
+        }
+        fill_feed_plan(plan, batch_feed_gcode(want.slots, load, use_batch_macro_), load,
+                       want.slots.front());
+        plan.done_event = nullptr;
+        plan.operations = static_cast<int>(want.slots.size());
+        break;
+    }
+    case JobKind::Select:
+    case JobKind::ChangeTool:
+        if (AmsError bad = validate_slot_index_locked(want.target); !bad.success()) {
+            return bad;
+        }
+        // HEAD_LABEL_OK: Snapmaker's tools are its heads; T<n> mounts head n
+        plan.gcode = fmt::format("T{}", want.target);
+        plan.target_slot = want.target;
+        plan.refusal_report = RefusalReport::Console;
+        break;
+    case JobKind::Park:
+        if (system_info_.current_tool < 0) {
+            return AmsErrorHelper::not_loaded();
+        }
+        plan.gcode = "PARK_EXTRUDER";
+        plan.refusal_report = RefusalReport::Console;
+        break;
+    default:
+        return not_offered(want);
+    }
+    return AmsErrorHelper::success();
+}
+
+void AmsBackendSnapmaker::fill_feed_plan(JobPlan& plan, std::string gcode, bool load,
+                                         int slot_index) {
+    plan.gcode = std::move(gcode);
+    plan.action = load ? AmsAction::LOADING : AmsAction::UNLOADING;
+    plan.target_slot = slot_index;
+    plan.done_event = load ? kEventLoadComplete : kEventUnloadComplete;
+    plan.firmware_phases = true;
+    plan.firmware_ends = true;
+    plan.refusal_report = RefusalReport::Console;
+}
+
+void AmsBackendSnapmaker::on_job_started_locked(const JobRequest& want, const JobPlan& /*plan*/) {
+    // A failed channel keeps its state until the next feed, which this is.
+    if (job_.reported() == AmsAction::ERROR) {
+        job_.report(AmsAction::IDLE);
+    }
+    if (want.kind == JobKind::LoadBatch || want.kind == JobKind::UnloadBatch) {
+        const bool load = want.kind == JobKind::LoadBatch;
+        batch_ = BatchPlan{want.slots,      load,
+                           /*cursor=*/0,
+                           /*active=*/true, batch_direction_label(load),
+                           lv_tr("of")};
+    }
+}
+
+void AmsBackendSnapmaker::on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) {
+    // Set ahead of the send: the old head docks before the new one reports.
+    pending_tool_ = want.kind == JobKind::Park ? -1 : plan.target_slot;
+    pending_until_ = std::chrono::steady_clock::now() + kToolChangeWindow;
+}
+
+JobVerdict AmsBackendSnapmaker::judge_job_locked(const JobPlan& /*plan*/, JobOutcome /*outcome*/) {
+    // A failed channel already shows its own words, which stay.
+    return job_.reported() == AmsAction::ERROR ? JobVerdict{JobVerdict::Kind::Failed, {}}
+                                               : JobVerdict{};
+}
+
+void AmsBackendSnapmaker::on_job_ended_locked(JobKind kind, const JobPlan& plan,
+                                              JobOutcome outcome) {
+    if (outcome == JobOutcome::Ran) {
+        return;
+    }
+    if (plan.action == AmsAction::IDLE) {
+        if (plan.target_slot >= 0 && plan.target_slot == pending_tool_ &&
+            outcome != JobOutcome::Unanswered) {
+            pending_tool_ = -1;
+        }
+        return;
+    }
+    int head = fed_head_locked(plan.target_slot);
+    if (kind == JobKind::Load && plan.action == AmsAction::LOADING) {
+        mark_load_unconfirmed_locked(head, "the load's command did not succeed");
+    }
+    // A batch whose heads all finished has nothing left to end: ACTION=END then would put back
+    // the targets of its START over whatever was heated since.
+    if (batch_.active) {
+        head = batch_.heads[batch_.cursor];
+        spdlog::warn("{} batch script failed at head {}: clearing the firmware batch interlock",
+                     backend_log_tag(), head);
+        forget_batch_locked();
+        lifetime_.token().defer("AmsBackendSnapmaker::end_batch", [this] { end_firmware_batch(); });
+    }
+    if (outcome != JobOutcome::NotSent) {
+        cool_head_later(head);
+    }
+}
+
+void AmsBackendSnapmaker::cool_head_later(int head) {
+    if (head >= 0 && head < kNumTools) {
+        PostOpCooldownManager::instance().schedule(helix::extruder_name_for_tool(head));
+    }
 }
 
 bool AmsBackendSnapmaker::unload_heats_hotend(int slot_index) const {
@@ -695,166 +777,8 @@ bool AmsBackendSnapmaker::unload_heats_hotend(int slot_index) const {
         std::lock_guard<std::mutex> lock(mutex_);
         slot_index = system_info_.current_slot;
     }
-    // Mirrors do_unload_filament(): no slot means the bare leaf.
+    // No slot means the bare leaf macro, which does not heat.
     return slot_index >= 0 && supports_auto_heat_on_unload();
-}
-
-AmsError AmsBackendSnapmaker::do_unload_filament(int slot_index) {
-    // Unload must mirror load: route through AUTO_FEEDING (the firmware macro
-    // that forwards to FEED_AUTO with module/channel resolved from
-    // _FILAMENT_FEED_VARIABLE), passing UNLOAD=1. FEED_AUTO with no STAGE runs
-    // the full unload state machine (prepare → home → pick → heat → unload →
-    // finish), which drives the firmware's per-channel feed state all the way
-    // to "unload_finish".
-    //
-    // The bare INNER_FILAMENT_UNLOAD macro is the *leaf* the state machine
-    // invokes internally — calling it directly skips the state transitions.
-    // On a plain U1 that's fine, but it breaks aftermarket feeders that hook
-    // the unload-finish state: the DnG-Crafts U1-Ace mod retracts the Anycubic
-    // ACE Pro spool only when a channel reaches "unload_finish", so the bare
-    // macro leaves filament dangling at the toolhead (prestonbrown/helixscreen#974).
-    //
-    // Resolve which extruder to unload: callers usually pass nothing (-1,
-    // "the currently loaded one"), so fall back to current_slot. If we still
-    // don't know which slot is loaded, fall back to the firmware's bare unload
-    // rather than guess an EXTRUDER index.
-    int extruder = slot_index;
-    if (extruder < 0) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        extruder = system_info_.current_slot;
-    }
-    if (extruder < 0) {
-        return dispatch_feed("INNER_FILAMENT_UNLOAD", kEventUnloadComplete);
-    }
-
-    auto err = validate_slot_index(extruder);
-    if (err.result != AmsResult::SUCCESS)
-        return err;
-
-    return dispatch_feed(unload_head_gcode(extruder), kEventUnloadComplete);
-}
-
-AmsError AmsBackendSnapmaker::dispatch_feed(std::string gcode, const char* complete_event,
-                                            int load_head) {
-    return dispatch_feed(
-        std::move(gcode), [this, complete_event] { emit_event(complete_event); },
-        [this, load_head](const MoonrakerError& err) {
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                mark_load_unconfirmed_locked(load_head, err.message);
-            }
-            if (err.type != MoonrakerErrorType::TIMEOUT) {
-                emit_event(kEventError, err.message);
-            }
-        });
-}
-
-AmsError AmsBackendSnapmaker::dispatch_feed(std::string gcode, std::function<void()> on_ok,
-                                            std::function<void(const MoonrakerError&)> on_failed) {
-    // FEED_AUTO homes itself, and both callbacks run on the main thread.
-    return ensure_homed_then(std::move(gcode), std::move(on_ok), std::move(on_failed),
-                             IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/true,
-                             /*silent=*/true,
-                             // The error callback only ends the operation, so
-                             // Klipper's `!!` broadcast stays the thing that
-                             // shows the user why.
-                             /*caller_surfaces_errors=*/false);
-}
-
-AmsError AmsBackendSnapmaker::do_filament_batch(const std::vector<int>& slots, bool load) {
-    if (slots.empty()) {
-        return AmsErrorHelper::invalid_parameter("batch filament op with no slots");
-    }
-    for (int slot : slots) {
-        if (auto err = validate_slot_index(slot); err.result != AmsResult::SUCCESS) {
-            return err;
-        }
-    }
-    if (!api_) {
-        return AmsErrorHelper::not_connected("IMoonrakerAPI not available");
-    }
-    bool use_batch_macro;
-    uint64_t dispatch_id;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        // The in-flight claim spans only this dispatch call, and `action`
-        // returns to IDLE at each head's terminal — so the preheat gap
-        // between heads would otherwise admit a second batch whose
-        // ACTION=START the firmware's `doing` interlock refuses, and that
-        // refusal fires the RPC-error recovery's ACTION=END into the batch
-        // still running.
-        if (batch_.active) {
-            return AmsErrorHelper::busy(
-                ams_action_to_string(batch_.load ? AmsAction::LOADING : AmsAction::UNLOADING));
-        }
-        use_batch_macro = use_batch_macro_;
-        // Resolve the progress words here, at dispatch: the cursor-advance
-        // parse only formats them and makes no LVGL calls.
-        batch_ = BatchPlan{slots,           load,
-                           /*cursor=*/0,
-                           /*active=*/true, batch_direction_label(load),
-                           lv_tr("of"),     next_batch_dispatch_id_};
-        dispatch_id = next_batch_dispatch_id_++;
-    }
-    const std::string chain = batch_feed_gcode(slots, load, use_batch_macro);
-    const char* tag = backend_log_tag();
-    spdlog::info("{} Executing G-code: {}", tag, chain);
-    // Sent through api_ rather than the shared execute_gcode() so the timeout
-    // can scale per op — the shared overloads pin kAmsOperationTimeoutMs
-    // (300s), which a 4-head cold batch can outlast. The operation's
-    // completion is owned by the firmware phase the sidebar tracks, not by
-    // this RPC's return; the error path reaches `this` only through the
-    // lifetime token, which marshals to main and skips a dead owner.
-    auto tok = lifetime_.token();
-    api_->execute_gcode(
-        chain, [tag]() { spdlog::debug("{} batch G-code executed successfully", tag); },
-        [this, tok, tag, chain, dispatch_id](const MoonrakerError& err) mutable {
-            if (err.type == MoonrakerErrorType::TIMEOUT) {
-                spdlog::warn("{} G-code response timed out (may still be running): {}", tag, chain);
-            } else {
-                spdlog::error("{} G-code failed: {} - {}", tag, chain, err.message);
-            }
-            tok.defer("AmsBackendSnapmaker::do_filament_batch.recover",
-                      [this, tag, msg = err.message, dispatch_id] {
-                          // The failure carries authority only while the plan
-                          // it failed is still the live one: a TIMEOUT can
-                          // land long after every head verified, and END
-                          // then restores the targets snapshotted at that
-                          // batch's START over a preheat the user started
-                          // since.
-                          bool clear_interlock;
-                          int failed_head;
-                          {
-                              std::lock_guard<std::mutex> lock(mutex_);
-                              clear_interlock = batch_.active && batch_.dispatch_id == dispatch_id;
-                              failed_head = clear_interlock ? batch_.heads[batch_.cursor] : -1;
-                              if (clear_interlock) {
-                                  // The recovery's own END finishes the
-                                  // batch: leaving the plan active would let
-                                  // later unrelated channel traffic advance a
-                                  // zombie cursor.
-                                  batch_.active = false;
-                              }
-                          }
-                          if (!clear_interlock) {
-                              spdlog::info("{} batch RPC failure for dispatch {} is stale — "
-                                           "interlock left alone",
-                                           tag, dispatch_id);
-                              return;
-                          }
-                          spdlog::warn("{} batch RPC failed at head {} ({}): clearing the "
-                                       "firmware batch interlock",
-                                       tag, failed_head, msg);
-                          end_firmware_batch();
-                      });
-        },
-        static_cast<uint32_t>(slots.size()) * kBatchFeedOpTimeoutMs,
-        /*silent=*/true, /*on_queued=*/nullptr,
-        // The callbacks above log and schedule the interlock clear; neither
-        // claims the error report, so Klipper's `!!` broadcast still surfaces
-        // — the explanation a failed feed actually needs.
-        /*caller_surfaces_errors=*/false);
-    return AmsErrorHelper::success();
 }
 
 std::string AmsBackendSnapmaker::batch_feed_gcode(const std::vector<int>& slots, bool load,
@@ -1005,11 +929,17 @@ HeadFilamentOps AmsBackendSnapmaker::head_filament_ops(int head) const {
 
 AmsBackend::FilamentOpEligibility AmsBackendSnapmaker::slot_op_eligibility(int slot_index,
                                                                            bool load) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return slot_op_eligibility_locked(slot_index, load);
+}
+
+AmsBackend::FilamentOpEligibility AmsBackendSnapmaker::slot_op_eligibility_locked(int slot_index,
+                                                                                  bool load) const {
     using E = FilamentOpEligibility;
     if (slot_index < 0 || slot_index >= kNumTools) {
         return E::Busy;
     }
-    const ChannelSnapshot snap = channel_snapshot(slot_index);
+    const ChannelSnapshot& snap = channel_snapshots_[static_cast<size_t>(slot_index)];
 
     // The firmware reports channel_error="no_filament" for ANY empty lane, and
     // ""/"none" when a channel has nothing to say — none of the three is a
@@ -1038,7 +968,8 @@ AmsBackend::FilamentOpEligibility AmsBackendSnapmaker::slot_op_eligibility(int s
     if (load && loaded) {
         return E::AlreadyLoaded;
     }
-    if (!load && !loaded && !slot_filament_parked_in_toolhead(slot_index)) {
+    if (!load && !loaded && !parked_in_toolhead_locked(slot_index) &&
+        !load_failed_into_head_locked(slot_index)) {
         return E::NotLoaded;
     }
     // Eligible on state; now the feeder has to be able to act.
@@ -1051,62 +982,21 @@ AmsBackend::FilamentOpEligibility AmsBackendSnapmaker::slot_op_eligibility(int s
     return E::Eligible;
 }
 
-AmsError AmsBackendSnapmaker::do_select_slot(int slot_index) {
-    return do_change_tool(slot_index);
-}
-
-AmsError AmsBackendSnapmaker::do_change_tool(int tool_number) {
-    auto err = validate_slot_index(tool_number);
-    if (err.result != AmsResult::SUCCESS)
-        return err;
-
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        pending_tool_ = tool_number;
-        pending_until_ = std::chrono::steady_clock::now() + kToolChangeWindow;
-    }
-    // HEAD_LABEL_OK: Snapmaker's tools are its heads; T<n> mounts head n
-    auto result = execute_gcode(fmt::format("T{}", tool_number));
-    if (!result.success()) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        pending_tool_ = -1;
-    }
-    return result;
-}
-
-AmsError AmsBackendSnapmaker::do_park_active_tool() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        pending_tool_ = -1;
-        if (system_info_.current_tool < 0) {
-            return AmsErrorHelper::not_loaded();
-        }
-    }
-    return execute_gcode("PARK_EXTRUDER");
-}
-
-// Recovery (not supported)
-
-AmsError AmsBackendSnapmaker::recover() {
-    return AmsErrorHelper::not_supported("Recover not supported on Snapmaker");
-}
-
-AmsError AmsBackendSnapmaker::reset() {
-    return AmsErrorHelper::not_supported("Reset not supported on Snapmaker");
-}
-
 void AmsBackendSnapmaker::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         channel_snapshots_ = {};
         preload_in_flight_ = {};
         unload_in_flight_ = {};
+        forget_batch_locked();
     }
-    AmsSubscriptionBackend::on_klipper_restarted();
+    AmsEngineBackend::on_klipper_restarted();
 }
 
-AmsError AmsBackendSnapmaker::do_cancel() {
-    return AmsErrorHelper::not_supported("Cancel not supported on Snapmaker");
+void AmsBackendSnapmaker::on_stopped() {
+    AmsEngineBackend::on_stopped();
+    std::lock_guard<std::mutex> lock(mutex_);
+    forget_batch_locked();
 }
 
 // Resume Preparation
@@ -2291,7 +2181,7 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
     if (!state.empty() || settled_outcome) {
         spdlog::debug("[AmsBackendSnapmaker] tool {} channel_state='{}' "
                       "op_state='{}' error='{}' -> action={} current_slot={}",
-                      i, state, op_state, error, ams_action_to_string(system_info_.action),
+                      i, state, op_state, error, ams_action_to_string(fx.action),
                       system_info_.current_slot);
     }
 }
@@ -2421,7 +2311,13 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
                           "on idle empty lane {} (not operating, not active)",
                           error, op_state, i);
         } else {
-            system_info_.action = AmsAction::ERROR;
+            fx.action = AmsAction::ERROR;
+            if (!job_.running()) {
+                job_.clear_failure(); // the channel names the feeder and what to do
+            }
+            if (op_info.is_fail && outcome_is_new) {
+                cool_head_later(i);
+            }
             system_info_.operation_detail = channel_fault_detail(has_error_token, error, op_state,
                                                                  helix::lane_noun_for(*this, i), i);
             channel_fault_text_ = ChannelFaultText{i, has_error_token, error, op_state,
@@ -2431,16 +2327,9 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
     } else if (!op_state.empty() && !op_info.ignore) {
         // No error — drive the action / operation lifecycle from
         // the classifier.
-        if (op_info.action == AmsAction::LOADING) {
-            if (system_info_.action != AmsAction::LOADING) {
-                system_info_.action = AmsAction::LOADING;
-                fx.changed = true;
-            }
-        } else if (op_info.action == AmsAction::UNLOADING) {
-            if (system_info_.action != AmsAction::UNLOADING) {
-                system_info_.action = AmsAction::UNLOADING;
-                fx.changed = true;
-            }
+        if (op_info.action == AmsAction::LOADING || op_info.action == AmsAction::UNLOADING) {
+            fx.changed = fx.changed || fx.action != op_info.action;
+            fx.action = op_info.action;
         } else if (op_info.is_terminal) {
             // A *_finish state resolves the operation. The
             // latch above carries its load meaning; the active
@@ -2461,11 +2350,10 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
                 // lock before ours (AmsBackendRegistry).
                 fx.unloaded_lanes.push_back(i);
             }
-            if (outcome_is_new && (system_info_.action == AmsAction::LOADING ||
-                                   system_info_.action == AmsAction::UNLOADING)) {
-                system_info_.action = AmsAction::IDLE;
+            if (outcome_is_new && ams_action_is_busy(fx.action)) {
+                fx.action = AmsAction::IDLE;
                 system_info_.operation_detail.clear();
-                PostOpCooldownManager::instance().schedule();
+                cool_head_later(i);
                 fx.changed = true;
             }
         }
@@ -2573,8 +2461,7 @@ void AmsBackendSnapmaker::apply_working_slot_locked(FrameEffects& fx) {
     int working_slot = -1;
     if (batch_.active) {
         working_slot = batch_.heads[batch_.cursor];
-    } else if (system_info_.action == AmsAction::LOADING ||
-               system_info_.action == AmsAction::UNLOADING) {
+    } else if (ams_action_is_busy(fx.action)) {
         if (fx.in_progress_head >= 0) {
             working_slot = fx.in_progress_head;
         } else if (!fx.batch_retired) {
@@ -2896,9 +2783,8 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
 void AmsBackendSnapmaker::record_tag_reading_locked(int slot_index, const SnapmakerRfidInfo& rfid,
                                                     const helix::ams::Observation& cache,
                                                     SlotInfo& slot) {
-    const auto i = static_cast<size_t>(slot_index);
-    std::optional<helix::ams::TagReading>& kept = tag_readings_[i];
-    const std::string previous_multi = kept ? kept->multi_color_hexes : std::string{};
+    helix::ams::TagReading& kept = tag_readings_[slot_index];
+    const std::string previous_multi = kept.multi_color_hexes;
     {
         helix::ams::TagReading reading = helix::ams::tag_reading_from(cache);
         // Zero is the firmware's spelling of a temperature the tag left out.
@@ -2923,7 +2809,7 @@ void AmsBackendSnapmaker::record_tag_reading_locked(int slot_index, const Snapma
         pending.has_value() && pending->color_rgb.has_value()) {
         return;
     }
-    const std::string& now = kept ? kept->multi_color_hexes : std::string{};
+    const std::string& now = kept.multi_color_hexes;
     if (!now.empty()) {
         slot.multi_color_hexes = now;
     } else if (!previous_multi.empty() && slot.multi_color_hexes == previous_multi) {
@@ -2939,14 +2825,6 @@ bool AmsBackendSnapmaker::tag_owns_filament_record(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
     // plan_record_write_locked() sends nothing for such a head.
     return !record_write_needs_force_locked(slot_index).has_value();
-}
-
-std::optional<helix::ams::TagReading> AmsBackendSnapmaker::tag_reading(int slot_index) const {
-    if (slot_index < 0 || slot_index >= kNumTools) {
-        return std::nullopt;
-    }
-    std::lock_guard<std::mutex> lock(mutex_);
-    return tag_readings_[static_cast<size_t>(slot_index)];
 }
 
 void AmsBackendSnapmaker::file_head_firmware_locked(int head) {
@@ -3018,12 +2896,13 @@ bool AmsBackendSnapmaker::retract_tag_reading_locked(int slot_index, SlotInfo& s
         }
     }
     tag_slot_values_[i].reset();
-    if (const auto& kept = tag_readings_[i]; kept && !kept->multi_color_hexes.empty() &&
-                                             slot.multi_color_hexes == kept->multi_color_hexes) {
+    if (const auto kept = tag_readings_.find(slot_index);
+        kept != tag_readings_.end() && !kept->second.multi_color_hexes.empty() &&
+        slot.multi_color_hexes == kept->second.multi_color_hexes) {
         slot.multi_color_hexes.clear();
         slot.color_mode.clear();
     }
-    tag_readings_[i].reset();
+    tag_readings_.erase(slot_index);
     if (cache->product_name.has_value()) {
         if (slot.spool_name == *cache->product_name) {
             slot.spool_name.clear();
@@ -3078,6 +2957,7 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
     { // Scope lock — emit_event MUST be called outside mutex_ to avoid deadlock
       // with sync_from_backend() which acquires mutex_ via get_system_info()
         std::lock_guard<std::mutex> lock(mutex_);
+        fx.action = job_.reported();
 
         update_feed_channels_locked(status);
 
@@ -3139,6 +3019,10 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
 
         fx.official_repairs = official_flag_repairs_locked();
         fx.record_restores = record_restores_locked();
+
+        // Another step of the feed ends an action that read as stuck.
+        report_action_locked(fx.action, /*target_slot=*/-1,
+                             std::to_string(system_info_.operation_phase));
     } // Release mutex_ before emitting event
 
     dispatch_effects(fx);
@@ -3268,8 +3152,8 @@ void AmsBackendSnapmaker::after_override_cleared_locked(int slot_index, SlotInfo
         return;
     }
     forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
-    if (const auto& tag = tag_readings_[static_cast<size_t>(slot_index)]) {
-        slot.multi_color_hexes = tag->multi_color_hexes;
+    if (const auto tag = tag_readings_.find(slot_index); tag != tag_readings_.end()) {
+        slot.multi_color_hexes = tag->second.multi_color_hexes;
     }
 }
 

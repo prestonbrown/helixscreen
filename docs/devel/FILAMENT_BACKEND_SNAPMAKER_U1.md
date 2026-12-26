@@ -38,17 +38,17 @@ types into a console (`T0`-`T3`, matching `extruder`/`extruder1`-`extruder3`),
 which is why it is spelled out per row rather than folded into either column.
 
 - `NUM_TOOLS = 4`, slot `i` carries `extruder_name` `"extruder"` / `"extruder{i}"`
-  (`src/printer/ams_backend_snapmaker.cpp#AmsSubscriptionBackend`).
+  (`src/printer/ams_backend_snapmaker.cpp#AmsEngineBackend`).
 - `PathTopology::PARALLEL` on both the unit and `get_topology()`
   (`include/ams_backend_snapmaker.h#AmsBackendSnapmaker`). Because every feeder has an independent
   path, `needs_unload_before_load()` is answered by the base class — the serial
   feeder rule never applies (`include/ams_backend_snapmaker.h#AmsBackendSnapmaker`).
 - `tip_method = TipMethod::NONE` — the U1 has no cutter and forms no discrete tip;
   unload is heat + retract, so the unload stepper renders "Heat nozzle -> Retract"
-  (`src/printer/ams_backend_snapmaker.cpp#AmsSubscriptionBackend`).
+  (`src/printer/ams_backend_snapmaker.cpp#AmsEngineBackend`).
 - `tool_to_slot_map` is seeded with identity because that is the literal truth about
   this machine's **physical attachment**: four heads, each permanently holding its own
-  spool (`src/printer/ams_backend_snapmaker.cpp#AmsSubscriptionBackend`). Its consumers are the ones that need
+  spool (`src/printer/ams_backend_snapmaker.cpp#AmsEngineBackend`). Its consumers are the ones that need
   attachment — the Load/Unload slot resolver (`filament_op_slot_resolver.h`) and the
   persisted tool-map ledger (`ams_tool_map_sync.h`).
 
@@ -58,9 +58,8 @@ which is why it is spelled out per row rather than folded into either column.
   The gcode viewer resolves colours through `get_tool_mapping()`, so this map has no
   display job (read as routing, it would paint a whole 4-tool model in one head's
   filament).
-- A slot select IS a physical tool change: `do_select_slot()` forwards to
-  `do_change_tool()`, which emits `T{n}` and moves the carriage
-  (`kTraits.select_slot_moves_toolhead = true`, `src/printer/ams_backend_snapmaker.cpp#do_select_slot`).
+- A slot select IS a physical tool change: it sends the same `T{n}` and moves the
+  carriage (`kTraits.select_slot_moves_toolhead = true`, `src/printer/ams_backend_snapmaker.cpp#plan_job_locked`).
 
 ### Detection
 
@@ -181,10 +180,10 @@ picks survives the next read (`src/printer/ams_backend_snapmaker.cpp#record_tag_
 
 | Command / call | Used for |
 |----------------|----------|
-| `AUTO_FEEDING EXTRUDER=<n> LOAD=1` | Load (`do_load_filament`, `src/printer/ams_backend_snapmaker.cpp#do_load_filament`) |
-| `AUTO_FEEDING EXTRUDER=<n> UNLOAD=1` | Unload (`do_unload_filament`, `:456-489`) |
-| `INNER_FILAMENT_UNLOAD` | Bare unload fallback only when no slot/extruder can be resolved (`:480-482`) |
-| `T<n>` | Tool change / slot select (`do_change_tool`, `:532-538`) |
+| `AUTO_FEEDING EXTRUDER=<n> LOAD=1` | Load (`src/printer/ams_backend_snapmaker.cpp#plan_job_locked`) |
+| `AUTO_FEEDING EXTRUDER=<n> UNLOAD=1` | Unload |
+| `INNER_FILAMENT_UNLOAD` | Bare unload fallback only when no slot/extruder can be resolved |
+| `T<n>` | Tool change / slot select |
 | `SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER=<l> MAP_EXTRUDER=<p>` | Pre-print logical->physical remap (`build_preprint_gcode`, `:1887-1889`) |
 | `SET_PRINT_USED_EXTRUDERS EXTRUDERS=<csv>` | Pre-print feed gating — always sent, remap or not (`src/printer/ams_backend_snapmaker.cpp#build_preprint_gcode`) |
 | `SET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[...]` | The saved unload-at-end choice, ahead of every print start (`src/printer/ams_backend_snapmaker.cpp#end_unload_gcode`; see [`SET_PRINT_PREFERENCES`](#set_print_preferences)) |
@@ -311,16 +310,33 @@ against it, and the refeed runs alone. A head left blank gets RESUME's refusal, 
 `classify_error` explains by naming the head and saying it needs a material
 (`src/printer/ams_backend_snapmaker.cpp#resume_record_repairs_locked`).
 
-Why `AUTO_FEEDING ... LOAD=1` and not the obvious alternatives — the source records the
-trail (`src/printer/ams_backend_snapmaker.cpp#do_load_filament`): bare `T{n}` is a no-op when the target tool
+Why `AUTO_FEEDING ... LOAD=1` and not the obvious alternatives
+(`src/printer/ams_backend_snapmaker.cpp#load_head_gcode`): bare `T{n}` is a no-op when the target tool
 is already active; `AUTO_FEEDING EXTRUDER={n}` alone is a silent no-op because
 `FEED_AUTO` falls through without a LOAD/UNLOAD parameter; `SM_PRINT_AUTO_FEED` is gated
 on `print_task_config.extruders_used`, which sits all-false during a paused print. The
-same comment names the firmware reference (the cmd_FEED_AUTO handler in Snapmaker's
-filament_feed extension, ~line 1681). Unload
+handler is cmd_FEED_AUTO in Snapmaker's filament_feed extension. Unload
 must use the same envelope: the bare `INNER_FILAMENT_UNLOAD` leaf skips the feed state
 machine and breaks aftermarket feeders that hook `unload_finish` (the DnG-Crafts U1-Ace
 ACE-Pro adapter, #974).
+
+### Operations
+
+`AmsBackendSnapmaker` plans each operation and `AmsEngineBackend` sends it, shows it and
+decides when it is over (`src/printer/ams_backend_snapmaker.cpp#plan_job_locked`). What is this firmware's own:
+
+- **The end of a feed.** A feed shows as busy from the moment it is sent until both its answer
+  and the channel's terminal state are in, whichever comes last. One step reported for 15
+  minutes with no command of ours running shows a timeout error.
+- **A lost answer.** A timeout ends nothing. The backend waits behind the script with `M400`, so
+  a batch's interlock is never ended under a batch that still runs.
+- **A failure.** Klipper's own `!!` line explains a refused feed. A `*_fail` channel state shows
+  the feeder's reason and stands until the next feed.
+- **The nozzle.** `FEED_AUTO` heats the head it feeds, and that head need not be on the carriage
+  when it ends. So the nozzle is turned off by name, for the head that was fed, after the
+  post-operation delay (`src/printer/ams_backend_snapmaker.cpp#cool_head_later`), never with a bare `M104 S0`.
+  A print that holds the printer keeps it hot. The bare `INNER_FILAMENT_UNLOAD` fallback names no
+  head and does not heat.
 
 ### Batch Load/Unload
 
@@ -332,7 +348,7 @@ up to four heads tickable; several ticked run as one call, where `load_filament_
 operation bar, error surfacing and skip handling are the same as a single-slot op. One
 ticked head takes the per-slot path.
 
-`do_filament_batch()` (`src/printer/ams_backend_snapmaker.cpp#do_filament_batch`) builds one gcode
+`batch_feed_gcode()` (`src/printer/ams_backend_snapmaker.cpp#batch_feed_gcode`) builds one gcode
 script per batch in two shapes:
 
 - **Legacy firmware:** a chain of per-head `AUTO_FEEDING EXTRUDER=<n> LOAD=1` (or `UNLOAD=1`)
@@ -346,15 +362,15 @@ script per batch in two shapes:
 
 Two recovery paths keep a firmware batch from being stranded half-done:
 
-- **RPC failure mid-batch:** `end_firmware_batch()` re-sends `ACTION=END` only when the dispatch
-  id still matches the live plan, so a second batch already started is never ended out from
-  under itself.
+- **A script that fails mid-batch:** `end_firmware_batch()` sends `ACTION=END` only while heads of
+  the batch are still unverified. No second batch starts until the first is over. A Klipper
+  restart clears the plan with the interlock.
 - **Reconnect:** `batch_feeding::reconcile_on_connect()` (`include/batch_feed_reconcile.h`) sends
   `ACTION=END` at connect when the `doing` interlock is set, no print is in flight, and no local
   batch is active (`filament_batch_in_flight() == false`).
 
-The batch's single RPC gets `slots.size() * kBatchFeedOpTimeoutMs` (150 s per head, the same
-headroom one feed gets): a four-head cold batch heats every nozzle from ambient. The backend
+The batch's single RPC gets the time of one operation for each head: a four-head cold batch heats
+every nozzle from ambient. The backend
 tracks the dispatched heads in its `BatchPlan`, whose cursor advances only as a head reaches the
 direction's terminal channel state; a head that hits a `*_fail` state clears the firmware batch
 interlock and is reported, not retried silently.
@@ -405,13 +421,12 @@ conservative prefix/suffix fallback for unknown future states
   accepting `AUTO_FEEDING` and its first homing step, and `unloads_stand_alone`, because
   an unload started anywhere else (Filament panel, batch picker, a macro) would otherwise
   read as the first half of a swap and draw the 6-step load list. A single-head
-  `AUTO_FEEDING` blocks until the feed is over, so its answer ends the held action: OK
-  raises `kEventLoadComplete` / `kEventUnloadComplete`, an error raises `kEventError`,
-  and a timeout raises nothing (`src/printer/ams_backend_snapmaker.cpp#"dispatch_feed(std::string gcode, const char* complete_event"`).
+  `AUTO_FEEDING` blocks until the feed is over, so its answer ends the operation, and OK
+  raises `kEventLoadComplete` / `kEventUnloadComplete`.
   That covers the loads `FEED_AUTO` declines with an OK and no frame; the ones visible in
   the channel snapshot (already loaded, feeder not in automatic mode, motion sensor
   disabled) are refused before sending
-  (`src/printer/ams_backend_snapmaker.cpp#do_load_filament`).
+  (`src/printer/ams_backend_snapmaker.cpp#slot_op_eligibility_locked`).
 - **The per-tool "loaded at toolhead" latch.** Set on `load_finish`; cleared on
   `unload_finish` / `wait_insert` / `preload_finish`; left unchanged on transient and
   fail states. This latch — not the motion sensor — is the authority for
@@ -690,9 +705,9 @@ later drops to `NONE` is written back from it while the spool stays in the lane.
 |---------|-----------|-------|
 | Endless Spool | Once `print_task_config.auto_replenish_filament` is reported | The firmware's auto-replenish picks the backup head itself: `FirmwareManaged`, no per-slot backup, but switchable on/off (written with the print preferences' `AUTO_REPLENISH_FILAMENT=<0/1>`, `src/printer/ams_backend_snapmaker.cpp#get_endless_spool_capabilities`) |
 | Tool Mapping | Per-print only | Physical attachment fixed 1:1 and non-editable (`set_tool_mapping()` = `not_supported`); per-print ROUTING is set via `PrePrintSend` pre-print gcode and read back from `extruder_map_table` by `get_tool_mapping()` |
-| Bypass | No | `supports_bypass = false`; both entry points `not_supported` — no external spool on a toolchanger (`src/printer/ams_backend_snapmaker.cpp#AmsSubscriptionBackend`, `include/ams_backend.h#enable_bypass`) |
+| Bypass | No | `supports_bypass = false`; both entry points `not_supported` — no external spool on a toolchanger (`src/printer/ams_backend_snapmaker.cpp#AmsEngineBackend`, `include/ams_backend.h#enable_bypass`) |
 | Dryer | No | Not supported |
-| Recover / Reset / Cancel | No | All three return `not_supported` (`src/printer/ams_backend_snapmaker.cpp#recover`) |
+| Recover / Reset / Cancel | No | The plan offers none of them (`src/printer/ams_backend_snapmaker.cpp#plan_job_locked`) |
 | Operation step bar | Yes | Firmware-driven per-direction steps via `ams_operation_phase`; Heat step live |
 | Homing and heating | Firmware | `FEED_AUTO` homes and sets its own nozzle target (`load_homing` / `load_heating`, `unload_homing` / `unload_heating`), so `delegates_homing_to_printer()` and `supports_auto_heat_on_load()` are true: no G28 and no UI preheat from us |
 | Batch load/unload | Yes | `max_heads_per_filament_op()` = 4; see Batch Load/Unload above |

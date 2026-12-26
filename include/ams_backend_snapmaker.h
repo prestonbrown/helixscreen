@@ -4,13 +4,13 @@
 #if HELIX_HAS_SNAPMAKER
 
 #include "ams_edit_follow_up.h"
+#include "ams_engine_backend.h"
 #include "ams_firmware_spool_link.h"
 #include "ams_insert_signals.h"
 #include "ams_print_routing.h"
 #include "ams_runout_other_head.h"
 #include "ams_runout_reload.h"
 #include "ams_step_model.h"
-#include "ams_subscription_backend.h"
 #include "ams_tool_park.h"
 #include "core/timer_guard.h"
 #include "filament_slot_override.h"
@@ -60,7 +60,7 @@ class RunoutScopeTestAccess;
  * Path topology is PARALLEL (each tool has its own independent path).
  */
 
-class AmsBackendSnapmaker : public AmsSubscriptionBackend,
+class AmsBackendSnapmaker : public AmsEngineBackend,
                             public helix::IStepOperation,
                             public helix::IInsertSignals,
                             public helix::IPrintRouting,
@@ -95,7 +95,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IEditFollowUp>()) {
             return static_cast<helix::IEditFollowUp*>(this);
         }
-        return AmsSubscriptionBackend::capability(tag);
+        return AmsEngineBackend::capability(tag);
     }
 
     AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
@@ -141,7 +141,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     [[nodiscard]] static std::vector<int> task_routing(const std::vector<bool>& extruders_used,
                                                        const std::vector<int>& extruder_map);
 
-    [[nodiscard]] AmsSystemInfo get_system_info() const override;
     [[nodiscard]] bool tool_change_running() const override;
     /// Re-words a standing channel fault ("Lane 2: Load failed") in the new language.
     void refresh_translated_texts() override;
@@ -355,30 +354,12 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// settled state on a fault-free, auto-mode channel with its motion
     /// sensor armed can take an operation, and the answer flips with the
     /// requested direction.
-    [[nodiscard]] FilamentOpEligibility slot_op_eligibility(int slot_index,
-                                                            bool load) const override;
+    [[nodiscard]] FilamentOpEligibility slot_op_eligibility(int slot_index, bool load) const final;
 
-  protected:
-    // Operations. Every one of these drives the toolhead: AUTO_FEEDING forwards
-    // to FEED_AUTO, which homes before it feeds, and `T{n}` moves the carriage.
-    // AmsSubscriptionBackend's NVI wrapper refuses them while a print owns the
-    // toolhead; PAUSED still passes (filament_ops_self_home() is false), which
-    // is what keeps U1 runout recovery working (#991).
-    AmsError do_load_filament(int slot_index) override;
-    AmsError do_unload_filament(int slot_index) override;
-    AmsError do_select_slot(int slot_index) override;
-
-  public:
     /// The AUTO_FEEDING unload heats; the bare INNER_FILAMENT_UNLOAD leaf, sent
     /// when no slot resolves, skips the state machine that does.
     [[nodiscard]] bool unload_heats_hotend(int slot_index) const override;
 
-  protected:
-    AmsError do_change_tool(int tool_number) override;
-    /// PARK_EXTRUDER: the firmware's "Detach Toolhead", back to its dock.
-    AmsError do_park_active_tool() override;
-
-  public:
     [[nodiscard]] bool supports_tool_park() const override {
         return true;
     }
@@ -386,15 +367,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         return run_park_active_tool(supports_tool_park());
     }
 
-  protected:
-    /// Batch load/unload as ONE AUTO_FEEDING script. The firmware serializes
-    /// channels itself (FEED_AUTO's process-wide channel_active gate) and
-    /// Moonraker holds the script response until every line has run, so the
-    /// script needs no sequencer. Klipper aborts the remaining lines when one
-    /// raises, so every index is validated before anything is sent.
-    AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
-
-  public:
     // Filament loaded to this tool's nozzle: a present lane with the
     // channel_state load latch set, for every toolhead (active or parked). The
     // base PARALLEL gate's is_present() alone would read true for a lane whose
@@ -402,26 +374,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     // Filament parked in the toolhead is slot_filament_parked_in_toolhead().
     [[nodiscard]] bool can_unload_from_toolhead(int slot_index) const override;
 
-    // Recovery (not supported)
-    AmsError recover() override;
-    AmsError reset() override;
-    /// reset() and recover() always refuse here.
-    [[nodiscard]] bool reset_available() const override {
-        return false;
-    }
-    [[nodiscard]] bool recover_available() const override {
-        return false;
-    }
-
-  protected:
-    AmsError do_cancel() override;
-
-  public:
-    /// cancel() has nothing to send on this firmware, so no Abort is offered.
-    [[nodiscard]] bool can_cancel_operation() const override {
-        return false;
-    }
-    /// Also forgets each channel's last frame and in-flight op, because the
+    /// Also forgets each channel's last frame, in-flight op and batch, because the
     /// backend outlives the restart: the subscription's first full frame is
     /// then a fresh start rather than a change from firmware that is gone.
     void on_klipper_restarted() override;
@@ -475,9 +428,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     // Configuration
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
 
-    /// The channel's last tag reading. An entry whose CARD_UID names no card
-    /// was written over the API, not read off a spool, and is none.
-    [[nodiscard]] std::optional<helix::ams::TagReading> tag_reading(int slot_index) const override;
     /// A head holding a real RFID card's official record: the firmware takes
     /// no record write without FORCE, and the backend leaves it to the tag.
     [[nodiscard]] bool tag_owns_filament_record(int slot_index) const override;
@@ -613,11 +563,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         /// no LVGL calls.
         std::string direction_label; ///< "Load" / "Unload"
         std::string of_label;        ///< "of", as in "Load 2 of 4"
-        /// Identifies THIS dispatch. The deferred RPC-failure recovery
-        /// compares it against the live plan, so a failure answered after
-        /// the plan completed — or one belonging to an earlier, replaced
-        /// plan — cannot act on stale authority.
-        uint64_t dispatch_id{0};
     };
 
     /// Snapshot of the in-flight batch plan (all defaults when none was
@@ -637,20 +582,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// cleared. No-op when use_batch_macro_ is false: firmware without the
     /// macro has no interlock, and the command would be bogus there.
     void end_firmware_batch();
-
-    /// Sends a single-head feed command. The macro blocks until the feed is
-    /// over, so its answer ends the operation: OK raises @p complete_event and
-    /// an error raises kEventError. Either one ends an action the UI is holding
-    /// for a feed the firmware declined without moving channel_state. A
-    /// timeout raises nothing: the feed may still be running, and
-    /// channel_state reports its end. An error or a timeout on a load marks
-    /// @p load_head's load unconfirmed; -1 names no head.
-    AmsError dispatch_feed(std::string gcode, const char* complete_event, int load_head = -1);
-
-    /// dispatch_feed() with the answer handed to the caller: @p on_ok on OK,
-    /// @p on_failed on an error or a timeout. Both run on the main thread.
-    AmsError dispatch_feed(std::string gcode, std::function<void()> on_ok,
-                           std::function<void(const MoonrakerError&)> on_failed);
 
     /// Applied logical-tool -> physical-head routing for the CURRENT print.
     ///
@@ -823,8 +754,38 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     const char* backend_log_tag() const override {
         return "[AMS Snapmaker]";
     }
-    SlotInfo* cached_slot_locked(int slot_index) override;
     [[nodiscard]] std::optional<AmsAction> step_action_locked() const override;
+
+    [[nodiscard]] AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override;
+    void on_job_started_locked(const JobRequest& want, const JobPlan& plan) override;
+    void on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) override;
+    [[nodiscard]] JobVerdict judge_job_locked(const JobPlan& plan, JobOutcome outcome) override;
+    void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) override;
+    void on_stopped() override;
+    /// apply_user_edit() stores an edit here itself.
+    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int, const SlotInfo&,
+                                                        const SlotInfo&) const override {
+        return {};
+    }
+
+    /// A feed of @p slot_index (-1 for none in particular) as a job. The firmware sequences and
+    /// homes the feed itself, reports each step in channel_state, and raises its own coded line
+    /// when it fails.
+    static void fill_feed_plan(JobPlan& plan, std::string gcode, bool load, int slot_index);
+    /// The head a feed of @p slot_index drives.
+    [[nodiscard]] virtual int fed_head_locked(int slot_index) const {
+        return slot_index;
+    }
+    /// slot_op_eligibility() for a caller that holds mutex_.
+    [[nodiscard]] virtual FilamentOpEligibility slot_op_eligibility_locked(int slot_index,
+                                                                           bool load) const;
+    /// No batch is verified any more.
+    void forget_batch_locked() {
+        batch_.active = false;
+    }
+    /// Head @p head heated for a feed that is over. Turns off that head's nozzle, whichever head
+    /// is on the carriage by then, after the post-operation delay and never during a print.
+    static void cool_head_later(int head);
 
   private:
     friend class SnapmakerTestAccess;
@@ -856,6 +817,9 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
 
     struct FrameEffects {
         bool changed = false;
+        /// What the feed channels are doing: LOADING, UNLOADING, ERROR or IDLE. A frame that
+        /// says nothing of it leaves what the last one said.
+        AmsAction action = AmsAction::IDLE;
         /// The active-tool port-present flag changed (#991): published to
         /// AmsState exactly once.
         bool port_present_changed = false;
@@ -979,11 +943,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// Verifies the batch plan's cursor head against the op outcome.
     void advance_batch_locked(int slot_index, const std::string& op_state,
                               const snapmaker::ChannelStateInfo& op_info, FrameEffects& fx);
-
-    /// RPC timeout budget for ONE batch feed op. AUTO_FEEDING heats from cold +
-    /// feeds + flushes; measured ~86s live (see prepare_for_resume), so 150s is
-    /// the headroom the resume path already uses. A batch scales this per op.
-    static constexpr uint32_t kBatchFeedOpTimeoutMs = 150000;
 
     /// Firmware routing: logical tool index -> physical head index, mirrored from
     /// print_task_config.extruder_map_table (32 logical entries, 4 heads).
@@ -1378,12 +1337,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     };
     std::array<std::optional<TagSlotValues>, kNumTools> tag_slot_values_{};
 
-    /// The last tag reading on each channel, as tag_reading() reports it. Unset
-    /// when the channel's entry names no tag, or a CARD_UID naming no card.
-    /// Written by handle_status, retract_tag_reading_locked() and
-    /// on_started(); all access under mutex_.
-    std::array<std::optional<helix::ams::TagReading>, kNumTools> tag_readings_{};
-
     /// The Firmware observation each channel's last tag reading files; unset
     /// when the entry names no tag. file_head_firmware_locked() lays the
     /// head's print_task_config over it. Under mutex_.
@@ -1760,9 +1713,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// The batch do_filament_batch() dispatched, verified head-by-head in
     /// handle_status's channel_state parse. All access under mutex_.
     BatchPlan batch_;
-
-    /// Source of BatchPlan::dispatch_id; monotonic per backend. Under mutex_.
-    uint64_t next_batch_dispatch_id_ = 1;
 
     // Per-slot last-observed RFID CARD_UID. Shared with the other
     // RFID-fingerprint backend (CFS). Snapmaker never calls expect() — nothing
