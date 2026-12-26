@@ -2194,10 +2194,7 @@ void AmsBackendCfs::converge_box_lanes_locked(BoxFrame& f) {
                     slot.status == SlotStatus::AVAILABLE, helix::ams::MirrorPolicy::FillUnsetOnly,
                     backend_log_tag());
             }
-            apply_resolved_lane(slot, global_idx);
-            // The box states its catalog's temperatures for the material code,
-            // not those of the product picked on the lane.
-            apply_record_temps_locked(global_idx, slot);
+            overlay_lane_locked(global_idx, slot);
         }
     }
 }
@@ -5627,12 +5624,7 @@ bool AmsBackendCfs::judge_insert_locked(SlotInfo& slot, int slot_index,
         clear_override_locked(slot_index, &slot);
         return true;
     case helix::ams::InsertVerdict::NoEvidence:
-        // Keep everything and ask. The notice is self-gating, so a lane with
-        // nothing the new spool could contradict stays silent.
-        helix::ui::queue_update("AmsBackendCfs::judge_insert_locked", [slot_index] {
-            helix::publish_ui_request(
-                {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index});
-        });
+        offer_same_spool(slot_index);
         return false;
     case helix::ams::InsertVerdict::SameSpool:
         break;
@@ -5654,100 +5646,61 @@ bool AmsBackendCfs::note_insert_edge_locked(SlotInfo& slot, int slot_index) {
     // What this frame states about the seated spool.
     helix::ams::SpoolEvidence after;
     after.material = slot.material;
-    if (helix::ams::is_declarable_color(slot.color_rgb)) {
-        after.color_rgb = slot.color_rgb;
-    }
+    after.color_rgb = stated_color(slot.color_rgb);
     after.tag_read_complete = !after.material.empty() || after.color_rgb.has_value();
 
-    const auto prev = bay_present_.find(slot_index);
-    if (prev == bay_present_.end()) {
-        // The first sighting is the session's baseline, never an edge.
-        bay_present_[slot_index] = *present;
-        if (*present) {
-            bay_evidence_[slot_index] = after;
-        }
-        return false;
-    }
-    if (prev->second == *present) {
-        // No edge for the bay, but a pending stock insert still moves: every
-        // frame is another chance for its probe's answer to land.
-        if (schema_ == CfsSchema::Flat || *present) {
-            const auto pit = pending_inserts_.find(slot_index);
-            if (pit != pending_inserts_.end()) {
-                const PendingInsert pending = pit->second;
-                if (slot.material == pending.edge_material &&
-                    stated_color(slot.color_rgb) == pending.edge_color) {
-                    if (insert_probe_deferred_locked(slot_index)) {
-                        // The probe is parked until the box is idle, so its
-                        // answer has not had its chance: the quiet count holds
-                        // at zero rather than expiring into a verdict the
-                        // deferred probe still owes, and the wait restarts
-                        // once the probe is released.
-                        pit->second.quiet_frames = 0;
-                        return false;
-                    }
-                    if (++pit->second.quiet_frames < kInsertProbeWaitFrames) {
-                        return false;
-                    }
-                    pending_inserts_.erase(pit);
-                    // The probe had its wait. A vender resolved past "unknown"
-                    // is the reader having finished with this seating, and the
-                    // values it left standing are the ones it re-read, so they
-                    // are judged as the inserted spool's own reading - where a
-                    // fingerprint matching the pulled spool's is the same
-                    // spool and stays silent. An unresolved vender means the
-                    // latched values still describe the PULLED spool and the
-                    // reader said nothing about the new one at all.
-                    if (bay_tag_resolved_[slot_index]) {
-                        helix::ams::SpoolEvidence reread;
-                        if (!slot.material.empty()) {
-                            reread.material = slot.material;
-                        }
-                        reread.color_rgb = stated_color(slot.color_rgb);
-                        reread.tag_read_complete = true;
-                        return judge_insert_locked(slot, slot_index, pending.before, reread);
-                    }
-                    return judge_insert_locked(slot, slot_index, pending.before,
-                                               helix::ams::SpoolEvidence{});
-                }
-                // A statement different from the latched one is the probe's
-                // answer about the inserted spool.
-                pending_inserts_.erase(pit);
-                bay_evidence_[slot_index] = after;
-                return judge_insert_locked(slot, slot_index, pending.before, after);
-            }
-        }
-        return false;
-    }
-    prev->second = *present;
+    const bool put_in = spool_put_in_locked(slot_index, present);
+    // Filed at the first look only; the readings after it are filed where they are judged. A
+    // removal leaves it, so the next spool is compared with the one just pulled.
+    std::optional<helix::ams::SpoolEvidence>& filed =
+        bay_evidence_.try_emplace(slot_index, *present ? std::optional(after) : std::nullopt)
+            .first->second;
     if (!*present) {
-        // A removal is not an insert. The reading stays filed so the next
-        // insert can be compared against the spool that was just pulled, and
-        // an insert still awaiting its probe is dropped with the spool: there
-        // is nothing in the bay to ask about.
-        pending_inserts_.erase(slot_index);
+        pending_inserts_.erase(slot_index); // nothing in the bay to ask about
         return false;
     }
-
-    std::optional<helix::ams::SpoolEvidence> before;
-    if (auto it = bay_evidence_.find(slot_index); it != bay_evidence_.end()) {
-        before = it->second;
+    if (!put_in) {
+        return judge_pending_insert_locked(slot, slot_index, after);
     }
-
     if (schema_ == CfsSchema::Flat) {
-        // The fork states each bay's identity fresh every frame, so the edge
-        // frame itself is the reading.
-        bay_evidence_[slot_index] = after;
-        return judge_insert_locked(slot, slot_index, before, after);
+        // The fork states each bay's identity fresh every frame, so this frame is the reading.
+        return judge_insert_locked(slot, slot_index, std::exchange(filed, after), after);
     }
-
-    // The stock arrays latch: the edge frame restates the pulled spool's
-    // colour and material, so judging it there calls every untagged insert
-    // the same spool. Open a pending insert and judge the first frame that
-    // states something different - the RFID probe's answer.
-    pending_inserts_[slot_index] =
-        PendingInsert{before, slot.material, stated_color(slot.color_rgb), 0};
+    // The stock arrays latch: this frame still states the pulled spool's color and material, so
+    // the verdict waits for the RFID probe's answer.
+    pending_inserts_[slot_index] = PendingInsert{filed, slot.material, after.color_rgb, 0};
     return false;
+}
+
+bool AmsBackendCfs::judge_pending_insert_locked(SlotInfo& slot, int slot_index,
+                                                const helix::ams::SpoolEvidence& stated) {
+    const auto it = pending_inserts_.find(slot_index);
+    if (it == pending_inserts_.end()) {
+        return false;
+    }
+    const PendingInsert pending = it->second;
+    if (slot.material != pending.edge_material || stated.color_rgb != pending.edge_color) {
+        // A statement different from the latched one is the probe's answer.
+        pending_inserts_.erase(it);
+        bay_evidence_[slot_index] = stated;
+        return judge_insert_locked(slot, slot_index, pending.before, stated);
+    }
+    if (insert_probe_deferred_locked(slot_index)) {
+        it->second.quiet_frames = 0; // the probe has not gone out, so its wait has not begun
+        return false;
+    }
+    if (++it->second.quiet_frames < kInsertProbeWaitFrames) {
+        return false;
+    }
+    pending_inserts_.erase(it);
+    // A vender past "unknown" is the reader having finished with this spool, so the unchanged
+    // values are its own. Otherwise they still describe the pulled one and say nothing.
+    helix::ams::SpoolEvidence reread;
+    if (bay_tag_resolved_[slot_index]) {
+        reread = stated;
+        reread.tag_read_complete = true;
+    }
+    return judge_insert_locked(slot, slot_index, pending.before, reread);
 }
 
 void AmsBackendCfs::update_runout_episode_locked() {

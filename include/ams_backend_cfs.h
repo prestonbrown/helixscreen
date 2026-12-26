@@ -900,9 +900,6 @@ class AmsBackendCfs : public helix::AmsEngineBackend,
     /// a status frame. Not a new session.
     void query_box_state();
     SlotInfo* cached_slot_locked(int slot_index) override;
-    void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override {
-        apply_record_temps_locked(slot_index, slot);
-    }
     /// The attached bay count, or the whole TNN alphabet while the box size
     /// is still unknown. Caller holds mutex_.
     [[nodiscard]] int slot_index_bound_locked() const override;
@@ -1452,11 +1449,9 @@ class AmsBackendCfs : public helix::AmsEngineBackend,
     // other fingerprint backends (QIDI, Snapmaker). All access under mutex_.
     helix::ams::SlotFingerprintTracker rfid_tracker_;
 
-    // Insert-edge bookkeeping for docs/specs/filament_slots.md §6: the last
-    // presence this backend derived for each bay, and the tag evidence it
-    // last read there. All access under mutex_.
-    std::unordered_map<int, bool> bay_present_;
-    std::unordered_map<int, helix::ams::SpoolEvidence> bay_evidence_;
+    // By bay, what was last read off the spool in it (docs/specs/filament_slots.md §6), nullopt
+    // for a bay first seen empty. Under mutex_.
+    std::unordered_map<int, std::optional<helix::ams::SpoolEvidence>> bay_evidence_;
 
     // A stock-schema insert whose RFID probe has not answered yet. The stock
     // arrays latch the pulled spool's colour and material, so the edge frame
@@ -1485,6 +1480,10 @@ class AmsBackendCfs : public helix::AmsEngineBackend,
     // pending insert judged by the probe's answering frame. Returns true when
     // the override was cleared. Caller must hold mutex_.
     bool note_insert_edge_locked(SlotInfo& slot, int slot_index);
+    /// Another frame on a bay whose insert may still wait for its probe. True when the
+    /// verdict cleared the lane's record.
+    bool judge_pending_insert_locked(SlotInfo& slot, int slot_index,
+                                     const helix::ams::SpoolEvidence& stated);
 
     /// True while this slot's insert probe is parked in deferred_probes_
     /// waiting for an idle box (unit number and bay mask derived from the
