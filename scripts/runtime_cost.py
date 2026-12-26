@@ -385,6 +385,8 @@ def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int])
         print("  If it is worth it, say so in a commit of this batch, with:")
     for (key, unit), grew in sorted(unexplained.items()):
         print(limits.ask(key, grew, unit))
+    if unexplained:
+        print(limits.landings())
 
 
 def cmd_judge(args) -> int:

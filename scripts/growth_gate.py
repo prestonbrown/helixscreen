@@ -148,6 +148,8 @@ def limits(path: str) -> dict[str, int]:
     return parse_limits((ROOT / path).read_text(), path)
 
 
+LISTED = 10
+
 # "+1,200 KB, reason": the amount, its unit, and a reason after the comma
 AMOUNT = re.compile(r"\+\s*(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z][A-Za-z ]*?)\s*,\s*\S")
 
@@ -159,6 +161,7 @@ class Judge:
 
     def __init__(self, limits_path: str, keys: tuple[str, ...], base: str = ""):
         self.failed = False
+        self.base = base
         self.path = limits_path
         self.limit = limits(limits_path)
         since = base or branch_point()
@@ -207,6 +210,14 @@ class Judge:
         out += [f"      (`{key}: {line}` allows nothing: it names no amount)"
                 for line in self.reasons[key] if not AMOUNT.match(line)]
         return "\n".join(out)
+
+    def landings(self) -> str:
+        """What came since the baseline: a red main may be several landings judged as one."""
+        came = git("log", "--first-parent", "--format=    %h %s", f"{self.base}..HEAD").splitlines()
+        more = [f"    and {len(came) - LISTED} more"] if len(came) > LISTED else []
+        return "\n".join([f"  Judged together, since the last kept number ({self.base[:10]}):",
+                          *(c[:110] for c in came[:LISTED]), *more,
+                          "  When they are already on main, a follow-up commit with the line clears it."])
 
     def of(self, row: str) -> int:
         """The row's limit, in the file's own unit."""

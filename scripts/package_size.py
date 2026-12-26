@@ -260,7 +260,7 @@ class SizeJudge(gg.Judge):
         else:
             self.fail(f"{detail}\n  The limit for one landing is {mb(fail)}. What to do:\n{advice}\n"
                       "    - If it is worth its size, say so in a commit of this batch, with this line:\n"
-                      f"    {self.ask(KEY, most / KB, 'KB')}")
+                      f"    {self.ask(KEY, most / KB, 'KB')}\n{self.landings()}")
 
 
 def growing_files(now: dict[str, dict[str, int]], base: str, grown: set[str]) -> list[str]:
