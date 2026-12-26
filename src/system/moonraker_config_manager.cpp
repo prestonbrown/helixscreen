@@ -16,6 +16,95 @@ namespace helix {
 
 namespace tio = ::helix::text_io;
 
+namespace {
+
+enum class LineKind { Skip, Header, Option, Continuation };
+
+/// One config line. `key` and the value span are set for an Option only; a line
+/// with no delimiter has value_begin == npos.
+struct ConfigLine {
+    LineKind kind = LineKind::Skip;
+    std::string_view key;
+    size_t value_begin = std::string_view::npos;
+    size_t value_end = std::string_view::npos;
+};
+
+/// Reads lines the way Moonraker's ConfigParser does: `key: value` or `key = value`,
+/// split at whichever delimiter comes first; a line indented past its option's line
+/// continues the value; `#`/`;` open a comment at the start of a line or after
+/// whitespace. Feed it every line of a file, in order.
+class ConfigLineScanner {
+  public:
+    ConfigLine read(std::string_view line) {
+        ConfigLine out;
+        const std::string_view t = tio::trim(line);
+        if (t.empty() || t[0] == '#' || t[0] == ';')
+            return out;
+
+        size_t indent = 0;
+        for (const char c : line) {
+            if (c == ' ')
+                ++indent;
+            else if (c == '\t')
+                indent += 4 - indent % 4;
+            else
+                break;
+        }
+
+        // Where the value text stops: the whitespace ahead of an inline comment,
+        // or the end of the line.
+        size_t end = line.size();
+        for (size_t i = line.find_first_of("#;"); i != std::string_view::npos;
+             i = line.find_first_of("#;", i + 1)) {
+            if (i > 0 && (line[i - 1] == ' ' || line[i - 1] == '\t')) {
+                end = i;
+                break;
+            }
+        }
+        while (end > 0 && std::isspace(static_cast<unsigned char>(line[end - 1])))
+            --end;
+
+        if (option_indent_ != std::string_view::npos && indent > option_indent_) {
+            out.kind = LineKind::Continuation;
+            out.value_begin = line.find_first_not_of(" \t");
+            out.value_end = end;
+        } else if (t[0] == '[') {
+            out.kind = LineKind::Header;
+            option_indent_ = std::string_view::npos;
+        } else {
+            out.kind = LineKind::Option;
+            option_indent_ = indent;
+            const size_t delim = line.find_first_of(":=");
+            if (delim == std::string_view::npos || delim >= end) {
+                out.key = t;
+                return out;
+            }
+            out.key = tio::trim(line.substr(0, delim));
+            size_t begin = delim + 1;
+            while (begin < end && (line[begin] == ' ' || line[begin] == '\t'))
+                ++begin;
+            out.value_begin = begin;
+            out.value_end = end;
+        }
+        return out;
+    }
+
+  private:
+    size_t option_indent_ = std::string_view::npos;
+};
+
+/// `line` with its value span replaced, keeping the key, delimiter and comment.
+std::string with_value(std::string_view line, const ConfigLine& parsed, const std::string& value) {
+    std::string out(line.substr(0, parsed.value_begin));
+    if (!out.empty() && (out.back() == ':' || out.back() == '='))
+        out += ' ';
+    out += value;
+    out += line.substr(parsed.value_end);
+    return out;
+}
+
+} // namespace
+
 bool MoonrakerConfigManager::has_section(const std::string& content,
                                          const std::string& section_name) {
     const std::string target = "[" + section_name + "]";
@@ -351,11 +440,16 @@ std::string MoonrakerConfigManager::upsert_section(
         }
     };
 
+    ConfigLineScanner scanner;
+    // Set while the lines that continue a replaced value are being dropped.
+    bool replacing = false;
+
     for (std::string_view sv : tio::lines(content)) {
         std::string line(sv);
         std::string t(helix::text_io::trim(line));
+        const ConfigLine parsed = scanner.read(line);
 
-        if (!in_section && !section_done && t == target) {
+        if (!in_section && !section_done && parsed.kind == LineKind::Header && t == target) {
             in_section = true;
             out.push_back(line);
             insert_at = out.size();
@@ -364,7 +458,7 @@ std::string MoonrakerConfigManager::upsert_section(
 
         if (in_section) {
             // A new section header ends the target section.
-            if (!t.empty() && t[0] == '[') {
+            if (parsed.kind == LineKind::Header) {
                 in_section = false;
                 section_done = true;
                 insert_missing();
@@ -373,30 +467,28 @@ std::string MoonrakerConfigManager::upsert_section(
             }
 
             // Blank lines and comments are preserved but do not move the insert point.
-            if (t.empty() || t[0] == '#') {
+            if (parsed.kind == LineKind::Skip) {
                 out.push_back(line);
                 continue;
             }
 
-            size_t colon = t.find(':');
-            if (colon != std::string::npos) {
-                std::string key(helix::text_io::trim(t.substr(0, colon)));
-                bool replaced = false;
+            if (parsed.kind == LineKind::Option) {
+                replacing = false;
                 for (size_t i = 0; i < entries.size(); ++i) {
-                    if (applied[i] || entries[i].first != key)
+                    if (applied[i] || parsed.value_begin == std::string_view::npos ||
+                        entries[i].first != parsed.key)
                         continue;
-                    // Preserve the original line's leading indentation.
-                    size_t first = line.find_first_not_of(" \t");
-                    std::string lead = (first == std::string::npos) ? "" : line.substr(0, first);
-                    out.push_back(lead + key + ": " + entries[i].second);
+                    out.push_back(with_value(line, parsed, entries[i].second));
                     applied[i] = true;
-                    replaced = true;
+                    replacing = true;
                     break;
                 }
-                if (replaced) {
+                if (replacing) {
                     insert_at = out.size();
                     continue;
                 }
+            } else if (replacing) {
+                continue;
             }
 
             // Unrelated key (or a non key/value line) inside the section: keep as-is.
@@ -693,31 +785,34 @@ std::string MoonrakerConfigManager::get_section_value(const std::string& content
                                                       const std::string& key) {
     const std::string target_section = "[" + section_name + "]";
     bool in_section = false;
+    bool found = false;
+    std::string value;
+    ConfigLineScanner scanner;
 
-    for (std::string_view sv : tio::lines(content)) {
-        std::string line(sv);
-        std::string t(helix::text_io::trim(line));
-        if (t.empty() || t[0] == '#')
+    for (std::string_view line : tio::lines(content)) {
+        const ConfigLine parsed = scanner.read(line);
+        if (parsed.kind == LineKind::Skip)
             continue;
+        if (found && parsed.kind != LineKind::Continuation)
+            break;
 
-        if (t[0] == '[') {
-            in_section = (t == target_section);
+        if (parsed.kind == LineKind::Header) {
+            in_section = (tio::trim(line) == target_section);
             continue;
         }
 
-        if (!in_section)
+        if (parsed.kind == LineKind::Option) {
+            found = in_section && parsed.value_begin != std::string_view::npos && parsed.key == key;
+            if (!found)
+                continue;
+        } else if (!found) {
             continue;
-
-        // Parse "key : value" with optional whitespace
-        size_t colon = t.find(':');
-        if (colon == std::string::npos)
-            continue;
-        std::string k(helix::text_io::trim(t.substr(0, colon)));
-        if (k != key)
-            continue;
-        return std::string(helix::text_io::trim(t.substr(colon + 1)));
+        } else {
+            value += '\n';
+        }
+        value += line.substr(parsed.value_begin, parsed.value_end - parsed.value_begin);
     }
-    return "";
+    return std::string(tio::trim(value));
 }
 
 std::string MoonrakerConfigManager::set_existing_value(const std::string& content,
@@ -727,10 +822,14 @@ std::string MoonrakerConfigManager::set_existing_value(const std::string& conten
     const std::string header = "[" + section_name + "]";
     int headers = 0;
     bool in_section = false;
-    // Byte span of the first matching value, excluding any inline comment and the
-    // whitespace before it, so a rewrite keeps the comment and the line ending.
+    // Byte span of the first matching value, so a rewrite keeps the delimiter, the
+    // inline comment and the line ending.
     size_t value_begin = std::string::npos;
     size_t value_end = 0;
+    // The matched value runs on to further lines, so one span does not hold it.
+    bool continued = false;
+    bool at_match = false;
+    ConfigLineScanner scanner;
 
     size_t pos = 0;
     while (pos < content.size()) {
@@ -738,34 +837,28 @@ std::string MoonrakerConfigManager::set_existing_value(const std::string& conten
         if (eol == std::string::npos)
             eol = content.size();
         const std::string_view line(content.data() + pos, eol - pos);
-        const std::string_view t = tio::trim(line);
+        const ConfigLine parsed = scanner.read(line);
 
-        if (!t.empty() && t[0] == '[') {
-            in_section = (t == header);
+        if (parsed.kind == LineKind::Continuation) {
+            continued = continued || at_match;
+        } else if (parsed.kind == LineKind::Header) {
+            at_match = false;
+            in_section = (tio::trim(line) == header);
             if (in_section)
                 ++headers;
-        } else if (in_section && value_begin == std::string::npos && !line.empty() &&
-                   line[0] != ' ' && line[0] != '\t' && line[0] != '#' && line[0] != ';') {
-            // Column 0 only: an indented line continues the previous value.
-            const size_t colon = line.find(':');
-            if (colon != std::string_view::npos && tio::trim(line.substr(0, colon)) == key) {
-                size_t b = colon + 1;
-                size_t e = line.find_first_of("#;", b);
-                if (e == std::string_view::npos)
-                    e = line.size();
-                while (b < e && (line[b] == ' ' || line[b] == '\t'))
-                    ++b;
-                while (e > b && std::isspace(static_cast<unsigned char>(line[e - 1])))
-                    --e;
-                value_begin = pos + b;
-                value_end = pos + e;
+        } else if (parsed.kind == LineKind::Option) {
+            at_match = in_section && value_begin == std::string::npos &&
+                       parsed.value_begin != std::string_view::npos && parsed.key == key;
+            if (at_match) {
+                value_begin = pos + parsed.value_begin;
+                value_end = pos + parsed.value_end;
             }
         }
         pos = eol + 1;
     }
 
     // Duplicate stanzas are the operator's to untangle: editing one of them guesses.
-    if (headers != 1 || value_begin == std::string::npos || value_begin == value_end)
+    if (headers != 1 || continued || value_begin == std::string::npos || value_begin == value_end)
         return content;
     if (content.compare(value_begin, value_end - value_begin, value) == 0)
         return content;

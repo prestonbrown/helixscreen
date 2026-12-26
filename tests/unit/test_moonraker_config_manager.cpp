@@ -438,6 +438,11 @@ TEST_CASE("upsert_section preserves indentation of an updated key", "[config_man
     auto result = MoonrakerConfigManager::upsert_section(content, "spoolman",
                                                          {{"server", "http://new:7912"}}, "");
     CHECK(result.find("    server: http://new:7912") != std::string::npos);
+    // `=` is a delimiter too, and a continued value goes whole
+    result =
+        MoonrakerConfigManager::upsert_section("[spoolman]\nserver =\n  http://old:7912\n",
+                                               "spoolman", {{"server", "http://new:7912"}}, "");
+    CHECK(result == "[spoolman]\nserver = http://new:7912\n");
 }
 
 TEST_CASE("add_section keeps its idempotent no-op contract", "[config_manager][upsert]") {

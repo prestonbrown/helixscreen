@@ -286,6 +286,10 @@ class MoonrakerConfigManager {
     /// Insert `[include <include_target>]` before the first section, if absent.
     static std::string add_include_line(const std::string& moonraker_content,
                                         const std::string& include_target = "helixscreen.conf");
+
+    /// `key`'s value in `section_name` as Moonraker reads it: either delimiter,
+    /// inline comment removed, continuation lines joined with newlines. Empty when
+    /// the section or the key is absent.
     static std::string get_section_value(const std::string& content,
                                          const std::string& section_name, const std::string& key);
 
@@ -293,9 +297,10 @@ class MoonrakerConfigManager {
     ///
     /// Never adds the section or the key: a stanza without the key means whoever wrote
     /// it chose the default. Returns `content` unchanged when the section is absent or
-    /// defined more than once, when it has no column-0 `key:` line, or when the value
-    /// already matches. Only the value's bytes change: an inline `#`/`;` comment, the
-    /// line's CRLF and a missing final newline all survive the rewrite.
+    /// defined more than once, when it has no `key:`/`key =` line, when the value runs
+    /// over several lines, or when it already matches. Only the value's bytes change:
+    /// the delimiter, an inline `#`/`;` comment, the line's CRLF and a missing final
+    /// newline all survive the rewrite.
     static std::string set_existing_value(const std::string& content,
                                           const std::string& section_name, const std::string& key,
                                           const std::string& value);
