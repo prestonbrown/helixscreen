@@ -700,8 +700,6 @@ class AmsBackendAfc : public AmsEngineBackend,
         return true;
     }
 
-    void on_klipper_restarted() override;
-
     // Configuration
     [[nodiscard]] std::string link_spool_refusal() const override;
 
@@ -1903,13 +1901,6 @@ class AmsBackendAfc : public AmsEngineBackend,
     std::set<std::string> toolchanger_extruder_sections_;
     /// ConfigfileTopology::long_move_speeds; empty until configfile answers.
     std::unordered_map<std::string, afc::LongMoveSpeed> long_move_speeds_;
-    /// Settings AFC takes at runtime and publishes nowhere, by device action id, as last sent.
-    /// A Klipper restart puts AFC back on its config, and drops them.
-    std::map<std::string, std::any> runtime_settings_;
-    /// Send @p commands and show @p value for @p action_id from then on; a refused command
-    /// puts the previous value back. Caller must not hold mutex_.
-    AmsError send_runtime_setting(const std::string& action_id, const std::any& value,
-                                  const std::vector<std::string>& commands);
     /// Each slot's configured long move speed; empty unless every lane has one.
     /// Caller holds mutex_.
     [[nodiscard]] std::vector<afc::LongMoveSpeed> lane_long_move_speeds_locked() const;

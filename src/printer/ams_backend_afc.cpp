@@ -6142,14 +6142,6 @@ void AmsBackendAfc::drop_waiting_ejects_locked() {
     }
 }
 
-void AmsBackendAfc::on_klipper_restarted() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        runtime_settings_.clear();
-    }
-    AmsEngineBackend::on_klipper_restarted();
-}
-
 AmsError AmsBackendAfc::do_cancel() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -7264,12 +7256,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
-    for (auto& a : actions) {
-        const auto it = runtime_settings_.find(a.id);
-        if (it != runtime_settings_.end() && it->second.has_value()) {
-            a.current_value = it->second;
-        }
-    }
+    show_sent_values_locked(actions);
 
     // A slider cannot show a value outside its range, and the first touch would send one
     // inside it: a CANVAS's hub sits at the toolhead, 8 mm from the gears, under a bowden
@@ -7300,44 +7287,6 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     }
 
     return actions;
-}
-
-AmsError AmsBackendAfc::send_runtime_setting(const std::string& action_id, const std::any& value,
-                                             const std::vector<std::string>& commands) {
-    std::any previous;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        previous = std::exchange(runtime_settings_[action_id], value);
-    }
-    const auto put_back = [this, action_id, value, previous]() {
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            const auto it = runtime_settings_.find(action_id);
-            // A later change to the same setting stands.
-            if (it == runtime_settings_.end() ||
-                !helix::printer::device_action_values_equal(it->second, value)) {
-                return;
-            }
-            it->second = previous;
-        }
-        emit_event(EVENT_STATE_CHANGED);
-    };
-    for (const std::string& command : commands) {
-        AmsError err = execute_gcode(
-            command, nullptr,
-            [put_back](const MoonrakerError& refusal) {
-                // A command still waiting its turn answers with a timeout.
-                if (refusal.type != MoonrakerErrorType::TIMEOUT) {
-                    put_back();
-                }
-            },
-            /*silent=*/true);
-        if (!err) {
-            put_back();
-            return err;
-        }
-    }
-    return AmsErrorHelper::success();
 }
 
 AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const std::any& value) {
@@ -7523,7 +7472,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
                             lv_tr("Invalid value"), "");
         }
         // SET_LONG_MOVE_SPEED is per lane: FWD_SPEED in mm/s, RWD_FACTOR a multiplier.
-        std::vector<std::string> commands;
+        std::string script;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             const auto speeds = lane_long_move_speeds_locked();
@@ -7533,14 +7482,15 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
                                           std::clamp(speeds[i].forward_mm_s * multiplier,
                                                      afc::kLongMoveMinMmS, afc::kLongMoveMaxMmS))
                             : fmt::format("RWD_FACTOR={:.2f}", multiplier);
-                commands.push_back(fmt::format("SET_LONG_MOVE_SPEED LANE={} {}",
-                                               slots_.name_of(static_cast<int>(i)), value_text));
+                script +=
+                    fmt::format("{}SET_LONG_MOVE_SPEED LANE={} {}", script.empty() ? "" : "\n",
+                                slots_.name_of(static_cast<int>(i)), value_text);
             }
         }
-        if (commands.empty()) {
+        if (script.empty()) {
             return AmsErrorHelper::not_supported("No AFC lane speeds known");
         }
-        return send_runtime_setting(action_id, std::any(multiplier), commands);
+        return send_unreported(action_id, std::any(multiplier), script);
     } else if (action_id == "test_lanes") {
         return execute_gcode("AFC_TEST_LANES");
     } else if (action_id == "change_blade") {
@@ -7704,16 +7654,16 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (!value_err) {
             return value_err;
         }
-        return send_runtime_setting(action_id, std::any(val),
-                                    {fmt::format("AFC_TOGGLE_MACRO POOP={}", val ? 1 : 0)});
+        return send_unreported(action_id, std::any(val),
+                               fmt::format("AFC_TOGGLE_MACRO POOP={}", val ? 1 : 0));
     }
     if (action_id == "brush_enabled") {
         const auto [val, value_err] = printer::device_action_value<bool>(value, "brush state");
         if (!value_err) {
             return value_err;
         }
-        return send_runtime_setting(action_id, std::any(val),
-                                    {fmt::format("AFC_TOGGLE_MACRO WIPE={}", val ? 1 : 0)});
+        return send_unreported(action_id, std::any(val),
+                               fmt::format("AFC_TOGGLE_MACRO WIPE={}", val ? 1 : 0));
     }
 
     // The other config-backed settings are written at once to the file that holds them.

@@ -3,6 +3,7 @@
 
 #include "ams_engine_backend.h"
 
+#include "ams_device_action_value.h"
 #include "dryer_request.h"
 #include "lane_apply.h"
 #include "lane_source_store.h"
@@ -410,6 +411,7 @@ void AmsEngineBackend::on_stopped() {
 void AmsEngineBackend::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        sent_values_.clear();
         const bool was_stuck = job_.stuck();
         job_.forget();
         if (was_stuck) {
@@ -420,6 +422,45 @@ void AmsEngineBackend::on_klipper_restarted() {
     }
     // Ends the action itself, and announces it, when it was busy.
     AmsSubscriptionBackend::on_klipper_restarted();
+}
+
+// Device actions
+
+AmsError AmsEngineBackend::send_unreported(const std::string& action_id, std::any value,
+                                           const std::string& gcode) {
+    std::any before;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        before = std::exchange(sent_values_[action_id], value);
+    }
+    return execute_gcode(
+        gcode, [] {},
+        [this, action_id, value, before](const MoonrakerError& err) {
+            if (err.unanswered()) {
+                return;
+            }
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                const auto shown = sent_values_.find(action_id);
+                if (shown == sent_values_.end() ||
+                    !helix::printer::device_action_values_equal(shown->second, value)) {
+                    return; // changed again since
+                }
+                shown->second = before;
+            }
+            emit_event(EVENT_STATE_CHANGED);
+        },
+        /*silent=*/true);
+}
+
+void AmsEngineBackend::show_sent_values_locked(
+    std::vector<helix::printer::DeviceAction>& actions) const {
+    for (helix::printer::DeviceAction& action : actions) {
+        const auto sent = sent_values_.find(action.id);
+        if (sent != sent_values_.end() && sent->second.has_value()) {
+            action.current_value = sent->second;
+        }
+    }
 }
 
 // Lanes

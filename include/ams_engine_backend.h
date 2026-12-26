@@ -34,6 +34,7 @@
 #include "ams_tag_reading.h"
 #include "dryer_summary.h"
 
+#include <any>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -194,6 +195,13 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         dryer_cycles_.clear();
     }
 
+    /// Send @p gcode for a device action whose value the firmware takes and never reports, and
+    /// show @p value for it from then on. A refusal puts the value before it back; a Klipper
+    /// restart, which puts the firmware back on its config, drops them all.
+    AmsError send_unreported(const std::string& action_id, std::any value,
+                             const std::string& gcode);
+    void show_sent_values_locked(std::vector<helix::printer::DeviceAction>& actions) const;
+
     AmsJob job_; ///< Guarded by mutex_
     /// By slot, what the spool's tag states. Guarded by mutex_.
     std::unordered_map<int, helix::ams::TagReading> tag_readings_;
@@ -239,8 +247,9 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     std::string stuck_doing_; ///< the status line the stuck action had
     /// When the last job that leaves the nozzle hot ended, until its failure is dealt with.
     std::optional<helix::AmsJob::Clock::time_point> heated_until_;
-    std::unordered_map<int, bool> bay_present_;        ///< what each bay last read as
-    std::unordered_map<int, DryerCycle> dryer_cycles_; ///< by unit
+    std::unordered_map<std::string, std::any> sent_values_; ///< by device action id
+    std::unordered_map<int, bool> bay_present_;             ///< what each bay last read as
+    std::unordered_map<int, DryerCycle> dryer_cycles_;      ///< by unit
     /// Counts the dryer commands sent, so the answer to a stop never ends a cycle started
     /// after it, in whatever order the two answers arrive.
     uint64_t dryer_commands_ = 0;
