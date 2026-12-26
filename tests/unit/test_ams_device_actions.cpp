@@ -22,6 +22,7 @@
 #include "ams_backend_toolchanger.h"
 #include "ams_device_action_value.h"
 #include "ams_types.h"
+#include "hh_defaults.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
@@ -29,6 +30,7 @@
 #include <any>
 #include <cmath>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -1113,4 +1115,28 @@ TEST_CASE_METHOD(GatedActionsFixture, "run_edit_follow_up refuses while a print 
     helix::test::set_wire_state(state, helix::PrintJobState::STANDBY);
     CHECK(backend->run_edit_follow_up(0, helix::SlotInfo{}, after).success());
     CHECK(backend->follow_ups == 1);
+}
+
+TEST_CASE("Happy Hare: controls that starve a running print wait for it",
+          "[ams][device_actions][happy_hare]") {
+    std::set<std::string> moving;
+    std::set<std::string> while_paused;
+    for (const auto& a : helix::printer::hh_default_actions()) {
+        if (a.moves_machine) {
+            moving.insert(a.id);
+        }
+        if (a.allowed_while_paused) {
+            while_paused.insert(a.id);
+        }
+    }
+    for (const char* id : {"test_grip", "servo_up", "servo_move", "servo_down"}) {
+        CAPTURE(id);
+        CHECK(moving.count(id) == 1);
+        CHECK(while_paused.count(id) == 1); // they free a paused print's jam
+    }
+    CHECK(moving.count("motors_toggle") == 1);
+    CHECK(while_paused.count("motors_toggle") == 0);
+    // Happy Hare's own in-print control, and a command that only reads the servo angle.
+    CHECK(moving.count("gear_sync") == 0);
+    CHECK(moving.count("servo_buzz") == 0);
 }
