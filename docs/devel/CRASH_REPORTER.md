@@ -249,6 +249,9 @@ only an unmistakable `password: x1y2z3`.
 - `server/crash-worker/scripts/scrub-stored.ts --pending` scrubs the marked ones from a
   workstation, and given a file of share codes, any stored bundle. Its header has the commands.
   A marked bundle that is not JSON cannot be scrubbed: it is reported as failed and stays marked.
+- What a public issue loses on top (network and host names, logins, addresses, tokens) is one list for
+  both sides, `server/crash-worker/src/public-scrub-rules.json`. After an edit run `make regen-scrub-rules`
+  and add a row to `server/crash-worker/src/__tests__/public-scrub-cases.json`, which both suites read.
 - A new credential key goes into the app's rules, `bundle-scrub.ts` and the checks in
   `scrub-stored.ts`.
 

@@ -9,6 +9,7 @@
 #include "filament_slot_override_store.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
+#include "lane_apply.h"
 #include "reactor_clock.h"
 #include "subscription_guard.h"
 
@@ -770,7 +771,7 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     /// Clear @p slot_index's user override from every store holding it: the
     /// in-memory map, the lane's records and the persisted record. @p slot, when non-null, also
-    /// loses clear_override_fields(). Caller holds mutex_.
+    /// loses all but kept_on_clear(). Caller holds mutex_.
     void clear_override_locked(int slot_index, SlotInfo* slot);
 
     /// Keep for take_dropped_local_links() the registry spool @p slot_index's record names,
@@ -778,15 +779,12 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Caller holds mutex_.
     void note_local_link_dropped_locked(int slot_index);
 
-    /// Blank on @p slot the fields a user override supplies and this
-    /// backend's firmware never restates, so a clear shows in the very next
-    /// get_slot_info(). Fields firmware reports are left for the parse.
-    ///
-    /// The default fits firmware that reports colour and material but no
-    /// brand, spool name, weights, colour name, Spoolman link or catalog pick.
-    /// The catalog pick is override-exclusive on every backend: no AMS
-    /// firmware carries a branded product id.
-    virtual void clear_override_fields(SlotInfo& slot) const;
+    /// The filament fields a clear leaves on the slot because this backend's
+    /// firmware states them. Everything else a user override supplies is
+    /// blanked at once, so a clear shows in the very next get_slot_info().
+    [[nodiscard]] virtual helix::ams::KeptOnClear kept_on_clear() const {
+        return {};
+    }
 
     // Protected state for derived classes
     IMoonrakerAPI* api_;

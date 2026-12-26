@@ -7921,6 +7921,7 @@ translations:
   'Browse catalog...': 'Обзор каталога...'
   '{}×{} points · saved as "{}"': '{}×{} точек · сохраняется как «{}»'
   ~{:.1f} Hz / turn: "~{:.1f} Гц / оборот"
+  ~{} prep time: ~{} на подготовку
   RUNNING: "РАБОТАЕТ"
   NOT AVAILABLE HERE: "ЗДЕСЬ НЕДОСТУПНО"
   The plugin didn't say why.: "Плагин не указал причину."

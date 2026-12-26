@@ -368,7 +368,9 @@ TEST_CASE_METHOD(TagLinkFixture,
 
     SECTION("Undo puts the tag's old pairing back without asking") {
         const SlotInfo after = backend->get_slot_info(0);
+        REQUIRE(backend->set_tool_mapping(2, 0).success());
         REQUIRE(AmsState::instance().undo_slot_edit(0, after, before).success());
+        CHECK(backend->get_slot_info(0).mapped_tool == 2); // a remap since the pick stands
         CHECK(linked() == kTaggedSpool);
         CHECK(store->pairings.at(kUid) == kTaggedSpool);
         CHECK_FALSE(AmsState::instance().tag_move_question(0, kTaggedSpool).has_value());

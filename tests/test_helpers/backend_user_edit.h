@@ -18,4 +18,20 @@ inline AmsError apply_edit(AmsBackend& backend, int slot_index, const SlotInfo& 
     return backend.apply_user_edit(slot_index, info);
 }
 
+/// @p original as the menu's Clear Spool commits it: nothing left of the filament.
+inline SlotInfo funnel_cleared_copy(const SlotInfo& original) {
+    SlotInfo cleared = original;
+    cleared.material.clear();
+    cleared.color_rgb = helix::kAmsDefaultSlotColor;
+    cleared.color_name.clear();
+    cleared.multi_color_hexes.clear();
+    cleared.brand.clear();
+    cleared.catalog_id.clear();
+    cleared.product_name.clear();
+    cleared.clear_spoolman_link();
+    cleared.remaining_weight_g = -1;
+    cleared.total_weight_g = -1;
+    return cleared;
+}
+
 } // namespace helix::test

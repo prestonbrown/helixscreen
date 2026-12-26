@@ -4,6 +4,7 @@
 #include "wifi_saved_config.h"
 
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
 #include "core/log_redact.h"
 #include "json_utils.h"
 
@@ -12,7 +13,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
-#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -72,11 +72,7 @@ std::string g_persistent_target;
 /// Mirror the target's mode and owner: an existing file keeps its own, a new
 /// one inherits from its parent directory. We are writing the platform's file,
 /// not ours.
-struct FileIdentity {
-    mode_t mode = 0644;
-    uid_t uid = static_cast<uid_t>(-1);
-    gid_t gid = static_cast<gid_t>(-1);
-};
+using helix::text_io::FileIdentity;
 
 FileIdentity identity_to_mirror(const std::string& path) {
     FileIdentity id;
@@ -99,46 +95,10 @@ FileIdentity identity_to_mirror(const std::string& path) {
     return id;
 }
 
-bool write_mirrored(const std::string& path, const std::string& contents, const FileIdentity& id) {
-    const std::string tmp = path + ".helix.tmp";
-
-    const int fd = ::open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, id.mode);
-    if (fd < 0) {
-        spdlog::error("[WifiSavedConfig] Cannot create {}: {}", tmp, std::strerror(errno));
-        return false;
-    }
-
-    bool ok = true;
-    const char* data = contents.data();
-    size_t remaining = contents.size();
-    while (remaining > 0) {
-        const ssize_t n = ::write(fd, data, remaining);
-        if (n <= 0) {
-            spdlog::error("[WifiSavedConfig] Write failed on {}: {}", tmp, std::strerror(errno));
-            ok = false;
-            break;
-        }
-        data += n;
-        remaining -= static_cast<size_t>(n);
-    }
-
-    if (ok) {
-        ::fchmod(fd, id.mode);
-        if (id.uid != static_cast<uid_t>(-1) && ::fchown(fd, id.uid, id.gid) != 0) {
-            // Non-fatal: probably not root. Say so rather than fail the connect.
-            spdlog::debug("[WifiSavedConfig] Could not mirror ownership on {}: {}", tmp,
-                          std::strerror(errno));
-        }
-    }
-    ::close(fd);
-
-    if (!ok) {
-        ::unlink(tmp.c_str());
-        return false;
-    }
-    if (::rename(tmp.c_str(), path.c_str()) != 0) {
+bool write_mirrored(const std::string& path, const std::string& contents, FileIdentity id) {
+    id.staging_suffix = ".helix.tmp"; // every file saved here holds passwords
+    if (!helix::text_io::write_file_atomic(path, contents, helix::text_io::Durability::None, &id)) {
         spdlog::error("[WifiSavedConfig] Cannot replace {}: {}", path, std::strerror(errno));
-        ::unlink(tmp.c_str());
         return false;
     }
     return true;

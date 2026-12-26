@@ -24,7 +24,6 @@
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
-#include <spawn.h>
 #include <sstream>
 #include <unistd.h>
 
@@ -69,66 +68,31 @@ int run_detection_with_deadline(const std::vector<std::string>& argv, std::strin
     if (argv.empty())
         return -1;
 #ifdef __ANDROID__
-    // The stock detector lives on a K2's own rootfs, never on a phone, and
-    // bionic below API 28 has no posix_spawn.
+    // The stock detector lives on a K2's own rootfs, never on a phone.
     spdlog::debug("[K2StockSource] {} does not exist on Android", argv[0]);
     (void)stdout_out;
     (void)deadline_s;
     return -1;
 #else
-    int out_pipe[2];
-    if (pipe(out_pipe) != 0) {
-        spdlog::warn("[K2StockSource] pipe() failed: {}", strerror(errno));
-        return -1;
-    }
-
     // Fixed argv straight to exec, no shell: every path in it is ours.
-    std::vector<char*> cargv;
-    cargv.reserve(argv.size() + 1);
-    for (const auto& a : argv)
-        cargv.push_back(const_cast<char*>(a.c_str()));
-    cargv.push_back(nullptr);
-
     // A worker thread: environ is copied under the lock a TZ change takes.
     auto env = ChildEnvironment::snapshot();
-    posix_spawn_file_actions_t actions;
-    posix_spawn_file_actions_init(&actions);
-    posix_spawn_file_actions_adddup2(&actions, out_pipe[1], STDOUT_FILENO);
-    posix_spawn_file_actions_addclose(&actions, out_pipe[0]);
-    pid_t pid = -1;
-    const int rc = posix_spawn(&pid, argv[0].c_str(), &actions, nullptr, cargv.data(), env.envp());
-    posix_spawn_file_actions_destroy(&actions);
-    close(out_pipe[1]);
-    if (rc != 0) {
-        close(out_pipe[0]);
-        spdlog::warn("[K2StockSource] spawning {} failed: {}", argv[0], strerror(rc));
+    CaptureOptions options;
+    options.env = &env;
+    const ChildCapture run = run_child_capture(argv, std::chrono::seconds(deadline_s), options);
+    stdout_out += run.output;
+    if (!run.started) {
+        spdlog::warn("[K2StockSource] spawning {} failed: {}", argv[0], strerror(run.start_errno));
         return -1;
     }
-
-    // The pipe is nonblocking and the wait is polled: a child that hangs with
-    // stdout open would block a plain read() forever, outliving the deadline.
-    fcntl(out_pipe[0], F_SETFL, O_NONBLOCK);
-    constexpr auto kPollInterval = std::chrono::milliseconds(20);
-    constexpr auto kTermGrace = std::chrono::milliseconds(500);
-    const auto drain = [&] {
-        char buf[512];
-        for (;;) {
-            const ssize_t n = read(out_pipe[0], buf, sizeof(buf));
-            if (n <= 0)
-                break; // EAGAIN (drained) or EOF
-            stdout_out.append(buf, static_cast<size_t>(n));
-        }
-        return true;
-    };
-    const ChildWaitResult wait =
-        terminate_and_reap(pid, std::chrono::steady_clock::now() + std::chrono::seconds(deadline_s),
-                           kTermGrace, kPollInterval, drain);
-    drain();
-    close(out_pipe[0]);
-    if (wait.outcome == ChildWaitOutcome::TimedOut) {
+    if (run.wait.outcome == ChildWaitOutcome::TimedOut) {
         spdlog::warn("[K2StockSource] detection still running after {} s, killed", deadline_s);
     }
-    return wait.outcome == ChildWaitOutcome::Exited ? wait.exit_code() : -1;
+    // The child reports a failed exec as 127, and its stderr is not kept.
+    if (run.exit_code() == 127) {
+        spdlog::warn("[K2StockSource] {} could not start", argv[0]);
+    }
+    return run.exit_code();
 #endif // __ANDROID__
 }
 

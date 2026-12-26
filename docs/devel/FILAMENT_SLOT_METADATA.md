@@ -655,8 +655,10 @@ The paths that clear:
   success does the gesture call `AmsBackend::clear_slot_override(slot)`, which resets
   the lane to machine readings (`reset_lane_to_machine_readings()`: drops `Record`,
   `Pending`, `Spoolman` and `Metered`), erases the slot's record and fires
-  `clear_async`. Colour and material are left to the parse, except on the tool
-  changer, whose clear blanks the whole slot. AFC also empties them in firmware
+  `clear_async`. What the slot shows goes through one list,
+  `src/printer/lane_apply.cpp#blank_slot_filament`; each backend's `kept_on_clear()`
+  names what its firmware states and the parse will say again (color, material and
+  temperatures by default; nothing on the tool changer, OpenAMS and QIDI Box). AFC also empties them in firmware
   (`SET_MATERIAL LANE=x MATERIAL=`, `SET_COLOR LANE=x COLOR=`, `SET_WEIGHT LANE=x WEIGHT=0`).
 - **Hardware-event clear.** Each backend watches its own signal (§6) and clears
   when it transitions to a different spool. The baseline is recorded on first

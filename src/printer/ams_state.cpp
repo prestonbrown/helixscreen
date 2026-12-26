@@ -47,6 +47,7 @@
 #include "filament_database.h"
 #include "filament_display_name.h"
 #include "filament_sensor_manager.h"
+#include "format_utils.h"
 #include "helix_lvgl_anomaly.h"
 #include "helix_psram_attr.h"
 #include "i_moonraker_api.h"
@@ -1574,12 +1575,8 @@ AmsState::UnitEnvIndicator AmsState::compute_unit_env_indicator(AmsBackend* back
         // Compact countdown for the small indicator; none for a time left nobody reports.
         const int left = dryer.known_remaining_min();
         if (left >= 0) {
-            char drying_buf[kEnvIndDryingBufSize];
-            if (left >= 60)
-                snprintf(drying_buf, sizeof(drying_buf), "%d:%02d", left / 60, left % 60);
-            else
-                snprintf(drying_buf, sizeof(drying_buf), "%d min", left);
-            out.drying_text = drying_buf;
+            out.drying_text =
+                left >= 60 ? helix::format::hours_minutes(left) : fmt::format("{} min", left);
         }
     }
     return out;
@@ -2909,7 +2906,10 @@ AmsError AmsState::drop_slot_record(int slot_index) {
 
 AmsError AmsState::undo_slot_edit(int slot_index, const SlotInfo& after, const SlotInfo& before) {
     undoing_slot_ = slot_index;
-    const AmsError err = commit_slot_edit(slot_index, after, before, SlotEditOrigin::User);
+    // The filament goes back; the tool the lane serves is not the edit's to restore.
+    SlotInfo restored = before;
+    restored.mapped_tool = after.mapped_tool;
+    const AmsError err = commit_slot_edit(slot_index, after, restored, SlotEditOrigin::User);
     undoing_slot_ = -1;
     return err;
 }

@@ -3,12 +3,17 @@
 
 #include "system/child_process.h"
 
+#if !defined(ESP_PLATFORM)
+#include "cloexec_pipe.h"
+#endif
+
 #include <algorithm>
 #include <cerrno>
 #include <csignal>
 #include <cstdlib>
 #include <fcntl.h>
 #include <pthread.h>
+#include <string>
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <thread>
@@ -355,6 +360,96 @@ ChildWaitResult terminate_and_reap(pid_t pid, std::chrono::steady_clock::time_po
         }
     }
     result.reaped = true;
+    return result;
+}
+
+int ChildCapture::exit_code() const {
+    return started && wait.outcome == ChildWaitOutcome::Exited ? wait.exit_code() : -1;
+}
+
+ChildCapture run_child_capture(const std::vector<std::string>& argv,
+                               std::chrono::milliseconds timeout, const CaptureOptions& options) {
+    ChildCapture result;
+#if defined(ESP_PLATFORM)
+    (void)argv;
+    (void)timeout;
+    (void)options;
+    result.start_errno = ENOSYS;
+#else
+    if (argv.empty()) {
+        result.start_errno = EINVAL;
+        return result;
+    }
+    ChildEnvironment own_env;
+    ChildEnvironment* env = options.env;
+    if (env == nullptr) {
+        own_env = ChildEnvironment::snapshot();
+        own_env.ensure_path();
+        env = &own_env;
+    }
+    const std::string program = env->find_program(argv.front());
+    if (program.empty()) {
+        result.start_errno = ENOENT;
+        return result;
+    }
+    std::vector<const char*> args;
+    args.reserve(argv.size() + 1);
+    for (const auto& arg : argv) {
+        args.push_back(arg.c_str());
+    }
+    args.push_back(nullptr);
+
+    int fds[2] = {-1, -1};
+    const bool capture = options.capture_stdout || options.capture_stderr;
+    if (capture && !open_cloexec_pipe(fds)) {
+        result.start_errno = errno;
+        return result;
+    }
+    ChildIo io;
+    io.stdout_fd = options.capture_stdout ? fds[1] : -1;
+    io.stderr_fd = options.capture_stderr ? fds[1] : -1;
+    const pid_t pid = spawn_child(program.c_str(), args.data(), env->envp(), io);
+    const int spawn_errno = errno;
+    if (capture) {
+        close(fds[1]); // the child holds its own copy
+    }
+    if (pid < 0) {
+        if (capture) {
+            close(fds[0]);
+        }
+        result.start_errno = spawn_errno;
+        return result;
+    }
+    result.started = true;
+
+    // Nonblocking and drained on every poll: a full pipe never stalls the child,
+    // and a grandchild that keeps the pipe open never stalls the caller.
+    if (capture) {
+        fcntl(fds[0], F_SETFL, O_NONBLOCK);
+    }
+    const auto drain = [&] {
+        char buf[512];
+        while (capture) {
+            const ssize_t n = read(fds[0], buf, sizeof(buf));
+            if (n > 0) {
+                const size_t room = options.max_output - result.output.size();
+                result.output.append(buf, std::min(static_cast<size_t>(n), room));
+            } else if (n == 0 || errno != EINTR) {
+                break;
+            }
+        }
+    };
+    const auto deadline = timeout == kNoChildTimeout ? std::chrono::steady_clock::time_point::max()
+                                                     : std::chrono::steady_clock::now() + timeout;
+    result.wait = terminate_and_reap(pid, deadline, options.term_grace, options.poll_interval, [&] {
+        drain();
+        return !options.keep_waiting || options.keep_waiting();
+    });
+    drain();
+    if (capture) {
+        close(fds[0]);
+    }
+#endif
     return result;
 }
 

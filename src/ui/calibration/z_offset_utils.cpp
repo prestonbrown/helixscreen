@@ -402,6 +402,8 @@ void fire_idle_store(lv_timer_t* /*timer*/) {
     // A print that began meanwhile has its own start macro applying the stored
     // value, and mid-start the live offset is not the user's: storing it then
     // would overwrite the stored offset.
+    // Preparing still stores: adjust() already shows the nudge as saved, and the
+    // start macro has to read it. The live check below covers an offset that moved.
     if (lv_subject_get_int(ps.print_state().get_print_active_subject()) != 0) {
         spdlog::info("[zoffset] Idle Z-offset store skipped: a print started");
         return;
@@ -581,7 +583,8 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
     // by it (ghzserg/zmod#699; fixed upstream after 1.7.2, where the clear
     // becomes a no-op). Clear it on the same script, before the override reads
     // it. Never mid-print: there the subtraction excludes the live per-print
-    // transient and is correct.
+    // transient and is correct. A job still preparing on the host is not mid-print:
+    // the firmware has not probed for it, so the delta is still the last print's.
     if (ps && lv_subject_get_int(ps->print_state().get_print_active_subject()) == 0) {
         const std::string clear = stale_probe_delta_clear_gcode(ps->get_discovery());
         if (!clear.empty()) {

@@ -3,10 +3,12 @@
 #include "jz_pwm_sound_backend.h"
 
 #include "board_identity.h"
+#include "cloexec_pipe.h"
 #include "env_knobs.h"
 #include "helix_thread.h"
 #include "note_event.h"
 #include "platform_info.h"
+#include "system/child_process.h"
 
 #include <spdlog/spdlog.h>
 
@@ -396,7 +398,7 @@ bool JzPwmSoundBackend::initialize() {
     set_voice_knobs(knobs_); /* apply clamps */
 
     if (helix::env_flag("HELIX_JZ_LOG_VOICE")) {
-        voice_log_ = fopen(kVoiceLog, "a");
+        voice_log_ = fopen(kVoiceLog, "ae"); // e: close-on-exec
         if (voice_log_) {
             voice_log_epoch_ = std::chrono::steady_clock::now();
             fprintf(voice_log_,
@@ -457,7 +459,7 @@ bool JzPwmSoundBackend::ensure_daemon() {
         return true;
 
     auto try_connect = []() {
-        int s = socket(AF_UNIX, SOCK_STREAM, 0);
+        int s = helix::socket_cloexec(AF_UNIX, SOCK_STREAM, 0);
         if (s < 0)
             return -1;
         /* A stuck daemon must never freeze the UI thread that sends:
@@ -481,26 +483,10 @@ bool JzPwmSoundBackend::ensure_daemon() {
     if (sock_ >= 0)
         return true;
 
-    /* No daemon: spawn it once, resetting signal dispositions and masks in
-     * the child since they survive execv. This is a one-time cost for a
-     * process that lives as long as sound does. */
-    pid_t pid = fork();
-    if (pid == 0) {
-        sigset_t empty;
-        sigemptyset(&empty);
-        sigprocmask(SIG_SETMASK, &empty, nullptr);
-        signal(SIGALRM, SIG_DFL);
-        signal(SIGTERM, SIG_DFL);
-        signal(SIGINT, SIG_DFL);
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDOUT_FILENO);
-            dup2(devnull, STDERR_FILENO);
-        }
-        const char* args[] = {fx_pwm_.c_str(), "serve", kGpio, "--prescale=2", nullptr};
-        execv(fx_pwm_.c_str(), const_cast<char**>(args));
-        _exit(127);
-    }
+    /* No daemon: spawn it once. It holds none of the app's descriptors, and is a
+     * one-time cost for a process that lives as long as sound does. */
+    const char* args[] = {fx_pwm_.c_str(), "serve", kGpio, "--prescale=2", nullptr};
+    const pid_t pid = helix::spawn_child(fx_pwm_.c_str(), args, nullptr, helix::ChildIo{});
     if (pid < 0) {
         spdlog::warn("[JzPwmBackend] daemon fork failed: {}", std::strerror(errno));
         return false;

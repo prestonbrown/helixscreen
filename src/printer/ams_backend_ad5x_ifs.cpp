@@ -2819,51 +2819,37 @@ void AmsBackendAd5xIfs::judge_ejected_port(int slot_index) {
 }
 
 AmsError AmsBackendAd5xIfs::recover() {
-    // Clear any latched ERROR state first — recovery is the explicit user
-    // acknowledgement that the fault is dismissed, regardless of running_ state.
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (system_info_.action == AmsAction::ERROR) {
-            spdlog::info("{} Recovery: clearing ERROR state", backend_log_tag());
-            system_info_.action = AmsAction::IDLE;
-            set_operation_detail_locked("");
-        }
-        clear_runout_locked("recover()");
-    }
-
-    auto err = check_preconditions();
-    if (!err.success())
-        return err;
-
-    // IFS_UNLOCK resets the IFS driver state machine — safest recovery command.
-    // The standalone module's equivalent is IFS_RESET_DRIVER (stepper-driver
-    // fault reset).
-    const char* recover_cmd = ifs_module_live_.load() ? "IFS_RESET_DRIVER" : "IFS_UNLOCK";
-    spdlog::info("{} Recovery: {}", backend_log_tag(), recover_cmd);
-    return execute_gcode(recover_cmd);
+    return retire_fault_and_unlock("recover()");
 }
 
 AmsError AmsBackendAd5xIfs::reset() {
-    // Clear any latched ERROR state first — reset is an explicit user recovery
-    // acknowledgement, mirrors the recover() clearing policy.
+    // F15 (hard reset) is not exposed as a safe macro, so a reset sends what a
+    // recovery sends.
+    return retire_fault_and_unlock("reset()");
+}
+
+AmsError AmsBackendAd5xIfs::retire_fault_and_unlock(const char* why) {
+    // Clear any latched ERROR state first: the user has acknowledged the fault,
+    // whatever running_ says.
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (system_info_.action == AmsAction::ERROR) {
-            spdlog::info("{} Reset: clearing ERROR state", backend_log_tag());
-            retire_fault_locked("reset()");
+            spdlog::info("{} {}: clearing ERROR state", backend_log_tag(), why);
+            retire_fault_locked(why);
         }
-        clear_runout_locked("reset()");
+        clear_runout_locked(why);
     }
 
     auto err = check_preconditions();
     if (!err.success())
         return err;
 
-    // IFS_UNLOCK resets the IFS driver — F15 (hard reset) is not exposed as a safe macro.
-    // Same module mapping as recover(): IFS_RESET_DRIVER there.
-    const char* reset_cmd = ifs_module_live_.load() ? "IFS_RESET_DRIVER" : "IFS_UNLOCK";
-    spdlog::info("{} Reset: {}", backend_log_tag(), reset_cmd);
-    return execute_gcode(reset_cmd);
+    // IFS_UNLOCK resets the IFS driver state machine, the safest recovery command.
+    // The standalone module's equivalent is IFS_RESET_DRIVER (stepper-driver
+    // fault reset).
+    const char* cmd = ifs_module_live_.load() ? "IFS_RESET_DRIVER" : "IFS_UNLOCK";
+    spdlog::info("{} {}: {}", backend_log_tag(), why, cmd);
+    return execute_gcode(cmd);
 }
 
 void AmsBackendAd5xIfs::release_zmod_change_locked(const char* reason) {

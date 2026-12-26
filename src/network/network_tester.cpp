@@ -8,6 +8,7 @@
 #include "core/update_queue.h"
 #include "helix_thread.h"
 #include "spdlog/spdlog.h"
+#include "system/child_process.h"
 
 #ifdef __APPLE__
 #include "core/run_capture.h"
@@ -17,7 +18,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -297,44 +297,27 @@ bool NetworkTester::ping_host(const std::string& host, int timeout_sec) {
 
     spdlog::debug("[NetworkTester] Pinging {} (timeout={}s)", host, timeout_sec);
 
-    // Use fork/execvp to avoid shell injection (host could be user-influenced)
-    pid_t pid = fork();
-    if (pid < 0) {
-        spdlog::error("[NetworkTester] fork() failed: {}", strerror(errno));
+    // argv, never a shell: host could be user-influenced
+    helix::CaptureOptions options;
+    options.capture_stdout = false;
+    const helix::ChildCapture ping = helix::run_child_capture(
+        {"ping", "-c", "1", timeout_flag, timeout_str, host}, helix::kNoChildTimeout, options);
+    if (!ping.started) {
+        spdlog::warn("[NetworkTester] Ping {} failed: ping did not start: {}", host,
+                     strerror(ping.start_errno));
+        return false;
+    }
+    if (ping.wait.outcome != helix::ChildWaitOutcome::Exited) {
+        spdlog::error("[NetworkTester] waitpid() failed: {}", strerror(ping.wait.wait_errno));
         return false;
     }
 
-    if (pid == 0) {
-        // Child process — redirect stdout/stderr to /dev/null
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) {
-            dup2(devnull, STDOUT_FILENO);
-            dup2(devnull, STDERR_FILENO);
-            close(devnull);
-        }
-
-        // execvp does PATH lookup, no shell interpretation
-        const char* argv[] = {"ping",       "-c",   "1", timeout_flag, timeout_str.c_str(),
-                              host.c_str(), nullptr};
-        execvp("ping", const_cast<char* const*>(argv));
-        // If execvp returns, it failed
-        _exit(127);
-    }
-
-    // Parent — wait for child
-    int status = 0;
-    if (waitpid(pid, &status, 0) < 0) {
-        spdlog::error("[NetworkTester] waitpid() failed: {}", strerror(errno));
-        return false;
-    }
-
-    bool success = WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    const int status = ping.wait.status;
+    bool success = ping.exit_code() == 0;
     if (success) {
         spdlog::debug("[NetworkTester] Ping {} succeeded", host);
     } else if (WIFEXITED(status)) {
-        // 127 is the child's own "no ping binary" exit, not a lost packet.
-        spdlog::warn("[NetworkTester] Ping {} failed: exit status {}{}", host, WEXITSTATUS(status),
-                     WEXITSTATUS(status) == 127 ? " (ping not found)" : "");
+        spdlog::warn("[NetworkTester] Ping {} failed: exit status {}", host, WEXITSTATUS(status));
     } else {
         spdlog::warn("[NetworkTester] Ping {} failed: child ended by signal {}", host,
                      WIFSIGNALED(status) ? WTERMSIG(status) : 0);

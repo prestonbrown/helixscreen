@@ -17,6 +17,7 @@
 #include "core/timer_guard.h"
 #include "filament_insert_policy.h"
 #include "filament_sensor_manager.h"
+#include "print_lifecycle_state.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -123,8 +124,7 @@ void FilamentInsertWatcher::fill_guards(FilamentInsertContext& ctx) const {
     const auto action =
         static_cast<AmsAction>(lv_subject_get_int(AmsState::instance().get_ams_action_subject()));
     const auto& macro = get_printer_state().app_macro_activity();
-    ctx.print_active =
-        lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) != 0;
+    ctx.print_active = job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
     ctx.operation_busy = ams_action_is_busy(action) || macro.recently_active();
     ctx.unload_busy = ams_action_is_unload(action) || macro.unload_active();
     ctx.setting_enabled = SettingsManager::instance().get_filament_auto_open_editor();

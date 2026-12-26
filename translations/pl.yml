@@ -8007,6 +8007,7 @@ translations:
   Recycled: Z recyklingu
   '{}×{} points · saved as "{}"': '{}×{} punktów · zapisano jako „{}”'
   ~{:.1f} Hz / turn: ~{:.1f} Hz / obrót
+  ~{} prep time: ~{} na przygotowanie
   RUNNING: DZIAŁA
   NOT AVAILABLE HERE: NIEDOSTĘPNE TUTAJ
   The plugin couldn't install its Klipper module.: Wtyczka nie mogła zainstalować swojego modułu Klippera.

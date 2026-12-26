@@ -498,13 +498,6 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     // CARD_UID change confirms a physical swap.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
 
-    // Bypass (not applicable for tool changers)
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
-    [[nodiscard]] bool is_bypass_active() const override {
-        return false;
-    }
-
     // Builds the firmware-native pre-print command sequence for print_task_config.
     // tools_used: logical tools the gcode body uses (ParsedGCodeFile::tools_used_indices).
     // remap:      logical tool -> physical head, ONLY for tools the user changed from identity.
@@ -1715,11 +1708,13 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     }
 
   private:
-    /// Brand / total_weight_g are kept: firmware populates them from the RFID
-    /// tag. spool_name goes, and each clear restates the tag's product line.
+    /// Brand, total_weight_g and translucency are kept: firmware states them.
+    /// spool_name and the color list go, and each clear restates the tag's own.
     /// The tag has no colour-name field, so color_name is override-exclusive
     /// and goes.
-    void clear_override_fields(SlotInfo& slot) const override;
+    [[nodiscard]] helix::ams::KeptOnClear kept_on_clear() const override {
+        return {.brand = true, .translucency = true, .total_weight = true};
+    }
 
     /// Whether the connected firmware ships the AUTO_FEEDING_BATCH macro,
     /// cached from the discovery set_discovery() handed over before start().

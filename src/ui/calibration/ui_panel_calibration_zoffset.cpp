@@ -25,6 +25,7 @@
 #include "motion_presets.h"
 #include "observe_language.h"
 #include "platform_info.h"
+#include "print_lifecycle_state.h"
 #include "printer_calibration_state.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
@@ -741,6 +742,13 @@ void ZOffsetCalibrationPanel::start_once_bed_clear() {
         return;
     }
 
+    // The Start button greys for this too, but a job can begin while a question is open.
+    if (job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
+        spdlog::warn("[ZOffsetCal] Refusing to start: a print holds the machine");
+        on_calibration_result(false, lv_tr("A print is already running."));
+        return;
+    }
+
     if (get_printer_state().profile_state().z_offset_cal_refused()) {
         spdlog::warn("[ZOffsetCal] Refusing to start: each head's own Z offset is applied at "
                      "pickup");
@@ -824,7 +832,7 @@ bool ZOffsetCalibrationPanel::can_begin_now() const {
     PrinterState& ps = get_printer_state();
     lv_subject_t* klippy = ps.network_state().get_klippy_state_subject();
     return api_ && is_visible() && state_ == State::IDLE &&
-           lv_subject_get_int(ps.print_state().get_print_active_subject()) == 0 && klippy &&
+           !job_holds_machine(ps.print_state().get_print_lifecycle()) && klippy &&
            lv_subject_get_int(klippy) == static_cast<int>(KlippyState::READY) &&
            !ps.profile_state().z_offset_cal_refused();
 }

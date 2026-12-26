@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <sys/types.h>
 #include <vector>
 
 namespace helix::text_io {
@@ -43,14 +44,29 @@ enum class Durability {
     Fsync, ///< additionally fsync the tmp before rename and the directory after it
 };
 
+/// The permissions, and optionally the owner, a saved file is to have.
+struct FileIdentity {
+    mode_t mode = 0644;
+    uid_t uid = static_cast<uid_t>(-1); ///< -1 leaves the owner and group alone
+    gid_t gid = static_cast<gid_t>(-1);
+    /// Name for the staging file, appended to the target, in place of one per call. For
+    /// a file that holds a password: the next save overwrites what a power cut left
+    /// behind. The caller keeps its writers of one path from overlapping.
+    const char* staging_suffix = nullptr;
+};
+
 /// Replace `path` atomically: write a staging file unique to this call
 /// (`path.<pid>.<n>.tmp`), close, rename over `path`. Concurrent writers of one
 /// path each land whole; the last rename wins.
 /// On failure the tmp is removed, `path` is untouched, and errno holds the
 /// failing call's error. A symlink at `path` is written through, not replaced:
 /// the save goes to helix::paths::write_target(path), so the link survives.
+/// Without `identity` the new file gets the process's default permissions. With
+/// it, the staging file is created no wider than identity->mode (contents may be
+/// secret) and then set to exactly that; a refused owner change is ignored.
 bool write_file_atomic(const std::string& path, std::string_view data,
-                       Durability durability = Durability::None);
+                       Durability durability = Durability::None,
+                       const FileIdentity* identity = nullptr);
 
 // Streaming files, for inputs too big to hold (G-code) and incremental writes
 

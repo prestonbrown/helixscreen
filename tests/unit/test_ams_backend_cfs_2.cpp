@@ -394,6 +394,7 @@ TEST_CASE("CFS clear_slot_override drops the Spoolman link and pressure advance"
     backend.fire_status(make_cfs_notification(box));
     REQUIRE(CfsTestAccess::seed_live_spoolman_link(backend, 0, 42, 77, 3));
     REQUIRE(CfsTestAccess::seed_live_pressure_advance(backend, 0, 0.045f));
+    REQUIRE(CfsTestAccess::seed_live_color_name_and_weight(backend, 0, "Orange", 1000.0f));
     const SlotInfo before = backend.get_slot_info(0);
     REQUIRE(before.spoolman_filament_id == 77);
     REQUIRE(before.pressure_advance.has_value());
@@ -409,10 +410,10 @@ TEST_CASE("CFS clear_slot_override drops the Spoolman link and pressure advance"
     CHECK_FALSE(info.pressure_advance.has_value());
     CHECK_FALSE(info.pressure_advance_nozzle_mm.has_value());
     CHECK(info.pressure_advance_source.empty());
+    CHECK(info.color_name.empty());
+    CHECK(info.total_weight_g == -1.0f);
     // What the tag said stays.
     CHECK(info.brand == before.brand);
-    CHECK(info.color_name == before.color_name);
-    CHECK(info.total_weight_g == before.total_weight_g);
 }
 
 TEST_CASE("CFS a first or blank tag reading keeps the override",

@@ -1170,14 +1170,6 @@ void AmsBackendOpenAms::clear_slot_override(int slot_index) {
     }
     AmsSubscriptionBackend::clear_slot_override(slot_index);
 }
-void AmsBackendOpenAms::clear_override_fields(SlotInfo& slot) const {
-    AmsSubscriptionBackend::clear_override_fields(slot);
-    slot.material.clear();
-    slot.color_rgb = kAmsDefaultSlotColor;
-    slot.multi_color_hexes.clear();
-    slot.color_mode.clear();
-}
-
 // Tool mapping and bypass
 
 AmsError AmsBackendOpenAms::can_set_tool_mapping(int /*tool_number*/, int /*slot_index*/) const {
@@ -1206,14 +1198,6 @@ helix::printer::EndlessSpoolCapabilities AmsBackendOpenAms::get_endless_spool_ca
 helix::printer::EndlessSpoolConfig AmsBackendOpenAms::get_endless_spool_config() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return helix::printer::endless_spool_config_from_groups(system_info_.endless_spool_group_ids);
-}
-
-AmsError AmsBackendOpenAms::enable_bypass() {
-    return AmsErrorHelper::not_supported("OpenAMS bypass");
-}
-
-AmsError AmsBackendOpenAms::disable_bypass() {
-    return AmsErrorHelper::not_supported("OpenAMS bypass");
 }
 
 } // namespace helix

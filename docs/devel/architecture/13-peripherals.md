@@ -65,6 +65,7 @@ flowchart LR
 | [`src/bluetooth/bt_discovery.cpp`](../../../src/bluetooth/bt_discovery.cpp) / [`bt_pairing.cpp`](../../../src/bluetooth/bt_pairing.cpp) / [`bt_agent.cpp`](../../../src/bluetooth/bt_agent.cpp) | BlueZ device discovery, pairing/trust, and the agent that makes bonds stick |
 | [`src/bluetooth/bt_ble.cpp`](../../../src/bluetooth/bt_ble.cpp) / [`bt_rfcomm.cpp`](../../../src/bluetooth/bt_rfcomm.cpp) / [`bt_sdp.cpp`](../../../src/bluetooth/bt_sdp.cpp) | The two BT data paths (GATT, RFCOMM socket) and SDP channel lookup |
 | [`include/bluetooth_loader.h`](../../../include/bluetooth_loader.h) | `BluetoothLoader` - dlopen wrapper exposing the resolved C function-pointer table |
+| [`include/ui_bt_device_list.h`](../../../include/ui_bt_device_list.h) | `DeviceList` and the pair and forget flows behind both Bluetooth settings screens |
 | [`include/bt_discovery_run.h`](../../../include/bt_discovery_run.h) | `SharedContext` and `DiscoveryRun`: the context a settings screen owns and the scan worker it reports through |
 | [`src/label_printer/label_printer_utils.cpp`](../../../src/label_printer/label_printer_utils.cpp) | `print_spool_label()` - transport routing and printer dispatch, the one entry point |
 | [`include/label_printer.h`](../../../include/label_printer.h) | `ILabelPrinter` - the interface every backend implements (`LabelSize`, `PrintCallback`) |

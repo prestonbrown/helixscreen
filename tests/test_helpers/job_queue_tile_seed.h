@@ -46,8 +46,8 @@ struct JobQueueTileSeed {
         }
     }
     void set_print_active(bool on) {
-        lv_subject_set_int(get_printer_state().print_state().get_print_active_subject(),
-                           on ? 1 : 0);
+        lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                           static_cast<int>(on ? PrintState::Printing : PrintState::Idle));
         settle_();
     }
     /// A queue response with @p n jobs (file-0.gcode ...) in @p queue_state.

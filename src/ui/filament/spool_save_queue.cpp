@@ -916,7 +916,9 @@ void SpoolSaveQueue::undo_move(const std::shared_ptr<Run>& run, const std::strin
     }
     write_and_await(
         from,
-        [from, &now, &held = run->from_held] {
+        [from, &now, held = run->from_held]() mutable {
+            // The spool goes back; the tool the lane serves stays as it is now.
+            held.mapped_tool = now.mapped_tool;
             return AmsState::instance().commit_slot_edit(from, now, held);
         },
         reply("SpoolSaveQueue::spool_put_back",

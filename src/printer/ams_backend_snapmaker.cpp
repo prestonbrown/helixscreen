@@ -1798,16 +1798,6 @@ AmsError AmsBackendSnapmaker::can_set_tool_mapping(int /*tool_number*/, int /*sl
     return AmsErrorHelper::not_supported("Tool mapping not supported on Snapmaker");
 }
 
-// Bypass (not applicable)
-
-AmsError AmsBackendSnapmaker::enable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass not supported on Snapmaker");
-}
-
-AmsError AmsBackendSnapmaker::disable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass not supported on Snapmaker");
-}
-
 namespace {
 
 /// The tracker fingerprint for one RFID reading, built from exactly the fields
@@ -3248,34 +3238,20 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
                  backend_log_tag(), slot_index, old_fingerprint,
                  fingerprint_from_evidence(observed));
 
-    // Delegate the erase + field reset + clear_async to the shared helper so
+    // Delegate the erase + field reset + clear_async to the shared helpers so
     // hardware-event clears and user-initiated clears share one field-reset
     // policy. Caller already holds mutex_.
     (void)ovr_it; // erased inside clear_override_locked
     clear_override_locked(slot_index, &slot);
-    forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
-    slot.spool_name = tag_product_line(lane_id(slot_index));
-}
-
-void AmsBackendSnapmaker::clear_override_fields(SlotInfo& slot) const {
-    // All three Spoolman handles go. The spool name goes with the record that
-    // named it; the callers restate the tag's own product line, which no clear
-    // touches.
-    slot.spool_name.clear();
-    set_spool_link(slot, LinkedSpool{});
-    slot.spoolman_vendor_id = 0;
-    slot.spoolman_filament_id = 0;
-    slot.spoolman_orca_filament_id.clear();
-    slot.remaining_weight_g = -1.0f;
-    slot.clear_pressure_advance();
-    slot.color_name.clear();
-    slot.catalog_id.clear();
-    slot.product_name.clear();
+    AmsBackendSnapmaker::after_override_cleared_locked(slot_index, slot);
 }
 
 void AmsBackendSnapmaker::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
     forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
     slot.spool_name = tag_product_line(lane_id(slot_index));
+    if (const auto& tag = tag_readings_[static_cast<size_t>(slot_index)]) {
+        slot.multi_color_hexes = tag->multi_color_hexes;
+    }
 }
 
 // Internal Helpers

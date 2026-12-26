@@ -132,12 +132,12 @@ TEST_CASE_METHOD(HelixTestFixture, "MultiACE start_drying refuses outside the AC
 TEST_CASE("QIDI Box start_drying refuses outside the box's range", "[dryer_request][qidi_box]") {
     helix::test::StartedBackend<RecordingQidiBackend> backend;
     QidiBoxTestAccess::set_drying_timer_supported(backend, true);
-    // The box's range is 35..90 C and 720 minutes; END_TIME is whole hours, at least one.
+    // The box's range is 35..90 C and 720 minutes; END_TIME is whole hours, rounded up.
     check_requests(backend, backend.sent, 0,
                    {
                        {35.0f, 1, "ENABLE_BOX_DRY BOX=1 TEMP=35 END_TIME=1"},
                        {90.0f, 720, "ENABLE_BOX_DRY BOX=1 TEMP=90 END_TIME=12"},
-                       {55.9f, 150, "ENABLE_BOX_DRY BOX=1 TEMP=55 END_TIME=2"},
+                       {55.9f, 150, "ENABLE_BOX_DRY BOX=1 TEMP=55 END_TIME=3"},
                        {34.9f, 60, ""},
                        {90.1f, 60, ""},
                        {55.0f, 0, ""},
