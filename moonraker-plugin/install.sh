@@ -1266,6 +1266,11 @@ while [ $# -gt 0 ]; do
             show_help
             exit 0
             ;;
+        -*)
+            # An app from another version may ask for an option this copy lacks:
+            # taking it for a path would install the plugin.
+            error "Unknown option: $1"
+            ;;
         *)
             # Assume it's a moonraker path for interactive mode
             if [ "$AUTO_MODE" = "true" ]; then
