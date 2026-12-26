@@ -34,12 +34,17 @@ perf_samples_json() { # "3.6 3.5" -> [3.6,3.5]
 #   HROOT     the host path of the root the app runs in (empty: no chroot)
 #   WORK      a work dir as the app sees it, removed by perf_cleanup
 #   SETTINGS  the settings.json each instance starts from, as the app sees it
+#   GCODE     the only file the mock print may load, as the app sees it, or empty: the
+#             printer's own first gcode, else the install's test gcode
+#   MIN_PRINT_KB  a board with less total memory than this gets no print phase (a PRINTSKIP
+#             line says so), or empty for no floor
 #   SETTLE WINDOW SAMPLES IDLE_ONLY
 #   PERF_ENV  more environment for the app (words without spaces)
 #   SOCK      a ctl socket path, or empty: the build's screens are not toured
 #   TOUR_PAUSE seconds on each screen of the tour
 #   GO        a file that must still exist for another instance to start, or empty
-# and defines perf_gate, called before each phase, which exits when the printer is not idle.
+# and defines perf_gate, called before each phase and about every 5 s inside one, which
+# exits when the printer is not idle. Its exit path runs perf_cleanup.
 #
 # It prints "VERSION ...", "MOCK 0|1", "MEM <phase> <rss kB> <peak kB>" for the phases start,
 # tour and print, and one "RESULT ..." line.
@@ -71,6 +76,8 @@ perf_init() {
 perf_kill() {
     [ -n "$MYPID" ] && { kill "$MYPID" 2>/dev/null; sleep 3; kill -9 "$MYPID" 2>/dev/null; }
     MYPID=""
+    # A killed instance leaves its ctl socket behind.
+    [ -z "$SOCK" ] || rm -f "$HROOT$SOCK"
 }
 perf_cleanup() { perf_kill; rm -rf "$HWORK"; }
 
@@ -80,11 +87,24 @@ perf_mem() { # <phase>
     echo "MEM $1 $(awk '/^VmRSS:/ { r = $2 } /^VmHWM:/ { h = $2 } END { print r, h }' "$PROC/$MYPID/status" 2>/dev/null)"
 }
 
+# Sleeps <seconds>, asking perf_gate every 5 of them: a print that starts gets the screen back
+# within that, not at the next phase.
+perf_wait() {
+    _left=$1
+    case "$_left" in *.*) sleep "$_left"; _left=0 ;; esac
+    while [ "$_left" -gt 5 ]; do
+        sleep 5; _left=$((_left - 5))
+        perf_gate
+    done
+    [ "$_left" = 0 ] || sleep "$_left"
+    perf_gate
+}
+
 # A tour of the main screens on the running instance; nothing when a screen is refused.
 perf_tour() {
     for _p in home controls filament settings advanced print-select home; do
         perf_ctl navigate "$_p" >/dev/null || return 0
-        sleep "$TOUR_PAUSE"
+        perf_wait "$TOUR_PAUSE"
     done
     perf_mem tour
 }
@@ -105,13 +125,17 @@ measure() {
         "$BIN" --test $FLAGS $1 ${SOCK:+--remote-socket "$SOCK"} \
         --log-level=warn --log-dest=file --log-file="$WORK/run.log" >/dev/null 2>&1 &
     MYPID=$!
-    sleep "$SETTLE"
+    perf_wait "$SETTLE"
     [ -d "$PROC/$MYPID" ] || { MYPID=""; return 1; }
     _i=0
     while [ "$_i" -lt "$SAMPLES" ]; do
-        _a=$(cut_stat "$PROC/$MYPID/stat"); sleep "$WINDOW"; _b=$(cut_stat "$PROC/$MYPID/stat")
+        _t0=$(awk '{print $1}' /proc/uptime); _a=$(cut_stat "$PROC/$MYPID/stat")
+        perf_wait "$WINDOW"
+        _t1=$(awk '{print $1}' /proc/uptime); _b=$(cut_stat "$PROC/$MYPID/stat")
         [ -n "$_a" ] && [ -n "$_b" ] || { MYPID=""; return 1; }
-        SAMPLED="$SAMPLED $(awk -v d="$((_b - _a))" -v h="$HZ" -v w="$WINDOW" 'BEGIN{printf "%.1f", d/h/w*100}')"
+        # The window as it ran: asking about the print takes time of its own.
+        SAMPLED="$SAMPLED $(awk -v d="$((_b - _a))" -v h="$HZ" -v t0="$_t0" -v t1="$_t1" -v w="$WINDOW" \
+            'BEGIN{if (t1 > t0) w = t1 - t0; printf "%.1f", d/h/w*100}')"
         _i=$((_i + 1))
     done
     return 0
@@ -145,21 +169,32 @@ perf_phases() {
         return 0
     fi
 
+    _mem=$(awk '/^MemTotal:/ {print $2}' "$PROC/meminfo" 2>/dev/null)
+    if [ -n "$MIN_PRINT_KB" ] && [ -n "$_mem" ] && [ "$_mem" -lt "$MIN_PRINT_KB" ]; then
+        echo PRINTSKIP
+        say "MEASURED hz=$HZ idle=$IDLE print= printoff= (no print phase: $_mem KB of memory, under $MIN_PRINT_KB)"
+        return 0
+    fi
+
     # A long name is the point: overflow is what starts the scroll animation.
-    # First match in this order: the printer's own files as the app sees them, then as the
-    # host does, then the install's test gcode. ls sorts its operands, so the order is kept
-    # by testing each candidate in turn.
     GC=""
-    _inst=$(dirname "$(dirname "$BIN")")
-    for _root in "$HROOT" "${R:-}"; do
-        for _gc in "$_root"/usr/data/printer_data/gcodes/*.gcode "$_root"/mnt/UDISK/printer_data/gcodes/*.gcode \
-                "$_root"/usr/data/printer_data/gcodes/**/*.gcode "$_root"/usr/data/gcodes/*.gcode \
-                "$_root"/root/printer_data/gcodes/*.gcode; do
-            [ -f "$_gc" ] && { GC="$_gc"; break 2; }
+    if [ -n "$GCODE" ]; then
+        [ -f "$HROOT$GCODE" ] && GC="$HROOT$GCODE"
+    else
+        # First match in this order: the printer's own files as the app sees them, then as
+        # the host does, then the install's test gcode. ls sorts its operands, so the order
+        # is kept by testing each candidate in turn.
+        _inst=$(dirname "$(dirname "$BIN")")
+        for _root in "$HROOT" "${R:-}"; do
+            for _gc in "$_root"/usr/data/printer_data/gcodes/*.gcode "$_root"/mnt/UDISK/printer_data/gcodes/*.gcode \
+                    "$_root"/usr/data/printer_data/gcodes/**/*.gcode "$_root"/usr/data/gcodes/*.gcode \
+                    "$_root"/root/printer_data/gcodes/*.gcode; do
+                [ -f "$_gc" ] && { GC="$_gc"; break 2; }
+            done
         done
-    done
-    [ -n "$GC" ] || { [ -f "$HROOT$_inst/assets/test_gcodes/3DBenchy.gcode" ] &&
-        GC="$HROOT$_inst/assets/test_gcodes/3DBenchy.gcode"; }
+        [ -n "$GC" ] || { [ -f "$HROOT$_inst/assets/test_gcodes/3DBenchy.gcode" ] &&
+            GC="$HROOT$_inst/assets/test_gcodes/3DBenchy.gcode"; }
+    fi
     if [ -z "$GC" ]; then
         say "MEASURED hz=$HZ idle=$IDLE print= printoff= (no gcode on device for the print phase)"
         return 0

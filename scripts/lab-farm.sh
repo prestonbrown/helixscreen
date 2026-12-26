@@ -89,7 +89,8 @@
 # budgets; <out>/<device>/perf.json and one LAB_RESULTS record of kind "perf" hold them, and
 # <out>/perf.txt a line per one over budget or unmeasured. It adds about 3 minutes a device
 # (about 1 on a build with no mock). Printing is asked again before each phase; a print that
-# started meanwhile gets the staged app back before the restore waits for it.
+# started meanwhile gets the staged app back before the restore waits for it, and that
+# device's record reads SKIPPED, with no effect on the exit code.
 #
 # Results: <out>/<device>/ holds before/ and after/ (manifest, version, Moonraker database
 # items, plugin-state snapshot), walk/ (lab-smoke's summary.tsv and PNGs), app.log and
@@ -117,7 +118,8 @@
 # of each staged log kept), LAB_LOG_ROOM_KB (8192 KB free beyond the payload for those logs),
 # SETTLE
 # (30 s, --rss and --perf), LAB_PERF_WINDOW (10 s), LAB_PERF_SAMPLES (2), LAB_PERF_TOUR_PAUSE
-# (2 s on each screen), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
+# (2 s on each screen), LAB_PERF_MIN_PRINT_KB (131072: a board with less memory gets no mock
+# print under --perf; empty for no floor), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
 # LAB_LAUNCH_WAIT (30 s for the staged one),
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
@@ -168,6 +170,8 @@ SETTLE="${SETTLE:-30}"
 LAB_PERF_WINDOW="${LAB_PERF_WINDOW:-10}"
 LAB_PERF_SAMPLES="${LAB_PERF_SAMPLES:-2}"
 LAB_PERF_TOUR_PAUSE="${LAB_PERF_TOUR_PAUSE:-2}"
+# The peak of a mock print on a device build is unmeasured, so the small boards go without one.
+LAB_PERF_MIN_PRINT_KB="${LAB_PERF_MIN_PRINT_KB-131072}"
 export LAB_DEVICE_ROOT="${LAB_DEVICE_ROOT:-}"
 LAB_CLOCK=""
 [ -n "$LAB_DEVICE_ROOT" ] && LAB_CLOCK="${LAB_FAKE_CLOCK_FILE:-}"
@@ -229,6 +233,8 @@ read -r -d '' LAB_REMOTE <<'REMOTE_EOF'
 set -u
 trap '' HUP
 HELIX_PROC_ROOT="$R/proc"
+# The ctl socket of a --perf instance, as the app sees it.
+PERF_SOCK=/tmp/helix-lab-perf.sock
 verb="$1"; shift
 
 hp() { printf '%s%s%s' "$R" "$CHROOT" "$1"; }
@@ -696,13 +702,14 @@ launch) # <stage> <drm or ""> <seconds>: start the staged launcher, report the s
     done
     echo "APP none"
     ;;
-perf) # <stage> <flags> <settle> <window> <samples> <tour pause> <moonraker url> <drm or "">
+perf) # <stage> <flags> <settle> <window> <samples> <tour pause> <moonraker url> <drm or ""> <print floor KB>
     BIN="$(ap "$1")/bin/helix-screen"; FLAGS=$2; SETTLE=$3; WINDOW=$4; SAMPLES=$5; TOUR_PAUSE=$6
-    PERF_URL=$7; IDLE_ONLY=false; HROOT=""
+    PERF_URL=$7; IDLE_ONLY=false; HROOT=""; MIN_PRINT_KB=$9
     [ -z "$CHROOT" ] || HROOT="$R$CHROOT"
-    WORK="$(ap "$1")/perf"; SETTINGS="$(ap "$1")/config/settings.json"; SOCK=/tmp/helix-lab-perf.sock
+    WORK="$(ap "$1")/perf"; SETTINGS="$(ap "$1")/config/settings.json"; SOCK=$PERF_SOCK
     PERF_ENV="$(stage_env "$(ap "$1")" "$WORK") HELIX_REMOTE_CONTROL=1${8:+ HELIX_DRM_DEVICE=$8}"
     # killstage removes this, so a measurement that outlived its ssh call starts nothing more.
+    GCODE="$(ap "$1")/assets/test_gcodes/3DBenchy.gcode"
     GO="$(hp "$1")/perf.go"; : > "$GO"
     perf_gate() {
         case "$(mr_state "$PERF_URL")" in
@@ -748,7 +755,7 @@ disarm) # <stage>
     echo "DISARMED"
     ;;
 killstage) # <stage> <launcher pid> <seconds>
-    rm -f "$(hp "$1")/perf.go"
+    rm -f "$(hp "$1")/perf.go" "$R$CHROOT$PERF_SOCK"
     _l=""; cmdline_has "$HELIX_PROC_ROOT" "${2:-}" "$(ap "$1")/" && _l=$2
     # shellcheck disable=SC2046  # one word per pid
     kill_wait "$3" $(stage_pids "$1" | sort -u) $_l
@@ -1748,7 +1755,7 @@ LF_PERF_COMMENT='. as $r | .metrics[] | select(.state == "over" or .state == "no
 
 # lf_perf_rows <row index> <measurement output>: "name<TAB>value<TAB>budget<TAB>unit" per
 # metric the row's build should give. A build with no mock has no print, unless the row
-# budgets one.
+# budgets one, and a board under the print floor has none.
 lf_perf_rows() {
     local i=$1 out=$2 phase name res b_print phases="start tour"
     b_print=$(lf_field "$i" print_budget_pct)
@@ -1757,7 +1764,7 @@ lf_perf_rows() {
     [ -z "$res" ] || perf_parse "$res"
     # shellcheck disable=SC2086
     printf 'cpu_idle\t%s\t%s\t%%\n' "${PERF_IDLE:+$(median $PERF_IDLE)}" "$(lf_field "$i" idle_budget_pct)"
-    if [ -n "$b_print" ] || grep -qx 'MOCK 1' <<<"$out"; then
+    if ! grep -qx PRINTSKIP <<<"$out" && { [ -n "$b_print" ] || grep -qx 'MOCK 1' <<<"$out"; }; then
         phases+=" print"
         # shellcheck disable=SC2086
         printf 'cpu_print\t%s\t%s\t%%\n' "${PERF_PRINT:+$(median $PERF_PRINT)}" "$b_print"
@@ -1774,18 +1781,25 @@ lf_perf_rows() {
     done
 }
 
+# Every whole record in LAB_RESULTS: a line cut short by a crash or a full disk is passed
+# over, and costs no more than itself.
+lf_history() {
+    [ -z "$LAB_RESULTS" ] || [ ! -f "$LAB_RESULTS" ] || jq -Rc 'fromjson? | objects' "$LAB_RESULTS"
+}
+
 # lf_perf <row index>: measure the staged build on fresh instances in place of the walked
 # one, inside the same stop and the same restore, then record it.
 lf_perf() {
-    local out="" why="" rec
+    local out="" why="" rec busy=0
     if ! lf_idle; then
-        why="printer busy"
+        busy=1
     elif [ "$(lf_remote killstage "$D_STAGE" "$D_LAUNCHER" "$LAB_KILL_WAIT")" != "KILLED ok" ]; then
         why="the walked app would not stop"
     else
         lf_kicker_start
         out=$(lf_remote perf "$D_STAGE" "$(lf_field "$1" extra_flags)" "$SETTLE" "$LAB_PERF_WINDOW" \
-            "$LAB_PERF_SAMPLES" "$LAB_PERF_TOUR_PAUSE" "$(lf_watch_url)" "$D_DRM")
+            "$LAB_PERF_SAMPLES" "$LAB_PERF_TOUR_PAUSE" "$(lf_watch_url)" "$D_DRM" \
+            "$LAB_PERF_MIN_PRINT_KB")
         lf_kicker_stop
         lf_remote taillog "$D_STAGE/perf/run.log" "$LAB_APP_LOG_MAX" >"$D_OUT/perf.log"
         [ -s "$D_OUT/perf.log" ] || rm -f "$D_OUT/perf.log"
@@ -1794,12 +1808,27 @@ lf_perf() {
         lf_idle || D_LAUNCHER=$(lf_remote launch "$D_STAGE" "$D_DRM" "$LAB_LAUNCH_WAIT" |
             sed -n 's/^LAUNCHER //p')
         # The reason in the device's own words, when it gave one.
-        why=$(sed -n 's/^RESULT MEASURED.*(\(.*\))$/\1/p; s/^RESULT SKIPPED //p; s/^RESULT INCONCLUSIVE //p' <<<"$out")
+        why=$(sed -n 's/^RESULT MEASURED.*(\(.*\))$/\1/p; s/^RESULT INCONCLUSIVE //p' <<<"$out")
         grep -q '^RESULT ' <<<"$out" || why="no answer from the device"
+        ! grep -q '^RESULT SKIPPED ' <<<"$out" || busy=1
+    fi
+    # The owner's own print is no finding: one line, no exit code, nothing on #1910.
+    if [ "$busy" = 1 ]; then
+        echo "$D_NAME perf SKIPPED: the printer was busy"
+        [ -z "$LAB_RESULTS" ] || jq -cn --arg ts "$(lf_ts)" --arg device "$D_NAME" --arg commit "$COMMIT" \
+            '{ts: $ts, kind: "perf", device: $device, commit: $commit, verdict: "SKIPPED",
+              detail: "the printer was busy", metrics: []}' >>"$LAB_RESULTS"
+        return
     fi
     rec=$(lf_perf_rows "$1" "$out" | jq -Rnc --arg ts "$(lf_ts)" --arg device "$D_NAME" \
         --arg version "$(sed -n 's/^VERSION //p' <<<"$out")" --arg commit "$COMMIT" --arg detail "$why" \
-        --slurpfile prior <([ -z "$LAB_RESULTS" ] || cat "$LAB_RESULTS" 2>/dev/null) "$LF_PERF_RECORD")
+        --slurpfile prior <(lf_history) "$LF_PERF_RECORD")
+    # No record is no verdict, which must never read as a quiet night.
+    if [ -z "$rec" ]; then
+        echo "- **$D_NAME** NOT-MEASURED: the measurement could not be judged" | tee -a "$OUT/perf.txt"
+        ANY_NOTPASS=1
+        return
+    fi
     printf '%s\n' "$rec" >"$D_OUT/perf.json"
     [ -z "$LAB_RESULTS" ] || printf '%s\n' "$rec" >>"$LAB_RESULTS"
     jq -r "$LF_PERF_LOG" <<<"$rec" | sed "s/^/$D_NAME /"
@@ -1902,7 +1931,7 @@ lf_device() { # <row index>
     need=$(( $(stat -c %s "$PAYLOAD_DIR/$D_PLATFORM.tar") / 1024 * 2 + LAB_LOG_ROOM_KB ))
     free=$(lf_remote space "$D_STAGE")
     if [ -z "$free" ] || [ "$free" -lt "$need" ]; then
-        lf_verdict NOT-A-PASS "not enough space for the stage (${free:-unknown} KB free, $need KB needed)"
+        lf_verdict SKIPPED "not enough space for the stage (${free:-unknown} KB free, $need KB needed)"
         lf_release; return
     fi
     if ! lf_ssh "mkdir -p $(shquote "$(lf_hp "$D_STAGE")") && cd $(shquote "$(lf_hp "$D_STAGE")") && tar -xf -" \

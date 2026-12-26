@@ -79,7 +79,12 @@ device. `perf-farm-check.sh` stays the by-hand CPU check against installed relea
 | `cpu_print_anim_off` | mock print, animations off |
 
 `rss` is `VmRSS` and `peak` is `VmHWM`, in kB. A print phase counts only while the instance
-reports `printing`.
+reports `printing`. The mock print loads the payload's own `3DBenchy.gcode`, never a file on the
+printer, so the numbers move only with the build.
+
+A board with under 128 MB of memory (AD5M, CC1) gets no mock print: what loading that file costs
+there is unmeasured. Its record says so, and its print budgets are not checked. To measure one,
+watch the printer and run `LAB_PERF_MIN_PRINT_KB= lab-farm.sh --perf --devices <device>`.
 
 Each night appends one record per device (`"kind": "perf"`) to `results.jsonl` in the nightly
 state directory, with one of these verdicts:
@@ -88,9 +93,23 @@ state directory, with one of these verdicts:
 - `OVER-BUDGET`: posted on #1910 with the commits since that metric was last inside
 - `NOT-MEASURED`: a metric gave no sample; posted on #1910, and not a pass
 - `NO-BUDGET`: measured, but the row has no budget for something; not posted
+- `SKIPPED`: the printer was busy with its owner's print; not posted, no effect on the exit code
+
+The night's comment also carries a line when a device has gone 7 nights with no measurement
+(offline, claimed, quarantined, busy), and one, once, when it has five measured nights and still
+no memory budget.
 
 `lab-farm-nightly.sh --trend [device] [N]` prints the last N nights, memory in MB as
 resident/peak.
+
+**When a night is over budget.** The line on #1910 names the device, the metric and the commits
+since that metric was last inside.
+
+1. Run `--trend` for the device. A single bad night that is back the next one needs no change.
+2. If it stays over, find the commit in that range. Measure the candidates on that printer with
+   `lab-farm.sh --perf --devices <device> <commit>`, once the printer is free.
+3. Fix or revert the commit. If the cost is intended, raise the budget, with the approval line
+   below.
 
 **Setting a memory budget.** After at least five nights with numbers for a device, read them with
 `--trend`, take the highest of each metric, add 10 percent, and write it in kB into the row:
@@ -102,6 +121,9 @@ resident/peak.
 
 A metric that swings more than 10 percent between nights of the same code needs its cause found
 before it gets a budget. When a number drops and stays down, lower the budget with it.
+
+Raising a budget needs a commit in the same batch saying `Perf-ceiling: approved by Preston,
+<reason>` (`scripts/perf_budget_gate.py`, run by the full quality sweep).
 
 ## Units and method
 

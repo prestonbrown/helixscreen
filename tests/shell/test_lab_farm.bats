@@ -552,10 +552,15 @@ farm_pid() {
 
 @test "--perf reports over budget with the range since it was inside, unmeasured and unbudgeted, and still restores" {
     budgets '.devices[0] += {idle_budget_pct: 5, mem_budget_kb: {rss_start: 12000, peak_start: 20000}}'
-    mkdir -p "$PAY/stage/assets/test_gcodes"; echo G28 >"$PAY/stage/assets/test_gcodes/3DBenchy.gcode"
+    # The print's gcode comes from a payload `make lab-payload` packed.
+    PATH=${PATH//"$BATS_TEST_TMPDIR/bin:"/} JOBPOOL=0 scratch_make -s -o translation-packs lab-payload LAB_PLATFORM=lab-test \
+        LAB_BIN_DIR="$PAY/stage/bin" LAB_PAYLOAD="$BATS_TEST_TMPDIR/built.tar" \
+        LAB_STAGE_TMP="$BATS_TEST_TMPDIR/pack" LAB_ASSET_DIRS=config >/dev/null
+    tar -xf "$BATS_TEST_TMPDIR/built.tar" -C "$PAY/stage" assets/test_gcodes
     "$REAL_TAR" -cf "$PAY/lab-test.tar" -C "$PAY/stage" bin ui_xml config platform assets
     export LAB_RESULTS="$BATS_TEST_TMPDIR/results.jsonl"
     echo '{"kind":"perf","device":"rig","commit":"1111111111111111","metrics":[{"name":"rss_start","state":"ok"}]}' >"$LAB_RESULTS"
+    echo '{"kind":"perf","dev' >>"$LAB_RESULTS"
     before=$(device_tree)
     # A real wait, so each instance has registered before it is sampled.
     SETTLE=0.9 FAKE_MOCK_STATE=standby farm --perf
@@ -564,7 +569,8 @@ farm_pid() {
     contains "OVER-BUDGET rss_start: 12345 kB > 12000 kB; commits 111111111111..abc1234def since" "$(cat "$OUT/perf.txt")"
     # A mock print that never reached printing is no sample, however cheap it looked.
     contains "NOT-MEASURED cpu_print: no usable sample" "$(cat "$OUT/perf.txt")"
-    [ "$(jq -r 'select(.kind == "perf" and .ts) | .verdict' "$LAB_RESULTS")" = OVER-BUDGET ]
+    lacks "gcode" "$(cat "$OUT/perf.txt")"
+    [ "$(jq -Rr 'fromjson? | select(.kind == "perf" and .ts) | .verdict' "$LAB_RESULTS")" = OVER-BUDGET ]
     [ "$(device_tree)" = "$before" ]
     [ ! -e "$DEV/helix-lab" ]
     service_running
