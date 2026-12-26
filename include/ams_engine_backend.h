@@ -100,7 +100,8 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     }
 
     /// A job is over, and nothing has shown that yet: the place for state only the end of the
-    /// script settles.
+    /// script settles. Firmware that answers ok to an operation it did not do is known here:
+    /// job_.end(0, JobOutcome::Refused, why) makes it a failure.
     virtual void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) {
         (void)kind;
         (void)plan;
@@ -242,6 +243,8 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     AmsError do_change_tool(int tool_number) override;
     AmsError do_park_active_tool() override;
     AmsError do_cancel() override;
+    /// For an eject_lane() that shows as an operation, as one that unloads the toolhead does.
+    AmsError run_eject(int slot_index);
 
     void on_stopped() override;
     [[nodiscard]] SlotInfo* cached_slot_locked(int slot_index) override {

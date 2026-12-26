@@ -26,6 +26,7 @@ enum class JobKind : uint8_t {
     LoadBatch,
     Unload,
     UnloadBatch,
+    Eject,
     Select,
     ChangeTool,
     Park,

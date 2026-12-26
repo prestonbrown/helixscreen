@@ -136,6 +136,7 @@ AmsError AmsEngineBackend::not_offered(const JobRequest& want) {
                                              "Batch filament ops",
                                              "Unload",
                                              "Batch filament ops",
+                                             "Eject",
                                              "Slot selection",
                                              "Tool change",
                                              "Tool park",
@@ -235,7 +236,7 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         }
         // An unload may also name a sentinel, which is below every slot.
         const bool names_slot = want.kind == JobKind::Load || want.kind == JobKind::LoadMeasured ||
-                                want.kind == JobKind::Select ||
+                                want.kind == JobKind::Select || want.kind == JobKind::Eject ||
                                 (want.kind == JobKind::Unload && want.target >= 0);
         if (AmsError bad = validate_slot_index_locked(want.target); names_slot && !bad.success()) {
             return bad;
@@ -318,7 +319,8 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
         on_job_ended_locked(kind, plan, outcome);
         if (plan.heats_nozzle && outcome != JobOutcome::NotSent && outcome != JobOutcome::Lost) {
             heated_until_ = AmsJob::Clock::now();
-            if (outcome == JobOutcome::Refused || job_.reported() == AmsAction::ERROR) {
+            if (outcome == JobOutcome::Refused || !job_.failure().empty() ||
+                job_.reported() == AmsAction::ERROR) {
                 nozzle_off_after_failure_locked();
             }
         }
@@ -380,6 +382,10 @@ AmsError AmsEngineBackend::do_park_active_tool() {
 
 AmsError AmsEngineBackend::do_cancel() {
     return run_job({JobKind::Cancel});
+}
+
+AmsError AmsEngineBackend::run_eject(int slot_index) {
+    return run_job({JobKind::Eject, slot_index});
 }
 
 AmsError AmsEngineBackend::recover() {
