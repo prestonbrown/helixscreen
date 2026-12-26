@@ -34,6 +34,7 @@
 #include "core/data_root_resolver.h"
 #include "core/error_reporting.h"
 #include "core/http_executor.h"
+#include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_manager.h"
 #include "freeze_report.h"
@@ -678,10 +679,19 @@ void Application::init_monitoring_services() {
         if (info.unit_count() == 0) {
             return;
         }
+        // on_closed() leaves the new tree as a close would: setup() starts the sidebar,
+        // which follows every status update until the panel closes. A tree already built
+        // may be on screen in a side band, so it is left alone.
         if (helix::ui::ams_view_for(info) == helix::ui::AmsView::Overview) {
-            (void)get_global_ams_overview_panel();
+            const auto* built = helix::lazy_global_if_exists<AmsOverviewPanel>();
+            if (!built || !built->get_panel()) {
+                get_global_ams_overview_panel().on_closed();
+            }
         } else {
-            (void)get_global_ams_panel();
+            const auto* built = get_existing_ams_panel();
+            if (!built || !built->get_panel()) {
+                get_global_ams_panel().on_closed();
+            }
         }
     });
     prewarm.add("Motion", [] { get_global_motion_panel().prebuild(lv_screen_active()); });

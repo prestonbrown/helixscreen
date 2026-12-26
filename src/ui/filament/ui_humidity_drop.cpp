@@ -105,6 +105,15 @@ void track(lv_obj_t* obj) {
         s_timer = lv_timer_create(tick_cb, kTickMs, nullptr);
 }
 
+/// Every drop that comes on screen is drawn, so its draw starts the wave the tick
+/// paused while none was showing.
+void wake_timer() {
+    if (s_timer && lv_timer_get_paused(s_timer)) {
+        lv_timer_reset(s_timer);
+        lv_timer_resume(s_timer);
+    }
+}
+
 void untrack(lv_obj_t* obj) {
     s_drops.erase(std::remove(s_drops.begin(), s_drops.end(), obj), s_drops.end());
     if (s_drops.empty() && s_timer) {
@@ -163,6 +172,8 @@ void draw_cb(lv_event_t* e) {
     const hd::DropColors colors = drop_colors();
     // Only a partial fill shows the wave, so only it re-renders as the phase moves.
     const bool wavy = d->value > 0 && d->value < 1000;
+    if (wavy)
+        wake_timer();
     const RenderKey key{w,
                         h,
                         d->value,
@@ -299,16 +310,25 @@ float humidity_drop_phase() {
 }
 
 void humidity_drop_tick() {
-    if (!DisplaySettingsManager::instance().get_animations_enabled())
-        return;
-    s_phase += kPhaseStep;
-    if (s_phase > 6.28318530718f)
-        s_phase -= 6.28318530718f;
+    const bool animate = DisplaySettingsManager::instance().get_animations_enabled();
+    if (animate) {
+        s_phase += kPhaseStep;
+        if (s_phase > 6.28318530718f)
+            s_phase -= 6.28318530718f;
+    }
+    bool wave_on_screen = false;
     for (lv_obj_t* obj : s_drops) {
         const HumidityDropData* d = data_of(obj);
-        if (d && hd::should_animate(true, lv_obj_is_visible(obj), d->value))
-            lv_obj_invalidate(obj);
+        if (d && hd::should_animate(true, lv_obj_is_visible(obj), d->value)) {
+            wave_on_screen = true;
+            if (animate)
+                lv_obj_invalidate(obj);
+        }
     }
+    // Independent of the Animations setting: turning it on redraws nothing, so a
+    // timer paused for it would have no draw to wake it.
+    if (!wave_on_screen && s_timer)
+        lv_timer_pause(s_timer);
 }
 
 } // namespace helix::ui
