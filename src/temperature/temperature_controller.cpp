@@ -216,7 +216,7 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
     // latched last-nonzero target and its current actual temperature. Extruders
     // only; any call without the flag is untouched, so cooldown-to-0 and deliberate
     // manual lowers still work.
-    if (opts.keep_previous_hot && helix::is_extruder_name(klipper_name)) {
+    if (opts.keep_previous_hot && state_.temperature_state().is_nozzle_heater(klipper_name)) {
         auto& temps = state_.temperature_state();
         lv_subject_t* actual = temps.get_extruder_temp_subject(klipper_name);
         const double actual_deg =
@@ -258,7 +258,7 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
                                          "set_target", refused)) {
         return;
     }
-    if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
+    if (celsius > 0 && state_.temperature_state().is_nozzle_heater(klipper_name)) {
         // A direct heater target bypasses any M104 guard the printer's own
         // macros keep, so the backend's refusal is enforced here.
         const std::string blocked = helix::AmsState::instance().nozzle_heat_blocked_reason();
@@ -277,7 +277,7 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
             return;
         }
     }
-    if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
+    if (celsius > 0 && state_.temperature_state().is_nozzle_heater(klipper_name)) {
         // A filament system whose own heat command keeps its heater rules
         // takes the target in place of SET_HEATER_TEMPERATURE. Turning the
         // heater off stays the plain command, which nothing refuses.

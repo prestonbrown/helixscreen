@@ -203,6 +203,11 @@ void LanePaApplier::on_spoolman_spool(const SpoolInfo& spool) {
 
 void LanePaApplier::apply(const std::string& extruder, const SlotInfo* lane, int slot,
                           std::optional<float> filament_k, bool may_fetch, const std::string& why) {
+    if (!is_extruder_name(extruder)) {
+        // Several tools share this nozzle's motor, whose one K belongs to the mounted tool.
+        spdlog::info("[LanePaApplier] {}: {} has no pressure advance of its own", why, extruder);
+        return;
+    }
     auto& state = get_printer_state();
     Inputs in;
     in.printing = job_holds_machine(state.print_state().get_print_lifecycle());
@@ -464,7 +469,7 @@ std::vector<TableLane> table_lanes(const std::set<int>& job_tools) {
         }
         const std::optional<std::string> extruder = lane_extruder_now(slot, tool);
         std::string key = lane_key(*backend, slot, tool);
-        if (!extruder || key.empty() || !keys.insert(key).second) {
+        if (!extruder || !is_extruder_name(*extruder) || key.empty() || !keys.insert(key).second) {
             return;
         }
         lanes.push_back({slot, std::move(key), *extruder, info});

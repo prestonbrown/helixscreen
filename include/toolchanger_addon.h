@@ -146,6 +146,9 @@ struct ToolCommands {
     /// klipper-toolchanger runs beside these commands, so INITIALIZE_TOOLCHANGER
     /// exists even though it does not drive the swap.
     bool initialize_available = false;
+    /// Homing initializes the changer, so one that is uninitialized only because nothing
+    /// is homed yet takes a tool change: the change homes first.
+    bool homing_initializes = false;
 };
 
 /// Presence of an add-on dock sensor. When set, read_tool() is worth calling on

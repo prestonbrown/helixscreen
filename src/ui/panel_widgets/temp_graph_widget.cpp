@@ -23,6 +23,7 @@
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "sort_small.h"
 #include "temp_graph_settings_overlay.h"
@@ -383,7 +384,9 @@ std::vector<TempGraphSeriesSpec> TempGraphWidget::build_series_from_config() con
         const std::string klipper_name = std::move(*name);
         // Following the active tool, every nozzle records its own history and
         // only the followed one draws.
-        const bool followed_nozzle = follows_active_tool() && is_extruder_name(klipper_name);
+        const bool followed_nozzle =
+            follows_active_tool() &&
+            get_printer_state().temperature_state().is_nozzle_heater(klipper_name);
         bool enabled;
         if (followed_nozzle) {
             enabled = true;
@@ -474,7 +477,7 @@ void TempGraphWidget::apply_followed_tool() {
     }
     for (const auto& entry : *sensors) {
         const auto name = helix::json_util::read_field<std::string>(entry, "name");
-        if (name && is_extruder_name(*name)) {
+        if (name && get_printer_state().temperature_state().is_nozzle_heater(*name)) {
             controller_->set_series_visible(*name, *name == followed);
         }
     }
@@ -564,6 +567,10 @@ std::string TempGraphWidget::sensor_display_name(const std::string& klipper_name
     // Extruders: defer to PrinterTemperatureState which already produces
     // "Nozzle" (single) / "Nozzle 1", "Nozzle 2", ... (multi). Keeps the
     // chip row, graph legend, and config modal aligned on one source of truth.
+    const auto& temps = get_printer_state().temperature_state();
+    if (!is_extruder_name(klipper_name) && temps.is_nozzle_heater(klipper_name)) {
+        return helix::ui::temperature::nozzle_display_name(temps, klipper_name);
+    }
     if (const auto tool_number = tool_number_for_extruder(klipper_name)) {
         std::string name = helix::ui::temperature::nozzle_display_name(
             get_printer_state().temperature_state(), klipper_name);

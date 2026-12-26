@@ -144,6 +144,8 @@ struct Provider {
     /// feed_gcode and unload_gcode mount a docked head themselves: each one is a
     /// tool change, which a paused print must not get.
     bool feed_mounts_head;
+    /// Homing initializes [toolchanger], and a swap homes first.
+    bool homing_initializes = false;
 };
 
 // MedusaHC
@@ -389,6 +391,15 @@ std::string zr_clean_gcode(const PrinterDiscovery& hw) {
     return hw.has_macro("WIPE_NOZZLE") ? "WIPE_NOZZLE" : "";
 }
 
+// Sovol M1D: a fixed head plus a dock of nozzles, on klipper-toolchanger. Its T<n>
+// macros home, park the other carriage and pick the nozzle up; SELECT_TOOL alone only
+// moves the bookkeeping and leaves the old nozzle on the carriage. Nothing unmounts to
+// an empty carriage. Its homing_override ends in INITIALIZE_TOOLCHANGER.
+bool m1d_detect(const PrinterDiscovery& hw) {
+    return hw.has_tool_changer() && printer_has_object(hw, "nozzle_changer") &&
+           hw.has_macro("_T_INNER");
+}
+
 const std::vector<Provider>& providers() {
     static const std::vector<Provider> table = {
         // T<n> and DROP_TOOL swap tools on every MedusaHC, with or without
@@ -417,6 +428,11 @@ const std::vector<Provider>& providers() {
          /*resume_min_nozzle_c=*/0, zr_clean_gcode, /*resume_command=*/nullptr,
          /*toolchanger_is_a_view=*/true, ToolheadStyle::AUTO, zr_unload_gcode,
          /*feed_mounts_head=*/true},
+        {"Sovol M1D", m1d_detect, /*status_objects=*/nullptr, nullptr, nullptr, "T",
+         /*unselect_gcode=*/nullptr, /*owns_swap=*/true, nullptr, nullptr,
+         /*feeds_through_mount=*/false, /*resume_min_nozzle_c=*/0, nullptr,
+         /*resume_command=*/nullptr, /*toolchanger_is_a_view=*/false, ToolheadStyle::AUTO,
+         /*unload_gcode=*/nullptr, /*feed_mounts_head=*/false, /*homing_initializes=*/true},
     };
     return table;
 }
@@ -963,6 +979,7 @@ ToolCommands resolve_tool_commands(const PrinterDiscovery& hw) {
     c.select_prefix = (p && p->select_prefix) ? p->select_prefix : "T";
     c.unselect = (p && p->unselect_gcode) ? p->unselect_gcode(hw) : "";
     c.initialize_available = hw.has_tool_changer() && !(p && p->toolchanger_is_a_view);
+    c.homing_initializes = p && p->homing_initializes;
     return c;
 }
 

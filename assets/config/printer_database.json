@@ -6444,6 +6444,49 @@
       ]
     },
     {
+      "id": "sovol_m1d",
+      "name": "Sovol M1D",
+      "manufacturer": "Sovol",
+      "image": "generic-corexy.png",
+      "heuristics": [
+        {
+          "type": "object_required",
+          "field": "printer_objects",
+          "pattern": "^nozzle_changer$",
+          "confidence": 0,
+          "reason": "Every M1D has the nozzle changer; other Sovol machines do not"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^nozzle_changer$",
+          "confidence": 99,
+          "reason": "Nozzle changer (Sovol M1D signature)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^flexible_extruder$",
+          "confidence": 99,
+          "reason": "Extruder that borrows a docked nozzle's heater (Sovol M1D signature)"
+        },
+        {
+          "type": "object_exists",
+          "field": "printer_objects",
+          "pattern": "^auxiliary_feed$",
+          "confidence": 80,
+          "reason": "Sovol auxiliary filament feeder"
+        },
+        {
+          "type": "kinematics_match",
+          "field": "kinematics",
+          "pattern": "cartesian",
+          "confidence": 30,
+          "reason": "Cartesian kinematics with a second X carriage"
+        }
+      ]
+    },
+    {
       "id": "sovol_sv08",
       "toolhead_style": "sovol_sv08",
       "name": "Sovol SV08",

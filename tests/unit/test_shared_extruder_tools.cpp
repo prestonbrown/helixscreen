@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+/**
+ * @file test_shared_extruder_tools.cpp
+ * @brief Tools that share one extruder motor and heat with heaters of their own (Sovol M1D)
+ *
+ * toolhead.extruder reads "flexible_extruder" for T1-T6 alike; only the heater it has
+ * borrowed tells which nozzle is on the carriage. A wrong answer heats the wrong nozzle
+ * or leaves the old one on the carriage.
+ */
+
+#include "../test_helpers/toolchanger_test_helper.h"
+#include "../ui_test_utils.h"
+#include "preheat_widget.h"
+#include "printer_detector.h"
+#include "printer_discovery.h"
+#include "printer_temperature_state.h"
+#include "tool_heaters.h"
+#include "tool_state.h"
+#include "toolchanger_addon.h"
+
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+using json = nlohmann::json;
+using namespace helix;
+
+namespace {
+
+json m1d_objects() {
+    json objects = {"toolchanger",      "nozzle_changer",      "auxiliary_feed",
+                    "extruder",         "heater_bed",          "flexible_extruder",
+                    "toolhead",         "configfile",          "quad_gantry_level",
+                    "fan_generic fan0", "fan_generic fan1",    "neopixel feed_neopixel",
+                    "dual_carriage",    "gcode_macro _T_INNER"};
+    for (int i = 6; i >= 0; --i) {
+        const std::string n = std::to_string(i);
+        objects.push_back("tool T" + n);
+        objects.push_back("gcode_macro T" + n);
+        if (i > 0) {
+            objects.push_back("heater_generic Nozzle_" + n);
+        }
+    }
+    return objects;
+}
+
+PrinterDiscovery m1d_discovery() {
+    PrinterDiscovery hw;
+    hw.parse_objects(m1d_objects());
+    return hw;
+}
+
+json borrowed(const char* heater) {
+    return {{"flexible_extruder", {{"bound_heater", heater}}}};
+}
+
+} // namespace
+
+TEST_CASE("Shared extruder: a mount runs the machine's own T<n>",
+          "[toolchanger][shared-extruder]") {
+    const PrinterDiscovery hw = m1d_discovery();
+    helix::test::ToolChangerHelper tc(7);
+    tc.set_tool_commands(toolchanger_addon::resolve_tool_commands(hw));
+    tc.feed_status("ready", 0);
+    REQUIRE(tc.change_tool(3).success());
+    CHECK(tc.sent().back() == "T3");
+    // UNSELECT_TOOL would clear the bookkeeping with the nozzle still on the carriage.
+    CHECK_FALSE(tc.supports_tool_park());
+}
+
+// Homing initializes this changer and a swap homes first, so a cold printer takes a tool
+// change. Uninitialized with every axis homed is a swap that failed: it waits for Reset.
+TEST_CASE("Shared extruder: a cold changer takes a tool change, a failed one does not",
+          "[toolchanger][shared-extruder]") {
+    helix::test::ToolChangerHelper tc(7);
+    tc.set_tool_commands(toolchanger_addon::resolve_tool_commands(m1d_discovery()));
+    tc.feed_status("uninitialized", -1);
+    CHECK_FALSE(tc.get_system_info().is_busy());
+    tc.feed(json{{"toolhead", {{"homed_axes", "xyz"}}}});
+    CHECK(tc.get_system_info().is_busy());
+    CHECK_FALSE(tc.change_tool(3).success());
+    CHECK(tc.sent().empty());
+    tc.feed(json{{"toolhead", {{"homed_axes", ""}}}});
+    REQUIRE(tc.change_tool(3).success());
+    CHECK(tc.sent().back() == "T3");
+}
+
+TEST_CASE("Shared extruder: every tool is a head of its own and preheats its own heater",
+          "[tool][shared-extruder]") {
+    lv_init_safe();
+    ToolState& ts = ToolState::instance();
+    ts.deinit_subjects();
+    ts.init_subjects(false);
+    ts.init_tools(m1d_discovery());
+
+    ToolTopology topo;
+    topo.tool_count = 7;
+    topo.tool_to_slot = {0, 1, 2, 3, 4, 5, 6};
+    topo.tool_extruder.resize(7);
+    topo.active_tool = 3;
+    ts.set_ams_topology(topo);
+    // Every one of T1-T6 names the motor it shares.
+    json status;
+    for (int i = 1; i <= 6; ++i) {
+        status["tool T" + std::to_string(i)] = {{"extruder", "flexible_extruder"},
+                                                {"fan", nullptr}};
+    }
+    ts.update_from_status(status);
+
+    CHECK(ts.physical_heads().size() == 7);
+    CHECK(ts.head_identity_for_tool(5).index == 5);
+    using Names = std::vector<std::string>;
+    CHECK(PreheatWidget::collect_preheat_heaters(ts.tools(), 0) == Names{"extruder"});
+    CHECK(PreheatWidget::collect_preheat_heaters(ts.tools(), 3) ==
+          Names{"heater_generic Nozzle_3"});
+    CHECK(PreheatWidget::collect_preheat_heaters(ts.tools(), -1).size() == 7);
+    CHECK(ts.tools()[3].fan_name == "fan_generic fan1");
+    ts.deinit_subjects();
+}
+
+TEST_CASE("Shared extruder: the active nozzle is the heater it has borrowed",
+          "[temperature][shared-extruder]") {
+    lv_init_safe();
+    PrinterTemperatureState temps;
+    temps.init_subjects(false);
+    const PrinterDiscovery hw = m1d_discovery();
+    temps.init_extruders(hw.heaters(), tool_heaters::resolve(hw));
+    REQUIRE(temps.extruders().size() == 7);
+
+    temps.update_from_status(borrowed("Nozzle_3"));
+    CHECK(temps.active_extruder_name() == "extruder"); // T0 still prints
+    temps.set_active_extruder("flexible_extruder");
+    CHECK(temps.active_extruder_name() == "heater_generic Nozzle_3");
+    // One nozzle put down, the next picked up: toolhead.extruder never changes.
+    temps.update_from_status(borrowed(""));
+    CHECK(temps.active_extruder_name() == "heater_generic Nozzle_3");
+    temps.update_from_status(borrowed("Nozzle_5"));
+    CHECK(temps.active_extruder_name() == "heater_generic Nozzle_5");
+    temps.set_active_extruder("extruder");
+    CHECK(temps.active_extruder_name() == "extruder");
+    temps.deinit_subjects();
+}
+
+TEST_CASE("Shared extruder: the M1D is no Voron 2.4", "[printer_detector][shared-extruder]") {
+    const PrinterDiscovery hw = m1d_discovery();
+    PrinterHardwareData hardware;
+    hardware.heaters = hw.heaters();
+    hardware.fans = hw.fans();
+    hardware.leds = hw.leds();
+    hardware.printer_objects = hw.printer_objects();
+    hardware.steppers = {"stepper_x",  "stepper_y",  "stepper_y1", "stepper_z",
+                         "stepper_z1", "stepper_z2", "stepper_z3"};
+    hardware.kinematics = "cartesian";
+    hardware.objects_reported = true;
+    const auto result = PrinterDetector::detect(hardware);
+    CHECK(result.type_name == "Sovol M1D");
+    CHECK(PrinterDetector::meets_autosave_threshold(result));
+}

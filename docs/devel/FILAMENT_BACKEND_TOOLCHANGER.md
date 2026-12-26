@@ -121,7 +121,9 @@ non-settled states are easy to get wrong:
 - `uninitialized` -> `AmsAction::RESETTING`, which `is_busy()`, so the precondition gate
   refuses a tool tap until Reset sends `INITIALIZE_TOOLCHANGER`. With `initialize_on: manual`
   (what MedusaHC ships) Klipper would reject the select anyway; with the default `first-use`
-  the select would have initialized the changer by itself.
+  the select would have initialized the changer by itself. A machine whose homing runs
+  `INITIALIZE_TOOLCHANGER` (`ToolCommands::homing_initializes`) reads idle until every axis is
+  homed, since a tool change homes first; uninitialized after that is a failed swap.
 - `initializing` -> `AmsAction::RESETTING`. It homes and moves the carriage.
 
 ### Who says what is running
@@ -392,6 +394,32 @@ FirmwareManaged / ReadOnly, provider `"zmod"` (`get_endless_spool_capabilities`,
 this provider row). Every other tool changer keeps the base default (Unsupported).
 
 Part of the filament system - see [FILAMENT_MANAGEMENT.md](FILAMENT_MANAGEMENT.md) for the shared architecture, slot metadata, and endless spool model.
+
+## Sovol M1D
+
+One fixed head (T0) on the first carriage, and six nozzles in a dock (T1-T6) that the second
+carriage picks up. T1-T6 share one motor, `[flexible_extruder]`, and each heats with its own
+`[heater_generic Nozzle_<n>]`, also while docked. It runs the stock Pi build: everything below
+switches on from the Klipper object list, and no other printer matches.
+
+| Question | Where | Detected by |
+|----------|-------|-------------|
+| Swap commands | the M1D row in `src/printer/toolchanger_addon.cpp#providers` | `toolchanger` + `nozzle_changer` + macro `_T_INNER` |
+| Each tool's heater and fan | the M1D row in `src/printer/tool_heaters.cpp#kProviders` | `nozzle_changer` + `flexible_extruder` + `heater_generic Nozzle_1` |
+| Printer model | `sovol_m1d` in `assets/config/printer_database.json` | `nozzle_changer`, `flexible_extruder` |
+
+- **Mount is `T<n>`.** `SELECT_TOOL` alone only moves klipper-toolchanger's bookkeeping and leaves
+  the old nozzle on the carriage; Sovol's macro homes, parks and picks up, then calls it. There is
+  no unmount and no `ASSIGN_TOOL` remap.
+- **A cold start takes a tool change.** `[toolchanger]` is `initialize_on: manual`, and Sovol's
+  `[homing_override]` initializes it, so an unhomed printer is ready for one.
+- **A nozzle is known by its heater.** `helix::tool_heaters` gives T1-T6 the key
+  `heater_generic Nozzle_<n>` in `ToolState` and `PrinterTemperatureState`, so each is a head with
+  its own label, reading and target.
+- **The active nozzle** is `toolhead.extruder`, except where that names the shared extruder: then
+  it is the heater in `flexible_extruder.bound_heater`. The binding is empty while one nozzle is
+  put down and the next picked up; the last one stands until then.
+- **Pressure advance** belongs to the shared motor, so the lane applier leaves T1-T6 alone.
 
 ## Reforge on the Creator 5 Pro
 

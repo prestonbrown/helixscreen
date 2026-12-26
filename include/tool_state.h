@@ -58,6 +58,8 @@ struct ToolInfo {
     /// Physical label, 1-based ("Tool 1"). What is on the machine. Empty for a
     /// lane where tools are lanes: label its head through head_identity().
     std::string display_label;
+    /// The nozzle this tool prints through, by the name its temperature is kept under:
+    /// its extruder, or its own heater where tools share one (helix::tool_heaters).
     std::optional<std::string> extruder_name = "extruder";
     std::optional<std::string> heater_name;
     std::optional<std::string> fan_name;
