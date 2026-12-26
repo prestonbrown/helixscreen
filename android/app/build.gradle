@@ -241,7 +241,7 @@ def nonShippableConfig = [
 // Deliberately narrow: every entry here has zero references from src/ or
 // include/. helixscreen.env, helixscreen.init and helixscreen-update.service
 // are NOT listed — they are named from translation units that Android does
-// compile (config.cpp, log_collector.cpp, update_checker.cpp), so dropping them
+// compile (config.cpp, log_collector.cpp, update_checker_install.cpp), so dropping them
 // would be a behaviour change rather than a packaging one.
 def hostOnlyConfig = [
     'helixscreen.service',              // systemd unit
