@@ -618,8 +618,10 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     auto* job = state.print_state().get_print_state_enum_subject();
     auto start_job = [&](const char* name) {
         lv_subject_set_int(job, static_cast<int>(PrintJobState::STANDBY));
-        lv_subject_copy_string(state.print_state().get_print_filename_subject(), name);
+        // One status frame publishes the state first, then the name.
         lv_subject_set_int(job, static_cast<int>(PrintJobState::PRINTING));
+        lv_subject_copy_string(state.print_state().get_print_filename_subject(), name);
+        helix::ui::UpdateQueue::instance().drain();
     };
     {
         auto guards = tm.init_print_outcome_observer();
