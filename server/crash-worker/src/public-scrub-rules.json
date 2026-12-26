@@ -1,0 +1,375 @@
+{
+  "comment": "What leaves the device for a public place loses. Read by public-scrub.ts and, through scripts/gen_scrub_rules.py, by src/diagnostics/text_sanitizer.cpp: run `make regen-scrub-rules` after an edit. Patterns keep to what helix::Regex supports (no lookbehind), apply to one line in this order, and bound every repeat that can fail after it. A line is tried against a rule only when it holds one of the rule's lowercase triggers; no triggers means every line. Scopes: first (before the credential rules), all (debug bundles too), public.",
+  "webhookHosts": [
+    "discord.com/api/webhooks",
+    "hooks.slack.com",
+    "api.telegram.org/bot",
+    "api.pushover.net",
+    "ntfy.sh/",
+    "maker.ifttt.com"
+  ],
+  "define": {
+    "HOST": "(?!(?:localhost|(?:[\\w-]{1,63}\\.){0,8}(?:helixscreen\\.org|github\\.com|githubusercontent\\.com))(?![\\w.-]))(?=[\\d.-]{0,64}[A-Za-z_])[\\w-]{1,63}(?:\\.[\\w-]{1,63}){0,8}",
+    "TAG": "\\[[^\\]\\[]{0,24}(?:wi-?fi|network)[^\\]\\[]{0,24}\\]",
+    "SSID": "(?:^|[^\\w])(?:ssid|access point)(?: from config)?[\"']?[ \\t]{0,8}[=:]?[ \\t]{0,8}",
+    "QUOTED": "(?!\\[REDACTED)(?:[^'\\r\\n]|(?!'(?:$|['\",;:.)\\]}]|[ \\t]{1,4}(?:[\\w.-]{1,32}=|\\(|(?:failed|timed|not|could|with|is|has|was|found|for|from|and|via|on|in|at|arrived|to)\\b)))'){1,128}"
+  },
+  "rules": [
+    {
+      "name": "opaque_line",
+      "why": "A line that is one long token. A 40-digit lowercase hex string is a git commit, and a path or a lowercase identifier is no token.",
+      "scope": "first",
+      "triggers": [],
+      "pattern": "^(?![0-9a-f]{40}$)(?!/(?:home|root|usr|opt|mnt|etc|var|data|tmp|oem|userdata|user-resource)/)(?!/Users/)(?![a-z]+(?:_[a-z]+)+$)[A-Za-z0-9+/=_-]{36,}$",
+      "flags": "",
+      "to": "[REDACTED_TOKEN]"
+    },
+    {
+      "name": "email",
+      "why": "The last label is alphabetic, so `mzv@40.2Hz` stays; a systemd unit such as `user@1000.service` is no address.",
+      "scope": "all",
+      "triggers": [
+        "@"
+      ],
+      "pattern": "\\b[\\w.+-]{1,64}@[\\w-]{1,63}(?:\\.[\\w-]{1,63}){0,8}\\.(?!(?:service|slice|scope|socket|target|timer|mount|automount|path|device|swap)\\b)[A-Za-z]{2,24}\\b",
+      "flags": "",
+      "to": "[REDACTED_EMAIL]"
+    },
+    {
+      "name": "vendor_token",
+      "why": "GitHub, GitLab and Slack tokens anywhere in a line.",
+      "scope": "all",
+      "triggers": [
+        "ghp_",
+        "gho_",
+        "ghu_",
+        "ghs_",
+        "ghr_",
+        "github_pat_",
+        "glpat-",
+        "xox"
+      ],
+      "pattern": "\\b(?:gh[pousr]_|github_pat_|glpat-|xox[abeprs]-)[A-Za-z0-9_-]{16,}",
+      "flags": "",
+      "to": "[REDACTED_TOKEN]"
+    },
+    {
+      "name": "mac",
+      "why": "",
+      "scope": "all",
+      "triggers": [],
+      "pattern": "\\b(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\\b",
+      "flags": "",
+      "to": "[REDACTED_MAC]"
+    },
+    {
+      "name": "net_token",
+      "why": "The token our own log call sites write in place of a network name.",
+      "scope": "public",
+      "triggers": [
+        "net#"
+      ],
+      "pattern": "\\bnet#[0-9a-f]{6}\\b",
+      "flags": "",
+      "to": "[REDACTED_SSID]"
+    },
+    {
+      "name": "ssid_double_quoted",
+      "why": "`ssid=\"...\"`, `SSID \"...\"` and `\"ssid\":\"...\"`; wpa_supplicant escapes a quote inside the name.",
+      "scope": "public",
+      "triggers": [
+        "ssid",
+        "access point"
+      ],
+      "pattern": "({{SSID}}\")(?!\\[REDACTED)(?:[^\"\\\\\\r\\n]|\\\\.){1,128}",
+      "flags": "i",
+      "to": "$1[REDACTED_SSID]"
+    },
+    {
+      "name": "ssid_escaped_json",
+      "why": "JSON that is itself inside a JSON string: `\\\"ssid\\\":\\\"...\\\"`.",
+      "scope": "public",
+      "triggers": [
+        "ssid\\"
+      ],
+      "pattern": "(\\bssid\\\\{1,3}\"[ \\t]{0,2}:[ \\t]{0,2}\\\\{1,3}\")(?!\\[REDACTED)[^\"\\\\\\r\\n]{1,128}",
+      "flags": "i",
+      "to": "$1[REDACTED_SSID]"
+    },
+    {
+      "name": "ssid_single_quoted",
+      "why": "The name ends at a quote that something other than a name follows, so an apostrophe does not end it.",
+      "scope": "public",
+      "triggers": [
+        "ssid",
+        "access point"
+      ],
+      "pattern": "({{SSID}}'){{QUOTED}}",
+      "flags": "i",
+      "to": "$1[REDACTED_SSID]"
+    },
+    {
+      "name": "ssid_bare",
+      "why": "Unquoted, a name runs to the next `key=`, an opening parenthesis or the end of the line.",
+      "scope": "public",
+      "triggers": [
+        "ssid"
+      ],
+      "pattern": "((?:^|[^\\w])ssid(?: from config)?[ \\t]{0,4}[=:][ \\t]{0,4})(?![\"'\\s\\\\]|\\[REDACTED)(?:(?!,?[ \\t]{1,4}[\\w.-]{1,24}=|[ \\t]\\()[^\\r\\n]){1,128}",
+      "flags": "i",
+      "to": "$1[REDACTED_SSID]"
+    },
+    {
+      "name": "wifi_log_quoted",
+      "why": "A quoted network name in a line of our own WiFi and network code.",
+      "scope": "public",
+      "triggers": [
+        "wifi",
+        "wi-fi",
+        "network"
+      ],
+      "pattern": "({{TAG}}.{0,160}?\\b(?:to|from|network|connection|remove|save|(?:connect callback registered|thread started|profile|result|entry) for|NM:)[ \\t]'){{QUOTED}}",
+      "flags": "i",
+      "to": "$1[REDACTED_SSID]"
+    },
+    {
+      "name": "wifi_phrase_quoted",
+      "why": "The same names in messages shown to the user and in backend output, under any log tag. The error toast was translated.",
+      "scope": "public",
+      "triggers": [
+        "connect",
+        "network",
+        "verbindung zu",
+        "conectar a",
+        "connexion à",
+        "connettersi a",
+        "подключиться к",
+        "无法连接到"
+      ],
+      "pattern": "((?:\\bconnect(?:ed|ing|ion)?(?: to)?(?: (?:saved|hidden|secured))?(?: wi-?fi)?(?: network)?|\\bnetwork|\\bverbindung zu|\\bconectar a|\\bconnexion à|\\bconnettersi a|подключиться к|无法连接到)[ \\t]'{1,2}){{QUOTED}}",
+      "flags": "i",
+      "to": "$1[REDACTED_SSID]"
+    },
+    {
+      "name": "wifi_phrase_ja",
+      "why": "The Japanese toast puts the name first.",
+      "scope": "public",
+      "triggers": [
+        "への接続"
+      ],
+      "pattern": "'[^'\\r\\n]{1,128}(?:'[^'\\r\\n]{1,64}){0,2}(?='{1,2} への接続)",
+      "flags": "",
+      "to": "'[REDACTED_SSID]"
+    },
+    {
+      "name": "wifi_log_bare",
+      "why": "An unquoted network name in a line of our own WiFi and network code; a parenthesis with its signal, security or address may follow.",
+      "scope": "public",
+      "triggers": [
+        "wifi",
+        "wi-fi",
+        "network"
+      ],
+      "pattern": "({{TAG}}.{0,160}?\\b(?:(?:network|wi-?fi connected|network clicked|to|for|not found): |(?:connected|connecting) to (?!(?:\\w{1,8} )?(?:network|wpa_supplicant)\\b)))(?!'|\\[REDACTED)(?:(?![ \\t]\\((?:\\d{1,3}%|sec|open|\\)|[\\d.]{7,15}\\)|[\\da-f:]{3,45}\\))|[ \\t]with password|\\.\\.\\.$)[^\\r\\n]){1,128}",
+      "flags": "i",
+      "to": "$1[REDACTED_SSID]"
+    },
+    {
+      "name": "wifi_connection_paren",
+      "why": "",
+      "scope": "public",
+      "triggers": [
+        "wifi connection (",
+        "wi-fi connection ("
+      ],
+      "pattern": "(\\bwi-?fi connection \\()(?!\\[REDACTED)(?:(?!\\)[ \\t]{0,4}$)[^\\r\\n]){1,128}",
+      "flags": "i",
+      "to": "$1[REDACTED_SSID]"
+    },
+    {
+      "name": "home_dir",
+      "why": "A login name, unless it is one an image ships with.",
+      "scope": "public",
+      "triggers": [
+        "/home/",
+        "/users/"
+      ],
+      "pattern": "(/(?:home|Users)/)(?!(?:pi|mks|biqu|klipper|printer|sovol|qidi|lava|linaro|creality)(?![\\w.-]))[^/\\s\"':,;()\\[\\]`]+",
+      "flags": "",
+      "to": "$1[REDACTED_USER]"
+    },
+    {
+      "name": "mac_name",
+      "why": "Interface and BlueZ names that spell out a MAC address.",
+      "scope": "public",
+      "triggers": [
+        "wlx",
+        "enx",
+        "dev_"
+      ],
+      "pattern": "\\b(wlx|enx|dev_)(?:[0-9a-fA-F]{12}|(?:[0-9A-F]{2}_){5}[0-9A-F]{2})\\b",
+      "flags": "",
+      "to": "$1[REDACTED_MAC]"
+    },
+    {
+      "name": "url_login",
+      "why": "",
+      "scope": "public",
+      "triggers": [
+        "://"
+      ],
+      "pattern": "(://)(?!\\[REDACTED)[^/\\s@\"'<>]{1,256}(?=@)",
+      "flags": "",
+      "to": "$1[REDACTED_CREDENTIALS]"
+    },
+    {
+      "name": "url_host",
+      "why": "",
+      "scope": "public",
+      "triggers": [
+        "://"
+      ],
+      "pattern": "((?:https?|wss?)://(?:\\[REDACTED_CREDENTIALS\\]@)?){{HOST}}",
+      "flags": "i",
+      "to": "$1[REDACTED_HOST]"
+    },
+    {
+      "name": "lan_host",
+      "why": "A name under a suffix that only a home network or a tailnet uses.",
+      "scope": "public",
+      "triggers": [
+        ".local",
+        ".lan",
+        ".fritz.box",
+        ".home.arpa",
+        ".internal",
+        ".ts.net"
+      ],
+      "pattern": "\\b[A-Za-z0-9_][\\w-]{0,62}(?:\\.[\\w-]{1,63}){0,8}\\.(?:local|lan|localdomain|fritz\\.box|home\\.arpa|internal|ts\\.net)(?![\\w(-]|\\.\\w)",
+      "flags": "i",
+      "to": "[REDACTED_HOST]"
+    },
+    {
+      "name": "host_quoted",
+      "why": "`hostname 'x'`, `Moonraker host from config: 'x'`, `\"hostname\": \"x\"`.",
+      "scope": "public",
+      "triggers": [
+        "hostname",
+        "host value",
+        "host from",
+        "host=",
+        "host:",
+        "host '",
+        "host\"",
+        "host \""
+      ],
+      "pattern": "(\\bhost(?:name)?(?: value| from config)?[\"']?[ \\t]{0,4}[=:]?[ \\t]{0,4}[\"'])(?!\\[REDACTED|localhost[\"']|127\\.)[^\"'\\r\\n]{1,253}",
+      "flags": "i",
+      "to": "$1[REDACTED_HOST]"
+    },
+    {
+      "name": "host_named",
+      "why": "A host name where our log lines put one.",
+      "scope": "public",
+      "triggers": [
+        "hostname",
+        "refused: host",
+        "mdns",
+        "dns resolve",
+        "redirect",
+        "bytes from",
+        "certificate for",
+        "context for",
+        "moonraker is remote",
+        "moonraker refused",
+        "moonraker at "
+      ],
+      "pattern": "(\\bhostname(?: value)?[ \\t]{0,4}[=:][ \\t]{0,4}|\\btouch refused: Host |\\bDNS resolve failed for |\\bBrowsing mDNS for |\\bmDNS finds '|\\bFollowing redirect to |\\bbody over \\d{1,12} bytes from |\\bplain http \\(|\\b(?:certificate|context) for '|\\bMoonraker is remote \\('?|\\bMoonraker refused the (?:login|connection) over |; connecting to |\\bMoonraker at [^\\s()]{1,253} \\((?!no hostname)){{HOST}}",
+      "flags": "i",
+      "to": "$1[REDACTED_HOST]"
+    },
+    {
+      "name": "host_port",
+      "why": "`attic-voron:7125` after a word that introduces an address.",
+      "scope": "public",
+      "triggers": [],
+      "pattern": "((?:\\b(?:to|at|from|on|for|over|reach|applying|host|host:)|\\]|->|printer:)[ \\t]|\\bmoonraker=|\\()(?![\\w./-]{1,128}\\.(?:cpp|cc|c|h|hpp|mm|py|cfg|gcode|xml|json):){{HOST}}(?=:(?:80|443|631|\\d{4,5})(?!\\d))",
+      "flags": "i",
+      "to": "$1[REDACTED_HOST]"
+    },
+    {
+      "name": "host_is_local",
+      "why": "",
+      "scope": "public",
+      "triggers": [
+        "is this machine"
+      ],
+      "pattern": "(\\[PrinterRetarget\\] ){{HOST}}(?= is this machine\\b)",
+      "flags": "i",
+      "to": "$1[REDACTED_HOST]"
+    },
+    {
+      "name": "syslog_host",
+      "why": "The host name syslog stamps on a line.",
+      "scope": "public",
+      "triggers": [
+        "jan ",
+        "feb ",
+        "mar ",
+        "apr ",
+        "may ",
+        "jun ",
+        "jul ",
+        "aug ",
+        "sep ",
+        "oct ",
+        "nov ",
+        "dec "
+      ],
+      "pattern": "^([A-Z][a-z]{2} [ \\d]\\d \\d\\d:\\d\\d:\\d\\d )[A-Za-z0-9_][\\w.-]*(?= )",
+      "flags": "",
+      "to": "$1[REDACTED_HOST]"
+    },
+    {
+      "name": "syslog_iso_host",
+      "why": "The same with an ISO time stamp.",
+      "scope": "public",
+      "triggers": [
+        "]: ",
+        "kernel: "
+      ],
+      "pattern": "^(\\d{4}-\\d\\d-\\d\\dT[\\d:.,]{8,16}(?:Z|[+-]\\d\\d:?\\d\\d)? )[A-Za-z0-9_][\\w.-]{0,252}(?= [\\w./@-]{1,64}(?:\\[\\d{1,8}\\])?: )",
+      "flags": "",
+      "to": "$1[REDACTED_HOST]"
+    },
+    {
+      "name": "ipv6_short",
+      "why": "An address with `::`, other than loopback.",
+      "scope": "public",
+      "triggers": [
+        "::"
+      ],
+      "pattern": "(^|[^\\w.:]|[g-z]:)(?!::1?(?![\\w:]))(?=[0-9A-Fa-f:]{0,45}\\d)(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?(?![\\w:]|\\.\\d)",
+      "flags": "",
+      "to": "$1[REDACTED_IP]"
+    },
+    {
+      "name": "ipv6_full",
+      "why": "",
+      "scope": "public",
+      "triggers": [],
+      "pattern": "(^|[^\\w.:])(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}(?![\\w:])",
+      "flags": "",
+      "to": "$1[REDACTED_IP]"
+    },
+    {
+      "name": "ipv4",
+      "why": "Every address but loopback and netmasks, private ones included. Four single digits, or a leading v, is a version number.",
+      "scope": "public",
+      "triggers": [],
+      "pattern": "(^|[^A-Za-z0-9.])(?!(?:127|0|255)\\.|\\d\\.\\d\\.\\d\\.\\d(?!\\.?\\d))(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(?!\\.?\\d)",
+      "flags": "",
+      "to": "$1[REDACTED_IP]"
+    }
+  ]
+}

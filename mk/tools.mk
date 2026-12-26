@@ -345,6 +345,12 @@ regen-lvgl-event-codes:
 check-lvgl-event-codes:
 	$(Q)python3 scripts/gen_lvgl_event_codes.py --check
 
+# The rules that keep personal data out of public crash issues, from the crash
+# worker's public-scrub-rules.json to include/system/public_scrub_rules.h.
+.PHONY: regen-scrub-rules
+regen-scrub-rules:
+	$(Q)python3 scripts/gen_scrub_rules.py
+
 # What a tag push builds and per-push CI does not, run before tagging: version and
 # changelog sanity, the installer bundles, then packaged docker cross builds of
 # RELEASE_GATE_TARGETS (default mips). TIERS=fast skips the cross builds. It lives
