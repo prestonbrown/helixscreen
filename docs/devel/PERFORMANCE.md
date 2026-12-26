@@ -89,6 +89,7 @@ state directory, with one of these verdicts:
 - `OVER-BUDGET`: posted on #1910 with the commits since that metric was last inside
 - `NOT-MEASURED`: a metric gave no sample; posted on #1910, and not a pass
 - `NO-BUDGET`: measured, but the row has no budget for something; not posted
+- `SKIPPED`: the printer was busy with its owner's print; not posted, no effect on the exit code
 
 `lab-farm-nightly.sh --trend [device] [N]` prints the last N nights, memory in MB as
 resident/peak.

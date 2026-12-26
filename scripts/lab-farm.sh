@@ -89,7 +89,8 @@
 # budgets; <out>/<device>/perf.json and one LAB_RESULTS record of kind "perf" hold them, and
 # <out>/perf.txt a line per one over budget or unmeasured. It adds about 3 minutes a device
 # (about 1 on a build with no mock). Printing is asked again before each phase; a print that
-# started meanwhile gets the staged app back before the restore waits for it.
+# started meanwhile gets the staged app back before the restore waits for it, and that
+# device's record reads SKIPPED, with no effect on the exit code.
 #
 # Results: <out>/<device>/ holds before/ and after/ (manifest, version, Moonraker database
 # items, plugin-state snapshot), walk/ (lab-smoke's summary.tsv and PNGs), app.log and
@@ -1784,9 +1785,9 @@ lf_history() {
 # lf_perf <row index>: measure the staged build on fresh instances in place of the walked
 # one, inside the same stop and the same restore, then record it.
 lf_perf() {
-    local out="" why="" rec
+    local out="" why="" rec busy=0
     if ! lf_idle; then
-        why="printer busy"
+        busy=1
     elif [ "$(lf_remote killstage "$D_STAGE" "$D_LAUNCHER" "$LAB_KILL_WAIT")" != "KILLED ok" ]; then
         why="the walked app would not stop"
     else
@@ -1801,8 +1802,17 @@ lf_perf() {
         lf_idle || D_LAUNCHER=$(lf_remote launch "$D_STAGE" "$D_DRM" "$LAB_LAUNCH_WAIT" |
             sed -n 's/^LAUNCHER //p')
         # The reason in the device's own words, when it gave one.
-        why=$(sed -n 's/^RESULT MEASURED.*(\(.*\))$/\1/p; s/^RESULT SKIPPED //p; s/^RESULT INCONCLUSIVE //p' <<<"$out")
+        why=$(sed -n 's/^RESULT MEASURED.*(\(.*\))$/\1/p; s/^RESULT INCONCLUSIVE //p' <<<"$out")
         grep -q '^RESULT ' <<<"$out" || why="no answer from the device"
+        ! grep -q '^RESULT SKIPPED ' <<<"$out" || busy=1
+    fi
+    # The owner's own print is no finding: one line, no exit code, nothing on #1910.
+    if [ "$busy" = 1 ]; then
+        echo "$D_NAME perf SKIPPED: the printer was busy"
+        [ -z "$LAB_RESULTS" ] || jq -cn --arg ts "$(lf_ts)" --arg device "$D_NAME" --arg commit "$COMMIT" \
+            '{ts: $ts, kind: "perf", device: $device, commit: $commit, verdict: "SKIPPED",
+              detail: "the printer was busy", metrics: []}' >>"$LAB_RESULTS"
+        return
     fi
     rec=$(lf_perf_rows "$1" "$out" | jq -Rnc --arg ts "$(lf_ts)" --arg device "$D_NAME" \
         --arg version "$(sed -n 's/^VERSION //p' <<<"$out")" --arg commit "$COMMIT" --arg detail "$why" \
