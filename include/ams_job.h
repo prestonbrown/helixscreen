@@ -45,10 +45,19 @@ struct JobRequest {
     std::vector<int> slots = {}; ///< LoadBatch and UnloadBatch, never empty
 };
 
+/// Who tells the user that Klipper rejected a job's script.
+enum class RefusalReport : uint8_t {
+    Both,    ///< the job's ERROR, beside whatever the console line brings up
+    Console, ///< the firmware's own coded line; ERROR shows just long enough to count as a failure
+    Job,     ///< the job's ERROR; the console line brings up nothing of its own
+};
+
 /// What to send for a JobRequest, and what is true of it. Plain data: planning one
 /// changes nothing, so a menu may plan a job only to learn whether it is offered.
 struct JobPlan {
-    std::string gcode; ///< one script; Klipper stops it at the first line it rejects
+    /// One script; Klipper stops it at the first line it rejects. Empty: there is nothing to
+    /// do, which is a success.
+    std::string gcode;
     /// Shown until the script is over. IDLE runs the job unseen: it neither shows as busy
     /// nor replaces a job that does.
     AmsAction action = AmsAction::IDLE;
@@ -76,6 +85,10 @@ struct JobPlan {
     /// With home_first: how many operations the script strings together. Its answer may take
     /// that much longer.
     int operations = 1;
+    /// What the script's last lines put back. Klipper has no try/finally, so when the script may
+    /// have stopped short each is sent again, as a command of its own.
+    std::vector<std::string> unwind;
+    RefusalReport refusal_report = RefusalReport::Both;
 };
 
 /// How a job's script ended.
@@ -87,6 +100,17 @@ enum class JobOutcome : uint8_t {
     /// this only once Klipper is through the script.
     Unanswered,
     Lost, ///< the printer went away; nothing says what ran
+};
+
+/// What became of a job, for firmware that knows more than Klipper's answer says.
+struct JobVerdict {
+    enum class Kind : uint8_t {
+        Done,    ///< as the outcome says
+        Stopped, ///< ended early on purpose, or nobody knows how: idle, with no error
+        Failed,  ///< ERROR with `why`, whatever Klipper answered
+    };
+    Kind kind = Kind::Done;
+    std::string why; ///< for Failed
 };
 
 /// How long the firmware may report one action before it counts as stuck.
@@ -109,6 +133,16 @@ class AmsJob {
     /// already has the reason. False when a restart or a newer job already ended @p id; an unseen
     /// job always ends.
     bool end(uint64_t id, JobOutcome outcome, const std::string& why = {});
+    /// Apply what the backend makes of the job that just ended.
+    void settle(const JobVerdict& verdict);
+    /// The firmware says itself whether what runs now stopped short.
+    void mark_stopped(bool stopped) {
+        stopped_ = stopped;
+    }
+    /// The same failure in other words.
+    void reword_failure(const std::string& why) {
+        failure_ = why;
+    }
     /// The firmware's own action, and the slot it is working toward. @p word is what the
     /// firmware calls the action, where several of its words read as one: another word ends a
     /// stuck action.

@@ -64,8 +64,9 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     [[nodiscard]] bool can_cancel_operation() const override;
     /// Drops the failure a job left on show. Sends nothing.
     AmsError clear_fault(int slot_index) override;
+    [[nodiscard]] bool failure_reported_by_firmware() const final;
     void on_klipper_restarted() override;
-    AmsError enable_bypass() final;
+    AmsError enable_bypass() override;
     AmsError disable_bypass() final;
 
     [[nodiscard]] AmsSystemInfo get_system_info() const final;
@@ -97,6 +98,18 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     virtual void on_job_started_locked(const JobRequest& want, const JobPlan& plan) {
         (void)want;
         (void)plan;
+    }
+
+    /// What became of a job whose script is over, asked before on_job_ended_locked().
+    [[nodiscard]] virtual JobVerdict judge_job_locked(const JobPlan& plan, JobOutcome outcome) {
+        (void)plan;
+        (void)outcome;
+        return {};
+    }
+
+    /// Load also takes kExternalSpoolSlot, which names no slot of the unit.
+    [[nodiscard]] virtual bool loads_external_spool_locked() const {
+        return false;
     }
 
     /// A job is over, and nothing has shown that yet: the place for state only the end of the
@@ -265,6 +278,8 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     /// The firmware or Klipper failed a job with JobPlan::heats_nozzle that only just ended.
     void nozzle_off_after_failure_locked();
     [[nodiscard]] AmsError started_locked() const;
+    /// Ends the ERROR of a refusal the console already explained, once the screen has seen it.
+    void settle_console_refusal();
 
     /// Without @p start it is a stop.
     AmsError send_dryer(int unit, const std::optional<DryingRequest>& start, uint64_t place,
@@ -272,6 +287,8 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     void settle_dryer(int unit, const std::optional<DryingRequest>& start, uint64_t place,
                       std::optional<JobOutcome> outcome);
 
+    /// The last failure is a refusal with RefusalReport::Console. Guarded by mutex_.
+    bool refusal_on_console_ = false;
     std::string stuck_doing_; ///< the status line the stuck action had
     /// When the last job that leaves the nozzle hot ended, until its failure is dealt with.
     std::optional<helix::AmsJob::Clock::time_point> heated_until_;

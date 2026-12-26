@@ -1827,10 +1827,12 @@ AmsError AmsSubscriptionBackend::dispatch_payload(
     // above. That virtual already runs the completion on main; the error leg
     // still hops here because a refusal for want of an IMoonrakerAPI arrives
     // synchronously, and handle_dispatch_error() takes mutex_.
-    // A busy-gate bypass with a live API needs the direct path below: the
-    // virtual carries no such flag. Fixtures (no API) still capture through it.
-    if (timeout_ms == IMoonrakerAPI::kAmsOperationTimeoutMs &&
-        !caller_surfaces_errors.value_or(on_error != nullptr) && !(bypass_busy_gate && api_)) {
+    // A caller that reports errors itself or bypasses the busy gate needs the direct
+    // path below: the virtual carries neither. With no API (fixtures) nothing is sent
+    // either way, so both still capture through it.
+    const bool needs_direct_send =
+        api_ && (bypass_busy_gate || caller_surfaces_errors.value_or(on_error != nullptr));
+    if (timeout_ms == IMoonrakerAPI::kAmsOperationTimeoutMs && !needs_direct_send) {
         return execute_gcode(
             gcode, std::move(on_complete),
             [this, token, on_error](const MoonrakerError& err) {
