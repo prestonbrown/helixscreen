@@ -538,6 +538,7 @@ With the plugin installed, the printer saves the print's position about once a s
 
 - The [HelixPrint plugin](helixprint-plugin.md) installed on the printer, and recent enough: if **Power-loss recovery** shows "Requires a newer HelixPrint plugin", update the plugin.
 - A printer the plugin can resume safely. Every Klipper printer qualifies unless it is one of the following, where the **Power-loss recovery** switch does not appear and the plugin's overview page says why: a printer with its own firmware recovery (above); a delta printer, which cannot home X and Y without moving the nozzle down; a printer whose bed or gantry can tilt when the power is cut (a Voron 2.4, Micron, Sovol SV08 or SV08 Max, any other printer with a `[quad_gantry_level]` section, or one with two or more separate Z motors on belts or on screws with a lead over 4 mm, such as a Voron Trident); and a printer whose homing override moves or sets Z while homing X and Y.
+- For a print that makes its objects one at a time: room to lift the nozzle over the tallest finished one. On QIDI printers such a print can't be resumed once a taller object is finished.
 - Saving switched on. It is on by default only when the printer stores its data on eMMC or similar storage that tolerates constant small writes. On a printer that runs from an SD card it starts off, because saving once a second adds wear to the card. To change it, open **Settings > Printing** and use **Power-loss recovery** in the **Extras** group.
 
 **When the offer appears**

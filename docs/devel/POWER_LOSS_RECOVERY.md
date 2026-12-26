@@ -644,9 +644,23 @@ publishes both ends in one status frame, `toolhead.position` and
    keeps printing, with nothing on top. It is the start of the last extruding line the
    nozzle had reached that belongs to no excluded object, which can be a different spot,
    and a different layer, than the resume line. When the executing line is unknown, it is
-   the last line read if the queue was empty (`toolhead_pos` equals `live_pos`), else a
-   line through the nozzle's exact position. When neither holds the plan is refused
-   (`no_touch_point`): a line that was only queued would put Z a layer off.
+   the last line read if the queue was empty (`toolhead_pos` equals `live_pos`), else the
+   first line through the nozzle's exact position: a later one may not have begun. When
+   neither holds, or something over 1 mm taller was printed after that line, the plan is
+   refused (`no_touch_point`): a line that was only queued would put Z a layer off, and
+   the file says nothing about the head's room beside what came later.
+7. **The tallest finished object** (`find_tallest`). A file that prints its objects one at
+   a time leaves finished ones standing above the resume line. When something printed
+   earlier is over 1 mm (`TALLER_MM`) higher, its top is the plan's `tallest_z`. The layer
+   index says whether an earlier layer was higher; only then, or without an index, is the
+   file read from its start. Excluded objects count at their full height.
+
+   Every lift and travel then stays `lift_mm` above that top. The nozzle comes down only
+   at the touch point and at the resume line, where the file itself went with those
+   objects standing. There is no purge line and no purge macro: it primes at the XY homing
+   position. A tier-1 `position` step ends lowered to `lift_mm` above the touch point. The
+   plan is refused (`finished_object_taller`) when the top of travel leaves less than
+   `MIN_LIFT_MM` over it, and always on QIDI, whose resume travels at its own height.
 
 The plan then checks what it can before anything moves: a single extruder (a snapshot
 on another extruder or a `T<n>` other than 0 at the resume point is refused,
@@ -707,9 +721,10 @@ start macro and first layer included, with the part on the bed.
    `idle_timeout` while the screen waited. A commit is refused (`plr_stale_plan`) when
    Klipper restarted since prepare or the axes prepare homed are no longer homed.
 2. `z_reference` (tier 1): the nozzle rests on the plastic, so Z is declared as the
-   touch point's G-code Z, plus the gcode offset,
-   plus the mesh there (faded as `bed_mesh` fades it) when the resume loads one; then it lifts
-   again.
+   touch point's G-code Z, plus the gcode offset, plus the job's mesh there (faded as
+   `bed_mesh` fades it). When the resume cannot load that mesh, no move follows the bed,
+   so the mesh at the resume line is taken off again; without known mesh points the plan
+   is refused when the two spots differ (`mesh_unknown`). Then it lifts again.
 3. `restore`: mesh, `SET_GCODE_OFFSET`, pressure advance, velocity limits,
    `SET_RETRACTION`, M220/M221, other heater and temperature-fan targets, macro
    variables.
@@ -805,7 +820,8 @@ for an unlisted printer, the XY homing check's code (`delta_kinematics`,
 - Errors are Moonraker errors whose message is `"<code>: <detail>"`: `plr_no_plan`
   (detail = the offer's `blocked_by`), `plr_stale_plan`, `plr_missing_confirmation`,
   `plr_busy`, `plr_scan_failed` (`no_live_position`, `multi_material`,
-  `no_nozzle_target`, `no_purge_location`, `no_touch_point`, `excluded_object_open`,
+  `no_nozzle_target`, `no_purge_location`, `no_touch_point`, `mesh_unknown`,
+  `finished_object_taller`, `excluded_object_open`,
   `unsafe_value`, `printed_copy`, `qidi_landing_below_part`, `qidi_cache_mismatch`),
   `plr_klippy_error` (Klipper's text, a heat timeout, `set_homed_unsupported`,
   `seek_ignored`, `aborted`).

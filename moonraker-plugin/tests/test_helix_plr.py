@@ -1434,6 +1434,7 @@ class FakePrinter:
         self.state = "standby"
         self.seeks = True                 # M26 moves the position of a file not yet started
         self.file_position = 0
+        self.travels = []                 # Z of every XY move and XY homing
         self.idle = []                    # idle_timeout states to answer, one per query
         self.fail_on = None
         self.nozzle_rate = None
@@ -1462,6 +1463,7 @@ class FakePrinter:
                 self.chamber = float(line.split("TARGET=")[1])
             elif words[0] == "G28":
                 self.homed = "".join(sorted(set(self.homed) | {"x", "y"}))
+                self.travels.append(self.z)
             elif words[0] == "SET_KINEMATIC_POSITION":
                 homed = line.split("SET_HOMED=")[1].split()[0].lower() \
                     if "SET_HOMED=" in line and not self.old_klipper else "xyz"
@@ -1473,6 +1475,8 @@ class FakePrinter:
             elif words[0] == "M26" and self.seeks:
                 self.file_position = int(words[1][1:])
             elif words[0] in ("G0", "G1"):
+                if any(w[0] in "XY" for w in words[1:]):
+                    self.travels.append(self.z)
                 for w in words[1:]:
                     if w.startswith("Z"):
                         self.z = self.z + float(w[1:]) if self.relative else float(w[1:])
@@ -2863,7 +2867,7 @@ def test_the_purge_line_runs_inside_the_bed_not_the_travel(plr, resume):
     assert plr._plan.park_xy == (220.0, 220.0)
 
 
-def test_qidi_refuses_a_landing_below_the_plastic(plr, helix, qidi_resume):
+def test_qidi_refuses_a_landing_below_the_plastic(plr, helix, qidi_resume, monkeypatch):
     record = plr.store.load()
     record["gcode_offset"] = [0.0, 0.0, -0.1, 0.0]
     plr.store.write(fit_record(record)[0])
@@ -2872,6 +2876,12 @@ def test_qidi_refuses_a_landing_below_the_plastic(plr, helix, qidi_resume):
     record["gcode_offset"] = [0.0, 0.0, -0.04, 0.0]
     plr.store.write(fit_record(record)[0])
     assert run(plr.handle_plan(Req()))["method"] == "measured"
+    # Nor beside a finished object QIDI's own travel could hit.
+    monkeypatch.setattr(helix_plr.helix_plr_scan, "find_tallest",
+                        lambda f, point, *a: point._replace(tallest=20.0))
+    plr.store.write(fit_record(record)[0])
+    with pytest.raises(Exception, match="finished_object_taller"):
+        run(plr.handle_plan(Req()))
 
 
 def test_qidi_landing_counts_the_mesh(plr, helix, qidi_resume):
@@ -3078,6 +3088,31 @@ def test_reprepare_after_a_tier1_jog(plr, helix, resume, restarted):
     again = sent(helix)[before:]
     assert not any(s.startswith("SET_KINEMATIC_POSITION") for s in again)
     assert again.index("G91\nG1 Z5 F300\nG90") < again.index("G28 X Y")
+
+
+@pytest.mark.parametrize("tier, purge, tall, refused", [
+    (2, "", 20.0, None), (1, "", 20.0, None), (1, "G1 Z1\nG1 X0 Y0", 20.0, None),
+    (1, "", 248.5, "finished_object_taller"),                 # no room to pass over it
+])
+def test_travel_clears_an_object_finished_earlier(plr, helix, tier, purge, tall, refused):
+    """Objects printed one at a time: a tower stands beside the cut."""
+    data = b"M83\nG1 X150 Y150 Z%.1f F6000\nG1 X160 E.5\n" % tall + straight_layers()
+    power_cut_in_layer_4(plr, helix, data)
+    if tier == 1:
+        run(helix.database.insert_item("helix-screen", "plr_profile",
+                                       {"tier": 1, "purge_gcode": purge}))
+    if refused:
+        with pytest.raises(Exception, match=refused):
+            run(plr.handle_plan(Req()))
+        return
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    run(plr.handle_prepare(Req(plan_id=plan_id)))
+    if tier == 1:
+        assert plr.printer.z == pytest.approx(5.8)        # the jog starts just above the part
+        plr.printer.z = 0.8
+    run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted" if tier == 2 else "part_top",
+                              confirmations=dict.fromkeys(plr._plan.requires, True))))
+    assert min(plr.printer.travels) >= 25.0 - 1e-6 and plr.printer.z == pytest.approx(0.8)
 
 
 def test_reprepare_after_a_failed_commit_and_a_restart_is_refused(plr, helix, resume):

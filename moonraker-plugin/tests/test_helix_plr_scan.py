@@ -410,7 +410,7 @@ def test_the_in_flight_line_is_aligned_with_toolhead_position(blocked):
 # Leaving an excluded object's block
 # --------------------------------------------------------------------------
 
-from helix_plr_scan import ExcludedObjectOpen, ResumePoint, leave_excluded_object  # noqa: E402
+from helix_plr_scan import ExcludedObjectOpen, ResumePoint, find_tallest, leave_excluded_object  # noqa: E402
 
 
 def point_at(data, marker, method="measured"):
@@ -493,6 +493,9 @@ V0_CUT = {"file_position": 5859, "toolhead_pos": [32.0, 47.0, 16.6, 75.134000000
     ({}, "measured", (8, b"G1 X12 Y37 E"), (12, 42)),
     # Nothing to tell the line by: the next layer, whose start is over OBJ_B.
     ({"prev_live": None}, "layer_start", (9, b"G1 X17 Y37 E"), (12, 42)),
+    # The same on a corner of two lines, the second perhaps not begun: only the first has.
+    ({"prev_live": None, "live_pos": [12, 47, 16.6, 96.5]},
+     "layer_start", (9, b"G1 X17 Y37 E"), (12, 52)),
     # OBJ_B excluded while its last lines were in the queue: the nozzle is on it.
     ({"file_position": 8259, "toolhead_pos": [78, 47, 16.6, 75.2],
       "live_pos": [78, 48, 16.6, 75.1994]}, "measured", (9, b"G1 X17 Y37 E"), (22, 52)),
@@ -510,6 +513,28 @@ def test_a_cut_beside_an_excluded_object_resumes_on_the_one_still_printing(
     assert point.offset == data.index(text, data.index(b"CURRENT_LAYER=%d" % layer))
     assert point.state.last_position[0] <= 52          # lowered over OBJ_A
     assert point.touch == pytest.approx(touch + (16.6,))
+
+
+def test_no_jog_beside_something_taller_printed_since():
+    """OBJ_B went on to a taller height, one at a time, after OBJ_A's last line."""
+    data = V0_TWO_OBJECTS.read_bytes()
+    at = data.index(b"EXCLUDE_OBJECT_START NAME=OBJ_B", data.index(b"CURRENT_LAYER=8"))
+    data = data[:at] + b"G1 Z18\n" + data[at:]
+    snapshot = dict(V0_CUT, file_position=8266, toolhead_pos=[78, 47, 18, 75.2],
+                    live_pos=[78, 48, 18, 75.1994])
+    stream = io.BytesIO(data)
+    found = scan_for_resume(stream, 8266, None, None)
+    assert resume_point(stream, found, snapshot, 0.0, 1.0).touch is None
+
+
+def test_an_index_that_starts_past_a_taller_object_does_not_hide_it(tmp_path):
+    data = b"M83\nG1 Z20\nG1 X5 E1\n;LAYER_CHANGE\nG1 Z.2\nG1 X9 E1\nG1 X8 E1\n"
+    stream, path, identity = io.BytesIO(data), str(tmp_path / "index"), {"file_size": 1}
+    start, at = data.index(b";LAYER"), data.index(b"G1 X8")
+    first = scan_to_offset(stream, start).state_at_head
+    helix_gcode_reader.write_layer_index(path, identity, [(1, start, first, None)], [], len(data))
+    point = point_at(data, b"G1 X8")
+    assert find_tallest(stream, point, at, path, identity).tallest == 20.0
 
 
 def test_nothing_printed_after_the_excluded_block_refuses():
