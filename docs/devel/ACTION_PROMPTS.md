@@ -306,7 +306,7 @@ cannot race its destruction.
 
 | Accessor | Used by | For |
 |----------|---------|-----|
-| `ActionPromptManager::is_showing()` | `src/printer/ams_backend_afc.cpp`, `src/ui/notify/recovery_modal_presenter.cpp#present` | Whether a firmware prompt is up. False once the user closed it on the screen |
+| `ActionPromptManager::is_showing()` | `src/printer/ams_backend_afc_status.cpp`, `src/ui/notify/recovery_modal_presenter.cpp#present` | Whether a firmware prompt is up. False once the user closed it on the screen |
 | `ActionPromptManager::current_prompt_name()` | same | The title, e.g. AFC suppresses its toasts while a title containing `AFC` is showing |
 | `ActionPromptManager::dismiss_active()` | `RecoveryModalPresenter::present` | Closes a firmware prompt the fault being shown repeats (`ErrorEvent::firmware_prompt`) or that a backend's `duplicates_firmware_prompt()` claims, once the recovery modal covers it. Main thread only |
 

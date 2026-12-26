@@ -627,7 +627,7 @@ Orca prefers it; the `mmu` object is the fallback.)
 to several `T` commands under virtual tools, which a lane-name key cannot
 express, so each mapping gets its own record and the record carries no lane
 identity. Two HelixScreen changes followed: the live AFC reader
-(`apply_lane_data` in `ams_backend_afc.cpp`) joins `T(n)` keys through the
+(`apply_lane_data` in `ams_backend_afc_status.cpp`) joins `T(n)` keys through the
 firmware-asserted tool mapping (parking a payload that lands before any
 mapping and replaying it once one arrives: the DB query is one-shot), and
 `reset_tool_mappings()` sends `AFC_RESET_MAPPING` on firmware that reports
@@ -3895,7 +3895,7 @@ The input is `AmsState::any_bypass_active()`, which polls every backend's `is_by
 Two things it is deliberately **not**:
 
 - **Not `AmsSystemInfo::current_slot == -2`.** The AFC backend sets that at
-  `src/printer/ams_backend_afc.cpp#apply_afc_state` while parsing `bypass_state`, but nine later writes in the same
+  `src/printer/ams_backend_afc_status.cpp#apply_afc_state` while parsing `bypass_state`, but nine later writes in the same
   file can overwrite it, including the mount-state derivation from #1229, which is
   intentionally unguarded so it cannot re-latch. `is_bypass_active()` returns the firmware's own
   report and is stable.

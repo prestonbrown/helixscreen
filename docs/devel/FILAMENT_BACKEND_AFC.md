@@ -783,10 +783,10 @@ when upstream rewords:
 
 | File | Owns |
 |---|---|
-| `src/printer/ams_backend_afc.cpp` `match_narration_phase()` | Channel 2 needles — loose, normalized substring |
-| `src/printer/ams_backend_afc.cpp` `match_bare_narration_phase()` | Channel 1 shapes — anchored words plus token count |
+| `src/printer/ams_backend_afc_narration.cpp` `match_narration_phase()` | Channel 2 needles — loose, normalized substring |
+| `src/printer/ams_backend_afc_narration.cpp` `match_bare_narration_phase()` | Channel 1 shapes — anchored words plus token count |
 | `include/afc_fault_position.h` (impl in `src/printer/afc_fault_position.cpp`) | Channel 3 fault-position fragments |
-| `src/printer/ams_backend_afc.cpp` `is_narration_drift_candidate()` | which unmatched lines are worth a drift hint |
+| `src/printer/ams_backend_afc_narration.cpp` `is_narration_drift_candidate()` | which unmatched lines are worth a drift hint |
 
 The literals to grep upstream for, exhaustively. Channel 2 is matched after collapsing everything
 non-alphanumeric to single spaces and lowercasing, so grep case-insensitively and ignore
@@ -1082,7 +1082,7 @@ hand-fed bypass filament goes in and never for the filament system's own input. 
 with bypass on AFC refuses lane loads ("Filament loaded in bypass, not doing tool load") and
 turns its unload into the printer's stock `UNLOAD_FILAMENT`. That refusal raises no G-code
 error, so `load_filament()` and a non-toolchanger `change_tool()` refuse first with
-`WRONG_STATE` (`src/printer/ams_backend_afc.cpp#lane_load_refusal_locked`). A virtual switch
+`WRONG_STATE` (`src/printer/ams_backend_afc_jobs.cpp#lane_load_refusal_locked`). A virtual switch
 with no filament seen at the toolhead gets "Turn off bypass mode to load from a lane"; a
 hardware switch, which the screen cannot turn off, or a strand the toolhead sensor sees gets
 "Remove the bypass spool". `can_load_lane()` answers in advance so `plan_load()` refuses
@@ -1097,7 +1097,7 @@ UI with a toolhead that reads full and a unit that reads empty.
 
 **An engaged bypass is the selected path; the toolhead sensor says whether it is fed.** While
 `bypass_state` is true, `AmsBackendAfc::apply_bypass_to_system_info()`
-(`src/printer/ams_backend_afc.cpp#apply_bypass_to_system_info`) sets `current_slot` to -2, and
+(`src/printer/ams_backend_afc_status.cpp#apply_bypass_to_system_info`) sets `current_slot` to -2, and
 `filament_loaded` from the toolhead sensor (`tool_start_status` or `tool_end_status`) when
 configfile shows an `AFC_extruder` with one wired, or true when none is. `bypass_state` is a
 mode switch, not a sensor: it stays on after the spool is pulled out, so an empty toolhead

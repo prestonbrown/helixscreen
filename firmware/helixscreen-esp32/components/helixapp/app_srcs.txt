@@ -195,7 +195,14 @@ src/printer/native_objects.cpp
 src/printer/zmod_direct_feed.cpp
 src/printer/ams_backend_afc.cpp
 src/printer/ams_backend_afc_config_files.cpp
+src/printer/ams_backend_afc_device_actions.cpp
+src/printer/ams_backend_afc_edits.cpp
+src/printer/ams_backend_afc_faults.cpp
+src/printer/ams_backend_afc_jobs.cpp
+src/printer/ams_backend_afc_narration.cpp
+src/printer/ams_backend_afc_status.cpp
 src/printer/ams_backend_afc_tip_forming.cpp
+src/printer/ams_backend_afc_units.cpp
 src/printer/afc_status_parse.cpp
 src/printer/ams_backend_cfs.cpp
 src/printer/ams_backend_cfs_calibration.cpp
