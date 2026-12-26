@@ -592,17 +592,7 @@ AmsError AmsBackendAce::do_load_filament(int slot_index) {
             PostOpCooldownManager::instance().schedule();
             emit_event(EVENT_STATE_CHANGED);
         },
-        [this, token](const MoonrakerError&) {
-            // The send failed, so the optimistic LOADING has to be unwound or
-            // the sidebar waits on a transition that never starts.
-            token.defer("AmsBackendAce::load_err", [this]() {
-                {
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    end_own_op_locked();
-                }
-                emit_event(EVENT_STATE_CHANGED);
-            });
-        },
+        own_op_unanswered(),
         /*silent=*/false);
 }
 
@@ -647,17 +637,7 @@ AmsError AmsBackendAce::do_unload_filament(int /*slot_index*/) {
             PostOpCooldownManager::instance().schedule();
             emit_event(EVENT_STATE_CHANGED);
         },
-        [this, token](const MoonrakerError&) {
-            // The send failed, so the optimistic UNLOADING has to be unwound or
-            // the sidebar waits on a transition that never starts.
-            token.defer("AmsBackendAce::unload_err", [this]() {
-                {
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    end_own_op_locked();
-                }
-                emit_event(EVENT_STATE_CHANGED);
-            });
-        },
+        own_op_unanswered(),
         /*silent=*/false);
 }
 
@@ -1383,6 +1363,34 @@ void AmsBackendAce::keep_units(size_t count) {
         system_info_.current_slot = -1;
     }
     apply_seated_slot_stamp_locked();
+}
+
+helix::SharedCallback<void(const MoonrakerError&)> AmsBackendAce::own_op_unanswered() {
+    // The optimistic action has to be unwound, or the sidebar waits on a
+    // transition that never starts.
+    const auto end_op = [this, token = op_lifetime_.token()] {
+        token.defer("AmsBackendAce::own_op_unanswered", [this]() {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                end_own_op_locked();
+            }
+            emit_event(EVENT_STATE_CHANGED);
+        });
+    };
+    return [this, end_op](const MoonrakerError& err) {
+        if (!err.command_may_still_run()) {
+            end_op();
+            return;
+        }
+        // The driver's frames say which slot is seated; the end of the script
+        // only says the nozzle is no longer needed hot.
+        wait_out_script(
+            [end_op]() {
+                end_op();
+                PostOpCooldownManager::instance().schedule();
+            },
+            [end_op](const MoonrakerError&) { end_op(); });
+    };
 }
 
 void AmsBackendAce::end_own_op_locked() {

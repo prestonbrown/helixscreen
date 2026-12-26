@@ -280,8 +280,10 @@ whole, `null` between commands, and a frame without the key leaves it as it was
 - **Failed script:** Klipper refusing the app's script, or a command in it raising, ends the
   operation in ERROR with the module's fault (below) or the error as the status line, so
   telemetry records a failure classed by that text and AmsErrorBridge raises the fault. A
-  timeout, a lost connection or a failure before the script went out says nothing of the
-  outcome: IDLE, marked `operation_stopped`. The user's next command clears it. The refusal
+  lost connection or a failure before the script went out says nothing of the
+  outcome: IDLE, marked `operation_stopped`. An answer that times out (300 s) is no end at all:
+  the operation stays busy until Klipper has finished the script (`wait_out_script()`: an `M400`
+  queued behind it answers), then the envelope is restored and the toolhead sensor judges it. The user's next command clears it. The refusal
   reaches the user once: here the backend claims the RPC report (`caller_surfaces_errors`), so
   GcodeErrorRouter's toast of the same `!!` prose stands down for the bridge's dialog. On stock
   firmware the `!!` copy is a coded raise the router decodes with unit and slot, so that dialog

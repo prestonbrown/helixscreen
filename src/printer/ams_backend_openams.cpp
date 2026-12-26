@@ -596,8 +596,16 @@ AmsError AmsBackendOpenAms::begin_operation(AmsAction action, int slot_index,
                         });
         },
         [this, token, generation](const MoonrakerError& error) {
-            token.defer("AmsBackendOpenAms::operation_error",
-                        [this, generation, error]() { fail_operation(generation, error); });
+            token.defer("AmsBackendOpenAms::operation_error", [this, generation, error]() {
+                if (!error.command_may_still_run()) {
+                    fail_operation(generation, error);
+                    return;
+                }
+                wait_out_script([this, generation]() { finish_operation(generation, nullptr); },
+                                [this, generation](const MoonrakerError& lost) {
+                                    fail_operation(generation, lost);
+                                });
+            });
         });
     if (!result.success()) {
         bool unwound = false;
@@ -630,7 +638,9 @@ void AmsBackendOpenAms::finish_operation(std::uint64_t generation, const char* e
         system_info_.pending_target_slot = -1;
     }
     emit_event(EVENT_STATE_CHANGED);
-    emit_event(event);
+    if (event) {
+        emit_event(event);
+    }
 }
 
 void AmsBackendOpenAms::fail_operation(std::uint64_t generation, const MoonrakerError& error) {

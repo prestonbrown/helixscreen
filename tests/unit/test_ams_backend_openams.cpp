@@ -140,6 +140,10 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS load failure unwinds and keeps the r
 
     REQUIRE(backend.load_filament(2).success());
     backend.events.clear();
+    // Unanswered is not over: the load holds until Klipper has finished it.
+    backend.fail_operation("timed out", MoonrakerErrorType::TIMEOUT);
+    REQUIRE(backend.commands == std::vector<std::string>{"M400"});
+    CHECK(backend.get_current_action() == AmsAction::LOADING);
     backend.fail_operation("OpenAMS slot 2 is not ready");
 
     auto info = backend.get_system_info();

@@ -1813,10 +1813,13 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // Body of dispatch_action_script's failure callbacks: log, stop phase
     // tracking and settle the action. Klipper's refusal of the script is a
     // failed operation (ERROR, with the module's fault or the error as its
-    // text); a lost connection, a timeout, or a failure before the script was
-    // sent says nothing of the outcome (IDLE, marked stopped). Takes mutex_
-    // itself.
+    // text); a lost connection or a failure before the script was sent says
+    // nothing of the outcome (IDLE, marked stopped). Takes mutex_ itself.
     void abort_action_state(const MoonrakerError& err, bool script_sent = true);
+
+    // Best-effort restore of the fan and gcode state the script's envelope
+    // saved, for a script that may have raised before its own restore lines.
+    void unwind_action_script();
 
     // Body of dispatch_action_script's success callback: verify the operation
     // achieved what it was asked to, then settle to IDLE (or ERROR when it did

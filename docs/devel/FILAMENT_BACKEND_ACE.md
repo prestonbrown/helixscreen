@@ -260,6 +260,8 @@ These are the native verbs from GoKlipper `extras_ace.go` (ValgACE mirrors them)
 `ACE_CHANGE_TOOL` blocks Klipper's G-code queue until the change is over, so nothing sent
 meanwhile can stop it: a `TOOL=-1` would run after a load and unload it again. Hence
 `can_cancel_operation()` is false, no Abort is offered, and `cancel()` refuses as busy.
+When its answer times out (300 s), the action stands until Klipper has finished the script
+(`wait_out_script()`), and the seat is left to the driver's frames.
 
 > The ACEPRO driver resolves the unit for `ACE_FEED`, `ACE_RETRACT` and
 > `ACE_ENABLE/DISABLE_FEED_ASSIST` (and `ACE_SET_SLOT` and the other slot verbs) from
