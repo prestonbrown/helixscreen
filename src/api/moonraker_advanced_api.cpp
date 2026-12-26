@@ -817,32 +817,154 @@ OperationTimeoutGuard* armed_idle_grace() {
 
 namespace helix {
 
-/// The one RPC-error policy every calibration driver shares: absorb transport
-/// losses (keep the collector listening — the macro may still be running),
-/// terminate on the printer's own opinion. @p extra runs ahead of the absorb
-/// return for drivers that record stall diagnostics.
-template <typename Collector>
-void report_collector_rpc_error(const char* cmd, PrinterState& state,
-                                const std::shared_ptr<Collector>& collector,
-                                const MoonrakerAdvancedAPI::ErrorCallback& on_error,
-                                const MoonrakerError& err, uint32_t backstop_ms,
-                                const helix::SharedCallback<void()>& extra = nullptr) {
-    if (err.command_may_still_run(collector->sent())) {
-        if (extra)
-            extra();
+/// What sets one collector's command apart from the others.
+struct CollectorSpec {
+    const char* tag;            ///< Log tag.
+    const char* handler_prefix; ///< notify_gcode_response handler name, completed by an id.
+    std::string command;        ///< The command as its errors name it.
+    const char* result_name;    ///< Names the result when only its lines were lost.
+    /// @see CalibrationCollectorCore::set_idle_fallback()
+    bool edge_immediate = false;
+    /// @see CalibrationCollectorCore::set_busy_flag_tracks_macro()
+    bool busy_flag_tracks_macro = true;
+};
+
+/**
+ * One calibration command followed on the console: subscribe, hand each response
+ * to on_response() until the run ends, end it exactly once, unsubscribe, answer.
+ * A subclass parses its own lines and calls complete() or fail().
+ *
+ * on_response() and the callbacks it leads to run on the WebSocket thread; an end
+ * concluded by the core's fallback runs on the main thread. Callers marshal.
+ */
+class CalibrationCollector : public std::enable_shared_from_this<CalibrationCollector> {
+  public:
+    using ErrorCallback = MoonrakerAdvancedAPI::ErrorCallback;
+
+    CalibrationCollector(IMoonrakerClient& client, CollectorSpec spec, ErrorCallback on_error)
+        : core_(client, spec.handler_prefix), spec_(std::move(spec)),
+          on_error_(std::move(on_error)) {}
+    virtual ~CalibrationCollector() = default;
+
+    CalibrationCollector(const CalibrationCollector&) = delete;
+    CalibrationCollector& operator=(const CalibrationCollector&) = delete;
+
+    void start() {
+        auto self = shared_from_this();
+        core_.start(self, [self](const json& msg) { self->on_gcode_response(msg); });
+        core_.set_idle_fallback([this]() { on_printer_finished(); },
+                                [this](const std::string& why) { fail(spec_.command + " " + why); },
+                                spec_.edge_immediate);
+        core_.set_busy_flag_tracks_macro(spec_.busy_flag_tracks_macro);
+    }
+
+    /// Stop listening and suppress every later console result. Idempotent.
+    void cancel() {
+        core_.mark_completed();
+        core_.unregister();
+    }
+
+    /// @see CalibrationCollectorCore::note_sent()
+    void note_sent() {
+        core_.note_sent();
+    }
+
+    /// The RPC-error policy the calibration drivers share: absorb transport
+    /// losses (keep listening, the macro may still be running), terminate on the
+    /// printer's own opinion.
+    void on_rpc_error(PrinterState& state, const MoonrakerError& err, uint32_t backstop_ms) {
+        if (!err.command_may_still_run(core_.sent())) {
+            end_on_rpc_error(err);
+            return;
+        }
+        const bool timed_out = err.type == MoonrakerErrorType::TIMEOUT;
+        on_transport_absorbed();
         spdlog::warn("[MoonrakerAPI] {} RPC lost to the transport ({}); collector still "
                      "listening - calibration may still be running",
-                     cmd, (err.type == MoonrakerErrorType::TIMEOUT ? "timeout" : "disconnect"));
-        collector->arm_idle_fallback(state, backstop_ms,
-                                     /*stream_intact=*/err.type == MoonrakerErrorType::TIMEOUT);
-        return;
+                     spec_.command, timed_out ? "timeout" : "disconnect");
+        core_.arm_idle_fallback(state, backstop_ms, /*stream_intact=*/timed_out);
     }
-    spdlog::error("[MoonrakerAPI] Failed to send {}: {}", cmd, err.message);
-    collector->mark_completed();
-    collector->unregister();
-    if (on_error)
-        on_error(err);
-}
+
+    /// Terminal: the request was refused or the printer reported a failure.
+    void end_on_rpc_error(const MoonrakerError& err) {
+        spdlog::error("[MoonrakerAPI] Failed to send {}: {}", spec_.command, err.message);
+        cancel();
+        if (on_error_) {
+            on_error_(err);
+        }
+    }
+
+    /// End the run as failed. The first end wins.
+    void fail(const std::string& message) {
+        complete([&]() {
+            spdlog::error("[{}] Error: {}", spec_.tag, message);
+            if (on_error_) {
+                on_error_(MoonrakerError::json_rpc_error(spec_.command, message));
+            }
+        });
+    }
+
+  protected:
+    /// One console response, which may span several lines. Never called once the
+    /// run has ended.
+    virtual void on_response(const std::string& text) = 0;
+
+    /// The printer went idle after a lost RPC. A line-driven collector has then
+    /// lost its result; one whose data is whole at that point completes instead.
+    virtual void on_printer_finished() {
+        fail(std::string(spec_.result_name) +
+             " result unavailable - the printer finished before the result arrived");
+    }
+
+    /// Runs when a transport loss is absorbed, for collectors that record diagnostics.
+    virtual void on_transport_absorbed() {}
+
+    /// End the run and call @p deliver, unless it has ended already.
+    template <typename Fn> void complete(Fn&& deliver) {
+        // unregister() drops the client handler map's reference, which can be the
+        // collector's only strong owner, and the fallback handlers hold a bare
+        // `this`. Pin the object for the rest of the callback chain (#1543).
+        auto keepalive = shared_from_this();
+        if (!core_.try_complete()) {
+            return;
+        }
+        core_.unregister();
+        deliver();
+    }
+
+    /// The line is Klipper reporting this collector's own command as undefined.
+    [[nodiscard]] bool command_is_unknown(const std::string& line) const {
+        return line.find("Unknown command") != std::string::npos &&
+               line.find(spec_.command) != std::string::npos;
+    }
+
+    [[nodiscard]] bool completed() const {
+        return core_.completed();
+    }
+    void note_progress() {
+        core_.note_progress();
+    }
+    [[nodiscard]] const std::string& command() const {
+        return spec_.command;
+    }
+
+  private:
+    void on_gcode_response(const json& msg) {
+        if (core_.completed()) {
+            return;
+        }
+        const std::string* text = helix::first_gcode_response_param(msg);
+        if (!text) {
+            return;
+        }
+        spdlog::trace("[{}] Received: {}", spec_.tag, *text);
+        on_response(*text);
+    }
+
+    CalibrationCollectorCore core_;
+    CollectorSpec spec_;
+    ErrorCallback on_error_;
+};
 
 } // namespace helix
 
@@ -864,7 +986,7 @@ namespace helix {
  *
  * Note: No timeout is implemented. Caller should implement UI-level timeout if needed.
  */
-class PIDCalibrateCollector : public std::enable_shared_from_this<PIDCalibrateCollector> {
+class PIDCalibrateCollector final : public CalibrationCollector {
   public:
     using PIDCallback = std::function<void(float kp, float ki, float kd)>;
     using PIDProgressCallback = std::function<void(int sample, float tolerance)>;
@@ -872,48 +994,14 @@ class PIDCalibrateCollector : public std::enable_shared_from_this<PIDCalibrateCo
     PIDCalibrateCollector(IMoonrakerClient& client, PIDCallback on_success,
                           MoonrakerAdvancedAPI::ErrorCallback on_error,
                           PIDProgressCallback on_progress = nullptr)
-        : core_(client, "pid_calibrate_collector_"), on_success_(std::move(on_success)),
-          on_error_(std::move(on_error)), on_progress_(std::move(on_progress)) {}
+        : CalibrationCollector(client,
+                               {"PIDCalibrateCollector", "pid_calibrate_collector_",
+                                "PID_CALIBRATE", "PID calibration"},
+                               std::move(on_error)),
+          on_success_(std::move(on_success)), on_progress_(std::move(on_progress)) {}
 
-    void start() {
-        auto self = shared_from_this();
-        core_.start(self, [self](const json& msg) { self->on_gcode_response(msg); });
-        core_.set_idle_fallback(
-            [this]() {
-                complete_error("PID calibration result unavailable - the printer finished before "
-                               "the result arrived");
-            },
-            [this](const std::string& why) { complete_error("PID_CALIBRATE " + why); });
-    }
-
-    void unregister() {
-        core_.unregister();
-    }
-
-    void mark_completed() {
-        core_.mark_completed();
-    }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
-        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
-    }
-    void note_sent() {
-        core_.note_sent();
-    }
-    [[nodiscard]] bool sent() const {
-        return core_.sent();
-    }
-
-    void on_gcode_response(const json& msg) {
-        if (core_.completed())
-            return;
-        const std::string* line_param = helix::first_gcode_response_param(msg);
-        if (!line_param) {
-            return;
-        }
-
-        const std::string& line = *line_param;
-        spdlog::trace("[PIDCalibrateCollector] Received: {}", line);
-
+  protected:
+    void on_response(const std::string& line) override {
         // Check for progress: "sample:1 pwm:0.5 asymmetry:0.2 tolerance:n/a"; asymmetry
         // goes negative when the heater loses heat faster than it gains it.
         static const helix::Regex sample_regex(
@@ -928,7 +1016,7 @@ class PIDCalibrateCollector : public std::enable_shared_from_this<PIDCalibrateCo
             }
             spdlog::debug("[PIDCalibrateCollector] Progress: sample={} tolerance={}", sample_num,
                           tolerance_val);
-            core_.note_progress();
+            note_progress();
             if (on_progress_)
                 on_progress_(sample_num, tolerance_val);
             return;
@@ -949,57 +1037,30 @@ class PIDCalibrateCollector : public std::enable_shared_from_this<PIDCalibrateCo
         }
 
         // Check for unknown command error
-        if (line.find("Unknown command") != std::string::npos &&
-            line.find("PID_CALIBRATE") != std::string::npos) {
-            complete_error("PID_CALIBRATE command not recognized. Check Klipper configuration.");
+        if (command_is_unknown(line)) {
+            fail("PID_CALIBRATE command not recognized. Check Klipper configuration.");
             return;
         }
 
         // Broader error detection
         if (line.find("Error") != std::string::npos || line.find("error") != std::string::npos ||
             line.rfind("!! ", 0) == 0) {
-            complete_error(line);
+            fail(line);
             return;
         }
     }
 
   private:
     void complete_success(float kp, float ki, float kd) {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete())
-            return;
-        spdlog::info("[PIDCalibrateCollector] PID result: Kp={:.3f} Ki={:.3f} Kd={:.3f}", kp, ki,
-                     kd);
-        unregister();
-        if (on_success_)
-            on_success_(kp, ki, kd);
+        complete([&]() {
+            spdlog::info("[PIDCalibrateCollector] PID result: Kp={:.3f} Ki={:.3f} Kd={:.3f}", kp,
+                         ki, kd);
+            if (on_success_)
+                on_success_(kp, ki, kd);
+        });
     }
 
-    void complete_error(const std::string& message) {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete())
-            return;
-        spdlog::error("[PIDCalibrateCollector] Error: {}", message);
-        unregister();
-        if (on_error_) {
-            MoonrakerError err = MoonrakerError::json_rpc_error("PID_CALIBRATE", message);
-            on_error_(err);
-        }
-    }
-
-    // Declared first so it tears down last: unregister() in the member dtor
-    // runs while the client still outlives this collector's callbacks.
-    CalibrationCollectorCore core_;
     PIDCallback on_success_;
-    MoonrakerAdvancedAPI::ErrorCallback on_error_;
     PIDProgressCallback on_progress_;
 };
 } // namespace helix
@@ -1029,7 +1090,7 @@ namespace helix {
  *
  * No timeout here; the caller owns the UI-level one.
  */
-class PACalibrateCollector : public std::enable_shared_from_this<PACalibrateCollector> {
+class PACalibrateCollector final : public CalibrationCollector {
   public:
     using PACallback = IAdvancedAPI::PACalibrateCallback;
     using PAProgressCallback = IAdvancedAPI::PAProgressCallback;
@@ -1037,9 +1098,12 @@ class PACalibrateCollector : public std::enable_shared_from_this<PACalibrateColl
     PACalibrateCollector(IMoonrakerClient& client, helix::pacal::Procedure proc,
                          PACallback on_success, MoonrakerAdvancedAPI::ErrorCallback on_error,
                          PAProgressCallback on_progress = nullptr)
-        : client_(client), proc_(std::move(proc)), on_success_(std::move(on_success)),
-          on_error_(std::move(on_error)), on_progress_(std::move(on_progress)),
-          result_re_(proc_.result_pattern) {
+        : CalibrationCollector(client,
+                               {"PACalibrateCollector", "pa_calibrate_collector_",
+                                proc.command_word, "Pressure advance"},
+                               std::move(on_error)),
+          proc_(std::move(proc)), on_success_(std::move(on_success)),
+          on_progress_(std::move(on_progress)), result_re_(proc_.result_pattern) {
         if (!proc_.attempt_pattern.empty()) {
             attempt_re_ = helix::Regex(proc_.attempt_pattern);
             has_attempt_re_ = true;
@@ -1050,44 +1114,8 @@ class PACalibrateCollector : public std::enable_shared_from_this<PACalibrateColl
         }
     }
 
-    ~PACalibrateCollector() {
-        unregister();
-    }
-
-    void start() {
-        static std::atomic<uint64_t> s_collector_id{0};
-        handler_name_ = "pa_calibrate_collector_" + std::to_string(++s_collector_id);
-        auto self = shared_from_this();
-        client_.register_method_callback("notify_gcode_response", handler_name_,
-                                         [self](const json& msg) { self->on_gcode_response(msg); });
-        registered_.store(true);
-        spdlog::debug("[PACalibrateCollector] Started (handler: {}, provider: {})", handler_name_,
-                      proc_.provider);
-    }
-
-    void unregister() {
-        bool was = registered_.exchange(false);
-        if (was) {
-            client_.unregister_method_callback("notify_gcode_response", handler_name_);
-            spdlog::debug("[PACalibrateCollector] Unregistered");
-        }
-    }
-
-    void mark_completed() {
-        completed_.store(true);
-    }
-
-    void on_gcode_response(const json& msg) {
-        if (completed_.load())
-            return;
-        const std::string* line_param = helix::first_gcode_response_param(msg);
-        if (!line_param) {
-            return;
-        }
-
-        const std::string& line = *line_param;
-        spdlog::trace("[PACalibrateCollector] Received: {}", line);
-
+  protected:
+    void on_response(const std::string& line) override {
         // Result first: on firmwares that apply the value through
         // SET_PRESSURE_ADVANCE the winning line can also satisfy a loose
         // attempt pattern, and reading it as progress would drop the result.
@@ -1121,11 +1149,9 @@ class PACalibrateCollector : public std::enable_shared_from_this<PACalibrateColl
 
         // The command is not installed on this firmware. Worth its own message:
         // it is a capability problem, not a run that went wrong.
-        if (line.find("Unknown command") != std::string::npos &&
-            line.find(proc_.command_word) != std::string::npos) {
-            complete_error(proc_.command_word +
-                           " is not available on this printer, so pressure advance"
-                           " cannot be measured automatically.");
+        if (command_is_unknown(line)) {
+            fail(proc_.command_word + " is not available on this printer, so pressure advance"
+                                      " cannot be measured automatically.");
             return;
         }
 
@@ -1133,37 +1159,23 @@ class PACalibrateCollector : public std::enable_shared_from_this<PACalibrateColl
         // like "fitting error" and must not end the run.
         if (line.rfind("!! ", 0) == 0 || line.rfind("Error:", 0) == 0 ||
             (has_failure_re_ && helix::regex_search(line, failure_re_))) {
-            complete_error(line);
+            fail(line);
             return;
         }
     }
 
   private:
     void complete_success(float k) {
-        if (completed_.exchange(true))
-            return;
-        spdlog::info("[PACalibrateCollector] Pressure advance measured: {:.4f} ({})", k,
-                     proc_.provider);
-        unregister();
-        if (on_success_)
-            on_success_(k);
+        complete([&]() {
+            spdlog::info("[PACalibrateCollector] Pressure advance measured: {:.4f} ({})", k,
+                         proc_.provider);
+            if (on_success_)
+                on_success_(k);
+        });
     }
 
-    void complete_error(const std::string& message) {
-        if (completed_.exchange(true))
-            return;
-        spdlog::error("[PACalibrateCollector] Error: {}", message);
-        unregister();
-        if (on_error_) {
-            MoonrakerError err = MoonrakerError::json_rpc_error(proc_.command_word, message);
-            on_error_(err);
-        }
-    }
-
-    IMoonrakerClient& client_;
     helix::pacal::Procedure proc_;
     PACallback on_success_;
-    MoonrakerAdvancedAPI::ErrorCallback on_error_;
     PAProgressCallback on_progress_;
     helix::Regex result_re_;
     helix::Regex attempt_re_;
@@ -1171,9 +1183,6 @@ class PACalibrateCollector : public std::enable_shared_from_this<PACalibrateColl
     helix::Regex failure_re_;
     bool has_failure_re_ = false;
     int attempts_seen_ = 0;
-    std::string handler_name_;
-    std::atomic<bool> registered_{false};
-    std::atomic<bool> completed_{false};
 };
 
 /**
@@ -1193,7 +1202,7 @@ class PACalibrateCollector : public std::enable_shared_from_this<PACalibrateColl
  * (block_heat_capacity, sensor_responsiveness, ambient_transfer) have been parsed,
  * with a short accumulation window to capture fan_ambient_transfer if present.
  */
-class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCollector> {
+class MPCCalibrateCollector final : public CalibrationCollector {
   public:
     using MPCCallback = MoonrakerAdvancedAPI::MPCCalibrateCallback;
     using MPCProgressCB = MoonrakerAdvancedAPI::MPCProgressCallback;
@@ -1202,52 +1211,19 @@ class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCo
     MPCCalibrateCollector(IMoonrakerClient& client, MPCCallback on_success,
                           MoonrakerAdvancedAPI::ErrorCallback on_error,
                           MPCProgressCB on_progress = nullptr, bool expect_fan_data = false)
-        : core_(client, "mpc_calibrate_collector_"), on_success_(std::move(on_success)),
-          on_error_(std::move(on_error)), on_progress_(std::move(on_progress)) {
-        expect_fan_data_ = expect_fan_data;
-    }
+        : CalibrationCollector(client,
+                               {"MPCCalibrateCollector", "mpc_calibrate_collector_",
+                                "MPC_CALIBRATE", "MPC calibration", /*edge_immediate=*/false,
+                                /*busy_flag_tracks_macro=*/false},
+                               std::move(on_error)),
+          on_success_(std::move(on_success)), on_progress_(std::move(on_progress)),
+          expect_fan_data_(expect_fan_data) {}
 
-    void start() {
-        auto self = shared_from_this();
-        core_.start(self, [self](const json& msg) { self->on_gcode_response(msg); });
-        core_.set_idle_fallback(
-            [this]() {
-                complete_error("MPC calibration result unavailable - the printer finished before "
-                               "the result arrived");
-            },
-            [this](const std::string& why) { complete_error("MPC_CALIBRATE " + why); });
-        core_.set_busy_flag_tracks_macro(false);
-    }
-
-    void unregister() {
-        core_.unregister();
-    }
-
-    void mark_completed() {
-        core_.mark_completed();
-    }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
-        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
-    }
-    void note_sent() {
-        core_.note_sent();
-    }
-    [[nodiscard]] bool sent() const {
-        return core_.sent();
-    }
-
-    void on_gcode_response(const json& msg) {
-        if (core_.completed())
-            return;
-        const std::string* text_param = helix::first_gcode_response_param(msg);
-        if (!text_param) {
-            return;
-        }
-
+  protected:
+    void on_response(const std::string& text) override {
         // Kalico sends the whole result block as one multi-line respond_info.
-        const std::string& text = *text_param;
         for (std::string_view line : text_io::Lines(text, '\n')) {
-            if (core_.completed())
+            if (completed())
                 return;
             on_line(std::string(line));
         }
@@ -1255,8 +1231,6 @@ class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCo
 
   private:
     void on_line(const std::string& line) {
-        spdlog::trace("[MPCCalibrateCollector] Received: {}", line);
-
         // If we're accumulating result lines after "Finished MPC calibration"
         if (accumulating_results_) {
             parse_result_line(line);
@@ -1292,16 +1266,15 @@ class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCo
         }
 
         // Check for unknown command error
-        if (line.find("Unknown command") != std::string::npos &&
-            line.find("MPC_CALIBRATE") != std::string::npos) {
-            complete_error("MPC_CALIBRATE command not recognized. Requires Kalico firmware.");
+        if (command_is_unknown(line)) {
+            fail("MPC_CALIBRATE command not recognized. Requires Kalico firmware.");
             return;
         }
 
         // Broader error detection
         if (line.find("Error") != std::string::npos || line.find("error") != std::string::npos ||
             line.rfind("!! ", 0) == 0) {
-            complete_error(line);
+            fail(line);
             return;
         }
     }
@@ -1312,7 +1285,7 @@ class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCo
         // Klipper's respond_info marks every line "// "; the user reads the sentence.
         const std::string description = line.rfind("// ", 0) == 0 ? line.substr(3) : line;
         spdlog::debug("[MPCCalibrateCollector] Progress: phase={} desc={}", phase, description);
-        core_.note_progress();
+        note_progress();
         if (on_progress_)
             on_progress_(phase, kTotalPhases, description);
     }
@@ -1392,7 +1365,7 @@ class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCo
         }
 
         if (line.find("Error") != std::string::npos || line.rfind("!! ", 0) == 0) {
-            complete_error(line);
+            fail(line);
             return;
         }
     }
@@ -1402,40 +1375,17 @@ class MPCCalibrateCollector : public std::enable_shared_from_this<MPCCalibrateCo
     }
 
     void complete_success() {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete())
-            return;
-        spdlog::info("[MPCCalibrateCollector] MPC result: bhc={:.4f} sr={:.6f} at={:.6f} fat={}",
-                     result_.block_heat_capacity, result_.sensor_responsiveness,
-                     result_.ambient_transfer, result_.fan_ambient_transfer);
-        unregister();
-        if (on_success_)
-            on_success_(result_);
+        complete([&]() {
+            spdlog::info(
+                "[MPCCalibrateCollector] MPC result: bhc={:.4f} sr={:.6f} at={:.6f} fat={}",
+                result_.block_heat_capacity, result_.sensor_responsiveness,
+                result_.ambient_transfer, result_.fan_ambient_transfer);
+            if (on_success_)
+                on_success_(result_);
+        });
     }
 
-    void complete_error(const std::string& message) {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete())
-            return;
-        spdlog::error("[MPCCalibrateCollector] Error: {}", message);
-        unregister();
-        if (on_error_) {
-            MoonrakerError err = MoonrakerError::json_rpc_error("MPC_CALIBRATE", message);
-            on_error_(err);
-        }
-    }
-
-    CalibrationCollectorCore core_;
     MPCCallback on_success_;
-    MoonrakerAdvancedAPI::ErrorCallback on_error_;
     MPCProgressCB on_progress_;
 
     // Result accumulation state
@@ -1473,7 +1423,7 @@ namespace helix {
  * only returns after the entire command finishes, so its success callback is the
  * reliable completion signal.
  */
-class ScrewsTiltCollector : public std::enable_shared_from_this<ScrewsTiltCollector> {
+class ScrewsTiltCollector final : public CalibrationCollector {
   public:
     /// @param command The macro actually being run. The ScrewsTilt slot makes this
     ///        configurable (BED_LEVEL_SCREWS_TUNE wraps SCREWS_TILT_CALCULATE), so
@@ -1482,39 +1432,11 @@ class ScrewsTiltCollector : public std::enable_shared_from_this<ScrewsTiltCollec
     ///        go stale and start naming a macro the user never ran.
     ScrewsTiltCollector(IMoonrakerClient& client, ScrewTiltCallback on_success,
                         MoonrakerAdvancedAPI::ErrorCallback on_error, std::string command)
-        : core_(client, "screws_tilt_collector_"), on_success_(std::move(on_success)),
-          on_error_(std::move(on_error)), command_(std::move(command)) {}
-
-    void start() {
-        auto self = shared_from_this();
-        core_.start(self, [self](const json& msg) { self->on_gcode_response(msg); });
-        core_.set_idle_fallback(
-            [this]() { on_command_finished(); },
-            [this](const std::string& why) { complete_error(command_ + " " + why); },
-            /*edge_immediate=*/true);
-    }
-
-    void unregister() {
-        core_.unregister();
-    }
-
-    /**
-     * @brief Mark as completed without invoking callbacks
-     *
-     * Used when the execute_gcode error path handles the error callback directly.
-     */
-    void mark_completed() {
-        core_.mark_completed();
-    }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
-        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
-    }
-    void note_sent() {
-        core_.note_sent();
-    }
-    [[nodiscard]] bool sent() const {
-        return core_.sent();
-    }
+        : CalibrationCollector(client,
+                               {"ScrewsTiltCollector", "screws_tilt_collector_", std::move(command),
+                                "Screws tilt", /*edge_immediate=*/true},
+                               std::move(on_error)),
+          on_success_(std::move(on_success)) {}
 
     /**
      * @brief Signal that execute_gcode completed successfully (JSON-RPC returned)
@@ -1524,7 +1446,7 @@ class ScrewsTiltCollector : public std::enable_shared_from_this<ScrewsTiltCollec
      * and all notify_gcode_response lines (including screw results) have been sent.
      */
     void on_command_finished() {
-        if (core_.completed()) {
+        if (completed()) {
             return;
         }
 
@@ -1534,29 +1456,19 @@ class ScrewsTiltCollector : public std::enable_shared_from_this<ScrewsTiltCollec
             complete_success();
         } else {
             spdlog::warn("[ScrewsTiltCollector] Command finished but no screw data received");
-            complete_error(command_ + " completed but no screw data received");
+            fail(command() + " completed but no screw data received");
         }
     }
 
-    void on_gcode_response(const json& msg) {
-        // Check if already completed (prevent double-invocation)
-        if (core_.completed()) {
-            return;
-        }
+  protected:
+    void on_printer_finished() override {
+        on_command_finished();
+    }
 
-        // notify_gcode_response format: {"method": "notify_gcode_response", "params": ["line"]}
-        const std::string* line_param = helix::first_gcode_response_param(msg);
-        if (!line_param) {
-            return;
-        }
-
-        const std::string& line = *line_param;
-        spdlog::trace("[ScrewsTiltCollector] Received: {}", line);
-
+    void on_response(const std::string& line) override {
         // Check for unknown command error (screws_tilt_adjust not configured)
-        if (line.find("Unknown command") != std::string::npos &&
-            line.find(command_) != std::string::npos) {
-            complete_error(command_ + " requires [screws_tilt_adjust] in printer.cfg");
+        if (command_is_unknown(line)) {
+            fail(command() + " requires [screws_tilt_adjust] in printer.cfg");
             return;
         }
 
@@ -1567,7 +1479,7 @@ class ScrewsTiltCollector : public std::enable_shared_from_this<ScrewsTiltCollec
 
         // Klipper emergency/critical errors start with "!! "
         if (line.rfind("!! ", 0) == 0) {
-            complete_error(line);
+            fail(line);
         }
     }
 
@@ -1583,46 +1495,15 @@ class ScrewsTiltCollector : public std::enable_shared_from_this<ScrewsTiltCollec
     }
 
     void complete_success() {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return;
-        }
-
-        spdlog::info("[ScrewsTiltCollector] Complete with {} screws", results_.size());
-        unregister();
-
-        if (on_success_) {
-            on_success_(results_);
-        }
+        complete([&]() {
+            spdlog::info("[ScrewsTiltCollector] Complete with {} screws", results_.size());
+            if (on_success_) {
+                on_success_(results_);
+            }
+        });
     }
 
-    void complete_error(const std::string& message) {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return;
-        }
-
-        spdlog::error("[ScrewsTiltCollector] Error: {}", message);
-        unregister();
-
-        if (on_error_) {
-            MoonrakerError err = MoonrakerError::json_rpc_error(command_, message);
-            on_error_(err);
-        }
-    }
-
-    CalibrationCollectorCore core_;
     ScrewTiltCallback on_success_;
-    MoonrakerAdvancedAPI::ErrorCallback on_error_;
-    std::string command_; ///< Resolved macro name, NOT a literal
     std::vector<ScrewTiltResult> results_;
 };
 } // namespace helix
@@ -1648,7 +1529,7 @@ namespace helix {
  *   Recommended shaper_type_x = mzv, shaper_freq_x = 36.7 Hz
  *   Shaper calibration data written to /tmp/calibration_data_x_*.csv file
  */
-class InputShaperCollector : public std::enable_shared_from_this<InputShaperCollector> {
+class InputShaperCollector final : public CalibrationCollector {
   public:
     /// Fallback sweep bounds, used until the printer's own [resonance_tester]
     /// range answers. Klipper defaults to 133.33 Hz and Kalico to 135 Hz; the
@@ -1681,38 +1562,12 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
     InputShaperCollector(IMoonrakerClient& client, char axis, ShaperProgressCallback on_progress,
                          InputShaperCallback on_success,
                          MoonrakerAdvancedAPI::ErrorCallback on_error)
-        : core_(client, "input_shaper_collector_"), axis_(axis),
-          on_progress_(std::move(on_progress)), on_success_(std::move(on_success)),
-          on_error_(std::move(on_error)), last_activity_ms_(steady_now_ms()) {}
-
-    void start() {
-        auto self = shared_from_this();
-        core_.start(self, [self](const json& msg) { self->on_gcode_response(msg); });
-        spdlog::debug("[InputShaperCollector] Started collecting responses for axis {}", axis_);
-        core_.set_idle_fallback(
-            [this]() {
-                complete_error("Resonance test result unavailable - the printer finished before "
-                               "the result arrived");
-            },
-            [this](const std::string& why) { complete_error("SHAPER_CALIBRATE " + why); });
-    }
-
-    void unregister() {
-        core_.unregister();
-    }
-
-    void mark_completed() {
-        core_.mark_completed();
-    }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
-        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
-    }
-    void note_sent() {
-        core_.note_sent();
-    }
-    [[nodiscard]] bool sent() const {
-        return core_.sent();
-    }
+        : CalibrationCollector(client,
+                               {"InputShaperCollector", "input_shaper_collector_",
+                                "SHAPER_CALIBRATE", "Resonance test"},
+                               std::move(on_error)),
+          axis_(axis), on_progress_(std::move(on_progress)), on_success_(std::move(on_success)),
+          last_activity_ms_(steady_now_ms()) {}
 
     /**
      * @brief Adopt this printer's actual [resonance_tester] sweep bounds
@@ -1751,7 +1606,12 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
                      static_cast<double>(ms_since_last_activity()) / 1000.0);
     }
 
-    void on_gcode_response(const json& msg) {
+  protected:
+    void on_transport_absorbed() override {
+        log_stall_diagnostics("SHAPER_CALIBRATE RPC lost");
+    }
+
+    void on_response(const std::string& line) override {
         // Ordering assumption: everything this collector needs (fits,
         // recommendation, the copy_TestAxis_y_to_x marker, and the CSV-write
         // line that completes the run) arrives BEFORE the CSV line. The
@@ -1759,17 +1619,6 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
         // "calibration data written to" line, so completing on the CSV line
         // cannot race the marker away. A fork emitting the marker after the
         // CSV line would lose it here.
-        if (core_.completed()) {
-            return;
-        }
-
-        const std::string* line_param = helix::first_gcode_response_param(msg);
-        if (!line_param) {
-            return;
-        }
-
-        const std::string& line = *line_param;
-        spdlog::trace("[InputShaperCollector] Received: {}", line);
 
         // Activity watchdog. There is no line to match on for "the calibration
         // wedged" — the only evidence is silence — so report the gap we just
@@ -1779,10 +1628,8 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
         note_activity();
 
         // Check for unknown command error
-        if (line.find("Unknown command") != std::string::npos &&
-            line.find("SHAPER_CALIBRATE") != std::string::npos) {
-            complete_error(
-                "SHAPER_CALIBRATE requires [resonance_tester] and ADXL345 in printer.cfg");
+        if (command_is_unknown(line)) {
+            fail("SHAPER_CALIBRATE requires [resonance_tester] and ADXL345 in printer.cfg");
             return;
         }
 
@@ -1859,7 +1706,7 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
         // Error detection
         if (line.rfind("!! ", 0) == 0 || line.rfind("Error: ", 0) == 0 ||
             line.find("error:") != std::string::npos) {
-            complete_error(line);
+            fail(line);
         }
     }
 
@@ -2070,17 +1917,11 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
     }
 
     void complete_success() {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return;
-        }
+        complete([this]() { deliver_result(); });
+    }
 
+    void deliver_result() {
         spdlog::info("[InputShaperCollector] Complete with {} shaper options", shaper_fits_.size());
-        unregister();
 
         // Emit 100% progress
         emit_progress(100, ShaperCalibrationPhase::Complete, 0.0f, "Complete");
@@ -2138,25 +1979,6 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
         }
     }
 
-    void complete_error(const std::string& message) {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return;
-        }
-
-        spdlog::error("[InputShaperCollector] Error: {}", message);
-        unregister();
-
-        if (on_error_) {
-            MoonrakerError err = MoonrakerError::json_rpc_error("SHAPER_CALIBRATE", message);
-            on_error_(err);
-        }
-    }
-
     // Internal struct for collecting fits before building final result
     struct ShaperFitData {
         std::string type;
@@ -2166,11 +1988,9 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
         float max_accel = 0.0f;
     };
 
-    CalibrationCollectorCore core_;
     char axis_;
     ShaperProgressCallback on_progress_;
     InputShaperCallback on_success_;
-    MoonrakerAdvancedAPI::ErrorCallback on_error_;
 
     CollectorState collector_state_ = CollectorState::WAITING_FOR_OUTPUT;
     // Atomic because the configfile query answers on the RPC path while the
@@ -2189,7 +2009,7 @@ class InputShaperCollector : public std::enable_shared_from_this<InputShaperColl
     std::vector<ShaperFitData> shaper_fits_;
     std::string recommended_type_;
     float recommended_freq_ = 0.0f;
-    /// Set by the copy_TestAxis_y_to_x marker line (see on_gcode_response).
+    /// Set by the copy_TestAxis_y_to_x marker line (see on_response).
     bool x_overwritten_by_firmware_ = false;
 };
 } // namespace helix
@@ -2207,21 +2027,19 @@ namespace helix {
  * There is no overall deadline: a sweep takes minutes, and the caller owns
  * stall detection and cancels through the returned handle.
  */
-class BeltResonanceCollector : public std::enable_shared_from_this<BeltResonanceCollector> {
+class BeltResonanceCollector final : public CalibrationCollector {
   public:
     BeltResonanceCollector(IMoonrakerClient& client,
                            MoonrakerAdvancedAPI::BeltSweepProgressCallback on_progress,
                            MoonrakerAdvancedAPI::BeltResponseCallback on_success,
                            MoonrakerAdvancedAPI::ErrorCallback on_error,
                            std::optional<calibration::BeltSweepWindow> window = std::nullopt)
-        : core_(client, "belt_resonance_collector_"), on_progress_(std::move(on_progress)),
-          on_success_(std::move(on_success)), on_error_(std::move(on_error)), window_(window) {}
-
-    void start() {
-        auto self = shared_from_this();
-        core_.start(self, [self](const json& msg) { self->on_gcode_response(msg); });
-        spdlog::debug("[BeltResonanceCollector] Started collecting responses");
-    }
+        : CalibrationCollector(client,
+                               {"BeltResonanceCollector", "belt_resonance_collector_",
+                                "TEST_RESONANCES", "Belt sweep"},
+                               std::move(on_error)),
+          on_progress_(std::move(on_progress)), on_success_(std::move(on_success)),
+          window_(window) {}
 
     /// Adopt this printer's [resonance_tester] range, from the configfile query
     /// issued alongside the sweep. Progress is held until this has run: the
@@ -2236,46 +2054,16 @@ class BeltResonanceCollector : public std::enable_shared_from_this<BeltResonance
         config_received_.store(true);
     }
 
-    /// Stop listening and suppress every later callback. Idempotent.
-    void cancel() {
-        core_.mark_completed();
-        core_.unregister();
-    }
-
-    /// Terminal path for RPC errors the transport did not cause.
-    void complete_error(const std::string& message) {
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return;
-        }
-        spdlog::error("[BeltResonanceCollector] Error: {}", message);
-        core_.unregister();
-        if (on_error_) {
-            on_error_(MoonrakerError::json_rpc_error("TEST_RESONANCES", message));
-        }
-    }
-
-    void on_gcode_response(const json& msg) {
-        if (core_.completed()) {
-            return;
-        }
-        const std::string* line_param = helix::first_gcode_response_param(msg);
-        if (!line_param) {
-            return;
-        }
-
-        const std::string& line = *line_param;
-        spdlog::trace("[BeltResonanceCollector] Received: {}", line);
-
+  protected:
+    void on_response(const std::string& line) override {
         if (line.rfind("!! ", 0) == 0 || line.rfind("Error: ", 0) == 0) {
-            complete_error(line);
+            fail(line);
             return;
         }
 
-        if (line.find("Unknown command") != std::string::npos &&
-            line.find("TEST_RESONANCES") != std::string::npos) {
-            complete_error("TEST_RESONANCES requires [resonance_tester] and an accelerometer in "
-                           "printer.cfg");
+        if (command_is_unknown(line)) {
+            fail("TEST_RESONANCES requires [resonance_tester] and an accelerometer in "
+                 "printer.cfg");
             return;
         }
 
@@ -2303,41 +2091,33 @@ class BeltResonanceCollector : public std::enable_shared_from_this<BeltResonance
             complete_success(calibration::BeltResponse{data.curve, data.in_plane});
             return;
         case calibration::ResonanceCsvError::MISSING:
-            complete_error(fmt::format(
+            fail(fmt::format(
                 "Klipper reported {} but it cannot be read here. HelixScreen must run on the "
                 "printer's own computer.",
                 path));
             return;
         case calibration::ResonanceCsvError::MULTI_CHIP:
-            complete_error("More than one accelerometer reported. Belt Balance supports one.");
+            fail("More than one accelerometer reported. Belt Balance supports one.");
             return;
         case calibration::ResonanceCsvError::EMPTY:
         case calibration::ResonanceCsvError::NO_PSD_COLUMN:
-            complete_error(fmt::format("Klipper's results file {} has no usable data.", path));
+            fail(fmt::format("Klipper's results file {} has no usable data.", path));
             return;
         }
     }
 
     void complete_success(const calibration::BeltResponse& response) {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner. Pin the object for the rest of the
-        // callback chain (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return;
-        }
-        spdlog::info("[BeltResonanceCollector] Complete with {} curve points ({} in-plane)",
-                     response.xyz.size(), response.in_plane.size());
-        core_.unregister();
-        if (on_success_) {
-            on_success_(response);
-        }
+        complete([&]() {
+            spdlog::info("[BeltResonanceCollector] Complete with {} curve points ({} in-plane)",
+                         response.xyz.size(), response.in_plane.size());
+            if (on_success_) {
+                on_success_(response);
+            }
+        });
     }
 
-    CalibrationCollectorCore core_;
     MoonrakerAdvancedAPI::BeltSweepProgressCallback on_progress_;
     MoonrakerAdvancedAPI::BeltResponseCallback on_success_;
-    MoonrakerAdvancedAPI::ErrorCallback on_error_;
     /// Progress scales against this instead of the printer's range when set.
     std::optional<calibration::BeltSweepWindow> window_;
 
@@ -2362,60 +2142,22 @@ namespace helix {
  *   - "Unknown command" - MEASURE_AXES_NOISE not available (no accelerometer)
  *   - "Error"/"error"/"!! " - Klipper error messages
  */
-class NoiseCheckCollector : public std::enable_shared_from_this<NoiseCheckCollector> {
+class NoiseCheckCollector final : public CalibrationCollector {
   public:
     NoiseCheckCollector(IMoonrakerClient& client,
                         MoonrakerAdvancedAPI::NoiseCheckCallback on_success,
                         MoonrakerAdvancedAPI::ErrorCallback on_error)
-        : core_(client, "noise_check_collector_"), on_success_(std::move(on_success)),
-          on_error_(std::move(on_error)) {}
+        : CalibrationCollector(client,
+                               {"NoiseCheckCollector", "noise_check_collector_",
+                                "MEASURE_AXES_NOISE", "Noise measurement"},
+                               std::move(on_error)),
+          on_success_(std::move(on_success)) {}
 
-    void start() {
-        auto self = shared_from_this();
-        core_.start(self, [self](const json& msg) { self->on_gcode_response(msg); });
-        spdlog::debug("[NoiseCheckCollector] Started collecting responses");
-        core_.set_idle_fallback(
-            [this]() {
-                complete_error("Noise measurement result unavailable - the printer finished "
-                               "before the result arrived");
-            },
-            [this](const std::string& why) { complete_error("MEASURE_AXES_NOISE " + why); });
-    }
-
-    void unregister() {
-        core_.unregister();
-    }
-
-    void mark_completed() {
-        core_.mark_completed();
-    }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
-        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
-    }
-    void note_sent() {
-        core_.note_sent();
-    }
-    [[nodiscard]] bool sent() const {
-        return core_.sent();
-    }
-
-    void on_gcode_response(const json& msg) {
-        if (core_.completed()) {
-            return;
-        }
-
-        const std::string* line_param = helix::first_gcode_response_param(msg);
-        if (!line_param) {
-            return;
-        }
-
-        const std::string& line = *line_param;
-        spdlog::trace("[NoiseCheckCollector] Received: {}", line);
-
+  protected:
+    void on_response(const std::string& line) override {
         // Check for unknown command error (no accelerometer configured)
-        if (line.find("Unknown command") != std::string::npos &&
-            line.find("MEASURE_AXES_NOISE") != std::string::npos) {
-            complete_error("MEASURE_AXES_NOISE requires [adxl345] accelerometer in printer.cfg");
+        if (command_is_unknown(line)) {
+            fail("MEASURE_AXES_NOISE requires [adxl345] accelerometer in printer.cfg");
             return;
         }
 
@@ -2429,7 +2171,7 @@ class NoiseCheckCollector : public std::enable_shared_from_this<NoiseCheckCollec
         if (line.rfind("!! ", 0) == 0 ||                // Emergency errors
             line.rfind("Error:", 0) == 0 ||             // Standard errors
             line.find("error:") != std::string::npos) { // Python traceback
-            complete_error(line);
+            fail(line);
         }
     }
 
@@ -2447,7 +2189,7 @@ class NoiseCheckCollector : public std::enable_shared_from_this<NoiseCheckCollec
             const auto noise_z = text_io::parse_leading<float>(match[3].str());
             if (!noise_x || !noise_y || !noise_z) {
                 spdlog::warn("[NoiseCheckCollector] Failed to parse noise value");
-                complete_error("Failed to parse noise measurement");
+                fail("Failed to parse noise measurement");
                 return;
             }
 
@@ -2465,8 +2207,8 @@ class NoiseCheckCollector : public std::enable_shared_from_this<NoiseCheckCollec
                         dead_axes += " and ";
                     dead_axes += "Y";
                 }
-                complete_error("Accelerometer reading zero on " + dead_axes +
-                               " axis — check wiring and axes_map configuration");
+                fail("Accelerometer reading zero on " + dead_axes +
+                     " axis — check wiring and axes_map configuration");
                 return;
             }
 
@@ -2477,45 +2219,15 @@ class NoiseCheckCollector : public std::enable_shared_from_this<NoiseCheckCollec
     }
 
     void complete_success(float noise_level) {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return;
-        }
-
-        spdlog::info("[NoiseCheckCollector] Complete with noise level: {:.6f}", noise_level);
-        unregister();
-
-        if (on_success_) {
-            on_success_(noise_level);
-        }
+        complete([&]() {
+            spdlog::info("[NoiseCheckCollector] Complete with noise level: {:.6f}", noise_level);
+            if (on_success_) {
+                on_success_(noise_level);
+            }
+        });
     }
 
-    void complete_error(const std::string& message) {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return;
-        }
-
-        spdlog::error("[NoiseCheckCollector] Error: {}", message);
-        unregister();
-
-        if (on_error_) {
-            MoonrakerError err = MoonrakerError::json_rpc_error("MEASURE_AXES_NOISE", message);
-            on_error_(err);
-        }
-    }
-
-    CalibrationCollectorCore core_;
     MoonrakerAdvancedAPI::NoiseCheckCallback on_success_;
-    MoonrakerAdvancedAPI::ErrorCallback on_error_;
 };
 } // namespace helix
 
@@ -2539,7 +2251,7 @@ namespace helix {
  *   - "Error:" prefix - Standard Klipper errors
  *   - "error:" in line - Python traceback errors
  */
-class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProgressCollector> {
+class BedMeshProgressCollector final : public CalibrationCollector {
   public:
     using ProgressCallback = std::function<void(int current, int total)>;
 
@@ -2547,37 +2259,13 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
                              MoonrakerAdvancedAPI::SuccessCallback on_complete,
                              MoonrakerAdvancedAPI::ErrorCallback on_error, int expected_probes = 0,
                              int probe_samples = 1, bool unknown_command_fails = false)
-        : core_(client, "bed_mesh_collector_"), on_progress_(std::move(on_progress)),
-          on_complete_(std::move(on_complete)), on_error_(std::move(on_error)),
+        : CalibrationCollector(client,
+                               {"BedMeshProgressCollector", "bed_mesh_collector_",
+                                "BED_MESH_CALIBRATE", "Bed mesh", /*edge_immediate=*/true},
+                               std::move(on_error)),
+          on_progress_(std::move(on_progress)), on_complete_(std::move(on_complete)),
           expected_probes_(expected_probes), unknown_command_fails_(unknown_command_fails),
           point_counter_(probe_samples) {}
-
-    void start() {
-        auto self = shared_from_this();
-        core_.start(self, [self](const json& msg) { self->on_gcode_response(msg); });
-        spdlog::debug("[BedMeshProgressCollector] Started collecting responses");
-        core_.set_idle_fallback(
-            [this]() { on_command_finished(); },
-            [this](const std::string& why) { complete_error("BED_MESH_CALIBRATE " + why); },
-            /*edge_immediate=*/true);
-    }
-
-    void unregister() {
-        core_.unregister();
-    }
-
-    void mark_completed() {
-        core_.mark_completed();
-    }
-    void arm_idle_fallback(PrinterState& state, uint32_t backstop_ms, bool stream_intact) {
-        core_.arm_idle_fallback(state, backstop_ms, stream_intact);
-    }
-    void note_sent() {
-        core_.note_sent();
-    }
-    [[nodiscard]] bool sent() const {
-        return core_.sent();
-    }
 
     /// Called when the JSON-RPC response returns successfully — the command
     /// finished on the Klipper side.  Acts as a fallback completion signal in
@@ -2587,25 +2275,17 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
         complete_success();
     }
 
-    void on_gcode_response(const json& msg) {
-        if (core_.completed()) {
-            return;
-        }
+  protected:
+    void on_printer_finished() override {
+        on_command_finished();
+    }
 
-        // notify_gcode_response format: {"method": "notify_gcode_response", "params": ["line"]}
-        const std::string* line_param = helix::first_gcode_response_param(msg);
-        if (!line_param) {
-            return;
-        }
-
-        const std::string& line = *line_param;
-        spdlog::trace("[BedMeshProgressCollector] Received: {}", line);
-
+    void on_response(const std::string& line) override {
         // Check for errors first
         if (line.rfind("!! ", 0) == 0 ||                // Emergency errors
             line.rfind("Error:", 0) == 0 ||             // Standard errors
             line.find("error:") != std::string::npos) { // Python traceback
-            complete_error(line);
+            fail(line);
             return;
         }
 
@@ -2621,10 +2301,9 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
             }
             const bool calibrate_missing = missing->rfind("BED_MESH_CALIBRATE", 0) == 0;
             if (calibrate_missing || unknown_command_fails_) {
-                complete_error(
-                    calibrate_missing
-                        ? std::string("BED_MESH_CALIBRATE requires [bed_mesh] in printer.cfg")
-                        : "Unknown command: " + *missing);
+                fail(calibrate_missing
+                         ? std::string("BED_MESH_CALIBRATE requires [bed_mesh] in printer.cfg")
+                         : "Unknown command: " + *missing);
                 return;
             }
             // A user's or a detected macro may call something optional; what the
@@ -2652,7 +2331,7 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
             current_probe_ = pp->current;
             total_probes_ = pp->total;
             spdlog::debug("[BedMeshProgressCollector] Progress: {}/{}", pp->current, pp->total);
-            core_.note_progress();
+            note_progress();
             if (on_progress_) {
                 on_progress_(pp->current, pp->total);
             }
@@ -2672,7 +2351,7 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
         if (auto mesh_point = point_counter_.feed(line)) {
             spdlog::debug("[BedMeshProgressCollector] Probe sample line #{} → point {}/{}",
                           point_counter_.sample_lines(), *mesh_point, expected_probes_);
-            core_.note_progress();
+            note_progress();
             if (on_progress_) {
                 on_progress_(*mesh_point, expected_probes_);
             }
@@ -2680,52 +2359,22 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
     }
 
     void complete_success() {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return; // Already completed
-        }
-
-        // current_probe_/total_probes_ are only populated by the "Probing point
-        // X/Y" branch. Firmware that emits bare "probe at X,Y" lines instead
-        // (Creality K2, Qidi Q2) drives point_counter_ and leaves both at zero,
-        // which logged a completed 81-point mesh as "Complete (0/0 probes)".
-        const int done = current_probe_ > 0 ? current_probe_ : point_counter_.points();
-        const int total = total_probes_ > 0 ? total_probes_ : expected_probes_;
-        spdlog::info("[BedMeshProgressCollector] Complete ({}/{} probes)", done, total);
-        unregister();
-
-        if (on_complete_) {
-            on_complete_();
-        }
+        complete([this]() {
+            // current_probe_/total_probes_ are only populated by the "Probing point
+            // X/Y" branch. Firmware that emits bare "probe at X,Y" lines instead
+            // (Creality K2, Qidi Q2) drives point_counter_ and leaves both at zero,
+            // which would log a completed 81-point mesh as "Complete (0/0 probes)".
+            const int done = current_probe_ > 0 ? current_probe_ : point_counter_.points();
+            const int total = total_probes_ > 0 ? total_probes_ : expected_probes_;
+            spdlog::info("[BedMeshProgressCollector] Complete ({}/{} probes)", done, total);
+            if (on_complete_) {
+                on_complete_();
+            }
+        });
     }
 
-    void complete_error(const std::string& message) {
-        // unregister() below drops the client handler map's reference, which is
-        // the collector's only strong owner, and the fallback handlers hold a
-        // bare `this`. Pin the object for the rest of the callback chain
-        // (prestonbrown/helixscreen#1543).
-        auto keepalive = shared_from_this();
-        if (!core_.try_complete()) {
-            return;
-        }
-
-        spdlog::error("[BedMeshProgressCollector] Error: {}", message);
-        unregister();
-
-        if (on_error_) {
-            MoonrakerError err = MoonrakerError::json_rpc_error("BED_MESH_CALIBRATE", message);
-            on_error_(err);
-        }
-    }
-
-    CalibrationCollectorCore core_;
     ProgressCallback on_progress_;
     MoonrakerAdvancedAPI::SuccessCallback on_complete_;
-    MoonrakerAdvancedAPI::ErrorCallback on_error_;
 
     int current_probe_ = 0;
     int total_probes_ = 0;
@@ -2789,11 +2438,11 @@ void MoonrakerAdvancedAPI::start_bed_mesh_calibrate(const BedMeshCommand& comman
             spdlog::debug("[MoonrakerAPI] BED_MESH_CALIBRATE command finished");
             collector->on_command_finished();
         },
-        [collector, on_error, command, prep_timeout_ms](const MoonrakerError& err) {
-            report_collector_rpc_error(
-                "BED_MESH_CALIBRATE", get_printer_state(), collector, on_error, err,
-                command.self_prepares ? kSelfPreparedCalibrationTimeoutMs
-                                      : kCalibrationTimeoutMs + prep_timeout_ms);
+        [collector, command, prep_timeout_ms](const MoonrakerError& err) {
+            collector->on_rpc_error(get_printer_state(), err,
+                                    command.self_prepares
+                                        ? kSelfPreparedCalibrationTimeoutMs
+                                        : kCalibrationTimeoutMs + prep_timeout_ms);
         },
         command.self_prepares ? kSelfPreparedCalibrationTimeoutMs
                               : kCalibrationTimeoutMs + prep_timeout_ms,
@@ -2855,9 +2504,9 @@ void MoonrakerAdvancedAPI::calculate_screws_tilt(ScrewTiltCallback on_success,
             spdlog::debug("[Moonraker API] SCREWS_TILT_CALCULATE command finished");
             collector->on_command_finished();
         },
-        [collector, on_error, prep_timeout_ms](const MoonrakerError& err) {
-            report_collector_rpc_error("SCREWS_TILT_CALCULATE", get_printer_state(), collector,
-                                       on_error, err, kCalibrationTimeoutMs + prep_timeout_ms);
+        [collector, prep_timeout_ms](const MoonrakerError& err) {
+            collector->on_rpc_error(get_printer_state(), err,
+                                    kCalibrationTimeoutMs + prep_timeout_ms);
         },
         kCalibrationTimeoutMs + prep_timeout_ms);
     collector->note_sent();
@@ -2909,10 +2558,8 @@ void MoonrakerAdvancedAPI::start_resonance_test(char axis, ShaperProgressCallbac
 
     api_.execute_gcode(
         cmd, []() { spdlog::debug("[Moonraker API] SHAPER_CALIBRATE command accepted"); },
-        [collector, on_error](const MoonrakerError& err) {
-            report_collector_rpc_error(
-                "SHAPER_CALIBRATE", get_printer_state(), collector, on_error, err, kShaperTimeoutMs,
-                [collector]() { collector->log_stall_diagnostics("SHAPER_CALIBRATE RPC lost"); });
+        [collector](const MoonrakerError& err) {
+            collector->on_rpc_error(get_printer_state(), err, kShaperTimeoutMs);
         },
         kShaperTimeoutMs);
     collector->note_sent();
@@ -2953,9 +2600,8 @@ void MoonrakerAdvancedAPI::measure_axes_noise(NoiseCheckCallback on_complete,
     api_.execute_gcode(
         "MEASURE_AXES_NOISE",
         []() { spdlog::debug("[Moonraker API] MEASURE_AXES_NOISE command accepted"); },
-        [collector, on_error](const MoonrakerError& err) {
-            report_collector_rpc_error("MEASURE_AXES_NOISE", get_printer_state(), collector,
-                                       on_error, err, kShaperTimeoutMs);
+        [collector](const MoonrakerError& err) {
+            collector->on_rpc_error(get_printer_state(), err, kShaperTimeoutMs);
         },
         kShaperTimeoutMs);
     collector->note_sent();
@@ -3401,7 +3047,7 @@ void MoonrakerAdvancedAPI::start_pid_calibrate(
     // silent=true: PID errors are handled by the collector and UI panel, not global toast
     api_.execute_gcode(
         cmd, nullptr,
-        [collector, on_error, wait_ms](const MoonrakerError& err) {
+        [collector, wait_ms](const MoonrakerError& err) {
             // The notify_gcode_response collector — not this RPC — is the authority for
             // PID_CALIBRATE completion. Slow-cooling beds can run longer than the RPC
             // timeout (#988), and a dropped socket is the transport vanishing, not the
@@ -3411,8 +3057,7 @@ void MoonrakerAdvancedAPI::start_pid_calibrate(
             // own user-facing "taking longer than expected" backstop alongside it.
             // A genuine RPC
             // error (heater misconfigured) is still terminal.
-            report_collector_rpc_error("PID_CALIBRATE", get_printer_state(), collector, on_error,
-                                       err, wait_ms);
+            collector->on_rpc_error(get_printer_state(), err, wait_ms);
         },
         wait_ms, true);
     collector->note_sent();
@@ -3435,7 +3080,7 @@ MoonrakerAdvancedAPI::start_pa_calibrate(const helix::pacal::Procedure& proc,
     // machine's own words. A global toast on top of that says it twice.
     api_.execute_gcode(
         proc.start_gcode, nullptr,
-        [collector, on_error, command_word](const MoonrakerError& err) {
+        [collector, command_word](const MoonrakerError& err) {
             // Same contract as PID_CALIBRATE: the console result line, not this
             // RPC, is the authority. A calibration that spends two minutes
             // heating can outlive the RPC timeout and still be running, so on
@@ -3446,20 +3091,13 @@ MoonrakerAdvancedAPI::start_pa_calibrate(const helix::pacal::Procedure& proc,
                              command_word);
                 return;
             }
-            spdlog::error("[MoonrakerAPI] Failed to send {}: {}", command_word, err.message);
-            collector->mark_completed();
-            collector->unregister();
-            if (on_error)
-                on_error(err);
+            collector->end_on_rpc_error(err);
         },
         proc.timeout_ms, true);
 
     // Klipper cannot interrupt a running command, so cancelling only stops
     // listening: the firmware finishes the measurement it is in.
-    return [collector]() {
-        collector->mark_completed();
-        collector->unregister();
-    };
+    return [collector]() { collector->cancel(); };
 }
 void MoonrakerAdvancedAPI::start_mpc_calibrate(
     const std::string& heater, int target_temp, int fan_breakpoints,
@@ -3480,7 +3118,7 @@ void MoonrakerAdvancedAPI::start_mpc_calibrate(
     // silent=true: MPC errors are handled by the collector and UI panel, not global toast
     api_.execute_gcode(
         cmd, nullptr,
-        [collector, on_error](const MoonrakerError& err) {
+        [collector](const MoonrakerError& err) {
             // The notify_gcode_response collector — not this RPC — is the authority
             // for MPC_CALIBRATE completion. The calibration keeps running past the RPC
             // ceiling (prestonbrown/helixscreen#1544), and a dropped socket is the
@@ -3488,8 +3126,7 @@ void MoonrakerAdvancedAPI::start_mpc_calibrate(
             // either, the collector keeps listening for the eventual result block, with
             // the busy->idle follow-up as the terminal backstop. A genuine RPC error
             // is still terminal.
-            report_collector_rpc_error("MPC_CALIBRATE", get_printer_state(), collector, on_error,
-                                       err, kMpcTimeoutMs);
+            collector->on_rpc_error(get_printer_state(), err, kMpcTimeoutMs);
         },
         kMpcTimeoutMs, true);
     collector->note_sent();
@@ -3621,7 +3258,7 @@ MoonrakerAdvancedAPI::BeltRunCancel MoonrakerAdvancedAPI::test_belt_resonance(
                               "collector still listening - the sweep may still be running",
                               err.message);
             } else {
-                collector->complete_error(err.message);
+                collector->fail(err.message);
             }
             if (on_script_answered)
                 on_script_answered();
