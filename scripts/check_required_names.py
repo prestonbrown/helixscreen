@@ -17,7 +17,8 @@ under include/) it collects:
     to the runtime check).
 
 Each name must appear as name="..." in one of those components, or in a
-component it instantiates (transitively), under every layout the app can
+component it instantiates (transitively, with the props it is given filled into
+names such as "${setting}_slider"), under every layout the app can
 resolve: the base files and each LayoutManager variant chain, parsed from
 src/layout/layout_manager.cpp#variant_chain itself, where a variant file shadows the base
 file of the same relative path.
@@ -72,6 +73,14 @@ def variant_chains(root: Path) -> dict[str, list[str]]:
 DECLARATION_TAGS = {"style", "px", "percentage", "const", "color", "string", "prop", "subject",
                     "int", "float", "bool", "api", "consts", "styles", "subjects", "font",
                     "image", "images", "fonts", "enumdef", "enum", "gradients", "gradient"}
+
+PROP_REF_RE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
+
+
+def fill(value: str, props: dict[str, str]) -> str:
+    """value with each $prop and ${prop} replaced; an unknown one stays."""
+    return PROP_REF_RE.sub(lambda m: props.get(m.group(1) or m.group(2), m.group(0)), value)
+
 
 ANNOTATION_RE = re.compile(r"//\s*required-names:\s*([\w\s]+)")
 XML_COMPONENT_RE = re.compile(
@@ -131,7 +140,8 @@ class XmlTree:
             rel = p.relative_to(self.ui_xml)
             if rel.parts[0] in variant_dirs and len(rel.parts) > 1:
                 self.components.setdefault(p.stem, str(Path(*rel.parts[1:])))
-        self._parsed: dict[Path, tuple[set[str], set[str]]] = {}
+        self._parsed: dict[Path, tuple[set[str], list[tuple[str, dict]], dict]] = {}
+        self._names: dict[tuple[str, tuple[str, ...]], set[str] | None] = {}
 
     def resolve(self, component: str, chain: list[str]) -> Path | None:
         rel = self.components.get(component)
@@ -144,52 +154,64 @@ class XmlTree:
         p = self.ui_xml / rel
         return p if p.is_file() else None
 
-    def parse(self, path: Path) -> tuple[set[str], set[str]]:
-        """(widget names, tags) declared in one file."""
+    def parse(self, path: Path) -> tuple[set[str], list[tuple[str, dict]], dict]:
+        """(widget names, (component, attributes) of each instance, prop
+        defaults) in one file, with $props still in place."""
         if path not in self._parsed:
             names: set[str] = set()
-            tags: set[str] = set()
+            uses: list[tuple[str, dict]] = []
+            defaults: dict[str, str] = {}
+            self._parsed[path] = (names, uses, defaults)
             try:
                 tree = ET.parse(path)
             except ET.ParseError:
-                self._parsed[path] = (names, tags)
                 return self._parsed[path]
 
             def walk(el, in_decl: bool):
                 in_decl = in_decl or el.tag in DECLARATION_TAGS
+                if el.tag == "prop" and el.get("name"):
+                    defaults[el.get("name")] = el.get("default", "")
                 if not in_decl:
-                    tags.add(el.tag)
-                    if el.get("extends"):
-                        tags.add(el.get("extends"))
-                    n = el.get("name")
-                    if n and "$" not in n:
-                        names.add(n)
+                    for tag in (el.tag, el.get("extends")):
+                        if tag in self.components:
+                            uses.append((tag, dict(el.attrib)))
+                    if el.get("name"):
+                        names.add(el.get("name"))
                 for child in el:
                     walk(child, in_decl)
 
             walk(tree.getroot(), False)
-            self._parsed[path] = (names, tags)
         return self._parsed[path]
 
     def names(self, component: str, chain: list[str]) -> set[str] | None:
         """Every widget name component instantiates under chain, or None when
-        the component has no XML file."""
+        the component has no XML file. A name still holding a $ (a <repeat>
+        index) is left out."""
+        memo = (component, tuple(chain))
+        if memo not in self._names:
+            self._names[memo] = self._collect(component, chain)
+        return self._names[memo]
+
+    def _collect(self, component: str, chain: list[str]) -> set[str] | None:
         if self.resolve(component, chain) is None:
             return None
         out: set[str] = set()
-        seen: set[str] = set()
-        stack = [component]
+        seen: set[tuple] = set()
+        stack: list[tuple[str, dict]] = [(component, {})]
         while stack:
-            c = stack.pop()
-            if c in seen:
-                continue
-            seen.add(c)
+            c, given = stack.pop()
             p = self.resolve(c, chain)
             if p is None:
                 continue
-            names, tags = self.parse(p)
-            out |= names
-            stack.extend(t for t in tags if t in self.components)
+            names, uses, defaults = self.parse(p)
+            props = {k: given.get(k, v) for k, v in defaults.items()}
+            instance = (c, tuple(sorted(props.items())))
+            if instance in seen:
+                continue
+            seen.add(instance)
+            out |= {n for n in (fill(n, props) for n in names) if "$" not in n}
+            stack.extend((tag, {k: fill(v, props) for k, v in attrs.items()})
+                         for tag, attrs in uses)
         return out
 
 

@@ -1721,7 +1721,8 @@ lint_packaging_seed_dirs() {
 # must stay and must never join the strip list.
 lint_stripped_assets_unreferenced() {
     local hits rc=0
-    hits=$(grep -rIl --fixed-strings "orcaslicer test cube.PNG" src/ include/ ui_xml/ assets/config/ 2>/dev/null)
+    # platforms.json names it in the list of files packages leave out.
+    hits=$(grep -rIl --fixed-strings --exclude=platforms.json "orcaslicer test cube.PNG" src/ include/ ui_xml/ assets/config/ 2>/dev/null)
     [ -z "$hits" ] || { echo "the orcaslicer cube is stripped from releases but referenced by: $hits"; rc=1; }
     [ ! -f assets/images/printer.png ] || { echo "assets/images/printer.png is back"; rc=1; }
     hits=$(grep -rIl --fixed-strings "assets/images/printer.png" src/ include/ ui_xml/ assets/config/ tests/unit/ 2>/dev/null)

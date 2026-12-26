@@ -30,9 +30,18 @@ XML
 XML
 }
 
-@test "names present directly and through a nested component pass" {
+@test "names present directly, through a nested component and built from its props pass" {
     run python3 "$GATE" --repo-root "$ROOT"
     [ "$status" -eq 0 ]
+    echo '<component><api><prop name="part" default=""/></api><view><lv_slider name="${part}er"/></view></component>' \
+        > "$ROOT/ui_xml/components/demo_row.xml"
+    echo '<component><view><demo_row name="row_volume" part="slid"/></view></component>' > "$ROOT/ui_xml/demo_overlay.xml"
+    run python3 "$GATE" --repo-root "$ROOT"
+    [ "$status" -eq 0 ]
+    sed -i 's/part="slid"/part="knob"/' "$ROOT/ui_xml/demo_overlay.xml"
+    run python3 "$GATE" --repo-root "$ROOT"
+    [ "$status" -eq 1 ]
+    contains "'slider'" "$output"
 }
 
 @test "a name missing from one variant override is reported with that layout" {

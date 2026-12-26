@@ -30,6 +30,12 @@ constexpr size_t kSingleLayerSamples = 20;
 /// Layers each side of the drawn one the crease shading reads.
 constexpr int kNeighbourLayers = gcode::crease::kNeighbourDepth;
 
+/// A filament orange: with no theme loaded the default color is near black,
+/// which makes a written image unreadable. Cost does not depend on it.
+lv_color_t filament_color() {
+    return lv_color_hex(0xFF8A3D);
+}
+
 struct Clock {
     double wall_s;
     double cpu_s;
@@ -118,7 +124,7 @@ void write_solid_png(const gcode::GCodeLayerRenderer& renderer, const char* path
 void bench_layer_steps(gcode::GCodeStreamingController& controller, int width, int height) {
     gcode::GCodeLayerRenderer renderer;
     renderer.set_canvas_size(width, height);
-    renderer.set_extrusion_color(lv_color_hex(0xFF8A3D));
+    renderer.set_extrusion_color(filament_color());
     renderer.set_streaming_controller(&controller);
     renderer.set_ghost_mode(false);
 
@@ -186,9 +192,7 @@ int run_bench_gcode(int argc, char** argv) {
                            : 1;
     gcode::GCodeLayerRenderer renderer;
     renderer.set_canvas_size(width, height);
-    // A filament orange: with no theme loaded the default color is near black,
-    // which makes a written ghost image unreadable. Cost does not depend on it.
-    renderer.set_extrusion_color(lv_color_hex(0xFF8A3D));
+    renderer.set_extrusion_color(filament_color());
     renderer.set_streaming_controller(&controller);
     const Clock ghost_start = now();
     for (int i = 0; i < repeat; ++i) {
