@@ -1290,7 +1290,11 @@ set_install_paths() {
         # shellcheck disable=SC2034  # consumed by common.sh klipper_config_dir()
         KLIPPER_CONFIG_DIR="/etc/klipper/config"
         INIT_SYSTEM="sysv"
-        log_info "Platform: Elegoo Centauri Carbon (COSMOS)"
+        if is_centauri_carbon_2; then
+            log_info "Platform: Elegoo Centauri Carbon 2 (COSMOS)"
+        else
+            log_info "Platform: Elegoo Centauri Carbon (COSMOS)"
+        fi
         log_info "Install directory: ${INSTALL_DIR}"
     elif [ "$platform" = "snapmaker-u1" ]; then
         # Snapmaker U1: klipper runs as user 'lava', printer_data lives at

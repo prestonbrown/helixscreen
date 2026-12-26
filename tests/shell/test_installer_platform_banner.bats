@@ -8,6 +8,7 @@ MAIN_SH="$WORKTREE_ROOT/scripts/lib/installer/main.sh"
 
 setup() {
     load helpers
+    . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
 
     # Override the stub log_info from helpers.bash so we can capture output.
     # bats runs each test in a subshell, so this redefine is test-scoped.
@@ -30,7 +31,9 @@ setup() {
 # that is its own package gets one line and no hardware lookup.
 @test "print_platform_banner: the first line names what the user owns" {
     local platform board first second
+    export HELIX_DT_MODEL="$BATS_TEST_TMPDIR/model"
     while IFS='|' read -r platform board first second; do
+        echo "$board" > "$HELIX_DT_MODEL"
         if [ -n "$board" ]; then
             describe_hardware() { echo "$board"; }
             ad5x_board_name() { echo "$board"; }
@@ -51,6 +54,8 @@ pi32|QIDI-class SBC (hostname: linaro-alip)|Detected hardware: QIDI-class SBC (h
 pi32|Raspberry Pi Zero 2 W Rev 1.0|Detected platform: pi32|Hardware: Raspberry Pi Zero 2 W Rev 1.0
 ad5x|FlashForge Creator 5 Pro|Detected hardware: FlashForge Creator 5 Pro|Install package: ad5x
 ad5x|FlashForge AD5X|Detected hardware: FlashForge AD5X|Install package: ad5x
+cc1|Elegoo Centauri Carbon|Detected platform: cc1|
+cc1|Elegoo Centauri Carbon 2|Detected platform: cc2|
 ad5m||Detected platform: ad5m|
 k1||Detected platform: k1|
 k2||Detected platform: k2|

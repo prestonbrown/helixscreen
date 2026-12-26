@@ -132,8 +132,15 @@ What this means for HelixScreen on a CC1:
 
 COSMOS 26.10.0 added the Centauri Carbon 2 (`meta-opencentauri/conf/machine/centauri-carbon-2.conf`,
 an Allwinner R528 like the CC1, `cortexa7thf-neon-vfpv4`). The installer's `update-cosmos`
-check sends it the `cc1` build; nothing has run on one yet, so the screen, its touch and the
-memory headroom are unverified (`docs/user/guide/install-cc2.md`).
+check sends it the `cc1` build. One user has run it with a CANVAS; what that covered is in
+`docs/user/guide/install-cc2.md`.
+
+At runtime the board is `Board::Cc2` when the device tree model names a "Centauri Carbon 2"
+(`src/platform/board_identity.cpp#resolve_with_evidence`). What differs from the CC1, from
+COSMOS's `elegoo-centauri-carbon2.dts`: a 5.0" 532x300 MIPI DSI panel in place of the 4.3"
+480x272 RGB one, and a Sitronix ST77922 touch controller in place of the Goodix. Its defaults
+are `assets/config/presets/cc2.json`, without the CC1 panel's white balance. In-app rollback is
+off until a device run proves it (`src/update/update_rollback.cpp`, `kRollbackProvenPlatforms`).
 
 Detection (`assets/config/printer_database.json`, `elegoo_centauri_carbon_2`): the COSMOS macros
 ship on both models. The CC2's own `macros.cfg` defines `M6211` and `G180` and its `machine.cfg`

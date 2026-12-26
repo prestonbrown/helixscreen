@@ -82,6 +82,13 @@ TEST_CASE_METHOD(XMLTestFixture, "ui_breakpoint_v reads the vertical axis",
         }
     }
 
+    SECTION("532x300 takes the micro tier: at tiny the filament buttons overflow it") {
+        lv_display_t* d = make_test_display(532, 300);
+        theme_manager_refresh_layout_constants(d);
+        CHECK(subject_value("ui_breakpoint") == to_int(UiBreakpoint::Micro));
+        lv_display_delete(d);
+    }
+
     SECTION("the STARTUP publish reads the vertical axis, not only the rotation path") {
         // Every other section drives the refresh path; a display that is never
         // rotated gets its tier from init alone.

@@ -10,6 +10,22 @@
 [ -n "${_HELIX_COMMON_SOURCED:-}" ] && return 0
 _HELIX_COMMON_SOURCED=1
 
+# Whether this is a Centauri Carbon 2, from its device tree. One cc1 package serves
+# both Centauri Carbons. HELIX_DT_MODEL redirects the probe in tests.
+is_centauri_carbon_2() {
+    grep -q "Centauri Carbon 2" "${HELIX_DT_MODEL:-/proc/device-tree/model}" 2>/dev/null
+}
+
+# The name to print for a platform key: cc2 for the Centauri Carbon 2, whose package
+# and platform key stay cc1. Messages only, never a file name or a comparison.
+platform_label() {
+    if [ "$1" = cc1 ] && is_centauri_carbon_2; then
+        echo "cc2"
+    else
+        echo "$1"
+    fi
+}
+
 # Default configuration (can be overridden before sourcing)
 : "${GITHUB_REPO:=prestonbrown/helixscreen}"
 : "${INSTALL_DIR:=/opt/helixscreen}"

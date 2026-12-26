@@ -43,6 +43,8 @@ constexpr std::array<Info, kBoardCount> kRows = {{
      false, false, false, false},
     {Board::Cc1, "cc1", "Elegoo Centauri Carbon", "cc1", true, false, false, false, nullptr,
      nullptr, false, false, false, false, false},
+    {Board::Cc2, "cc2", "Elegoo Centauri Carbon 2", "cc1", true, false, false, false, nullptr,
+     nullptr, false, false, false, false, false},
     {Board::FlsunV400, "flsun-v400", "FLSUN V400", "cc1", true, false, false, false, nullptr,
      nullptr, false, false, false, false, false},
     // PAXX Extended Firmware's extended-pkg unpacks HelixScreen into a versioned dir under
@@ -73,6 +75,10 @@ std::optional<Board> s_override;
 /// The Allwinner A133/R818 in the V400's Speeder Pad. The Centauri Carbon's R528 is a
 /// sun8iw20.
 constexpr const char* kFlsunV400Soc = "sun50iw10";
+
+/// The device tree model COSMOS gives the Centauri Carbon 2 and the open-frame Centauri 2,
+/// which run one image.
+constexpr const char* kCentauriCarbon2Model = "Centauri Carbon 2";
 
 /// @p abs_path under @p probe_root ("/" or empty probes the real path).
 std::string rooted(const std::string& probe_root, const char* abs_path) {
@@ -148,7 +154,9 @@ Resolution resolve_with_evidence(const std::string& platform_key, const std::str
         // Ranked by strength: COSMOS's own files, then the AD5M firmwares' trees, then
         // the Centauri Carbon's partition, which a stray directory could fake.
         if (elegoo_cosmos_host(probe_root))
-            found = Resolution{Board::Cc1, Evidence::CosmosHost};
+            found = device_tree_model_contains(kCentauriCarbon2Model, probe_root)
+                        ? Resolution{Board::Cc2, Evidence::CosmosHostAndModel}
+                        : Resolution{Board::Cc1, Evidence::CosmosHost};
         else if (ad5m_firmware_present(probe_root))
             found = Resolution{Board::Ad5m, Evidence::Ad5mFirmware};
         else if (centauri_carbon_partition_present(probe_root))
@@ -210,6 +218,8 @@ const char* evidence_name(Evidence evidence) {
         return "platform key";
     case Evidence::CosmosHost:
         return "update-cosmos";
+    case Evidence::CosmosHostAndModel:
+        return "update-cosmos + model";
     case Evidence::Ad5mFirmware:
         return "AD5M markers";
     case Evidence::UserResourcePartition:

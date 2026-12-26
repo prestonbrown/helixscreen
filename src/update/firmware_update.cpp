@@ -110,8 +110,8 @@ bool is_creator5(const HostFacts& h) {
 bool is_creator5_pro(const HostFacts& h) {
     return h.board == Board::Creator5Pro;
 }
-bool is_cc1(const HostFacts& h) {
-    return h.board == Board::Cc1;
+bool is_cosmos(const HostFacts& h) {
+    return h.board == Board::Cc1 || h.board == Board::Cc2;
 }
 bool is_qidi(const HostFacts& h) {
     std::string lower = h.printer_type;
@@ -327,7 +327,7 @@ const Provider kProviders[] = {
     // Updates arrive as Klipper action prompts the app already renders.
     {"elegoo_cc1",
      "OpenCentauri",
-     is_cc1,
+     is_cosmos,
      Mechanism::SelfUpdating,
      Readiness::NoActionNeeded,
      nullptr,

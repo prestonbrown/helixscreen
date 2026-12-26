@@ -286,6 +286,11 @@ bool device_tree_soc_is(const std::string& soc, const std::string& probe_root) {
     return compatible && !soc.empty() && compatible->find(soc) != std::string::npos;
 }
 
+bool device_tree_model_contains(const std::string& name, const std::string& probe_root) {
+    const auto model = text_io::read_file(rooted(probe_root, "/proc/device-tree/model"), 256);
+    return model && !name.empty() && model->find(name) != std::string::npos;
+}
+
 const char* flashforge_machine_display_name(FlashForgeMachine machine) {
     switch (machine) {
     case FlashForgeMachine::Ad5x:

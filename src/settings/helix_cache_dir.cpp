@@ -66,6 +66,7 @@ std::vector<std::string> board_state_roots(board::Board board, FlashForgeModTree
         // rely on exactly that), no moonraker.conf edit needed.
         return {"/data/.helixscreen"};
     case board::Board::Cc1:
+    case board::Board::Cc2:
         // /user-resource is the 6.3GB ext4 partition. / is a read-only squashfs with
         // no /opt, so anything rooted there falls through to RAM-backed /tmp. The
         // -state sibling keeps state off the payload, which every update deletes.

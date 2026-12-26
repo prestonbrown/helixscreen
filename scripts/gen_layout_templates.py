@@ -199,7 +199,7 @@ glance_base = [
         ("printer_image", 8, 0, 6, 6), ("temperature", 8, 6, 2, 2),
         ("bed_temperature", 10, 6, 2, 2), ("notifications", 12, 6, 2, 2),
         ("@fil", 8, 8, 6, 2)], (14, 10)),
-    (("medium@14x8", "tiny@14x8"), [("print_status", 0, 0, 8, 8), ("printer_image", 8, 0, 6, 4),
+    (("medium@14x8", "tiny@14x8", "micro@14x8"), [("print_status", 0, 0, 8, 8), ("printer_image", 8, 0, 6, 4),
         ("temperature", 8, 4, 2, 2), ("bed_temperature", 10, 4, 2, 2),
         ("notifications", 12, 4, 2, 2), ("@fil", 8, 6, 6, 2)], (14, 8)),
     (("xlarge@14x12",), [("print_status", 0, 0, 8, 12), ("printer_image", 8, 0, 6, 8),

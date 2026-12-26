@@ -499,6 +499,30 @@ TEST_CASE_METHOD(ValidatorFixture, "A missing role on a filament system's own se
     CHECK(result.missing_sensor_roles[0].klipper_name == kGoneSensor);
 }
 
+TEST_CASE_METHOD(ValidatorFixture, "A CANVAS replaces the stock runout sensor, others do not",
+                 "[hardware][validator][missing_role]") {
+    ScopedFilamentPrinter scoped;
+    const std::string stock = GENERATE("filament_switch_sensor filament_sensor",
+                                       "filament_motion_sensor filament_motion");
+    seed_roles({{stock, "runout"}});
+    // Reported before the CANVAS was fitted, or carried over by a settings migration.
+    HardwareValidator::set_inventory_state(&config, stock, Stored::Seen);
+    const bool canvas = GENERATE(true, false);
+    CAPTURE(stock, canvas);
+    client.set_additional_objects({"AFC", canvas ? "AFC_canvas CANVAS" : "AFC_BoxTurtle Turtle_1"});
+    discover_filament_sensors(client, {});
+    REQUIRE(client.hardware().mmu_type() == AmsType::AFC);
+
+    helix::test::ScopedNoticeCapture notices;
+    HardwareValidator validator;
+    const auto result = validator.validate(&config, client.hardware());
+    CHECK(result.missing_sensor_roles.empty() == canvas);
+    const bool listed =
+        std::any_of(result.expected_missing.begin(), result.expected_missing.end(),
+                    [&](const HardwareIssue& issue) { return issue.hardware_name == stock; });
+    CHECK(listed != canvas);
+}
+
 // The hardware validation subjects: what a verdict publishes to the Settings panel.
 
 namespace {

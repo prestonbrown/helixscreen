@@ -46,7 +46,7 @@ constexpr const char* kBreakpointSubjectName = "ui_breakpoint";
 /// (kBreakpointSubjectName) and referenced from XML via bind_flag_if_eq
 /// ref_value — do not renumber.
 enum class UiBreakpoint : int32_t {
-    Micro = 0,   // narrow axis ≤ 272  — 480x272
+    Micro = 0,   // narrow axis ≤ 300  — 480x272, 532x300
     Tiny = 1,    // narrow axis ≤ 390  — 480x320
     Small = 2,   // narrow axis ≤ 460  — 480x400, 1920x440
     Medium = 3,  // narrow axis ≤ 550  — 800x480
@@ -56,8 +56,8 @@ enum class UiBreakpoint : int32_t {
 };
 
 /// Narrow-axis thresholds (max inclusive for each breakpoint)
-#define UI_BREAKPOINT_MICRO_MAX 272  // ≤272 → MICRO (480x272)
-#define UI_BREAKPOINT_TINY_MAX 390   // 273-390 → TINY (480x320)
+#define UI_BREAKPOINT_MICRO_MAX 300  // ≤300 → MICRO (480x272, 532x300)
+#define UI_BREAKPOINT_TINY_MAX 390   // 301-390 → TINY (480x320)
 #define UI_BREAKPOINT_SMALL_MAX 460  // 391-460 → SMALL (480x400, 1920x440)
 #define UI_BREAKPOINT_MEDIUM_MAX 550 // 461-550 → MEDIUM (800x480)
 #define UI_BREAKPOINT_LARGE_MAX 700  // 551-700 → LARGE (1024x600)

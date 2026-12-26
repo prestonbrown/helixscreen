@@ -6,7 +6,7 @@
 <component>
   <consts>
     <!-- Printer image and identity column: responsive to screen height breakpoints -->
-    <!-- MICRO (<=272: 480x272), TINY (273-390: 480x320) -->
+    <!-- MICRO (<=300: 480x272), TINY (301-390: 480x320) -->
     <!-- SMALL (391-460: 480x400, 1920x440), MEDIUM (461-550: 800x480), LARGE (551-700: 1024x600), XLARGE (>700: 1280x720+) -->
     <!-- _micro falls back to _tiny, _tiny to _small, _xlarge to _large -->
     <px name="pm_image_size_small" value="120"/>
