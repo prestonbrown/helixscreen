@@ -146,6 +146,19 @@ class Drawing:
                 self.scene.line(arc, blade, r * 0.04)
         self.disc(cx, cz, r * hub_r, y - 0.002, hub, amb=0.8, dif=0.45, spec=0.2)
 
+    def knob(self, cx, cz, r, y0, y1, color, well, rim=0.8):
+        """A knurled thumbwheel facing front, its rim round an open middle that shows what stands behind it."""
+        self.solid(circle(cx, cz, r, 40), y0, y1, color)
+        if self.detail:
+            for i in range(40):
+                t = 2 * math.pi * i / 40
+                x, z = cx + r * math.cos(t), cz + r * math.sin(t)
+                if math.cos(t) * self.camera.view[0] + math.sin(t) * self.camera.view[2] > 0:
+                    self.scene.line([(x, y0, z), (x, y1, z)], kit.scale(color, 0.72), r * 0.04)
+        self.disc(cx, cz, r * rim, y0 - 0.001, kit.scale(color, 0.6), sides=40, amb=1.0, dif=0.0, spec=0.0)
+        # The well sits deeper than the rim, so a sliver of the rim's inner wall stays in sight.
+        self.disc(cx - r * 0.05, cz - r * 0.03, r * (rim - 0.06), y0 - 0.0015, well, sides=40, amb=1.0, dif=0.0, spec=0.0)
+
     def tube(self, cx, cy, z0, z1, r, color, sides=14):
         """An upright cylinder: its camera-facing strips, then its top."""
         foot = circle(cx, cy, r, sides)
