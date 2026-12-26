@@ -484,7 +484,8 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
     // which head a toolchanger has mounted (#2191).
     static const json extruder_fields =
         json::array({"extruder_name", "is_standalone", "lane_loaded", "next_pickup", "on_shuttle",
-                     "status", "tool_end_status", "tool_start_status"});
+                     "status", "tool_end_status", "tool_sensor_after_extruder", "tool_start_status",
+                     "tool_stn", "tool_stn_unload"});
     // Unit-level objects (AFC_BoxTurtle, AFC_OpenAMS, AFC_ACE2, ...): topology arrays,
     // plus an ACE's dryer and climate and a CFS unit's lane tags.
     static const json unit_fields = helix::afc::unit_object_fields();
@@ -2704,7 +2705,7 @@ void AmsBackendAfc::parse_afc_state(const nlohmann::json& afc_data,
             num_extruders_ = static_cast<int>(extruder_names_.size());
 
             // Seed only what is missing. A system-sourced record carries
-            // per-extruder lane_loaded and tool_stn distances that a bare name
+            // per-extruder lane_loaded and available lanes that a bare name
             // cannot, so never overwrite one that is already populated.
             for (const auto& ext_name : extruder_names_) {
                 auto it =
@@ -2842,20 +2843,6 @@ void AmsBackendAfc::parse_afc_state(const nlohmann::json& afc_data,
                             info.available_lanes.push_back(lane.get<std::string>());
                         }
                     }
-                }
-
-                // Parse toolhead distances
-                if (auto v = ams::read_field<float>(ext_data, "tool_stn")) {
-                    info.tool_stn = *v;
-                }
-                if (ext_data.contains("tool_stn_unload") &&
-                    ext_data["tool_stn_unload"].is_number()) {
-                    info.tool_stn_unload = ext_data["tool_stn_unload"].get<float>();
-                }
-                if (ext_data.contains("tool_sensor_after_extruder") &&
-                    ext_data["tool_sensor_after_extruder"].is_number()) {
-                    info.tool_sensor_after_extruder =
-                        ext_data["tool_sensor_after_extruder"].get<float>();
                 }
 
                 spdlog::debug("[AMS AFC] Extruder '{}': lane_loaded='{}', {} lanes", ext_name,
@@ -4077,6 +4064,16 @@ void AmsBackendAfc::parse_afc_extruder(const std::string& ext_name, bool swap_in
     if (data.contains("tool_end_status") && data["tool_end_status"].is_boolean()) {
         tool_end_sensor_ = data["tool_end_status"].get<bool>();
         sensors.tool_end = tool_end_sensor_;
+    }
+
+    if (auto v = ams::read_field<float>(data, "tool_stn")) {
+        sensors.tool_stn = v;
+    }
+    if (auto v = ams::read_field<float>(data, "tool_stn_unload")) {
+        sensors.tool_stn_unload = v;
+    }
+    if (auto v = ams::read_field<float>(data, "tool_sensor_after_extruder")) {
+        sensors.tool_sensor_after_extruder = v;
     }
 
     // AFC's own carriage signal. Absent on older AFC, so has_on_shuttle records
@@ -7590,17 +7587,31 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
-    // Overlay toolhead distances from first extruder (single-extruder default)
-    if (!extruders_.empty()) {
-        const auto& ext = extruders_[0];
-        for (auto& a : actions) {
-            if (a.id == "tool_stn") {
-                a.current_value = std::any(ext.tool_stn);
-            } else if (a.id == "tool_stn_unload") {
-                a.current_value = std::any(ext.tool_stn_unload);
-            } else if (a.id == "tool_sensor_after_extruder") {
-                a.current_value = std::any(ext.tool_sensor_after_extruder);
-            }
+    // A distance AFC has not reported stays disabled: the number shown in its place would be
+    // saved to AFC's config on the first touch.
+    const auto show_distance = [](DeviceAction& a, const std::optional<float>& mm) {
+        if (mm) {
+            a.current_value = std::any(*mm);
+        } else {
+            a.enabled = false;
+            a.disable_reason = TR_NOOP("Loading configuration...");
+        }
+    };
+    const auto distances_of = [this](const std::string& extruder) {
+        const auto it = extruder_sensors_.find(extruder);
+        return it == extruder_sensors_.end() ? AfcExtruderSensors{} : it->second;
+    };
+
+    // Toolhead distances from the first extruder (single-extruder default)
+    const AfcExtruderSensors first_head =
+        extruders_.empty() ? AfcExtruderSensors{} : distances_of(extruders_[0].name);
+    for (auto& a : actions) {
+        if (a.id == "tool_stn") {
+            show_distance(a, first_head.tool_stn);
+        } else if (a.id == "tool_stn_unload") {
+            show_distance(a, first_head.tool_stn_unload);
+        } else if (a.id == "tool_sensor_after_extruder") {
+            show_distance(a, first_head.tool_sensor_after_extruder);
         }
     }
 
@@ -7625,18 +7636,25 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
 
         for (int i = 0; i < static_cast<int>(extruders_.size()); ++i) {
             const auto& ext = extruders_[i];
+            const AfcExtruderSensors head = distances_of(ext.name);
             const std::string suffix = "_T" + std::to_string(i);
-            for (DeviceAction a :
-                 {DeviceAction::slider("tool_stn" + suffix, "Sensor to Nozzle", "toolhead",
-                                       std::any(ext.tool_stn), 0.0f, 200.0f, "mm", "ruler",
-                                       "Distance from toolhead sensor to nozzle tip"),
-                  DeviceAction::slider("tool_stn_unload" + suffix, "Unload Distance", "toolhead",
-                                       std::any(ext.tool_stn_unload), 0.0f, 200.0f, "mm", "ruler",
-                                       "Retraction distance to clear extruder gears"),
-                  DeviceAction::slider("tool_sensor_after_extruder" + suffix, "Post-Sensor Clear",
-                                       "toolhead", std::any(ext.tool_sensor_after_extruder), 0.0f,
-                                       100.0f, "mm", "ruler",
-                                       "Extra distance to move once sensors clear")}) {
+            for (const auto& [action, mm] :
+                 std::initializer_list<std::pair<DeviceAction, std::optional<float>>>{
+                     {DeviceAction::slider("tool_stn" + suffix, "Sensor to Nozzle", "toolhead",
+                                           0.0f, 0.0f, 200.0f, "mm", "ruler",
+                                           "Distance from toolhead sensor to nozzle tip"),
+                      head.tool_stn},
+                     {DeviceAction::slider("tool_stn_unload" + suffix, "Unload Distance",
+                                           "toolhead", 0.0f, 0.0f, 200.0f, "mm", "ruler",
+                                           "Retraction distance to clear extruder gears"),
+                      head.tool_stn_unload},
+                     {DeviceAction::slider("tool_sensor_after_extruder" + suffix,
+                                           "Post-Sensor Clear", "toolhead", 0.0f, 0.0f, 100.0f,
+                                           "mm", "ruler",
+                                           "Extra distance to move once sensors clear"),
+                      head.tool_sensor_after_extruder}}) {
+                DeviceAction a = action;
+                show_distance(a, mm);
                 a.tool_index = i;
                 a.extruder = klipper_extruder_name_unlocked(ext.name);
                 actions.push_back(std::move(a));
@@ -7997,10 +8015,12 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         std::string ext_name;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            ext_name = afc_extruder_section_for_tool_unlocked(th_tool);
-        }
-        if (ext_name.empty()) {
-            ext_name = (th_tool > 0) ? "extruder" + std::to_string(th_tool) : "extruder";
+            // The head whose distance the slider showed, by its place in AFC's list.
+            if (th_tool < 0 || th_tool >= static_cast<int>(extruders_.size())) {
+                return AmsErrorHelper::not_supported("Invalid extruder index: " +
+                                                     std::to_string(th_tool));
+            }
+            ext_name = extruders_[static_cast<size_t>(th_tool)].name;
         }
 
         std::string param;

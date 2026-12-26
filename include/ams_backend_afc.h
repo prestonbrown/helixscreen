@@ -71,9 +71,6 @@ struct AfcExtruderInfo {
     std::string name;                         ///< Extruder name ("extruder", "extruder1")
     std::string lane_loaded;                  ///< Currently loaded lane (or empty)
     std::vector<std::string> available_lanes; ///< Lanes that can feed this extruder
-    float tool_stn = 72.0f;                   ///< Sensor-to-nozzle distance (mm)
-    float tool_stn_unload = 100.0f;           ///< Unload retraction distance (mm)
-    float tool_sensor_after_extruder = 0.0f;  ///< Post-sensor clear distance (mm)
 };
 
 /**
@@ -133,6 +130,10 @@ struct AfcExtruderSensors {
     bool tool_start = false; ///< Toolhead entry sensor (tool_start_status)
     bool tool_end = false;   ///< Toolhead exit/nozzle sensor (tool_end_status)
     std::string lane_loaded; ///< Lane seated at this extruder; empty when none
+    /// The distances AFC moves this head's filament by, in mm. Unset until AFC reports each.
+    std::optional<float> tool_stn;
+    std::optional<float> tool_stn_unload;
+    std::optional<float> tool_sensor_after_extruder;
 
     /// Whether this toolhead is on the carriage right now.
     ///
