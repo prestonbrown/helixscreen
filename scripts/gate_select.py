@@ -157,7 +157,7 @@ STAGE_TRIGGERS = {
         'scripts/gen_splash_3d.py', 'scripts/LVGLImage.py', 'scripts/gen-packaging-manifest.sh',
         'scripts/platform_manifest.py', 'scripts/minify_xml_tree.py',
         'scripts/compact_translation_pack.py', 'scripts/translation_packs.py',
-        'scripts/third_party_notices.py', 'scripts/package_size*'),
+        'scripts/third_party_notices.py', 'scripts/package_size*', 'scripts/growth_gate.py'),
     'packaging-link': ('src/', 'include/', 'Makefile', 'mk/', 'lv_conf.h', 'lib/', 'patches/'),
 }
 

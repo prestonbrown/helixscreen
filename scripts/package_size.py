@@ -20,7 +20,7 @@ the real zips, APKs and AAB the same way.
 
 THE LIMITS (scripts/package_size_limits.tsv)
 
-Growth, against HEAD's newest ancestor with kept numbers (main's last green run):
+Growth, against the kept numbers of main's last green run:
 over growth/warn_kb it is reported, over growth/fail_kb it fails unless a commit since
 then says why on a `Size: <reason>` line. The ESP32 image gate reads the same line.
 Ceilings, per package: nothing passes one. Only Preston raises a row: the commit that does
@@ -51,13 +51,15 @@ import zlib
 from collections import Counter, defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import growth_gate as gg  # noqa: E402
+from growth_gate import CannotMeasure, git  # noqa: E402
 from linux_perf_check import text_data_bytes  # noqa: E402
 
 LIMITS = "scripts/package_size_limits.tsv"
 NOTES = "refs/notes/package-size"
 LOCAL_NOTES = "refs/notes/package-size-local"
+ROOT = gg.ROOT
 STAGED = ROOT / "build/package-size"
 ANDROID_STAGED = ROOT / "android/app/src/main/assets"
 KB = 1024
@@ -84,20 +86,6 @@ IMAGE_INPUTS = ("assets/images", "assets/config/platforms.json", "mk/images.mk",
                 "scripts/regen_placeholder_images.sh", "scripts/gen_splash_3d.py",
                 "scripts/platform_manifest.py", "scripts/LVGLImage.py",
                 "scripts/lib/lvgl_image_lib.sh")
-SIZE_LINE = re.compile(r"^Size:[ \t]*(\S.*)$", re.M)
-APPROVED_LINE = re.compile(r"^Size-ceiling:[ \t]*(approved by Preston, *\S.*)$", re.M)
-
-
-class CannotMeasure(Exception):
-    pass
-
-
-def git(*args: str, check: bool = True, stdin: str | None = None) -> str:
-    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, input=stdin,
-                       errors="replace")
-    if check and r.returncode:
-        raise CannotMeasure(f"git {' '.join(args)}: {r.stderr.strip()}")
-    return r.stdout if r.returncode == 0 else ""
 
 
 def mb(n: float) -> str:
@@ -174,96 +162,24 @@ def make(*args: str) -> None:
         raise CannotMeasure(f"make {' '.join(args)} failed:\n{r.stdout[-3000:]}")
 
 
-# the kept numbers
-
-def read_note(ref: str, commit: str) -> dict[str, int]:
-    text = git("notes", "--ref", ref, "show", commit, check=False)
-    return {m[1]: int(m[2]) for m in re.finditer(r"^(\S.*) (\d+)$", text, re.M)}
-
-
-def write_note(ref: str, commit: str, rows: dict[str, int]) -> None:
-    rows = {**read_note(ref, commit), **rows}
-    git("notes", "--ref", ref, "add", "-f", "-F", "-", commit,
-        stdin="".join(f"{k} {v}\n" for k, v in sorted(rows.items())))
-
-
-def fetch_notes() -> None:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -oBatchMode=yes"}
-    try:
-        r = subprocess.run(["git", "fetch", "--no-tags", "-q", "origin", f"+{NOTES}:{NOTES}"],
-                           cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
-        if not r.returncode or "couldn't find remote ref" in r.stderr:
-            return
-        why = r.stderr.strip()
-    except subprocess.TimeoutExpired:
-        why = "no answer in 60 s"
-    print(f"! could not fetch {NOTES} ({why}); judging against the numbers already here")
-
-
-def noted(ref: str) -> list[str]:
-    """HEAD's ancestors that have kept numbers, newest first."""
-    have = {line.split()[1] for line in git("notes", "--ref", ref, "list", check=False).splitlines()}
-    return [c for c in git("rev-list", "HEAD").splitlines() if c in have] if have else []
-
-
-def baseline(ref: str, row: str) -> tuple[str, dict[str, int]]:
-    """HEAD or its newest ancestor whose numbers hold a row starting with `row`."""
-    for commit in noted(ref):
-        rows = read_note(ref, commit)
-        if any(k.startswith(row) for k in rows):
-            return commit, rows
-    return "", {}
-
-
 # the verdict
 
-def limits(text: str) -> dict[str, int]:
-    out = {}
-    for line in text.splitlines():
-        if line.strip() and not line.startswith("#"):
-            name, _, value = line.partition("\t")
-            if not value.strip().isdigit():
-                raise CannotMeasure(f"{LIMITS}: row '{name}' is not a whole number: '{value}'")
-            out[name] = int(value)
-    return out
-
-
-class Judge:
-    """The limits, and every commit message since `base` that may answer for them."""
+class SizeJudge(gg.Judge):
+    """growth_gate's verdict, on bytes against limits kept in KB."""
 
     def __init__(self, base: str):
-        self.failed = False
-        self.limit = limits((ROOT / LIMITS).read_text())
-        since = base or git("merge-base", "origin/main", "HEAD", check=False).strip()
-        said = git("log", "--format=%B", f"{since}..HEAD") if since else ""
-        self.reasons = SIZE_LINE.findall(said)
-        approved = APPROVED_LINE.findall(said)
-        was = limits(git("show", f"{since}:{LIMITS}", check=False)) if since else {}
-        for row, value in self.limit.items():
-            if value <= was.get(row, value):
-                continue
-            if approved:
-                print(f"→ {row} raised {was[row]} to {value} KB: {'; '.join(approved)}")
-            else:
-                self.fail(f"{LIMITS} raises {row} from {was[row]} to {value} KB without a "
-                          "'Size-ceiling: approved by Preston, <reason>' line in a commit.")
+        super().__init__(LIMITS, ("Size",), base)
 
-    def fail(self, text: str) -> None:
-        self.failed = True
-        print(f"✗ {text}")
-
-    def of(self, row: str) -> int:
-        if row not in self.limit:
-            raise CannotMeasure(f"{LIMITS} has no '{row}' row: every package needs a ceiling")
-        return self.limit[row] * KB
+    def bytes_of(self, row: str) -> int:
+        return self.of(row) * KB
 
     def ceilings(self, sizes: dict[str, int]) -> None:
         """Every {limits row: size} against its ceiling."""
         over = []
         for row, size in sizes.items():
-            if size > self.of(row):
+            if size > self.bytes_of(row):
                 over.append(f"    {row}: {size / KB / KB:.2f} MB, at most "
-                            f"{self.of(row) / KB / KB:.2f} MB")
+                            f"{self.bytes_of(row) / KB / KB:.2f} MB")
             else:
                 self.loose(row, size)
         if over:
@@ -272,21 +188,21 @@ class Judge:
                       "raises a row:\n  ask, never edit it on your own.")
 
     def loose(self, row: str, size: int) -> None:
-        most = self.of(row)
-        if most - size > self.of("ceiling/loose_kb"):
+        most = self.bytes_of(row)
+        if most - size > self.bytes_of("ceiling/loose_kb"):
             print(f"! {row} is loose: {mb(most - size)} of room in {LIMITS}. Lower the "
-                  f"row to {(size + self.of('ceiling/margin_kb')) // KB} so the room does not "
+                  f"row to {(size + self.bytes_of('ceiling/margin_kb')) // KB} so the room does not "
                   "fill up again.")
 
     def growth(self, most: int, detail: str, advice: str) -> None:
         """`most`: the largest growth of any package, or the program's."""
-        fail, warn = self.of("growth/fail_kb"), self.of("growth/warn_kb")
+        fail, warn = self.bytes_of("growth/fail_kb"), self.bytes_of("growth/warn_kb")
         if most <= warn:
             return
         if most <= fail:
             print(f"! {detail}\n  Over {mb(warn)} is worth a look; over {mb(fail)} fails.")
-        elif self.reasons:
-            print(f"→ {detail}\n  Over {mb(fail)}, allowed: {'; '.join(self.reasons)}")
+        elif self.reasons["Size"]:
+            print(f"→ {detail}\n  Over {mb(fail)}, allowed: {'; '.join(self.reasons['Size'])}")
         else:
             self.fail(f"{detail}\n  The limit for one landing is {mb(fail)}. What to do:\n{advice}")
 
@@ -343,9 +259,9 @@ def cmd_files(args) -> int:
             key = f"files/{pkg}/{part_of(path)}"
             rows[key] = rows.get(key, 0) + n
 
-    fetch_notes()
-    base, was = baseline(NOTES, "files/")
-    judge = Judge(base)
+    gg.fetch_notes(NOTES)
+    base, was = gg.baseline(NOTES, "files/")
+    judge = SizeJudge(base)
     print("Package files, without the program" +
           (f", against main at {base[:10]}:" if base else ":"))
     most, grown = 0, set()
@@ -362,13 +278,13 @@ def cmd_files(args) -> int:
                     grown.add(name)
         delta = total - old if old is not None else 0
         most = max(most, delta)
-        print(f"  {pkg:14s} {total / KB / KB:7.2f} MB of {judge.of(f'files/{pkg}') / KB / KB:.2f}"
+        print(f"  {pkg:14s} {total / KB / KB:7.2f} MB of {judge.bytes_of(f'files/{pkg}') / KB / KB:.2f}"
               + (f"  {delta / KB:+8.0f} KB  {', '.join(parts)}" if old is not None else ""))
     if not args.android:
         print("  android        not staged here: GitHub's Package Size run measures it")
     if not base:
         print("! no kept numbers for an ancestor of HEAD: growth is not judged, only the ceilings")
-    elif most > judge.of("growth/warn_kb"):
+    elif most > judge.bytes_of("growth/warn_kb"):
         files = growing_files(now, base, grown)
         judge.growth(most, f"The packages grew by up to {mb(most)} since main at {base[:10]}. "
                      "Largest files behind it:\n" + "\n".join(files), FILES_ADVICE)
@@ -389,12 +305,12 @@ def cmd_program(args) -> int:
                               text=True).stdout
         kept = " ".join([row, *sorted(set(re.findall(r"\]\s+(\S.*)", made)))])
     else:
-        fetch_notes()
+        gg.fetch_notes(NOTES)
         kept = row
-    base, was = baseline(ref, kept)
-    judge = Judge(base)
+    base, was = gg.baseline(ref, kept)
+    judge = SizeJudge(base)
     print(f"Program {args.name}: {size / KB / KB:.2f} MB of code and data, at most "
-          f"{judge.of(row) / KB / KB:.2f} MB")
+          f"{judge.bytes_of(row) / KB / KB:.2f} MB")
     if base:
         delta = size - was[kept]
         print(f"  {delta / KB:+.0f} KB since {base[:10]}")
@@ -404,12 +320,12 @@ def cmd_program(args) -> int:
         print("! no kept number for an ancestor of HEAD: growth is not judged, only the ceiling")
     judge.ceilings({row: size})
     # Only a passing number is kept, or a rerun would be judged against the failure.
-    if args.local and not judge.failed and not git("status", "--porcelain", "--untracked-files=no"):
-        write_note(ref, "HEAD", {kept: size})
+    if args.local and not judge.failed and gg.tree_clean():
+        gg.write_note(ref, "HEAD", {kept: size})
     return finish(judge, {kept: size}, args.out)
 
 
-def finish(judge: Judge, rows: dict[str, int], out: str | None) -> int:
+def finish(judge: gg.Judge, rows: dict[str, int], out: str | None) -> int:
     if out:
         Path(out).write_text("".join(f"{k} {v}\n" for k, v in rows.items()))
     print("Package size: " + ("FAIL" if judge.failed else "within the limits"))
@@ -432,11 +348,11 @@ def cmd_release(args) -> int:
         found += sorted(f for f in p.iterdir() if package_name(f)) if p.is_dir() else [p]
     if not found:
         raise CannotMeasure(f"no package in {' '.join(args.path)}")
-    judge, sizes = Judge("HEAD"), {}
+    judge, sizes = SizeJudge("HEAD"), {}
     print("Packages about to be published:")
     for f in found:
         row, size = f"package/{package_name(f)}", f.stat().st_size
-        print(f"  {f.name:52s} {size / KB / KB:7.2f} MB of {judge.of(row) / KB / KB:.2f}")
+        print(f"  {f.name:52s} {size / KB / KB:7.2f} MB of {judge.bytes_of(row) / KB / KB:.2f}")
         parts: Counter = Counter()
         for path, n in zip_files(f).items():
             parts[part_of(path)] += n
@@ -449,24 +365,16 @@ def cmd_release(args) -> int:
 def cmd_record(args) -> int:
     rows = {k: int(v) for k, _, v in
             (line.rpartition(" ") for line in Path(args.file).read_text().splitlines())}
-    # Another workflow may push numbers of its own at the same moment.
-    for _ in range(5):
-        fetch_notes()
-        write_note(NOTES, "HEAD", rows)
-        r = subprocess.run(["git", "push", "-q", "origin", f"{NOTES}:{NOTES}"], cwd=ROOT,
-                           capture_output=True, text=True)
-        if not r.returncode:
-            print(f"kept {len(rows)} number(s) on {git('rev-parse', '--short', 'HEAD').strip()}")
-            return 0
-    raise CannotMeasure(f"could not push {NOTES}: {r.stderr.strip()}")
+    gg.push_notes(NOTES, rows)
+    return 0
 
 
 def cmd_trend(args) -> int:
-    fetch_notes()
+    gg.fetch_notes(NOTES)
     cols = args.row or ["files/pi", "files/mips", "files/cc1", "files/android", "program/ubuntu"]
     print("  ".join(["commit    ", "date      ", *cols]) + "   (MB)")
-    for commit in noted(NOTES)[:args.n]:
-        rows = read_note(NOTES, commit)
+    for commit in gg.noted(NOTES)[:args.n]:
+        rows = gg.read_note(NOTES, commit)
         print("  ".join([commit[:10], git("show", "-s", "--format=%cs", commit).strip(),
                          *(f"{rows[c] / KB / KB:.2f}".rjust(len(c)) if c in rows else
                            "-".rjust(len(c)) for c in cols)]))

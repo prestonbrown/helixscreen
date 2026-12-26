@@ -28,9 +28,9 @@ def repo(tmp_path, monkeypatch):
     for name in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{name}_NAME", "t")
         monkeypatch.setenv(f"GIT_{name}_EMAIL", "t@t")
+    monkeypatch.setattr(ps.gg, "ROOT", tmp_path)
     for name, value in (("ROOT", tmp_path), ("STAGED", tmp_path / "staged"),
-                        ("generate_images", lambda: None), ("make", lambda *a: None),
-                        ("fetch_notes", lambda: None)):
+                        ("generate_images", lambda: None), ("make", lambda *a: None)):
         monkeypatch.setattr(ps, name, value)
 
     def commit(message, pi_limit=1000):
@@ -41,7 +41,8 @@ def repo(tmp_path, monkeypatch):
 
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     commit("main")
-    ps.write_note(ps.NOTES, "HEAD", {"files/pi": 200 * 1024, "files/cc1": 200 * 1024})
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "HEAD"], cwd=tmp_path, check=True)
+    ps.gg.write_note(ps.NOTES, "HEAD", {"files/pi": 200 * 1024, "files/cc1": 200 * 1024})
     return commit
 
 
@@ -56,11 +57,13 @@ def judged(monkeypatch, *argv):
     (400, "x", 1000, 1, "assets/images/units/new.png  (in the part that grew; pi)"),
     (400, "x\n\nSize: a new unit", 1000, 0, "allowed: a new unit"),
     (1100, "x\n\nSize: a new unit", 1000, 1, "files/pi: 1.07 MB, at most 0.98 MB"),
-    (205, "x\n\nSize: a new unit", 1100, 1, "raises files/pi from 1000 to 1100 KB without"),
+    (205, "x\n\nSize: a new unit", 1100, 1, "raises files/pi from 1000 to 1100 without"),
     (205, "x\n\nSize-ceiling: approved by Preston, art", 1100, 0, "raised 1000 to 1100"),
 ], ids=["quiet", "warn", "fail", "reason", "ceiling", "raised", "approved"])
 def test_a_landing(repo, monkeypatch, tmp_path, capsys, kb, message, pi_limit, rc, said):
     repo(message, pi_limit)
+    # Numbers the branch kept itself are no baseline for it.
+    ps.gg.write_note(ps.NOTES, "HEAD", {"files/pi": kb * 1024, "files/cc1": 200 * 1024})
     package(ps.STAGED / "pi/helixscreen-pi.zip", kb)  # one platform alone grows
     package(ps.STAGED / "cc1/helixscreen-cc1.zip", 200, "old")
     assert judged(monkeypatch, "files") == rc
