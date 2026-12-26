@@ -123,9 +123,7 @@ void AmsJob::forget() {
     if (stuck_ || ams_action_is_busy(reported_)) {
         reported_ = AmsAction::IDLE;
     }
-    if (stuck_) {
-        clear_failure();
-    }
+    clear_failure();
 }
 
 AmsAction AmsJob::shown() const {
@@ -513,9 +511,9 @@ void AmsEngineBackend::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         sent_values_.clear();
-        const bool was_stuck = job_.stuck();
+        const bool had_failed = !job_.failure().empty();
         job_.forget();
-        if (was_stuck) {
+        if (had_failed) {
             clear_failure_locked();
         }
         system_info_.pending_target_slot = -1;

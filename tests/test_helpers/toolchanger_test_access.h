@@ -9,6 +9,7 @@
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "json_fwd.h"
+#include "test_helpers/ams_job_test_access.h"
 #include "test_helpers/seeded_override.h"
 
 #include <chrono>
@@ -23,6 +24,10 @@ namespace helix {
 // Reaches what the changer's own guards keep a bare backend from: they want a full topology.
 class ToolChangerTestAccess {
   public:
+    /// The action on show began @p elapsed ago.
+    static void age_action(AmsBackendToolChanger& b, std::chrono::minutes elapsed) {
+        AmsJobTestAccess::since(b.job_) = std::chrono::steady_clock::now() - elapsed;
+    }
     /// The request a mount-to-feed Load or Unload of @p heads would run.
     static helix::mount_feed::Request build_feed_request(AmsBackendToolChanger& b,
                                                          const std::vector<int>& heads, bool load) {

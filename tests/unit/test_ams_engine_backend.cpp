@@ -328,6 +328,11 @@ TEST_CASE_METHOD(HelixTestFixture,
     backend.failed(0, error(Error::JSON_RPC_ERROR, "late"));
     CHECK(backend.get_current_action() == AmsAction::LOADING);
     CHECK(backend.get_system_info().pending_target_slot == 1);
+
+    backend.failed(1, error(Error::JSON_RPC_ERROR, "refused"));
+    REQUIRE(backend.get_current_action() == AmsAction::ERROR);
+    backend.on_klipper_restarted();
+    CHECK(backend.get_current_action() == AmsAction::IDLE);
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "Engine: the firmware moves a job between its phases only",

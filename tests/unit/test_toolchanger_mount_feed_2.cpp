@@ -177,6 +177,18 @@ TEST_CASE_METHOD(BusyGuardFixture,
     CHECK(tc.change_tool(1).success());
 }
 
+TEST_CASE("toolchanger: only a change can get stuck, not a changer waiting for its first tool",
+          "[toolchanger][ams]") {
+    using namespace std::chrono_literals;
+    AckingChanger tc(4);
+    tc.feed_status("uninitialized", -1);
+    ToolChangerTestAccess::age_action(tc, 60min);
+    CHECK(tc.get_system_info().action == AmsAction::RESETTING);
+    tc.feed_status("changing", 0);
+    ToolChangerTestAccess::age_action(tc, 60min);
+    CHECK(tc.get_system_info().action == AmsAction::ERROR);
+}
+
 // The run machinery: the wait's clock, a lost printer, a print, a missing
 // [respond], the step bar's labels
 
@@ -194,7 +206,9 @@ TEST_CASE("MedusaHC's prompt waits its whole ceiling under a watchdog ticking ea
         now += 1s;
         ToolChangerTestAccess::feed_wait_tick(tc);
     }
+    ToolChangerTestAccess::age_action(tc, 60min); // a run over many tools
     CHECK(tc.get_system_info().is_busy());
+    CHECK_FALSE(tc.change_tool(1).success());
     CHECK(tc.sent_.size() == 1);
 
     // Still waiting one second short of the ceiling.

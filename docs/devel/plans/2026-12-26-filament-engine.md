@@ -202,6 +202,9 @@ AFC states none for a linked lane, and the lane would flicker until the echo.
 **A gap found, unchanged:** a nozzle AFC heated for a load it then refuses with a message only (no
 error state, answer *ok*) stays hot, since nothing it reports tells that from success.
 
+**A lost answer is quiet:** when Recover, Reset or Cancel is never answered, nothing on screen says
+so any more. The engine waits until Klipper is through, and the next frame shows the state.
+
 ### What step 5 changed
 
 ToolChanger and INDX moved together, since INDX is a tool changer and sent through its code.

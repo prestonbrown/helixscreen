@@ -541,6 +541,7 @@ class AmsBackendToolChanger : public AmsEngineBackend,
     /// See report_changer_locked(). Guarded by mutex_.
     AmsAction changer_action_ = AmsAction::IDLE;
     std::string changer_detail_;
+    void expire_action_locked() override;
     /// Publish what is under way: a mount-to-feed run, else our job and what the changer reports.
     void show_operation_locked();
     /// The head an unload means: @p slot_index, or the mounted one for a sentinel. Caller holds

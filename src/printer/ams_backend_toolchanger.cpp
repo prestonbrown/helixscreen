@@ -1270,6 +1270,14 @@ void AmsBackendToolChanger::report_changer_locked(AmsAction action, std::string 
     changer_detail_ = std::move(detail);
 }
 
+void AmsBackendToolChanger::expire_action_locked() {
+    // A mount-to-feed run keeps its own time limits. RESETTING stands for "uninitialized" too,
+    // where klipper-toolchanger rests until the first tool is picked.
+    if (!feed_active_ && changer_action_ != AmsAction::RESETTING) {
+        AmsEngineBackend::expire_action_locked();
+    }
+}
+
 void AmsBackendToolChanger::show_operation_locked() {
     if (feed_active_) {
         // The run owns what shows: the swap frames its mount and restore raise neither end it

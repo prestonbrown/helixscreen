@@ -688,6 +688,7 @@ AmsError AmsBackendAce::plan_job_locked(const JobRequest& want, JobPlan& plan) c
     case JobKind::LoadMeasured:
     case JobKind::LoadBatch:
     case JobKind::UnloadBatch:
+    case JobKind::Eject:
     case JobKind::Park:
         return not_offered(want);
     case JobKind::Cancel:

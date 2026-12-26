@@ -190,7 +190,7 @@ AmsError AmsBackendAfc::plan_job_locked(const JobRequest& want, JobPlan& plan) c
     case JobKind::BypassOn:
     case JobKind::BypassOff:
         return plan_bypass_locked(want.kind == JobKind::BypassOn, plan);
-    case JobKind::Select: // only CHANGE_TOOL loads filament, and nothing selects without loading
+    default: // Select too: only CHANGE_TOOL loads filament, and nothing selects without loading
         return not_offered(want);
     }
     plan.firmware_phases = true;
