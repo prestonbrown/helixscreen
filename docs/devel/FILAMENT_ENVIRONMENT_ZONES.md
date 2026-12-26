@@ -529,7 +529,7 @@ site, so these are the contract for whoever wires the first one.
 | Backend | Behavior |
 |---------|-----------|
 | Happy Hare | Temperature alone re-sends the setpoint and leaves the cycle and its timer alone. Any duration change is a stop then a start, carrying the running target (the published one, else the unit's own cycle while it is still running) when only the duration moved. A retarget or retime outside the heater's range is refused before anything is sent, and a retime with no known target is refused as not running |
-| ACE, MultiACE, AFC | Always a stop then a start (`helix::restart_drying()`). When the duration was not specified it restarts on `remaining_min` rather than `duration_min`, so a temperature change does not silently hand back time already served |
+| ACE, MultiACE, AFC | `NOT_SUPPORTED`: the overlay stops the cycle and starts it again, on `remaining_min` rather than `duration_min` when only the temperature changed, so time already served is not handed back |
 | Every other backend | The `IDryer` default: `NOT_SUPPORTED` |
 
 QIDI overrides `get_dryer_info`, `start_drying` and `stop_drying` but **not** `update_drying`, so

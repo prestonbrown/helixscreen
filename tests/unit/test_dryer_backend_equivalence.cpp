@@ -87,7 +87,8 @@ void check_requests(Backend& backend, Sent& sent, int unit, const std::vector<Re
 class CapturingMultiAce : public test::StartedBackend<AmsBackendMultiAce> {
   public:
     std::vector<std::string> sent;
-    AmsError execute_gcode(const std::string& gcode) override {
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()>,
+                           helix::SharedCallback<void(const MoonrakerError&)>, bool) override {
         sent.push_back(gcode);
         return AmsErrorHelper::success();
     }
@@ -125,7 +126,8 @@ TEST_CASE_METHOD(HelixTestFixture, "MultiACE start_drying refuses outside the AC
     CapturingMultiAce backend;
     backend.fire_status(multiace_frame("head_mode_4ace.json"));
     // Unit 2 is the first ACE.
-    check_requests(backend, backend.sent, 2, ace_pro_requests("ACE_DRY ACE=1 "));
+    check_requests(*backend.as<helix::IDryer>(), backend.sent, 2,
+                   ace_pro_requests("ACE_DRY ACE=1 "));
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 

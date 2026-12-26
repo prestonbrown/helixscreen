@@ -3584,7 +3584,6 @@ The dryer is the `IDryer` capability (`include/ams_dryer.h`), reached with `back
 `include/dryer_request.h` holds what the dryer backends decide the same way; each backend reads its own state, asks it, and emits its own command.
 
 - `classify_dryer_request(limits, temp, minutes)` returns a verdict: accepted with the temperature and duration to send, or refused with a reason. The temperature must be a finite target above 0 within the unit's range (`dryer_temp_in_range()`; a floor of 0 is unset; a unit stating no ceiling is held to `DryerInfo`'s default one, never left unbounded) and the duration in 1..`max_duration_min`; `dryer_refusal_error()` turns a refusal into the error the overlay shows. Every backend with a dryer refuses before it sends anything: ACE, MultiACE, AFC, the QIDI box, OpenAMS (against a seven-day ceiling) and Happy Hare (its `heater_max_temp`, else `DryerInfo`'s defaults, with the default floor dropped when `heater_max_temp` sits below it; a retarget is judged too). The mock simulates and checks nothing.
-- `restart_drying(dryer, temp, minutes, fan, unit)` is a stop-and-restart adjustment over `restart_request()`: a negative temperature keeps the target, a negative duration keeps what is left. MultiACE and AFC use it for `update_drying()`.
 - `dryer_countdown(end_epoch, now)` is the time left of a cycle with a known end. The QIDI box and Happy Hare's HelixScreen-started cycles count down with it.
 
 ### Backend Support Matrix
@@ -3864,7 +3863,7 @@ Where the override lands, by backend:
 | Happy Hare | Runtime from `[mmu_machine] has_bypass`; `false` until first status | Only when `has_bypass: 0` | Consults `bypass_available_for()`; `MMU_SELECT_BYPASS` runs |
 | CFS | Converges on first full box frame: true (Fork: + payload `external` entry) | no | Consults `bypass_available_for()`: real `T<external>` on Fork, sensor-derived declaration on stock |
 | ACE | `true` once the rig publishes `ace_pro_enabled` and has both bypass macros (`src/printer/ams_backend_ace.cpp#set_bypass_macros`) | where it is `false` | Runs the macro; refused where there is none |
-| Snapmaker | Hardcoded `false` (`src/printer/ams_backend_snapmaker.cpp#AmsSubscriptionBackend`) | yes | `not_supported` |
+| Snapmaker | Hardcoded `false` (`src/printer/ams_backend_snapmaker.cpp#AmsEngineBackend`) | yes | `not_supported` |
 | Tool Changer | Hardcoded `false` (`src/printer/ams_backend_toolchanger.cpp#AmsBackendToolChanger`) | yes | `not_supported` |
 | QIDI Box | Hardcoded `false` (`src/printer/ams_backend_qidi.cpp#AmsBackendQidi`) | yes | `not_supported` |
 

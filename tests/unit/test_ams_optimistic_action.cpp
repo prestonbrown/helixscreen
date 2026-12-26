@@ -413,8 +413,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture, "A send that is refused or fails ends
     REQUIRE(api_.sent == row.sent);
     let_watchdog_run();
     CHECK_FALSE(held());
-    const bool ends_in_error = row.fail != nullptr && !row.u1;
-    CHECK(shown_action() == (ends_in_error ? AmsAction::ERROR : AmsAction::IDLE));
+    CHECK(shown_action() == (row.fail != nullptr ? AmsAction::ERROR : AmsAction::IDLE));
     if (row.u1) {
         CHECK_FALSE(steps_shown());
     }
@@ -706,38 +705,14 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
 }
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Snapmaker U1: a timed-out AUTO_FEEDING keeps the held action",
+                 "An action held over a backend that stays idle ends with its budget",
                  "[ams][optimistic_action][snapmaker]") {
-    // The RPC gave up waiting; the feed may still be running.
-    auto& u1 = build_u1();
-    u1.seat(1);
-    AmsState::instance().sync_from_backend();
-    hot_nozzle();
-    api_.time_out = {"AUTO_FEEDING EXTRUDER=1 UNLOAD=1"};
-
-    sidebar_->handle_unload(1);
-    REQUIRE(api_.sent == std::vector<std::string>{"AUTO_FEEDING EXTRUDER=1 UNLOAD=1"});
+    build_u1();
+    lv_subject_set_int(AmsState::instance().get_ams_action_subject(),
+                       static_cast<int>(AmsAction::HEATING));
+    AmsState::instance().hold_optimistic_action(std::chrono::minutes(1));
     let_watchdog_run();
-    CHECK(held());
-    CHECK(shown_action() == AmsAction::UNLOADING);
-}
-
-TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Snapmaker U1: a batch the firmware never reports holds only the dispatch budget",
-                 "[ams][optimistic_action][snapmaker][batch]") {
-    auto& u1 = build_u1();
-    u1.seat(0);
-    u1.seat(1);
-    AmsState::instance().sync_from_backend();
-    hot_nozzle();
-    api_.hold_acks = true;
-
-    std::vector<helix::ui::HeadPickRow> chosen = {{0, 0, true, "", true}, {1, 1, true, "", true}};
-    sidebar_->run_picked(helix::ui::HeadPickOp::Unload, chosen);
-    REQUIRE_FALSE(api_.sent.empty()); // the batch reached the firmware
     REQUIRE(held());
-
-    // Accepted and then silent: past the dispatch hold, well inside the preheat one.
     helix::AmsStateTestAccess::age_optimistic_action(AmsState::instance(), std::chrono::minutes(2));
     let_watchdog_run();
     CHECK_FALSE(held());

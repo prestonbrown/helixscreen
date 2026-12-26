@@ -701,11 +701,11 @@ TEST_CASE("Snapmaker filament config gcode sends a translucent filament's alpha"
     s.color_rgb = 0xD32F2F;
     s.translucent = true;
     CHECK(AmsBackendSnapmaker::build_filament_config_gcode(
-              2, s, false, AmsBackendSnapmaker::RecordLines::Colour) ==
+              2, s, false, AmsBackendSnapmaker::RecordLines::Color) ==
           "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=2 FILAMENT_COLOR_RGBA=D32F2F80");
     s.translucent = false;
     CHECK(AmsBackendSnapmaker::build_filament_config_gcode(
-              2, s, false, AmsBackendSnapmaker::RecordLines::Colour) ==
+              2, s, false, AmsBackendSnapmaker::RecordLines::Color) ==
           "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=2 FILAMENT_COLOR_RGBA=D32F2FFF");
 }
 

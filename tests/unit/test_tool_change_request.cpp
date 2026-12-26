@@ -74,7 +74,9 @@ class ParkingSnapmaker : public AmsBackendSnapmaker {
 
     std::vector<std::string> sent;
 
-    AmsError execute_gcode(const std::string& gcode) override {
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> /*on_complete*/,
+                           helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
+                           bool /*silent*/) override {
         sent.push_back(gcode);
         return AmsErrorHelper::success();
     }

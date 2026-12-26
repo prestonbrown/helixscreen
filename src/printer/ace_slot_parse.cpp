@@ -209,10 +209,6 @@ int dryer_duration_minutes(int duration) {
     return duration > kAceProMaxDurationMin ? dryer_remaining_minutes(duration) : duration;
 }
 
-void apply_dryer_state(const json& data, DryerInfo& out) {
-    read_dryer_state(data).apply(out);
-}
-
 void yield_to_record(ams::Observation& hub, const std::optional<ams::Observation>& record) {
     if (!record) {
         return;
