@@ -742,6 +742,13 @@ void ZOffsetCalibrationPanel::start_once_bed_clear() {
         return;
     }
 
+    // The Start button greys for this too, but a job can begin while a question is open.
+    if (job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
+        spdlog::warn("[ZOffsetCal] Refusing to start: a print holds the machine");
+        on_calibration_result(false, lv_tr("A print is already running."));
+        return;
+    }
+
     if (get_printer_state().profile_state().z_offset_cal_refused()) {
         spdlog::warn("[ZOffsetCal] Refusing to start: each head's own Z offset is applied at "
                      "pickup");
