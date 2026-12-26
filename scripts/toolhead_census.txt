@@ -326,6 +326,7 @@
 -   ui_xml/components/unclaimed_toolhead_modal.xml
 -   ui_xml/components/tune_pa_controls.xml
 -   ui_xml/components/tune_pa_line.xml
+-   ui_xml/components/test_print_flow_row.xml
 -   ui_xml/components/tune_rate_tile.xml
 -   ui_xml/components/tune_step_button.xml
 -   ui_xml/components/tune_z_offset.xml
