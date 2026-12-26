@@ -73,7 +73,7 @@
           </lv_obj>
         </lv_obj>
         <!-- Start Button -->
-        <ui_button name="btn_start" width="60%" text="Start Calibration">
+        <ui_button name="btn_start" width="60%" text="Start Calibration" moves_machine="true">
           <event_cb trigger="clicked" callback="on_zoffset_start_clicked"/>
         </ui_button>
       </lv_obj>
