@@ -22,7 +22,7 @@
 namespace {
 
 /// The last temperature a script sets can reach us after its answer does.
-constexpr uint32_t kSettleMs = 5000;
+constexpr uint32_t kSettleMs = 1500;
 constexpr uint32_t kBusyRetryMs = 10000;
 
 /// @p heater's target in decidegrees, 0 when it has none.
@@ -219,6 +219,8 @@ void PostOpCooldownManager::flush_before_disconnect() {
     if (!initialized_ || !timer_) {
         return;
     }
+    // Even with an operation running: Klipper turns the nozzle off once that operation's script is
+    // over, and after the switch nothing here would.
     spdlog::info("[PostOpCooldown] Disconnecting: running the pending cooldown now");
     lv_timer_delete(timer_);
     fire();

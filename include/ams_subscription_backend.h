@@ -167,13 +167,15 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// @param bypass_busy_gate past IMoonrakerAPI's gate, which sends a heater or fan script
     /// without callbacks while a blocking operation runs: only for a sequence that cannot go on
     /// without the answer
+    /// @param still_wanted asked once a G28 is over; false leaves @p gcode unsent and calls
+    /// nothing, so whoever answers false ends the operation
     AmsError ensure_homed_then(
         std::string gcode, helix::SharedCallback<void()> on_complete = nullptr,
         helix::SharedCallback<void(const MoonrakerError&)> on_error = nullptr,
         uint32_t timeout_ms = IMoonrakerAPI::kAmsOperationTimeoutMs, bool skip_homing = false,
         bool silent = true, std::optional<bool> caller_surfaces_errors = std::nullopt,
         helix::SharedCallback<void(const MoonrakerError&)> on_predispatch_error = nullptr,
-        bool bypass_busy_gate = false);
+        bool bypass_busy_gate = false, helix::SharedCallback<bool()> still_wanted = nullptr);
 
     void repaint_slot_from_lane(int slot_index) override;
 

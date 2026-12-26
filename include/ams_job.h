@@ -162,6 +162,10 @@ class AmsJob {
     /// The user let go of the running job: it no longer shows as busy or keeps another from
     /// starting. Its answer still ends it, unless a newer job began.
     void let_go();
+    /// Job @p id is the one running and nobody let go of it, so a script of it still unsent may go.
+    [[nodiscard]] bool wants(uint64_t id) const {
+        return id == 0 || (id == id_ && running());
+    }
     void clear_failure();
 
     /// Our own job first (or the firmware's phase of it), then a failure once the firmware

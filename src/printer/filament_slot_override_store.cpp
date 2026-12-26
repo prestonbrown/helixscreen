@@ -798,12 +798,15 @@ void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json reco
         read_adopted = read_adopted_;
     }
     if (cause == WriteCause::User || !read_adopted) {
+        std::lock_guard<std::recursive_mutex> order(clock_->send_order);
         send();
         return;
     }
 
     auto send_if_unchanged = [clock = clock_, slot_index, turn, id = backend_id_, key, what, send,
                               settled](const nlohmann::json& now) {
+        // Held until the write is out, so one of the user's begun meanwhile goes after it.
+        std::unique_lock<std::recursive_mutex> order(clock->send_order);
         bool unchanged = false;
         bool superseded = false;
         {
@@ -816,6 +819,7 @@ void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json reco
             send();
             return;
         }
+        order.unlock();
         if (!superseded) {
             spdlog::info("[FilamentSlotOverrideStore:{}] {} of {} dropped: another client has "
                          "written the record since",
@@ -1270,7 +1274,8 @@ bool persist_override_external_identity(FilamentSlotOverrideStore* store,
         return false;
     }
     if (store) {
-        save_override_async(store, slot_index, ovr, log_tag, "Spoolman identity");
+        save_override_async(store, slot_index, ovr, log_tag, "Spoolman identity", kInvalidLaneId,
+                            WriteCause::Reading);
     }
     return true;
 }
@@ -1282,11 +1287,15 @@ void persist_override_weight(FilamentSlotOverrideStore* store,
     const FilamentSlotOverride& staged =
         stage_weight_override(overrides, slot_index, remaining_weight_g, total_weight_g);
     if (store) {
-        store->save_async(slot_index, staged, [log_tag, slot_index](bool ok, std::string err) {
-            if (!ok) {
-                spdlog::warn("{} weight persist failed for slot {}: {}", log_tag, slot_index, err);
-            }
-        });
+        store->save_async(
+            slot_index, staged,
+            [log_tag, slot_index](bool ok, std::string err) {
+                if (!ok) {
+                    spdlog::warn("{} weight persist failed for slot {}: {}", log_tag, slot_index,
+                                 err);
+                }
+            },
+            WriteCause::Reading);
     }
 }
 
@@ -1379,9 +1388,10 @@ void file_bypass_record(const FilamentSlotOverride* record) {
 
 void save_override_async(FilamentSlotOverrideStore* store, int slot_index,
                          const FilamentSlotOverride& record, const std::string& tag,
-                         const char* noun, LaneId lane) {
+                         const char* noun, LaneId lane, WriteCause cause) {
     store->save_async(
-        slot_index, record, [tag, slot_index, noun, lane](bool success, const std::string& err) {
+        slot_index, record,
+        [tag, slot_index, noun, lane](bool success, const std::string& err) {
             if (success) {
                 return;
             }
@@ -1391,7 +1401,8 @@ void save_override_async(FilamentSlotOverrideStore* store, int slot_index,
             if (is_lane_id(lane)) {
                 withdraw_pending(lane, err);
             }
-        });
+        },
+        cause);
 }
 
 void clear_override_async(FilamentSlotOverrideStore* store, int slot_index, const std::string& tag,

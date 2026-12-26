@@ -562,11 +562,14 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
         // A save, since a clear would delete what must stay. The callback must not touch the
         // backend, which the store may outlive.
         const std::string tag = backend_log_tag();
-        override_store_->save_async(slot_index, o, [tag, slot_index](bool ok, std::string err) {
-            if (!ok) {
-                spdlog::warn("{} save_async failed for slot {}: {}", tag, slot_index, err);
-            }
-        });
+        override_store_->save_async(
+            slot_index, o,
+            [tag, slot_index](bool ok, std::string err) {
+                if (!ok) {
+                    spdlog::warn("{} save_async failed for slot {}: {}", tag, slot_index, err);
+                }
+            },
+            helix::ams::WriteCause::Reading);
     }
 
     // One link per runout: the latch may stay set after the bay has a new spool.

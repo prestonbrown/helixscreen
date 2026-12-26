@@ -129,7 +129,8 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     /// homing that failed.
     virtual AmsError send_job(const JobPlan& plan, helix::SharedCallback<void()> ran,
                               helix::SharedCallback<void(const MoonrakerError&)> failed,
-                              helix::SharedCallback<void(const MoonrakerError&)> not_sent);
+                              helix::SharedCallback<void(const MoonrakerError&)> not_sent,
+                              helix::SharedCallback<bool()> still_wanted);
 
     /// Load also takes kExternalSpoolSlot, which names no slot of the unit.
     [[nodiscard]] virtual bool loads_external_spool_locked() const {
