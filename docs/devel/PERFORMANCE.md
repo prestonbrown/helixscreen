@@ -82,9 +82,11 @@ device. `perf-farm-check.sh` stays the by-hand CPU check against installed relea
 reports `printing`. The mock print loads the payload's own `3DBenchy.gcode`, never a file on the
 printer, so the numbers move only with the build.
 
-A board with under 128 MB of memory (AD5M, CC1) gets no mock print: what loading that file costs
-there is unmeasured. Its record says so, and its print budgets are not checked. To measure one,
-watch the printer and run `LAB_PERF_MIN_PRINT_KB= lab-farm.sh --perf --devices <device>`.
+A board with under 128 MB of memory gets no mock print until someone has watched one there: its
+record says so, and its print budgets are not checked. To measure one, watch the printer and run
+`LAB_PERF_MIN_PRINT_KB= lab-farm.sh --perf --devices <device>`; when memory holds, set
+`"mock_print": true` in its `lab` row. The CC1 has it (peak 23.7 MB, 35 MB still available); the
+AD5M is unwatched.
 
 Each night appends one record per device (`"kind": "perf"`) to `results.jsonl` in the nightly
 state directory, with one of these verdicts:
