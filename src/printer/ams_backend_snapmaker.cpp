@@ -3093,14 +3093,20 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
     // policy. Caller already holds mutex_.
     (void)ovr_it; // erased inside clear_override_locked
     clear_override_locked(slot_index, &slot);
+    restate_tag_after_clear_locked(slot_index, slot);
+}
+
+void AmsBackendSnapmaker::restate_tag_after_clear_locked(int slot_index, SlotInfo& slot) {
     forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
     slot.spool_name = tag_product_line(lane_id(slot_index));
+    if (const auto& tag = tag_readings_[static_cast<size_t>(slot_index)]) {
+        slot.multi_color_hexes = tag->multi_color_hexes;
+    }
 }
 
 void AmsBackendSnapmaker::clear_override_fields(SlotInfo& slot) const {
-    // All three Spoolman handles go. The spool name goes with the record that
-    // named it; the callers restate the tag's own product line, which no clear
-    // touches.
+    // All three Spoolman handles go. The spool name and color list go with the
+    // record that named them; restate_tag_after_clear_locked() restates the tag's own.
     slot.spool_name.clear();
     slot.spoolman_id = 0;
     slot.spoolman_vendor_id = 0;
@@ -3108,6 +3114,8 @@ void AmsBackendSnapmaker::clear_override_fields(SlotInfo& slot) const {
     slot.spoolman_orca_filament_id.clear();
     slot.remaining_weight_g = -1.0f;
     slot.color_name.clear();
+    slot.multi_color_hexes.clear();
+    slot.color_mode.clear();
     slot.catalog_id.clear();
     slot.product_name.clear();
 }
@@ -3129,8 +3137,7 @@ void AmsBackendSnapmaker::clear_slot_override(int slot_index) {
         }
         spdlog::info("{} Slot {} override cleared by user request", backend_log_tag(), slot_index);
         clear_override_locked(slot_index, slot);
-        forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
-        slot->spool_name = tag_product_line(lane_id(slot_index));
+        restate_tag_after_clear_locked(slot_index, *slot);
     }
 
     emit_event(kEventSlotChanged, std::to_string(slot_index));

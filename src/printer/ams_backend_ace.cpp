@@ -3274,12 +3274,6 @@ void AmsBackendAce::confirm_slot_record(int slot_index, const std::string& mater
     save_hub_material(slot_index, material);
 }
 
-void AmsBackendAce::clear_override_fields(SlotInfo& slot) const {
-    AmsSubscriptionBackend::clear_override_fields(slot);
-    slot.multi_color_hexes.clear();
-    slot.color_mode.clear();
-}
-
 void AmsBackendAce::clear_slot_override(int slot_index) {
     if (defer_clear_to_firmware_write(slot_index)) {
         return;

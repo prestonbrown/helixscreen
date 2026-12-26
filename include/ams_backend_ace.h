@@ -270,8 +270,6 @@ class AmsBackendAce : public AmsSubscriptionBackend {
 
     void handle_status(const nlohmann::json& status) override;
     void on_lane_records_read_locked() override;
-    /// The color list goes with a cleared record: no ACE frame restates it.
-    void clear_override_fields(SlotInfo& slot) const override;
     const char* backend_log_tag() const override {
         return "[ACE]";
     }

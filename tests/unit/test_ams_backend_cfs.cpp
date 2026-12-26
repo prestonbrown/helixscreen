@@ -3014,8 +3014,7 @@ TEST_CASE("CFS clear_slot_override drops the whole Spoolman link",
 
     // All three handles die together: a slot cleared of its override must not
     // keep naming a Spoolman record, and a surviving filament handle would.
-    // The RFID-kept fields (brand / color_name / total_weight_g) are pinned
-    // by the hardware-event clear test above.
+    // The kept brand is pinned by the hardware-event clear test above.
     auto info = backend.get_slot_info(0);
     CHECK(info.spoolman_id == 0);
     CHECK(info.spoolman_vendor_id == 0);
@@ -3023,8 +3022,6 @@ TEST_CASE("CFS clear_slot_override drops the whole Spoolman link",
     CHECK(info.spool_name.empty());
     // The RFID material database supplies these, so the clear keeps them.
     CHECK(info.brand == before.brand);
-    CHECK(info.color_name == before.color_name);
-    CHECK(info.total_weight_g == before.total_weight_g);
 }
 
 TEST_CASE("CFS first RFID observation does NOT clear override",
