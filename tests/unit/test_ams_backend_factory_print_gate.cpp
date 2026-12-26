@@ -176,8 +176,8 @@ struct FactoryGateFixture : public LVGLTestFixture {
 
         Outcome out;
         out.err = op(*backend);
-        // Several backends reach the wire through ensure_homed_then() /
-        // dispatch_action_script(), which hop to the main thread via
+        // Several backends reach the wire through ensure_homed_then(),
+        // which hops to the main thread via
         // UpdateQueue. Without draining, "nothing was dispatched" would be true
         // of a leaked op merely because its send had not run yet.
         helix::ui::UpdateQueue::instance().drain();

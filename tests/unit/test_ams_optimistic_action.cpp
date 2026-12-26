@@ -205,20 +205,12 @@ class U1OptimisticBackend : public test::StartedBackend<AmsBackendSnapmaker> {
 
 namespace printer {
 
-/// CFS, running, with the action script captured instead of sent.
-class CfsOptimisticBackend : public AmsBackendCfs {
+/// CFS with its scripts held.
+class CfsOptimisticBackend : public HeldScriptCfs {
   public:
-    using AmsBackendCfs::AmsBackendCfs;
+    using HeldScriptCfs::HeldScriptCfs;
     bool toolhead_homed() const override {
         return true;
-    }
-
-    std::vector<std::string> dispatched;
-
-  private:
-    AmsError dispatch_action_script(std::string gcode) override {
-        dispatched.push_back(std::move(gcode));
-        return AmsErrorHelper::success();
     }
 };
 
@@ -966,8 +958,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         sidebar_->handle_unload(1);
         set_nozzle(220, 220);
         REQUIRE(cfs.dispatched.size() == 1);
-        helix::CfsTestAccess::fail_action(cfs,
-                                          MoonrakerError::timeout("printer.gcode.script", 1000));
+        cfs.fail_script(MoonrakerError::connection_lost("printer.gcode.script"));
         settle_queue();
         frame(cfs, stall["failed"]);
         CHECK(shown_action() == AmsAction::ERROR);

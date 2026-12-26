@@ -19,6 +19,7 @@ namespace helix::printer {
 #if HELIX_HAS_CFS
 
 #include "ams_cfs_calibration.h"
+#include "ams_engine_backend.h"
 #include "ams_loaded_lane_key.h"
 #include "ams_print_area_intrusion.h"
 #include "ams_print_routing.h"
@@ -26,7 +27,6 @@ namespace helix::printer {
 #include "ams_slot_material_codes.h"
 #include "ams_spoolman_tag_links.h"
 #include "ams_step_model.h"
-#include "ams_subscription_backend.h"
 #include "async_lifetime_guard.h"
 #include "cfs_daemon_sync.h"
 #include "cfs_status_parse.h"
@@ -135,7 +135,7 @@ enum class CfsSchema {
 };
 
 /// CFS (Creality Filament System) backend — K1 + K2 series printers with RS-485 CFS units
-class AmsBackendCfs : public AmsSubscriptionBackend,
+class AmsBackendCfs : public helix::AmsEngineBackend,
                       public ICfsCalibration,
                       public IPrintRouting,
                       public IPrintAreaIntrusion,
@@ -219,8 +219,6 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
         return AmsType::CFS;
     }
 
-    [[nodiscard]] AmsSystemInfo get_system_info() const override;
-
     [[nodiscard]] PathTopology get_topology() const override {
         return PathTopology::HUB;
     }
@@ -285,37 +283,26 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     }
 
   protected:
-    // Operations. Gated by AmsSubscriptionBackend's NVI wrapper.
-    // select_slot_moves_toolhead() stays false: CFS has no select at all
-    // (do_select_slot returns not_supported — it loads directly).
-    AmsError do_load_filament(int slot_index) override;
-    AmsError do_unload_filament(int slot_index) override;
-    AmsError do_select_slot(int slot_index) override;
-
-  public:
-    /// Unavailable both ways while uncalibrated_cutter_reason() holds.
-    [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
-    void note_operation_pending() override;
-    void note_operation_abandoned() override;
-    [[nodiscard]] bool failure_reported_by_firmware() const override;
-
-  protected:
-    AmsError do_change_tool(int tool_number) override;
-
-  public:
-    AmsError reset() override;
-    /// False on Jacobean's module: it has no error-clear command. Its latched
-    /// fault clears when the next command takes the path, when the box answers
-    /// OK again, or on a Klipper restart.
-    [[nodiscard]] bool reset_available() const override {
-        return !reset_gcode(macro_variant_).empty();
+    [[nodiscard]] AmsError plan_job_locked(const helix::JobRequest& want,
+                                           helix::JobPlan& plan) const override;
+    void on_job_started_locked(const helix::JobRequest& want, const helix::JobPlan& plan) override;
+    [[nodiscard]] helix::JobVerdict judge_job_locked(const helix::JobPlan& plan,
+                                                     helix::JobOutcome outcome) override;
+    void on_job_ended_locked(helix::JobKind kind, const helix::JobPlan& plan,
+                             helix::JobOutcome outcome) override;
+    /// A box.py load names a slot, and its external spool has one.
+    [[nodiscard]] bool loads_external_spool_locked() const override {
+        return macro_variant_ != CfsMacroVariant::Fork;
     }
-    AmsError recover() override;
-
-  protected:
+    [[nodiscard]] AmsSystemInfo system_info_locked() const override;
     AmsError do_cancel() override;
 
   public:
+    /// Unavailable both ways while uncalibrated_cutter_reason_locked() holds.
+    [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
+    void note_operation_pending() override;
+    void note_operation_abandoned() override;
+
     /// Every CFS operation is one Klipper script holding the gcode queue to its end, so
     /// cancel()'s CANCEL_PRINT can only run after it: no Abort is offered.
     [[nodiscard]] bool can_cancel_operation() const override {
@@ -342,11 +329,6 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     }
 
     // Slot management (user overrides persisted via shared FilamentSlotOverrideStore)
-    AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
-
-    /// The box's record of the bay's tag, kept while our own write-back holds
-    /// the box record (helix::ams::fold_tag_frame).
-    [[nodiscard]] std::optional<helix::ams::TagReading> tag_reading(int slot_index) const override;
     /// A stock box publishes each bay's whole tag record; the flat schema
     /// publishes no record to read a spool id from.
     [[nodiscard]] bool tags_name_spoolman_spools() const override;
@@ -369,7 +351,6 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // so enabling is a declaration backed by toolhead-sensor confirmation and
     // the state is derived from the sensor + active-lane pair.
     AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
     [[nodiscard]] bool is_bypass_active() const override;
     /// The Flat payload's `external: true` entry: its presence and whatever
     /// spool data the box holds for it. nullopt on the stock schema.
@@ -931,35 +912,32 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// a chain numbers. Caller holds mutex_.
     [[nodiscard]] int bypass_lane_index_locked() const override;
 
-    /// Write a person's edit of @p global_index to the box, which holds the
-    /// slot's colour and material.
+    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                        const SlotInfo& edited) const override;
+    [[nodiscard]] std::function<void()>
+    on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
+    AmsError send_edit(int slot_index, const std::string& command,
+                       helix::SharedCallback<void(const MoonrakerError&)> refused) override;
+
+    /// What one edit writes to the box, which holds a bay's color and material.
     ///
-    /// Stock: `BOX_MODIFY_TN_DATA ADDR=<1..4> NUM=<A|B|C|D> PART=<field>
-    /// DATA=<value>` (registered by the box_wrapper C extension, not in
-    /// `gcode/help`; format from K2's master-server binary, confirmed against
-    /// the K1 module), persisting to the box's tn_data.json:
-    ///  - `color_value`: `0RRGGBB`, or `-1` for a cleared colour.
-    ///  - `material_type`: the 6-char code material_code_locked() finds, `-1`
-    ///    for an emptied material, or no write when the box has no code for
-    ///    it (the lane record holds that material).
-    /// Then `BOX_UPDATE_SAME_MATERIAL_LIST`, as Creality's own UI sends.
-    ///
-    /// Fork: `_BOX_SLOT_SET` with every field the module holds, or
-    /// `_BOX_SLOT_CLEAR` when the edit empties the material it requires.
-    /// An unidentified flat module has no write and refuses.
-    ///
-    /// **CRITICAL:** invalid args (ADDR=0, a malformed payload) raise a
-    /// `TypeError` in box_wrapper that Klipper escalates to `invoke_shutdown`,
-    /// so the slot is validated before any gcode is formatted.
-    ///
-    /// Returns the dispatch's error when the write did not go out, so the
-    /// caller refuses the edit. Virtual + protected so test subclasses can
-    /// capture the gcode without a live Moonraker connection.
-    /// @p on_written and @p on_rejected are execute_gcode()'s answers for the
-    /// identity write itself.
-    virtual AmsError push_slot_identity_to_firmware(
-        int global_index, const SlotInfo& info, helix::SharedCallback<void()> on_written = nullptr,
-        helix::SharedCallback<void(const MoonrakerError&)> on_rejected = nullptr);
+    /// Stock takes `BOX_MODIFY_TN_DATA` for each of the two, box.py `_BOX_SLOT_SET` with every
+    /// field it holds or `_BOX_SLOT_CLEAR` (FILAMENT_BACKEND_CFS.md, "Slot edits"). A malformed
+    /// stock write shuts Klipper down, so only a slot already checked reaches this.
+    struct BoxWrite {
+        std::optional<AmsError> refusal;
+        std::string command; ///< empty: the lane record alone holds the edit
+        std::string uid;     ///< the fingerprint the box reports once it has taken the write
+        /// Stock: the material_type code, "-1" for an emptied material, "" when the box has no
+        /// code for it.
+        std::string material_code;
+        std::optional<helix::cfs::DaemonMaterial> notice;
+    };
+    [[nodiscard]] BoxWrite box_write_locked(int slot_index, const SlotInfo& before,
+                                            const SlotInfo& edited) const;
+    [[nodiscard]] BoxWrite fork_write_locked(int slot_index, const SlotInfo& edited) const;
+    /// The material_type code the box last reported for the bay.
+    [[nodiscard]] std::string reported_material_code_locked(int slot_index) const;
 
     /// The 6-char material_type code to write for @p material: the catalog
     /// product @p catalog_id names, then a code this box reported for
@@ -1035,9 +1013,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// A fatal fault the module latched puts an idle machine in ERROR with its
     /// text outside a print, and its clearing returns it to IDLE.
     void apply_box_fault_locked(const BoxFrame& frame);
-    /// Shows the latched box fault as ERROR, outside a job and between
-    /// commands. Under mutex_.
-    void raise_box_fault_locked();
+    /// What the box says of itself, as the action and the status line: the command it runs,
+    /// else a fault it holds outside a print.
+    void report_box_locked();
+    /// The status line a running or stopped box command asks for, "" for none.
+    [[nodiscard]] std::string box_line_locked() const;
     /// The lane resolve convergence point, once per bay.
     void converge_box_lanes_locked(BoxFrame& frame);
     void apply_filament_sensor(const cfs::FilamentSensorDelta& sensor);
@@ -1059,9 +1039,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     nlohmann::json flat_box_state_ = nlohmann::json::object();
 
     // K1 vs K2 macro dialect, latched in ctor from PrinterDetector. Most
-    // callers route through dispatch_action_script and pull the macro string
-    // from the static helpers (load_gcode/unload_gcode/swap_gcode), so this
-    // is read on the script-build side, not in hot paths.
+    // callers pull the macro string from the static helpers.
     CfsMacroVariant macro_variant_ = CfsMacroVariant::K2;
     /// The dialect the ctor read from the model, which macro_variant_ returns
     /// to when a box that spoke the Fork dialect reports stock units again.
@@ -1183,6 +1161,16 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
 
     /// Write or withdraw the declaration in Moonraker. Caller holds mutex_.
     void persist_bypass_declared_locked(bool declared);
+    /// Makes or withdraws the declaration, here and in Moonraker.
+    void declare_bypass_locked(bool declared);
+    [[nodiscard]] bool bypass_active_locked() const;
+
+    [[nodiscard]] AmsError plan_load_locked(int slot_index, helix::JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_tool_change_locked(int tool, helix::JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_bypass_on_locked(helix::JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_bypass_off_locked(helix::JobPlan& plan) const;
+    /// What every script that moves filament has in common.
+    void plan_filament_move(AmsAction action, helix::JobPlan& plan) const;
 
     /// The declaration this client last wrote, until a lane-record read
     /// returns it or the write fails; reads disagreeing with it meanwhile are
@@ -1194,10 +1182,6 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// write. Under mutex_.
     uint64_t bypass_reads_issued_ = 0;
     std::optional<uint64_t> bypass_write_acked_at_read_;
-
-    /// Counts enable_bypass() and disable_bypass() requests, so the answer to a
-    /// disable cannot withdraw a declaration made after it. Under mutex_.
-    uint64_t bypass_request_ = 0;
 
     /// This session wrote the missing declaration key as false. Under mutex_.
     bool bypass_key_seeded_ = false;
@@ -1224,29 +1208,6 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// (that firmware reports the external slot itself) as is any non-IDLE
     /// action (a mid-load sensor rise is the bay feed, not a bypass engage).
     void derive_stock_bypass_locked();
-
-    /// The bay @p slot_index names, or nullptr when it names none. Caller
-    /// holds mutex_.
-    SlotInfo* bay_locked(int slot_index);
-
-    /// Whether @p edited is the bay as it stands, less the link to its spool. Takes mutex_.
-    [[nodiscard]] bool only_unlinks_bay(int slot_index, const SlotInfo& edited) const;
-
-    /// Dispatch a load/unload/swap CR_BOX_* script with proper completion
-    /// semantics: ensures the toolhead is homed, sends the gcode, and flips
-    /// `system_info_.action` back to IDLE *only when Klipper finishes the
-    /// entire script* (success or error). The previous design relied on the
-    /// `filament_switch_sensor` flipping to declare "done" — but that sensor
-    /// triggers at the toolhead extruder, which is reached at the *end of
-    /// CR_BOX_EXTRUDE* (step 2 of 5). The remaining `CR_BOX_WASTE` and
-    /// `CR_BOX_FLUSH` (~3 min of nozzle-at-240 °C extrusion) ran while the
-    /// UI told the user the load was idle.
-    /// Marked virtual so test subclasses can capture the assembled load/swap/
-    /// unload script (and the WITH/WITHOUT-material selection that produced it)
-    /// without a live Moonraker connection. Private -- test access to call the
-    /// real implementation directly goes through the helix::CfsTestAccess friend
-    /// shim (tests/test_helpers/cfs_test_access.h), not a `using` declaration.
-    virtual AmsError dispatch_action_script(std::string gcode);
 
     /// Undo the derived LOADED stamp, putting back whatever the last parse
     /// wrote there. Caller must hold mutex_. Runs at the TOP of
@@ -1455,10 +1416,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// Why a load or unload must not start: on Jacobean's module with filament
     /// in the toolhead and no cutter position, both skip the cut and stall.
     /// Empty when nothing stands in the way. Main thread.
-    [[nodiscard]] std::string uncalibrated_cutter_reason() const;
-    /// The refusal a command that cuts gets while uncalibrated_cutter_reason()
-    /// holds; success otherwise. Main thread.
-    [[nodiscard]] AmsError refuse_uncalibrated_cut() const;
+    [[nodiscard]] std::string uncalibrated_cutter_reason_locked() const;
+    /// The refusal a command that cuts gets while that reason holds.
+    [[nodiscard]] AmsError refuse_uncalibrated_cut_locked() const;
     void finish_unit_settle();
     /// Re-runs the empty-bus verdict outside a frame and announces a change.
     /// Main thread; takes mutex_.
@@ -1497,11 +1457,6 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // last read there. All access under mutex_.
     std::unordered_map<int, bool> bay_present_;
     std::unordered_map<int, helix::ams::SpoolEvidence> bay_evidence_;
-
-    /// Each bay's tag reading, folded frame by frame from the box record so a
-    /// field our own write replaced keeps the tag's value. All access under
-    /// mutex_.
-    std::unordered_map<int, helix::ams::TagReading> tag_readings_;
 
     // A stock-schema insert whose RFID probe has not answered yet. The stock
     // arrays latch the pulled spool's colour and material, so the edge frame
@@ -1546,7 +1501,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                              const helix::ams::SpoolEvidence& after);
 
     /// material_type codes THIS app wrote to a bay via
-    /// push_slot_identity_to_firmware, keyed by global slot index.
+    /// an edit, keyed by global slot index.
     ///
     /// `material_type` is user-writable (BOX_MODIFY_TN_DATA PART=material_type,
     /// #968) and the firmware echoes our write back on every later frame,
@@ -1581,12 +1536,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     struct UnconfirmedWrite {
         std::string uid;
         std::chrono::steady_clock::time_point deadline;
+        std::optional<helix::cfs::DaemonMaterial> notice; ///< for Creality's daemon
     };
     std::unordered_map<int, UnconfirmedWrite> unconfirmed_writes_;
-
-    /// Record @p uid as @p slot_index's unconfirmed write, replacing an earlier
-    /// one. Caller holds mutex_.
-    void expect_box_to_restate_locked(int slot_index, std::string uid);
 
     /// Per-bay occupancy from the previous poll, keyed by global slot index.
     /// `vender` is the CFS's live occupancy signal (see parse_box_status), so a
@@ -1621,7 +1573,7 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
 
     // Firmware-observed material_type code vocabulary, harvested from box
     // status by handle_status and consulted by
-    // push_slot_identity_to_firmware. Keys are 5-char stripped catalog ids /
+    // material_code_locked(). Keys are 5-char stripped catalog ids /
     // "brand|type" / "type"; values are the FULL 6-char codes exactly as the
     // firmware reported them (brand prefix included) — those full forms are
     // the only values we ever write back. Insert-if-absent: the first code
@@ -1631,20 +1583,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     std::unordered_map<std::string, std::string> observed_material_codes_;
     std::unordered_map<std::string, std::string> observed_material_type_codes_;
 
-    // Sub-phase synthesis: CFS sets system_info_.action=LOADING/UNLOADING once
-    // at gcode dispatch and leaves it there through cut/retract/feed/purge.
-    // The step indicator therefore parks on the wrong sub-step (#Task #2).
-    // We synthesize CUTTING / UNLOADING / LOADING / PURGING transitions from
-    // physical signals — filament-sensor edges and extruder-target rises —
-    // and overwrite system_info_.action so the UI's existing step mapping
-    // shows the correct phase. All access under mutex_.
+    // What the sensors have shown of the script under way, for report_phase_locked().
     struct PhaseTracker {
-        bool active = false; // true between dispatch and on_complete/on_error
-        // The operation the user actually asked for, latched at dispatch.
-        // system_info_.action cannot stand in for this at completion time:
-        // apply_synthesized_action_locked() overwrites it with the synthesized
-        // sub-phase (CUTTING / PURGING / ...) as physical signals arrive, so by
-        // on_complete it no longer says LOADING or UNLOADING.
+        // The operation asked for; the shown action moves through its phases.
         AmsAction intent = AmsAction::IDLE;
         bool started_with_filament = false; // filament_detected at op start
         // Latched alongside intent: this UNLOADING is the external/bypass spool,
@@ -1666,9 +1607,6 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     std::optional<cfs::BoxOperation> box_operation_;
     /// Moves whenever the step list the sidebar draws changes. Under mutex_.
     int box_operation_revision_ = 0;
-    /// system_info_.action was raised for a command this app did not dispatch,
-    /// to the direction stored here. Under mutex_.
-    std::optional<AmsAction> box_operation_borrowed_action_;
     /// Step names already logged as unknown, so each is logged once. Under mutex_.
     std::set<std::string> box_unknown_steps_logged_;
 
@@ -1677,24 +1615,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// the step turns active, cleared when the command ends. Under mutex_.
     bool box_temperature_cooling_ = false;
 
-    /// What the status line says on the module's behalf.
-    enum class BoxNotice {
-        None,
-        PullPrompt, ///< the command waits for the user to pull the filament out
-        Stopped,    ///< a command stopped in a print: the module's own instruction
-        UserStop,   ///< a change outside a print ended for the user to act
-        Failed,     ///< a command failed: the module's latched fault, else the script's error
-    };
-    /// The notice system_info_.operation_detail holds and its text, so only that
-    /// text is withdrawn. Under mutex_.
-    BoxNotice box_notice_ = BoxNotice::None;
-    std::string box_notice_detail_;
-    /// The last failure is a script Klipper refused with a coded `!!` raise,
-    /// which GcodeErrorRouter shows decoded; its ERROR settles to IDLE once
-    /// AmsState has seen it. Cleared when a command starts. Under mutex_.
-    bool failure_shown_by_console_ = false;
-    /// The stopped command's message as last applied. Under mutex_.
-    std::string box_stopped_message_;
+    /// A command outside a print ended for the user to act: what the status line asks for.
+    /// Under mutex_.
+    std::string user_stop_text_;
     /// The fatal fault the module holds in boxes[i].fault, as the last flat frame
     /// listed it (parse_fatal_box_fault). Under mutex_.
     std::optional<cfs::FatalBoxFault> box_fault_;
@@ -1736,14 +1659,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// turn the heater on, home, then activate heat; a primed resume moves to the
     /// wastebin before it heats. -1 for none. Caller holds mutex_.
     [[nodiscard]] int box_shown_step_locked() const;
-    /// Puts @p text on the status line as @p kind. Caller holds mutex_.
-    void set_box_notice_locked(BoxNotice kind, std::string text);
-    /// Withdraws the notice when it is @p kind. Caller holds mutex_.
-    void clear_box_notice_locked(BoxNotice kind);
-    /// Ends the app's own command or a borrowed one that stopped on box_user_step_.
     /// A pull outside a print is the External -> bay change that wants a second
     /// tap: the status line and a toast say so. Caller holds mutex_.
-    void settle_box_user_stop_locked();
+    void note_user_stop_locked();
 
     /// A frame that reports no loaded slot leaves the current slot alone.
     /// Caller holds mutex_.
@@ -1759,15 +1677,10 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     // The box reported its spool used up when phase_fault_ was raised, which
     // picks the fault's wording (phase_verdict_message()).
     bool phase_fault_spool_used_up_ = false;
-    // The fault's text as raised, so a language switch re-words only that text
-    // (refresh_translated_texts()).
-    std::string phase_fault_detail_;
-    /// A phase-verification ERROR is CFS's own judgement, so it may be cleared.
-    [[nodiscard]] bool fault_is_own_locked() const override {
-        return phase_fault_ != PhaseVerdict::Ok;
-    }
-    /// clear_fault() retired the ERROR, so the verdict behind it goes too.
-    void on_fault_cleared_locked() override;
+    // The fault's text as raised.
+    std::string phase_fault_text_;
+    /// The ERROR on show is phase_fault_.
+    [[nodiscard]] bool phase_fault_stands_locked() const;
     /// Drop a phase-verification fault the toolhead switch shows is fixed.
     /// **Caller must hold mutex_.**
     void retire_resolved_phase_fault_locked(bool filament_detected);
@@ -1810,39 +1723,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     void watch_print_lifecycle();
     void on_print_lifecycle_changed(PrintState now);
 
-    // Capture op-start state (filament + extruder target). Sets phase_tracker_.active.
-    // Caller must hold mutex_.
-    void begin_phase_tracking();
-
-    // Reset phase tracker on op completion. Caller must hold mutex_.
-    void end_phase_tracking();
-
-    // Body of dispatch_action_script's failure callbacks: log, stop phase
-    // tracking and settle the action. Klipper's refusal of the script is a
-    // failed operation (ERROR, with the module's fault or the error as its
-    // text); a lost connection or a failure before the script was sent says
-    // nothing of the outcome (IDLE, marked stopped). Takes mutex_ itself.
-    void abort_action_state(const MoonrakerError& err, bool script_sent = true);
-
-    // Best-effort restore of the fan and gcode state the script's envelope
-    // saved, for a script that may have raised before its own restore lines.
-    void unwind_action_script();
-
-    // Body of dispatch_action_script's success callback: verify the operation
-    // achieved what it was asked to, then settle to IDLE (or ERROR when it did
-    // not). Takes mutex_ itself. Named rather than inline so tests drive the
-    // real completion path instead of a copy of it.
-    void finish_action();
-    // finish_action()'s verify-then-settle step, run with mutex_ held.
-    void settle_finished_action_locked();
-
     // Drive phase machine on signal changes. Caller must hold mutex_.
     void on_filament_transition_locked(bool new_detected);
     void on_extruder_temp_change_locked(int new_temp_deci, int new_target_deci);
 
-    // Recompute system_info_.action from phase_tracker_ state.
-    // Caller must hold mutex_.
-    void apply_synthesized_action_locked();
+    /// The phase phase_tracker_ shows our own script to be in.
+    void report_phase_locked();
 };
 
 } // namespace helix::printer
