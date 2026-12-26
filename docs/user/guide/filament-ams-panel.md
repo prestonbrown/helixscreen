@@ -307,7 +307,7 @@ Each row shows the spool's name, its number, how much is left (**850 g · 85%**,
 **To put a listed spool in the slot:**
 
 1. Tap **Use** on its row.
-2. The spool goes in at once, with no **Save**. A message names the slot and the spool. Tap **Undo** on that message to put the slot back as it was.
+2. The spool goes in at once, with no **Save**, and the editor closes. A message names the slot and the spool. Tap **Undo** on that message to put the slot back as it was.
 
 You can't put a spool in while you have unsaved changes: save or discard them first.
 

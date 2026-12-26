@@ -1261,6 +1261,15 @@ TEST_CASE_METHOD(MockApiUiFixture,
 
     access.scan_spool(spool_b);
     pump(*this);
+    REQUIRE(access.closed());
+    SlotInfo on_b = tracked_slot();
+    on_b.spoolman_id = 22;
+    on_b.brand = b.vendor;
+    on_b.material = b.material;
+    on_b.color_rgb = 0xFF6600;
+    REQUIRE(overlay.show_for_place(test_screen(), recording_place(0, [](const SlotInfo&) {}), &api,
+                                   EditorEvent::Entry::Holder, on_b));
+    pump(*this);
     CHECK(access.field_text("detail_field_location") == "Shelf B");
     CHECK(access.detail_id() == 22);
     CHECK(access.working_info().spoolman_id == 22);
@@ -1308,7 +1317,7 @@ TEST_CASE_METHOD(MockApiUiFixture,
     CHECK(access.field_text("detail_field_location") == "Dry box 1");
     close_editor_overlay();
 
-    // A relink made before A's record lands keeps B's identity.
+    // A relink made before A's record lands closes the editor on B's identity.
     REQUIRE(overlay.show_for_place(test_screen(), recording_place(0, [](const SlotInfo&) {}), &api,
                                    EditorEvent::Entry::Holder, tracked_slot()));
     SpoolInfo other;
@@ -1317,10 +1326,9 @@ TEST_CASE_METHOD(MockApiUiFixture,
     other.material = "PETG";
     access.scan_spool(other);
     pump(*this);
+    CHECK(access.closed());
     CHECK(access.working_info().spoolman_id == 31);
     CHECK(access.working_info().brand == "Sunlu");
-    CHECK(access.field_text("detail_field_location") != "Dry box 1");
-    close_editor_overlay();
 
     // And so does a Reset to tag.
     REQUIRE(overlay.show_for_place(test_screen(), recording_place(0, [](const SlotInfo&) {}), &api,

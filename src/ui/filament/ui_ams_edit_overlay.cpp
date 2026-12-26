@@ -4403,7 +4403,7 @@ bool AmsEditOverlay::settle_change(const SpoolSaveReport& report,
         outcome.reason = report.message;
     }
     dispatch(outcome);
-    if (report.saved && kind == SaveKind::Save) {
+    if (closed_) {
         return false; // closed: the queue's toast over the next screen says how it went
     }
     show_draft();

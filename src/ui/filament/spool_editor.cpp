@@ -172,7 +172,7 @@ std::vector<Effect> settle(SpoolEditor& editor, const EditorEvent& event) {
         return {};
     }
     state.error.clear();
-    const bool closes = state.saving_kind == SaveKind::Save;
+    const bool closes = state.saving_kind == SaveKind::Save || state.saving_kind == SaveKind::Pick;
     drop_draft(editor);
     if (closes) {
         return {effect(Effect::Kind::Close)};

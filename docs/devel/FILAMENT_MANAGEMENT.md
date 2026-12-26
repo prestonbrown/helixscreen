@@ -1798,10 +1798,10 @@ The durable transitions (`include/spool_editor.h#step`, one `EditorEvent` each):
 | Editing | Save | Saving | Submits; the op follows the holder (`save_op()`): Edit while the holder still records the draft's spool, else Take (linked) or Untracked |
 | Editing | Back | Editing + **Discard changes?** | Discard closes the editor, or moves to the holder a lane chip chose |
 | Empty, Showing | Back | closed | |
-| Empty, Showing | list pick, scan | Saving (Take or Untracked) | The spool goes in at once; the queue's toast offers Undo; the editor stays open |
+| Empty, Showing | list pick, scan | Saving (Take or Untracked) | The spool goes in at once; the queue's toast offers Undo |
 | Editing | list pick, scan | Editing | Refused: Save or discard first |
 | Saving | any form event | Saving | Locked |
-| Saving | saved | Showing; Save also closes the editor | A Save closes once it holds; a pick, a Remove and a one-tap fix stay open |
+| Saving | saved | closed after a Save, a pick or a scan; else Showing | It closes once the change holds; a Remove and a one-tap fix stay open |
 | Saving | failed | Editing with the draft kept (rebased onto the read), reason shown; after a pick, a Remove or a fix, the state before | Another spool now in the holder drops the draft instead |
 | Saving | Back | closed | The queue toasts the outcome |
 | any but Saving | lane chip | the other holder | Editing asks **Discard changes?** first |
@@ -1951,7 +1951,7 @@ settings go first. Then:
   lane with no link, and a catalog id it carries brings its product's temperatures back. The
   history keeps no spool's weight, so a lane holding a spool keeps the weight it reads and an
   empty one takes the size staged for it (`spool_assign::size_for_history_pick()`).
-- The editor stays open on the summary; the queue's toast names the lane and the spool and offers
+- The editor closes once the spool is in; the queue's toast names the lane and the spool and offers
   **Undo**, which puts the lane back while it still holds what the pick put in
   (`spool_assign::undo_still_applies()`).
 
