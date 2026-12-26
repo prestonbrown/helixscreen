@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The smallest lossless PNG of a baked layer, in the standard library alone.
+"""The smallest PNG of a baked layer, once limit_colors() has cut it to a palette's 256 colors.
 
 Most layers are masks: white or black at some alpha, or a few hundred shades. A PNG can store
 those as gray and alpha, or as a palette with alpha, where rsvg-convert writes four channels.
@@ -10,6 +10,8 @@ import struct
 import zlib
 
 GRAY_ALPHA, PALETTE, RGBA = 4, 3, 6
+# A color on this many pixels of a layer is a flat area, not an edge or a gradient step.
+FLAT_PIXELS = 40
 # Of zlib's strategies, the ones that ever win here: default, filtered, run length.
 STRATEGIES = (zlib.Z_DEFAULT_STRATEGY, zlib.Z_FILTERED, zlib.Z_RLE)
 
@@ -88,6 +90,55 @@ def _forms(width, pixels):
     if alphas:
         head += _chunk(b"tRNS", alphas)
     yield PALETTE, bits, _packed([index[p] for p in pixels], width, bits), (width * bits + 7) // 8, 1, head
+
+
+def limit_colors(width, height, rgba, limit=256):
+    """@p rgba with at most @p limit colors, so it can be stored as a palette; unchanged when it
+    has no more than that already. A color filling a flat area stays exact, where a shift would
+    show; the rest are matched as drawn, weighted by their alpha, by k-means from Pillow's octree."""
+    import numpy as np
+    from PIL import Image
+
+    pixels = np.frombuffer(rgba, np.uint8).reshape(-1, 4)
+    colors, which, count = np.unique(pixels, axis=0, return_inverse=True, return_counts=True)
+    if len(colors) <= limit:
+        return rgba
+
+    def drawn(c):
+        c = c.astype(np.float64)
+        return np.concatenate([c[:, :3] * c[:, 3:] / 255, c[:, 3:]], axis=1)
+
+    seen, weight = drawn(colors), np.sqrt(count)
+    octree = Image.frombytes("RGBA", (width, height), rgba).quantize(
+        limit, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert("RGBA")
+    centers = drawn(np.unique(np.asarray(octree).reshape(-1, 4), axis=0))
+    flat = np.argsort(-count, kind="stable")[:limit // 2]
+    flat = flat[count[flat] >= FLAT_PIXELS]
+    centers = np.concatenate([seen[flat], centers])[:limit]
+    if len(centers) < limit:
+        spread = np.linspace(0, len(seen) - 1, limit - len(centers)).astype(int)
+        centers = np.concatenate([centers, seen[spread]])
+
+    def nearest():
+        gap = (seen ** 2).sum(1)[:, None] - 2 * seen @ centers.T + (centers ** 2).sum(1)[None]
+        label = gap.argmin(1)
+        return label, np.maximum(gap[np.arange(len(seen)), label], 0)
+
+    for _ in range(14):
+        label, error = nearest()
+        total = np.bincount(label, weight, limit)
+        for k in range(4):
+            mean = np.bincount(label, weight * seen[:, k], limit) / np.maximum(total, 1e-9)
+            centers[:, k] = np.where(total > 0, mean, centers[:, k])
+        # A center nothing chose moves to the color the others serve worst.
+        unused = np.flatnonzero(total == 0)
+        centers[unused] = seen[np.argsort(-error * weight, kind="stable")[:len(unused)]]
+        centers[:len(flat)] = seen[flat]
+    label, _ = nearest()
+    alpha = centers[:, 3:]
+    straight = np.where(alpha > 0, centers[:, :3] * 255 / np.maximum(alpha, 1e-6), 0)
+    palette = np.concatenate([straight, alpha], axis=1).round().clip(0, 255).astype(np.uint8)
+    return palette[label][which.ravel()].tobytes()
 
 
 def encode(width, height, rgba):
