@@ -6,7 +6,6 @@
 #include "ui_gradient_canvas.h"
 #include "ui_panel_print_select.h" // For PrintFileData, CardDimensions
 #include "ui_utils.h"
-#include "ui_virtual_list.h"
 
 #include "core/gcode_filename.h"
 #include "core/subject.h"
@@ -62,29 +61,23 @@ PrintSelectCardView::~PrintSelectCardView() {
 
 bool PrintSelectCardView::setup(lv_obj_t* container, FileClickCallback on_file_click,
                                 MetadataFetchCallback on_metadata_fetch) {
-    if (!container) {
-        spdlog::error("[PrintSelectCardView] Cannot setup - null container");
+    VirtualRowList::Rows rows;
+    rows.build = [this](lv_obj_t* parent) { return build_card(parent); };
+    rows.window_changed = std::move(on_metadata_fetch);
+    rows.dropped = [this] { drop_card_data(); };
+#if defined(HELIX_PLATFORM_ESP32)
+    rows.parked = [this](size_t slot) {
+        release_esp_thumbnail(list_.row(slot), *card_data_[slot]);
+    };
+#endif
+    if (!list_.setup(container, nullptr, std::move(rows))) {
         return false;
     }
-
-    if (container_ != container) {
-        // A different container means the tree the pool was built under is
-        // gone (hot-reload rebuild deletes and re-creates the widget tree on
-        // the same surviving panel). Cached pointers would dangle. The net
-        // unhooks the old container itself and runs the destroyed hook (the
-        // pool wipe) before this view adopts the new tree.
-        retarget_container_net(container);
-    }
-
-    container_ = container;
     on_file_click_ = std::move(on_file_click);
-    on_metadata_fetch_ = std::move(on_metadata_fetch);
-
-    spdlog::trace("[PrintSelectCardView] Setup complete");
     return true;
 }
 
-void PrintSelectCardView::clear_cached_state() {
+void PrintSelectCardView::drop_card_data() {
     stop_prebuild();
 
     // Reset subjects - this properly removes all attached observers.
@@ -93,7 +86,7 @@ void PrintSelectCardView::clear_cached_state() {
     // can be auto-removed by LVGL when widgets are deleted, leaving dangling
     // pointers. Working from the subject side is always safe since we own them.
     if (lv_is_initialized()) {
-        for (auto& data : card_data_pool_) {
+        for (auto& data : card_data_) {
             if (data) {
                 data->filename_subject.reset();
                 data->time_subject.reset();
@@ -113,33 +106,12 @@ void PrintSelectCardView::clear_cached_state() {
     cached_gradient_w_ = 0;
     cached_gradient_h_ = 0;
 
-    card_data_pool_.clear();
-    card_pool_.clear();
-    card_pool_indices_.clear();
+    card_data_.clear();
     pool_initialized_ = false;
-
-    // Clear widget references (owned by LVGL widget tree)
-    leading_spacer_ = nullptr;
-    trailing_spacer_ = nullptr;
-    visible_start_row_ = -1;
-    visible_end_row_ = -1;
-    total_items_ = 0;
-    last_leading_height_ = -1;
-    last_trailing_height_ = -1;
-}
-
-void PrintSelectCardView::on_netted_container_destroyed() {
-    container_ = nullptr;
-    clear_cached_state();
 }
 
 void PrintSelectCardView::cleanup() {
-    // Remove the delete net first when the container still outlives this view,
-    // so it can never fire into a destroyed owner.
-    detach_container_net();
-    clear_cached_state();
-    container_ = nullptr;
-    spdlog::debug("[PrintSelectCardView] cleanup()");
+    list_.cleanup();
 }
 
 // Gradient Cache
@@ -166,7 +138,7 @@ static bool solid_color_behind(lv_obj_t* obj, lv_color_t* out) {
 void PrintSelectCardView::ensure_gradient_cache(int32_t card_width, int32_t card_height) {
     bool dark = theme_manager_is_dark_mode();
     lv_color_t behind = lv_color_black();
-    const bool solid = container_ && solid_color_behind(container_, &behind);
+    const bool solid = solid_color_behind(list_.container(), &behind);
     const uint32_t behind_key = solid ? lv_color_to_u32(behind) : 0;
 
     if (cached_gradient_ && cached_gradient_w_ == card_width && cached_gradient_h_ == card_height &&
@@ -192,8 +164,8 @@ void PrintSelectCardView::ensure_gradient_cache(int32_t card_width, int32_t card
     cached_gradient_dark_ = dark;
 
     // Update ALL pool cards to reference the new buffer immediately
-    for (lv_obj_t* card : card_pool_) {
-        apply_gradient_to_card(card);
+    for (size_t slot = 0; slot < list_.slot_count(); slot++) {
+        apply_gradient_to_card(list_.row(slot));
     }
 
     // Now safe to destroy old buffer — no card references it, but a blend of
@@ -205,8 +177,8 @@ void PrintSelectCardView::release_gradient() {
     if (!cached_gradient_)
         return;
     // Every card lets go of the buffer before it is freed.
-    for (lv_obj_t* card : card_pool_) {
-        if (lv_obj_t* gradient_bg = lv_obj_find_by_name(card, "gradient_bg"))
+    for (size_t slot = 0; slot < list_.slot_count(); slot++) {
+        if (lv_obj_t* gradient_bg = lv_obj_find_by_name(list_.row(slot), "gradient_bg"))
             lv_image_set_src(gradient_bg, nullptr);
     }
     helix::safe_draw_buf_destroy(cached_gradient_, "ps_grad");
@@ -229,14 +201,14 @@ void PrintSelectCardView::apply_gradient_to_card(lv_obj_t* card) {
 
 // Pool Initialization
 
-void PrintSelectCardView::init_pool(const CardDimensions& dims) {
-    if (!container_ || pool_initialized_) {
+void PrintSelectCardView::use_dimensions(const CardDimensions& dims) {
+    list_.set_grid(dims.num_columns, dims.card_height);
+    if (!list_.container() || pool_initialized_) {
         return;
     }
     pool_initialized_ = true;
 
-    lv_obj_update_layout(container_);
-    cards_per_row_ = dims.num_columns;
+    lv_obj_update_layout(list_.container());
 
     ensure_gradient_cache(dims.card_width, dims.card_height);
 
@@ -257,145 +229,109 @@ void PrintSelectCardView::init_pool(const CardDimensions& dims) {
     }
 }
 
-void PrintSelectCardView::grow_pool(size_t count, const CardDimensions& dims) {
-    if (!container_ || card_pool_.size() >= count) {
-        return;
+lv_obj_t* PrintSelectCardView::build_card(lv_obj_t* container) {
+    const std::string placeholder_thumb = get_default_thumbnail();
+    const char* attrs[] = {"thumbnail_src",
+                           placeholder_thumb.c_str(),
+                           "filename",
+                           "",
+                           "print_time",
+                           "",
+                           "filament_weight",
+                           "",
+                           NULL};
+
+    lv_obj_t* card = static_cast<lv_obj_t*>(lv_xml_create(container, kComponentName, attrs));
+
+    if (!card) {
+        return nullptr;
     }
-    spdlog::debug("[PrintSelectCardView] Growing card pool {} -> {}", card_pool_.size(), count);
+    lv_obj_set_style_flex_grow(card, 0, LV_PART_MAIN);
 
-    // Cache placeholder path for use in attrs array (needs stable pointer)
-    std::string placeholder_thumb = get_default_thumbnail();
+    // Tap and hold handlers attached ONCE at pool creation.
+    lv_obj_add_event_cb(card, on_card_clicked, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(card, on_card_long_pressed, LV_EVENT_LONG_PRESSED, this);
 
-    card_pool_.reserve(count);
-    card_data_pool_.reserve(count);
-    while (card_pool_.size() < count) {
-        const char* attrs[] = {"thumbnail_src",
-                               placeholder_thumb.c_str(),
-                               "filename",
-                               "",
-                               "print_time",
-                               "",
-                               "filament_weight",
-                               "",
-                               NULL};
+    auto data = std::make_unique<CardWidgetData>();
 
-        lv_obj_t* card = static_cast<lv_obj_t*>(lv_xml_create(container_, kComponentName, attrs));
+    data->filename_subject.init_string(data->filename_buf, nullptr, sizeof(data->filename_buf), "");
+    data->time_subject.init_string(data->time_buf, nullptr, sizeof(data->time_buf), "--");
+    data->filament_subject.init_string(data->filament_buf, nullptr, sizeof(data->filament_buf),
+                                       "--");
+    // folder_type: 0=file, 1=directory, 2=parent directory (..)
+    data->folder_type_subject.init_int(0);
+    // thumbnail_state: 0=real thumbnail, 1=placeholder (show icon), 2=directory
+    data->thumbnail_state_subject.init_int(1);
 
-        if (card) {
-            lv_obj_set_width(card, dims.card_width);
-            lv_obj_set_height(card, dims.card_height);
-            lv_obj_set_style_flex_grow(card, 0, LV_PART_MAIN);
-            lv_obj_set_hidden(card, true); // XML_HIDDEN_OK: pooled row, built once with its list
-
-            // Tap and hold handlers attached ONCE at pool creation.
-            lv_obj_add_event_cb(card, on_card_clicked, LV_EVENT_CLICKED, this);
-            lv_obj_add_event_cb(card, on_card_long_pressed, LV_EVENT_LONG_PRESSED, this);
-
-            auto data = std::make_unique<CardWidgetData>();
-
-            data->filename_subject.init_string(data->filename_buf, nullptr,
-                                               sizeof(data->filename_buf), "");
-            data->time_subject.init_string(data->time_buf, nullptr, sizeof(data->time_buf), "--");
-            data->filament_subject.init_string(data->filament_buf, nullptr,
-                                               sizeof(data->filament_buf), "--");
-            // folder_type: 0=file, 1=directory, 2=parent directory (..)
-            data->folder_type_subject.init_int(0);
-            // thumbnail_state: 0=real thumbnail, 1=placeholder (show icon), 2=directory
-            data->thumbnail_state_subject.init_int(1);
-
-            lv_obj_t* filename_label = lv_obj_find_by_name(card, "filename_label");
-            if (filename_label) {
-                data->filename_observer =
-                    lv_label_bind_text(filename_label, &data->filename_subject, "%s");
-            }
-
-            lv_obj_t* time_label = lv_obj_find_by_name(card, "time_label");
-            if (time_label) {
-                data->time_observer = lv_label_bind_text(time_label, &data->time_subject, "%s");
-            }
-
-            lv_obj_t* filament_label = lv_obj_find_by_name(card, "filament_label");
-            if (filament_label) {
-                data->filament_observer =
-                    lv_label_bind_text(filament_label, &data->filament_subject, "%s");
-            }
-
-            // Bind directory-related visibility (declarative UI pattern)
-            // folder_type: 0=file, 1=directory, 2=parent directory
-            lv_obj_t* metadata_row = lv_obj_find_by_name(card, "metadata_row");
-            if (metadata_row) {
-                // Hide metadata row for any directory (folder_type != 0)
-                data->metadata_row_observer = lv_obj_bind_flag_if_not_eq(
-                    metadata_row, &data->folder_type_subject, LV_OBJ_FLAG_HIDDEN, 0);
-            }
-
-            lv_obj_t* folder_icon = lv_obj_find_by_name(card, "folder_icon");
-            if (folder_icon) {
-                // Show folder icon only for regular directories (folder_type == 1)
-                data->folder_icon_observer = lv_obj_bind_flag_if_not_eq(
-                    folder_icon, &data->folder_type_subject, LV_OBJ_FLAG_HIDDEN, 1);
-            }
-
-            lv_obj_t* parent_dir_icon = lv_obj_find_by_name(card, "parent_dir_icon");
-            if (parent_dir_icon) {
-                // Show parent dir icon only for ".." entries (folder_type == 2)
-                data->parent_dir_icon_observer = lv_obj_bind_flag_if_not_eq(
-                    parent_dir_icon, &data->folder_type_subject, LV_OBJ_FLAG_HIDDEN, 2);
-            }
-
-            // Bind thumbnail/placeholder icon visibility to thumbnail_state
-            // 0=real thumbnail, 1=placeholder (show cube icon), 2=directory (hide both)
-            lv_obj_t* thumbnail = lv_obj_find_by_name(card, "thumbnail");
-            if (thumbnail) {
-                data->thumbnail_observer = lv_obj_bind_flag_if_not_eq(
-                    thumbnail, &data->thumbnail_state_subject, LV_OBJ_FLAG_HIDDEN, 0);
-            }
-
-            lv_obj_t* no_thumb_icon = lv_obj_find_by_name(card, "no_thumbnail_icon");
-            if (no_thumb_icon) {
-                data->no_thumb_icon_observer = lv_obj_bind_flag_if_not_eq(
-                    no_thumb_icon, &data->thumbnail_state_subject, LV_OBJ_FLAG_HIDDEN, 1);
-            }
-
-            apply_gradient_to_card(card);
-            card_pool_.emplace_back(card);
-            card_data_pool_.push_back(std::move(data));
-        } else {
-            break;
-        }
+    lv_obj_t* filename_label = lv_obj_find_by_name(card, "filename_label");
+    if (filename_label) {
+        data->filename_observer = lv_label_bind_text(filename_label, &data->filename_subject, "%s");
     }
-    card_pool_indices_.resize(card_pool_.size(), -1);
-}
 
-VirtualWindow PrintSelectCardView::window_at(int32_t scroll_y, size_t file_count,
-                                             const CardDimensions& dims) const {
-    const int columns = std::max(dims.num_columns, 1);
-    const int row_height = dims.card_height + lv_obj_get_style_pad_row(container_, LV_PART_MAIN);
-    const int total_rows = static_cast<int>((file_count + static_cast<size_t>(columns) - 1) /
-                                            static_cast<size_t>(columns));
-    return compute_window(scroll_y, lv_obj_get_height(container_), row_height, total_rows,
-                          kBufferRows);
+    lv_obj_t* time_label = lv_obj_find_by_name(card, "time_label");
+    if (time_label) {
+        data->time_observer = lv_label_bind_text(time_label, &data->time_subject, "%s");
+    }
+
+    lv_obj_t* filament_label = lv_obj_find_by_name(card, "filament_label");
+    if (filament_label) {
+        data->filament_observer = lv_label_bind_text(filament_label, &data->filament_subject, "%s");
+    }
+
+    // Bind directory-related visibility (declarative UI pattern)
+    // folder_type: 0=file, 1=directory, 2=parent directory
+    lv_obj_t* metadata_row = lv_obj_find_by_name(card, "metadata_row");
+    if (metadata_row) {
+        // Hide metadata row for any directory (folder_type != 0)
+        data->metadata_row_observer = lv_obj_bind_flag_if_not_eq(
+            metadata_row, &data->folder_type_subject, LV_OBJ_FLAG_HIDDEN, 0);
+    }
+
+    lv_obj_t* folder_icon = lv_obj_find_by_name(card, "folder_icon");
+    if (folder_icon) {
+        // Show folder icon only for regular directories (folder_type == 1)
+        data->folder_icon_observer = lv_obj_bind_flag_if_not_eq(
+            folder_icon, &data->folder_type_subject, LV_OBJ_FLAG_HIDDEN, 1);
+    }
+
+    lv_obj_t* parent_dir_icon = lv_obj_find_by_name(card, "parent_dir_icon");
+    if (parent_dir_icon) {
+        // Show parent dir icon only for ".." entries (folder_type == 2)
+        data->parent_dir_icon_observer = lv_obj_bind_flag_if_not_eq(
+            parent_dir_icon, &data->folder_type_subject, LV_OBJ_FLAG_HIDDEN, 2);
+    }
+
+    // Bind thumbnail/placeholder icon visibility to thumbnail_state
+    // 0=real thumbnail, 1=placeholder (show cube icon), 2=directory (hide both)
+    lv_obj_t* thumbnail = lv_obj_find_by_name(card, "thumbnail");
+    if (thumbnail) {
+        data->thumbnail_observer = lv_obj_bind_flag_if_not_eq(
+            thumbnail, &data->thumbnail_state_subject, LV_OBJ_FLAG_HIDDEN, 0);
+    }
+
+    lv_obj_t* no_thumb_icon = lv_obj_find_by_name(card, "no_thumbnail_icon");
+    if (no_thumb_icon) {
+        data->no_thumb_icon_observer = lv_obj_bind_flag_if_not_eq(
+            no_thumb_icon, &data->thumbnail_state_subject, LV_OBJ_FLAG_HIDDEN, 1);
+    }
+
+    apply_gradient_to_card(card);
+    card_data_.push_back(std::move(data));
+    return card;
 }
 
 void PrintSelectCardView::prebuild(const CardDimensions& dims, size_t expected_files) {
     stop_prebuild();
-    if (!container_ || dims.num_columns <= 0) {
+    if (!list_.container() || dims.num_columns <= 0) {
         return;
     }
-    init_pool(dims);
-    create_spacers(container_, leading_spacer_, trailing_spacer_);
+    use_dimensions(dims);
 
     // An unknown count is bounded by the rows one screen can show.
-    const size_t files = std::min<size_t>(expected_files, 1U << 16);
-    const VirtualWindow win = window_at(0, files, dims);
-    const size_t columns = static_cast<size_t>(dims.num_columns);
-    const size_t first = static_cast<size_t>(win.first) * columns;
-    const size_t last = std::min(files, static_cast<size_t>(win.last) * columns);
-    prebuild_target_ = last > first ? last - first : 0;
-    if (card_pool_.size() >= prebuild_target_) {
+    prebuild_target_ = list_.shown_at_top(std::min<size_t>(expected_files, 1U << 16));
+    if (list_.slot_count() >= prebuild_target_) {
         return;
     }
-    prebuild_dims_ = std::make_unique<CardDimensions>(dims);
 
     // One card per tick. LVGL measures the period from the start of a tick and
     // a card takes tens of ms to build, so the period has to be well past that
@@ -403,7 +339,7 @@ void PrintSelectCardView::prebuild(const CardDimensions& dims, size_t expected_f
     // timer itself; it never runs out on its own.
     constexpr uint32_t kPrebuildTickMs = 100;
     prebuild_timer_.reset(lv_timer_create(on_prebuild_tick, kPrebuildTickMs, this));
-    spdlog::debug("[PrintSelectCardView] Prebuilding pool {} -> {}", card_pool_.size(),
+    spdlog::debug("[PrintSelectCardView] Prebuilding pool {} -> {}", list_.slot_count(),
                   prebuild_target_);
 }
 
@@ -413,11 +349,12 @@ void PrintSelectCardView::stop_prebuild() {
 
 void PrintSelectCardView::on_prebuild_tick(lv_timer_t* timer) {
     auto* self = static_cast<PrintSelectCardView*>(lv_timer_get_user_data(timer));
-    const size_t before = self->card_pool_.size();
+    const size_t before = self->list_.slot_count();
     if (before < self->prebuild_target_) {
-        self->grow_pool(before + 1, *self->prebuild_dims_);
+        self->list_.ensure_slots(before + 1);
     }
-    if (self->card_pool_.size() >= self->prebuild_target_ || self->card_pool_.size() == before) {
+    const size_t built = self->list_.slot_count();
+    if (built >= self->prebuild_target_ || built == before) {
         self->stop_prebuild();
     }
 }
@@ -426,15 +363,13 @@ void PrintSelectCardView::on_prebuild_tick(lv_timer_t* timer) {
 
 #if defined(HELIX_PLATFORM_ESP32)
 void PrintSelectCardView::release_esp_thumbnails() {
-    for (size_t i = 0; i < card_pool_.size() && i < card_data_pool_.size(); ++i) {
-        release_esp_thumbnail(card_pool_[i], *card_data_pool_[i]);
-        lv_subject_set_int(&card_data_pool_[i]->thumbnail_state_subject, 1);
-        card_pool_indices_[i] = -1;
+    for (size_t slot = 0; slot < card_data_.size(); ++slot) {
+        release_esp_thumbnail(list_.row(slot), *card_data_[slot]);
+        lv_subject_set_int(&card_data_[slot]->thumbnail_state_subject, 1);
     }
     // The next pass rebinds every card and reports the window again, which is
     // what fetches the thumbnails back.
-    visible_start_row_ = -1;
-    visible_end_row_ = -1;
+    list_.forget_shown();
 }
 
 void PrintSelectCardView::release_esp_thumbnail(lv_obj_t* card, CardWidgetData& data) {
@@ -528,25 +463,19 @@ void PrintSelectCardView::apply_thumbnail(lv_obj_t* card, CardWidgetData& data,
 }
 
 bool PrintSelectCardView::update_thumbnail(size_t file_index, const PrintFileData& file) {
-    for (size_t i = 0; i < card_pool_.size() && i < card_data_pool_.size(); ++i) {
-        if (card_pool_indices_[i] == static_cast<ssize_t>(file_index)) {
-            apply_thumbnail(card_pool_[i], *card_data_pool_[i], file);
+    for (size_t slot = 0; slot < card_data_.size(); ++slot) {
+        if (list_.index_in(slot) == static_cast<ssize_t>(file_index)) {
+            apply_thumbnail(list_.row(slot), *card_data_[slot], file);
             return true;
         }
     }
     return false;
 }
 
-void PrintSelectCardView::configure_card(lv_obj_t* card, size_t pool_index, size_t file_index,
-                                         const PrintFileData& file, const CardDimensions& dims) {
-    if (!card || pool_index >= card_data_pool_.size()) {
-        return;
-    }
-
-    CardWidgetData* data = card_data_pool_[pool_index].get();
-    if (!data) {
-        return;
-    }
+void PrintSelectCardView::configure_card(size_t slot, size_t file_index, const PrintFileData& file,
+                                         const CardDimensions& dims) {
+    lv_obj_t* card = list_.row(slot);
+    CardWidgetData* data = card_data_[slot].get();
 
     // Determine folder type: 0=file, 1=directory, 2=parent directory (..)
     int folder_type = 0;
@@ -586,155 +515,31 @@ void PrintSelectCardView::configure_card(lv_obj_t* card, size_t pool_index, size
 
     // Store file index for click handler
     lv_obj_set_user_data(card, reinterpret_cast<void*>(file_index));
-
-    lv_obj_set_hidden(card, false);
 }
 
 // Population / Visibility
 
 void PrintSelectCardView::populate(const std::vector<PrintFileData>& file_list,
                                    const CardDimensions& dims, bool preserve_scroll) {
-    if (!container_) {
-        return;
-    }
-
-    spdlog::debug("[PrintSelectCardView] Populating with {} files (preserve_scroll={})",
-                  file_list.size(), preserve_scroll);
-
-    int32_t saved_scroll = preserve_scroll ? lv_obj_get_scroll_y(container_) : 0;
-
-    // Shared pool state on first call; cards are created by update_visible()
-    init_pool(dims);
-
-    create_spacers(container_, leading_spacer_, trailing_spacer_);
-
-    cards_per_row_ = dims.num_columns;
-
-    visible_start_row_ = -1;
-    visible_end_row_ = -1;
-
-    // Rebind every card. One that stays on screen keeps its widget, so a press held on it
-    // still releases onto the same index; a list going back to the top fills in order.
-    total_items_ = -1;
-    if (!preserve_scroll) {
-        std::fill(card_pool_indices_.begin(), card_pool_indices_.end(), -1);
-    }
-
-    // Back to the top before the window is read, so rows are bound and metadata is
-    // fetched for the rows that will show.
-    if (!preserve_scroll) {
-        lv_obj_scroll_to_y(container_, 0, LV_ANIM_OFF);
-    }
-
-    // Update visible cards (this also updates spacer heights)
-    update_visible(file_list, dims);
-
-    // Restore the scroll position.
-    //
-    // Note on the clamp: lv_obj_get_scroll_bottom() returns the *remaining* scrollable
-    // distance below the current position, NOT the total max scroll offset. The total
-    // range is (current_y + scroll_bottom). Clamping against scroll_bottom alone would
-    // pull a scrolled-down user back toward the top every refresh tick — see #scroll-bug.
-    if (preserve_scroll && saved_scroll > 0) {
-        lv_obj_update_layout(container_);
-        int32_t current_y = lv_obj_get_scroll_y(container_);
-        int32_t max_scroll = current_y + lv_obj_get_scroll_bottom(container_);
-        lv_obj_scroll_to_y(container_, std::min(saved_scroll, max_scroll), LV_ANIM_OFF);
-    }
-
-    int total_rows = (static_cast<int>(file_list.size()) + cards_per_row_ - 1) / cards_per_row_;
-    spdlog::debug("[PrintSelectCardView] Populated: {} files, {} rows, pool size {}",
-                  file_list.size(), total_rows, card_pool_.size());
+    use_dimensions(dims);
+    list_.populate(file_list.size(), preserve_scroll, [&](size_t slot, size_t index) {
+        configure_card(slot, index, file_list[index], dims);
+    });
 }
 
 void PrintSelectCardView::update_visible(const std::vector<PrintFileData>& file_list,
                                          const CardDimensions& dims) {
-    if (!container_ || !pool_initialized_ || file_list.empty()) {
-        for (lv_obj_t* card : card_pool_) {
-            if (card) {
-                lv_obj_set_hidden(card, true);
-            }
-        }
-        std::fill(card_pool_indices_.begin(), card_pool_indices_.end(), -1);
-        if (container_) {
-            sync_list_spacers(container_, leading_spacer_, trailing_spacer_, VirtualWindow{},
-                              last_leading_height_, last_trailing_height_);
-        }
-        visible_start_row_ = -1;
-        visible_end_row_ = -1;
-        total_items_ = 0;
-        return;
-    }
-
-    int32_t scroll_y = lv_obj_get_scroll_y(container_);
-    int32_t viewport_height = lv_obj_get_height(container_);
-
-    cards_per_row_ = dims.num_columns;
-
-    const VirtualWindow win = window_at(scroll_y, file_list.size(), dims);
-    const int first_visible_row = win.first;
-    const int last_visible_row = win.last;
-
-    bool data_changed = (static_cast<int>(file_list.size()) != total_items_);
-
-    if (!data_changed && first_visible_row == visible_start_row_ &&
-        last_visible_row == visible_end_row_) {
-        return;
-    }
-
-    total_items_ = static_cast<int>(file_list.size());
-
-    int first_visible_idx = first_visible_row * cards_per_row_;
-    int last_visible_idx =
-        std::min(static_cast<int>(file_list.size()), last_visible_row * cards_per_row_);
-
-    spdlog::trace("[PrintSelectCardView] Scroll: {} viewport: {} rows: {}-{} indices: {}-{}",
-                  scroll_y, viewport_height, first_visible_row, last_visible_row, first_visible_idx,
-                  last_visible_idx);
-
-    sync_list_spacers(container_, leading_spacer_, trailing_spacer_, win, last_leading_height_,
-                      last_trailing_height_);
-
-    // The pool covers the window and nothing more: building a card costs tens
-    // of ms on slow hardware, and a window reached by scrolling grows it.
-    grow_pool(static_cast<size_t>(std::max(0, last_visible_idx - first_visible_idx)), dims);
-
-    show_window(
-        container_, card_pool_indices_, first_visible_idx, last_visible_idx, data_changed,
-        [this](size_t slot) -> lv_obj_t* { return card_pool_[slot]; },
-        [&](size_t slot, ssize_t file_idx) {
-            configure_card(card_pool_[slot], slot, static_cast<size_t>(file_idx),
-                           file_list[static_cast<size_t>(file_idx)], dims);
-        },
-        [this](size_t slot) {
-            lv_obj_set_hidden(card_pool_[slot], true);
-#if defined(HELIX_PLATFORM_ESP32)
-            release_esp_thumbnail(card_pool_[slot], *card_data_pool_[slot]);
-#endif
-        });
-
-    visible_start_row_ = first_visible_row;
-    visible_end_row_ = last_visible_row;
-
-    if (on_metadata_fetch_) {
-        on_metadata_fetch_(static_cast<size_t>(first_visible_idx),
-                           static_cast<size_t>(last_visible_idx));
-    }
+    list_.set_grid(dims.num_columns, dims.card_height);
+    list_.update_visible(file_list.size(), [&](size_t slot, size_t index) {
+        configure_card(slot, index, file_list[index], dims);
+    });
 }
 
 void PrintSelectCardView::refresh_content(const std::vector<PrintFileData>& file_list,
                                           const CardDimensions& dims) {
-    if (!container_ || !pool_initialized_ || visible_start_row_ < 0) {
-        return;
-    }
-
-    for (size_t i = 0; i < card_pool_.size(); i++) {
-        ssize_t file_idx = card_pool_indices_[i];
-        if (file_idx >= 0 && static_cast<size_t>(file_idx) < file_list.size()) {
-            configure_card(card_pool_[i], i, static_cast<size_t>(file_idx), file_list[file_idx],
-                           dims);
-        }
-    }
+    list_.refresh(file_list.size(), [&](size_t slot, size_t index) {
+        configure_card(slot, index, file_list[index], dims);
+    });
 }
 
 // Static Callbacks
@@ -758,22 +563,13 @@ void PrintSelectCardView::on_card_long_pressed(lv_event_t* e) {
 
     // Resolve pool slot so we can check folder_type_subject for this card.
     // Only files (folder_type == 0) trigger long-press delete; directories and ".." are skipped.
-    size_t pool_index = self->card_pool_.size();
-    for (size_t i = 0; i < self->card_pool_.size(); ++i) {
-        if (self->card_pool_[i] == card) {
-            pool_index = i;
-            break;
-        }
-    }
-    if (pool_index >= self->card_pool_.size()) {
+    const ssize_t slot = self->list_.slot_of(card);
+    if (slot < 0) {
         spdlog::warn("[PrintSelectCardView] long-press on card not in pool");
         return;
     }
 
-    auto& data = self->card_data_pool_[pool_index];
-    if (!data) {
-        return;
-    }
+    auto& data = self->card_data_[static_cast<size_t>(slot)];
     int32_t folder_type = lv_subject_get_int(&data->folder_type_subject);
     if (folder_type != 0) {
         spdlog::trace("[PrintSelectCardView] long-press ignored for non-file card (folder_type={})",

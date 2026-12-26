@@ -3,9 +3,7 @@
 
 #pragma once
 
-#include "ui_container_delete_net.h"
-#include "ui_virtual_list.h"
-#include "ui_widget_ref.h"
+#include "ui_virtual_row_list.h"
 
 #include "core/observer_guard.h"
 #include "core/subject.h"
@@ -31,14 +29,9 @@ namespace helix::ui {
  * @file ui_print_select_card_view.h
  * @brief Virtualized card grid view for print file selection
  *
- * Manages a fixed pool of card widgets that are recycled as the user scrolls.
- * This enables displaying thousands of files without creating thousands of widgets.
- *
- * ## Key Features:
- * - Widget pool sized to the visible window, grown when scrolling needs more
- * - Spacer-based virtualization for smooth scrolling
- * - Per-card subjects for declarative text binding
- * - Observer cleanup in destructor prevents crashes
+ * The entries of a VirtualRowList in grid form: builds and fills a file card, with
+ * per-card subjects for its text, and shares one gradient image among the cards.
+ * Cards are slow to build, so the pool holds only what a window has needed.
  *
  * ## Usage:
  * @code
@@ -120,24 +113,13 @@ using MetadataFetchCallback = std::function<void(size_t start, size_t end)>;
 /**
  * @brief Virtualized card grid view with widget pooling
  */
-class PrintSelectCardView : public ContainerDeleteNet {
+class PrintSelectCardView {
   public:
     PrintSelectCardView();
     ~PrintSelectCardView();
 
-    // Non-copyable
-    PrintSelectCardView(const PrintSelectCardView&) = delete;
-    PrintSelectCardView& operator=(const PrintSelectCardView&) = delete;
-    // Non-movable: the container's LV_EVENT_DELETE net is keyed to this
-    // instance, so a move would strand it on the moved-from object. The
-    // views are held by unique_ptr and never moved; the compiler enforces
-    // that staying true.
-    PrintSelectCardView(PrintSelectCardView&&) = delete;
-    PrintSelectCardView& operator=(PrintSelectCardView&&) = delete;
-
     // Configuration
 
-    static constexpr int kBufferRows = 0;      ///< Extra rows above/below viewport
     static constexpr int MIN_WIDTH = 150;      ///< Minimum card width
     static constexpr int MAX_WIDTH = 230;      ///< Maximum card width
     static constexpr int kDefaultHeight = 245; ///< Default card height
@@ -286,7 +268,7 @@ class PrintSelectCardView : public ContainerDeleteNet {
 
     /// Card widgets built so far: the most any window has needed.
     [[nodiscard]] size_t pool_size() const {
-        return card_pool_.size();
+        return list_.slot_count();
     }
 
     /**
@@ -295,39 +277,13 @@ class PrintSelectCardView : public ContainerDeleteNet {
      * @param end Output: one past the last shown file; may exceed the file count
      */
     void get_visible_range(int& start, int& end) const {
-        const bool shown = visible_start_row_ >= 0;
-        start = shown ? visible_start_row_ * cards_per_row_ : -1;
-        end = shown ? visible_end_row_ * cards_per_row_ : -1;
-    }
-
-    /**
-     * @brief Get cards per row for current layout
-     */
-    [[nodiscard]] int get_cards_per_row() const {
-        return cards_per_row_;
+        list_.visible_range(start, end);
     }
 
   private:
-    // Widget References
-    helix::ui::WidgetRef container_;
-    lv_obj_t* leading_spacer_ = nullptr;
-    lv_obj_t* trailing_spacer_ = nullptr;
-
-    // Pool State
-    std::vector<helix::ui::WeakWidget> card_pool_;
-    std::vector<ssize_t> card_pool_indices_;
-    std::vector<std::unique_ptr<CardWidgetData>> card_data_pool_;
-    bool pool_initialized_ = false; ///< Gradient + theme observer set up
-
-    // Visible Range
-    int cards_per_row_ = 3;
-    int visible_start_row_ = -1;
-    int visible_end_row_ = -1;
-    int total_items_ = 0;
-
-    // Cached Spacer Heights (avoid redundant lv_obj_set_height → relayout)
-    int last_leading_height_ = -1;
-    int last_trailing_height_ = -1;
+    VirtualRowList list_;
+    std::vector<std::unique_ptr<CardWidgetData>> card_data_; ///< By list slot
+    bool pool_initialized_ = false;                          ///< Gradient + theme observer set up
 
     // Cached Gradient Buffer (shared across all cards)
     lv_draw_buf_t* cached_gradient_ = nullptr;
@@ -348,38 +304,22 @@ class PrintSelectCardView : public ContainerDeleteNet {
     // Callbacks
     FileClickCallback on_file_click_;
     FileLongPressCallback on_file_long_press_;
-    MetadataFetchCallback on_metadata_fetch_;
 
     // Internal Methods
 
-    /**
-     * @brief Set up what every pool card shares (gradient, theme observer)
-     * @param dims Initial card dimensions
-     */
-    void init_pool(const CardDimensions& dims);
+    /// Lay the list out for @p dims; the first call also sets up what every card shares
+    /// (gradient, theme observer).
+    void use_dimensions(const CardDimensions& dims);
 
-    /// Build cards until the pool holds @p count.
-    void grow_pool(size_t count, const CardDimensions& dims);
-
-    /// The rows a window at @p scroll_y shows for @p file_count files
-    [[nodiscard]] VirtualWindow window_at(int32_t scroll_y, size_t file_count,
-                                          const CardDimensions& dims) const;
+    lv_obj_t* build_card(lv_obj_t* container);
 
     LvglTimerGuard prebuild_timer_;
-    std::unique_ptr<CardDimensions> prebuild_dims_;
     size_t prebuild_target_ = 0;
     static void on_prebuild_tick(lv_timer_t* timer);
 
-    /**
-     * @brief Configure a pool card to display a specific file
-     * @param card Pool card widget
-     * @param pool_index Index into card_pool_
-     * @param file_index Index into file_list
-     * @param file File data to display
-     * @param dims Card dimensions
-     */
-    void configure_card(lv_obj_t* card, size_t pool_index, size_t file_index,
-                        const PrintFileData& file, const CardDimensions& dims);
+    /// Show @p file on the card in @p slot
+    void configure_card(size_t slot, size_t file_index, const PrintFileData& file,
+                        const CardDimensions& dims);
 
     /// Points a card's image at @p file's thumbnail, or its placeholder state.
     static void apply_thumbnail(lv_obj_t* card, CardWidgetData& data, const PrintFileData& file);
@@ -399,14 +339,8 @@ class PrintSelectCardView : public ContainerDeleteNet {
     static void on_card_clicked(lv_event_t* e);
     static void on_card_long_pressed(lv_event_t* e);
 
-    /// Drop every cached pointer/counter WITHOUT touching any widget. Safe to
-    /// run while the tree those pointers refer to is mid-deletion.
-    void clear_cached_state();
-
-    /// ContainerDeleteNet: the tree the pool was built under is being deleted
-    /// (panel rebuild, teardown, shutdown). Drop the pool before its pointers
-    /// dangle; it must not outlive the tree (prestonbrown/helixscreen#1396).
-    void on_netted_container_destroyed() override;
+    /// Drops what the cards used once they are gone: per-card data, gradient, prebuild.
+    void drop_card_data();
 };
 
 } // namespace helix::ui

@@ -29,9 +29,9 @@ class ContainerDeleteNet {
     /// this base — hence non-virtual.
     ///
     /// The detach is the base's own guarantee, not a per-derived obligation:
-    /// every current view calls cleanup() from its destructor, but a view
-    /// added later that forgets would leave the container holding a callback
-    /// into a half-destroyed object, and net_on_container_delete() would then
+    /// an owner destroyed without calling detach would otherwise leave the
+    /// container holding a callback into a half-destroyed object, and
+    /// net_on_container_delete() would then
     /// dispatch on_netted_container_destroyed() through a vtable whose
     /// override is already gone — a pure-virtual call, or a plain UAF.
     /// detach_container_net() touches no virtual, so running it from here is
@@ -70,31 +70,12 @@ class ContainerDeleteNet {
     void detach_container_net() {
         // Guarded like every sibling uninstall (PanelWidget::uninstall_delete_hook(),
         // ~PrintStatusPanel(), ToolSwitcherWidget::detach()): this runs on
-        // teardown paths that can execute after lv_deinit() — cleanup() calls it
-        // ahead of a clear_cached_state() that guards its own LVGL calls for
-        // exactly that reason, and the destructor above calls it later still.
+        // teardown paths that can execute after lv_deinit(), the destructor above
+        // included.
         if (netted_ != nullptr && lv_is_initialized()) {
             lv_obj_remove_event_cb_with_user_data(netted_, net_on_container_delete, this);
         }
         netted_ = nullptr;
-    }
-
-    /// Create the zero-height leading and trailing spacers a virtualized view
-    /// sizes to stand in for its off-screen rows. A spacer that already exists,
-    /// or a null @p container, leaves the slot alone.
-    static void create_spacers(lv_obj_t* container, lv_obj_t*& leading, lv_obj_t*& trailing) {
-        if (!container) {
-            return;
-        }
-        for (lv_obj_t** slot : {&leading, &trailing}) {
-            if (!*slot) {
-                *slot = lv_obj_create(container);
-                lv_obj_remove_style_all(*slot);
-                lv_obj_set_clickable(*slot, false);
-                lv_obj_set_width(*slot, lv_pct(100));
-                lv_obj_set_height(*slot, 0);
-            }
-        }
     }
 
     /// The watched tree died — its real LV_EVENT_DELETE, or a retarget away
