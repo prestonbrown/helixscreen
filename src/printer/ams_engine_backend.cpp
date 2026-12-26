@@ -323,9 +323,10 @@ bool AmsEngineBackend::spool_put_in_locked(int bay, std::optional<bool> present)
     if (!present) {
         return false;
     }
-    const auto [seen, first] = bay_present_.try_emplace(bay, *present);
+    // The first look at a bay compares it with itself, so it is no insert.
+    const auto seen = bay_present_.try_emplace(bay, *present).first;
     const bool was_empty = !std::exchange(seen->second, *present);
-    return !first && was_empty && *present;
+    return was_empty && *present;
 }
 
 void AmsEngineBackend::offer_same_spool(int slot_index, std::string material,

@@ -116,8 +116,8 @@ class AmsBackendAce : public AmsEngineBackend, public helix::ILoadedLaneKey {
     /// no tag.
     [[nodiscard]] std::optional<helix::ams::TagReading> tag_reading(int slot_index) const override;
 
-    /// Keeps the seated slot's LOADED mark over the repaint. On ACEPRO, material and color stay
-    /// as the hub's inventory last stated them.
+    /// Keeps the seated slot's LOADED mark over the repaint. On ACEPRO, material, color and
+    /// nozzle temperature stay as shown until the hub states them again.
     void repaint_slot_from_lane(int slot_index) override;
 
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
@@ -433,6 +433,10 @@ class AmsBackendAce : public AmsEngineBackend, public helix::ILoadedLaneKey {
     void repaint_locked(int slot_index, SlotInfo& slot);
     /// The hub's last reading per slot, as stated.
     std::map<int, helix::ams::Observation> hub_readings_;
+    /// The hub's last nozzle range per slot, {min, max}: what a slot shows once the record that
+    /// stood over it is gone.
+    std::unordered_map<int, std::pair<int, int>> hub_temps_;
+    void show_hub_temps_locked(int slot_index, SlotInfo& slot) const;
 
     // The record's `fingerprint` is the material the hub stated for the spool it describes.
     // Another material from the hub makes the record doubtful, and the user is asked:

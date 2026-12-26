@@ -1435,8 +1435,10 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
 
     // ACEPRO keeps one temperature per slot, `temp`.
     const int temp = entry.temp.value_or(0);
-    slot.nozzle_temp_min = entry.temp_min.value_or(temp > 0 ? temp : slot.nozzle_temp_min);
-    slot.nozzle_temp_max = entry.temp_max.value_or(temp > 0 ? temp : slot.nozzle_temp_max);
+    auto& [temp_min, temp_max] = hub_temps_[idx];
+    temp_min = entry.temp_min.value_or(temp > 0 ? temp : temp_min);
+    temp_max = entry.temp_max.value_or(temp > 0 ? temp : temp_max);
+    show_hub_temps_locked(idx, slot);
 
     overlay_lane_locked(idx, slot);
     return shown() != before;
@@ -1476,6 +1478,7 @@ void AmsBackendAce::forget_bay_history_locked() {
     unjudged_inserts_.clear();
     edited_over_tag_.clear();
     hub_readings_.clear();
+    hub_temps_.clear();
 }
 
 void AmsBackendAce::note_tag_frame_locked(int slot_index, const helix::ace::SlotDelta& entry,
@@ -1631,16 +1634,24 @@ void AmsBackendAce::repaint_slot_from_lane(int slot_index) {
     }
 }
 
+void AmsBackendAce::show_hub_temps_locked(int slot_index, SlotInfo& slot) const {
+    const auto stated = hub_temps_.find(slot_index);
+    std::tie(slot.nozzle_temp_min, slot.nozzle_temp_max) =
+        stated == hub_temps_.end() ? std::pair(0, 0) : stated->second;
+    slot.bed_temp = 0; // no driver states one
+}
+
 void AmsBackendAce::repaint_locked(int slot_index, SlotInfo& slot) {
-    const std::string material = slot.material;
-    const uint32_t color = slot.color_rgb;
+    const SlotInfo shown = slot;
     // The stamp comes off first, so the status it covers is painted, not LOADED.
     clear_seated_slot_stamp_locked();
     paint_lane_locked(slot_index, slot);
     (void)apply_seated_slot_stamp_locked();
     if (names_unit_in_commands()) {
-        slot.material = material;
-        slot.color_rgb = color;
+        slot.material = shown.material;
+        slot.color_rgb = shown.color_rgb;
+        slot.nozzle_temp_min = shown.nozzle_temp_min;
+        slot.nozzle_temp_max = shown.nozzle_temp_max;
     }
 }
 
@@ -1662,6 +1673,7 @@ void AmsBackendAce::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) 
     if (hub_readings_.count(slot_index) == 0) {
         return;
     }
+    show_hub_temps_locked(slot_index, slot);
     show_no_filament_identity(slot);
     if (!held.material.empty()) {
         slot.material = held.material;
@@ -1807,13 +1819,11 @@ void AmsBackendAce::refile_hub_reading_locked(int slot_index) {
 void AmsBackendAce::start_rest_fallback() {
     use_rest_fallback_ = true;
     rest_stop_requested_.store(false);
-    // Reap any prior thread before move-assignment. Reassigning to a joinable
-    // std::thread calls std::terminate WITHOUT an active exception, regardless
-    // of whether the loop has already exited (UBZQ94EE-class bug).
+    // Assigning over a joinable std::thread terminates, even once its loop has exited.
     if (rest_polling_thread_.joinable()) {
         rest_polling_thread_.join();
     }
-    // EAGAIN under thread exhaustion throws std::system_error ([L083]).
+    // Out of threads, the constructor throws.
     if (!helix::contain_exceptions("[ACE] Spawning the REST polling thread", [&] {
             rest_polling_thread_ = helix::make_thread(&AmsBackendAce::rest_polling_loop, this);
         })) {
