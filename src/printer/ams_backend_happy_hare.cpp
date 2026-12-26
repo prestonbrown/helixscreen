@@ -198,17 +198,9 @@ AmsBackendHappyHare::AmsBackendHappyHare(IMoonrakerAPI* api, IMoonrakerClient* c
     : AmsEngineBackend(api, client) {
     system_info_.type = AmsType::HAPPY_HARE;
     system_info_.type_name = "Happy Hare";
-    // Endless spool AVAILABILITY is unconditional for Happy Hare and lives in
-    // get_endless_spool_capabilities(). This is the ENABLE bit, and it starts
-    // false so nothing claims the feature is running before mmu.
-    // endless_spool_enabled arrives (see handle_status).
+    // The enable bit, false until printer.mmu states it.
     system_info_.endless_spool_enabled = false;
-    // Bypass support is determined at runtime from mmu.has_bypass status field.
-    // Starts false so the bypass UI stays absent until the firmware confirms it:
-    // an optimistic default shows the toggle, the Device Operations section and
-    // the path node on every connect, then withdraws all three a moment later on
-    // any machine that has no bypass. A control arriving late reads as loading;
-    // one that appears and vanishes reads as a bug.
+    // False until has_bypass confirms it, so no bypass UI appears and then goes.
     system_info_.supports_bypass = false;
     // Happy Hare bypass is always positional (selector moves to bypass position), never a sensor
     system_info_.has_hardware_bypass_sensor = false;
@@ -311,17 +303,9 @@ AmsSystemInfo AmsBackendHappyHare::system_info_locked() const {
         }
     }
 
-    // Surface per-unit environment data (box heater temp + humidity) so the AMS
-    // panel indicator (heat-waves icon, live temp) and the dryer overlay show a
-    // reading. Each unit resolves its OWN heater + env sensor: a scalar shared
-    // sensor/heater applies to every unit (QIDI Box, common case); a per-gate
-    // list maps each unit to the object at its first gate, so multi-MMU rigs with
-    // distinct box sensors read correctly. A unit with a sensor per lane (EMU) is
-    // then overridden below: its active lane, else its last used lane, else nothing. Happy Hare
-    // keeps one setpoint and one end-of-cycle clock, so the countdown stays global even where gates
-    // dry one by one. Environment is independent of dryer support: a passive enclosure has a sensor
-    // and no heater, and a heater reports a temperature with no sensor configured. Each unit below
-    // is skipped on its own when it has neither, so no outer gate is needed.
+    // Each unit's own box heater and sensor: the shared one, or the one at its first gate. A unit
+    // with a sensor per lane (EMU) shows its active lane's, else its last used lane's. A box may
+    // have a sensor and no heater, or the other way round.
     for (auto& unit : info.units) {
         const int gi = unit.first_slot_global_index;
 
@@ -458,10 +442,6 @@ bool AmsBackendHappyHare::manages_active_spool() const {
 }
 
 SlotInfo* AmsBackendHappyHare::cached_slot_locked(int slot_index) {
-    // A repaint needs no refresh_gate_statuses_locked() after it. The lane's
-    // presence is the sensed record this backend files from gate_status_raw_,
-    // the same array that refresh reads, so the status a repaint narrows is
-    // already the one the refresh derived.
     auto* entry = slots_.get_mut(slot_index);
     return entry ? &entry->info : nullptr;
 }
@@ -903,11 +883,7 @@ void AmsBackendHappyHare::apply_mmu_path_locked(const happy_hare::MmuCoreDelta& 
         status_has_bypass_ = *core.has_bypass;
         apply_bypass_support_locked();
     } else if (!bypass_support_seen_ && !is_v4_locked()) {
-        // Field absent entirely. Every Happy Hare we know of publishes it, so this
-        // is a fork or a version we have not seen; assume supported rather than
-        // silently removing a control the machine may well have. Deliberately not
-        // the same as the pre-status default, which is false so that a system
-        // without a bypass never flashes the UI up and then withdraws it.
+        // No version we know leaves the field out; one that does keeps its bypass.
         bypass_support_seen_ = true;
         system_info_.supports_bypass = true;
         spdlog::warn("[AMS HappyHare] No has_bypass field in mmu status; assuming supported");
@@ -926,16 +902,11 @@ void AmsBackendHappyHare::refresh_hub_sensors_locked() {
 }
 
 void AmsBackendHappyHare::apply_bypass_support_locked() {
-    // Logged at info rather than trace, and on every change rather than never:
-    // false here removes the entire bypass UI (sidebar toggle, Device Operations
-    // section, path node) and this flag is the sole reason. v3 derives
-    // printer.mmu.has_bypass from [mmu_machine] has_bypass, which defaults to 0
-    // for mmu_vendor "Other", and on type-A selectors ANDs it with the calibrated
-    // bypass offset, so an owner with a physical bypass can legitimately see
-    // false and have no way to tell that from a bug in us. v4 publishes
-    // printer.mmu.has_bypass as a constant true and puts each unit's answer on
-    // mmu_machine.
-    // Until the connect-time query names v4's units, a v4 frame asserts nothing.
+    // v3 derives has_bypass from [mmu_machine] has_bypass, 0 for mmu_vendor "Other", and on
+    // type-A selectors also wants a calibrated bypass offset, so a machine with a bypass can say
+    // false. v4 publishes a constant true and puts each unit's answer on mmu_machine, so until
+    // the connect-time query names its units a v4 frame asserts nothing. Logged at info: this
+    // flag alone removes the bypass UI.
     const std::optional<bool> has_bypass =
         is_v4_locked() ? machine_layout_.has_bypass : status_has_bypass_;
     if (!has_bypass) {
@@ -982,10 +953,6 @@ void AmsBackendHappyHare::apply_gate_status_locked(const happy_hare::GateIdentit
         initialize_slots(gate_count);
     }
 
-    // Cache the raw values. The LOADED stamp is applied by
-    // refresh_gate_statuses_locked() at the end of the frame rather than here,
-    // because it depends on gate/filament — which arrive in their own deltas,
-    // without gate_status (#1199).
     if (gate_status_raw_.size() != gate_status.size()) {
         gate_status_raw_.assign(gate_status.size(), -1);
     }
@@ -1015,11 +982,8 @@ void AmsBackendHappyHare::apply_gate_appearance_locked(
         }
     }
 
-    // Fallback: gate_color hex strings ["ffffff", "000000", ...]
-    //
-    // An empty entry is Happy Hare stating this gate has no colour. Anything
-    // else that will not read is a value we cannot make sense of rather than a
-    // gate with nothing in it, so the last readable word stands.
+    // gate_color hex strings. An empty entry is a gate with no color; one that will not read
+    // leaves the last readable word.
     if (!colors_parsed && identity.color) {
         const auto& colors = *identity.color;
         for (size_t i = 0; i < colors.size(); ++i) {
@@ -1188,15 +1152,8 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
         }
     }
 
-    // gate_name and gate_filament_name (EMU and 4.x publish only the latter)
-    // name a gate together: its gate_name where that is set, else its
-    // gate_filament_name, an empty one clearing it. Each key's last word per
-    // gate is kept, since a frame carries only the keys that changed.
-    //
-    // The precedence is decided on what the MMU states, never on
-    // SlotInfo::color_name: a user's own name is merged into that field, so
-    // asking it would let a person's edit choose which of the MMU's two keys
-    // the vendor-cache record believes.
+    // A gate's name is its gate_name, else its gate_filament_name (all EMU and 4.x publish), an
+    // empty one clearing it. Never judged on SlotInfo::color_name, which holds a user's edit.
     std::set<int> named;
     const auto keep_names = [&](const happy_hare::GateArray<std::string>& names,
                                 std::vector<std::string>& kept) {
@@ -1233,11 +1190,6 @@ void AmsBackendHappyHare::apply_gate_binding_locked(const happy_hare::MmuStatusD
         }
     }
 
-    // ttg_map (tool-to-gate mapping): update both legacy and registry tool maps.
-    // Firmware-sourced: HH publishes the whole ttg_map in get_status() (mmu.py
-    // get_status), so this array IS what the MMU currently believes, not our
-    // intent. The optimistic counterpart is set_tool_mapping()'s own write below,
-    // which precedes the MMU_TTG_MAP send (#1270).
     if (delta.topology.ttg_map) {
         system_info_.tool_to_slot_map = *delta.topology.ttg_map;
         slots_.set_tool_map(*delta.topology.ttg_map,
@@ -1573,10 +1525,6 @@ void AmsBackendHappyHare::apply_mmu_sensors_locked(const happy_hare::MmuStatusDe
         drying_cycles_ = *delta.drying_cycles;
     }
 
-    // The endless-spool ENABLE bit gates apply_endless_spool_backup() on v3,
-    // whose MMU_ENDLESS_SPOOL ignores GROUPS while disabled. A future HH that
-    // drops both keys leaves the flag at its last value rather than silently
-    // flipping to off.
     if (delta.endless_spool_enabled) {
         system_info_.endless_spool_enabled = *delta.endless_spool_enabled;
     }
@@ -2032,10 +1980,8 @@ void AmsBackendHappyHare::request_dry_report_if_undescribed() {
     if (units.empty()) {
         return;
     }
-    // MMU_HEATER with no STOP, TEMP or DRY, only the unit's UNIT= or GATES= target, changes
-    // nothing on Happy Hare 3 or 4: it prints the unit's running cycle in every console.
-    // Never during a print, where a console line is noise and some setups run macros on
-    // any G-code; the query waits for the print to end.
+    // MMU_HEATER with only a target changes nothing: it prints the running cycle in every
+    // console. Not during a print, where some setups run macros on any G-code.
     lifetime_.token().defer("AmsBackendHappyHare::request_dry_report", [this, units] {
         const bool job_running =
             job_running_fn_
@@ -2166,16 +2112,8 @@ void AmsBackendHappyHare::refresh_gate_statuses_locked() {
 
         SlotStatus status = slot_status_from_happy_hare(gate_status_raw_[i]);
 
-        // The gate Happy Hare reports loaded reads LOADED whatever its fill
-        // state is, including gate_status 2 (from_buffer), so a buffered gate
-        // reads seated while it feeds the toolhead.
-        //
-        // gate_status 0 is the deliberate exception. An empty gate that Happy
-        // Hare still names as loaded is a runout: the filament it already fed is
-        // at the toolhead, but the gate has nothing left, and load_filament()'s
-        // "slot not available" refusal keys on EMPTY. That disagreement with the
-        // aggregate pair is also why this backend does not claim
-        // has_per_slot_loaded_authority() — see the comment there.
+        // The loaded gate reads LOADED whatever its fill, except gate_status 0: a runout, where the
+        // filament at the toolhead is the last of it and nothing is left to load.
         if (system_info_.filament_loaded && static_cast<int>(i) == system_info_.current_slot &&
             status != SlotStatus::EMPTY) {
             status = SlotStatus::LOADED;
@@ -2204,10 +2142,8 @@ AmsBackendHappyHare::recovery_actions_locked(bool print_paused, const std::strin
                            /*needs_hot_nozzle=*/true});
     }
 
-    // Bare MMU_RECOVER: HH detects the filament position with its own
-    // sensors. Our loaded flag reads false for every position HH reports as
-    // Unknown, so asserting it would tell HH "unloaded" about filament stuck
-    // mid-bowden. State-only, so it stays available on a cold nozzle.
+    // Bare MMU_RECOVER: Happy Hare finds the filament with its own sensors. Our loaded flag is
+    // false for every position it calls Unknown, and would assert "unloaded" mid-bowden.
     const bool loaded = system_info_.filament_loaded;
     actions.push_back(
         {lv_tr("Recover"), "MMU_RECOVER", "hh::recover", print_paused ? "" : "primary"});
@@ -2240,12 +2176,9 @@ AmsBackendHappyHare::classify_error(const std::string& raw_line,
         return std::nullopt;
     }
 
-    // HH sends notices through log_error on purpose, so a console client shows
-    // them: `!! Alert: ...` (the heater auto-heated for a gate) and
-    // `!! Warning: Klipper reported out of range gcode position ...` (a park
-    // position adjusted). Neither stops anything, so neither is the sticky error
-    // the generic `!!`-while-printing rule makes. Only those wordings: a user
-    // macro's own `!! Warning:` still reaches the generic rule.
+    // Happy Hare sends notices as errors: `!! Alert: ...` (the heater warmed up for a gate) and
+    // `!! Warning: Klipper reported out of range gcode position ...`. Neither stops anything. Any
+    // other `!! Warning:` is a macro's own and reaches the generic rule.
     const std::string notice = helix::strip_bang_prefix(raw_line);
     if (notice.rfind("Alert:", 0) == 0 ||
         notice.rfind("Warning: Klipper reported out of range gcode position", 0) == 0) {
@@ -2790,10 +2723,6 @@ bool AmsBackendHappyHare::apply_environment_sensor_status(const nlohmann::json& 
 void AmsBackendHappyHare::apply_heater_config(const nlohmann::json& settings,
                                               const nlohmann::json& live_mmu_machine,
                                               const happy_hare::MachineLayout& layout) {
-    // Enclosure heaters and environment sensors, each either one shared object
-    // (filament_heater / environment_sensor) or one per gate (filament_heaters /
-    // environment_sensors). A multi-unit rig whose units differ is read as one
-    // entry per gate across every unit; get_system_info() maps each unit to its own.
     const auto units = happy_hare::read_machine_units(settings, live_mmu_machine);
     const auto heaters =
         happy_hare::collect_unit_objects(units, happy_hare::UnitObjectKind::Heater);
@@ -3438,10 +3367,7 @@ AmsError AmsBackendHappyHare::can_load_lane(int slot_index) const {
 // MMU_RECOVER re-syncs Happy Hare's idea of gate state. It moves no filament, so
 // it is a fault clear rather than a position recovery.
 AmsError AmsBackendHappyHare::clear_fault(int slot_index) {
-    // -1 means "no particular gate". MMU_RECOVER without GATE re-syncs the whole
-    // selector, the natural system-scoped analogue of AFC's RESET_FAILURE, and
-    // the base contract documents -1 as valid. Both UI callers pass current_slot,
-    // which is -1 whenever nothing is loaded — the state Reset is pressed in.
+    // Without GATE= MMU_RECOVER re-syncs the whole selector.
     const bool all_gates = (slot_index < 0);
 
     {
@@ -3688,10 +3614,7 @@ AmsError AmsBackendHappyHare::do_cancel() {
 // Configuration Operations
 
 namespace {
-/// The Clear Spool funnel hands the backend a slot with nothing on it: no
-/// material, no declarable colour, no identity text, no spool link of either kind. Only that
-/// shape takes the full-wipe path below - an editor commit always carries the
-/// whole slot, so a kept value arrives non-empty and stays incremental.
+/// Clear Spool hands over a slot with nothing on it. An editor always carries the whole slot.
 bool is_full_clear(const SlotInfo& info) {
     return !has_tracked_spool(info) && !info.has_filament_info() && info.brand.empty() &&
            info.spool_name.empty();
@@ -3848,12 +3771,9 @@ void AmsBackendHappyHare::on_lane_records_read_locked() {
     migrate_record_weights_locked();
 }
 
-// Before 4.2 the weights lived only in HelixScreen's extras record, which 4.2's
-// narrowing stops reading. Each gate is decided once, at first sight: its weights
-// move to the gate map, into a slot the gate map leaves unknown, and the record
-// is saved without them. A gate whose weights are Spoolman's (a linked spool, or
-// pull mode) sends nothing but drops them from the record too, so they cannot
-// land on whatever spool the gate holds later.
+// Before 4.2 the weights live only in our extras record. Each gate is decided once: its
+// weights go to the gate map where that reads unknown, and out of the record either way. A
+// gate whose weights are Spoolman's sends nothing.
 void AmsBackendHappyHare::migrate_record_weights_locked() {
     if (!gate_map_holds_weights_locked() || gate_map_remaining_raw_.empty()) {
         return;
@@ -3996,10 +3916,6 @@ AmsBackendHappyHare::get_endless_spool_capabilities() const {
 
     EndlessSpoolCapabilities caps;
     caps.availability = EndlessSpoolAvailability::Available;
-    // Derived from the transport-parsed carrier, never answered independently.
-    // mmu.endless_spool_enabled is the only source; when the subscription has
-    // not delivered a frame yet the flag is still false, which the NotReady
-    // restriction below is what actually communicates.
     caps.enabled =
         system_info_.endless_spool_enabled ? EndlessSpoolEnabled::On : EndlessSpoolEnabled::Off;
 
@@ -4009,11 +3925,8 @@ AmsBackendHappyHare::get_endless_spool_capabilities() const {
         caps.enabled = EndlessSpoolEnabled::Unknown;
         return caps;
     }
-    // endless_spool_auto_groups: Happy Hare rebuilds the groups from the gate
-    // map and ignores GROUPS= without saying so. ENABLE= still works.
-    // MMU_ENDLESS_SPOOL is machine-wide: GROUPS= takes one id per gate across
-    // every unit (mmu_machine.num_gates) and ENABLE= has no unit, so a
-    // multi-unit rig edits and switches like a single unit.
+    // endless_spool_auto_groups: Happy Hare rebuilds the groups from the gate map and ignores
+    // GROUPS=. ENABLE= still works, and has no unit.
     caps.switchable = true;
     // v3 ignores GROUPS while the feature is off; v4 stores it either way.
     caps.edits_need_enabled = !is_v4_locked();
@@ -4038,10 +3951,6 @@ helix::printer::EndlessSpoolConfig AmsBackendHappyHare::get_endless_spool_config
     if (!slots_.is_initialized()) {
         return {};
     }
-    // One group id per gate, straight from mmu.endless_spool_groups. The lossy
-    // "pick the first other member" step is not done here; it is a
-    // rendering concern (endless_spool_backup_edges), so a 4-gate group survives
-    // as one group instead of four arbitrary arrows.
     std::vector<int> group_ids;
     group_ids.reserve(static_cast<size_t>(slots_.slot_count()));
     for (int i = 0; i < slots_.slot_count(); ++i) {
@@ -4061,10 +3970,7 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
 
         const int n = slots_.slot_count();
 
-        // Build the GROUPS array (length == num_gates), indexed by gate. HH requires
-        // a non-negative group id for every gate; gates with no group get a fresh
-        // standalone id. For a single-unit MMU the gate number equals the global
-        // slot index, so slot_index/backup_slot index directly into the array.
+        // Happy Hare wants a non-negative group id for every gate.
         std::vector<int> groups(n, -1);
         int next_unique = 0;
         for (int i = 0; i < n; ++i) {
@@ -4108,7 +4014,7 @@ AmsError AmsBackendHappyHare::apply_endless_spool_backup(int slot_index, int bac
     spdlog::info("[AMS HappyHare] Setting endless spool: slot {} backup {} -> GROUPS={}",
                  slot_index, backup_slot, csv);
     // No ENABLE=: the guard above already established that endless spool is on,
-    // so GROUPS will be honoured, and passing ENABLE=1 would persist a state
+    // so GROUPS will be honored, and passing ENABLE=1 would persist a state
     // change the user did not ask for.
     return execute_gcode("MMU_ENDLESS_SPOOL QUIET=1 GROUPS=" + csv);
 }
@@ -4192,10 +4098,8 @@ AmsError AmsBackendHappyHare::reset_tool_mappings() {
 }
 
 AmsError AmsBackendHappyHare::reset_endless_spool() {
-    // ENABLE=1 is for v3, whose handler returns before RESET while endless spool
-    // is disabled; RESET=1 then restores both the groups and the enabled flag to
-    // the config defaults, overwriting the momentary enable. v4 handles RESET
-    // first and returns, so ENABLE=1 changes nothing there.
+    // v3 returns before RESET while endless spool is off, hence ENABLE=1; RESET then restores the
+    // configured enable too. v4 takes RESET first.
     spdlog::info("[AMS HappyHare] Resetting endless spool groups to config defaults");
     return execute_gcode("MMU_ENDLESS_SPOOL ENABLE=1 RESET=1 QUIET=1");
 }
@@ -4263,11 +4167,9 @@ std::optional<DryerInfo> AmsBackendHappyHare::dryer_locked(int unit) const {
     if (!out.supports_humidity_target) {
         out.default_humidity_target.reset();
     }
-    // GATES= picks what heats only where every gate has its own heater; on a shared
-    // enclosure the one heater warms them all whatever the list says. Before 4.2,
-    // ROTATE=1 needs that explicit list and an eSpooler to turn the spools. From
-    // 4.2 a gear that turns its spool counts too, and a shared heater rotates every
-    // empty gate with no list.
+    // GATES= picks what heats only with a heater per gate. Before 4.2 ROTATE=1 needs that list
+    // and an eSpooler; from 4.2 a gear that turns its spool counts, and a shared heater turns
+    // the spool of every empty gate with no list.
     out.supports_gate_selection = is_v4_locked() && unit_has_per_gate_heaters_locked(unit);
     if (machine_layout_.since(kSharedHeaterRotationSince)) {
         out.supports_rotation =
@@ -4344,10 +4246,6 @@ AmsError AmsBackendHappyHare::assign_next_spool(int spool_id) {
 
 std::vector<helix::printer::EnvironmentZone>
 AmsBackendHappyHare::get_environment_zones(int unit) const {
-    // filament_heaters_, environment_sensors_, gate_drying_states_ and heater_temp_ are
-    // all written from the status thread under mutex_ (handle_status for the
-    // first three, apply_filament_heater_status for the last). Snapshot them once here
-    // rather than reading each under no lock at all.
     std::vector<std::string> heaters;
     std::vector<std::string> sensors;
     std::vector<std::string> gate_states;
@@ -4375,10 +4273,8 @@ AmsBackendHappyHare::get_environment_zones(int unit) const {
     auto zones =
         helix::printer::derive_environment_zones(heaters, sensors, gate_count, gate_states);
 
-    // Fill in what the pure collapse cannot know: which unit a zone's gates fall in,
-    // and the dryer behind its heater. target_temp_c, duration_min and remaining_min
-    // stay global: Happy Hare tracks one setpoint and one end-of-cycle clock, not one
-    // per box, so a per-zone value for those would be invented rather than reported.
+    // Happy Hare has one target and one clock per cycle, not one per box, so those stay the
+    // unit's.
     for (auto& z : zones) {
         z.unit_index = unit_index_for_gate(info, z.gates.empty() ? -1 : z.gates.front());
         if (!z.heater_name.empty()) {
