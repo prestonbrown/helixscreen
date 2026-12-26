@@ -677,9 +677,10 @@ void PrinterImageWidget::arm_callout_observers() {
     callout_observers_.push_back(helix::ui::observe<int>(leds.get_led_state_version_subject(), this,
                                                          on_change, leds.get_subjects_lifetime()));
     // A capability joins the budget, which decides the mode, whether or not any
-    // chip text changes with it.
+    // chip text changes with it. It can land before the tile's first layout gives it an
+    // area, and may not come again, so it is read whether or not the tile is in view.
     const auto on_capability = [](PrinterImageWidget* w, int) {
-        w->follow_readings();
+        w->update_callouts();
         w->schedule_callout_layout();
     };
     for (lv_subject_t* s :
@@ -710,7 +711,7 @@ void PrinterImageWidget::arm_callout_observers() {
     // The heater chips read in the display unit, and their width with it.
     callout_observers_.push_back(
         helix::ui::observe_temp_unit_change(this, [](PrinterImageWidget* w) {
-            w->follow_readings();
+            w->update_callouts();
             w->schedule_callout_layout();
         }));
 
