@@ -481,6 +481,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     /// already started.
     AmsError send_heater_command(const std::string& command,
                                  const std::vector<std::string>& targets);
+    /// MMU_HEATER STOP=1 once per entry of @p targets. @p clear_locked forgets what was
+    /// stopped, under mutex_, once Klipper has run every one of them; a refused or
+    /// unanswered stop leaves the cycle showing. It is skipped when a cycle started since.
+    AmsError send_heater_stop(const std::vector<std::string>& targets,
+                              std::function<void()> clear_locked);
     /// dryer_info_ with the capabilities derived from the detected version and @p unit's
     /// hardware. Caller holds mutex_.
     [[nodiscard]] DryerInfo dryer_capabilities_locked(int unit) const;
@@ -803,6 +808,8 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend {
     /// and emptied by a stop or once Happy Hare reports every one of them finished.
     std::vector<int> dry_gates_;
     bool dry_rotate_ = false;
+    /// Counts drying starts, so a stop's answer never clears a cycle started since.
+    unsigned dry_starts_ = 0;
     /// Set once a status frame shows one of dry_gates_ queued or active. Until then a
     /// frame describing the moment before the start must not read as the cycle ending.
     bool dry_gates_seen_live_ = false;

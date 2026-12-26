@@ -7670,6 +7670,21 @@ TEST_CASE("Happy Hare v4 drives a chosen set of gates on per-gate heaters",
                   .start_drying_request(
                       {.temp_c = 50.0f, .duration_min = 60, .unit = 1, .gates = {7, 8}})
                   .success());
+        // A stop Klipper refuses leaves the cycle showing on the gates it still heats.
+        for (const std::string gates : {"8", "6,7,8,9"}) {
+            helper.fail_gcode = "MMU_HEATER STOP=1 UNIT=1 GATES=" + gates;
+            HappyHareTestAccess::dryer_info(helper).active = true;
+            CHECK(
+                helper.stop_drying_gates(1, gates == "8" ? std::vector<int>{8} : std::vector<int>{})
+                    .success());
+            CHECK(HappyHareTestAccess::dryer_info(helper).active);
+            CHECK(HappyHareTestAccess::dryer_info(helper).duration_min == 60);
+            helper.clear_captured_gcodes();
+            CHECK(helper.update_drying(55.0f, -1, -1, 1).success());
+            CHECK(helper.captured_gcodes ==
+                  std::vector<std::string>{"MMU_HEATER TEMP=55 UNIT=1 GATES=7,8"});
+        }
+        helper.fail_gcode.clear();
         REQUIRE(helper.stop_drying_gates(1, {8}).success());
         helper.clear_captured_gcodes();
         CHECK(helper.update_drying(55.0f, -1, -1, 1).success());
