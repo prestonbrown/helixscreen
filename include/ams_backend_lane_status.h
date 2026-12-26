@@ -51,6 +51,9 @@ class AmsBackendLaneStatus : public AmsSubscriptionBackend {
     [[nodiscard]] std::string lane_name(int global_slot) const override;
 
     [[nodiscard]] bool can_unload_from_toolhead(int slot_index) const override;
+    [[nodiscard]] AmsError can_load_lane(int slot_index) const override;
+    /// Load and unload are unavailable where the producer does not list them.
+    [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
     [[nodiscard]] std::optional<helix::ErrorEvent> current_error() const override;
 
     AmsError recover() override;

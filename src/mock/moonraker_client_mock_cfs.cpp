@@ -259,7 +259,7 @@ nlohmann::json MoonrakerClientMock::Impl::cfs_box_status_json() const {
     }
     // Stock K1 `box` frame: T1 = unit 1, one array entry per bay. Bay A
     // carries a spool; the others report the "none"/-1 sentinels. Same shape
-    // the unit-test fixtures feed parse_stock_box_status().
+    // the unit-test fixtures feed cfs::parse_stock_box().
     auto box = nlohmann::json::parse(R"({
         "state": "connect", "filament": 0, "auto_refill": 0, "enable": 1,
         "same_material": 0,

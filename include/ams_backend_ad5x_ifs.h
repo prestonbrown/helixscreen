@@ -191,7 +191,7 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
      *
      * Head empty: zMod's RESUME refuses while its head switch reads empty, so
      * Load leads when it is offered and Resume never does. Head loaded: Resume
-     * leads. Purge and the danger Recover follow in both.
+     * leads. Purge and Recover follow in both.
      */
     [[nodiscard]] static std::vector<helix::RecoveryAction>
     runout_recovery_actions(const RunoutRecoveryInputs& in);
@@ -384,49 +384,18 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
     // `ams_endless_text` from these capabilities for every backend, and a
     // per-firmware subject could only ever describe one printer's answer.
 
-    /**
-     * @brief IFS auto-switchover as a shared capability.
-     *
-     * Three modes, all `Available` — switchover exists in stock zMod too:
-     *   - stock zMod (`!has_ifs_vars_`): `ANALOG_PRUTOK` runs unconditionally
-     *     on head runout. `FirmwareManaged` / `provider="zmod"` / always-on.
-     *   - bambufy: `variable_backup` (default on) gates `_RUNOUT_HEAD`.
-     *     `PluginReadOnly` / `provider="bambufy"`.
-     *   - lessWaste: `variable_backup` (default off) gates `_RUNOUT_HEAD`.
-     *     `PluginReadOnly` / `provider="lessWaste"`.
-     * `enabled` mirrors `variable_backup` including its genuine Unknown on the
-     * two plugin paths; stock zMod has no toggle, so it reports a definite On.
-     *
-     * Deliberately **read-only** rather than editable: `backup` is never written
-     * today, and `write_ifs_var()` rides the same `_IFS_VARS` unknown-command
-     * latch that has already been seen to drop out from under us mid-session -
-     * an editable toggle would silently stop working with no way to tell.
-     *
-     * get_endless_spool_config() is deliberately NOT overridden either: the
-     * firmware computes the match at runout time (find_backup_slot_locked) and
-     * stores no per-slot relation, so the base's empty relation is the honest
-     * answer. endless_spool_backup_eligibility() is where the rule is exposed.
-     *
-     * @note Takes `mutex_`; callers must NOT hold it.
-     */
-    [[nodiscard]] helix::printer::EndlessSpoolCapabilities
+    /// Stock zMod always switches on a head runout; bambufy and lessWaste follow `variable_backup`,
+    /// unknown until their macro has carried it.
+    ///
     /// Read-only on a plugin: _IFS_VARS can stop being a known command in mid-session, and a switch
     /// that silently does nothing is worse than none. The firmware picks the lane when the runout
     /// happens and stores no pairing, so get_endless_spool_config() stays empty. Takes mutex_.
+    [[nodiscard]] helix::printer::EndlessSpoolCapabilities
     get_endless_spool_capabilities() const override;
 
-    /**
-     * @brief The AD5X switchover rule, not the generic material-compatibility one.
-     *
-     * Exact material AND exact colour AND the port reporting filament present -
-     * the same three conditions find_backup_slot_locked() applies, sharing one
-     * implementation so the advertised rule and the enforced rule cannot drift.
-     *
-     * @note Takes `mutex_`; callers must NOT hold it.
-     */
-    [[nodiscard]] helix::printer::BackupEligibility
     /// Same material, same color and filament in the port, as the firmware decides it. Takes
     /// mutex_.
+    [[nodiscard]] helix::printer::BackupEligibility
     endless_spool_backup_eligibility(int slot_index, int backup_slot) const override;
 
   protected:

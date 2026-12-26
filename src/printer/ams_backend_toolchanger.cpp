@@ -1946,8 +1946,8 @@ AmsAction AmsBackendToolChanger::status_to_action(const std::string& status) {
     if (status == "initializing") {
         return AmsAction::RESETTING;
     }
-    // Reads busy, which refuses a tap; Reset sends INITIALIZE_TOOLCHANGER. With initialize_on:
-    // manual Klipper would reject the swap anyway.
+    // Reads busy, which refuses a tap; Home and Recover send INITIALIZE_TOOLCHANGER. With
+    // initialize_on: manual Klipper would reject the swap anyway.
     if (status == "uninitialized") {
         return AmsAction::RESETTING;
     }

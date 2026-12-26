@@ -640,8 +640,7 @@ std::optional<helix::ErrorEvent> AmsBackendOpenAms::current_error() const {
     if (!script.empty()) {
         actions.push_back({lv_tr("Reset"), script, "openams::clear_fault", "primary"});
     } else {
-        // Without an action the dialog has no button to close it; an empty gcode
-        // only dismisses.
+        // An empty gcode only dismisses.
         actions.push_back({lv_tr("OK"), "", "openams::dismiss", ""});
     }
     return helix::make_ams_fault_event(helix::ErrorSource::OPENAMS, lv_tr("Filament System Error"),
