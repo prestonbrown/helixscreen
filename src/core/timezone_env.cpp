@@ -26,6 +26,7 @@ namespace helix::timezone_env {
 namespace {
 
 constexpr const char* kDefaultSystemProbe = "/usr/share/zoneinfo/UTC";
+constexpr const char* kSystemZoneDir = "/usr/share/zoneinfo";
 constexpr const char* kDefaultBundledSubdir = "assets/zoneinfo";
 
 bool probed_ = false;
@@ -460,6 +461,15 @@ std::string tz_value(const char* iana_id, const std::string& bundled_tzdir,
     return bundled_tzdir + "/" + iana_id;
 }
 
+std::string current_zone_dir(const std::string& iana_id, const char* posix_tz,
+                             const std::string& system_dir, const std::string& bundled_dir) {
+    if (posix_tz == nullptr || host_posix_tz((system_dir + "/" + iana_id).c_str()) == posix_tz ||
+        host_posix_tz((bundled_dir + "/" + iana_id).c_str()) != posix_tz) {
+        return "";
+    }
+    return bundled_dir;
+}
+
 bool host_zone_known(const char* startup_tz, bool has_localtime, const char* android_zone) {
     // bionic ignores a property of three characters or fewer and uses GMT.
     return (startup_tz != nullptr && *startup_tz != '\0') || has_localtime ||
@@ -509,13 +519,16 @@ void apply(const char* iana_id, const char* posix_tz) {
         ::tzset();
         return;
     }
-#else
-    (void)posix_tz;
 #endif
     // musl ignores TZDIR, and every static device build links musl, so a zone
     // from the bundled tree is named by its absolute path. glibc reads that the same way.
     // bionic reads neither and resolves the bare name from the system tzdata.
-    const std::string tzdir = kLibcOpensTzPaths ? std::string(configure_tzdir()) : std::string();
+    std::string tzdir = kLibcOpensTzPaths ? std::string(configure_tzdir()) : std::string();
+    char cwd[PATH_MAX];
+    if (kLibcOpensTzPaths && tzdir.empty() && getcwd(cwd, sizeof(cwd)) != nullptr) {
+        tzdir = current_zone_dir(iana_id, posix_tz, kSystemZoneDir,
+                                 std::string(cwd) + "/" + kDefaultBundledSubdir);
+    }
     const std::string tz = tz_value(iana_id, tzdir, kLibcOpensTzPaths);
     set_process_env("TZ", tz.c_str());
     ::tzset();
