@@ -568,7 +568,7 @@ write_shim_source() {
 
     run start_k2_webserver_backend k2
     [ "$status" -eq 0 ]
-    grep -q "launched web-server" "$BATS_TEST_TMPDIR/servers.log"
+    await_launch_count 1
 
     # No-op off K2 and without the installed script.
     run start_k2_webserver_backend pi
