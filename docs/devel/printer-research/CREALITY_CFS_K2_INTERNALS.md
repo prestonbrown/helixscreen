@@ -211,7 +211,7 @@ its entry.
 
 ### Community Kalico port
 
-Some K2 Plus owners run a community Kalico (Danger-Klipper) port instead of Creality's firmware — [`Jacob10383/kalico`](https://github.com/Jacob10383/kalico), a fork of `KalicoCrew/kalico`, with Creality's closed CFS module replaced by a clean-room box.py. Moonraker reports the replacement modules as **untracked** files (box.py, box_addr.py, box_catalog.py, box_change.py, box_protocol.py): they are dropped in by the port's installer and are not committed to the kalico fork — searching GitHub for them finds nothing. They are, however, **downloadable**: see [Getting the module source](#getting-the-module-source). First seen in debug bundle QJKZEMTS on v0.99.106.
+Some K2 Plus owners run a community Kalico (Danger-Klipper) port instead of Creality's firmware — [`Jacob10383/kalico`](https://github.com/Jacob10383/kalico), a fork of `KalicoCrew/kalico`, with Creality's closed CFS module replaced by a clean-room box.py. Moonraker reports the replacement modules as **untracked** files (box.py, box_addr.py, box_catalog.py, box_change.py, box_protocol.py): they are dropped in by the port's installer. The fork's `klippy/extras` on GitHub carries them, and the installed release's own copies are **downloadable**: see [Getting the module source](#getting-the-module-source). First seen in debug bundle QJKZEMTS on v0.99.106.
 
 **Identifying it.** The printer looks like stock K2 Plus hardware in every model signal, so identify it from the firmware:
 
