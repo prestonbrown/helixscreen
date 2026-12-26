@@ -102,6 +102,12 @@ class AfcDispatchHelper : public AmsBackendAfc {
         return AmsErrorHelper::success();
     }
 
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
+                           helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
+                           bool /*silent*/) override {
+        return execute_gcode(gcode, std::move(on_complete));
+    }
+
     // Both forms, as in HomingProbeBackend: the test passes on_complete, so
     // dispatch_payload() reaches THIS 2-arg virtual, not the 1-arg one.
     AmsError execute_gcode(const std::string& gcode,

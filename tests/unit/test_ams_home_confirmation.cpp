@@ -51,6 +51,13 @@ class HomingProbeBackend : public helix::AmsBackendAfc {
         return helix::AmsErrorHelper::success();
     }
     helix::AmsError execute_gcode(const std::string& gcode,
+                                  helix::SharedCallback<void()> on_complete,
+                                  helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
+                                  bool /*silent*/) override {
+        return execute_gcode(gcode, std::move(on_complete));
+    }
+
+    helix::AmsError execute_gcode(const std::string& gcode,
                                   helix::SharedCallback<void()> on_complete) override {
         if (fail_next_gcode) {
             return helix::AmsError(helix::AmsResult::COMMAND_FAILED, "boom", "boom");

@@ -193,6 +193,12 @@ class AfcStatusDispatchHelper : public AmsBackendAfc {
         return AmsErrorHelper::success();
     }
 
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
+                           helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
+                           bool /*silent*/) override {
+        return execute_gcode(gcode, std::move(on_complete));
+    }
+
     // Filament operations reach the wire through the completion-callback form
     // (dispatch_operation -> ensure_homed_then -> execute_gcode(gcode, cb)).
     // Overriding only the 1-arg form captures nothing and the dispatch fails

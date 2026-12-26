@@ -366,6 +366,9 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
                            helix::SharedCallback<void(const MoonrakerError&)> on_error,
                            bool /*silent*/ = true) override {
         captured_gcodes.push_back(gcode);
+        if (on_complete) {
+            pending_macro_ack = on_complete;
+        }
         pending_gcode_complete = std::move(on_complete);
         pending_gcode_error = std::move(on_error);
         return AmsErrorHelper::success();
@@ -9509,6 +9512,23 @@ class AfcDispatchAckHelper : public AmsBackendAfc {
         pending_acks_.push_back(std::move(on_complete));
         return AmsErrorHelper::success();
     }
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
+                           helix::SharedCallback<void(const MoonrakerError&)> on_error,
+                           bool /*silent*/) override {
+        pending_reject_ = std::move(on_error);
+        return execute_gcode(gcode, std::move(on_complete));
+    }
+
+    /// Answer the last dispatched macro with an error of @p type.
+    void reject(MoonrakerErrorType type) {
+        REQUIRE(pending_reject_ != nullptr);
+        MoonrakerError err;
+        err.type = type;
+        err.message = "rejected";
+        pending_reject_(err);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
     bool toolhead_homed() const override {
         return homed;
     }
@@ -9585,6 +9605,7 @@ class AfcDispatchAckHelper : public AmsBackendAfc {
 
   private:
     std::vector<std::string> sent_;
+    helix::SharedCallback<void(const MoonrakerError&)> pending_reject_;
     std::vector<helix::SharedCallback<void()>> pending_acks_;
     std::vector<AmsAction> action_trace_;
 };
@@ -9692,6 +9713,16 @@ TEST_CASE("AFC dispatch resolves in the queue pass after the macro ack",
     REQUIRE(h.get_current_action() == AmsAction::LOADING);
     CHECK(helix::ui::UpdateQueueTestAccess::passes_until(
               [&] { return h.get_current_action() == AmsAction::IDLE; }) == 1);
+}
+
+TEST_CASE("AFC load Klipper rejects stops showing as busy", "[ams][afc][dispatch]") {
+    AfcDispatchAckHelper h;
+    REQUIRE(h.load_filament(2).success());
+    // No answer in time leaves the macro running.
+    h.reject(MoonrakerErrorType::TIMEOUT);
+    CHECK(h.action() == AmsAction::LOADING);
+    h.reject(MoonrakerErrorType::JSON_RPC_ERROR);
+    CHECK(h.action() == AmsAction::IDLE);
 }
 
 TEST_CASE("AFC unload and tool change dispatch their own actions", "[ams][afc][dispatch][1183]") {
