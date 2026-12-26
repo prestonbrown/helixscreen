@@ -1,7 +1,7 @@
 # One filament engine under eleven backends
 
-**Issue:** prestonbrown/helixscreen#2422. **Date:** 2026-12-26. **Status:** step 1 of 10 built
-(the engine's jobs, edits and dryer, and OpenAMS on it), tested on the mock only.
+**Issue:** prestonbrown/helixscreen#2422. **Date:** 2026-12-26. **Status:** steps 1 and 2 of 10 built
+(the engine's jobs, edits, dryer, bypass and insert check, with OpenAMS and the ACE on it), tested on the mock only.
 **Goal (Preston):** refactor as much as possible and clean up comments, for a clean, maintainable codebase. Bugs first.
 
 Eleven backends (AFC, Happy Hare, CFS, AD5X IFS, Snapmaker U1, MultiACE, ToolChanger, INDX, ACE,
@@ -16,7 +16,7 @@ That branch lands first; this work starts from it.
 rows, device actions, firmware reports, budgets, unwind, nozzle rule) are at commit 15bda1d86b:
 `git show 15bda1d86b:include/ams_engine_backend.h`, and `ams_job.h`, `ams_lane_plan.h`,
 `ams_field_rows.h`, `ams_action_table.h` beside it. A step takes from there what its backend
-needs, corrected by "What step 1 changed".
+needs, corrected by "What step 1 changed" and "What step 2 changed".
 
 ## The rule
 
@@ -26,9 +26,9 @@ frame into plain data (this lane reads PLA, red, present). It never locks, sends
 sets a busy state, counts a timeout, or repeats a check (started, busy, printing, slot range,
 value range, dryer limits). Anything two backends would decide the same way is the engine's.
 
-**A new backend writes:** `handle_status()`, which fills a `LaneReading` per lane and calls
-`converge_lane_locked()` and `report_action_locked()`; `plan_job_locked()`; `plan_edit_locked()`;
-and its traits. If the hardware has them, also a device action table, `dryer_locked()` with
+**A new backend writes:** `handle_status()`, which files what the frame says of each lane, lays the
+lane over the slot with `overlay_lane_locked()` and calls `report_action_locked()`; `plan_job_locked()`; `plan_edit_locked()`;
+and its traits. If the hardware has them, also its device actions, `dryer_locked()` with
 `dryer_start_gcode_locked()` and `dryer_stop_gcode_locked()`, and path segments. OpenAMS writes about 210 lines for jobs, edits and
 dryer together.
 
@@ -63,7 +63,7 @@ backend deletes that backend's copy.
 | Rule | The one form | Deleted (step) |
 |---|---|---|
 | A refused edit goes back | `begin_edit_undo_locked()`, `undo_edit_if_rejected()`, called only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | Happy Hare `send_gate_edit()`, `gate_edits_` (6). The hand-written calls in AFC (4), ToolChanger and INDX (5), AD5X (7), U1 (9). With the last user, CFS: `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (8) |
-| The record's temperatures on a repainted lane | `apply_record_temps_locked()`, called only by the engine, in both the frame and the repaint. `record_temps_locked()` says which of the two the firmware does not take from an edit | OpenAMS's two calls (1). ACE `user_temps_`, `forget_user_temps_locked()` (2). AD5X `paint_record_temps_locked()` (7). CFS's repaint hook (8) |
+| The record's temperatures on a repainted lane | `apply_record_temps_locked()`, called only by the engine, in both the frame and the repaint. `firmware_holds_nozzle_temp_locked()` says that the firmware takes the nozzle's from an edit | OpenAMS's two calls (1). ACE `user_temps_`, `forget_user_temps_locked()` (2). AD5X `paint_record_temps_locked()` (7). CFS's repaint hook (8) |
 | A stop clears state once Klipper ran it | `send_dryer()`, `settle_dryer()` and one counter, `dryer_commands_`: a stop answered late never ends a cycle started after it. State where heat is concerned does not rest on the order of answers | QIDI `dry_starts_` and its refusal rollback (3). Happy Hare `send_heater_stop()`, `dry_starts_`, `dry_end_epoch_` (6). CFS `bypass_request_` (8) |
 | A timeout is not an end | `run_job()` calls `wait_out_script()`; the job then ends as `Unanswered`: idle, with neither the done event nor a reason | The calls in OpenAMS (1), ACE (2), CFS (8). The early returns in AFC's dispatch (4), ToolChanger's (5), AD5X `fail_op_after_macro()` (7) |
 | A setting the firmware never reports | `sent_values_`, by device action id, for every backend | AFC `runtime_settings_`, `send_runtime_setting()` (4) |
@@ -129,6 +129,30 @@ Writing the engine for real found these faults in the design. The tree has the r
 | Reset asks for *Idle* | On OpenAMS it works while busy today | Reset asks for *Started*. A backend that refuses it while busy today brings the check with it |
 | `operation_stopped` stays in the system view | A backend that rebuilds the view each frame loses it | `AmsJob::stopped()` |
 | A failure hides when the user acts again | A Reset that ran left the old ERROR standing | A Recover or Reset that ran clears it |
+
+### What step 2 changed
+
+| The design | Wrong because | Now |
+|---|---|---|
+| A running job shows its own action until it ends | The ACE's one script retracts, cuts and feeds, and the driver says which it is doing | `JobPlan::firmware_phases`: a busy action the firmware reports shows in place of the job's, and ends with the script |
+| `report_action_locked(action)` | A toolchange the driver runs by itself also has a target lane | It takes the target slot too |
+| No job kind for bypass | Turning it on and off is one script each, with the same refusals and answer | `JobKind::BypassOn`, `BypassOff`; `enable_bypass()` and `disable_bypass()` are the engine's |
+| Reset asks for *Started*, and an ACE brings its own check | Bypass needs the same check | `JobPlan::needs_idle` |
+| `LaneReading` and `converge_lane_locked()` land here | Only the ACE would use them: OpenAMS states no identity. The ACE's two parse paths became one loop without them | Not built. QIDI decides, as the second backend that states one |
+| A device action table lands here | Four of the ACE's six actions carry a live value or a list from discovery, which a constant row cannot | Not built. AFC decides |
+| `on_edit_started_locked()` runs after the write | A refusal then has nothing to put back, and the hub's echo can beat the answer | It runs before the slot takes the edit and gets both the old and the new slot |
+| `record_temps_locked()` answers for nozzle and bed | No firmware takes the bed's from an edit | `firmware_holds_nozzle_temp_locked()` |
+| The engine clears any fault | A fault the firmware still reports would come back with the next frame | `clear_fault()` answers *not supported* while one stands |
+| A stop leaves the job | The answer of a stopped backend is dropped, so it stayed busy | A stop forgets the job |
+| A lane repainted from its record keeps the temperatures it shows | They may be a record's that is gone | The backend puts the firmware's last ones back in `prepare_lane_repaint_locked()` |
+
+**Left in the ACE:** the seated slot's LOADED mark (derived from a seat the driver names; OpenAMS
+reads it per lane, and CFS is the next that derives it), the wait for a late tag read and the
+comparison of two reads, the question about another material from the hub, and where the lane
+records live. None of these has a second user on the engine yet.
+
+**A gap found, unchanged:** a spool put into an ACE read through the REST bridge is never compared
+with its record.
 
 ### The pilot, in short
 
@@ -240,7 +264,7 @@ it replaces, stop there.**
 | # | Backend | Engine part that lands | Code now, after | Comments now, after |
 |---|---|---|---|---|
 | 1 | OpenAMS (done) | jobs, edits, dryer, record temperatures | 1,212, **943** | 182, **106** |
-| 2 | ACE | readings, device actions, insert check, bypass | 2,854, 2,430 | 1,010, 650 |
+| 2 | ACE (done) | firmware phases, insert check, bypass, cooldown, edit-start hook | 2,871, **2,353** | 1,017, **310** |
 | 3 | QIDI | field rows, nozzle rule | 1,734, 1,405 | 604, 400 |
 | 4 | AFC | `FirmwareReport`, budgets, remembered values | 6,947, 5,720 | 3,172, 2,070 |
 | 5 | ToolChanger, INDX | none | 4,921, 4,300 | 1,773, 1,170 |
@@ -249,10 +273,12 @@ it replaces, stop there.**
 | 8 | CFS | none; removes the old edit answers | 4,947, 4,285 | 2,795, 1,850 |
 | 9 | Snapmaker, MultiACE | none | 5,397, 4,775 | 2,147, 1,470 |
 | 10 | Shared base folded into one class | removes the old hooks | 3,772, 3,285 | 3,393, 2,430 |
-| | The engine itself, after step 1 | | 0, **523** | 0, **119** |
+| | The engine itself, after step 1 | | 0, **523** | 0, **117** |
+| | The engine itself, after step 2 | | 523, **635** | 117, **140** |
 | | The engine itself, at the end | | 0, 1,090 | 0, 265 |
 
-Bold is measured. Step 1 also added 2 lines of code and 3 of comments to the shared base. "After" for AFC, ACE and QIDI samples comes from written-out rewrites; the
+Bold is measured. Step 1 also added 2 lines of code and 3 of comments to the shared base, and step 2
+added 7 and 1. Step 2 took another 25 code lines from OpenAMS (now 918 and 103). "After" for AFC, ACE and QIDI samples comes from written-out rewrites; the
 rest is estimated and good to about a third of each saving. Files: `include/ams_backend_<name>*.h`
 and `src/printer/ams_backend_<name>*.cpp`; step 10 is `ams_backend` and `ams_subscription_backend`.
 
@@ -327,7 +353,7 @@ Half the code is not reachable. Most of it reads eleven firmwares that really di
 engine removes that. What changes is where a rule lives: the last round fixed the same six rules in
 three to six backends each, and next time each is one fix. The tree grows by a few hundred lines in step 1
 and is smaller than today from about step 3. Measured, step 1 grew it by 256 code lines and 46
-of comments.
+of comments; step 2 took 424 code lines and 686 of comments out again.
 
 ## Unproven
 
@@ -343,6 +369,5 @@ of comments.
 - That Moonraker answers scripts in the order it got them. Dropping CFS's bypass counter rests on
   it; the dryer does not.
 - That joining AD5X's three eject commands behaves as three sends do on native ZMOD.
-- ACE and CFS each mark the seated slot LOADED around a repaint, in two hand-written copies. The
-  headers leave both alone; step 2 decides whether the engine takes it.
+- Step 2 ran against test doubles; no ACE has had a load, an unload or a refused command from it.
 - That no firmware has a cancel that skips Klipper's queue. Each step checks its own.
