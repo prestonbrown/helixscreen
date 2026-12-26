@@ -27,7 +27,7 @@ HelixScreen uses GitHub Actions for continuous integration across multiple platf
 | `esp32-build.yml` | PRs, `main`, `release/**` (not `release/1.0`); `workflow_call` from `release.yml` | K-Touch firmware build and image-size check |
 | `release.yml` | `v*` tags; `workflow_dispatch` (always a dry run) | Release builds, R2 publish, the home-server image |
 | `nightly.yml` | nightly schedule, manual | Full test suite |
-| `ccache-warm.yml`, `cache-prune.yml` | schedule, manual | Keep release ccaches warm; delete superseded ones |
+| `ccache-warm.yml`, `cache-prune.yml` | schedule, manual | Fill the release ccaches when started by hand before a release; delete superseded ones |
 | `toolchain-warm.yml` | schedule, manual | Refresh the registry layer cache of the toolchain images (`ghcr.io/prestonbrown/helixscreen-toolchain-cache`) that `release.yml` reads |
 | `cleanup-r2.yml`, `recover-r2.yml` | manual | Prune old R2 releases; republish a tag's R2 upload |
 | `test-quality-deep.yml` | manual | `cov-diff` or `mutate-diff` on a base ref |

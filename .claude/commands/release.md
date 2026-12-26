@@ -57,6 +57,10 @@ commit instead); path-filtered workflows such as `XML Lint` count when they ran.
 the required set, `--depth` the window. The release then never waits on the tip: it ships
 what CI has already proven, and whatever landed since rides the next release.
 
+**Fill the release caches now**, so they are ready at the tag about 90 minutes later:
+`gh workflow run ccache-warm.yml --ref main`. It saves them only when started by hand; a
+tag without it builds the heavy platforms cold.
+
 Show the user `RELEASE_SHA`, its subject, and the `RELEASE_SHA..origin/$BRANCH` list, so
 it is clear what this release does NOT contain. If that list holds something the user
 expects in the release, STOP and say which commit it is waiting on: releasing a newer

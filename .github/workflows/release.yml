@@ -568,7 +568,7 @@ jobs:
       uses: ./.github/actions/init-submodules
 
     # A tag sees only its own caches and main's, so this restores the
-    # generation ccache-warm.yml's warm-android job builds on main each night.
+    # generation ccache-warm.yml's warm-android job builds on main before a release.
     # Saving here would make a tag-scoped cache no later release can read.
     - name: Compile native code
       id: native
