@@ -748,8 +748,9 @@ class AmsSubscriptionBackend : public AmsBackend {
                                    std::optional<float> remaining_weight_g = std::nullopt,
                                    std::optional<float> total_weight_g = std::nullopt);
     /// The two answers to a firmware write of a person's edit, for
-    /// execute_gcode(): once Klipper has run it, @p recorded is saved as
-    /// @p slot_index's lane record; if Klipper rejects it, nothing is saved,
+    /// execute_gcode(): once Klipper has run it, or nothing answered and it may
+    /// still, @p recorded is saved as @p slot_index's lane record; if Klipper
+    /// rejects it, nothing is saved,
     /// the lane's pending edit is withdrawn with Klipper's message (the editor
     /// reports it) and the slot is repainted. Both run on the main thread
     /// without mutex_, as execute_gcode() delivers them.
@@ -793,8 +794,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Main thread, without mutex_.
     void undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason,
                    const std::function<void()>& also_undo = {});
-    /// The error answer to the edit's firmware write: undo_edit(), except on a
-    /// timeout, after which Klipper may still run the write.
+    /// The error answer to the edit's firmware write: undo_edit(), except when
+    /// nothing answered and Klipper may still run the write.
     [[nodiscard]] helix::SharedCallback<void(const MoonrakerError&)>
     undo_edit_if_rejected(std::shared_ptr<EditUndo> undo, std::function<void()> also_undo = {});
 
@@ -935,10 +936,14 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// reading from before the edit, and clears them. Guarded by mutex_.
     std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
     friend class Ad5xIfsTestAccess;
-    /// One firmware write from record_once_written(): whether a Clear waits on it.
+    /// One firmware write from record_once_written(): what it saves, and whether
+    /// a Clear waits on it.
     struct FirmwareEditFate {
+        SlotInfo recorded;
         bool clear_after = false;
     };
+    /// Saves @p fate's record, or runs the Clear waiting on it. Takes mutex_.
+    void record_firmware_edit(int slot_index, const std::shared_ptr<FirmwareEditFate>& fate);
     /// The latest such write per slot, alive while its callbacks are. Guarded
     /// by mutex_.
     std::unordered_map<int, std::weak_ptr<FirmwareEditFate>> firmware_edits_out_;

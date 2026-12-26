@@ -50,6 +50,19 @@ TEST_CASE("Happy Hare keeps a gate's weight beside the gate map before 4.2, insi
     CHECK(rig.reg->get_slot_info(0).brand == original.brand);
     CHECK_FALSE(rig.printer.client.mock_db_get("helix-screen-hh-overrides", "lane1").is_object());
 
+    // One nothing answers may still run, so it stands and is recorded.
+    const SlotInfo other = rig.reg->get_slot_info(1);
+    refused = other;
+    refused.material = "PETG";
+    refused.brand = "Eono";
+    rig.printer.client.fail_next("printer.gcode.script",
+                                 GENERATE(MoonrakerError::timeout("printer.gcode.script", 1000),
+                                          MoonrakerError::connection_lost("printer.gcode.script")));
+    REQUIRE(rig.reg->commit_user_edit(1, other, refused).success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.reg->get_slot_info(1).material == "PETG");
+    CHECK(rig.printer.client.mock_db_get("helix-screen-hh-overrides", "lane2").is_object());
+
     REQUIRE(rig.reg->commit_user_edit(0, original, edited).success());
     helix::ui::UpdateQueue::instance().drain_until_empty();
     const nlohmann::json kept =

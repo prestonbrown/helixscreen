@@ -3892,7 +3892,7 @@ AmsError AmsBackendHappyHare::send_gate_edit(const std::string& gcode, int slot_
     auto refused = [this, slot_index, edit, before = std::move(before),
                     edited_g = info.remaining_weight_g,
                     withdraw = withdraw_edit_if_rejected(slot_index)](const MoonrakerError& err) {
-        if (gate_edits_[slot_index] == edit) {
+        if (!err.unanswered() && gate_edits_[slot_index] == edit) {
             std::lock_guard<std::mutex> lock(mutex_);
             if (auto* entry = slots_.get_mut(slot_index)) {
                 const float live_g = entry->info.remaining_weight_g;

@@ -6842,7 +6842,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                     : info.material;
             // A command Klipper refused never reached AFC, so its echo is not
             // coming: the edit is taken back whole, HelixScreen's own record
-            // included, and the lane shows what AFC holds. A TIMEOUT may
+            // included, and the lane shows what AFC holds. An unanswered one may
             // still land, so it waits for the echo or the pending timeout. Deferred off the
             // callback's thread: apply_user_edit holds mutex_ across the
             // dispatches.
@@ -6850,7 +6850,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             const auto send = [&](const std::string& command) {
                 execute_gcode(command, nullptr,
                               [tok, this, slot_index, undo, command](const MoonrakerError& err) {
-                                  if (err.type == MoonrakerErrorType::TIMEOUT) {
+                                  if (err.unanswered()) {
                                       return;
                                   }
                                   spdlog::warn("[AMS AFC] lane {} edit refused at {}: {}",
