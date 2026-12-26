@@ -157,7 +157,8 @@ TEST_CASE("CFS: a failed pre-op G28 does not send the envelope unwind", "[ams][c
 
     UnhomedCfsBackend backend{&api, &client};
 
-    CfsTestAccess::dispatch_action_script(backend, "CR_BOX_LOAD TNN=0");
+    CfsTestAccess::mark_running(backend);
+    REQUIRE(backend.load_filament(0).success());
     // token.defer() can queue from inside a drain, so drain until quiet or the
     // callback is left behind and the isolation-leak gate names this test.
     helix::ui::UpdateQueue::instance().drain_until_empty();
@@ -178,25 +179,30 @@ TEST_CASE("CFS: a script outlasting its answer holds the operation until it ends
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::CREALITY_K1};
     helix::PrinterState state;
     GcodeRecordingApi api{client, state};
-    api.time_out = {"CR_BOX_LOAD TNN=0"};
+    api.time_out = {AmsBackendCfs::load_gcode(0)};
     api.hold_acks = true;
 
+    const auto restores = [&api] {
+        return std::count(api.sent.begin(), api.sent.end(),
+                          "RESTORE_GCODE_STATE NAME=helix_cfs_load") +
+               std::count(api.sent.begin(), api.sent.end(), "BOX_RESTORE_FAN");
+    };
+
     UnhomedCfsBackend backend{&api, &client};
-    CfsTestAccess::force_phase_intent(backend, AmsAction::LOADING);
-    CfsTestAccess::dispatch_action_script(backend, "CR_BOX_LOAD TNN=0");
+    CfsTestAccess::mark_running(backend);
+    REQUIRE(backend.load_filament(0).success());
     api.ack_held(); // G28
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
     // Klipper may still be feeding: nothing is over and nothing is restored.
     REQUIRE(api.sent.back() == "M400");
     CHECK(backend.get_current_action() == AmsAction::LOADING);
-    CHECK_FALSE(api.contains("RESTORE_GCODE_STATE"));
+    CHECK(restores() == 0);
 
     api.ack_held(); // the M400 behind the script
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(backend.get_current_action() == AmsAction::IDLE);
-    CHECK(api.contains("BOX_RESTORE_FAN"));
-    CHECK(api.contains("RESTORE_GCODE_STATE"));
+    CHECK(restores() == 2);
 }
 
 // Own-write echo suppression (prestonbrown/helixscreen#1633) and the insert

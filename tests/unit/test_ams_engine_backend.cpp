@@ -49,6 +49,9 @@ class PlainBackend : public AmsEngineBackend {
     bool unload_heats = false;
     bool firmware_ends = false;
     std::optional<AmsError> left_out;
+    JobVerdict verdict;
+    std::vector<std::string> unwind;
+    bool console_explains = false;
     int edits_under_way = 0;
     std::vector<JobOutcome> ended;
     DryerInfo dryer{.supported = true, .active = false};
@@ -145,6 +148,8 @@ class PlainBackend : public AmsEngineBackend {
         switch (want.kind) {
         case JobKind::Load:
             plan = {"LOAD", AmsAction::LOADING, want.target, kEventLoadComplete};
+            plan.unwind = unwind;
+            plan.refusal_report = console_explains ? RefusalReport::Console : RefusalReport::Both;
             break;
         case JobKind::Unload:
             plan = {"UNLOAD", AmsAction::UNLOADING};
@@ -155,6 +160,8 @@ class PlainBackend : public AmsEngineBackend {
         case JobKind::BypassOn:
             plan.gcode = "BYPASS";
             plan.needs_idle = true;
+            break;
+        case JobKind::BypassOff: // nothing to do
             break;
         case JobKind::Cancel:
             plan.gcode = "CANCEL";
@@ -177,6 +184,9 @@ class PlainBackend : public AmsEngineBackend {
     AmsError send_edit(int, const std::string& command,
                        SharedCallback<void(const MoonrakerError&)> refused) override {
         return execute_gcode(command, nullptr, std::move(refused), true);
+    }
+    JobVerdict judge_job_locked(const JobPlan&, JobOutcome) override {
+        return verdict;
     }
     void on_job_ended_locked(JobKind, const JobPlan&, JobOutcome outcome) override {
         ended.push_back(outcome);
@@ -249,6 +259,52 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: a job ends as its answer says", "[am
     CHECK(backend.announced(AmsBackend::kEventLoadComplete) == completed);
 }
 
+TEST_CASE_METHOD(HelixTestFixture, "Engine: the backend's verdict on a job outranks its answer",
+                 "[ams][ams_engine]") {
+    PlainBackend backend;
+    AmsAction action = AmsAction::IDLE;
+    SECTION("nothing moved, whatever Klipper says") {
+        backend.verdict = {JobVerdict::Kind::Failed, "No filament arrived"};
+        REQUIRE(backend.load_filament(0).success());
+        backend.ran(0);
+        action = AmsAction::ERROR;
+    }
+    SECTION("stopped on purpose is no error") {
+        backend.verdict = {JobVerdict::Kind::Stopped, {}};
+        REQUIRE(backend.load_filament(0).success());
+        backend.failed(0, error(Error::JSON_RPC_ERROR, "stopped"));
+        CHECK(backend.get_system_info().operation_stopped);
+    }
+    CHECK(backend.get_system_info().action == action);
+    CHECK(backend.get_system_info().operation_detail == backend.verdict.why);
+    CHECK_FALSE(backend.announced(AmsBackend::kEventLoadComplete));
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "Engine: a script that may have stopped short is unwound",
+                 "[ams][ams_engine]") {
+    PlainBackend backend;
+    backend.console_explains = GENERATE(false, true);
+    backend.unwind = {"RESTORE_FAN", "RESTORE_STATE"};
+    REQUIRE(backend.load_filament(0).success());
+    backend.ran(0);
+    CHECK(backend.sent.size() == 1);
+
+    REQUIRE(backend.load_filament(0).success());
+    backend.failed(1, error(Error::JSON_RPC_ERROR, "refused"));
+    REQUIRE(backend.sent.size() == 4);
+    CHECK(backend.sent[2].gcode == "RESTORE_FAN");
+    CHECK(backend.sent[3].gcode == "RESTORE_STATE");
+
+    // An ERROR the console explains stays only until the screen has seen it.
+    CHECK(backend.get_current_action() == AmsAction::ERROR);
+    ui::UpdateQueue::instance().drain();
+    CHECK(backend.get_current_action() ==
+          (backend.console_explains ? AmsAction::IDLE : AmsAction::ERROR));
+    CHECK(backend.failure_reported_by_firmware() == backend.console_explains);
+    REQUIRE(backend.load_filament(0).success());
+    CHECK_FALSE(backend.failure_reported_by_firmware());
+}
+
 TEST_CASE_METHOD(HelixTestFixture, "Engine: a job that cannot be sent leaves only its return value",
                  "[ams][ams_engine]") {
     PlainBackend backend;
@@ -305,6 +361,9 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: the firmware moves a job between its
         backend.ran(0);
         CHECK(backend.enable_bypass().success());
         CHECK(backend.sent.back().gcode == "BYPASS");
+        const auto sent = backend.sent.size();
+        CHECK(backend.disable_bypass().success()); // nothing to do, so nothing goes out
+        CHECK(backend.sent.size() == sent);
     }
 }
 

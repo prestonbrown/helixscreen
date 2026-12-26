@@ -417,7 +417,7 @@ or report sensors. Corrupting it confuses restore and remap; it does not move mo
 The blocker on #968 comment 5 item 2 was not knowing the field name or format, and the risk
 that a malformed value takes Klipper down. The `PART=` argument to `BOX_MODIFY_TN_DATA` uses
 the **same spellings as the JSON fields**, which our existing color sync already demonstrates
-(`PART=color_value`, `src/printer/ams_backend_cfs.cpp#do_unload_filament`). So:
+(`PART=color_value`, `src/printer/ams_backend_cfs_edits.cpp#send_edit`). So:
 
 ```gcode
 BOX_MODIFY_TN_DATA ADDR=<1..4> NUM=<A|B|C|D> PART=material_type DATA=<value>
@@ -600,7 +600,7 @@ and the grep must not assume a naming prefix.
 
 Captured from a stock-screen run against a real K1 Max (klippy.log 2026-09-20). Both flows
 are single-shot `gcode/script` sends; the stock screen sends no coordinate data at any
-point. HelixScreen reproduces both (`src/printer/ams_backend_cfs.cpp` calibration block,
+point. HelixScreen reproduces both (`src/printer/ams_backend_cfs_calibration.cpp`,
 UI in `ui_xml/cfs_chute_calibration_overlay.xml`).
 
 ### Cutter (~56s, one macro)

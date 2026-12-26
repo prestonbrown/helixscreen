@@ -206,7 +206,14 @@ src/printer/ams_backend_afc_units.cpp
 src/printer/afc_status_parse.cpp
 src/printer/ams_backend_cfs.cpp
 src/printer/ams_backend_cfs_calibration.cpp
+src/printer/ams_backend_cfs_edits.cpp
+src/printer/ams_backend_cfs_gcode.cpp
+src/printer/ams_backend_cfs_jobs.cpp
+src/printer/ams_backend_cfs_lanes.cpp
+src/printer/ams_backend_cfs_operation.cpp
+src/printer/ams_backend_cfs_parse.cpp
 src/printer/ams_backend_cfs_purge.cpp
+src/printer/ams_backend_cfs_status.cpp
 src/printer/ams_backend_happy_hare.cpp
 src/printer/ams_backend_happy_hare_device.cpp
 src/printer/ams_backend_indx.cpp

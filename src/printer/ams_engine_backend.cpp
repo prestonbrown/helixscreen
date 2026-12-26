@@ -5,6 +5,7 @@
 
 #include "ams_device_action_value.h"
 #include "dryer_request.h"
+#include "filament_op_dispatch.h" // kExternalSpoolSlot
 #include "lane_apply.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
@@ -67,6 +68,14 @@ bool AmsJob::end(uint64_t id, JobOutcome outcome, const std::string& why) {
         failure_ = why;
     }
     return true;
+}
+
+void AmsJob::settle(const JobVerdict& verdict) {
+    if (verdict.kind == JobVerdict::Kind::Done) {
+        return;
+    }
+    stopped_ = verdict.kind == JobVerdict::Kind::Stopped;
+    failure_ = verdict.why;
 }
 
 void AmsJob::report(AmsAction action, int target_slot, const std::string& word) {
@@ -234,9 +243,11 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
             return AmsErrorHelper::busy("an operation this screen started");
         }
         // An unload may also name a sentinel, which is below every slot.
-        const bool names_slot = want.kind == JobKind::Load || want.kind == JobKind::LoadMeasured ||
-                                want.kind == JobKind::Select ||
-                                (want.kind == JobKind::Unload && want.target >= 0);
+        const bool external =
+            want.target == helix::ui::kExternalSpoolSlot && loads_external_spool_locked();
+        const bool names_slot =
+            (want.kind == JobKind::Load && !external) || want.kind == JobKind::LoadMeasured ||
+            want.kind == JobKind::Select || (want.kind == JobKind::Unload && want.target >= 0);
         if (AmsError bad = validate_slot_index_locked(want.target); names_slot && !bad.success()) {
             return bad;
         }
@@ -258,6 +269,7 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         }
         id = job_.begin(*plan);
         if (id != 0) {
+            refusal_on_console_ = false;
             heated_until_.reset();
             system_info_.operation_detail.clear();
             on_job_started_locked(want, *plan);
@@ -296,37 +308,51 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
                             });
         });
     };
-    // A timeout only makes the engine wait on, so no message says the command timed out. A
-    // refusal still shows: Klipper's own error line reaches the user.
-    constexpr bool kSilent = true;
-    AmsError sent =
-        plan->home_first
-            ? ensure_homed_then(plan->gcode, ran, failed,
-                                static_cast<uint32_t>(plan->operations) *
-                                    IMoonrakerAPI::kAmsOperationTimeoutMs,
-                                /*skip_homing=*/false, kSilent, /*caller_surfaces_errors=*/false,
-                                [ended](const MoonrakerError& err) {
-                                    ended(JobOutcome::NotSent, err.localized_message());
-                                })
-            : execute_gcode(plan->gcode, ran, failed, kSilent);
+    AmsError sent = send_job(*plan, ran, failed, [ended](const MoonrakerError& err) {
+        ended(JobOutcome::NotSent, err.localized_message());
+    });
     if (!sent.success()) {
         ended(JobOutcome::NotSent, {}); // the caller reports @p sent
     }
     return sent;
 }
 
+AmsError AmsEngineBackend::send_job(const JobPlan& plan, helix::SharedCallback<void()> ran,
+                                    helix::SharedCallback<void(const MoonrakerError&)> failed,
+                                    helix::SharedCallback<void(const MoonrakerError&)> not_sent) {
+    // A timeout only makes the engine wait on, so no message says the command timed out. A
+    // refusal still shows: Klipper's own error line reaches the user.
+    constexpr bool kSilent = true;
+    const bool job_reports = plan.refusal_report == RefusalReport::Job;
+    if (!plan.home_first && !job_reports) {
+        return execute_gcode(plan.gcode, std::move(ran), std::move(failed), kSilent);
+    }
+    return ensure_homed_then(plan.gcode, std::move(ran), std::move(failed),
+                             static_cast<uint32_t>(plan.operations) *
+                                 IMoonrakerAPI::kAmsOperationTimeoutMs,
+                             /*skip_homing=*/!plan.home_first, kSilent,
+                             /*caller_surfaces_errors=*/job_reports, std::move(not_sent));
+}
+
 void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan,
                                   JobOutcome outcome, const std::string& why) {
+    const bool refused = outcome == JobOutcome::Refused;
+    const bool may_have_run = refused || outcome == JobOutcome::Unanswered;
+    JobVerdict verdict;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!job_.end(id, outcome, why)) {
             spdlog::debug("{} Late answer to an operation already over", backend_log_tag());
             return;
         }
+        verdict = judge_job_locked(plan, outcome);
+        job_.settle(verdict);
         on_job_ended_locked(kind, plan, outcome);
+        refusal_on_console_ = refused && plan.refusal_report == RefusalReport::Console;
         if (plan.heats_nozzle && outcome != JobOutcome::NotSent && outcome != JobOutcome::Lost) {
             heated_until_ = AmsJob::Clock::now();
-            if (outcome == JobOutcome::Refused || job_.reported() == AmsAction::ERROR) {
+            if (refused || verdict.kind == JobVerdict::Kind::Failed ||
+                job_.reported() == AmsAction::ERROR) {
                 nozzle_off_after_failure_locked();
             }
         }
@@ -337,22 +363,47 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
             publish_job_locked();
         }
     }
-    if (!why.empty()) {
-        spdlog::warn("{} Operation failed: {}", backend_log_tag(), why);
+    if (const std::string& said = verdict.why.empty() ? why : verdict.why; !said.empty()) {
+        spdlog::warn("{} Operation failed: {}", backend_log_tag(), said);
+    }
+    if (may_have_run || outcome == JobOutcome::Lost) {
+        for (const std::string& line : plan.unwind) {
+            execute_gcode(line, nullptr, nullptr, /*silent=*/false);
+        }
     }
     // Once an unanswered script is over, nothing says whether it reached its last line.
-    if (plan.ends_nozzle_off &&
-        (outcome == JobOutcome::Refused || outcome == JobOutcome::Unanswered) &&
-        !print_holds_printer()) {
+    if (plan.ends_nozzle_off && may_have_run && !print_holds_printer()) {
         execute_gcode("M104 S0", nullptr, nullptr, /*silent=*/true);
     }
-    if (plan.nozzle_done && (outcome == JobOutcome::Ran || outcome == JobOutcome::Unanswered)) {
+    const bool done = verdict.kind == JobVerdict::Kind::Done;
+    if (plan.nozzle_done && done &&
+        (outcome == JobOutcome::Ran || outcome == JobOutcome::Unanswered)) {
         PostOpCooldownManager::instance().schedule();
     }
     emit_event(EVENT_STATE_CHANGED);
-    if (outcome == JobOutcome::Ran && plan.done_event) {
+    if (outcome == JobOutcome::Ran && done && plan.done_event) {
         emit_event(plan.done_event);
     }
+    if (refused && plan.refusal_report == RefusalReport::Console) {
+        lifetime_.token().defer("AmsEngineBackend::console_refusal",
+                                [this] { settle_console_refusal(); });
+    }
+}
+
+void AmsEngineBackend::settle_console_refusal() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!refusal_on_console_ || job_.failure().empty()) {
+            return;
+        }
+        clear_failure_locked();
+    }
+    emit_event(EVENT_STATE_CHANGED);
+}
+
+bool AmsEngineBackend::failure_reported_by_firmware() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return refusal_on_console_;
 }
 
 AmsError AmsEngineBackend::do_load_filament(int slot_index) {
@@ -604,9 +655,12 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
     if (plan.stored) {
         // The lane waits for the values the printer will echo, not for the ones picked. They are
         // the printer's to change on a linked spool too.
-        helix::ams::file_pending(lane_id(slot_index), helix::ams::user_edit_observation(
-                                                          edited, *plan.stored,
-                                                          /*spool_owns_linked_fields=*/false));
+        helix::ams::Observation echoed = helix::ams::user_edit_observation(
+            edited, *plan.stored, /*spool_owns_linked_fields=*/false);
+        if (plan.stored->product_name != edited.product_name) {
+            echoed.product_name = plan.stored->product_name;
+        }
+        helix::ams::file_pending(lane_id(slot_index), echoed);
     }
     if (!plan.command.empty()) {
         AmsError sent =

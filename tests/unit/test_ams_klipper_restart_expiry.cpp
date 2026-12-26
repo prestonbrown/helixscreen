@@ -9,14 +9,12 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ad5x_ifs_test_access.h"
 #include "../test_helpers/afc_test_access.h"
-#include "../test_helpers/cfs_test_access.h"
 #include "../test_helpers/gcode_recording_api.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/snapmaker_test_access.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
-#include "ams_backend_cfs.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
@@ -174,18 +172,6 @@ TEST_CASE_METHOD(KlipperRestartFixture,
 
     CHECK(backend.get_current_action() == AmsAction::IDLE);
     CHECK_FALSE(helix::Ad5xIfsTestAccess::job_running(backend));
-}
-
-TEST_CASE_METHOD(KlipperRestartFixture, "CFS ends its operation and phase tracking on a restart",
-                 "[ams][cfs][klipper_restart_expiry]") {
-    helix::printer::AmsBackendCfs backend(nullptr, nullptr);
-    helix::CfsTestAccess::force_phase_intent(backend, AmsAction::LOADING);
-    REQUIRE(helix::CfsTestAccess::phase_active(backend));
-
-    backend.on_klipper_restarted();
-
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-    CHECK_FALSE(helix::CfsTestAccess::phase_active(backend));
 }
 
 TEST_CASE_METHOD(KlipperRestartFixture, "ToolChanger drops its operation on a Klipper restart",
