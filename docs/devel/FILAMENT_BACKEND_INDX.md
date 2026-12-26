@@ -51,7 +51,7 @@ Status keys are matched case-insensitively and subscribed under the configured c
 |---|---|
 | `T<n>` when `gcode_macro T<n>` exists, else `CHANGE_TOOL TOOL=<n>` | Change tool. `T<n>` runs a user's wrapper exactly as a slicer change does. The macro homes an unhomed printer, turns the coil off before docking and `M109`s the new tool to the outgoing target |
 | `PARK_TOOL` | Park, leaving the head empty |
-| `LOAD_FILAMENT TOOL=<n> TYPE=<preset>`, or `TEMP=<c>` when the material names no preset (`helix::match_material`: case, then filament family) or is unsafe on a gcode line; INDX Macros only, the Suite's lines are below | Load: picks the tool up, sets the heater's filament model, heats, feeds and primes. Leaves the tool mounted and hot |
+| `LOAD_FILAMENT TOOL=<n> TYPE=<preset>`, or `TEMP=<c>` when the material names no preset (`helix::match_material`: case, then filament family) or is unsafe on a gcode line; INDX Macros only, the Suite's lines are below | Load: picks the tool up, sets the heater's filament model, heats, feeds and primes. Leaves the tool mounted and hot; the delayed cooldown turns the heater off, after an unload too |
 | The same, one line per tool, as one script | Batch Load, in the order chosen; the last tool stays mounted and hot. The rpc timeout is one operation's per tool |
 | `MODE_STEALTH`, `MODE_NORMAL`, `MODE_SPORT` | Speed dropdown |
 | `TC_CYCLE_ALL` | Cycle every tool: each is picked up and parked; the head ends empty |
@@ -185,8 +185,8 @@ first (`AmsBackendIndx::load_refusal_locked`): one refusal, a no-hotend tool or 
 under a paused print, refuses the whole batch, naming the reason, and nothing is sent. Unload
 is never a batch.
 
-No operation homes from here, and nothing is sent for the nozzle after a success or a failure:
-the macros own both. Cancel is never offered.
+No operation homes from here: the macros do. After a load or unload that worked, the delayed
+cooldown turns the heater off; after a failure nothing is sent. Cancel is never offered.
 
 ### Faults
 

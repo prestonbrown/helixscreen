@@ -145,7 +145,8 @@ action over both.
 **What an operation does around its command.** A mount, park, load or unload homes an unhomed
 printer first (`G28`, no question asked); `INITIALIZE_TOOLCHANGER` does not. A mount and a park are
 refused while the dock sensors cannot name the mounted tool, and a park also while a print is
-paused. Nothing is sent for the nozzle after a success or a failure, except by a mount-to-feed run.
+paused. A load or unload that worked starts the delayed cooldown of that head's own heater. A mount, a park
+and a failure start none, and a mount-to-feed run turns its heaters off itself.
 Cancel is offered only for a mount-to-feed run: a swap is not stopped part way.
 
 An edit of the tool number is sent as `ASSIGN_TOOL` once the rest of the edit is accepted.

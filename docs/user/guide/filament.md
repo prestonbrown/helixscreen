@@ -118,8 +118,9 @@ Loading or unloading normally heats the nozzle to the material's temperature bef
 
 Loading or unloading heats the nozzle to material temperature. What happens next depends on how it ended:
 
-- **It finished.** HelixScreen turns the nozzle heater off two minutes later, if it heated the nozzle itself. The delay lets you run several operations in a row. It does the same on the Anycubic ACE, AD5X IFS, Creality CFS and Snapmaker U1 even when the printer did the heating.
-- **AFC, and tool changers that heat the nozzle themselves,** decide on their own what the nozzle does afterward. The QIDI Box turns it off itself at the end of a load or unload.
+- **It finished.** HelixScreen turns the nozzle heater off two minutes later, on every filament system and whether HelixScreen or the printer did the heating. The delay lets you run several operations in a row. On a printer with several nozzles, it turns off the one that was loaded or unloaded. Some systems turn it off sooner themselves.
+- **You set a new temperature during the two minutes.** HelixScreen leaves it alone.
+- **You only changed or parked a tool,** without moving filament. The nozzle keeps its temperature.
 - **It failed.** The nozzle stays hot, so you can clear the filament and try again. Turn it off yourself if you walk away. A QIDI Box turns it off, unless QIDI's multi-color controller runs the box. So does an AD5X without Z-Mod's IFS module.
 - **You canceled while it was heating.** The heater goes back off if it was off before.
 - **A print is running or paused.** HelixScreen leaves the temperature to the print.

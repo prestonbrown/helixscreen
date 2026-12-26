@@ -370,7 +370,7 @@ You don't need it for printers whose stock macros HelixScreen already knows heat
 
 A filament change heats the nozzle to printing temperature. Left alone, it would stay hot, using power and slowly cooking the filament inside. So HelixScreen turns the heater off when you're done. It waits two minutes first, so you can do several loads and unloads in a row without the nozzle cooling in between. Each new load or unload restarts the wait. Nothing happens during a print: the print looks after its own temperatures.
 
-This covers every nozzle HelixScreen heated itself, and the Anycubic ACE, AD5X IFS, Creality CFS and Snapmaker U1 even when the printer did the heating. AFC, the QIDI Box and tool changers that heat the nozzle themselves handle it on their own, so this switch does not change them. After a load or unload that failed, the nozzle stays hot so you can try again. See [What happens to the nozzle afterward](../filament.md#what-happens-to-the-nozzle-afterward).
+This works on every filament system, whether HelixScreen or the printer heated the nozzle. If you set a new temperature during the wait, HelixScreen leaves it alone. Some systems turn the nozzle off sooner themselves, and this switch does not change that. After a load or unload that failed, the nozzle stays hot so you can try again. See [What happens to the nozzle afterward](../filament.md#what-happens-to-the-nozzle-afterward).
 
 The setting is per printer. To change the two-minute wait, see [`cooldown_delay_seconds`](../../CONFIGURATION.md#cooldown_delay_seconds).
 

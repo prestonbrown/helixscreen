@@ -326,7 +326,7 @@ Yes. Go to **Settings > Printing > Macro Buttons** and scroll to **Standard Macr
 
 That is deliberate. A load or unload heats the nozzle to the material's temperature, and HelixScreen turns the heater back off two minutes later so it does not stay hot. The delay lets you run several operations back to back, and a running print is never touched.
 
-To keep the nozzle hot, turn off **Settings > Printing > Cool nozzle after filament ops**. It is a per-printer setting. A nozzle that AFC or the QIDI Box heated is left to that system, and a load that failed leaves the nozzle hot. See [What happens to the nozzle afterward](guide/filament.md#what-happens-to-the-nozzle-afterward).
+To keep the nozzle hot, turn off **Settings > Printing > Cool nozzle after filament ops**. It is a per-printer setting. Setting a new temperature within the two minutes also keeps it. A load that failed leaves the nozzle hot. See [What happens to the nozzle afterward](guide/filament.md#what-happens-to-the-nozzle-afterward).
 
 <a id="can-i-customize-the-printer-image-on-the-home-screen"></a>
 ### Can I change the printer picture on the home screen?

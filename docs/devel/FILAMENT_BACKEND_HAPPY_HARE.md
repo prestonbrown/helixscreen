@@ -392,8 +392,8 @@ Loads, unloads, tool changes, the eject of the loaded gate, the bypass, Reset, R
 are jobs of the filament engine (`include/ams_engine_backend.h`), one at a time
 (`src/printer/ams_backend_happy_hare_jobs.cpp#plan_job_locked`). The first four show busy from the
 moment they are sent, home an unhomed printer first without asking, are refused while printing, and
-end in an error that stands when Klipper refuses them. The nozzle stays hot after a failure, and the
-backend schedules no cooldown after a success. Batch loads and parking a tool are not offered. What
+end in an error that stands when Klipper refuses them. The nozzle stays hot after a failure;
+a success starts the delayed cooldown. Batch loads and parking a tool are not offered. What
 is Happy Hare's own:
 
 - **Refused before sending**: a load of an empty gate or of one that feeds no tool, an unload with

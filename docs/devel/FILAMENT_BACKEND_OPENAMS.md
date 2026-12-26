@@ -154,8 +154,8 @@ unload. While `ready` is false, load, unload and tool change are refused; Reset 
   manager's `openams/cancel_load` webhook can interrupt a load, but Moonraker does not
   expose it.
 - **Homing** is the macro's job, so none is added (`JobPlan::home_first` stays off).
-- **The nozzle** is the macro's too: nothing is sent for it after a load or unload, whether it
-  worked or failed.
+- **The nozzle** is the macro's to heat. After a load, unload or change that worked, the delayed
+  cooldown turns off the one that slot feeds; after a failure it stays hot for the retry.
 
 ## Unit faults
 

@@ -508,7 +508,10 @@ v1.1.0 and v1.2.0):
 `restore_extruder_temp_on_load_or_unload` (off by default, never in a print) puts the earlier target
 back. A real failure (`handle_lane_failure`) sets `error_state`, pauses and still answers OK; a simple
 refusal ("already loaded") leaves `Idle` and answers OK. HelixScreen leaves the
-nozzle hot after a failure too, for the retry, and the backend schedules no cooldown after a success.
+nozzle hot after a failure too, for the retry. After a load, an unload or a filament-swapping tool
+change that worked, the delayed cooldown turns off the nozzle that lane feeds
+(`src/printer/ams_backend_afc_jobs.cpp#cool_lane_nozzle_locked`). A tool change that only mounts a
+head, and a park, start none.
 
 ### G-code Commands
 
@@ -950,7 +953,7 @@ resolving the first lane that maps to a unit. Two invariants make that work:
   gone. Sensors and topology are re-derived inside the loop; buffer health is re-derived
   after it by calling `apply_buffer_health_to_units()` again. A field whose only writer is
   a status-delta parser can never be "preserved" across a rebuild, because that parser may
-  not run again for minutes - which is exactly why the reading would go blank and stay
+  not run again for minutes - which is exactly why the reading can go blank and stay
   blank until AFC happened to push a changed buffer field.
 
 Attribution is logged only when it **changes** (`buffer_unit_attribution_`).

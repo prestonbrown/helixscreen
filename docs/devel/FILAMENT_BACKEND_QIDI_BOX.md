@@ -84,7 +84,8 @@ everything on the controller dialect, is sent as it is.
 **The nozzle after a failure.** Without the controller, a script Klipper refuses or never answers
 leaves the nozzle on, so the engine sends the `M104 S0` its last line would have, unless a print
 holds the printer (`JobPlan::ends_nozzle_off`). On the controller dialect the firmware owns the
-heat and nothing is sent.
+heat, so a failure leaves the nozzle hot; after a load or unload that worked, the delayed cooldown
+turns it off.
 
 ### Path Topology
 

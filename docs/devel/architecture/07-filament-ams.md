@@ -155,7 +155,7 @@ A load, unload, select, tool change, cancel, recover, reset or eject is one *job
 **Decided once, for every backend.**
 
 - A failed load or unload leaves the nozzle hot, so a retry needs no reheat. The exception is a script whose last line turns the nozzle off (`ends_nozzle_off`: QIDI Box, the AD5X without a module): the engine sends that line itself after a refused or unanswered script, unless a print holds the printer.
-- The delayed cooldown after an operation that did not fail starts only where the plan sets `nozzle_done` (ACE, CFS, AD5X). The U1 schedules its own when a head finishes unloading.
+- After a load, unload or filament change that did not fail, the delayed cooldown turns off the nozzle the operation used (`JobPlan::nozzle_done`; `JobPlan::heater` names it where a printer has several). Mounting or parking a head starts none, and neither do scripts that end with the nozzle off. The U1 schedules its own when a head finishes, and a mount-to-feed run turns its heaters off itself. With an error showing, no cooldown starts.
 - A button is offered by the same call that would run it, with the plan thrown away, so what is offered and what is refused cannot differ. Cancel is therefore not offered while a script of ours runs, with two exceptions: on the AD5X it stays offered during our own load, waits behind the running script and frees the screen at once, and a tool changer offers it during its stepped mount-and-feed run. A cancel with nothing in flight sends nothing and succeeds.
 - A Klipper restart ends every job and drops a shown failure.
 - An action the *firmware* reports for longer than `action_budget()` (15 minutes unless the backend says otherwise) shows as an error. A job of ours never times out that way: it ends with its answer.
