@@ -72,6 +72,12 @@ class AfcStatusDispatchHelper : public AmsBackendAfc {
         return AmsErrorHelper::success();
     }
 
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
+                           helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
+                           bool /*silent*/) override {
+        return execute_gcode(gcode, std::move(on_complete));
+    }
+
     helix::SharedCallback<void()> pending_macro_ack;
 
     [[nodiscard]] bool sent(const std::string& gcode) const {
@@ -206,7 +212,23 @@ TEST_CASE("Per-extruder controls name their own head, in the frame's extruder or
                                      [wanted](const auto& a) { return a.id == wanted; });
         REQUIRE(it != actions.end());
         CHECK(it->extruder == head);
+        // AFC has reported no distance yet, and a number of ours would be saved on a touch.
+        if (std::string(id).rfind("tool_s", 0) == 0) {
+            CHECK_FALSE(it->enabled);
+        }
     }
+
+    // Each head shows and saves AFC's own distance.
+    afc.feed({{"AFC_extruder extruder_b", {{"tool_stn", 42.5}}},
+              {"AFC_extruder extruder_a", {{"tool_stn", 60.0}}}});
+    for (const auto& a : afc.get_device_actions()) {
+        if (a.id == "tool_stn_T0") {
+            CHECK(a.enabled);
+            CHECK(std::any_cast<float>(a.current_value) == 42.5f);
+        }
+    }
+    REQUIRE(afc.execute_device_action("tool_stn_T0", std::any(43.0f)));
+    CHECK(afc.sent("UPDATE_TOOLHEAD_SENSORS EXTRUDER=extruder_b TOOL_STN=43"));
 }
 
 TEST_CASE("Per-extruder device actions materialise from the status payload alone (#1200)",

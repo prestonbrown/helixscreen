@@ -1385,7 +1385,7 @@ RequestId MoonrakerClient::send_jsonrpc(const std::string& method, const json& p
         // request that never times out (#909).
         if (error_cb) {
             try {
-                error_cb(MoonrakerError::connection_lost(method));
+                error_cb(MoonrakerError::connection_lost_unsent(method));
             } catch (const std::exception& e) {
                 spdlog::error("[Moonraker Client] Pre-send error cb for '{}' threw: {}", method,
                               e.what());

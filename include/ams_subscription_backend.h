@@ -213,6 +213,16 @@ class AmsSubscriptionBackend : public AmsBackend {
                                    helix::SharedCallback<void(const MoonrakerError&)> on_error,
                                    bool silent = true);
 
+    /// For a script whose answer timed out: Klipper may still be running it, so
+    /// the operation is not over and nothing may be queued behind it yet. Sends
+    /// M400, which Klipper's gcode queue answers only after that script, and
+    /// asks again for as long as that times out too. @p on_ended runs once the
+    /// script is over, which says nothing of how it went; @p on_error runs when
+    /// the printer went away instead. Both on the main thread. Call without
+    /// holding mutex_.
+    void wait_out_script(helix::SharedCallback<void()> on_ended,
+                         helix::SharedCallback<void(const MoonrakerError&)> on_error);
+
     /// Whether the toolhead is homed. Virtual purely as a test seam: fixtures
     /// override it to exercise the homed and unhomed branches of
     /// ensure_homed_then() without a live Moonraker connection or a PrinterState.
@@ -324,6 +334,14 @@ class AmsSubscriptionBackend : public AmsBackend {
         (void)slot_index;
         (void)slot;
     }
+
+    /// Lay the temperatures @p slot_index's record states onto @p slot. The lane
+    /// sources carry none (apply_resolved_lane()), so a backend whose firmware
+    /// holds none of its own for an edit calls this wherever it paints a slot,
+    /// or the next edit saves the firmware's temperatures over the picked
+    /// product's. Skipped when the lane shows another material than the record
+    /// names. Caller holds mutex_.
+    void apply_record_temps_locked(int slot_index, SlotInfo& slot) const;
 
     /// The SlotInfo get_slot_info() copies for @p slot_index, or nullptr when
     /// there is none. The default reads system_info_; a backend keeping its
@@ -730,8 +748,9 @@ class AmsSubscriptionBackend : public AmsBackend {
                                    std::optional<float> remaining_weight_g = std::nullopt,
                                    std::optional<float> total_weight_g = std::nullopt);
     /// The two answers to a firmware write of a person's edit, for
-    /// execute_gcode(): once Klipper has run it, @p recorded is saved as
-    /// @p slot_index's lane record; if Klipper rejects it, nothing is saved,
+    /// execute_gcode(): once Klipper has run it, or nothing answered and it may
+    /// still, @p recorded is saved as @p slot_index's lane record; if Klipper
+    /// rejects it, nothing is saved,
     /// the lane's pending edit is withdrawn with Klipper's message (the editor
     /// reports it) and the slot is repainted. Both run on the main thread
     /// without mutex_, as execute_gcode() delivers them.
@@ -747,6 +766,58 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// out: the record's erase then waits for Klipper's answer, and the caller
     /// erases nothing now. Takes mutex_.
     [[nodiscard]] bool defer_clear_to_firmware_write(int slot_index);
+
+    /// For an edit whose record is saved ahead of the firmware write, because
+    /// the record also holds what the firmware takes no part of: names the edit
+    /// to undo_edit() when the printer refuses it. Its answer is out for as long
+    /// as a callback holds this.
+    struct EditUndo {
+        int slot_index = -1;
+        /// Puts back what the backend itself moved for the edit. Main thread.
+        std::function<void()> also_undo;
+    };
+    /// Keeps the lane as it is before the edit. Call before @p edited touches
+    /// @p shown or the record, also for an edit that turns out to send nothing:
+    /// a refused earlier one is then undone without it. Caller holds mutex_.
+    [[nodiscard]] std::shared_ptr<EditUndo>
+    begin_edit_undo_locked(int slot_index, const SlotInfo& shown, const SlotInfo& edited);
+    /// One edit of a lane: the lane as it was before it.
+    struct EditSnapshot {
+        std::weak_ptr<EditUndo> answer;
+        SlotInfo shown;
+        /// The weight the edit left on the lane; a print meters it down from there.
+        float edited_weight_g = -1.0f;
+        std::optional<helix::ams::FilamentSlotOverride> record;
+        std::optional<helix::ams::Observation> spoolman;
+    };
+    /// A refused edit, to take off a state of its lane that has it: every field
+    /// goes back to what it was before the edit, except what a later edit moved.
+    struct RefusedEdit {
+        EditSnapshot before;
+        /// The lane as the next edit found it; unset when there was none.
+        std::optional<EditSnapshot> next;
+        /// A later edit stated its own weight.
+        bool reweighed = false;
+        void take_off(SlotInfo& shown,
+                      std::optional<helix::ams::FilamentSlotOverride>& record) const;
+    };
+    /// Takes @p undo's edit off what every later edit of the lane goes back to.
+    /// Unset when the lane itself has to stay: the edit is settled already, or a
+    /// later one is still unanswered and its refusal goes back past both.
+    /// Caller holds mutex_.
+    [[nodiscard]] std::optional<RefusedEdit>
+    settle_refused_edit_locked(const std::shared_ptr<EditUndo>& undo);
+    /// What a lane weighing @p before_g goes back to when an edit to @p edited_g is
+    /// refused and a print has metered it down to @p live_g since: less what was used.
+    [[nodiscard]] static float undone_weight(float before_g, float edited_g, float live_g);
+    /// Puts the lane, its record and its spool back as @p undo has them,
+    /// withdraws the pending edit with @p reason and repaints, less what later
+    /// edits changed (settle_refused_edit_locked()). Main thread, without mutex_.
+    void undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason);
+    /// The error answer to the edit's firmware write: undo_edit(), except when
+    /// nothing answered and Klipper may still run the write.
+    [[nodiscard]] helix::SharedCallback<void(const MoonrakerError&)>
+    undo_edit_if_rejected(std::shared_ptr<EditUndo> undo, std::function<void()> also_undo = {});
 
   public:
     [[nodiscard]] bool firmware_edit_out(int slot_index) override;
@@ -885,13 +956,20 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// reading from before the edit, and clears them. Guarded by mutex_.
     std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
     friend class Ad5xIfsTestAccess;
-    /// One firmware write from record_once_written(): whether a Clear waits on it.
+    /// One firmware write from record_once_written(): what it saves, and whether
+    /// a Clear waits on it.
     struct FirmwareEditFate {
+        SlotInfo recorded;
         bool clear_after = false;
     };
+    /// Saves @p fate's record, or runs the Clear waiting on it. Takes mutex_.
+    void record_firmware_edit(int slot_index, const std::shared_ptr<FirmwareEditFate>& fate);
     /// The latest such write per slot, alive while its callbacks are. Guarded
     /// by mutex_.
     std::unordered_map<int, std::weak_ptr<FirmwareEditFate>> firmware_edits_out_;
+    /// Per slot, oldest first, from the oldest edit still unanswered on. Guarded
+    /// by mutex_.
+    std::unordered_map<int, std::vector<EditSnapshot>> edit_undos_;
     /// A read is out, and another was asked for while it was. Main thread.
     bool refresh_in_flight_ = false;
     bool refresh_again_ = false;

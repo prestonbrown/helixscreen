@@ -178,8 +178,10 @@ nlohmann::json MoonrakerClientMock::Impl::reforge_afc_config_sections() const {
     if (!is_mock_reforge_afc()) {
         return sections;
     }
+    sections["afc"] = {{"long_moves_speed", 150.0}, {"rev_long_moves_speed_factor", 1.0}};
     for (int head = 0; head < kHeads; ++head) {
         sections["afc_extruder " + head_lane(head)] = {{"extruder_name", head_extruder(head)},
+                                                       {"unit", "Tools"},
                                                        {"toolchanger_unit", "Tools"},
                                                        {"u1_park_detector_name", tool_name(head)},
                                                        {"pin_tool_start", kToolStartPins[head]},

@@ -1681,7 +1681,7 @@ RequestId MoonrakerClientMock::Impl::send_jsonrpc_body(
     // Fixtures that never simulate a link keep getting answers.
     if (sim_link_down_) {
         if (error_cb) {
-            error_cb(MoonrakerError::connection_lost(method));
+            error_cb(MoonrakerError::connection_lost_unsent(method));
         }
         return kInvalidRequestId;
     }

@@ -567,9 +567,8 @@ AmsError AmsBackendAce::do_load_filament(int slot_index) {
     return execute_gcode(
         gcode,
         [this, token, slot_index]() {
-            // The base class already runs this on main. A cancel or stop
-            // since the send invalidated op_lifetime_, and then the answer
-            // must not overwrite the state the cancel left.
+            // The base class already runs this on main. A stop since the send
+            // invalidated op_lifetime_, and then the answer says nothing.
             if (token.expired()) { // L081_OK: AmsSubscriptionBackend runs this on main
                 return;
             }
@@ -593,17 +592,7 @@ AmsError AmsBackendAce::do_load_filament(int slot_index) {
             PostOpCooldownManager::instance().schedule();
             emit_event(EVENT_STATE_CHANGED);
         },
-        [this, token](const MoonrakerError&) {
-            // The send failed, so the optimistic LOADING has to be unwound or
-            // the sidebar waits on a transition that never starts.
-            token.defer("AmsBackendAce::load_err", [this]() {
-                {
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    end_own_op_locked();
-                }
-                emit_event(EVENT_STATE_CHANGED);
-            });
-        },
+        own_op_unanswered(),
         /*silent=*/false);
 }
 
@@ -623,9 +612,8 @@ AmsError AmsBackendAce::do_unload_filament(int /*slot_index*/) {
     return execute_gcode(
         gcode,
         [this, token]() {
-            // The base class already runs this on main. A cancel or stop
-            // since the send invalidated op_lifetime_, and then the answer
-            // must not overwrite the state the cancel left.
+            // The base class already runs this on main. A stop since the send
+            // invalidated op_lifetime_, and then the answer says nothing.
             if (token.expired()) { // L081_OK: AmsSubscriptionBackend runs this on main
                 return;
             }
@@ -649,17 +637,7 @@ AmsError AmsBackendAce::do_unload_filament(int /*slot_index*/) {
             PostOpCooldownManager::instance().schedule();
             emit_event(EVENT_STATE_CHANGED);
         },
-        [this, token](const MoonrakerError&) {
-            // The send failed, so the optimistic UNLOADING has to be unwound or
-            // the sidebar waits on a transition that never starts.
-            token.defer("AmsBackendAce::unload_err", [this]() {
-                {
-                    std::lock_guard<std::mutex> lock(mutex_);
-                    end_own_op_locked();
-                }
-                emit_event(EVENT_STATE_CHANGED);
-            });
-        },
+        own_op_unanswered(),
         /*silent=*/false);
 }
 
@@ -879,21 +857,9 @@ void AmsBackendAce::keep_lane_records_in(const std::string& ns) {
 }
 
 AmsError AmsBackendAce::do_cancel() {
-    spdlog::info("[ACE] Cancelling operation");
-
-    // Invalidate outstanding load/unload callbacks so they don't
-    // overwrite state after cancel completes
-    op_lifetime_.invalidate();
-
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        system_info_.action = AmsAction::IDLE;
-        // The invalidated ack will never clear it.
-        own_op_ = AmsAction::IDLE;
-    }
-    emit_event(EVENT_STATE_CHANGED);
-
-    return execute_gcode("ACE_CHANGE_TOOL TOOL=-1");
+    // See can_cancel_operation(): the running operation keeps its state and
+    // ends with its own answer.
+    return AmsErrorHelper::busy("ACE_CHANGE_TOOL");
 }
 
 // Configuration
@@ -1066,8 +1032,16 @@ std::string AmsBackendAce::set_slot_gcode(int slot_index, const SlotInfo& info) 
         ace_material_refusal(info.material, slot_index)) {
         return {};
     }
-    const uint32_t rgb =
-        helix::ams::is_declarable_color(info.color_rgb) ? info.color_rgb & 0xFFFFFFu : 0u;
+    // The driver requires a color and stores whatever it is given, so an edit
+    // naming none keeps the one the inventory holds. An entry with no material
+    // holds only the driver's default black: there the "no color" gray goes
+    // out, which reads back as no color.
+    uint32_t rgb = info.color_rgb;
+    if (!helix::ams::is_declarable_color(rgb)) {
+        const auto held = helix::ams::lane_sources(lane_id(slot_index)).firmware;
+        const bool stated = held && held->color_rgb && !held->material.value_or("").empty();
+        rgb = stated ? *held->color_rgb : kAmsDefaultSlotColor;
+    }
     return slot_command("ACE_SET_SLOT", slot_index) +
            fmt::format(" COLOR={},{},{} MATERIAL={} TEMP={}", (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF,
                        rgb & 0xFF, IMoonrakerAPI::quoted_gcode_param_value(info.material), nozzle);
@@ -1397,6 +1371,34 @@ void AmsBackendAce::keep_units(size_t count) {
         system_info_.current_slot = -1;
     }
     apply_seated_slot_stamp_locked();
+}
+
+helix::SharedCallback<void(const MoonrakerError&)> AmsBackendAce::own_op_unanswered() {
+    // The optimistic action has to be unwound, or the sidebar waits on a
+    // transition that never starts.
+    const auto end_op = [this, token = op_lifetime_.token()] {
+        token.defer("AmsBackendAce::own_op_unanswered", [this]() {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                end_own_op_locked();
+            }
+            emit_event(EVENT_STATE_CHANGED);
+        });
+    };
+    return [this, end_op](const MoonrakerError& err) {
+        if (!err.command_may_still_run()) {
+            end_op();
+            return;
+        }
+        // The driver's frames say which slot is seated; the end of the script
+        // only says the nozzle is no longer needed hot.
+        wait_out_script(
+            [end_op]() {
+                end_op();
+                PostOpCooldownManager::instance().schedule();
+            },
+            [end_op](const MoonrakerError&) { end_op(); });
+    };
 }
 
 void AmsBackendAce::end_own_op_locked() {

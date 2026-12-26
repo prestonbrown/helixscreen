@@ -38,10 +38,33 @@ TEST_CASE("Happy Hare keeps a gate's weight beside the gate map before 4.2, insi
     if (in_gate_map) {
         edited.total_weight_g = 1000.0f;
     }
+    // An edit Klipper refuses is taken back off the gate and never recorded.
+    SlotInfo refused = original;
+    refused.material = "PETG";
+    refused.brand = "Eono";
+    rig.printer.client.fail_next("printer.gcode.script",
+                                 MoonrakerError::json_rpc_error("printer.gcode.script", "refused"));
+    REQUIRE(rig.reg->commit_user_edit(0, original, refused).success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.reg->get_slot_info(0).material == original.material);
+    CHECK(rig.reg->get_slot_info(0).brand == original.brand);
+    CHECK_FALSE(rig.printer.client.mock_db_get("helix-screen-hh-overrides", "lane1").is_object());
+
+    // One nothing answers may still run, so it stands and is recorded.
+    const SlotInfo other = rig.reg->get_slot_info(1);
+    refused = other;
+    refused.material = "PETG";
+    refused.brand = "Eono";
+    rig.printer.client.fail_next("printer.gcode.script",
+                                 GENERATE(MoonrakerError::timeout("printer.gcode.script", 1000),
+                                          MoonrakerError::connection_lost("printer.gcode.script")));
+    REQUIRE(rig.reg->commit_user_edit(1, other, refused).success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.reg->get_slot_info(1).material == "PETG");
+    CHECK(rig.printer.client.mock_db_get("helix-screen-hh-overrides", "lane2").is_object());
+
     REQUIRE(rig.reg->commit_user_edit(0, original, edited).success());
-    for (int i = 0; i < 4; ++i) {
-        helix::ui::UpdateQueue::instance().drain();
-    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     const nlohmann::json kept =
         rig.printer.client.mock_db_get("helix-screen-hh-overrides", "lane1");
     if (!in_gate_map) {
@@ -657,6 +680,18 @@ TEST_CASE_METHOD(HhHelperWithClient,
 
     states("", ""); // a cycle not yet seen live has not ended
     retarget_sends("7,8");
+    // A stop Klipper refuses leaves the cycle showing on the gates it still heats.
+    for (const char* gates : {"8", "6,7,8,9"}) {
+        helper.fail_gcode = std::string("MMU_HEATER STOP=1 UNIT=1 GATES=") + gates;
+        HappyHareTestAccess::dryer_info(helper).active = true;
+        CHECK(helper.stop_drying_gates(1, *gates == '8' ? std::vector<int>{8} : std::vector<int>{})
+                  .success());
+        CHECK(HappyHareTestAccess::dryer_info(helper).active);
+        CHECK(HappyHareTestAccess::dryer_info(helper).duration_min == 90);
+        helper.clear_captured_gcodes();
+        retarget_sends("7,8");
+    }
+    helper.fail_gcode.clear();
     CHECK(helper.stop_drying_gates(1, {8}).success());
     helper.clear_captured_gcodes();
     retarget_sends("7"); // the stopped gate left the selection

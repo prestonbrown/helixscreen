@@ -3,6 +3,7 @@
 #include "ui_ams_detail.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/afc_lane_feed.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_ad5x_ifs.h"
@@ -165,7 +166,7 @@ struct CommitFixture : LVGLTestFixture {
 struct AfcCommitFixture : CommitFixture {
     // Emplaced once SettingsManager's subjects exist, and torn down before
     // CommitFixture's destructor clears AmsState.
-    std::optional<helix::test::RegisteredBackend<AmsBackendAfc>> registration;
+    std::optional<helix::test::RegisteredBackend<helix::test::SentAfc>> registration;
     AmsBackendAfc* afc = nullptr;
 
     explicit AfcCommitFixture(const helix::ams::FilamentSlotOverride& stored) {

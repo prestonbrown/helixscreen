@@ -3,6 +3,7 @@
 #if HELIX_HAS_IFS
 
 #include "ams_backend_ad5x_ifs.h"
+#include "ams_backend_ad5x_ifs_internal.h"
 #include "config.h"
 #include "core/file_io.h"
 #include "core/text_io.h"
@@ -26,34 +27,15 @@ using json = nlohmann::json;
 
 namespace {
 
-/// The ffmColor / ffmType pair to persist into Adventurer5M.json for one slot.
-struct FfmSlotFields {
-    std::string color; ///< ffmColorN value ("" or "#RRGGBB")
-    std::string type;  ///< ffmTypeN value ("?" or a material name)
-};
-
 /// zmod's own fallback colour, from `gcmd.get('HEX', '161616')` in
 /// zmod_color.py's cmd_RUN_ZCOLOR.
 constexpr const char* kZmodDefaultHex = "161616";
 
-/// Map an in-memory slot (hex colour, material) onto the ffmColor/ffmType pair
-/// stock ZMOD expects in Adventurer5M.json.
-///
-/// An unset entry keeps the firmware-native sentinels: live stock ZMOD FFMInfo
-/// uses ffmColor='' and ffmType='?' for "no filament". Our in-memory "no colour"
-/// placeholder is 808080 (parse_adventurer_json maps an empty ffmColor to it),
-/// so both an empty hex and the placeholder mean "no colour".
-///
-/// A slot that HAS a material never gets an empty ffmColor, because zmod's
-/// cmd_RUN_ZCOLOR (zmod_color.py) builds its "Change type" prompt button as
-/// `CHANGE_ZCOLOR SLOT=n HEX={ffmColor}` with no TYPE= param. An empty ffmColor
-/// makes that literal gcode `CHANGE_ZCOLOR SLOT=n HEX=`, and cmd_CHANGE_ZCOLOR
-/// emits `action:prompt_end` BEFORE it validates, then raises because HEX and
-/// TYPE are both empty - so the dialog closes and nothing reopens. Writing
-/// zmod's own default colour instead of "" sidesteps it. Drop this branch if
-/// zmod ever validates before closing the prompt.
-[[nodiscard]] FfmSlotFields ffm_fields_for_slot(const std::string& hex,
-                                                const std::string& material) {
+} // namespace
+
+ams_backend_ad5x_ifs_detail::FfmSlotFields
+ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(const std::string& hex,
+                                                 const std::string& material) {
     const bool no_color = hex.empty() || hex == "808080";
     const bool no_material = material.empty();
     std::string color;
@@ -64,8 +46,6 @@ constexpr const char* kZmodDefaultHex = "161616";
     }
     return {std::move(color), no_material ? std::string{"?"} : material};
 }
-
-} // namespace
 
 AmsError AmsBackendAd5xIfs::write_adventurer_json(int slot_index, const std::string& hex,
                                                   const std::string& material) {
@@ -84,7 +64,7 @@ AmsError AmsBackendAd5xIfs::write_adventurer_json(int slot_index, const std::str
 
     int port = slot_index + 1; // JSON uses 1-based slot numbering
 
-    auto fields = ffm_fields_for_slot(hex, material);
+    auto fields = ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(hex, material);
     const std::string color_field = std::move(fields.color);
     const std::string type_field = std::move(fields.type);
 
@@ -167,7 +147,7 @@ AmsError AmsBackendAd5xIfs::write_adventurer_json_local(int slot_index, const st
 
     int port = slot_index + 1;
 
-    auto fields = ffm_fields_for_slot(hex, material);
+    auto fields = ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(hex, material);
     const std::string color_field = std::move(fields.color);
     const std::string type_field = std::move(fields.type);
 

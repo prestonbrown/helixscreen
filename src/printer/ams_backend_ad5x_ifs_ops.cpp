@@ -178,6 +178,7 @@ AmsError AmsBackendAd5xIfs::do_load_filament(int slot_index) {
         // seated_chan_ is the live seated-port authority (1-based; 0 = none).
         if (seated_chan_ > 0 && seated_chan_ != port) {
             phase_tracker_.swap_expected = true;
+            phase_tracker_.swap_port = port;
             spdlog::info("{} Load slot {} while slot {} seated — swap_expected "
                          "(extended LOADING budget + head-drop clock reset)",
                          backend_log_tag(), slot_index, seated_chan_ - 1);
@@ -212,16 +213,22 @@ AmsError AmsBackendAd5xIfs::do_load_filament(int slot_index) {
 
 AmsError AmsBackendAd5xIfs::dispatch_load_macro(std::string gcode) {
     auto token = lifetime_.token();
+    const auto on_failure = [this, token](bool sent) {
+        return [this, token, sent](const MoonrakerError& err) {
+            token.defer("Ad5xIfsBackend::load_macro_failed", [this, err, sent]() {
+                fail_op_after_macro(/*is_unload=*/false, err, /*may_still_run=*/sent);
+            });
+        };
+    };
     return ensure_homed_then(
         std::move(gcode), [this]() { finalize_op_after_macro(/*is_unload=*/false); },
-        [this, token](const MoonrakerError& err) {
-            token.defer("Ad5xIfsBackend::load_macro_failed",
-                        [this, err]() { fail_op_after_macro(/*is_unload=*/false, err); });
-        },
-        IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false, /*silent=*/true,
+        on_failure(/*sent=*/true), IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false,
+        /*silent=*/true,
         // The firmware's own `!!` error is the user-facing report; this
         // callback only moves the op to ERROR.
-        /*caller_surfaces_errors=*/false);
+        /*caller_surfaces_errors=*/false,
+        // A homing move that failed or timed out: the macro was never sent.
+        on_failure(/*sent=*/false));
 }
 
 AmsError AmsBackendAd5xIfs::do_unload_filament(int slot_index) {
@@ -548,8 +555,9 @@ void AmsBackendAd5xIfs::finalize_op_after_macro(bool is_unload) {
     }
 }
 
-void AmsBackendAd5xIfs::fail_op_after_macro(bool is_unload, const MoonrakerError& err) {
-    if (err.type == MoonrakerErrorType::TIMEOUT) {
+void AmsBackendAd5xIfs::fail_op_after_macro(bool is_unload, const MoonrakerError& err,
+                                            bool may_still_run) {
+    if (may_still_run && err.type == MoonrakerErrorType::TIMEOUT) {
         return;
     }
     bool changed = false;
@@ -613,22 +621,20 @@ AmsError AmsBackendAd5xIfs::do_change_tool(int tool_number) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         note_filament_op_dispatch_locked();
-        system_info_.action = AmsAction::LOADING;
+        system_info_.action = AmsAction::HEATING;
         action_start_time_ = std::chrono::steady_clock::now();
+        // A change is a load that first unloads whatever is seated: the head
+        // sensor drops and rises partway through and neither ends it. The
+        // tracker may be armed only because dispatch_load_macro() below hears
+        // the macro's own answer; without that nothing would end the op but
+        // the timeout.
+        begin_phase_tracking_locked(/*is_unload=*/false);
+        phase_tracker_.swap_expected = true;
+        phase_tracker_.swap_port = port;
+        apply_phase_action_locked();
     }
-    // Publish LOADING immediately, matching do_load_filament/do_unload_filament.
-    // A tool change is a full swap - it drops the head sensor partway through -
-    // and without this emit nothing tells the UI (or the runout detector's
-    // "is an operation in flight" gate) that the busy state has begun until the
-    // next ~1.4 s status frame.
-    //
-    // A_CHANGE_FILAMENT deliberately does NOT arm the phase tracker. The tracker
-    // is finalized either by a macro-completion callback (load/unload both
-    // install one) or by the ERROR timeout, and this call site has neither;
-    // arming it here would make detect_load_unload_completion() early-return on
-    // the head rise that currently snaps the action back to IDLE, so a tool
-    // change would hang busy until the 90 s budget flipped it to ERROR. The
-    // LOADING action above is what the runout gate keys on instead.
+    // Publish the busy state immediately, matching do_load_filament() and
+    // do_unload_filament(): the next status frame is ~1.4 s away.
     emit_event(EVENT_STATE_CHANGED);
     spdlog::info("{} Changing to tool T{} (port {})", backend_log_tag(), tool_number, port);
     if (ifs_module_live_.load()) {
@@ -638,9 +644,9 @@ AmsError AmsBackendAd5xIfs::do_change_tool(int tool_number) {
         // slicer spelling rather than re-deriving the slot here; the identity
         // tool_map_ the latch installs keeps port == tool_number + 1 anyway.
         // HEAD_LABEL_OK: the IFS module's own T<n> is its lane change into its one nozzle
-        return ensure_homed_then("T" + std::to_string(tool_number));
+        return dispatch_load_macro("T" + std::to_string(tool_number));
     }
-    // ensure_homed_then() without skip_homing, and NOT because A_CHANGE_FILAMENT
+    // dispatch_load_macro() homes first, and NOT because A_CHANGE_FILAMENT
     // is known to need it. Unlike INSERT_PRUTOK_IFS / _IFS_REMOVE_CURRENT_PRUTOK,
     // this macro is not in the ZMOD tree at all: ZMOD ships CHANGE_FILAMENT and
     // _A_CHANGE_FILAMENT as RESPOND-only stubs and drives its own swaps through
@@ -650,7 +656,7 @@ AmsError AmsBackendAd5xIfs::do_change_tool(int tool_number) {
     // unknown: an extra conditional _G28 costs nothing, while skipping ours in
     // front of a macro that does NOT self-home hands Klipper toolhead moves on
     // unhomed axes. Do not "fix" this to skip_homing=true without the cfg.
-    return ensure_homed_then("A_CHANGE_FILAMENT CHANNEL=" + std::to_string(port));
+    return dispatch_load_macro("A_CHANGE_FILAMENT CHANNEL=" + std::to_string(port));
 }
 
 AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {

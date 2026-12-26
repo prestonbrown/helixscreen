@@ -490,7 +490,8 @@ nlohmann::json AmsBackendAfc::required_status_objects(const std::vector<std::str
     // which head a toolchanger has mounted (#2191).
     static const json extruder_fields = helix::json_util::string_array(
         {"extruder_name", "is_standalone", "lane_loaded", "next_pickup", "on_shuttle", "status",
-         "tool_end", "tool_end_status", "tool_start", "tool_start_status"});
+         "tool_end", "tool_end_status", "tool_sensor_after_extruder", "tool_start",
+         "tool_start_status", "tool_stn", "tool_stn_unload"});
     // Unit-level objects (AFC_BoxTurtle, AFC_OpenAMS, AFC_ACE2, ...): topology arrays,
     // plus an ACE's dryer and climate and a CFS unit's lane tags.
     static const json unit_fields = afc::unit_object_fields();
@@ -2682,11 +2683,20 @@ AmsError AmsBackendAfc::dispatch_operation(std::string gcode, AmsAction action, 
     // ever see one end.
     emit_event(EVENT_STATE_CHANGED);
 
-    // A failed homing move means the payload never ships, so no ack or AFC state follows it.
-    // The error still reaches the gcode error router: this leg only unwinds.
+    // A failed homing move means the payload never ships, so no ack or AFC state follows it,
+    // and none follows a macro Klipper rejects. Both errors still reach the gcode error
+    // router: these legs only unwind.
     AmsError result = ensure_homed_then(
         std::move(gcode), [this, generation]() { finalize_dispatch_after_macro(generation); },
-        /*on_error=*/nullptr, IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false,
+        [this, generation](const MoonrakerError& err) {
+            // The macro may still be running; AFC's own state or the stuck-action budget ends it.
+            if (err.type == MoonrakerErrorType::TIMEOUT) {
+                return;
+            }
+            spdlog::warn("[AMS AFC] Dispatch #{} rejected: {}", generation, err.message);
+            abandon_dispatch(generation);
+        },
+        IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false,
         /*silent=*/true, /*caller_surfaces_errors=*/false,
         [this, generation](const MoonrakerError& err) {
             spdlog::error("[AMS AFC] Homing before dispatch #{} failed: {}", generation,
@@ -3012,7 +3022,7 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
             num_extruders_ = static_cast<int>(extruder_names_.size());
 
             // Seed only what is missing. A system-sourced record carries
-            // per-extruder lane_loaded and tool_stn distances that a bare name
+            // per-extruder lane_loaded and available lanes that a bare name
             // cannot, so never overwrite one that is already populated.
             for (const auto& ext_name : extruder_names_) {
                 auto it =
@@ -4061,6 +4071,15 @@ void AmsBackendAfc::apply_extruder_object(const std::string& ext_name, bool swap
     if (data.tool_end_pin) {
         sensors.end_sensor_fitted = fitted(data.tool_end_pin);
     }
+    if (data.tool_stn) {
+        sensors.tool_stn = data.tool_stn;
+    }
+    if (data.tool_stn_unload) {
+        sensors.tool_stn_unload = data.tool_stn_unload;
+    }
+    if (data.tool_sensor_after_extruder) {
+        sensors.tool_sensor_after_extruder = data.tool_sensor_after_extruder;
+    }
 
     // has_on_shuttle records whether we may draw any conclusion at all — "not
     // reported" and "reported false" mean very different things when deciding
@@ -4638,6 +4657,7 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
         return topo;
     }
     topo.answered = true;
+    topo.long_move_speeds = afc::parse_long_move_speeds(*settings);
 
     // Klipper lowercases both section headers and option keys in
     // configfile.settings, so `[AFC_extruder T1]` arrives as
@@ -4714,6 +4734,7 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         refresh_heads_unlocked();
         unit_oams_names_ = std::move(topo.oams_names);
         toolchanger_extruder_sections_ = std::move(topo.toolchanger_extruders);
+        long_move_speeds_ = std::move(topo.long_move_speeds);
         tip_form_values_ = topo.tip_form;
         form_tip_cmd_ = std::move(topo.form_tip_cmd);
         afc_tool_cut_setting_ = topo.tool_cut;
@@ -5103,9 +5124,8 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         }
     }
 
-    // Track whether any lane has tool_loaded — used to update filament_loaded
-    // after scanning all lanes. Without this, filament_loaded could stay stale
-    // if no lane reports tool_loaded, leaving the Unload button stuck disabled.
+    // What the records say about the toolhead, for the ones that carry a lane's status.
+    bool any_status_stated = false;
     bool any_tool_loaded = false;
     int tool_loaded_slot = -1;
 
@@ -5132,6 +5152,7 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         // none, and a default would clobber the status AFC_stepper derived.
         if (record->status) {
             slot.status = *record->status;
+            any_status_stated = true;
             if (slot.status == SlotStatus::LOADED) {
                 any_tool_loaded = true;
                 tool_loaded_slot = i;
@@ -5181,9 +5202,11 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         // can land after the first status snapshot and overwrite fresh with stale.
     }
 
-    // The AFC object may also derive this from current_lane, but lane data is
-    // the authoritative source for which specific slot is loaded.
-    system_info_.filament_loaded = any_tool_loaded;
+    // Records that carry no status say nothing about the toolhead, and what the status
+    // subscription found there stands. On a carriage apply_mount_state() alone decides.
+    if (any_status_stated && num_extruders_ <= 1 && !carriage_can_be_empty_) {
+        system_info_.filament_loaded = any_tool_loaded;
+    }
     // Only set current_slot as fallback when no authoritative value exists.
     // In tool changers, multiple lanes are loaded simultaneously, so the
     // first tool_loaded lane is not necessarily the active one.
@@ -6578,6 +6601,7 @@ void AmsBackendAfc::on_klipper_restarted() {
         std::lock_guard<std::mutex> lock(mutex_);
         pending_dispatch_action_.reset();
         ++dispatch_generation_;
+        runtime_settings_.clear();
         target_dropped = system_info_.pending_target_slot >= 0;
         system_info_.pending_target_slot = -1;
     }
@@ -6743,6 +6767,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                             "AFC has no Spoolman configured; SET_SPOOL_ID would be ignored",
                             refusal, "");
         }
+        const std::shared_ptr<EditUndo> undo = begin_edit_undo_locked(slot_index, before, info);
         if (slots_.write_edit(slot_index, info)) {
             spdlog::info("[AMS AFC] Updated slot {} info: {} {}", slot_index, info.material,
                          info.color_name);
@@ -6815,27 +6840,26 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 info.spoolman_id > 0 && IMoonrakerAPI::is_safe_material_param(info.material)
                     ? filament::slicer_material(info.material)
                     : info.material;
-            // A SET_COLOR or SET_MATERIAL Moonraker refused never reached
-            // firmware, so its echo is not coming: the lane's pending edit is
-            // withdrawn and the lane shows what AFC holds. A TIMEOUT may
+            // A command Klipper refused never reached AFC, so its echo is not
+            // coming: the edit is taken back whole, HelixScreen's own record
+            // included, and the lane shows what AFC holds. An unanswered one may
             // still land, so it waits for the echo or the pending timeout. Deferred off the
             // callback's thread: apply_user_edit holds mutex_ across the
             // dispatches.
             const auto tok = lifetime_.token();
-            const auto withdraw_on_failure = [tok, this, slot_index](const char* what) {
-                return [tok, this, slot_index, what](const MoonrakerError& err) {
-                    if (err.type == MoonrakerErrorType::TIMEOUT) {
-                        return;
-                    }
-                    spdlog::warn("[AMS AFC] lane {} {} write refused: {}", slot_index + 1, what,
-                                 err.message);
-                    tok.defer("AmsBackendAfc::apply_user_edit.refused",
-                              [this, slot_index, message = err.message]() {
-                                  ams::withdraw_pending(lane_id(slot_index), message);
-                                  repaint_slot_from_lane(slot_index);
-                                  emit_event(kEventSlotChanged, std::to_string(slot_index));
+            const auto send = [&](const std::string& command) {
+                execute_gcode(command, nullptr,
+                              [tok, this, slot_index, undo, command](const MoonrakerError& err) {
+                                  if (err.unanswered()) {
+                                      return;
+                                  }
+                                  spdlog::warn("[AMS AFC] lane {} edit refused at {}: {}",
+                                               slot_index + 1, command, err.message);
+                                  tok.defer("AmsBackendAfc::apply_user_edit.refused",
+                                            [this, undo, message = err.message]() {
+                                                undo_edit(undo, message);
+                                            });
                               });
-                };
             };
 
             // Spoolman ID FIRST — both branches of AFC's set_spoolID() rewrite the
@@ -6848,13 +6872,12 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             // which is why an edit needs two passes to stick.
 
             if (fetch_spool) {
-                execute_gcode(
-                    fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID={}", lane_name, info.spoolman_id));
+                send(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID={}", lane_name, info.spoolman_id));
             } else if (info.spoolman_id == 0 && old_spoolman_id > 0) {
                 // The empty id is AFC's unlink. A lane with remember_spool
                 // keeps its id through it (prestonbrown/helixscreen#1717), and
                 // then shows what AFC holds once the pending unlink times out.
-                execute_gcode(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID=", lane_name));
+                send(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID=", lane_name));
             }
 
             // A field AFC already holds as the edit states it, that the lane
@@ -6878,11 +6901,10 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             if (!fetch_spool && ams::is_declarable_color(info.color_rgb) && !color_held) {
                 char color_hex[8];
                 snprintf(color_hex, sizeof(color_hex), "%06X", info.color_rgb & 0xFFFFFF);
-                execute_gcode(fmt::format("SET_COLOR LANE={} COLOR={}", lane_name, color_hex),
-                              nullptr, withdraw_on_failure("colour"));
+                send(fmt::format("SET_COLOR LANE={} COLOR={}", lane_name, color_hex));
             } else if (!fetch_spool && !ams::is_declarable_color(info.color_rgb) &&
                        ams::is_declarable_color(before.color_rgb)) {
-                execute_gcode(fmt::format("SET_COLOR LANE={} COLOR=", lane_name));
+                send(fmt::format("SET_COLOR LANE={} COLOR=", lane_name));
             }
 
             // Material (validate to prevent command injection). The material
@@ -6893,38 +6915,40 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 // The lane shows what AFC takes from Spoolman.
                 release_fetched_fields(lane_id(slot_index));
             } else if (emptied && !before.material.empty()) {
-                execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL=", lane_name));
+                send(fmt::format("SET_MATERIAL LANE={} MATERIAL=", lane_name));
             } else if (!material_held && !afc_material.empty() &&
                        IMoonrakerAPI::is_safe_material_param(afc_material)) {
-                execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane_name,
-                                          IMoonrakerAPI::gcode_param_value(afc_material)),
-                              nullptr, withdraw_on_failure("material"));
+                send(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane_name,
+                                 IMoonrakerAPI::gcode_param_value(afc_material)));
             } else if (!material_held && !info.material.empty()) {
                 spdlog::warn("[AMS AFC] Skipping SET_MATERIAL - unsafe characters in: {}",
                              info.material);
                 rejected_material = info.material;
             }
 
-            if (!fetch_spool && info.remaining_weight_g > 0) {
-                execute_gcode(set_weight_command(lane_name, info.remaining_weight_g));
+            // AFC meters the weight down while it prints, so only a weight the edit
+            // moved goes out, or one the empty SET_SPOOL_ID just wiped.
+            const bool weight_held =
+                keeps_fields && before.remaining_weight_g == info.remaining_weight_g;
+            if (!fetch_spool && !weight_held && info.remaining_weight_g > 0) {
+                send(set_weight_command(lane_name, info.remaining_weight_g));
                 // A weight AFC metered down holds a fraction the write drops.
                 restate_pending_as_stored(slot_index, std::nullopt, std::string(),
                                           set_weight_grams(info.remaining_weight_g));
-            } else if (emptied && before.remaining_weight_g > 0) {
-                execute_gcode(set_weight_command(lane_name, 0.0f));
+            } else if (emptied && info.remaining_weight_g <= 0 && before.remaining_weight_g > 0) {
+                send(set_weight_command(lane_name, 0.0f));
             }
 
             if (temp_command) {
-                execute_gcode(*temp_command);
+                send(*temp_command);
             }
             // An empty value clears that field on AFC.
             if (info_sendable && info_changed) {
                 const auto quoted = [](const std::string& v) {
                     return v.empty() ? std::string() : IMoonrakerAPI::quoted_gcode_param_value(v);
                 };
-                execute_gcode(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane_name,
-                                          quoted(info.brand),
-                                          quoted(info.firmware_filament_name())));
+                send(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane_name,
+                                 quoted(info.brand), quoted(info.firmware_filament_name())));
             }
 
             // The Orca filament id, where AFC has a lane field for it. Only an
@@ -6936,8 +6960,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 const bool wiped = fetch_spool || unlinking;
                 if (filament_id != afc_filament_id(before) || (wiped && !filament_id.empty())) {
                     if (filament_id.empty() || IMoonrakerAPI::is_safe_gcode_param(filament_id)) {
-                        execute_gcode(fmt::format("SET_FILAMENT_ID LANE={} FILAMENT_ID={}",
-                                                  lane_name, filament_id));
+                        send(fmt::format("SET_FILAMENT_ID LANE={} FILAMENT_ID={}", lane_name,
+                                         filament_id));
                     } else {
                         spdlog::warn("[AMS AFC] Skipping SET_FILAMENT_ID - unsafe id: {}",
                                      filament_id);
@@ -7621,6 +7645,18 @@ const ConfigBackedAction* find_config_backed_action(std::string_view id) {
 
 } // namespace
 
+std::vector<afc::LongMoveSpeed> AmsBackendAfc::lane_long_move_speeds_locked() const {
+    std::vector<afc::LongMoveSpeed> speeds;
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        const auto it = long_move_speeds_.find(helix::text_io::to_lower(slots_.name_of(i)));
+        if (it == long_move_speeds_.end()) {
+            return {};
+        }
+        speeds.push_back(it->second);
+    }
+    return speeds;
+}
+
 std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() const {
     std::lock_guard<std::mutex> lock(mutex_);
     using helix::printer::ActionType;
@@ -7640,8 +7676,30 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         erase_action_ids(actions, {"bowden_length"});
     }
 
+    // AFC takes the forward speed in mm/s, so a multiplier means something only against the
+    // speeds the config gives the lanes, and only where each lane's result stays in AFC's range.
+    const auto speeds = lane_long_move_speeds_locked();
+    if (speeds.empty() && configfile_answered_) {
+        erase_action_ids(actions, {"speed_fwd", "speed_rev"});
+    }
+
     // Overlay dynamic values onto default actions
     for (auto& a : actions) {
+        if (a.id == "speed_fwd" || a.id == "speed_rev") {
+            if (speeds.empty()) {
+                a.enabled = false;
+                a.disable_reason = TR_NOOP("Loading configuration...");
+            } else if (a.id == "speed_fwd") {
+                const auto [slowest, fastest] =
+                    std::minmax_element(speeds.begin(), speeds.end(), [](auto& l, auto& r) {
+                        return l.forward_mm_s < r.forward_mm_s;
+                    });
+                a.min_value = std::max(a.min_value, afc::kLongMoveMinMmS / slowest->forward_mm_s);
+                a.max_value = std::min(a.max_value, afc::kLongMoveMaxMmS / fastest->forward_mm_s);
+            } else {
+                a.current_value = std::any(speeds.front().reverse_factor);
+            }
+        }
         if (a.id == "bowden_length") {
             if (const auto bowden = hub_bowden_length_unlocked(bowden_hub_unlocked(-1))) {
                 a.current_value = *bowden;
@@ -7657,17 +7715,31 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
-    // Overlay toolhead distances from first extruder (single-extruder default)
-    if (!extruders_.empty()) {
-        const auto& ext = extruders_[0];
-        for (auto& a : actions) {
-            if (a.id == "tool_stn") {
-                a.current_value = std::any(ext.tool_stn);
-            } else if (a.id == "tool_stn_unload") {
-                a.current_value = std::any(ext.tool_stn_unload);
-            } else if (a.id == "tool_sensor_after_extruder") {
-                a.current_value = std::any(ext.tool_sensor_after_extruder);
-            }
+    // A distance AFC has not reported stays disabled: the number shown in its place would be
+    // saved to AFC's config on the first touch.
+    const auto show_distance = [](DeviceAction& a, const std::optional<float>& mm) {
+        if (mm) {
+            a.current_value = std::any(*mm);
+        } else {
+            a.enabled = false;
+            a.disable_reason = TR_NOOP("Loading configuration...");
+        }
+    };
+    const auto distances_of = [this](const std::string& extruder) {
+        const auto it = extruder_sensors_.find(extruder);
+        return it == extruder_sensors_.end() ? AfcExtruderSensors{} : it->second;
+    };
+
+    // Toolhead distances from the first extruder (single-extruder default)
+    const AfcExtruderSensors first_head =
+        extruders_.empty() ? AfcExtruderSensors{} : distances_of(extruders_[0].name);
+    for (auto& a : actions) {
+        if (a.id == "tool_stn") {
+            show_distance(a, first_head.tool_stn);
+        } else if (a.id == "tool_stn_unload") {
+            show_distance(a, first_head.tool_stn_unload);
+        } else if (a.id == "tool_sensor_after_extruder") {
+            show_distance(a, first_head.tool_sensor_after_extruder);
         }
     }
 
@@ -7692,18 +7764,25 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
 
         for (int i = 0; i < static_cast<int>(extruders_.size()); ++i) {
             const auto& ext = extruders_[i];
+            const AfcExtruderSensors head = distances_of(ext.name);
             const std::string suffix = "_T" + std::to_string(i);
-            for (DeviceAction a :
-                 {DeviceAction::slider("tool_stn" + suffix, "Sensor to Nozzle", "toolhead",
-                                       std::any(ext.tool_stn), 0.0f, 200.0f, "mm", "ruler",
-                                       "Distance from toolhead sensor to nozzle tip"),
-                  DeviceAction::slider("tool_stn_unload" + suffix, "Unload Distance", "toolhead",
-                                       std::any(ext.tool_stn_unload), 0.0f, 200.0f, "mm", "ruler",
-                                       "Retraction distance to clear extruder gears"),
-                  DeviceAction::slider("tool_sensor_after_extruder" + suffix, "Post-Sensor Clear",
-                                       "toolhead", std::any(ext.tool_sensor_after_extruder), 0.0f,
-                                       100.0f, "mm", "ruler",
-                                       "Extra distance to move once sensors clear")}) {
+            for (const auto& [action, mm] :
+                 std::initializer_list<std::pair<DeviceAction, std::optional<float>>>{
+                     {DeviceAction::slider("tool_stn" + suffix, "Sensor to Nozzle", "toolhead",
+                                           0.0f, 0.0f, 200.0f, "mm", "ruler",
+                                           "Distance from toolhead sensor to nozzle tip"),
+                      head.tool_stn},
+                     {DeviceAction::slider("tool_stn_unload" + suffix, "Unload Distance",
+                                           "toolhead", 0.0f, 0.0f, 200.0f, "mm", "ruler",
+                                           "Retraction distance to clear extruder gears"),
+                      head.tool_stn_unload},
+                     {DeviceAction::slider("tool_sensor_after_extruder" + suffix,
+                                           "Post-Sensor Clear", "toolhead", 0.0f, 0.0f, 100.0f,
+                                           "mm", "ruler",
+                                           "Extra distance to move once sensors clear"),
+                      head.tool_sensor_after_extruder}}) {
+                DeviceAction a = action;
+                show_distance(a, mm);
                 a.tool_index = i;
                 a.extruder = klipper_extruder_name_unlocked(ext.name);
                 actions.push_back(std::move(a));
@@ -7824,6 +7903,13 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
+    for (auto& a : actions) {
+        const auto it = runtime_settings_.find(a.id);
+        if (it != runtime_settings_.end() && it->second.has_value()) {
+            a.current_value = it->second;
+        }
+    }
+
     // A slider cannot show a value outside its range, and the first touch would send one
     // inside it: a CANVAS's hub sits at the toolhead, 8 mm from the gears, under a bowden
     // slider that starts at 100 mm. Such a row stays, disabled, saying why.
@@ -7853,6 +7939,44 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     }
 
     return actions;
+}
+
+AmsError AmsBackendAfc::send_runtime_setting(const std::string& action_id, const std::any& value,
+                                             const std::vector<std::string>& commands) {
+    std::any previous;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        previous = std::exchange(runtime_settings_[action_id], value);
+    }
+    const auto put_back = [this, action_id, value, previous]() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto it = runtime_settings_.find(action_id);
+            // A later change to the same setting stands.
+            if (it == runtime_settings_.end() ||
+                !helix::printer::device_action_values_equal(it->second, value)) {
+                return;
+            }
+            it->second = previous;
+        }
+        emit_event(EVENT_STATE_CHANGED);
+    };
+    for (const std::string& command : commands) {
+        AmsError err = execute_gcode(
+            command, nullptr,
+            [put_back](const MoonrakerError& refusal) {
+                // A command still waiting its turn answers with a timeout.
+                if (refusal.type != MoonrakerErrorType::TIMEOUT) {
+                    put_back();
+                }
+            },
+            /*silent=*/true);
+        if (!err) {
+            put_back();
+            return err;
+        }
+    }
+    return AmsErrorHelper::success();
 }
 
 AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const std::any& value) {
@@ -8026,23 +8150,36 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (!value_err) {
             return value_err;
         }
-        if (multiplier < 0.5f || multiplier > 2.0f) {
+        const bool forward = action_id == "speed_fwd";
+        if (forward && (multiplier < 0.5f || multiplier > 2.0f)) {
             return AmsError(AmsResult::WRONG_STATE, "Speed multiplier must be 0.5-2.0x",
                             lv_tr("Invalid value"),
                             lv_tr("Enter a multiplier between 0.5 and 2.0"));
         }
-        // AFC SET_LONG_MOVE_SPEED is per-lane; apply to all lanes
-        std::string param = (action_id == "speed_fwd") ? "FWD_SPEED" : "RWD_FACTOR";
-        if (slots_.slot_count() == 0) {
-            return AmsErrorHelper::not_supported("No AFC lanes configured");
+        if (!forward &&
+            (multiplier < afc::kReverseFactorMin || multiplier > afc::kReverseFactorMax)) {
+            return AmsError(AmsResult::WRONG_STATE, "Reverse multiplier must be 0.5-1.2x",
+                            lv_tr("Invalid value"), "");
         }
-        for (int i = 0; i < slots_.slot_count(); ++i) {
-            AmsError err = execute_gcode("SET_LONG_MOVE_SPEED LANE=" + slots_.name_of(i) + " " +
-                                         param + "=" + std::to_string(multiplier));
-            if (!err)
-                return err;
+        // SET_LONG_MOVE_SPEED is per lane: FWD_SPEED in mm/s, RWD_FACTOR a multiplier.
+        std::vector<std::string> commands;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto speeds = lane_long_move_speeds_locked();
+            for (size_t i = 0; i < speeds.size(); ++i) {
+                const std::string value_text =
+                    forward ? fmt::format("FWD_SPEED={:.1f}",
+                                          std::clamp(speeds[i].forward_mm_s * multiplier,
+                                                     afc::kLongMoveMinMmS, afc::kLongMoveMaxMmS))
+                            : fmt::format("RWD_FACTOR={:.2f}", multiplier);
+                commands.push_back(fmt::format("SET_LONG_MOVE_SPEED LANE={} {}",
+                                               slots_.name_of(static_cast<int>(i)), value_text));
+            }
         }
-        return AmsErrorHelper::success();
+        if (commands.empty()) {
+            return AmsErrorHelper::not_supported("No AFC lane speeds known");
+        }
+        return send_runtime_setting(action_id, std::any(multiplier), commands);
     } else if (action_id == "test_lanes") {
         return execute_gcode("AFC_TEST_LANES");
     } else if (action_id == "change_blade") {
@@ -8171,10 +8308,12 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         std::string ext_name;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            ext_name = afc_extruder_section_for_tool_unlocked(th_tool);
-        }
-        if (ext_name.empty()) {
-            ext_name = (th_tool > 0) ? "extruder" + std::to_string(th_tool) : "extruder";
+            // The head whose distance the slider showed, by its place in AFC's list.
+            if (th_tool < 0 || th_tool >= static_cast<int>(extruders_.size())) {
+                return AmsErrorHelper::not_supported("Invalid extruder index: " +
+                                                     std::to_string(th_tool));
+            }
+            ext_name = extruders_[static_cast<size_t>(th_tool)].name;
         }
 
         std::string param;
@@ -8204,16 +8343,16 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (!value_err) {
             return value_err;
         }
-        execute_gcode(fmt::format("AFC_TOGGLE_MACRO POOP={}", val ? 1 : 0));
-        return AmsErrorHelper::success();
+        return send_runtime_setting(action_id, std::any(val),
+                                    {fmt::format("AFC_TOGGLE_MACRO POOP={}", val ? 1 : 0)});
     }
     if (action_id == "brush_enabled") {
         const auto [val, value_err] = printer::device_action_value<bool>(value, "brush state");
         if (!value_err) {
             return value_err;
         }
-        execute_gcode(fmt::format("AFC_TOGGLE_MACRO WIPE={}", val ? 1 : 0));
-        return AmsErrorHelper::success();
+        return send_runtime_setting(action_id, std::any(val),
+                                    {fmt::format("AFC_TOGGLE_MACRO WIPE={}", val ? 1 : 0)});
     }
 
     // The other config-backed settings are written at once to the file that holds them.

@@ -128,7 +128,9 @@ unload. While `ready` is false, every action is refused.
 - **Load and unload** stay pending until Moonraker completes the macro call. Completion
   emits `kEventLoadComplete` or `kEventUnloadComplete`; failure unwinds the pending
   action and keeps the reason in `operation_detail` until the next action or
-  `clear_fault()`. The macro's own error reaches the user through the G-code error
+  `clear_fault()`. An answer that times out ends nothing: the action stays pending until
+  Klipper has finished the script (`wait_out_script()`), then ends with neither event nor
+  reason. The macro's own error reaches the user through the G-code error
   stream, so the dispatch passes `caller_surfaces_errors=false` and only unwinds. Both
   callbacks hop to the main thread through the lifetime token.
 - **Unload** names the lane the loaded slot sits on (`FPS=<lane id>`), so it empties the
@@ -193,7 +195,8 @@ OpenAMS reports no colour, material or spool identity, so a lane's identity is i
 
 - **Writer, without `[openams_spoolman]`.** HelixScreen writes the record: `apply_user_edit()`
   goes through `persist_user_record_locked()`, metered
-  weights and Spoolman's details through the shared persist helpers. A record whose `writer`
+  weights and Spoolman's details through the shared persist helpers. The record's temperatures
+  are laid on the slot every frame (`apply_record_temps_locked()`). A record whose `writer`
   names another producer is never overwritten (the store's writer rule).
 - **With `[openams_spoolman]`** (the openams Moonraker component, `moonraker/openams_spoolman/`
   in OpenAMSOrg/openams): it registers `lane_data` as a Moonraker local namespace, which clients

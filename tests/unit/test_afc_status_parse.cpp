@@ -107,7 +107,7 @@ TEST_CASE("AFC state parse reads units, system extruders and name lists", "[afc]
              {"system",
               {{"num_extruders", 2},
                {"extruders",
-                {{"extruder1", {{"lane_loaded", nullptr}, {"tool_stn", 42.0}}},
+                {{"extruder1", {{"lane_loaded", nullptr}}},
                  {"extruder", {{"lane_loaded", "lane1"}, {"lanes", {"lane1", "lane2"}}}}}}}}});
     REQUIRE(d.units);
     REQUIRE(d.units->refs.size() == 2);
@@ -125,7 +125,6 @@ TEST_CASE("AFC state parse reads units, system extruders and name lists", "[afc]
     CHECK((*d.system_extruders)[0].name == "extruder");
     CHECK((*d.system_extruders)[0].available_lanes.size() == 2);
     CHECK((*d.system_extruders)[1].lane_loaded.empty());
-    CHECK((*d.system_extruders)[1].tool_stn == Catch::Approx(42.0f));
 }
 
 TEST_CASE("AFC buffer parse reads an FPS_PSF frame into a pressure reading",

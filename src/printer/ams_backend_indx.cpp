@@ -222,11 +222,14 @@ AmsBackendIndx::set_material_line_locked(int slot_index, const SlotInfo& before,
 AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
     std::optional<int> macro_link;
     std::optional<MaterialWrite> material_line;
+    helix::SharedCallback<void(const MoonrakerError&)> on_refused;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (const SlotInfo* slot = system_info_.get_slot_global(slot_index);
-            slot && !naming_load_material_) {
-            material_line = set_material_line_locked(slot_index, *slot, info);
+        if (const SlotInfo* slot = system_info_.get_slot_global(slot_index)) {
+            on_refused = undo_edit_if_rejected(begin_edit_undo_locked(slot_index, *slot, info));
+            if (!naming_load_material_) {
+                material_line = set_material_line_locked(slot_index, *slot, info);
+            }
         }
         const auto it = state_.tool_spool_ids.find(slot_index);
         if (it != state_.tool_spool_ids.end()) {
@@ -255,7 +258,7 @@ AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
     if (material_line) {
         // The edit's echo is the type as INDX records it.
         restate_pending_as_stored(slot_index, std::nullopt, material_line->type);
-        AmsError sent = execute_gcode(material_line->line);
+        AmsError sent = execute_gcode(material_line->line, nullptr, on_refused);
         if (!sent.success()) {
             sent.partially_applied = true;
             return sent;
@@ -270,7 +273,7 @@ AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
     // save_variables copy (t<n>__spool_id) that survives a restart. None is
     // "no spool", the variable's own default.
     if (contract_.has_set_spool) {
-        AmsError sent = execute_gcode(indx::set_spool_gcode(slot_index, link));
+        AmsError sent = execute_gcode(indx::set_spool_gcode(slot_index, link), nullptr, on_refused);
         if (!sent.success()) {
             sent.partially_applied = true;
             return sent;
@@ -281,7 +284,8 @@ AmsError AmsBackendIndx::apply_user_edit(int slot_index, const SlotInfo& info) {
     AmsError sent = execute_gcode(
         fmt::format("SET_GCODE_VARIABLE MACRO=T{} VARIABLE=spool_id VALUE={}\n"
                     "SAVE_VARIABLE VARIABLE=t{}__spool_id VALUE={}",
-                    slot_index, value, slot_index, value)); // DISPLAY_NUMBERING_OK: gcode names
+                    slot_index, value, slot_index, value), // DISPLAY_NUMBERING_OK: gcode names
+        nullptr, on_refused);
     if (!sent.success()) {
         sent.partially_applied = true;
         return sent;

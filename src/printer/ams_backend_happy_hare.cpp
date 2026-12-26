@@ -3885,6 +3885,38 @@ bool edits_gate_map(const SlotInfo& old, const SlotInfo& info, bool weights) {
 }
 } // namespace
 
+AmsError AmsBackendHappyHare::send_gate_edit(const std::string& gcode, int slot_index,
+                                             const SlotInfo& info, const SlotInfo& before) {
+    std::shared_ptr<EditUndo> undo;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        undo = begin_edit_undo_locked(slot_index, before, info);
+    }
+    auto written = record_once_written(slot_index, info);
+    auto refused = [this, slot_index, undo,
+                    withdraw = withdraw_edit_if_rejected(slot_index)](const MoonrakerError& err) {
+        if (!err.unanswered()) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto* entry = slots_.get_mut(slot_index);
+            if (const auto edit = settle_refused_edit_locked(undo); edit && entry) {
+                // The record waits for the gate map, so it never held the edit.
+                std::optional<helix::ams::FilamentSlotOverride> unsaved;
+                edit->take_off(entry->info, unsaved);
+            }
+        }
+        withdraw(err);
+    };
+    return execute_gcode(gcode, std::move(written), std::move(refused), /*silent=*/false);
+}
+
+void AmsBackendHappyHare::clear_slot_override(int slot_index) {
+    // The gate map's own clear went out with the cleared edit that precedes this.
+    if (defer_clear_to_firmware_write(slot_index)) {
+        return;
+    }
+    AmsSubscriptionBackend::clear_slot_override(slot_index);
+}
+
 AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& info) {
     int old_spoolman_id = 0;
     int old_mapped_tool = -1;
@@ -3900,6 +3932,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
     std::optional<int> default_extruder_temp;
     bool weights = false;
     SlotInfo old_weights;
+    SlotInfo before;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -3913,6 +3946,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
         }
 
         // Capture old values BEFORE updating (needed to detect clears / remaps)
+        before = entry->info;
         old_spoolman_id = entry->info.spoolman_id;
         old_mapped_tool = entry->info.mapped_tool;
         old_had_identity = has_tracked_spool(entry->info) || entry->info.has_filament_info() ||
@@ -3944,11 +3978,15 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
             spdlog::info("[AMS HappyHare] Updated slot {} info: {} {}", slot_index, info.material,
                          info.color_name);
         }
-
-        // Record the user's identity in the override store: the gate map cannot
-        // hold brand / spool_name / total weight / colour name at all.
-        persist_user_record_locked(slot_index, info);
     }
+
+    // Record the user's identity in the override store: the gate map cannot
+    // hold brand / spool_name / total weight / colour name at all. An edit the
+    // gate map takes is recorded by send_gate_edit(), once it is written.
+    const auto record_now = [&] {
+        std::lock_guard<std::mutex> lock(mutex_);
+        persist_user_record_locked(slot_index, info);
+    };
 
     // From 4.2 the gate map holds the weights, and states them back in whole
     // grams whether this edit writes them or Happy Hare takes a linked spool's.
@@ -3986,6 +4024,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
             spdlog::warn("[AMS HappyHare] Clear of gate {} reached us mid-print; firmware "
                          "write skipped",
                          slot_index);
+            record_now();
             emit_event(kEventSlotChanged, std::to_string(slot_index));
             AmsError skipped(AmsResult::COMMAND_FAILED,
                              "A running print is using this gate; firmware write skipped",
@@ -4003,7 +4042,9 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
         const std::string wipe = fmt::format(
             "MMU_GATE_MAP GATE={} MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1{}{} QUIET=1",
             slot_index, temp, weights ? " WEIGHT=-1 INITIAL_WEIGHT=-1" : "");
-        execute_gcode(wipe);
+        if (auto err = send_gate_edit(wipe, slot_index, info, before); !err.success()) {
+            return err;
+        }
         spdlog::debug("[AMS HappyHare] Sent: {}", wipe);
 
         // Tool-to-gate mapping is a separate Happy Hare concern from
@@ -4105,8 +4146,12 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
     }
 
     if (has_changes) {
-        execute_gcode(cmd);
+        if (auto err = send_gate_edit(cmd, slot_index, info, before); !err.success()) {
+            return err;
+        }
         spdlog::debug("[AMS HappyHare] Sent: {}", cmd);
+    } else {
+        record_now();
     }
 
     // Tool-to-gate mapping is a separate Happy Hare concern from MMU_GATE_MAP
@@ -4925,6 +4970,37 @@ AmsError AmsBackendHappyHare::send_heater_command(const std::string& command,
     return result;
 }
 
+AmsError AmsBackendHappyHare::send_heater_stop(const std::vector<std::string>& targets,
+                                               std::function<void()> clear_locked) {
+    unsigned cycle;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        cycle = dry_starts_;
+    }
+    auto unanswered = std::make_shared<size_t>(targets.size());
+    auto stopped = [this, unanswered, cycle, clear_locked = std::move(clear_locked)] {
+        if (--*unanswered > 0) {
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (dry_starts_ != cycle) {
+                return;
+            }
+            clear_locked();
+        }
+        emit_event(EVENT_STATE_CHANGED);
+    };
+    AmsError result = AmsErrorHelper::not_supported("No unit with a heater");
+    for (const auto& target : targets) {
+        result = execute_gcode("MMU_HEATER STOP=1" + target, stopped, nullptr, /*silent=*/true);
+        if (!result.success()) {
+            return result;
+        }
+    }
+    return result;
+}
+
 AmsError AmsBackendHappyHare::start_drying(float temp_c, int duration_min, int fan_pct, int unit) {
     (void)fan_pct; // Happy Hare MMU_HEATER does not accept a FAN parameter
     return start_drying_cycle(temp_c, duration_min, std::nullopt, unit);
@@ -5051,6 +5127,7 @@ AmsError AmsBackendHappyHare::start_drying_cycle(float temp_c, int duration_min,
             // A shared heater rotates every empty gate when GATES= is left out.
             targets = {unit_suffix_locked(unit)};
         }
+        ++dry_starts_;
         dryer_info_.duration_min = duration_min;
         dry_end_epoch_ = now_fn_() + static_cast<std::time_t>(duration_min) * 60;
         dry_humidity_target_ = humidity_pct;
@@ -5079,16 +5156,17 @@ AmsError AmsBackendHappyHare::stop_drying(int unit) {
         if (!dryer_info_.supported) {
             return AmsErrorHelper::not_supported("Dryer not available on this hardware");
         }
+    }
+
+    spdlog::info("[AMS HappyHare] Stopping dryer (unit {})", unit);
+    return send_heater_stop(heater_targets_for_unit(unit), [this] {
         dry_end_epoch_ = 0;
         dry_humidity_target_.reset();
         forget_dry_gates_locked();
         dryer_info_.active = false;
         dryer_info_.remaining_min = 0;
         dryer_info_.duration_min = 0;
-    }
-
-    spdlog::info("[AMS HappyHare] Stopping dryer (unit {})", unit);
-    return send_heater_command("MMU_HEATER STOP=1", unit);
+    });
 }
 
 AmsError AmsBackendHappyHare::stop_drying_gates(int unit, const std::vector<int>& gates) {
@@ -5102,21 +5180,6 @@ AmsError AmsBackendHappyHare::stop_drying_gates(int unit, const std::vector<int>
             return AmsErrorHelper::not_supported("Drying selected gates");
         }
         targets = heater_targets_for_gates_locked(gates);
-        // A stopped gate leaves the selection, or a later temperature change, which is raw
-        // heater control in Happy Hare, would heat it again outside any cycle.
-        if (!targets.empty() && !dry_gates_.empty()) {
-            dry_gates_.erase(std::remove_if(dry_gates_.begin(), dry_gates_.end(),
-                                            [&gates](int g) {
-                                                return std::find(gates.begin(), gates.end(), g) !=
-                                                       gates.end();
-                                            }),
-                             dry_gates_.end());
-            if (dry_gates_.empty()) {
-                dry_end_epoch_ = 0;
-                dry_humidity_target_.reset();
-                forget_dry_gates_locked();
-            }
-        }
     }
     if (targets.empty()) {
         return AmsError{AmsResult::WRONG_STATE, "None of the selected gates exist",
@@ -5125,7 +5188,24 @@ AmsError AmsBackendHappyHare::stop_drying_gates(int unit, const std::vector<int>
     // The rest of the cycle keeps running, so its clock and targets stay as they are;
     // the next status frame says which gates are still drying.
     spdlog::info("[AMS HappyHare] Stopping dryer on selected gates (unit {})", unit);
-    return send_heater_command("MMU_HEATER STOP=1", targets);
+    return send_heater_stop(targets, [this, gates] {
+        // A stopped gate leaves the selection, or a later temperature change, which is raw
+        // heater control in Happy Hare, would heat it again outside any cycle.
+        if (dry_gates_.empty()) {
+            return;
+        }
+        dry_gates_.erase(std::remove_if(dry_gates_.begin(), dry_gates_.end(),
+                                        [&gates](int g) {
+                                            return std::find(gates.begin(), gates.end(), g) !=
+                                                   gates.end();
+                                        }),
+                         dry_gates_.end());
+        if (dry_gates_.empty()) {
+            dry_end_epoch_ = 0;
+            dry_humidity_target_.reset();
+            forget_dry_gates_locked();
+        }
+    });
 }
 
 AmsError AmsBackendHappyHare::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {

@@ -41,6 +41,8 @@ struct MoonrakerError {
     const char* message_tag = nullptr;
     /// Values for the `{}` placeholders in message_tag, filled after translation.
     std::vector<std::string> message_args;
+    /// The request never left: refused by the client, or its send failed.
+    bool not_sent = false;
 
     /**
      * @brief Check if there's an error
@@ -117,6 +119,12 @@ struct MoonrakerError {
      */
     bool command_may_still_run(bool sent) const {
         return command_may_still_run() || (sent && is_transport_loss());
+    }
+
+    /// The request went out and nothing answered it, so the printer may have
+    /// taken it: a timeout, or a socket lost after the send.
+    bool unanswered() const {
+        return command_may_still_run(!not_sent);
     }
 
     /**
@@ -338,6 +346,15 @@ struct MoonrakerError {
         err.type = MoonrakerErrorType::CONNECTION_LOST;
         err.method = method_name;
         err.message = message;
+        return err;
+    }
+
+    /// A connection_lost() for a request that never left
+    static MoonrakerError
+    connection_lost_unsent(const std::string& method_name = "",
+                           const std::string& message = "WebSocket connection lost") {
+        MoonrakerError err = connection_lost(method_name, message);
+        err.not_sent = true;
         return err;
     }
 

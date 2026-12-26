@@ -1468,8 +1468,10 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// leaves its filament unchanged; empty otherwise. Caller holds mutex_.
     [[nodiscard]] std::string kept_subtype_locked(int head, const SlotInfo& info) const;
 
-    /// Send @p plan for @p head. Main thread, mutex_ not held.
-    void write_task_filament_record(int head, const SlotInfo& info, const RecordWrite& plan);
+    /// Send @p plan for @p head; @p on_refused hears an error, on the main
+    /// thread. Main thread, mutex_ not held.
+    void write_task_filament_record(int head, const SlotInfo& info, const RecordWrite& plan,
+                                    helix::SharedCallback<void(const MoonrakerError&)> on_refused);
 
     /// Whether a user edit's write of @p head's record is refused: the offset
     /// calibration holds the heads; the print state (this backend's own

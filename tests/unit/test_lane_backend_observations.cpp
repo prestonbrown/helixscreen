@@ -27,9 +27,11 @@
 #include "printer_state.h"
 #include "test_helpers/ace_test_access.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
+#include "test_helpers/afc_lane_feed.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/happy_hare_test_access.h"
+#include "test_helpers/mock_printer.h"
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
@@ -66,13 +68,12 @@ using helix::test::RegisteredBackend;
 namespace {
 /// A backend with no Moonraker behind it, registered so its lane ids are real.
 using Ad5xHarness = RegisteredBackend<AmsBackendAd5xIfs>;
-using AfcHarness = RegisteredBackend<AmsBackendAfc>;
-using HappyHareHarness = RegisteredBackend<AmsBackendHappyHare>;
-/// A CFS whose identity writes reach the box: an edit the box never receives
-/// is refused, and these cases edit lanes.
-class SentCfs : public AmsBackendCfs {
+using AfcHarness = RegisteredBackend<helix::test::SentAfc>;
+/// A backend whose edits reach the printer and are taken: one the printer never
+/// receives is refused, and these cases edit lanes.
+template <typename Backend> class Sent : public Backend {
   public:
-    using AmsBackendCfs::AmsBackendCfs;
+    using Backend::Backend;
     helix::AmsError execute_gcode(const std::string& /*gcode*/) override {
         return helix::AmsErrorHelper::success();
     }
@@ -86,31 +87,16 @@ class SentCfs : public AmsBackendCfs {
         return helix::AmsErrorHelper::success();
     }
 };
+using SentCfs = Sent<AmsBackendCfs>;
+using HappyHareHarness = RegisteredBackend<Sent<AmsBackendHappyHare>>;
 using CfsHarness = helix::test::RegisteredWired<SentCfs>;
 using AceHarness = RegisteredBackend<AmsBackendAce>;
 using SnapmakerHarness = helix::test::RegisteredWired<AmsBackendSnapmaker>;
 using ToolChangerHarness = RegisteredBackend<AmsBackendToolChanger>;
-/// A QIDI Box whose SAVE_VARIABLEs reach the printer, as SentCfs.
-class SentQidi : public AmsBackendQidi {
-  public:
-    using AmsBackendQidi::AmsBackendQidi;
-    helix::AmsError execute_gcode(const std::string& /*gcode*/) override {
-        return helix::AmsErrorHelper::success();
-    }
-    helix::AmsError execute_gcode(const std::string& /*gcode*/,
-                                  helix::SharedCallback<void()> on_complete,
-                                  helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
-                                  bool /*silent*/) override {
-        if (on_complete) {
-            on_complete();
-        }
-        return helix::AmsErrorHelper::success();
-    }
-};
-using QidiHarness = helix::test::RegisteredWired<SentQidi>;
+using QidiHarness = helix::test::RegisteredWired<Sent<AmsBackendQidi>>;
 
 /// An AFC backend running the real apply_user_edit dispatch chain, whose
-/// SET_COLOR/SET_MATERIAL send answers the way a refused Moonraker call does:
+/// SET_COLOR/SET_MATERIAL/SET_SPOOL_ID send answers the way a refused Moonraker call does:
 /// through the error callback, after the send itself already returned
 /// (prestonbrown/helixscreen#1633).
 class RefusedGcodeAfc : public AmsBackendAfc {
@@ -121,14 +107,15 @@ class RefusedGcodeAfc : public AmsBackendAfc {
     // cancel, where refusing both lets either cancel clear the shared guard.
     bool refuse_set_color = false;
     bool refuse_set_material = false;
+    bool refuse_set_spool_id = false;
 
     helix::AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()>,
                                   helix::SharedCallback<void(const MoonrakerError&)> on_error,
                                   bool /*silent*/ = true) override {
         const bool refused = (refuse_set_color && gcode.rfind("SET_COLOR ", 0) == 0) ||
-                             (refuse_set_material && gcode.rfind("SET_MATERIAL ", 0) == 0);
-        if (refused && on_error &&
-            (gcode.rfind("SET_COLOR ", 0) == 0 || gcode.rfind("SET_MATERIAL ", 0) == 0)) {
+                             (refuse_set_material && gcode.rfind("SET_MATERIAL ", 0) == 0) ||
+                             (refuse_set_spool_id && gcode.rfind("SET_SPOOL_ID ", 0) == 0);
+        if (refused && on_error) {
             // Inline, on the dispatching thread, while apply_user_edit still
             // holds the backend mutex: the tightest shape the callback fires in.
             MoonrakerError err;
@@ -627,7 +614,10 @@ const NamedRun kEditRows[] = {
      }},
     {"Snapmaker",
      [] {
-         SnapmakerHarness harness;
+         // Its record write goes to the API itself, so this row has a printer to take it.
+         MockPrinter printer;
+         printer.state.update_from_status({{"webhooks", {{"state", "ready"}}}});
+         SnapmakerHarness harness(&printer.api);
          snapmaker_idle(*harness); // an edit writes print_task_config only once a state is read
          edit_between_frames(*harness, 0, [&] {
              feed_filament_detect(
@@ -766,6 +756,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "a SET_* Moonraker refuses withdraws the edit'
     SECTION("a refused SET_MATERIAL") {
         harness->refuse_set_material = true;
     }
+    SECTION("a refused SET_SPOOL_ID") {
+        harness->refuse_set_spool_id = true;
+    }
     init_afc_lanes(*harness);
     feed_afc_lane(
         *harness, "lane1",
@@ -774,13 +767,22 @@ TEST_CASE_METHOD(LVGLTestFixture, "a SET_* Moonraker refuses withdraws the edit'
     auto edit = harness->get_slot_info(0);
     edit.color_rgb = 0x00FF00u;
     edit.material = "PETG";
+    edit.spoolman_id = harness->refuse_set_spool_id ? 42 : 0;
     helix::test::edit_slot_as_user(*harness, 0, edit);
     REQUIRE(lane_sources(harness.lane(0)).pending.has_value());
+    const auto has_record = [&] {
+        std::lock_guard<std::mutex> lock(helix::AfcTestAccess::mutex(*harness));
+        return helix::AfcTestAccess::overrides(*harness).count(0) > 0;
+    };
+    REQUIRE(has_record());
 
     // The refusal arrives on the error callback and hops to the main thread.
     helix::ui::UpdateQueue::instance().drain();
     CHECK_FALSE(lane_sources(harness.lane(0)).pending.has_value());
     CHECK(harness->get_slot_info(0).material == "PLA");
+    CHECK(harness->get_slot_info(0).spoolman_id == 0);
+    // A saved record would bring the refused edit back on the next start.
+    CHECK_FALSE(has_record());
 }
 
 namespace {

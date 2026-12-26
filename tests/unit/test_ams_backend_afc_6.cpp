@@ -312,6 +312,14 @@ TEST_CASE("AFC load that never starts names no incoming lane", "[ams][afc][dispa
         h.on_klipper_restarted();
         CHECK(h.action() == AmsAction::IDLE);
     }
+    SECTION("Klipper rejects it") {
+        REQUIRE(h.load_filament(2).success());
+        // No answer in time leaves the macro running.
+        h.reject(MoonrakerErrorType::TIMEOUT);
+        CHECK(h.action() == AmsAction::LOADING);
+        h.reject(MoonrakerErrorType::JSON_RPC_ERROR);
+        CHECK(h.action() == AmsAction::IDLE);
+    }
     CHECK(h.get_system_info().pending_target_slot == -1);
     CHECK(h.get_system_info().path_active_slot() == -1);
 }

@@ -280,8 +280,10 @@ whole, `null` between commands, and a frame without the key leaves it as it was
 - **Failed script:** Klipper refusing the app's script, or a command in it raising, ends the
   operation in ERROR with the module's fault (below) or the error as the status line, so
   telemetry records a failure classed by that text and AmsErrorBridge raises the fault. A
-  timeout, a lost connection or a failure before the script went out says nothing of the
-  outcome: IDLE, marked `operation_stopped`. The user's next command clears it. The refusal
+  lost connection or a failure before the script went out says nothing of the
+  outcome: IDLE, marked `operation_stopped`. An answer that times out (300 s) is no end at all:
+  the operation stays busy until Klipper has finished the script (`wait_out_script()`: an `M400`
+  queued behind it answers), then the envelope is restored and the toolhead sensor judges it. The user's next command clears it. The refusal
   reaches the user once: here the backend claims the RPC report (`caller_surfaces_errors`), so
   GcodeErrorRouter's toast of the same `!!` prose stands down for the bridge's dialog. On stock
   firmware the `!!` copy is a coded raise the router decodes with unit and slot, so that dialog
@@ -400,7 +402,8 @@ read of the records to land, so a frame that beats it cannot post a bare record 
 one. The lane record (`lane_data`, writer `helixscreen`) carries what the box has no field for
 (brand, spool, weights, temperatures, colour name, catalog pick, a material without a code)
 plus the colour and material for slicers. Firmware outranks the record wherever the box
-states a field.
+states a field, except temperatures: the box only looks those up for its material code, so a
+temperature the record states for the shown material stands (`apply_record_temps_locked()`).
 
 **Clear Spool** resets the box too, so Creality's own screen agrees. Its cleared edit is the
 box write (once; `clear_slot_override()` is the lane half and writes nothing): stock sends
@@ -576,7 +579,8 @@ in the constructor and converges on the first full box frame in `handle_status`:
   box must stand down, or a print-file tool change / its runout refill can drive bay
   filament into the tube the external spool occupies), latches `bypass_declared_`, and
   `derive_stock_bypass_locked()` maps toolhead-sensor filament with no active lane to the
-  `-2` sentinel. `disable` re-arms with `ENABLE=1` and drops the declaration.
+  `-2` sentinel. `disable` re-arms with `ENABLE=1` and drops the declaration once Klipper has
+  run it: if it is refused, bypass stays on and the toggle can be turned off again.
 
 Two deliberate subtleties in the stock derivation:
 

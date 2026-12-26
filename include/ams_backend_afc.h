@@ -32,6 +32,7 @@
 #include "lane_observation.h"
 #include "slot_registry.h"
 
+#include <any>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -154,6 +155,10 @@ struct AfcExtruderSensors {
     /// tool_start / tool_end pin options. Unset until AFC reports each.
     std::optional<bool> start_sensor_fitted;
     std::optional<bool> end_sensor_fitted;
+    /// The distances AFC moves this head's filament by, in mm. Unset until AFC reports each.
+    std::optional<float> tool_stn;
+    std::optional<float> tool_stn_unload;
+    std::optional<float> tool_sensor_after_extruder;
 
     /// Whether a toolhead sensor is fitted, as far as AFC's status has said.
     [[nodiscard]] std::optional<bool> sensor_fitted() const {
@@ -398,6 +403,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         /// those get a tool lane, so only those can be mounted by
         /// AFC_SELECT_TOOL.
         std::set<std::string> toolchanger_extruders;
+        /// Each lane's configured long move speed, by lowercased lane name.
+        std::unordered_map<std::string, afc::LongMoveSpeed> long_move_speeds;
         /// [AFC_form_tip] as Klipper read it; unset when the config has no section.
         std::optional<helix::tip::TipFormValues> tip_form;
         /// [AFC] form_tip_cmd; empty when the config leaves it out.
@@ -2041,6 +2048,18 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     std::unordered_map<std::string, bool> extruder_sensor_fitted_;
     /// ConfigfileTopology::toolchanger_extruders; empty until configfile answers.
     std::set<std::string> toolchanger_extruder_sections_;
+    /// ConfigfileTopology::long_move_speeds; empty until configfile answers.
+    std::unordered_map<std::string, afc::LongMoveSpeed> long_move_speeds_;
+    /// Settings AFC takes at runtime and publishes nowhere, by device action id, as last sent.
+    /// A Klipper restart puts AFC back on its config, and drops them.
+    std::map<std::string, std::any> runtime_settings_;
+    /// Send @p commands and show @p value for @p action_id from then on; a refused command
+    /// puts the previous value back. Caller must not hold mutex_.
+    AmsError send_runtime_setting(const std::string& action_id, const std::any& value,
+                                  const std::vector<std::string>& commands);
+    /// Each slot's configured long move speed; empty unless every lane has one.
+    /// Caller holds mutex_.
+    [[nodiscard]] std::vector<afc::LongMoveSpeed> lane_long_move_speeds_locked() const;
 
     /// Section names already reported as unresolvable — dedupes the warning so
     /// it fires once per extruder, not once per status frame.

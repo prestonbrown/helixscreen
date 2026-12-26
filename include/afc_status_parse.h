@@ -40,9 +40,6 @@ struct AfcExtruderInfo {
     std::string name;                         ///< Extruder name ("extruder", "extruder1")
     std::string lane_loaded;                  ///< Currently loaded lane (or empty)
     std::vector<std::string> available_lanes; ///< Lanes that can feed this extruder
-    float tool_stn = 72.0f;                   ///< Sensor-to-nozzle distance (mm)
-    float tool_stn_unload = 100.0f;           ///< Unload retraction distance (mm)
-    float tool_sensor_after_extruder = 0.0f;  ///< Post-sensor clear distance (mm)
 };
 
 namespace afc {
@@ -289,6 +286,9 @@ struct ExtruderObjectDelta {
     std::optional<std::string> status;
     std::optional<bool> next_pickup;
     std::optional<bool> is_standalone;
+    std::optional<float> tool_stn;                   ///< Sensor-to-nozzle distance (mm)
+    std::optional<float> tool_stn_unload;            ///< Unload retraction distance (mm)
+    std::optional<float> tool_sensor_after_extruder; ///< Post-sensor clear distance (mm)
 };
 
 [[nodiscard]] ExtruderObjectDelta parse_extruder_object(const nlohmann::json& data);
@@ -370,6 +370,24 @@ struct UnitObjectDelta {
 /// Every field parse_unit_object() reads: the subscription for a unit object.
 /// Moonraker delivers only subscribed fields after the first snapshot.
 [[nodiscard]] std::vector<std::string> unit_object_fields();
+
+/// How fast AFC moves a lane's filament on a long move, from the config Klipper read.
+struct LongMoveSpeed {
+    float forward_mm_s = 0.0f;
+    float reverse_factor = 1.0f; ///< Times the forward speed
+};
+
+/// SET_LONG_MOVE_SPEED's limits: FWD_SPEED in mm/s, RWD_FACTOR a multiplier AFC raises to
+/// 0.5 when it is lower.
+constexpr float kLongMoveMinMmS = 50.0f;
+constexpr float kLongMoveMaxMmS = 500.0f;
+constexpr float kReverseFactorMin = 0.5f;
+constexpr float kReverseFactorMax = 1.2f;
+
+/// Each lane's long move speed by lowercased lane name, from configfile.settings: the
+/// lane's own option, else its unit's, else [AFC]'s. A lane none of them states is left out.
+[[nodiscard]] std::unordered_map<std::string, LongMoveSpeed>
+parse_long_move_speeds(const nlohmann::json& settings);
 
 struct UnitTopology {
     PathTopology topology = PathTopology::HUB;

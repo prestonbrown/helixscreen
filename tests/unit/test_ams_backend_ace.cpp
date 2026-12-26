@@ -800,6 +800,24 @@ TEST_CASE("ACE refuses ops without an API and unwinds a refused send", "[ams][ac
     helix::ui::UpdateQueue::instance().drain();
     CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
 
+    // A timeout is no end: the driver may still be feeding. The unload stands
+    // until Klipper answers what was queued behind it, however often that times
+    // out in turn.
+    helper.dispatch_via_base = false;
+    REQUIRE(helper.unload_active_filament().success());
+    for (int i = 0; i < 2; ++i) {
+        auto timed_out = helper.pending_error;
+        timed_out(MoonrakerError::timeout("printer.gcode.script", 300000));
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(helper.captured_gcodes.back() == "M400");
+        CHECK(helper.get_test_system_info().action == AmsAction::UNLOADING);
+    }
+    auto ended = helper.pending_ack;
+    ended();
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
+    helper.dispatch_via_base = true;
+
     // With no on_error to hand the refusal to, no backend state is touched:
     // callers may send while holding the backend's mutex.
     helper.set_test_action(AmsAction::LOADING);
@@ -826,11 +844,13 @@ TEST_CASE("ACE load and unload resolve in the queue pass after the ack",
         REQUIRE(helper.get_test_system_info().action == AmsAction::UNLOADING);
         CHECK(UpdateQueueTestAccess::passes_until(idle) == 1);
     }
-    SECTION("a cancel before the queued ack runs wins") {
+    SECTION("a cancel cannot reach the load, which ends as it would have") {
         REQUIRE(helper.load_filament(2).success());
-        REQUIRE(helper.cancel().success());
+        CHECK_FALSE(helper.can_cancel_operation());
+        CHECK(helper.cancel().result == AmsResult::BUSY);
+        CHECK(helper.get_test_system_info().action == AmsAction::LOADING);
         helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(helper.get_test_system_info().current_slot != 2);
+        CHECK(helper.get_test_system_info().current_slot == 2);
     }
 }
 
@@ -1849,6 +1869,24 @@ TEST_CASE("ACE on the ACEPRO driver writes edits to the hub's inventory",
     REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), cleared).success());
     static_cast<helix::AmsBackend&>(b).clear_slot_override(0);
     CHECK(b.captured_gcodes == std::vector<std::string>{"ACE_SET_SLOT INSTANCE=0 INDEX=0 EMPTY=1"});
+    b.pending_ack();
+
+    // The command requires a color, so an edit naming none sends the one the
+    // inventory holds; an empty entry's black is nobody's color.
+    const auto colorless_edit_sends = [&b](const char* material) {
+        SlotInfo colorless = b.get_slot_info(0);
+        colorless.material = material;
+        colorless.color_rgb = helix::kAmsDefaultSlotColor;
+        colorless.nozzle_temp_min = colorless.nozzle_temp_max = 220;
+        b.captured_gcodes.clear();
+        REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), colorless).success());
+        b.pending_ack();
+        return b.captured_gcodes.at(0);
+    };
+    hub_reads("", "#000000");
+    CHECK(colorless_edit_sends("PLA").find(" COLOR=128,128,128 ") != std::string::npos);
+    hub_reads("PLA", "#00FF80");
+    CHECK(colorless_edit_sends("ABS").find(" COLOR=0,255,128 ") != std::string::npos);
 }
 
 TEST_CASE("ACE a Clear while the hub write is out waits for the hub's answer",

@@ -157,18 +157,71 @@ TEST_CASE("A Z-Mod edit sends the firmware a CHANGE_ZCOLOR only for a new colour
             CHECK(*types == std::vector<std::string>{"PLA", "PETG", "ABS"});
         }
 
+        tc.update_slot_weight(row.slot, 500.0f, 1000.0f, true);
         const SlotInfo before = tc.get_system_info().units[0].slots[static_cast<size_t>(row.slot)];
         SlotInfo info = edited(tc, row.slot, row.rgb, row.material);
-        if (row.brand) {
-            info.brand = *row.brand;
-        }
+        info.brand = row.brand.value_or("Elegoo");
         REQUIRE(tc.commit_user_edit(row.slot, before, info).success());
         if (row.sent) {
             REQUIRE_FALSE(tc.sent().empty());
             CHECK(tc.sent().back() == row.sent);
+
+            // Refused: the head and its record go back to what they were, less what a
+            // print used meanwhile.
+            tc.update_slot_weight(row.slot, 495.0f, 1000.0f, true);
+            tc.reject_last_send(MoonrakerErrorType::JSON_RPC_ERROR, "refused");
+            const SlotInfo after =
+                tc.get_system_info().units[0].slots[static_cast<size_t>(row.slot)];
+            CHECK(after.color_rgb == before.color_rgb);
+            CHECK(after.material == before.material);
+            CHECK(after.brand == before.brand);
+            CHECK(after.remaining_weight_g == 495.0f);
+            const auto record = ToolChangerTestAccess::get_override(tc, row.slot);
+            CHECK((!record || record->brand.empty()));
+            CHECK((!record || record->remaining_weight_g == 495.0f));
         } else {
             CHECK(zcolor_sends(tc) == 0);
         }
+    }
+}
+
+TEST_CASE("Refused edits of one head are undone past each other",
+          "[toolchanger][zmod][material][write]") {
+    helix::ams::reset_lane_sources();
+    ToolChangerHelper tc(4);
+    wire_zmod(tc);
+    wire_material_source(tc);
+    tc.feed(full_zmod_color_frame());
+    const auto head = [&tc] { return tc.get_system_info().units[0].slots[0]; };
+    const auto edit = [&](std::optional<uint32_t> rgb, const std::string& brand) {
+        SlotInfo info = edited(tc, 0, rgb, std::nullopt);
+        info.brand = brand;
+        REQUIRE(tc.commit_user_edit(0, head(), info).success());
+    };
+    const SlotInfo before = head();
+    const auto refuse = [&tc](size_t send) {
+        tc.reject_send(send, MoonrakerErrorType::JSON_RPC_ERROR, "refused");
+    };
+
+    edit(0xE01010, "Elegoo");
+    SECTION("a later edit that sent nothing keeps only what it changed") {
+        edit(std::nullopt, "Polymaker");
+        refuse(0);
+        CHECK(head().color_rgb == before.color_rgb);
+        CHECK(head().brand == "Polymaker");
+        CHECK(ToolChangerTestAccess::get_override(tc, 0)->brand == "Polymaker");
+    }
+    SECTION("three edits, all refused") {
+        edit(0x0ACC38, "Polymaker");
+        edit(0x161616, "Sunlu");
+        refuse(0);
+        CHECK(head().brand == "Sunlu");
+        refuse(1);
+        refuse(2);
+        CHECK(head().color_rgb == before.color_rgb);
+        CHECK(head().brand == before.brand);
+        const auto record = ToolChangerTestAccess::get_override(tc, 0);
+        CHECK((!record || record->brand == before.brand));
     }
 }
 

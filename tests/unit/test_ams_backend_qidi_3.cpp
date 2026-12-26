@@ -92,6 +92,35 @@ TEST_CASE_METHOD(QidiHomingGuardFixture,
     }
 }
 
+TEST_CASE_METHOD(QidiHomingGuardFixture,
+                 "QIDI turns the nozzle off after a load or unload Klipper fails, not in a print",
+                 "[ams][qidi_box][homing_guard]") {
+    using E = MoonrakerErrorType;
+    using P = helix::PrintJobState;
+    struct Row {
+        E error;
+        P state;
+        bool cools;
+    };
+    for (const Row& row :
+         {Row{E::JSON_RPC_ERROR, P::STANDBY, true}, Row{E::TIMEOUT, P::STANDBY, false},
+          Row{E::JSON_RPC_ERROR, P::PRINTING, false}, Row{E::JSON_RPC_ERROR, P::PAUSED, false}}) {
+        for (const bool load : {true, false}) {
+            CAPTURE(static_cast<int>(row.error), static_cast<int>(row.state), load);
+            set_print_state(P::STANDBY);
+            REQUIRE((load ? backend->load_filament(2) : backend->unload_filament(1)).success());
+            backend->sent.clear();
+            set_print_state(row.state);
+            MoonrakerError err;
+            err.type = row.error;
+            REQUIRE(backend->last_error);
+            backend->last_error(err);
+            CHECK(backend->sent ==
+                  (row.cools ? std::vector<std::string>{"M104 S0"} : std::vector<std::string>{}));
+        }
+    }
+}
+
 TEST_CASE("QIDI Box only a changed tag after the first one clears a user edit", "[ams][qidi_box]") {
     QidiTmpCacheDir tmp("swap_clears");
     MockPrinter mock_printer;
