@@ -633,8 +633,8 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
     }
 #endif
     converge_mmu_locked(frame);
-    refresh_lane_motion_locked();
     show_action_locked(delta.core.action);
+    refresh_lane_motion_locked(); // from the action word just taken
     refresh_bowden_travel_locked();
 }
 

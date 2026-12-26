@@ -378,6 +378,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare loads the gate it is asked for, wherev
                                 {"filament", "Unloaded"}});
 
         const AmsError err = helper.load_filament(row.target);
+        const std::vector<std::string> sent = helper.captured_gcodes;
         helix::ui::UpdateQueue::instance().drain();
         if (std::string(row.sent).empty()) {
             CHECK_FALSE(err.success());
@@ -386,7 +387,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare loads the gate it is asked for, wherev
         } else {
             CHECK(err.success());
             CHECK(helper.can_load_lane(row.target).success());
-            CHECK(helper.captured_gcodes == std::vector<std::string>{row.sent});
+            CHECK(sent == std::vector<std::string>{row.sent});
         }
     }
 }

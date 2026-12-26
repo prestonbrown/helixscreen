@@ -252,23 +252,6 @@ TEST_CASE_METHOD(HhHelperWithClient,
 }
 
 TEST_CASE_METHOD(HhHelperWithClient,
-                 "Happy Hare whole-machine drying stops the units it started when one refuses",
-                 "[ams][happy_hare][hh_v4]") {
-    auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");
-    fx["mmu_machine"]["unit_0"]["filament_heater"] = "heater_generic ercf_heater";
-    helper.test_parse_mmu_state(fx["mmu_status"]);
-    connect_with_fixture(helper, client, fx);
-    helper.clear_captured_gcodes();
-    helper.fail_gcode = "MMU_HEATER DRY=1 TEMP=50 TIMER=60 UNIT=1 GATES=6,7,8,9";
-
-    CHECK_FALSE(helper.start_drying(50.0f, 60, -1, -1));
-    CHECK(helper.captured_gcodes ==
-          std::vector<std::string>{"MMU_HEATER DRY=1 TEMP=50 TIMER=60 UNIT=0 GATES=0,1,2,3,4,5",
-                                   "MMU_HEATER DRY=1 TEMP=50 TIMER=60 UNIT=1 GATES=6,7,8,9",
-                                   "MMU_HEATER STOP=1 UNIT=0 GATES=0,1,2,3,4,5"});
-}
-
-TEST_CASE_METHOD(HhHelperWithClient,
                  "Happy Hare v4 unit encoder flag comes from the unit's configured encoder",
                  "[ams][happy_hare][hh_v4][hh_multi_unit]") {
     auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");

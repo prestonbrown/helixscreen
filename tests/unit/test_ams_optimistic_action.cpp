@@ -565,6 +565,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     CHECK(api_.sent.empty());
 
     SECTION("the firmware's load ends elsewhere: ours is sent once") {
+        api_.hold_acks = true;
         hh.feed_mmu({{"action", "Idle"}});
         settle();
         REQUIRE(api_.sent.size() == 1);
@@ -827,13 +828,13 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Happy Hare: the Idle-gap hold ends on an error and on a stop",
                  "[ams][optimistic_action][happy_hare][2329]") {
     auto& hh = build_hh();
-    SECTION("the command fails: HH's Idle reads Idle") {
+    SECTION("the command fails: HH's Idle leaves the error standing") {
         api_.fail = {"T1"};
         (void)hh.load_filament(1);
         settle_queue(); // the refusal reaches the backend on the main thread
         REQUIRE(api_.sent == std::vector<std::string>{"T1"});
         hh.feed_mmu({{"action", "Idle"}});
-        CHECK(hh.get_system_info().action == AmsAction::IDLE);
+        CHECK(hh.get_system_info().action == AmsAction::ERROR);
     }
     SECTION("the backend stops with no answer: the hold goes with it") {
         api_.hold_acks = true;
