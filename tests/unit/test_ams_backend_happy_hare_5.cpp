@@ -38,10 +38,20 @@ TEST_CASE("Happy Hare keeps a gate's weight beside the gate map before 4.2, insi
     if (in_gate_map) {
         edited.total_weight_g = 1000.0f;
     }
+    // An edit Klipper refuses is taken back off the gate and never recorded.
+    SlotInfo refused = original;
+    refused.material = "PETG";
+    refused.brand = "Eono";
+    rig.printer.client.fail_next("printer.gcode.script",
+                                 MoonrakerError::json_rpc_error("printer.gcode.script", "refused"));
+    REQUIRE(rig.reg->commit_user_edit(0, original, refused).success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.reg->get_slot_info(0).material == original.material);
+    CHECK(rig.reg->get_slot_info(0).brand == original.brand);
+    CHECK_FALSE(rig.printer.client.mock_db_get("helix-screen-hh-overrides", "lane1").is_object());
+
     REQUIRE(rig.reg->commit_user_edit(0, original, edited).success());
-    for (int i = 0; i < 4; ++i) {
-        helix::ui::UpdateQueue::instance().drain();
-    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     const nlohmann::json kept =
         rig.printer.client.mock_db_get("helix-screen-hh-overrides", "lane1");
     if (!in_gate_map) {

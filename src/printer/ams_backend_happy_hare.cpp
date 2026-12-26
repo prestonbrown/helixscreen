@@ -3885,6 +3885,31 @@ bool edits_gate_map(const SlotInfo& old, const SlotInfo& info, bool weights) {
 }
 } // namespace
 
+AmsError AmsBackendHappyHare::send_gate_edit(const std::string& gcode, int slot_index,
+                                             const SlotInfo& info, SlotInfo before) {
+    const unsigned edit = ++gate_edits_[slot_index];
+    auto written = record_once_written(slot_index, info);
+    auto refused = [this, slot_index, edit, before = std::move(before),
+                    withdraw = withdraw_edit_if_rejected(slot_index)](const MoonrakerError& err) {
+        if (gate_edits_[slot_index] == edit) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (auto* entry = slots_.get_mut(slot_index)) {
+                entry->info.assign_filament_fields(before);
+            }
+        }
+        withdraw(err);
+    };
+    return execute_gcode(gcode, std::move(written), std::move(refused), /*silent=*/false);
+}
+
+void AmsBackendHappyHare::clear_slot_override(int slot_index) {
+    // The gate map's own clear went out with the cleared edit that precedes this.
+    if (defer_clear_to_firmware_write(slot_index)) {
+        return;
+    }
+    AmsSubscriptionBackend::clear_slot_override(slot_index);
+}
+
 AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& info) {
     int old_spoolman_id = 0;
     int old_mapped_tool = -1;
@@ -3900,6 +3925,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
     std::optional<int> default_extruder_temp;
     bool weights = false;
     SlotInfo old_weights;
+    SlotInfo before;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -3913,6 +3939,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
         }
 
         // Capture old values BEFORE updating (needed to detect clears / remaps)
+        before = entry->info;
         old_spoolman_id = entry->info.spoolman_id;
         old_mapped_tool = entry->info.mapped_tool;
         old_had_identity = has_tracked_spool(entry->info) || entry->info.has_filament_info() ||
@@ -3944,11 +3971,15 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
             spdlog::info("[AMS HappyHare] Updated slot {} info: {} {}", slot_index, info.material,
                          info.color_name);
         }
-
-        // Record the user's identity in the override store: the gate map cannot
-        // hold brand / spool_name / total weight / colour name at all.
-        persist_user_record_locked(slot_index, info);
     }
+
+    // Record the user's identity in the override store: the gate map cannot
+    // hold brand / spool_name / total weight / colour name at all. An edit the
+    // gate map takes is recorded by send_gate_edit(), once it is written.
+    const auto record_now = [&] {
+        std::lock_guard<std::mutex> lock(mutex_);
+        persist_user_record_locked(slot_index, info);
+    };
 
     // From 4.2 the gate map holds the weights, and states them back in whole
     // grams whether this edit writes them or Happy Hare takes a linked spool's.
@@ -3986,6 +4017,7 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
             spdlog::warn("[AMS HappyHare] Clear of gate {} reached us mid-print; firmware "
                          "write skipped",
                          slot_index);
+            record_now();
             emit_event(kEventSlotChanged, std::to_string(slot_index));
             AmsError skipped(AmsResult::COMMAND_FAILED,
                              "A running print is using this gate; firmware write skipped",
@@ -4003,7 +4035,9 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
         const std::string wipe = fmt::format(
             "MMU_GATE_MAP GATE={} MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1{}{} QUIET=1",
             slot_index, temp, weights ? " WEIGHT=-1 INITIAL_WEIGHT=-1" : "");
-        execute_gcode(wipe);
+        if (auto err = send_gate_edit(wipe, slot_index, info, std::move(before)); !err.success()) {
+            return err;
+        }
         spdlog::debug("[AMS HappyHare] Sent: {}", wipe);
 
         // Tool-to-gate mapping is a separate Happy Hare concern from
@@ -4105,8 +4139,12 @@ AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& in
     }
 
     if (has_changes) {
-        execute_gcode(cmd);
+        if (auto err = send_gate_edit(cmd, slot_index, info, std::move(before)); !err.success()) {
+            return err;
+        }
         spdlog::debug("[AMS HappyHare] Sent: {}", cmd);
+    } else {
+        record_now();
     }
 
     // Tool-to-gate mapping is a separate Happy Hare concern from MMU_GATE_MAP
