@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One runtime limit: icon, name, tap-to-type value and slider. Its widgets are
+     `<setting>_field` and `<setting>_slider`, the value binds `<setting>_display`. -->
+<component>
+  <api>
+    <prop name="setting" type="string" default=""/>
+    <prop name="title" type="string" default=""/>
+    <prop name="title_tag" type="string" default=""/>
+    <prop name="description" type="string" default=""/>
+    <prop name="description_tag" type="string" default=""/>
+    <prop name="field_user_data" type="string" default=""/>
+    <prop name="min" type="string" default=""/>
+    <prop name="max" type="string" default=""/>
+    <prop name="value" type="string" default=""/>
+    <prop name="min_label" type="string" default=""/>
+    <prop name="min_label_width" type="string" default=""/>
+    <prop name="max_label" type="string" default=""/>
+    <prop name="max_label_width" type="string" default=""/>
+    <prop name="icon" type="string" default=""/>
+    <prop name="callback" type="string" default=""/>
+  </api>
+  <view extends="lv_obj"
+        width="100%" height="content" scrollable="false" style_pad_left="#space_lg" style_pad_right="#space_lg"
+        style_pad_top="#space_md" style_pad_bottom="#space_md" flex_flow="column" style_pad_gap="#space_sm">
+    <!-- Section Label -->
+    <lv_obj width="100%"
+            height="content" style_pad_all="0" scrollable="false" flex_flow="row" style_flex_main_place="space_between"
+            style_flex_cross_place="center">
+      <lv_obj height="content"
+              style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
+              style_pad_gap="#space_sm">
+        <icon src="$icon" size="sm" variant="secondary"/>
+        <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
+          <text_body text="$title" translation_tag="$title_tag"/>
+          <text_small text="$description" translation_tag="$description_tag"/>
+        </lv_obj>
+      </lv_obj>
+      <!-- Current value: tap to type an exact number -->
+      <setting_value_field name="${setting}_field"
+                           value_subject="${setting}_display" callback="on_limit_field_clicked"
+                           user_data="$field_user_data"/>
+    </lv_obj>
+    <!-- Slider -->
+    <lv_obj width="100%"
+            height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
+            style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
+      <text_small width="$min_label_width" text="$min_label"/>
+      <lv_slider name="${setting}_slider"
+                 flex_grow="1" min_value="$min" max_value="$max" value="$value" style_margin_left="#space_sm"
+                 style_margin_right="#space_sm">
+        <event_cb trigger="released" callback="$callback"/>
+      </lv_slider>
+      <text_small width="$max_label_width" text="$max_label"/>
+    </lv_obj>
+  </view>
+</component>

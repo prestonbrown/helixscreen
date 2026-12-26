@@ -229,6 +229,7 @@
 -   ui_xml/components/job_queue_row.xml
 -   ui_xml/components/language_row.xml
 -   ui_xml/components/lock_screen.xml
+-   ui_xml/components/machine_limit_section.xml
 -   ui_xml/components/material_temps_row.xml
 -   ui_xml/components/motion_jog_arrows.xml
 -   ui_xml/components/motion_jog_arrows_home.xml
