@@ -2,7 +2,7 @@
 
 The Snapmaker U1 is a four-toolhead printer with a built-in touchscreen. HelixScreen replaces the stock screen and starts automatically at boot. This page covers installing, updating, firmware upgrades with HelixScreen installed, recovery from a blank screen, and going back to the stock screen.
 
-> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) does not handle this printer yet. See [what works today](easy-installer-unsupported.md#snapmaker-u1).
+> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) does not set up the Snapmaker U1. See [what works today](easy-installer-unsupported.md#snapmaker-u1).
 
 ## Getting started
 
