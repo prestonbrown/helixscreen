@@ -15,6 +15,7 @@ fail without --strict.
 import argparse
 import os
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -584,8 +585,17 @@ def _is_named(rel, named):
     directory and reaches past one."""
     if os.path.basename(rel) in named:
         return True
+    if "/" not in rel:
+        return False
     starts = [0] + [m.end() for m in re.finditer("/", rel)][:-1]
     return any(rel[s:e] in named for s in starts for e in range(rel.index("/", s) + 1, len(rel) + 1))
+
+
+def _ignored_assets():
+    """Files under assets/ that git ignores: a developer's own, in no package."""
+    out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z", "--others", "--ignored",
+                          "--exclude-standard", "assets"], capture_output=True, text=True)
+    return set(out.stdout.split("\0")) if out.returncode == 0 else set()
 
 
 def check_unused_assets(manifest, f):
@@ -597,13 +607,14 @@ def check_unused_assets(manifest, f):
     if not named:
         return
     assets = os.path.join(ROOT, "assets")
+    ignored = _ignored_assets()
     excluded = re.search(r"^RELEASE_ASSETS_EXCLUDE\s*:=(.*)$", read("mk/cross.mk") or "", re.M)
     skipped = {os.path.basename(p) for p in excluded.group(1).split()} if excluded else set()
     for d, _dirs, names in os.walk(assets):
         for name in sorted(names):
             path = os.path.join(d, name)
             rel = os.path.relpath(path, assets).replace(os.sep, "/")
-            if rel.split("/")[0] in skipped:
+            if rel.split("/")[0] in skipped or "assets/" + rel in ignored:
                 continue
             if pm.is_unshipped(manifest, rel):
                 if rel in named:
