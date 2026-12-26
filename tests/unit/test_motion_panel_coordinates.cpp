@@ -11,6 +11,7 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_motion_state.h"
+#include "printer_network_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
@@ -177,6 +178,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "motion bounds follow the gcode origin, not 
                                              {{"homing_origin", {-0.0889, -0.016, 0.06, 0.0}},
                                               {"gcode_position", {10.0, 10.0, 274.94, 0.0}}}}});
     get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+    lv_subject_set_int(get_printer_state().network_state().get_nav_buttons_enabled_subject(), 1);
     lv_subject_set_int(get_printer_state().print_state().get_print_state_enum_subject(),
                        static_cast<int>(helix::PrintJobState::STANDBY));
     helix::ui::UpdateQueue::instance().drain();

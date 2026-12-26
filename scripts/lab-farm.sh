@@ -32,6 +32,8 @@
 #                      [authorization] trusted_clients, and curl or a wget with --post-data on
 #                      the device, which the stage step checks)
 #   drm_hold           a DRM device held open from before the stop until the restored app has it
+#   mock_print         true: --perf runs the mock print here although the board is under
+#                      LAB_PERF_MIN_PRINT_KB (someone watched one)
 #   camera_forbidden   true: a camera widget on the home layout, or settings that cannot be
 #                      read, skip the device
 #
@@ -818,6 +820,8 @@ lf_load() {
     D_STAGE=$(lf_lab "$1" stage_dir)
     D_MR=$(lf_lab "$1" moonraker)
     D_DRM=$(lf_lab "$1" drm_hold)
+    D_MIN_PRINT_KB=$LAB_PERF_MIN_PRINT_KB
+    [ "$(lf_lab "$1" mock_print)" != true ] || D_MIN_PRINT_KB=""
     D_CAMERA_FORBIDDEN=$(jq -r ".devices[$1].lab.camera_forbidden // false" "$BUDGETS")
     farm_device_ssh "$BUDGETS" "$1"
     farm_ssh_opts "$LAB_SSH_OPTS"
@@ -1799,7 +1803,7 @@ lf_perf() {
         lf_kicker_start
         out=$(lf_remote perf "$D_STAGE" "$(lf_field "$1" extra_flags)" "$SETTLE" "$LAB_PERF_WINDOW" \
             "$LAB_PERF_SAMPLES" "$LAB_PERF_TOUR_PAUSE" "$(lf_watch_url)" "$D_DRM" \
-            "$LAB_PERF_MIN_PRINT_KB")
+            "$D_MIN_PRINT_KB")
         lf_kicker_stop
         lf_remote taillog "$D_STAGE/perf/run.log" "$LAB_APP_LOG_MAX" >"$D_OUT/perf.log"
         [ -s "$D_OUT/perf.log" ] || rm -f "$D_OUT/perf.log"

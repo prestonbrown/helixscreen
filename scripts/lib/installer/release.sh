@@ -2164,7 +2164,7 @@ extract_release() {
     # Pre-flight: check TMP_DIR has enough space for extraction.
     # Releases unpack to at most 1.92x their archive (block rounding included),
     # so require twice the archive + margin. The app's download check asks for
-    # the same (kInstallerExtractFactor in update_checker.cpp).
+    # the same (kInstallerExtractFactor in update_checker_download.cpp).
     local archive_mb extract_required_mb tmp_available_mb
     if [ "${_ARCHIVE_FORMAT:-}" = tree ]; then
         # Already extracted: the copy needs the tree's own size.

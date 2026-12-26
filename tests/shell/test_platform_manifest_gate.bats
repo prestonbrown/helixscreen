@@ -22,8 +22,8 @@ make_tree() {
     cp config/restore-user-config.sh "$TREE/config/"
     cp mk/cross.mk mk/images.mk "$TREE/mk/"
     cp scripts/lib/installer/common.sh scripts/lib/installer/platform.sh "$TREE/scripts/lib/installer/"
-    cp src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector.cpp "$TREE/src/diagnostics/"
-    cp src/update/update_checker.cpp "$TREE/src/update/"
+    cp src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector_crash.cpp "$TREE/src/diagnostics/"
+    cp src/update/update_checker_install.cpp "$TREE/src/update/"
     cp src/settings/helix_cache_dir.cpp "$TREE/src/settings/"
     cp include/helix_install_roots.h "$TREE/include/"
 }

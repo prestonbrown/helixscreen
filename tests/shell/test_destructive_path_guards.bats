@@ -37,7 +37,7 @@ setup() {
     export -f log_info log_warn log_error log_success
 }
 
-# .helix-update-staging is the in-app updater's handoff (update_checker.cpp).
+# .helix-update-staging is the in-app updater's handoff (update_checker_install.cpp).
 @test "validate_tmp_dir: scratch names are accepted, anything else refused" {
     local d want got
     while read -r d want; do

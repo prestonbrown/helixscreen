@@ -77,6 +77,9 @@ struct ToolChangeDecision {
 /// The refusal a tool change gets while the firmware runs @p activity (untranslated).
 [[nodiscard]] AmsError firmware_busy_refusal(const char* activity);
 
+/// The refusal a jog gets while user_jog_blocked is set, or success.
+[[nodiscard]] AmsError user_jog_refusal(PrinterState& printer_state);
+
 /// What a tool change ignored while the filament system is mid-operation shows.
 [[nodiscard]] AmsError busy_refusal();
 

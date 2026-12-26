@@ -750,7 +750,7 @@ void TelemetryManager::notify_print_cancel_requested() {}
 void TelemetryManager::notify_filament_op_cancel_requested() {}
 
 // The lock-free crash/telemetry context globals normally defined in
-// telemetry_manager.cpp — subject pipeline and panels write them
+// telemetry_manager_context.cpp — subject pipeline and panels write them
 // unconditionally.
 namespace helix {
 namespace telemetry_context {

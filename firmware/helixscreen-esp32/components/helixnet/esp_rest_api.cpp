@@ -57,7 +57,7 @@
 //     upload_file_with_name, upload_file_from_path — not reachable from the
 //     v1 print-select thumbnail/metadata surface (used elsewhere: macro
 //     editor, AD5X polling — itself real again as of Task 15 via
-//     download_file_partial, see ams_backend_ad5x_ifs.cpp — timelapse,
+//     download_file_partial, see ams_backend_ad5x_ifs_files.cpp — timelapse,
 //     klipper.conf editor, print-start prep — all still out of scope), and
 //     download_file_to_path specifically is HARD-BANNED by R3 regardless
 //     (file materialization).

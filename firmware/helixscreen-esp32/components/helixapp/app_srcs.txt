@@ -179,6 +179,12 @@ src/printer/ams_backend.cpp
 src/printer/ams_backend_registry.cpp
 src/printer/ams_backend_ace.cpp
 src/printer/ams_backend_ad5x_ifs.cpp
+src/printer/ams_backend_ad5x_ifs_files.cpp
+src/printer/ams_backend_ad5x_ifs_ops.cpp
+src/printer/ams_backend_ad5x_ifs_runout.cpp
+src/printer/ams_backend_ad5x_ifs_slots.cpp
+src/printer/ams_backend_ad5x_ifs_status.cpp
+src/printer/ams_backend_ad5x_ifs_zcolor.cpp
 src/printer/firmware_activity.cpp
 src/printer/firmware_lane_writer.cpp
 src/printer/lane_record_home.cpp
@@ -799,6 +805,7 @@ src/network/wifi_setup_qr.cpp
 src/ui/print/ui_job_queue_overlay.cpp
 src/ui/controls/ui_jog_pad.cpp
 src/ui/ui_key_nav.cpp
+src/ui/ui_lock_reason.cpp
 src/ui/components/ui_keyboard_manager.cpp
 src/ui/components/ui_keycap_style.cpp
 src/ui/components/ui_leader_line.cpp

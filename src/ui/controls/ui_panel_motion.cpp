@@ -15,6 +15,7 @@
 #include "ui_side_band.h"
 #include "ui_utils.h"
 
+#include "ams_error.h"
 #include "app_globals.h"
 #include "bed_occupancy_state.h"
 #include "bed_plate_context.h"
@@ -38,6 +39,7 @@
 #include "system/subject_registry.h"
 #include "theme_manager.h"
 #include "tile_grid_fit.h"
+#include "tool_change_request.h"
 #include "toolhead_homing.h"
 #include "ui/ui_widget_helpers.h"
 #include "unit_conversions.h"
@@ -298,11 +300,11 @@ MotionPanel::MotionPanel()
                     },
                     [this](const helix::JogCoalescer::CoalescedMove& move) {
                         // A target is a plate, preset or coordinate move, held to the plate's
-                        // gate; a jog delta only needs the panel's.
+                        // gate; a jog delta to the jog's.
                         if (std::holds_alternative<helix::AxisTarget>(move)) {
                             return helix::plate_moves_allowed(get_printer_state());
                         }
-                        return moves_allowed();
+                        return helix::user_jog_allowed(get_printer_state());
                     }}),
       bed_gesture_(
           {[this](int x, int y) { return bed_target_at(bed_touch_area_, lv_point_t{x, y}); },
@@ -1066,6 +1068,11 @@ void MotionPanel::register_position_observers() {
         },
         get_printer_state().get_subjects_lifetime());
 
+    jog_blocked_observer_ = observe<int>(
+        get_printer_state().print_state().get_user_jog_blocked_subject(), this,
+        [](MotionPanel* self, int) { self->update_jog_pad_enabled(); },
+        get_printer_state().get_subjects_lifetime());
+
     spdlog::debug("[{}] Position + kinematics + homing observers registered (observer factory)",
                   get_name());
 }
@@ -1082,9 +1089,7 @@ void MotionPanel::update_jog_pad_homed() {
 void MotionPanel::update_jog_pad_enabled() {
     if (!jog_pad_)
         return;
-    bool ready = lv_subject_get_int(
-                     get_printer_state().network_state().get_nav_buttons_enabled_subject()) != 0;
-    ui_jog_pad_set_enabled(jog_pad_, ready);
+    ui_jog_pad_set_enabled(jog_pad_, helix::user_jog_allowed(get_printer_state()));
 }
 
 void MotionPanel::update_z_button_blocked() {
@@ -1358,11 +1363,31 @@ void MotionPanel::warn_axis_limit(helix::Axis axis, float clamp_bound, bool at_m
     }
 }
 
+bool MotionPanel::refuse_user_jog() const {
+    auto& ps = get_printer_state();
+    if (helix::user_jog_allowed(ps)) {
+        return false;
+    }
+    const AmsError refusal = helix::ui::user_jog_refusal(ps);
+    if (refusal.success()) {
+        spdlog::debug("[{}] Move refused: printer not ready", get_name());
+    } else {
+        helix::ui::notify_ams_error(refusal);
+    }
+    return true;
+}
+
 bool MotionPanel::dispatch_jog(const helix::AxisMove& delta) {
+    if (refuse_user_jog()) {
+        return false;
+    }
     return move_sender_.send_delta(get_moonraker_api(), delta, current_z_);
 }
 
 bool MotionPanel::dispatch_target(const helix::AxisTarget& target) {
+    if (refuse_user_jog()) {
+        return false;
+    }
     // A target between a head parked past a limit and that limit is reachable
     // as typed; clamping it to the limit would move further than asked.
     AxisBounds bounds = helix::move_clamp_bounds(get_printer_state());
@@ -1429,12 +1454,8 @@ helix::Axis axis_from_letter(char axis) {
 } // namespace
 
 void MotionPanel::open_axis_keypad(char axis) {
-    // Same gate as the jog controls: while the printer is not connected or
-    // klippy is not ready, a jog would be refused, so the keypad must not
-    // open either.
-    if (lv_subject_get_int(get_printer_state().network_state().get_nav_buttons_enabled_subject()) ==
-        0) {
-        spdlog::debug("[{}] Axis keypad refused: printer not ready", get_name());
+    // Same gate as the jog controls: the value typed would be refused.
+    if (refuse_user_jog()) {
         return;
     }
 

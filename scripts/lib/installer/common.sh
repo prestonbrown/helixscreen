@@ -151,7 +151,7 @@ image_ships_helixscreen_units() {
 # Returns true when install.sh was spawned by helix-screen's in-app update.
 # Used by multiple modules (service.sh, competing_uis.sh) to skip operations
 # that are unnecessary or destructive during self-update.
-# Set by update_checker.cpp before execv().
+# Set by update_checker_install.cpp before execv().
 _is_self_update() {
     [ "${HELIX_SELF_UPDATE:-}" = "1" ]
 }
@@ -1056,7 +1056,7 @@ tmp_dir_is_ours() {
 }
 
 # Accept only scratch directories the installer created, or the staging dir the
-# in-app updater hands over via TMP_DIR (update_checker.cpp kStagingName).
+# in-app updater hands over via TMP_DIR (update_checker_install.cpp kStagingName).
 # Mod-owned refusal is NOT here: common.sh is the bundle's first module and
 # must not call into later ones, so that guard rides detect_tmp_dir's user
 # override branch in platform.sh.

@@ -2752,6 +2752,7 @@ translations:
   "Home Selector": "Referanslama Seçimi"
   "Home the printer again so a toolhead is picked up, then retry.": "Bir baskı kafasının alınması için eksenleri yeniden referanslayın, ardından tekrar deneyin."
   "Home the printer again so it detects the toolheads, then retry.": "Baskı kafalarının algılanması için eksenleri yeniden referanslayın, ardından tekrar deneyin."
+  Home the printer first: 'Önce eksenleri referanslayın'
   "Home the printer first: the calibration needs X, Y and Z homed": "Önce eksenleri referanslayın: kalibrasyon için X, Y ve Z eksenlerinin referanslanmış olması gerekir"
   "Home the printer so every toolhead is docked, then retry.": "Tüm baskı kafalarının yuvalarında olması için eksenleri referanslayın, ardından tekrar deneyin."
   "Home the printer, check that the head moves freely in its dock, then try again.": "Eksenleri referanslayın, kafanın yuvasında serbest hareket ettiğini kontrol edip yeniden deneyin."
@@ -6103,6 +6104,7 @@ translations:
   "The measured offset between toolheads is outside the allowed range.": "Baskı kafaları arasında ölçülen ofset izin verilen aralığın dışında."
   "The message your printer's macros show (M117)": "Yazıcı makrolarının gösterdiği mesaj (M117)"
   "The most this hotend melts, any material": "Bu hotend'in herhangi bir malzemede eritebildiği en yüksek miktar"
+  The motors are already off: 'Motorlar zaten kapalı'
   ? "The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes."
   : "Takılı nozul {} sıcaklığına kadar ısınıp yeniden soğur; bu sırada ısıtıcının güvenlik modeli ayarlanır. Parça soğutma fanını kapalı tutun ve yanıcı maddeleri baskı kafasından uzaklaştırın. Bu işlem birkaç dakika sürer."
   "The name your slicer sends as the material, for example PEBA.": "Dilimleyicinizin malzeme olarak gönderdiği ad, örneğin PEBA."
@@ -7252,6 +7254,7 @@ translations:
   "Z homes at a safe spot over the bed, so X and Y have to be homed first.": "Z ekseni tablanın üzerindeki güvenli bir noktada referanslanır; bu nedenle önce X ve Y eksenleri referanslanmalıdır."
   "Z homing was asked for before X and Y were homed.": "X ve Y referanslanmadan Z referanslama istendi."
   "Z is at its limit ({}mm)": "Z sınırında ({} mm)"
+  Z is at the end of its travel: 'Z hareket aralığının sonunda'
   Z is not measured.: "Z ölçülmez."
   "Z jog feedrate": "Z elle hareket hızı"
   "Z motor": "Z motoru"

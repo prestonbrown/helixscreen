@@ -61,6 +61,7 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     spdlog::trace("[PrinterPrintState] Initializing subjects (register_xml={})", register_xml);
     mark_status_unproven();
     job_holds_ = false;
+    job_blocks_jog_ = false;
 
     INIT_SUBJECT_INT(print_progress, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(print_progress_display, 0, subjects_, register_xml);
@@ -108,6 +109,7 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     INIT_SUBJECT_INT(job_holds_machine, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(machine_motion_blocked, spool_latch_active_.load() ? 1 : 0, subjects_,
                      register_xml);
+    INIT_SUBJECT_INT(user_jog_blocked, spool_latch_active_.load() ? 1 : 0, subjects_, register_xml);
     INIT_SUBJECT_INT(spool_latch, spool_latch_active_.load() ? 1 : 0, subjects_, register_xml);
     INIT_SUBJECT_INT(firmware_activity_shown, 0, subjects_, register_xml);
     INIT_SUBJECT_STRING(firmware_activity_text, "", subjects_, register_xml);
@@ -1170,6 +1172,7 @@ void PrinterPrintState::publish_lifecycle_state() {
     // (bind_state_if_eq), none of which reads print_lifecycle back.
     const int holds = job_holds_machine(static_cast<PrintState>(derived)) ? 1 : 0;
     job_holds_ = holds != 0;
+    job_blocks_jog_ = helix::print_blocks_filament_op(static_cast<PrintState>(derived), false);
     lv_subject_set_int(&job_holds_machine_, holds);
     publish_machine_motion_blocked();
 
@@ -1203,6 +1206,11 @@ void PrinterPrintState::publish_machine_motion_blocked() {
     const bool job = lv_subject_get_int(&job_holds_machine_) != 0;
     const int blocked = (job || spool_latch_active_.load() || firmware_activity_holds_) ? 1 : 0;
     lv_subject_set_int(&machine_motion_blocked_, blocked);
+    const int jog =
+        (job_blocks_jog_ || spool_latch_active_.load() || firmware_activity_holds_) ? 1 : 0;
+    if (lv_subject_get_int(&user_jog_blocked_) != jog) {
+        lv_subject_set_int(&user_jog_blocked_, jog);
+    }
     refresh_idle_proof(blocked != 0);
     const int shown = firmware_activity_label_ != nullptr && !job ? 1 : 0;
     if (lv_subject_get_int(&firmware_activity_shown_) != shown) {

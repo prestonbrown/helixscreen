@@ -63,6 +63,7 @@ import mmap
 import os
 import platform
 import re
+import shlex
 import shutil
 import statistics
 import struct
@@ -141,7 +142,8 @@ def log(text: str) -> None:
 
 def build_probe(where: Path) -> Path:
     out = where / "cost_probe.so"
-    r = subprocess.run([os.environ.get("CC", "cc"), "-O2", "-shared", "-fPIC", "-o", out, PROBE],
+    compiler = shlex.split(os.environ.get("CC", "cc"))
+    r = subprocess.run([*compiler, "-O2", "-shared", "-fPIC", "-o", out, PROBE],
                        capture_output=True, text=True)
     if r.returncode:
         raise CannotMeasure(f"{PROBE.name} does not compile:\n{r.stderr}")

@@ -121,7 +121,7 @@ HELIX_THEME=gruvbox ./build/bin/helix-screen --test
 HELIX_THEME=dracula ./scripts/screenshot.sh helix-screen dracula-home home
 ```
 
-**Available themes:** `ayu`, `catppuccin`, `chatgpt`, `chatgpt-classic`, `dracula`, `everforest`, `google-drive`, `google-notebooklm`, `gruvbox`, `kanagawa`, `nord`, `onedark`, `rose-pine`, `solarized`, `tokyonight`
+**Available themes:** `ayu`, `bamboo`, `catppuccin`, `chatgpt`, `cupertino`, `dracula`, `ember`, `everforest`, `gruvbox`, `hazard`, `helixscreen`, `kanagawa`, `material-design`, `midnight`, `nord`, `onedark`, `petrol`, `rose-pine`, `solarized`, `tokyonight`, `yami` (the files in `assets/config/themes/defaults/`), and any in the user themes directory
 
 ### `HELIX_TOKEN_TABLE`
 
@@ -2407,7 +2407,7 @@ Marks that `helix-screen` is running under `helix-watchdog`. When an in-app acti
 |----------|-------|
 | **Values** | Any non-empty value (presence is the signal) |
 | **Default** | Unset — an unsupervised process re-execs itself on restart |
-| **Files** | `src/helix_watchdog.cpp` (sets it via `setenv` in the child before `execv`), `src/app_globals.cpp`, `src/update/update_checker.cpp` |
+| **Files** | `src/helix_watchdog.cpp` (sets it via `setenv` in the child before `execv`), `src/app_globals.cpp`, `src/update/update_checker_install.cpp`, `src/update/update_checker_moonraker.cpp` |
 
 Set automatically by the watchdog. You should not need to set it by hand — doing so on a genuinely unsupervised process turns "restart" into "quit and stay dead".
 
@@ -2431,7 +2431,7 @@ Standard systemd variable, set for every unit invocation. HelixScreen uses its p
 |----------|-------|
 | **Values** | Set by systemd (a 128-bit ID); the value is never parsed |
 | **Default** | Unset outside a systemd unit |
-| **Files** | `src/app_globals.cpp` (`app_request_restart_service()`), `src/update/update_checker.cpp` |
+| **Files** | `src/app_globals.cpp` (`app_request_restart_service()`), `src/update/update_checker_install.cpp`, `src/update/update_checker_moonraker.cpp` |
 
 ```
 [App Globals] Running under systemd - quitting for service restart
@@ -2500,7 +2500,7 @@ HELIX_DISABLE_AUTO_UPDATES=1
 HELIX_DISABLE_AUTO_UPDATES=0
 ```
 
-While updates are managed externally, the app also leaves Moonraker's `[update_manager helixscreen]` stanza alone whatever its channel: the external updater owns that entry (`src/update/update_checker.cpp#sync_moonraker_channel_for`).
+While updates are managed externally, the app also leaves Moonraker's `[update_manager helixscreen]` stanza alone whatever its channel: the external updater owns that entry (`src/update/update_checker_moonraker.cpp#sync_moonraker_channel_with`).
 
 **Set, it decides in either direction; unset, the platform does.** A truthy value suppresses and a falsy value force-enables, which is how a dev box overrides a platform that defaults to managed without a rebuild. An **empty** value counts as unset, not as falsy — `helixscreen.env` can export one, and reading it as an explicit "no" would silently re-enable self-update on a firmware-managed box.
 
@@ -2665,7 +2665,7 @@ Standard temp-directory variables. All three are consulted, in that order, when 
 |----------|-------|
 | **Values** | Directory paths (empty values are skipped) |
 | **Default** | Unset — the install root and the standard temp locations are still probed |
-| **File** | `src/update/update_checker.cpp` (`UpdateChecker::get_download_path()`) |
+| **File** | `src/update/update_checker_download.cpp` (`UpdateChecker::get_download_path()`) |
 
 **The candidate with the most free space wins — not the first one.** The updater checks every candidate exhaustively so it does not fill a tiny tmpfs or crowd out gcode storage on an embedded device. Setting `TMPDIR` therefore *offers* a location rather than forcing one. Candidates, in the order they are collected:
 
@@ -2675,7 +2675,7 @@ Standard temp-directory variables. All three are consulted, in that order, when 
 4. `/tmp`, `/var/tmp`, `/mnt/tmp`
 5. `/data`, `/mnt/data`, `/usr/data`, `/root`, `/home/root`
 
-Not to be confused with `TMP_DIR` (underscore), the installer's staging variable — `update_checker.cpp` sets that one for `install.sh` and it is always a dot-prefixed subdirectory, never a bare mount point.
+Not to be confused with `TMP_DIR` (underscore), the installer's staging variable — `update_checker_install.cpp` sets that one for `install.sh` and it is always a dot-prefixed subdirectory, never a bare mount point.
 
 ### `PATH`
 
@@ -2685,7 +2685,7 @@ Standard executable search path. HelixScreen does not read it to find its own bi
 |----------|-------|
 | **Values** | Colon-separated directory list |
 | **Default** | If unset or empty in a forked child, it is set to `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin` |
-| **File** | `src/update/update_checker.cpp` |
+| **File** | `src/update/update_checker_archive.cpp` |
 
 Systemd services can start with `PATH` cleared entirely. That breaks tools like `tar` and `gunzip`, which spawn their own subprocesses (`gzip`, `sh`) and need a working `PATH` to find them — and it breaks the `execvp()` lookup the updater relies on for BusyBox platforms. The fix is applied in the forked child only, so the parent's environment is untouched.
 
@@ -2842,7 +2842,7 @@ Tells `install.sh` that it was spawned by HelixScreen's in-app update rather tha
 |----------|-------|
 | **Values** | `1` (the installer tests for exactly this) |
 | **Default** | Unset — a normal user-initiated install |
-| **Files** | `src/update/update_checker.cpp` (sets it via `setenv` in the forked child before `execv`), `scripts/lib/installer/common.sh` (`_is_self_update()`) |
+| **Files** | `src/update/update_checker_install.cpp` (sets it via `setenv` in the forked child before `execv`), `scripts/lib/installer/common.sh` (`_is_self_update()`) |
 
 Set automatically — never by hand. Installer modules (`service.sh`, `competing_uis.sh`) branch on `_is_self_update()` to skip `stop_service`/`start_service` on SysV, because the watchdog handles the restart. The same fork also sets `TMP_DIR` to an app-validated staging directory when that directory's parent is writable, otherwise leaving the installer to probe for one.
 
@@ -2854,7 +2854,7 @@ The platform key of the HelixScreen build that spawned `install.sh` for an in-ap
 |----------|-------|
 | **Values** | A platform key from `helix::platform::current_key()` |
 | **Default** | Unset, so a manual install relies on detection alone |
-| **Files** | `src/update/update_checker.cpp` (sets it in the forked child), `scripts/lib/installer/platform.sh` (`platform_hint()`), `scripts/lib/installer/main.sh` (applies and logs it) |
+| **Files** | `src/update/update_checker_install.cpp` (sets it in the forked child), `scripts/lib/installer/platform.sh` (`platform_hint()`), `scripts/lib/installer/main.sh` (applies and logs it) |
 
 Set automatically, never by hand. A platform detection finds always wins, so an Artillery M1 running the `pi` build keeps its `m1` hooks. Only the generic-host keys are taken (`pi` and `pi32` on aarch64, `pi32` on armv7l, `x86` and `x86-desktop` on x86_64); any other key is logged and ignored. An app too old to set it still sets `HELIX_SELF_UPDATE=1`; the installer then takes the build the `--local` package names in its own `<package>/release_info.json`, only `helixscreen-pi.zip` or `helixscreen-pi32.zip`, and only when its `helix-screen` binary's ELF header agrees (`package_build_platform()`).
 
@@ -2880,7 +2880,7 @@ Set by the app's automatic install for `install.sh`: keep the previous install a
 |----------|-------|
 | **Values** | `1`; a file path; a file path |
 | **Default** | Unset |
-| **Files** | `src/update/update_checker.cpp`, `scripts/lib/installer/release.sh` (`_keep_previous_requested`, `cleanup_old_install`, `extract_release`) |
+| **Files** | `src/update/update_checker_install.cpp`, `scripts/lib/installer/release.sh` (`_keep_previous_requested`, `cleanup_old_install`, `extract_release`) |
 
 ---
 

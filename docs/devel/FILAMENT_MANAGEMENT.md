@@ -555,7 +555,7 @@ until firmware states it back. Brand, spool name, the Spoolman link and weights
 exist only in the lane's record, which is retained across an eject/insert cycle
 so a re-inserted spool keeps its assignment (**#1071**).
 
-**The reconcile detectors** live in `ams_backend_ad5x_ifs.cpp`:
+**The reconcile detectors** live in `ams_backend_ad5x_ifs_status.cpp`:
 `check_external_color_change` and `check_external_type_change`, both called from
 `update_slot_from_state`. Each keeps a per-slot baseline (`last_firmware_color_`
 / `last_firmware_material_`); a baseline-to-observed delta on a *present* lane

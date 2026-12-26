@@ -2650,6 +2650,7 @@
   <translation tag="Home printer first?" zh="先将打印机归位？"/>
   <translation tag="Home the printer again so a toolhead is picked up, then retry." zh="请重新归位打印机以装上一个工具头，然后重试。"/>
   <translation tag="Home the printer again so it detects the toolheads, then retry." zh="请重新归位打印机以检测工具头，然后重试。"/>
+  <translation tag="Home the printer first" zh="请先归位打印机"/>
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" zh="请先让打印机归位：校准需要 X、Y 和 Z 都已归位"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." zh="请归位打印机使所有工具头停靠，然后重试。"/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." zh="请将打印机归位，检查工具头在停靠位中移动顺畅，然后重试。"/>
@@ -6015,6 +6016,7 @@
   <translation tag="The measured offset between toolheads is outside the allowed range." zh="测得的工具头间偏移超出允许范围。"/>
   <translation tag="The message your printer&apos;s macros show (M117)" zh="打印机宏显示的消息 (M117)"/>
   <translation tag="The most this hotend melts, any material" zh="此热端能熔化的最大量,任何材料"/>
+  <translation tag="The motors are already off" zh="电机已经关闭"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." zh="测定加热器安全模型时，已安装的喷嘴会加热到{}再冷却。请保持模型风扇关闭，并让易起火的物品远离打印头。这需要几分钟。"/>
   <translation tag="The name your slicer sends as the material, for example PEBA." zh="切片软件作为材料发送的名称,例如 PEBA。"/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." zh="无法将新的 IPv4 设置标记为已保留，因此下次启动时会撤销它们。"/>
@@ -7162,6 +7164,7 @@
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." zh="Z 在热床上方的安全位置归位，因此必须先归位 X 和 Y。"/>
   <translation tag="Z homing was asked for before X and Y were homed." zh="X 和 Y 归位前就请求了 Z 归位。"/>
   <translation tag="Z is at its limit ({}mm)" zh="Z 轴已到达限位 ({}mm)"/>
+  <translation tag="Z is at the end of its travel" zh="Z 轴已到行程尽头"/>
   <translation tag="Z is not measured." zh="不测量 Z。"/>
   <translation tag="Z jog feedrate" zh="Z 轴移动速度"/>
   <translation tag="Z motor" zh="Z电机"/>

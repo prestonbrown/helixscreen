@@ -114,8 +114,7 @@ TEST_CASE("QIDI Box dries on a timer the printer keeps, or not at all",
         const auto err = row.start ? backend.start_drying(row.temp, 240) : backend.stop_drying(0);
         if (row.sent) {
             CHECK(err.success());
-            REQUIRE(backend.sent.size() == 1);
-            CHECK(backend.sent[0] == row.sent);
+            CHECK(backend.script() == row.sent);
             // A heated box reads as running, so the user can stop it.
             CHECK((row.timer || QidiBoxTestAccess::get_dryer(backend).active == row.start));
         } else {
@@ -141,6 +140,11 @@ TEST_CASE("QIDI Box dries on a timer the printer keeps, or not at all",
     running.reject = true;
     CHECK(running.update_drying(65.0f, 30).success());
     CHECK(QidiBoxTestAccess::get_dryer(running).target_temp_c == 60.0f);
+    CHECK(QidiBoxTestAccess::get_dryer(running).remaining_min == 90);
+
+    // A refused stop leaves the box reading as heating, and the overrun off below armed.
+    CHECK(running.stop_drying(0).success());
+    CHECK(QidiBoxTestAccess::get_dryer(running).active);
     CHECK(QidiBoxTestAccess::get_dryer(running).remaining_min == 90);
 
     // Heat a minute past its end is turned off from here, once, whatever the wall clock
