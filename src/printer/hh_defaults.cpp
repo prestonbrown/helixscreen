@@ -60,15 +60,15 @@ constexpr DeviceActionRow kHhActions[] = {
     // Maintenance section
     {.id = "load_extruder", .label = TR_NOOP("Load Extruder"), .section = "maintenance", .type = ActionType::BUTTON, .moves_machine = true, .allowed_while_paused = true},
     {.id = "unload_extruder", .label = TR_NOOP("Unload Extruder"), .section = "maintenance", .type = ActionType::BUTTON, .moves_machine = true, .allowed_while_paused = true},
-    {.id = "test_grip", .label = TR_NOOP("Test Grip"), .section = "maintenance", .type = ActionType::BUTTON},
+    {.id = "test_grip", .label = TR_NOOP("Test Grip"), .section = "maintenance", .type = ActionType::BUTTON, .moves_machine = true, .allowed_while_paused = true},
     {.id = "test_load", .label = TR_NOOP("Test Load"), .section = "maintenance", .type = ActionType::BUTTON, .moves_machine = true},
     {.id = "test_move", .label = TR_NOOP("Test Move"), .section = "maintenance", .type = ActionType::BUTTON, .moves_machine = true},
     {.id = "gear_sync", .label = TR_NOOP("Gear motor synced"), .section = "maintenance", .type = ActionType::TOGGLE, .value = V::Bool, .number = 0},
-    {.id = "motors_toggle", .label = TR_NOOP("Motors"), .section = "maintenance", .type = ActionType::TOGGLE, .value = V::Bool, .number = 1},
-    {.id = "servo_buzz", .label = TR_NOOP("Buzz Servo"), .section = "maintenance", .type = ActionType::BUTTON},
-    {.id = "servo_up", .label = TR_NOOP("Servo Up"), .section = "maintenance", .type = ActionType::BUTTON},
-    {.id = "servo_move", .label = TR_NOOP("Servo Move"), .section = "maintenance", .type = ActionType::BUTTON},
-    {.id = "servo_down", .label = TR_NOOP("Servo Down"), .section = "maintenance", .type = ActionType::BUTTON},
+    {.id = "motors_toggle", .label = TR_NOOP("Motors"), .section = "maintenance", .type = ActionType::TOGGLE, .value = V::Bool, .number = 1, .moves_machine = true},
+    {.id = "servo_buzz", .label = TR_NOOP("Buzz Servo"), .section = "maintenance", .type = ActionType::BUTTON, .moves_machine = true, .allowed_while_paused = true},
+    {.id = "servo_up", .label = TR_NOOP("Servo Up"), .section = "maintenance", .type = ActionType::BUTTON, .moves_machine = true, .allowed_while_paused = true},
+    {.id = "servo_move", .label = TR_NOOP("Servo Move"), .section = "maintenance", .type = ActionType::BUTTON, .moves_machine = true, .allowed_while_paused = true},
+    {.id = "servo_down", .label = TR_NOOP("Servo Down"), .section = "maintenance", .type = ActionType::BUTTON, .moves_machine = true, .allowed_while_paused = true},
 };
 // clang-format on
 

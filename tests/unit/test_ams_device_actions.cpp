@@ -187,8 +187,11 @@ TEST_CASE("default device actions: which move the machine and which run while pa
         {"Happy Hare",
          hh_default_actions(),
          {"calibrate_bowden", "calibrate_encoder", "calibrate_gear", "calibrate_gates",
-          "load_extruder", "unload_extruder", "test_load", "test_move"},
-         {"load_extruder", "unload_extruder"}},
+          "load_extruder", "unload_extruder", "test_load", "test_move", "test_grip",
+          "motors_toggle", "servo_buzz", "servo_up", "servo_move", "servo_down"},
+         // gear_sync is Happy Hare's own in-print control; the rest free a paused print's jam.
+         {"load_extruder", "unload_extruder", "test_grip", "servo_buzz", "servo_up", "servo_move",
+          "servo_down"}},
         {"ACE",
          helix::AmsBackendAce(nullptr, nullptr).get_device_actions(),
          {"ace_manual_feed", "ace_manual_retract"},
