@@ -224,6 +224,7 @@ Yes. HelixScreen prints spool labels to thermal label printers:
 
 - **Brother QL**, over the network or Bluetooth
 - **Phomemo**, over USB or Bluetooth
+- **Polono PM240**, over USB or Bluetooth
 - **Niimbot**, over Bluetooth
 - **MakeID**, over Bluetooth
 

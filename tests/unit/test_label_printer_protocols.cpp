@@ -2,6 +2,7 @@
 
 #include "niimbot_protocol.h"
 #include "phomemo_printer.h"
+#include "tspl_protocol.h"
 
 #include <cstring>
 #include <filesystem>
@@ -70,6 +71,22 @@ TEST_CASE("PhomemoPrinter::build_raster_commands writes the whole stream", "[lab
         0x1F, 0xF0, 0x05,  0x00, 0x1F, 0xF0, 0x03, 0x00  // finalize, feed to gap
     };
     CHECK(helix::PhomemoPrinter::build_raster_commands(bitmap, size) == expected);
+}
+
+TEST_CASE("tspl_build_job writes the whole job with inverted bits", "[label][tspl]") {
+    // 12 px wide: the four padding bits of the second byte must come out white (1)
+    auto bitmap = helix::LabelBitmap::create(12, 2, 203);
+    bitmap.set_pixel(0, 0, true);
+    bitmap.set_pixel(11, 1, true);
+    const helix::LabelSize size{"50x30mm", 12, 2, 203, 0x0A, 50, 30};
+
+    std::string expected = "SIZE 50 mm, 30 mm\r\nGAP 2 mm, 0 mm\r\nDIRECTION 0\r\nDENSITY 10\r\n"
+                           "SET RIBBON OFF\r\nCLS\r\nBITMAP 0,0,2,2,0,";
+    expected += "\x7F\xFF\xFF\xEF";
+    expected += "\r\nPRINT 1\r\n";
+
+    const auto job = tspl_build_job(bitmap, size);
+    CHECK(std::string(job.begin(), job.end()) == expected);
 }
 
 TEST_CASE("PhomemoPrinter::read_sysfs_usb_id never throws on a bad sysfs value",

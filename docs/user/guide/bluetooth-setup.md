@@ -2,7 +2,7 @@
 
 HelixScreen uses Bluetooth for two things:
 
-- **Label printers** — Brother QL, Phomemo, Niimbot, MakeID
+- **Label printers** — Brother QL, Phomemo, Polono, Niimbot, MakeID
 - **Barcode scanners** — wireless HID scanners for filament spool tagging
 
 Most Raspberry Pi and BTT Pi boards already have Bluetooth built in. The only real complication is that the radio shares hardware with the GPIO serial port (UART), so a Klipper install that talks to its MCU over UART will usually have Bluetooth disabled to free the port up.

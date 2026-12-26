@@ -28,6 +28,7 @@ struct KnownUsbPrinter {
     uint16_t vid;
     uint16_t pid;
     std::string name;
+    bool is_tspl = false; ///< takes TSPL2 jobs rather than Phomemo raster
 };
 
 /**
@@ -83,6 +84,9 @@ class UsbPrinterDetector {
 
     /// Get name for a known VID:PID (empty if unknown)
     static std::string get_printer_name(uint16_t vid, uint16_t pid);
+
+    /// True for a known printer that takes TSPL2 jobs
+    static bool is_tspl_printer(uint16_t vid, uint16_t pid);
 
   private:
     static void poll_timer_cb(_lv_timer_t* timer);

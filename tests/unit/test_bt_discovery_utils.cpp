@@ -63,6 +63,7 @@ TEST_CASE("a device name says whether it is a label printer, and which kind",
         {"lw-550", 1, 1, 0, 0, 0, 0},
         {"dYmO LabelWriter", 1, 1, 0, 0, 0, 0},
         {"Munbyn ITPP941", 1, 1, 0, 0, 0, 0},
+        {"PM240", 1, 1, 0, 0, 0, 0},
         {"NiImBoT D11", 1, 1, 0, 0, 1, 0},
         {"b21-A4F3", 1, 1, 0, 0, 1, 0},
         {"B18", 1, 1, 0, 0, 1, 0},
@@ -107,4 +108,7 @@ TEST_CASE("a device name says whether it is a label printer, and which kind",
         CHECK(name_suggests_ble(row.name) == row.ble);
         CHECK(is_makeid_printer(row.name) == row.makeid);
     }
+    CHECK(is_tspl_printer("PM240"));
+    CHECK_FALSE(is_tspl_printer("M110"));
+    CHECK_FALSE(is_tspl_printer(nullptr));
 }
