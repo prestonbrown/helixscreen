@@ -469,6 +469,7 @@ SlotInfo* AmsBackendHappyHare::cached_slot_locked(int slot_index) {
 void AmsBackendHappyHare::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) {
     const auto it = overrides_.find(slot_index);
     helix::ams::clear_lane_only_identity(slot, it == overrides_.end() ? nullptr : &it->second);
+    slot.bed_temp = 0; // only a record states one
 }
 
 // get_current_action(), get_current_tool(), get_current_slot(), is_filament_loaded()
@@ -572,15 +573,6 @@ void AmsBackendHappyHare::handle_status(const nlohmann::json& params) {
         {
             std::lock_guard<std::mutex> lock(mutex_);
             apply_mmu_status_locked(delta, frame);
-        }
-        // An insert nothing vouches for asks whether the stored record still
-        // describes the spool that went in. The notice re-checks its own guards
-        // on the UI thread.
-        for (const int gate : frame.unverified_insert_gates) {
-            helix::ui::queue_update("AmsBackendHappyHare::handle_status", [gate] {
-                helix::publish_ui_request(
-                    {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, gate});
-            });
         }
     }
 
@@ -2088,22 +2080,13 @@ void AmsBackendHappyHare::request_dry_report_if_undescribed() {
 }
 
 void AmsBackendHappyHare::converge_mmu_locked(MmuFrame& frame) {
-    file_gate_readings_locked(frame);
+    file_gate_readings_locked();
 
-    // Paint every gate from the lane, after the filing above has put this
-    // frame's readings on it. The gate map is the only thing Happy Hare states
-    // about a binding, and what it cannot carry - a user's own identity - comes
-    // from the lane, so this has to read a model that already holds both. Every
-    // gate rather than the ones one key happened to mention: a lane a key is
-    // silent about still resolves, and a gate with no records at all resolves
-    // to nothing observed and keeps every value the parse set. The clear runs
-    // first because the struct persists across frames: without it a field an
-    // earlier paint wrote outlives the record that stated it, and the paint
-    // below faithfully keeps it there.
+    // Every gate, not only the ones this frame names: a lane also resolves records no key of
+    // Happy Hare's mentions.
     for (int gate = 0; gate < slots_.slot_count(); ++gate) {
         if (auto* entry = slots_.get_mut(gate)) {
-            prepare_lane_repaint_locked(gate, entry->info);
-            apply_resolved_lane(entry->info, gate);
+            paint_lane_locked(gate, entry->info);
         }
     }
 
@@ -2115,45 +2098,26 @@ void AmsBackendHappyHare::converge_mmu_locked(MmuFrame& frame) {
     apply_fault_edge_locked(frame);
 }
 
-void AmsBackendHappyHare::file_gate_readings_locked(MmuFrame& frame) {
-    // Gate status is the only thing Happy Hare senses. Everything else in the
-    // gate map is mmu_vars.cfg remembering a declaration somebody made once,
-    // which is a cache and not a reading, so the two are filed apart.
-    //
-    // -1 is the MMU saying it does not know, not a gate it found empty, so the
-    // record holds no reading rather than an assertion of absence. Reading the
-    // cached array rather than SlotInfo::status is what keeps the merged
-    // struct out of this: slot_status_from_happy_hare() is the one rule for
-    // what a gate_status integer means, and slot_status_reports_filament() the
-    // one rule for what a status says about occupancy.
-    for (size_t i = 0; i < gate_status_raw_.size(); ++i) {
-        // The gate count is fixed by the first gate_status frame, so a longer
-        // array later names gates this backend has no slot for. Those are not
-        // lanes, and a record on one is a phantom position nothing owns.
-        if (!slots_.get(static_cast<int>(i))) {
+void AmsBackendHappyHare::file_gate_readings_locked() {
+    // gate_status is the only thing Happy Hare senses. The rest of the gate map is what
+    // somebody once declared, kept in mmu_vars.cfg, so the two are filed apart.
+    for (int gate = 0; gate < static_cast<int>(gate_status_raw_.size()); ++gate) {
+        // A longer array later names gates this backend has no slot for.
+        if (!slots_.get(gate)) {
             continue;
         }
         ams::Observation sensed(ams::ObservationSource::Sensed);
-        sensed.present =
-            slot_status_reports_filament(slot_status_from_happy_hare(gate_status_raw_[i]));
-        ams::ingest(lane_id(static_cast<int>(i)), sensed);
+        sensed.present = slot_status_reports_filament(
+            slot_status_from_happy_hare(gate_status_raw_[static_cast<size_t>(gate)]));
+        ams::ingest(lane_id(gate), sensed);
 
-        // An empty gate that now holds filament is an insert. The gate map
-        // carries no material or colour the reader read off the spool - those
-        // keys are a remembered declaration, not a reading - so the spool_id
-        // binding is the only word on what went in: a gate the MMU names keeps
-        // its details silently either way (same spool, or the binding verdict
-        // swaps them), and an unnamed gate asks. entry->info.status still
-        // holds the previous frame's stamp here; refresh_gate_statuses_locked
-        // rewrites it after this loop.
-        if (sensed.present) {
-            const auto* entry = slots_.get(static_cast<int>(i));
-            const auto binding = gate_readings_.find(static_cast<int>(i));
-            const bool binding_names_spool =
-                binding != gate_readings_.end() && binding->second.spoolman_id.value_or(0) > 0;
-            if (entry->info.status == SlotStatus::EMPTY && !binding_names_spool) {
-                frame.unverified_insert_gates.push_back(static_cast<int>(i));
-            }
+        // The gate's spool id is the only word on what went in: a gate with one keeps its
+        // details or has them swapped, and one without asks.
+        const auto binding = gate_readings_.find(gate);
+        const bool names_spool =
+            binding != gate_readings_.end() && binding->second.spoolman_id.value_or(0) > 0;
+        if (spool_put_in_locked(gate, sensed.present) && !names_spool) {
+            offer_same_spool(gate);
         }
     }
     for (const auto& [gate, reading] : gate_readings_) {
@@ -2946,8 +2910,6 @@ void AmsBackendHappyHare::apply_config_defaults(const nlohmann::json& settings,
                 happy_hare::find_config_param(settings, layout, "autotune_rotation_distance"))) {
             config_defaults_.autotune_rotation_distance = *v != 0.0f;
         }
-        // A Klipper restart dropped any AUTOTUNE= sent before it.
-        sync_feedback_autotune_sent_.reset();
 
         config_defaults_.loaded = true;
 

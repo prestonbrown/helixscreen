@@ -690,9 +690,6 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     struct MmuFrame {
         /// A fault stood when the frame began (reason_for_pause was non-empty).
         bool was_faulted = false;
-        /// Gates that went from empty to holding filament with no spool
-        /// binding to say what went in.
-        std::vector<int> unverified_insert_gates;
     };
 
     // The sections of one printer.mmu frame, applied under mutex_ in this order.
@@ -718,7 +715,7 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     /// The tail of every frame: file readings, repaint each gate, re-derive
     /// statuses, mark the fault edge.
     void converge_mmu_locked(MmuFrame& frame);
-    void file_gate_readings_locked(MmuFrame& frame);
+    void file_gate_readings_locked();
     void apply_fault_edge_locked(const MmuFrame& frame);
 
     /**
@@ -1126,9 +1123,6 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     std::optional<bool> flowguard_setting_;
     /// The selected unit's `flowguard` carries `encoder_mode`: it has an encoder.
     bool flowguard_has_encoder_ = false;
-    /// The AUTOTUNE= last sent: Happy Hare does not report it. Cleared when the
-    /// configfile is read again, since a Klipper restart drops it.
-    std::optional<bool> sync_feedback_autotune_sent_;
     /// v4.1 `fans`: the units whose fans MMU_FAN manages.
     std::vector<happy_hare::MmuFanUnit> fan_units_;
 

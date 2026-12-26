@@ -395,7 +395,7 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
                         .success());
         CHECK(helper.captured_gcodes.empty());
     }
-    SECTION("v4: autotune starts from the config, and a reload forgets what was sent") {
+    SECTION("v4: autotune starts from the config, and a Klipper restart forgets what was sent") {
         auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json");
         fx["configfile_settings"]["mmu_unit_parameters unit0"]["autotune_rotation_distance"] = 1;
         const auto autotune = [this] {
@@ -407,7 +407,7 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
         CHECK(autotune());
         REQUIRE(helper.execute_device_action("sync_feedback_autotune", std::any(false)).success());
         CHECK_FALSE(autotune());
-        connect_with_fixture(helper, client, fx);
+        helper.on_klipper_restarted();
         CHECK(autotune());
     }
     SECTION("v4 single unit: each control's command, no UNIT=") {
