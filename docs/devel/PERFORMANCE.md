@@ -18,8 +18,7 @@ in [`SCREENSAVERS.md`](SCREENSAVERS.md). They are linked here, not copied.
 | `scripts/lib/perf_measure.sh` | The measuring itself: the phases, CPU sampling and memory reads |
 | `scripts/lab-farm-nightly.sh`, `scripts/lab-farm.sh --perf` | The same CPU phases, plus memory, every night on the lab printers, and `--trend [device] [N]` |
 | `config/perf_budgets.json` | Per-board CPU and memory budgets, with the calibration each CPU budget came from |
-| `scripts/linux_perf_check.py`, `tests/perf/linux_baseline.json` | Nightly main-thread instruction counts of scripted mock scenarios, against a baseline |
-| `scripts/runtime_cost.py`, `tests/perf/runtime_cost_limits.tsv`, `tests/perf/cost_probe.c` | The landing gate for memory, instructions and drawing on the mock printer (§ "The landing gate") |
+| `scripts/runtime_cost.py`, `tests/perf/runtime_cost_limits.tsv`, `tests/perf/cost_probe.c` | The landing gate for memory, instructions and drawing on the mock printer, and the nightly's ceilings (§ "The landing gate") |
 | `scripts/screensaver-perf/` | Screensaver and Pi 3B measurement harness (see `SCREENSAVERS.md`) |
 | `scripts/telemetry-pull.sh`, `scripts/telemetry-analyze.py` | Field memory and frame-time data from opted-in installs |
 | `include/refresh_timing.h` | Main-loop sleep caps and the timer periods that change while the display sleeps |
@@ -179,6 +178,7 @@ scripts/runtime_cost.py why tour                          # which functions the 
                                                           # memory go to
 scripts/runtime_cost.py why tour --against ../x/build/bin/helix-screen   # only what it costs more
 scripts/runtime_cost.py measure                           # this tree's numbers, on this machine
+scripts/runtime_cost.py judge FILE                        # numbers from anywhere, against the ceilings
 scripts/runtime_cost.py trend                             # what each gated commit cost
 ```
 
@@ -216,63 +216,17 @@ What the script keeps out, because it is not the app's own cost:
 drew the printer's picture once more than in the others. `print`, the phase after it, holds.
 
 Hardware counters need `CAP_PERFMON` in a container, so `test-host-run.sh runtime-cost` starts one
-of its own from the test image. GitHub's runners expose no counter; the nightly `perf` job
-measures the other rows there three times and judges nothing, until those runs show how well a
-hosted runner repeats.
+of its own from the test image. GitHub's runners expose no counter, so the nightly `perf` job measures the
+other rows and fails over a ceiling; growth is judged only where the counter is. Held to four CPUs,
+a runner's size, the test host repeats those rows as well as with all 72 threads (memory 0.0-0.1%).
+
+Counting instructions under valgrind on a hosted runner does not repeat well enough to judge. Over
+18 nightly runs, 2026-12-10 to 12-25, print status with animations off read anywhere from 205 to
+415 M main-thread instructions and moved back and forth between them; two runs of one commit were
+up to 5% apart.
 
 What it misses: x86-64 is not a printer's processor, the mock is not a printer's traffic, and a
 screen the tour does not open is not measured. `perf-farm-check.sh` covers the first two.
-
-## The nightly instruction trend
-
-`scripts/linux_perf_check.py` (#2217) watches the desktop build between farm runs. CPU percent
-needs a printer and moves by a point between identical runs; instructions retired by the
-main thread over a fixed window of a fixed scenario move by a few percent, so a nightly can
-read them. Each scenario is a fresh headless `--test` instance with its own config dir and
-socket, the AD5M preset at 800x480 and `--sim-speed 3`, checked to be on its screen before a
-30 s window is counted:
-
-| Scenario | What runs |
-|---|---|
-| `print-status` | `HELIX_MOCK_AUTO_PRINT=1` with 3DBenchy under a long overflowing name, on Print Status, animations off |
-| `print-status-anim` | the same, animations on, so the filename scroll and the print animations are in the count |
-| `home-idle` | no print, on Home, animations on |
-
-Two counters. `perf` reads the hardware `instructions:u` counter of every thread through
-`perf_event_open`, at full speed; it needs a PMU the kernel exposes and
-`perf_event_paranoid` of 2 or less, which GitHub's hosted runners are not known to give.
-`callgrind` runs the app under valgrind with instrumentation off until the window, then
-counts it. A callgrind count is only comparable to a native one while the slowed process
-keeps up with the wall-clock work (the mock's 2 Hz simulation tick, LVGL's 33 ms refresh
-timer, animations), so every result records frames drawn and process CPU percent: frames
-well below the native count, or CPU near 100, mean the run fell behind and counted less work.
-Baselines are kept per counter, and a count is only judged against its own counter's.
-
-Run to run, on a 32-thread desktop (2026-11-29, main-thread instructions per 30 s, three to
-five runs): `perf` print-status 277-283M, print-status-anim 997-1001M, home-idle 156-157M;
-`callgrind` print-status 268-271M, print-status-anim 1058-1088M, home-idle 130-144M. The
-callgrind runs drew the same frames as the native ones within about 5% at 8-22% of a core,
-so they kept up. Home under callgrind is bimodal: runs that drew 32 frames read 130M, runs
-that drew 37-39 read 141-144M, so its tolerance is wider. What still varies is anything paced
-by the wall clock rather than by work: the mock's simulation tick, LVGL's refresh timer, and
-where a periodic update falls relative to the window.
-
-Program and package sizes are `scripts/package_size.py`'s (`BUILD_SYSTEM.md` § "Package size").
-
-```bash
-scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario print-status
-scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario all --runs 3 \
-    --counter callgrind --out /tmp/perf.json
-```
-
-A debug build loads slowly under valgrind; `objcopy --strip-debug` a copy and pass
-`--root <tree>` so it still finds `ui_xml/` and `assets/`.
-
-**Updating a baseline.** `tests/perf/linux_baseline.json` holds one median per scenario and
-counter, with its `tolerance_pct`. A change that costs more on purpose raises the number in the same
-commit and says why in the body. `"mode": "warn"` reports an overrun as a warning and exits
-0; `"enforce"` fails the nightly `perf` job naming the scenario. It is never part of a
-landing gate.
 
 ## CPU, measured
 
