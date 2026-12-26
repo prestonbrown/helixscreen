@@ -5,6 +5,7 @@
 
 #include "ams_clog_detection.h"
 #include "ams_dryer.h"
+#include "ams_engine_backend.h"
 #include "ams_environment_zone.h"
 #include "ams_firmware_prompt_dedup.h"
 #include "ams_gate_selector.h"
@@ -13,7 +14,6 @@
 #include "ams_path_sensors.h"
 #include "ams_skew_support.h"
 #include "ams_statistics_source.h"
-#include "ams_subscription_backend.h"
 #include "ams_unit_link.h"
 #include "async_lifetime_guard.h"
 #include "error_event.h"
@@ -84,7 +84,7 @@ struct HappyHareGateSensor {
     bool object_enabled = true;
 };
 
-class AmsBackendHappyHare : public AmsSubscriptionBackend,
+class AmsBackendHappyHare : public AmsEngineBackend,
                             public helix::ILoadedLaneKey,
                             public helix::IGateSelector,
                             public helix::IDryer,
@@ -154,7 +154,7 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::ILoadedLaneKey>()) {
             return static_cast<helix::ILoadedLaneKey*>(this);
         }
-        return AmsSubscriptionBackend::capability(tag);
+        return AmsEngineBackend::capability(tag);
     }
 
     /**
@@ -197,7 +197,6 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     static constexpr const char* kSensorNameKeywords[] = {"mmu", "ercf", "trad", "happy", "hare"};
 
     // State queries
-    [[nodiscard]] AmsSystemInfo get_system_info() const override;
     [[nodiscard]] AmsType get_type() const override;
     [[nodiscard]] bool manages_active_spool() const override;
 
@@ -225,32 +224,33 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
 #endif
 
   protected:
-    // Operations. Gated by AmsSubscriptionBackend's NVI wrapper.
-    // select_slot_moves_toolhead stays false: MMU_SELECT drives the gate
-    // selector and never touches the carriage.
-    AmsError do_load_filament(int slot_index) override;
-    AmsError do_unload_filament(int slot_index) override;
-    AmsError do_select_slot(int slot_index) override;
-    AmsError do_change_tool(int tool_number) override;
-    /// Load, unload and tool change: ensure_homed_then() with an error leg that
-    /// emits kEventError, which ends an operation Happy Hare never reported.
-    AmsError dispatch_filament_op(std::string cmd);
+    [[nodiscard]] AmsSystemInfo system_info_locked() const override;
+    [[nodiscard]] AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override;
+    [[nodiscard]] AmsError plan_bypass_locked(JobPlan& plan) const;
+    void on_job_started_locked(const JobRequest& want, const JobPlan& plan) override;
+    void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) override;
+    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                        const SlotInfo& edited) const override;
+    [[nodiscard]] std::function<void()>
+    on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
+    /// MMU_GATE_MAP names each gate's temperature, and its status states it back.
+    [[nodiscard]] bool firmware_holds_nozzle_temp_locked() const override {
+        return true;
+    }
+    /// The MMU_GATE_MAP line for what @p edited moves, empty when it moves nothing there.
+    [[nodiscard]] std::string gate_map_command_locked(int gate, const SlotInfo& before,
+                                                      const SlotInfo& edited) const;
+    /// The MMU_GATE_MAP line that forgets everything about @p gate's spool.
+    [[nodiscard]] std::string clear_command_locked(int gate) const;
     /// The command that loads @p gate: MMU_LOAD for the selected gate, else
     /// T<n> for a tool mapped to it; nullopt when no tool maps to it. Caller
     /// holds mutex_.
     [[nodiscard]] std::optional<std::string> load_command_locked(int gate) const;
     /// The refusal for a gate load_command_locked() has no command for.
     [[nodiscard]] AmsError gate_feeds_no_tool(int gate) const;
-    /// The reply to filament op @p op arrived: emit kEventOperationIgnored when
-    /// the action never left IDLE in between. Happy Hare answers MMU_LOAD,
-    /// MMU_UNLOAD and T<n> only when they finish, so an op it ran shows a busy
-    /// action before its reply; any pre-op G28 comes and goes before this.
-    void on_filament_op_answered(uint64_t op, const std::string& cmd);
 
   public:
     // Recovery
-    AmsError recover() override;
-    AmsError reset() override;
     AmsError clear_fault(int slot_index) override;
     AmsError recover_with_state(const RecoverStateRequest& request) override;
     /// Constant capability answers; see BackendTraits.
@@ -367,8 +367,6 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     toolchange_phase_template(StepOperationType op) const override;
 
     // Configuration
-    AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
-    void clear_slot_override(int slot_index) override;
     /// From 4.2 the gate map holds the weights, so a metered weight goes there
     /// (MMU_GATE_MAP WEIGHT=) rather than to the extras record. Not in Spoolman
     /// pull mode, which refuses it, nor on a gate linked to a spool, whose
@@ -386,8 +384,6 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     AmsError set_tool_mapping_impl(int tool_number, int slot_index) override;
 
     // Bypass mode
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
     [[nodiscard]] bool is_bypass_active() const override;
     /// mmu.filament "Loaded" while mmu.gate names no gate (-1). Gate -2 is
     /// bypass — accounted there (the gate layer also silences under bypass).
@@ -634,10 +630,6 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     /// already started.
     AmsError send_heater_command(const std::string& command,
                                  const std::vector<std::string>& targets);
-    /// Send @p gcode, an MMU_GATE_MAP carrying the edit @p info of @p slot_index. The
-    /// edit is recorded once Klipper has run it; a refused one puts @p before back.
-    AmsError send_gate_edit(const std::string& gcode, int slot_index, const SlotInfo& info,
-                            const SlotInfo& before);
     /// MMU_HEATER STOP=1 once per entry of @p targets. @p clear_locked forgets what was
     /// stopped, under mutex_, once Klipper has run every one of them; a refused or
     /// unanswered stop leaves the cycle showing. It is skipped when a cycle started since.
@@ -711,13 +703,9 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     // to AmsState's step subject (deferred to the main thread). Happy Hare emits
     // no // narration, so the backend drives the bar itself. Caller holds mutex_.
     void sync_narration_step(AmsAction action);
-    /// The action to publish for Happy Hare's @p reported one. Caller holds mutex_.
-    [[nodiscard]] AmsAction published_for_locked(AmsAction reported) const;
-    /// End in-flight op @p op: publish Happy Hare's own action again. Caller holds mutex_.
-    void end_filament_op_locked(uint64_t op);
-    /// Drop any in-flight hold: an answer that never comes (a dropped connection)
-    /// must not leave the backend reading busy. Caller holds mutex_.
-    void release_filament_op_hold_locked();
+    /// Report printer.mmu.action's @p word (unset: a frame without one) and where the change
+    /// under way is headed. Caller holds mutex_.
+    void show_action_locked(const std::optional<std::string>& word);
 
     /// What one printer.mmu frame accumulates while it is applied: what must
     /// happen once mutex_ is released.
@@ -987,20 +975,11 @@ class AmsBackendHappyHare : public AmsSubscriptionBackend,
     DryerInfo dryer_info_;
     /// printer.mmu.action as Happy Hare spells it ("Preload", "Checking", ...).
     std::string action_word_;
-    /// The latest filament op dispatched, and whether the action has left IDLE
-    /// since it was sent. Guarded by mutex_.
-    uint64_t filament_op_seq_ = 0;
-    bool filament_op_left_idle_ = false;
-    /// Our filament op is sent and not yet answered. Happy Hare answers only
-    /// when the command finishes, and goes Idle between its phases (a select,
-    /// then the load), so until the answer a non-filament action publishes
-    /// filament_op_action_ instead. Guarded by mutex_.
-    bool hh_op_unanswered_ = false;
-    /// The filament action an in-flight op publishes through Happy Hare's gaps:
-    /// its kind at dispatch, then the latest filament action it reported.
-    AmsAction filament_op_action_ = AmsAction::IDLE;
-    /// printer.mmu.action as reported, before any in-flight hold.
-    AmsAction firmware_action_ = AmsAction::IDLE;
+    /// The filament phase our job shows: its kind when sent, then the latest one reported.
+    /// Guarded by mutex_.
+    AmsAction job_phase_ = AmsAction::IDLE;
+    /// The action has left Idle since our job was sent. Guarded by mutex_.
+    bool job_moved_ = false;
     /// Each gate's LaneMotion from the action word; caller holds mutex_.
     void refresh_lane_motion_locked();
     /// system_info_.bowden_travel from bowden_progress_ and the current gate's

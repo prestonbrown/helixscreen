@@ -197,7 +197,7 @@ nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::Printer
 }
 
 AmsBackendHappyHare::AmsBackendHappyHare(IMoonrakerAPI* api, IMoonrakerClient* client)
-    : AmsSubscriptionBackend(api, client) {
+    : AmsEngineBackend(api, client) {
     system_info_.type = AmsType::HAPPY_HARE;
     system_info_.type_name = "Happy Hare";
     // Endless spool AVAILABILITY is unconditional for Happy Hare and lives in
@@ -242,10 +242,6 @@ AmsBackendHappyHare::~AmsBackendHappyHare() {
 // Lifecycle Management
 
 void AmsBackendHappyHare::on_started() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        release_filament_op_hold_locked();
-    }
     // Private namespace: Happy Hare's own plugin writes lane_data, so
     // HelixScreen keeps only what the gate map cannot hold in its own.
     open_lane_record_store("happyhare", kOverrideNamespace);
@@ -278,7 +274,6 @@ void AmsBackendHappyHare::on_started() {
 }
 
 void AmsBackendHappyHare::on_stopping() {
-    release_filament_op_hold_locked();
     if (client_) {
         client_->unregister_method_callback("notify_gcode_response", kDryReportHandler);
     }
@@ -292,9 +287,7 @@ void AmsBackendHappyHare::on_stopping() {
 
 // State Queries
 
-AmsSystemInfo AmsBackendHappyHare::get_system_info() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-
+AmsSystemInfo AmsBackendHappyHare::system_info_locked() const {
     if (!slots_.is_initialized()) {
         AmsSystemInfo bare = system_info_;
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
@@ -737,19 +730,45 @@ void AmsBackendHappyHare::apply_mmu_status_locked(const happy_hare::MmuStatusDel
 #endif
     converge_mmu_locked(frame);
     refresh_lane_motion_locked();
+    show_action_locked(delta.core.action);
     refresh_bowden_travel_locked();
+}
+
+void AmsBackendHappyHare::show_action_locked(const std::optional<std::string>& word) {
+    AmsAction action = job_.reported();
+    if (word) {
+        bool recognized = true;
+        action = ams_action_from_string(*word, &recognized);
+        action_word_ = *word;
+        // A known word leaves the detail empty, so AmsState shows it translated.
+        system_info_.operation_detail = recognized ? std::string() : *word;
+        spdlog::trace("[AMS HappyHare] Action: {} ({})", ams_action_to_string(action), *word);
+        sync_narration_step(action);
+        if (job_.running()) {
+            job_moved_ = job_moved_ || action != AmsAction::IDLE;
+            if (ams_action_is_filament_operation(action)) {
+                job_phase_ = action;
+            } else if (action == AmsAction::IDLE || action == AmsAction::SELECTING ||
+                       action == AmsAction::RESETTING || action == AmsAction::CHECKING) {
+                // Happy Hare goes Idle between the phases of one command and homes, selects
+                // and checks inside it, so the filament's own phase stands through those.
+                action = job_phase_;
+            }
+        }
+    }
+
     // next_tool names the change under way; its gate is where that load is headed. In a
     // print Happy Hare clears it when the change completes and at the print's start, so it
     // stands through the park and the Idle between a change's phases. Outside a print a
     // failed change leaves it set while the MMU sits idle, so there the target shows only
     // while the firmware moves filament or selects a gate.
     const std::vector<int>& ttg = system_info_.tool_to_slot_map;
-    const bool moving = ams_action_is_filament_operation(firmware_action_) ||
-                        firmware_action_ == AmsAction::SELECTING;
+    const bool moving = ams_action_is_filament_operation(action) || action == AmsAction::SELECTING;
     const bool changing =
         (hh_in_print_ || moving) && next_tool_ >= 0 && next_tool_ < static_cast<int>(ttg.size());
-    system_info_.pending_target_slot = changing ? ttg[static_cast<size_t>(next_tool_)] : -1;
     system_info_.pending_target_tool = changing ? next_tool_ : -1;
+    report_action_locked(action, changing ? ttg[static_cast<size_t>(next_tool_)] : -1,
+                         action_word_);
 }
 
 void AmsBackendHappyHare::refresh_bowden_travel_locked() {
@@ -757,7 +776,7 @@ void AmsBackendHappyHare::refresh_bowden_travel_locked() {
     // a bowden move: it counts up on a load and down on an unload.
     const int gate = system_info_.current_slot;
     const bool moving =
-        firmware_action_ == AmsAction::LOADING || firmware_action_ == AmsAction::UNLOADING;
+        job_.reported() == AmsAction::LOADING || job_.reported() == AmsAction::UNLOADING;
     const float length = gate >= 0 && gate < static_cast<int>(bowden_lengths_.size())
                              ? bowden_lengths_[static_cast<size_t>(gate)]
                              : -1.0F;
@@ -868,28 +887,6 @@ void AmsBackendHappyHare::apply_mmu_selector_locked(const happy_hare::MmuCoreDel
     }
     if (reason_for_pause_.empty()) {
         pause_hint_.clear();
-    }
-
-    // printer.mmu.action: a known word leaves the detail empty so AmsState shows it translated.
-    if (core.action) {
-        bool recognized = true;
-        firmware_action_ = ams_action_from_string(*core.action, &recognized);
-        if (firmware_action_ != AmsAction::IDLE) {
-            filament_op_left_idle_ = true;
-        }
-        if (hh_op_unanswered_ && ams_action_is_filament_operation(firmware_action_)) {
-            filament_op_action_ = firmware_action_;
-        }
-        system_info_.action = published_for_locked(firmware_action_);
-        action_word_ = *core.action;
-        system_info_.operation_detail = recognized ? std::string() : *core.action;
-        spdlog::trace("[AMS HappyHare] Action: {} ({}), published {}",
-                      ams_action_to_string(firmware_action_), *core.action,
-                      ams_action_to_string(system_info_.action));
-
-        // Drive the toolchange step bar from the action transition (HH has no
-        // narration). Deferred to main thread inside the helper.
-        sync_narration_step(firmware_action_);
     }
 }
 
@@ -2406,35 +2403,6 @@ AmsBackendHappyHare::toolchange_phase_template(StepOperationType op) const {
     return {};
 }
 
-AmsAction AmsBackendHappyHare::published_for_locked(AmsAction reported) const {
-    if (!hh_op_unanswered_) {
-        return reported;
-    }
-    switch (reported) {
-    case AmsAction::IDLE:
-    case AmsAction::SELECTING:
-    case AmsAction::RESETTING:
-    case AmsAction::CHECKING:
-        return filament_op_action_;
-    default:
-        return reported;
-    }
-}
-
-void AmsBackendHappyHare::end_filament_op_locked(uint64_t op) {
-    if (op == filament_op_seq_) {
-        release_filament_op_hold_locked();
-    }
-}
-
-void AmsBackendHappyHare::release_filament_op_hold_locked() {
-    if (!hh_op_unanswered_) {
-        return;
-    }
-    hh_op_unanswered_ = false;
-    system_info_.action = firmware_action_;
-}
-
 void AmsBackendHappyHare::sync_narration_step(AmsAction action) {
     // Caller holds mutex_. Map the reported action to a phase id.
     const char* phase_id = nullptr;
@@ -3387,33 +3355,109 @@ void AmsBackendHappyHare::reapply_overrides() {
 
 // Filament Operations
 
-// check_preconditions() provided by AmsSubscriptionBackend
-
-// execute_gcode() provided by AmsSubscriptionBackend
-
-AmsError AmsBackendHappyHare::do_load_filament(int slot_index) {
-    std::string cmd;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        AmsError gate_valid = validate_slot_index_locked(slot_index);
-        if (!gate_valid) {
-            return gate_valid;
-        }
-
-        const auto* entry = slots_.get(slot_index);
+AmsError AmsBackendHappyHare::plan_job_locked(const JobRequest& want, JobPlan& plan) const {
+    switch (want.kind) {
+    case JobKind::Load: {
+        const auto* entry = slots_.get(want.target);
         if (entry && entry->info.status == SlotStatus::EMPTY) {
-            return AmsErrorHelper::slot_not_available(lane_noun(), slot_index);
+            return AmsErrorHelper::slot_not_available(lane_noun(), want.target);
         }
-        auto planned = load_command_locked(slot_index);
-        if (!planned) {
-            return gate_feeds_no_tool(slot_index);
+        auto load = load_command_locked(want.target);
+        if (!load) {
+            return gate_feeds_no_tool(want.target);
         }
-        cmd = std::move(*planned);
+        plan.gcode = std::move(*load);
+        plan.action = AmsAction::LOADING;
+        plan.target_slot = want.target;
+        break;
     }
+    case JobKind::Unload:
+        if (!system_info_.filament_loaded) {
+            return AmsErrorHelper::not_loaded();
+        }
+        plan.gcode = "MMU_UNLOAD";
+        plan.action = AmsAction::UNLOADING;
+        break;
+    case JobKind::Eject:
+        // Happy Hare decides whether to eject from the position it read before the unload this
+        // starts with, so without FORCE=1 the loaded gate is only unloaded.
+        plan.gcode = fmt::format("MMU_EJECT GATE={} FORCE=1", want.target);
+        plan.action = AmsAction::UNLOADING;
+        break;
+    case JobKind::ChangeTool: {
+        const std::vector<int>& ttg = system_info_.tool_to_slot_map;
+        if (want.target < 0 || want.target >= static_cast<int>(ttg.size())) {
+            return AmsErrorHelper::tool_out_of_range(want.target);
+        }
+        // HEAD_LABEL_OK: Happy Hare's T<n> is its lane change, not a head choice
+        plan.gcode = fmt::format("T{}", want.target);
+        plan.action = AmsAction::LOADING;
+        plan.target_slot = ttg[static_cast<size_t>(want.target)];
+        break;
+    }
+    case JobKind::Select:
+        plan.gcode = fmt::format("MMU_SELECT GATE={}", want.target);
+        return AmsErrorHelper::success();
+    case JobKind::Cancel:
+        plan.gcode = "MMU_PAUSE";
+        return AmsErrorHelper::success();
+    case JobKind::Recover:
+        plan.gcode = "MMU_RECOVER";
+        return AmsErrorHelper::success();
+    case JobKind::Reset:
+        plan.gcode = "MMU_HOME" + unit_suffix_locked(kAllUnits);
+        plan.needs_idle = true;
+        return AmsErrorHelper::success();
+    case JobKind::BypassOn:
+        return plan_bypass_locked(plan);
+    case JobKind::BypassOff:
+        if (system_info_.current_slot != -2) {
+            return AmsError(AmsResult::WRONG_STATE, "Bypass not active",
+                            lv_tr("Bypass mode is not currently active"), "");
+        }
+        plan.gcode = "MMU_HOME" + unit_suffix_locked(kAllUnits); // homing leaves the bypass
+        return AmsErrorHelper::success();
+    default:
+        return not_offered(want);
+    }
+    // Each of these heats the nozzle itself and parks the toolhead.
+    plan.firmware_phases = true;
+    plan.home_first = true;
+    plan.heats_nozzle = true;
+    return AmsErrorHelper::success();
+}
 
-    spdlog::info("[AMS HappyHare] Loading from slot {}: {}", slot_index, cmd);
-    return dispatch_filament_op(cmd);
+AmsError AmsBackendHappyHare::plan_bypass_locked(JobPlan& plan) const {
+    plan.needs_idle = true;
+    if (!helix::bypass_available_for(system_info_)) {
+        return AmsError(AmsResult::WRONG_STATE, "Bypass not supported",
+                        lv_tr("This Happy Hare system does not support bypass mode"), "");
+    }
+    // MMU_SELECT_BYPASS refuses at every filament position but these two, and says so only on
+    // the console. filament_loaded is not the test: it is set by "Loaded" alone, not by a
+    // position in between.
+    if (filament_pos_ != kHappyHarePosUnloaded && filament_pos_ != kHappyHarePosUnknown) {
+        return AmsError(AmsResult::WRONG_STATE, "Unload filament first",
+                        lv_tr("Filament is still loaded. Unload it before enabling bypass."), "");
+    }
+    plan.gcode = "MMU_SELECT_BYPASS";
+    return AmsErrorHelper::success();
+}
+
+void AmsBackendHappyHare::on_job_started_locked(const JobRequest& /*want*/, const JobPlan& plan) {
+    job_phase_ = plan.action;
+    job_moved_ = false;
+}
+
+void AmsBackendHappyHare::on_job_ended_locked(JobKind /*kind*/, const JobPlan& plan,
+                                              JobOutcome outcome) {
+    // Happy Hare answers a load, an unload or a T<n> only when it is over, and answers ok to one
+    // it ignores (paused, disabled, bypass selected), so one it ran has shown an action by then.
+    if (plan.action != AmsAction::IDLE && outcome == JobOutcome::Ran && !job_moved_) {
+        spdlog::warn("[AMS HappyHare] '{}' answered ok but never started", plan.gcode);
+        job_.end(0, JobOutcome::Refused,
+                 lv_tr("The filament system didn't start the operation. Check the console."));
+    }
 }
 
 std::optional<std::string> AmsBackendHappyHare::load_command_locked(int gate) const {
@@ -3456,132 +3500,6 @@ AmsError AmsBackendHappyHare::can_load_lane(int slot_index) const {
     return gate_feeds_no_tool(slot_index);
 }
 
-AmsError AmsBackendHappyHare::do_unload_filament(int /*slot_index*/) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!system_info_.filament_loaded) {
-            return AmsErrorHelper::not_loaded();
-        }
-    }
-
-    spdlog::info("[AMS HappyHare] Unloading filament");
-    return dispatch_filament_op("MMU_UNLOAD");
-}
-
-AmsError AmsBackendHappyHare::dispatch_filament_op(std::string cmd) {
-    uint64_t op = 0;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        op = ++filament_op_seq_;
-        filament_op_left_idle_ = false;
-        hh_op_unanswered_ = true;
-        filament_op_action_ = cmd.rfind("MMU_UNLOAD", 0) == 0 || cmd.rfind("MMU_EJECT", 0) == 0
-                                  ? AmsAction::UNLOADING
-                                  : AmsAction::LOADING;
-    }
-    // Happy Hare publishes nothing for a command it refuses (paused, disabled,
-    // bypass selected, gate mismatch) or for a pre-op G28 that fails, so the
-    // gcode error is the only end such an operation gets. A command it ignores
-    // answers ok with the action still at Idle, which only the reply shows.
-    return ensure_homed_then(
-        cmd, [this, op, cmd]() { on_filament_op_answered(op, cmd); },
-        [this, op](const MoonrakerError& err) {
-            spdlog::error("[AMS HappyHare] Filament operation failed: {}", err.message);
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                end_filament_op_locked(op);
-            }
-            emit_event(kEventError, err.message);
-        },
-        IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false, /*silent=*/true,
-        // The callback above only logs, so Klipper's `!!` broadcast stays the
-        // thing that shows the user why.
-        /*caller_surfaces_errors=*/false);
-}
-
-void AmsBackendHappyHare::on_filament_op_answered(uint64_t op, const std::string& cmd) {
-    bool ignored = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        ignored = op == filament_op_seq_ && !filament_op_left_idle_ &&
-                  firmware_action_ == AmsAction::IDLE;
-        end_filament_op_locked(op);
-    }
-    if (ignored) {
-        spdlog::warn("[AMS HappyHare] '{}' answered ok but never started", cmd);
-        emit_event(kEventOperationIgnored, cmd);
-    }
-    emit_event(EVENT_STATE_CHANGED);
-}
-
-AmsError AmsBackendHappyHare::do_select_slot(int slot_index) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        AmsError gate_valid = validate_slot_index_locked(slot_index);
-        if (!gate_valid) {
-            return gate_valid;
-        }
-    }
-
-    // Send MMU_SELECT GATE={n} command (Happy Hare uses "gate" in its API)
-    const std::string cmd = fmt::format("MMU_SELECT GATE={}", slot_index);
-
-    spdlog::info("[AMS HappyHare] Selecting slot {}", slot_index);
-    return execute_gcode(cmd);
-}
-
-AmsError AmsBackendHappyHare::do_change_tool(int tool_number) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (tool_number < 0 ||
-            tool_number >= static_cast<int>(system_info_.tool_to_slot_map.size())) {
-            return AmsErrorHelper::tool_out_of_range(tool_number);
-        }
-    }
-
-    // Send T{n} command for standard tool change
-    // HEAD_LABEL_OK: Happy Hare's T<n> is its lane change, not a head choice
-    const std::string cmd = fmt::format("T{}", tool_number);
-
-    spdlog::info("[AMS HappyHare] Tool change to T{}", tool_number);
-    return dispatch_filament_op(cmd);
-}
-
-// Recovery Operations
-
-AmsError AmsBackendHappyHare::recover() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
-        }
-    }
-
-    spdlog::info("[AMS HappyHare] Initiating recovery");
-    return execute_gcode("MMU_RECOVER");
-}
-
-AmsError AmsBackendHappyHare::reset() {
-    std::string cmd = "MMU_HOME";
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        AmsError precondition = check_preconditions();
-        if (!precondition) {
-            return precondition;
-        }
-        cmd += unit_suffix_locked(kAllUnits);
-    }
-
-    // Happy Hare uses MMU_HOME to reset to a known state
-    spdlog::info("[AMS HappyHare] Resetting (homing selector)");
-    return execute_gcode(cmd);
-}
-
 // MMU_RECOVER re-syncs Happy Hare's idea of gate state. It moves no filament, so
 // it is a fault clear rather than a position recovery.
 AmsError AmsBackendHappyHare::clear_fault(int slot_index) {
@@ -3606,6 +3524,7 @@ AmsError AmsBackendHappyHare::clear_fault(int slot_index) {
         }
     }
 
+    (void)AmsEngineBackend::clear_fault(slot_index);
     if (all_gates) {
         spdlog::info("[AMS HappyHare] Recovering all gates");
         return execute_gcode("MMU_RECOVER");
@@ -3735,18 +3654,12 @@ AmsError AmsBackendHappyHare::eject_lane(int slot_index) {
         }
     }
 
-    // MMU_EJECT fully ejects filament from the gate so the spool can be removed.
-    // On the loaded gate it runs MMU_UNLOAD first, which parks the toolhead, so
-    // that eject homes first and runs as a filament op. Happy Hare decides
-    // whether to eject from the position it read before that unload, so without
-    // FORCE=1 the loaded gate is only unloaded.
     spdlog::info("[AMS HappyHare] Ejecting gate {}{}", slot_index,
                  unloads_first ? " (unloading first)" : "");
-    std::string cmd = "MMU_EJECT GATE=" + std::to_string(slot_index);
     if (unloads_first) {
-        return dispatch_filament_op(cmd + " FORCE=1");
+        return run_eject(slot_index);
     }
-    return execute_gcode(cmd);
+    return execute_gcode("MMU_EJECT GATE=" + std::to_string(slot_index));
 }
 
 AmsError AmsBackendHappyHare::select_gate(int slot_index) {
@@ -3825,21 +3738,16 @@ AmsError AmsBackendHappyHare::check_all_gates() {
 }
 
 AmsError AmsBackendHappyHare::do_cancel() {
+    bool failed = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
-        }
-
-        if (system_info_.action == AmsAction::IDLE) {
+        if (running_ && system_info_.action == AmsAction::IDLE) {
             return AmsErrorHelper::success(); // Nothing to cancel
         }
+        failed = system_info_.action == AmsAction::ERROR && !job_.stuck();
     }
-
-    // MMU_PAUSE can be used to stop current operation
-    spdlog::info("[AMS HappyHare] Cancelling current operation");
-    return execute_gcode("MMU_PAUSE");
+    // Nothing runs behind the error an operation ended in, and MMU_PAUSE would raise a pause.
+    return failed ? AmsEngineBackend::clear_fault(-1) : AmsEngineBackend::do_cancel();
 }
 
 // Configuration Operations
@@ -3885,291 +3793,120 @@ bool edits_gate_map(const SlotInfo& old, const SlotInfo& info, bool weights) {
 }
 } // namespace
 
-AmsError AmsBackendHappyHare::send_gate_edit(const std::string& gcode, int slot_index,
-                                             const SlotInfo& info, const SlotInfo& before) {
-    std::shared_ptr<EditUndo> undo;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        undo = begin_edit_undo_locked(slot_index, before, info);
+helix::ams::EditPlan AmsBackendHappyHare::plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                           const SlotInfo& edited) const {
+    helix::ams::EditPlan plan;
+    const bool weights = gate_map_holds_weights_locked();
+    if (system_info_.spoolman_mode == SpoolmanMode::PULL &&
+        edits_gate_map(before, edited, weights)) {
+        plan.refusal = pull_mode_refusal();
+        return plan;
     }
-    auto written = record_once_written(slot_index, info);
-    auto refused = [this, slot_index, undo,
-                    withdraw = withdraw_edit_if_rejected(slot_index)](const MoonrakerError& err) {
-        if (!err.unanswered()) {
-            std::lock_guard<std::mutex> lock(mutex_);
-            auto* entry = slots_.get_mut(slot_index);
-            if (const auto edit = settle_refused_edit_locked(undo); edit && entry) {
-                // The record waits for the gate map, so it never held the edit.
-                std::optional<helix::ams::FilamentSlotOverride> unsaved;
-                edit->take_off(entry->info, unsaved);
-            }
-        }
-        withdraw(err);
-    };
-    return execute_gcode(gcode, std::move(written), std::move(refused), /*silent=*/false);
-}
-
-void AmsBackendHappyHare::clear_slot_override(int slot_index) {
-    // The gate map's own clear went out with the cleared edit that precedes this.
-    if (defer_clear_to_firmware_write(slot_index)) {
-        return;
-    }
-    AmsSubscriptionBackend::clear_slot_override(slot_index);
-}
-
-AmsError AmsBackendHappyHare::apply_user_edit(int slot_index, const SlotInfo& info) {
-    int old_spoolman_id = 0;
-    int old_mapped_tool = -1;
-    bool old_had_identity = false;
-    std::string old_material;
-    std::string old_brand;
-    bool v4 = false;
-    uint32_t old_color_rgb = kAmsDefaultSlotColor;
-    SpoolmanMode spoolman_mode = SpoolmanMode::OFF;
-    int current_slot = -1;
-    std::string old_name;
-    int old_temp = 0;
-    std::optional<int> default_extruder_temp;
-    bool weights = false;
-    SlotInfo old_weights;
-    SlotInfo before;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!slots_.is_valid_index(slot_index)) {
-            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index, slots_.slot_count() - 1);
-        }
-
-        auto* entry = slots_.get_mut(slot_index);
-        if (!entry) {
-            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index, slots_.slot_count() - 1);
-        }
-
-        // Capture old values BEFORE updating (needed to detect clears / remaps)
-        before = entry->info;
-        old_spoolman_id = entry->info.spoolman_id;
-        old_mapped_tool = entry->info.mapped_tool;
-        old_had_identity = has_tracked_spool(entry->info) || entry->info.has_filament_info() ||
-                           !entry->info.brand.empty() || !entry->info.spool_name.empty();
-        old_material = entry->info.material;
-        old_brand = entry->info.brand;
-        v4 = is_v4_locked();
-        old_color_rgb = entry->info.color_rgb;
-        old_name = entry->info.spool_name;
-        old_temp = entry->info.nozzle_print_temp();
-        weights = gate_map_holds_weights_locked();
-        old_weights.remaining_weight_g = entry->info.remaining_weight_g;
-        old_weights.total_weight_g = entry->info.total_weight_g;
-        spoolman_mode = system_info_.spoolman_mode;
-        current_slot = system_info_.current_slot;
-        default_extruder_temp = config_defaults_.default_extruder_temp;
-        // Spoolman pull mode: Happy Hare refuses local writes to material,
-        // colour, name, vendor and spool id, and logs the refusal rather than
-        // returning it. The gate map is Spoolman's on this printer, so the
-        // edit is refused whole before anything is written. 4.2 refuses the
-        // weights there too.
-        if (spoolman_mode == SpoolmanMode::PULL && edits_gate_map(entry->info, info, weights)) {
-            spdlog::warn("[AMS HappyHare] Spoolman pull mode owns the gate map; gate {} edit "
-                         "refused",
-                         slot_index);
-            return pull_mode_refusal();
-        }
-        if (slots_.write_edit(slot_index, info)) {
-            spdlog::info("[AMS HappyHare] Updated slot {} info: {} {}", slot_index, info.material,
-                         info.color_name);
-        }
-    }
-
-    // Record the user's identity in the override store: the gate map cannot
-    // hold brand / spool_name / total weight / colour name at all. An edit the
-    // gate map takes is recorded by send_gate_edit(), once it is written.
-    const auto record_now = [&] {
-        std::lock_guard<std::mutex> lock(mutex_);
-        persist_user_record_locked(slot_index, info);
-    };
-
-    // From 4.2 the gate map holds the weights, and states them back in whole
-    // grams whether this edit writes them or Happy Hare takes a linked spool's.
     if (weights) {
         const auto whole = [](float grams) {
-            return grams >= 0.0F ? std::optional<float>(static_cast<float>(gate_map_grams(grams)))
-                                 : std::nullopt;
+            return grams >= 0.0F ? static_cast<float>(gate_map_grams(grams)) : grams;
         };
-        restate_pending_as_stored(slot_index, std::nullopt, std::string(),
-                                  whole(info.remaining_weight_g), whole(info.total_weight_g));
+        SlotInfo stored = edited;
+        stored.remaining_weight_g = whole(edited.remaining_weight_g);
+        stored.total_weight_g = whole(edited.total_weight_g);
+        if (stored.remaining_weight_g != edited.remaining_weight_g ||
+            stored.total_weight_g != edited.total_weight_g) {
+            plan.stored = std::move(stored);
+        }
     }
 
-    // Set when the material could not be expressed as a G-code parameter. Reported
-    // after every other write has gone out, so a name the gate map cannot store costs
-    // the user only the material rather than the whole save — but is never silent.
-    std::string rejected_material;
-
-    // Clear Spool: wipe everything the gate map holds for this gate. Happy
-    // Hare keeps omitted MATERIAL, COLOR, NAME and VENDOR at their current
-    // value, so each is named with an explicit empty value, the only form that
-    // empties it (v2/v3 ignore params they do not fetch; VENDOR is v4-only).
-    // TEMP names default_extruder_temp, the temperature of a gate with no
-    // spool: Happy Hare up to v4.2.0 reads an omitted TEMP as that default, and
-    // later versions keep the gate's own, so only the explicit value resets it
-    // on every version. Before the configfile arrives there is no default to
-    // name and TEMP is left off. Never TEMP=0 (that keeps the current value).
-    // Never RESET: on v2/v3 it ignores GATE and wipes every gate. Never
-    // AVAILABLE=0 (that marks the gate EMPTY, not unknown).
-    if (is_full_clear(info) && old_had_identity) {
-        // A job on this gate: the print UI refuses clears while a job holds
-        // the machine, so one reaching here is a backstop - rewriting the gate
-        // map under a running print is the one thing that must not happen.
-        if (api_ && slot_index == current_slot &&
+    if (is_full_clear(edited) && !is_full_clear(before)) {
+        // The UI refuses a clear while a job holds the machine; this is the backstop that keeps
+        // the gate map from changing under a running print.
+        if (api_ && slot_index == system_info_.current_slot &&
             job_holds_machine(api_->printer_state().print_state().get_print_lifecycle())) {
-            spdlog::warn("[AMS HappyHare] Clear of gate {} reached us mid-print; firmware "
-                         "write skipped",
+            spdlog::warn("[AMS HappyHare] Clear of gate {} reached us mid-print; firmware write "
+                         "skipped",
                          slot_index);
-            record_now();
-            emit_event(kEventSlotChanged, std::to_string(slot_index));
-            AmsError skipped(AmsResult::COMMAND_FAILED,
-                             "A running print is using this gate; firmware write skipped",
-                             lv_tr("Couldn't clear the printer's gate map"),
-                             lv_tr("A print is running on this gate. HelixScreen cleared its "
-                                   "own copy; clear it again once the print finishes."));
-            skipped.partially_applied = true;
-            return skipped;
+            plan.left_out = AmsError(
+                AmsResult::COMMAND_FAILED,
+                "A running print is using this gate; firmware write skipped",
+                lv_tr("Couldn't clear the printer's gate map"),
+                lv_tr("A print is running on this gate. HelixScreen cleared its own copy; clear it "
+                      "again once the print finishes."));
+            plan.left_out->partially_applied = true;
+            return plan;
         }
-
-        // From 4.2 the gate map holds the weights, and keeps an omitted one;
-        // SPOOLID=-1 clears them only when the gate had a spool id to change.
-        const std::string temp =
-            default_extruder_temp ? fmt::format(" TEMP={}", *default_extruder_temp) : "";
-        const std::string wipe = fmt::format(
-            "MMU_GATE_MAP GATE={} MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1{}{} QUIET=1",
-            slot_index, temp, weights ? " WEIGHT=-1 INITIAL_WEIGHT=-1" : "");
-        if (auto err = send_gate_edit(wipe, slot_index, info, before); !err.success()) {
-            return err;
-        }
-        spdlog::debug("[AMS HappyHare] Sent: {}", wipe);
-
-        // Tool-to-gate mapping is a separate Happy Hare concern from
-        // MMU_GATE_MAP (which is filament metadata).
-        if (info.mapped_tool != old_mapped_tool && info.mapped_tool >= 0) {
-            execute_gcode(fmt::format("MMU_TTG_MAP TOOL={} GATE={}", info.mapped_tool, slot_index));
-        }
-
-        emit_event(kEventSlotChanged, std::to_string(slot_index));
-        return AmsErrorHelper::success();
-    }
-
-    // Persist via MMU_GATE_MAP command (Happy Hare stores in mmu_vars.cfg automatically).
-    bool has_changes = false;
-    std::string cmd = fmt::format("MMU_GATE_MAP GATE={}", slot_index);
-
-    // Color (hex format, no # prefix). A deliberate pure black (#000000)
-    // reaches the gate map; the "no color reading" sentinel does not. A
-    // sentinel where the gate map held a colour is a clear, and an omitted
-    // parameter keeps the current value - the explicit empty is the only form
-    // that empties it (the same rule the full-wipe command relies on).
-    if (ams::is_declarable_color(info.color_rgb)) {
-        cmd += fmt::format(" COLOR={:06X}", info.color_rgb & 0xFFFFFF);
-        has_changes = true;
-    } else if (ams::is_declarable_color(old_color_rgb)) {
-        cmd += " COLOR=";
-        has_changes = true;
-    }
-
-    // Material (validate to prevent command injection). The material charset is
-    // deliberately wider than an identifier's: `PLA+`, `PA6-CF` and `Silk PLA` are
-    // all in our own filament database, and gating this on is_safe_gcode_param()
-    // drops every one of them. An empty where the gate map held a material is
-    // a clear and needs the explicit empty for the same reason as the colour.
-    if (!info.material.empty() && IMoonrakerAPI::is_safe_material_param(info.material)) {
-        cmd += fmt::format(" MATERIAL={}", IMoonrakerAPI::gcode_param_value(info.material));
-        has_changes = true;
-    } else if (!info.material.empty()) {
-        spdlog::warn("[AMS HappyHare] Skipping MATERIAL - unsafe characters in: {}", info.material);
-        rejected_material = info.material;
-    } else if (!old_material.empty()) {
-        cmd += " MATERIAL=";
-        has_changes = true;
-    }
-
-    // Vendor (v4 only; older Happy Hare has no such gate-map field). Carried
-    // as an explicit empty when the user cleared a brand the gate held.
-    if (v4) {
-        if (!info.brand.empty() && IMoonrakerAPI::is_safe_material_param(info.brand)) {
-            cmd += fmt::format(" VENDOR={}", IMoonrakerAPI::gcode_param_value(info.brand));
-            has_changes = true;
-        } else if (!info.brand.empty()) {
-            spdlog::warn("[AMS HappyHare] Skipping VENDOR - unsafe characters in: {}", info.brand);
-        } else if (!old_brand.empty()) {
-            cmd += " VENDOR=";
-            has_changes = true;
-        }
-    }
-
-    // Name: the gate map holds it on every version, and an explicit empty
-    // clears it.
-    if (!info.spool_name.empty() && IMoonrakerAPI::is_safe_material_param(info.spool_name)) {
-        if (info.spool_name != old_name) {
-            cmd += fmt::format(" NAME={}", IMoonrakerAPI::gcode_param_value(info.spool_name));
-            has_changes = true;
-        }
-    } else if (!info.spool_name.empty()) {
-        spdlog::warn("[AMS HappyHare] Skipping NAME - unsafe characters in: {}", info.spool_name);
-    } else if (!old_name.empty()) {
-        cmd += " NAME=";
-        has_changes = true;
-    }
-
-    // Spoolman ID (-1 to clear)
-    if (info.spoolman_id > 0) {
-        cmd += fmt::format(" SPOOLID={}", info.spoolman_id);
-        has_changes = true;
-    } else if (info.spoolman_id == 0 && old_spoolman_id > 0) {
-        cmd += " SPOOLID=-1"; // Clear existing link
-        has_changes = true;
-    }
-
-    // Weights (4.2): the gate map holds them in whole grams, -1 unknown, and
-    // keeps an omitted one.
-    if (weights && edits_gate_weights(old_weights, info)) {
-        cmd += fmt::format(" WEIGHT={} INITIAL_WEIGHT={}", gate_map_grams(info.remaining_weight_g),
-                           gate_map_grams(info.total_weight_g));
-        has_changes = true;
-    }
-
-    // Temperature: one per gate, named on every write. Happy Hare reads an
-    // omitted TEMP as default_extruder_temp, which would overwrite the gate's
-    // own, and TEMP=0 as "keep the stored value".
-    if (const int temp = info.nozzle_print_temp(); temp > 0 && temp != old_temp) {
-        cmd += fmt::format(" TEMP={}", temp);
-        has_changes = true;
-    } else if (has_changes) {
-        cmd += " TEMP=0";
-    }
-
-    if (has_changes) {
-        if (auto err = send_gate_edit(cmd, slot_index, info, before); !err.success()) {
-            return err;
-        }
-        spdlog::debug("[AMS HappyHare] Sent: {}", cmd);
+        plan.command = clear_command_locked(slot_index);
     } else {
-        record_now();
+        plan.command = gate_map_command_locked(slot_index, before, edited);
+        if (!edited.material.empty() && !IMoonrakerAPI::is_safe_material_param(edited.material)) {
+            plan.left_out =
+                AmsErrorHelper::material_not_sendable(edited.material, /*rest_saved=*/true);
+        }
     }
-
-    // Tool-to-gate mapping is a separate Happy Hare concern from MMU_GATE_MAP
-    // (which is filament metadata). Emit MMU_TTG_MAP whenever the slot edit
-    // path changes mapped_tool — mirrors set_tool_mapping() for the modal flow.
-    if (info.mapped_tool != old_mapped_tool && info.mapped_tool >= 0) {
-        execute_gcode(fmt::format("MMU_TTG_MAP TOOL={} GATE={}", info.mapped_tool, slot_index));
+    if (edited.mapped_tool != before.mapped_tool && edited.mapped_tool >= 0) {
+        plan.command +=
+            fmt::format("{}MMU_TTG_MAP TOOL={} GATE={}", plan.command.empty() ? "" : "\n",
+                        edited.mapped_tool, slot_index);
     }
+    return plan;
+}
 
-    // Emit OUTSIDE the lock to avoid deadlock with callbacks
-    emit_event(kEventSlotChanged, std::to_string(slot_index));
+std::function<void()> AmsBackendHappyHare::on_edit_started_locked(int slot_index,
+                                                                  const SlotInfo& before,
+                                                                  const SlotInfo& edited) {
+    return map_tool_with_edit_locked(slots_, slot_index, before, edited);
+}
 
-    if (!rejected_material.empty()) {
-        // Every other write above has already gone out, the spool id included.
-        return AmsErrorHelper::material_not_sendable(rejected_material, /*rest_saved=*/true);
+// Happy Hare keeps an omitted field, so each one is named empty. An omitted TEMP is the default
+// temperature up to 4.2.0 and the gate's own after, and TEMP=0 is the gate's own on all, so a
+// reset names the default. RESET wipes every gate on v2 and v3, and AVAILABLE=0 marks the gate
+// empty: neither is sent. SPOOLID=-1 clears the weights only of a gate that had a spool.
+std::string AmsBackendHappyHare::clear_command_locked(int gate) const {
+    const std::optional<int>& temp = config_defaults_.default_extruder_temp;
+    return fmt::format("MMU_GATE_MAP GATE={} MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1{}{} QUIET=1",
+                       gate, temp ? fmt::format(" TEMP={}", *temp) : "",
+                       gate_map_holds_weights_locked() ? " WEIGHT=-1 INITIAL_WEIGHT=-1" : "");
+}
+
+std::string AmsBackendHappyHare::gate_map_command_locked(int gate, const SlotInfo& before,
+                                                         const SlotInfo& edited) const {
+    std::string fields;
+    if (ams::is_declarable_color(edited.color_rgb)) {
+        fields += fmt::format(" COLOR={:06X}", edited.color_rgb & 0xFFFFFF);
+    } else if (ams::is_declarable_color(before.color_rgb)) {
+        fields += " COLOR=";
     }
-
-    return AmsErrorHelper::success();
+    // An empty value clears a field the gate held; one with unsafe characters is not sent.
+    const auto text = [&fields](const char* name, const std::string& was, const std::string& now) {
+        if (now.empty()) {
+            fields += was.empty() ? "" : fmt::format(" {}=", name);
+        } else if (IMoonrakerAPI::is_safe_material_param(now)) {
+            fields += fmt::format(" {}={}", name, IMoonrakerAPI::gcode_param_value(now));
+        } else {
+            spdlog::warn("[AMS HappyHare] Skipping {} - unsafe characters in: {}", name, now);
+        }
+    };
+    text("MATERIAL", before.material, edited.material);
+    if (is_v4_locked()) {
+        text("VENDOR", before.brand, edited.brand);
+    }
+    if (edited.spool_name != before.spool_name) {
+        text("NAME", before.spool_name, edited.spool_name);
+    }
+    if (edited.spoolman_id > 0) {
+        fields += fmt::format(" SPOOLID={}", edited.spoolman_id);
+    } else if (edited.spoolman_id == 0 && before.spoolman_id > 0) {
+        fields += " SPOOLID=-1";
+    }
+    if (gate_map_holds_weights_locked() && edits_gate_weights(before, edited)) {
+        fields +=
+            fmt::format(" WEIGHT={} INITIAL_WEIGHT={}", gate_map_grams(edited.remaining_weight_g),
+                        gate_map_grams(edited.total_weight_g));
+    }
+    const int temp = edited.nozzle_print_temp();
+    if (temp > 0 && temp != before.nozzle_print_temp()) {
+        fields += fmt::format(" TEMP={}", temp);
+    } else if (!fields.empty()) {
+        fields += " TEMP=0"; // the gate's own: an omitted TEMP is the default up to 4.2.0
+    }
+    return fields.empty() ? fields : fmt::format("MMU_GATE_MAP GATE={}{}", gate, fields);
 }
 
 void AmsBackendHappyHare::on_lane_records_read_locked() {
@@ -4300,68 +4037,6 @@ AmsError AmsBackendHappyHare::set_tool_mapping_impl(int tool_number, int slot_in
 }
 
 // Bypass Mode Operations
-
-AmsError AmsBackendHappyHare::enable_bypass() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        AmsError precondition = check_preconditions();
-        if (!precondition) {
-            return precondition;
-        }
-
-        if (!helix::bypass_available_for(system_info_)) {
-            return AmsError(AmsResult::WRONG_STATE, "Bypass not supported",
-                            lv_tr("This Happy Hare system does not support bypass mode"), "");
-        }
-
-        // Twin of the AFC guard in AmsBackendAfc::enable_bypass(), and required
-        // for the same reason: allows_implicit_chaining() == false means the
-        // sidebar sends one command and lets the backend refuse, but
-        // execute_gcode() is fire-and-forget (returns success before Klipper
-        // answers), so a refused MMU_SELECT_BYPASS would report success and
-        // change nothing. Happy Hare's cmd_MMU_SELECT_BYPASS runs
-        // check_if_loaded() and answers only with a `!!` line, which reaches the
-        // user as a bare "Operation not possible. Filament is loaded" toast
-        // contradicting the success we already reported.
-        //
-        // Keyed on filament_pos rather than system_info_.filament_loaded because
-        // that flag is set solely from filament == "Loaded" — Happy Hare refuses
-        // at every position except UNLOADED and UNKNOWN, so an intermediate
-        // position (mid-bowden, mid-unload) has to refuse here too.
-        if (filament_pos_ != kHappyHarePosUnloaded && filament_pos_ != kHappyHarePosUnknown) {
-            return AmsError(AmsResult::WRONG_STATE, "Unload filament first",
-                            lv_tr("Filament is still loaded. Unload it before enabling bypass."),
-                            "");
-        }
-    }
-
-    // Happy Hare uses MMU_SELECT_BYPASS to select bypass
-    spdlog::info("[AMS HappyHare] Enabling bypass mode");
-    return execute_gcode("MMU_SELECT_BYPASS");
-}
-
-AmsError AmsBackendHappyHare::disable_bypass() {
-    std::string cmd = "MMU_HOME";
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        cmd += unit_suffix_locked(kAllUnits);
-
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
-        }
-
-        if (system_info_.current_slot != -2) {
-            return AmsError(AmsResult::WRONG_STATE, "Bypass not active",
-                            lv_tr("Bypass mode is not currently active"), "");
-        }
-    }
-
-    // To disable bypass, select a gate or unload
-    // MMU_SELECT GATE=0 or MMU_HOME will deselect bypass
-    spdlog::info("[AMS HappyHare] Disabling bypass mode (homing selector)");
-    return execute_gcode(cmd);
-}
 
 bool AmsBackendHappyHare::is_bypass_active() const {
     std::lock_guard<std::mutex> lock(mutex_);
