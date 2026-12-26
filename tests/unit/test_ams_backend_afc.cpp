@@ -345,6 +345,8 @@ TEST_CASE("AFC edit that keeps its spool sends no SET_SPOOL_ID and settles on it
     SECTION("recolor") {
         edit.color_rgb = 0xE53935;
         echo = {{"color", "#E53935"}};
+        // A print meters the lane down while the editor is open.
+        helper.feed_afc_stepper("lane1", {{"weight", 880.2}});
     }
     SECTION("weight stepped from a metered one") {
         edit.remaining_weight_g = original.remaining_weight_g + 10.0f;
@@ -355,6 +357,10 @@ TEST_CASE("AFC edit that keeps its spool sends no SET_SPOOL_ID and settles on it
     helix::ui::UpdateQueue::instance().drain_until_empty();
     REQUIRE(helix::ams::lane_sources(helper_reg.lane(0)).pending.has_value());
     CHECK_FALSE(helper.has_gcode_starting_with("SET_SPOOL_ID"));
+    // Only the weight edit sends a weight: any other would put the metered one back.
+    CHECK(helper.has_gcode_starting_with("SET_WEIGHT") == echo.contains("weight"));
+    CHECK(helper.get_slot_info(0).remaining_weight_g ==
+          Catch::Approx(echo.contains("weight") ? 930.0f : 880.2f));
 
     helper.feed_afc_stepper("lane1", echo);
     helix::ui::UpdateQueue::instance().drain_until_empty();

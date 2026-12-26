@@ -1060,6 +1060,23 @@ class AfcDispatchAckHelper : public AmsBackendAfc {
         pending_acks_.push_back(std::move(on_complete));
         return AmsErrorHelper::success();
     }
+
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
+                           helix::SharedCallback<void(const MoonrakerError&)> on_error,
+                           bool /*silent*/) override {
+        pending_reject_ = std::move(on_error);
+        return execute_gcode(gcode, std::move(on_complete));
+    }
+
+    /// Answer the last dispatched macro with an error of @p type.
+    void reject(MoonrakerErrorType type) {
+        REQUIRE(pending_reject_ != nullptr);
+        MoonrakerError err;
+        err.type = type;
+        err.message = "rejected";
+        pending_reject_(err);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
     bool toolhead_homed() const override {
         return homed;
     }
@@ -1139,6 +1156,7 @@ class AfcDispatchAckHelper : public AmsBackendAfc {
   private:
     std::vector<std::string> sent_;
     std::vector<helix::SharedCallback<void()>> pending_acks_;
+    helix::SharedCallback<void(const MoonrakerError&)> pending_reject_;
     std::vector<AmsAction> action_trace_;
 };
 } // namespace helix

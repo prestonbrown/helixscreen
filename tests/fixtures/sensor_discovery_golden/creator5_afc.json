@@ -403,8 +403,11 @@
       "status",
       "tool_end",
       "tool_end_status",
+      "tool_sensor_after_extruder",
       "tool_start",
-      "tool_start_status"
+      "tool_start_status",
+      "tool_stn",
+      "tool_stn_unload"
     ],
     "AFC_extruder e1": [
       "extruder_name",
@@ -415,8 +418,11 @@
       "status",
       "tool_end",
       "tool_end_status",
+      "tool_sensor_after_extruder",
       "tool_start",
-      "tool_start_status"
+      "tool_start_status",
+      "tool_stn",
+      "tool_stn_unload"
     ],
     "AFC_extruder e2": [
       "extruder_name",
@@ -427,8 +433,11 @@
       "status",
       "tool_end",
       "tool_end_status",
+      "tool_sensor_after_extruder",
       "tool_start",
-      "tool_start_status"
+      "tool_start_status",
+      "tool_stn",
+      "tool_stn_unload"
     ],
     "AFC_extruder e3": [
       "extruder_name",
@@ -439,8 +448,11 @@
       "status",
       "tool_end",
       "tool_end_status",
+      "tool_sensor_after_extruder",
       "tool_start",
-      "tool_start_status"
+      "tool_start_status",
+      "tool_stn",
+      "tool_stn_unload"
     ],
     "AFC_lane e0": [
       "bed_temp",

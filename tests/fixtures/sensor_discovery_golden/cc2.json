@@ -273,8 +273,11 @@
       "status",
       "tool_end",
       "tool_end_status",
+      "tool_sensor_after_extruder",
       "tool_start",
-      "tool_start_status"
+      "tool_start_status",
+      "tool_stn",
+      "tool_stn_unload"
     ],
     "AFC_hub toolhead_4way_hub": [
       "state",

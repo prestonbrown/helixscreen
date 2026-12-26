@@ -11,6 +11,20 @@
 
 namespace helix::test {
 
+/// An AFC whose commands reach the printer: an edit AFC never receives is taken back.
+class SentAfc : public AmsBackendAfc {
+  public:
+    using AmsBackendAfc::AmsBackendAfc;
+    AmsError execute_gcode(const std::string& /*gcode*/) override {
+        return AmsErrorHelper::success();
+    }
+    AmsError execute_gcode(const std::string& /*gcode*/, SharedCallback<void()> /*on_complete*/,
+                           SharedCallback<void(const MoonrakerError&)> /*on_error*/,
+                           bool /*silent*/) override {
+        return AmsErrorHelper::success();
+    }
+};
+
 /// An AFC backend with @p lanes already registered (none: the empty registry).
 inline void init_afc_lanes(AmsBackendAfc& afc, const std::vector<std::string>& lanes) {
     if (!lanes.empty()) {
