@@ -17,6 +17,9 @@ const NAME =
   "password|passwd|pwd|passphrase|psk|secret|tokens?|api[_-]?key|authorization|auth|pin_hash|" +
   "userpass|lancode|printerserialnumber|(?:flash|polar)cloud(?:account|regcode|pincode|serialno)";
 
+/** Every NAME holds one of these. */
+const CREDENTIAL_WORD = /pass|pwd|psk|secret|token|api[_-]?key|auth|pin_hash|lancode|serial|cloud/;
+
 // What a structured key must end in for its value to go, whatever its type.
 // A key with a space is a Klipper object (`gcode_macro SET_TOKEN`).
 const SECRET_KEY =
@@ -108,43 +111,49 @@ export interface ScrubResult {
   redacted: string[];
 }
 
-/** Redact the credentials in log or config text. */
-export function scrubText(value: string, found: Found = () => {}): string {
-  const keepHead = (_match: string, head: string, key: string) => {
-    found(key.toLowerCase());
+type Redact = (match: string, head: string, key: string) => string;
+const redactTo = (found: Found): Redact => (_match, head, key) => {
+  found(key.toLowerCase());
+  return head + REDACTED;
+};
+
+/** The credentials a URL carries outside its query: a login, a service's token, a webhook's id. */
+export function scrubUrls(text: string, found: Found = () => {}): string {
+  text = text.replace(URL_LOGIN, (match, head: string, login: string) => {
+    if (!login.includes(":")) return match;
+    found("url login");
     return head + REDACTED;
-  };
-  let text = value;
+  });
+  return text.replace(SERVICE_URL, (match, head: string, at: number, all: string) => {
+    const scheme = /[A-Za-z][A-Za-z0-9+.-]*$/.exec(all.slice(Math.max(0, at - 32), at))?.[0];
+    if (!scheme || PLAIN_SCHEME.test(scheme) || /^:\/\/\[REDACTED\](?!@)/.test(match)) return match;
+    found("service url");
+    return head + REDACTED;
+  });
+}
+
+/** Redact the credentials in log or config text. */
+export function scrubText(text: string, found: Found = () => {}): string {
+  const keepHead = redactTo(found);
   if (text.includes("$")) {
     text = text.replace(PASSWORD_HASH, () => (found("password hash"), REDACTED));
   }
-  if (text.includes("://")) {
-    text = text.replace(URL_LOGIN, (match, head: string, login: string) => {
-      if (!login.includes(":")) return match;
-      found("url login");
-      return head + REDACTED;
-    });
-    text = text.replace(SERVICE_URL, (match, head: string, at: number, all: string) => {
-      const scheme = /[A-Za-z][A-Za-z0-9+.-]*$/.exec(all.slice(Math.max(0, at - 32), at))?.[0];
-      if (!scheme || PLAIN_SCHEME.test(scheme) || /^:\/\/\[REDACTED\](?!@)/.test(match)) return match;
-      found("service url");
-      return head + REDACTED;
-    });
+  if (text.includes("://")) text = scrubUrls(text, found);
+  // A pattern costs more to compile than to run, so each waits for a text that
+  // holds what it looks for.
+  const lower = text.toLowerCase();
+  if (lower.includes("/webhook")) text = text.replace(WEBHOOK, keepHead);
+  if (CREDENTIAL_WORD.test(lower)) {
+    if (/[?&]/.test(text)) text = text.replace(QUERY, keepHead);
+    if (lower.includes("auth")) text = text.replace(AUTH_SCHEME, keepHead);
+    text = text.replace(KEY_VALUE, keepHead);
   }
-  return text
-    .replace(WEBHOOK, keepHead)
-    .replace(QUERY, keepHead)
-    .replace(AUTH_SCHEME, keepHead)
-    .replace(KEY_VALUE, keepHead)
-    .replace(HUE_USER, keepHead);
+  return lower.includes("user") ? text.replace(HUE_USER, keepHead) : text;
 }
 
 /** Redact an unmistakable credential in the note a user typed. */
 export function scrubNote(note: string, found: Found = () => {}): string {
-  const keepHead = (_match: string, head: string, key: string) => {
-    found(key.toLowerCase());
-    return head + REDACTED;
-  };
+  const keepHead = redactTo(found);
   return note.replace(NOTE_ASSIGNMENT, keepHead).replace(NOTE_DIGITS, keepHead);
 }
 

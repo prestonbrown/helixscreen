@@ -304,29 +304,6 @@ const json kNoTagAnywhere{
      {{"info", json::array({json{{"MAIN_TYPE", "NONE"}}, json{{"MAIN_TYPE", "NONE"}},
                             json{{"MAIN_TYPE", "NONE"}}, json{{"MAIN_TYPE", "NONE"}}})}}}};
 
-/// Head 0 showing a tag's two colors with the mode a person's edit named, once the lane has let
-/// go of that edit: nothing states the mode any more, while the slot still shows it beside the
-/// list the tag laid down.
-void leave_an_unstated_mode_on_head0(
-    helix::test::RegisteredWired<AmsBackendSnapmaker>& backend_reg) {
-    auto& backend = *backend_reg;
-    backend.fire_status(json{{"print_stats", {{"state", "standby"}}}});
-    backend.fire_status(tag_on_head0(/*colors=*/2));
-    REQUIRE(backend.get_slot_info(0).multi_color_hexes == "#FF0000,#0000FF");
-
-    // A person keeps the tag's two colors and says only how they run.
-    SlotInfo edit = backend.get_slot_info(0);
-    edit.color_mode = "gradient";
-    REQUIRE(backend.commit_user_edit(0, backend.get_slot_info(0), edit).success());
-    REQUIRE(backend.get_slot_info(0).color_mode == "gradient");
-
-    backend.clear_slot_override(0);
-    const auto lane = backend.lane_id(0);
-    REQUIRE_FALSE(helix::ams::lane_sources(lane).pending.has_value());
-    REQUIRE_FALSE(helix::ams::lane_sources(lane).record.has_value());
-    REQUIRE(backend.get_slot_info(0).color_mode == "gradient");
-}
-
 } // namespace
 
 TEST_CASE("Snapmaker restart forgets which heads the last session saw fed by hand",
@@ -352,13 +329,24 @@ TEST_CASE("Snapmaker restart forgets which heads the last session saw fed by han
     CHECK(backend.head_filament_ops(0).load == FilamentOpSupport::Automatic);
 }
 
-// The list on the slot was the tag's, so the mode that described it goes when the list does.
-TEST_CASE("Snapmaker drops the mode an edit gave the tag's colors once the list goes",
+// A clear forgets the mode a person gave the tag's colors, and the slot keeps showing the tag's
+// list until the tag goes.
+TEST_CASE("Snapmaker clear drops the mode an edit gave and keeps the tag's own colors",
           "[ams][snapmaker][rfid][filament_slot_override]") {
     HelixTestFixture fixture;
     helix::test::RegisteredWired<AmsBackendSnapmaker> backend_reg;
     auto& backend = *backend_reg;
-    leave_an_unstated_mode_on_head0(backend_reg);
+    backend.fire_status(json{{"print_stats", {{"state", "standby"}}}});
+    backend.fire_status(tag_on_head0(/*colors=*/2));
+
+    SlotInfo edit = backend.get_slot_info(0);
+    edit.color_mode = "gradient";
+    REQUIRE(backend.commit_user_edit(0, backend.get_slot_info(0), edit).success());
+    REQUIRE(backend.get_slot_info(0).color_mode == "gradient");
+
+    backend.clear_slot_override(0);
+    CHECK(backend.get_slot_info(0).multi_color_hexes == "#FF0000,#0000FF");
+    CHECK(backend.get_slot_info(0).color_mode.empty());
 
     SECTION("the tag names one color") {
         backend.fire_status(tag_on_head0());
@@ -366,8 +354,5 @@ TEST_CASE("Snapmaker drops the mode an edit gave the tag's colors once the list 
     SECTION("the reader names no tag") {
         backend.fire_status(kNoTagAnywhere);
     }
-
-    const auto info = backend.get_slot_info(0);
-    CHECK(info.multi_color_hexes.empty());
-    CHECK(info.color_mode.empty());
+    CHECK(backend.get_slot_info(0).multi_color_hexes.empty());
 }

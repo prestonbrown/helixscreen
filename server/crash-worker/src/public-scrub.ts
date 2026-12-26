@@ -1,72 +1,168 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Removes personal data and credentials from the text of a public issue. The app
-// holds the same rules (sanitize_public_text in
-// src/diagnostics/text_sanitizer.cpp), and both are held to
-// __tests__/public-scrub-cases.json. This covers installed versions that send
-// their report as written.
+// Removes personal data and credentials from the text of a public issue. The
+// rules are public-scrub-rules.json, which the app compiles in as well
+// (sanitize_public_text in src/diagnostics/text_sanitizer.cpp); both sides are
+// held to __tests__/public-scrub-cases.json. Installed versions send their
+// report by the rules they shipped with, or as written.
 //
-// Every repeat that can fail after it is bounded: a report chooses its own text.
+// A request has 10 ms of CPU, and compiling the patterns takes more of it than
+// running them. So one pass over the whole text finds the lines that hold a
+// trigger, a pattern sees only the lines that need it, and all of them are
+// compiled when the isolate starts, which has a time limit of its own.
 
-import { scrubText } from "./bundle-scrub";
+import { scrubText, scrubUrls } from "./bundle-scrub";
+import spec from "./public-scrub-rules.json";
 
 const MAX_LINE = 4096;
 
-/** Registers, addresses and stack words: most of a report, and nothing to find. */
-const HEX = /^(?:0x)?[0-9a-fA-F]*$/;
+interface LineRule {
+  /** Lowercase. A line that holds none of them is not tried. */
+  triggers: string[];
+  /** Takes the lines that hold one, joined, and returns as many. */
+  apply: (lines: string) => string;
+}
 
-const RULES: [RegExp, string][] = [
-  // scrubText() redacts a URL login too, under the shorter name.
-  [/(:\/\/)\[REDACTED\](?=@)/g, "$1[REDACTED_CREDENTIALS]"],
-  [/\b[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){0,8}\.[A-Za-z]{2,24}\b/g, "[REDACTED_EMAIL]"],
-  [/\b(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b/g, "[REDACTED_MAC]"],
-  // Network names: `ssid=`, `SSID '...'`, `access point "..."`.
-  [/((?:^|[^\w])(?:ssid|access point)\s{0,8}[=:]?\s{0,8}["'])[^"'[][^"']*(?=["'])/gi, "$1[REDACTED_SSID]"],
-  [/((?:^|[^\w])ssid=)(?!["'[])[^\s,)\]]+/gi, "$1[REDACTED_SSID]"],
-  // A login name, unless it is one an image ships with.
-  [
-    /(\/(?:home|Users)\/)(?!(?:pi|mks|biqu|klipper|printer|sovol|qidi|lava|linaro|creality)(?![\w.-]))[^/\s"':,;()[\]`]+/g,
-    "$1[REDACTED_USER]",
-  ],
-  // Interface and BlueZ names that spell out a MAC address.
-  [/\b(wlx|enx|dev_)(?:[0-9a-fA-F]{12}|(?:[0-9A-F]{2}_){5}[0-9A-F]{2})\b/g, "$1[REDACTED_MAC]"],
-  // Host names: in a URL, under a LAN suffix, and the one syslog stamps on a line.
-  [
-    /((?:https?|wss?):\/\/(?:\[REDACTED_CREDENTIALS\]@|[^/\s@"'<>[]{0,256}@)?)(?!(?:localhost|(?:[\w-]{1,63}\.){0,8}(?:helixscreen\.org|github\.com|githubusercontent\.com))(?![\w.-]))(?=[\d.-]{0,64}[A-Za-z_])[\w-]+(?:\.[\w-]+)*/gi,
-    "$1[REDACTED_HOST]",
-  ],
-  [
-    /\b[A-Za-z0-9_][\w-]{0,62}(?:\.[\w-]{1,63}){0,8}\.(?:local|lan|home\.arpa|internal|ts\.net)(?![\w(-]|\.\w)/g,
-    "[REDACTED_HOST]",
-  ],
-  [/^([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d )[A-Za-z0-9_][\w.-]*(?= )/g, "$1[REDACTED_HOST]"],
-  // Every IP address but loopback and netmasks, private ones included. Four
-  // single digits, or a leading v, is a version number.
-  [
-    /(^|[^\w.])(?!(?:127|0|255)\.|\d\.\d\.\d\.\d(?!\.?\d))((?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d))(?!\.?\d)/g,
-    "$1[REDACTED_IP]",
-  ],
-  [
-    /(^|[^\w.:])(?!::1?(?![\w:]))(?=[0-9A-Fa-f:]{0,45}\d)((?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,6})?)(?![\w:])/g,
-    "$1[REDACTED_IP]",
-  ],
+type RuleSpec = (typeof spec.rules)[number];
+
+/** The rule as a function; its pattern is built at the first call. */
+function replacer(rule: RuleSpec, flags: string): (text: string) => string {
+  let pattern: RegExp | undefined;
+  return (text) => {
+    pattern ??= new RegExp(
+      rule.pattern.replace(/\{\{(\w+)\}\}/g, (_, name) => spec.define[name as keyof typeof spec.define]),
+      flags + rule.flags
+    );
+    return text.replace(pattern, rule.to);
+  };
+}
+
+/** What the rules without a trigger look for, loosely: 36 characters unbroken, a dotted quad, colon-hex, a port. */
+const SHAPE = /^[^ \n]{36}|\d\.\d{1,3}\.\d{1,3}\.\d|[\da-f](?:[:-][\da-f]{1,4}){4}[:-]|[\w-]:(?:80|\d{3,5})(?!\d|:\d)/gim;
+
+const shapeRules = (first: boolean) =>
+  spec.rules
+    .filter((rule) => rule.triggers.length === 0 && (rule.scope === "first") === first)
+    .map((rule) => replacer(rule, "gm"));
+
+const FIRST = shapeRules(true);
+const LAST = shapeRules(false);
+
+const LINE_RULES: LineRule[] = [
+  { triggers: spec.webhookHosts, apply: (lines) => lines.replace(/.+/g, "[REDACTED_WEBHOOK]") },
+  // bundle-scrub.ts redacts a URL login too, under the shorter name.
+  { triggers: ["://"], apply: (lines) => scrubUrls(lines).replaceAll("://[REDACTED]@", "://[REDACTED_CREDENTIALS]@") },
+  {
+    // What any other rule in scrubText() can match holds one of these.
+    triggers: [
+      "pass", "pwd", "psk", "secret", "token", "apikey", "api_key", "api-key", "auth", "pin_hash", "lancode",
+      "serialn", "flashcloud", "polarcloud", "/webhook", "$", "user",
+    ],
+    apply: (lines) => scrubText(lines),
+  },
+  ...spec.rules
+    .filter((rule) => rule.triggers.length > 0)
+    .map((rule) => ({ triggers: rule.triggers, apply: replacer(rule, "gm") })),
 ];
 
-function scrubLine(line: string): string {
-  if (HEX.test(line)) return line;
-  if (line.length > MAX_LINE) return "[REDACTED_LONG_VALUE]";
-  return RULES.reduce((text, [rule, to]) => text.replace(rule, to), scrubText(line));
+const TRIGGERS = [...new Set(LINE_RULES.flatMap((rule) => rule.triggers))].sort((a, b) => b.length - a.length);
+
+/** Trigger to the LINE_RULES it calls for, its own prefixes' included: the pattern reports only the longest. */
+const RULES_OF = new Map(
+  TRIGGERS.map((found) => [
+    found,
+    LINE_RULES.flatMap((rule, i) => (rule.triggers.some((trigger) => found.startsWith(trigger)) ? [i] : [])),
+  ])
+);
+
+const ANY_TRIGGER = new RegExp(TRIGGERS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
+
+/** The lines of `text`, ascending, where `pattern` matches; `found` sees each match. */
+function linesWith(text: string, pattern: RegExp, found: (match: string, line: number) => void): void {
+  let line = 0;
+  let end = text.indexOf("\n");
+  pattern.lastIndex = 0;
+  for (let hit = pattern.exec(text); hit; hit = pattern.exec(text)) {
+    while (end >= 0 && end < hit.index) {
+      line++;
+      end = text.indexOf("\n", end + 1);
+    }
+    found(hit[0], line);
+    // Another match can start inside this one.
+    pattern.lastIndex = hit.index + 1;
+  }
+}
+
+function scrubLines(text: string): string[] {
+  const out = text.split("\n");
+  if (out.some((line) => line.length > MAX_LINE)) {
+    out.forEach((line, i) => line.length > MAX_LINE && (out[i] = "[REDACTED_LONG_VALUE]"));
+    text = out.join("\n");
+  }
+
+  // One call per rule, not per line: V8 compiles a pattern a second time when it
+  // is used again, and takes the fast kind at once for a long text.
+  const run = (at: number[], apply: (lines: string) => string) => {
+    if (at.length === 0) return;
+    const clean = apply(at.map((i) => out[i]).join("\n")).split("\n");
+    at.forEach((i, n) => (out[i] = clean[n]));
+  };
+
+  const shaped: number[] = [];
+  linesWith(text, SHAPE, (_, line) => {
+    if (shaped.at(-1) !== line) shaped.push(line);
+  });
+  const wanted: number[][] = LINE_RULES.map(() => []);
+  // Lowercasing can change a line's length, never the number of lines.
+  linesWith(text.toLowerCase(), ANY_TRIGGER, (match, line) => {
+    for (const rule of RULES_OF.get(match)!) {
+      if (wanted[rule].at(-1) !== line) wanted[rule].push(line);
+    }
+  });
+
+  for (const apply of FIRST) run(shaped, apply);
+  wanted.forEach((at, rule) => run(at, LINE_RULES[rule].apply));
+  for (const apply of LAST) run(shaped, apply);
+  return out;
 }
 
 /** Scrub text that anyone can read, line by line. */
 export function scrubPublic(text: string): string {
-  return text.split("\n").map(scrubLine).join("\n");
+  return scrubLines(text).join("\n");
 }
 
-/** A copy of `value` with scrubPublic() applied to every string in it. */
+/** A copy of `value` with every string in it scrubbed, all in one pass. */
 export function scrubStrings<T>(value: T): T {
-  if (typeof value === "string") return scrubPublic(value) as T;
-  if (Array.isArray(value)) return value.map(scrubStrings) as T;
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrubStrings(v)])) as T;
+  const texts: string[] = [];
+  const put: ((lines: string[]) => void)[] = [];
+  const counts: number[] = [];
+  const add = (text: string, count: number, store: (lines: string[]) => void) => {
+    texts.push(text);
+    counts.push(count);
+    put.push(store);
+  };
+  const copy = (node: object): Record<string, unknown> => {
+    const holder = (Array.isArray(node) ? [] : {}) as Record<string, unknown>;
+    for (const key in node) {
+      const child = (node as Record<string, unknown>)[key];
+      holder[key] = child;
+      if (typeof child === "string") {
+        add(child, child.split("\n").length, (lines) => (holder[key] = lines.join("\n")));
+      } else if (Array.isArray(child) && child.every((item) => typeof item === "string" && !item.includes("\n"))) {
+        // A log is one text, not hundreds.
+        if (child.length > 0) add(child.join("\n"), child.length, (lines) => (holder[key] = lines));
+      } else if (child !== null && typeof child === "object") {
+        holder[key] = copy(child);
+      }
+    }
+    return holder;
+  };
+  const root = copy({ value });
+  const clean = scrubLines(texts.join("\n"));
+  let at = 0;
+  put.forEach((store, i) => store(clean.slice(at, (at += counts[i]))));
+  return root.value as T;
 }
+
+/** Starts every pattern once. V8 takes the fast kind of code for a text over 1000 characters. */
+scrubPublic([...TRIGGERS, "?token=", "1.1.1.1"].map((trigger) => trigger.padEnd(1024)).join("\n"));

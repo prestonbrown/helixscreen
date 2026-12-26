@@ -428,12 +428,12 @@ TEST_CASE("DebugBundleCollector: sanitize_value redacts secrets and identifiers"
 
 TEST_CASE("DebugBundleCollector: sanitize_value fails closed on a pattern that gives up",
           "[debug-bundle][sanitize][privacy]") {
-    // A boundary-dense word run makes the email pattern backtrack past the
-    // matcher's step limit before it reaches the address: the line is withheld.
+    // A boundary-dense run makes the password-hash pattern backtrack past the
+    // matcher's step limit, so the line is withheld.
     std::string dense;
     while (dense.size() < 3900)
-        dense += "a-b.c_";
-    CHECK(helix::sanitize_value(dense + " owner@example.com") == "[REDACTED]");
+        dense += "a-";
+    CHECK(helix::sanitize_value(dense + " 2 $ owner@example.com") == "[REDACTED]");
 
     const std::string out = helix::sanitize_value(dense + " password=hunter2");
     CHECK(out.find("hunter2") == std::string::npos);
