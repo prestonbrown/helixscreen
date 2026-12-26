@@ -1624,14 +1624,15 @@ class PrinterPrintState {
     double excluded_work_share_ = 0.0;
 
     // print_duration and progress where this job's preparation handed over to
-    // printing, fed to eta_estimator_. Unset until that edge is seen in this
-    // job, so a reconnect mid-print takes nothing out of the rate. Progress is
-    // the byte position until the first M73 percent after the edge moves both
-    // onto the slicer's scale.
+    // printing, fed to eta_estimator_. Progress is the byte position until the
+    // first M73 percent after the edge moves both onto the slicer's scale. A job
+    // joined while it prints has no edge: with M73 its first percents start the
+    // rate, and without it the whole clock counts.
     struct EtaPrepEnd {
         int clock_s = 0;
         double fraction = -1.0;
         bool on_slicer_scale = false;
+        bool mid_percent = false; ///< The percent began at an unknown time before clock_s
     };
     EtaPrepEnd eta_prep_end_;
 

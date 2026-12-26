@@ -240,8 +240,10 @@ TEST_CASE_METHOD(PrintOutcomeFixture,
 
     auto start_job = [&](const char* name) {
         set_job(PrintJobState::STANDBY);
-        lv_subject_set_string(state.print_state().get_print_filename_subject(), name);
+        // One status frame publishes the state first, then the name.
         set_job(PrintJobState::PRINTING);
+        lv_subject_set_string(state.print_state().get_print_filename_subject(), name);
+        helix::ui::UpdateQueue::instance().drain();
     };
     {
         auto guards = tm.init_print_outcome_observer();
