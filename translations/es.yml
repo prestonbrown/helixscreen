@@ -1,5 +1,17 @@
 locale: es
 translations:
+  'Slice it yourself': 'Lamínalo tú'
+  'Scan to get the cube''s STL file.': 'Escanea para obtener el archivo STL del cubo.'
+  'Starts with this printer''s own commands.': 'Empieza con los comandos propios de esta impresora.'
+  'Homes and heats by itself.': 'Hace homing y calienta por su cuenta.'
+  'Homes and heats by itself, ends with {}.': 'Hace homing y calienta por su cuenta, termina con {}.'
+  'Starts with {}.': 'Empieza con {}.'
+  'Starts with {}, ends with {}.': 'Empieza con {}, termina con {}.'
+  'Nozzle {}, bed {}': 'Boquilla {}, cama {}'
+  'Nozzle {}': 'Boquilla {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} necesita un valor para {} que una impresión de prueba no tiene. Dale un valor predeterminado en la macro.'
+  'Confirm test prints': 'Confirmar impresiones de prueba'
+  'Show the macros and temperatures before a test print starts': 'Muestra las macros y temperaturas antes de iniciar una impresión de prueba'
   'The cube does not fit this bed.': 'El cubo no cabe en esta cama.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'El cubo solo se imprime con boquillas de 0,2, 0,4, 0,6 y 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'El cubo está hecho para filamento de 1,75 mm.'
@@ -3007,13 +3019,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Se puede desarchivar en la interfaz web de Spoolman.
   It chimes if it needs you, and when it is done.: Suena un aviso si te necesita y cuando termina.
   It has not reported its slots yet. Try again in a moment.: Aún no ha informado de sus ranuras. Inténtelo de nuevo en un momento.
-  It homes and heats on its own (no start macro found).: Hace homing y calienta por su cuenta (no se encontró macro de inicio).
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Está atascado entre el sensor del concentrador y su engranaje. Abra el CFS y despeje el concentrador antes de reintentar
   It is loud. This is normal.: 'Hace ruido. Es normal.'
   It is saved with the other results at the end of the calibration.: 'Se guarda junto con los demás resultados al final de la calibración.'
   It runs on its own: 'Se ejecuta solo'
   It saves the result and restarts Klipper when it finishes.: 'Al terminar, guarda el resultado y reinicia Klipper.'
-  It starts with your {} macro.: Empieza con tu macro {}.
   It waited too long, so the nozzle was turned off.: 'Esperó demasiado, así que se apagó la boquilla.'
   It will be hidden from this list.: 'Se ocultará de esta lista.'
   It's a new spool: Es una bobina nueva

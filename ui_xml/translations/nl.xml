@@ -1335,6 +1335,7 @@
   <translation tag="Confirm disabling motors" nl="Bevestigen bij uitschakelen motoren"/>
   <translation tag="Confirm only once the last print is off the bed. Moves then stop lifting above it." nl="Bevestig pas als de laatste print van het bed is. Bewegingen tillen dan niet meer erboven."/>
   <translation tag="Confirm shutdown and reboot" nl="Bevestigen bij uitschakelen en herstarten"/>
+  <translation tag="Confirm test prints" nl="Testprints bevestigen"/>
   <translation tag="Confirm tool changes" nl="Toolwissels bevestigen"/>
   <translation tag="Connect" nl="Verbinden"/>
   <translation tag="Connect a USB label printer first" nl="Sluit eerst een USB-labelprinter aan"/>
@@ -2654,6 +2655,8 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." nl="Home de printer, controleer of de kop vrij in zijn dock beweegt en probeer het opnieuw."/>
   <translation tag="Homes X and Y" nl="Homet X en Y"/>
   <translation tag="Homes X and Y if needed" nl="Homet X en Y indien nodig"/>
+  <translation tag="Homes and heats by itself, ends with {}." nl="Homet en verwarmt zelf, eindigt met {}."/>
+  <translation tag="Homes and heats by itself." nl="Homet en verwarmt zelf."/>
   <translation tag="Homes the printer" nl="Homet de printer"/>
   <translation tag="Homes, then probes beside each bed screw" nl="Homet en meet daarna naast elke bedschroef"/>
   <translation tag="Homing" nl="Homen"/>
@@ -2875,13 +2878,11 @@
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." nl="Je kunt het terughalen uit het archief in de webinterface van Spoolman."/>
   <translation tag="It chimes if it needs you, and when it is done." nl="Het piept als het je nodig heeft en als het klaar is."/>
   <translation tag="It has not reported its slots yet. Try again in a moment." nl="Het heeft zijn slots nog niet gemeld. Probeer het zo opnieuw."/>
-  <translation tag="It homes and heats on its own (no start macro found)." nl="Het homet en verwarmt zelf (geen startmacro gevonden)."/>
   <translation tag="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying" nl="Het zit vast tussen de hubsensor en het hubtandwiel. Open de CFS en maak de hub vrij voordat je het opnieuw probeert"/>
   <translation tag="It is loud. This is normal." nl="Het is luid. Dit is normaal."/>
   <translation tag="It is saved with the other results at the end of the calibration." nl="Het wordt aan het eind van de kalibratie met de andere resultaten opgeslagen."/>
   <translation tag="It runs on its own" nl="Het loopt vanzelf"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." nl="Het slaat het resultaat op en herstart Klipper als het klaar is."/>
-  <translation tag="It starts with your {} macro." nl="Het begint met je {}-macro."/>
   <translation tag="It waited too long, so the nozzle was turned off." nl="Het duurde te lang, dus de nozzle is uitgezet."/>
   <translation tag="It will be hidden from this list." nl="Hij verdwijnt uit deze lijst."/>
   <translation tag="It&apos;s a new spool" nl="Het is een nieuwe spoel"/>
@@ -3901,6 +3902,8 @@
   <translation tag="Nozzle temp must be %d-%s" nl="Nozzletemperatuur moet %d-%s zijn"/>
   <translation tag="Nozzle tip to block top" nl="Nozzlepunt tot bovenkant blok"/>
   <translation tag="Nozzle too cold to extrude" nl="Nozzle te koud om te extruderen"/>
+  <translation tag="Nozzle {}" nl="Nozzle {}"/>
+  <translation tag="Nozzle {}, bed {}" nl="Nozzle {}, bed {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" nl="Nozzle, bed en kamer in één widget"/>
   <translation tag="Nozzle:" nl="Nozzle:"/>
   <translation tag="Nozzles still heating: {}" nl="Nozzles nog aan het opwarmen: {}"/>
@@ -5063,6 +5066,7 @@
   <translation tag="Scan for Printers" nl="Printers zoeken"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." nl="Scan de code met de camera van je telefoon om verbinding te maken met &quot;{}&quot;, of maak verbinding vanaf een telefoon of computer. De instellingspagina opent vanzelf."/>
   <translation tag="Scan the spool label with your barcode scanner" nl="Scan het spoellabel met je barcodescanner"/>
+  <translation tag="Scan to get the cube&apos;s STL file." nl="Scan voor het STL-bestand van de kubus."/>
   <translation tag="Scan with your phone to save these values" nl="Scan met je telefoon om deze waarden op te slaan"/>
   <translation tag="Scanner" nl="Scanner"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." nl="Scanner gekoppeld maar niet als toetsenbord verbonden. Zet de scanner uit en aan en tik opnieuw op Koppelen. Lukt dat niet, voeg dan ClassicBondedOnly=false toe aan /etc/bluetooth/input.conf."/>
@@ -5264,6 +5268,7 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" nl="Slots, banen, gates en tools tellen vanaf 0, gelijk aan T0 in G-code"/>
   <translation tag="Show temp for" nl="Temp tonen voor"/>
   <translation tag="Show text labels on icon-only home screen widgets" nl="Tekstlabels tonen op startschermwidgets met alleen een icoon"/>
+  <translation tag="Show the macros and temperatures before a test print starts" nl="Toont macro&apos;s en temperaturen voordat een testprint start"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" nl="Dit scherm tonen als webcam in Mainsail en Fluidd"/>
   <translation tag="Show this screen in a web browser" nl="Dit scherm tonen in een webbrowser"/>
   <translation tag="Show time left on screensavers during a print" nl="Resterende tijd tonen op schermbeveiligingen tijdens een print"/>
@@ -5311,6 +5316,7 @@
   <translation tag="Sleep {} min" nl="Slaapstand {} min"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." nl="Slice opnieuw met de geplaatste nozzlemaat, of monteer de passende nozzle."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." nl="Slice opnieuw met het geplaatste nozzletype, of stel het nozzletype van de kop in op het scherm."/>
+  <translation tag="Slice it yourself" nl="Zelf slicen"/>
   <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." nl="Slice oudere bestanden opnieuw: ze houden de offset van de laatste print. Een opgeslagen mesh voor een materiaal vervangt de eigen mesh van de printer."/>
   <translation tag="Slice the file again and send the print again." nl="Slice het bestand opnieuw en stuur de print opnieuw."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." nl="Slice het bestand opnieuw met het U1-profiel en controleer of het model op de plaat past."/>
@@ -5496,6 +5502,9 @@
   <translation tag="Starts after the current print" nl="Start na de huidige print"/>
   <translation tag="Starts automatically" nl="Start automatisch"/>
   <translation tag="Starts drying on its own when the box gets humid" nl="Start zelf met drogen als de box vochtig wordt"/>
+  <translation tag="Starts with this printer&apos;s own commands." nl="Start met de eigen commando&apos;s van deze printer."/>
+  <translation tag="Starts with {}, ends with {}." nl="Start met {}, eindigt met {}."/>
+  <translation tag="Starts with {}." nl="Start met {}."/>
   <translation tag="Startup" nl="Opstarten"/>
   <translation tag="Startup Brightness" nl="Opstarthelderheid"/>
   <translation tag="Startup, auto-control, and macro devices" nl="Opstart-, autobedienings- en macro-apparaten"/>
@@ -7599,6 +7608,7 @@
   <translation tag="{} mm was extruded. Measure from the same point to the mark." nl="Er is {} mm geëxtrudeerd. Meet van hetzelfde punt tot de markering."/>
   <translation tag="{} more taps to {} beta features" nl="Nog {} tikken: bètafuncties {}"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." nl="{} moet worden gecontroleerd: INDX weet niet of hij op de kop zit. Controleer het met de hand."/>
+  <translation tag="{} needs a value for {} that a test print does not have. Give it a default in the macro." nl="{} heeft een waarde voor {} nodig die een testprint niet heeft. Geef die een standaardwaarde in de macro."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." nl="{} heeft de HelixPrint-plug-in nodig. Origineel bestand wordt geprint."/>
   <translation tag="{} new" nl="{} nieuw"/>
   <translation tag="{} new hardware available" nl="{} nieuwe hardware beschikbaar"/>

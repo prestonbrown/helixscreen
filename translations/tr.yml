@@ -1,5 +1,17 @@
 locale: tr
 translations:
+  'Slice it yourself': 'Kendin dilimle'
+  'Scan to get the cube''s STL file.': 'Küpün STL dosyası için tarayın.'
+  'Starts with this printer''s own commands.': 'Bu yazıcının kendi komutlarıyla başlar.'
+  'Homes and heats by itself.': 'Kendi kendine referans alır ve ısıtır.'
+  'Homes and heats by itself, ends with {}.': 'Kendi kendine referans alır ve ısıtır, {} ile biter.'
+  'Starts with {}.': '{} ile başlar.'
+  'Starts with {}, ends with {}.': '{} ile başlar, {} ile biter.'
+  'Nozzle {}, bed {}': 'Nozul {}, tabla {}'
+  'Nozzle {}': 'Nozul {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{}, {} için test baskısında bulunmayan bir değer istiyor. Makroda buna varsayılan bir değer verin.'
+  'Confirm test prints': 'Test baskılarını onayla'
+  'Show the macros and temperatures before a test print starts': 'Test baskısı başlamadan önce makroları ve sıcaklıkları gösterir'
   'The cube does not fit this bed.': 'Küp bu tablaya sığmıyor.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Küp yalnızca 0,2, 0,4, 0,6 ve 0,8 mm nozullarla basılır.'
   'The cube is made for 1.75 mm filament.': 'Küp 1,75 mm filament için yapıldı.'
@@ -2971,13 +2983,11 @@ translations:
   "It can be un-archived in Spoolman's web UI.": "Spoolman web arayüzünden arşivden çıkarılabilir."
   "It chimes if it needs you, and when it is done.": "Müdahaleniz gerektiğinde ve işlem tamamlandığında sesli uyarı verir."
   "It has not reported its slots yet. Try again in a moment.": "Henüz yuvalarını bildirmedi. Biraz sonra tekrar deneyin."
-  "It homes and heats on its own (no start macro found).": "Başlangıç makrosu bulunamadı; eksenleri referanslayıp kendi kendine ısınır."
   "It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying": "Filament dağıtıcı sensörü ile dişlisi arasında sıkıştı. Yeniden denemeden önce CFS’yi açıp dağıtıcıdaki sıkışmayı giderin."
   "It is loud. This is normal.": "Yüksek ses çıkarır. Bu normaldir."
   "It is saved with the other results at the end of the calibration.": "Kalibrasyonun sonunda diğer sonuçlarla birlikte kaydedilir."
   "It runs on its own": "Kendi kendine çalışır"
   "It saves the result and restarts Klipper when it finishes.": "Tamamlandığında sonucu kaydeder ve Klipper'ı yeniden başlatır."
-  "It starts with your {} macro.": "{} makronuzla başlar."
   It waited too long, so the nozzle was turned off.: 'Çok uzun beklendi, bu yüzden nozul kapatıldı.'
   It will be hidden from this list.: "Bu listeden gizlenecek."
   "It's a new spool": "Bu yeni bir makara"

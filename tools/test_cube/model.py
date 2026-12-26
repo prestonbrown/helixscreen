@@ -5,7 +5,10 @@
 # ///
 """The HelixScreen test cube, 25.00 mm: writes its STL for one nozzle.
 
-uv run tools/test_cube/model.py --nozzle 0.4 --out cube.stl [--parts DIR]
+uv run tools/test_cube/model.py --nozzle 0.4 --out cube.stl [--small] [--parts DIR]
+
+--small draws curves and slopes with fewer facets. tools/test_cube/cube.stl, the file the
+screen's QR code links to, is the 0.4 mm cube written with it.
 
 --parts also writes the cube for several colors, as four STL files that share one origin:
 the body, and the ribbon's blue, orange and red inlays, level with the top.
@@ -33,6 +36,17 @@ CORNER = 2.5
 CHAMFER = 0.6
 
 
+@dataclass
+class Facets:
+    """How finely curves and slopes are drawn."""
+
+    outline: float = 0.004  # mm an outline may stray from its curve
+    steps: int = 10         # of a sloped wall
+
+
+FACETS = Facets()
+
+
 @dataclass(frozen=True)
 class Detail:
     """What one nozzle can draw. Widths are mm on the model."""
@@ -57,8 +71,8 @@ DETAIL = {
 }
 
 
-def cross_section(shape, tolerance=0.004):
-    shape = shape.simplify(tolerance)
+def cross_section(shape):
+    shape = shape.simplify(FACETS.outline)
     rings = []
     for polygon in shape.geoms if hasattr(shape, "geoms") else [shape]:
         if polygon.geom_type == "Polygon" and polygon.area > 1e-4:
@@ -67,9 +81,10 @@ def cross_section(shape, tolerance=0.004):
     return CrossSection(rings)
 
 
-def bevel(shape, depth, out, into, steps=10):
+def bevel(shape, depth, out, into):
     """A cutter below z=0: the shape grown by `out` at the surface, shrunk by `into` at the floor."""
     parts = []
+    steps = FACETS.steps
     for i in range(steps):
         grown = out - (into + out) * (i + 0.5) / steps
         slab = cross_section(shape.buffer(grown, quad_segs=6))
@@ -234,8 +249,11 @@ def main():
     parser.add_argument("--nozzle", choices=DETAIL, default="0.4")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--parts", type=Path, help="also write the four parts of the several-color cube here")
+    parser.add_argument("--small", action="store_true", help="fewer facets, for a file people download")
     args = parser.parse_args()
 
+    if args.small:
+        FACETS.outline, FACETS.steps = 0.012, 3
     detail = DETAIL[args.nozzle]
     save(one_color(detail), args.out)
     if args.parts:

@@ -3,17 +3,18 @@
 #include "ui_test_cube_overlay.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_info_qr_modal.h"
 #include "ui_temperature_utils.h"
 
 #include "ams_state.h"
 #include "app_globals.h"
-#include "bed_plate_context.h"
 #include "calibration_history_store.h"
 #include "core/data_root_resolver.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
 #include "filament_database.h"
+#include "pa_tower_start.h"
 #include "print_area.h"
 #include "print_job_state.h"
 #include "printer_print_state.h"
@@ -30,7 +31,7 @@ namespace helix::ui {
 
 namespace {
 
-const char* refusal_message(ToolpathRefusal refusal) {
+std::string refusal_message(ToolpathRefusal refusal, const tuning::MachineMacros& macros) {
     switch (refusal) {
     case ToolpathRefusal::Ok:
         break;
@@ -44,8 +45,21 @@ const char* refusal_message(ToolpathRefusal refusal) {
         return lv_tr("A print holds the printer.");
     case ToolpathRefusal::NotReady:
         return lv_tr("The printer is not ready.");
+    case ToolpathRefusal::StartCommands:
+        return test_print_start_refusal(macros);
     }
-    return "";
+    return {};
+}
+
+void show_model_link() {
+    InfoQrModal::Config config;
+    config.icon = "printer_3d";
+    config.title = lv_tr("Slice it yourself");
+    config.message = lv_tr("Scan to get the cube's STL file.");
+    config.url = std::string("https://") + test_cube::kModelLink;
+    config.url_text = test_cube::kModelLink;
+    config.quiet_zone = true;
+    InfoQrModal::show_owned(config);
 }
 
 } // namespace
@@ -118,6 +132,7 @@ void TestCubeOverlay::register_callbacks() {
          [](lv_event_t* e) {
              get_test_cube_overlay().pick_lane(lv_event_get_current_target_obj(e));
          }},
+        {"on_test_cube_slice", [](lv_event_t*) { show_model_link(); }},
         {"on_test_cube_print", [](lv_event_t*) { get_test_cube_overlay().print_cube(); }},
     });
 }
@@ -162,9 +177,9 @@ void TestCubeOverlay::print_cube() {
         set_error(lv_tr("The cube needs filament in the toolhead. Load it first."));
         return;
     }
-    confirm_calibration_start(
+    confirm_test_print(
         lv_tr("Print the cube?"), lv_tr("Clear the bed. The cube prints in the middle of it."),
-        lv_tr("Start"), object_lifetime_.token(), [this]() { begin_print(); });
+        printer_.machine_setup(), object_lifetime_.token(), [this]() { begin_print(); });
 }
 
 void TestCubeOverlay::begin_print() {
@@ -203,9 +218,10 @@ void TestCubeOverlay::publish() {
     const auto refused = refusal();
     const bool busy = printer_.preparing();
     // Why it cannot print now outranks why the last try failed.
+    const auto machine = printer_.machine_setup();
     const std::string message =
         busy ? std::string()
-             : (refused != ToolpathRefusal::Ok ? std::string(refusal_message(refused))
+             : (refused != ToolpathRefusal::Ok ? refusal_message(refused, machine.macros)
                                                : error_text_);
     lv_subject_set_string(&message_, message.c_str());
     lv_subject_set_int(&has_error_, message.empty() ? 0 : 1);
@@ -240,10 +256,9 @@ void TestCubeOverlay::publish() {
     }
     lv_subject_set_string(&time_, time.c_str());
     lv_subject_set_string(&filament_, filament.c_str());
-    const int nozzle = printer_.machine_setup().nozzle_temp;
-    lv_subject_set_string(
-        &heat_, fmt::format(fmt::runtime(lv_tr("heats to {}")), units::format_display_temp(nozzle))
-                    .c_str());
+    lv_subject_set_string(&heat_, fmt::format(fmt::runtime(lv_tr("heats to {}")),
+                                              units::format_display_temp(machine.nozzle_temp))
+                                      .c_str());
 }
 
 void open_test_cube_overlay() {

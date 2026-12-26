@@ -1,5 +1,17 @@
 locale: ru
 translations:
+  'Slice it yourself': 'Нарезать самому'
+  'Scan to get the cube''s STL file.': 'Отсканируйте, чтобы получить STL-файл куба.'
+  'Starts with this printer''s own commands.': 'Начинается собственными командами этого принтера.'
+  'Homes and heats by itself.': 'Сама выполняет парковку и нагрев.'
+  'Homes and heats by itself, ends with {}.': 'Сама выполняет парковку и нагрев, завершается {}.'
+  'Starts with {}.': 'Начинается с {}.'
+  'Starts with {}, ends with {}.': 'Начинается с {}, завершается {}.'
+  'Nozzle {}, bed {}': 'Сопло {}, стол {}'
+  'Nozzle {}': 'Сопло {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': 'Макросу {} нужно значение {}, которого у тестовой печати нет. Задайте его по умолчанию в макросе.'
+  'Confirm test prints': 'Подтверждать тестовую печать'
+  'Show the macros and temperatures before a test print starts': 'Показывает макросы и температуры перед началом тестовой печати'
   'The cube does not fit this bed.': 'Куб не помещается на этот стол.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Куб печатается только соплами 0,2, 0,4, 0,6 и 0,8 мм.'
   'The cube is made for 1.75 mm filament.': 'Куб рассчитан на филамент 1,75 мм.'
@@ -3007,13 +3019,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Это можно восстановить из архива в веб-интерфейсе Spoolman.
   It chimes if it needs you, and when it is done.: Звучит сигнал, если нужны вы, и по завершении.
   It has not reported its slots yet. Try again in a moment.: Она ещё не сообщила о своих слотах. Повторите попытку через минуту.
-  It homes and heats on its own (no start macro found).: Парковка и нагрев выполняются самостоятельно (стартовый макрос не найден).
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Он зажат между датчиком хаба и его шестернёй. Откройте CFS, освободите хаб и повторите
   It is loud. This is normal.: 'Будет громко. Это нормально.'
   It is saved with the other results at the end of the calibration.: 'Он сохраняется вместе с остальными результатами в конце калибровки.'
   It runs on its own: 'Всё выполняется само'
   It saves the result and restarts Klipper when it finishes.: 'По завершении результат сохраняется, и Klipper перезапускается.'
-  It starts with your {} macro.: Начинается с вашего макроса {}.
   It waited too long, so the nozzle was turned off.: 'Ожидание было слишком долгим, поэтому сопло выключено.'
   It will be hidden from this list.: 'Она будет скрыта из этого списка.'
   It's a new spool: Это новая катушка

@@ -1335,6 +1335,7 @@
   <translation tag="Confirm disabling motors" zh="确认关闭电机"/>
   <translation tag="Confirm only once the last print is off the bed. Moves then stop lifting above it." zh="请在最后一次打印件从热床上取下后再确认。之后移动将不再抬升以避开它。"/>
   <translation tag="Confirm shutdown and reboot" zh="确认关机和重启"/>
+  <translation tag="Confirm test prints" zh="确认测试打印"/>
   <translation tag="Confirm tool changes" zh="确认切换工具"/>
   <translation tag="Connect" zh="连接"/>
   <translation tag="Connect a USB label printer first" zh="请先连接 USB 标签打印机"/>
@@ -2654,6 +2655,8 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." zh="请将打印机归位，检查工具头在停靠位中移动顺畅，然后重试。"/>
   <translation tag="Homes X and Y" zh="X和Y归零"/>
   <translation tag="Homes X and Y if needed" zh="如有需要，X和Y归零"/>
+  <translation tag="Homes and heats by itself, ends with {}." zh="自行归位并加热，以 {} 结束。"/>
+  <translation tag="Homes and heats by itself." zh="自行归位并加热。"/>
   <translation tag="Homes the printer" zh="打印机归零"/>
   <translation tag="Homes, then probes beside each bed screw" zh="先回零，再在每颗热床螺丝旁探测"/>
   <translation tag="Homing" zh="归零"/>
@@ -2875,13 +2878,11 @@
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." zh="可以在 Spoolman 的网页界面中取消归档。"/>
   <translation tag="It chimes if it needs you, and when it is done." zh="需要您时以及完成时会发出提示音。"/>
   <translation tag="It has not reported its slots yet. Try again in a moment." zh="尚未报告其料槽。请稍后再试。"/>
-  <translation tag="It homes and heats on its own (no start macro found)." zh="自行归零并加热(未找到开始宏)。"/>
   <translation tag="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying" zh="它卡在集线器传感器与集线器齿轮之间。请打开 CFS 清理集线器后重试"/>
   <translation tag="It is loud. This is normal." zh="噪音较大，这是正常的。"/>
   <translation tag="It is saved with the other results at the end of the calibration." zh="它会在校准结束时与其他结果一起保存。"/>
   <translation tag="It runs on its own" zh="自动运行"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." zh="完成后将保存结果并重启 Klipper。"/>
-  <translation tag="It starts with your {} macro." zh="使用你的{}宏开始。"/>
   <translation tag="It waited too long, so the nozzle was turned off." zh="等待时间过长，喷嘴已关闭。"/>
   <translation tag="It will be hidden from this list." zh="将从此列表中隐藏。"/>
   <translation tag="It&apos;s a new spool" zh="这是新料盘"/>
@@ -3901,6 +3902,8 @@
   <translation tag="Nozzle temp must be %d-%s" zh="喷嘴温度必须为 %d-%s"/>
   <translation tag="Nozzle tip to block top" zh="喷嘴尖端到加热块顶部"/>
   <translation tag="Nozzle too cold to extrude" zh="喷嘴温度过低，无法挤出"/>
+  <translation tag="Nozzle {}" zh="喷嘴 {}"/>
+  <translation tag="Nozzle {}, bed {}" zh="喷嘴 {}，热床 {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" zh="喷嘴、热床和腔体合为一个小组件"/>
   <translation tag="Nozzle:" zh="喷嘴："/>
   <translation tag="Nozzles still heating: {}" zh="仍在加热的喷嘴: {}"/>
@@ -5063,6 +5066,7 @@
   <translation tag="Scan for Printers" zh="扫描打印机"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." zh="用手机相机扫描二维码加入“{}”，或从任意手机或计算机加入。设置页面会自动打开。"/>
   <translation tag="Scan the spool label with your barcode scanner" zh="请用条码扫描器扫描料盘标签"/>
+  <translation tag="Scan to get the cube&apos;s STL file." zh="扫码获取方块的 STL 文件。"/>
   <translation tag="Scan with your phone to save these values" zh="用手机扫描以保存这些数值"/>
   <translation tag="Scanner" zh="扫描器"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." zh="扫描器已绑定但未作为键盘连接。请尝试关闭再开启扫描器，然后再次点击 Pair。如果仍然失败，请在 /etc/bluetooth/input.conf 中添加 ClassicBondedOnly=false。"/>
@@ -5264,6 +5268,7 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" zh="槽位、耗材通道、通道和工具从 0 开始计数，与 G-code 中的 T0 一致"/>
   <translation tag="Show temp for" zh="显示温度"/>
   <translation tag="Show text labels on icon-only home screen widgets" zh="在仅图标的主屏小组件上显示文字标签"/>
+  <translation tag="Show the macros and temperatures before a test print starts" zh="在测试打印开始前显示宏和温度"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" zh="在 Mainsail 和 Fluidd 中将此屏幕显示为网络摄像头"/>
   <translation tag="Show this screen in a web browser" zh="在网页浏览器中显示此屏幕"/>
   <translation tag="Show time left on screensavers during a print" zh="打印时在屏幕保护程序上显示剩余时间"/>
@@ -5311,6 +5316,7 @@
   <translation tag="Sleep {} min" zh="{} 分钟后休眠"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." zh="请按已安装的喷嘴尺寸重新切片，或换上匹配的喷嘴。"/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." zh="请按已安装的喷嘴类型重新切片，或在屏幕上设置该工具头的喷嘴类型。"/>
+  <translation tag="Slice it yourself" zh="自行切片"/>
   <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." zh="请重新切片较早的文件：它们会沿用上一次打印的偏移。为某种材料保存的网格会取代打印机自己的网格。"/>
   <translation tag="Slice the file again and send the print again." zh="请重新切片并再次发送打印。"/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." zh="请使用 U1 配置重新切片，并检查模型能放入打印板。"/>
@@ -5496,6 +5502,9 @@
   <translation tag="Starts after the current print" zh="当前打印完成后开始"/>
   <translation tag="Starts automatically" zh="自动开始"/>
   <translation tag="Starts drying on its own when the box gets humid" zh="料盒湿度升高时自动开始干燥"/>
+  <translation tag="Starts with this printer&apos;s own commands." zh="使用此打印机自己的命令开始。"/>
+  <translation tag="Starts with {}, ends with {}." zh="以 {} 开始，以 {} 结束。"/>
+  <translation tag="Starts with {}." zh="以 {} 开始。"/>
   <translation tag="Startup" zh="启动"/>
   <translation tag="Startup Brightness" zh="启动亮度"/>
   <translation tag="Startup, auto-control, and macro devices" zh="启动、自动控制和宏设备"/>
@@ -7599,6 +7608,7 @@
   <translation tag="{} mm was extruded. Measure from the same point to the mark." zh="已挤出 {} mm。从同一点测量到标记。"/>
   <translation tag="{} more taps to {} beta features" zh="再点击 {} 次以{}测试功能"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." zh="{} 需要检查：INDX 不知道它是否已安装到工具头上。请手动检查。"/>
+  <translation tag="{} needs a value for {} that a test print does not have. Give it a default in the macro." zh="{} 需要 {} 的值，但测试打印没有该值。请在宏中为其设置默认值。"/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." zh="{} 需要 HelixPrint 插件。将打印原始文件。"/>
   <translation tag="{} new" zh="{} 个新增"/>
   <translation tag="{} new hardware available" zh="{} 个新硬件可用"/>

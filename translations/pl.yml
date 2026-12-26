@@ -1,5 +1,17 @@
 locale: pl
 translations:
+  'Slice it yourself': 'Potnij samodzielnie'
+  'Scan to get the cube''s STL file.': 'Zeskanuj, aby pobrać plik STL kostki.'
+  'Starts with this printer''s own commands.': 'Zaczyna od własnych poleceń tej drukarki.'
+  'Homes and heats by itself.': 'Samodzielnie bazuje osie i nagrzewa.'
+  'Homes and heats by itself, ends with {}.': 'Samodzielnie bazuje osie i nagrzewa, kończy przez {}.'
+  'Starts with {}.': 'Zaczyna od {}.'
+  'Starts with {}, ends with {}.': 'Zaczyna od {}, kończy przez {}.'
+  'Nozzle {}, bed {}': 'Dysza {}, stół {}'
+  'Nozzle {}': 'Dysza {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} wymaga wartości {}, której wydruk testowy nie ma. Nadaj jej wartość domyślną w makrze.'
+  'Confirm test prints': 'Potwierdzaj wydruki testowe'
+  'Show the macros and temperatures before a test print starts': 'Pokazuje makra i temperatury przed startem wydruku testowego'
   'The cube does not fit this bed.': 'Kostka nie mieści się na tym stole.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Kostkę można drukować tylko dyszami 0,2, 0,4, 0,6 i 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'Kostka jest przeznaczona dla filamentu 1,75 mm.'
@@ -3028,13 +3040,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Można to cofnąć z archiwum w interfejsie WWW Spoolman.
   It chimes if it needs you, and when it is done.: Zadzwoni, jeśli będziesz potrzebny, i gdy skończy.
   It has not reported its slots yet. Try again in a moment.: Nie zgłosił jeszcze swoich slotów. Spróbuj za chwilę.
-  It homes and heats on its own (no start macro found).: Bazuje i grzeje się sam (nie znaleziono makra startowego).
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Zaciął się między czujnikiem huba a kołem huba. Otwórz CFS i oczyść hub przed ponowieniem
   It is loud. This is normal.: Jest głośno. To normalne.
   It is saved with the other results at the end of the calibration.: Zostanie zapisany z innymi wynikami na końcu kalibracji.
   It runs on its own: Działa sam
   It saves the result and restarts Klipper when it finishes.: Po zakończeniu zapisze wynik i zrestartuje Klippera.
-  It starts with your {} macro.: Zaczyna się od twojego makra {}.
   It waited too long, so the nozzle was turned off.: 'Trwało to zbyt długo, więc dyszę wyłączono.'
   It will be hidden from this list.: 'Zostanie ukryta na tej liście.'
   It's a new spool: To nowa szpula

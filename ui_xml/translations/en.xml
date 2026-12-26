@@ -1335,6 +1335,7 @@
   <translation tag="Confirm disabling motors" en="Confirm disabling motors"/>
   <translation tag="Confirm only once the last print is off the bed. Moves then stop lifting above it." en="Confirm only once the last print is off the bed. Moves then stop lifting above it."/>
   <translation tag="Confirm shutdown and reboot" en="Confirm shutdown and reboot"/>
+  <translation tag="Confirm test prints" en="Confirm test prints"/>
   <translation tag="Confirm tool changes" en="Confirm tool changes"/>
   <translation tag="Connect" en="Connect"/>
   <translation tag="Connect a USB label printer first" en="Connect a USB label printer first"/>
@@ -2654,6 +2655,8 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." en="Home the printer, check that the head moves freely in its dock, then try again."/>
   <translation tag="Homes X and Y" en="Homes X and Y"/>
   <translation tag="Homes X and Y if needed" en="Homes X and Y if needed"/>
+  <translation tag="Homes and heats by itself, ends with {}." en="Homes and heats by itself, ends with {}."/>
+  <translation tag="Homes and heats by itself." en="Homes and heats by itself."/>
   <translation tag="Homes the printer" en="Homes the printer"/>
   <translation tag="Homes, then probes beside each bed screw" en="Homes, then probes beside each bed screw"/>
   <translation tag="Homing" en="Homing"/>
@@ -2875,13 +2878,11 @@
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." en="It can be un-archived in Spoolman&apos;s web UI."/>
   <translation tag="It chimes if it needs you, and when it is done." en="It chimes if it needs you, and when it is done."/>
   <translation tag="It has not reported its slots yet. Try again in a moment." en="It has not reported its slots yet. Try again in a moment."/>
-  <translation tag="It homes and heats on its own (no start macro found)." en="It homes and heats on its own (no start macro found)."/>
   <translation tag="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying" en="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying"/>
   <translation tag="It is loud. This is normal." en="It is loud. This is normal."/>
   <translation tag="It is saved with the other results at the end of the calibration." en="It is saved with the other results at the end of the calibration."/>
   <translation tag="It runs on its own" en="It runs on its own"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." en="It saves the result and restarts Klipper when it finishes."/>
-  <translation tag="It starts with your {} macro." en="It starts with your {} macro."/>
   <translation tag="It waited too long, so the nozzle was turned off." en="It waited too long, so the nozzle was turned off."/>
   <translation tag="It will be hidden from this list." en="It will be hidden from this list."/>
   <translation tag="It&apos;s a new spool" en="It&apos;s a new spool"/>
@@ -3901,6 +3902,8 @@
   <translation tag="Nozzle temp must be %d-%s" en="Nozzle temp must be %d-%s"/>
   <translation tag="Nozzle tip to block top" en="Nozzle tip to block top"/>
   <translation tag="Nozzle too cold to extrude" en="Nozzle too cold to extrude"/>
+  <translation tag="Nozzle {}" en="Nozzle {}"/>
+  <translation tag="Nozzle {}, bed {}" en="Nozzle {}, bed {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" en="Nozzle, bed, and chamber in one widget"/>
   <translation tag="Nozzle:" en="Nozzle:"/>
   <translation tag="Nozzles still heating: {}" en="Nozzles still heating: {}"/>
@@ -5063,6 +5066,7 @@
   <translation tag="Scan for Printers" en="Scan for Printers"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." en="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself."/>
   <translation tag="Scan the spool label with your barcode scanner" en="Scan the spool label with your barcode scanner"/>
+  <translation tag="Scan to get the cube&apos;s STL file." en="Scan to get the cube&apos;s STL file."/>
   <translation tag="Scan with your phone to save these values" en="Scan with your phone to save these values"/>
   <translation tag="Scanner" en="Scanner"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." en="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf."/>
@@ -5264,6 +5268,7 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" en="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code"/>
   <translation tag="Show temp for" en="Show temp for"/>
   <translation tag="Show text labels on icon-only home screen widgets" en="Show text labels on icon-only home screen widgets"/>
+  <translation tag="Show the macros and temperatures before a test print starts" en="Show the macros and temperatures before a test print starts"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" en="Show this screen as a webcam in Mainsail and Fluidd"/>
   <translation tag="Show this screen in a web browser" en="Show this screen in a web browser"/>
   <translation tag="Show time left on screensavers during a print" en="Show time left on screensavers during a print"/>
@@ -5311,6 +5316,7 @@
   <translation tag="Sleep {} min" en="Sleep {} min"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." en="Slice again with the installed nozzle size, or fit the matching nozzle."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." en="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen."/>
+  <translation tag="Slice it yourself" en="Slice it yourself"/>
   <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." en="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh."/>
   <translation tag="Slice the file again and send the print again." en="Slice the file again and send the print again."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." en="Slice the file again with the U1 profile and check that the model fits on the plate."/>
@@ -5496,6 +5502,9 @@
   <translation tag="Starts after the current print" en="Starts after the current print"/>
   <translation tag="Starts automatically" en="Starts automatically"/>
   <translation tag="Starts drying on its own when the box gets humid" en="Starts drying on its own when the box gets humid"/>
+  <translation tag="Starts with this printer&apos;s own commands." en="Starts with this printer&apos;s own commands."/>
+  <translation tag="Starts with {}, ends with {}." en="Starts with {}, ends with {}."/>
+  <translation tag="Starts with {}." en="Starts with {}."/>
   <translation tag="Startup" en="Startup"/>
   <translation tag="Startup Brightness" en="Startup Brightness"/>
   <translation tag="Startup, auto-control, and macro devices" en="Startup, auto-control, and macro devices"/>
@@ -7599,6 +7608,7 @@
   <translation tag="{} mm was extruded. Measure from the same point to the mark." en="{} mm was extruded. Measure from the same point to the mark."/>
   <translation tag="{} more taps to {} beta features" en="{} more taps to {} beta features"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." en="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand."/>
+  <translation tag="{} needs a value for {} that a test print does not have. Give it a default in the macro." en="{} needs a value for {} that a test print does not have. Give it a default in the macro."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." en="{} needs the HelixPrint plugin. Printing original file."/>
   <translation tag="{} new" en="{} new"/>
   <translation tag="{} new hardware available" en="{} new hardware available"/>

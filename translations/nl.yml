@@ -1,5 +1,17 @@
 locale: nl
 translations:
+  'Slice it yourself': 'Zelf slicen'
+  'Scan to get the cube''s STL file.': 'Scan voor het STL-bestand van de kubus.'
+  'Starts with this printer''s own commands.': 'Start met de eigen commando''s van deze printer.'
+  'Homes and heats by itself.': 'Homet en verwarmt zelf.'
+  'Homes and heats by itself, ends with {}.': 'Homet en verwarmt zelf, eindigt met {}.'
+  'Starts with {}.': 'Start met {}.'
+  'Starts with {}, ends with {}.': 'Start met {}, eindigt met {}.'
+  'Nozzle {}, bed {}': 'Nozzle {}, bed {}'
+  'Nozzle {}': 'Nozzle {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} heeft een waarde voor {} nodig die een testprint niet heeft. Geef die een standaardwaarde in de macro.'
+  'Confirm test prints': 'Testprints bevestigen'
+  'Show the macros and temperatures before a test print starts': 'Toont macro''s en temperaturen voordat een testprint start'
   'The cube does not fit this bed.': 'De kubus past niet op dit bed.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'De kubus print alleen met nozzles van 0,2, 0,4, 0,6 en 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'De kubus is gemaakt voor filament van 1,75 mm.'
@@ -3023,13 +3035,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Je kunt het terughalen uit het archief in de webinterface van Spoolman.
   It chimes if it needs you, and when it is done.: Het piept als het je nodig heeft en als het klaar is.
   It has not reported its slots yet. Try again in a moment.: Het heeft zijn slots nog niet gemeld. Probeer het zo opnieuw.
-  It homes and heats on its own (no start macro found).: Het homet en verwarmt zelf (geen startmacro gevonden).
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Het zit vast tussen de hubsensor en het hubtandwiel. Open de CFS en maak de hub vrij voordat je het opnieuw probeert
   It is loud. This is normal.: Het is luid. Dit is normaal.
   It is saved with the other results at the end of the calibration.: Het wordt aan het eind van de kalibratie met de andere resultaten opgeslagen.
   It runs on its own: Het loopt vanzelf
   It saves the result and restarts Klipper when it finishes.: Het slaat het resultaat op en herstart Klipper als het klaar is.
-  It starts with your {} macro.: Het begint met je {}-macro.
   It waited too long, so the nozzle was turned off.: 'Het duurde te lang, dus de nozzle is uitgezet.'
   It will be hidden from this list.: 'Hij verdwijnt uit deze lijst.'
   It's a new spool: Het is een nieuwe spoel

@@ -7,12 +7,12 @@
 
 #include "ams_state.h"
 #include "app_globals.h"
-#include "bed_plate_context.h"
 #include "calibration_history_store.h"
 #include "core/observer_factory.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "locale_formats.h"
+#include "pa_tower_start.h"
 #include "panel_widget_manager.h"
 #include "print_area.h"
 #include "print_job_state.h"
@@ -115,7 +115,7 @@ const char* odd_walls_text(skew_ring::Direction direction) {
     return lv_tr(kTexts[static_cast<size_t>(direction)]);
 }
 
-const char* refusal_message(ToolpathRefusal refusal) {
+std::string refusal_message(ToolpathRefusal refusal, const ToolpathPrinter& printer) {
     switch (refusal) {
     case ToolpathRefusal::Ok:
         break;
@@ -129,8 +129,10 @@ const char* refusal_message(ToolpathRefusal refusal) {
         return lv_tr("A print holds the printer.");
     case ToolpathRefusal::NotReady:
         return lv_tr("The printer is not ready.");
+    case ToolpathRefusal::StartCommands:
+        return test_print_start_refusal(printer.machine_setup().macros);
     }
-    return "";
+    return {};
 }
 
 } // namespace
@@ -435,8 +437,7 @@ void SkewRingRunner::confirm_print(const char* title, const char* message,
         text += lv_tr("The ring turns skew correction off. If yours loads only when Klipper "
                       "starts, restart Klipper afterward.");
     }
-    confirm_calibration_start(title, text.c_str(), lv_tr("Start"), lifetime_.token(),
-                              std::move(on_yes));
+    confirm_test_print(title, text, printer_.machine_setup(), lifetime_.token(), std::move(on_yes));
 }
 
 void SkewRingRunner::print_again() {
@@ -867,7 +868,7 @@ void SkewRingRunner::publish() {
 
 void SkewRingRunner::publish_setup() {
     const auto refusal = can_print();
-    refusal_text_.set(refusal_message(refusal));
+    refusal_text_.set(refusal_message(refusal, printer_));
     lv_subject_set_int(&refusal_, static_cast<int>(refusal));
     lv_subject_set_int(&preset_subject_, printer_.preset());
     const auto rings = rings_that_fit();

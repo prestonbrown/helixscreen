@@ -27,6 +27,11 @@ inline constexpr const char* kThumbnailAsset = "assets/test_cube/thumbnail.gcode
 /// does not count it, so its end shows the usual completion message.
 inline constexpr const char* kUploadFilename = "helix_test_cube.gcode";
 
+/// Where the cube's STL is, for whoever slices it with their own profile. No scheme: it is
+/// shown to be typed.
+inline constexpr const char* kModelLink =
+    "github.com/prestonbrown/helixscreen/blob/main/tools/test_cube/cube.stl";
+
 /// The toolpath for this nozzle, as a path under the data root (pass it to
 /// helix::asset_path()); nullopt when none ships for it.
 [[nodiscard]] inline std::optional<std::string> toolpath_asset(float nozzle_mm) {

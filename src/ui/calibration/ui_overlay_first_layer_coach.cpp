@@ -15,7 +15,6 @@
 #include "active_material_provider.h"
 #include "ams_state.h"
 #include "app_globals.h"
-#include "bed_plate_context.h"
 #include "calibration_catalog.h"
 #include "calibration_history_store.h"
 #include "core/observer_factory.h"
@@ -298,7 +297,7 @@ helix::coach::PrintParams FirstLayerCoachOverlay::build_params() const {
         p.heater = "extruder";
     }
     p.filament_diameter_mm = state.get_discovery().filament_diameter_mm();
-    p.macros = test_print_macros();
+    add_test_print_commands(p);
     if (const auto area = test_print_area()) {
         p.area = *area;
     } else {
@@ -361,11 +360,16 @@ void FirstLayerCoachOverlay::confirm_and_start() {
     if (refuse_empty_toolhead(-1, object_lifetime_.token())) {
         return;
     }
-    confirm_calibration_start(
+    const auto params = build_params();
+    if (const auto reason = test_print_start_refusal(params.macros); !reason.empty()) {
+        fail_start(reason);
+        return;
+    }
+    confirm_test_print(
         lv_tr("Print the first-layer test?"),
         lv_tr("Clear the bed. Stay at the printer and watch each strip as it prints: you can back "
               "off at any moment."),
-        lv_tr("Start"), object_lifetime_.token(),
+        params, object_lifetime_.token(),
         []() { get_global_first_layer_coach_overlay().begin_upload(); });
 }
 

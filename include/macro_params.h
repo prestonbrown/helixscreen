@@ -26,6 +26,9 @@ struct MacroParam {
     MacroDefaultKind default_kind = MacroDefaultKind::Absent;
     /// The parameter dialog does not run the macro until this holds a whole number.
     bool number_required = false;
+    /// The macro fails when a call leaves the parameter out: it computes with it or
+    /// sends it on with no default, and nothing in the template checks for it first.
+    bool required = false;
 };
 
 /// Whether @p param picks the tool a macro acts on, by its 0-based number: a tool
@@ -37,8 +40,9 @@ struct MacroParam {
 [[nodiscard]] bool selects_tool(const MacroParam& param);
 
 /// Parse macro parameters from a Klipper gcode_macro template.
-/// Detects params.NAME, params['NAME'], params["NAME"] and 'NAME' [not] in params,
-/// and extracts |default(VALUE) when present. Deduplicates by name.
+/// Detects params.NAME, params['NAME'], params["NAME"], params.get('NAME'[, VALUE]) and
+/// 'NAME' [not] in params, and extracts |default(VALUE) or get()'s VALUE when present.
+/// Deduplicates by name.
 [[nodiscard]] std::vector<MacroParam> parse_macro_params(const std::string& gcode_template);
 
 /// Parse raw "KEY=VALUE KEY2=VALUE2" text into a parameter map.

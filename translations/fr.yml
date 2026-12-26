@@ -1,5 +1,17 @@
 locale: fr
 translations:
+  'Slice it yourself': 'Le trancher soi-même'
+  'Scan to get the cube''s STL file.': 'Scannez pour obtenir le fichier STL du cube.'
+  'Starts with this printer''s own commands.': 'Démarre avec les commandes propres à cette imprimante.'
+  'Homes and heats by itself.': 'Fait l''origine et chauffe seule.'
+  'Homes and heats by itself, ends with {}.': 'Fait l''origine et chauffe seule, se termine par {}.'
+  'Starts with {}.': 'Démarre avec {}.'
+  'Starts with {}, ends with {}.': 'Démarre avec {}, se termine par {}.'
+  'Nozzle {}, bed {}': 'Buse {}, plateau {}'
+  'Nozzle {}': 'Buse {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} a besoin d''une valeur pour {} qu''une impression de test n''a pas. Donnez-lui une valeur par défaut dans la macro.'
+  'Confirm test prints': 'Confirmer les impressions de test'
+  'Show the macros and temperatures before a test print starts': 'Affiche les macros et températures avant le début d''une impression de test'
   'The cube does not fit this bed.': 'Le cube ne tient pas sur ce plateau.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Le cube s''imprime uniquement avec des buses de 0,2, 0,4, 0,6 et 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'Le cube est conçu pour du filament de 1,75 mm.'
@@ -3029,13 +3041,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Elle peut être désarchivée dans l'interface web de Spoolman.
   It chimes if it needs you, and when it is done.: Un signal sonore retentit s'il a besoin de vous et à la fin.
   It has not reported its slots yet. Try again in a moment.: Il n'a pas encore signalé ses emplacements. Réessayez dans un instant.
-  It homes and heats on its own (no start macro found).: Elle fait l'origine et chauffe seule (aucune macro de démarrage trouvée).
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Il est coincé entre le capteur du hub et son engrenage. Ouvrez le CFS et dégagez le hub avant de réessayer
   It is loud. This is normal.: 'C''est bruyant. C''est normal.'
   It is saved with the other results at the end of the calibration.: 'Il est enregistré avec les autres résultats à la fin de la calibration.'
   It runs on its own: 'Tout se déroule seul'
   It saves the result and restarts Klipper when it finishes.: 'À la fin, le résultat est enregistré et Klipper redémarre.'
-  It starts with your {} macro.: Elle démarre avec votre macro {}.
   It waited too long, so the nozzle was turned off.: 'L''attente a été trop longue, la buse a donc été éteinte.'
   It will be hidden from this list.: 'Elle sera masquée de cette liste.'
   It's a new spool: C'est une nouvelle bobine

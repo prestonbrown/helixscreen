@@ -647,7 +647,12 @@ Prints a 25 mm cube with your printer's own start macro and temperatures. Use it
 
 1. Open **Calibration** and tap **Test cube**.
 2. Pick the filament. The screen shows the time and how much filament it takes.
-3. Tap **Print the cube** and confirm that the bed is clear.
+3. Tap **Print the cube**. The question names the macros, temperatures and filament it prints with.
+4. Clear the bed and tap **Start**.
+
+To print it with your own profile instead, tap **Slice it yourself** and scan the code for the cube's STL file.
+
+If the screen says a macro needs a value, give that parameter a default in your start or end macro.
 
 ### Reading the Cube
 

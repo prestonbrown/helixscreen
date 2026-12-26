@@ -11,8 +11,9 @@
     <header_bar name="overlay_header" title="Test cube"/>
     <calibration_intro name="test_cube_intro"
                        height="0" flex_grow="1" settings_micro_hidden_cond="0" left_label="Reading the cube"
-                       right_label="Filament" primary_name="btn_test_cube_print" primary_bind_text="test_cube_primary"
-                       primary_callback="on_test_cube_print"
+                       right_label="Filament" secondary_name="btn_test_cube_slice" secondary_text="Slice it yourself"
+                       secondary_callback="on_test_cube_slice" primary_name="btn_test_cube_print"
+                       primary_bind_text="test_cube_primary" primary_callback="on_test_cube_print"
                        primary_disabled_cond="test_cube_refusal ne 0 or test_cube_busy eq 1"
                        primary_moves_machine="true">
       <text_small name="test_cube_about"

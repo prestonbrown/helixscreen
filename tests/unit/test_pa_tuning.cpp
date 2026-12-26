@@ -22,6 +22,7 @@
 
 using namespace helix::pa;
 using namespace helix;
+using namespace helix::tuning;
 
 namespace {
 
@@ -338,20 +339,95 @@ TEST_CASE("the tower calls the printer's start macro with the parameters it read
     };
     for (const Row& row : rows) {
         INFO(row.call << " from " << row.material);
-        const auto m = pick_machine_macros(kStart, kEnd, lookup({{row.macro, row.params}}));
-        CHECK(start_macro_call(m, row.bed, row.nozzle, row.material) == row.call);
-        CHECK(m.end.empty());
+        MachineSetup m;
+        m.bed_temp = row.bed;
+        m.nozzle_temp = row.nozzle;
+        m.material = row.material;
+        m.macros = pick_machine_macros(kStart, kEnd, lookup({{row.macro, row.params}}));
+        CHECK(start_macro_call(m) == row.call);
+        CHECK(m.macros.end.empty());
     }
+
+    // From the macro's own text: which reads are the temperature and which the tool, and
+    // what the macro cannot run without.
+    struct Template {
+        const char* gcode;
+        int start_tool;
+        const char* call;
+        const char* unfilled;
+    };
+    const Template templates[] = {
+        // QIDI Plus 4: EXTRUDER is the first tool, HOTEND the temperature.
+        {"{% set bedtemp = params.BED|int %}\n{% set hotendtemp = params.HOTEND|int %}\n"
+         "{% set chambertemp = params.CHAMBER|default(0)|int %}\n"
+         "{% set extruder = params.EXTRUDER|default(0)|int %}",
+         2, "PRINT_START BED=60 HOTEND=210 EXTRUDER=2", ""},
+        // QIDI Q2, and nothing says which tool: the macro's default stands.
+        {"{% set b = params.get('BED')|int %}{% set h = params.get('HOTEND')|int %}\n"
+         "{% set c = params.get('CHAMBER', 0)|int %}{% set e = params.get('EXTRUDER', 0)|int %}",
+         -1, "PRINT_START BED=60 HOTEND=210", ""},
+        {"M190 S{params.BED_TEMP}\nM109 S{params.EXTRUDER|default(0)|int}", 1,
+         "PRINT_START BED_TEMP=60 EXTRUDER=210", ""},
+        {"M140 S{params.BED|int}\nM104 S{params.TOOL_TEMP|int}\nT{params.TOOL|int}", -1,
+         "PRINT_START BED=60 TOOL_TEMP=210 TOOL=0", ""},
+        // Both spellings are read with no default, so both go.
+        {"M140 S{params.BED_TEMP}\n_WAIT BED={params.BED}", -1, "PRINT_START BED_TEMP=60 BED=60",
+         ""},
+        {"M117 {params.LAYERS|int}", -1, "PRINT_START", "LAYERS"},
+        {"{% set size = params.SIZE %}\nMESH A={size}", -1, "PRINT_START", "SIZE"},
+        {"{% if not 'AREA' in params %}{action_raise_error('AREA')}{% endif %}", -1, "PRINT_START",
+         "AREA"},
+        // Checked before it is used, or only shown.
+        {"{% if params.LAYERS %}G1 Z{params.LAYERS|int}{% endif %}\nM117 Hi {params.WHO}", -1,
+         "PRINT_START", ""},
+        {"{% set size = params.SIZE %}{% if size is defined %}G1 X{size}{% endif %}", -1,
+         "PRINT_START", ""},
+    };
+    for (const Template& t : templates) {
+        INFO(t.gcode);
+        const auto params = [&t](const std::string& name) {
+            return name == "PRINT_START" ? std::optional(helix::parse_macro_params(t.gcode))
+                                         : std::nullopt;
+        };
+        MachineSetup m;
+        m.start_tool = t.start_tool;
+        m.macros = pick_machine_macros(kStart, kEnd, params);
+        CHECK(start_macro_call(m) == t.call);
+        CHECK(m.macros.unfilled_param == t.unfilled);
+    }
+
+    // A printer's own commands win over its macros, each on its own.
+    PrintCommands entry;
+    entry.start = "WARM B={bed_temp} N={nozzle_temp} C={chamber_temp}\n"
+                  "GO T={tool} M={material} X={x_min}:{x_max} Y={y_min}:{y_max}";
+    entry.filament_change = "SWAP TO={tool}";
+    MachineSetup own;
+    own.material = "PLA Matte";
+    own.start_tool = 1;
+    own.covers = {10.0f, 20.0f, 30.0f, 40.0f};
+    own.macros = choose_print_commands(entry, kStart, kEnd,
+                                       lookup({{"PRINT_START", {"BED"}}, {"PRINT_END", {}}}));
+    const auto ready = machine_ready_lines(own);
+    REQUIRE(ready.size() > 3);
+    CHECK(ready[1] == "WARM B=60 N=210 C=0");
+    CHECK(ready[2] == "GO T=1 M=PLA X=10.0:20.0 Y=30.0:40.0");
+    CHECK(std::find(ready.begin(), ready.end(), "G28") == ready.end());
+    CHECK(filament_change_lines(own, 3).front() == "SWAP TO=3");
+    CHECK(machine_finish_lines(own).front() == "PRINT_END");
+    CHECK(unknown_placeholder(entry).empty());
+    entry.end = "BYE {speed}";
+    CHECK(unknown_placeholder(entry) == "{speed}");
 
     CHECK(pick_machine_macros(kStart, kEnd, lookup({{"END_PRINT", {}}})).end == "END_PRINT");
     // The explicit spelling wins when a macro takes both.
     CHECK(pick_machine_macros(kStart, kEnd,
                               lookup({{"PRINT_START", {"BED", "BED_TEMP", "EXTRUDER_TEMP"}}}))
-              .start_bed_param == "BED_TEMP");
+              .start_params.front()
+              .name == "BED_TEMP");
     // No macro at all, and no lookup, mean no call.
     CHECK(pick_machine_macros(kStart, kEnd, lookup({})).start.empty());
     CHECK(pick_machine_macros(kStart, kEnd, nullptr).start.empty());
-    CHECK(start_macro_call(MachineMacros{}, 60, 215).empty());
+    CHECK(start_macro_call(MachineSetup{}).empty());
 }
 
 TEST_CASE("the tower starts through the start macro and ends through the end macro",
@@ -359,7 +435,9 @@ TEST_CASE("the tower starts through the start macro and ends through the end mac
     TestPrintParams p;
     p.bed_temp = 60;
     p.nozzle_temp = 215;
-    p.macros = MachineMacros{"PRINT_START", "BED_TEMP", "EXTRUDER_TEMP", "PRINT_END"};
+    p.macros = MachineMacros{"PRINT_START",
+                             {{"BED_TEMP", StartArg::Bed}, {"EXTRUDER_TEMP", StartArg::Nozzle}},
+                             "PRINT_END"};
     const std::string gcode = generate_test_gcode(p);
     CHECK(gcode.find("\nPRINT_START BED_TEMP=60 EXTRUDER_TEMP=215\n") != std::string::npos);
     CHECK(gcode.find("\nG28\n") == std::string::npos);
@@ -371,13 +449,13 @@ TEST_CASE("the tower starts through the start macro and ends through the end mac
     CHECK(gcode.rfind("TARGET=0") > gcode.find("\nPRINT_END\n"));
 
     SECTION("a macro that takes no temperatures gets the heaters started first") {
-        p.macros = MachineMacros{"PRINT_START", "", "", ""};
+        p.macros = MachineMacros{"PRINT_START", {}, ""};
         const std::string bare = generate_test_gcode(p);
         CHECK(bare.find("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=215") <
               bare.find("\nPRINT_START\n"));
     }
     SECTION("a macro that reads the material gets the tower's") {
-        p.macros.start_material_param = "MATERIAL";
+        p.macros.start_params.push_back({"MATERIAL", StartArg::Material});
         p.material = "PLA";
         CHECK(generate_test_gcode(p).find(
                   "\nPRINT_START BED_TEMP=60 EXTRUDER_TEMP=215 MATERIAL=PLA\n") !=

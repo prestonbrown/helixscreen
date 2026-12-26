@@ -1335,6 +1335,7 @@
   <translation tag="Confirm disabling motors" ja="モーター無効化を確認する"/>
   <translation tag="Confirm only once the last print is off the bed. Moves then stop lifting above it." ja="最後のプリントをベッドから取り除いてから確認してください。以降、移動時にその上を避けて持ち上げなくなります。"/>
   <translation tag="Confirm shutdown and reboot" ja="シャットダウンと再起動を確認する"/>
+  <translation tag="Confirm test prints" ja="テスト印刷を確認する"/>
   <translation tag="Confirm tool changes" ja="ツール交換を確認する"/>
   <translation tag="Connect" ja="接続"/>
   <translation tag="Connect a USB label printer first" ja="先にUSBラベルプリンターを接続してください"/>
@@ -2654,6 +2655,8 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ja="プリンターをホーミングし、ヘッドがドック内でスムーズに動くことを確認してから、もう一度お試しください。"/>
   <translation tag="Homes X and Y" ja="XとYをホーミングします"/>
   <translation tag="Homes X and Y if needed" ja="必要に応じてXとYをホーミングします"/>
+  <translation tag="Homes and heats by itself, ends with {}." ja="ホーミングと加熱を自分で行い、{}で終了します。"/>
+  <translation tag="Homes and heats by itself." ja="ホーミングと加熱を自分で行います。"/>
   <translation tag="Homes the printer" ja="プリンターをホーミングします"/>
   <translation tag="Homes, then probes beside each bed screw" ja="原点復帰してから、各ベッドネジの横を測定"/>
   <translation tag="Homing" ja="ホーミング"/>
@@ -2875,13 +2878,11 @@
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." ja="Spoolman の Web 画面でアーカイブを解除できます。"/>
   <translation tag="It chimes if it needs you, and when it is done." ja="操作が必要なときと完了時にチャイムでお知らせします。"/>
   <translation tag="It has not reported its slots yet. Try again in a moment." ja="スロットがまだ報告されていません。しばらくしてからもう一度お試しください。"/>
-  <translation tag="It homes and heats on its own (no start macro found)." ja="ホーミングと加熱を自分で行います(開始マクロが見つかりません)。"/>
   <translation tag="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying" ja="ハブセンサーとハブギアの間で詰まっています。CFS を開けてハブを取り除いてから再試行してください"/>
   <translation tag="It is loud. This is normal." ja="大きな音がしますが正常です。"/>
   <translation tag="It is saved with the other results at the end of the calibration." ja="キャリブレーションの最後に他の結果とともに保存されます。"/>
   <translation tag="It runs on its own" ja="自動で進みます"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." ja="完了すると結果を保存し、Klipperを再起動します。"/>
-  <translation tag="It starts with your {} macro." ja="{}マクロで開始します。"/>
   <translation tag="It waited too long, so the nozzle was turned off." ja="待ち時間が長すぎたため、ノズルをオフにしました。"/>
   <translation tag="It will be hidden from this list." ja="このリストから非表示になります。"/>
   <translation tag="It&apos;s a new spool" ja="新しいスプールです"/>
@@ -3901,6 +3902,8 @@
   <translation tag="Nozzle temp must be %d-%s" ja="ノズル温度は %d〜%s にしてください"/>
   <translation tag="Nozzle tip to block top" ja="ノズル先端からヒーターブロック上面まで"/>
   <translation tag="Nozzle too cold to extrude" ja="ノズルの温度が低すぎて押し出せません"/>
+  <translation tag="Nozzle {}" ja="ノズル {}"/>
+  <translation tag="Nozzle {}, bed {}" ja="ノズル {}、ベッド {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" ja="ノズル、ベッド、チャンバーをまとめて表示"/>
   <translation tag="Nozzle:" ja="ノズル:"/>
   <translation tag="Nozzles still heating: {}" ja="加熱中のノズル: {}"/>
@@ -5063,6 +5066,7 @@
   <translation tag="Scan for Printers" ja="プリンターをスキャン"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." ja="スマートフォンのカメラでコードをスキャンして「{}」に接続するか、任意のスマートフォンやパソコンから接続してください。設定ページは自動で開きます。"/>
   <translation tag="Scan the spool label with your barcode scanner" ja="バーコードスキャナーでスプールのラベルをスキャンしてください"/>
+  <translation tag="Scan to get the cube&apos;s STL file." ja="スキャンしてキューブのSTLファイルを取得します。"/>
   <translation tag="Scan with your phone to save these values" ja="スマートフォンでスキャンして値を保存"/>
   <translation tag="Scanner" ja="スキャナー"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." ja="スキャナーはボンディングされましたが、キーボードとして接続されませんでした。スキャナーの電源を入れ直してから、もう一度 Pair をタップしてください。それでも失敗する場合は、/etc/bluetooth/input.conf に ClassicBondedOnly=false を追加してください。"/>
@@ -5264,6 +5268,7 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" ja="スロット、レーン、ゲート、ツールを0から数えます（G-codeのT0と一致）"/>
   <translation tag="Show temp for" ja="温度表示対象"/>
   <translation tag="Show text labels on icon-only home screen widgets" ja="アイコンのみのホーム画面ウィジェットにテキストラベルを表示"/>
+  <translation tag="Show the macros and temperatures before a test print starts" ja="テスト印刷の開始前にマクロと温度を表示します"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" ja="この画面をMainsailとFluiddでウェブカメラとして表示"/>
   <translation tag="Show this screen in a web browser" ja="この画面をウェブブラウザで表示"/>
   <translation tag="Show time left on screensavers during a print" ja="印刷中にスクリーンセーバーに残り時間を表示"/>
@@ -5311,6 +5316,7 @@
   <translation tag="Sleep {} min" ja="{}分でスリープ"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." ja="取り付けたノズル径で再スライスするか、合うノズルを取り付けてください。"/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." ja="取り付けたノズルの種類で再スライスするか、画面でヘッドのノズルの種類を設定してください。"/>
+  <translation tag="Slice it yourself" ja="自分でスライス"/>
   <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." ja="古いファイルはスライスし直してください。前回の印刷のオフセットが残ります。材料ごとに保存したメッシュは、プリンターのメッシュに置き換わります。"/>
   <translation tag="Slice the file again and send the print again." ja="ファイルを再スライスし、もう一度印刷を送信してください。"/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." ja="U1 プロファイルでファイルを再スライスし、モデルがプレートに収まるか確認してください。"/>
@@ -5496,6 +5502,9 @@
   <translation tag="Starts after the current print" ja="現在の印刷が終わったら開始します"/>
   <translation tag="Starts automatically" ja="自動で開始"/>
   <translation tag="Starts drying on its own when the box gets humid" ja="ボックスが湿ると自動で乾燥を開始します"/>
+  <translation tag="Starts with this printer&apos;s own commands." ja="このプリンター専用のコマンドで開始します。"/>
+  <translation tag="Starts with {}, ends with {}." ja="{}で開始し、{}で終了します。"/>
+  <translation tag="Starts with {}." ja="{}で開始します。"/>
   <translation tag="Startup" ja="起動"/>
   <translation tag="Startup Brightness" ja="起動時の明るさ"/>
   <translation tag="Startup, auto-control, and macro devices" ja="起動、自動制御、マクロデバイス"/>
@@ -7599,6 +7608,7 @@
   <translation tag="{} mm was extruded. Measure from the same point to the mark." ja="{} mm押し出しました。同じ点から印までを測ってください。"/>
   <translation tag="{} more taps to {} beta features" ja="あと{}回タップでベータ機能を{}"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." ja="{}の確認が必要です：INDXはツールヘッドに装着されているか分かりません。手で確認してください。"/>
+  <translation tag="{} needs a value for {} that a test print does not have. Give it a default in the macro." ja="{}には{}の値が必要ですが、テスト印刷にはありません。マクロでデフォルト値を設定してください。"/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." ja="{} には HelixPrint プラグインが必要です。元のファイルを印刷します。"/>
   <translation tag="{} new" ja="新規 {} 件"/>
   <translation tag="{} new hardware available" ja="{} 個の新しいハードウェアが利用可能です"/>

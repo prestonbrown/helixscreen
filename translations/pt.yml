@@ -1,5 +1,17 @@
 locale: pt
 translations:
+  'Slice it yourself': 'Fatie você mesmo'
+  'Scan to get the cube''s STL file.': 'Escaneie para obter o arquivo STL do cubo.'
+  'Starts with this printer''s own commands.': 'Começa com os comandos próprios desta impressora.'
+  'Homes and heats by itself.': 'Faz o homing e aquece sozinha.'
+  'Homes and heats by itself, ends with {}.': 'Faz o homing e aquece sozinha, termina com {}.'
+  'Starts with {}.': 'Começa com {}.'
+  'Starts with {}, ends with {}.': 'Começa com {}, termina com {}.'
+  'Nozzle {}, bed {}': 'Bico {}, mesa {}'
+  'Nozzle {}': 'Bico {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} precisa de um valor para {} que uma impressão de teste não tem. Dê a ele um valor padrão na macro.'
+  'Confirm test prints': 'Confirmar impressões de teste'
+  'Show the macros and temperatures before a test print starts': 'Mostra as macros e temperaturas antes de iniciar uma impressão de teste'
   'The cube does not fit this bed.': 'O cubo não cabe nesta mesa.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'O cubo só imprime com bicos de 0,2, 0,4, 0,6 e 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'O cubo é feito para filamento de 1,75 mm.'
@@ -3007,13 +3019,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Pode ser desarquivado na interface web do Spoolman.
   It chimes if it needs you, and when it is done.: Toca um aviso se precisar de você e quando terminar.
   It has not reported its slots yet. Try again in a moment.: Ainda não informou seus slots. Tente novamente em instantes.
-  It homes and heats on its own (no start macro found).: Ela faz o homing e aquece sozinha (nenhuma macro de início encontrada).
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Está preso entre o sensor do hub e a engrenagem do hub. Abra o CFS e desobstrua o hub antes de tentar novamente
   It is loud. This is normal.: 'É barulhento. Isso é normal.'
   It is saved with the other results at the end of the calibration.: 'Ele é salvo com os outros resultados no fim da calibração.'
   It runs on its own: 'Roda sozinho'
   It saves the result and restarts Klipper when it finishes.: 'Ao terminar, salva o resultado e reinicia o Klipper.'
-  It starts with your {} macro.: Ela começa com a sua macro {}.
   It waited too long, so the nozzle was turned off.: 'A espera foi longa demais, então o bico foi desligado.'
   It will be hidden from this list.: 'Ficará oculto nesta lista.'
   It's a new spool: É um carretel novo

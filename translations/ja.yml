@@ -1,5 +1,17 @@
 locale: ja
 translations:
+  'Slice it yourself': '自分でスライス'
+  'Scan to get the cube''s STL file.': 'スキャンしてキューブのSTLファイルを取得します。'
+  'Starts with this printer''s own commands.': 'このプリンター専用のコマンドで開始します。'
+  'Homes and heats by itself.': 'ホーミングと加熱を自分で行います。'
+  'Homes and heats by itself, ends with {}.': 'ホーミングと加熱を自分で行い、{}で終了します。'
+  'Starts with {}.': '{}で開始します。'
+  'Starts with {}, ends with {}.': '{}で開始し、{}で終了します。'
+  'Nozzle {}, bed {}': 'ノズル {}、ベッド {}'
+  'Nozzle {}': 'ノズル {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{}には{}の値が必要ですが、テスト印刷にはありません。マクロでデフォルト値を設定してください。'
+  'Confirm test prints': 'テスト印刷を確認する'
+  'Show the macros and temperatures before a test print starts': 'テスト印刷の開始前にマクロと温度を表示します'
   'The cube does not fit this bed.': 'このベッドにはキューブが収まりません。'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'キューブを印刷できるノズルは 0.2、0.4、0.6、0.8 mm のみです。'
   'The cube is made for 1.75 mm filament.': 'キューブは 1.75 mm フィラメント用です。'
@@ -3007,13 +3019,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Spoolman の Web 画面でアーカイブを解除できます。
   It chimes if it needs you, and when it is done.: 操作が必要なときと完了時にチャイムでお知らせします。
   It has not reported its slots yet. Try again in a moment.: スロットがまだ報告されていません。しばらくしてからもう一度お試しください。
-  It homes and heats on its own (no start macro found).: ホーミングと加熱を自分で行います(開始マクロが見つかりません)。
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: ハブセンサーとハブギアの間で詰まっています。CFS を開けてハブを取り除いてから再試行してください
   It is loud. This is normal.: '大きな音がしますが正常です。'
   It is saved with the other results at the end of the calibration.: 'キャリブレーションの最後に他の結果とともに保存されます。'
   It runs on its own: '自動で進みます'
   It saves the result and restarts Klipper when it finishes.: '完了すると結果を保存し、Klipperを再起動します。'
-  It starts with your {} macro.: '{}マクロで開始します。'
   It waited too long, so the nozzle was turned off.: '待ち時間が長すぎたため、ノズルをオフにしました。'
   It will be hidden from this list.: 'このリストから非表示になります。'
   It's a new spool: 新しいスプールです

@@ -32,20 +32,54 @@ inline constexpr const char* kSkewRingFilePrefix = "helix_skew_ring";
 /// it. A staged copy whose name wraps the uploaded file's still counts.
 bool is_tuner_print(std::string_view filename);
 
-/// How the test print starts and ends on this printer. Its own start macro,
-/// when it has one, homes, levels and primes the way every sliced file does;
+/// What a start macro's parameter is filled with.
+enum class StartArg {
+    Bed,
+    Nozzle,
+    Chamber, ///< always 0: a test print heats no chamber
+    Material,
+    Tool, ///< the 0-based tool (T<n>) the print starts with
+};
+
+struct StartParam {
+    std::string name; ///< as the macro reads it, upper-case
+    StartArg arg = StartArg::Bed;
+    /// The macro fails or picks something else without it, so it goes even when its
+    /// value is only a guess (tool 0).
+    bool required = false;
+};
+
+/// The commands of a test print as a printer's database entry states them: one or more
+/// lines each, empty when unset. Placeholders: {nozzle_temp} {bed_temp} {chamber_temp}
+/// {tool} {material}, and {x_min} {x_max} {y_min} {y_max} for the area the print covers.
+struct PrintCommands {
+    std::string start;
+    std::string filament_change;
+    std::string end;
+};
+
+/// What a printer's database entry says about its test prints ("test_print").
+struct TestPrintEntry {
+    PrintCommands commands;
+    /// Whether "Confirm test prints" starts out on; nullopt leaves it on.
+    std::optional<bool> confirm;
+};
+
+/// How the test print starts, changes filament and ends on this printer. Its own start
+/// macro, when it has one, homes, levels and primes the way every sliced file does;
 /// without one the file homes and heats by itself.
 struct MachineMacros {
-    std::string start;              ///< empty: plain G28 and heat
-    std::string start_bed_param;    ///< empty when the macro takes none we recognise
-    std::string start_nozzle_param; ///< likewise
-    std::string end;                ///< empty: plain cooldown
-    /// The parameter the start macro reads the print's material from; empty
-    /// when it reads none.
-    std::string start_material_param;
-    /// The chamber target parameter the start macro reads with no default; the
-    /// call passes 0 under it. Empty when it reads none, or gives it a default.
-    std::string start_chamber_param;
+    std::string start;                    ///< empty: plain G28 and heat
+    std::vector<StartParam> start_params; ///< what the call passes, in order
+    std::string end;                      ///< empty: plain cooldown
+    /// Commands that take the place of the macros, each where it is set.
+    PrintCommands commands;
+    /// The first parameter a macro cannot run without and no test print can fill, and the
+    /// macro that needs it. Both empty when the print can start.
+    std::string unfilled_macro;
+    std::string unfilled_param;
+
+    [[nodiscard]] bool start_takes(StartArg arg) const;
 };
 
 /// The parameters a macro takes (upper-case names, with any |default), or
@@ -53,18 +87,23 @@ struct MachineMacros {
 using MacroParamsLookup =
     std::function<std::optional<std::vector<MacroParam>>(const std::string& name)>;
 
-/// The first start and end macros the printer defines, in candidate order, and
-/// the start macro's bed and nozzle temperature and material parameters.
+/// The first start and end macros the printer defines, in candidate order, what the
+/// start call passes, and what neither can run without.
 MachineMacros pick_machine_macros(const std::vector<std::string>& start_candidates,
                                   const std::vector<std::string>& end_candidates,
                                   const MacroParamsLookup& params_of);
 
-/// The start macro call with the temperatures and material it accepts, e.g.
-/// "PRINT_START BED_TEMP=60 EXTRUDER_TEMP=210 MATERIAL=PLA". Empty without a
-/// start macro. The material is left out when it is empty or holds a character
-/// a gcode parameter value cannot carry.
-std::string start_macro_call(const MachineMacros& m, int bed_temp, int nozzle_temp,
-                             std::string_view material = {});
+/// The one place that decides how a test print starts, changes filament and ends: what the
+/// printer's database entry states (@p entry), then its own macros, then homing and heating.
+/// Each command is decided on its own, so an entry may state only one.
+MachineMacros choose_print_commands(const PrintCommands& entry,
+                                    const std::vector<std::string>& start_candidates,
+                                    const std::vector<std::string>& end_candidates,
+                                    const MacroParamsLookup& params_of);
+
+/// The first `{...}` in @p commands that is no placeholder, with its braces; empty when
+/// every one is known.
+std::string unknown_placeholder(const PrintCommands& commands);
 
 /// Where on the bed the test print and its prime line may go, gcode space.
 struct PrintArea {
@@ -108,7 +147,21 @@ struct MachineSetup {
     std::string heater = "extruder";
     MachineMacros macros;
     std::string material;
+    /// The tool (T<n>) whose filament the print starts with, or -1 when nothing says.
+    int start_tool = -1;
+    /// The rectangle the print stays inside, for commands that ask for it.
+    PrintArea covers;
 };
+
+/// The start macro call with what it accepts, e.g.
+/// "PRINT_START BED_TEMP=60 EXTRUDER_TEMP=210 MATERIAL=PLA". Empty without a start macro.
+/// A material that is empty or holds a character a gcode parameter cannot carry is left out,
+/// and so is an unknown tool the macro has a default for.
+std::string start_macro_call(const MachineSetup& m);
+
+/// The lines that change to @p tool's filament and wait until the nozzle is at the print's
+/// temperature again.
+std::vector<std::string> filament_change_lines(const MachineSetup& m, int tool);
 
 /// The part fan a test print runs at: an enclosure material warps under a full one.
 [[nodiscard]] int fan_percent_for(const std::string& material);

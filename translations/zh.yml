@@ -1,5 +1,17 @@
 locale: zh
 translations:
+  'Slice it yourself': '自行切片'
+  'Scan to get the cube''s STL file.': '扫码获取方块的 STL 文件。'
+  'Starts with this printer''s own commands.': '使用此打印机自己的命令开始。'
+  'Homes and heats by itself.': '自行归位并加热。'
+  'Homes and heats by itself, ends with {}.': '自行归位并加热，以 {} 结束。'
+  'Starts with {}.': '以 {} 开始。'
+  'Starts with {}, ends with {}.': '以 {} 开始，以 {} 结束。'
+  'Nozzle {}, bed {}': '喷嘴 {}，热床 {}'
+  'Nozzle {}': '喷嘴 {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} 需要 {} 的值，但测试打印没有该值。请在宏中为其设置默认值。'
+  'Confirm test prints': '确认测试打印'
+  'Show the macros and temperatures before a test print starts': '在测试打印开始前显示宏和温度'
   'The cube does not fit this bed.': '方块放不下此热床。'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': '方块只能用 0.2、0.4、0.6 和 0.8 mm 喷嘴打印。'
   'The cube is made for 1.75 mm filament.': '方块适用于 1.75 mm 耗材。'
@@ -3007,13 +3019,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: 可以在 Spoolman 的网页界面中取消归档。
   It chimes if it needs you, and when it is done.: 需要您时以及完成时会发出提示音。
   It has not reported its slots yet. Try again in a moment.: 尚未报告其料槽。请稍后再试。
-  It homes and heats on its own (no start macro found).: 自行归零并加热(未找到开始宏)。
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: 它卡在集线器传感器与集线器齿轮之间。请打开 CFS 清理集线器后重试
   It is loud. This is normal.: '噪音较大，这是正常的。'
   It is saved with the other results at the end of the calibration.: '它会在校准结束时与其他结果一起保存。'
   It runs on its own: '自动运行'
   It saves the result and restarts Klipper when it finishes.: '完成后将保存结果并重启 Klipper。'
-  It starts with your {} macro.: 使用你的{}宏开始。
   It waited too long, so the nozzle was turned off.: '等待时间过长，喷嘴已关闭。'
   It will be hidden from this list.: '将从此列表中隐藏。'
   It's a new spool: 这是新料盘

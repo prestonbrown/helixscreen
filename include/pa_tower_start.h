@@ -3,9 +3,10 @@
 
 #pragma once
 
-// What the by-eye tuners (both pressure advance tuners, the First-Layer Coach) ask before
-// they print a test: filament in the toolhead, one confirmation that also stands for "the bed
-// is clear", and where and through which macros this printer prints it.
+// What every test print (the pressure advance towers, the First-Layer Coach, the skew ring,
+// the test cube) asks before it prints: filament in the toolhead, one confirmation that says
+// how it prints and also stands for "the bed is clear", and where and through which macros
+// this printer prints it.
 
 #include "async_lifetime_guard.h"
 #include "tuning_test_print.h"
@@ -24,14 +25,31 @@ namespace helix::ui {
 /// Returns true when it refused.
 bool refuse_empty_toolhead(int tool, LifetimeToken owner);
 
-/// "Print the test tower?" with @p message. Start marks the bed cleared, as the generic
-/// "Is the bed clear?" question would, and then runs @p start. @p owner gates the dialog's
-/// callbacks.
-void confirm_tower_print(const std::string& message, LifetimeToken owner,
-                         std::function<void()> start);
+/// The test prints' one confirmation: @p title, @p message and test_print_summary() of
+/// @p machine. Start marks the bed cleared, as the generic "Is the bed clear?" question
+/// would, and then runs @p start. With "Confirm test prints" off it asks only while a print
+/// may still be on the bed. @p owner gates the dialog's callbacks.
+void confirm_test_print(const std::string& title, const std::string& message,
+                        const helix::tuning::MachineSetup& machine, LifetimeToken owner,
+                        std::function<void()> start);
 
-/// The printer's own start and end macros, from the discovered macro set.
-[[nodiscard]] helix::tuning::MachineMacros test_print_macros();
+/// confirm_test_print() as "Print the test tower?".
+void confirm_tower_print(const std::string& message, const helix::tuning::MachineSetup& machine,
+                         LifetimeToken owner, std::function<void()> start);
+
+/// How the print starts and ends, by macro name, and what it heats to with which filament.
+[[nodiscard]] std::string test_print_summary(const helix::tuning::MachineSetup& machine);
+
+/// How the print starts and ends: the first line of test_print_summary().
+[[nodiscard]] std::string test_print_start_text(const helix::tuning::MachineMacros& macros);
+
+/// Why a test print cannot start on this printer: a macro needs a parameter no test print
+/// can fill. Empty when it can.
+[[nodiscard]] std::string test_print_start_refusal(const helix::tuning::MachineMacros& macros);
+
+/// Give @p machine this printer's commands, the area a print may cover, and the tool its
+/// filament comes from. Its tool must be set first.
+void add_test_print_commands(helix::tuning::MachineSetup& machine);
 
 /// The bed area a test print may use, from the printer's axes, plate and kinematics.
 /// nullopt when the axes are unknown.

@@ -326,6 +326,7 @@ The printer database (`assets/config/printer_database.json`) is the source of tr
 | `image` | PNG filename in `assets/images/printers/` |
 | `image_variants` | Optional ordered list of alternate images chosen by detected hardware, e.g. `[{"when": {"filament_system": "cfs"}, "image": "creality-k2-cfs.png"}]`. See [Image Lookup](#image-lookup) |
 | `print_start_profile` | Profile for print start phase detection |
+| `test_print` | How HelixScreen starts and ends its own test prints on this printer; see [Test Print Commands](#test-print-commands). Omit it: the printer's macros are read |
 | `heater_power` | Stock heater wattage for the MPC prompt: `{"extruder": {"watts": 60, "source": "<https url>", "confidence": "high"\|"medium"}}`. Only `high` pre-fills; `medium` is a suggestion. Omit a printer rather than guess; omit `heater_bed` for AC beds whose wattage depends on mains voltage. Validated by `[heater_power]` in `tests/unit/test_printer_database_evidence.cpp` |
 | `z_offset_calibration_strategy` | Z-offset calibration approach: `probe_calibrate`, `endstop`, or `firmware_managed` (HelixScreen offers no Save step of its own). Omit to derive it from what holds Z0 (`resolve_z_offset_calibration_strategy()`, `docs/devel/Z_OFFSET_PERSISTENCE.md` § "Picking the calibration strategy"). Separate from *where the value is stored* - see `include/z_offset_persistence.h` |
 | `z_offset_persists` | `false` on a `firmware_managed` printer whose firmware does not persist a `SET_GCODE_OFFSET` adjustment, so Print Tune calls the adjustment temporary instead of auto-saved. Omit (default `true`) when the firmware persists it. An installed persistence provider (`include/z_offset_persistence.h`) counts as persisting whatever this says. |
@@ -336,6 +337,51 @@ The printer database (`assets/config/printer_database.json`) is the source of tr
 | `pre_print_options` | Controllable pre-print operations (bed mesh, QGL, ...) and how each is skipped; see `PRINT_START_INTEGRATION.md` |
 
 The bundled `assets/config/printer_database.json` is schema-checked by the `[printer_database][schema]` test (`tests/unit/test_printer_database_evidence.cpp`): every entry needs non-empty string `id`, `name`, `manufacturer` and `image` fields and a `heuristics` array, ids are unique lowercase slugs (`a-z`, `0-9`, `_`, `-`), and names are unique ignoring case.
+
+### Test Print Commands
+
+HelixScreen prints a few files of its own: the test cube, the skew ring, the pressure advance
+towers, the first-layer test. `choose_print_commands()` (`include/tuning_test_print.h`) decides
+how they start, change filament and end, each from the first source that has it:
+
+1. the printer's `test_print` object
+2. its own start and end macros, with the parameters they read
+3. homing and heating by itself, with `T<n>` for a filament change
+
+```json
+"test_print": {
+  "start": "PRINT_START BED={bed_temp} HOTEND={nozzle_temp} EXTRUDER={tool}",
+  "filament_change": "T{tool}",
+  "end": "PRINT_END",
+  "confirm": true
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `start` | Commands that home, heat and prime. Separate lines with `\n` |
+| `filament_change` | Commands that change to `{tool}`'s filament |
+| `end` | Commands that finish the print. The heaters and the fan are turned off after them |
+| `confirm` | `false` starts the setting **Confirm test prints** off. Once the user changes it, their choice stands |
+
+Every key is optional. HelixScreen still waits for both temperatures after `start`, so a print
+never begins cold.
+
+| Placeholder | Filled with |
+|---|---|
+| `{nozzle_temp}`, `{bed_temp}` | The print's temperatures, whole °C |
+| `{chamber_temp}` | `0`: a test print heats no chamber |
+| `{tool}` | The 0-based tool whose filament prints, `0` when nothing says |
+| `{material}` | The material, up to the first character a gcode parameter cannot hold |
+| `{x_min}`, `{x_max}`, `{y_min}`, `{y_max}` | The area the print stays inside, mm. The cube and the ring give their own outline, the others the printable bed |
+
+Any other `{...}` refuses the whole object with a warning in the log, and the printer's macros
+are used.
+
+**A macro parameter nothing fills.** `parse_macro_params()` marks a parameter `required` when the
+macro computes with it, or sends it on, with no default and no check. A test print whose start or
+end macro requires one it cannot fill is refused before it starts, naming the macro and the
+parameter.
 
 ### Heuristic Types
 

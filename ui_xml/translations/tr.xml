@@ -1335,6 +1335,7 @@
   <translation tag="Confirm disabling motors" tr="Motorları kapatmadan önce onay iste"/>
   <translation tag="Confirm only once the last print is off the bed. Moves then stop lifting above it." tr="Yalnızca önceki baskıyı tabladan çıkardıktan sonra onaylayın. Sonraki hareketlerde baskının üzerinden yükselme yapılmaz."/>
   <translation tag="Confirm shutdown and reboot" tr="Kapatma ve yeniden başlatmayı onayla"/>
+  <translation tag="Confirm test prints" tr="Test baskılarını onayla"/>
   <translation tag="Confirm tool changes" tr="Kafa değişimlerini onayla"/>
   <translation tag="Connect" tr="Bağlan"/>
   <translation tag="Connect a USB label printer first" tr="Önce bir USB etiket yazıcısı bağlayın"/>
@@ -2654,6 +2655,8 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." tr="Eksenleri referanslayın, kafanın yuvasında serbest hareket ettiğini kontrol edip yeniden deneyin."/>
   <translation tag="Homes X and Y" tr="X ve Y eksenlerini referanslar"/>
   <translation tag="Homes X and Y if needed" tr="Gerekiyorsa X ve Y eksenlerini referanslar"/>
+  <translation tag="Homes and heats by itself, ends with {}." tr="Kendi kendine referans alır ve ısıtır, {} ile biter."/>
+  <translation tag="Homes and heats by itself." tr="Kendi kendine referans alır ve ısıtır."/>
   <translation tag="Homes the printer" tr="Yazıcıyı referans konumuna getirir"/>
   <translation tag="Homes, then probes beside each bed screw" tr="Referans konumuna gider, ardından her tabla vidasının yanında ölçüm yapar"/>
   <translation tag="Homing" tr="Eksen referanslama"/>
@@ -2875,13 +2878,11 @@
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." tr="Spoolman web arayüzünden arşivden çıkarılabilir."/>
   <translation tag="It chimes if it needs you, and when it is done." tr="Müdahaleniz gerektiğinde ve işlem tamamlandığında sesli uyarı verir."/>
   <translation tag="It has not reported its slots yet. Try again in a moment." tr="Henüz yuvalarını bildirmedi. Biraz sonra tekrar deneyin."/>
-  <translation tag="It homes and heats on its own (no start macro found)." tr="Başlangıç makrosu bulunamadı; eksenleri referanslayıp kendi kendine ısınır."/>
   <translation tag="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying" tr="Filament dağıtıcı sensörü ile dişlisi arasında sıkıştı. Yeniden denemeden önce CFS’yi açıp dağıtıcıdaki sıkışmayı giderin."/>
   <translation tag="It is loud. This is normal." tr="Yüksek ses çıkarır. Bu normaldir."/>
   <translation tag="It is saved with the other results at the end of the calibration." tr="Kalibrasyonun sonunda diğer sonuçlarla birlikte kaydedilir."/>
   <translation tag="It runs on its own" tr="Kendi kendine çalışır"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." tr="Tamamlandığında sonucu kaydeder ve Klipper&apos;ı yeniden başlatır."/>
-  <translation tag="It starts with your {} macro." tr="{} makronuzla başlar."/>
   <translation tag="It waited too long, so the nozzle was turned off." tr="Çok uzun beklendi, bu yüzden nozul kapatıldı."/>
   <translation tag="It will be hidden from this list." tr="Bu listeden gizlenecek."/>
   <translation tag="It&apos;s a new spool" tr="Bu yeni bir makara"/>
@@ -3901,6 +3902,8 @@
   <translation tag="Nozzle temp must be %d-%s" tr="Nozul sıcaklığı %d-%s aralığında olmalı"/>
   <translation tag="Nozzle tip to block top" tr="Nozzle ucundan ısıtıcı bloğunun üstüne"/>
   <translation tag="Nozzle too cold to extrude" tr="Nozul ekstrüzyon için fazla soğuk"/>
+  <translation tag="Nozzle {}" tr="Nozul {}"/>
+  <translation tag="Nozzle {}, bed {}" tr="Nozul {}, tabla {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" tr="Nozul, tabla ve kabin tek bileşende"/>
   <translation tag="Nozzle:" tr="Nozul:"/>
   <translation tag="Nozzles still heating: {}" tr="Nozullar hâlâ ısınıyor: {}"/>
@@ -5063,6 +5066,7 @@
   <translation tag="Scan for Printers" tr="Yazıcıları Tara"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." tr="Telefonunuzun kamerasıyla kodu tarayarak &quot;{}&quot; ağına katılın ya da herhangi bir telefon veya bilgisayardan katılın. Kurulum sayfası kendiliğinden açılır."/>
   <translation tag="Scan the spool label with your barcode scanner" tr="Makara etiketini barkod okuyucunuzla tarayın"/>
+  <translation tag="Scan to get the cube&apos;s STL file." tr="Küpün STL dosyası için tarayın."/>
   <translation tag="Scan with your phone to save these values" tr="Bu değerleri kaydetmek için telefonunuzla tarayın"/>
   <translation tag="Scanner" tr="Tarayıcı"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." tr="Tarayıcı eşleşti ancak klavye olarak bağlanmadı. Tarayıcıyı kapatıp açın, ardından yeniden Eşle’ye dokunun. Sorun sürerse /etc/bluetooth/input.conf dosyasına ClassicBondedOnly=false ekleyin."/>
@@ -5264,6 +5268,7 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" tr="Yuvaları, kanalları, geçitleri ve kafaları G-code&apos;daki T0 ile uyumlu olarak 0&apos;dan başlayarak numaralandır"/>
   <translation tag="Show temp for" tr="Sıcaklığı göster:"/>
   <translation tag="Show text labels on icon-only home screen widgets" tr="Ana ekranda yalnız simgeli bileşenlerin metin etiketlerini göster"/>
+  <translation tag="Show the macros and temperatures before a test print starts" tr="Test baskısı başlamadan önce makroları ve sıcaklıkları gösterir"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" tr="Bu ekranı Mainsail ve Fluidd&apos;de web kamerası olarak göster"/>
   <translation tag="Show this screen in a web browser" tr="Bu ekranı web tarayıcısında göster"/>
   <translation tag="Show time left on screensavers during a print" tr="Baskı sırasında ekran koruyucuda kalan süreyi göster"/>
@@ -5311,6 +5316,7 @@
   <translation tag="Sleep {} min" tr="{} dakika uyku"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." tr="Takılı nozul çapıyla yeniden dilimleyin veya uygun nozulu takın."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." tr="Takılı nozul türüyle yeniden dilimleyin veya ekran üzerinden kafanın nozul türünü ayarlayın."/>
+  <translation tag="Slice it yourself" tr="Kendin dilimle"/>
   <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." tr="Eski dosyaları yeniden dilimleyin: son baskının ofsetini korurlar. Bir malzeme için kayıtlı ağ, yazıcının kendi ağının yerine geçer."/>
   <translation tag="Slice the file again and send the print again." tr="Dosyayı yeniden dilimleyip baskıyı tekrar gönderin."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." tr="Dosyayı U1 profiliyle yeniden dilimleyin ve modelin tablaya sığdığını kontrol edin."/>
@@ -5496,6 +5502,9 @@
   <translation tag="Starts after the current print" tr="Geçerli baskıdan sonra başlar"/>
   <translation tag="Starts automatically" tr="Otomatik başlar"/>
   <translation tag="Starts drying on its own when the box gets humid" tr="Haznedeki nem arttığında kurutmayı otomatik başlatır"/>
+  <translation tag="Starts with this printer&apos;s own commands." tr="Bu yazıcının kendi komutlarıyla başlar."/>
+  <translation tag="Starts with {}, ends with {}." tr="{} ile başlar, {} ile biter."/>
+  <translation tag="Starts with {}." tr="{} ile başlar."/>
   <translation tag="Startup" tr="Açılış"/>
   <translation tag="Startup Brightness" tr="Başlangıç parlaklığı"/>
   <translation tag="Startup, auto-control, and macro devices" tr="Başlangıç, otomatik kontrol ve makro aygıtları"/>
@@ -7599,6 +7608,7 @@
   <translation tag="{} mm was extruded. Measure from the same point to the mark." tr="{} mm ekstrüde edildi. Aynı noktadan işarete kadar ölçün."/>
   <translation tag="{} more taps to {} beta features" tr="{} dokunuş sonra {} beta özelliği açılır"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." tr="{} kontrol edilmeli: INDX kafaya oturup oturmadığını bilmiyor. Elle kontrol edin."/>
+  <translation tag="{} needs a value for {} that a test print does not have. Give it a default in the macro." tr="{}, {} için test baskısında bulunmayan bir değer istiyor. Makroda buna varsayılan bir değer verin."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." tr="{} için HelixPrint eklentisi gerekli. Orijinal dosya yazdırılıyor."/>
   <translation tag="{} new" tr="{} yeni"/>
   <translation tag="{} new hardware available" tr="{} yeni donanım kullanılabilir"/>

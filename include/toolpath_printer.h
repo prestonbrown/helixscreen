@@ -33,6 +33,7 @@ enum class ToolpathRefusal : int {
     Filament,   ///< not 1.75 mm
     JobHoldsMachine,
     NotReady,
+    StartCommands, ///< test_print_start_refusal() says why
 };
 
 class ToolpathPrinter {

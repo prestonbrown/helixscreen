@@ -1335,6 +1335,7 @@
   <translation tag="Confirm disabling motors" pt="Confirmar desligamento dos motores"/>
   <translation tag="Confirm only once the last print is off the bed. Moves then stop lifting above it." pt="Confirme apenas quando a última impressão tiver sido retirada da mesa. A partir daí, os movimentos deixam de subir acima dela."/>
   <translation tag="Confirm shutdown and reboot" pt="Confirmar desligamento e reinício"/>
+  <translation tag="Confirm test prints" pt="Confirmar impressões de teste"/>
   <translation tag="Confirm tool changes" pt="Confirmar trocas de ferramenta"/>
   <translation tag="Connect" pt="Conectar"/>
   <translation tag="Connect a USB label printer first" pt="Conecte primeiro uma impressora de etiquetas USB"/>
@@ -2654,6 +2655,8 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." pt="Faça home da impressora, verifique se o cabeçote se move livremente na doca e tente novamente."/>
   <translation tag="Homes X and Y" pt="Faz home em X e Y"/>
   <translation tag="Homes X and Y if needed" pt="Faz home em X e Y se necessário"/>
+  <translation tag="Homes and heats by itself, ends with {}." pt="Faz o homing e aquece sozinha, termina com {}."/>
+  <translation tag="Homes and heats by itself." pt="Faz o homing e aquece sozinha."/>
   <translation tag="Homes the printer" pt="Faz home na impressora"/>
   <translation tag="Homes, then probes beside each bed screw" pt="Faz home e depois mede ao lado de cada parafuso da mesa"/>
   <translation tag="Homing" pt="Posicionando"/>
@@ -2875,13 +2878,11 @@
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." pt="Pode ser desarquivado na interface web do Spoolman."/>
   <translation tag="It chimes if it needs you, and when it is done." pt="Toca um aviso se precisar de você e quando terminar."/>
   <translation tag="It has not reported its slots yet. Try again in a moment." pt="Ainda não informou seus slots. Tente novamente em instantes."/>
-  <translation tag="It homes and heats on its own (no start macro found)." pt="Ela faz o homing e aquece sozinha (nenhuma macro de início encontrada)."/>
   <translation tag="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying" pt="Está preso entre o sensor do hub e a engrenagem do hub. Abra o CFS e desobstrua o hub antes de tentar novamente"/>
   <translation tag="It is loud. This is normal." pt="É barulhento. Isso é normal."/>
   <translation tag="It is saved with the other results at the end of the calibration." pt="Ele é salvo com os outros resultados no fim da calibração."/>
   <translation tag="It runs on its own" pt="Roda sozinho"/>
   <translation tag="It saves the result and restarts Klipper when it finishes." pt="Ao terminar, salva o resultado e reinicia o Klipper."/>
-  <translation tag="It starts with your {} macro." pt="Ela começa com a sua macro {}."/>
   <translation tag="It waited too long, so the nozzle was turned off." pt="A espera foi longa demais, então o bico foi desligado."/>
   <translation tag="It will be hidden from this list." pt="Ficará oculto nesta lista."/>
   <translation tag="It&apos;s a new spool" pt="É um carretel novo"/>
@@ -3901,6 +3902,8 @@
   <translation tag="Nozzle temp must be %d-%s" pt="A temperatura do bico deve ser %d-%s"/>
   <translation tag="Nozzle tip to block top" pt="Ponta do bico ao topo do bloco"/>
   <translation tag="Nozzle too cold to extrude" pt="Bico frio demais para extrudar"/>
+  <translation tag="Nozzle {}" pt="Bico {}"/>
+  <translation tag="Nozzle {}, bed {}" pt="Bico {}, mesa {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" pt="Bico, mesa e câmara em um widget"/>
   <translation tag="Nozzle:" pt="Bico:"/>
   <translation tag="Nozzles still heating: {}" pt="Bicos ainda aquecendo: {}"/>
@@ -5063,6 +5066,7 @@
   <translation tag="Scan for Printers" pt="Buscar Impressoras"/>
   <translation tag="Scan the code with your phone&apos;s camera to join &quot;{}&quot;, or join it from any phone or computer. The setup page opens by itself." pt="Escaneie o código com a câmera do telefone para entrar em &quot;{}&quot;, ou entre a partir de qualquer telefone ou computador. A página de configuração abre sozinha."/>
   <translation tag="Scan the spool label with your barcode scanner" pt="Escaneie a etiqueta do carretel com o leitor de código de barras"/>
+  <translation tag="Scan to get the cube&apos;s STL file." pt="Escaneie para obter o arquivo STL do cubo."/>
   <translation tag="Scan with your phone to save these values" pt="Escaneie com o telefone para salvar estes valores"/>
   <translation tag="Scanner" pt="Leitor"/>
   <translation tag="Scanner bonded but didn&apos;t attach as a keyboard. Try turning the scanner off and on, then tap Pair again. If that fails, add ClassicBondedOnly=false to /etc/bluetooth/input.conf." pt="Scanner emparelhado, mas não conectou como teclado. Tente desligar e ligar o scanner, depois toque em Pair novamente. Se isso falhar, adicione ClassicBondedOnly=false em /etc/bluetooth/input.conf."/>
@@ -5264,6 +5268,7 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" pt="Contar slots, lanes, gates e ferramentas a partir de 0, como T0 no G-code"/>
   <translation tag="Show temp for" pt="Mostrar temp. para"/>
   <translation tag="Show text labels on icon-only home screen widgets" pt="Mostrar rótulos de texto em widgets da tela inicial com apenas ícones"/>
+  <translation tag="Show the macros and temperatures before a test print starts" pt="Mostra as macros e temperaturas antes de iniciar uma impressão de teste"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" pt="Mostrar esta tela como webcam no Mainsail e no Fluidd"/>
   <translation tag="Show this screen in a web browser" pt="Mostrar esta tela em um navegador web"/>
   <translation tag="Show time left on screensavers during a print" pt="Mostrar o tempo restante nos protetores de tela durante uma impressão"/>
@@ -5311,6 +5316,7 @@
   <translation tag="Sleep {} min" pt="Suspender em {} min"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." pt="Fatie novamente com o tamanho de bico instalado, ou instale o bico correspondente."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." pt="Fatie novamente com o tipo de bico instalado, ou defina o tipo de bico do cabeçote na tela."/>
+  <translation tag="Slice it yourself" pt="Fatie você mesmo"/>
   <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." pt="Fatie de novo os arquivos mais antigos: eles mantêm o deslocamento da última impressão. Uma malha guardada para um material substitui a malha própria da impressora."/>
   <translation tag="Slice the file again and send the print again." pt="Fatie o arquivo novamente e envie a impressão de novo."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." pt="Fatie o arquivo novamente com o perfil U1 e verifique se o modelo cabe na placa."/>
@@ -5496,6 +5502,9 @@
   <translation tag="Starts after the current print" pt="Começa depois da impressão atual"/>
   <translation tag="Starts automatically" pt="Inicia automaticamente"/>
   <translation tag="Starts drying on its own when the box gets humid" pt="Inicia a secagem sozinho quando a caixa fica úmida"/>
+  <translation tag="Starts with this printer&apos;s own commands." pt="Começa com os comandos próprios desta impressora."/>
+  <translation tag="Starts with {}, ends with {}." pt="Começa com {}, termina com {}."/>
+  <translation tag="Starts with {}." pt="Começa com {}."/>
   <translation tag="Startup" pt="Inicialização"/>
   <translation tag="Startup Brightness" pt="Brilho na inicialização"/>
   <translation tag="Startup, auto-control, and macro devices" pt="Inicialização, controle automático e dispositivos de macro"/>
@@ -7599,6 +7608,7 @@
   <translation tag="{} mm was extruded. Measure from the same point to the mark." pt="{} mm foram extrudados. Meça do mesmo ponto até a marca."/>
   <translation tag="{} more taps to {} beta features" pt="Mais {} toques para {} recursos beta"/>
   <translation tag="{} needs a check: INDX does not know whether it is seated on the head. Check it by hand." pt="{} precisa de verificação: o INDX não sabe se está encaixada na cabeça. Verifique à mão."/>
+  <translation tag="{} needs a value for {} that a test print does not have. Give it a default in the macro." pt="{} precisa de um valor para {} que uma impressão de teste não tem. Dê a ele um valor padrão na macro."/>
   <translation tag="{} needs the HelixPrint plugin. Printing original file." pt="{} precisa do plugin HelixPrint. Imprimindo o arquivo original."/>
   <translation tag="{} new" pt="{} novo(s)"/>
   <translation tag="{} new hardware available" pt="{} novo hardware disponível"/>

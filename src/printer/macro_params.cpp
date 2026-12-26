@@ -8,34 +8,17 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <optional>
-#include <set>
 #include <string_view>
 
 using namespace helix;
 
 namespace {
 
-/// The argument of a `|default(...)` filter that directly opens @p rest, read to
-/// its matching parenthesis so nested calls and quoted parentheses stay whole.
-/// nullopt when no such filter follows, or its parenthesis never closes.
-std::optional<std::string_view> default_filter_argument(std::string_view rest) {
-    static constexpr std::string_view KEYWORD = "default";
-
-    rest = helix::text_io::trim(rest);
-    if (rest.empty() || rest.front() != '|') {
-        return std::nullopt;
-    }
-    rest = helix::text_io::trim(rest.substr(1));
-    if (rest.substr(0, KEYWORD.size()) != KEYWORD) {
-        return std::nullopt;
-    }
-    rest = helix::text_io::trim(rest.substr(KEYWORD.size()));
-    if (rest.empty() || rest.front() != '(') {
-        return std::nullopt;
-    }
-    rest.remove_prefix(1);
-
+/// @p rest up to the parenthesis that closes the one before it, so nested calls and
+/// quoted parentheses stay whole. nullopt when it never closes.
+std::optional<std::string_view> to_closing_parenthesis(std::string_view rest) {
     int depth = 0;
     char quote = '\0';
     for (size_t i = 0; i < rest.size(); ++i) {
@@ -58,6 +41,26 @@ std::optional<std::string_view> default_filter_argument(std::string_view rest) {
         }
     }
     return std::nullopt;
+}
+
+/// The argument of a `|default(...)` filter that directly opens @p rest.
+/// nullopt when no such filter follows, or its parenthesis never closes.
+std::optional<std::string_view> default_filter_argument(std::string_view rest) {
+    static constexpr std::string_view KEYWORD = "default";
+
+    rest = helix::text_io::trim(rest);
+    if (rest.empty() || rest.front() != '|') {
+        return std::nullopt;
+    }
+    rest = helix::text_io::trim(rest.substr(1));
+    if (rest.substr(0, KEYWORD.size()) != KEYWORD) {
+        return std::nullopt;
+    }
+    rest = helix::text_io::trim(rest.substr(KEYWORD.size()));
+    if (rest.empty() || rest.front() != '(') {
+        return std::nullopt;
+    }
+    return to_closing_parenthesis(rest.substr(1));
 }
 
 /// One quoted string: opens and closes with the same quote, never closing early.
@@ -98,50 +101,210 @@ MacroDefaultKind classify_default(std::string_view text) {
     return MacroDefaultKind::Expression;
 }
 
+// What leaving a parameter out does to the template that reads it
+
+/// What one place that reads a value says about running without it.
+enum class Read {
+    Tolerates, ///< nothing: it reads as empty there
+    Guards,    ///< the template handles a missing value
+    Fails,     ///< Jinja or the command it goes to raises an error
+};
+
+bool is_word(char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+}
+
+bool starts_with(std::string_view text, std::string_view start) {
+    return text.substr(0, start.size()) == start;
+}
+
+/// The word @p text ends with, or opens with; empty when it does not.
+std::string_view last_word(std::string_view text) {
+    size_t at = text.size();
+    while (at > 0 && is_word(text[at - 1])) {
+        --at;
+    }
+    return text.substr(at);
+}
+std::string_view first_word(std::string_view text) {
+    size_t end = 0;
+    while (end < text.size() && is_word(text[end])) {
+        ++end;
+    }
+    return text.substr(0, end);
+}
+
+/// Whether @p text opens with the end of a tag, `%}` or `}`, trimming (`-%}`) or not.
+bool closes_tag(std::string_view text) {
+    if (!text.empty() && (text.front() == '-' || text.front() == '+')) {
+        text.remove_prefix(1);
+    }
+    return starts_with(text, "%}") || starts_with(text, "}");
+}
+
+/// What the read between @p before and @p after does when the value is missing.
+Read read_of(std::string_view before, std::string_view after) {
+    after = helix::text_io::trim(after);
+    before = helix::text_io::trim(before);
+    if (!after.empty() && after.front() == '|') {
+        const std::string_view filter = first_word(helix::text_io::trim(after.substr(1)));
+        if (filter == "default" || filter == "d") {
+            return Read::Guards;
+        }
+        return filter == "int" || filter == "float" || filter == "round" || filter == "abs"
+                   ? Read::Fails
+                   : Read::Tolerates;
+    }
+    const std::string_view next = first_word(after);
+    if (next == "is" || next == "or" || next == "if") {
+        return Read::Guards;
+    }
+    const bool closes = closes_tag(after);
+    if (!closes && !after.empty() &&
+        std::string_view("+-*/<>").find(after.front()) != std::string_view::npos) {
+        return Read::Fails;
+    }
+    while (!before.empty() && before.back() == '(') {
+        before = helix::text_io::trim(before.substr(0, before.size() - 1));
+    }
+    const std::string_view previous = last_word(before);
+    if (previous == "if" || previous == "elif" || previous == "not" || previous == "and" ||
+        previous == "or") {
+        // A comparison only looks at the value: it does not protect the reads after it.
+        return closes || next == "and" || (!after.empty() && after.front() == ')')
+                   ? Read::Guards
+                   : Read::Tolerates;
+    }
+    if (closes && before.size() >= 2 && before.back() == '{') {
+        // S{params.X} and NAME={params.X} send a command with no value; in the middle of
+        // a message it is only a gap.
+        const char glued = before[before.size() - 2];
+        return is_word(glued) || glued == '=' ? Read::Fails : Read::Tolerates;
+    }
+    return Read::Tolerates;
+}
+
+/// The variable `{% set NAME = @p value %}` gives the value to unchanged, or empty.
+std::string_view copied_to(std::string_view before, std::string_view after) {
+    before = helix::text_io::trim(before);
+    if (!closes_tag(helix::text_io::trim(after)) || before.empty() || before.back() != '=') {
+        return {};
+    }
+    before = helix::text_io::trim(before.substr(0, before.size() - 1));
+    const std::string_view name = last_word(before);
+    before = helix::text_io::trim(before.substr(0, before.size() - name.size()));
+    return last_word(before) == "set" ? name : std::string_view{};
+}
+
+struct Reads {
+    bool guarded = false;
+    bool fails = false;
+    bool refused_by_macro = false; ///< the template raises its own error without it
+
+    void add(Read read) {
+        guarded = guarded || read == Read::Guards;
+        fails = fails || read == Read::Fails;
+    }
+    [[nodiscard]] bool required() const {
+        return refused_by_macro || (fails && !guarded);
+    }
+};
+
+/// Adds every read of the Jinja variable @p name.
+void add_variable_reads(std::string_view text, std::string_view name, Reads& reads) {
+    for (size_t at = text.find(name); at != std::string_view::npos;
+         at = text.find(name, at + name.size())) {
+        const size_t end = at + name.size();
+        const bool whole = (at == 0 || (!is_word(text[at - 1]) && text[at - 1] != '.')) &&
+                           (end == text.size() || !is_word(text[end]));
+        const size_t open = text.rfind('{', at);
+        const size_t close = text.rfind('}', at);
+        const bool in_tag =
+            open != std::string_view::npos && (close == std::string_view::npos || close < open);
+        if (whole && in_tag) {
+            reads.add(read_of(text.substr(0, at), text.substr(end)));
+        }
+    }
+}
+
+/// Whether the `'NAME' in params` test between @p before and @p after is negated and its
+/// branch raises an error: the macro's own way of requiring a parameter.
+bool raises_when_missing(std::string_view before, std::string_view test, std::string_view after) {
+    const bool negated = last_word(helix::text_io::trim(before)) == "not" ||
+                         test.find("not") != std::string_view::npos;
+    const size_t body = after.find("%}");
+    if (!negated || body == std::string_view::npos) {
+        return false;
+    }
+    const std::string_view branch = after.substr(body, after.find("{%", body) - body);
+    return branch.find("action_raise_error") != std::string_view::npos;
+}
+
 } // namespace
 
 // parse_macro_params — extract Klipper gcode_macro parameters from template
 
 std::vector<MacroParam> helix::parse_macro_params(const std::string& gcode_template) {
     std::vector<MacroParam> result;
-    std::set<std::string> seen;
+    std::map<std::string, Reads> reads;
+    const std::string_view text = gcode_template;
 
-    // Match params.NAME, params['NAME'], params["NAME"]
+    // Match params.NAME, params['NAME'], params["NAME"], params.get('NAME'...)
     // Optional trailing |default(VALUE) or | default(VALUE)
     helix::Regex param_re(
-        R"RE(params\.([A-Za-z_][A-Za-z0-9_]*)|params\['([A-Za-z_][A-Za-z0-9_]*)'\]|params\["([A-Za-z_][A-Za-z0-9_]*)"\])RE");
+        R"RE(params\.get\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]|params\.([A-Za-z_][A-Za-z0-9_]*)|params\['([A-Za-z_][A-Za-z0-9_]*)'\]|params\["([A-Za-z_][A-Za-z0-9_]*)"\])RE");
 
     auto it = helix::RegexIterator(gcode_template, param_re);
     auto end = helix::RegexIterator();
 
     for (; it != end; ++it) {
         const auto& match = *it;
+        const std::string_view before = text.substr(0, match.position());
+        std::string_view rest = text.substr(match.end());
+        const bool by_get = match[1].matched;
+        if (match[2].matched && !rest.empty() && rest.front() == '(') {
+            continue; // a method of params, such as items()
+        }
 
         std::string name;
-        if (match[1].matched)
-            name = match[1].str();
-        else if (match[2].matched)
-            name = match[2].str();
-        else if (match[3].matched)
-            name = match[3].str();
-
+        for (int group = 1; group <= 4; ++group) {
+            if (match[group].matched)
+                name = match[group].str();
+        }
         name = helix::text_io::to_upper(name);
+        const bool first = reads.find(name) == reads.end();
+        Reads& of_name = reads[name];
 
-        if (seen.count(name)) {
+        std::optional<std::string_view> default_text;
+        if (by_get) {
+            // A missing one is None there, which every filter accepts.
+            const auto arguments = to_closing_parenthesis(rest);
+            const std::string_view value =
+                arguments ? helix::text_io::trim(*arguments) : std::string_view{};
+            if (!value.empty() && value.front() == ',') {
+                default_text = value.substr(1);
+                of_name.add(Read::Guards);
+            }
+        } else {
+            default_text = default_filter_argument(rest);
+            of_name.add(read_of(before, rest));
+            if (const auto variable = copied_to(before, rest); !variable.empty()) {
+                add_variable_reads(rest, variable, of_name);
+            }
+        }
+        if (!first) {
             continue;
         }
-        seen.insert(name);
 
         MacroParam param;
         param.name = name;
-        const std::string_view rest = std::string_view(gcode_template).substr(match.end());
-        if (auto argument = default_filter_argument(rest)) {
-            std::string_view text = helix::text_io::trim(*argument);
-            param.default_kind = classify_default(text);
-            if (param.default_kind == MacroDefaultKind::Literal && is_quoted_string(text)) {
-                text = text.substr(1, text.size() - 2);
+        if (default_text) {
+            std::string_view value = helix::text_io::trim(*default_text);
+            param.default_kind = classify_default(value);
+            if (param.default_kind == MacroDefaultKind::Literal && is_quoted_string(value)) {
+                value = value.substr(1, value.size() - 2);
             }
-            param.default_value = std::string(text);
+            param.default_value = std::string(value);
         }
 
         result.push_back(std::move(param));
@@ -164,15 +327,21 @@ std::vector<MacroParam> helix::parse_macro_params(const std::string& gcode_templ
 
         name = helix::text_io::to_upper(name);
 
-        if (seen.count(name)) {
-            continue;
+        const bool first = reads.find(name) == reads.end();
+        Reads& of_name = reads[name];
+        of_name.add(Read::Guards);
+        of_name.refused_by_macro =
+            of_name.refused_by_macro || raises_when_missing(text.substr(0, match.position()),
+                                                            match.str(), text.substr(match.end()));
+        if (first) {
+            // No default value extractable from conditional checks
+            result.push_back({name, ""});
         }
-        seen.insert(name);
-
-        // No default value extractable from conditional checks
-        result.push_back({name, ""});
     }
 
+    for (MacroParam& param : result) {
+        param.required = reads[param.name].required();
+    }
     return result;
 }
 

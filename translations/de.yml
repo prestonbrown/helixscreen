@@ -1,5 +1,17 @@
 locale: de
 translations:
+  'Slice it yourself': 'Selbst slicen'
+  'Scan to get the cube''s STL file.': 'Scanne den Code für die STL-Datei des Würfels.'
+  'Starts with this printer''s own commands.': 'Startet mit den eigenen Befehlen dieses Druckers.'
+  'Homes and heats by itself.': 'Fährt die Referenz an und heizt selbst.'
+  'Homes and heats by itself, ends with {}.': 'Fährt die Referenz an und heizt selbst, endet mit {}.'
+  'Starts with {}.': 'Startet mit {}.'
+  'Starts with {}, ends with {}.': 'Startet mit {}, endet mit {}.'
+  'Nozzle {}, bed {}': 'Düse {}, Heizbett {}'
+  'Nozzle {}': 'Düse {}'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} braucht einen Wert für {}, den ein Testdruck nicht kennt. Gib ihm im Makro einen Standardwert.'
+  'Confirm test prints': 'Testdrucke bestätigen'
+  'Show the macros and temperatures before a test print starts': 'Zeigt Makros und Temperaturen, bevor ein Testdruck startet'
   'The cube does not fit this bed.': 'Der Würfel passt nicht auf dieses Heizbett.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Der Würfel druckt nur mit Düsen von 0,2, 0,4, 0,6 und 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'Der Würfel ist für 1,75-mm-Filament gemacht.'
@@ -3007,13 +3019,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Sie kann in der Weboberfläche von Spoolman wiederhergestellt werden.
   It chimes if it needs you, and when it is done.: Es ertönt ein Signal, wenn es dich braucht und wenn es fertig ist.
   It has not reported its slots yet. Try again in a moment.: Es hat seine Slots noch nicht gemeldet. Versuchen Sie es gleich noch einmal.
-  It homes and heats on its own (no start macro found).: Er fährt die Referenz an und heizt selbst (kein Startmakro gefunden).
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Es klemmt zwischen Hub-Sensor und Hub-Antriebsrad. CFS öffnen, den Hub frei machen und erneut versuchen
   It is loud. This is normal.: 'Es ist laut. Das ist normal.'
   It is saved with the other results at the end of the calibration.: 'Er wird am Ende der Kalibrierung mit den anderen Ergebnissen gespeichert.'
   It runs on its own: 'Es läuft von selbst'
   It saves the result and restarts Klipper when it finishes.: 'Am Ende wird das Ergebnis gespeichert und Klipper neu gestartet.'
-  It starts with your {} macro.: Er startet mit deinem Makro {}.
   It waited too long, so the nozzle was turned off.: 'Es dauerte zu lange, daher wurde die Düse ausgeschaltet.'
   It will be hidden from this list.: 'Sie wird aus dieser Liste ausgeblendet.'
   It's a new spool: Es ist eine neue Spule

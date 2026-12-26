@@ -151,13 +151,16 @@ tuning::MachineSetup ToolpathPrinter::machine_setup() const {
     if (m.heater.empty()) {
         m.heater = "extruder";
     }
-    m.macros = test_print_macros();
     if (ToolState::instance().has_multiple_extruders()) {
         m.tool = tool_number_for_extruder(m.heater).value_or(0);
         const AmsBackend* backend = AmsState::instance().get_backend();
         // HEAD_LABEL_OK: with no AMS backend a tool is a head
         m.select_head_gcode = backend ? backend->head_select_gcode(m.tool)
                                       : "T" + std::to_string(m.tool); // DISPLAY_NUMBERING_OK: gcode
+    }
+    add_test_print_commands(m);
+    if (const auto from = lane()) {
+        m.start_tool = from->current_tool_mapping;
     }
     return m;
 }
@@ -197,6 +200,9 @@ ToolpathRefusal ToolpathPrinter::refusal(bool fits, bool has_toolpath) const {
     }
     if (std::fabs(state_.get_discovery().filament_diameter_mm() - 1.75f) > kDiameterToleranceMm) {
         return ToolpathRefusal::Filament;
+    }
+    if (!test_print_start_refusal(machine_setup().macros).empty()) {
+        return ToolpathRefusal::StartCommands;
     }
     return ToolpathRefusal::Ok;
 }
