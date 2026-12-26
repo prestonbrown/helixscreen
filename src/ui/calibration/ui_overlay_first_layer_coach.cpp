@@ -365,10 +365,12 @@ void FirstLayerCoachOverlay::confirm_and_start() {
         fail_start(reason);
         return;
     }
-    confirm_test_print(lv_tr("Print the first-layer test?"),
-                       lv_tr("Clear the bed, then stay and watch each strip."), params.macros,
-                       object_lifetime_.token(),
-                       []() { get_global_first_layer_coach_overlay().begin_upload(); });
+    confirm_test_print(
+        lv_tr("Print the first-layer test?"),
+        lv_tr("Clear the bed. Stay at the printer and watch each strip as it prints: you can back "
+              "off at any moment."),
+        params, object_lifetime_.token(),
+        []() { get_global_first_layer_coach_overlay().begin_upload(); });
 }
 
 void FirstLayerCoachOverlay::fail_start(const std::string& message) {

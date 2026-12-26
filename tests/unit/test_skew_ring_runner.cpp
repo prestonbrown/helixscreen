@@ -364,7 +364,7 @@ TEST_CASE_METHOD(SkewDialogFixture, "skew ring: print it again asks before print
     runner->print_again();
     drain();
     CHECK(helix::test::top_modal_text().find(
-              "Clear the bed, then clean the plate and the nozzle tip.") != std::string::npos);
+              "Clean the plate and the nozzle tip first. Clear the bed.") != std::string::npos);
     // Nothing prints and nothing changes until the dialog is answered.
     CHECK(runner->stage() == SkewRingStage::Cooling);
     CHECK(api->job_mock().started_prints().size() == 1);

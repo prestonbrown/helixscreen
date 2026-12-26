@@ -31,13 +31,10 @@
 #include "plr_backend.h"
 #include "plr_plugin_rpc.h"
 #include "post_op_cooldown_manager.h"
-#include "printer_detector.h"
 #include "printer_plugin_status_state.h"
-#include "printer_profile_state.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
 #include "standard_macros.h"
-#include "tuning_test_print.h"
 
 #include <spdlog/spdlog.h>
 
@@ -110,13 +107,6 @@ void apply_filament_auto_cooldown(bool enabled) {
     }
 }
 
-void apply_test_print_confirm_default() {
-    const auto entry =
-        PrinterDetector::get_test_print(get_printer_state().profile_state().printer_type());
-    SafetySettingsManager::instance().default_test_print_require_confirmation(
-        entry.confirm.value_or(true));
-}
-
 void PrintingSettingsOverlay::register_callbacks() {
     // The Toolhead row's description binds this overlay's summary subject, which has
     // to exist before the page's XML does.
@@ -182,11 +172,6 @@ void PrintingSettingsOverlay::register_callbacks() {
         {"on_tool_change_confirm_changed",
          [](lv_event_t* e) {
              SafetySettingsManager::instance().set_tool_change_require_confirmation(
-                 event_checked(e));
-         }},
-        {"on_test_print_confirm_changed",
-         [](lv_event_t* e) {
-             SafetySettingsManager::instance().set_test_print_require_confirmation(
                  event_checked(e));
          }},
         {"on_nozzle_offset_cal_changed",
@@ -265,7 +250,6 @@ void PrintingSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
     get_toolhead_settings_overlay().refresh_summary();
     query_plr_mesh_include();
-    apply_test_print_confirm_default();
     // The nozzle-offset picker lists the printer's macros, which may have changed.
     publish_macro_choices();
 }

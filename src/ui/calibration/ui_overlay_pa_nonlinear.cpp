@@ -809,8 +809,10 @@ void PaNonlinearOverlay::confirm_print() {
         return;
     }
     confirm_tower_print(
-        fmt::format(fmt::runtime(lv_tr("Clear the bed and load {}.")), params_.material),
-        params_.macros, object_lifetime_.token(),
+        fmt::format(fmt::runtime(lv_tr("Clear the plate and load {}. The firmware prints its "
+                                       "tower in the middle of the bed while it sweeps {}.")),
+                    params_.material, param_label(proc_->current().sweep.param)),
+        params_, object_lifetime_.token(),
         []() { get_global_pa_nonlinear_overlay().print_pass(); });
 }
 

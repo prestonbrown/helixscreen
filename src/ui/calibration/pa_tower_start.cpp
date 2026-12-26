@@ -4,7 +4,8 @@
 #include "pa_tower_start.h"
 
 #include "ui_modal.h"
-#include "ui_settings_printing.h"
+#include "ui_settings_safety.h"
+#include "ui_temperature_utils.h"
 
 #include "ams_backend.h"
 #include "ams_state.h"
@@ -63,8 +64,8 @@ bool refuse_empty_toolhead(int tool, LifetimeToken owner) {
     return true;
 }
 
-void confirm_test_print(const std::string& title, const std::string& bed_message,
-                        const helix::tuning::MachineMacros& macros, LifetimeToken owner,
+void confirm_test_print(const std::string& title, const std::string& message,
+                        const helix::tuning::MachineSetup& machine, LifetimeToken owner,
                         std::function<void()> start) {
     helix::settings::apply_test_print_confirm_default();
     if (!SafetySettingsManager::instance().get_test_print_require_confirmation()) {
@@ -72,31 +73,46 @@ void confirm_test_print(const std::string& title, const std::string& bed_message
         return;
     }
     // The calibrations' one confirmation: it marks the bed cleared, so nothing asks again.
-    confirm_calibration_start(title, test_print_source(macros) + " " + bed_message, lv_tr("Start"),
+    confirm_calibration_start(title, message + "\n\n" + test_print_summary(machine), lv_tr("Start"),
                               std::move(owner), std::move(start));
 }
 
-void confirm_tower_print(const std::string& bed_message, const helix::tuning::MachineMacros& macros,
+void confirm_tower_print(const std::string& message, const helix::tuning::MachineSetup& machine,
                          LifetimeToken owner, std::function<void()> start) {
-    confirm_test_print(lv_tr("Print the test tower?"), bed_message, macros, std::move(owner),
+    confirm_test_print(lv_tr("Print the test tower?"), message, machine, std::move(owner),
                        [start = std::move(start)]() {
                            helix::usage::count(helix::usage::Action::PaTowerStarted);
                            start();
                        });
 }
 
-std::string test_print_source(const helix::tuning::MachineMacros& macros) {
+std::string test_print_start_text(const helix::tuning::MachineMacros& macros) {
     if (!macros.commands.start.empty()) {
-        return lv_tr("Uses the start commands this printer's maker set.");
+        return lv_tr("Starts with this printer's own commands.");
     }
     if (macros.start.empty()) {
-        return lv_tr("Your printer has no start macro, so HelixScreen homes and heats it.");
+        return macros.end.empty()
+                   ? std::string(lv_tr("Homes and heats by itself."))
+                   : fmt::format(fmt::runtime(lv_tr("Homes and heats by itself, ends with {}.")),
+                                 macros.end);
     }
     if (macros.end.empty()) {
-        return fmt::format(fmt::runtime(lv_tr("Uses your printer's {} macro.")), macros.start);
+        return fmt::format(fmt::runtime(lv_tr("Starts with {}.")), macros.start);
     }
-    return fmt::format(fmt::runtime(lv_tr("Uses your printer's {} and {} macros.")), macros.start,
+    return fmt::format(fmt::runtime(lv_tr("Starts with {}, ends with {}.")), macros.start,
                        macros.end);
+}
+
+std::string test_print_summary(const helix::tuning::MachineSetup& machine) {
+    const std::string nozzle = units::format_display_temp(machine.nozzle_temp);
+    std::string heat = machine.heated_bed
+                           ? fmt::format(fmt::runtime(lv_tr("Nozzle {}, bed {}")), nozzle,
+                                         units::format_display_temp(machine.bed_temp))
+                           : fmt::format(fmt::runtime(lv_tr("Nozzle {}")), nozzle);
+    if (!machine.material.empty()) {
+        heat += " · " + machine.material;
+    }
+    return test_print_start_text(machine.macros) + "\n" + heat;
 }
 
 std::string test_print_start_refusal(const helix::tuning::MachineMacros& macros) {

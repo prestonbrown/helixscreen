@@ -4,7 +4,7 @@
 
 - **MACHINE**: Machine Limits, Motion, Toolhead, Retraction Settings, Enclosure and Bed plate
 - **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Print Cost, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Material presets heat the bed and chamber, Number slots from 0, Confirm tool changes and Nozzle offset calibration
-- **EXTRAS**: Confirm test prints, Timelapse, Power-loss recovery, Resume reloads the saved bed mesh, Apply start options to prints from other apps, and Macro Buttons
+- **EXTRAS**: Timelapse, Power-loss recovery, Resume reloads the saved bed mesh, Apply start options to prints from other apps, and Macro Buttons
 
 Rows for things your printer doesn't have are hidden, so your list may be shorter than the one pictured.
 
@@ -440,19 +440,6 @@ Tapping a filament tube or spool on the filament system's screen never switches 
 ## Nozzle offset calibration
 
 On a printer with two or more tools, this row picks the Klipper macro that measures the offset between nozzles. Tap the dropdown and choose one of the macros your printer defines. Until you pick one, the **Nozzle Offset** button on the Controls panel stays hidden. Pick **(Empty)**, the first entry, to hide it again. The row does not appear on a single-tool printer. See [Nozzle Offset](../calibration.md#nozzle-offset-button) for what the button does.
-
----
-
-## Confirm test prints
-
-> Added in 1.2.
-
-| Setting | What happens |
-|---------|--------------|
-| **On** (default) | Before a test print starts, HelixScreen says whose macros it follows and asks |
-| **Off** | The test print starts straight away |
-
-Test prints are the test cube, the skew ring, the pressure advance towers and the first-layer test. With the setting off, HelixScreen still asks when the last print may be on the bed. A printer's maker can have it start off. Your own choice always stands.
 
 ---
 

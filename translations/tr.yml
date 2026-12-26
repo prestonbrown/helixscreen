@@ -1,23 +1,23 @@
 locale: tr
 translations:
-  'Uses the start commands this printer''s maker set.': 'Yazıcı üreticisinin başlangıç komutlarını kullanır.'
-  'Your printer has no start macro, so HelixScreen homes and heats it.': 'Yazıcınızda başlangıç makrosu yok, bu yüzden HelixScreen referans alır ve ısıtır.'
-  'Uses your printer''s {} macro.': 'Yazıcınızın {} makrosunu kullanır.'
-  'Uses your printer''s {} and {} macros.': 'Yazıcınızın {} ve {} makrolarını kullanır.'
-  'Clear the bed: this replaces the readings typed so far.': 'Tablayı boşaltın: şimdiye kadar girilen ölçümler değiştirilecek.'
-  'Clear the bed, then clean the plate and the nozzle tip.': 'Tablayı boşaltın, sonra plakayı ve nozul ucunu temizleyin.'
-  'Clear the bed and load {}.': 'Tablayı boşaltın ve {} yükleyin.'
-  'Clear the bed, then stay and watch each strip.': 'Tablayı boşaltın, sonra başında kalıp her şeridi izleyin.'
-  'Say whose macros a test print follows, and ask before it starts': 'Test baskısının kimin makrolarını izlediğini söyler ve başlamadan önce sorar'
   'Slice it yourself': 'Kendin dilimle'
   'Scan to get the cube''s STL file.': 'Küpün STL dosyası için tarayın.'
+  'Starts with this printer''s own commands.': 'Bu yazıcının kendi komutlarıyla başlar.'
+  'Homes and heats by itself.': 'Kendi kendine referans alır ve ısıtır.'
+  'Homes and heats by itself, ends with {}.': 'Kendi kendine referans alır ve ısıtır, {} ile biter.'
+  'Starts with {}.': '{} ile başlar.'
+  'Starts with {}, ends with {}.': '{} ile başlar, {} ile biter.'
+  'Nozzle {}, bed {}': 'Nozul {}, tabla {}'
+  'Nozzle {}': 'Nozul {}'
   '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{}, {} için test baskısında bulunmayan bir değer istiyor. Makroda buna varsayılan bir değer verin.'
   'Confirm test prints': 'Test baskılarını onayla'
+  'Show the macros and temperatures before a test print starts': 'Test baskısı başlamadan önce makroları ve sıcaklıkları gösterir'
   'The cube does not fit this bed.': 'Küp bu tablaya sığmıyor.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Küp yalnızca 0,2, 0,4, 0,6 ve 0,8 mm nozullarla basılır.'
   'The cube is made for 1.75 mm filament.': 'Küp 1,75 mm filament için yapıldı.'
   'The cube needs filament in the toolhead. Load it first.': 'Küp için baskı kafasında filament olmalı. Önce yükleyin.'
   'Print the cube?': 'Küp basılsın mı?'
+  'Clear the bed. The cube prints in the middle of it.': 'Tablayı boşaltın. Küp ortaya basılır.'
   'Print the cube': 'Küpü bas'
   'Test cube': 'Test küpü'
   'Reading the cube': 'Küpü okuma'
@@ -1253,6 +1253,7 @@ translations:
   "Clean the nozzle, then resume.": "Nozulu temizleyip devam edin."
   "Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).": "Nozulu temizleyin, prob bağlantısını sıkın, ölçüm hızını düşürün veya tekrar deneme sayısını artırın (samples_tolerance_retries)."
   "Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).": "Plakayı temizleyip yeni tabla haritası oluşturun veya her baskı öncesinde ZMOD ölçümünü kullanın (SAVE_ZMOD_DATA MESH_TEST)."
+  Clean the plate and the nozzle tip first. Clear the bed.: "Önce plakayı ve nozul ucunu temizleyin. Tablayı boşaltın."
   "Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.": "Baskı kafasındaki ve taşıyıcıdaki pogo pinleri temizleyip kafayı yeniden yerine oturtun; ardından tekrar deneyin."
   "Clean up": "Temizle"
   "Clean {}": "{} temizle"
@@ -1281,10 +1282,14 @@ translations:
   "Clear the bed and the nozzle, then restart the firmware.": "Tablayı ve nozulu temizleyin, ardından firmware'i yeniden başlatın."
   "Clear the bed and the nozzle, then try again.": "Tablayı ve nozulu temizleyin, sonra yeniden deneyin."
   "Clear the bed first.": "Önce tablayı boşaltın."
+  Clear the bed. The print takes about an hour and a half.: "Tablayı boşaltın. Baskı yaklaşık bir buçuk saat sürer."
+  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: "Tablayı boşaltın. Baskı yaklaşık bir buçuk saat sürer. Yeni ölçümler şimdiye kadar girilenlerin yerini alır."
   "Clear the clog in head T{1} (a cold pull works), then resume.": "T{1} kafasındaki tıkanıklığı giderin (soğuk çekme işe yarayabilir), sonra devam edin."
   "Clear the extruder?": "Ekstrüder boşaltılsın mı?"
   "Clear the nozzle and the part, then restart the firmware.": "Nozulu ve parçayı temizleyin, ardından firmware'i yeniden başlatın."
   "Clear the nozzle and the purge chute, load {}, then resume.": "Nozulu ve atık kanalını temizleyin, {} filamentini yükleyip devam edin."
+  "Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.": "Plakayı boşaltıp {} yükleyin. Firmware, {} değerini tararken test kulesini tablanın ortasına basar."
+  "Clear the plate and load {}. The tower prints in the middle of the bed.": "Plakayı boşaltıp {} yükleyin. Test kulesi tablanın ortasına basılır."
   "Clear {}?": "{} temizlensin mi?"
   "Cleared": "Temizlendi"
   "Cleared from settings — system unpair failed, may need OS Bluetooth": "Ayarlardan silindi ancak sistem eşleştirmeyi kaldıramadı; işletim sistemi Bluetooth ayarları gerekebilir"
@@ -4350,6 +4355,8 @@ translations:
   "Pressure Advance Tuning": "Basınç İlerlemesi Ayarı"
   "Pressure advance": "Basınç ilerlemesi"
   "Pressure advance by material": "Malzemeye göre basınç ilerlemesi"
+  ? "Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value."
+  : "Kule yükseldikçe Pressure Advance artar. Köşeleri inceleyin: istediğiniz an - veya + tuşuna dokunarak artışı durdurabilir ve değeri değerlendirebilirsiniz."
   Pressure advance from the nozzle sensor: Nozul sensöründen basınç ilerlemesi
   "Pressure advance keeps corners sharp and lines even.": "Pressure Advance köşeleri keskin, çizgileri dengeli tutar."
   Pressure advance per lane: 'Kanal başına pressure advance'
@@ -7797,6 +7804,7 @@ translations:
   "Big steps: keep a finger on Back up one step.": "Büyük adımlar: Bir adım geri dön düğmesine basmaya hazır olun."
   "Chamber A": "Hazne A"
   "Chamber B": "Hazne B"
+  "Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.": "Tablayı boşaltın. Yazıcının yanında kalın ve her test şeridini baskı sırasında izleyin. İstediğiniz anda geri çekilebilirsiniz."
   "Connection lost": "Bağlantı kesildi"
   "Dryer command failed": "Kurutucu komutu başarısız"
   "Dryer fault": "Kurutucu arızası"

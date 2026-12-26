@@ -177,9 +177,9 @@ void TestCubeOverlay::print_cube() {
         set_error(lv_tr("The cube needs filament in the toolhead. Load it first."));
         return;
     }
-    confirm_test_print(lv_tr("Print the cube?"), lv_tr("Clear the bed first."),
-                       printer_.machine_setup().macros, object_lifetime_.token(),
-                       [this]() { begin_print(); });
+    confirm_test_print(
+        lv_tr("Print the cube?"), lv_tr("Clear the bed. The cube prints in the middle of it."),
+        printer_.machine_setup(), object_lifetime_.token(), [this]() { begin_print(); });
 }
 
 void TestCubeOverlay::begin_print() {

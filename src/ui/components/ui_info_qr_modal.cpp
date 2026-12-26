@@ -58,7 +58,7 @@ void InfoQrModal::create_qr_code() {
     // A proportion of the dialog width, clamped to a scannable range and to what leaves the
     // lines around it room on a short screen.
     lv_obj_update_layout(dialog());
-    const int32_t tallest = lv_display_get_vertical_resolution(nullptr) * 44 / 100;
+    const int32_t tallest = lv_display_get_vertical_resolution(nullptr) * 49 / 100;
     const int32_t qr_size =
         LV_CLAMP(120, LV_MIN(lv_obj_get_content_width(dialog()) * 2 / 5, tallest), 200);
     lv_obj_t* qr = helix::ui::create_qr_code(dialog(), config_.url, qr_size, "InfoQrModal");

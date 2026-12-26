@@ -1186,6 +1186,7 @@
   <translation tag="Clean the nozzle, then resume." en="Clean the nozzle, then resume."/>
   <translation tag="Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries)." en="Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries)."/>
   <translation tag="Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST)." en="Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST)."/>
+  <translation tag="Clean the plate and the nozzle tip first. Clear the bed." en="Clean the plate and the nozzle tip first. Clear the bed."/>
   <translation tag="Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry." en="Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry."/>
   <translation tag="Clean up" en="Clean up"/>
   <translation tag="Clean {}" en="Clean {}"/>
@@ -1210,17 +1211,19 @@
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it overwrites this value at every print." en="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it overwrites this value at every print."/>
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it replaces these values at every print." en="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it replaces these values at every print."/>
   <translation tag="Clear the area above and below the plate. Lay the spools on the plate, cover them with a box (a printed lid or the filament&apos;s packaging) and close the door." en="Clear the area above and below the plate. Lay the spools on the plate, cover them with a box (a printed lid or the filament&apos;s packaging) and close the door."/>
-  <translation tag="Clear the bed and load {}." en="Clear the bed and load {}."/>
   <translation tag="Clear the bed and the nozzle, then restart the firmware." en="Clear the bed and the nozzle, then restart the firmware."/>
   <translation tag="Clear the bed and the nozzle, then try again." en="Clear the bed and the nozzle, then try again."/>
   <translation tag="Clear the bed first." en="Clear the bed first."/>
-  <translation tag="Clear the bed, then clean the plate and the nozzle tip." en="Clear the bed, then clean the plate and the nozzle tip."/>
-  <translation tag="Clear the bed, then stay and watch each strip." en="Clear the bed, then stay and watch each strip."/>
-  <translation tag="Clear the bed: this replaces the readings typed so far." en="Clear the bed: this replaces the readings typed so far."/>
+  <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." en="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment."/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." en="Clear the bed. The cube prints in the middle of it."/>
+  <translation tag="Clear the bed. The print takes about an hour and a half." en="Clear the bed. The print takes about an hour and a half."/>
+  <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." en="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." en="Clear the clog in head T{1} (a cold pull works), then resume."/>
   <translation tag="Clear the extruder?" en="Clear the extruder?"/>
   <translation tag="Clear the nozzle and the part, then restart the firmware." en="Clear the nozzle and the part, then restart the firmware."/>
   <translation tag="Clear the nozzle and the purge chute, load {}, then resume." en="Clear the nozzle and the purge chute, load {}, then resume."/>
+  <translation tag="Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}." en="Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}."/>
+  <translation tag="Clear the plate and load {}. The tower prints in the middle of the bed." en="Clear the plate and load {}. The tower prints in the middle of the bed."/>
   <translation tag="Clear {}?" en="Clear {}?"/>
   <translation tag="Cleared" en="Cleared"/>
   <translation tag="Cleared from settings — system unpair failed, may need OS Bluetooth" en="Cleared from settings — system unpair failed, may need OS Bluetooth"/>
@@ -2652,6 +2655,8 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." en="Home the printer, check that the head moves freely in its dock, then try again."/>
   <translation tag="Homes X and Y" en="Homes X and Y"/>
   <translation tag="Homes X and Y if needed" en="Homes X and Y if needed"/>
+  <translation tag="Homes and heats by itself, ends with {}." en="Homes and heats by itself, ends with {}."/>
+  <translation tag="Homes and heats by itself." en="Homes and heats by itself."/>
   <translation tag="Homes the printer" en="Homes the printer"/>
   <translation tag="Homes, then probes beside each bed screw" en="Homes, then probes beside each bed screw"/>
   <translation tag="Homing" en="Homing"/>
@@ -3897,6 +3902,8 @@
   <translation tag="Nozzle temp must be %d-%s" en="Nozzle temp must be %d-%s"/>
   <translation tag="Nozzle tip to block top" en="Nozzle tip to block top"/>
   <translation tag="Nozzle too cold to extrude" en="Nozzle too cold to extrude"/>
+  <translation tag="Nozzle {}" en="Nozzle {}"/>
+  <translation tag="Nozzle {}, bed {}" en="Nozzle {}, bed {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" en="Nozzle, bed, and chamber in one widget"/>
   <translation tag="Nozzle:" en="Nozzle:"/>
   <translation tag="Nozzles still heating: {}" en="Nozzles still heating: {}"/>
@@ -4254,6 +4261,7 @@
   <translation tag="Pressure Advance Tuning" en="Pressure Advance Tuning"/>
   <translation tag="Pressure advance" en="Pressure advance"/>
   <translation tag="Pressure advance by material" en="Pressure advance by material"/>
+  <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." en="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value."/>
   <translation tag="Pressure advance from the nozzle sensor" en="Pressure advance from the nozzle sensor"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." en="Pressure advance keeps corners sharp and lines even."/>
   <translation tag="Pressure advance per lane" en="Pressure advance per lane"/>
@@ -5047,7 +5055,6 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" en="Saving will restart Klipper and CANCEL any active print!"/>
   <translation tag="Saving {} results" en="Saving {} results"/>
   <translation tag="Saving..." en="Saving..."/>
-  <translation tag="Say whose macros a test print follows, and ask before it starts" en="Say whose macros a test print follows, and ask before it starts"/>
   <translation tag="Says when a file was sliced for a different printer model" en="Says when a file was sliced for a different printer model"/>
   <translation tag="Scan" en="Scan"/>
   <translation tag="Scan Cal" en="Scan Cal"/>
@@ -5261,6 +5268,7 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" en="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code"/>
   <translation tag="Show temp for" en="Show temp for"/>
   <translation tag="Show text labels on icon-only home screen widgets" en="Show text labels on icon-only home screen widgets"/>
+  <translation tag="Show the macros and temperatures before a test print starts" en="Show the macros and temperatures before a test print starts"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" en="Show this screen as a webcam in Mainsail and Fluidd"/>
   <translation tag="Show this screen in a web browser" en="Show this screen in a web browser"/>
   <translation tag="Show time left on screensavers during a print" en="Show time left on screensavers during a print"/>
@@ -5494,6 +5502,9 @@
   <translation tag="Starts after the current print" en="Starts after the current print"/>
   <translation tag="Starts automatically" en="Starts automatically"/>
   <translation tag="Starts drying on its own when the box gets humid" en="Starts drying on its own when the box gets humid"/>
+  <translation tag="Starts with this printer&apos;s own commands." en="Starts with this printer&apos;s own commands."/>
+  <translation tag="Starts with {}, ends with {}." en="Starts with {}, ends with {}."/>
+  <translation tag="Starts with {}." en="Starts with {}."/>
   <translation tag="Startup" en="Startup"/>
   <translation tag="Startup Brightness" en="Startup Brightness"/>
   <translation tag="Startup, auto-control, and macro devices" en="Startup, auto-control, and macro devices"/>
@@ -6871,10 +6882,7 @@
   <translation tag="Used when a material has no entry" en="Used when a material has no entry"/>
   <translation tag="User Guide" en="User Guide"/>
   <translation tag="User intervention required" en="User intervention required"/>
-  <translation tag="Uses the start commands this printer&apos;s maker set." en="Uses the start commands this printer&apos;s maker set."/>
   <translation tag="Uses tool T{}, and this printer&apos;s last tool is T{}." en="Uses tool T{}, and this printer&apos;s last tool is T{}."/>
-  <translation tag="Uses your printer&apos;s {} and {} macros." en="Uses your printer&apos;s {} and {} macros."/>
-  <translation tag="Uses your printer&apos;s {} macro." en="Uses your printer&apos;s {} macro."/>
   <translation tag="VM Peak" en="VM Peak"/>
   <translation tag="VM Size" en="VM Size"/>
   <translation tag="Validating bed mesh..." en="Validating bed mesh..."/>
@@ -7125,7 +7133,6 @@
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." en="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other."/>
   <translation tag="Your printer at a glance" en="Your printer at a glance"/>
   <translation tag="Your printer has an automatic filament changer" en="Your printer has an automatic filament changer"/>
-  <translation tag="Your printer has no start macro, so HelixScreen homes and heats it." en="Your printer has no start macro, so HelixScreen homes and heats it."/>
   <translation tag="Your printer was offline during setup, so hardware options were skipped. Set them up now?" en="Your printer was offline during setup, so hardware options were skipped. Set them up now?"/>
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." en="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." en="Your printer&apos;s firmware manages its configuration, so set these values there."/>

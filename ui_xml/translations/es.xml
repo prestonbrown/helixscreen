@@ -1186,6 +1186,7 @@
   <translation tag="Clean the nozzle, then resume." es="Limpia la boquilla y reanuda."/>
   <translation tag="Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries)." es="Limpia la boquilla, aprieta el soporte de la sonda, baja la velocidad de sondeo o permite más reintentos (samples_tolerance_retries)."/>
   <translation tag="Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST)." es="Limpia la placa y haz una nueva malla de cama, o deja que ZMOD mida antes de cada impresión (SAVE_ZMOD_DATA MESH_TEST)."/>
+  <translation tag="Clean the plate and the nozzle tip first. Clear the bed." es="Limpia primero la placa y la punta de la boquilla. Despeja la cama."/>
   <translation tag="Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry." es="Limpia los pines pogo del cabezal y del carro, vuelve a asentar el cabezal y reintenta."/>
   <translation tag="Clean up" es="Limpiar"/>
   <translation tag="Clean {}" es="Limpiar {}"/>
@@ -1210,17 +1211,19 @@
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it overwrites this value at every print." es="Borra el Pressure Advance en el perfil de filamento de tu laminador. Un laminador que lo define sobrescribe este valor en cada impresión."/>
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it replaces these values at every print." es="Borra el Pressure Advance en el perfil de filamento de tu laminador. Un laminador que lo define sobrescribe estos valores en cada impresión."/>
   <translation tag="Clear the area above and below the plate. Lay the spools on the plate, cover them with a box (a printed lid or the filament&apos;s packaging) and close the door." es="Despeja la zona por encima y por debajo de la cama. Coloca las bobinas sobre la cama, cúbrelas con una caja (una tapa impresa o el embalaje del filamento) y cierra la puerta."/>
-  <translation tag="Clear the bed and load {}." es="Despeja la cama y carga {}."/>
   <translation tag="Clear the bed and the nozzle, then restart the firmware." es="Despeja la cama y la boquilla, y reinicia el firmware."/>
   <translation tag="Clear the bed and the nozzle, then try again." es="Despeja la cama y la boquilla, e inténtalo de nuevo."/>
   <translation tag="Clear the bed first." es="Despeja la cama primero."/>
-  <translation tag="Clear the bed, then clean the plate and the nozzle tip." es="Despeja la cama y luego limpia la placa y la punta de la boquilla."/>
-  <translation tag="Clear the bed, then stay and watch each strip." es="Despeja la cama, quédate y observa cada tira."/>
-  <translation tag="Clear the bed: this replaces the readings typed so far." es="Despeja la cama: esto reemplaza las lecturas introducidas hasta ahora."/>
+  <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." es="Despeja la cama. Quédate junto a la impresora y observa cada tira mientras se imprime: puedes retroceder en cualquier momento."/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." es="Despeja la cama. El cubo se imprime en el centro."/>
+  <translation tag="Clear the bed. The print takes about an hour and a half." es="Despeja la cama. La impresión tarda aproximadamente una hora y media."/>
+  <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." es="Despeja la cama. La impresión tarda aproximadamente una hora y media. Sus lecturas sustituyen a las introducidas hasta ahora."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." es="Elimina la obstrucción del cabezal T{1} (una extracción en frío funciona) y reanuda."/>
   <translation tag="Clear the extruder?" es="¿Vaciar el extrusor?"/>
   <translation tag="Clear the nozzle and the part, then restart the firmware." es="Despeja la boquilla y la pieza, y reinicia el firmware."/>
   <translation tag="Clear the nozzle and the purge chute, load {}, then resume." es="Limpia la boquilla y el conducto de purga, carga {} y reanuda."/>
+  <translation tag="Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}." es="Despeja la cama y carga {}. El firmware imprime su torre en el centro de la cama mientras recorre {}."/>
+  <translation tag="Clear the plate and load {}. The tower prints in the middle of the bed." es="Despeja la cama y carga {}. La torre se imprime en el centro de la cama."/>
   <translation tag="Clear {}?" es="¿Vaciar {}?"/>
   <translation tag="Cleared" es="Despejado"/>
   <translation tag="Cleared from settings — system unpair failed, may need OS Bluetooth" es="Borrado de los ajustes; falló el desemparejamiento del sistema, puede que necesite el Bluetooth del SO"/>
@@ -2652,6 +2655,8 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." es="Referencia la impresora, comprueba que el cabezal se mueva libremente en su base e inténtalo de nuevo."/>
   <translation tag="Homes X and Y" es="Hace home en X e Y"/>
   <translation tag="Homes X and Y if needed" es="Hace home en X e Y si hace falta"/>
+  <translation tag="Homes and heats by itself, ends with {}." es="Hace homing y calienta por su cuenta, termina con {}."/>
+  <translation tag="Homes and heats by itself." es="Hace homing y calienta por su cuenta."/>
   <translation tag="Homes the printer" es="Hace home en la impresora"/>
   <translation tag="Homes, then probes beside each bed screw" es="Hace home y luego mide junto a cada tornillo de la cama"/>
   <translation tag="Homing" es="Posicionando"/>
@@ -3897,6 +3902,8 @@
   <translation tag="Nozzle temp must be %d-%s" es="La temperatura de la boquilla debe ser %d-%s"/>
   <translation tag="Nozzle tip to block top" es="Punta de la boquilla a la parte superior del bloque"/>
   <translation tag="Nozzle too cold to extrude" es="Boquilla demasiado fría para extruir"/>
+  <translation tag="Nozzle {}" es="Boquilla {}"/>
+  <translation tag="Nozzle {}, bed {}" es="Boquilla {}, cama {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" es="Boquilla, cama y cámara en un widget"/>
   <translation tag="Nozzle:" es="Boquilla:"/>
   <translation tag="Nozzles still heating: {}" es="Boquillas aún calentándose: {}"/>
@@ -4254,6 +4261,7 @@
   <translation tag="Pressure Advance Tuning" es="Ajuste de Pressure Advance"/>
   <translation tag="Pressure advance" es="Pressure Advance"/>
   <translation tag="Pressure advance by material" es="Pressure Advance por material"/>
+  <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." es="Pressure Advance sube a medida que crece la torre. Observa las esquinas: toca - o + cuando quieras y la rampa se detiene para que juzgues tu propio valor."/>
   <translation tag="Pressure advance from the nozzle sensor" es="Pressure Advance con el sensor de la boquilla"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." es="Pressure Advance mantiene las esquinas nítidas y las líneas uniformes."/>
   <translation tag="Pressure advance per lane" es="Pressure advance por carril"/>
@@ -5047,7 +5055,6 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" es="¡Guardar reiniciará Klipper y CANCELARÁ cualquier impresión activa!"/>
   <translation tag="Saving {} results" es="Guardando {} resultados"/>
   <translation tag="Saving..." es="Guardando..."/>
-  <translation tag="Say whose macros a test print follows, and ask before it starts" es="Dice qué macros sigue una impresión de prueba y pregunta antes de iniciarla"/>
   <translation tag="Says when a file was sliced for a different printer model" es="Indica cuándo un archivo se laminó para otro modelo de impresora"/>
   <translation tag="Scan" es="Buscar"/>
   <translation tag="Scan Cal" es="Cal Escaneo"/>
@@ -5261,6 +5268,7 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" es="Contar ranuras, carriles, gates y herramientas desde 0, como T0 en G-code"/>
   <translation tag="Show temp for" es="Mostrar temperatura de"/>
   <translation tag="Show text labels on icon-only home screen widgets" es="Mostrar etiquetas de texto en widgets de solo icono"/>
+  <translation tag="Show the macros and temperatures before a test print starts" es="Muestra las macros y temperaturas antes de iniciar una impresión de prueba"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" es="Mostrar esta pantalla como cámara web en Mainsail y Fluidd"/>
   <translation tag="Show this screen in a web browser" es="Mostrar esta pantalla en un navegador web"/>
   <translation tag="Show time left on screensavers during a print" es="Mostrar el tiempo restante en los salvapantallas durante una impresión"/>
@@ -5494,6 +5502,9 @@
   <translation tag="Starts after the current print" es="Comienza cuando termine la impresión actual"/>
   <translation tag="Starts automatically" es="Se inicia automáticamente"/>
   <translation tag="Starts drying on its own when the box gets humid" es="Empieza a secar por sí solo cuando la caja se humedece"/>
+  <translation tag="Starts with this printer&apos;s own commands." es="Empieza con los comandos propios de esta impresora."/>
+  <translation tag="Starts with {}, ends with {}." es="Empieza con {}, termina con {}."/>
+  <translation tag="Starts with {}." es="Empieza con {}."/>
   <translation tag="Startup" es="Inicio"/>
   <translation tag="Startup Brightness" es="Brillo de inicio"/>
   <translation tag="Startup, auto-control, and macro devices" es="Inicio, control automático y dispositivos de macro"/>
@@ -6871,10 +6882,7 @@
   <translation tag="Used when a material has no entry" es="Se usa cuando un material no tiene entrada"/>
   <translation tag="User Guide" es="Guía del usuario"/>
   <translation tag="User intervention required" es="Se requiere intervención manual"/>
-  <translation tag="Uses the start commands this printer&apos;s maker set." es="Usa los comandos de inicio del fabricante de la impresora."/>
   <translation tag="Uses tool T{}, and this printer&apos;s last tool is T{}." es="Usa la herramienta T{}, y la última herramienta de esta impresora es T{}."/>
-  <translation tag="Uses your printer&apos;s {} and {} macros." es="Usa las macros {} y {} de tu impresora."/>
-  <translation tag="Uses your printer&apos;s {} macro." es="Usa la macro {} de tu impresora."/>
   <translation tag="VM Peak" es="Pico de VM"/>
   <translation tag="VM Size" es="Tamaño de VM"/>
   <translation tag="Validating bed mesh..." es="Validando malla de cama..."/>
@@ -7125,7 +7133,6 @@
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." es="Tu macro de inicio o fin de impresión también controla los LED. Esta y el control automático de LED pueden anularse mutuamente."/>
   <translation tag="Your printer at a glance" es="Tu impresora de un vistazo"/>
   <translation tag="Your printer has an automatic filament changer" es="Tu impresora tiene un cambiador de filamento automático"/>
-  <translation tag="Your printer has no start macro, so HelixScreen homes and heats it." es="Tu impresora no tiene macro de inicio, así que HelixScreen hace el homing y la calienta."/>
   <translation tag="Your printer was offline during setup, so hardware options were skipped. Set them up now?" es="Su impresora estaba desconectada durante la configuración, por lo que se omitieron las opciones de hardware. ¿Configurarlas ahora?"/>
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." es="El firmware de tu impresora gestiona el software de HelixScreen, así que el plugin HelixPrint debe proporcionarlo el firmware. No se puede instalar desde esta pantalla."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." es="El firmware de tu impresora gestiona su configuración, así que ajusta estos valores allí."/>

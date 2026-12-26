@@ -1,23 +1,23 @@
 locale: it
 translations:
-  'Uses the start commands this printer''s maker set.': 'Usa i comandi di avvio del produttore della stampante.'
-  'Your printer has no start macro, so HelixScreen homes and heats it.': 'La stampante non ha una macro di avvio, quindi HelixScreen esegue l''homing e la riscalda.'
-  'Uses your printer''s {} macro.': 'Usa la macro {} della tua stampante.'
-  'Uses your printer''s {} and {} macros.': 'Usa le macro {} e {} della tua stampante.'
-  'Clear the bed: this replaces the readings typed so far.': 'Libera il piatto: le misure inserite finora verranno sostituite.'
-  'Clear the bed, then clean the plate and the nozzle tip.': 'Libera il piatto, poi pulisci la piastra e la punta dell''ugello.'
-  'Clear the bed and load {}.': 'Libera il piatto e carica {}.'
-  'Clear the bed, then stay and watch each strip.': 'Libera il piatto, poi resta e osserva ogni striscia.'
-  'Say whose macros a test print follows, and ask before it starts': 'Indica quali macro segue una stampa di prova e chiede prima dell''avvio'
   'Slice it yourself': 'Fai tu lo slicing'
   'Scan to get the cube''s STL file.': 'Scansiona per ottenere il file STL del cubo.'
+  'Starts with this printer''s own commands.': 'Inizia con i comandi propri di questa stampante.'
+  'Homes and heats by itself.': 'Fa l''homing e riscalda da sola.'
+  'Homes and heats by itself, ends with {}.': 'Fa l''homing e riscalda da sola, termina con {}.'
+  'Starts with {}.': 'Inizia con {}.'
+  'Starts with {}, ends with {}.': 'Inizia con {}, termina con {}.'
+  'Nozzle {}, bed {}': 'Ugello {}, piatto {}'
+  'Nozzle {}': 'Ugello {}'
   '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} richiede un valore per {} che una stampa di prova non ha. Assegnagli un valore predefinito nella macro.'
   'Confirm test prints': 'Conferma stampe di prova'
+  'Show the macros and temperatures before a test print starts': 'Mostra macro e temperature prima dell''avvio di una stampa di prova'
   'The cube does not fit this bed.': 'Il cubo non entra in questo piatto.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Il cubo si stampa solo con ugelli da 0,2, 0,4, 0,6 e 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'Il cubo è fatto per filamento da 1,75 mm.'
   'The cube needs filament in the toolhead. Load it first.': 'Il cubo richiede filamento nella testina. Prima caricalo.'
   'Print the cube?': 'Stampare il cubo?'
+  'Clear the bed. The cube prints in the middle of it.': 'Libera il piatto. Il cubo viene stampato al centro.'
   'Print the cube': 'Stampa il cubo'
   'Test cube': 'Cubo di prova'
   'Reading the cube': 'Leggere il cubo'
@@ -1258,6 +1258,7 @@ translations:
   Clean the nozzle, then resume.: 'Pulisci l''ugello, poi riprendi.'
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: Pulisci l'ugello, stringi il supporto della sonda, riduci la velocità di tastatura o consenti più tentativi (samples_tolerance_retries).
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: Pulisci il piano ed esegui una nuova mesh del piano, oppure lascia che ZMOD misuri prima di ogni stampa (SAVE_ZMOD_DATA MESH_TEST).
+  Clean the plate and the nozzle tip first. Clear the bed.: Pulisci prima la piastra e la punta dell'ugello. Libera il piano.
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: 'Pulisci i pin pogo sulla testina e sul carrello, riposiziona la testina, poi riprova.'
   Clean up: 'Pulisci'
   Clean {}: Pulisci {}
@@ -1288,10 +1289,15 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Libera il piano e l'ugello, poi riavvia il firmware.
   Clear the bed and the nozzle, then try again.: Libera il piano e l'ugello, poi riprova.
   "Clear the bed first.": "Prima libera il piano."
+  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Libera il piano. Resta vicino alla stampante e guarda ogni striscia mentre viene stampata: puoi risalire in qualsiasi momento.'
+  Clear the bed. The print takes about an hour and a half.: Libera il piano. La stampa dura circa un'ora e mezza.
+  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: Libera il piano. La stampa dura circa un'ora e mezza. Le sue letture sostituiscono quelle inserite finora.
   Clear the clog in head T{1} (a cold pull works), then resume.: Elimina l'ostruzione nella testina T{1} (funziona una cold pull), poi riprendi.
   Clear the extruder?: 'Svuotare l''estrusore?'
   Clear the nozzle and the part, then restart the firmware.: Libera l'ugello e il pezzo, poi riavvia il firmware.
   Clear the nozzle and the purge chute, load {}, then resume.: Libera l'ugello e il condotto di spurgo, carica {}, poi riprendi.
+  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: "Libera il piano e carica {}. Il firmware stampa la sua torre al centro del piano mentre fa variare {}."
+  Clear the plate and load {}. The tower prints in the middle of the bed.: Libera il piano e carica {}. La torre viene stampata al centro del piano.
   Clear {}?: 'Svuotare {}?'
   Cleared: Liberato
   Cleared from settings — system unpair failed, may need OS Bluetooth: Rimosso dalle impostazioni; disaccoppiamento di sistema fallito, potrebbe servire il Bluetooth del sistema operativo
@@ -4412,6 +4418,8 @@ translations:
   Pressure Advance Tuning: Taratura Pressure Advance
   Pressure advance: Pressure Advance
   Pressure advance by material: 'Pressure Advance per materiale'
+  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
+  : 'Il Pressure Advance sale man mano che la torre cresce. Osserva gli angoli: tocca - o + quando vuoi e la rampa si ferma così puoi valutare il tuo valore.'
   Pressure advance from the nozzle sensor: 'Pressure Advance dal sensore dell''ugello'
   Pressure advance keeps corners sharp and lines even.: Il Pressure Advance mantiene gli angoli netti e le linee uniformi.
   Pressure advance per lane: 'Pressure advance per corsia'

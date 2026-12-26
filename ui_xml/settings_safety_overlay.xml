@@ -47,6 +47,17 @@
                             description="Show a confirmation dialog when tapping a macro"
                             subject="settings_macro_confirm" callback="on_macro_confirm_changed"/>
         <!-- ================================================================== -->
+        <!-- TEST PRINT CONFIRMATION (cube, skew ring, towers) -->
+        <!-- ================================================================== -->
+        <lv_obj name="container_test_print_confirm" width="100%" style_pad_all="0" scrollable="false">
+          <!-- The firmware prints no test prints: platform_extras_available is 0 there -->
+          <bind_flag_if_eq subject="platform_extras_available" flag="hidden" ref_value="0"/>
+          <setting_toggle_row name="row_test_print_confirm"
+                              label="Confirm test prints" icon="printer_3d"
+                              description="Show the macros and temperatures before a test print starts"
+                              subject="settings_test_print_confirm" callback="on_test_print_confirm_changed"/>
+        </lv_obj>
+        <!-- ================================================================== -->
         <!-- DISABLE MOTORS CONFIRMATION -->
         <!-- ================================================================== -->
         <setting_toggle_row name="row_motors_off_confirm"
