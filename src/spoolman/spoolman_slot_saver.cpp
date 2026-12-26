@@ -359,7 +359,8 @@ void SpoolmanSlotSaver::save_impl(const SlotInfo& original, const SlotInfo& edit
             return;
         }
 
-        const NewFilament filament = new_filament_for(original, edited);
+        NewFilament filament = new_filament_for(original, edited);
+        filament.replaces_filament_of_spool = spool_id;
         const float weight = edited.remaining_weight_g;
         const int original_filament_id = original.spoolman_filament_id;
         const bool weight_changed = changes.spool_level;
@@ -589,7 +590,40 @@ void SpoolmanSlotSaver::find_or_create_filament(int vendor_id, const NewFilament
 
 void SpoolmanSlotSaver::create_filament(int vendor_id, const NewFilament& filament,
                                         FilamentCallback on_found, ErrorCallback on_error) {
+    if (filament.replaces_filament_of_spool <= 0) {
+        post_filament(vendor_id, filament, nullptr, on_found, on_error);
+        return;
+    }
+    // A spool Spoolman cannot read back still gets its new record, only
+    // without what the old one carried.
+    api_->spoolman().get_spoolman_spool(
+        filament.replaces_filament_of_spool,
+        [this, vendor_id, filament, on_found, on_error](const std::optional<SpoolInfo>& spool) {
+            post_filament(vendor_id, filament, spool ? &*spool : nullptr, on_found, on_error);
+        },
+        [this, vendor_id, filament, on_found, on_error](const MoonrakerError& err) {
+            spdlog::warn("[SpoolmanSlotSaver] Spool {} unreadable ({}); its new filament "
+                         "starts without weight or price",
+                         filament.replaces_filament_of_spool, err.message);
+            post_filament(vendor_id, filament, nullptr, on_found, on_error);
+        });
+}
+
+void SpoolmanSlotSaver::post_filament(int vendor_id, const NewFilament& filament,
+                                      const SpoolInfo* replaced, FilamentCallback on_found,
+                                      ErrorCallback on_error) {
     nlohmann::json payload;
+    if (replaced) {
+        if (replaced->filament_weight_g > 0) {
+            payload["weight"] = replaced->filament_weight_g;
+        }
+        if (replaced->filament_spool_weight_g > 0) {
+            payload["spool_weight"] = replaced->filament_spool_weight_g;
+        }
+        if (replaced->filament_price > 0) {
+            payload["price"] = replaced->filament_price;
+        }
+    }
     payload["vendor_id"] = vendor_id;
     payload["material"] = filament.material;
     if (filament.multi_color_hexes.empty()) {

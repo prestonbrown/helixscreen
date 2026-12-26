@@ -25,6 +25,9 @@ static void serve_only_linked_spool(MoonrakerClientMock& client) {
     spools.clear();
     SpoolInfo linked;
     linked.id = 42;
+    linked.filament_weight_g = 750;
+    linked.filament_spool_weight_g = 140;
+    linked.filament_price = 24.5;
     spools.push_back(linked);
 }
 
@@ -232,6 +235,9 @@ TEST_CASE("SpoolmanSlotSaver save: a filament edit finds or creates a record and
             CHECK(posted["vendor_id"] == r.vendor_id);
             CHECK(posted["material"] == r.created_material);
             CHECK(posted["color_hex"] == r.created_hex);
+            CHECK(posted.value("weight", nlohmann::json()) == 750);
+            CHECK(posted.value("spool_weight", nlohmann::json()) == 140);
+            CHECK(posted.value("price", nlohmann::json()) == 24.5);
         }
 
         if (r.weight_g > 0) {
@@ -271,16 +277,11 @@ TEST_CASE_METHOD(SaverApiFixture,
     edited.color_rgb = 0xE53935;
 
     SpoolmanSlotSaver saver(&api);
-    bool done = false;
-    SaveResult captured;
+    SaveResult captured{};
     saver.save(original, edited, SpoolmanSlotSaver::LinkIntent::CreateAndRebind,
-               [&](const SaveResult& r) {
-                   done = true;
-                   captured = r;
-               });
+               [&](const SaveResult& r) { captured = r; });
 
-    REQUIRE(done);
-    CHECK(captured.success);
+    REQUIRE(captured.success);
     // A NEW spool must exist, and the previously linked one must be untouched.
     CHECK(captured.created_new_spool);
     CHECK(captured.new_spool_id != 0);
@@ -298,14 +299,11 @@ TEST_CASE_METHOD(SaverApiFixture, "SpoolmanSlotSaver UnlinkLocalOnly writes noth
     edited.remaining_weight_g = 111.0f;
 
     SpoolmanSlotSaver saver(&api);
-    bool done = false;
+    SaveResult got{};
     saver.save(original, edited, SpoolmanSlotSaver::LinkIntent::UnlinkLocalOnly,
-               [&](const SaveResult& r) {
-                   done = true;
-                   CHECK(r.success);
-               });
+               [&](const SaveResult& r) { got = r; });
 
-    REQUIRE(done);
+    REQUIRE(got.success);
     CHECK(client.spoolman_mock().spool_updates.empty());
     CHECK(client.spoolman_mock().weight_updates.empty());
 }
