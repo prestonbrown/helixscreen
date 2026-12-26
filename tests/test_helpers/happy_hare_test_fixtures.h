@@ -535,21 +535,6 @@ using HhFourGates = HhFourGatesOf<HhHelper>;
 
 using HhFourGatesWithClient = HhFourGatesOf<HhHelperWithClient>;
 
-static SlotInfo funnel_cleared_copy(const SlotInfo& original) {
-    SlotInfo cleared = original;
-    cleared.material.clear();
-    cleared.color_rgb = helix::kAmsDefaultSlotColor;
-    cleared.color_name.clear();
-    cleared.multi_color_hexes.clear();
-    cleared.brand.clear();
-    cleared.catalog_id.clear();
-    cleared.product_name.clear();
-    cleared.clear_spoolman_link();
-    cleared.remaining_weight_g = -1;
-    cleared.total_weight_g = -1;
-    return cleared;
-}
-
 inline void connect_with_fixture(AmsBackendHappyHareTestHelper& helper,
                                  helix::test::FakeMoonrakerClient& client,
                                  const nlohmann::json& fx);

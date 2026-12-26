@@ -4,6 +4,7 @@
 #include "system/crash_history.h"
 #include "system/crash_record.h"
 #include "system/crash_reporter.h"
+#include "system/text_sanitizer.h"
 
 #include <chrono>
 #include <filesystem>
@@ -380,6 +381,30 @@ TEST_CASE_METHOD(CrashReporterTestFixture,
     CHECK_FALSE(j.contains("fault_addr"));
     CHECK_FALSE(j.contains("fault_code"));
     CHECK_FALSE(j.contains("registers"));
+}
+
+TEST_CASE_METHOD(CrashReporterTestFixture,
+                 "CrashReporter: nothing that leaves the device carries personal data",
+                 "[crash_reporter][bundle]") {
+    std::string src = __FILE__;
+    std::ifstream file(src.substr(0, src.rfind("tests/unit/")) +
+                       "server/crash-worker/src/__tests__/public-scrub-cases.json");
+    const json cases = json::parse(file, nullptr, false);
+    REQUIRE(cases.is_array());
+    for (const auto& row : cases) {
+        INFO(row[0]);
+        CHECK(helix::sanitize_public_text(row[0].get<std::string>()) == row[1].get<std::string>());
+    }
+
+    write_crash_file();
+    write_log_file("home /home/jdoe/x\n");
+    auto report = cr.collect_report();
+    report.exception_what = "open /home/jdoe/x";
+    report.recent_errors = {"open /home/jdoe/x"};
+    for (const std::string& out : {cr.report_to_json(report).dump(), cr.report_to_text(report),
+                                   cr.generate_github_url(report)}) {
+        CHECK(out.find("jdoe") == std::string::npos);
+    }
 }
 
 TEST_CASE_METHOD(CrashReporterTestFixture, "CrashReporter: the text of a full record is readable",

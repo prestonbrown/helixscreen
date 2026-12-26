@@ -6,6 +6,7 @@
 #include "json_utils.h"
 #include "logging_init.h"
 #include "system/debug_bundle_collector.h"
+#include "system/text_sanitizer.h"
 #include "web_setup_files.h"
 
 #if HELIX_HAS_PLUGINS
@@ -323,9 +324,7 @@ PluginsEndpoint::Env app_plugins_env() {
     env.host = [] { return plugin::PluginHost::live(); };
 #endif
     env.ring_tail = [](int lines) { return logging::tail_ring_buffer(lines); };
-    env.redact_line = [](const std::string& line) {
-        return DebugBundleCollector::sanitize_value(line);
-    };
+    env.redact_line = [](const std::string& line) { return helix::sanitize_value(line); };
     return env;
 }
 

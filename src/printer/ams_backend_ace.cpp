@@ -1377,10 +1377,6 @@ AmsError AmsBackendAce::update_drying(float temp_c, int duration_min, int fan_pc
     return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
 }
 
-std::vector<DryingPreset> AmsBackendAce::get_drying_presets() const {
-    return get_default_drying_presets();
-}
-
 // Combined ACE Object Parsing (WebSocket subscription path)
 
 void AmsBackendAce::keep_units(size_t count) {
@@ -3002,12 +2998,6 @@ void AmsBackendAce::clear_slot_override(int slot_index) {
     // The lane half of Clear Spool: on ACEPRO the hub's own clear
     // (ACE_SET_SLOT EMPTY=1) went out with the cleared edit before this.
     AmsSubscriptionBackend::clear_slot_override(slot_index);
-}
-
-void AmsBackendAce::clear_override_fields(SlotInfo& slot) const {
-    AmsSubscriptionBackend::clear_override_fields(slot);
-    slot.multi_color_hexes.clear();
-    slot.color_mode.clear();
 }
 
 void AmsBackendAce::after_override_cleared_locked(int slot_index, SlotInfo& slot) {

@@ -7922,6 +7922,7 @@ translations:
   'Browse catalog...': 'カタログを見る...'
   '{}×{} points · saved as "{}"': '{}×{} 点 · 「{}」として保存'
   ~{:.1f} Hz / turn: "約{:.1f} Hz / 回転"
+  ~{} prep time: 準備時間 約{}
   RUNNING: "動作中"
   NOT AVAILABLE HERE: "この環境では利用不可"
   The plugin didn't say why.: "プラグインは理由を示していません。"

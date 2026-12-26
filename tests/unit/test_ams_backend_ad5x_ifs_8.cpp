@@ -324,18 +324,7 @@ TEST_CASE("clearing an AD5X port takes the linked spool's brand off it",
     // shape of the record this leaves behind: declares_color() is what
     // classify_declaration() keys on, so a clear that left a declarable colour
     // standing would file the user's word where a real one files a memory.
-    SlotInfo cleared = linked;
-    cleared.material.clear();
-    cleared.color_rgb = kAmsDefaultSlotColor;
-    cleared.color_name.clear();
-    cleared.multi_color_hexes.clear();
-    cleared.brand.clear();
-    cleared.catalog_id.clear();
-    cleared.product_name.clear();
-    cleared.clear_spoolman_link();
-    cleared.remaining_weight_g = -1;
-    cleared.total_weight_g = -1;
-    helix::test::edit_slot_as_user(backend, 0, cleared);
+    helix::test::edit_slot_as_user(backend, 0, helix::test::funnel_cleared_copy(linked));
 
     // The brand is the assertion this test exists for: nothing states one any
     // more, and apply_resolved() cannot retire a field no source observes, so

@@ -2901,17 +2901,9 @@ void PrintSelectDetailView::update_prep_time_label() {
 
     // Round: >120s to nearest 30s, <=120s to nearest 10s
     int rounded = estimate_s > 120 ? ((estimate_s + 15) / 30) * 30 : ((estimate_s + 5) / 10) * 10;
-    int mins = rounded / 60;
-    int secs = rounded % 60;
-    char buf[48];
-    if (mins > 0 && secs > 0) {
-        snprintf(buf, sizeof(buf), "~%d:%02d prep time", mins, secs);
-    } else if (mins > 0) {
-        snprintf(buf, sizeof(buf), "~%d min prep time", mins);
-    } else {
-        snprintf(buf, sizeof(buf), "~%d sec prep time", secs);
-    }
-    lv_subject_set_string(&prep_time_estimate_subject_, buf);
+    const std::string text =
+        fmt::format(fmt::runtime(lv_tr("~{} prep time")), helix::format::duration_padded(rounded));
+    lv_subject_set_string(&prep_time_estimate_subject_, text.c_str());
     lv_subject_set_int(&preprint_estimate_visible_, 1);
 }
 

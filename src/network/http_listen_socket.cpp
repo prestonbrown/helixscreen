@@ -3,6 +3,8 @@
 
 #include "http_listen_socket.h"
 
+#include "cloexec_pipe.h"
+
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -18,7 +20,7 @@ int bind_tcp_listener(const char* host, int port, int* out_port) {
         return -1;
     }
 
-    int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    int fd = socket_cloexec(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
         return -1;
     }

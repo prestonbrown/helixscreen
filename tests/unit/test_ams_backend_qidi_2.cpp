@@ -105,6 +105,8 @@ TEST_CASE("QIDI Box dries with the box's timer commands, else the bare heater",
             CHECK(err.success());
             REQUIRE(backend.sent.size() == 1);
             CHECK(backend.sent[0] == row.sent);
+            // Heat nothing times reads as running, so the user can stop it.
+            CHECK((row.timer || QidiBoxTestAccess::get_dryer(backend).active == row.start));
         } else {
             CHECK_FALSE(err.success());
             CHECK(backend.sent.empty());

@@ -23,6 +23,21 @@ inline int accept_cloexec(int listen_fd) {
 #endif
 }
 
+/// socket() whose descriptor closes in any child the app execs, so a child never
+/// holds a listener's port open. Atomic with SOCK_CLOEXEC, set right after on
+/// macOS, which lacks it. Returns the descriptor, or -1 with errno.
+inline int socket_cloexec(int domain, int type, int protocol) {
+#ifdef SOCK_CLOEXEC
+    return ::socket(domain, type | SOCK_CLOEXEC, protocol);
+#else
+    const int fd = ::socket(domain, type, protocol);
+    if (fd >= 0) {
+        fcntl(fd, F_SETFD, FD_CLOEXEC);
+    }
+    return fd;
+#endif
+}
+
 /// A pipe whose ends close in any child the app execs. Linux sets the flag
 /// atomically with pipe2(); macOS has no pipe2(), so it sets it right after.
 inline bool open_cloexec_pipe(int fds[2]) {

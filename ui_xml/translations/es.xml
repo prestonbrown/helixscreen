@@ -7679,6 +7679,7 @@
   <translation tag="{}:{:02} elapsed" es="{}:{:02} transcurrido"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" es="{}×{} puntos · se guarda como «{}»"/>
   <translation tag="~{:.1f} Hz / turn" es="~{:.1f} Hz / vuelta"/>
+  <translation tag="~{} prep time" es="~{} de preparación"/>
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." es="±{:.2f} mm. Demasiado poco para distinguirlo del error de medida."/>
   <translation tag="· changed" es="· cambiado"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." es="• Ámbar: la lectura no coincide con donde debería estar el filamento."/>

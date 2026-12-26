@@ -7679,6 +7679,7 @@
   <translation tag="{}:{:02} elapsed" tr="{}:{:02} geçen süre"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" tr="{}×{} nokta · &quot;{}&quot; olarak kaydedildi"/>
   <translation tag="~{:.1f} Hz / turn" tr="~{:.1f} Hz / tur"/>
+  <translation tag="~{} prep time" tr="~{} hazırlık süresi"/>
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." tr="±{:.2f} mm. Ölçüm hatasından ayırt edilemeyecek kadar küçük."/>
   <translation tag="· changed" tr="· değişti"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." tr="• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor."/>

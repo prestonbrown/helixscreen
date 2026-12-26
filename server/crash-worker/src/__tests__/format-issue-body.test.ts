@@ -2,9 +2,12 @@
 // Tests for formatIssueBody, the markdown formatter that renders a crash report
 // into a GitHub issue: which client fields it surfaces, and their escaping.
 
-import { describe, it, expect } from "vitest";
-import { formatIssueBody, lvglEventCodeName } from "../index";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { crashIssue, formatIssueBody, lvglEventCodeName } from "../index";
 import type { CrashReport } from "../symbol-resolver";
+import { addDuplicateComment } from "../github-app";
+import { scrubPublic } from "../public-scrub";
+import cases from "./public-scrub-cases.json";
 
 const MIN_REPORT: CrashReport = {
   signal: 11,
@@ -32,6 +35,35 @@ describe("lvglEventCodeName", () => {
 });
 
 describe("formatIssueBody", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("publishes no personal data, whatever the client sent", async () => {
+    for (const [input, expected] of cases) expect(scrubPublic(input), input).toBe(expected);
+
+    const leak = "open /home/jdoe/x";
+    const report = {
+      ...MIN_REPORT,
+      exception: leak,
+      recent_errors: [leak],
+      breadcrumbs: [leak],
+      memory_map: [leak],
+      log_tail: [leak],
+      printer_model: leak,
+      fault_code_name: leak,
+      fault_addr: "0x1",
+    };
+    const { title, body } = crashIssue(report, "fp", null);
+    expect(title).toContain("/home/[REDACTED_USER]/x");
+    expect(title + body).not.toContain("jdoe");
+
+    const post = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", post);
+    await addDuplicateComment("tok", "o", "r", 7, { ...report, timestamp: leak, platform: leak }, "fp");
+    const comment = JSON.stringify(post.mock.calls);
+    expect(comment).toContain("Printer:");
+    expect(comment).not.toContain("jdoe");
+  });
+
   it("renders every client field a report carries", () => {
     const md = formatIssueBody(
       {

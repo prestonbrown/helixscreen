@@ -2050,7 +2050,8 @@ class AmsBackend : public AmsCapabilityHost {
      * echo, a failure or kPendingWriteTimeout withdraws it. A refused edit
      * withdraws it at once; one marked AmsError::partially_applied carries on,
      * because what reached firmware is applied. A different spool takes the
-     * catalog pick off the slot.
+     * catalog pick off the slot. An edit whose mapped_tool matches @p original's
+     * leaves the lane on the tool it serves now, however old the snapshot is.
      *
      * An edit that keeps a spool applies keep_spool_owned_identity(): the
      * spool's material, brand, spool name and vendor id, read from the lane's
@@ -2275,11 +2276,14 @@ class AmsBackend : public AmsCapabilityHost {
      * Activates bypass mode where an external spool feeds directly to the
      * toolhead, bypassing the MMU/hub system. Sets current_slot to -2.
      *
-     * Not all backends support bypass mode - check supports_bypass flag.
+     * Not all backends support bypass mode - check supports_bypass flag. The
+     * defaults of these three are a backend that has none.
      *
      * @return AmsError indicating if bypass was enabled
      */
-    virtual AmsError enable_bypass() = 0;
+    virtual AmsError enable_bypass() {
+        return AmsErrorHelper::not_supported("Bypass");
+    }
 
     /**
      * @brief Disable bypass mode
@@ -2288,13 +2292,17 @@ class AmsBackend : public AmsCapabilityHost {
      *
      * @return AmsError indicating if bypass was disabled
      */
-    virtual AmsError disable_bypass() = 0;
+    virtual AmsError disable_bypass() {
+        return AmsErrorHelper::not_supported("Bypass");
+    }
 
     /**
      * @brief Check if bypass mode is currently active
      * @return true if bypass is active (current_slot == -2)
      */
-    [[nodiscard]] virtual bool is_bypass_active() const = 0;
+    [[nodiscard]] virtual bool is_bypass_active() const {
+        return false;
+    }
 
     /**
      * @brief What the firmware itself reports about its external spool holder.

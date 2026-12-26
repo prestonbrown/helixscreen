@@ -374,12 +374,4 @@ AmsError AmsBackendLaneStatus::can_set_tool_mapping(int /*tool_number*/, int /*s
     return AmsErrorHelper::not_supported("Tool mapping through lane_status");
 }
 
-AmsError AmsBackendLaneStatus::enable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass through lane_status");
-}
-
-AmsError AmsBackendLaneStatus::disable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass through lane_status");
-}
-
 } // namespace helix

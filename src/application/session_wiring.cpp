@@ -34,6 +34,7 @@
 #include "pending_startup_warnings.h"
 #include "post_op_cooldown_manager.h"
 #include "print_history_manager.h"
+#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "printer_image_manager.h"
 #include "printer_print_state.h"
@@ -124,7 +125,7 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             spdlog::info("[Discovery] pass #{}: hardware shape {} (fingerprint=0x{:x})", n,
                          hw_changed ? "changed" : "unchanged", fingerprint);
 
-            // The print_active subject is not yet updated from this discovery's status
+            // The print lifecycle is not yet updated from this discovery's status
             // (dispatch only queues it), so the status itself decides whether a print is
             // running: nothing may send gcode over a live print on a mid-print reconnect.
             DiscoveryContext ctx{
@@ -139,8 +140,7 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
                 n,
                 hw_changed,
                 discovery_print_active(
-                    lv_subject_get_int(
-                        get_printer_state().print_state().get_print_active_subject()) != 0,
+                    job_holds_machine(get_printer_state().print_state().get_print_lifecycle()),
                     *status)};
             ctx.status_generation = status_generation;
             run_discovery_steps(discovery_core_steps(), ctx);

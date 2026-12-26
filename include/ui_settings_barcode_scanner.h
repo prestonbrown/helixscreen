@@ -2,10 +2,10 @@
 
 #pragma once
 
+#include "ui_bt_device_list.h"
 #include "ui_dropdown_subjects.h"
 
 #include "async_lifetime_guard.h"
-#include "bt_discovery_run.h"
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
@@ -121,19 +121,9 @@ class BarcodeScannerSettingsOverlay : public OverlayBase {
     lv_obj_t* btn_bt_forget_ = nullptr;
 
     // BT state
-    struct BtDeviceInfo {
-        std::string mac;
-        std::string name;
-        std::string vendor_product;
-        bool paired = false;
-        bool is_ble = false;
-    };
-
     std::shared_ptr<helix::bluetooth::SharedContext> bt_ctx_ =
         std::make_shared<helix::bluetooth::SharedContext>();
-    helix::bluetooth::DiscoveryRun bt_discovery_;
-    std::vector<BtDeviceInfo> bt_devices_;
-    bool bt_discovering_ = false;
+    helix::bluetooth::DeviceList bt_; ///< scanners only
 };
 
 inline BarcodeScannerSettingsOverlay& get_barcode_scanner_settings_overlay() {

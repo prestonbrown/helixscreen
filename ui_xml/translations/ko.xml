@@ -7679,6 +7679,7 @@
   <translation tag="{}:{:02} elapsed" ko="{}:{:02} 경과"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ko="{}×{}개 지점 · &quot;{}&quot;(으)로 저장됨"/>
   <translation tag="~{:.1f} Hz / turn" ko="~{:.1f} Hz / turn"/>
+  <translation tag="~{} prep time" ko="준비 시간 약 {}"/>
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." ko="±{:.2f} mm. 측정 오차와 구별하기에는 너무 작습니다."/>
   <translation tag="· changed" ko="· 변경됨"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." ko="• 호박색: 측정값이 필라멘트의 예상 위치와 다릅니다."/>

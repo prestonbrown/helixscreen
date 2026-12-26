@@ -534,7 +534,7 @@ void AmsBackendToolChanger::file_head_statement_locked(int slot_index,
     helix::ams::ingest(lane_id(slot_index), vendor);
     if (unset) {
         if (SlotInfo* painted = cached_slot_locked(slot_index)) {
-            clear_override_fields(*painted);
+            helix::ams::blank_slot_filament(*painted, kept_on_clear());
         }
     }
     // What the record copies at the next read (on_lane_records_read_locked):
@@ -3662,14 +3662,6 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
     return AmsErrorHelper::success();
 }
 
-void AmsBackendToolChanger::clear_override_fields(SlotInfo& slot) const {
-    AmsSubscriptionBackend::clear_override_fields(slot);
-    slot.material.clear();
-    slot.color_rgb = kAmsDefaultSlotColor;
-    slot.multi_color_hexes.clear();
-    slot.color_mode.clear();
-}
-
 AmsError AmsBackendToolChanger::can_set_tool_mapping(int tool_number, int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return can_set_tool_mapping_locked(tool_number, slot_index);
@@ -3845,20 +3837,6 @@ AmsError AmsBackendToolChanger::reset_tool_mappings() {
     spdlog::info("[AMS ToolChanger] Reset {} tool mapping(s) to each tool's own number",
                  tools_moved);
     return last_error;
-}
-
-// Bypass Mode (Not Applicable)
-
-AmsError AmsBackendToolChanger::enable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass mode");
-}
-
-AmsError AmsBackendToolChanger::disable_bypass() {
-    return AmsErrorHelper::not_supported("Bypass mode");
-}
-
-bool AmsBackendToolChanger::is_bypass_active() const {
-    return false; // Tool changers never have bypass
 }
 
 // Device Actions

@@ -9,11 +9,10 @@
 // restart) are safety-critical. Same motivation as the validation split noted in
 // moonraker_api_controls.cpp.
 
-#include "core/http_executor.h"
 #include "hv/hurl.h"
-#include "hv/requests.h"
 #include "moonraker_api.h"
 #include "moonraker_api_internal.h"
+#include "moonraker_rest_submit.h"
 #include "power_device_parse.h"
 #include "spdlog/spdlog.h"
 
@@ -39,54 +38,33 @@ void MoonrakerAPI::get_power_devices(PowerDevicesCallback on_success, ErrorCallb
     std::string url = http_base_url_ + "/machine/device_power/devices";
     spdlog::debug("[Moonraker API] Fetching power devices from: {}", url);
 
-    helix::http::HttpExecutor::fast().submit([url, on_success, on_error]() {
-        auto resp = requests::get(url.c_str());
-
-        if (!resp) {
-            spdlog::error("[Moonraker API] HTTP request failed for power devices");
-            if (on_error) {
-                MoonrakerError err =
-                    MoonrakerError::connection_lost("get_power_devices", "HTTP request failed");
-                on_error(err);
+    helix::submit_rest_ok(
+        HTTP_GET, url, "get_power_devices", "[Moonraker API] Power devices request", on_error,
+        [on_success, on_error](const std::string& body) {
+            // Parse JSON response. Only the parse belongs in the try: with
+            // on_success() inside it, a throw from the caller's own handler would be
+            // reported back through on_error as if Moonraker had sent us garbage,
+            // firing on_error after on_success already ran.
+            std::vector<PowerDevice> devices;
+            try {
+                // Shape rules (array-of-objects, null-tolerant fields, unnamed
+                // devices dropped) live in parse_power_devices() so the unit tests
+                // exercise the same code this reply goes through.
+                devices = helix::parse_power_devices(json::parse(body));
+            } catch (const std::exception& e) {
+                spdlog::error("[Moonraker API] Failed to parse power devices: {}", e.what());
+                if (on_error) {
+                    MoonrakerError err = MoonrakerError::unknown(e.what(), "get_power_devices");
+                    on_error(err);
+                }
+                return;
             }
-            return;
-        }
 
-        if (resp->status_code != 200) {
-            spdlog::error("[Moonraker API] Power devices request failed: HTTP {}",
-                          static_cast<int>(resp->status_code));
-            if (on_error) {
-                MoonrakerError err = MoonrakerError::http_status_error(
-                    "get_power_devices", static_cast<int>(resp->status_code));
-                on_error(err);
+            spdlog::info("[Moonraker API] Found {} power devices", devices.size());
+            if (on_success) {
+                on_success(devices);
             }
-            return;
-        }
-
-        // Parse JSON response. Only the parse belongs in the try: with
-        // on_success() inside it, a throw from the caller's own handler would be
-        // reported back through on_error as if Moonraker had sent us garbage,
-        // firing on_error after on_success already ran.
-        std::vector<PowerDevice> devices;
-        try {
-            // Shape rules (array-of-objects, null-tolerant fields, unnamed
-            // devices dropped) live in parse_power_devices() so the unit tests
-            // exercise the same code this reply goes through.
-            devices = helix::parse_power_devices(json::parse(resp->body));
-        } catch (const std::exception& e) {
-            spdlog::error("[Moonraker API] Failed to parse power devices: {}", e.what());
-            if (on_error) {
-                MoonrakerError err = MoonrakerError::unknown(e.what(), "get_power_devices");
-                on_error(err);
-            }
-            return;
-        }
-
-        spdlog::info("[Moonraker API] Found {} power devices", devices.size());
-        if (on_success) {
-            on_success(devices);
-        }
-    });
+        });
 }
 
 void MoonrakerAPI::set_device_power(const std::string& device, const std::string& action,
@@ -140,33 +118,13 @@ void MoonrakerAPI::set_device_power(const std::string& device, const std::string
 
     spdlog::info("[Moonraker API] Setting power device '{}' to '{}'", device, action);
 
-    helix::http::HttpExecutor::fast().submit([url, device, action, on_success, on_error]() {
-        auto resp = requests::post(url.c_str(), "");
-
-        if (!resp) {
-            spdlog::error("[Moonraker API] HTTP request failed for power device");
-            if (on_error) {
-                MoonrakerError err =
-                    MoonrakerError::connection_lost("set_device_power", "HTTP request failed");
-                on_error(err);
+    helix::submit_rest_ok(
+        HTTP_POST, url, "set_device_power", "[Moonraker API] Power device command", on_error,
+        [device, action, on_success](const std::string&) {
+            spdlog::info("[Moonraker API] Power device '{}' set to '{}' successfully", device,
+                         action);
+            if (on_success) {
+                on_success();
             }
-            return;
-        }
-
-        if (resp->status_code != 200) {
-            spdlog::error("[Moonraker API] Power device command failed: HTTP {}",
-                          static_cast<int>(resp->status_code));
-            if (on_error) {
-                MoonrakerError err = MoonrakerError::http_status_error(
-                    "set_device_power", static_cast<int>(resp->status_code));
-                on_error(err);
-            }
-            return;
-        }
-
-        spdlog::info("[Moonraker API] Power device '{}' set to '{}' successfully", device, action);
-        if (on_success) {
-            on_success();
-        }
-    });
+        });
 }

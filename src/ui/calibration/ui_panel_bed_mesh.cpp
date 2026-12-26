@@ -42,6 +42,7 @@
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
+#include "core/temperature_units.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "filament_database.h"
@@ -149,6 +150,13 @@ BedMeshPanel::~BedMeshPanel() {
 
 // Subject Initialization
 
+namespace {
+/// A heat chip's degrees, in the user's unit.
+std::string heat_chip_text(int bed_c) {
+    return fmt::format("{}°", helix::units::to_display_temp_whole(bed_c));
+}
+} // namespace
+
 void BedMeshPanel::init_subjects() {
     init_subjects_guarded([this]() {
         // Profile list subjects (5 profiles)
@@ -208,7 +216,7 @@ void BedMeshPanel::init_subjects() {
             if (auto mat = filament::find_material(kHeatMaterials[i]); mat && mat->bed_temp > 0) {
                 heat_choice_bed_c_[i + 1] = mat->bed_temp;
             }
-            const std::string degrees = fmt::format("{}°", heat_choice_bed_c_[i + 1]);
+            const std::string degrees = heat_chip_text(heat_choice_bed_c_[i + 1]);
             UI_MANAGED_SUBJECT_STRING_N(bed_mesh_heat_temp_[i], heat_temp_bufs_[i].data(),
                                         heat_temp_bufs_[i].size(), degrees.c_str(),
                                         kHeatSubjects[i], subjects_);
@@ -628,6 +636,11 @@ void BedMeshPanel::on_activate() {
     OverlayBase::on_activate();
 
     spdlog::debug("[{}] on_activate()", get_name());
+    // The unit setting may have changed since the chips were last written.
+    for (size_t i = 0; i < bed_mesh_heat_temp_.size(); ++i) {
+        lv_subject_set_string(&bed_mesh_heat_temp_[i],
+                              heat_chip_text(heat_choice_bed_c_[i + 1]).c_str());
+    }
     // A wake from the screensaver keeps the view and the picked temperature.
     if (!take_wake()) {
         heat_choice_picked_ = false;
@@ -684,7 +697,8 @@ void BedMeshPanel::set_heat_choice(int choice) {
     lv_subject_set_int(&bed_mesh_heat_choice_, choice);
     const int bed_c = heat_choice_bed_c_[static_cast<size_t>(choice)];
     refresh_intro_duration();
-    const std::string heat = fmt::format(lv_tr("heats bed to {}°"), bed_c);
+    const std::string heat =
+        fmt::format(lv_tr("heats bed to {}°"), helix::units::to_display_temp_whole(bed_c));
     snprintf(intro_heat_buf_, sizeof(intro_heat_buf_), "%s", heat.c_str());
     lv_subject_set_string(&bed_mesh_intro_heat_, intro_heat_buf_);
 }

@@ -473,9 +473,9 @@ void AmsBackendQidi::apply_box_extras(const nlohmann::json& box_extras) {
     }
     std::lock_guard<std::mutex> lock(mutex_);
     drying_timer_supported_ = true;
-    // ENABLE_BOX_DRY owns the cycle and takes END_TIME in whole hours with a one-hour
-    // floor, so a duration change re-quantizes and restarts. Whether re-issuing it with
-    // a new TEMP preserves end_time is unverified on hardware, so temp is conservative.
+    // ENABLE_BOX_DRY owns the cycle and takes END_TIME in whole hours, so a duration change
+    // re-quantizes and restarts. Whether re-issuing it with a new TEMP preserves end_time is
+    // unverified on hardware, so temp is conservative.
     for (auto& d : dryer_info_) {
         d.supports_live_temp = false;
         d.supports_live_duration = false;
@@ -1030,10 +1030,6 @@ SlotInfo* AmsBackendQidi::cached_slot_locked(int slot_index) {
 void AmsBackendQidi::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) {
     const auto it = overrides_.find(slot_index);
     helix::ams::clear_lane_only_identity(slot, it == overrides_.end() ? nullptr : &it->second);
-}
-
-bool AmsBackendQidi::is_bypass_active() const {
-    return false;
 }
 
 // Path visualisation
@@ -1606,13 +1602,6 @@ AmsError AmsBackendQidi::apply_user_edit(int slot_index, const SlotInfo& info) {
                          withdraw_edit_if_rejected(slot_index), /*silent=*/false);
 }
 
-void AmsBackendQidi::update_slot_weight_impl(int /*slot_index*/, float /*remaining_weight_g*/,
-                                             float /*total_weight_g*/, bool /*persist*/) {
-    // The box has nowhere to put a weight: its save_variables hold filament,
-    // colour and vendor ids alone, and apply_user_edit() writes those. The wrapper has already
-    // filed the reading on the lane.
-}
-
 AmsError AmsBackendQidi::can_set_tool_mapping(int tool_number, int slot_index) const {
     if (tool_number < 0) {
         return AmsErrorHelper::not_supported("QIDI Box: tool number out of range");
@@ -1781,26 +1770,6 @@ AmsBackendQidi::fingerprint_evidence_locked(const std::string& fingerprint) cons
     return evidence;
 }
 
-void AmsBackendQidi::clear_override_fields(SlotInfo& slot) const {
-    AmsSubscriptionBackend::clear_override_fields(slot);
-    slot.material.clear();
-    slot.color_rgb = 0;
-    slot.nozzle_temp_min = 0;
-    slot.nozzle_temp_max = 0;
-}
-
-// Bypass
-
-AmsError AmsBackendQidi::enable_bypass() {
-    spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
-    return AmsErrorHelper::not_supported("QIDI Box enable_bypass");
-}
-
-AmsError AmsBackendQidi::disable_bypass() {
-    spdlog::warn("{} {} not yet implemented", backend_log_tag(), __func__);
-    return AmsErrorHelper::not_supported("QIDI Box disable_bypass");
-}
-
 // Dryer / box-heater control (issue #1019)
 
 DryerInfo AmsBackendQidi::get_dryer_info(int unit) const {
@@ -1814,6 +1783,10 @@ DryerInfo AmsBackendQidi::get_dryer_info(int unit) const {
         const DryerCountdown left = dryer_countdown(end, now_fn_());
         out.remaining_min = left.remaining_min;
         out.active = left.running;
+    } else if (!drying_timer_supported_) {
+        // Nothing times this heat, so the heater's own target says whether it is on;
+        // the user has to be able to stop it.
+        out.active = out.target_temp_c > 0.0f;
     }
     return out;
 }
@@ -1838,6 +1811,8 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
     }
 
     const int temp_i = static_cast<int>(temp_c);
+    // END_TIME is whole hours: round up, so a cycle is never shorter than asked for.
+    const int hours = (duration_min + 59) / 60;
     bool timer;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1845,14 +1820,10 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
             return AmsErrorHelper::not_supported("Dryer");
         }
         dryer_info_[static_cast<size_t>(unit)].target_temp_c = temp_c;
-        dryer_info_[static_cast<size_t>(unit)].duration_min = duration_min;
         timer = drying_timer_supported_;
+        dryer_info_[static_cast<size_t>(unit)].duration_min = timer ? hours * 60 : duration_min;
     }
     if (timer) {
-        int hours = duration_min / 60;
-        if (hours < 1) {
-            hours = 1;
-        }
         return execute_gcode("ENABLE_BOX_DRY BOX=" + std::to_string(box) + " TEMP=" +
                              std::to_string(temp_i) + " END_TIME=" + std::to_string(hours));
     }

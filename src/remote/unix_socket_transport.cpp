@@ -3,6 +3,8 @@
 
 #include "unix_socket_transport.h"
 
+#include "cloexec_pipe.h"
+
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -260,7 +262,7 @@ int UnixSocketTransport::create_listener() {
     // unclean exit and would otherwise fail bind() with EADDRINUSE.
     unlink(socket_path_.c_str());
 
-    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    int fd = helix::socket_cloexec(AF_UNIX, SOCK_STREAM, 0);
     if (fd < 0) {
         spdlog::error("[RemoteControl] Failed to create socket: {}", strerror(errno));
         return -1;
