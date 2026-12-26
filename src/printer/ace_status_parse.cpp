@@ -174,6 +174,7 @@ ObjectDelta parse_ace_object(const json& data) {
     d.current_index = ams::read_integer_field(data, "current_index");
     d.sensors = read_path_sensors(data);
     d.target_index = ams::read_integer_field(data, "target_index");
+    d.toolchange_in_progress = ams::read_field<bool>(data, "toolchange_in_progress");
     d.ace_pro_enabled = ams::read_field<bool>(data, "ace_pro_enabled");
     d.feed_assist_slot = ams::read_integer_field(data, "feed_assist_slot");
     d.endless_spool_enabled = ams::read_field<bool>(data, "endless_spool_enabled");
@@ -210,6 +211,7 @@ StatusResponse parse_status_response(const json& data) {
         r.manager_current_index = ams::read_integer_field(manager, "current_index");
         r.manager_sensors = read_path_sensors(manager);
         r.manager_target_index = ams::read_integer_field(manager, "target_index");
+        r.manager_toolchange_in_progress = ams::read_field<bool>(manager, "toolchange_in_progress");
     }
 
     // The ValgACE bridge names the action field `action`; the ACEPRO driver names

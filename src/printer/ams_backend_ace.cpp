@@ -694,6 +694,7 @@ void AmsBackendAce::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         target_index_ = -1;
+        toolchange_in_progress_.reset();
         driver_action_ = false;
         swap_hub_cleared_ = false;
         system_info_.pending_target_slot = -1;
@@ -1678,17 +1679,33 @@ void AmsBackendAce::stamp_path_sensors_locked(AmsUnit& unit) const {
     unit.has_toolhead_sensor = true;
 }
 
-bool AmsBackendAce::apply_target_index_locked(std::optional<int> target_index) {
+bool AmsBackendAce::driver_changes_tool_locked() const {
+    if (toolchange_in_progress_) {
+        return *toolchange_in_progress_;
+    }
+    // Without the flag, a target outside a running print that this screen sent
+    // nothing for is taken for a failed toolchange's.
+    return !api_ || own_op_ != AmsAction::IDLE ||
+           print_blocks_filament_op(api_->printer_state().print_state().get_print_lifecycle(),
+                                    /*backend_self_homes=*/false);
+}
+
+bool AmsBackendAce::apply_target_index_locked(std::optional<int> target_index,
+                                              std::optional<bool> toolchange_in_progress) {
     // Caller holds mutex_. Absent means unchanged: notify frames carry only
     // changed fields.
     if (target_index) {
         target_index_ = *target_index;
     }
+    if (toolchange_in_progress) {
+        toolchange_in_progress_ = toolchange_in_progress;
+    }
 
     const int prev_pending = system_info_.pending_target_slot;
     const AmsAction prev_action = system_info_.action;
 
-    if (target_index_ >= 0 && target_index_ != system_info_.current_tool) {
+    if (target_index_ >= 0 && target_index_ != system_info_.current_tool &&
+        driver_changes_tool_locked()) {
         if (path_sensors_seen_ && !rdm_sensor_) {
             swap_hub_cleared_ = true;
         }
@@ -1870,7 +1887,7 @@ void AmsBackendAce::apply_ace_object_locked(const helix::ace::ObjectDelta& d, in
     // After the seat, the sensors and the status-derived action, so a
     // toolchange the driver started itself still reads as LOADING over a unit
     // status that stays "ready" through it, in the phase the hub sensor shows.
-    apply_target_index_locked(d.target_index);
+    apply_target_index_locked(d.target_index, d.toolchange_in_progress);
 
     // The master switch. Presence is the capability, so a rig without one is
     // left reporting no bypass rather than one that is permanently off.
@@ -2506,7 +2523,8 @@ bool AmsBackendAce::parse_status_response(const json& data) {
 
     // After the action parse, for the same reason as the object path.
     if (r.manager_object) {
-        changed |= apply_target_index_locked(r.manager_target_index);
+        changed |=
+            apply_target_index_locked(r.manager_target_index, r.manager_toolchange_in_progress);
     }
 
     r.dryer.apply(dryer_locked(0));

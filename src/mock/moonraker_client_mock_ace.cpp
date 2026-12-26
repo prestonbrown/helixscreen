@@ -82,6 +82,7 @@ nlohmann::json MoonrakerClientMock::Impl::AceProUnit::ace_manager_json_locked() 
         {"ace_instances", 1},
         {"current_index", ace_current_index_},
         {"target_index", ace_target_index_},
+        {"toolchange_in_progress", ace_target_index_ >= 0},
         {"endless_spool_enabled", false},
         {"endless_spool_match_mode", "exact"},
         {"ace_pro_enabled", true},
@@ -240,7 +241,9 @@ MoonrakerClientMock::Impl::AceProUnit::gcode_ace(const std::string& gcode) {
     // makes the hub and the toolhead sensors before the driver seats it.
     std::vector<nlohmann::json> deltas;
     if (*tool >= 0) {
-        deltas.push_back({{"current_index", current}, {"target_index", *tool}});
+        deltas.push_back({{"current_index", current},
+                          {"target_index", *tool},
+                          {"toolchange_in_progress", true}});
     }
     if (current >= 0) {
         deltas.push_back({{"toolhead_sensor", false}});
@@ -249,7 +252,8 @@ MoonrakerClientMock::Impl::AceProUnit::gcode_ace(const std::string& gcode) {
     if (*tool >= 0) {
         deltas.push_back({{"rdm_sensor", true}});
         deltas.push_back({{"toolhead_sensor", true}});
-        deltas.push_back({{"current_index", *tool}, {"target_index", -1}});
+        deltas.push_back(
+            {{"current_index", *tool}, {"target_index", -1}, {"toolchange_in_progress", false}});
     } else {
         deltas.push_back({{"current_index", -1}});
     }
