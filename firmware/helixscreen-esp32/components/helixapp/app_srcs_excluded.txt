@@ -279,6 +279,12 @@ src/network/tls_trust.cpp  # the concrete libhv client; the firmware has no TLS
 src/sound/tracker_module_mod.cpp  # not in the v1 Core+AMS cut
 src/sound/tracker_player.cpp  # not in the v1 Core+AMS cut
 src/update/update_checker.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_archive.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_download.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_fetch.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_install.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_moonraker.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_release.cpp  # not in the v1 Core+AMS cut
 src/update/update_gate.cpp  # not in the v1 Core+AMS cut
 src/update/helix_verify.cpp  # helix-verify's command line, an installer tool for Linux printers
 src/update/update_rollback.cpp  # the firmware updates by OTA; the in-app installer it backs is off the firmware

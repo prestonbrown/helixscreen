@@ -1181,9 +1181,9 @@ lint_slot_validator() {
 # requests:: on purpose. $1 = the root holding src/.
 own_endpoint_http_offenders() {
     local root="$1" f
-    for f in update/update_checker diagnostics/telemetry_manager diagnostics/crash_reporter \
-             diagnostics/ingest_client; do
-        grep -nE '^[^/]*(requests::|HttpClient)' "$root/src/$f.cpp" | sed "s|^|${f##*/}.cpp:|"
+    for f in "$root"/src/update/update_checker*.cpp \
+             "$root"/src/diagnostics/{telemetry_manager,crash_reporter,ingest_client}.cpp; do
+        grep -nE '^[^/]*(requests::|HttpClient)' "$f" | sed "s|^|${f##*/}:|"
     done
     # Any other file naming one of our hosts must reach it through trusted_*.
     grep -rlE 'helixscreen\.org|api\.github\.com|github(usercontent)?\.com/prestonbrown' \
