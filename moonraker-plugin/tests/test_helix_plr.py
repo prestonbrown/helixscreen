@@ -1001,6 +1001,7 @@ def test_snapshots_are_saved_while_printing(plr):
     assert plr.store.load()["file_position"] == 300
     tick(plr, 0.1, **printing_status(310, layer=2))
     assert plr.store.load()["layer"] == 2                    # layer change saves at once
+    assert plr.store.load()["prev_live"] == [9.5, 19.5, 0.8, 498.2]
 
 
 def test_nothing_is_saved_without_a_job_when_idle_or_switched_off(plr, helix):
@@ -2848,16 +2849,11 @@ def test_part_top_skips_the_next_layers_z():
     assert helix_plr._part_top_z(scan, point) == pytest.approx(0.4)
 
 
-def test_tier1_without_any_extrusion_before_the_point_is_refused(plr, helix, resume):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1}))
-    import helix_plr as module
-    real = module._part_top_z
-    module._part_top_z = lambda scan, point: None
-    try:
-        with pytest.raises(Exception, match="plr_scan_failed: no_part_top"):
-            run(plr.handle_plan(Req()))
-    finally:
-        module._part_top_z = real
+def test_tier1_without_a_known_top_to_jog_onto_is_refused(plr, helix, resume):
+    tier1(plr, helix)
+    edit_snapshot(plr, live_pos=[150.0, 150.0, 0.8, 990.0])     # on no line of the file
+    with pytest.raises(Exception, match="plr_scan_failed: no_touch_point"):
+        run(plr.handle_plan(Req()))
 
 
 def test_the_purge_line_runs_inside_the_bed_not_the_travel(plr, resume):

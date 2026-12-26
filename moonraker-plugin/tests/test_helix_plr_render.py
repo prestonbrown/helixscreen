@@ -108,9 +108,9 @@ def test_heat_wait_sets_then_waits_without_blocking_gcode():
     assert not any(l.startswith(("M190", "TEMPERATURE_WAIT")) for s in steps for l in s.lines)
 
 
-def test_tier1_prepare_stops_above_the_resume_point():
-    steps = render_prepare_script(plan(tier=1), PROFILE, 12.45, 5.0)
-    assert steps[-1] == ("position", ["G90", "G1 X110.5 Y95.25 F6000"])
+def test_tier1_prepare_stops_above_the_spot_to_jog_onto():
+    steps = render_prepare_script(plan(tier=1, touch_xy=(20.0, 30.0)), PROFILE, 12.45, 5.0)
+    assert steps[-1] == ("position", ["G90", "G1 X20 Y30 F6000"])
 
 
 def test_skipping_the_chamber_wait_still_sets_the_chamber():
@@ -292,6 +292,7 @@ def test_purge_takes_the_first_clear_edge(objects, purge):
 from helix_plr_render import mesh_adjustment  # noqa: E402
 
 FLAT_MESH = {"points": [[0.1, 0.1], [0.1, 0.1]], "min": [0.0, 0.0], "max": [200.0, 200.0]}
+SLOPE = dict(FLAT_MESH, points=[[0.0, 2.0], [0.0, 2.0]])
 FADE = {"fade_start": 1.0, "fade_end": 10.0, "fade_target": 0.0}
 
 
@@ -300,7 +301,8 @@ FADE = {"fade_start": 1.0, "fade_end": 10.0, "fade_target": 0.0}
     (dict(part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable="default"), "12.15"),
     (dict(part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable=None), "12.05"),
     (dict(part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable="default", mesh_fade=FADE), "12.05"),
-], ids=["plan_defaults", "mesh_loaded", "mesh_lost", "mesh_faded_out"])
+    (dict(part_top_z=12.0, mesh=SLOPE, mesh_loadable="default", touch_xy=(20.0, 0.0)), "12.25"),
+], ids=["plan_defaults", "mesh_loaded", "mesh_lost", "mesh_faded_out", "mesh_at_the_touch"])
 def test_tier1_declares_z_at_the_part_top(given, z):
     steps = render_commit_script(plan(tier=1, **given), PROFILE, "part_top")
     assert steps[0] == ("z_reference", ["SET_KINEMATIC_POSITION Z=%s SET_HOMED=Z" % z, "G91",
