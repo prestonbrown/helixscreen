@@ -1,6 +1,8 @@
 locale: ru
 translations:
+  Ask if it's the same spool: 'Спрашивать, та же ли это катушка'
   'Uses the start commands this printer''s maker set.': 'Используются стартовые команды производителя принтера.'
+  When filament goes into a lane and the printer can't tell which spool it is: 'Когда филамент заправлен в канал, а принтер не может определить, какая это катушка'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'У принтера нет стартового макроса, поэтому HelixScreen сам выполнит парковку и нагрев.'
   'Uses your printer''s {} macro.': 'Используется макрос принтера {}.'
   'Uses your printer''s {} and {} macros.': 'Используются макросы принтера {} и {}.'

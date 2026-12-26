@@ -559,6 +559,7 @@
   <translation tag="Ask before turning off the stepper motors" fr="Demander avant de désactiver les moteurs pas à pas"/>
   <translation tag="Ask every time" fr="Demander à chaque fois"/>
   <translation tag="Ask for parameters" fr="Demander les paramètres"/>
+  <translation tag="Ask if it&apos;s the same spool" fr="Demander si c&apos;est la même bobine"/>
   <translation tag="Asked for" fr="Demandé"/>
   <translation tag="Assign" fr="Attribuer"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" fr="Assigner des macros Klipper pour contrôler les LED via on/off, bascule ou préréglages"/>
@@ -7003,6 +7004,7 @@
   <translation tag="What it does" fr="Ce que ça fait"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." fr="Quand un trancheur envoie et lance un fichier qui dépasse la course de cette imprimante, chauffe au-delà de ses limites, utilise un outil absent ou a été tranché pour une autre taille de buse, garder le fichier sans le lancer."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." fr="Quand activé, seule la macro s&apos;exécute. Quand désactivé, les températures sont définies d&apos;abord, puis la macro s&apos;exécute."/>
+  <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" fr="Quand du filament entre dans une voie et que l&apos;imprimante ne peut pas savoir de quelle bobine il s&apos;agit"/>
   <translation tag="When it is safe, restart the firmware." fr="Quand vous pouvez le faire sans risque, redémarrez le firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." fr="Quand cette bobine est vide, l&apos;impression reprend depuis {}."/>
   <translation tag="When this spool runs out, the print pauses." fr="Quand cette bobine est vide, l&apos;impression se met en pause."/>

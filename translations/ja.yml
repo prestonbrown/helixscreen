@@ -1,6 +1,8 @@
 locale: ja
 translations:
+  Ask if it's the same spool: '同じスプールかを確認'
   'Uses the start commands this printer''s maker set.': 'プリンターメーカーの開始コマンドを使用します。'
+  When filament goes into a lane and the printer can't tell which spool it is: 'フィラメントがレーンに入り、プリンターがどのスプールか判別できないとき'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'このプリンターには開始マクロがないため、HelixScreenがホーミングと加熱を行います。'
   'Uses your printer''s {} macro.': 'プリンターの{}マクロを使用します。'
   'Uses your printer''s {} and {} macros.': 'プリンターの{}マクロと{}マクロを使用します。'

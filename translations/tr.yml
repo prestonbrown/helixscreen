@@ -1,6 +1,8 @@
 locale: tr
 translations:
+  Ask if it's the same spool: 'Aynı makara olup olmadığını sor'
   'Uses the start commands this printer''s maker set.': 'Yazıcı üreticisinin başlangıç komutlarını kullanır.'
+  When filament goes into a lane and the printer can't tell which spool it is: 'Bir hatta filament girdiğinde ve yazıcı hangi makara olduğunu anlayamadığında'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'Yazıcınızda başlangıç makrosu yok, bu yüzden HelixScreen referans alır ve ısıtır.'
   'Uses your printer''s {} macro.': 'Yazıcınızın {} makrosunu kullanır.'
   'Uses your printer''s {} and {} macros.': 'Yazıcınızın {} ve {} makrolarını kullanır.'

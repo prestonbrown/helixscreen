@@ -552,6 +552,7 @@
   <translation tag="Ask before turning off the stepper motors" en="Ask before turning off the stepper motors"/>
   <translation tag="Ask every time" en="Ask every time"/>
   <translation tag="Ask for parameters" en="Ask for parameters"/>
+  <translation tag="Ask if it&apos;s the same spool" en="Ask if it&apos;s the same spool"/>
   <translation tag="Asked for" en="Asked for"/>
   <translation tag="Assign" en="Assign"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" en="Assign Klipper macros to control LEDs via on/off, toggle, or presets"/>
@@ -6995,6 +6996,7 @@
   <translation tag="What it does" en="What it does"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." en="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." en="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs."/>
+  <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" en="When filament goes into a lane and the printer can&apos;t tell which spool it is"/>
   <translation tag="When it is safe, restart the firmware." en="When it is safe, restart the firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." en="When this spool runs out, printing continues from {}."/>
   <translation tag="When this spool runs out, the print pauses." en="When this spool runs out, the print pauses."/>

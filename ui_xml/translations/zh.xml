@@ -552,6 +552,7 @@
   <translation tag="Ask before turning off the stepper motors" zh="关闭步进电机前先询问"/>
   <translation tag="Ask every time" zh="每次询问"/>
   <translation tag="Ask for parameters" zh="询问参数"/>
+  <translation tag="Ask if it&apos;s the same spool" zh="询问是否为同一料盘"/>
   <translation tag="Asked for" zh="要求"/>
   <translation tag="Assign" zh="分配"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" zh="分配 Klipper 宏通过开/关、切换或预设控制 LED"/>
@@ -6995,6 +6996,7 @@
   <translation tag="What it does" zh="作用"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." zh="当切片软件上传并启动的文件超出此打印机的行程、加热超过其上限、使用不存在的工具或是为其他喷嘴尺寸切片时，保留文件但不开始打印。"/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." zh="启用时仅运行宏。禁用时先设置温度，然后运行宏。"/>
+  <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" zh="当耗材进入通道而打印机无法判断是哪个料盘时"/>
   <translation tag="When it is safe, restart the firmware." zh="在安全时重启固件。"/>
   <translation tag="When this spool runs out, printing continues from {}." zh="此料盘用尽时，将从{}继续打印。"/>
   <translation tag="When this spool runs out, the print pauses." zh="此料盘用尽时，打印将暂停。"/>

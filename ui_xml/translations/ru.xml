@@ -597,6 +597,7 @@
   <translation tag="Ask before turning off the stepper motors" ru="Спрашивать перед отключением шаговых моторов"/>
   <translation tag="Ask every time" ru="Спрашивать каждый раз"/>
   <translation tag="Ask for parameters" ru="Спрашивать параметры"/>
+  <translation tag="Ask if it&apos;s the same spool" ru="Спрашивать, та же ли это катушка"/>
   <translation tag="Asked for" ru="Запрошено"/>
   <translation tag="Assign" ru="Назначить"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" ru="Назначьте макросы Klipper для управления LED через вкл/выкл, переключение или пресеты"/>
@@ -7067,6 +7068,7 @@
   <translation tag="What it does" ru="Что делает"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." ru="Если слайсер загружает и запускает файл, который выходит за ход этого принтера, нагревает выше его пределов, использует отсутствующий инструмент или нарезан под другой размер сопла, сохранить файл, но не запускать печать."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." ru="Когда включено, запускается только макрос. Когда выключено, сначала задаются температуры, затем запускается макрос."/>
+  <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" ru="Когда филамент заправлен в канал, а принтер не может определить, какая это катушка"/>
   <translation tag="When it is safe, restart the firmware." ru="Когда это будет безопасно, перезапустите прошивку."/>
   <translation tag="When this spool runs out, printing continues from {}." ru="Когда эта катушка закончится, печать продолжится с {}."/>
   <translation tag="When this spool runs out, the print pauses." ru="Когда эта катушка закончится, печать приостановится."/>

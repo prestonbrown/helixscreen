@@ -281,6 +281,8 @@ const std::vector<SettingAction> kActions = {
      [](int v) { settings::apply_filament_auto_cooldown(v != 0); }, nullptr},
     {"row_filament_auto_open_editor", "filament/auto_open_editor",
      [](int v) { printer().set_filament_auto_open_editor(v != 0); }, nullptr},
+    {"row_ams_ask_same_spool", "ams/ask_same_spool",
+     [](int v) { printer().set_ams_ask_same_spool(v != 0); }, nullptr},
     {"row_material_presets_heat_bed_and_chamber", "filament/presets_heat_bed_and_chamber",
      [](int v) { printer().set_material_presets_heat_bed_and_chamber(v != 0); }, nullptr},
     {"row_number_lanes_from_zero", "ams/number_lanes_from_zero",

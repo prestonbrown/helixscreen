@@ -597,6 +597,7 @@
   <translation tag="Ask before turning off the stepper motors" pl="Pytaj przed wyłączeniem silników krokowych"/>
   <translation tag="Ask every time" pl="Pytaj za każdym razem"/>
   <translation tag="Ask for parameters" pl="Pytaj o parametry"/>
+  <translation tag="Ask if it&apos;s the same spool" pl="Pytaj, czy to ta sama szpula"/>
   <translation tag="Asked for" pl="Zadano"/>
   <translation tag="Assign" pl="Przypisz"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" pl="Przypisz makra Klippera do sterowania LED: wł./wył., przełączanie lub presety"/>
@@ -7067,6 +7068,7 @@
   <translation tag="What it does" pl="Co to robi"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." pl="Gdy slicer prześle i uruchomi plik, który wyjeżdża poza zakres ruchu tej drukarki, grzeje ponad jej limity, używa nieistniejącego narzędzia albo został pocięty dla innego rozmiaru dyszy, zachowaj plik, ale go nie uruchamiaj."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." pl="Gdy włączone, uruchamia się tylko makro. Gdy wyłączone, najpierw ustawiane są temperatury, potem uruchamia się makro."/>
+  <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" pl="Gdy filament trafia na tor, a drukarka nie potrafi określić, która to szpula"/>
   <translation tag="When it is safe, restart the firmware." pl="Gdy będzie to bezpieczne, zrestartuj firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." pl="Gdy ta szpula się skończy, druk będzie kontynuowany z {}."/>
   <translation tag="When this spool runs out, the print pauses." pl="Gdy ta szpula się skończy, wydruk zostanie wstrzymany."/>
