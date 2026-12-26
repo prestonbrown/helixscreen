@@ -195,7 +195,8 @@ OpenAMS reports no colour, material or spool identity, so a lane's identity is i
 
 - **Writer, without `[openams_spoolman]`.** HelixScreen writes the record: `apply_user_edit()`
   goes through `persist_user_record_locked()`, metered
-  weights and Spoolman's details through the shared persist helpers. A record whose `writer`
+  weights and Spoolman's details through the shared persist helpers. The record's temperatures
+  are laid on the slot every frame (`apply_record_temps_locked()`). A record whose `writer`
   names another producer is never overwritten (the store's writer rule).
 - **With `[openams_spoolman]`** (the openams Moonraker component, `moonraker/openams_spoolman/`
   in OpenAMSOrg/openams): it registers `lane_data` as a Moonraker local namespace, which clients

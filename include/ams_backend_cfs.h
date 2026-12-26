@@ -919,6 +919,9 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// a status frame. Not a new session.
     void query_box_state();
     SlotInfo* cached_slot_locked(int slot_index) override;
+    void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override {
+        apply_record_temps_locked(slot_index, slot);
+    }
     /// The attached bay count, or the whole TNN alphabet while the box size
     /// is still unknown. Caller holds mutex_.
     [[nodiscard]] int slot_index_bound_locked() const override;

@@ -335,6 +335,14 @@ class AmsSubscriptionBackend : public AmsBackend {
         (void)slot;
     }
 
+    /// Lay the temperatures @p slot_index's record states onto @p slot. The lane
+    /// sources carry none (apply_resolved_lane()), so a backend whose firmware
+    /// holds none of its own for an edit calls this wherever it paints a slot,
+    /// or the next edit saves the firmware's temperatures over the picked
+    /// product's. Skipped when the lane shows another material than the record
+    /// names. Caller holds mutex_.
+    void apply_record_temps_locked(int slot_index, SlotInfo& slot) const;
+
     /// The SlotInfo get_slot_info() copies for @p slot_index, or nullptr when
     /// there is none. The default reads system_info_; a backend keeping its
     /// slots in a SlotRegistry answers from that. Caller holds mutex_.

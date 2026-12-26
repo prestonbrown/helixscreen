@@ -402,7 +402,8 @@ read of the records to land, so a frame that beats it cannot post a bare record 
 one. The lane record (`lane_data`, writer `helixscreen`) carries what the box has no field for
 (brand, spool, weights, temperatures, colour name, catalog pick, a material without a code)
 plus the colour and material for slicers. Firmware outranks the record wherever the box
-states a field.
+states a field, except temperatures: the box only looks those up for its material code, so a
+temperature the record states for the shown material stands (`apply_record_temps_locked()`).
 
 **Clear Spool** resets the box too, so Creality's own screen agrees. Its cleared edit is the
 box write (once; `clear_slot_override()` is the lane half and writes nothing): stock sends

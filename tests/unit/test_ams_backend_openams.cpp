@@ -399,6 +399,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     ovr.brand = "Polymaker";
     ovr.material = "PLA";
     ovr.color_rgb = 0xFF5500;
+    ovr.nozzle_temp = 231;
     helix::OpenAmsTestAccess::seed_override(backend, 1, ovr);
     for (int bay = 0; bay < 4; ++bay) {
         helix::test::file_override_as_lane_records(backend, bay, ovr);
@@ -416,6 +417,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // The first frame is a baseline: bay 0 empty, bays 1-3 holding a spool.
     feed(manager());
     CHECK(toasts.empty());
+    // OpenAMS states no temperature, so every frame shows the picked product's.
+    CHECK(backend.get_slot_info(1).nozzle_print_temp() == 231);
 
     json emptied = manager();
     emptied["units"][0]["slots"][1]["ready"] = false;

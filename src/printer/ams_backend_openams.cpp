@@ -349,6 +349,7 @@ void AmsBackendOpenAms::parse_snapshot_locked() {
     for (auto& unit : next.units) {
         for (auto& slot : unit.slots) {
             apply_resolved_lane(slot, slot.global_index);
+            apply_record_temps_locked(slot.global_index, slot);
         }
     }
 
@@ -373,10 +374,11 @@ SlotInfo* AmsBackendOpenAms::cached_slot_locked(int slot_index) {
 }
 
 void AmsBackendOpenAms::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) {
-    (void)slot_index;
     // The lane is the only supplier. overrides_ is not refreshed by a resync,
     // so restating a field from it would bring back what the lane has dropped.
+    // Temperatures are the record's alone: the lane carries none.
     helix::ams::clear_lane_only_identity(slot, nullptr);
+    apply_record_temps_locked(slot_index, slot);
 }
 
 PathTopology AmsBackendOpenAms::get_topology() const {

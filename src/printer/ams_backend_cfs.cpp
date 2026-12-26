@@ -2193,6 +2193,9 @@ void AmsBackendCfs::converge_box_lanes_locked(BoxFrame& f) {
                     backend_log_tag());
             }
             apply_resolved_lane(slot, global_idx);
+            // The box states its catalog's temperatures for the material code,
+            // not those of the product picked on the lane.
+            apply_record_temps_locked(global_idx, slot);
         }
     }
 }
@@ -2647,16 +2650,6 @@ AmsError AmsBackendCfs::do_cancel() {
     return execute_gcode("CANCEL_PRINT");
 }
 
-namespace {
-
-/// Put @p info's filament fields on @p bay, covering every SlotInfo field the
-/// caller may have set, so get_slot_info returns them at once.
-void write_filament_fields(SlotInfo& bay, const SlotInfo& info) {
-    helix::ams::copy_resolver_owned_identity(bay, info);
-}
-
-} // namespace
-
 SlotInfo* AmsBackendCfs::bay_locked(int slot_index) {
     for (auto& unit : system_info_.units) {
         int first = unit.first_slot_global_index;
@@ -2722,7 +2715,7 @@ AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (SlotInfo* target = bay_locked(slot_index)) {
-                write_filament_fields(*target, written);
+                target->assign_filament_fields(written);
             }
         }
         record();
