@@ -3954,6 +3954,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." tr="Dişlinin bir turu {:.3f} mm ilerletir, {:.3f} değil. Yeni değerle Klipper onu biraz daha fazla döndürür."/>
   <translation tag="One-time setup" tr="Tek seferlik kurulum"/>
   <translation tag="Only on {0}: {1} Hz" tr="Yalnızca {0}: {1} Hz"/>
+  <translation tag="Only skipped objects are left to print." tr="Yalnızca atlanan nesneler kaldı."/>
   <translation tag="Only what the steps you picked need, asked once" tr="Yalnızca seçtiğiniz adımların gerektirdikleri; bir kez sorulur"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." tr="Yalnızca uygulama bağlıyken. Tüm baskıları kapsamak için HelixPrint eklentisini kurun."/>
   <translation tag="Only while this app is connected. Update the HelixPrint plugin to cover every print." tr="Yalnızca uygulama bağlıyken. Tüm baskıları kapsamak için HelixPrint eklentisini güncelleyin."/>
@@ -4421,6 +4422,7 @@
   <translation tag="Prints" tr="Baskılar"/>
   <translation tag="Prints Trend" tr="Baskı Eğilimi"/>
   <translation tag="Prints on its own, about {}" tr="Kendiliğinden yazdırır, yaklaşık {}"/>
+  <translation tag="Prints that use several tools can&apos;t be resumed." tr="Birden fazla araç kullanan baskılar sürdürülemez."/>
   <translation tag="Private:" tr="Özel:"/>
   <translation tag="Pro" tr="Pro"/>
   <translation tag="Probe" tr="Prob"/>
@@ -6024,6 +6026,7 @@
   <translation tag="The nozzle is clear of the print" tr="Nozul baskıdan uzakta"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." tr="Nozul sıcak. Yazıcıyla gelen tel fırçayla temizleyin; park konumunu da temiz tutun. Ardından İleri&apos;ye dokunun."/>
   <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." tr="Nozul baskıdan uzaklaştırılır ve X ile Y eksenleri referanslanır. Baskı sürdürülürken durduğu yüksekliğe geri indirilir."/>
+  <translation tag="The nozzle moved after it was lifted, so its height is no longer known." tr="Nozul kaldırıldıktan sonra hareket ettiğinden yüksekliği artık bilinmiyor."/>
   <translation tag="The nozzle probe finds Z zero" tr="Nozzle probu Z sıfırını bulur"/>
   <translation tag="The nozzle target never arrived." tr="Nozul hedef sıcaklığa ulaşamadı."/>
   <translation tag="The nozzle temperature asked for is outside the allowed range." tr="İstenen nozul sıcaklığı izin verilen aralığın dışında."/>
@@ -6059,6 +6062,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." tr="Hiçbir katman basılmadan baskı sona erdi. Hiçbir şey değiştirilmedi."/>
   <translation tag="The print ended before the first strip. Nothing was changed." tr="Baskı ilk şeritten önce sona erdi. Hiçbir ayar değiştirilmedi."/>
   <translation tag="The print file is damaged" tr="Baskı dosyası bozuk"/>
+  <translation tag="The print file is gone or has changed." tr="Baskı dosyası artık yok veya değişmiş."/>
   <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." tr="Baskı dosyası tüm baskı boyunca geçerlidir.&#10;Sonra kanal, Spoolman, malzeme ve yazıcı yapılandırması gelir.&#10;&quot;Elle ayarlandı&quot;: burada veya başka bir ekrandan değiştirildi."/>
   <translation tag="The print is canceled and you judge the strips printed so far." tr="Baskı iptal edilir ve o ana kadar basılan şeritleri değerlendirirsiniz."/>
   <translation tag="The print is canceled and you judge what has printed so far." tr="Baskı iptal edilecek; şimdiye kadar basılan kısmı değerlendireceksiniz."/>
@@ -6081,6 +6085,7 @@
   <translation tag="The printer can measure each tool&apos;s offset automatically. Run it on the tool offset calibration screen." tr="Yazıcı her baskı kafasının ofsetini otomatik ölçebilir. Baskı kafası ofset kalibrasyonu ekranından çalıştırın."/>
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." tr="Yazıcı basınç ilerletme değerini otomatik ölçebilir. PA kalibrasyonu ekranından çalıştırın."/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." tr="Yazıcı, filament değiştirmek veya bir parça yerleştirmek için seçilen katmanda duraklatılabilir. Katmanı baskı önizlemesinden ayarlayın."/>
+  <translation tag="The printer can&apos;t tell where the top of the print is, so the print can&apos;t be resumed." tr="Yazıcı baskının üst yüzeyinin nerede olduğunu belirleyemediğinden baskı sürdürülemez."/>
   <translation tag="The printer changed while you were deciding. Try again." tr="Siz karar verirken yazıcının durumu değişti. Yeniden deneyin."/>
   <translation tag="The printer changed." tr="Yazıcı değişti."/>
   <translation tag="The printer config has no section for this toolhead" tr="Yazıcı yapılandırmasında bu baskı kafası için bölüm yok"/>
@@ -6096,6 +6101,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." tr="Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." tr="Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."/>
   <translation tag="The printer did not finish the calibration." tr="Yazıcı kalibrasyonu tamamlamadı."/>
+  <translation tag="The printer did not reach its temperature in time." tr="Yazıcı zamanında istenen sıcaklığa ulaşamadı."/>
   <translation tag="The printer did not reply. Check that Klipper is running." tr="Yazıcı yanıt vermedi. Klipper&apos;ın çalıştığını kontrol edin."/>
   <translation tag="The printer did not report its toolhead limits." tr="Yazıcı, baskı kafası sınırlarını bildirmedi."/>
   <translation tag="The printer did not reset the filter" tr="Yazıcı filtre sayacını sıfırlamadı"/>
@@ -6130,6 +6136,7 @@
   <translation tag="The printer is back" tr="Yazıcı yeniden bağlandı"/>
   <translation tag="The printer is back. Continue with the offset stage." tr="Yazıcı yeniden bağlandı. Ofset aşamasına geçin."/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." tr="Yazıcı meşgul. Baskı veya başka hareket işlemi yokken kontrolü çalıştırın."/>
+  <translation tag="The printer is busy. Try again when it has stopped." tr="Yazıcı meşgul. Durduğunda yeniden deneyin."/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." tr="Yazıcı bu adımın komutunu tamamlıyor. İşlem bitince kaydedin."/>
   <translation tag="The printer is not connected." tr="Yazıcı bağlı değil."/>
   <translation tag="The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear." tr="Eksenler referanslanmamış. Devam ederseniz tüm eksenler referanslanacak ve baskı kafası hareket edecek. Tablanın boş olduğundan emin olun."/>
@@ -6162,6 +6169,7 @@
   <translation tag="The printer refused to extrude." tr="Yazıcı ekstrüde etmeyi reddetti."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." tr="Yazıcı filament yapılandırmasını reddetti. Baskı başlatılmadı."/>
   <translation tag="The printer replied without CFS status. Check that Klipper is running." tr="Yazıcı CFS durumu olmadan yanıt verdi. Klipper&apos;ın çalıştığını kontrol edin."/>
+  <translation tag="The printer reported an error and stopped the resume." tr="Yazıcı bir hata bildirdi ve baskıyı sürdürme işlemini durdurdu."/>
   <translation tag="The printer reported an error." tr="Yazıcı bir hata bildirdi."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." tr="Yazıcı ölçülen fan hızlarını bildirir. HelixScreen bunları Fanlar ekranında gösterir."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." tr="Yazıcıda kanal kaydı yok; bu nedenle filament yalnızca ekstrüder temizlenerek boşaltılabilir."/>
@@ -6415,6 +6423,8 @@
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." tr="Bu yazıcı bir {} gibi görünüyor ({}% güven). Modeli seçmek baskı öncesi seçeneklerini ve hazır ayarlarını açar."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." tr="Bu yazıcı doğrusal olmayan basınç ilerletme modeli kullanıyor; klasik K kulesi modelin bir kısmının üzerine yazar. Doğrusal Olmayan Ayarlayıcı&apos;yı kullanın."/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" tr="Bu yazıcının INDX makroları eksik: {}"/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." tr="Bu yazıcının Klipper sürümü bir baskıyı güvenle sürdüremez."/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." tr="Bu yazıcının Klipper sürümü bir dosyayı ortasından başlatamadığından baskı sürdürülemez."/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." tr="Bu yazıcının Moonraker&apos;ı API anahtarını reddetti. Ayarlar &gt; Bağlantı bölümündeki anahtarı kontrol edin."/>
   <translation tag="This printer&apos;s Moonraker requires a login. Add its API key in Settings &gt; Connection." tr="Bu yazıcının Moonraker&apos;ı oturum açılmasını gerektiriyor. API anahtarını Ayarlar &gt; Bağlantı bölümüne ekleyin."/>
   <translation tag="This printer&apos;s Z limits leave no room for the test strips." tr="Yazıcının Z sınırları test şeritleri için yeterli hareket alanı bırakmıyor."/>

@@ -64,6 +64,8 @@ namespace helix::ui {
 ///     so an offer that was suppressed only because the wizard owned the
 ///     screen now fires. This is what makes wizard suppression temporary
 ///     instead of permanent.
+///   - resume wizard left with the print unresumed: re-arms the offer latch and,
+///     after a failure, asks the plugin again.
 ///   - print lifecycle: a job that drops straight to Idle retries the recovery
 ///     probe and, for the backends plr_reoffers_after_job_drop names, re-evaluates
 ///     the offer the dead job's lifecycle held back. Firmware flags can lag a
@@ -78,7 +80,7 @@ class PlrOfferController {
 
   public:
     PlrOfferController();
-    ~PlrOfferController() = default;
+    ~PlrOfferController();
 
     PlrOfferController(const PlrOfferController&) = delete;
     PlrOfferController& operator=(const PlrOfferController&) = delete;
@@ -101,6 +103,10 @@ class PlrOfferController {
     /// plr_reoffers_after_job_drop names, re-evaluates the offer the dead job's
     /// lifecycle held back.
     void on_print_lifecycle_changed(PrintState next);
+    /// The user left the resume wizard with the print still unresumed: the
+    /// offer may show again. After a failure the plugin is asked at once; after
+    /// a cancel the next plugin status, or any other edge, offers it.
+    void on_resume_wizard_left(bool failed);
 
     /// Fire the recovery probe at most once per connection, and only from
     /// STANDBY. See the warning on plr_rpc::request_recovery_probe — this call

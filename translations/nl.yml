@@ -4197,6 +4197,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Eén omwenteling van het tandwiel verplaatst {:.3f} mm, niet {:.3f}. Met de nieuwe waarde draait Klipper het iets meer.'
   One-time setup: Eenmalige instelling
   'Only on {0}: {1} Hz': 'Alleen op {0}: {1} Hz'
+  Only skipped objects are left to print.: "Er zijn alleen nog overgeslagen objecten te printen."
   Only what the steps you picked need, asked once: Alleen wat de gekozen stappen nodig hebben, één keer gevraagd
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: Alleen zolang deze app verbonden is. Installeer de HelixPrint-plug-in om elke print te dekken.
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: Alleen zolang deze app verbonden is. Werk de HelixPrint-plug-in bij om elke print te dekken.
@@ -4667,6 +4668,7 @@ translations:
   Prints: Prints
   Prints Trend: Printtrend
   Prints on its own, about {}: Print zelfstandig, ongeveer {}
+  Prints that use several tools can't be resumed.: "Prints die meerdere tools gebruiken kunnen niet worden hervat."
   'Private:': 'Privé:'
   Pro: 'Pro'
   Probe: Probe
@@ -6305,6 +6307,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : De nozzle is heet. Borstel hem schoon met de meegeleverde staalborstel, houd de dockpositie schoon en tik dan op Volgende.
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: De nozzle is van de print getild en X en Y zijn gehomed. Bij hervatten zakt hij terug naar de hoogte waarop hij stopte.
+  The nozzle moved after it was lifted, so its height is no longer known.: "De nozzle is na het optillen bewogen, dus de hoogte is niet meer bekend."
   The nozzle probe finds Z zero: De nozzleprobe bepaalt Z-nul
   The nozzle target never arrived.: Het nozzledoel kwam nooit aan.
   The nozzle temperature asked for is outside the allowed range.: De gevraagde nozzletemperatuur ligt buiten het toegestane bereik.
@@ -6335,6 +6338,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: De print eindigde voordat er een laag geprint was. Er is niets gewijzigd.
   The print ended before the first strip. Nothing was changed.: De print eindigde vóór de eerste strook. Er is niets gewijzigd.
   The print file is damaged: Het printbestand is beschadigd
+  The print file is gone or has changed.: "Het printbestand is weg of gewijzigd."
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : 'Het printbestand gaat voor tijdens de hele print.
 
@@ -6363,6 +6367,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: De printer kan de offset van elke tool automatisch meten. Start dit op het kalibratiescherm voor tool-offsets.
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: De printer kan pressure advance zelf meten. Start dit op het PA-kalibratiescherm.
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: De printer kan pauzeren op een gekozen laag, voor een filamentwissel of een inzetstuk. Stel de laag in vanuit de printvoorbeeldweergave.
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "De printer kan niet bepalen waar de bovenkant van de print is, dus de print kan niet worden hervat."
   The printer changed while you were deciding. Try again.: De printer veranderde terwijl je aan het kiezen was. Probeer het opnieuw.
   The printer changed.: "De printer is gewijzigd."
   The printer config has no section for this toolhead: De printerconfiguratie heeft geen sectie voor deze printkop
@@ -6378,6 +6383,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start.'
   The printer did not finish the calibration.: De printer heeft de kalibratie niet afgerond.
+  The printer did not reach its temperature in time.: "De printer heeft zijn temperatuur niet op tijd bereikt."
   The printer did not reply. Check that Klipper is running.: 'De printer antwoordde niet. Controleer of Klipper draait.'
   The printer did not report its toolhead limits.: De printer heeft de limieten van zijn printkop niet gemeld.
   The printer did not reset the filter: De printer heeft het filter niet gereset
@@ -6409,6 +6415,7 @@ translations:
   The printer is back: De printer is terug
   The printer is back. Continue with the offset stage.: De printer is terug. Ga verder met de offsetfase.
   The printer is busy. Run the check when no print or other motion is in progress.: De printer is bezig. Voer de controle uit als er geen print of andere beweging loopt.
+  The printer is busy. Try again when it has stopped.: "De printer is bezig. Probeer het opnieuw als hij stilstaat."
   The printer is finishing a step's command. Save once it is done.: De printer rondt het commando van een stap af. Sla op zodra hij klaar is.
   The printer is not connected.: De printer is niet verbonden.
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: De printer is niet gehomed. Doorgaan homet alle assen en beweegt de printkop. Zorg dat het bed vrij is.
@@ -6445,6 +6452,7 @@ translations:
   The printer refused to extrude.: 'De printer weigerde te extruderen.'
   The printer rejected the filament configuration. The print was not started.: De printer heeft de filamentconfiguratie geweigerd. De print is niet gestart.
   The printer replied without CFS status. Check that Klipper is running.: 'De printer antwoordde zonder CFS-status. Controleer of Klipper draait.'
+  The printer reported an error and stopped the resume.: "De printer meldde een fout en heeft het hervatten gestopt."
   The printer reported an error.: De printer meldde een fout.
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: De printer meldt gemeten ventilatortoerentallen. HelixScreen toont ze op het scherm Ventilatoren.
   The printer reports no lane record, so only clearing the extruder can unload it.: De printer meldt geen baanregistratie, dus alleen het leegmaken van de extruder kan hem ontladen.
@@ -6749,6 +6757,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : Deze printer gebruikt een niet-lineair pressure advance-model, en een klassieke K-toren zou een deel ervan overschrijven. Gebruik de niet-lineaire tuner.
   'This printer''s INDX macros are missing: {}': 'De INDX-macro''s van deze printer ontbreken: {}'
+  This printer's Klipper build can't resume a print safely.: "De Klipper-versie van deze printer kan een print niet veilig hervatten."
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "De Klipper-versie van deze printer kan een bestand niet halverwege starten, dus de print kan niet worden hervat."
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: De Moonraker van deze printer weigerde de API-sleutel. Controleer de sleutel in Instellingen > Verbinding.
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: De Moonraker van deze printer vereist een login. Voeg de API-sleutel toe in Instellingen > Verbinding.
   This printer's Z limits leave no room for the test strips.: De Z-limieten van deze printer laten geen ruimte voor de teststroken.

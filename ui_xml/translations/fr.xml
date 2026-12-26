@@ -3962,6 +3962,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." fr="Un tour de l&apos;engrenage déplace {:.3f} mm, pas {:.3f}. Avec la nouvelle valeur, Klipper le tourne un peu plus."/>
   <translation tag="One-time setup" fr="Configuration initiale"/>
   <translation tag="Only on {0}: {1} Hz" fr="Seulement sur {0} : {1} Hz"/>
+  <translation tag="Only skipped objects are left to print." fr="Il ne reste que des objets ignorés à imprimer."/>
   <translation tag="Only what the steps you picked need, asked once" fr="Seulement ce dont les étapes choisies ont besoin, demandé une fois"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." fr="Uniquement tant que cette appli est connectée. Installez le plugin HelixPrint pour couvrir chaque impression."/>
   <translation tag="Only while this app is connected. Update the HelixPrint plugin to cover every print." fr="Uniquement tant que cette appli est connectée. Mettez à jour le plugin HelixPrint pour couvrir chaque impression."/>
@@ -4429,6 +4430,7 @@
   <translation tag="Prints" fr="Impressions"/>
   <translation tag="Prints Trend" fr="Tendance des impressions"/>
   <translation tag="Prints on its own, about {}" fr="Imprime seul, environ {}"/>
+  <translation tag="Prints that use several tools can&apos;t be resumed." fr="Les impressions qui utilisent plusieurs outils ne peuvent pas être reprises."/>
   <translation tag="Private:" fr="Privé :"/>
   <translation tag="Pro" fr="Pro"/>
   <translation tag="Probe" fr="Sonde"/>
@@ -6032,6 +6034,7 @@
   <translation tag="The nozzle is clear of the print" fr="La buse ne touche pas l&apos;impression"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." fr="La buse est chaude. Brossez-la avec la brosse métallique fournie, gardez la position d&apos;ancrage propre, puis appuyez sur Suivant."/>
   <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." fr="La buse est levée au-dessus de l&apos;impression et X et Y sont mis à l&apos;origine. La reprise la redescend à la hauteur où elle s&apos;est arrêtée."/>
+  <translation tag="The nozzle moved after it was lifted, so its height is no longer known." fr="La buse a bougé après avoir été levée, donc sa hauteur n&apos;est plus connue."/>
   <translation tag="The nozzle probe finds Z zero" fr="La sonde de buse trouve le zéro Z"/>
   <translation tag="The nozzle target never arrived." fr="La température cible de la buse n&apos;a jamais été atteinte."/>
   <translation tag="The nozzle temperature asked for is outside the allowed range." fr="La température de buse demandée est hors de la plage autorisée."/>
@@ -6067,6 +6070,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." fr="L&apos;impression s&apos;est terminée avant la première couche. Rien n&apos;a été modifié."/>
   <translation tag="The print ended before the first strip. Nothing was changed." fr="L&apos;impression s&apos;est terminée avant la première bande. Rien n&apos;a été modifié."/>
   <translation tag="The print file is damaged" fr="Le fichier d&apos;impression est endommagé"/>
+  <translation tag="The print file is gone or has changed." fr="Le fichier d&apos;impression a disparu ou a changé."/>
   <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." fr="Le fichier d&apos;impression l&apos;emporte pour toute l&apos;impression.&#10;Puis la voie, puis Spoolman, puis le matériau, puis la configuration de l&apos;imprimante.&#10;&quot;Réglé à la main&quot; : modifié ici ou depuis un autre écran."/>
   <translation tag="The print is canceled and you judge the strips printed so far." fr="L&apos;impression est annulée et vous jugez les bandes imprimées jusqu&apos;ici."/>
   <translation tag="The print is canceled and you judge what has printed so far." fr="L&apos;impression est annulée et vous jugez ce qui a été imprimé jusque-là."/>
@@ -6089,6 +6093,7 @@
   <translation tag="The printer can measure each tool&apos;s offset automatically. Run it on the tool offset calibration screen." fr="L&apos;imprimante peut mesurer automatiquement le décalage de chaque outil. Lancez-le dans l&apos;écran de calibration des décalages d&apos;outils."/>
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." fr="L&apos;imprimante peut mesurer le pressure advance toute seule. Lancez-le sur l&apos;écran Calibration PA."/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." fr="L&apos;imprimante peut se mettre en pause à une couche choisie, pour changer de filament ou insérer une pièce. Choisissez la couche depuis l&apos;aperçu d&apos;impression."/>
+  <translation tag="The printer can&apos;t tell where the top of the print is, so the print can&apos;t be resumed." fr="L&apos;imprimante ne peut pas déterminer où se trouve le haut de l&apos;impression, donc l&apos;impression ne peut pas être reprise."/>
   <translation tag="The printer changed while you were deciding. Try again." fr="L&apos;imprimante a changé pendant votre choix. Réessayez."/>
   <translation tag="The printer changed." fr="L&apos;imprimante a changé."/>
   <translation tag="The printer config has no section for this toolhead" fr="La configuration de l&apos;imprimante n&apos;a pas de section pour cette tête d&apos;outil"/>
@@ -6104,6 +6109,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." fr="L&apos;imprimante n&apos;a pas confirmé le changement, il est donc peut-être enregistré. Vérifiez le réglage avant d&apos;enregistrer à nouveau."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." fr="L&apos;imprimante n&apos;a pas confirmé le démarrage de l&apos;impression ({}). Elle peut encore démarrer : vérifiez l&apos;imprimante avant de la relancer."/>
   <translation tag="The printer did not finish the calibration." fr="L&apos;imprimante n&apos;a pas terminé la calibration."/>
+  <translation tag="The printer did not reach its temperature in time." fr="L&apos;imprimante n&apos;a pas atteint sa température à temps."/>
   <translation tag="The printer did not reply. Check that Klipper is running." fr="L&apos;imprimante n&apos;a pas répondu. Vérifiez que Klipper est en marche."/>
   <translation tag="The printer did not report its toolhead limits." fr="L&apos;imprimante n&apos;a pas indiqué les limites de sa tête d&apos;outil."/>
   <translation tag="The printer did not reset the filter" fr="L&apos;imprimante n&apos;a pas réinitialisé le filtre"/>
@@ -6138,6 +6144,7 @@
   <translation tag="The printer is back" fr="L&apos;imprimante est de retour"/>
   <translation tag="The printer is back. Continue with the offset stage." fr="L&apos;imprimante est de retour. Passez à l&apos;étape du décalage."/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." fr="L&apos;imprimante est occupée. Lancez la vérification lorsqu&apos;aucune impression ni aucun autre mouvement n&apos;est en cours."/>
+  <translation tag="The printer is busy. Try again when it has stopped." fr="L&apos;imprimante est occupée. Réessayez quand elle sera arrêtée."/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." fr="L&apos;imprimante termine la commande d&apos;une étape. Enregistrez une fois terminé."/>
   <translation tag="The printer is not connected." fr="L&apos;imprimante n&apos;est pas connectée."/>
   <translation tag="The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear." fr="L&apos;imprimante n&apos;est pas référencée. Continuer référencera tous les axes et déplacera la tête d&apos;outil. Assurez-vous que le plateau est dégagé."/>
@@ -6170,6 +6177,7 @@
   <translation tag="The printer refused to extrude." fr="L&apos;imprimante a refusé d&apos;extruder."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." fr="L&apos;imprimante a rejeté la configuration du filament. L&apos;impression n&apos;a pas été démarrée."/>
   <translation tag="The printer replied without CFS status. Check that Klipper is running." fr="L&apos;imprimante a répondu sans l&apos;état du CFS. Vérifiez que Klipper est en marche."/>
+  <translation tag="The printer reported an error and stopped the resume." fr="L&apos;imprimante a signalé une erreur et a arrêté la reprise."/>
   <translation tag="The printer reported an error." fr="L&apos;imprimante a signalé une erreur."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." fr="L&apos;imprimante signale les vitesses mesurées des ventilateurs. HelixScreen les affiche sur l&apos;écran Ventilateurs."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." fr="L&apos;imprimante n&apos;indique aucun enregistrement de voie, donc seul le vidage de l&apos;extrudeur peut décharger."/>
@@ -6423,6 +6431,8 @@
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." fr="Cette imprimante ressemble à un {} ({} % de confiance). Choisir le modèle active ses options et préréglages de pré-impression."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." fr="Cette imprimante utilise un modèle de pressure advance non linéaire, et une tour K classique en écraserait une partie. Utilisez le réglage non linéaire."/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" fr="Il manque aux macros INDX de cette imprimante : {}"/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." fr="La version de Klipper de cette imprimante ne peut pas reprendre une impression en toute sécurité."/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." fr="La version de Klipper de cette imprimante ne peut pas démarrer un fichier en cours de route, donc l&apos;impression ne peut pas être reprise."/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." fr="Le Moonraker de cette imprimante a refusé sa clé API. Vérifiez la clé dans Paramètres &gt; Connexion."/>
   <translation tag="This printer&apos;s Moonraker requires a login. Add its API key in Settings &gt; Connection." fr="Le Moonraker de cette imprimante exige une connexion. Ajoutez sa clé API dans Paramètres &gt; Connexion."/>
   <translation tag="This printer&apos;s Z limits leave no room for the test strips." fr="Les limites Z de cette imprimante ne laissent pas de place pour les bandes de test."/>

@@ -4052,6 +4052,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Dişlinin bir turu {:.3f} mm ilerletir, {:.3f} değil. Yeni değerle Klipper onu biraz daha fazla döndürür.'
   "One-time setup": "Tek seferlik kurulum"
   "Only on {0}: {1} Hz": "Yalnızca {0}: {1} Hz"
+  Only skipped objects are left to print.: "Yalnızca atlanan nesneler kaldı."
   "Only what the steps you picked need, asked once": "Yalnızca seçtiğiniz adımların gerektirdikleri; bir kez sorulur"
   "Only while this app is connected. Install the HelixPrint plugin to cover every print.": "Yalnızca uygulama bağlıyken. Tüm baskıları kapsamak için HelixPrint eklentisini kurun."
   "Only while this app is connected. Update the HelixPrint plugin to cover every print.": "Yalnızca uygulama bağlıyken. Tüm baskıları kapsamak için HelixPrint eklentisini güncelleyin."
@@ -4515,6 +4516,7 @@ translations:
   "Prints": "Baskılar"
   "Prints Trend": "Baskı Eğilimi"
   "Prints on its own, about {}": "Kendiliğinden yazdırır, yaklaşık {}"
+  Prints that use several tools can't be resumed.: "Birden fazla araç kullanan baskılar sürdürülemez."
   "Private:": "Özel:"
   Pro: 'Pro'
   "Probe": "Prob"
@@ -6119,6 +6121,7 @@ translations:
   ? "The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next."
   : "Nozul sıcak. Yazıcıyla gelen tel fırçayla temizleyin; park konumunu da temiz tutun. Ardından İleri'ye dokunun."
   "The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.": "Nozul baskıdan uzaklaştırılır ve X ile Y eksenleri referanslanır. Baskı sürdürülürken durduğu yüksekliğe geri indirilir."
+  The nozzle moved after it was lifted, so its height is no longer known.: "Nozul kaldırıldıktan sonra hareket ettiğinden yüksekliği artık bilinmiyor."
   "The nozzle probe finds Z zero": "Nozzle probu Z sıfırını bulur"
   "The nozzle target never arrived.": "Nozul hedef sıcaklığa ulaşamadı."
   "The nozzle temperature asked for is outside the allowed range.": "İstenen nozul sıcaklığı izin verilen aralığın dışında."
@@ -6169,6 +6172,7 @@ translations:
   "The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.": "Yazıcı her baskı kafasının ofsetini otomatik ölçebilir. Baskı kafası ofset kalibrasyonu ekranından çalıştırın."
   "The printer can measure pressure advance on its own. Run it on the PA calibration screen.": "Yazıcı basınç ilerletme değerini otomatik ölçebilir. PA kalibrasyonu ekranından çalıştırın."
   "The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.": "Yazıcı, filament değiştirmek veya bir parça yerleştirmek için seçilen katmanda duraklatılabilir. Katmanı baskı önizlemesinden ayarlayın."
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "Yazıcı baskının üst yüzeyinin nerede olduğunu belirleyemediğinden baskı sürdürülemez."
   "The printer changed while you were deciding. Try again.": "Siz karar verirken yazıcının durumu değişti. Yeniden deneyin."
   The printer changed.: "Yazıcı değişti."
   "The printer config has no section for this toolhead": "Yazıcı yapılandırmasında bu baskı kafası için bölüm yok"
@@ -6184,6 +6188,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."
   "The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.": "Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."
   "The printer did not finish the calibration.": "Yazıcı kalibrasyonu tamamlamadı."
+  The printer did not reach its temperature in time.: "Yazıcı zamanında istenen sıcaklığa ulaşamadı."
   The printer did not reply. Check that Klipper is running.: 'Yazıcı yanıt vermedi. Klipper''ın çalıştığını kontrol edin.'
   "The printer did not report its toolhead limits.": "Yazıcı, baskı kafası sınırlarını bildirmedi."
   "The printer did not reset the filter": "Yazıcı filtre sayacını sıfırlamadı"
@@ -6212,6 +6217,7 @@ translations:
   "The printer is back": "Yazıcı yeniden bağlandı"
   "The printer is back. Continue with the offset stage.": "Yazıcı yeniden bağlandı. Ofset aşamasına geçin."
   "The printer is busy. Run the check when no print or other motion is in progress.": "Yazıcı meşgul. Baskı veya başka hareket işlemi yokken kontrolü çalıştırın."
+  The printer is busy. Try again when it has stopped.: "Yazıcı meşgul. Durduğunda yeniden deneyin."
   "The printer is finishing a step's command. Save once it is done.": "Yazıcı bu adımın komutunu tamamlıyor. İşlem bitince kaydedin."
   "The printer is not connected.": "Yazıcı bağlı değil."
   "The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.": "Eksenler referanslanmamış. Devam ederseniz tüm eksenler referanslanacak ve baskı kafası hareket edecek. Tablanın boş olduğundan emin olun."
@@ -6248,6 +6254,7 @@ translations:
   The printer refused to extrude.: 'Yazıcı ekstrüde etmeyi reddetti.'
   "The printer rejected the filament configuration. The print was not started.": "Yazıcı filament yapılandırmasını reddetti. Baskı başlatılmadı."
   The printer replied without CFS status. Check that Klipper is running.: 'Yazıcı CFS durumu olmadan yanıt verdi. Klipper''ın çalıştığını kontrol edin.'
+  The printer reported an error and stopped the resume.: "Yazıcı bir hata bildirdi ve baskıyı sürdürme işlemini durdurdu."
   "The printer reported an error.": "Yazıcı bir hata bildirdi."
   "The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.": "Yazıcı ölçülen fan hızlarını bildirir. HelixScreen bunları Fanlar ekranında gösterir."
   "The printer reports no lane record, so only clearing the extruder can unload it.": "Yazıcıda kanal kaydı yok; bu nedenle filament yalnızca ekstrüder temizlenerek boşaltılabilir."
@@ -6532,6 +6539,8 @@ translations:
   ? "This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner."
   : "Bu yazıcı doğrusal olmayan basınç ilerletme modeli kullanıyor; klasik K kulesi modelin bir kısmının üzerine yazar. Doğrusal Olmayan Ayarlayıcı'yı kullanın."
   "This printer's INDX macros are missing: {}": "Bu yazıcının INDX makroları eksik: {}"
+  This printer's Klipper build can't resume a print safely.: "Bu yazıcının Klipper sürümü bir baskıyı güvenle sürdüremez."
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "Bu yazıcının Klipper sürümü bir dosyayı ortasından başlatamadığından baskı sürdürülemez."
   "This printer's Moonraker rejected its API key. Check the key in Settings > Connection.": "Bu yazıcının Moonraker'ı API anahtarını reddetti. Ayarlar > Bağlantı bölümündeki anahtarı kontrol edin."
   "This printer's Moonraker requires a login. Add its API key in Settings > Connection.": "Bu yazıcının Moonraker'ı oturum açılmasını gerektiriyor. API anahtarını Ayarlar > Bağlantı bölümüne ekleyin."
   "This printer's accelerometer measures up to {0:.0f} Hz, so faster ripples are not shown.": "Bu yazıcının ivmeölçeri en fazla {0:.0f} Hz ölçebiliyor; daha hızlı titreşimler gösterilmiyor."
@@ -7852,6 +7861,7 @@ translations:
   "The dryer is not answering. Set up ff-vds: {}": "Kurutucu yanıt vermiyor. ff-vds yapılandırın: {}"
   "The lowest strip you can pick: the one before you backed off.": "Seçebileceğiniz en alçak şerit: geri çekilmeden önceki şerit."
   "The print ended before the first strip. Nothing was changed.": "Baskı ilk şeritten önce sona erdi. Hiçbir ayar değiştirilmedi."
+  The print file is gone or has changed.: "Baskı dosyası artık yok veya değişmiş."
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : 'Baskı dosyası tüm baskı boyunca geçerlidir.
 

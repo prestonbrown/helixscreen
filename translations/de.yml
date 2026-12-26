@@ -4110,6 +4110,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Eine Umdrehung des Zahnrads bewegt {:.3f} mm, nicht {:.3f}. Mit dem neuen Wert dreht Klipper es etwas mehr.'
   One-time setup: "Einmalige Einrichtung"
   'Only on {0}: {1} Hz': "Nur bei {0}: {1} Hz"
+  Only skipped objects are left to print.: "Es sind nur noch übersprungene Objekte zu drucken."
   Only what the steps you picked need, asked once: Nur was die gewählten Schritte brauchen, einmal gefragt
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: 'Nur solange diese App verbunden ist. Installieren Sie das HelixPrint-Plugin, um jeden Druck abzudecken.'
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: 'Nur solange diese App verbunden ist. Aktualisieren Sie das HelixPrint-Plugin, um jeden Druck abzudecken.'
@@ -4576,6 +4577,7 @@ translations:
   Prints: Drucke
   Prints Trend: Drucktrend
   "Prints on its own, about {}": "Druckt selbstständig, etwa {}"
+  Prints that use several tools can't be resumed.: "Drucke mit mehreren Werkzeugen können nicht fortgesetzt werden."
   'Private:': 'Privat:'
   Pro: 'Pro'
   Probe: Sonde
@@ -6208,6 +6210,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : Die Düse ist heiß. Bürste sie mit der mitgelieferten Drahtbürste sauber, halte die Parkposition sauber und tippe dann auf Weiter.
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "Die Düse ist vom Druck abgehoben und X und Y sind referenziert. Beim Fortsetzen senkt sie sich wieder auf die Höhe, an der sie stoppte."
+  The nozzle moved after it was lifted, so its height is no longer known.: "Die Düse hat sich nach dem Anheben bewegt, daher ist ihre Höhe nicht mehr bekannt."
   The nozzle probe finds Z zero: "Der Düsensensor ermittelt den Z-Nullpunkt"
   The nozzle target never arrived.: "Die Düsen-Zieltemperatur kam nicht an."
   The nozzle temperature asked for is outside the allowed range.: 'Die angeforderte Düsentemperatur liegt außerhalb des erlaubten Bereichs.'
@@ -6241,6 +6244,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: Der Druck endete, bevor eine Schicht gedruckt wurde. Nichts wurde geändert.
   The print ended before the first strip. Nothing was changed.: Der Druck endete vor dem ersten Streifen. Nichts wurde geändert.
   The print file is damaged: Die Druckdatei ist beschädigt
+  The print file is gone or has changed.: "Die Druckdatei fehlt oder wurde geändert."
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : 'Die Druckdatei gilt für den ganzen Druck.
 
@@ -6269,6 +6273,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: 'Der Drucker kann den Versatz jedes Werkzeugs automatisch messen. Starten Sie dies im Bildschirm Werkzeugversatz-Kalibrierung.'
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'Der Drucker kann Pressure Advance selbst messen. Starte es im PA-Kalibrierung-Bildschirm.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'Der Drucker kann bei einer gewählten Schicht pausieren, etwa für einen Filamentwechsel oder ein Einlegeteil. Lege die Schicht in der Druckvorschau fest.'
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "Der Drucker kann nicht erkennen, wo die Oberkante des Drucks ist, daher kann der Druck nicht fortgesetzt werden."
   The printer changed while you were deciding. Try again.: "Der Drucker hat sich währenddessen geändert. Bitte erneut versuchen."
   The printer changed.: "Der Drucker hat sich geändert."
   The printer config has no section for this toolhead: "Die Druckerkonfiguration hat keinen Abschnitt für diesen Werkzeugkopf"
@@ -6284,6 +6289,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Der Drucker hat die Änderung nicht bestätigt, sie ist daher möglicherweise gespeichert. Prüfe die Einstellung, bevor du erneut speicherst."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Der Drucker hat den Druckstart nicht bestätigt ({}). Er kann trotzdem noch starten: Prüfe den Drucker, bevor du ihn erneut startest.'
   The printer did not finish the calibration.: "Der Drucker hat die Kalibrierung nicht abgeschlossen."
+  The printer did not reach its temperature in time.: "Der Drucker hat seine Temperatur nicht rechtzeitig erreicht."
   The printer did not reply. Check that Klipper is running.: 'Der Drucker hat nicht geantwortet. Prüfen, ob Klipper läuft.'
   The printer did not report its toolhead limits.: 'Der Drucker hat die Grenzwerte seines Werkzeugkopfs nicht gemeldet.'
   The printer did not reset the filter: 'Der Drucker hat den Filter nicht zurückgesetzt'
@@ -6315,6 +6321,7 @@ translations:
   The printer is back: "Der Drucker ist wieder da"
   The printer is back. Continue with the offset stage.: "Der Drucker ist wieder da. Weiter mit der Versatz-Stufe."
   The printer is busy. Run the check when no print or other motion is in progress.: 'Der Drucker ist beschäftigt. Führe die Prüfung aus, wenn kein Druck und keine andere Bewegung läuft.'
+  The printer is busy. Try again when it has stopped.: "Der Drucker ist beschäftigt. Bitte erneut versuchen, wenn er stillsteht."
   The printer is finishing a step's command. Save once it is done.: "Der Drucker beendet noch den Befehl eines Schritts. Speichere, sobald er fertig ist."
   The printer is not connected.: 'Der Drucker ist nicht verbunden.'
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: Der Drucker ist nicht referenziert. Wenn Sie fortfahren, werden alle Achsen referenziert und der Werkzeugkopf bewegt sich. Stellen Sie sicher, dass das Heizbett frei ist.
@@ -6351,6 +6358,7 @@ translations:
   The printer refused to extrude.: 'Der Drucker hat das Extrudieren verweigert.'
   The printer rejected the filament configuration. The print was not started.: Der Drucker hat die Filamentkonfiguration abgelehnt. Der Druck wurde nicht gestartet.
   The printer replied without CFS status. Check that Klipper is running.: 'Der Drucker hat ohne CFS-Status geantwortet. Prüfen, ob Klipper läuft.'
+  The printer reported an error and stopped the resume.: "Der Drucker hat einen Fehler gemeldet und das Fortsetzen abgebrochen."
   The printer reported an error.: "Der Drucker hat einen Fehler gemeldet."
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'Der Drucker meldet gemessene Lüfterdrehzahlen. HelixScreen zeigt sie im Lüfter-Bildschirm an.'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'Der Drucker meldet keine Spuraufzeichnung, daher kann nur das Leeren des Extruders entladen.'
@@ -6644,6 +6652,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "Dieser Drucker nutzt ein nichtlineares Pressure-Advance-Modell, und ein klassischer K-Turm würde einen Teil davon überschreiben. Nutze den Nichtlinear-Tuner."
   "This printer's INDX macros are missing: {}": "Den INDX-Makros dieses Druckers fehlt: {}"
+  This printer's Klipper build can't resume a print safely.: "Die Klipper-Version dieses Druckers kann einen Druck nicht sicher fortsetzen."
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "Die Klipper-Version dieses Druckers kann eine Datei nicht mittendrin starten, daher kann der Druck nicht fortgesetzt werden."
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'Das Moonraker dieses Druckers hat seinen API-Schlüssel abgelehnt. Prüfe den Schlüssel unter Einstellungen > Verbindung.'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'Das Moonraker dieses Druckers verlangt eine Anmeldung. Trage seinen API-Schlüssel unter Einstellungen > Verbindung ein.'
   This printer's Z limits leave no room for the test strips.: Die Z-Grenzen dieses Druckers lassen keinen Platz für die Teststreifen.

@@ -4014,6 +4014,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." pl="Jeden obrót koła zębatego przesuwa {:.3f} mm, a nie {:.3f}. Z nową wartością Klipper obraca je trochę więcej."/>
   <translation tag="One-time setup" pl="Jednorazowa konfiguracja"/>
   <translation tag="Only on {0}: {1} Hz" pl="Tylko na {0}: {1} Hz"/>
+  <translation tag="Only skipped objects are left to print." pl="Do wydrukowania pozostały tylko pominięte obiekty."/>
   <translation tag="Only what the steps you picked need, asked once" pl="Tylko to, czego potrzebują wybrane kroki, pytane raz"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." pl="Tylko gdy ta aplikacja jest połączona. Zainstaluj wtyczkę HelixPrint, aby objąć każdy wydruk."/>
   <translation tag="Only while this app is connected. Update the HelixPrint plugin to cover every print." pl="Tylko gdy ta aplikacja jest połączona. Zaktualizuj wtyczkę HelixPrint, aby objąć każdy wydruk."/>
@@ -4490,6 +4491,7 @@
   <translation tag="Prints" pl="Wydruki"/>
   <translation tag="Prints Trend" pl="Trend wydruków"/>
   <translation tag="Prints on its own, about {}" pl="Drukuje się samo, ok. {}"/>
+  <translation tag="Prints that use several tools can&apos;t be resumed." pl="Wydruków używających kilku narzędzi nie można wznowić."/>
   <translation tag="Private:" pl="Prywatny:"/>
   <translation tag="Pro" pl="Pro"/>
   <translation tag="Probe" pl="Sonda"/>
@@ -6096,6 +6098,7 @@
   <translation tag="The nozzle is clear of the print" pl="Dysza jest z dala od wydruku"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." pl="Dysza jest gorąca. Oczyść ją drucianą szczotką dołączoną do drukarki i utrzymuj miejsce dokowania w czystości, potem dotknij Dalej."/>
   <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." pl="Dysza jest uniesiona nad wydrukiem, a X i Y są zbazowane. Wznowienie opuści ją do wysokości, na której się zatrzymała."/>
+  <translation tag="The nozzle moved after it was lifted, so its height is no longer known." pl="Dysza poruszyła się po uniesieniu, więc jej wysokość nie jest już znana."/>
   <translation tag="The nozzle probe finds Z zero" pl="Sonda dyszy znajduje zero Z"/>
   <translation tag="The nozzle target never arrived." pl="Dysza nie osiągnęła temperatury docelowej."/>
   <translation tag="The nozzle temperature asked for is outside the allowed range." pl="Żądana temperatura dyszy jest poza dozwolonym zakresem."/>
@@ -6131,6 +6134,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." pl="Wydruk zakończył się przed wydrukowaniem jakiejkolwiek warstwy. Nic nie zmieniono."/>
   <translation tag="The print ended before the first strip. Nothing was changed." pl="Wydruk zakończył się przed pierwszym paskiem. Nic nie zmieniono."/>
   <translation tag="The print file is damaged" pl="Plik wydruku jest uszkodzony"/>
+  <translation tag="The print file is gone or has changed." pl="Pliku wydruku już nie ma albo został zmieniony."/>
   <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." pl="Plik wydruku ma pierwszeństwo przez cały wydruk.&#10;Potem tor, Spoolman, materiał i konfiguracja drukarki.&#10;&quot;Ustawione ręcznie&quot;: zmienione tutaj lub na innym ekranie."/>
   <translation tag="The print is canceled and you judge the strips printed so far." pl="Wydruk zostanie anulowany, a ty ocenisz paski wydrukowane do tej pory."/>
   <translation tag="The print is canceled and you judge what has printed so far." pl="Wydruk zostanie anulowany, a ty ocenisz to, co już się wydrukowało."/>
@@ -6153,6 +6157,7 @@
   <translation tag="The printer can measure each tool&apos;s offset automatically. Run it on the tool offset calibration screen." pl="Drukarka może automatycznie zmierzyć offset każdego narzędzia. Uruchom to na ekranie kalibracji offsetów narzędzi."/>
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." pl="Drukarka może sama zmierzyć pressure advance. Uruchom to na ekranie kalibracji PA."/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." pl="Drukarka może zatrzymać się na wybranej warstwie, aby wymienić filament lub włożyć wkładkę. Ustaw warstwę w podglądzie wydruku."/>
+  <translation tag="The printer can&apos;t tell where the top of the print is, so the print can&apos;t be resumed." pl="Drukarka nie może ustalić, gdzie jest wierzch wydruku, więc nie można go wznowić."/>
   <translation tag="The printer changed while you were deciding. Try again." pl="Drukarka zmieniła się w trakcie decyzji. Spróbuj ponownie."/>
   <translation tag="The printer changed." pl="Drukarka została zmieniona."/>
   <translation tag="The printer config has no section for this toolhead" pl="Konfiguracja drukarki nie ma sekcji dla tej głowicy"/>
@@ -6168,6 +6173,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." pl="Drukarka nie potwierdziła zmiany, więc może być zapisana albo nie. Sprawdź ustawienie przed ponownym zapisem."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." pl="Drukarka nie potwierdziła rozpoczęcia druku ({}). Może jeszcze wystartować: sprawdź drukarkę, zanim uruchomisz go ponownie."/>
   <translation tag="The printer did not finish the calibration." pl="Drukarka nie zakończyła kalibracji."/>
+  <translation tag="The printer did not reach its temperature in time." pl="Drukarka nie osiągnęła temperatury na czas."/>
   <translation tag="The printer did not reply. Check that Klipper is running." pl="Drukarka nie odpowiedziała. Sprawdź, czy Klipper działa."/>
   <translation tag="The printer did not report its toolhead limits." pl="Drukarka nie podała limitów głowicy."/>
   <translation tag="The printer did not reset the filter" pl="Drukarka nie zresetowała filtra"/>
@@ -6202,6 +6208,7 @@
   <translation tag="The printer is back" pl="Drukarka jest z powrotem"/>
   <translation tag="The printer is back. Continue with the offset stage." pl="Drukarka wróciła. Przejdź do etapu przesunięcia."/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." pl="Drukarka jest zajęta. Uruchom sprawdzanie, gdy nie trwa druk ani inny ruch."/>
+  <translation tag="The printer is busy. Try again when it has stopped." pl="Drukarka jest zajęta. Spróbuj ponownie, gdy się zatrzyma."/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." pl="Drukarka kończy polecenie kroku. Zapisz, gdy skończy."/>
   <translation tag="The printer is not connected." pl="Drukarka nie jest połączona."/>
   <translation tag="The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear." pl="Drukarka nie jest zbazowana. Kontynuacja zbazuje wszystkie osie, poruszając głowicą. Upewnij się, że stół jest pusty."/>
@@ -6234,6 +6241,7 @@
   <translation tag="The printer refused to extrude." pl="Drukarka odmówiła wytłaczania."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." pl="Drukarka odrzuciła konfigurację filamentu. Wydruku nie rozpoczęto."/>
   <translation tag="The printer replied without CFS status. Check that Klipper is running." pl="Drukarka odpowiedziała bez stanu CFS. Sprawdź, czy Klipper działa."/>
+  <translation tag="The printer reported an error and stopped the resume." pl="Drukarka zgłosiła błąd i przerwała wznawianie."/>
   <translation tag="The printer reported an error." pl="Drukarka zgłosiła błąd."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." pl="Drukarka zgłasza zmierzone prędkości wentylatorów. HelixScreen pokazuje je na ekranie Wentylatory."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." pl="Drukarka nie zgłasza zapisu torów, więc rozładować można tylko czyszcząc ekstruder."/>
@@ -6487,6 +6495,8 @@
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." pl="Ta drukarka wygląda na {} (pewność {}%). Wybór modelu włącza jego opcje przed drukiem i ustawienia."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." pl="Ta drukarka działa w nieliniowym modelu pressure advance, a klasyczna wieża K nadpisałaby jego część. Użyj stroika nieliniowego."/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" pl="Brakuje makr INDX tej drukarki: {}"/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." pl="Wersja Klippera tej drukarki nie może bezpiecznie wznowić wydruku."/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." pl="Wersja Klippera tej drukarki nie może zacząć pliku od środka, więc nie można wznowić wydruku."/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." pl="Moonraker tej drukarki odrzucił klucz API. Sprawdź klucz w Ustawienia &gt; Połączenie."/>
   <translation tag="This printer&apos;s Moonraker requires a login. Add its API key in Settings &gt; Connection." pl="Moonraker tej drukarki wymaga logowania. Dodaj klucz API w Ustawienia &gt; Połączenie."/>
   <translation tag="This printer&apos;s Z limits leave no room for the test strips." pl="Limity Z tej drukarki nie zostawiają miejsca na paski testowe."/>

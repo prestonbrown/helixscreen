@@ -454,9 +454,10 @@ def test_an_excluded_object_right_after_the_one_cut_in_is_skipped_too():
 def test_only_the_cut_object_excluded_lands_at_the_next_printed_move():
     data = gcode(OBJECTS)
     moved = leave_excluded_object(io.BytesIO(data), point_at(data, b"G1 X2 Y1"), ["box"])
-    assert moved.offset == data.index(b"G1 X10 Y10 E4")
+    # `G1 X10 Y10 E4` starts on box, so it is skipped too.
+    assert moved.offset == data.index(b"G1 X11 Y10 E5")
     assert moved.state.current_object == "peg"
-    assert moved.state.last_position[:2] == [3.0, 1.0]
+    assert moved.state.last_position[:2] == [10.0, 10.0]
 
 
 def test_state_changed_inside_the_skipped_block_is_carried():
@@ -471,11 +472,44 @@ def test_state_changed_inside_the_skipped_block_is_carried():
     assert state.heater_targets["extruder"] == 230.0
     assert state.fan_speeds["fan"] == pytest.approx(128 / 255.0)
     assert state.layer == 2
-    # Relative from G92 E0: box's last line and peg's two. In M83 the
-    # following `G1 E4.2` extrudes outside any object, so it is the landing.
-    assert state.gcode_position()[3] == pytest.approx(3.0 + 4.0 + 5.0)
-    assert moved.offset == data.index(b"G1 E4.2")
-    assert state.last_position[2] == 0.4
+    # Relative from G92 E0: box's last line, peg's two, and `G1 E4.2`, which
+    # extrudes outside any object but still over peg.
+    assert state.gcode_position()[3] == pytest.approx(3.0 + 4.0 + 5.0 + 4.2)
+    assert moved.offset == data.index(b"G1 E5 F2100")
+    assert state.last_position[:3] == [20.0, 20.0, 0.6]
+
+
+V0_TWO_OBJECTS = Path(__file__).parent / "fixtures" / "plr_v0_two_objects.gcode"
+# The two saves before a real cut on a Voron V0 running Kalico's bleeding edge:
+# OBJ_B excluded, the nozzle on OBJ_A's outer wall in layer 8.
+V0_CUT = {"file_position": 5859, "toolhead_pos": [32.0, 47.0, 16.6, 75.1340000000005],
+          "live_pos": [12.0, 38.16945000831038, 16.6, 96.52800000000025],
+          "prev_live": [33.171934991143644, 77.0, 16.6, 96.51529683900556],
+          "layer": 8, "excluded": ["OBJ_B"], "extrude_factor": 1.0, "speed_factor": 1.0,
+          "limits": {"velocity": 500.0}}
+
+
+@pytest.mark.parametrize("changes, method, line, touch", [
+    ({}, "measured", (8, b"G1 X12 Y37 E"), (12, 42)),
+    # Nothing to tell the line by: the next layer, whose start is over OBJ_B.
+    ({"prev_live": None}, "layer_start", (9, b"G1 X17 Y37 E"), (12, 42)),
+    # OBJ_B excluded while its last lines were in the queue: the nozzle is on it.
+    ({"file_position": 8259, "toolhead_pos": [78, 47, 16.6, 75.2],
+      "live_pos": [78, 48, 16.6, 75.1994]}, "measured", (9, b"G1 X17 Y37 E"), (22, 52)),
+])
+def test_a_cut_beside_an_excluded_object_resumes_on_the_one_still_printing(
+        changes, method, line, touch):
+    data = V0_TWO_OBJECTS.read_bytes()
+    stream = io.BytesIO(data)
+    snapshot = dict(V0_CUT, **changes)
+    found = scan_for_resume(stream, snapshot["file_position"], None, None)
+    point = resume_point(stream, found, snapshot, 0.0, 1.0)
+    point = leave_excluded_object(stream, point, snapshot["excluded"])
+    layer, text = line
+    assert point.method == method
+    assert point.offset == data.index(text, data.index(b"CURRENT_LAYER=%d" % layer))
+    assert point.state.last_position[0] <= 52          # lowered over OBJ_A
+    assert point.touch == pytest.approx(touch + (16.6,))
 
 
 def test_nothing_printed_after_the_excluded_block_refuses():

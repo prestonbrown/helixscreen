@@ -1010,6 +1010,8 @@ class HelixPlr:
         self._prompt_macros = False
         self.gantry_settings = None  # type: Optional[Dict[str, Any]]
         self._writing = False
+        # (job id, live_pos) of the last snapshot saved.
+        self._saved_live = (None, None)  # type: Tuple[Optional[str], Optional[list]]
         self._macro_vars = {}  # type: Dict[str, Tuple[str, ...]]
         self.follower = None  # type: Optional[LayerFollower]
         self._follow_future = None  # type: Optional[Any]
@@ -1357,10 +1359,14 @@ class HelixPlr:
         await self._note_print_path()
         record = build_record(self.status, now, self._macro_vars)
         record["job_id"] = self.job.get("job_id")
+        # The save before this one, for helix_plr_scan.locate_by_x_share.
+        job_id, prev_live = self._saved_live
+        record["prev_live"] = prev_live if job_id == record["job_id"] else None
         reason = self.policy.decide(now, state, record)
         if reason is None:
             return
         await self._persist(now, record)
+        self._saved_live = (record["job_id"], record["live_pos"])
         await self._maybe_save_mesh(record)
         if self.qidi is not None and self._active_backend == "qidi_print_state":
             try:
@@ -2003,6 +2009,10 @@ class HelixPlr:
                                   or any(v is None for v in live[:4])):
             # The measured nozzle position is the Z prepare declares; never guess it.
             raise self._error("plr_scan_failed", "no_live_position", 400)
+        mesh_z = 0.0
+        if isinstance(live, list) and len(live) >= 3 and None not in live[:3]:
+            mesh_z = helix_plr_render.mesh_adjustment((self.job or {}).get("mesh"), live[0],
+                                                      live[1], live[2], self.mesh_fade) or 0.0
         self._plan = None
         self._sequence = None
         plan_id = "%s-%d-%d" % (self.job["job_id"], snapshot["seq"], int(self.clock() * 1000))
@@ -2013,7 +2023,7 @@ class HelixPlr:
         import asyncio
         future = self._plan_submit(
             _scan_and_locate, path, snapshot["file_position"], index_path,
-            identity, snapshot, profile.resume_skip_fraction, self.print_archive())
+            identity, snapshot, profile.resume_skip_fraction, self.print_archive(), mesh_z)
         self._pending = future
         self._pending_id = plan_id
         try:
@@ -2101,6 +2111,7 @@ class HelixPlr:
                 warnings.append("no_purge_location")
         excluded = list(snapshot.get("excluded") or [])
         self._check_open_object(point.state.current_object, excluded)
+        self._check_open_object(point.state.xy_object, excluded)
         if qidi:
             self._check_qidi_landing(snapshot, job.get("mesh"))
         if tier == 1 and not qidi and purge is None and self.park_xy is None:
@@ -2109,9 +2120,12 @@ class HelixPlr:
             raise self._error("plr_scan_failed", "no_purge_location: no purge line and no XY "
                               "homing position to heat the nozzle at", 400)
         part_top = _part_top_z(scan, point)
-        if tier == 1 and part_top is None and not qidi:
-            raise self._error("plr_scan_failed", "no_part_top: no extrusion before the resume point",
-                              400)
+        touch_xy = None
+        if tier == 1 and not qidi:
+            if point.touch is None:
+                raise self._error("plr_scan_failed", "no_touch_point: nothing shows where the part "
+                                  "still being printed was last printed on", 400)
+            touch_xy, part_top = point.touch[:2], point.touch[2]
         live = snapshot.get("live_pos") or [0.0, 0.0, 0.0, 0.0]
         bed_now = _num(_obj(status, "heater_bed").get("temperature"))
         warnings, bed_cold = bed_warnings(warnings, bed_target, bed_now)
@@ -2133,7 +2147,7 @@ class HelixPlr:
             method=point.method, retrace_estimate_mm=point.retrace_estimate_mm,
             skip_estimate_mm=point.skip_estimate_mm, warnings=warnings,
             requires=helix_plr_render.required_confirmations(tier, warnings, bed_cold),
-            part_top_z=part_top, mesh_fade=self.mesh_fade, park_xy=self.park_xy,
+            part_top_z=part_top, touch_xy=touch_xy, mesh_fade=self.mesh_fade, park_xy=self.park_xy,
             backend=backend,
         )
         self._check_renders(plan, profile)
@@ -2180,9 +2194,10 @@ class HelixPlr:
                               "qidi_landing_below_part: %.3f mm" % landing, 400)
 
     def _check_open_object(self, name: Optional[str], excluded: List[str]) -> None:
-        """The resume must not start inside an excluded object's block:
-        neither backend would skip it (helix_plr_scan.leave_excluded_object
-        moves the point past it). Refuse a plan that still does."""
+        """The resume must not start in an excluded object's block, nor lower
+        the nozzle onto one: neither backend would avoid it
+        (helix_plr_scan.leave_excluded_object moves the point past it).
+        Refuse a plan that still does."""
         keys = {helix_gcode_reader.object_key(e) for e in excluded}
         if name and helix_gcode_reader.object_key(name) in keys:
             raise self._error("plr_scan_failed", "excluded_object_open: %s" % name, 400)
@@ -2997,14 +3012,16 @@ def _resume_layer(state: Any, snapshot_layer: Optional[int]) -> Optional[int]:
 def _scan_and_locate(path: Path, file_position: int, index_path: Optional[str],
                      identity: Optional[Dict[str, Any]], snapshot: Dict[str, Any],
                      skip_fraction: float,
-                     archive: Optional[Tuple[Path, Optional[int]]] = None) -> Tuple[Any, Any]:
+                     archive: Optional[Tuple[Path, Optional[int]]] = None,
+                     mesh_z: float = 0.0) -> Tuple[Any, Any]:
     """The resume scan, on the plan thread. @p archive: the .3mf and plate
     @p path is extracted from first (HelixPlr.print_archive)."""
     if archive is not None:
         ensure_plate(archive[0], archive[1], path)
     with open(str(path), "rb") as f:
         scan = helix_plr_scan.scan_for_resume(f, file_position, index_path, identity)
-        point = helix_plr_scan.resume_point(f, scan, snapshot, skip_fraction, SAVE_INTERVAL_S)
+        point = helix_plr_scan.resume_point(f, scan, snapshot, skip_fraction, SAVE_INTERVAL_S,
+                                            mesh_z)
         if point is not None:
             point = helix_plr_scan.leave_excluded_object(f, point, snapshot.get("excluded") or [])
     return scan, point

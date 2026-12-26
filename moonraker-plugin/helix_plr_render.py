@@ -113,9 +113,12 @@ class ResumePlan(NamedTuple):
     skip_estimate_mm: float
     warnings: List[str]
     requires: List[str]
-    # G-code Z of the last extruding move before the resume point: the top of
-    # the plastic a tier-1 nozzle is jogged onto.
+    # G-code Z of the top of the plastic: at `touch_xy` for tier 1, else of the
+    # last extruding move before the resume point.
     part_top_z: Optional[float] = None
+    # G-code XY where a tier-1 nozzle is jogged onto the plastic
+    # (helix_plr_scan.ResumePoint.touch). The resume line can start elsewhere.
+    touch_xy: Optional[Tuple[float, float]] = None
     # bed_mesh fade_start, fade_end, fade_target (None = the mesh's average).
     mesh_fade: Optional[Dict[str, Any]] = None
     # A part-free XY (the XY homing position) to heat the nozzle over when
@@ -241,6 +244,10 @@ def mesh_z_at(mesh: Optional[Dict[str, Any]], x: float, y: float) -> Optional[fl
 # --------------------------------------------------------------------------
 
 
+def _touch_xy(plan: ResumePlan) -> Tuple[float, float]:
+    return plan.touch_xy if plan.touch_xy is not None else _resume_xyz(plan.state)[:2]
+
+
 def _resume_xyz(state: ModalState) -> Tuple[float, float, float]:
     gx, gy, gz, _ = state.gcode_position()
     return gx, gy, gz
@@ -304,8 +311,8 @@ def render_prepare_script(plan: ResumePlan, profile: Any, declare_z: Optional[fl
                           lift_mm: float) -> List[Tuple[str, List[str]]]:
     """The generic prepare's motion after the heat wait (bed and nozzle hot):
     declare Z when Klipper has none (`declare_z`), lift by `lift_mm`, drop
-    the nozzle to standby, home XY, and at tier 1 stop above the resume
-    point. helix_plr.py decides both inputs
+    the nozzle to standby, home XY, and at tier 1 stop above the spot the
+    nozzle is jogged onto. helix_plr.py decides both inputs
     from Klipper's homed axes and the lift record.
 
     SET_HOMED=Z leaves X and Y unhomed, so an XY homing macro that homes only
@@ -322,7 +329,7 @@ def render_prepare_script(plan: ResumePlan, profile: Any, declare_z: Optional[fl
     steps.append(("nozzle_standby", nozzle_standby_lines(plan, profile)))
     steps.append(("home_xy", [line for line in profile.xy_home_gcode.splitlines() if line.strip()]))
     if plan.tier == 1:
-        x, y, _ = _resume_xyz(plan.state)
+        x, y = _touch_xy(plan)
         steps.append(("position", ["G90", "G1 X%s Y%s F%d" % (_f(x), _f(y), TRAVEL_FEED)]))
     return steps
 
@@ -450,7 +457,8 @@ def render_commit_script(plan: ResumePlan, profile: Any,
         top = plan.part_top_z if plan.part_top_z is not None else rz
         z = top + offset[2]
         if plan.mesh_loadable:
-            z += mesh_adjustment(plan.mesh, rx + offset[0], ry + offset[1], z,
+            tx, ty = _touch_xy(plan)
+            z += mesh_adjustment(plan.mesh, tx + offset[0], ty + offset[1], z,
                                  plan.mesh_fade) or 0.0
         lines = ["SET_KINEMATIC_POSITION Z=%s SET_HOMED=Z" % _f(z)]
         lines += ["G91", "G1 Z%s F%d" % (_f(plan.lift_mm), Z_FEED), "G90"]
