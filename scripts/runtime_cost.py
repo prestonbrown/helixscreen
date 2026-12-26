@@ -5,8 +5,7 @@
 
   runtime_cost.py gate                     measure on the test host, then judge (land-gate)
   runtime_cost.py measure [--out F]        measure the binary of this tree, here
-  runtime_cost.py judge F [--local]        judge measured numbers against main's last ones
-  runtime_cost.py record F                 keep F's numbers on HEAD and push them
+  runtime_cost.py judge F                  hold numbers measured anywhere to the ceilings (nightly)
   runtime_cost.py why PHASE [--against B]  which functions a phase's work and memory go to,
                                            or what they cost more than in B, another tree's
                                            build/bin/helix-screen
@@ -41,14 +40,15 @@ THE LIMITS (tests/perf/runtime_cost_limits.tsv)
 Growth, against the nearest commit of main measured on the same kind of machine with the
 same compiler: over the limit it fails, unless a commit since then says why on a
 `Memory: <reason>` line (heap, peak, allocations) or a `Speed: <reason>` line (work,
-redraw, frames). kept_kb has no growth limit, only its ceiling. A ceiling per row: nothing passes one, and only Preston raises it, in a commit
-with `Memory-ceiling:` or `Speed-ceiling: approved by Preston, <reason>`.
+redraw, frames). kept_kb has no growth limit, only its ceiling. A ceiling per row, on every
+machine: nothing passes one, and only Preston raises it, in a commit with
+`Memory-ceiling:` or `Speed-ceiling: approved by Preston, <reason>`.
 
 THE KEPT NUMBERS
 
 git notes, one "<machine>/<phase>/<metric> <value>" line per number on the commit they were
-measured on: refs/notes/runtime-cost-local for this machine's gates, never pushed, and
-refs/notes/runtime-cost for GitHub's (growth_gate.py, shared with the package size gate).
+measured on, under refs/notes/runtime-cost-local, never pushed (growth_gate.py, shared with
+the package size gate).
 
 Exit 0 within the limits, 1 over one, 2 when it cannot measure.
 """
@@ -81,8 +81,7 @@ from growth_gate import CannotMeasure  # noqa: E402
 from helix.app import HelixApp, HelixAppError, HelixCtlError  # noqa: E402
 
 LIMITS = "tests/perf/runtime_cost_limits.tsv"
-NOTES = "refs/notes/runtime-cost"
-LOCAL_NOTES = "refs/notes/runtime-cost-local"
+NOTES = "refs/notes/runtime-cost-local"
 RESULT = "RUNTIME_COST "  # begins the line `measure` prints its numbers on
 BINARY = ROOT / "build/bin/helix-screen"
 PROBE = ROOT / "tests/perf/cost_probe.c"
@@ -386,22 +385,32 @@ def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int])
 
 
 def cmd_judge(args) -> int:
-    kind, rows = load(args.file)
-    if args.local and "start/ui_work" not in rows:
+    """The ceilings alone: these numbers may come from a machine nothing was kept for."""
+    _, rows = load(args.file)
+    j = gg.Judge(LIMITS, ("Memory", "Speed"))
+    judge(j, "", rows, {})
+    return finish(j)
+
+
+def judge_landing(path: str) -> int:
+    """The ceilings, and the growth since main was last measured on this kind of machine."""
+    kind, rows = load(path)
+    if "start/ui_work" not in rows:
         raise CannotMeasure("no instruction counter: the container needs CAP_PERFMON, a desktop "
                             "kernel.perf_event_paranoid of 2 or less")
-    ref = LOCAL_NOTES if args.local else NOTES
-    if not args.local:
-        gg.fetch_notes(ref)
-    base, was = gg.baseline(ref, f"{kind}/")
+    base, was = gg.baseline(NOTES, f"{kind}/")
     j = gg.Judge(LIMITS, ("Memory", "Speed"), base)
     print(f"What the app costs to run, on {kind}" + (f", against main at {base[:10]}:" if base else ":"))
     judge(j, base, rows, {k.removeprefix(f"{kind}/"): v for k, v in was.items()})
     if not base:
         print("! no commit of main was measured on this kind of machine yet: growth is not "
               "judged, only the ceilings")
-    if args.local and not j.failed and gg.tree_clean():
-        gg.write_note(ref, "HEAD", {f"{kind}/{k}": v for k, v in rows.items()})
+    if not j.failed and gg.tree_clean():
+        gg.write_note(NOTES, "HEAD", {f"{kind}/{k}": v for k, v in rows.items()})
+    return finish(j)
+
+
+def finish(j: gg.Judge) -> int:
     print("Runtime cost: " + ("FAIL" if j.failed else "within the limits"))
     return 1 if j.failed else 0
 
@@ -422,29 +431,21 @@ def cmd_gate(args) -> int:
                 print(line, end="", flush=True)
         if p.returncode:
             raise CannotMeasure(f"{' '.join(step)} exited {p.returncode}")
-    args.file, args.local = str(ROOT / "build/runtime-cost.txt"), True
-    Path(args.file).write_text("".join(said))
-    return cmd_judge(args)
-
-
-def cmd_record(args) -> int:
-    kind, rows = load(args.file)
-    gg.push_notes(NOTES, {f"{kind}/{k}": v for k, v in rows.items()})
-    return 0
+    out = ROOT / "build/runtime-cost.txt"
+    out.write_text("".join(said))
+    return judge_landing(str(out))
 
 
 def cmd_trend(args) -> int:
-    gg.fetch_notes(NOTES)
     cols = args.row or ["start/ui_work", "start/heap_kb", "tour_again/heap_kb", "idle/ui_work",
                         "print/ui_work", "print/heap_kb"]
-    for ref in (LOCAL_NOTES, NOTES):
-        print("  ".join([f"{ref:22s}", *cols]))
-        for commit in gg.noted(ref)[:args.n]:
-            rows = gg.read_note(ref, commit)
-            for kind in sorted({k.rsplit("/", 2)[0] for k in rows}):
-                day = gg.git("show", "-s", "--format=%cs", commit).strip()
-                print("  ".join([f"{commit[:10]}  {day}", *(
-                    f"{rows.get(f'{kind}/{c}', '-'):>{len(c)}}" for c in cols)]))
+    print("  ".join([f"{'commit':22s}", *cols]))
+    for commit in gg.noted(NOTES)[:args.n]:
+        rows = gg.read_note(NOTES, commit)
+        for kind in sorted({k.rsplit("/", 2)[0] for k in rows}):
+            day = gg.git("show", "-s", "--format=%cs", commit).strip()
+            print("  ".join([f"{commit[:10]}  {day}", *(
+                f"{rows.get(f'{kind}/{c}', '-'):>{len(c)}}" for c in cols)]))
     return 0
 
 
@@ -553,13 +554,8 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(run=cmd_measure)
     p = sub.add_parser("judge")
     p.add_argument("file")
-    p.add_argument("--local", action="store_true",
-                   help="against this machine's own kept numbers, which HEAD's then join")
     p.set_defaults(run=cmd_judge)
     sub.add_parser("gate").set_defaults(run=cmd_gate)
-    p = sub.add_parser("record")
-    p.add_argument("file")
-    p.set_defaults(run=cmd_record)
     p = sub.add_parser("why")
     p.add_argument("phase", choices=PHASES)
     p.add_argument("--binary", default=str(BINARY))
