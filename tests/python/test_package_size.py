@@ -90,6 +90,12 @@ def test_on_github_only_a_declared_first_run_passes_without_a_baseline(repo, mon
     assert judged(monkeypatch, "files", "--first-run") == 0
 
 
+def test_a_platform_without_a_package_is_an_error(repo, monkeypatch, capsys):
+    package(ps.STAGED / "pi/helixscreen-pi.zip", 200)
+    assert judged(monkeypatch, "files") == 2
+    assert "files/cc1 (" in capsys.readouterr().err
+
+
 def test_lower_brings_each_row_down_to_its_size_and_raises_none(repo, monkeypatch, tmp_path):
     monkeypatch.delenv("ANDROID_HOME", raising=False)
     monkeypatch.delenv("ANDROID_SDK_ROOT", raising=False)

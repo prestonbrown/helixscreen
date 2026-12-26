@@ -308,6 +308,11 @@ def package_files(android: bool) -> dict[str, dict[str, int]]:
 
 def cmd_files(args) -> int:
     now = package_files(args.android)
+    missing = [row for row in gg.limits(LIMITS) if row.startswith("files/")
+               and not now.get(row[6:]) and (args.android or row != "files/android")]
+    if missing:
+        raise CannotMeasure(f"no package to measure for {', '.join(missing)} ({LIMITS} has "
+                            f"the rows, {STAGED.relative_to(ROOT)} has no zip)")
     rows: dict[str, int] = {}
     for pkg, files in now.items():
         rows[f"files/{pkg}"] = sum(files.values())
