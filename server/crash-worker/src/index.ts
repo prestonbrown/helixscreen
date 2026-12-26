@@ -26,7 +26,7 @@
 import { getInstallationToken } from "../../shared/github";
 import { escapeHtml, sendEmail } from "../../shared/email";
 import { scrubBundle, scrubNote } from "./bundle-scrub";
-import { scrubPublic, scrubStrings } from "./public-scrub";
+import { scrubStrings } from "./public-scrub";
 import {
   crashFingerprint,
   findExistingIssue,
@@ -283,13 +283,25 @@ export function isKnownPlatform(platform: string): boolean {
 
 /** Trim and escape a client-supplied string destined for the issue title. */
 function titleField(value: string): string {
-  return mdEscape(scrubPublic(value)).slice(0, 48);
+  return mdEscape(value).slice(0, 48);
+}
+
+/** The public issue for a report, which not every client scrubs before it sends it. */
+export function crashIssue(
+  report: CrashReport,
+  fingerprint: string,
+  resolved: ResolvedBacktrace | null
+): { title: string; body: string } {
+  // Scrubbed once for both: it is most of the request's CPU time. The stack
+  // words are not printed.
+  const clean = scrubStrings({ ...report, stack_dump: undefined });
+  return { title: crashIssueTitle(clean), body: formatIssueBody(clean, fingerprint, resolved) };
 }
 
 /**
  * Build the issue title. Everything interpolated here comes from the device, so
  * each field is escaped and length-capped; app_version has already passed
- * {@link isVersionShapeValid}.
+ * {@link isVersionShapeValid}. Personal data is removed by {@link crashIssue}.
  */
 export function crashIssueTitle(report: CrashReport): string {
   const kill = oomKill(report);
@@ -365,10 +377,8 @@ async function createGitHubIssue(env: Env, report: CrashReport): Promise<IssueRe
     return { number: existing.number, html_url: existing.html_url, is_duplicate: true };
   }
 
-  // Includes the fault type when available (e.g., "SEGV_MAPERR at 0x00000000")
-  const title = crashIssueTitle(report);
-
-  const body = formatIssueBody(report, fingerprint, resolved);
+  // The title includes the fault type when available (e.g., "SEGV_MAPERR at 0x00000000")
+  const { title, body } = crashIssue(report, fingerprint, resolved);
 
   const response = await fetch(
     `https://api.github.com/repos/${env.GITHUB_REPO}/issues`,
@@ -604,11 +614,10 @@ const CURRENT_LVGL_EVENT_NAMES: Record<number, string> = {
 };
 
 /**
- * Format the crash report into a structured markdown issue body.
+ * Format the crash report into a structured markdown issue body, as it stands:
+ * personal data is removed by {@link crashIssue}.
  */
 export function formatIssueBody(r: CrashReport, fingerprint: string, resolved: ResolvedBacktrace | null): string {
-  // The issue is public, and not every client scrubs what it sends.
-  r = scrubStrings(r);
   const timestamp = r.timestamp || new Date().toISOString();
   const uptime = r.uptime_seconds != null ? `${r.uptime_seconds}s` : "unknown";
 
