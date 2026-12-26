@@ -116,16 +116,16 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     [[nodiscard]] std::optional<helix::ErrorEvent>
     classify_error(const std::string& raw_line, const helix::ClassifyContext& ctx) const override;
 
-    /// A bay edit lands on the bay's own SlotInfo and the shared override
-    /// store, keyed by the global slot index; nothing is written to the engine,
-    /// whose own spool table never sees the edit. A head keeps the
-    /// base's path, which also writes the head's firmware record.
-    AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
     /// A head's clear is Snapmaker's; a bay has no head firmware record to
     /// drop and no tag product line to restate.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
 
   protected:
+    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                        const SlotInfo& edited) const override;
+    [[nodiscard]] std::function<void()>
+    on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
+    void record_edit_locked(int slot_index, const SlotInfo& edited) override;
     [[nodiscard]] AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override;
     void on_job_started_locked(const JobRequest& want, const JobPlan& plan) override;
     void on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) override;

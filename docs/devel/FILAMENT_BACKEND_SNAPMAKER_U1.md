@@ -200,7 +200,7 @@ the identity line when the record names a different type, vendor or subtype, the
 line when it names a different colour, both when the record has not been seen and the edit
 declared a material, nothing when it already agrees, since every send runs `FLOW_RESET_K`
 on the head. VENDOR is `Snapmaker` or `Generic`, FILAMENT_SUBTYPE a known product line or
-`Basic` (`src/printer/ams_backend_snapmaker.cpp#write_task_filament_record`).
+`Basic` (`src/printer/ams_backend_snapmaker.cpp#plan_edit_locked`).
 
 The firmware forgets a head's record whenever filament leaves its toolhead. The
 toolhead switch's remove event (an unload, unload-at-end, a runout), and a feeder port
@@ -696,7 +696,7 @@ list are reset to what the tag itself states, or blank.
 
 User edits round-trip to firmware through `SET_PRINT_FILAMENT_CONFIG` (see "Commands the
 Backend Emits"); the override persists to `lane_data` whatever the firmware takes
-(`src/printer/ams_backend_snapmaker.cpp#apply_user_edit`), and a record the firmware
+(`src/printer/ams_backend_snapmaker.cpp#plan_edit_locked`), and a record the firmware
 later drops to `NONE` is written back from it while the spool stays in the lane.
 
 ### Capabilities

@@ -404,7 +404,6 @@ void AmsBackendSnapmaker::on_started() {
         card_uid_.fill({});
         card_spool_.fill(0);
         card_linked_past_.fill({});
-        tag_slot_values_.fill(std::nullopt);
         tag_readings_.clear();
         tag_firmware_.fill(std::nullopt);
         tag_has_card_.fill(std::nullopt);
@@ -1555,148 +1554,122 @@ void AmsBackendSnapmaker::warn_unloaded_used_heads(const std::string& filename, 
 
 // Configuration
 
-AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& info) {
-    auto err = validate_slot_index(slot_index);
-    if (err.result != AmsResult::SUCCESS)
-        return err;
+AmsBackendSnapmaker::HeadEdit
+AmsBackendSnapmaker::plan_head_edit_locked(int head, const SlotInfo& before,
+                                           const SlotInfo& edited) const {
+    HeadEdit plan;
+    const auto idx = static_cast<size_t>(head);
+    const int held_spool = spoollink_ ? task_spool_id_[idx].value_or(0) : 0;
+    const int prior_spool = record_spool_locked(head);
+    const int wanted_spool = std::max(edited.spoolman_id, 0);
+    const bool relinked = spoollink_ && wanted_spool > 0 && wanted_spool != prior_spool;
+    // SpoolLink writes the record of a head it links, so a new link sends
+    // none, and a spool it already holds there sends nothing at all.
+    if (!relinked) {
+        plan.record = plan_record_write_locked(head, edited, before.material != edited.material);
+    }
+    const bool link = relinked && held_spool != wanted_spool;
+    // SpoolLink ties a seated card to the spool it links, which is the
+    // user's to decide (edit_follow_up()), so the head is linked past it.
+    plan.past_card = link && !link_leaves_card_alone_locked(head, wanted_spool);
+    if (plan.past_card) {
+        plan.record = plan_link_past_card_locked(head, edited);
+    }
+    // A lane linked before SpoolLink heard of it. With a card seated this
+    // would tie the card to the spool.
+    const bool relink_unheard = spoollink_ && !relinked && !plan.record && wanted_spool > 0 &&
+                                held_spool == 0 && !tag_has_card_[idx].value_or(true);
+    // A link still on its way to SpoolLink is undone like one it holds.
+    const bool link_out = spool_edit_out_locked(head) && spool_edit_[idx]->wanted > 0;
+    const bool unlink =
+        wanted_spool == 0 &&
+        (link_out ||
+         (held_spool > 0 && (prior_spool > 0 || firmware_spool_head_locked(held_spool) != head)));
+    // The firmware may name a spool the lane has not followed yet: only an
+    // unlink takes it off the head.
+    if (plan.record && !relinked && !unlink && held_spool > 0 && !spool_edit_out_locked(head)) {
+        plan.record->spool_id = held_spool;
+    }
+    // SpoolLink's link leaves the head's flow calibration alone. Every
+    // other write here is a SET_PRINT_FILAMENT_CONFIG.
+    plan.resets_flow = plan.record || unlink || plan.past_card;
+    plan.moves_spool = relinked || unlink;
+    plan.writes_record = plan.record || ((link || relink_unheard) && !edited.material.empty());
+    plan.spool_changes = plan.record && spoollink_ && plan.record->spool_id != held_spool;
+    if (plan.record) {
+        // The write sets the spool id itself.
+        plan.command =
+            build_filament_config_gcode(head, edited, plan.record->force, plan.record->lines,
+                                        plan.record->kept_subtype, plan.record->spool_id);
+    } else if (plan.past_card || unlink) {
+        // SET_SPOOL_ID with 0 would also take a seated card off its spool.
+        plan.command = head_spool_gcode(head, wanted_spool);
+        plan.spool_changes = true;
+    } else if (link || relink_unheard) {
+        plan.command = link_spool_gcode(head, wanted_spool);
+        plan.spool_changes = true;
+    }
+    return plan;
+}
 
-    std::optional<RecordWrite> record_write;
-    std::string spool_gcode;
-    helix::SharedCallback<void(const MoonrakerError&)> on_refused;
-    {
+helix::ams::EditPlan AmsBackendSnapmaker::plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                           const SlotInfo& edited) const {
+    const HeadEdit head = plan_head_edit_locked(slot_index, before, edited);
+    helix::ams::EditPlan plan;
+    // Refused, not held back: a held write would leave the lane showing a type the firmware
+    // never took.
+    if (head.resets_flow && record_writes_held_locked(slot_index)) {
+        spdlog::info("{} head {} filament record edit refused while the heads are busy",
+                     backend_log_tag(), slot_index);
+        plan.refusal = AmsErrorHelper::busy_with_print();
+        return plan;
+    }
+    plan.command = head.command;
+    return plan;
+}
+
+std::function<void()> AmsBackendSnapmaker::on_edit_started_locked(int slot_index,
+                                                                  const SlotInfo& before,
+                                                                  const SlotInfo& edited) {
+    const auto idx = static_cast<size_t>(slot_index);
+    const HeadEdit plan = plan_head_edit_locked(slot_index, before, edited);
+    // Left standing, a refused edit's own bookkeeping would write it to the
+    // head again as a restore.
+    auto put_back = [this, idx, inserted = insert_since_declaration_[idx],
+                     card = card_linked_past_[idx], spool = spool_edit_[idx],
+                     sent = sent_record_[idx]] {
         std::lock_guard<std::mutex> lock(mutex_);
-        auto* slot = system_info_.units[0].get_slot(slot_index);
-        if (!slot)
-            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index, kNumTools - 1);
+        insert_since_declaration_[idx] = inserted;
+        card_linked_past_[idx] = card;
+        spool_edit_[idx] = spool;
+        sent_record_[idx] = sent;
+    };
 
-        // print_task_config is the head's firmware record: RESUME refuses a
-        // used head whose record names no type, and the stock screen and
-        // slicers read the spool from it. Its write runs FLOW_RESET_K on the
-        // head, so while a print or the offset calibration holds the heads an
-        // edit that would change it is refused, not held: a held write would
-        // leave the lane showing a type the firmware never took.
-        const auto idx = static_cast<size_t>(slot_index);
-        const int held_spool = spoollink_ ? task_spool_id_[idx].value_or(0) : 0;
-        const int prior_spool = record_spool_locked(slot_index);
-        const int wanted_spool = std::max(info.spoolman_id, 0);
-        const bool relinked = spoollink_ && wanted_spool > 0 && wanted_spool != prior_spool;
-        // SpoolLink writes the record of a head it links, so a new link sends
-        // none, and a spool it already holds there sends nothing at all.
-        if (!relinked) {
-            record_write =
-                plan_record_write_locked(slot_index, info, slot->material != info.material);
-        }
-        const bool link = relinked && held_spool != wanted_spool;
-        // SpoolLink ties a seated card to the spool it links, which is the
-        // user's to decide (edit_follow_up()), so the head is linked past it.
-        const bool past_card = link && !link_leaves_card_alone_locked(slot_index, wanted_spool);
-        if (past_card) {
-            record_write = plan_link_past_card_locked(slot_index, info);
-        }
-        // A lane linked before SpoolLink heard of it. With a card seated this
-        // would tie the card to the spool.
-        const bool relink_unheard = spoollink_ && !relinked && !record_write && wanted_spool > 0 &&
-                                    held_spool == 0 && !tag_has_card_[idx].value_or(true);
-        // A link still on its way to SpoolLink is undone like one it holds.
-        const bool link_out = spool_edit_out_locked(slot_index) && spool_edit_[idx]->wanted > 0;
-        const bool unlink =
-            wanted_spool == 0 &&
-            (link_out || (held_spool > 0 && (prior_spool > 0 || firmware_spool_head_locked(
-                                                                    held_spool) != slot_index)));
-        // The firmware may name a spool the lane has not followed yet: only an
-        // unlink takes it off the head.
-        if (record_write && !relinked && !unlink && held_spool > 0 &&
-            !spool_edit_out_locked(slot_index)) {
-            record_write->spool_id = held_spool;
-        }
-        // SpoolLink's link leaves the head's flow calibration alone. Every
-        // other write here is a SET_PRINT_FILAMENT_CONFIG.
-        if ((record_write || unlink || past_card) && record_writes_held_locked(slot_index)) {
-            spdlog::info("{} head {} filament record edit refused while the heads are busy",
-                         backend_log_tag(), slot_index);
-            return AmsErrorHelper::busy_with_print();
-        }
-        // Left standing, a refused edit's own bookkeeping would write it to the
-        // head again as a restore.
-        on_refused = undo_edit_if_rejected(begin_edit_undo_locked(slot_index, *slot, info),
-                                           [this, idx, inserted = insert_since_declaration_[idx],
-                                            card = card_linked_past_[idx], spool = spool_edit_[idx],
-                                            sent = sent_record_[idx]]() {
-                                               std::lock_guard<std::mutex> relock(mutex_);
-                                               insert_since_declaration_[idx] = inserted;
-                                               card_linked_past_[idx] = card;
-                                               spool_edit_[idx] = spool;
-                                               sent_record_[idx] = sent;
-                                           });
-        slot->assign_filament_fields(info);
-        insert_since_declaration_[static_cast<size_t>(slot_index)] = false;
-
-        // Spool, name, weights, brand and temperatures go in the lane_data
-        // record; type and colour go to print_task_config below, and the
-        // record copies them from the firmware's echo.
-        persist_record_beside_firmware_locked(slot_index, info);
-        if (past_card || unlink) {
-            // SET_SPOOL_ID with 0 would also take a seated card off its spool.
-            // A record write sets the id itself.
-            if (!record_write) {
-                spool_gcode = head_spool_gcode(slot_index, wanted_spool);
-            }
-        } else if (link || relink_unheard) {
-            spool_gcode = link_spool_gcode(slot_index, wanted_spool);
-        }
-        if (relinked || unlink) {
-            card_linked_past_[idx] = past_card ? card_uid_[idx] : std::string{};
-        }
-        if (spool_edit_[idx] && spool_edit_[idx]->wanted != wanted_spool) {
-            spool_edit_[idx].reset();
-        }
-        if (!spool_gcode.empty() ||
-            (record_write && spoollink_ && record_write->spool_id != held_spool)) {
-            spool_edit_[idx] = SpoolEdit{wanted_spool, std::chrono::steady_clock::now() +
-                                                           helix::ams::kPendingWriteTimeout};
-        }
-        if (record_write || ((link || relink_unheard) && !info.material.empty())) {
-            // This write is the record's restore until the firmware echoes it,
-            // and a restore before that echo writes this edit again.
-            record_restores_made_[idx] = 0;
-            note_record_written_locked(idx);
-            sent_record_[idx] =
-                SentRecord{info.material, info.color_rgb & 0xFFFFFFu, info.translucent,
-                           /*unechoed=*/true, task_type_[idx].value_or("")};
-        } else if (task_type_[idx].has_value()) {
-            // The record already states this edit, or a tag owns it.
-            forget_unechoed_edit_locked(idx);
-        }
+    insert_since_declaration_[idx] = false;
+    if (plan.moves_spool) {
+        card_linked_past_[idx] = plan.past_card ? card_uid_[idx] : std::string{};
     }
-
-    if (!spool_gcode.empty() && api_) {
-        const char* tag = backend_log_tag();
-        spdlog::info("{} head {}: {}", tag, slot_index, spool_gcode);
-        api_->execute_gcode(
-            spool_gcode, []() {},
-            [tag, slot_index, token = lifetime_.token(), on_refused](const MoonrakerError& err) {
-                spdlog::warn("{} head {} spool link failed: {}", tag, slot_index, err.message);
-                token.defer("AmsBackendSnapmaker::spool_link_refused",
-                            [on_refused, err]() { on_refused(err); });
-            },
-            /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
-            /*caller_surfaces_errors=*/false);
+    const int wanted_spool = std::max(edited.spoolman_id, 0);
+    if (spool_edit_[idx] && spool_edit_[idx]->wanted != wanted_spool) {
+        spool_edit_[idx].reset();
     }
-
-    // SET_PRINT_FILAMENT_CONFIG writes the record and leaves the head
-    // unofficial. The Extended Firmware's filament_detect/set fills the same
-    // record but flags the head official, as an RFID spool, and the firmware
-    // then refuses plain writes to it.
-    if (record_write) {
-        write_task_filament_record(slot_index, info, *record_write, on_refused);
+    if (plan.spool_changes) {
+        spool_edit_[idx] = SpoolEdit{wanted_spool, std::chrono::steady_clock::now() +
+                                                       helix::ams::kPendingWriteTimeout};
     }
-
-    // Pass slot_index as event data so AmsState can do a targeted slot sync.
-    // Without it, AmsState::on_event silently skips the refresh and the AMS
-    // panel never re-reads the edited slot — the UI shows stale data until
-    // the next firmware status notification triggers a full refresh.
-    emit_event(kEventSlotChanged, std::to_string(slot_index));
-    return AmsErrorHelper::success();
+    if (plan.writes_record) {
+        // This write is the record's restore until the firmware echoes it,
+        // and a restore before that echo writes this edit again.
+        record_restores_made_[idx] = 0;
+        note_record_written_locked(idx);
+        sent_record_[idx] =
+            SentRecord{edited.material, edited.color_rgb & 0xFFFFFFu, edited.translucent,
+                       /*unechoed=*/true, task_type_[idx].value_or("")};
+    } else if (task_type_[idx].has_value()) {
+        // The record already states this edit, or a tag owns it.
+        forget_unechoed_edit_locked(idx);
+    }
+    return put_back;
 }
 
 AmsError AmsBackendSnapmaker::can_set_tool_mapping(int /*tool_number*/, int /*slot_index*/) const {
@@ -1994,9 +1967,6 @@ void AmsBackendSnapmaker::apply_rfid_entry_locked(int i, const SnapmakerRfidInfo
         if (brand != "NONE")
             slot->brand = brand;
         slot->color_rgb = rfid.color_rgb;
-        slot->nozzle_temp_min = rfid.hotend_min_temp;
-        slot->nozzle_temp_max = rfid.hotend_max_temp;
-        slot->bed_temp = rfid.bed_temp;
         slot->total_weight_g = static_cast<float>(rfid.weight_g);
         // A tag read is a cache of what a vendor printed, not a
         // sensor of identity: it survives the spool leaving the
@@ -2004,7 +1974,7 @@ void AmsBackendSnapmaker::apply_rfid_entry_locked(int i, const SnapmakerRfidInfo
         //
         // Every value here is this parse's own, never slot->*.
         // SlotInfo persists across frames and
-        // apply_resolved_lane rewrites it in place at the tail
+        // paint_lane_locked rewrites it in place at the tail
         // of every one, so
         // reading the struct back would file a user's edit as
         // something the tag says.
@@ -2036,8 +2006,6 @@ void AmsBackendSnapmaker::apply_rfid_entry_locked(int i, const SnapmakerRfidInfo
             cache.product_name = rfid.sub_type;
         if (rfid.weight_g > 0)
             cache.total_weight_g = static_cast<float>(rfid.weight_g);
-        tag_slot_values_[static_cast<size_t>(i)] = TagSlotValues{
-            slot->nozzle_temp_min, slot->nozzle_temp_max, slot->bed_temp, slot->total_weight_g};
         record_tag_reading_locked(i, rfid, cache, *slot);
         // SUB_TYPE is Snapmaker's product-line name ("SnapSpeed" for
         // their PLA line, akin to Polymaker's "PolyLite"), shown as
@@ -2707,7 +2675,7 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
     // lane's resolved values on top. check_hardware_event_clear must run
     // FIRST so it sees firmware-truth fields (not the resolved view) and
     // can clear a stale override when a physical spool swap is detected.
-    // apply_resolved_lane runs after, so the final SlotInfo the UI reads
+    // paint_lane_locked runs after, so the final SlotInfo the UI reads
     // through get_slot_info / the emitted event reflects what the lane
     // resolves to.
     //
@@ -2776,8 +2744,17 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
             helix::ams::ingest(lane_id(i), sensed);
         }
 
-        apply_resolved_lane(*slot, i);
+        paint_lane_locked(i, *slot);
     }
+}
+
+void AmsBackendSnapmaker::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) {
+    const auto found = tag_readings_.find(slot_index);
+    const helix::ams::TagReading tag =
+        found == tag_readings_.end() ? helix::ams::TagReading{} : found->second;
+    slot.nozzle_temp_min = tag.nozzle_temp_min.value_or(0);
+    slot.nozzle_temp_max = tag.nozzle_temp_max.value_or(0);
+    slot.bed_temp = tag.bed_temp.value_or(0);
 }
 
 void AmsBackendSnapmaker::record_tag_reading_locked(int slot_index, const SnapmakerRfidInfo& rfid,
@@ -2876,26 +2853,12 @@ bool AmsBackendSnapmaker::retract_tag_reading_locked(int slot_index, SlotInfo& s
     if (cache->color_rgb.has_value() && slot.color_rgb == *cache->color_rgb) {
         slot.color_rgb = task_color_[i].value_or(kAmsDefaultSlotColor);
     }
-    // No lane source carries temperatures or weight, so a user's own values
-    // are told apart only by the lane holding an edit or a bound spool.
+    // A user's own weight is told apart only by the lane holding an edit or a bound spool.
     const helix::ams::LaneSources sources = helix::ams::lane_sources(lane);
     const bool user_declared = sources.pending.has_value() || sources.spoolman.has_value();
-    if (const std::optional<TagSlotValues> tag = tag_slot_values_[i]; tag && !user_declared) {
-        const SlotInfo blank;
-        if (slot.nozzle_temp_min == tag->nozzle_temp_min) {
-            slot.nozzle_temp_min = blank.nozzle_temp_min;
-        }
-        if (slot.nozzle_temp_max == tag->nozzle_temp_max) {
-            slot.nozzle_temp_max = blank.nozzle_temp_max;
-        }
-        if (slot.bed_temp == tag->bed_temp) {
-            slot.bed_temp = blank.bed_temp;
-        }
-        if (slot.total_weight_g == tag->total_weight_g) {
-            slot.total_weight_g = blank.total_weight_g;
-        }
+    if (!user_declared && slot.total_weight_g == cache->total_weight_g) {
+        slot.total_weight_g = SlotInfo{}.total_weight_g;
     }
-    tag_slot_values_[i].reset();
     if (const auto kept = tag_readings_.find(slot_index);
         kept != tag_readings_.end() && !kept->second.multi_color_hexes.empty() &&
         slot.multi_color_hexes == kept->second.multi_color_hexes) {
@@ -3048,10 +3011,7 @@ void AmsBackendSnapmaker::dispatch_effects(const FrameEffects& fx) {
     // describes the spool that went in (#1710). The notice re-checks its own guards
     // (print-feeding lane, lane with nothing to clear) on the UI thread.
     for (int lane : fx.unverified_insert_lanes) {
-        helix::ui::queue_update("AmsBackendSnapmaker::handle_status", [lane] {
-            helix::publish_ui_request(
-                {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, lane});
-        });
+        offer_same_spool(lane);
     }
 
     if (fx.batch_failed_head >= 0) {
@@ -3100,7 +3060,7 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
     //               untouched, no clear.
     //   Baseline  = first reading. Even when the override was saved against a
     //               different spool, the first observation is NEVER a swap
-    //               signal; apply_resolved_lane runs after us and a declared
+    //               signal; paint_lane_locked runs after us and a declared
     //               value outranks this reading.
     //   Unchanged = the same reading repeated.
     std::string old_fingerprint;
@@ -3509,28 +3469,6 @@ AmsBackendSnapmaker::plan_record_write_locked(int head, const SlotInfo& info,
         lines = RecordLines::Both;
     }
     return RecordWrite{*needs_force, lines, std::move(kept_subtype), spool_id};
-}
-
-void AmsBackendSnapmaker::write_task_filament_record(
-    int head, const SlotInfo& info, const RecordWrite& plan,
-    helix::SharedCallback<void(const MoonrakerError&)> on_refused) {
-    const std::string gcode = build_filament_config_gcode(head, info, plan.force, plan.lines,
-                                                          plan.kept_subtype, plan.spool_id);
-    if (gcode.empty() || !api_) {
-        return;
-    }
-    const char* tag = backend_log_tag();
-    spdlog::info("{} writing head {} filament record: {}", tag, head, info.material);
-    api_->execute_gcode(
-        gcode, [tag, head]() { spdlog::debug("{} head {} filament record written", tag, head); },
-        [tag, head, token = lifetime_.token(),
-         on_refused = std::move(on_refused)](const MoonrakerError& err) {
-            spdlog::warn("{} head {} filament record write failed: {}", tag, head, err.message);
-            token.defer("AmsBackendSnapmaker::record_write_refused",
-                        [on_refused, err]() { on_refused(err); });
-        },
-        /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
-        /*caller_surfaces_errors=*/false);
 }
 
 bool AmsBackendSnapmaker::calibration_holds_heads_locked() const {

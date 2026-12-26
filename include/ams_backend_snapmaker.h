@@ -425,9 +425,6 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
         return RemapStrategy::PrePrintSend;
     }
 
-    // Configuration
-    AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
-
     /// A head holding a real RFID card's official record: the firmware takes
     /// no record write without FORCE, and the backend leaves it to the tag.
     [[nodiscard]] bool tag_owns_filament_record(int slot_index) const override;
@@ -762,10 +759,19 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     [[nodiscard]] JobVerdict judge_job_locked(const JobPlan& plan, JobOutcome outcome) override;
     void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) override;
     void on_stopped() override;
-    /// apply_user_edit() stores an edit here itself.
-    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int, const SlotInfo&,
-                                                        const SlotInfo&) const override {
-        return {};
+    /// Type and color go to print_task_config, the head's firmware record: RESUME refuses a used
+    /// head whose record names no type, and the stock screen and slicers read the spool from it.
+    /// Each write resets the head's flow calibration, so while a print or the offset calibration
+    /// holds the heads an edit that needs one is refused.
+    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                        const SlotInfo& edited) const override;
+    [[nodiscard]] std::function<void()>
+    on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
+    /// The temperatures the head's tag states, which no lane source carries.
+    void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
+    /// Spool, name, weights, brand and temperatures. Type and color wait for the firmware's echo.
+    void record_edit_locked(int slot_index, const SlotInfo& edited) override {
+        persist_record_beside_firmware_locked(slot_index, edited);
     }
 
     /// A feed of @p slot_index (-1 for none in particular) as a job. The firmware sequences and
@@ -1326,17 +1332,6 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     /// ActionCode.IDLE (machine_state_manager.py).
     static constexpr int kActionCodeIdle = 0;
 
-    /// The temperatures and spool weight the last tag reading on each channel
-    /// wrote onto SlotInfo, which no lane record carries. Unset until a tag is
-    /// read, and again once retract_tag_reading_locked() takes them back.
-    struct TagSlotValues {
-        int nozzle_temp_min = 0;
-        int nozzle_temp_max = 0;
-        int bed_temp = 0;
-        float total_weight_g = 0;
-    };
-    std::array<std::optional<TagSlotValues>, kNumTools> tag_slot_values_{};
-
     /// The Firmware observation each channel's last tag reading files; unset
     /// when the entry names no tag. file_head_firmware_locked() lays the
     /// head's print_task_config over it. Under mutex_.
@@ -1421,10 +1416,18 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     /// leaves its filament unchanged; empty otherwise. Caller holds mutex_.
     [[nodiscard]] std::string kept_subtype_locked(int head, const SlotInfo& info) const;
 
-    /// Send @p plan for @p head; @p on_refused hears an error, on the main
-    /// thread. Main thread, mutex_ not held.
-    void write_task_filament_record(int head, const SlotInfo& info, const RecordWrite& plan,
-                                    helix::SharedCallback<void(const MoonrakerError&)> on_refused);
+    /// What storing one edit on a head takes. One command goes out, if any.
+    struct HeadEdit {
+        std::optional<RecordWrite> record;
+        std::string command;
+        bool past_card = false;     ///< links the head and leaves its card's own spool alone
+        bool resets_flow = false;   ///< the command resets the head's flow calibration
+        bool moves_spool = false;   ///< the lane gets or loses its spool
+        bool spool_changes = false; ///< the firmware has a new spool id to echo
+        bool writes_record = false; ///< the firmware has a new type or color to echo
+    };
+    [[nodiscard]] HeadEdit plan_head_edit_locked(int head, const SlotInfo& before,
+                                                 const SlotInfo& edited) const;
 
     /// Whether a user edit's write of @p head's record is refused: the offset
     /// calibration holds the heads; the print state (this backend's own

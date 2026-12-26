@@ -363,17 +363,7 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                 const helix::ams::LaneId lane = lane_id(slot.global_index);
                 helix::ace::yield_to_record(engine, helix::ams::lane_sources(lane).record);
                 helix::ams::ingest(lane, engine);
-                apply_resolved_lane(slot, slot.global_index);
-                if (const auto ovr = overrides_.find(slot.global_index); ovr != overrides_.end()) {
-                    const ams::ResolvedTemps temps = ams::resolved_temps(ovr->second);
-                    if (temps.nozzle_temp > 0) {
-                        slot.nozzle_temp_min = temps.nozzle_temp;
-                        slot.nozzle_temp_max = temps.nozzle_temp;
-                    }
-                    if (temps.bed_temp > 0) {
-                        slot.bed_temp = temps.bed_temp;
-                    }
-                }
+                overlay_lane_locked(slot.global_index, slot);
                 unit.slots.push_back(std::move(slot));
             }
             total = std::max(total, unit.first_slot_global_index + unit.slot_count);
@@ -497,29 +487,28 @@ bool AmsBackendMultiAce::preload_finish_ends_unload_locked(int head) const {
 
 // Slot identity
 
-AmsError AmsBackendMultiAce::apply_user_edit(int slot_index, const SlotInfo& info) {
-    if (!multiace::bay_of(slot_index)) {
-        return AmsBackendSnapmaker::apply_user_edit(slot_index, info);
-    }
-    if (auto err = validate_slot_index(slot_index); err.result != AmsResult::SUCCESS) {
-        return err;
-    }
+helix::ams::EditPlan AmsBackendMultiAce::plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                          const SlotInfo& edited) const {
+    // No documented engine command stores a bay edit, so the lane record alone holds it.
+    return multiace::bay_of(slot_index)
+               ? helix::ams::EditPlan{}
+               : AmsBackendSnapmaker::plan_edit_locked(slot_index, before, edited);
+}
 
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        SlotInfo* slot = system_info_.get_slot_global(slot_index);
-        if (!slot) {
-            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index,
-                                                system_info_.total_slots - 1);
-        }
-        slot->assign_filament_fields(info);
-        // No documented engine command stores a bay edit, so the lane record
-        // holds it; rebuild_units_locked lets it stand over the engine's table.
-        persist_user_record_locked(slot_index, info);
-    }
+std::function<void()> AmsBackendMultiAce::on_edit_started_locked(int slot_index,
+                                                                 const SlotInfo& before,
+                                                                 const SlotInfo& edited) {
+    return multiace::bay_of(slot_index)
+               ? std::function<void()>{}
+               : AmsBackendSnapmaker::on_edit_started_locked(slot_index, before, edited);
+}
 
-    emit_event(kEventSlotChanged, std::to_string(slot_index));
-    return AmsErrorHelper::success();
+void AmsBackendMultiAce::record_edit_locked(int slot_index, const SlotInfo& edited) {
+    if (multiace::bay_of(slot_index)) {
+        persist_user_record_locked(slot_index, edited);
+    } else {
+        AmsBackendSnapmaker::record_edit_locked(slot_index, edited);
+    }
 }
 
 void AmsBackendMultiAce::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
