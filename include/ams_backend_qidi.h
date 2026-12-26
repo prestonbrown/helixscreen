@@ -291,6 +291,11 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     /// restart. Ignored where box_extras times the cycle.
     void apply_box_dry_macro(const nlohmann::json& variables);
 
+    /// Turn off box heat still on kOverrunGraceS past the end of a HELIX_BOX_DRY cycle,
+    /// in case the printer's own off timer did not. Heat with no known end, and heat the
+    /// box_extras timer owns, are left alone.
+    void end_overrun_heat();
+
     /// Record @p unit's cycle end (epoch s, 0 = none).
     void set_dry_end_locked(size_t unit, std::time_t end);
 

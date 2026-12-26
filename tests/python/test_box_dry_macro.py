@@ -26,7 +26,8 @@ def test_the_off_timer_is_armed_before_the_heat():
 @pytest.mark.parametrize("params", [
     {"BOX": "5", "TEMP": "55", "MINUTES": "240"},
     {"BOX": "2", "TEMP": "55", "MINUTES": "240"},  # no such heater
-    {"BOX": "1", "TEMP": "55", "MINUTES": "0"},
+    {"BOX": "1", "TEMP": "55"},
+    {"BOX": "1", "TEMP": "55", "MINUTES": "721"},
 ])
 def test_a_request_it_cannot_time_sends_nothing(params):
     with pytest.raises(ValueError):
