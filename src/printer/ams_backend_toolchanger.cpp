@@ -2341,7 +2341,14 @@ AmsError AmsBackendToolChanger::dispatch_operation(std::string gcode, AmsAction 
             spdlog::warn("[AMS ToolChanger] Dispatch #{} rejected: {}", generation, err.message);
             abandon_dispatch(generation);
         },
-        timeout_ms, /*skip_homing=*/false, /*silent=*/true, /*caller_surfaces_errors=*/false);
+        timeout_ms, /*skip_homing=*/false, /*silent=*/true, /*caller_surfaces_errors=*/false,
+        // The homing move ahead of it failed, or timed out: the command was
+        // never sent, so no frame of its own will end it.
+        [this, generation](const MoonrakerError& err) {
+            spdlog::warn("[AMS ToolChanger] Dispatch #{} not sent, homing failed: {}", generation,
+                         err.message);
+            abandon_dispatch(generation);
+        });
 
     if (!result) {
         // The gcode never left: no IMoonrakerAPI, or the send was refused. No ack
