@@ -7,6 +7,7 @@
   package_size.py program NAME BINARY [--local] [--out F]
                                                 the program's code and data (text+data)
   package_size.py release PATH...               the finished packages, before publishing
+  package_size.py lower [PATH...]               lower every ceiling to what is measured now
   package_size.py record F                      keep F's numbers on HEAD and push them
   package_size.py trend [-n 20] [ROW...]        the kept numbers, newest first
 
@@ -26,6 +27,10 @@ then says why on a `Size: <reason>` line. The ESP32 image gate reads the same li
 Ceilings, per package: nothing passes one. Only Preston raises a row: the commit that does
 carries `Size-ceiling: approved by Preston, <reason>`. A row far above what it limits is
 reported so that it gets lowered.
+
+`lower` does that for every row in one go, to the measured size plus ceiling/margin_kb, and
+never raises one: files/ rows from this tree, program/ rows from the newest kept number, and
+package/ rows from the finished packages named, else by what their files/ row lost.
 
 THE KEPT NUMBERS
 
@@ -232,9 +237,8 @@ class SizeJudge(gg.Judge):
     def loose(self, row: str, size: int) -> None:
         most = self.bytes_of(row)
         if most - size > self.bytes_of("ceiling/loose_kb"):
-            print(f"! {row} is loose: {mb(most - size)} of room in {LIMITS}. Lower the "
-                  f"row to {(size + self.bytes_of('ceiling/margin_kb')) // KB} so the room does not "
-                  "fill up again.")
+            print(f"! {row} is loose: {mb(most - size)} of room in {LIMITS}. Lower it, so the "
+                  "room does not fill up again: scripts/package_size.py lower")
 
     def growth(self, most: int, detail: str, advice: str) -> None:
         """`most`: the largest growth of any package, or the program's."""
@@ -287,13 +291,19 @@ PROGRAM_ADVICE = """    - Find it: compare `nm -CS --size-sort` of this program 
     - If it is worth its size, say why in a commit of this batch: `Size: <reason>`."""
 
 
-def cmd_files(args) -> int:
+def package_files(android: bool) -> dict[str, dict[str, int]]:
+    """{platform: {path: bytes}} of this tree's packages without their program."""
     generate_images()
     make("installer", "translation-packs")
     make("package-files")
     now = {p.parent.name: zip_files(p) for p in sorted(STAGED.glob("*/helixscreen-*.zip"))}
-    if args.android:
+    if android:
         now["android"] = apk_tree_files(ANDROID_STAGED)
+    return now
+
+
+def cmd_files(args) -> int:
+    now = package_files(args.android)
     rows: dict[str, int] = {}
     for pkg, files in now.items():
         rows[f"files/{pkg}"] = sum(files.values())
@@ -404,6 +414,49 @@ def cmd_release(args) -> int:
     return finish(judge, {}, None)
 
 
+def cmd_lower(args) -> int:
+    android = bool(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT"))
+    if android:
+        r = subprocess.run(["./gradlew", "--no-daemon", "-q", "genPackagingManifest"],
+                           cwd=ROOT / "android", capture_output=True, text=True)
+        if r.returncode:
+            raise CannotMeasure(f"gradlew genPackagingManifest failed:\n{r.stderr[-3000:]}")
+    else:
+        print("! ANDROID_HOME is not set: Android's files are not measured, its rows stay")
+    was = gg.limits(LIMITS)
+    size = {f"files/{pkg}": sum(files.values()) for pkg, files in package_files(android).items()}
+    gg.fetch_notes(NOTES)
+    for row in (r for r in was if r.startswith("program/")):
+        for ref in (NOTES, LOCAL_NOTES):
+            kept = [n for c in gg.noted(ref)[:1] for k, n in gg.read_note(ref, c).items()
+                    if k.split(" ")[0] == row]
+            if kept:
+                size[row] = max(kept)
+    for f in (f for p in map(Path, args.path) for f in (p.iterdir() if p.is_dir() else [p])):
+        if package_name(f):
+            size[f"package/{package_name(f)}"] = f.stat().st_size
+
+    margin, now = was["ceiling/margin_kb"], dict(was)
+    for row, n in size.items():
+        if row in was:
+            now[row] = min(was[row], -(-n // KB) + margin)
+    for row in was:
+        # A package with no finished file to measure loses what its files lost.
+        files = "files/" + ("android" if row.startswith("package/android-") else row[8:])
+        if row.startswith("package/") and row not in size:
+            now[row] -= was.get(files, 0) - now.get(files, 0)
+    text = (ROOT / LIMITS).read_text()
+    for row, value in now.items():
+        how = "measured" if row in size else "by its files" if row.startswith("package/") else ""
+        if value != was[row]:
+            text = text.replace(f"\n{row}\t{was[row]}\n", f"\n{row}\t{value}\n")
+        if "/" in row and row.split("/")[0] in ("files", "program", "package"):
+            print(f"  {row:26s} {was[row]:7d} {value - was[row]:+7d} KB  {how or 'no number yet'}")
+    (ROOT / LIMITS).write_text(text)
+    print(f"{LIMITS}: {sum(now[r] != was[r] for r in was)} row(s) lowered, none raised")
+    return 0
+
+
 def cmd_record(args) -> int:
     rows = {k: int(v) for k, _, v in
             (line.rpartition(" ") for line in Path(args.file).read_text().splitlines())}
@@ -439,6 +492,9 @@ def main() -> int:
     p = sub.add_parser("release")
     p.add_argument("path", nargs="+", help="a package, or a folder of them")
     p.set_defaults(run=cmd_release)
+    p = sub.add_parser("lower")
+    p.add_argument("path", nargs="*", help="finished packages, or folders of them, to measure too")
+    p.set_defaults(run=cmd_lower)
     p = sub.add_parser("record")
     p.add_argument("file")
     p.set_defaults(run=cmd_record)

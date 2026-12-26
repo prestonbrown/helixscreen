@@ -1095,7 +1095,7 @@ accept it. The limits are one file, `scripts/package_size_limits.tsv`:
   largest files behind it.
 - **Ceilings**, one per package. No reason passes one. Only Preston raises a row, in a commit with
   `Size-ceiling: approved by Preston, <reason>`. A row more than 3 MB above its package is
-  reported, with the number to lower it to. Lowering needs no approval.
+  reported. Lowering needs no approval.
 
 | Where | What it judges |
 |---|---|
@@ -1121,6 +1121,20 @@ scripts/package_size.py release releases/          # judge finished packages
 ```
 
 The weekly ratchet report prints the trend too.
+
+**After a cleanup, lower every ceiling with one command** and commit the limits file:
+
+```bash
+ANDROID_HOME=<sdk> scripts/package_size.py lower   # name releases/ too when it holds real packages
+```
+
+It measures this tree and brings each row down to its size plus 1 MB. It never raises one.
+Without `ANDROID_HOME` it leaves Android's rows alone and says so. A `package/` row with no
+finished package named goes down by what its files lost, so it keeps the program size it was
+set with; a `program/` row comes from the newest kept number.
+
+`scripts/growth_gate.py` holds what this gate shares with the other growth gates: the kept
+numbers, the search for the baseline, the limits file and the reason lines.
 
 ### Test Harness
 
