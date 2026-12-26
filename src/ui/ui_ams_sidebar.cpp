@@ -2173,6 +2173,15 @@ void AmsOperationSidebar::handle_load_with_preheat(int slot_index) {
         heater && heater->refuse_while_heating(FilamentHeatOp::Load, this, "[AmsSidebar]")) {
         return;
     }
+    if (plan.ams_call == helix::ui::AmsCall::Load &&
+        helix::ui::ask_load_material(backend, slot_index,
+                                     [this, token = lifetime_.token(), slot_index]() {
+                                         if (!token.expired()) { // L081_OK: a tap, main thread
+                                             handle_load_with_preheat(slot_index);
+                                         }
+                                     })) {
+        return;
+    }
     start_operation(helix::ui::load_is_swap(plan, info, caps, slot_index)
                         ? StepOperationType::LOAD_SWAP
                         : StepOperationType::LOAD_FRESH,

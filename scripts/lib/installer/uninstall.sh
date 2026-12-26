@@ -807,6 +807,22 @@ helix_install_dirs_for_run() {
     echo "$HELIX_INSTALL_DIRS"
 }
 
+# Remove our service from the firmware mod's chroot. HELIX_INIT_SCRIPTS is a list
+# of host-absolute paths and never names anything under the chroot, so the
+# generic SysV sweep cannot find this one. Left behind, the mod's start.sh runs
+# it at every boot against a payload root that no longer exists.
+remove_mod_chroot_service() {
+    [ -n "${HOST_MOD_CHROOT:-}" ] && [ -d "${HOST_MOD_CHROOT}/etc/init.d" ] || return 0
+    for _chroot_init in "${HOST_MOD_CHROOT}"/etc/init.d/S*helixscreen; do
+        [ -e "$_chroot_init" ] || continue
+        $SUDO rm -f "$_chroot_init"
+        log_success "Removed chroot service ${_chroot_init}"
+    done
+    # Drop the directory too when we are the only thing that ever used it.
+    rmdir "${HOST_MOD_CHROOT}/etc/init.d" 2>/dev/null \
+        || $SUDO rmdir "${HOST_MOD_CHROOT}/etc/init.d" 2>/dev/null || true
+}
+
 # Undo a payload-contract install — the STANDALONE uninstaller's --mod-payload
 # arm. The generic sweeps refuse mod-owned paths by design, so this arm is the
 # only route past the mod-owned gate: the payload subtree, the display takeover
@@ -863,20 +879,7 @@ uninstall_mod_payload() {
         remove_update_manager_section || true
     fi
 
-    # Remove the service from the mod's chroot. HELIX_INIT_SCRIPTS is a list of
-    # host-absolute paths and never names anything under the chroot, so the
-    # generic SysV sweep cannot find this one. Left behind, the mod's start.sh
-    # runs it at every boot against a payload root that no longer exists.
-    if [ -n "${HOST_MOD_CHROOT:-}" ] && [ -d "${HOST_MOD_CHROOT}/etc/init.d" ]; then
-        for _chroot_init in "${HOST_MOD_CHROOT}"/etc/init.d/S*helixscreen; do
-            [ -e "$_chroot_init" ] || continue
-            $SUDO rm -f "$_chroot_init"
-            log_success "Removed chroot service ${_chroot_init}"
-        done
-        # Drop the directory too when we are the only thing that ever used it.
-        rmdir "${HOST_MOD_CHROOT}/etc/init.d" 2>/dev/null \
-            || $SUDO rmdir "${HOST_MOD_CHROOT}/etc/init.d" 2>/dev/null || true
-    fi
+    remove_mod_chroot_service
 
     if [ -d "$INSTALL_DIR" ]; then
         # The armed flag is exactly what host_mod_destruct_blocked exempts, so
@@ -1013,6 +1016,8 @@ uninstall() {
         if [ "$removed_procd_shim" = "true" ]; then
             $SUDO rm -f /etc/rc.d/S??helixscreen /etc/rc.d/K??helixscreen 2>/dev/null || true
         fi
+        # Z-Mod's chroot carries the S80helixscreen the mod itself ships.
+        [ "${HELIX_MOD_PAYLOAD:-}" != "1" ] || remove_mod_chroot_service
     fi
 
     # Kill any remaining processes (watchdog first to prevent crash dialog flash)

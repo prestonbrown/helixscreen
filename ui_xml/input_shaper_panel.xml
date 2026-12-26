@@ -207,7 +207,13 @@
                     width="100%" height="content" style_pad_all="0" flex_flow="row_wrap"
                     style_flex_main_place="space_between" style_flex_cross_place="center" style_pad_column="#space_md"
                     style_pad_row="#space_xs" scrollable="false">
-              <text_small name="chart_x_caption" text="Relative vibration" style_text_color="#text_muted"/>
+              <text_small name="chart_x_caption" text="Relative vibration" style_text_color="#text_muted">
+                <bind_flag_if_eq subject="is_x_has_freq_data" flag="hidden" ref_value="0"/>
+              </text_small>
+              <text_small name="no_chart_reason_x"
+                          width="100%" bind_text="is_no_chart_reason" style_text_color="#text_muted" long_mode="wrap">
+                <bind_flag_if_not_eq subject="is_x_has_freq_data" flag="hidden" ref_value="0"/>
+              </text_small>
               <!-- Legend: colored dots with series labels -->
               <lv_obj name="legend_x"
                       width="content" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
@@ -365,6 +371,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_border_width="1" style_border_color="#border"
                       style_border_side="bottom" scrollable="false">
+                <bind_flag_if_eq subject="is_x_num_shapers" flag="hidden" ref_value="0"/>
                 <text_small flex_grow="28" text="Type" style_text_color="#text_muted"/>
                 <text_small flex_grow="22" text="Peak Freq" style_text_color="#text_muted"/>
                 <text_small flex_grow="25" text="Vibration" style_text_color="#text_muted"/>
@@ -376,6 +383,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_x_num_shapers" flag="hidden" ref_value="0"/>
                 <bind_state_if_eq subject="is_x_recommended_row" state="checked" ref_value="0"/>
                 <text_small flex_grow="28" bind_text="is_x_cmp_0_type"/>
                 <text_small flex_grow="22" bind_text="is_x_cmp_0_freq"/>
@@ -388,6 +396,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_x_num_shapers" flag="hidden" ref_value="1"/>
                 <bind_state_if_eq subject="is_x_recommended_row" state="checked" ref_value="1"/>
                 <text_small flex_grow="28" bind_text="is_x_cmp_1_type"/>
                 <text_small flex_grow="22" bind_text="is_x_cmp_1_freq"/>
@@ -400,6 +409,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_x_num_shapers" flag="hidden" ref_value="2"/>
                 <bind_state_if_eq subject="is_x_recommended_row" state="checked" ref_value="2"/>
                 <text_small flex_grow="28" bind_text="is_x_cmp_2_type"/>
                 <text_small flex_grow="22" bind_text="is_x_cmp_2_freq"/>
@@ -412,6 +422,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_x_num_shapers" flag="hidden" ref_value="3"/>
                 <bind_state_if_eq subject="is_x_recommended_row" state="checked" ref_value="3"/>
                 <text_small flex_grow="28" bind_text="is_x_cmp_3_type"/>
                 <text_small flex_grow="22" bind_text="is_x_cmp_3_freq"/>
@@ -424,6 +435,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_x_num_shapers" flag="hidden" ref_value="4"/>
                 <bind_state_if_eq subject="is_x_recommended_row" state="checked" ref_value="4"/>
                 <text_small flex_grow="28" bind_text="is_x_cmp_4_type"/>
                 <text_small flex_grow="22" bind_text="is_x_cmp_4_freq"/>
@@ -553,7 +565,13 @@
                     width="100%" height="content" style_pad_all="0" flex_flow="row_wrap"
                     style_flex_main_place="space_between" style_flex_cross_place="center" style_pad_column="#space_md"
                     style_pad_row="#space_xs" scrollable="false">
-              <text_small name="chart_y_caption" text="Relative vibration" style_text_color="#text_muted"/>
+              <text_small name="chart_y_caption" text="Relative vibration" style_text_color="#text_muted">
+                <bind_flag_if_eq subject="is_y_has_freq_data" flag="hidden" ref_value="0"/>
+              </text_small>
+              <text_small name="no_chart_reason_y"
+                          width="100%" bind_text="is_no_chart_reason" style_text_color="#text_muted" long_mode="wrap">
+                <bind_flag_if_not_eq subject="is_y_has_freq_data" flag="hidden" ref_value="0"/>
+              </text_small>
               <!-- Legend: colored dots with series labels -->
               <lv_obj name="legend_y"
                       width="content" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
@@ -711,6 +729,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_border_width="1" style_border_color="#border"
                       style_border_side="bottom" scrollable="false">
+                <bind_flag_if_eq subject="is_y_num_shapers" flag="hidden" ref_value="0"/>
                 <text_small flex_grow="28" text="Type" style_text_color="#text_muted"/>
                 <text_small flex_grow="22" text="Peak Freq" style_text_color="#text_muted"/>
                 <text_small flex_grow="25" text="Vibration" style_text_color="#text_muted"/>
@@ -722,6 +741,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_y_num_shapers" flag="hidden" ref_value="0"/>
                 <bind_state_if_eq subject="is_y_recommended_row" state="checked" ref_value="0"/>
                 <text_small flex_grow="28" bind_text="is_y_cmp_0_type"/>
                 <text_small flex_grow="22" bind_text="is_y_cmp_0_freq"/>
@@ -734,6 +754,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_y_num_shapers" flag="hidden" ref_value="1"/>
                 <bind_state_if_eq subject="is_y_recommended_row" state="checked" ref_value="1"/>
                 <text_small flex_grow="28" bind_text="is_y_cmp_1_type"/>
                 <text_small flex_grow="22" bind_text="is_y_cmp_1_freq"/>
@@ -746,6 +767,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_y_num_shapers" flag="hidden" ref_value="2"/>
                 <bind_state_if_eq subject="is_y_recommended_row" state="checked" ref_value="2"/>
                 <text_small flex_grow="28" bind_text="is_y_cmp_2_type"/>
                 <text_small flex_grow="22" bind_text="is_y_cmp_2_freq"/>
@@ -758,6 +780,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_y_num_shapers" flag="hidden" ref_value="3"/>
                 <bind_state_if_eq subject="is_y_recommended_row" state="checked" ref_value="3"/>
                 <text_small flex_grow="28" bind_text="is_y_cmp_3_type"/>
                 <text_small flex_grow="22" bind_text="is_y_cmp_3_freq"/>
@@ -770,6 +793,7 @@
                       style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row"
                       style_flex_cross_place="center" style_bg_opa="0" style_bg_opa-checked="40"
                       style_bg_color-checked="#primary" style_radius-checked="4" scrollable="false">
+                <bind_flag_if_le subject="is_y_num_shapers" flag="hidden" ref_value="4"/>
                 <bind_state_if_eq subject="is_y_recommended_row" state="checked" ref_value="4"/>
                 <text_small flex_grow="28" bind_text="is_y_cmp_4_type"/>
                 <text_small flex_grow="22" bind_text="is_y_cmp_4_freq"/>

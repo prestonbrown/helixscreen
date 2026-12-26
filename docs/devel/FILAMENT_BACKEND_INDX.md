@@ -120,7 +120,7 @@ Every tool prints through the one `extruder`, so the backend answers
 
 | Op | Support |
 |---|---|
-| Load | Automatic through `LOAD_FILAMENT` (the backend auto-heats, the UI never preheats). Manual without the macro; Unavailable on a `no_heat_tools` tool |
+| Load | Automatic through `LOAD_FILAMENT` (the backend auto-heats, the UI never preheats). Manual without the macro; Unavailable on a `no_heat_tools` tool. On the INDX Suite (`indx_api.tools`) every load states `TYPE` (`INDX_LOAD` for a tool with a material recorded), from the lane's material, else INDX's record; with neither naming one, the UI opens the filament picker first (`AmsBackend::load_needs_material()`) and saves the pick to the lane, closing it sends nothing, and the backend refuses any other caller, a batch included. INDX models the tool's heater from `TYPE` |
 | Unload | Manual: "Pick up the tool, heat it, and pull the filament out". Upstream has no unload macro |
 | Change, park | `T<n>` / `CHANGE_TOOL`, `PARK_TOOL`; refused on an unrecognized contract, a half-seated tool, uncalibrated docks, or a paused print (resuming would print with another nozzle). Loading the mounted tool while paused is allowed; loading a docked one is a swap and is refused |
 

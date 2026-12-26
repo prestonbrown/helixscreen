@@ -1853,6 +1853,7 @@
   <translation tag="ID (optional)" pt="ID (opcional)"/>
   <translation tag="IFS updates without polling" pt="Atualizações do IFS sem consulta periódica"/>
   <translation tag="IMPORT FROM USB" pt="IMPORTAR DO USB"/>
+  <translation tag="INDX can&apos;t load {}: its material name must be one word." pt="O INDX não pode carregar {}: o nome do material deve ser uma única palavra."/>
   <translation tag="INDX dock positions are not calibrated" pt="As posições das docas do INDX não estão calibradas"/>
   <translation tag="INDX macros not recognized" pt="Macros do INDX não reconhecidas"/>
   <translation tag="INPUTS" pt="ENTRADAS"/>
@@ -4821,6 +4822,8 @@
   <translation tag="{} h of {} h" pt="{} h de {} h"/>
   <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." pt="{} tem filamento novamente. Toque em Carregar e retomar para carregá-lo e continuar a impressão."/>
   <translation tag="{} has no hotend" pt="{} não tem hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." pt="{} não tem material definido. Carregue-o sozinho para escolher um."/>
+  <translation tag="{} has no material set. Pick what you are loading." pt="{} não tem material definido. Escolha o que você está carregando."/>
   <translation tag="{} heater turned off" pt="Aquecedor {} desligado"/>
   <translation tag="{} is asking to connect to this printer." pt="{} quer conectar-se a esta impressora."/>
   <translation tag="{} is blocked — manual intervention required" pt="{}: bloqueio — intervenção manual necessária"/>

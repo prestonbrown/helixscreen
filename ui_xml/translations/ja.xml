@@ -1853,6 +1853,7 @@
   <translation tag="ID (optional)" ja="ID（任意）"/>
   <translation tag="IFS updates without polling" ja="ポーリングなしの IFS 更新"/>
   <translation tag="IMPORT FROM USB" ja="USBからインポート"/>
+  <translation tag="INDX can&apos;t load {}: its material name must be one word." ja="INDXは{}をロードできません。素材名は1語にしてください。"/>
   <translation tag="INDX dock positions are not calibrated" ja="INDXのドック位置がキャリブレーションされていません"/>
   <translation tag="INDX macros not recognized" ja="INDXマクロを認識できません"/>
   <translation tag="INPUTS" ja="入力"/>
@@ -4821,6 +4822,8 @@
   <translation tag="{} h of {} h" ja="{} / {} 時間"/>
   <translation tag="{} has filament again. Tap Load &amp; Resume to load it and continue the print." ja="{}にフィラメントが入りました。「装填して再開」をタップすると、装填して印刷を続けます。"/>
   <translation tag="{} has no hotend" ja="{}にはホットエンドがありません"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." ja="{}に素材が設定されていません。単独でロードすると選択できます。"/>
+  <translation tag="{} has no material set. Pick what you are loading." ja="{}に素材が設定されていません。ロードする素材を選んでください。"/>
   <translation tag="{} heater turned off" ja="{} ヒーターをオフにしました"/>
   <translation tag="{} is asking to connect to this printer." ja="{} がこのプリンターへの接続を求めています。"/>
   <translation tag="{} is blocked — manual intervention required" ja="{} がブロックされています — 手動での対応が必要です"/>

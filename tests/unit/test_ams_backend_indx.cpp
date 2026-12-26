@@ -741,6 +741,10 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load goes by what INDX records for 
     CHECK_THAT(batch.user_msg, Catch::Matchers::ContainsSubstring("T1"));
     CHECK(rig.api.sent.empty());
 
+    CHECK(rig.b.load_needs_material(3));
+    CHECK_FALSE(rig.b.load_filament(3).success());
+    CHECK(rig.api.sent.empty());
+
     REQUIRE(rig.b.load_filament(1).success());
     REQUIRE(rig.api.sent.size() == 1);
     CHECK_THAT(rig.api.sent[0], Catch::Matchers::StartsWith("INDX_LOAD TOOL=1 TYPE=PVA TEMP="));
@@ -759,8 +763,8 @@ TEST_CASE("INDX Suite: the load line keeps the tool's material and color", "[ind
     // A lane with nothing set leaves INDX's own record standing.
     CHECK(indx::suite_load_gcode(1, "", std::nullopt, 200, state, true) ==
           "INDX_LOAD TOOL=1 TYPE=PVA TEMP=200 COLOR=2040c0");
-    CHECK(indx::suite_load_gcode(0, "", std::nullopt, 200, state, true) ==
-          "LOAD_FILAMENT TOOL=0 TEMP=200");
+    // Neither names a material: no line, and the backend says one is needed.
+    CHECK_FALSE(indx::suite_load_gcode(0, "", std::nullopt, 200, state, true));
     // PVA is in PLA's family: INDX's own word is not renamed to the preset.
     state.presets->emplace("PLA", indx::FilamentPreset{210.0f, 1.24f, 1.8f});
     CHECK(indx::suite_load_gcode(1, "PVA", std::nullopt, 200, state, true) ==

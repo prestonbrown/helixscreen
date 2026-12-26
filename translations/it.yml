@@ -2033,6 +2033,7 @@ translations:
   ID (optional): ID (opzionale)
   IFS updates without polling: 'Aggiornamenti IFS senza polling'
   IMPORT FROM USB: IMPORTA DA USB
+  "INDX can't load {}: its material name must be one word.": "INDX non può caricare {}: il nome del materiale deve essere una sola parola."
   INDX dock positions are not calibrated: "Le posizioni dei dock INDX non sono calibrate"
   INDX macros not recognized: "Macro INDX non riconosciute"
   INPUTS: INGRESSI
@@ -5230,6 +5231,8 @@ translations:
   '{} Settings': 'Impostazioni {}'
   '{} Tools': '{} utensili'
   '{} already has filament recorded. Load it on its own.': '{} ha già un filamento registrato. Caricalo da solo.'
+  '{} has no material set. Load it on its own to choose one.': '{} non ha un materiale impostato. Caricalo da solo per sceglierne uno.'
+  '{} has no material set. Pick what you are loading.': '{} non ha un materiale impostato. Scegli cosa stai caricando.'
   '{} and {}': '{} e {}'
   '{} and {} are both mapped here': '{} e {} sono entrambi assegnati qui'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

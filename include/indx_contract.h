@@ -174,10 +174,12 @@ struct Contract {
 /// or as no color, so both are sent: @p material and @p rgb, else what INDX
 /// holds. LOAD_FILAMENT refuses a tool with filament recorded, so with
 /// @p can_ask such a tool goes to INDX_LOAD, which asks at the printer whether
-/// to unload first.
-[[nodiscard]] std::string suite_load_gcode(int tool, const std::string& material,
-                                           std::optional<std::uint32_t> rgb, int temp_c,
-                                           const Reading& state, bool can_ask);
+/// to unload first. nullopt when neither names a material that can be sent as
+/// TYPE: the Suite models the tool's heater from it, so no line goes without.
+[[nodiscard]] std::optional<std::string> suite_load_gcode(int tool, const std::string& material,
+                                                          std::optional<std::uint32_t> rgb,
+                                                          int temp_c, const Reading& state,
+                                                          bool can_ask);
 
 /// Why the nozzle may not be heated, or empty when it may. INDX's own
 /// M104/M109 refuse the same two cases; this is what a direct
