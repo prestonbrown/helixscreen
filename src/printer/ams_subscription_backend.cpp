@@ -743,6 +743,7 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
         if (SlotInfo* slot = cached_slot_locked(slot_index)) {
             helix::ams::blank_slot_filament(*slot, kept_on_clear());
         }
+        on_spool_replaced_locked(slot_index);
     }
     it->second.loaded = false;
     if (override_store_) {
