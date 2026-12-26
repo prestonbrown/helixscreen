@@ -97,7 +97,10 @@ BIN="$1"; FLAGS="$2"; STOP="$3"; START="$4"; SETTLE="$5"; WINDOW="$6"; SAMPLES="
 HROOT="${9:-}"
 WORK=/tmp/.hsperf
 SETTINGS="$(dirname "$(dirname "$BIN")")/config/settings.json"
-PERF_ENV=""; SOCK=""; GO=""; TOUR_PAUSE=0; GCODE=""
+# The instance's cache, temp files and HOME stay in the work dir: without these it sweeps and
+# fills the installed app's caches.
+PERF_ENV="HELIX_CACHE_DIR=$WORK/cache HELIX_TMP_DIR=$WORK/tmp HOME=$WORK/home"
+SOCK=""; GO=""; TOUR_PAUSE=0; GCODE=""
 
 find_pid() { ps w 2>/dev/null | grep '[h]elix-screen' | grep -v watchdog | grep -v ' ctl ' \
              | awk '{print $1}' | head -n 1; }
