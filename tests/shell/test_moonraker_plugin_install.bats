@@ -1151,6 +1151,11 @@ setup_forgex_bind_mounted_app() {
         run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" sh "$host/install.sh" --no-restart --relink
         [ "$status" -eq 0 ] || fail "relink run $run_no: want 0 (current), got $status: $output"
     done
+
+    rm "$link"
+    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" sh "$host/install.sh" --relink-later
+    [ "$status" -ne 0 ] || fail "an unknown option passed: $output"
+    [ ! -L "$link" ] || fail "an unknown option installed the plugin"
 }
 
 @test "an include cycle through .. is walked once" {

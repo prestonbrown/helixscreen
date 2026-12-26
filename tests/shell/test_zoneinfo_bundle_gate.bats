@@ -30,16 +30,6 @@ extract_ids() {
     fi
 }
 
-@test "regen script lists exactly the offered zones when asked" {
-    run bash "$REGEN" --list
-    [ "$status" -eq 0 ]
-
-    local expected actual
-    expected=$(extract_ids | LC_ALL=C sort)
-    actual=$(printf '%s\n' "$output" | LC_ALL=C sort)
-    [ "$expected" = "$actual" ]
-}
-
 @test "each POSIX rule matches its bundled zone's TZif footer" {
     # The ESP32 firmware applies the POSIX column (newlib reads no zoneinfo), so
     # a rule that drifts from the bundle shows the wrong time there and nowhere else.

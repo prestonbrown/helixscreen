@@ -258,8 +258,12 @@ stage_bad() { # <stage> <install>: the runner's lf_stage_bad, in sh
 exe_in() {
     case "$1" in
         "$(hp "$2")"/bin/helix-screen*|"$2"/bin/helix-screen*) return 0 ;;
+        */bin/helix-screen*) ;;
+        *) return 1 ;;
     esac
-    return 1
+    # One dir can have two paths: the Forge-X chroot mounts it at /opt/config and /data/config.
+    # shellcheck disable=SC3013  # in dash, BusyBox ash and bash
+    [ "${1%/bin/helix-screen*}" -ef "$(hp "$2")" ]
 }
 
 # Could file $1, a /proc cmdline, hold word $2? Builtins only, so a scan of every process
@@ -1208,6 +1212,7 @@ lf_snapshot() { # <label> <out dir>
     local args=(--ssh "$D_HOST" --out "$2")
     [ -n "$D_PASS_ENV" ] && args+=(--sshpass-env "$D_PASS_ENV")
     [ -n "$D_CHROOT" ] && args+=(--chroot "$D_CHROOT")
+    args+=(--install-dir "$D_CHROOT$D_INSTALL")
     args+=(--http "$(lf_mr_host)" --port "$(lf_mr_port)")
     PLUGIN_SNAP_SSH_OPTS="$LAB_SSH_OPTS -o ServerAliveInterval=15 -o ServerAliveCountMax=4" \
         "$LAB_SNAPSHOT" "${args[@]}" "$D_NAME" "$1" 2>/dev/null | tail -n 1

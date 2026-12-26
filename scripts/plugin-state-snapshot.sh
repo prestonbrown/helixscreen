@@ -15,6 +15,9 @@
 #   --chroot DIR         Moonraker runs chrooted in DIR (Forge-X). Detected from
 #                        /proc/<pid>/root when the ssh user may read it; this
 #                        names it when it may not
+#   --install-dir DIR    the install as the printer names it. An app running from
+#                        the same directory by another path (a bind mount) is
+#                        recorded under this one
 #   --sshpass-env VAR    password-only host: sshpass reads the password from the
 #                        environment variable VAR. A password is never an argument
 #   --out DIR            where snapshots go (~/printer-backups)
@@ -100,6 +103,7 @@ find_config_dir helix_conf_file moonraker_conf_files moonraker_conf_includes"
 emit_remote() {
     printf '%s\n' "SNAP_ROOT=$(shquote "$ROOT")"
     printf '%s\n' "SNAP_CHROOT=$(shquote "$CHROOT")"
+    printf '%s\n' "SNAP_INSTALL=$(shquote "$INSTALL")"
     printf '%s\n' "SNAP_REQUIRED=$(shquote "$(printf '%s' "$REQUIRED_FUNCS" | tr '\n' ' ')")"
     conf_sh
     install_sh_discovery
@@ -176,6 +180,10 @@ if [ -n "$aproc" ]; then
     app_uid=$(proc_uid "$aproc")
     app_user=$(user_of "$app_uid")
     install_dir=$(install_dir_of "$(app_exe "$aproc")")
+    # shellcheck disable=SC3013  # in dash, BusyBox ash and bash
+    if [ -n "$SNAP_INSTALL" ] && [ "$SNAP_ROOT$install_dir" -ef "$SNAP_ROOT$SNAP_INSTALL" ]; then
+        install_dir=$SNAP_INSTALL
+    fi
 fi
 # install.sh runs as the app, so its $HOME is the app user's.
 app_home=$(home_of "$app_user")
@@ -427,7 +435,7 @@ diff_snapshots() { # <a> <b>
 
 # --- arguments -------------------------------------------------------------------
 
-SSH="" PORT=7125 HTTP_HOST="" CHROOT="" SSHPASS_ENV="" OUT="" ROOT="" NO_HTTP=false
+SSH="" PORT=7125 HTTP_HOST="" CHROOT=""; INSTALL="" SSHPASS_ENV="" OUT="" ROOT="" NO_HTTP=false
 DIFF_FILES="paths.txt summary.txt components_ls.txt gcodes_ls.txt backups.txt units.txt checksums.txt"
 MODE=snapshot
 [ $# -gt 0 ] || usage
@@ -438,6 +446,7 @@ while [ $# -gt 0 ]; do
         --port) need "$@"; PORT=$2; shift 2 ;;
         --http) need "$@"; HTTP_HOST=$2; shift 2 ;;
         --chroot) need "$@"; CHROOT=$2; shift 2 ;;
+        --install-dir) need "$@"; INSTALL=$2; shift 2 ;;
         --sshpass-env) need "$@"; SSHPASS_ENV=$2; shift 2 ;;
         --out) need "$@"; OUT=$2; shift 2 ;;
         --root) need "$@"; ROOT=$2; shift 2 ;;
