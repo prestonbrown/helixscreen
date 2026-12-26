@@ -1193,19 +1193,20 @@ void AmsSubscriptionBackend::apply_record_temps_locked(int slot_index, SlotInfo&
         return;
     }
     // A record naming no temperature is saved with its material's defaults
-    // (to_lane_data_record()), so one equal to the default states nothing
-    // against a temperature the firmware gives.
+    // (to_lane_data_record()), so one equal to the default states nothing: painted as
+    // one number it would narrow the material's range.
     helix::ams::FilamentSlotOverride unstated;
-    unstated.material = record.material;
+    unstated.material = record.material.empty() ? shown : record.material;
     const helix::ams::ResolvedTemps defaults = helix::ams::resolved_temps(unstated);
-    const auto stands = [](int recorded, int by_default, int firmware) {
-        return recorded > 0 && recorded != firmware && (firmware == 0 || recorded != by_default);
+    const auto stands = [](int recorded, int by_default) {
+        return recorded > 0 && recorded != by_default;
     };
-    if (stands(record.nozzle_temp, defaults.nozzle_temp, slot.nozzle_print_temp())) {
+    if (stands(record.nozzle_temp, defaults.nozzle_temp) &&
+        record.nozzle_temp != slot.nozzle_print_temp()) {
         slot.nozzle_temp_min = record.nozzle_temp;
         slot.nozzle_temp_max = record.nozzle_temp;
     }
-    if (stands(record.bed_temp, defaults.bed_temp, slot.bed_temp)) {
+    if (stands(record.bed_temp, defaults.bed_temp)) {
         slot.bed_temp = record.bed_temp;
     }
 }

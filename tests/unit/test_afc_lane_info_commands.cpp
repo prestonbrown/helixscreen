@@ -140,7 +140,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
                    {{"material", "PLA"},
                     {"color", "#112233"},
                     {"spool_vendor", "Overture's"},
-                    {"filament_name", "Matte PLA"}}}});
+                    {"filament_name", "Matte PLA"},
+                    {"extruder_temp", 210},
+                    {"bed_temp", 60}}}});
         afc.gcodes.clear();
         SlotInfo weighed = edited_lane();
         weighed.remaining_weight_g = 500.0f;
