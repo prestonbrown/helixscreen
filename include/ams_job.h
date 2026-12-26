@@ -26,6 +26,8 @@ enum class JobKind : uint8_t {
     Cancel,
     Recover,
     Reset,
+    BypassOn,
+    BypassOff,
 };
 
 /// What the user or a print asked for.
@@ -45,6 +47,13 @@ struct JobPlan {
     AmsAction action = AmsAction::IDLE;
     int target_slot = -1;
     const char* done_event = nullptr; ///< extra event once Klipper has run all of the script
+    /// A busy action the firmware reports is a phase of this script, so it shows in place of
+    /// `action`, and ends with the script.
+    bool firmware_phases = false;
+    /// The nozzle may cool once the script is over.
+    bool nozzle_done = false;
+    /// Refused while anything is under way.
+    bool needs_idle = false;
 };
 
 /// How a job's script ended.
@@ -72,16 +81,16 @@ class AmsJob {
     /// clear_failure(); an empty @p why shows none, for a caller that already has the reason.
     /// False when a restart or a newer job already ended @p id; an unseen job always ends.
     bool end(uint64_t id, JobOutcome outcome, const std::string& why = {});
-    /// The firmware's own action.
-    void report(AmsAction action);
+    /// The firmware's own action, and the slot it is working toward.
+    void report(AmsAction action, int target_slot = -1);
     /// Klipper restarted: nothing it was running still is.
     void forget();
     void clear_failure() {
         failure_.clear();
     }
 
-    /// Our own job first, then a failure once the firmware reports nothing busy, then
-    /// whatever the firmware reports.
+    /// Our own job first (or the firmware's phase of it), then a failure once the firmware
+    /// reports nothing busy, then whatever the firmware reports.
     [[nodiscard]] AmsAction shown() const;
     /// A script of ours holds Klipper's queue, so anything sent now waits behind it.
     [[nodiscard]] bool running() const {
@@ -90,9 +99,9 @@ class AmsJob {
     [[nodiscard]] AmsAction reported() const {
         return reported_;
     }
-    /// The running job's slot, -1 without one.
+    /// The running job's slot, else the one the firmware works toward; -1 without either.
     [[nodiscard]] int target_slot() const {
-        return target_slot_;
+        return running() ? target_slot_ : reported_slot_;
     }
     [[nodiscard]] const std::string& failure() const {
         return failure_;
@@ -108,6 +117,8 @@ class AmsJob {
     AmsAction pending_ = AmsAction::IDLE;
     AmsAction reported_ = AmsAction::IDLE;
     int target_slot_ = -1;
+    int reported_slot_ = -1;
+    bool firmware_phases_ = false;
     bool stopped_ = false;
     std::string failure_;
 };

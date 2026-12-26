@@ -46,7 +46,6 @@ class AmsBackendOpenAms : public AmsEngineBackend {
     [[nodiscard]] AmsType get_type() const override {
         return AmsType::OPENAMS;
     }
-    [[nodiscard]] AmsSystemInfo get_system_info() const override;
     /// Re-words a standing unit-fault summary in the new language.
     void refresh_translated_texts() override;
 
@@ -130,7 +129,6 @@ class AmsBackendOpenAms : public AmsEngineBackend {
     const char* backend_log_tag() const override {
         return "[AMS OpenAMS]";
     }
-    SlotInfo* cached_slot_locked(int slot_index) override;
     void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
 
     /// With [openams_spoolman] loaded, lane_data is its protected namespace
@@ -231,10 +229,6 @@ class AmsBackendOpenAms : public AmsEngineBackend {
     std::vector<std::string> slot_lanes_; ///< empty when the unit names no lane
     std::vector<int> remote_slot_ids_;    ///< the manager's slot id
     std::vector<std::string> slot_groups_;
-
-    /// Whether each manager slot id held a spool on the last frame; the
-    /// baseline an insert is judged against.
-    std::unordered_map<int, bool> present_by_slot_id_;
 };
 
 } // namespace helix

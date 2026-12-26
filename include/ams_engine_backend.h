@@ -32,6 +32,7 @@
 #include "dryer_summary.h"
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -56,10 +57,14 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     [[nodiscard]] bool can_cancel_operation() const final;
     /// Drops the failure a job left on show. Sends nothing.
     AmsError clear_fault(int slot_index) override;
-    void on_klipper_restarted() final;
+    void on_klipper_restarted() override;
+    AmsError enable_bypass() final;
+    AmsError disable_bypass() final;
+
+    [[nodiscard]] AmsSystemInfo get_system_info() const final;
 
     AmsError apply_user_edit(int slot_index, const SlotInfo& edited) final;
-    void repaint_slot_from_lane(int slot_index) final;
+    void repaint_slot_from_lane(int slot_index) override;
 
     // Dryer, reached through EngineDryer
     [[nodiscard]] DryerInfo dryer_info_of(int unit) const;
@@ -74,14 +79,41 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     /// whether a control is offered.
     [[nodiscard]] virtual AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const = 0;
 
+    /// A job is over, and nothing has shown that yet: the place for state only the end of the
+    /// script settles.
+    virtual void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) {
+        (void)kind;
+        (void)plan;
+        (void)outcome;
+    }
+
     /// How @p edited, made on a slot that reads @p before, is stored.
     [[nodiscard]] virtual helix::ams::EditPlan
     plan_edit_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) const = 0;
 
-    /// Sends @p command from EditPlan. @p refused runs on the main thread, without mutex_, when
-    /// the printer answers with an error.
+    /// The edit of @p slot_index is accepted and not yet on the lane. For what the backend
+    /// keeps beside the lane and has to move ahead of the send, since the firmware's echo can
+    /// beat Klipper's answer. Returns what puts it back when the edit is refused (main thread,
+    /// without mutex_), or nothing.
+    [[nodiscard]] virtual std::function<void()>
+    on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) {
+        (void)slot_index;
+        (void)before;
+        (void)edited;
+        return {};
+    }
+
+    /// Sends @p command from EditPlan, as G-code unless a backend's printer takes something
+    /// else. @p refused runs on the main thread, without mutex_, when the printer answers with
+    /// an error.
     virtual AmsError send_edit(int slot_index, const std::string& command,
-                               helix::SharedCallback<void(const MoonrakerError&)> refused) = 0;
+                               helix::SharedCallback<void(const MoonrakerError&)> refused);
+
+    /// The firmware takes a slot's nozzle temperature from an edit and states it back, so the
+    /// record's never stands over it.
+    [[nodiscard]] virtual bool firmware_holds_nozzle_temp_locked() const {
+        return false;
+    }
 
     /// The dryer in @p unit as the firmware reports it, null when there is none.
     [[nodiscard]] virtual const DryerInfo* dryer_locked(int unit) const = 0;
@@ -94,16 +126,32 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
 
     [[nodiscard]] static AmsError not_offered(const JobRequest& want);
 
-    /// The firmware's action this frame. Call it last in a frame that rebuilt system_info_:
-    /// it writes the action, the target slot and a standing failure's text there.
-    void report_action_locked(AmsAction action);
+    /// The firmware's action this frame, and the slot it is working toward. Call it last in a
+    /// frame that rebuilt system_info_: it writes the action, the target slot and a standing
+    /// failure's text there.
+    void report_action_locked(AmsAction action, int target_slot = -1);
     /// Takes a job's failure off the status line and off the action.
     void clear_failure_locked();
 
-    /// Paint @p slot from the lane's sources, with the record's temperatures over it.
+    /// Lay the lane's sources and the record's temperatures over what a frame just stated.
+    void overlay_lane_locked(int slot_index, SlotInfo& slot);
+    /// The same on a slot no frame has just rewritten: what earlier paints left goes first.
     void paint_lane_locked(int slot_index, SlotInfo& slot);
 
-    /// One frame's reading of @p unit's dryer, for firmware that reports only the time left:
+    /// What one frame says of @p bay (any stable number the backend keys its bays by), nullopt
+    /// when it could not tell. True when a spool was put in: the bay was last seen empty and
+    /// holds one now. The first word on a bay is only a baseline.
+    [[nodiscard]] bool spool_put_in_locked(int bay, std::optional<bool> present);
+    void forget_bays_locked() {
+        bay_present_.clear();
+    }
+    /// Ask whether the lane's record still describes the spool in it. @p material is what the
+    /// firmware calls the spool, when that is the doubt. @p confirmed runs on the main thread
+    /// if the user keeps the record. Safe with or without mutex_: the question goes out later.
+    void offer_same_spool(int slot_index, std::string material = {},
+                          std::function<void()> confirmed = {});
+
+    /// One frame's reading of @p unit's dryer. Where the firmware reports only the time left,
     /// the length of a cycle this app did not start is the most time left seen since it began.
     void watch_dryer_locked(int unit, const DryerInfo& reading);
     /// The firmware stopped describing its dryers.
@@ -119,6 +167,11 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     AmsError do_change_tool(int tool_number) final;
     AmsError do_cancel() final;
 
+    void on_stopped() override;
+    [[nodiscard]] SlotInfo* cached_slot_locked(int slot_index) final {
+        return system_info_.get_slot_global(slot_index);
+    }
+
   private:
     struct DryerCycle {
         ChamberCycle watched; ///< what the frames showed
@@ -127,7 +180,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     };
 
     AmsError run_job(const JobRequest& want);
-    void finish_job(uint64_t id, JobKind kind, const char* done_event, JobOutcome outcome,
+    void finish_job(uint64_t id, JobKind kind, const JobPlan& plan, JobOutcome outcome,
                     const std::string& why);
     [[nodiscard]] bool offers(JobKind kind) const;
     void publish_job_locked();
@@ -137,6 +190,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     AmsError send_dryer(int unit, int asked_min, uint64_t place, const std::string& gcode);
     void settle_dryer(int unit, int asked_min, uint64_t place, std::optional<JobOutcome> outcome);
 
+    std::unordered_map<int, bool> bay_present_;        ///< what each bay last read as
     std::unordered_map<int, DryerCycle> dryer_cycles_; ///< by unit
     /// Counts the dryer commands sent, so the answer to a stop never ends a cycle started
     /// after it, in whatever order the two answers arrive.

@@ -4,13 +4,11 @@
 #include "ams_backend_openams.h"
 
 #include "ams_fault_event.h"
-#include "core/update_queue.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "lvgl.h"
-#include "notice.h"
 #include "openams_api.h"
 #include "openams_status_parse.h"
 #include "printer_discovery.h"
@@ -175,7 +173,7 @@ void AmsBackendOpenAms::present_nothing_locked() {
     has_unit_climate_ = false;
     forget_dryers_locked();
     unit_oams_idx_.clear();
-    present_by_slot_id_.clear();
+    forget_bays_locked();
     remote_slot_ids_.clear();
     slot_groups_.clear();
     groups_.clear();
@@ -295,33 +293,19 @@ void AmsBackendOpenAms::parse_snapshot_locked() {
     }
 
     // OpenAMS reads nothing off a spool, so every insert asks the user
-    // (docs/specs/filament_slots.md §6). Only a bay seen empty counts: the first
-    // frame is a baseline, and an offline unit or an unready manager reports
-    // bays it has not read.
-    std::unordered_map<int, bool> present_now;
+    // (docs/specs/filament_slots.md §6). An offline unit or an unready manager
+    // reports bays it has not read.
     for (const auto& unit : next.units) {
         const bool bays_read = manager_ready_ && unit.connected;
         for (const auto& slot : unit.slots) {
             const int slot_id = remote_slot_ids_[static_cast<std::size_t>(slot.global_index)];
-            auto before = present_by_slot_id_.find(slot_id);
-            if (!bays_read) {
-                if (before != present_by_slot_id_.end()) {
-                    present_now[slot_id] = before->second;
-                }
-                continue;
+            if (spool_put_in_locked(slot_id, bays_read
+                                                 ? std::optional(slot.status != SlotStatus::EMPTY)
+                                                 : std::nullopt)) {
+                offer_same_spool(slot.global_index);
             }
-            const bool present = slot.status != SlotStatus::EMPTY;
-            if (present && before != present_by_slot_id_.end() && !before->second) {
-                const int slot_index = slot.global_index;
-                helix::ui::queue_update("AmsBackendOpenAms::parse_snapshot_locked", [slot_index] {
-                    helix::publish_ui_request(
-                        {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index});
-                });
-            }
-            present_now[slot_id] = present;
         }
     }
-    present_by_slot_id_ = std::move(present_now);
 
     for (auto& unit : next.units) {
         for (auto& slot : unit.slots) {
@@ -337,15 +321,6 @@ void AmsBackendOpenAms::parse_snapshot_locked() {
 }
 
 // State queries
-
-AmsSystemInfo AmsBackendOpenAms::get_system_info() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return system_info_;
-}
-
-SlotInfo* AmsBackendOpenAms::cached_slot_locked(int slot_index) {
-    return system_info_.get_slot_global(slot_index);
-}
 
 void AmsBackendOpenAms::prepare_lane_repaint_locked(int /*slot_index*/, SlotInfo& slot) {
     // No override is handed over: the lane is the only supplier of identity.
@@ -672,8 +647,8 @@ AmsError AmsBackendOpenAms::clear_fault(int slot_index) {
             script = clear_script_locked();
         }
     }
-    AmsError cleared = AmsEngineBackend::clear_fault(slot_index);
-    return script.empty() ? cleared : execute_gcode(script);
+    (void)AmsEngineBackend::clear_fault(slot_index);
+    return script.empty() ? AmsErrorHelper::success() : execute_gcode(script);
 }
 
 // Dryer
