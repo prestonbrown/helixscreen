@@ -549,8 +549,11 @@ jobs:
       run: |
         yes | sudo ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --install "ndk;29.0.14206865" || true
 
-    - name: Cache Gradle
-      uses: actions/cache@v5
+    # Gradle's cache is downloaded dependencies, and a release line needs nearly
+    # the same ones as main, so only main saves; this restores main's newest and
+    # fetches the difference.
+    - name: Restore Gradle cache
+      uses: actions/cache/restore@v5
       with:
         path: |
           ~/.gradle/caches
