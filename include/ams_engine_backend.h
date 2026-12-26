@@ -22,12 +22,13 @@
  *  - a script that failed before turning the nozzle off leaves it off all the same;
  *  - a dryer cycle is over only once its own stop has run.
  *
- * Design and the parts still to come: docs/devel/plans/2026-12-26-filament-engine.md.
+ * How to write a backend: docs/devel/FILAMENT_MANAGEMENT.md § "Adding a filament backend".
  */
 
 #pragma once
 
 #include "ams_dryer.h"
+#include "ams_edit_undo.h"
 #include "ams_job.h"
 #include "ams_lane_plan.h"
 #include "ams_subscription_backend.h"
@@ -38,6 +39,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -54,6 +56,9 @@ class SlotRegistry;
 /// running it, so nothing has ended (a timeout).
 [[nodiscard]] std::optional<JobOutcome> job_outcome_of(const MoonrakerError& err);
 
+/// Decides what happens when the user acts. Here belongs what a job, an edit, a dryer cycle or
+/// a setting is and how it ends; how a command reaches the printer and what a lane's record
+/// holds belong to AmsSubscriptionBackend.
 class AmsEngineBackend : public AmsSubscriptionBackend {
   public:
     using AmsSubscriptionBackend::AmsSubscriptionBackend;
@@ -308,6 +313,9 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         return system_info_.get_slot_global(slot_index);
     }
 
+    /// An edit of @p slot_index was sent and nothing has answered it yet.
+    [[nodiscard]] bool edit_answer_out_locked(int slot_index) const;
+
   private:
     struct DryerCycle {
         ChamberCycle watched; ///< what the frames showed
@@ -316,15 +324,31 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     };
 
     AmsError run_job(const JobRequest& want);
+    /// For a script whose answer timed out, which Klipper may still be running: sends M400, which
+    /// its G-code queue answers only after that script, again for as long as that times out too.
+    /// @p on_ended runs once the script is over, however it went; @p on_error when the printer
+    /// went away. Both on the main thread. Call without mutex_.
+    void wait_out_script(helix::SharedCallback<void()> on_ended,
+                         helix::SharedCallback<void(const MoonrakerError&)> on_error);
+
     void finish_job(uint64_t id, JobKind kind, const JobPlan& plan, JobOutcome outcome,
                     const std::string& why);
+    /// Puts the lane, its record and its spool back as @p undo has them, withdraws the pending
+    /// edit with @p reason and repaints, less what later edits changed. Main thread, without
+    /// mutex_.
+    void undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason);
+    /// Lay the temperatures @p slot_index's record states onto @p slot, unless the lane shows
+    /// another material than the record names. The lane sources carry none
+    /// (apply_resolved_lane()), and without this the next edit would save the firmware's over the
+    /// picked product's. Caller holds mutex_.
+    void apply_record_temps_locked(int slot_index, SlotInfo& slot) const;
+
     [[nodiscard]] bool offers(JobKind kind) const;
     void publish_job_locked();
     /// Words the stuck action's error in the current language.
     void say_stuck_locked();
     /// The firmware or Klipper failed a job with JobPlan::heats_nozzle that only just ended.
     void nozzle_off_after_failure_locked();
-    [[nodiscard]] AmsError started_locked() const;
     /// Ends the ERROR of a refusal the console already explained, once the screen has seen it.
     void settle_console_refusal();
 
@@ -334,6 +358,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     void settle_dryer(int unit, const std::optional<DryingRequest>& start, uint64_t place,
                       std::optional<JobOutcome> outcome);
 
+    EditUndoLog edit_undos_; ///< Guarded by mutex_
     /// The last failure is a refusal with RefusalReport::Console. Guarded by mutex_.
     bool refusal_on_console_ = false;
     std::string stuck_doing_; ///< the status line the stuck action had

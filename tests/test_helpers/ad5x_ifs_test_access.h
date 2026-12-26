@@ -108,7 +108,7 @@ class Ad5xIfsTestAccess {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.report_firmware_locked(a);
     }
-    // Flip running_ so check_preconditions() passes without a live Moonraker
+    // Flip running_ so ready_for_locked() passes without a live Moonraker
     // connection (mirrors TestableAfcBackend::set_running). Required by any test
     // exercising a public action method (load/unload/eject) that runs the
     // precondition gate first.

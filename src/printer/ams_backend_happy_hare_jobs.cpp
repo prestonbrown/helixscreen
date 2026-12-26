@@ -183,8 +183,8 @@ AmsError AmsBackendHappyHare::clear_fault(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
+            return refused;
         }
 
         if (!all_gates) {
@@ -225,8 +225,8 @@ AmsError AmsBackendHappyHare::recover_with_state(const RecoverStateRequest& requ
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
+            return refused;
         }
         if (request.bypass) {
             if (!system_info_.supports_bypass) {
@@ -250,9 +250,8 @@ AmsError AmsBackendHappyHare::preload_lane(int slot_index) {
         std::lock_guard<std::mutex> lock(mutex_);
 
         // Happy Hare's MMU_PRELOAD refuses while printing, so ours does too.
-        AmsError precondition = check_preconditions(/*requires_toolhead_motion=*/true);
-        if (!precondition) {
-            return precondition;
+        if (AmsError refused = ready_for_locked(Need::NoPrint); !refused.success()) {
+            return refused;
         }
 
         AmsError slot_err = validate_slot_index_locked(slot_index);
@@ -282,8 +281,8 @@ AmsError AmsBackendHappyHare::mark_gate_available(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
+            return refused;
         }
         AmsError slot_err = validate_slot_index_locked(slot_index);
         if (!slot_err) {
@@ -314,9 +313,9 @@ AmsError AmsBackendHappyHare::eject_lane(int slot_index) {
         unloads_first = system_info_.filament_loaded && system_info_.current_slot == slot_index;
         // Ejecting the loaded gate unloads the toolhead first, so a print
         // refuses it as it refuses Unload.
-        AmsError precondition = check_preconditions(/*requires_toolhead_motion=*/unloads_first);
-        if (!precondition) {
-            return precondition;
+        if (AmsError refused = ready_for_locked(unloads_first ? Need::NoPrint : Need::Idle);
+            !refused.success()) {
+            return refused;
         }
 
         AmsError slot_err = validate_slot_index_locked(slot_index);
@@ -337,8 +336,8 @@ AmsError AmsBackendHappyHare::select_gate(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
+            return refused;
         }
 
         AmsError slot_err = validate_slot_index_locked(slot_index);
@@ -356,8 +355,8 @@ AmsError AmsBackendHappyHare::move_selector(int delta) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
+            return refused;
         }
 
         const int count = slots_.slot_count();
@@ -381,8 +380,8 @@ AmsError AmsBackendHappyHare::check_gate(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
+            return refused;
         }
 
         AmsError slot_err = validate_slot_index_locked(slot_index);
@@ -399,8 +398,8 @@ AmsError AmsBackendHappyHare::check_all_gates() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        if (!running_) {
-            return AmsErrorHelper::not_connected("Happy Hare backend not started");
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
+            return refused;
         }
     }
 

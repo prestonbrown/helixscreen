@@ -2363,11 +2363,9 @@ void FilamentPanel::update_filament_op_buttons() {
     const bool print_blocks_op =
         helix::ui::print_blocks_filament_op(lifecycle, backend->paused_refuses_filament_ops());
 
-    // check_preconditions() refuses on a busy AMS *before* it even looks at the
-    // print state, and an op can be started from the AMS panel or by the printer
-    // itself. The panel never read this, so its Load button stayed lit through
-    // every load someone else kicked off. AmsSystemInfo::is_busy() is the same
-    // predicate the backend guard uses.
+    // The backend refuses on a busy AMS before it looks at the print, and an op can be started
+    // from the AMS panel or by the printer itself. AmsSystemInfo::is_busy() is the predicate its
+    // ready_for_locked() uses.
     const AmsSystemInfo sys = backend->get_system_info();
 
     helix::ui::OpButtonState state;

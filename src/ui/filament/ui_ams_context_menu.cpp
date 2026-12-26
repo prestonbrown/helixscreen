@@ -377,7 +377,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         lifecycle, backend_ && backend_->paused_refuses_filament_ops());
 
     // Check if system is busy (operation in progress). AmsSystemInfo::is_busy()
-    // is the same predicate AmsSubscriptionBackend::check_preconditions() uses to
+    // is the same predicate AmsSubscriptionBackend::ready_for_locked() uses to
     // refuse, so the menu and the backend cannot disagree about busy.
     bool system_busy = false;
     if (backend_) {

@@ -111,7 +111,7 @@ the edit looks like it did nothing. While the value is true,
 editor's Assigned Tool row reads disabled with that reason
 (`src/ui/filament/ui_ams_lane_settings.cpp#tool_row_refusal`), and a slot edit sends no `SET_MAP`.
 The tool is never moved on the user's behalf: `AFC_REMOVE_MAPPING` deletes the tool's
-`T` macro from Klipper. The key's presence alone still selects `AFC_RESET_MAPPING`.
+`T` macro from Klipper.
 
 ### Hub Sensor Propagation
 
@@ -507,7 +507,7 @@ given machine. `BT_*` macros are BoxTurtle-specific and do not exist on other un
 | `SET_SPOOL_ID LANE={name} SPOOL_ID={id}` | Python | Link a lane to a Spoolman spool |
 | `SET_BOWDEN_LENGTH HUB={hub} LENGTH={mm}` | Python | Set bowden length (mux keyed on `HUB`) |
 | `SET_RUNOUT LANE={name} RUNOUT={backup_lane}` | Python | Set endless spool backup |
-| `RESET_AFC_MAPPING RUNOUT=no` | Python | Reset tool mappings only. **Renamed `AFC_RESET_MAPPING` by the virtual-tools firmware (Klipper-Add-On #832), which deregistered the old name**; HelixScreen picks per firmware via the `multiple_tool_mapping` status flag |
+| `RESET_AFC_MAPPING RUNOUT=no` | Python | Reset tool mappings only. **Renamed `AFC_RESET_MAPPING` by the virtual-tools firmware (Klipper-Add-On #832), which deregistered the old name**; HelixScreen sends neither |
 | `AFC_CALIBRATION` | Python | Run calibration wizard |
 | `AFC_TOOLHEAD_CALIBRATION` | Python | Guided calibration of `tool_stn`, `tool_stn_unload` and the cutter retract, run through AFC's own action prompts. **AFC DEV only**, and `AFC_VERSION` did not change with it, so the backend asks `printer.gcode.help` once at start (`AmsBackendAfc::detect_afc_commands`) and adds the **Calibrate Toolhead** button at the head of the Toolhead section only when the command is registered. Older AFC answers it with `Unknown command` |
 | `AFC_RESET_MOTOR_TIME LANE={name}` | Python | Reset motor run-time counter |

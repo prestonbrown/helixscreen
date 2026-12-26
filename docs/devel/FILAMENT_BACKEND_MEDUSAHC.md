@@ -108,7 +108,7 @@ klipper-toolchanger, because a toolhead changer carries its own extruder.
 
 Surfaced as two `DeviceAction`s (`open_feeder` / `close_feeder`) in the AMS Device
 Operations overlay. They are gated by
-`check_preconditions(/*requires_toolhead_motion=*/true)`: the gripper is the only thing
+`ready_for_locked(Need::NoPrint)`: the gripper is the only thing
 holding the filament, so opening it mid-print drops the strand and kills the job, and the
 overlay itself has no print gate.
 

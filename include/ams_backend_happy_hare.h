@@ -237,7 +237,6 @@ class AmsBackendHappyHare : public AmsEngineBackend,
         t.allows_implicit_chaining = false;
         // Live temp/target read from heater_generic via Moonraker subscriptions
         t.has_environment_sensors = true;
-        t.printer_reports_spool_ids = true;
         // Nothing is reported through the UI's own preheat.
         t.holds_optimistic_action = true;
         // classify_error() raises the pause as a fault, and it fires while a job runs,
@@ -335,9 +334,6 @@ class AmsBackendHappyHare : public AmsEngineBackend,
 
     /// @note Takes `mutex_`; callers must NOT hold it.
     [[nodiscard]] helix::printer::EndlessSpoolConfig get_endless_spool_config() const override;
-
-    /// Tn to gate n, one MMU_TTG_MAP per tool.
-    AmsError reset_tool_mappings() override;
 
     /// MMU_ENDLESS_SPOOL RESET=1, instead of the base's slot-by-slot clear.
     AmsError reset_endless_spool() override;

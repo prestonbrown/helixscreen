@@ -751,12 +751,8 @@ void AmsBackendAfc::apply_afc_state(const afc::StateDelta& afc, std::string& def
         spdlog::debug("[AMS AFC] AFC registered {} tool commands", afc_tool_cmds_.size());
     }
 
-    // Presence is the marker, not the value: this firmware deregistered the old macro name (#832).
     if (afc.multiple_tool_mapping) {
-        afc_reset_mapping_renamed_ = true;
-    }
-    if (afc.multiple_tool_mapping_on) {
-        afc_multiple_tool_mapping_ = *afc.multiple_tool_mapping_on;
+        afc_multiple_tool_mapping_ = *afc.multiple_tool_mapping;
     }
 
     if (afc.quiet_mode) {

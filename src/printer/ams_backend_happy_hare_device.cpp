@@ -493,9 +493,8 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
     if (action_id == "load_extruder" || action_id == "unload_extruder") {
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            AmsError precondition = check_preconditions();
-            if (!precondition) {
-                return precondition;
+            if (AmsError refused = ready_for_locked(Need::Idle); !refused.success()) {
+                return refused;
             }
         }
         return execute_gcode(action_id == "load_extruder" ? "MMU_LOAD EXTRUDER_ONLY=1"

@@ -52,12 +52,20 @@ using helix::AmsResult;
 
 namespace {
 
-/// Raises running_ so check_preconditions() reaches the print gate, reaches the protected
-/// refuse_if_printing(), and captures the G-code, so a refusal is checked for leaking a send.
+/// Raises running_ so ready_for_locked() reaches the print gate, reaches the protected
+/// checks, and captures the G-code, so a refusal is checked for leaking a send.
 template <typename Backend> class PausedGateDouble : public Backend {
   public:
     PausedGateDouble(MoonrakerAPI* api, helix::MoonrakerClient* client) : Backend(api, client) {
         this->running_.store(true);
+    }
+    AmsError ready_to_move() const {
+        std::lock_guard<std::mutex> lock(this->mutex_);
+        return this->ready_for_locked(Backend::Need::NoPrint);
+    }
+    AmsError ready_at_rest() const {
+        std::lock_guard<std::mutex> lock(this->mutex_);
+        return this->ready_for_locked(Backend::Need::Idle);
     }
     AmsError call_refuse_if_printing() const {
         return this->refuse_if_printing();
@@ -116,7 +124,7 @@ TEST_CASE_METHOD(PausedGateFixture, "PAUSED still refuses on AD5X — the buried
     set_print_state(helix::PrintJobState::PAUSED);
     auto backend = make<helix::AmsBackendAd5xIfs>();
 
-    AmsError err = backend->check_preconditions(/*requires_toolhead_motion=*/true);
+    AmsError err = backend->ready_to_move();
     REQUIRE_FALSE(err.success());
     CHECK(err.result == AmsResult::WRONG_STATE);
     CHECK(err.user_msg == "Can't move filament while the print is paused");
@@ -128,7 +136,7 @@ TEST_CASE_METHOD(PausedGateFixture, "PAUSED still refuses on AD5X — the buried
     CHECK(err.user_msg.find("printing") == std::string::npos);
 
     // Blocking no-motion ops would strand filament the user could eject.
-    CHECK(backend->check_preconditions(/*requires_toolhead_motion=*/false).success());
+    CHECK(backend->ready_at_rest().success());
 }
 #endif // HELIX_HAS_IFS
 
@@ -156,7 +164,6 @@ TEST_CASE_METHOD(PausedGateFixture, "a paused AD5X loads only on a homed toolhea
             std::none_of(backend->dispatched.begin(), backend->dispatched.end(),
                          [](const std::string& g) { return g.find("G28") != std::string::npos; }));
         CHECK_FALSE(backend->call_refuse_if_printing().success());
-        CHECK_FALSE(backend->check_preconditions(/*requires_toolhead_motion=*/true).success());
     }
     SECTION("paused + homed + another lane seated: the load would unload it, so refuse") {
         set_print_state(helix::PrintJobState::PAUSED);

@@ -955,7 +955,7 @@ AmsError AmsBackendAce::dryer_instance_locked(int unit, std::string& argument) c
 AmsError AmsBackendAce::dryer_start_gcode_locked(const DryingRequest& request,
                                                  std::string& gcode) const {
     // The engine starts a dryer at any time; the ACE refuses one while it moves filament.
-    if (AmsError busy = check_preconditions(); !busy.success()) {
+    if (AmsError busy = ready_for_locked(Need::Idle); !busy.success()) {
         return busy;
     }
     std::string instance;

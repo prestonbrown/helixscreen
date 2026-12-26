@@ -230,9 +230,6 @@ class AfcTestAccess {
     template <class B, class... A> static decltype(auto) emit_event(B& b, A&&... a) {
         return b.emit_event(std::forward<A>(a)...);
     }
-    template <class B, class... A> static decltype(auto) check_preconditions(B& b, A&&... a) {
-        return b.check_preconditions(std::forward<A>(a)...);
-    }
     template <class B, class... A> static decltype(auto) on_started(B& b, A&&... a) {
         return b.on_started(std::forward<A>(a)...);
     }

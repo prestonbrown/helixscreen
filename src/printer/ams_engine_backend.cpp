@@ -4,6 +4,7 @@
 #include "ams_engine_backend.h"
 
 #include "ams_device_action_value.h"
+#include "core/text_io.h"
 #include "dryer_request.h"
 #include "filament_op_dispatch.h" // kExternalSpoolSlot
 #include "lane_apply.h"
@@ -156,12 +157,6 @@ AmsError AmsEngineBackend::not_offered(const JobRequest& want) {
     return AmsErrorHelper::not_supported(kNames[static_cast<std::size_t>(want.kind)]);
 }
 
-AmsError AmsEngineBackend::started_locked() const {
-    return running_ ? AmsErrorHelper::success()
-                    : AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
-                                                    " backend not started");
-}
-
 void AmsEngineBackend::publish_job_locked() {
     system_info_.action = job_.shown();
     system_info_.pending_target_slot = job_.target_slot();
@@ -236,7 +231,7 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         // The plan and the busy state it leads to share one critical section, so nothing
         // changes between the decision and the claim.
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError refused = started_locked(); !refused.success()) {
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
         if (want.kind == JobKind::Cancel && job_.running()) {
@@ -264,7 +259,7 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
             return AmsErrorHelper::busy(ams_action_to_string(job_.shown()));
         }
         if (plan->needs_idle) {
-            if (AmsError refused = check_preconditions(); !refused.success()) {
+            if (AmsError refused = ready_for_locked(Need::Idle); !refused.success()) {
                 return refused;
             }
         }
@@ -333,6 +328,23 @@ AmsError AmsEngineBackend::send_job(const JobPlan& plan, helix::SharedCallback<v
                                  IMoonrakerAPI::kAmsOperationTimeoutMs,
                              /*skip_homing=*/!plan.home_first, kSilent,
                              /*caller_surfaces_errors=*/job_reports, std::move(not_sent));
+}
+
+void AmsEngineBackend::wait_out_script(
+    helix::SharedCallback<void()> on_ended,
+    helix::SharedCallback<void(const MoonrakerError&)> on_error) {
+    spdlog::warn("{} A script outlasted its answer; waiting for Klipper to finish it",
+                 backend_log_tag());
+    execute_gcode(
+        "M400", on_ended,
+        [this, on_ended, on_error](const MoonrakerError& err) {
+            if (err.command_may_still_run()) {
+                wait_out_script(on_ended, on_error);
+            } else {
+                on_error(err);
+            }
+        },
+        /*silent=*/true);
 }
 
 void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan,
@@ -576,6 +588,36 @@ void AmsEngineBackend::overlay_lane_locked(int slot_index, SlotInfo& slot) {
     }
 }
 
+void AmsEngineBackend::apply_record_temps_locked(int slot_index, SlotInfo& slot) const {
+    const auto it = overrides_.find(slot_index);
+    if (it == overrides_.end() || it->second.external_mirror || !lane_records_describe_slots()) {
+        return;
+    }
+    const helix::ams::FilamentSlotOverride& record = it->second;
+    const std::string shown =
+        helix::ams::resolved_lane(lane_id(slot_index)).material.value_or(slot.material);
+    if (!record.material.empty() && !helix::text_io::equals_ignore_case(record.material, shown)) {
+        return;
+    }
+    // A record naming no temperature is saved with its material's defaults
+    // (to_lane_data_record()), so one equal to the default states nothing: painted as
+    // one number it would narrow the material's range.
+    helix::ams::FilamentSlotOverride unstated;
+    unstated.material = record.material.empty() ? shown : record.material;
+    const helix::ams::ResolvedTemps defaults = helix::ams::resolved_temps(unstated);
+    const auto stands = [](int recorded, int by_default) {
+        return recorded > 0 && recorded != by_default;
+    };
+    if (stands(record.nozzle_temp, defaults.nozzle_temp) &&
+        record.nozzle_temp != slot.nozzle_print_temp()) {
+        slot.nozzle_temp_min = record.nozzle_temp;
+        slot.nozzle_temp_max = record.nozzle_temp;
+    }
+    if (stands(record.bed_temp, defaults.bed_temp)) {
+        slot.bed_temp = record.bed_temp;
+    }
+}
+
 void AmsEngineBackend::paint_lane_locked(int slot_index, SlotInfo& slot) {
     prepare_lane_repaint_locked(slot_index, slot);
     overlay_lane_locked(slot_index, slot);
@@ -653,10 +695,64 @@ AmsError AmsEngineBackend::send_edit(int /*slot_index*/, const std::string& comm
     return execute_gcode(command, [] {}, std::move(refused), /*silent=*/false);
 }
 
+void AmsEngineBackend::undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason) {
+    const int slot_index = undo->slot_index;
+    const helix::ams::LaneId lane = lane_id(slot_index);
+    std::optional<EditUndoLog::Refused> refused;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        refused = edit_undos_.refuse(undo);
+    }
+    if (!refused) {
+        return;
+    }
+    const EditedLane& before = refused->before();
+    spdlog::warn("{} edit of slot {} undone: {}", backend_log_tag(), slot_index, reason);
+    // Ahead of the record's own save, whose answer would settle it as written.
+    helix::ams::withdraw_pending(lane, reason);
+    forget_edit_awaiting_echo(slot_index);
+    std::optional<float> weight_less_used;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        SlotInfo* slot = cached_slot_locked(slot_index);
+        SlotInfo shown = slot != nullptr ? *slot : before.shown;
+        std::optional<helix::ams::FilamentSlotOverride> record;
+        if (const auto it = overrides_.find(slot_index); it != overrides_.end()) {
+            record = it->second;
+        }
+        refused->take_off(shown, record);
+        if (!refused->reweighed() && shown.remaining_weight_g != before.shown.remaining_weight_g) {
+            weight_less_used = shown.remaining_weight_g;
+        }
+        if (undo->recorded) {
+            put_record_back_locked(slot_index, record);
+        }
+        if (slot != nullptr) {
+            slot->assign_filament_fields(shown);
+        }
+    }
+    if (weight_less_used) {
+        helix::ams::Observation metered(helix::ams::ObservationSource::Metered);
+        metered.remaining_weight_g = *weight_less_used;
+        helix::ams::ingest(lane, metered);
+    }
+    if (before.spoolman && !helix::ams::lane_sources(lane).spoolman) {
+        helix::ams::ingest(lane, *before.spoolman);
+    }
+    if (undo->also_undo) {
+        undo->also_undo();
+    }
+    repaint_slot_from_lane(slot_index);
+    emit_event(kEventSlotChanged, std::to_string(slot_index));
+}
+
+bool AmsEngineBackend::edit_answer_out_locked(int slot_index) const {
+    return edit_undos_.answer_out(slot_index);
+}
+
 AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edited) {
     helix::ams::EditPlan plan;
     std::shared_ptr<EditUndo> undo;
-    std::function<void()> put_back;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         SlotInfo* slot = validate_slot_index_locked(slot_index).success()
@@ -671,9 +767,14 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
             return *plan.refusal;
         }
         const SlotInfo& kept = plan.stored ? *plan.stored : edited;
-        undo = begin_edit_undo_locked(slot_index, *slot, kept);
+        EditedLane before{*slot, std::nullopt,
+                          helix::ams::lane_sources(lane_id(slot_index)).spoolman};
+        if (const auto held = overrides_.find(slot_index); held != overrides_.end()) {
+            before.record = held->second;
+        }
+        undo = edit_undos_.begin(slot_index, std::move(before), kept.remaining_weight_g);
         undo->recorded = plan.record;
-        put_back = on_edit_started_locked(slot_index, *slot, kept);
+        undo->also_undo = on_edit_started_locked(slot_index, *slot, kept);
         slot->assign_filament_fields(kept);
         if (plan.record) {
             record_edit_locked(slot_index, plan.recorded ? *plan.recorded : kept);
@@ -691,7 +792,11 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
     }
     if (!plan.command.empty()) {
         AmsError sent =
-            send_edit(slot_index, plan.command, undo_edit_if_rejected(undo, std::move(put_back)));
+            send_edit(slot_index, plan.command, [this, undo](const MoonrakerError& err) {
+                if (!err.unanswered()) { // Klipper may still run it
+                    undo_edit(undo, err.message);
+                }
+            });
         if (!sent.success()) {
             undo_edit(undo, sent.user_msg);
             return sent;
@@ -747,7 +852,7 @@ AmsError AmsEngineBackend::start_dryer(DryingRequest request) {
     uint64_t place = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError refused = started_locked(); !refused.success()) {
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
         const std::optional<DryerInfo> dryer = dryer_locked(request.unit);
@@ -811,7 +916,7 @@ AmsError AmsEngineBackend::stop_dryer(int unit) {
     uint64_t place = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError refused = started_locked(); !refused.success()) {
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
         if (!dryer_locked(unit)) {
@@ -829,7 +934,7 @@ AmsError AmsEngineBackend::stop_dryer_gates(int unit, const std::vector<int>& ga
     std::string gcode;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError refused = started_locked(); !refused.success()) {
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
         const std::optional<DryerInfo> dryer = dryer_locked(unit);

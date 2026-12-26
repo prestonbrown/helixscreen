@@ -115,8 +115,8 @@ class AmsBackendQidi : public AmsEngineBackend {
     /// Only a print and our own running job refuse an operation, never the Box's own busy
     /// state: is_tool_change sits in a saved variable, and one left at 1 by a crash would
     /// refuse every load from then on.
-    [[nodiscard]] FilamentOpGate filament_op_gate() const override {
-        return FilamentOpGate::PrintActiveOnly;
+    [[nodiscard]] bool filament_ops_need_idle() const override {
+        return false;
     }
     [[nodiscard]] AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override;
 

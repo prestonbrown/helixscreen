@@ -147,7 +147,7 @@ class CfsRemapHelper : public HeldScriptCfs {
         return apply_user_edit(slot, info);
     }
 
-    // Expose the protected started flag so change_tool's check_preconditions()
+    // Expose the protected started flag so change_tool's ready_for_locked()
     // passes without a live subscription.
     void mark_running() {
         running_ = true;
