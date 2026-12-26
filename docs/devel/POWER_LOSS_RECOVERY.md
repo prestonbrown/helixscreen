@@ -499,7 +499,7 @@ The block in `assets/config/printer_database.json`, parsed by `plr_parse_db_bloc
 | `z_holds_unpowered` | false | Required for tier 2 |
 | `xy_home_gcode` | `G28 X Y` | The XY-only homing command |
 | `z_lift_mm` | 5.0 | The lift before XY homing (never below 2 mm in the plugin) |
-| `purge_gcode` | none | A purge macro; none means the generic purge line |
+| `purge_gcode` | none | A purge macro; none means the generic purge line. Skipped once the print is over 1 mm high |
 | `resume_skip_fraction` | 0.0 | See "Where it resumes" |
 | `macro_vars` | none | `{macro: [variable, ...]}` saved in the snapshot and restored with `SET_GCODE_VARIABLE` |
 | `reason` | none | Why the model sits at its tier, as the plugin's reason code; reported while the tier is 0 |
@@ -657,8 +657,7 @@ publishes both ends in one status frame, `toolhead.position` and
 
    Every lift and travel then stays `lift_mm` above that top. The nozzle comes down only
    at the touch point and at the resume line, where the file itself went with those
-   objects standing. There is no purge line and no purge macro: it primes at the XY homing
-   position. A tier-1 `position` step ends lowered to `lift_mm` above the touch point. The
+   objects standing. A tier-1 `position` step ends lowered to `lift_mm` above the touch point. The
    plan is refused (`finished_object_taller`) when the top of travel leaves less than
    `MIN_LIFT_MM` over it, and always on QIDI, whose resume travels at its own height.
 
@@ -703,6 +702,11 @@ start macro and first layer included, with the part on the bed.
    recorded lifted Z when nothing has moved the nozzle since, and is refused otherwise
    (`plr_stale_plan: position_unknown`). The lift record is invalidated when a tier-1
    prepare ends and when a commit starts.
+   At tier 2 with no loadable mesh, the Z frame is declared lower by what the job's mesh
+   added at the resume line (`lost_mesh_z`), because no move follows the bed then; a Z
+   that is already homed is declared again for this. The lift record keeps the shift, so a
+   retry does not apply it twice. Without known mesh points the frame stays as it was,
+   under the same `accept_no_mesh` tick.
 3. `nozzle_standby`: retract 1 mm while still at print temperature, then drop to
    standby: the print temperature less `nozzle_standby_drop_c`, no lower than 140 °C and
    never above the print temperature.
@@ -733,8 +737,11 @@ start macro and first layer included, with the part on the bed.
    plugin's wait, then the purge macro, the generic purge line, or a short prime at the XY homing position.
    The generic line runs along a bed edge clear of every object's bounding box
    (`generic_purge_xy`), inside `[bed_mesh] mesh_min/mesh_max` or else the job mesh's
-   bounds, clamped to the axis limits. With no clear edge (no objects known, or every edge
-   covered) the plan carries `no_purge_location`, and at tier 1 with no XY homing
+   bounds, clamped to the axis limits. The purge line and the purge macro both run only
+   while the print is at most 1 mm high (`PURGE_PRINT_HEIGHT_MM`): the head's size is
+   unknown, and fan ducts start about 2 mm above the nozzle tip. Any higher and the nozzle
+   primes, lifted, at the XY homing position. Then, or with no clear edge (no objects
+   known, or every edge covered), the plan carries `no_purge_location`, and at tier 1 with no XY homing
    position either it is refused.
 5. `move_to_resume`: lifted travel to the resume line's XY, down to its Z, a small
    prime, then the coordinate and extrude modes, `G92 E`, F, fans and retract state.
