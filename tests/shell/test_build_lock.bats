@@ -52,7 +52,8 @@ texe:
 	@$(call run_snapshot,bin/prog) "$$helix_run_bin"
 t:
 	@$(call run_snapshot,bin/prog) echo "run-start $(now) $$helix_run_bin"; \
-	  cat "$$helix_run_bin"; sleep $${RUN:-0}; cat "$$helix_run_bin"; echo "run-end $(now)"
+	  cat "$$helix_run_bin"; sleep $${RUN:-0}; \
+	  while [ -n "$$UNTIL" ] && [ ! -e "$$UNTIL" ]; do sleep 0.1; done; cat "$$helix_run_bin"; echo "run-end $(now)"
 FORCE:
 EOF
     command -v flock >/dev/null || skip "flock(1) is not installed"
@@ -136,15 +137,20 @@ mk() { timeout 20 make -s -C "$W" "$@"; }
 
     grep -q 'scripts/bin-snapshot.sh sweep $(BIN_DIR)' "$REPO/mk/tests.mk"
     mk bin/prog >/dev/null 2>&1
-    RUN=3 mk t >"$W/run.out" 2>&1 &
+    # The run lasts until the snapshot has been looked for, however slow the machine.
+    UNTIL="$W/looked" mk t >"$W/run.out" 2>&1 &
     local r=$!
+    timeout 20 sh -c 'until grep -qs run-start "$1"; do sleep 0.1; done' _ "$W/run.out"
     HOLD=2 mk bin/prog >"$W/a.out" 2>&1 &
     local a=$!
     sleep 0.5
     mk clean >"$W/b.out" 2>&1
     contains "waits for" "$(cat "$W/b.out")"
     not_before "$W/a.out" link-end "$W/b.out" clean-start
-    [ -n "$(find "$W/bin" -name '.prog.run-*')" ] || fail "the clean took a running run's snapshot"
+    local kept
+    kept=$(find "$W/bin" -name '.prog.run-*')
+    : >"$W/looked"
+    [ -n "$kept" ] || fail "the clean took a running run's snapshot"
     wait "$a" "$r"
     [ "$(grep -c '^v1-whole$' "$W/run.out")" -eq 2 ]
 }
