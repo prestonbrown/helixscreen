@@ -341,6 +341,10 @@ const Nozzle* nozzle_for(const Model& model, float nozzle_mm) {
     return nullptr;
 }
 
+bool is_print_accel(double accel) {
+    return std::fabs(accel - kFirstLayerAccel) < 1.0 || std::fabs(accel - kAccel) < 1.0;
+}
+
 bool fits(const Model& model, int size_mm, const tuning::PrintArea& bed) {
     return size_mm + model.margin_mm <= std::min(bed.x_max - bed.x_min, bed.y_max - bed.y_min);
 }

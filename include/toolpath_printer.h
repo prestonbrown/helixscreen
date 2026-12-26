@@ -19,6 +19,7 @@
 #include <vector>
 
 namespace helix {
+class IMoonrakerAPI;
 class PrinterState;
 enum class PrintJobState;
 } // namespace helix
@@ -35,6 +36,48 @@ enum class ToolpathRefusal : int {
     NotReady,
     StartCommands, ///< test_print_start_refusal() says why
 };
+
+/// Keeps the printer's own acceleration limit across every print of a shipped toolpath, the
+/// ones started from the print history or by another client included. The print file sets
+/// lower limits and puts the printer's back in its last lines, which a print cut short never
+/// reaches. The limit is stored with the printer, so an app restart or a printer switch in
+/// the middle of the print loses nothing. Lives as long as the printer's session.
+class ToolpathAccelLimit {
+  public:
+    using OnLimit = std::function<void(double own, double live)>;
+    using OnFailed = std::function<void(const std::string& reason)>;
+
+    explicit ToolpathAccelLimit(PrinterState& state);
+    ToolpathAccelLimit(const ToolpathAccelLimit&) = delete;
+    ToolpathAccelLimit& operator=(const ToolpathAccelLimit&) = delete;
+
+    /// The printer is ready: read what is stored, and put the limit back when a print was
+    /// cut short while nothing watched.
+    void load(IMoonrakerAPI& api);
+
+    /// The printer's own limit and the one it holds now, on the main thread. A limit only a
+    /// print file sets is never taken for the printer's own: the stored one is, else the
+    /// configured one.
+    void read(OnLimit on_limit, OnFailed on_failed);
+
+  private:
+    void on_print_state(PrintJobState job);
+    [[nodiscard]] bool names_toolpath_print() const;
+    void remember(double own);
+    void put_back(double own);
+
+    PrinterState& state_;
+    double own_ = 0.0; ///< 0: unknown
+    bool loaded_ = false;
+    bool job_running_ = false;
+    bool following_ = false;
+    uint64_t load_gen_ = 0;
+    ObserverGuard print_state_observer_;
+    AsyncLifetimeGuard lifetime_;
+};
+
+/// The connected printer's, or null before its session is set up.
+[[nodiscard]] ToolpathAccelLimit* get_toolpath_accel_limit();
 
 class ToolpathPrinter {
   public:
@@ -101,14 +144,10 @@ class ToolpathPrinter {
     void begin(const Request& request);
     /// Follow a print of @p filename an earlier run of the app started. True when the
     /// printer still names that file: the print ran, whatever became of it since.
-    bool resume(const std::string& filename, double max_accel);
+    bool resume(const std::string& filename);
     /// Between begin() and the first report of the print, or its failure.
     [[nodiscard]] bool preparing() const {
         return preparing_;
-    }
-    /// The printer's own acceleration limit, read before the print; 0 when unknown.
-    [[nodiscard]] double max_accel() const {
-        return max_accel_;
     }
 
   private:
@@ -118,8 +157,6 @@ class ToolpathPrinter {
     void start();
     void fail(const std::string& reason);
     void delete_uploaded_file();
-    /// The print file puts the limit back at its end, which a print cut short never reaches.
-    void put_back_max_accel();
     void watch_job();
     /// The start can end without an answer: its job retired before the printer ran it.
     void watch_start(std::function<void(const std::string&)> on_failed);
@@ -133,7 +170,6 @@ class ToolpathPrinter {
     Request request_;
     /// The tools the print file uses and the lane each one feeds from, for its start.
     std::map<int, int> routing_;
-    double max_accel_ = 0.0;
     bool preparing_ = false;
     bool saw_printing_ = false;
     uint64_t gen_ = 0;

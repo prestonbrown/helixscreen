@@ -325,13 +325,12 @@ void SkewRingRunner::store() {
         unsaved_ = true;
         return;
     }
-    const json doc = {{"version", kStoreVersion},
-                      {"current", record_to_json(current_)},
-                      {"last", record_to_json(last_)},
-                      {"printing", printing_ ? json{{"ring_mm", printing_ring_},
-                                                    {"material", printing_material_},
-                                                    {"max_accel", printer_.max_accel()}}
-                                             : json(nullptr)}};
+    const json doc = {
+        {"version", kStoreVersion},
+        {"current", record_to_json(current_)},
+        {"last", record_to_json(last_)},
+        {"printing", printing_ ? json{{"ring_mm", printing_ring_}, {"material", printing_material_}}
+                               : json(nullptr)}};
     api->database_post_item(
         kSkewRingDbNamespace, kSkewRingDbKey, doc,
         lifetime_.bg_cb("SkewRingRunner::stored", [this]() { unsaved_ = false; }),
@@ -516,7 +515,7 @@ void SkewRingRunner::resume_print(const json& doc) {
     printing_ = true;
     printing_ring_ = ring;
     printing_material_ = json_util::safe_string(*job, "material");
-    if (printer_.resume(skew_ring::upload_filename(), json_util::safe_double(*job, "max_accel"))) {
+    if (printer_.resume(skew_ring::upload_filename())) {
         set_stage(SkewRingStage::Printing);
     }
 }

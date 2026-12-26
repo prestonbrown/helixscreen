@@ -12,14 +12,17 @@
 #include "core/data_root_resolver.h"
 #include "core/http_executor.h"
 #include "core/observer_factory.h"
+#include "core/text_io.h"
 #include "filament_database.h"
 #include "filament_op_heater.h"
 #include "i_moonraker_api.h"
+#include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "material_settings_manager.h"
 #include "max_flow.h"
 #include "nozzle_size.h"
 #include "pa_tower_start.h"
+#include "panel_widget_manager.h"
 #include "preset_materials.h"
 #include "print_area.h"
 #include "print_job_state.h"
@@ -28,6 +31,8 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "skew_ring_print.h"
+#include "test_cube_print.h"
 #include "tool_state.h"
 #include "translation_loader.h"
 
@@ -40,11 +45,16 @@
 #include <set>
 #include <utility>
 
+#include "hv/json.hpp"
+
 namespace helix::ui {
 
 namespace {
 
 constexpr const char* kLogTag = "[ToolpathPrinter]";
+constexpr const char* kAccelLogTag = "[ToolpathAccelLimit]";
+constexpr const char* kAccelDbNamespace = "helix-screen";
+constexpr const char* kAccelDbKey = "toolpath_prints";
 /// How far a configured filament may be from the toolpaths' 1.75 mm.
 constexpr float kDiameterToleranceMm = 0.1f;
 
@@ -66,7 +76,173 @@ std::optional<helix::AvailableSlot> find_lane(const std::vector<helix::Available
     return it == slots.end() ? std::nullopt : std::optional(*it);
 }
 
+/// max_accel of the printer's configuration, which holds it as text; 0 when it has none.
+double configured_accel(const nlohmann::json& config) {
+    const auto* printer = json_util::find_object(config, "printer");
+    return printer ? text_io::parse_leading<double>(json_util::safe_string(*printer, "max_accel"))
+                         .value_or(0.0)
+                   : 0.0;
+}
+
 } // namespace
+
+// The acceleration limit
+
+ToolpathAccelLimit* get_toolpath_accel_limit() {
+    return PanelWidgetManager::instance().shared_resource<ToolpathAccelLimit>();
+}
+
+ToolpathAccelLimit::ToolpathAccelLimit(PrinterState& state) : state_(state) {
+    // RAW_PRINT_STATE_OK: follows the printer's own job, whoever started it.
+    print_state_observer_ = observe_print_state(
+        state_.print_state().get_print_state_enum_subject(), this,
+        [](ToolpathAccelLimit* self, PrintJobState s) { self->on_print_state(s); },
+        state_.get_subjects_lifetime());
+}
+
+bool ToolpathAccelLimit::names_toolpath_print() const {
+    const std::string& file = state_.print_state().get_effective_print_filename();
+    return file.find(test_cube::kUploadFilename) != std::string::npos ||
+           file.find(skew_ring::upload_filename()) != std::string::npos;
+}
+
+void ToolpathAccelLimit::load(IMoonrakerAPI& api) {
+    // RAW_PRINT_STATE_OK: the printer's own job, whoever started it.
+    const auto job_now = [this]() { return state_.print_state().get_print_job_state(); };
+    loaded_ = true;
+    job_running_ = printer_has_job(job_now());
+    following_ = job_running_ && names_toolpath_print();
+    const auto adopt = [this, job_now, gen = ++load_gen_](const nlohmann::json& doc) {
+        if (gen != load_gen_) {
+            return;
+        }
+        own_ = json_util::safe_double(doc, "max_accel");
+        const PrintJobState job = job_now();
+        const bool cut_short = job == PrintJobState::CANCELLED || job == PrintJobState::ERROR;
+        if (!cut_short || !names_toolpath_print()) {
+            return;
+        }
+        read(
+            [this](double own, double live) {
+                if (toolpath::is_print_accel(live) && own != live) {
+                    put_back(own);
+                }
+            },
+            [](const std::string&) {});
+    };
+    api.database_get_item(kAccelDbNamespace, kAccelDbKey,
+                          lifetime_.bg_cb("ToolpathAccelLimit::load", adopt),
+                          [](const MoonrakerError& err) {
+                              spdlog::debug("[ToolpathAccelLimit] Nothing stored: {}", err.message);
+                          });
+}
+
+void ToolpathAccelLimit::read(OnLimit on_limit, OnFailed on_failed) {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        on_failed(lv_tr("No connection to the printer."));
+        return;
+    }
+    const auto failed =
+        lifetime_.bg_cb("ToolpathAccelLimit::read_failed",
+                        [on_failed](const MoonrakerError& err) { on_failed(err.message); });
+    api->advanced().get_machine_limits(
+        lifetime_.bg_cb("ToolpathAccelLimit::live",
+                        [this, on_limit, on_failed, failed](const MachineLimits& limits) {
+                            const double live = limits.max_accel;
+                            IMoonrakerAPI* now = get_moonraker_api();
+                            if (!toolpath::is_print_accel(live) || !now) {
+                                on_limit(live, live);
+                                return;
+                            }
+                            // The printer's own limit may be the same number: its configuration
+                            // says.
+                            now->query_configfile(
+                                lifetime_.bg_cb(
+                                    "ToolpathAccelLimit::configured",
+                                    [this, on_limit, on_failed, live](const nlohmann::json& cfg) {
+                                        const double configured = configured_accel(cfg);
+                                        if (configured > 0.0 &&
+                                            std::fabs(configured - live) < 1.0) {
+                                            on_limit(live, live);
+                                        } else if (own_ > 0.0 || configured > 0.0) {
+                                            on_limit(own_ > 0.0 ? own_ : configured, live);
+                                        } else {
+                                            on_failed(lv_tr("The printer is not ready."));
+                                        }
+                                    }),
+                                failed);
+                        }),
+        failed);
+}
+
+void ToolpathAccelLimit::remember(double own) {
+    ++load_gen_; // what is still being read is older
+    if (own_ == own) {
+        return;
+    }
+    own_ = own;
+    if (IMoonrakerAPI* api = get_moonraker_api()) {
+        api->database_post_item(
+            kAccelDbNamespace, kAccelDbKey, {{"max_accel", own}}, []() {},
+            [](const MoonrakerError& err) {
+                spdlog::warn("[ToolpathAccelLimit] Could not store the limit: {}", err.message);
+            });
+    }
+}
+
+void ToolpathAccelLimit::put_back(double own) {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api || own <= 0.0) {
+        return;
+    }
+    spdlog::info("{} Putting the acceleration limit back to {:.0f}", kAccelLogTag, own);
+    MachineLimits limits;
+    limits.max_accel = own;
+    api->advanced().set_machine_limits(
+        limits, []() {},
+        [](const MoonrakerError& err) {
+            spdlog::warn("[ToolpathAccelLimit] Could not put the acceleration limit back: {}",
+                         err.message);
+        });
+}
+
+void ToolpathAccelLimit::on_print_state(PrintJobState job) {
+    if (!loaded_) {
+        return; // the state is not this printer's yet
+    }
+    const bool started = !job_running_ && printer_has_job(job);
+    job_running_ = printer_has_job(job);
+    if (job_running_) {
+        following_ = following_ || names_toolpath_print();
+        if (started && following_) {
+            // The file's first lines heat and home, so the limit is still the printer's.
+            read([this](double own, double) { remember(own); },
+                 [](const std::string& reason) {
+                     spdlog::warn("[ToolpathAccelLimit] Could not read the limit: {}", reason);
+                 });
+        }
+        return;
+    }
+    if (!following_) {
+        return;
+    }
+    following_ = false;
+    if (job != PrintJobState::COMPLETE) {
+        put_back(own_);
+        return;
+    }
+    // A file printed again ends with the limit of the day it was written.
+    read(
+        [this, own = own_](double, double live) {
+            if (own > 0.0 && std::fabs(own - live) >= 1.0) {
+                put_back(own);
+            }
+        },
+        [](const std::string&) {});
+}
+
+// One print
 
 ToolpathPrinter::ToolpathPrinter(PrinterState& state, Events events)
     : state_(state), events_(std::move(events)) {}
@@ -215,7 +391,6 @@ void ToolpathPrinter::begin(const Request& request) {
     }
     request_ = request;
     preparing_ = true;
-    max_accel_ = 0.0;
     const auto gen = ++gen_;
     if (const std::string blocked = AmsState::instance().nozzle_heat_blocked_reason();
         !blocked.empty()) {
@@ -278,23 +453,27 @@ void ToolpathPrinter::begin(const Request& request) {
         fail(lv_tr("No connection to the printer."));
         return;
     }
-    api->advanced().get_machine_limits(
-        lifetime_.bg_cb("ToolpathPrinter::limits",
-                        [this, job, dir, gen](const MachineLimits& limits) {
-                            if (gen == gen_ && preparing_) {
-                                auto limited = job;
-                                limited.max_accel_mm_s2 = limits.max_accel;
-                                max_accel_ = limits.max_accel;
-                                write(limited, dir);
-                            }
-                        }),
-        lifetime_.bg_cb("ToolpathPrinter::limits_failed", [this, gen](const MoonrakerError& err) {
-            // The print sets its own acceleration, so without the
-            // printer's there would be none to put back.
-            if (gen == gen_ && preparing_) {
-                fail(err.message);
+    ToolpathAccelLimit* accel = get_toolpath_accel_limit();
+    if (!accel) {
+        fail(lv_tr("The printer is not ready."));
+        return;
+    }
+    const auto tok = lifetime_.token();
+    accel->read(
+        [this, tok, job, dir, gen](double own, double) {
+            if (!tok.expired() && gen == gen_ && preparing_) {
+                auto limited = job;
+                limited.max_accel_mm_s2 = own;
+                write(limited, dir);
             }
-        }));
+        },
+        // The print sets its own acceleration, so without the printer's there would be none
+        // to put back.
+        [this, tok, gen](const std::string& reason) {
+            if (!tok.expired() && gen == gen_ && preparing_) {
+                fail(reason);
+            }
+        });
 }
 
 void ToolpathPrinter::write(const toolpath::PrintJob& job, const std::string& dir) {
@@ -412,21 +591,6 @@ void ToolpathPrinter::fail(const std::string& reason) {
     }
 }
 
-void ToolpathPrinter::put_back_max_accel() {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api || max_accel_ <= 0.0) {
-        return;
-    }
-    MachineLimits limits;
-    limits.max_accel = max_accel_;
-    api->advanced().set_machine_limits(
-        limits, []() {},
-        [](const MoonrakerError& err) {
-            spdlog::warn("[ToolpathPrinter] Could not put the acceleration limit back: {}",
-                         err.message);
-        });
-}
-
 void ToolpathPrinter::delete_uploaded_file() {
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
@@ -466,10 +630,9 @@ void ToolpathPrinter::watch_start(std::function<void(const std::string&)> on_fai
         state_.get_subjects_lifetime());
 }
 
-bool ToolpathPrinter::resume(const std::string& filename, double max_accel) {
+bool ToolpathPrinter::resume(const std::string& filename) {
     request_ = {};
     request_.filename = filename;
-    max_accel_ = max_accel;
     const std::string& file = state_.print_state().get_effective_print_filename();
     saw_printing_ = file.find(filename) != std::string::npos;
     watch_job();
@@ -497,9 +660,6 @@ void ToolpathPrinter::on_print_state(PrintJobState job) {
     start_observer_.reset();
     if (!request_.keep_file) {
         delete_uploaded_file();
-    }
-    if (job != PrintJobState::COMPLETE) {
-        put_back_max_accel();
     }
     if (events_.on_ended) {
         events_.on_ended(job);

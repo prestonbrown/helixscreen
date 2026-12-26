@@ -88,6 +88,10 @@ struct PrintJob {
     std::optional<int> marks_tool;
 };
 
+/// Whether @p accel is a limit the print file sets for its own moves, so a printer that
+/// reports it may still hold one a cut-short print left behind.
+[[nodiscard]] bool is_print_accel(double accel);
+
 /// Writes the whole print file to @p out. False when the toolpath cannot be
 /// read, has no header, or its part does not fit the bed; whatever reached
 /// @p out by then is not a print and must be discarded.
