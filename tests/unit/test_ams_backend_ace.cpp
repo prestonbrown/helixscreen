@@ -826,11 +826,13 @@ TEST_CASE("ACE load and unload resolve in the queue pass after the ack",
         REQUIRE(helper.get_test_system_info().action == AmsAction::UNLOADING);
         CHECK(UpdateQueueTestAccess::passes_until(idle) == 1);
     }
-    SECTION("a cancel before the queued ack runs wins") {
+    SECTION("a cancel cannot reach the load, which ends as it would have") {
         REQUIRE(helper.load_filament(2).success());
-        REQUIRE(helper.cancel().success());
+        CHECK_FALSE(helper.can_cancel_operation());
+        CHECK(helper.cancel().result == AmsResult::BUSY);
+        CHECK(helper.get_test_system_info().action == AmsAction::LOADING);
         helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(helper.get_test_system_info().current_slot != 2);
+        CHECK(helper.get_test_system_info().current_slot == 2);
     }
 }
 
