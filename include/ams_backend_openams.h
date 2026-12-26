@@ -114,6 +114,7 @@ class AmsBackendOpenAms : public AmsEngineBackend {
     [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
                                                         const SlotInfo& edited) const override;
     AmsError send_edit(int slot_index, const std::string& command,
+                       helix::SharedCallback<void()> taken,
                        helix::SharedCallback<void(const MoonrakerError&)> refused) override;
 
     /// The unit's own heater (openams only: klipper_openams publishes no `devices`). Offered

@@ -27,6 +27,7 @@
 #include "lvgl.h"
 #include "lvgl_ui_test_fixture.h"
 #include "moonraker_api_mock.h"
+#include "post_op_cooldown_manager.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
 #include "spoolman_types.h" // SpoolInfo + apply_spool_to_slot (the picker-side writer)
@@ -339,6 +340,25 @@ TEST_CASE_METHOD(SnapmakerFixture,
     const AmsError err = resume_once(h, 0);
     CHECK(err.result == AmsResult::BUSY);
     CHECK(h.client.gcode_script_history().empty());
+}
+
+TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker cools the head it fed, however short the feed",
+                 "[ams][snapmaker]") {
+    ResumeRecoveryHarness h;
+    auto& cooldown = PostOpCooldownManager::instance();
+    cooldown.init();
+    get_printer_state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
+    json waiting = make_feed_status(1, "preload_finish");
+    waiting["filament_feed left"]["extruder1"]["module_exist"] = true;
+    waiting["filament_motion_sensor e1_filament"] = {{"enabled", true}};
+    h.backend.fire_status(waiting);
+    const AmsError load = h.backend.load_filament(1);
+    INFO(load.technical_msg);
+    REQUIRE(load.success());
+    // Its first frame already says it is over.
+    h.backend.fire_status(make_feed_status(1, "load_finish"));
+    ResumeRecoveryHarness::drain();
+    CHECK(cooldown.pending_heaters() == std::vector<std::string>{"extruder1"});
 }
 
 TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker: a feed gets stuck, a hand feed waits on the user",

@@ -359,9 +359,18 @@ void AmsSubscriptionBackend::adopt_lane_records(
             return;
         }
         store->adopt_read(records);
-        overrides_.clear();
+        // The read holds the record from before an edit whose save is still held.
+        const auto awaits_save = [this](int slot) {
+            const auto held = held_saves_.find(slot);
+            return held != held_saves_.end() && held->second.due;
+        };
+        for (auto it = overrides_.begin(); it != overrides_.end();) {
+            it = awaits_save(it->first) ? std::next(it) : overrides_.erase(it);
+        }
         for (const auto& [slot, entry] : records) {
-            overrides_[slot] = entry.record;
+            if (!awaits_save(slot)) {
+                overrides_[slot] = entry.record;
+            }
         }
         previous = std::move(lane_wire_seen_);
         lane_wire_seen_.clear();
@@ -621,6 +630,35 @@ void AmsSubscriptionBackend::persist_override(int slot_index, const char* noun) 
                                         noun, lane_id(slot_index));
 }
 
+void AmsSubscriptionBackend::save_edited_record_locked(
+    int slot_index, const helix::ams::FilamentSlotOverride& record) {
+    if (const auto held = held_saves_.find(slot_index); held != held_saves_.end()) {
+        held->second.due = true;
+    } else if (override_store_) {
+        helix::ams::save_override_async(override_store_.get(), slot_index, record,
+                                        backend_log_tag(), "Override", lane_id(slot_index));
+    }
+}
+
+void AmsSubscriptionBackend::hold_record_save_locked(int slot_index) {
+    if (override_store_ && !override_store_->holds_extras_only()) {
+        ++held_saves_[slot_index].unanswered;
+    }
+}
+
+void AmsSubscriptionBackend::answer_record_save(int slot_index) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto held = held_saves_.find(slot_index);
+    if (held == held_saves_.end() || --held->second.unanswered > 0) {
+        return;
+    }
+    const bool due = held->second.due;
+    held_saves_.erase(held);
+    if (const auto record = overrides_.find(slot_index); due && record != overrides_.end()) {
+        save_edited_record_locked(slot_index, record->second);
+    }
+}
+
 void AmsSubscriptionBackend::persist_user_record_locked(int slot_index, const SlotInfo& info) {
     persist_user_record_locked(slot_index, info, info.material);
 }
@@ -629,10 +667,7 @@ void AmsSubscriptionBackend::persist_user_record_locked(int slot_index, const Sl
                                                         const std::string& material) {
     const helix::ams::FilamentSlotOverride& staged =
         helix::ams::stage_user_override(overrides_, slot_index, info, material);
-    if (override_store_) {
-        helix::ams::save_override_async(override_store_.get(), slot_index, staged,
-                                        backend_log_tag(), "Override", lane_id(slot_index));
-    }
+    save_edited_record_locked(slot_index, staged);
 }
 
 void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_index,
@@ -674,6 +709,7 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
     staged.color_set = color_set;
     staged.translucent = translucent;
     staged.material = material;
+    // At once: what it states is not the printer's to refuse.
     if (override_store_) {
         helix::ams::save_override_async(override_store_.get(), slot_index, staged,
                                         backend_log_tag(), "Override", lane_id(slot_index));
@@ -811,6 +847,9 @@ void AmsSubscriptionBackend::update_slot_weight_impl(int slot_index, float remai
 void AmsSubscriptionBackend::put_record_back_locked(
     int slot_index, const std::optional<helix::ams::FilamentSlotOverride>& record) {
     const helix::ams::LaneId lane = lane_id(slot_index);
+    if (const auto held = held_saves_.find(slot_index); held != held_saves_.end()) {
+        held->second.due = false; // saved here
+    }
     if (record) {
         overrides_[slot_index] = *record;
         if (override_store_) {

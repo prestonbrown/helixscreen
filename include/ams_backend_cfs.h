@@ -627,6 +627,7 @@ class AmsBackendCfs : public helix::AmsEngineBackend,
     [[nodiscard]] std::function<void()>
     on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
     AmsError send_edit(int slot_index, const std::string& command,
+                       helix::SharedCallback<void()> taken,
                        helix::SharedCallback<void(const MoonrakerError&)> refused) override;
 
     /// What one edit writes to the box, which holds a bay's color and material

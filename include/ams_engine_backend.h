@@ -185,9 +185,10 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     }
 
     /// Sends @p command from EditPlan, as G-code unless a backend's printer takes something
-    /// else. @p refused runs on the main thread, without mutex_, when the printer answers with
-    /// an error.
+    /// else. @p taken or @p refused runs on the main thread, without mutex_, as the printer
+    /// answers. One that fails to send runs neither.
     virtual AmsError send_edit(int slot_index, const std::string& command,
+                               helix::SharedCallback<void()> taken,
                                helix::SharedCallback<void(const MoonrakerError&)> refused);
 
     /// The firmware takes a slot's nozzle temperature from an edit and states it back, so the
@@ -347,8 +348,6 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     void publish_job_locked();
     /// Words the stuck action's error in the current language.
     void say_stuck_locked();
-    /// The firmware or Klipper failed a job with JobPlan::heats_nozzle that only just ended.
-    void nozzle_off_after_failure_locked();
     /// Ends the ERROR of a refusal the console already explained, once the screen has seen it.
     void settle_console_refusal();
 
@@ -362,8 +361,6 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     /// The last failure is a refusal with RefusalReport::Console. Guarded by mutex_.
     bool refusal_on_console_ = false;
     std::string stuck_doing_; ///< the status line the stuck action had
-    /// When the last job that leaves the nozzle hot ended, until its failure is dealt with.
-    std::optional<helix::AmsJob::Clock::time_point> heated_until_;
     std::unordered_map<std::string, std::any> sent_values_; ///< by device action id
     std::unordered_map<int, bool> bay_present_;             ///< what each bay last read as
     std::unordered_map<int, DryerCycle> dryer_cycles_;      ///< by unit

@@ -463,6 +463,14 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// firmware_states_translucency(). Caller holds mutex_.
     void persist_record_beside_firmware_locked(int slot_index, const SlotInfo& info);
 
+    /// An edit of @p slot_index goes to the printer, which may refuse it: a record that states
+    /// the lane's color and material is not saved until answer_record_save(). Moonraker keeps the
+    /// old one, so a refusal the app is no longer there for cannot leave the refused values behind.
+    /// Caller holds mutex_.
+    void hold_record_save_locked(int slot_index);
+    /// One edit was answered; the last answer saves what is due. Takes mutex_.
+    void answer_record_save(int slot_index);
+
     /// The firmware keeps a filament's alpha beside its color and states it back.
     [[nodiscard]] virtual bool firmware_states_translucency() const {
         return false;
@@ -603,6 +611,15 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// edit's color list and translucency; any other is another filament's and clears them. Guarded
     /// by mutex_.
     std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
+
+    /// Saves @p record, or leaves it to answer_record_save() while an edit of the slot is
+    /// unanswered. Caller holds mutex_.
+    void save_edited_record_locked(int slot_index, const helix::ams::FilamentSlotOverride& record);
+    struct HeldSave {
+        int unanswered = 0;
+        bool due = false;
+    };
+    std::unordered_map<int, HeldSave> held_saves_; ///< by slot; guarded by mutex_
     friend class Ad5xIfsTestAccess;
     /// A read is out, and another was asked for meanwhile. Main thread.
     bool refresh_in_flight_ = false;

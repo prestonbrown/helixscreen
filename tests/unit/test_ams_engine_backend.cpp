@@ -6,15 +6,18 @@
 
 #include "../helix_test_fixture.h"
 #include "../test_helpers/ams_job_test_access.h"
+#include "../test_helpers/mock_printer.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/scoped_language.h"
 #include "ams_engine_backend.h"
 #include "core/update_queue.h"
+#include "filament_slot_override_store.h"
 #include "lane_source_store.h"
 
 #include <algorithm>
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -46,7 +49,6 @@ class PlainBackend : public AmsEngineBackend {
     bool connected = true;
     bool keeps_record = true;
     bool holds_nozzle_temp = false;
-    bool unload_heats = false;
     bool firmware_ends = false;
     std::optional<AmsError> left_out;
     JobVerdict verdict;
@@ -110,6 +112,9 @@ class PlainBackend : public AmsEngineBackend {
         std::lock_guard<std::mutex> lock(mutex_);
         return overrides_.count(0) != 0 ? overrides_.at(0).material : std::string("none");
     }
+    void keep_records_in(std::unique_ptr<ams::FilamentSlotOverrideStore> store) {
+        override_store_ = std::move(store);
+    }
     bool announced(const char* event) const {
         return std::find(events.begin(), events.end(), event) != events.end();
     }
@@ -154,7 +159,6 @@ class PlainBackend : public AmsEngineBackend {
         case JobKind::Unload:
             plan = {"UNLOAD", AmsAction::UNLOADING};
             plan.firmware_phases = true;
-            plan.heats_nozzle = unload_heats;
             plan.firmware_ends = firmware_ends;
             break;
         case JobKind::BypassOn:
@@ -181,9 +185,9 @@ class PlainBackend : public AmsEngineBackend {
         plan.left_out = left_out;
         return plan;
     }
-    AmsError send_edit(int, const std::string& command,
+    AmsError send_edit(int, const std::string& command, SharedCallback<void()> taken,
                        SharedCallback<void(const MoonrakerError&)> refused) override {
-        return execute_gcode(command, nullptr, std::move(refused), true);
+        return execute_gcode(command, std::move(taken), std::move(refused), true);
     }
     JobVerdict judge_job_locked(const JobPlan&, JobOutcome) override {
         return verdict;
@@ -482,38 +486,6 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: an action the firmware never ends re
     }
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "Engine: a script that leaves the nozzle hot, failed, does not",
-                 "[ams][ams_engine]") {
-    PlainBackend backend;
-    backend.unload_heats = true;
-    REQUIRE(backend.unload_active_filament().success());
-    const auto turned_off = [&backend] {
-        ui::UpdateQueue::instance().drain();
-        return backend.sent.back().gcode == "M104 S0";
-    };
-
-    SECTION("Klipper refused it") {
-        backend.failed(0, error(Error::JSON_RPC_ERROR, "jam"));
-        CHECK(turned_off());
-    }
-    SECTION("the firmware's error came before the answer, or right behind it") {
-        const bool before = GENERATE(true, false);
-        if (before) {
-            backend.firmware_does(AmsAction::ERROR);
-        }
-        backend.ran(0);
-        CHECK(turned_off() == before);
-        backend.firmware_does(AmsAction::ERROR);
-        CHECK(turned_off());
-        CHECK(backend.sent.size() == 2);
-    }
-    SECTION("it worked") {
-        backend.ran(0);
-        backend.firmware_does(AmsAction::IDLE);
-        CHECK_FALSE(turned_off());
-    }
-}
-
 TEST_CASE_METHOD(HelixTestFixture,
                  "Engine: recover reaches a busy printer, cancel only the firmware's own run",
                  "[ams][ams_engine]") {
@@ -536,7 +508,15 @@ TEST_CASE_METHOD(HelixTestFixture,
 
 TEST_CASE_METHOD(HelixTestFixture, "Engine: a refused edit goes back whole, a timed out one stands",
                  "[ams][ams_engine]") {
+    MockPrinter printer;
     test::RegisteredBackend<PlainBackend> backend;
+    backend->keep_records_in(
+        std::make_unique<ams::FilamentSlotOverrideStore>(&printer.api, "test"));
+    // What an app that dies now finds at its next start.
+    const auto saved_material = [&] {
+        ui::UpdateQueue::instance().drain_until_empty();
+        return printer.client.mock_db_get("lane_data", "lane1").value("material", "none");
+    };
     const auto edit_to = [&](const char* material) {
         const SlotInfo before = backend->get_slot_info(0);
         SlotInfo edited = before;
@@ -546,21 +526,29 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: a refused edit goes back whole, a ti
     };
     edit_to("PLA");
     REQUIRE(backend->recorded_material() == "PLA");
+    backend->ran(0);
+    REQUIRE(saved_material() == "PLA");
     backend->edits_under_way = 0;
 
     SECTION("lane and record") {
         edit_to("PETG");
         CHECK(backend->recorded_material() == "PETG");
+        CHECK(saved_material() == "PLA");
         backend->failed(1, error(Error::JSON_RPC_ERROR, "no"));
         CHECK(backend->recorded_material() == "PLA");
+        CHECK(saved_material() == "PLA");
         CHECK(backend->edits_under_way == 0);
         CHECK_FALSE(ams::lane_sources(backend->lane_id(0)).pending.has_value());
     }
     SECTION("timed out") {
         edit_to("PETG");
+        // The record refresh reads the old record back meanwhile.
+        backend->refresh_lane_records();
+        ui::UpdateQueue::instance().drain_until_empty();
         backend->failed(1, error(Error::TIMEOUT));
         CHECK(backend->edits_under_way == 1);
         CHECK(backend->recorded_material() == "PETG");
+        CHECK(saved_material() == "PETG");
     }
     SECTION("kept on the printer's side only") {
         backend->keeps_record = false;

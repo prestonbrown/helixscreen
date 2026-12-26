@@ -201,7 +201,17 @@ void AmsBackendSnapmaker::fill_feed_plan(JobPlan& plan, std::string gcode, bool 
     plan.refusal_report = RefusalReport::Console;
 }
 
-void AmsBackendSnapmaker::on_job_started_locked(const JobRequest& want, const JobPlan& /*plan*/) {
+void AmsBackendSnapmaker::on_job_started_locked(const JobRequest& want, const JobPlan& plan) {
+    feed_asked_.fill(false);
+    if (plan.action != AmsAction::IDLE) {
+        const std::vector<int> fed =
+            want.slots.empty() ? std::vector<int>{fed_head_locked(plan.target_slot)} : want.slots;
+        for (const int head : fed) {
+            if (head >= 0 && head < kNumTools) {
+                feed_asked_[static_cast<size_t>(head)] = true;
+            }
+        }
+    }
     // A failed channel keeps its state until the next feed, which this is.
     if (job_.reported() == AmsAction::ERROR) {
         job_.report(AmsAction::IDLE);
@@ -239,6 +249,7 @@ void AmsBackendSnapmaker::on_job_ended_locked(JobKind kind, const JobPlan& plan,
         }
         return;
     }
+    feed_asked_.fill(false);
     if (kind == JobKind::Load && plan.action == AmsAction::LOADING) {
         mark_load_unconfirmed_locked(fed_head_locked(plan.target_slot),
                                      "the load's command did not succeed");

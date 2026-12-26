@@ -181,7 +181,7 @@ slot that keeps its values between frames puts the firmware's temperatures in `s
 |---|---|---|
 | A table of device actions, `DeviceActionSpec` and `ActionState` | AFC's actions exist per head, per lane, or only when a config file has the key. Six are a fixed command, and they take six lines in a list of AFC's own. In the ACE four of six did not fit either | Dropped. What backends share is a setting the firmware never reports: `send_unreported()` and `sent_values_` |
 | `FirmwareReport` | AFC, QIDI and OpenAMS already answer through `classify_error()`, `current_error()` and `fault_event_locked()`. The struct would have no caller | Dropped |
-| `ends_nozzle_off` covers a failure | AFC heats the nozzle itself, leaves it hot on success and on failure, and answers most failures with *ok*, telling the error in a frame that may come before or after the answer | `JobPlan::heats_nozzle`: off when Klipper refuses the script, and when the firmware reports an error with it or within 2 s of its end |
+| `ends_nozzle_off` covers a failure | AFC heats the nozzle itself, leaves it hot on success and on failure, and answers most failures with *ok*, telling the error in a frame that may come before or after the answer | Nothing: the nozzle stays hot for the retry, as `AmsErrorBridge` assumes when it cancels a pending cooldown |
 | One budget for every firmware action | AFC's run from 2 minutes to 5 by action, and its status words change while one action goes on | `action_budget(action)`; `report_action_locked()` takes the word too, and a new word restarts the clock |
 | An action expires with a frame | A silent printer sends none | `get_system_info()` checks too |
 | Parking a tool stays the backend's | It is one script with an answer | `JobKind::Park` |
@@ -195,9 +195,6 @@ AFC states none for a linked lane, and the lane would flicker until the echo.
 
 **Files:** AFC's backend is one class in eleven files, each with one subject. The split adds about
 130 lines of includes.
-
-**A gap found, unchanged:** a nozzle AFC heated for a load it then refuses with a message only (no
-error state, answer *ok*) stays hot, since nothing it reports tells that from success.
 
 **A lost answer is quiet:** when Recover, Reset or Cancel is never answered, nothing on screen says
 so any more. The engine waits until Klipper is through, and the next frame shows the state.
@@ -224,8 +221,8 @@ ToolChanger and INDX moved together, since INDX is a tool changer and sent throu
 
 ### What step 6 changed
 
-- `JobKind::Eject` and `run_eject()`. A failed job's nozzle goes off also when the backend itself
-  judges the answer a failure: Happy Hare answers *ok* to a command it ignores.
+- `JobKind::Eject` and `run_eject()`. Happy Hare answers *ok* to a command it ignores; the backend
+  judges that a failure, unless the last frame already shows what was asked for.
 - `map_tool_with_edit_locked()`: a tool remap inside an edit goes back with the edit, on AFC too.
 - `kEventOperationIgnored` and its subject are gone: an ignored operation is a failed job.
 - The dryer: a request naming gates, rotation or a humidity target the dryer lacks is refused.
@@ -281,8 +278,8 @@ ToolChanger and INDX moved together, since INDX is a tool changer and sent throu
   batch that still runs: the job ends once Klipper is through.
 - **The engine's own `M104 S0` is not used here.** It names no head, and the U1 has four: after a
   feed another head may be on the carriage. The backend schedules the cooldown for the head
-  whose feed finished, by name; a failed feed leaves its nozzle hot for the retry. A backend with several nozzles must not set `ends_nozzle_off`,
-  `heats_nozzle` or `nozzle_done` until the engine knows which head a job heats.
+  whose feed finished, by name; a failed feed leaves its nozzle hot for the retry. A backend with several nozzles must not set `ends_nozzle_off`
+  or `nozzle_done` until the engine knows which head a job heats.
 - U1 plans set `firmware_phases`, `firmware_ends` and `RefusalReport::Console`: the channel
   states are the phases, and the firmware's own coded line explains a refusal.
 - `on_edit_started_locked()` holds what the U1 keeps beside the lane: the edit it still waits to
@@ -368,7 +365,8 @@ the cooldown.
 | A script that turns the nozzle off in its last line gets that line sent when it fails, unless a print holds the printer | `JobPlan::ends_nozzle_off` |
 | A Klipper restart ends every job and drops remembered setting values. Dryer cycles stay: the next frame says whether the dryer runs | `on_klipper_restarted()` |
 | An action the firmware reports for longer than its budget reads as an error | `AmsJob::overdue()` and `action_budget()`, 15 min default |
-| A script that heats the nozzle and fails, by Klipper's word or the firmware's, does not leave it hot, unless a print holds the printer | `JobPlan::heats_nozzle` |
+| A script that heats the nozzle, leaves it hot and fails keeps it hot for the retry | nothing is sent |
+| An edit the printer has to take is saved in the lane record once it answered; until then the lane only shows it | `hold_record_save_locked()`, `answer_record_save()` |
 
 ## Behavior that becomes the same
 
@@ -431,7 +429,7 @@ it replaces, stop there.**
 | 1 | OpenAMS (done) | jobs, edits, dryer, record temperatures | 1,212, **943** | 182, **106** |
 | 2 | ACE (done) | firmware phases, insert check, bypass, cooldown, edit-start hook | 2,871, **2,353** | 1,017, **310** |
 | 3 | QIDI (done) | nozzle rule, homing first, stored edit, readings kept | 1,734, **1,283** | 604, **162** |
-| 4 | AFC (done) | budgets, remembered values, nozzle off after a failed load, park, partly recorded edits | 6,947, **6,667** | 3,172, **1,301** |
+| 4 | AFC (done) | budgets, remembered values, park, partly recorded edits | 6,947, **6,667** | 3,172, **1,301** |
 | 5 | ToolChanger, INDX (done) | firmware that ends its own work, batch and park jobs, partly taken edits | 4,921, **4,700** | 1,773, **1,179** |
 | 6 | Happy Hare (done) | dryer gates, a new target in place, eject jobs | 5,247, **4,803** | 1,425, **878** |
 | 7 | AD5X (done) | unseen jobs with something to remember, jobs with nothing to send | 5,208, **4,744** | 3,497, **847** |
@@ -556,6 +554,5 @@ duplicated rules was the firmware's own, as each of them says.
 - Step 3 ran against test doubles; no QIDI Box has run a command from it. That `M603` and
   `EXTRUDER_LOAD` raise when they fail, which the nozzle rule rests on, has not been seen.
 - Step 4 ran against test doubles; no AFC printer has had a load, a tool change, an edit or a
-  refused command from it. Whether AFC's error frame always comes within 2 s of the answer, which
-  the nozzle rule rests on, was read in its source and not measured.
+  refused command from it.
 - That no firmware has a cancel that skips Klipper's queue. Each step checks its own.

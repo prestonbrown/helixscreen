@@ -476,8 +476,8 @@ v1.1.0 and v1.2.0):
 `CHANGE_TOOL` and `TOOL_UNLOAD` set the nozzle's target and do not turn it off when they fail. Only
 `restore_extruder_temp_on_load_or_unload` (off by default, never in a print) puts the earlier target
 back. A real failure (`handle_lane_failure`) sets `error_state`, pauses and still answers OK; a simple
-refusal ("already loaded") leaves `Idle` and answers OK. HelixScreen turns the nozzle off after a
-script of its own that Klipper refused or that ended in AFC's error, unless a print holds the printer.
+refusal ("already loaded") leaves `Idle` and answers OK. HelixScreen leaves the
+nozzle hot after a failure too, for the retry.
 
 ### G-code Commands
 

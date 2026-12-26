@@ -1182,6 +1182,8 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     /// sensor_enabled arrives from the motion-sensor objects instead and is
     /// carried across a feeder write. Read by channel_snapshot().
     std::array<ChannelSnapshot, kNumTools> channel_snapshots_{};
+    /// The heads the last operation of ours feeds, each until its channel says it is over.
+    std::array<bool, kNumTools> feed_asked_{};
 
     /// The last in-progress channel_state was a preload_*, which preload_finish ends; any other op
     /// only rests there.

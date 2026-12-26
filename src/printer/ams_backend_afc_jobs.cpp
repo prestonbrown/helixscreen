@@ -152,7 +152,6 @@ AmsError AmsBackendAfc::plan_job_locked(const JobRequest& want, JobPlan& plan) c
         const std::string lane = slots_.name_of(want.target);
         plan.gcode = lane.empty() ? "TOOL_UNLOAD" : "TOOL_UNLOAD LANE=" + lane;
         plan.action = AmsAction::UNLOADING;
-        plan.heats_nozzle = true;
         break;
     }
     case JobKind::ChangeTool:
@@ -211,7 +210,6 @@ AmsError AmsBackendAfc::plan_load_locked(int slot_index, JobPlan& plan) const {
     plan.gcode = "CHANGE_TOOL LANE=" + lane;
     plan.action = AmsAction::LOADING;
     plan.target_slot = slot_index;
-    plan.heats_nozzle = true;
     plan.firmware_phases = true;
     plan.home_first = true;
     return AmsErrorHelper::success();
@@ -309,7 +307,6 @@ AmsError AmsBackendAfc::plan_tool_change_locked(int tool_number, JobPlan& plan) 
     if (!toolchanger) {
         // T<n> runs CHANGE_TOOL.
         plan.target_slot = lane;
-        plan.heats_nozzle = true;
         return lane_load_refusal_locked();
     }
     if (lane_extruder.empty()) {

@@ -238,7 +238,6 @@ AmsError AmsBackendAd5xIfs::plan_job_locked(const JobRequest& want, JobPlan& pla
     // toolhead, so homing first never homes twice.
     plan.home_first = true;
     plan.nozzle_done = true;
-    plan.heats_nozzle = !plan.ends_nozzle_off;
     return AmsErrorHelper::success();
 }
 
@@ -365,7 +364,6 @@ AmsError AmsBackendAd5xIfs::plan_unload_locked(int slot_index, JobPlan& plan) co
     plan.firmware_phases = true;
     plan.nozzle_done = true;
     plan.ends_nozzle_off = !module;
-    plan.heats_nozzle = module;
     return AmsErrorHelper::success();
 }
 

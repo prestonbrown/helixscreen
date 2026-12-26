@@ -170,28 +170,11 @@ void AmsEngineBackend::report_action_locked(AmsAction action, int target_slot,
                                             const std::string& word) {
     const std::string failure = job_.failure();
     job_.report(action, target_slot, word);
-    if (action == AmsAction::ERROR && !job_.running()) {
-        nozzle_off_after_failure_locked();
-    }
     if (!failure.empty() && job_.failure().empty() && system_info_.operation_detail == failure) {
         system_info_.operation_detail.clear();
     }
     publish_job_locked();
     expire_action_locked();
-}
-
-void AmsEngineBackend::nozzle_off_after_failure_locked() {
-    // Klipper's answer can beat the frame that carries the firmware's error by one status tick.
-    constexpr auto kErrorFrameLag = std::chrono::seconds(2);
-    const auto heated = std::exchange(heated_until_, std::nullopt);
-    if (!heated || AmsJob::Clock::now() - *heated > kErrorFrameLag) {
-        return;
-    }
-    lifetime_.token().defer("AmsEngineBackend::nozzle_off", [this] {
-        if (!print_holds_printer()) {
-            execute_gcode("M104 S0", nullptr, nullptr, /*silent=*/true);
-        }
-    });
 }
 
 void AmsEngineBackend::expire_action_locked() {
@@ -266,7 +249,6 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         id = job_.begin(*plan);
         if (id != 0) {
             refusal_on_console_ = false;
-            heated_until_.reset();
             system_info_.operation_detail.clear();
             on_job_started_locked(want, *plan);
             publish_job_locked();
@@ -362,14 +344,6 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
         job_.settle(verdict);
         on_job_ended_locked(kind, plan, outcome);
         refusal_on_console_ = refused && plan.refusal_report == RefusalReport::Console;
-        if (plan.heats_nozzle && outcome != JobOutcome::NotSent && outcome != JobOutcome::Lost &&
-            verdict.kind != JobVerdict::Kind::Ignored) {
-            heated_until_ = AmsJob::Clock::now();
-            if (refused || verdict.kind == JobVerdict::Kind::Failed ||
-                job_.reported() == AmsAction::ERROR) {
-                nozzle_off_after_failure_locked();
-            }
-        }
         const bool cleared = kind == JobKind::Recover || kind == JobKind::Reset;
         if (cleared && outcome == JobOutcome::Ran && !job_.failure().empty()) {
             clear_failure_locked();
@@ -691,8 +665,9 @@ AmsEngineBackend::map_tool_with_edit_locked(helix::printer::SlotRegistry& slots,
 }
 
 AmsError AmsEngineBackend::send_edit(int /*slot_index*/, const std::string& command,
+                                     helix::SharedCallback<void()> taken,
                                      helix::SharedCallback<void(const MoonrakerError&)> refused) {
-    return execute_gcode(command, [] {}, std::move(refused), /*silent=*/false);
+    return execute_gcode(command, std::move(taken), std::move(refused), /*silent=*/false);
 }
 
 void AmsEngineBackend::undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason) {
@@ -776,6 +751,9 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
         undo->recorded = plan.record;
         undo->also_undo = on_edit_started_locked(slot_index, *slot, kept);
         slot->assign_filament_fields(kept);
+        if (!plan.command.empty()) {
+            hold_record_save_locked(slot_index);
+        }
         if (plan.record) {
             record_edit_locked(slot_index, plan.recorded ? *plan.recorded : kept);
         }
@@ -791,14 +769,17 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
         helix::ams::file_pending(lane_id(slot_index), echoed);
     }
     if (!plan.command.empty()) {
-        AmsError sent =
-            send_edit(slot_index, plan.command, [this, undo](const MoonrakerError& err) {
+        AmsError sent = send_edit(
+            slot_index, plan.command, [this, slot_index] { answer_record_save(slot_index); },
+            [this, undo](const MoonrakerError& err) {
                 if (!err.unanswered()) { // Klipper may still run it
                     undo_edit(undo, err.message);
                 }
+                answer_record_save(undo->slot_index);
             });
         if (!sent.success()) {
             undo_edit(undo, sent.user_msg);
+            answer_record_save(slot_index);
             return sent;
         }
     }

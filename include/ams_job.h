@@ -70,7 +70,8 @@ struct JobPlan {
     /// With firmware_phases: the firmware ends what it reports by itself. A busy action it still
     /// reports goes on after the script, and an error it reports shows during it.
     bool firmware_ends = false;
-    /// The nozzle may cool once the script is over.
+    /// The nozzle may cool once the script is over. After a failed one it stays hot, so a retry
+    /// needs no reheat (AmsErrorBridge cancels a cooldown still pending for the same reason).
     bool nozzle_done = false;
     /// Refused while anything is under way.
     bool needs_idle = false;
@@ -80,9 +81,6 @@ struct JobPlan {
     /// The last line turns the nozzle off. A script Klipper stops never gets there, so the
     /// engine sends that line itself, unless a print holds the printer.
     bool ends_nozzle_off = false;
-    /// The script heats the nozzle and leaves it hot. When it fails, by Klipper's word or the
-    /// firmware's, the engine turns the nozzle off, unless a print holds the printer.
-    bool heats_nozzle = false;
     /// How many operations the script strings together. Its answer may take that much longer.
     int operations = 1;
     /// What the script's last lines put back. Klipper has no try/finally, so when the script may
@@ -108,10 +106,9 @@ struct JobVerdict {
         Done,    ///< as the outcome says
         Stopped, ///< ended early on purpose, or nobody knows how: idle, with no error
         Failed,  ///< ERROR with `why`, whatever Klipper answered
-        Ignored, ///< ERROR with `why`; the firmware did nothing, so the nozzle stays as it was
     };
     Kind kind = Kind::Done;
-    std::string why; ///< for Failed and Ignored
+    std::string why; ///< for Failed
 };
 
 /// How long the firmware may report one action before it counts as stuck.

@@ -112,7 +112,6 @@ void AmsBackendCfs::plan_filament_move(AmsAction action, JobPlan& plan) const {
     plan.action = action;
     plan.firmware_phases = true;
     plan.nozzle_done = true;
-    plan.heats_nozzle = true;
     if (macro_variant_ == CfsMacroVariant::Fork) {
         // box.py homes by itself, and its commands have no envelope. The fault its module latches
         // says more than its console line.
