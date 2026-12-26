@@ -631,11 +631,6 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     // Tool mapping via klipper-toolchanger ASSIGN_TOOL command
     AmsError reset_tool_mappings() override;
 
-    // Bypass mode (not applicable for tool changers)
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
-    [[nodiscard]] bool is_bypass_active() const override;
-
     /**
      * @brief Declare the filament feeder this machine exposes, if any
      *
@@ -1251,7 +1246,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
 
     /// The store is the sole source of filament identity here, so a clear
     /// blanks every identity field: nothing will restate them.
-    void clear_override_fields(SlotInfo& slot) const override;
+    [[nodiscard]] helix::ams::KeptOnClear kept_on_clear() const override {
+        return {.material = false, .color = false, .temperatures = false};
+    }
 
     /**
      * @brief Parse individual tool state from Moonraker JSON

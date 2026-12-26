@@ -1205,14 +1205,8 @@ TEST_CASE_METHOD(MultiAceFixture, "a bay edit lives until the spool changes or i
     edit_bay(b);
 
     const SlotInfo original = b.get_slot_info(bay);
-    SlotInfo cleared = original;
-    cleared.material.clear();
-    cleared.color_rgb = kAmsDefaultSlotColor;
-    cleared.color_name.clear();
-    cleared.brand.clear();
-    cleared.spool_name.clear();
-    cleared.clear_spoolman_link();
-    REQUIRE(b.commit_user_edit(bay, original, cleared).success());
+    REQUIRE(
+        b.commit_user_edit(bay, original, helix::test::funnel_cleared_copy(original)).success());
     b.clear_slot_override(bay);
 
     // The bay reads the engine's word again; what only the user supplied is gone.

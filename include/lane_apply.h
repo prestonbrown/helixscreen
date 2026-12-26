@@ -39,6 +39,33 @@ void apply_resolved(SlotInfo& slot, const ResolvedLane& resolved);
 /// and the paint keeps only what it is there for.
 void copy_resolver_owned_identity(SlotInfo& dst, const SlotInfo& src);
 
+/// The filament fields blank_slot_filament() leaves as they are, because the
+/// printer's firmware states them and the next frame says them again.
+///
+/// The defaults fit firmware that reports a color, a material and temperatures
+/// and nothing else about the spool. A field with no entry here is never the
+/// firmware's: catalog pick, spool name, tracker ids and pressure advance.
+struct KeptOnClear {
+    bool material = true;
+    bool color = true;
+    bool temperatures = true;
+    bool brand = false;
+    bool color_name = false;
+    bool color_list = false;
+    bool translucency = false;
+    bool remaining_weight = false;
+    bool total_weight = false;
+    bool spool_id = false;
+    /// What a color not kept becomes: the backend parser's own "no color".
+    uint32_t unset_color = kAmsDefaultSlotColor;
+};
+
+/// Blank what @p slot says about its filament, but for @p kept.
+///
+/// The one list of what goes when a slot is cleared. It names every SlotInfo
+/// member, so a new one does not compile until it is placed.
+void blank_slot_filament(SlotInfo& slot, const KeptOnClear& kept);
+
 /// Blank the identity fields that only the lane's records state on a backend
 /// whose SlotInfo persists across frames.
 ///

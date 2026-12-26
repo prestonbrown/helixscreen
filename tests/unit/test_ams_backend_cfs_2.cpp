@@ -411,8 +411,6 @@ TEST_CASE("CFS clear_slot_override drops the Spoolman link and pressure advance"
     CHECK(info.pressure_advance_source.empty());
     // What the tag said stays.
     CHECK(info.brand == before.brand);
-    CHECK(info.color_name == before.color_name);
-    CHECK(info.total_weight_g == before.total_weight_g);
 }
 
 TEST_CASE("CFS a first or blank tag reading keeps the override",

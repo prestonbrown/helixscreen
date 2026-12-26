@@ -83,12 +83,6 @@ class AmsBackendLaneStatus : public AmsSubscriptionBackend {
 
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
 
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
-    [[nodiscard]] bool is_bypass_active() const override {
-        return false;
-    }
-
     /// The last status read, for tests and the device view.
     [[nodiscard]] lane_status::Status status() const;
 
