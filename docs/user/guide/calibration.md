@@ -585,7 +585,7 @@ The tile appears when one of the two rings, 112 mm or 92 mm, fits your bed.
 ### Printing the Ring
 
 1. Navigate to **Advanced > Calibration > Skew and shrinkage**.
-2. Pick the filament. With a filament system you can pick a second color for the letters and dots, which makes them easier to read.
+2. Pick the filament. With a filament system you can pick a second color for the letters and dots, which makes them easier to read. **Flow** works as on the [test cube](#test-cube) screen.
 3. Tap **Print the ring**. The screen comes back when the print ends.
 4. Let the ring cool, then take it off. The side with the letter **F** is the front.
 
@@ -647,7 +647,7 @@ Prints a 25 mm cube with your printer's own start macro and temperatures. Use it
 
 1. Open **Calibration** and tap **Test cube**.
 2. Pick the filament. The screen shows the time and how much filament it takes.
-3. Check **Flow**. It starts at the usual value for the material. If your slicer profile for this filament has its own flow ratio, tap **-** or **+** to match it. HelixScreen remembers it for that material and uses it for every test print.
+3. Check **Flow**. It starts at the usual value for the material. If your slicer profile for this filament has its own flow ratio, tap **-** or **+** to match it. HelixScreen remembers it for that material (ABS and ASA share one value) and uses it for every test print.
 4. Tap **Print the cube**. The question names the start and end macros it uses, or says that HelixScreen homes and heats by itself.
 5. Clear the bed and tap **Start**.
 

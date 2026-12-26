@@ -84,7 +84,11 @@ TEST_CASE_METHOD(MaxFlowFixture, "A test print's flow follows its material and t
 
     flow_ratio::step("ASA", "", -3);
     CHECK(flow_ratio::ratio_for("asa", "") == Approx(0.90));
-    CHECK(flow_ratio::ratio_for("ABS", "") == Approx(0.926));
+    CHECK(flow_ratio::ratio_for("ABS", "") == Approx(0.90)); // one button with ASA
+    CHECK(flow_ratio::ratio_for("PLA", "") == Approx(0.98));
+    flow_ratio::step("PLA Silk", "", 1);
+    CHECK(flow_ratio::ratio_for("Silk PLA", "") == Approx(0.99));
+    flow_ratio::step("Silk PLA", "", -1);
     // Stepped back to where it began, it is the material's own again.
     flow_ratio::step("ASA", "", 3);
     CHECK(flow_ratio::ratio_for("ASA", "") == Approx(0.926));

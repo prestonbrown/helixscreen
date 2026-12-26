@@ -457,6 +457,8 @@ void ToolpathPrinter::begin(const Request& request) {
         use(*from, job.filament_tool);
         if (const auto marks = marks_lane()) {
             use(*marks, job.marks_tool);
+            job.marks_flow_ratio = flow_ratio::ratio_for(
+                marks->material, backend->get_slot_info(marks->slot_index).catalog_id);
         }
     } else {
         const int head = std::max(0, job.machine.tool);

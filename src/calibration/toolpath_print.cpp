@@ -100,6 +100,7 @@ class Placer {
         if (in == kMarksLine) {
             in_marks_ = true;
             if (marks_tool_) {
+                flow_scale_ = job_.marks_flow_ratio / kSlicedFlowRatio;
                 change_for_marks(*marks_tool_, out);
             }
             return;

@@ -90,6 +90,8 @@ struct PrintJob {
     std::optional<int> filament_tool;
     /// The tool for the part's markings; nullopt keeps the part's filament.
     std::optional<int> marks_tool;
+    /// The flow of that tool's filament; the machine's is the part's.
+    double marks_flow_ratio = kSlicedFlowRatio;
 };
 
 /// Whether @p accel is a limit the print file sets for its own moves, so a printer that

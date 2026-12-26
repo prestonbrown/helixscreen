@@ -4,6 +4,7 @@
 #include "flow_ratio.h"
 
 #include "config.h"
+#include "core/text_io.h"
 #include "filament_catalog.h"
 #include "filament_database.h"
 
@@ -37,7 +38,13 @@ double family_ratio(std::string_view group) {
 }
 
 std::string key_for(const Config& config, const std::string& material) {
-    std::string name = material;
+    // Every spelling of a material shares one value, and so do ABS and ASA: they are one
+    // button wherever a test print offers presets.
+    const auto row = filament::find_material(material);
+    std::string name = row ? row->name : material;
+    if (text_io::equals_ignore_case(name, "ASA")) {
+        name = "ABS";
+    }
     // '/' and '~' mean something in a config path.
     std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) {
         return c == '/' || c == '~' ? '_' : static_cast<char>(std::toupper(c));

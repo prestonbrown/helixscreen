@@ -67,12 +67,13 @@ namespace helix::ui {
 namespace {
 
 /// The material loaded for @p tool (-1: the printer's one head) and the nozzle
-/// and bed temperatures its lane or spool record gives it, when a spool is
+/// and bed temperatures and catalog product its lane or spool record gives it, when a spool is
 /// loaded and names a material.
 struct LoadedMaterial {
     std::string material;
     int nozzle = 0;
     int bed = 0;
+    std::string catalog_id;
 };
 std::optional<LoadedMaterial> loaded_material(int tool) {
     const auto active = helix::get_material_for_tool(tool);
@@ -83,7 +84,8 @@ std::optional<LoadedMaterial> loaded_material(int tool) {
     if (nozzle <= 0) {
         return std::nullopt;
     }
-    return LoadedMaterial{active->material_name, nozzle, active->material_info.bed_temp};
+    return LoadedMaterial{active->material_name, nozzle, active->material_info.bed_temp,
+                          active->catalog_id};
 }
 
 /// The material chip that names the loaded spool's material, or -1.
@@ -516,7 +518,12 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
                                   : "T" + std::to_string(head.tool); // DISPLAY_NUMBERING_OK: gcode
     }
     const auto branded = MaterialSettingsManager::instance().get_preset_filament(selected_preset_);
-    const std::string catalog_id = branded ? branded->filament_id : std::string();
+    std::string catalog_id = branded ? branded->filament_id : std::string();
+    // The loaded spool's own product where the chip names its material, as for the temperatures.
+    const auto loaded = loaded_material(head.tool);
+    if (selected_preset_ == loaded_chip(loaded) && !loaded->catalog_id.empty()) {
+        catalog_id = loaded->catalog_id;
+    }
     add_test_print_commands(p, catalog_id);
     p.heater = head.extruder;
     p.restore_k = state.temperature_state().extruder_pressure_advance(head.extruder);

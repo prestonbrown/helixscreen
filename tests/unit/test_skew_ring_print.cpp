@@ -217,8 +217,9 @@ TEST_CASE("the skew ring changes filament before the ring and at the markings",
         const auto ring_only = printed_lines(moves, job);
         CHECK(line_at(ring_only, "; filament used [mm] = 0.00, 0.00, 0.20") > 0);
         job.marks_tool = 0;
+        job.marks_flow_ratio = toolpath::kSlicedFlowRatio / 2; // its own filament's flow
         const auto both = printed_lines(moves, job);
-        CHECK(line_at(both, "; filament used [mm] = 0.10, 0.00, 0.10") >
+        CHECK(line_at(both, "; filament used [mm] = 0.05, 0.00, 0.10") >
               static_cast<long>(both.size()) - 10);
         CHECK(line_at(both, "; nozzle_temperature = 215,215,215") > 0);
         CHECK(std::count_if(both.begin(), both.end(), [](const std::string& l) {
