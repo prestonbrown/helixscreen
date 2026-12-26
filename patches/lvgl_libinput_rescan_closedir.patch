@@ -1,0 +1,27 @@
+diff --git a/src/drivers/libinput/lv_libinput.c b/src/drivers/libinput/lv_libinput.c
+index 141638f..e58aeae 100644
+--- a/src/drivers/libinput/lv_libinput.c
++++ b/src/drivers/libinput/lv_libinput.c
+@@ -229,6 +229,7 @@ static bool _rescan_devices(void)
+             perror("could not allocate memory for device node path");
+             libinput_unref(context);
+             _reset_scanned_devices();
++            closedir(dir);
+             return false;
+         }
+         strcpy(path, "/dev/input/");
+@@ -258,11 +259,14 @@ static bool _rescan_devices(void)
+             free(path);
+             libinput_unref(context);
+             _reset_scanned_devices();
++            closedir(dir);
+             return false;
+         }
+     }
+ 
+     libinput_unref(context);
++    /*An open directory holds a file descriptor and a 32 KB buffer, and a caller may rescan every second*/
++    closedir(dir);
+     return true;
+ }
+ 
