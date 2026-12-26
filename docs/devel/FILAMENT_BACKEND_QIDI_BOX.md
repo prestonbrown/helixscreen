@@ -45,8 +45,9 @@ All control runs through Klipper gcode macros and `SAVE_VARIABLE` — **no dedic
 | `save_variables` | `slot<N>` | Per-slot state word: 0=empty, 1/3=available, 2=loaded, negative=blocked |
 | `save_variables` | `value_t<N>` = `"slot<M>"` | Tool N prints from slot M (the tool map, one direction only) |
 | `save_variables` | `last_load_slot` (`"slot-1"` = nothing) | Aggregate loaded pointer |
+| `save_variables` | `retry_step` | The step a load or unload fault interrupted (§ Faults and Retry) |
 | `save_variables` | `is_tool_change` | `AmsAction::LOADING` while the box is busy |
-| `save_variables` | `filament_slot<N>` / `color_slot<N>` / `vendor_slot<N>` | RFID row indices resolved via `officiall_filas_list.cfg`; a quoted `VALUE="5"` (Qidi Studio's spelling) parses the same as a bare int. Box firmware 02.03.01.21 and later may save a string product id (`'QFA90'`) and a colour list (`['228332']`) instead (§ String product ids) |
+| `save_variables` | `filament_slot<N>` / `color_slot<N>` / `vendor_slot<N>` | RFID row indices resolved via `officiall_filas_list.cfg`; a quoted `VALUE="5"` (Qidi Studio's spelling) parses the same as a bare int. Box firmware 02.03.01.21 and later may save a string product id (`'QFA90'`) and a color list (`['228332']`) instead (§ String product ids) |
 | `multi_color_controller` (field `box` only) | `box<B>_filament_info_<I>_{filament_type, vendor_str, min_temp, max_temp}` | The firmware's own resolution of each slot (Box B+1, slot I); the only source for a string product id. Updates carry only the keys that changed |
 | `heater_generic heater_box<N>` | `temperature`, `target`, `power` | Per-box dryer heater |
 | `aht20_f heater_box<N>` | `temperature`, `humidity` | Per-box environment |
@@ -59,7 +60,7 @@ All control runs through Klipper gcode macros and `SAVE_VARIABLE` — **no dedic
 |---------|----------|
 | `MULTI_COLOR_LOAD SLOT=slot<N>` | Load on the controller dialect (Max 4, Q2 01.01.02.x): the controller heats, swaps out a seated slot, feeds and wipes, which is what the 01.01.02 stock screen sends |
 | `MULTI_COLOR_UNLOAD SLOT=slot<N>` | Unload on the controller dialect |
-| `EXTRUDER_LOAD SLOT=slot<N>` | Load without the controller (Q2 1.1.x, Plus 4): the backend manages hotend temp itself: `M109` → load → `CLEAR_NOZZLE` → `M104 S0` |
+| `EXTRUDER_LOAD SLOT=slot<N>` | Load without the controller (Q2 1.1.x, Plus 4): the backend manages hotend temp itself: `M109` → load → `CLEAR_NOZZLE` (where the printer has it) → `M104 S0`. The temperature is the slot's nozzle maximum, else its minimum, else 250°C |
 | `M603 S<temp>` + `ENABLE_ALL_SENSOR` | Unload without the controller (verified stock on Q2 1.1.1). `M603` switches the filament sensor off and nothing else turns it back on before `PRINT_START`, so the backend re-enables it (`filament_macros::restore_after`); falls back to `M109` + `EXTRUDER_UNLOAD SLOT=…` |
 | `FORCE_MOVE STEPPER="box_stepper slot<N>" VELOCITY=… DISTANCE=…` | Lane eject on Q2/Plus 4 (#1041), gated on `[force_move] enable_force_move`; distance/velocity user-tunable (defaults 878 mm / 100 mm/s) |
 | `MULTI_COLOR_BOX_UNLOAD SLOT=slot<N>` | Lane eject on the controller dialect (#1083): the multi_color_controller rejects FORCE_MOVE |
@@ -75,9 +76,15 @@ Firmware capabilities (`M603`, `CLEAR_NOZZLE` presence) are fingerprinted from t
 unloads another loaded slot first in the same script. `M603` unloads whatever is in the extruder,
 so an unload of a slot that is not there is refused. A faulted slot can be the seated one, so it
 still unloads. A tool change loads the slot `value_t<N>` names (there is no `T0`-`T3` for the box's
-own slots on a Q2), and a tool no slot feeds is refused. A script that fails leaves the nozzle on, so
-the engine sends the `M104 S0` its last line would have, unless a print holds the printer
-(`JobPlan::ends_nozzle_off`).
+own slots on a Q2), and a tool no slot feeds is refused.
+
+**Homing.** Only a load that runs `CLEAR_NOZZLE` homes an unhomed printer first. An unload, and
+everything on the controller dialect, is sent as it is.
+
+**The nozzle after a failure.** Without the controller, a script Klipper refuses or never answers
+leaves the nozzle on, so the engine sends the `M104 S0` its last line would have, unless a print
+holds the printer (`JobPlan::ends_nozzle_off`). On the controller dialect the firmware owns the
+heat and nothing is sent.
 
 ### Path Topology
 
@@ -101,14 +108,14 @@ Spools identify via MIFARE Classic RFID tags. Data lives in sector 1 block 0. Th
 
 The Box saves what it read off a tag as `filament_slot<N>` / `color_slot<N>` /
 `vendor_slot<N>` ids, and `tag_reading()` is those ids resolved through the Box tables
-(material, colour, brand) plus the filament profile's nozzle range. HelixScreen's own edit
+(material, color, brand) plus the filament profile's nozzle range. HelixScreen's own edit
 writes the same variables, so an id saved by an edit, by the printer's own screen or from a
 tag read all read the same way
 (`src/printer/ams_backend_qidi.cpp#parse_save_variables`, `src/printer/ams_tag_reading.cpp#keep_tag_reading`).
 
 ### Slot Metadata, Swap Detection and the Metadata Clear
 
-**An edit is written to the Box.** `apply_user_edit()` writes the material, colour and
+**An edit is written to the Box.** `apply_user_edit()` writes the material, color and
 brand as `SAVE_VARIABLE`s, and the lane shows what the Box holds:
 
 - The material must name a `[fila<N>]` row. One with no row is refused through the
@@ -119,21 +126,21 @@ brand as `SAVE_VARIABLE`s, and the lane shows what the Box holds:
   row that is one of several of its type. A product name ("ABS Rapido") picks its
   row; the material line then shows the row's type, what the Box holds, and the name becomes
   the spool's name in the lane record unless the edit named one.
-- The colour is snapped to the nearest `[colordict]` row before it is saved, and that row's
-  colour is what the lane shows from the moment of the save (it is filed as the edit's
-  Pending colour) and what the lane record carries. No exact hex sits beside the palette
-  colour anywhere.
+- The color is snapped to the nearest `[colordict]` row before it is saved, and that row's
+  color is what the lane shows from the moment of the save (it is filed as the edit's
+  Pending color) and what the lane record carries. No exact hex sits beside the palette
+  color anywhere.
 - The brand is written as its `[vendor_list]` row, or `Generic` (row 0) for a brand the
   table lacks. Row 0 states no brand, so the brand the lane record holds stands there.
-- The writes go as one script. The lane record is saved at once; a write that does not reach
-  the printer, or that Klipper rejects, puts the lane and its record back as they were. One
-  whose answer never came stands.
+- The writes go as one script. The lane shows the edit at once and its record is saved after
+  Klipper has run the script; a write that does not reach the printer, or that Klipper rejects,
+  puts the lane back as it was. One whose answer never came stands.
 
 The lane record (`lane_data`, `backend_id` `qidi`) carries the rest: spool, name,
-weights, temperatures, colour name, catalog pick, and a copy of the material and snapped
-colour for slicers. The Box has nowhere to put a weight, so an unlinked spool's metered
+weights, temperatures, color name, catalog pick, and a copy of the material and snapped
+color for slicers. The Box has nowhere to put a weight, so an unlinked spool's metered
 weight persists to this record alone. Reading it back, `drop_firmware_held_fields()` takes the material and
-colour off, so a record never fills a field the Box states as unset.
+color off, so a record never fills a field the Box states as unset.
 
 Slot identity is the three save_variables row indices `filament_slot<N>` /
 `color_slot<N>` / `vendor_slot<N>`, resolved against the Box's own tables in
@@ -157,8 +164,8 @@ fingerprint is the baseline at startup, so a swap made while HelixScreen was
 down clears the stale override on the first frame.
 
 Clear Spool's cleared edit erases what the firmware remembers, once:
-`SAVE_VARIABLE VARIABLE={filament,color,vendor}_slot<N> VALUE=0` (each where the Box holds
-an id), sent mid-print too because `SAVE_VARIABLE` moves nothing. `clear_slot_override()`
+`SAVE_VARIABLE VARIABLE={filament,color,vendor}_slot<N> VALUE=0` (material and color where the
+Box holds an id; vendor always, once the vendor list has loaded), sent mid-print too because `SAVE_VARIABLE` moves nothing. `clear_slot_override()`
 is the lane half: erase + `clear_async` against the shared `lane_data` namespace. Table row ids start
 at 1, so 0 names no row and the slot reads as no identity - the clear erases what the slot remembers,
 not what the hardware can read, and a tagged spool re-populates the ids on its
@@ -176,7 +183,7 @@ with a `QF` prefix, and `color_slot<N> = ['228332']`, a list of RGB strings with
 no `#`. `vendor_slot<N>` is left as it was. Numeric writes still work, and every
 write HelixScreen makes stays numeric.
 
-- A colour list paints its RGB directly; the palette is not consulted.
+- A color list paints its RGB directly; the palette is not consulted.
 - A product id names no `officiall_filas_list.cfg` row. Material, nozzle range
   and brand come from `multi_color_controller`'s `box` field instead, folded per
   slot as deltas arrive; controller info that lands after the ids repaints the
@@ -218,7 +225,7 @@ observation on a Max 4 (01.01.07.01). Not yet seen on our own Box hardware.
 | Spoolman | Optional | Works through standard Moonraker `[spoolman]` |
 | Slot Overrides | Yes | Store-backed through the shared `lane_data` namespace (`backend_id` `qidi`); spool-swap detection via the fingerprint tracker (Slot Metadata below) |
 | Auto-Heat on Load | Yes | The backend drives `EXTRUDER_LOAD` with its own heat → load → wipe → cool envelope (`supports_auto_heat_on_load() = true`); the UI must not run its own preheat |
-| Dryer | Yes | Per-box PTC heater + aht20 humidity, 35-90°C (ceiling refined from configfile), up to 720 min, allowed during print (#1019). `ENABLE_BOX_DRY` when the box_extras timer is present, the `HELIX_BOX_DRY` helper macro otherwise; countdown from `box_drying_state` end_time or the macro's `end_<box>`. See [QIDI_BOX_HEATER.md](printer-research/QIDI_BOX_HEATER.md#command-policy-start_drying--update_drying--stop_drying) |
+| Dryer | Yes | Per-box PTC heater + aht20 humidity, 35-90°C (ceiling refined from configfile), up to 720 min, allowed during print (#1019). `ENABLE_BOX_DRY` when the box_extras timer is present (whole hours, rounded up, no change while it runs), the `HELIX_BOX_DRY` helper macro otherwise (temperature and time can change while it runs; without the macro a start is refused); countdown from `box_drying_state` end_time or the macro's `end_<box>`. See [QIDI_BOX_HEATER.md](printer-research/QIDI_BOX_HEATER.md#command-policy-start_drying--update_drying--stop_drying) |
 | Lane Eject | Yes (capability-gated) | `supports_lane_eject()` only when `[force_move]` is enabled or the Max 4 `multi_color_controller` dialect is detected (#1041, #1083) |
 | Device Actions | Eject params | `get_device_actions()` publishes the user-tunable eject distance and speed as two sliders in Filament Control |
 | Error channel | Yes | A blocked slot (`slot<N>` negative) raises a sticky CRITICAL `ErrorEvent`: worded from `retry_step` with Retry where Faults and Retry below allows it, else dismiss-only (#1172, #1041) |

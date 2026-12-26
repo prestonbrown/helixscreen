@@ -91,8 +91,8 @@ The same sensors answer a second question the tool number cannot: what is in eac
 `1` meaning occupied. `ToolReading::docks` carries it, indexed by tool number.
 
 A dock reading vacant for a tool that is not on the head means that hot end has been taken
-out of the machine, which is why `refresh_slot_statuses_locked()` can now stamp
-`SlotStatus::EMPTY` at all. The carriage slot always wins over its own dock reading: the
+out of the machine, which is why `refresh_slot_statuses_locked()` can stamp
+`SlotStatus::EMPTY`. The carriage slot always wins over its own dock reading: the
 mounted tool's dock reads vacant because that is where the tool came from.
 
 `docks` is merged across frames, never replaced. Moonraker republishes only the fields that
@@ -117,7 +117,7 @@ overlay itself has no print gate.
 `CLEAN` (a `[gcode_macro]` in `MHC_macros.cfg` wrapping the controller's `MHC_CLEAN`)
 brushes the mounted tool's nozzle. `toolchanger_addon::clean_nozzle_gcode()` answers it
 when the macro exists, and the backend offers **Clean nozzle** under Maintenance in Device
-Operations. It moves the machine (`with_machine_motion()`), so it greys during a print and
+Operations. It moves the machine (`with_machine_motion()`), so it grays during a print and
 `AmsBackendToolChanger::clean_nozzle()` refuses it under a print or another operation; it
 is disabled with no tool on the carriage, where `MHC_CLEAN` only answers "no tool
 installed".
@@ -189,7 +189,7 @@ operation whose step bar is the stage list:
 | Insert filament | an action prompt: "Insert filament into the hot end of Tool N while it is docked, then tap Continue", with Continue and Cancel. It comes first, while the tool is still in its dock: once the hot end is on the carriage, the extruder's gears stand between the operator and the nozzle. A tool already on the carriage gets "Insert filament into Tool N, then tap Continue", and a Load of several with the first one mounted names both cases in one sentence | Pick up tool | the machine's own `T<n>`, the same swap the Tool buttons send; skipped when already mounted |
 | Pick up tool | same as Unload's; it closes the prompt | Heat nozzle | `SET_HEATER_TEMPERATURE HEATER=<tool's extruder> TARGET=<t>`, then `TEMPERATURE_WAIT SENSOR=<tool's extruder> MINIMUM=<t-2>` (`t` is the target slot's material temperature, else 220) |
 | Heat nozzle | same as Unload's | Retract filament | `M83`, `G1 E-25 F1800`, `G1 E-150 F1200` (until the strand is fully out), `SET_HEATER_TEMPERATURE HEATER=<tool's extruder> TARGET=0` |
-| Purge | `M83`, `G1 E5 F60` (slow draw), `G1 E50 F300` (tip to the nozzle), `G1 E<purge> F300` (the `purge_length` device action, 0-200mm, default 50, omitted at 0; persisted per printer as `toolchanger/purge_length_mm`), `G1 E-10 F1800`, `SET_HEATER_TEMPERATURE HEATER=<tool's extruder> TARGET=0` | Restore tool | remount the tool that was on the carriage (`T<n>`), or park (`DROP_TOOL`) if none was |
+| Purge | `M83`, `G1 E5 F60` (slow draw), `G1 E50 F300` (tip to the nozzle), `G1 E<purge> F300` (both slower where the material's max flow is below that; the `purge_length` device action, 0-200mm, default 50, omitted at 0; persisted per printer as `toolchanger/purge_length_mm`), `G1 E-10 F1800`, `SET_HEATER_TEMPERATURE HEATER=<tool's extruder> TARGET=0` | Restore tool | remount the tool that was on the carriage (`T<n>`), or park (`DROP_TOOL`) if none was |
 | Restore tool | same as Unload's | | |
 
 A tool already on the carriage skips Mount and Restore: Insert, Heat, Purge. A completed
@@ -365,7 +365,7 @@ of the row's head), not Klipper's active extruder: a MedusaHC without klipper-to
 runs `ACTIVATE_EXTRUDER`, so the active extruder stays `extruder` whatever is mounted. The
 sidebar re-attaches those per-heater observers when the extruder set changes
 (`extruder_version`), since a rediscovery re-creates the subjects. While
-the run is cancellable (`can_cancel_operation()`: a run not already unwinding or waiting out a
+the run is cancelable (`can_cancel_operation()`: a run not already unwinding or waiting out a
 swap, the same predicate `cancel()` acts on), the sidebar shows Cancel at the end of its status line in place of its action
 buttons; it is the same abort as Settings > AMS > Abort. A backend whose `cancel()` can never
 act (QIDI Box, Snapmaker U1, Multi-ACE) answers `can_cancel_operation()` false, so neither
@@ -456,8 +456,8 @@ read as busy.
 `OperationStepModel{.suppressed = true}`, which is distinct from an empty model: empty means
 "no model, use the legacy bar", suppressed means "no phases, and the legacy bar describes a
 different kind of machine." The sidebar renders no step bar at all, and the status line
-above it already names what the printer is doing. On MedusaHC that case never arises - both
-controllers report phases - so in practice it is plain klipper-toolchanger, whose only
+above it already names what the printer is doing. On MedusaHC that case never arises, since
+the controller reports phases, so in practice it is plain klipper-toolchanger, whose only
 signal is `toolchanger.status == "changing"`.
 
 **Which actions count.** The bar's visibility and its operation-start detection both ask
@@ -465,7 +465,8 @@ signal is `toolchanger.status == "changing"`.
 `SELECTING` for a swap and never heats, feeds or purges, so the default filament-system
 vocabulary would miss its start and drop the bar for the half of the swap spent in
 `SELECTING`; `AmsBackendToolChanger` overrides it with
-`SELECTING || UNLOADING`. Distinct from `ams_action_is_busy()`, the broader
+`SELECTING || UNLOADING || HEATING`, and on a machine that mounts to feed with `SELECTING` or any
+filament action. Distinct from `ams_action_is_busy()`, the broader
 "is anything happening" question the slot pulse asks.
 
 ## Detection
@@ -647,7 +648,7 @@ Answers to the questions this document raised. Treat as intent, not contract.
   `medusahc.current_tool` and `medusahc.sensors`, never `toolchanger.tool_number` - which
   is what `apply_tool_sensor_locked()` already does.
 - **The klipper-toolchanger dependency is meant to go away** eventually, so MedusaHC runs
-  standalone. No major behaviour changes are planned in the meantime, and he will give
+  standalone. No major behavior changes are planned in the meantime, and he will give
   advance notice.
 
 Since then (Irbis3D/MedusaHC, 2026-08-30 onward): the Python controller is the default
