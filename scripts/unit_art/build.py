@@ -13,7 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
-from unit_art import head as head_kit, kit  # noqa: E402
+from unit_art import head as head_kit, kit, png  # noqa: E402
 from unit_art.heads import default, a4t, anthead, bambu, creality_k1, creality_k2, dragonburner, medusahc, artillery_m1, qidi, sovol_sv08, sovol_zero, anycubic_kobra_s1, eva, qidi_x3, creality_cr10, eva3, ratrig_vcore4, prusa_mk4, elegoo_centauri, ender3, flashforge_ad5, flashforge_creator5, snapmaker_u1, xol, jabberwocky, mini_stealthburner, stealthburner  # noqa: E402
 from unit_art.units import (  # noqa: E402
     ace_pro,
@@ -111,20 +111,26 @@ SAMPLE = ["#e2452f", "#ef7a2b", "#2e7fd0", "#d8dadd", "#63a83c", "#6a5597", "#3f
 
 
 def optimize_png(png_path):
-    """Recompress png_path losslessly, keeping the smaller file only if it decodes to the same pixels."""
+    """Rewrite png_path as the smallest PNG of its picture in at most 256 colors."""
     from PIL import Image  # the bake's one dependency beyond rsvg-convert
 
     with Image.open(png_path) as original:
-        original.load()
-        buf = io.BytesIO()
-        original.save(buf, "PNG", optimize=True)
-        with Image.open(io.BytesIO(buf.getvalue())) as packed:
-            packed.load()
-            same = (packed.mode, packed.size, packed.tobytes()) == (original.mode, original.size, original.tobytes())
-    if not same:
-        raise RuntimeError(f"{png_path}: recompression changed the pixels")
-    if len(buf.getvalue()) < png_path.stat().st_size:
-        png_path.write_bytes(buf.getvalue())
+        size, rgba = original.size, original.convert("RGBA").tobytes()
+    rgba = png.limit_colors(*size, rgba)
+    packed = png.encode(*size, rgba)
+    with Image.open(io.BytesIO(packed)) as decoded:
+        if (decoded.size, decoded.convert("RGBA").tobytes()) != (size, rgba):
+            raise RuntimeError(f"{png_path}: recompression changed the pixels")
+    if len(packed) < png_path.stat().st_size:
+        png_path.write_bytes(packed)
+
+
+def store_layers(root):
+    """Pack every layer under root, once a drawing is whole: the masks are worked out from its
+    full-color layers."""
+    for png_path in sorted(Path(root).rglob("*.png")):
+        if png_path.read_bytes().startswith(b"\x89PNG\r\n"):
+            optimize_png(png_path)
 
 
 def own_region_pixels(base_path, regions):
@@ -179,7 +185,6 @@ def own_region_pixels(base_path, regions):
             out.putdata(channel)
             img.putalpha(out)
             img.save(path)
-            optimize_png(Path(path))
 
 
 def rsvg_render(svg_text, width, png_path):
@@ -189,7 +194,6 @@ def rsvg_render(svg_text, width, png_path):
         subprocess.run(["rsvg-convert", "-w", str(width), "-o", str(png_path), str(svg_path)], check=True)
     finally:
         svg_path.unlink()
-    optimize_png(png_path)
 
 
 def art_dirs(unit, out_dir):
@@ -225,6 +229,7 @@ def bake_unit(unit, out_dir, render=rsvg_render):
             render(scene.layers_svg(("back", "front"), width), width, target / "body.png")
             if unit.carriage_step is not None:
                 render(scene.layer_svg("carriage", width), width, target / "carriage.png")
+    store_layers(Path(out_dir) / unit.id)
 
 
 def face_gate_counts(unit):
@@ -770,7 +775,6 @@ def lift_faint_head(target):
         with Image.open(body) as original:
             lifted = lift_darks(original.convert("RGBA"))
         lifted.save(body)
-        optimize_png(body)
 
 
 def bake_head(head, out_dir, render=rsvg_render):
@@ -805,6 +809,7 @@ def bake_head(head, out_dir, render=rsvg_render):
         if regions:
             manifest["tiers"][tier]["regions"] = regions
     lift_faint_head(target)
+    store_layers(target)
     (target / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 

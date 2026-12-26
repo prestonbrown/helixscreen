@@ -1737,6 +1737,7 @@
   <translation tag="Dryers" de="Trockner"/>
   <translation tag="Drying" de="Trocknen"/>
   <translation tag="Drying is already running" de="Trocknung läuft bereits"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." de="Zum Trocknen werden die aktuellen HelixScreen-Hilfsmakros benötigt. Installieren oder aktualisieren Sie diese zuerst."/>
   <translation tag="Drying on the bed" de="Trocknung auf dem Heizbett"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" de="Trocknungsfortschritt und Feuchtigkeit für Boxen, Kammer und Heizbett"/>
   <translation tag="Drying restarted" de="Trocknung neu gestartet"/>

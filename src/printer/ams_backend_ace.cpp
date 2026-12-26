@@ -362,8 +362,9 @@ void AmsBackendAce::on_stopping() {
 void AmsBackendAce::handle_status(const json& status_obj) {
     if (use_rest_fallback_) {
         // The bridge is the source; a status frame is only the tick that
-        // notices the plugin starting or stopping its push.
+        // notices the plugin starting or stopping its push, and a print.
         refresh_vendor_push();
+        refresh_rest_busy();
         return;
     }
 
@@ -2175,6 +2176,7 @@ void AmsBackendAce::rest_polling_loop() {
 
     poll_info();
     std::chrono::steady_clock::time_point last_data_poll{};
+    auto full_rate_until = std::chrono::steady_clock::now() + kPollSettleWindow;
 
     while (!rest_stop_requested_.load()) {
         // /server/ace/info is OPTIONAL — best-effort retry until the cap for the
@@ -2195,7 +2197,11 @@ void AmsBackendAce::rest_polling_loop() {
         // it, the ACEPRO driver's backend would sit idle. While the plugin
         // pushes their answers the poll drops to a slow backstop.
         const auto now = std::chrono::steady_clock::now();
-        if (rest_data_poll_due(vendor_push_.pushing(), now - last_data_poll)) {
+        if (rest_activity_.exchange(false) || rest_busy_.load()) {
+            full_rate_until = now + kPollSettleWindow;
+        }
+        if (rest_data_poll_due(vendor_push_.pushing(), now - last_data_poll,
+                               /*idle=*/now >= full_rate_until)) {
             last_data_poll = now;
             ++rest_data_polls_;
             poll_status();
@@ -2330,8 +2336,10 @@ void AmsBackendAce::apply_rest_status(const json& result) {
     rest_data_ok_.store(true);
     data_fetch_failures_.store(0);
     if (parse_status_response(result)) {
+        rest_activity_.store(true);
         emit_event(EVENT_STATE_CHANGED);
     }
+    refresh_rest_busy();
 }
 
 void AmsBackendAce::apply_rest_slots(const json& result) {
@@ -2343,8 +2351,23 @@ void AmsBackendAce::apply_rest_slots(const json& result) {
     if (parse_slots_response(result)) {
         // REST fallback parses all slots at once — use STATE_CHANGED
         // (full-sync semantics) rather than SLOT_CHANGED without a slot_index.
+        rest_activity_.store(true);
         emit_event(EVENT_STATE_CHANGED);
     }
+    refresh_rest_busy();
+}
+
+void AmsBackendAce::refresh_rest_busy() {
+    bool busy =
+        api_ && job_holds_machine(api_->printer_state().print_state().get_print_lifecycle());
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        busy = busy || system_info_.action != AmsAction::IDLE || driver_action_ ||
+               !pending_insert_reads_.empty() ||
+               std::any_of(unit_states_.begin(), unit_states_.end(),
+                           [](const auto& unit) { return unit.dryer.active; });
+    }
+    rest_busy_.store(busy);
 }
 
 void AmsBackendAce::refresh_vendor_push() {
@@ -2358,9 +2381,12 @@ void AmsBackendAce::refresh_vendor_push() {
     }
 }
 
-bool AmsBackendAce::rest_data_poll_due(bool pushing,
-                                       std::chrono::steady_clock::duration since_last) {
-    return !pushing || since_last >= helix::kVendorPushBackstop;
+bool AmsBackendAce::rest_data_poll_due(bool pushing, std::chrono::steady_clock::duration since_last,
+                                       bool idle) {
+    if (pushing) {
+        return since_last >= helix::kVendorPushBackstop;
+    }
+    return !idle || since_last >= kIdlePollInterval;
 }
 
 void AmsBackendAce::on_vendor_state(const json& payload) {

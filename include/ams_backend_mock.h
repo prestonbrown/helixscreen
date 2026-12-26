@@ -319,14 +319,6 @@ class AmsBackendMock : public AmsBackend,
     void simulate_error(AmsResult error);
 
     /**
-     * @brief Simulate a paused state (user intervention required)
-     *
-     * Sets the action to PAUSED, which can be resumed with resume().
-     * Used to test UI handling of pause scenarios.
-     */
-    void simulate_pause();
-
-    /**
      * @brief Resume from PAUSED state
      * @return Success, or error if not in PAUSED state
      *
@@ -450,16 +442,6 @@ class AmsBackendMock : public AmsBackend,
     void inject_mock_errors();
 
     /**
-     * @brief Set whether this mock simulates a hardware bypass sensor
-     * @param has_sensor true=hardware sensor (auto-detect), false=virtual (manual toggle)
-     *
-     * When has_sensor is true:
-     * - The bypass button should be disabled in the UI
-     * - Bypass is controlled by the sensor, not user clicks
-     */
-    void set_has_hardware_bypass_sensor(bool has_sensor);
-
-    /**
      * @brief Set environment sensor simulation mode
      * @param mode One of: "passive", "dryer", "emu_dryer", "mixed", "capped",
      *             "configured", "" (auto-detect)
@@ -507,15 +489,6 @@ class AmsBackendMock : public AmsBackend,
     void set_dryer_default_humidity(std::optional<float> pct);
 
     /**
-     * @brief Set dryer simulation speed multiplier
-     * @param speed_x Speed multiplier (default 60 = 1 real second = 1 simulated minute)
-     *
-     * Can also be set via HELIX_MOCK_DRYER_SPEED environment variable.
-     * Set to 1 for real-time, 60 for fast testing (4h = 4min), 3600 for instant.
-     */
-    void set_dryer_speed(int speed_x);
-
-    /**
      * @brief Give the next start_drying() a head start (mock/demo only)
      * @param min Simulated minutes already elapsed when drying begins (clamped to
      *            the session duration). Consumed by the next start_drying() call,
@@ -536,12 +509,6 @@ class AmsBackendMock : public AmsBackend,
      * Timing respects --sim-speed flag with ±20-30% variance.
      */
     void set_realistic_mode(bool enabled);
-
-    /**
-     * @brief Check if realistic mode is enabled
-     * @return true if multi-phase operations are simulated
-     */
-    [[nodiscard]] bool is_realistic_mode() const;
 
     /// Set the hardware model the first unit reports, as a real Happy Hare vendor would, and
     /// the path that unit's lanes take.
@@ -610,8 +577,6 @@ class AmsBackendMock : public AmsBackend,
      */
     [[nodiscard]] std::pair<std::string, std::any> get_last_executed_action() const;
 
-    void clear_last_executed_action();
-
     /**
      * @brief Set tool change progress for testing swap count display
      * @param current Current tool change number (0-based, -1=none yet)
@@ -653,11 +618,6 @@ class AmsBackendMock : public AmsBackend,
     AmsError apply_endless_spool_backup(int slot_index, int backup_slot) override;
 
   private:
-    /**
-     * @brief Initialize mock state with sample data
-     */
-    void init_mock_data();
-
     /// The simulated firmware takes a metered weight onto the slot, as AFC's does.
     void update_slot_weight_impl(int slot_index, float remaining_weight_g, float total_weight_g,
                                  bool persist) override;

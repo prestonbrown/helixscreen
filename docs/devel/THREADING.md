@@ -477,11 +477,12 @@ of the app waits on) across the freeze window, so there is no separate "critical
 that bypasses it.
 
 ```cpp
-client_->register_notify_update(
-    [this, token = lifetime_.token()](const json& notification) {
+client_->register_notify_frame(
+    [this, token = lifetime_.token()](const NotificationPtr& notification) {
         // No special variant needed - plain defer buffers across the freeze.
+        // The capture shares the frame; a `const json&` one would copy it.
         token.defer("Backend::notify_update", [this, notification]() {
-            handle_status_update(notification);
+            handle_status_update(*notification);
         });
     });
 ```

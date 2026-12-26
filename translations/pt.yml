@@ -1849,6 +1849,7 @@ translations:
   Drying: Secando
   Drying is already running: A secagem já está em andamento
 
+  Drying needs the current HelixScreen helper macros. Install or update them first.: A secagem precisa das macros de ajuda atuais do HelixScreen. Instale-as ou atualize-as primeiro.
   Drying on the bed: Secando na mesa
 
   Drying progress and humidity for boxes, the chamber, and the bed: Progresso da secagem e umidade das caixas, da câmara e da mesa

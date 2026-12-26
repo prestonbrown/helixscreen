@@ -21,7 +21,7 @@ task copyAssets(type: Copy) {
     from('../../assets') {
         into 'assets'
         exclude mockOnlyAssets + mockOnlyAssets.collect { "${it}/**" }
-        exclude compiledFontSources
+        exclude unshippedAssets
     }
     from('../../config') {
         into 'config'
@@ -55,7 +55,7 @@ Each exclusion list is defined once near the top of `build.gradle`:
 | `nonShippableConfig` | Local state that a dev machine leaves in `config/` (`settings.json`, crash files, telemetry files, locks, `*.corrupt`) | It is one developer's state, not package content |
 | `hostOnlyConfig` | systemd, polkit, udev and K2 procd plumbing | Android runs none of it |
 | `mockOnlyAssets` | `assets/test_gcodes`, `assets/test_timelapse` | Only the mock printer reads them, and a release APK compiles no mock. The Linux packages leave out the same two through `RELEASE_ASSETS_EXCLUDE` in `mk/cross.mk` |
-| `compiledFontSources` | `assets/fonts/*.c` | They are linked into `libmain.so` through `FONT_SOURCES` in `cmake/helix_app.cmake`; at runtime the app reads only the binary faces under `fonts/cjk/` |
+| `unshippedAssets` | The `unshipped_assets` of `assets/config/platforms.json`: compiled font sources, artwork sources, test fixtures | The app loads none of them. The Linux packages leave out the same list (`scripts/platform_manifest.py#prune_assets`) |
 
 `genPackagingManifest` drops the `mockOnlyAssets` directories from `MANIFEST.txt` as well,
 because the extractor counts a manifest directory it cannot open as a failed extraction.

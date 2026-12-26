@@ -4316,11 +4316,9 @@ The mock backend exposes additional methods for unit testing:
 | Method | Description |
 |--------|-------------|
 | `simulate_error(AmsResult)` | Trigger a specific error condition |
-| `simulate_pause()` | Set PAUSED state (user intervention required) |
 | `resume()` | Resume from PAUSED state |
 | `set_operation_delay(ms)` | Set simulated operation delay |
 | `force_slot_status(slot, status)` | Force a specific slot status |
-| `set_has_hardware_bypass_sensor(bool)` | Toggle hardware vs virtual bypass sensor |
 | `set_endless_spool_supported(bool)` | Availability: `Available` vs `Unsupported`. Also sets `system_info_.endless_spool_enabled`, which is what `caps.enabled` reads |
 | `set_endless_spool_editable(bool)` | Editability: `PerSlot` vs `ReadOnly` + `FirmwareManaged` (the shape CFS and a multi-unit MMU have). When read-only, `set_endless_spool_backup()` is rejected by the base with the translated restriction reason, not by the mock |
 | `set_device_sections(sections)` | Set custom device sections for testing |

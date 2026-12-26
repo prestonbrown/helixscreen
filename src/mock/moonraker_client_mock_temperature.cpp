@@ -995,7 +995,7 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
 
         // Push notification through all registered callbacks
         // Two-phase: copy under lock, invoke outside to avoid deadlock
-        std::vector<helix::SharedCallback<void(const json&)>> callbacks_copy;
+        std::vector<helix::SharedCallback<void(const NotificationPtr&)>> callbacks_copy;
         {
             std::lock_guard<std::mutex> lock(callbacks_mutex_);
             callbacks_copy.reserve(notify_callbacks_.size());
@@ -1003,15 +1003,16 @@ void MoonrakerClientMock::Impl::temperature_simulation_loop() {
                 callbacks_copy.push_back(cb);
             }
         }
+        const auto frame = std::make_shared<const json>(std::move(notification));
         for (const auto& cb : callbacks_copy) {
             if (cb) {
-                cb(notification);
+                cb(frame);
             }
         }
         // The live WebSocket path delivers notify_status_update to method-callback
         // registrants too (plugin subscriptions among them), so the simulated frames
         // reach the same listeners the real ones would.
-        dispatch_method_callback("notify_status_update", notification);
+        dispatch_method_callback("notify_status_update", *frame);
 
         // Log every 40 ticks (~10 seconds) to confirm loop is running
         if (tick % 40 == 0) {

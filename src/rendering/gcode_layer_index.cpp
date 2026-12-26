@@ -379,11 +379,27 @@ class BlockLineReader {
 
 } // namespace
 
+int16_t GCodeLayerIndex::intern_object(const std::string& name) {
+    if (name.empty()) {
+        return -1;
+    }
+    const auto it = std::find(object_names_.begin(), object_names_.end(), name);
+    if (it == object_names_.end()) {
+        if (object_names_.size() >= static_cast<size_t>(std::numeric_limits<int16_t>::max())) {
+            return -1;
+        }
+        object_names_.push_back(name);
+        return static_cast<int16_t>(object_names_.size() - 1);
+    }
+    return static_cast<int16_t>(it - object_names_.begin());
+}
+
 bool GCodeLayerIndex::build_from_file(const std::string& filepath,
                                       const std::function<bool(float)>& on_progress) {
     auto start_time = std::chrono::high_resolution_clock::now();
 
     entries_.clear();
+    object_names_.clear();
     stats_ = LayerIndexStats{};
     source_path_ = filepath;
     uses_layer_markers_ = false;
@@ -433,6 +449,7 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
     // first tool change, which is what tells the streaming controller to fall
     // back to stats_.initial_tool_index.
     int16_t current_tool = -1;
+    std::string current_object; // the exclude-object in force, for each entry's start_object
     // False until a move has established a real head position, so the implicit
     // (0,0) origin never enters the XY bounds.
     bool any_position_seen = false;
@@ -561,6 +578,9 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
                         spdlog::debug("[LayerIndex] Initial tool: T{}", tool);
                     }
                 }
+            } else if (lead < code_len && line[lead] == 'E') {
+                GCodeParser::update_current_object(line.substr(lead, code_len - lead),
+                                                   current_object);
             }
         }
 
@@ -590,12 +610,13 @@ bool GCodeLayerIndex::build_from_file(const std::string& filepath,
                     entry.byte_length = 0; // Will be filled when layer ends
                     entry.line_count = 0;  // Will be filled when layer ends
                     entry.flags = absolute_extrusion ? StreamingLayerEntry::FLAG_ABSOLUTE_EXTRUSION
-                                                     : uint16_t{0};
+                                                     : uint8_t{0};
                     entry.start_x = current_x;
                     entry.start_y = current_y;
                     entry.start_z = current_seen_z;
                     entry.start_feature_type = current_feature_type;
                     entry.start_tool = current_tool;
+                    entry.start_object = intern_object(current_object);
                     entry.start_e = current_e;
                     entries_.push_back(entry);
 
@@ -763,7 +784,7 @@ StreamingLayerEntry entry_from_start(const json& start, float print_z) {
     entry.line_count = 1;
     entry.flags = json_util::safe_bool(state, "absolute_extrude", true)
                       ? StreamingLayerEntry::FLAG_ABSOLUTE_EXTRUSION
-                      : uint16_t{0};
+                      : uint8_t{0};
     entry.start_x =
         static_cast<float>(vec_at(state, "last_position", 0) - vec_at(state, "base_position", 0));
     entry.start_y =
@@ -860,7 +881,12 @@ bool GCodeLayerIndex::build_from_sidecar(std::string_view sidecar, uint64_t file
         } else if (const json* z = json_util::find_member(record, "print_z");
                    z != nullptr && z->is_number() && json_util::find_member(record, "offset")) {
             // A layer start with no extruding move draws nothing.
-            entries_.push_back(entry_from_start(record, json_util::as_float(*z, 0.0f)));
+            StreamingLayerEntry entry = entry_from_start(record, json_util::as_float(*z, 0.0f));
+            if (const json* state = json_util::find_member(record, "state")) {
+                entry.start_object =
+                    intern_object(json_util::safe_string(*state, "current_object"));
+            }
+            entries_.push_back(entry);
         }
     }
     if (!complete || entries_.empty() || end_offset > file_size) {
@@ -947,7 +973,7 @@ StreamingLayerEntry GCodeLayerIndex::get_entry(size_t layer_index) const {
     // still bracket at least one line), and is_valid() tests exactly that field.
     // The zeroed start_x/y/z here are NOT a usable seed — a caller that skipped
     // is_valid() would draw the layer's first move from the origin as a stray line.
-    return StreamingLayerEntry{0, 0, 0.0f, 0, 0};
+    return StreamingLayerEntry{0, 0, 0.0f, 0, -1};
 }
 
 int GCodeLayerIndex::find_layer_at_z(float z) const {

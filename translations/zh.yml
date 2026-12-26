@@ -1849,6 +1849,7 @@ translations:
   Drying: 烘干中
   Drying is already running: 烘干已在进行中
 
+  Drying needs the current HelixScreen helper macros. Install or update them first.: 烘干需要最新的 HelixScreen 帮助宏。请先安装或更新。
   Drying on the bed: 正在热床上烘干
 
   Drying progress and humidity for boxes, the chamber, and the bed: 料盒、腔体和热床的烘干进度与湿度

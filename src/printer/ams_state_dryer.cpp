@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * @file ams_state_dryer.cpp
- * @brief AmsState: the dryer subjects and the dryer modal's editing values
+ * @brief AmsState: the dryer subjects
  *
  * One of the files AmsState's definitions are split across by concern; the
  * class and its threading contract are in ams_state.h.
@@ -13,8 +13,6 @@
 #include "ams_state_internal.h"
 
 #include <spdlog/spdlog.h>
-
-#include <algorithm>
 
 namespace helix {
 using ams_state_detail::assert_main_thread;
@@ -58,50 +56,5 @@ void AmsState::sync_dryer_from_backend() {
     spdlog::trace("[AMS State] Synced dryer - supported={}, active={}, temp={}→{}°C, {}min left",
                   dryer.supported, dryer.active, static_cast<int>(dryer.current_temp_c),
                   static_cast<int>(dryer.target_temp_c), dryer.remaining_min);
-}
-
-void AmsState::adjust_modal_temp(int delta_c) {
-    assert_main_thread();
-
-    float min_temp = static_cast<float>(kMinDryerTempC);
-    float max_temp = static_cast<float>(kMaxDryerTempC);
-    auto* backend = get_backend();
-    if (backend) {
-        DryerInfo dryer = helix::dryer_info(*backend, dryer_mirror_unit_);
-        min_temp = dryer.min_temp_c;
-        max_temp = dryer.max_temp_c;
-    }
-
-    int cur = lv_subject_get_int(&modal_target_temp_);
-    int new_temp = cur + delta_c;
-    new_temp = std::max(static_cast<int>(min_temp), std::min(new_temp, static_cast<int>(max_temp)));
-    lv_subject_set_int(&modal_target_temp_, new_temp);
-
-    spdlog::debug("[AMS State] Modal temp adjusted to {}°C", new_temp);
-}
-
-void AmsState::adjust_modal_duration(int delta_min) {
-    assert_main_thread();
-
-    int max_duration = kMaxDryerDurationMin;
-    auto* backend = get_backend();
-    if (backend) {
-        DryerInfo dryer = helix::dryer_info(*backend, dryer_mirror_unit_);
-        max_duration = dryer.max_duration_min;
-    }
-
-    int cur = lv_subject_get_int(&modal_duration_min_);
-    int new_duration = cur + delta_min;
-    new_duration = std::max(kMinDryerDurationMin, std::min(new_duration, max_duration));
-    lv_subject_set_int(&modal_duration_min_, new_duration);
-
-    spdlog::debug("[AMS State] Modal duration adjusted to {} min", new_duration);
-}
-
-void AmsState::set_modal_preset(int temp_c, int duration_min) {
-    assert_main_thread();
-    lv_subject_set_int(&modal_target_temp_, temp_c);
-    lv_subject_set_int(&modal_duration_min_, duration_min);
-    spdlog::debug("[AMS State] Modal preset set: {}°C for {} min", temp_c, duration_min);
 }
 } // namespace helix

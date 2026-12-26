@@ -2881,7 +2881,7 @@ void MoonrakerClientMock::Impl::dispatch_historical_temperatures() {
     // Cooling phase = remaining samples (~70s, cools extruder ~20°C to ~40°C)
 
     // Copy callbacks to avoid holding lock during dispatch
-    std::vector<helix::SharedCallback<void(const json&)>> callbacks_copy;
+    std::vector<helix::SharedCallback<void(const NotificationPtr&)>> callbacks_copy;
     {
         std::lock_guard<std::mutex> lock(callbacks_mutex_);
         callbacks_copy.reserve(notify_callbacks_.size());
@@ -2998,9 +2998,10 @@ void MoonrakerClientMock::Impl::dispatch_historical_temperatures() {
         json notification = {{"method", "notify_status_update"},
                              {"params", json::array({status_obj, timestamp_sec})}};
 
+        const auto frame = std::make_shared<const json>(std::move(notification));
         for (const auto& cb : callbacks_copy) {
             if (cb) {
-                cb(notification);
+                cb(frame);
             }
         }
     }

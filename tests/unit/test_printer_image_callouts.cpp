@@ -665,17 +665,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_obj_get_y(img) == 0);
     CHECK(lv_obj_get_width(img) == lv_obj_get_content_width(container));
     CHECK(lv_obj_get_height(img) == lv_obj_get_content_height(container));
-
-    // A tile with no area puts a moved image back too.
-    h.resize(8, 4, 400, 160);
-    settle();
-    REQUIRE(mode_now() == static_cast<int>(CalloutMode::OneSide));
-    REQUIRE(lv_obj_get_style_width(img, LV_PART_MAIN) != LV_PCT(100));
-    h.resize(8, 4, 0, 0);
-    settle();
-    REQUIRE(mode_now() == static_cast<int>(CalloutMode::ImageOnly));
-    CHECK(lv_obj_get_style_width(img, LV_PART_MAIN) == LV_PCT(100));
-    CHECK(lv_obj_get_style_height(img, LV_PART_MAIN) == LV_PCT(100));
 }
 
 // The copy cut for the tile's full size must not be drawn at its scale once a

@@ -36,6 +36,7 @@
 #include "filament_op_execute.h"
 #include "filament_op_slot_resolver.h" // clear_spool_blocked_by_print: the print guard
 #include "filament_tube_stroker.h"
+#include "lane_apply.h"
 #include "notice.h"
 #include "printer_detector.h"
 #include "printer_print_state.h"
@@ -1815,29 +1816,11 @@ AmsError start_slot_clear(int slot, SlotClear& clear) {
     // PRE-WIPE info is passed as `original` because the commit's unlink
     // arm keys off original.spoolman_id.
     clear.original = backend->get_slot_info(slot);
-    SlotInfo& cleared = clear.cleared = clear.original;
-    cleared.material.clear();
-    cleared.color_rgb = kAmsDefaultSlotColor;
-    cleared.color_name.clear();
-    cleared.multi_color_hexes.clear();
-    cleared.color_mode.clear();
-    cleared.brand.clear();
-    // The catalog pick names a product of the material cleared above.
-    cleared.catalog_id.clear();
-    cleared.product_name.clear();
-    cleared.spool_name.clear();
-    // The temperatures were the spool's that left.
-    cleared.nozzle_temp_min = 0;
-    cleared.nozzle_temp_max = 0;
-    cleared.nozzle_temp_recommended = 0;
-    cleared.bed_temp = 0;
-    // Drops spoolman_id AND the filament/vendor handles: left behind,
-    // they feed a later repoint comparison against a spool this lane is
-    // no longer linked to.
-    cleared.clear_spoolman_link();
-    cleared.remaining_weight_g = -1;
-    cleared.total_weight_g = -1;
-    return AmsState::instance().commit_slot_edit(slot, clear.original, cleared);
+    clear.cleared = clear.original;
+    helix::ams::blank_slot_filament(
+        clear.cleared,
+        helix::ams::KeptOnClear{.material = false, .color = false, .temperatures = false});
+    return AmsState::instance().commit_slot_edit(slot, clear.original, clear.cleared);
 }
 
 namespace {

@@ -254,6 +254,8 @@ else
 fi
 
 # Generate CJK runtime .bin files (full character set, loaded at runtime)
+# The runtime bins are 3 bits per pixel, which needs their compression on: LVGL
+# reads a 3 bpp bitmap only compressed.
 if [ -n "$RUNTIME_CJKCHARS" ]; then
     echo ""
     echo "CJK runtime .bin files (full character set):"
@@ -268,7 +270,7 @@ if [ -n "$RUNTIME_CJKCHARS" ]; then
         lv_font_conv \
             --font "$FONT_CJK_SC" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
             --font "$FONT_CJK_JP" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
-            --bpp 4 --format bin \
+            --bpp 3 --format bin \
             \
             -o "$OUTPUT"
     done
@@ -307,7 +309,7 @@ if [ -n "$RUNTIME_CJKCHARS" ]; then
         lv_font_conv \
             --font "$FONT_CJK_SC" --size "$SIZE" --range "$FILENAME_RANGE" \
             --font "$FONT_CJK_JP" --size "$SIZE" --range "$FILENAME_RANGE" \
-            --bpp 4 --format bin \
+            --bpp 3 --format bin \
             -o "$OUTPUT"
     done
     printf '%s\n' "$FILENAME_CJKCHARS" > assets/fonts/cjk/filename/.filename_codepoints.manifest

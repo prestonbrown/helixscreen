@@ -723,8 +723,10 @@ void EspMoonrakerClient::dispatch_message(const char* buf, size_t len) {
 
     // Notification (has "method") → notify + method + bed-mesh callbacks.
     if (msg.contains("method") && msg["method"].is_string()) {
-        dispatch_notification(msg, /*include_method_callbacks=*/true);
-        on_klippy_notification(msg["method"].get<std::string>());
+        const std::string method = msg["method"].get<std::string>();
+        dispatch_notification(std::make_shared<const json>(std::move(msg)),
+                              /*include_method_callbacks=*/true);
+        on_klippy_notification(method);
     }
 }
 
@@ -749,20 +751,23 @@ void EspMoonrakerClient::on_klippy_notification(const std::string& method) {
     }
 }
 
-void EspMoonrakerClient::dispatch_notification(const json& msg, bool include_method_callbacks) {
+void EspMoonrakerClient::dispatch_notification(const NotificationPtr& frame,
+                                               bool include_method_callbacks) {
+    const json& msg = *frame;
     if (!msg.contains("method") || !msg["method"].is_string()) {
         return;
     }
     std::string method = msg["method"].get<std::string>();
 
+    std::vector<helix::SharedCallback<void(const NotificationPtr&)>> frame_callbacks;
     std::vector<helix::SharedCallback<void(const json&)>> to_invoke;
     helix::SharedCallback<void(const json&)> bed_mesh_cb;
     {
         std::lock_guard<std::mutex> lock(callbacks_mutex_);
         if (method == "notify_status_update" || method == "notify_filelist_changed") {
-            to_invoke.reserve(notify_callbacks_.size());
+            frame_callbacks.reserve(notify_callbacks_.size());
             for (const auto& [id, cb] : notify_callbacks_) {
-                to_invoke.push_back(cb);
+                frame_callbacks.push_back(cb);
             }
         }
         // Method-specific handlers fire only for genuine inbound notifications;
@@ -788,11 +793,15 @@ void EspMoonrakerClient::dispatch_notification(const json& msg, bool include_met
         }
     }
 
-    for (auto& cb : to_invoke) {
-        if (!cb) {
-            continue;
+    for (const auto& cb : frame_callbacks) {
+        if (cb) {
+            cb(frame);
         }
-        cb(msg);
+    }
+    for (const auto& cb : to_invoke) {
+        if (cb) {
+            cb(msg);
+        }
     }
 }
 
@@ -1811,6 +1820,15 @@ EspMoonrakerClient::register_notify_update(helix::SharedCallback<void(const json
     if (!cb) {
         return kInvalidSubscriptionId;
     }
+    return register_notify_frame(
+        [cb = std::move(cb)](const NotificationPtr& notification) { cb(*notification); });
+}
+
+SubscriptionId
+EspMoonrakerClient::register_notify_frame(helix::SharedCallback<void(const NotificationPtr&)> cb) {
+    if (!cb) {
+        return kInvalidSubscriptionId;
+    }
     SubscriptionId id = next_subscription_id_.fetch_add(1) + 1;
     std::lock_guard<std::mutex> lock(callbacks_mutex_);
     notify_callbacks_.emplace(id, std::move(cb));
@@ -1846,7 +1864,8 @@ bool EspMoonrakerClient::unregister_method_callback(const std::string& method,
 void EspMoonrakerClient::dispatch_status_update(const json& status, bool from_cached_snapshot,
                                                 bool whole_objects) {
     // Routed through the same fan-out an incoming WS notification would take.
-    const json wrapped = make_status_notification(status, from_cached_snapshot, whole_objects);
+    const NotificationPtr wrapped = std::make_shared<const json>(
+        make_status_notification(status, from_cached_snapshot, whole_objects));
     // Notify-only fan-out (no method_callbacks_), matching desktop
     // dispatch_status_update semantics.
     dispatch_notification(wrapped, /*include_method_callbacks=*/false);

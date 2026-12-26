@@ -440,6 +440,14 @@ class GCodeLayerRenderer {
     std::vector<uint8_t> copy_ghost_pixels(int& width, int& height) const;
 
     /**
+     * @brief The printed layers' cache, copied out.
+     *
+     * Rows of ARGB8888 pixels (stride width * 4), shading included. Empty when
+     * nothing has been drawn. For measurement, like build_ghost_blocking().
+     */
+    std::vector<uint8_t> copy_solid_pixels(int& width, int& height) const;
+
+    /**
      * @brief The viewer's reveal gate: is there real content on the canvas?
      *
      * reveal_ready_2d() over this renderer's own state. True once the ghost
@@ -789,8 +797,9 @@ class GCodeLayerRenderer {
 
     /// One pixel apply_ssao() darkened, and what it held first.
     struct SsaoUndoEntry {
-        uint32_t offset_px; ///< index into cache_buf_, in pixels not bytes
-        uint32_t original;  ///< the ARGB word before darkening
+        uint16_t x;
+        uint16_t y;
+        uint32_t original; ///< the ARGB word before darkening
     };
 
     /// What the SSAO pass changed, so it can be taken back.
@@ -807,7 +816,16 @@ class GCodeLayerRenderer {
     /// a MULTIPLY. Re-running it over its own output compounds (0.3 * 0.3), and
     /// a progressive append leaves pixels darkened that are no longer edges. The
     /// pass restores before it re-scans, which makes both cases exact.
+    ///
+    /// While ssao_applied_ is false the entries are the edges the last pass
+    /// found, already put back: the next pass re-shades the ones outside
+    /// ssao_dirty_ without looking for them again.
     std::vector<SsaoUndoEntry> ssao_undo_;
+    /// The entries' pixels are darkened in cache_buf_ right now.
+    bool ssao_applied_ = false;
+    static constexpr lv_area_t kEmptyArea{INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN};
+    /// Bounds of everything drawn into cache_buf_ since the last pass.
+    lv_area_t ssao_dirty_ = kEmptyArea;
     bool ssao_cache_valid_ = false;
 
     /// Wall indexes of the layers around the one being drawn into the cache.
@@ -988,10 +1006,13 @@ class GCodeLayerRenderer {
     /// Forget every wall index: the layers they describe may have changed.
     void reset_crease_grids();
 
-    /// Put every pixel apply_ssao() darkened back the way it was, and forget
-    /// them. Safe to call when nothing is recorded. Must run before anything
-    /// draws into cache_buf_ again, or the log points at pixels that have moved
-    /// on and restoring would paint stale colour over new geometry.
+    /// Forget the recorded edges without touching a pixel: the cache was
+    /// cleared or freed under them.
+    void forget_ssao_edges();
+    /// Put every pixel apply_ssao() darkened back the way it was, keeping the
+    /// edge positions for the next pass. Safe to call when nothing is recorded. Must run before
+    /// anything draws into cache_buf_ again, or the log points at pixels that have moved on and
+    /// restoring would paint stale colour over new geometry.
     void restore_ssao_shading();
 
     // Ghost cache methods (LVGL-based, for main thread progressive rendering)

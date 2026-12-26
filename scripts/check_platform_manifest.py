@@ -31,8 +31,9 @@ REQUIRED_SERVICE = ["init_system", "needs_procd_shim"]
 
 
 # Findings that fail the build without --strict: user config inside the payload
-# is deleted by the next update, so it is never only advisory.
-HARD_CHECKS = {"config-in-payload"}
+# is deleted by the next update, and a package without a file the app loads
+# shows a hole, so neither is only advisory.
+HARD_CHECKS = {"config-in-payload", "unshipped-but-loaded"}
 
 
 class Findings:
@@ -552,6 +553,67 @@ def check_user_config_outside_payload(manifest, f):
                 )
 
 
+# A smaller file is not worth a finding.
+UNUSED_ASSET_BYTES = 16 * 1024
+# Where the app and the installer name the assets they load.
+ASSET_USERS = ("src", "include", "ui_xml", "scripts/lib/installer")
+# Named by code that joins a file name on, so naming one says nothing about its files.
+BROAD_ASSET_NAMES = {"images", "fonts", "config", "assets"}
+
+
+def _named_assets():
+    """Every path, path prefix or file name in a string the app's code holds, less a leading
+    assets/ and whatever follows a value filled in at runtime ("skew_ring/ring_{}.gz")."""
+    named = set()
+    for top in ASSET_USERS:
+        for d, _dirs, names in os.walk(os.path.join(ROOT, top)):
+            for n in names:
+                if not n.endswith((".cpp", ".h", ".inc", ".xml", ".sh")):
+                    continue
+                # A comment, or the installer deleting a retired file, loads nothing.
+                for line in (read(os.path.relpath(os.path.join(d, n), ROOT)) or "").splitlines():
+                    if '"' not in line or line.lstrip().startswith(("//", "*", "#")) or "rm -f" in line:
+                        continue
+                    named.update(re.findall(
+                        r'"(?:A:|\$\{?\w+\}?/)?(?:assets/)?([\w-][\w ./+-]*[/.][\w./+-]*)["{$%]', line))
+    return {n for n in named if n.rstrip("/") not in BROAD_ASSET_NAMES}
+
+
+def _is_named(rel, named):
+    """Whether @p named holds the file name of @p rel, or a run of its path that starts at a
+    directory and reaches past one."""
+    if os.path.basename(rel) in named:
+        return True
+    starts = [0] + [m.end() for m in re.finditer("/", rel)][:-1]
+    return any(rel[s:e] in named for s in starts for e in range(rel.index("/", s) + 1, len(rel) + 1))
+
+
+def check_unused_assets(manifest, f):
+    """"unshipped_assets" lists no file the app loads, and every large file nothing loads.
+
+    A file is loaded when the code names its path, its file name, or a directory or prefix
+    of its path ("assets/images/units/", "assets/images/helixscreen-logo-3d-")."""
+    named = _named_assets()
+    if not named:
+        return
+    assets = os.path.join(ROOT, "assets")
+    excluded = re.search(r"^RELEASE_ASSETS_EXCLUDE\s*:=(.*)$", read("mk/cross.mk") or "", re.M)
+    skipped = {os.path.basename(p) for p in excluded.group(1).split()} if excluded else set()
+    for d, _dirs, names in os.walk(assets):
+        for name in sorted(names):
+            path = os.path.join(d, name)
+            rel = os.path.relpath(path, assets).replace(os.sep, "/")
+            if rel.split("/")[0] in skipped:
+                continue
+            if pm.is_unshipped(manifest, rel):
+                if rel in named:
+                    f.add("unshipped-but-loaded", f"the app loads assets/{rel}, which "
+                          "unshipped_assets leaves out of every package")
+            elif os.path.getsize(path) >= UNUSED_ASSET_BYTES and not _is_named(rel, named):
+                f.add("unused-asset", f"assets/{rel} ({os.path.getsize(path) // 1024} KB) ships and "
+                      "nothing loads it; add it to unshipped_assets in assets/config/platforms.json")
+
+
 def check_renders_exist(manifest, f, build_dir):
     """Derived classes must have a render under build/, when a build exists."""
     prerendered = os.path.join(ROOT, build_dir, "assets", "images", "prerendered")
@@ -602,6 +664,7 @@ def main():
     check_user_config_outside_payload(manifest, f)
     check_state_roots(manifest, f)
     check_cache_rungs(manifest, f)
+    check_unused_assets(manifest, f)
     check_renders_exist(manifest, f, args.build_dir)
 
     if not args.quiet:

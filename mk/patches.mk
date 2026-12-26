@@ -112,6 +112,7 @@ LIBHV_PATCHED_FILES := \
 	cpputil/hthreadpool.h \
 	event/hdns.c \
 	event/hevent.h \
+	event/nio.c \
 	event/nlog.c \
 	evpp/EventLoop.h \
 	evpp/EventLoopThread.h \
@@ -682,6 +683,7 @@ $(PATCHES_STAMP): $(PATCH_FILES) $(LVGL_HEAD) $(LIBHV_HEAD) $(LUA_HEAD) $(APPLIE
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-websocket-upgrade-deadline.patch "libhv WebSocket upgrade deadline patch" "Without it a peer that accepts TCP and never answers the upgrade holds the client in CONNECTING forever, with no reconnect (tests/unit/test_moonraker_connect_failure.cpp dials one)."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-openssl3-old-peers.patch "libhv OpenSSL 3 old TLS peers patch" "Without it cameras and proxies with TLS 1.0 or 1.1, SHA-1 or 1024-bit certificates or no secure renegotiation are refused."
 	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-own-list-header.patch "libhv own list header patch" "Without it the build compiles the GPL-2.0-only list header libhv ships, which GPL-3.0-or-later cannot be combined with."
+	$(Q)$(APPLY_PATCH) $(LIBHV_DIR) $(PATCH_DIR)/libhv-accept-cloexec.patch "libhv accept close-on-exec patch" "Without it a child the app execs holds every connection a libhv server accepted, so a client's connection stays open after the server closes it."
 	$(Q)if [ -d "$(LIBHV_DIR)/include/hv" ]; then \
 		for h in evpp/EventLoop.h evpp/EventLoopThread.h evpp/TcpClient.h http/client/WebSocketClient.h cpputil/hthreadpool.h http/HttpMessage.h base/hsocket.h http/client/HttpClient.h; do \
 			base=$$(basename $$h); \

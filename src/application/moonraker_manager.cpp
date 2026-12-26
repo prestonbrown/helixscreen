@@ -239,6 +239,9 @@ void MoonrakerManager::shutdown() {
             m_notification_queue.pop();
         }
     }
+    while (!m_notification_batch.empty()) {
+        m_notification_batch.pop();
+    }
 
     m_initialized = false;
     spdlog::info("[MoonrakerManager] Shutdown complete");
@@ -344,12 +347,21 @@ MoonrakerManager::connection_callbacks() {
 }
 
 void MoonrakerManager::process_notifications() {
-    std::lock_guard<std::mutex> lock(m_notification_mutex);
+    // Applied outside the lock: the WebSocket thread takes it for every frame and must not
+    // wait out the observers a frame fires, and one of those may itself change the
+    // connection state, which queues from this thread. A frame that arrives meanwhile
+    // waits for the next pass, behind this batch.
+    if (m_notification_batch.empty()) {
+        std::lock_guard<std::mutex> lock(m_notification_mutex);
+        m_notification_batch.swap(m_notification_queue);
+    }
 
-    while (!m_notification_queue.empty()) {
-        const uint64_t klippy_epoch = m_notification_queue.front().klippy_epoch;
-        json notification = std::move(m_notification_queue.front().body);
-        m_notification_queue.pop();
+    const auto alive = m_alive;
+    while (alive->load() && !m_notification_batch.empty()) {
+        const uint64_t klippy_epoch = m_notification_batch.front().klippy_epoch;
+        const helix::NotificationPtr body = std::move(m_notification_batch.front().body);
+        const json& notification = *body;
+        m_notification_batch.pop();
 
         if (notification.contains("_connection_state")) {
             apply_held_status();
@@ -424,6 +436,10 @@ void MoonrakerManager::process_notifications() {
         }
     }
 
+    // Applying a frame can have shut the session down, and this object with it.
+    if (!alive->load()) {
+        return;
+    }
     if (m_status_coalescer.due(lv_tick_get(), helix::kAsleepStatusIntervalMs)) {
         apply_held_status();
     }
@@ -860,12 +876,12 @@ void MoonrakerManager::register_callbacks() {
             state_change["_connection_state"] = true;
             state_change["old_state"] = static_cast<int>(old_state);
             state_change["new_state"] = static_cast<int>(new_state);
-            m_notification_queue.push({std::move(state_change), 0});
+            m_notification_queue.push({std::make_shared<const json>(std::move(state_change)), 0});
             helix::main_loop_wake::notify();
         });
 
     // Register notification callback to queue updates for main thread
-    m_client->register_notify_update([this, alive](const json& notification) {
+    m_client->register_notify_frame([this, alive](const helix::NotificationPtr& notification) {
         if (!alive->load())
             return;
 

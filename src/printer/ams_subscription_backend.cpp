@@ -77,8 +77,8 @@ AmsError AmsSubscriptionBackend::start() {
         }
 
         helix::SubscriptionId id =
-            client_->register_notify_update([this, token = lifetime_.token(), clock = local_clock_](
-                                                const nlohmann::json& notification) {
+            client_->register_notify_frame([this, token = lifetime_.token(), clock = local_clock_](
+                                               const NotificationPtr& notification) {
                 // L081 Mechanism C: handle_status_update mutates members + emits events.
                 // High-volume WS notify path: every status frame goes through queue_update,
                 // matching the rest of printer state which is already main-thread-marshaled.
@@ -92,7 +92,7 @@ AmsError AmsSubscriptionBackend::start() {
                 const auto arrived = clock();
                 token.defer("AmsSubscriptionBackend::notify_update",
                             [this, notification, arrived]() {
-                                handle_status_update(notification, arrived);
+                                handle_status_update(*notification, arrived);
                             });
             });
 

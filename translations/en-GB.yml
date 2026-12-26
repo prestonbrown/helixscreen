@@ -1848,6 +1848,7 @@ translations:
   Dryers: ''
   Drying: ''
   Drying is already running: ''
+  Drying needs the current HelixScreen helper macros. Install or update them first.: ''
   Drying on the bed: ''
   Drying progress and humidity for boxes, the chamber, and the bed: ''
   Drying restarted: ''

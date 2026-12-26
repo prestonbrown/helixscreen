@@ -1737,6 +1737,7 @@
   <translation tag="Dryers" en="Dryers"/>
   <translation tag="Drying" en="Drying"/>
   <translation tag="Drying is already running" en="Drying is already running"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." en="Drying needs the current HelixScreen helper macros. Install or update them first."/>
   <translation tag="Drying on the bed" en="Drying on the bed"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" en="Drying progress and humidity for boxes, the chamber, and the bed"/>
   <translation tag="Drying restarted" en="Drying restarted"/>

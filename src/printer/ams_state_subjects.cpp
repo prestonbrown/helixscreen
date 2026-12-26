@@ -246,10 +246,6 @@ void AmsState::init_subjects(bool register_xml) {
     INIT_SUBJECT_STRING(dryer_target_temp_text, "---", subjects_, register_xml);
     INIT_SUBJECT_STRING(dryer_time_text, "", subjects_, register_xml);
 
-    // Dryer modal editing subjects (raw int + formatted text)
-    INIT_SUBJECT_INT(modal_target_temp, DEFAULT_DRYER_TEMP_C, subjects_, register_xml);
-    INIT_SUBJECT_INT(modal_duration_min, DEFAULT_DRYER_DURATION_MIN, subjects_, register_xml);
-
     // Currently Loaded display subjects (for reactive UI binding)
     // These subjects need ams_ prefix for XML but member vars don't have it
     current_material_text_.init_string(current_material_text_buf_, nullptr,
@@ -921,10 +917,6 @@ void AmsState::register_xml_subject_names() {
     helix::xml::register_subject_in_current_scope("dryer_target_temp_text",
                                                   &dryer_target_temp_text_);
     helix::xml::register_subject_in_current_scope("dryer_time_text", &dryer_time_text_);
-
-    // Dryer modal editing subjects
-    helix::xml::register_subject_in_current_scope("modal_target_temp", &modal_target_temp_);
-    helix::xml::register_subject_in_current_scope("modal_duration_min", &modal_duration_min_);
 
     // Currently Loaded display subjects
     helix::xml::register_subject_in_current_scope("ams_current_material_text",

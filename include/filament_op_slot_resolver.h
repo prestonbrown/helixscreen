@@ -454,7 +454,7 @@ struct PreheatTarget {
  *      the one filament there is.
  *
  * Consulting the external spool FIRST and unconditionally, or falling back to
- * `AmsSystemInfo::get_active_slot()` — the LOADED lane, not the selected one —
+ * the LOADED lane, not the selected one —
  * is wrong for a load, and silently so: selecting tool 3 (PETG) while tool 1
  * (PLA) is loaded would preheat to PLA, and any printer with an external spool
  * assigned would preheat every load to that spool's material regardless of the

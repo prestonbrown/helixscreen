@@ -1830,6 +1830,7 @@ translations:
   "Dryer is not running": "Kurutucu çalışmıyor"
   "Drying": "Kurutma"
   "Drying is already running": "Kurutma zaten devam ediyor"
+  Drying needs the current HelixScreen helper macros. Install or update them first.: Kurutma için güncel HelixScreen yardımcı makroları gerekir. Önce bunları yükleyin veya güncelleyin.
   "Drying on the bed": "Tablada kurutma"
   "Drying progress and humidity for boxes, the chamber, and the bed": "Kutular, kabin ve tabla için kurutma ilerlemesi ile nem bilgileri"
   "Drying restarted": "Kurutma yeniden başlatıldı"

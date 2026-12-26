@@ -35,6 +35,7 @@
     "speed",
     "rpm"
   ],
+  "gcode_macro HELIX_BOX_DRY": null,
   "gcode_macro START_PRINT": [
     "preparation_done"
   ],

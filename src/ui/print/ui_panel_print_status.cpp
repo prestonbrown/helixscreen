@@ -1320,11 +1320,11 @@ void PrintStatusPanel::on_activate() {
     }
     // Re-resolve which fan owns each chip: classify_primary_fans() is
     // runtime-adaptive (#1124), so the names can be stale, not just the values
-    // (#1181). The checklist re-reads too, since its elapsed time moves with no
-    // subject of its own.
+    // (#1181).
     bind_fan_observers();
-    tiles_.refresh_checklist();
     sync_inline_tune();
+    // The tiles stood still while hidden; this draws them current in the first frame.
+    tiles_.set_showing(helix::ui::PrintStatusTiles::Showing::Yes);
 
     // This is the earliest point where overlay_root_ is visible, so LVGL
     // computes real sizes. Deferred so layout has a tick to settle.
@@ -1343,6 +1343,10 @@ void PrintStatusPanel::on_deactivating(DeactivateReason reason) {
     exclude_map_requested_ = false;
     spdlog::debug("[{}] on_deactivating()", get_name());
     sync_inline_tune();
+    // A keypad over this panel deactivates it and leaves it in view.
+    tiles_.set_showing(reason == DeactivateReason::NavigateAway
+                           ? helix::ui::PrintStatusTiles::Showing::InView
+                           : helix::ui::PrintStatusTiles::Showing::No);
 
     // The panel is no longer visible: drop the queued G-code load, unless its
     // 2D render feeds the home tile while hidden.
@@ -2261,15 +2265,9 @@ void PrintStatusPanel::rebind_single_fan(ObserverGuard& guard, SubjectLifetime& 
         return;
     }
 
-    auto token = lifetime_.token();
+    // The tiles decide whether anyone sees them: a deactivated panel can be in view.
     guard = helix::ui::observe<int>(
-        subj, this,
-        [token](PrintStatusPanel* self, int) {
-            if (token.expired())
-                return;
-            self->tiles_.request_update();
-        },
-        lt);
+        subj, this, [](PrintStatusPanel* self, int) { self->tiles_.request_value_update(); }, lt);
 }
 
 lv_obj_t* PrintStatusPanel::tune_section() const {
@@ -2656,7 +2654,7 @@ void PrintStatusPanel::update_speed_flow_text() {
         return;
     }
     progress_text_.refresh_speed_flow();
-    tiles_.request_update();
+    tiles_.request_value_update();
 }
 
 void PrintStatusPanel::on_gcode_z_offset_changed(int /* microns */) {

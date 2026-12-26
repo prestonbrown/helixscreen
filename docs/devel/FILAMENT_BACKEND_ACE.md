@@ -208,7 +208,7 @@ error to `#note_rest_status_failure` (the failure count and the missing-bridge t
 Status frames are the tick that re-reads the plugin's state (`#refresh_vendor_push`): a
 probe on the current connection that finds the feature ready owes one poll of both
 endpoints, and anything else (no probe since a reconnect, the feature gone) puts the thread
-back on its 500 ms cadence. `on_started` / `on_stopping` reset the tracker. The rule is `vendor_state_source()` (`include/vendor_state_push.h`),
+back on its own cadence. `on_started` / `on_stopping` reset the tracker. The rule is `vendor_state_source()` (`include/vendor_state_push.h`),
 shared with the AD5X IFS backend; the plugin side is in
 [HELIXPRINT_PLUGIN.md](HELIXPRINT_PLUGIN.md).
 
@@ -221,10 +221,7 @@ shared with the AD5X IFS backend; the plugin side is in
 
 ### Detection
 
-ACE is detected in two ways:
-
-1. **Object list detection**: `filament_hub` (native Anycubic/Rinkhals), `ace` (community drivers, and the ACEPRO manager) **or** any `ace_instance_N` (ACEPRO units) in `printer.objects.list`.
-2. **REST probe fallback**: A probe to `/server/ace/info` via `AmsState::probe_ace()` catches **community** setups where the object list is unavailable. (The native path never needs this — `filament_hub` is always in `objects.list`.)
+ACE is detected from `printer.objects.list`: `filament_hub` (native Anycubic/Rinkhals), `ace` (community drivers, and the ACEPRO manager) **or** any `ace_instance_N` (ACEPRO units).
 
 ### Native `filament_hub` Status Schema
 
@@ -294,7 +291,7 @@ These belong to ValgACE's Moonraker component (`ace_status.py`) and are used **o
 ### Threading
 
 - **Native path (`filament_hub`):** WebSocket query + subscription. State is held under `mutex_`; updates arriving on the WebSocket background thread are deferred to the main thread via `token.defer(...)` (L081-safe — never mutate UI state directly from the WS callback).
-- **Community fallback path (`ace`):** a background polling thread runs at ~500ms intervals when the backend is active, caching state under mutex protection. While the HelixPrint plugin pushes the bridge's state, the thread keeps running but polls `/status` and `/slots` only every 30 s (`VendorStateTracker::pushing()` is atomic); pushes arrive on the WebSocket thread and are deferred to the main thread like every other callback.
+- **Community fallback path (`ace`):** a background polling thread passes every ~500 ms while the backend is active. It polls `/status` and `/slots` on every pass during a filament operation, a drying run, a print or an insert waiting on its tag read, and for 10 s after a start, a command or a changed answer; otherwise every 2 s (`#rest_data_poll_due`, `#refresh_rest_busy`). The thread never takes `mutex_`, because `#on_stopping` joins it with `mutex_` held. While the HelixPrint plugin pushes the bridge's state, the thread keeps running but polls `/status` and `/slots` only every 30 s (`VendorStateTracker::pushing()` is atomic); pushes arrive on the WebSocket thread and are deferred to the main thread like every other callback.
 
 ### Tag reading
 

@@ -640,6 +640,17 @@ class GCodeParser {
     }
 
     /**
+     * @brief Seed the exclude-object in force before parsing a chunk (empty = none).
+     *
+     * The EXCLUDE_OBJECT_START of a layer's first object usually precedes the
+     * layer's byte range.
+     */
+    void set_initial_object(const std::string& name) {
+        current_object_ = name;
+        on_current_object_changed();
+    }
+
+    /**
      * @brief Seed the extrusion mode and running E value before parsing a chunk.
      *
      * M82 (absolute E) / M83 (relative E) are emitted once in the file prologue,
@@ -703,6 +714,16 @@ class GCodeParser {
      * input identically.
      */
     static std::optional<FeatureType> extract_type_marker(const char* line, size_t len);
+
+    /**
+     * @brief Apply an EXCLUDE_OBJECT_START / _END line to the object in force.
+     *
+     * Shared by the full-file parser and the streaming indexer.
+     * @param line    G-code line without its comment or leading whitespace
+     * @param current Object in force, updated in place (empty = none)
+     * @return true if the line started or ended an object
+     */
+    static bool update_current_object(const std::string& line, std::string& current);
 
     // Progress tracking
 
@@ -832,8 +853,8 @@ class GCodeParser {
      * @param out_value Output string
      * @return true if parameter found
      */
-    bool extract_string_param(const std::string& line, const std::string& param,
-                              std::string& out_value);
+    static bool extract_string_param(const std::string& line, const std::string& param,
+                                     std::string& out_value);
 
     /**
      * @brief Add toolpath segment to current layer
@@ -890,6 +911,8 @@ class GCodeParser {
     /// Interned index of the wipe tower's special name, -1 until first used.
     int16_t wipe_tower_name_index_{-1};
     void refresh_current_object_entry();
+    /// Refreshes the entry and interns current_object_ for segment tagging.
+    void on_current_object_changed();
     std::unordered_map<std::string, int16_t> object_name_lookup_; ///< O(1) name → index
     std::vector<std::string> object_name_table_;                  ///< Accumulated string table
     bool is_absolute_positioning_{true}; ///< G90 (absolute) vs G91 (relative)

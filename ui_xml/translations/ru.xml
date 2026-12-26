@@ -1794,6 +1794,7 @@
   <translation tag="Dryers" ru="Сушилки"/>
   <translation tag="Drying" ru="Сушка"/>
   <translation tag="Drying is already running" ru="Сушка уже идёт"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." ru="Для сушки нужны актуальные вспомогательные макросы HelixScreen. Сначала установите или обновите их."/>
   <translation tag="Drying on the bed" ru="Сушка на столе"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" ru="Ход сушки и влажность боксов, камеры и стола"/>
   <translation tag="Drying restarted" ru="Сушка перезапущена"/>

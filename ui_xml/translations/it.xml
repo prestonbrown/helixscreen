@@ -1737,6 +1737,7 @@
   <translation tag="Dryers" it="Essiccatori"/>
   <translation tag="Drying" it="Essiccazione"/>
   <translation tag="Drying is already running" it="Un&apos;essiccazione è già in corso"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." it="L’essiccazione richiede le macro di ausilio HelixScreen aggiornate. Installale o aggiornale prima."/>
   <translation tag="Drying on the bed" it="Essiccazione sul piano"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" it="Avanzamento dell&apos;essiccazione e umidità di box, camera e piano"/>
   <translation tag="Drying restarted" it="Essiccazione riavviata"/>

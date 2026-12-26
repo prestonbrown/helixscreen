@@ -630,6 +630,10 @@ std::vector<ToolpathSegment> GCodeStreamingController::load_layer(size_t layer_i
     // prologue (purge under ;TYPE:Custom) get tagged Unknown and the bbox
     // filter in auto_fit can't exclude them from the viewport.
     parser.set_initial_feature_type(entry.start_feature_type);
+    // Seed with the exclude-object in force. Without this, everything the
+    // layer's first object draws carries no object, so excluding, selecting or
+    // tapping that object finds nothing.
+    parser.set_initial_object(index_.object_name(entry.start_object));
     // Seed with the M82/M83 extrusion mode and running E value. Without this a
     // fresh parser assumes absolute E and reads relative deltas as absolute
     // positions, so its computed delta is the difference between consecutive

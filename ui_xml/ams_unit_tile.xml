@@ -40,8 +40,7 @@
       <lv_obj name="tile_art_frame"
               width="100%" height="100%" style_pad_all="0" scrollable="false" clickable="false" event_bubble="true"
               style_bg_opa="0" style_border_width="0">
-        <bind_style_if_eq name="styles.unit_offline" subject="$disconnected" ref_value="1"/>
-        <bind_style_if_eq name="styles.unit_offline" subject="$absent" ref_value="1"/>
+        <bind_style_if name="styles.unit_offline" cond="${disconnected} eq 1 or ${absent} eq 1"/>
         <unit_art name="unit_art" width="100%" height="100%" align="center" tier="full"/>
         <!-- A unit with no drawing shows one lane bar per lane here instead. -->
         <lv_obj name="bars_container"

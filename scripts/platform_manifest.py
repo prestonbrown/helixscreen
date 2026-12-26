@@ -16,8 +16,10 @@ mk/images.mk, which asks it which splash classes a platform needs:
     scripts/platform_manifest.py splash-3d-sizes pi   -> (empty: every class)
 """
 
+import functools
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -166,22 +168,25 @@ def _prune_hangul_fonts(manifest, platform_id, root, max_font_tier):
     return doomed, [f"keeping Hangul glyphs at {'/'.join(map(str, wanted))}px"]
 
 
-def _prune_cjk_ui_fonts(platform_id, root, max_font_tier):
-    """(doomed paths, notes) for the translation CJK bins the build cannot load
-    (cjk_filename_fonts.face_rows at its tier). Raises when one it can load is
-    not staged."""
+def _prune_cjk_ui_fonts(manifest, platform_id, root, max_font_tier):
+    """(doomed paths, notes) for the translation CJK bins of sizes no face draws at on
+    this package's panels, in a build of @p max_font_tier. Raises when one that
+    is drawn is not staged."""
     cjk_dir = os.path.join(root, "assets", "fonts", "cjk")
     if max_font_tier is None or not os.path.isdir(cjk_dir):
         return [], []
-    needed = {b for _face, b, _px in cjk_filename_fonts.face_rows(max_font_tier, Path(REPO_ROOT))}
+    sizes = _package_sizes(manifest, platform_id,
+                           cjk_filename_fonts.drawable_sizes_by_tier(Path(REPO_ROOT), max_font_tier))
+    needed = {b for _face, b, px in cjk_filename_fonts.face_rows(max_font_tier, Path(REPO_ROOT))
+              if px in sizes}
     staged = {n for n in os.listdir(cjk_dir) if n.endswith(".bin")}
     missing = sorted(needed - staged)
     if missing:
-        raise ManifestError(f"{platform_id}: CJK font(s) its build loads are not staged: "
+        raise ManifestError(f"{platform_id}: CJK font(s) its panel draws are not staged: "
                             f"{', '.join(missing)}")
     doomed = sorted(staged - needed)
     return ([os.path.join(cjk_dir, n) for n in doomed],
-            [f"dropped {len(doomed)} CJK font(s) a font tier {max_font_tier} build never loads"])
+            [f"dropped {len(doomed)} CJK font(s) no text on its panel uses"])
 
 
 def splash_portrait_class(manifest, width, height):
@@ -275,6 +280,51 @@ def printer_image_sizes_for(manifest, platform_id):
     return sorted(_union(per_panel))
 
 
+def unshipped_patterns(manifest):
+    """The globs of "unshipped_assets", relative to assets/."""
+    return [p for p in manifest.get("unshipped_assets", {}) if p != "_comment"]
+
+
+@functools.lru_cache(maxsize=None)
+def _glob_regex(pattern):
+    """An "unshipped_assets" glob as a regex, by the rules Gradle's exclude applies to
+    the same string: * stays in one directory, **/ spans any."""
+    parts = re.split(r"(\*\*/|\*)", pattern)
+    return re.compile("".join({"**/": "(?:.*/)?", "*": "[^/]*"}.get(p, re.escape(p)) for p in parts))
+
+
+def is_unshipped(manifest, rel_path):
+    """Whether the asset at @p rel_path (relative to assets/) goes in no package."""
+    return any(_glob_regex(p).fullmatch(rel_path) for p in unshipped_patterns(manifest))
+
+
+def _unshipped_files(manifest, root):
+    """Every staged file under @p root's assets/ that no package carries."""
+    assets = os.path.join(root, "assets")
+    paths = (os.path.join(d, n) for d, _dirs, names in os.walk(assets) for n in names)
+    return sorted(p for p in paths
+                  if is_unshipped(manifest, os.path.relpath(p, assets).replace(os.sep, "/")))
+
+
+# The 3D logo the splash scales when no canvas fits the screen (splash_asset_choice.cpp).
+SPLASH_3D_SOURCES = {"dark": "helixscreen-logo-3d-dark.png", "light": "helixscreen-logo-3d-light.png"}
+
+
+def _unused_splash_sources(manifest, platform_id, root):
+    """The staged 3D logo PNGs no candidate panel can fall back to: those of a mode in which
+    every panel's own canvas is staged. A screen turned to portrait by hand then takes the
+    flat logo, which always ships."""
+    images = os.path.join(root, "assets", "images")
+    classes = {splash_3d_class(manifest, *effective_resolution(entry))
+               for entry in candidate_panels(manifest, platform_id)}
+    if not classes:
+        return []
+    sources = (os.path.join(images, name) for mode, name in SPLASH_3D_SOURCES.items()
+               if all(os.path.isfile(os.path.join(images, "prerendered", f"splash-3d-{mode}-{c}.bin"))
+                      for c in classes))
+    return [p for p in sources if os.path.isfile(p)]
+
+
 def _kb(paths):
     return sum(os.path.getsize(x) for x in paths) // 1024
 
@@ -296,12 +346,14 @@ def prune_assets(manifest, platform_id, root, dry_run=False, max_font_tier=None)
     build/ happens to hold, so a tree left over from another platform's build
     ships with it. This is the step that actually bounds the payload.
 
-    Returns (removed_paths, notes). A platform whose panel is unbounded keeps
-    every size class and its source PNGs.
+    Returns (removed_paths, notes). Every platform loses the "unshipped_assets"; one
+    whose panel is unbounded keeps every size class and its source PNGs.
     """
     entry = platform(manifest, platform_id)
     notes = []
-    doomed = []
+    doomed = _unshipped_files(manifest, root)
+    if doomed:
+        notes.append(f"dropped {len(doomed)} file(s) the app never loads, {_kb(doomed)} KB")
 
     # Tracker music is playable only where the tracker player is compiled in.
     # This is asked of the PLATFORM, not of the host running the release, which
@@ -315,7 +367,7 @@ def prune_assets(manifest, platform_id, root, dry_run=False, max_font_tier=None)
 
     for font_doomed, font_notes in (_prune_cjk_filename_fonts(manifest, platform_id, root, max_font_tier),
                                     _prune_hangul_fonts(manifest, platform_id, root, max_font_tier),
-                                    _prune_cjk_ui_fonts(platform_id, root, max_font_tier)):
+                                    _prune_cjk_ui_fonts(manifest, platform_id, root, max_font_tier)):
         doomed.extend(font_doomed)
         notes.extend(font_notes)
 
@@ -344,6 +396,11 @@ def prune_assets(manifest, platform_id, root, dry_run=False, max_font_tier=None)
             cls = name[len("splash-logo-"):-len(".bin")]
         if cls is not None and cls not in keep_classes:
             doomed.append(os.path.join(splash_dir, name))
+
+    splash_sources = _unused_splash_sources(manifest, platform_id, root)
+    doomed.extend(splash_sources)
+    if splash_sources:
+        notes.append(f"dropped {len(splash_sources)} 3D logo source PNG(s); every panel has its canvas")
 
     # Printer art at sizes no candidate panel selects.
     printer_dir = os.path.join(root, "assets", "images", "printers")

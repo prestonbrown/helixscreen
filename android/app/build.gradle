@@ -261,10 +261,11 @@ def hostOnlyConfig = [
 // the same two out (RELEASE_ASSETS_EXCLUDE in mk/cross.mk).
 def mockOnlyAssets = ['test_gcodes', 'test_timelapse']
 
-// Font sources compiled into libmain.so (FONT_SOURCES in app/jni/CMakeLists.txt).
-// The app reads only the binary faces under fonts/cjk/ at runtime (CjkFontManager),
-// so the C arrays would be dead weight in the APK and in app storage.
-def compiledFontSources = 'fonts/*.c'
+// Assets the app never loads on any platform: compiled font sources, artwork sources,
+// test fixtures. Globs relative to assets/, in Gradle's own syntax.
+def platformsJson = file('../../assets/config/platforms.json')
+def unshippedAssets = new groovy.json.JsonSlurper().parse(platformsJson)
+    .unshipped_assets.keySet().findAll { it != '_comment' }
 
 // The app loads the compact translation packs (<lang>.hxtr) that
 // genTranslationPacks writes beside the XML, never the XML itself
@@ -327,7 +328,7 @@ task copyAssets(type: Copy, dependsOn: [genTranslationPacks, genThirdPartyNotice
     from('../../assets') {
         into 'assets'
         exclude mockOnlyAssets + mockOnlyAssets.collect { "${it}/**" }
-        exclude compiledFontSources
+        exclude unshippedAssets
     }
     from('../../config') {
         into 'config'

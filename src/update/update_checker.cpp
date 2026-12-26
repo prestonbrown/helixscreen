@@ -130,8 +130,6 @@ constexpr size_t kMaxPqSignatureBytes = 64 * 1024;
 constexpr size_t kMaxGithubReleaseBytes = 1u << 20;
 /// GitHub's releases list: a page of 30 releases with their notes, about 2.6 MB.
 constexpr size_t kMaxGithubReleaseListBytes = 8u << 20;
-/// CHANGELOG.md: about 1 MB, growing with each release.
-constexpr size_t kMaxChangelogBytes = 8u << 20;
 
 constexpr int kHttpTimeoutSeconds = 30;
 
@@ -321,76 +319,6 @@ bool parse_github_release(const json& j, UpdateChecker::ReleaseInfo& info, std::
     return true;
 }
 
-/**
- * @brief Extract a version's section from CHANGELOG.md content
- *
- * Parses Keep a Changelog format: finds "## [version]" header and returns
- * everything until the next "## [" header or end of content.
- */
-std::string extract_changelog_section(const std::string& changelog, const std::string& version) {
-    std::string needle_bare = "## [" + version + "]";
-    std::string needle_v = "## [v" + version + "]";
-
-    size_t start = changelog.find(needle_bare);
-    if (start == std::string::npos) {
-        start = changelog.find(needle_v);
-    }
-    if (start == std::string::npos) {
-        return "";
-    }
-
-    size_t content_start = changelog.find('\n', start);
-    if (content_start == std::string::npos) {
-        return "";
-    }
-    content_start++; // skip the newline
-
-    size_t end = changelog.find("\n## [", content_start);
-    if (end == std::string::npos) {
-        end = changelog.size();
-    }
-
-    std::string section = changelog.substr(content_start, end - content_start);
-    while (!section.empty() && (section.front() == '\n' || section.front() == '\r')) {
-        section.erase(section.begin());
-    }
-    while (!section.empty() && (section.back() == '\n' || section.back() == '\r')) {
-        section.pop_back();
-    }
-    return section;
-}
-
-/**
- * @brief Fetch changelog for a version from CHANGELOG.md on GitHub
- *
- * Fetches the raw CHANGELOG.md from the repo's default branch and extracts
- * the section for the given version. Best-effort: returns empty on failure.
- */
-std::string fetch_changelog_for_version(const std::string& version) {
-    if (version.empty())
-        return "";
-
-    std::string url =
-        "https://raw.githubusercontent.com/prestonbrown/helixscreen/main/CHANGELOG.md";
-
-    spdlog::debug("[UpdateChecker] Fetching CHANGELOG.md for v{}", version);
-    const auto got = do_http_get(url, kMaxChangelogBytes);
-
-    if (got.status != 200) {
-        spdlog::debug("[UpdateChecker] CHANGELOG.md fetch failed (HTTP {}{})", got.status,
-                      got.too_large ? ", too large" : "");
-        return "";
-    }
-
-    auto section = extract_changelog_section(got.body, version);
-    if (section.empty()) {
-        spdlog::debug("[UpdateChecker] No changelog section found for v{}", version);
-    } else {
-        spdlog::debug("[UpdateChecker] Got changelog for v{} ({} bytes)", version, section.size());
-    }
-    return section;
-}
-
 constexpr const char* kToolSearchDirs[] = {"/usr/bin", "/bin",           "/usr/sbin",
                                            "/sbin",    "/usr/local/bin", nullptr};
 
@@ -455,67 +383,34 @@ int UpdateChecker::safe_exec(const std::vector<std::string>& args, const ChildEn
         return -1;
     }
 
-    // Built before the fork: the child of this threaded process may not
-    // allocate or call setenv(). Tools like tar and gunzip spawn subprocesses
-    // (gzip, sh) that need PATH, and systemd services may clear it entirely.
+    // Tools like tar and gunzip spawn subprocesses (gzip, sh) that need PATH,
+    // and systemd services may clear it entirely. A bare name is looked up on
+    // this PATH too (e.g. gunzip on BusyBox).
     ChildEnvironment env = base_env;
     env.ensure_path();
-    // A bare name is looked up here, on the child's PATH (e.g. gunzip on BusyBox).
-    const std::string program = env.find_program(args[0]);
-    if (program.empty()) {
-        spdlog::error("[UpdateChecker] '{}' is not on PATH; not running it", args[0]);
-        return 127;
-    }
-    std::vector<const char*> argv;
-    argv.reserve(args.size() + 1);
-    for (const auto& arg : args) {
-        argv.push_back(arg.c_str());
-    }
-    argv.push_back(nullptr);
 
-    int stderr_pipe[2] = {-1, -1};
-    if (capture_stderr) {
-        if (pipe(stderr_pipe) < 0) {
-            capture_stderr = false; // fall back to /dev/null
+    helix::CaptureOptions options;
+    options.capture_stdout = false;
+    options.capture_stderr = capture_stderr;
+    options.max_output = 4096;
+    options.env = &env;
+    helix::ChildCapture run = helix::run_child_capture(args, helix::kNoChildTimeout, options);
+    if (!run.started) {
+        if (run.start_errno == ENOENT) {
+            spdlog::error("[UpdateChecker] '{}' is not on PATH; not running it", args[0]);
+            return 127;
         }
+        spdlog::error("[UpdateChecker] Could not start {}: {}", args[0], strerror(run.start_errno));
+        return -1;
     }
-
-    ChildIo io;
-    io.stderr_fd = capture_stderr ? stderr_pipe[1] : -1;
-    const pid_t pid = spawn_child(program.c_str(), argv.data(), env.envp(), io);
-    if (capture_stderr) {
-        close(stderr_pipe[1]); // the child holds its own copy
-    }
-    if (pid < 0) {
-        spdlog::error("[UpdateChecker] Could not start {}: {}", program, strerror(errno));
-        if (capture_stderr) {
-            close(stderr_pipe[0]);
-        }
+    if (run.wait.outcome == ChildWaitOutcome::WaitFailed) {
+        spdlog::error("[UpdateChecker] waitpid() failed: {}", strerror(run.wait.wait_errno));
         return -1;
     }
 
-    std::string stderr_output;
-    if (capture_stderr) {
-        char buf[1024];
-        ssize_t n;
-        while ((n = read(stderr_pipe[0], buf, sizeof(buf) - 1)) > 0) {
-            buf[n] = '\0';
-            stderr_output.append(buf, static_cast<size_t>(n));
-            if (stderr_output.size() > 4096)
-                break; // cap captured output
-        }
-        close(stderr_pipe[0]);
-    }
-
-    int status = 0;
-    if (waitpid(pid, &status, 0) < 0) {
-        spdlog::error("[UpdateChecker] waitpid() failed: {}", strerror(errno));
-        return -1;
-    }
-
-    int exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-
-    if (capture_stderr && exit_code != 0 && !stderr_output.empty()) {
+    const int exit_code = run.exit_code();
+    std::string& stderr_output = run.output;
+    if (exit_code != 0 && !stderr_output.empty()) {
         while (!stderr_output.empty() &&
                (stderr_output.back() == '\n' || stderr_output.back() == '\r')) {
             stderr_output.pop_back();
@@ -3760,7 +3655,7 @@ void UpdateChecker::recheck_for_channel() {
 
 void UpdateChecker::do_check() {
     spdlog::debug("[UpdateChecker] Worker thread started");
-    // Manifest, signature, GitHub fallback and changelog share one CA store load.
+    // Manifest, signature, and GitHub fallback share one CA store load.
     const helix::tls::TrustSession trust;
 
     try {
@@ -3797,9 +3692,6 @@ void UpdateChecker::do_check() {
         default:
             ok = fetch_stable_release(info, error);
             break;
-        }
-        if (ok && channel != UpdateChannel::Dev && !cancelled_) {
-            add_changelog_notes(info);
         }
 
         if (cancelled_) {
@@ -4899,17 +4791,6 @@ bool UpdateChecker::fetch_beta_release(ReleaseInfo& info, std::string& error) {
                  reads[1].ok ? reads[1].info.version : "nothing", picked.info.version);
     info = std::move(picked.info);
     return true;
-}
-
-void UpdateChecker::add_changelog_notes(ReleaseInfo& info) {
-    // A channel manifest carries sparse notes; CHANGELOG.md on GitHub has the full entry.
-    // A release read from GitHub already carries its body.
-    if (!info.signature_verified)
-        return;
-    auto changelog = fetch_changelog_for_version(info.version);
-    if (!changelog.empty()) {
-        info.release_notes = std::move(changelog);
-    }
 }
 
 bool UpdateChecker::fetch_beta_line_release(ReleaseInfo& info, std::string& error) {

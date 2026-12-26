@@ -230,6 +230,10 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
     AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override;
     AmsError stop_drying(int unit = 0) override;
+    /// Retargets and re-times a cycle that HELIX_BOX_DRY runs; the box_extras timer
+    /// cannot be changed while it runs.
+    AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
+                           int unit = 0) override;
 
   protected:
     void on_started() override;
@@ -282,6 +286,18 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     /// `box_drying_state.box<N>.{dry_state, end_time}` to update the
     /// drying countdown in dryer_info_.
     void apply_box_extras(const nlohmann::json& box_extras);
+
+    /// Read the end_<box> variables of HELIX_BOX_DRY, which outlive a HelixScreen
+    /// restart. Ignored where box_extras times the cycle.
+    void apply_box_dry_macro(const nlohmann::json& variables);
+
+    /// Turn off box heat still on kOverrunGraceS past the end of a HELIX_BOX_DRY cycle,
+    /// in case the printer's own off timer did not. Heat with no known end, and heat the
+    /// box_extras timer owns, are left alone.
+    void end_overrun_heat();
+
+    /// Record @p unit's cycle end (epoch s, 0 = none).
+    void set_dry_end_locked(size_t unit, std::time_t end);
 
     /// Unwrap a printer.objects.query response (`result.status.{...}`)
     /// and feed the inner object through handle_status so the

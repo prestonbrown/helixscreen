@@ -561,7 +561,7 @@ void AmsState::reset_backend_subjects() {
         lv_subject_set_int(&env_ind_drying_active_[i], 0);
         lv_subject_set_string(&env_ind_drying_text_[i], "");
     }
-    mirror_detail_env_subjects(nullptr, nullptr);
+    mirror_detail_env_subjects({});
 
     // Lanes, the loaded card, dryer, clog meter and endless spool, through the same
     // empty-state paths the sync uses.
@@ -1519,7 +1519,16 @@ void AmsState::sync_unit_environment(AmsBackend* backend, const AmsSystemInfo& i
         lv_subject_set_int(&env_ind_drying_active_[i], 0);
     }
 
-    mirror_detail_env_subjects(backend, &info);
+    // The detail mirror takes its unit's value whatever that unit's index, so one past
+    // the per-unit subject cap shows its own readings.
+    UnitEnvIndicator detail;
+    for (size_t k = 0; k < info.units.size(); ++k) {
+        if (info.units[k].unit_index == detail_env_unit_) {
+            detail = indicators[k];
+            break;
+        }
+    }
+    mirror_detail_env_subjects(detail);
 }
 
 AmsState::UnitEnvIndicator AmsState::compute_unit_env_indicator(AmsBackend* backend,
@@ -2035,26 +2044,19 @@ std::shared_ptr<const AmsSystemInfo> AmsState::system_info() const {
 void AmsState::set_detail_env_unit(int unit) {
     assert_main_thread();
     detail_env_unit_ = unit;
-    if (auto* backend = get_backend()) {
-        const AmsSystemInfo info = backend->get_system_info();
-        mirror_detail_env_subjects(backend, &info);
-    } else {
-        mirror_detail_env_subjects(nullptr, nullptr);
-    }
-}
-
-void AmsState::mirror_detail_env_subjects(AmsBackend* backend, const AmsSystemInfo* info) {
-    // Computed straight from the detail unit's data, so any unit index shows its own
-    // readings regardless of the per-unit subject cap.
     UnitEnvIndicator e;
-    if (backend && info) {
-        for (const auto& unit : info->units) {
-            if (unit.unit_index == detail_env_unit_) {
-                e = compute_unit_env_indicator(backend, unit);
+    if (auto* backend = get_backend()) {
+        for (const auto& u : backend->get_system_info().units) {
+            if (u.unit_index == detail_env_unit_) {
+                e = compute_unit_env_indicator(backend, u);
                 break;
             }
         }
     }
+    mirror_detail_env_subjects(e);
+}
+
+void AmsState::mirror_detail_env_subjects(const UnitEnvIndicator& e) {
     set_string_if_changed(&env_ind_detail_temp_text_, e.temp_text);
     set_string_if_changed(&env_ind_detail_humidity_text_, e.humidity_text);
     lv_subject_set_int(&env_ind_detail_humidity_, e.humidity_x10);

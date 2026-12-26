@@ -1849,6 +1849,7 @@ translations:
   Drying: 乾燥中
   Drying is already running: 乾燥はすでに実行中です
 
+  Drying needs the current HelixScreen helper macros. Install or update them first.: 乾燥には最新の HelixScreen ヘルパーマクロが必要です。先にインストールまたは更新してください。
   Drying on the bed: ベッドで乾燥中
 
   Drying progress and humidity for boxes, the chamber, and the bed: ボックス、チャンバー、ベッドの乾燥の進捗と湿度

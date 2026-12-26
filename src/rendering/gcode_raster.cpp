@@ -112,32 +112,26 @@ void line_wu(const RasterTarget& t, int x0, int y0, int x1, int y1, uint32_t arg
     }
 }
 
-/// Plot a pixel at `cov` of full coverage, on the swapped axes when `steep`.
-/// Coverage past 1 saturates.
-inline void plot_fractional(const RasterTarget& t, bool steep, int major, int minor, uint32_t rgb,
-                            float cov) {
-    const auto coverage = static_cast<uint8_t>(std::min(cov, 1.0f) * 255.0f + 0.5f);
-    if (steep) {
-        blend_coverage(t, minor, major, rgb, coverage);
-    } else {
-        blend_coverage(t, major, minor, rgb, coverage);
-    }
-}
-
-/// floor() for the per-column loop: truncate and correct, as line_wu does,
-/// because std::floor is a libm call on some targets.
-inline int floor_to_int(float v) {
-    int i = static_cast<int>(v);
-    if (v < static_cast<float>(i)) {
-        --i;
-    }
-    return i;
-}
-
-/// `v` limited to [lo, hi], with NaN taken as `lo`: every float that reaches
-/// floor_to_int() goes through here, so the cast is always in range.
+/// `v` limited to [lo, hi], with NaN taken as `lo`: every float the coverage
+/// walk casts to an integer goes through here, so the cast is always in range.
 inline float clamp_to(float v, float lo, float hi) {
     return v > lo ? (v < hi ? v : hi) : lo;
+}
+
+/// Minor-axis positions in the coverage walk are 16.16 fixed point.
+constexpr int kPosBits = 16;
+constexpr int32_t kPosOne = 1 << kPosBits;
+/// A column's coverage scale: 255 (a pixel fully covered) times this, times the
+/// share of the column's length the segment spans. As fine as a full 16.16
+/// overlap times a full column still fits, rounded, in 32 bits.
+constexpr int kScaleBits = 8;
+constexpr uint32_t kFullColumn = 255u << kScaleBits;
+
+/// Coverage, 0..255 rounded to nearest, of a pixel `overlap` (16.16, at most
+/// kPosOne) deep into the stroke in a column of `scale`.
+inline unsigned coverage_of(int32_t overlap, uint32_t scale) {
+    constexpr int kShift = kPosBits + kScaleBits;
+    return (static_cast<uint32_t>(overlap) * scale + (1u << (kShift - 1))) >> kShift;
 }
 
 } // namespace
@@ -153,7 +147,8 @@ inline float clamp_to(float v, float lo, float hi) {
 /// share their joint pixel instead of each painting it in full.
 size_t detail::line_coverage(const RasterTarget& t, float x0, float y0, float x1, float y1,
                              uint32_t argb, float width) {
-    if (!std::isfinite(x0) || !std::isfinite(y0) || !std::isfinite(x1) || !std::isfinite(y1)) {
+    // One sum is enough: an infinity or NaN in any term survives it.
+    if (t.data == nullptr || !std::isfinite(x0 + y0 + x1 + y1)) {
         return 0; // a projection that failed has no place to draw
     }
     const bool steep = std::abs(y1 - y0) > std::abs(x1 - x0);
@@ -178,28 +173,43 @@ size_t detail::line_coverage(const RasterTarget& t, float x0, float y0, float x1
     // Only the columns and rows on the surface are walked. Coordinates reach
     // here unclipped, and a zoomed-in model runs far off the canvas, so the
     // cost tracks what is visible however wide or long the stroke is.
-    const float major_size = static_cast<float>(steep ? t.h : t.w);
+    const int major_size = steep ? t.h : t.w;
     const float minor_size = static_cast<float>(steep ? t.w : t.h);
-    const int first = floor_to_int(clamp_to(x0, -1.0f, major_size));
-    const int last = floor_to_int(clamp_to(x1, -1.0f, major_size));
+    const size_t major_step = steep ? t.stride : 4;
+    const size_t minor_step = steep ? 4 : t.stride;
+    const float major_limit = static_cast<float>(major_size);
+    const int first = static_cast<int>(clamp_to(x0, 0.0f, major_limit));
+    const int last = std::min(static_cast<int>(clamp_to(x1, 0.0f, major_limit)), major_size - 1);
     for (int col = first; col <= last; ++col) {
-        const float from = std::max(x0, static_cast<float>(col));
-        const float to = std::min(x1, static_cast<float>(col + 1));
-        const float run = to - from;
-        if (run <= 0.0f) {
-            continue;
+        const float col_start = static_cast<float>(col);
+        float mid = col_start + 0.5f;
+        uint32_t scale = kFullColumn;
+        if (col == first || col == last) {
+            // An end column: the segment spans only part of it.
+            const float from = std::max(x0, col_start);
+            const float to = std::min(x1, col_start + 1.0f);
+            if (to <= from) {
+                continue;
+            }
+            mid = 0.5f * (from + to);
+            scale = static_cast<uint32_t>((to - from) * static_cast<float>(kFullColumn) + 0.5f);
         }
-        const float center = y0 + gradient * (0.5f * (from + to) - x0);
-        const float lo = center - half;
-        const float hi = center + half;
+        const float center = y0 + gradient * (mid - x0);
         // NaN (an infinite width, or a center that overflowed) clamps both
-        // ends to -1 and walks no rows.
-        const float row_end = clamp_to(hi, -1.0f, minor_size + 1.0f);
-        for (int row = floor_to_int(clamp_to(lo, -1.0f, minor_size));
-             static_cast<float>(row) < row_end; ++row) {
-            const float overlap =
-                std::min(hi, static_cast<float>(row + 1)) - std::max(lo, static_cast<float>(row));
-            plot_fractional(t, steep, col, row, rgb, overlap * run);
+        // ends to 0 and covers no rows.
+        const auto lo = static_cast<int32_t>(clamp_to(center - half, 0.0f, minor_size) *
+                                             static_cast<float>(kPosOne));
+        const auto hi = static_cast<int32_t>(clamp_to(center + half, 0.0f, minor_size) *
+                                             static_cast<float>(kPosOne));
+        uint8_t* pixel = t.data + static_cast<size_t>(col) * major_step +
+                         static_cast<size_t>(lo >> kPosBits) * minor_step;
+        // From one pixel boundary to the next, down to the stroke's far edge.
+        for (int32_t at = lo; at < hi; pixel += minor_step) {
+            const int32_t next = std::min(hi, (at | (kPosOne - 1)) + 1);
+            if (const unsigned coverage = coverage_of(next - at, scale)) {
+                composite_coverage(pixel, rgb, coverage);
+            }
+            at = next;
             ++visited;
         }
     }

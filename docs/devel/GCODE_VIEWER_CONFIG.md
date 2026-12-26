@@ -162,13 +162,15 @@ noise, and `free()` does not lower it without `malloc_trim`.
 `helix-screen bench-gcode <file> [width height]` times what a streamed preview of
 that file costs here, without the UI: the layer index scan, the renderer's own
 ghost pass (fit, sampling, parse and raster) on a canvas of that size (default
-320x240, about a CC1's print-status preview), and single mid-file layer parses.
-It prints wall and CPU time for each. It reads no config and takes no lock, so it
+320x240, about a CC1's print-status preview), single mid-file layer parses, and
+the printed layers drawn one at a time as a print adds them (`step`: main-thread
+CPU per layer change, drawing and shading only, no parsing). It prints wall and CPU time for each. It reads no config and takes no lock, so it
 runs beside a live instance; keep the file on real storage, since `/tmp` is RAM
 on most boards. `HELIX_BENCH_REPEAT=N` repeats the ghost pass, cold each time,
 so a profiler can catch it; `HELIX_BENCH_VERBOSE=1` adds the renderer's debug
 lines (fit, sampled layer count); `HELIX_BENCH_GHOST_PNG=<path>` writes the ghost
-as the print-status screen blends it, for comparing sampling changes by eye.
+as the print-status screen blends it, for comparing sampling changes by eye;
+`HELIX_BENCH_SOLID_PNG=<path>` writes the finished printed layers, alpha included.
 
 ## Example
 

@@ -67,8 +67,7 @@ json.dump(d,open(p,"w"),indent=2)' "$TREE/assets/config/platforms.json"
     contains "/brand-new-mount/helixscreen-state/cache" "$output"
 }
 
-# Edit one storage field of the scratch tree's manifest: platform, key, JSON value
-# (null deletes the key).
+# Edit one storage field of the scratch manifest: platform, key, JSON value (null deletes it).
 set_storage() {
     python3 -c 'import json,sys; p,pid,k,v=sys.argv[1:]; d=json.load(open(p)); \
 st=d["platforms"][pid]["storage"]; v=json.loads(v); \
@@ -97,8 +96,7 @@ k2|root|"/brand-new-mount/helixscreen"|0|HELIX_INSTALL_DIRS does not sweep /bran
 ROWS
 }
 
-# A staged release tree with both printer sizes, every splash class, and source
-# PNGs - the shape a release has before pruning.
+# A staged release tree as it is before pruning.
 make_stage() {
     STAGE="$WORK/stage"
     rm -rf "$STAGE"
@@ -106,6 +104,7 @@ make_stage() {
     for cls in micro tiny small medium large xlarge ultrawide; do
         for mode in light dark; do
             echo x > "$STAGE/assets/images/prerendered/splash-3d-$mode-$cls.bin"
+            echo x > "$STAGE/assets/images/helixscreen-logo-3d-$mode.png"
         done
     done
     for cls in tiny medium large xlarge; do
@@ -128,8 +127,8 @@ make_stage() {
         [ "$status" -eq 0 ] && [[ "$output" == *"dropped 3 source PNG"* ]] \
             && [ -f "$STAGE/$p/prerendered/splash-3d-dark-$splash.bin" ] \
             && [ ! -e "$STAGE/$p/prerendered/splash-3d-dark-$gone.bin" ] \
-            && [ ! -e "$STAGE/$p/prerendered/splash-3d-dark-xlarge.bin" ] \
             && [ ! -e "$STAGE/$p/prerendered/splash-3d-dark-ultrawide.bin" ] \
+            && [ ! -e "$STAGE/$p/helixscreen-logo-3d-light.png" ] \
             && [ -f "$STAGE/$p/printers/prerendered/creality-k2-$res.bin" ] \
             && [ ! -e "$STAGE/$p/printers/prerendered/creality-k2-$other.bin" ] \
             && [ -f "$STAGE/$p/printers/prerendered/generic-corexy-$res.bin" ] \
@@ -139,8 +138,10 @@ make_stage() {
         [ "$status" -eq 0 ] && [[ "$output" == *"removed 0 file(s)"* ]] || { echo "row $row, second run: $output"; return 1; }
     done
 
+    # A runtime panel can still need the 3D logo PNG; no package needs a listed fixture.
     make_stage
     before="$(find "$STAGE" -type f | wc -l)"
+    mkdir -p "$STAGE/$p/units/a/4" && echo x | tee "$STAGE/$p/printer_200.png" > "$STAGE/$p/units/a/4/manifest.json"
     run python3 "$DERIVE" prune-assets pi "$STAGE"
     [ "$status" -eq 0 ] || fail "prune failed: $output"
     contains "not known until runtime" "$output"
@@ -148,19 +149,19 @@ make_stage() {
 }
 
 @test "prune: KEEPS source PNGs when a printer has no render at that size" {
-    # The PNG is the fallback for a printer with no prerendered art. Dropping it
-    # would silently degrade that printer to the generic image.
+    # The PNG is the fallback for art with no render, a splash canvas included.
     make_stage
     echo x > "$STAGE/assets/images/printers/exotic-printer.png"
+    rm "$STAGE/assets/images/prerendered/splash-3d-dark-medium.bin"
     run python3 "$DERIVE" prune-assets k2 "$STAGE"
     [ "$status" -eq 0 ] || fail "prune failed: $output"
     contains "kept source PNGs" "$output"
+    [ "$(ls "$STAGE/assets/images" | grep logo-3d)" = "helixscreen-logo-3d-dark.png" ] || fail "wrong 3D logo kept"
     [ -f "$STAGE/assets/images/printers/exotic-printer.png" ] || fail "uncovered PNG was pruned"
     [ -f "$STAGE/assets/images/printers/voron-v2.png" ] || fail "covered PNG pruned despite the hold"
 }
 
 @test "prune: candidate boards bound a variable panel's package" {
-    # mips is one binary for the K1 and the AD5X, both 800x480 effective.
     make_stage
     run python3 "$DERIVE" prune-assets mips "$STAGE"
     [ "$status" -eq 0 ] || fail "prune failed: $output"
@@ -168,7 +169,6 @@ make_stage() {
     contains "splash-3d-dark-medium.bin" "$output"
     contains "splash-3d-dark-small.bin" "$output"
     lacks "splash-3d-dark-micro.bin" "$output"
-    lacks "splash-3d-dark-xlarge.bin" "$output"
     [ -f "$STAGE/assets/images/printers/prerendered/voron-v2-300.bin" ] || fail "pruned the tier both boards select"
     [ -f "$STAGE/assets/images/printers/prerendered/voron-v2-150.bin" ] || fail "pruned the K1 hedge tier"
     run ls "$STAGE/assets/images/printers"
@@ -250,19 +250,19 @@ make_ui_font_stage() {
     done
 }
 
-@test "prune: a font tier 4 build keeps exactly the CJK bins its face table maps" {
+@test "prune: a package keeps only the CJK bins text on its panel uses" {
     make_ui_font_stage
-    run python3 "$DERIVE" prune-assets ad5m "$STAGE" 4
+    run python3 "$DERIVE" prune-assets cc1 "$STAGE" 4
     [ "$status" -eq 0 ] || fail "prune failed: $output"
     run ls "$STAGE/assets/fonts/cjk"
     contains "noto_sans_cjk_28.bin" "$output"
     contains "noto_sans_cjk_18.bin" "$output"
     lacks "noto_sans_cjk_32.bin" "$output"
-    lacks "noto_sans_cjk_48.bin" "$output"
-    [ "$(ls "$STAGE"/assets/fonts/cjk/*.bin | wc -l)" -eq 11 ] || fail "tier 4 kept: $output"
+    lacks "noto_sans_cjk_26.bin" "$output"
+    [ "$(ls "$STAGE"/assets/fonts/cjk/*.bin | wc -l)" -eq 10 ] || fail "cc1 kept: $output"
 }
 
-@test "prune: refuses a package missing a CJK bin its build loads" {
+@test "prune: refuses a package missing a CJK bin its panel draws" {
     make_ui_font_stage
     rm "$STAGE/assets/fonts/cjk/noto_sans_cjk_28.bin"
     run python3 "$DERIVE" prune-assets ad5m "$STAGE" 4

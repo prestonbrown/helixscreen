@@ -15,7 +15,7 @@ flowchart TD
     subgraph kBg["Background thread (libhv event loop)"]
         WS["MoonrakerClient<br/>WebSocket + JSON-RPC"]
         NQ["m_notification_queue<br/>mutex-protected JSON queue"]
-        WS -->|"register_notify_update()<br/>push raw notification"| NQ
+        WS -->|"register_notify_frame()<br/>push raw notification"| NQ
     end
 
     MR <-- "JSON-RPC / WebSocket frames" --> WS
@@ -77,7 +77,7 @@ Moonraker pushes status as JSON-RPC notifications (`notify_status_update` carryi
 
 ```cpp
 // Register notification callback to queue updates for main thread
-m_client->register_notify_update([this, alive](const json& notification) {
+m_client->register_notify_frame([this, alive](const helix::NotificationPtr& notification) {
     if (!alive->load())
         return;
 
@@ -89,9 +89,9 @@ m_client->register_notify_update([this, alive](const json& notification) {
 });
 ```
 
-(verbatim from [`src/application/moonraker_manager.cpp#register_callbacks`](../../../src/application/moonraker_manager.cpp); the `alive` flag is the manager's destruction guard, and the klippy epoch keeps a frame from a closed connection from moving the klippy-state freshness guard). Connection-state changes ride the same queue as synthesized `_connection_state` marker objects (`src/application/moonraker_manager.cpp#register_callbacks/"m_notification_queue.push({std::move(state_change), 0})"`). Nothing on that thread touches LVGL.
+(verbatim from [`src/application/moonraker_manager.cpp#register_callbacks`](../../../src/application/moonraker_manager.cpp); the `alive` flag is the manager's destruction guard, and the klippy epoch keeps a frame from a closed connection from moving the klippy-state freshness guard). Connection-state changes ride the same queue as synthesized `_connection_state` marker objects (`src/application/moonraker_manager.cpp#register_callbacks/"m_notification_queue.push({std::make_shared<const json>(std::move(state_change)), 0})"`). Nothing on that thread touches LVGL. The queued frame is the parsed message itself, a `NotificationPtr` (`std::shared_ptr<const json>`) shared read-only with every other consumer that keeps it (the filament backends do), so a frame is parsed once and never copied; `register_notify_update()` is the same subscription for a consumer that is done with the frame when its callback returns.
 
-The dequeue happens on the main thread. `Application::main_loop()` ([`src/application/application.cpp#main_loop`](../../../src/application/application.cpp), entered once from `run()`) iterates: heartbeat and input housekeeping, `check_timeouts()`, then `process_notifications()` ([`src/application/application.cpp#main_loop`](../../../src/application/application.cpp)), and only then `lv_timer_handler()` (`src/application/application.cpp#main_loop/"time_till_next = lv_timer_handler()"`) where rendering happens. `MoonrakerManager::process_notifications()` ([`src/application/moonraker_manager.cpp#process_notifications`](../../../src/application/moonraker_manager.cpp)) drains the whole queue each pass: `_connection_state` markers go to `PrinterState::set_printer_connection_state()`, while `notify_status_update` frames are unpacked into a `StatusFrame` (the status object, Klipper's `eventtime`, and the cached-snapshot and whole-objects markers) and dispatched:
+The dequeue happens on the main thread. `Application::main_loop()` ([`src/application/application.cpp#main_loop`](../../../src/application/application.cpp), entered once from `run()`) iterates: heartbeat and input housekeeping, `check_timeouts()`, then `process_notifications()` ([`src/application/application.cpp#main_loop`](../../../src/application/application.cpp)), and only then `lv_timer_handler()` (`src/application/application.cpp#main_loop/"time_till_next = lv_timer_handler()"`) where rendering happens. `MoonrakerManager::process_notifications()` ([`src/application/moonraker_manager.cpp#process_notifications`](../../../src/application/moonraker_manager.cpp)) takes the whole queue in one swap each pass and applies it with the queue unlocked, so the WebSocket thread never waits for observers: `_connection_state` markers go to `PrinterState::set_printer_connection_state()`, while `notify_status_update` frames are unpacked into a `StatusFrame` (the status object, Klipper's `eventtime`, and the cached-snapshot and whole-objects markers) and dispatched:
 
 ```cpp
 if (auto frame = helix::parse_status_notification(notification)) {
@@ -196,7 +196,7 @@ The trap the required parameter still leaves: `observe<V>` takes `const SubjectL
 
 Read in this order; about 25 minutes total.
 
-1. [`src/application/moonraker_manager.cpp#register_callbacks`](../../../src/application/moonraker_manager.cpp) - `register_notify_update`: the entire background-thread obligation, one mutex-protected push. Then walk down to `src/application/moonraker_manager.cpp#process_notifications` `process_notifications()` and notice the two payload shapes (`_connection_state` marker vs `notify_status_update`) and the `dispatch_status_frame()` call that hands each frame to `PrinterState::update_from_status()` and the other status consumers (`src/printer/status_dispatch.cpp#dispatch_status_frame`).
+1. [`src/application/moonraker_manager.cpp#register_callbacks`](../../../src/application/moonraker_manager.cpp) - `register_notify_frame`: the entire background-thread obligation, one mutex-protected push. Then walk down to `src/application/moonraker_manager.cpp#process_notifications` `process_notifications()` and notice the two payload shapes (`_connection_state` marker vs `notify_status_update`) and the `dispatch_status_frame()` call that hands each frame to `PrinterState::update_from_status()` and the other status consumers (`src/printer/status_dispatch.cpp#dispatch_status_frame`).
 2. [`src/application/application.cpp#main_loop`](../../../src/application/application.cpp) - the main-loop strip from `check_timeouts()` through `process_notifications()` (`src/application/application.cpp#main_loop/"process_notifications()"`) to `lv_timer_handler()` (`src/application/application.cpp#main_loop/"time_till_next = lv_timer_handler()"`). This is the ordering the mermaid diagram encodes.
 3. [`src/printer/printer_state.cpp#update_from_status`](../../../src/printer/printer_state.cpp) - `update_from_status()`: the fan-out to state components. Then `src/printer/printer_state.cpp#set_printer_connection_state` and `src/printer/printer_state.cpp#set_klippy_state` for the marshalling pattern (`async_lifetime_.defer`), and `src/printer/printer_state.cpp#set_klippy_state_internal` `set_klippy_state_internal()` - the chokepoint that also resets Klippy-volatile subjects.
 4. [`src/printer/printer_network_state.cpp#set_klippy_state_internal`](../../../src/printer/printer_network_state.cpp) - a complete setter: change detection, `lv_subject_set_int()`, side effects only on transition.

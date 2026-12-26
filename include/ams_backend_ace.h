@@ -56,7 +56,7 @@ namespace helix {
  *
  * Thread Model:
  * - Primary: WebSocket subscription callbacks on background thread
- * - Fallback: REST polling thread at ~500ms interval
+ * - Fallback: REST polling thread at ~500ms interval, 2 s with nothing under way
  * - State is cached under mutex protection (inherited from AmsSubscriptionBackend)
  */
 class AceTestAccess;
@@ -289,6 +289,25 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     void on_started() override;
     void on_stopping() override;
 
+    // Every command goes out through one of these, so each one notes the activity that puts
+    // the REST poll back on its full rate.
+    AmsError execute_gcode(const std::string& gcode) override {
+        rest_activity_.store(true);
+        return AmsSubscriptionBackend::execute_gcode(gcode);
+    }
+    AmsError execute_gcode(const std::string& gcode,
+                           helix::SharedCallback<void()> on_complete) override {
+        rest_activity_.store(true);
+        return AmsSubscriptionBackend::execute_gcode(gcode, std::move(on_complete));
+    }
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
+                           helix::SharedCallback<void(const MoonrakerError&)> on_error,
+                           bool silent) override {
+        rest_activity_.store(true);
+        return AmsSubscriptionBackend::execute_gcode(gcode, std::move(on_complete),
+                                                     std::move(on_error), silent);
+    }
+
     // Response handling (protected for unit testing): each reads its payload
     // through helix::ace (ace_status_parse.h) and applies it under mutex_.
 
@@ -406,8 +425,16 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     void note_rest_status_failure(const std::string& error);
 
     /// Whether the REST thread polls /status and /slots on this pass: every
-    /// pass while polling, every kVendorPushBackstop while the plugin pushes.
-    static bool rest_data_poll_due(bool pushing, std::chrono::steady_clock::duration since_last);
+    /// pass while polling, every kIdlePollInterval once @p idle, and every
+    /// kVendorPushBackstop while the plugin pushes.
+    static bool rest_data_poll_due(bool pushing, std::chrono::steady_clock::duration since_last,
+                                   bool idle = false);
+
+    /// Publish to the REST thread whether anything is under way that needs the
+    /// full poll rate: an operation, a drying run, an insert waiting on its tag
+    /// read (counted in parse passes) or a print. Main thread; takes mutex_, which
+    /// the REST thread must not, since on_stopping() joins it with mutex_ held.
+    void refresh_rest_busy();
 
     /// The bridge's /status and /slots answers pushed by the HelixPrint
     /// plugin. Main thread.
@@ -746,11 +773,20 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     std::atomic<int> rest_data_polls_{0};
     std::thread rest_polling_thread_;
     std::atomic<bool> rest_stop_requested_{false};
+    /// refresh_rest_busy()'s last answer.
+    std::atomic<bool> rest_busy_{false};
+    /// A command went out or an answer brought a change; the REST thread takes it.
+    std::atomic<bool> rest_activity_{false};
     std::condition_variable rest_stop_cv_;
     std::mutex rest_stop_mutex_;
 
     // Configuration
     static constexpr int kPollIntervalMs = 500;
+    /// Data poll period with nothing under way. A spool put in, or a change started from
+    /// another screen, waits at most this long, and its answer restores the full rate.
+    static constexpr std::chrono::seconds kIdlePollInterval{2};
+    /// How long the full rate outlasts the last activity, a start included.
+    static constexpr std::chrono::seconds kPollSettleWindow{10};
     /// Consecutive data-endpoint (/status) failures before surfacing the
     /// "Moonraker bridge not found" error (genuinely-missing-bridge case).
     static constexpr int kMaxDataFetchFailures = 3;

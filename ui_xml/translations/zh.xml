@@ -1737,6 +1737,7 @@
   <translation tag="Dryers" zh="干燥器"/>
   <translation tag="Drying" zh="烘干中"/>
   <translation tag="Drying is already running" zh="烘干已在进行中"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." zh="烘干需要最新的 HelixScreen 帮助宏。请先安装或更新。"/>
   <translation tag="Drying on the bed" zh="正在热床上烘干"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" zh="料盒、腔体和热床的烘干进度与湿度"/>
   <translation tag="Drying restarted" zh="已重新开始烘干"/>

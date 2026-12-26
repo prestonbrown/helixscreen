@@ -25,7 +25,7 @@ The home screen can show every drying cycle at a glance with the [Filament Dryer
 
 Other AFC units (Box Turtle and the rest), AD5X IFS, Snapmaker U1 and tool changers report no environment data at all, so nothing appears for them.
 
-> **QIDI Box note:** QIDI Box drying control requires recent QIDI firmware that exposes the `box_extras` Klipper plugin. On older firmware the heater still works, but the session timer isn't tracked - the heater runs until you tap Stop.
+> **QIDI Box note:** QIDI firmware with the `box_extras` plugin times a drying cycle itself. On firmware without it, HelixScreen needs its helper macros on the printer: they turn the heater off when the time is up, even with HelixScreen closed. If they are missing or old, **Start** offers to install or update them.
 
 ## Opening a Box
 

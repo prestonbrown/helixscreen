@@ -1737,6 +1737,7 @@
   <translation tag="Dryers" tr="Kurutucular"/>
   <translation tag="Drying" tr="Kurutma"/>
   <translation tag="Drying is already running" tr="Kurutma zaten devam ediyor"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." tr="Kurutma için güncel HelixScreen yardımcı makroları gerekir. Önce bunları yükleyin veya güncelleyin."/>
   <translation tag="Drying on the bed" tr="Tablada kurutma"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" tr="Kutular, kabin ve tabla için kurutma ilerlemesi ile nem bilgileri"/>
   <translation tag="Drying restarted" tr="Kurutma yeniden başlatıldı"/>
