@@ -168,12 +168,12 @@ TEST_CASE_METHOD(KlipperRestartFixture,
                  "[ams][ad5x][klipper_restart_expiry]") {
     helix::AmsBackendAd5xIfs backend(nullptr, nullptr);
     helix::Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/false);
-    REQUIRE(helix::Ad5xIfsTestAccess::phase_active(backend));
+    REQUIRE(helix::Ad5xIfsTestAccess::job_running(backend));
 
     backend.on_klipper_restarted();
 
     CHECK(backend.get_current_action() == AmsAction::IDLE);
-    CHECK_FALSE(helix::Ad5xIfsTestAccess::phase_active(backend));
+    CHECK_FALSE(helix::Ad5xIfsTestAccess::job_running(backend));
 }
 
 TEST_CASE_METHOD(KlipperRestartFixture, "CFS ends its operation and phase tracking on a restart",

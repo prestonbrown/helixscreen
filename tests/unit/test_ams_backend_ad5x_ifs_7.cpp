@@ -99,12 +99,10 @@ TEST_CASE("AD5X IFS write_adventurer_json_local writes the firmware's slot encod
     }
 }
 
-// HEATING detail must not assert a target the printer never reported.
-
 // HEATING detail never asserts a target the printer has not reported: no frame
 // at all, the live temperature with the heater off, or the real target once a
-// pre-op extruder frame carries one (begin_phase seeds from it). The line, and
-// its timed-out form, re-word on a language switch with no new frame.
+// pre-op extruder frame carries one. The line re-words on a language switch
+// with no new frame.
 TEST_CASE("AD5X IFS phase: HEATING detail names only what the printer reported",
           "[ams][ad5x_ifs][phase][i18n]") {
     struct Row {
@@ -138,15 +136,9 @@ TEST_CASE("AD5X IFS phase: HEATING detail names only what the printer reported",
                 helix::ScopedLanguage fr("fr");
                 backend.refresh_translated_texts();
                 CHECK(detail() == r.french);
-                Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(600));
             }
             backend.refresh_translated_texts();
-            CHECK(detail() == std::string(r.expected) + " (timed out)");
-
-            // recover() and reset() retire the composed line: a later re-word leaves it gone.
-            REQUIRE((r.extruder_frame ? backend.reset() : backend.recover()).success());
-            backend.refresh_translated_texts();
-            CHECK(detail().empty());
+            CHECK(detail() == r.expected);
         }
     }
 }
@@ -316,7 +308,7 @@ TEST_CASE_METHOD(Ad5xRunoutFixture,
     // Existing phase behaviour is untouched: CUTTING -> UNLOADING on the drop.
     REQUIRE(backend.get_current_action() == AmsAction::UNLOADING);
     REQUIRE(Ad5xIfsTestAccess::operation_detail(backend) == "Retracting filament from nozzle");
-    REQUIRE(Ad5xIfsTestAccess::phase_active(backend));
+    REQUIRE(Ad5xIfsTestAccess::job_running(backend));
 }
 
 TEST_CASE_METHOD(Ad5xRunoutOpFixture,
@@ -341,7 +333,8 @@ TEST_CASE_METHOD(Ad5xRunoutOpFixture,
 
     // Once the swap has ended, the dispatch stamp still attributes the window
     // to it.
-    Ad5xIfsTestAccess::finalize_op_after_macro(*backend, /*is_unload=*/false);
+    REQUIRE(backend->captured_completion != nullptr);
+    backend->captured_completion();
     REQUIRE(backend->get_current_action() == AmsAction::IDLE);
     backend->fire_status(make_head_sensor(true));
     backend->fire_status(make_head_sensor(false));
@@ -408,6 +401,7 @@ TEST_CASE_METHOD(Ad5xRunoutFixture,
     }
     SECTION("recover()") {
         REQUIRE(backend.recover().success());
+        helix::test::answer(backend);
     }
     SECTION("clear_fault()") {
         backend.clear_fault(0);
@@ -420,7 +414,7 @@ TEST_CASE_METHOD(Ad5xRunoutFixture,
 }
 
 TEST_CASE_METHOD(Ad5xRunoutFixture,
-                 "AD5X IFS runout: current_error distinguishes runout from an op timeout",
+                 "AD5X IFS runout: current_error distinguishes runout from a failed op",
                  "[ams][ad5x_ifs][runout][error-center][1250]") {
     SECTION("runout on an unhomed toolhead: no Load, and Resume does not lead") {
         helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
@@ -493,12 +487,11 @@ TEST_CASE_METHOD(Ad5xRunoutFixture,
         CHECK(ev->recovery_actions[3].gcode == "IFS_UNLOCK");
     }
 
-    SECTION("operation timeout keeps the historical single Recover action") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
+    SECTION("a failed operation offers the single Recover action") {
+        helix::test::StartedBackend<TestableAd5xIfsBackend> backend;
         Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
-        Ad5xIfsTestAccess::set_head_filament(backend, true);
-        Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/true);
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(600));
+        REQUIRE(backend.load_filament(1).success());
+        helix::test::answer(backend, "Cutter jammed");
         REQUIRE(backend.get_current_action() == AmsAction::ERROR);
         REQUIRE_FALSE(backend.runout_active());
 

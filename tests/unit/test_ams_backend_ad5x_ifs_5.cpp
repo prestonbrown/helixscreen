@@ -466,96 +466,17 @@ TEST_CASE_METHOD(RunningAd5xIfs,
     Ad5xIfsTestAccess::set_port_presence(backend, 0, true); // lane 1 filament present
 
     REQUIRE(backend.unload_filament(0).success());
-    REQUIRE(Ad5xIfsTestAccess::phase_active(backend));
+    REQUIRE(Ad5xIfsTestAccess::job_running(backend));
 
-    // Macro completes while the lane silk sensor still reads present.
-    Ad5xIfsTestAccess::finalize_op_after_macro(backend, /*is_unload=*/true);
+    // The macro ends while the lane's silk sensor still reads present.
+    REQUIRE(backend.captured_completion != nullptr);
+    backend.captured_completion();
+    backend.captured_error = nullptr;
 
     CHECK(backend.get_system_info().action == AmsAction::IDLE);
     CHECK_FALSE(Ad5xIfsTestAccess::head_filament(backend)); // head cleared on unload
     CHECK(Ad5xIfsTestAccess::port_presence(backend, 0));    // lane still present
     CHECK(backend.get_slot_info(0).status != SlotStatus::LOADED);
-}
-
-// The load and unload macros end with no sensor event, and the confirming query
-// can fail on native ZMOD, so the macro's own ack ends the op.
-TEST_CASE("AD5X IFS load and unload finalize in the queue pass after the macro ack",
-          "[ams][ad5x_ifs][threading][1761]") {
-    using helix::ui::UpdateQueueTestAccess;
-    const bool unload = GENERATE(false, true);
-    CAPTURE(unload);
-    LiveAckAd5xIfsBackend backend;
-    auto idle = [&] { return backend.get_system_info().action == AmsAction::IDLE; };
-    if (unload) {
-        Ad5xIfsTestAccess::set_current_slot(backend, 0, /*filament_loaded=*/true);
-        Ad5xIfsTestAccess::set_head_filament(backend, true);
-        REQUIRE(backend.unload_filament(0).success());
-    } else {
-        REQUIRE(backend.load_filament(2).success());
-    }
-    REQUIRE_FALSE(idle());
-    // The other direction's ack ends nothing.
-    Ad5xIfsTestAccess::finalize_op_after_macro(backend, !unload);
-    CHECK(Ad5xIfsTestAccess::phase_active(backend));
-    CHECK(UpdateQueueTestAccess::passes_until(idle) == 1);
-    CHECK_FALSE(Ad5xIfsTestAccess::phase_active(backend));
-}
-
-// An RPC timeout says nothing: the macro may still be running.
-TEST_CASE("AD5X IFS a failed macro puts its own op in ERROR with the firmware's message",
-          "[ams][ad5x_ifs][macro_failure]") {
-    struct Row {
-        const char* name;
-        bool unload;
-        MoonrakerErrorType type;
-        bool other_direction; // the failure is for the op not in flight
-        bool fails;
-        bool change = false; // a tool change, its old lane coming out when it fails
-    };
-    const Row rows[] = {
-        {"load", false, MoonrakerErrorType::JSON_RPC_ERROR, false, true},
-        {"unload", true, MoonrakerErrorType::JSON_RPC_ERROR, false, true},
-        {"an RPC timeout", false, MoonrakerErrorType::TIMEOUT, false, false},
-        {"an unload's failure during a load", false, MoonrakerErrorType::JSON_RPC_ERROR, true,
-         false},
-        {"a tool change", false, MoonrakerErrorType::JSON_RPC_ERROR, false, true, true},
-        {"a tool change's RPC timeout", false, MoonrakerErrorType::TIMEOUT, false, false, true},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        TestableAd5xIfsBackend backend;
-        Ad5xIfsTestAccess::set_running(backend, true);
-        Ad5xIfsTestAccess::set_zcolor_supported(backend, false);
-        if (row.unload) {
-            Ad5xIfsTestAccess::set_current_slot(backend, 0, /*filament_loaded=*/true);
-            Ad5xIfsTestAccess::set_head_filament(backend, true);
-            REQUIRE(backend.unload_filament(0).success());
-        } else if (row.change) {
-            Ad5xIfsTestAccess::status_frame(backend, helix::test::ad5x_identity_tool_map_frame());
-            REQUIRE(backend.change_tool(1).success());
-            // The old strand moving past the sensor, and the console naming its
-            // unload, end nothing.
-            Ad5xIfsTestAccess::status_frame(backend, helix::test::make_motion_sensor(true));
-            Ad5xIfsTestAccess::on_gcode_response_line(backend, "// Unloading filament from IFS");
-        } else {
-            REQUIRE(backend.load_filament(1).success());
-        }
-        REQUIRE(Ad5xIfsTestAccess::phase_active(backend));
-        const AmsAction in_flight = backend.get_system_info().action;
-        const auto error = macro_error(row.type, "Cutter jammed");
-        if (row.other_direction) {
-            Ad5xIfsTestAccess::fail_op_after_macro(backend, !row.unload, error);
-        } else {
-            REQUIRE(backend.captured_error != nullptr);
-            backend.captured_error(error);
-            drain_queue();
-        }
-        CHECK(Ad5xIfsTestAccess::phase_active(backend) == !row.fails);
-        CHECK(backend.get_system_info().action == (row.fails ? AmsAction::ERROR : in_flight));
-        if (row.fails) {
-            CHECK(backend.get_system_info().operation_detail == "Cutter jammed");
-        }
-    }
 }
 
 TEST_CASE_METHOD(RunningAd5xIfs, "AD5X IFS fault reads with the wording for ZMOD's message",
@@ -580,6 +501,7 @@ TEST_CASE_METHOD(RunningAd5xIfs, "AD5X IFS fault reads with the wording for ZMOD
     REQUIRE(backend.captured_error != nullptr);
     backend.captured_error(macro_error(MoonrakerErrorType::JSON_RPC_ERROR,
                                        "Failed to extract filament from extruder"));
+    backend.captured_error = nullptr;
     drain_queue();
     REQUIRE(backend.get_system_info().action == AmsAction::ERROR);
 

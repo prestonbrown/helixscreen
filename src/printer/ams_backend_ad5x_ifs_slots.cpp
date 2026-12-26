@@ -463,6 +463,12 @@ void AmsBackendAd5xIfs::settle_port_locked(int slot_index) {
     }
 }
 
+helix::ams::EditPlan AmsBackendAd5xIfs::plan_edit_locked(int /*slot_index*/,
+                                                         const SlotInfo& /*before*/,
+                                                         const SlotInfo& /*edited*/) const {
+    return {}; // apply_user_edit() stores the edit itself
+}
+
 AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info) {
     if (auto err = validate_slot_index(slot_index); !err.success()) {
         return err;

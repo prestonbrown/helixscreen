@@ -47,6 +47,7 @@ using helix::test::plugin_rig_frame;
 using helix::test::RegisteredAd5xIfs;
 using helix::test::seed_standard_colors;
 using helix::test::standard_variables;
+using helix::test::TestableAd5xIfsBackend;
 using helix::test::WiredAd5xIfs;
 using helix::test::wrap_notification;
 using json = nlohmann::json;
@@ -338,9 +339,10 @@ TEST_CASE_METHOD(WiredAd5xIfs, "AD5X IFS handles wrapped notify_status_update", 
 
 TEST_CASE("AD5X IFS clear_fault and reset each release the lock and send no stop",
           "[ams][ad5x_ifs][clear_fault]") {
-    helix::test::StartedBackend<GcodeCapturingBackend> backend;
+    helix::test::StartedBackend<TestableAd5xIfsBackend> backend;
     Ad5xIfsTestAccess::set_action(backend, AmsAction::LOADING);
-    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
+    Ad5xIfsTestAccess::age_reported(backend, std::chrono::seconds(120));
+    REQUIRE(backend.get_system_info().action == AmsAction::ERROR);
     REQUIRE(backend.get_current_action() == AmsAction::ERROR);
 
     SECTION("clear_fault") {
@@ -350,41 +352,10 @@ TEST_CASE("AD5X IFS clear_fault and reset each release the lock and send no stop
         // The sidebar's Reset skips clear_fault() on this promise.
         REQUIRE(backend.reset_retires_fault());
         REQUIRE(backend.reset().success());
+        helix::test::answer(backend);
     }
     CHECK(backend.get_current_action() == AmsAction::IDLE);
     CHECK(backend.captured_gcodes == std::vector<std::string>{"IFS_UNLOCK"});
-}
-
-// A purge runs far longer than the other phases, so PURGING has its own budget,
-// counted from the last motion the IFS sensor saw.
-TEST_CASE("AD5X IFS action timeout follows the phase's budget", "[ams][ad5x_ifs]") {
-    struct Row {
-        const char* name;
-        AmsAction action;
-        int age;
-        bool motion;
-        AmsAction after;
-    };
-    const Row rows[] = {
-        {"loading", AmsAction::LOADING, 120, false, AmsAction::ERROR},
-        {"unloading", AmsAction::UNLOADING, 120, false, AmsAction::ERROR},
-        {"loading in budget", AmsAction::LOADING, 30, false, AmsAction::LOADING},
-        {"idle", AmsAction::IDLE, 120, false, AmsAction::IDLE},
-        {"purging past the other budget", AmsAction::PURGING, 200, false, AmsAction::PURGING},
-        {"purging stalled", AmsAction::PURGING, 241, false, AmsAction::ERROR},
-        {"purging still moving", AmsAction::PURGING, 300, true, AmsAction::PURGING},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_action(backend, row.action);
-        Ad5xIfsTestAccess::set_action_age(backend, std::chrono::seconds(row.age));
-        if (row.motion) {
-            backend.fire_status(make_motion_sensor(true));
-        }
-        Ad5xIfsTestAccess::run_action_timeout(backend);
-        CHECK(backend.get_system_info().action == row.after);
-    }
 }
 
 // The sidebar's stall watchdog reaches the backend only through
@@ -415,10 +386,9 @@ TEST_CASE_METHOD(WiredAd5xIfs,
         CHECK_FALSE(stalled());
     }
     SECTION("completing the operation clears it") {
-        Ad5xIfsTestAccess::finalize_op_after_macro(backend, /*is_unload=*/false);
+        Ad5xIfsTestAccess::end_phase(backend, /*is_unload=*/false);
         REQUIRE(backend.get_current_action() == AmsAction::IDLE);
         CHECK_FALSE(stalled());
-        CHECK_FALSE(Ad5xIfsTestAccess::operation_indeterminate(backend));
     }
 }
 
@@ -437,7 +407,6 @@ TEST_CASE("AD5X IFS walks a load and an unload through their phases",
     SECTION("unload") {
         Ad5xIfsTestAccess::set_head_filament(backend, true);
         Ad5xIfsTestAccess::begin_phase(backend, /*is_unload=*/true);
-        CHECK(Ad5xIfsTestAccess::phase_active(backend));
         at(AmsAction::HEATING, 0, "Heating nozzle"); // no temperature seen to name
         backend.fire_status(make_extruder(185.0, 230.0));
         at(AmsAction::HEATING, 0, "Heating nozzle to 230°C (185°C)");
@@ -445,7 +414,7 @@ TEST_CASE("AD5X IFS walks a load and an unload through their phases",
         at(AmsAction::CUTTING, 1, "Cutting filament");
         backend.fire_status(make_head_sensor(false));
         at(AmsAction::UNLOADING, 2, "Retracting filament from nozzle");
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
+        Ad5xIfsTestAccess::end_phase(backend, /*is_unload=*/true);
     }
     SECTION("load") {
         Ad5xIfsTestAccess::set_head_filament(backend, false);
@@ -457,14 +426,9 @@ TEST_CASE("AD5X IFS walks a load and an unload through their phases",
         at(AmsAction::LOADING, 1, "Feeding filament to nozzle");
         backend.fire_status(make_head_sensor(true));
         at(AmsAction::PURGING, 2, "Purging old filament");
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(250));
+        Ad5xIfsTestAccess::end_phase(backend, /*is_unload=*/false);
     }
-    // The timeout ends the walk: no active step, and the detail stays for the
-    // error center.
-    CHECK(backend.get_current_action() == AmsAction::ERROR);
-    CHECK(backend.get_system_info().operation_phase == -1);
-    CHECK_FALSE(Ad5xIfsTestAccess::operation_detail(backend).empty());
-    CHECK_FALSE(Ad5xIfsTestAccess::phase_active(backend));
+    at(AmsAction::IDLE, -1, "");
 }
 
 using json = nlohmann::json;

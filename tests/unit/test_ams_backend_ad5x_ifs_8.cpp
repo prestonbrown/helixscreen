@@ -462,10 +462,11 @@ TEST_CASE_METHOD(Ad5xRunoutFixture, "AD5X IFS gives up a Z-Mod change that never
     REQUIRE_FALSE(Ad5xIfsTestAccess::evaluate_runout(backend));
     REQUIRE(backend.get_system_info().is_busy());
 
-    // Past the swap budget the action goes back to IDLE, not ERROR.
-    Ad5xIfsTestAccess::set_action_age(backend, std::chrono::seconds(181));
-    Ad5xIfsTestAccess::run_action_timeout(backend);
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
+    // A slow swap is no error, and an abandoned one goes back to IDLE.
+    Ad5xIfsTestAccess::age_reported(backend, std::chrono::seconds(170));
+    CHECK(backend.get_system_info().action == AmsAction::SELECTING);
+    Ad5xIfsTestAccess::age_reported(backend, std::chrono::seconds(181));
+    CHECK(backend.get_system_info().action == AmsAction::IDLE);
     CHECK_FALSE(backend.get_system_info().is_busy());
     CHECK(backend.can_cancel_operation());
 
@@ -496,8 +497,7 @@ TEST_CASE_METHOD(Ad5xRunoutFixture, "AD5X IFS gives up a Z-Mod change when the j
     REQUIRE(backend.get_current_action() == AmsAction::SELECTING);
 
     set_print_state(helix::PrintJobState::CANCELLED);
-    Ad5xIfsTestAccess::run_action_timeout(backend);
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
+    CHECK(backend.get_system_info().action == AmsAction::IDLE);
 }
 
 // Purge over the bin: zMod's stock _G28 + _GOTO_TRASH ahead of a purge

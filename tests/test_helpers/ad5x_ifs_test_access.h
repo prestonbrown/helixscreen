@@ -13,6 +13,7 @@
 #include "core/update_queue.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
+#include "test_helpers/ams_job_test_access.h"
 #include "test_helpers/seeded_override.h"
 
 #include <array>
@@ -101,10 +102,10 @@ class Ad5xIfsTestAccess {
         std::lock_guard<std::mutex> lock(b.mutex_);
         return b.system_info_.action;
     }
+    /// The firmware reports @p a on its own, with no job of ours.
     static void set_action(AmsBackendAd5xIfs& b, AmsAction a) {
         std::lock_guard<std::mutex> lock(b.mutex_);
-        b.system_info_.action = a;
-        b.action_start_time_ = std::chrono::steady_clock::now();
+        b.report_firmware_locked(a);
     }
     // Flip running_ so check_preconditions() passes without a live Moonraker
     // connection (mirrors TestableAfcBackend::set_running). Required by any test
@@ -149,23 +150,13 @@ class Ad5xIfsTestAccess {
     static void set_zcolor_supported(AmsBackendAd5xIfs& b, bool supported) {
         b.zcolor_silent_supported_.store(supported);
     }
-    static void check_action_timeout(AmsBackendAd5xIfs& b, std::chrono::seconds elapsed) {
-        b.action_start_time_ = std::chrono::steady_clock::now() - elapsed;
-        b.check_action_timeout();
+    /// The firmware has been at its own action for @p elapsed.
+    static void age_reported(AmsBackendAd5xIfs& b, std::chrono::seconds elapsed) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        b.reported_since_ = std::chrono::steady_clock::now() - elapsed;
+        AmsJobTestAccess::since(b.job_) = b.reported_since_;
     }
-    // Age the action clock WITHOUT running the timeout check — lets a test age the
-    // clock, fire an event that may reset it, then check separately.
-    static void set_action_age(AmsBackendAd5xIfs& b, std::chrono::seconds elapsed) {
-        b.action_start_time_ = std::chrono::steady_clock::now() - elapsed;
-    }
-    // Run the timeout check against the current (possibly event-reset) clock.
-    static void run_action_timeout(AmsBackendAd5xIfs& b) {
-        b.check_action_timeout();
-    }
-    // Age the indeterminate ("Working…") no-progress clock WITHOUT running the
-    // detector, so a test can simulate a stalled progress feed then check
-    // separately. Distinct from set_action_age (which ages the ERROR-timeout
-    // clock); the indeterminate detector reads last_phase_progress_time_.
+    // Age the no-progress clock behind "Working…".
     static void set_progress_age(AmsBackendAd5xIfs& b, std::chrono::seconds elapsed) {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.last_phase_progress_time_ = std::chrono::steady_clock::now() - elapsed;
@@ -512,42 +503,26 @@ class Ad5xIfsTestAccess {
         return b.system_info_.operation_phase;
     }
 
-    // Activate the phase tracker directly, bypassing load_filament/unload_filament's
-    // check_preconditions() (which fails with the null api/client used in tests).
-    // Mirrors what those entry points do: sets HEATING + begins phase tracking +
-    // applies the initial synthesized action/detail under mutex_.
+    // Take a load or unload as the job under way without sending anything.
     static void begin_phase(AmsBackendAd5xIfs& b, bool is_unload) {
         std::lock_guard<std::mutex> lock(b.mutex_);
-        b.system_info_.action = AmsAction::HEATING;
-        b.action_start_time_ = std::chrono::steady_clock::now();
-        b.begin_phase_tracking_locked(is_unload);
-        b.apply_phase_action_locked();
+        JobPlan plan;
+        plan.action = AmsAction::HEATING;
+        plan.firmware_phases = true;
+        b.job_.begin(plan);
+        b.on_job_started_locked({is_unload ? JobKind::Unload : JobKind::Load, 0}, plan);
     }
 
-    static bool phase_active(const AmsBackendAd5xIfs& b) {
+    /// The script of begin_phase()'s job ran to its end.
+    static void end_phase(AmsBackendAd5xIfs& b, bool is_unload) {
         std::lock_guard<std::mutex> lock(b.mutex_);
-        return b.phase_tracker_.active;
+        b.job_.end(AmsJobTestAccess::id(b.job_), JobOutcome::Ran, {});
+        b.on_job_ended_locked(is_unload ? JobKind::Unload : JobKind::Load, {}, JobOutcome::Ran);
     }
 
-    // Flip swap_expected — mirrors what load_filament does at dispatch when
-    // another lane is currently seated (seated_chan_ != target). Lets tests
-    // exercise check_action_timeout's swap-aware LOADING budget without
-    // driving the full load_filament dispatch (which needs the gcode API).
-    static void set_swap_expected(AmsBackendAd5xIfs& b, bool val) {
+    static bool job_running(const AmsBackendAd5xIfs& b) {
         std::lock_guard<std::mutex> lock(b.mutex_);
-        b.phase_tracker_.swap_expected = val;
-    }
-    static bool swap_expected(const AmsBackendAd5xIfs& b) {
-        std::lock_guard<std::mutex> lock(b.mutex_);
-        return b.phase_tracker_.swap_expected;
-    }
-
-    static void finalize_op_after_macro(AmsBackendAd5xIfs& b, bool is_unload) {
-        b.finalize_op_after_macro(is_unload);
-    }
-    static void fail_op_after_macro(AmsBackendAd5xIfs& b, bool is_unload,
-                                    const MoonrakerError& err) {
-        b.fail_op_after_macro(is_unload, err);
+        return b.job_.running();
     }
 
     // --- Unattended runout detection (#1250 / #1247) ---

@@ -90,9 +90,7 @@ bool AmsBackendAd5xIfs::evaluate_runout_locked() {
     if (!paused) {
         return false;
     }
-    // Nothing in flight. phase_tracker_ covers our own load, unload and tool
-    // change; action != IDLE additionally covers one the firmware started.
-    if (phase_tracker_.active || system_info_.action != AmsAction::IDLE) {
+    if (system_info_.action != AmsAction::IDLE) {
         return false;
     }
     const auto now = std::chrono::steady_clock::now();
@@ -125,12 +123,7 @@ bool AmsBackendAd5xIfs::evaluate_runout_locked() {
     // (filament_runout && paused), and we only ever raise while paused, so the
     // gate is a no-op here rather than a second condition to satisfy.
     system_info_.filament_runout = true;
-    // AmsAction::ERROR is the only edge AmsErrorBridge watches, so it is the only
-    // way current_error() ever gets consulted. check_action_timeout() ignores
-    // ERROR, so this cannot be re-timed out on top of itself.
-    system_info_.action = AmsAction::ERROR;
-    system_info_.operation_indeterminate = false;
-    set_operation_detail_locked(build_runout_detail_locked());
+    show_action_locked();
     spdlog::warn("{} Filament runout: toolhead switch empty for {}s on a paused print "
                  "(lane {}, plugin={}, backup={})",
                  backend_log_tag(),
@@ -153,10 +146,7 @@ void AmsBackendAd5xIfs::clear_runout_locked(const char* why) {
     runout_active_ = false;
     runout_slot_ = -1;
     system_info_.filament_runout = false;
-    if (system_info_.action == AmsAction::ERROR) {
-        system_info_.action = AmsAction::IDLE;
-        set_operation_detail_locked("");
-    }
+    show_action_locked();
 }
 
 bool AmsBackendAd5xIfs::backup_eligible_locked(int slot, int candidate) const {

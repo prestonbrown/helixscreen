@@ -595,8 +595,8 @@ TEST_CASE("AD5X IFS module clear_fault retires only its own fault",
 
     SECTION("its own timeout is cleared") {
         Ad5xIfsTestAccess::set_action(backend, helix::AmsAction::LOADING);
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-        REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
+        Ad5xIfsTestAccess::age_reported(backend, std::chrono::seconds(120));
+        REQUIRE(backend.get_system_info().action == helix::AmsAction::ERROR);
         REQUIRE(backend.clear_fault(0).success());
         CHECK(backend.get_current_action() == helix::AmsAction::IDLE);
     }
@@ -780,8 +780,8 @@ TEST_CASE("AD5X IFS module ops dispatch the module's macros", "[ams][ad5x_ifs][i
         CHECK(backend.has_gcode("IFS_RESET_DRIVER"));
         // A timed-out operation leaves the ERROR an abort answers.
         Ad5xIfsTestAccess::set_action(backend, helix::AmsAction::LOADING);
-        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-        REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
+        Ad5xIfsTestAccess::age_reported(backend, std::chrono::seconds(120));
+        REQUIRE(backend.get_system_info().action == helix::AmsAction::ERROR);
         REQUIRE(backend.cancel().success());
         CHECK(backend.has_gcode("IFS_STOP"));
         CHECK_FALSE(backend.has_gcode_containing("IFS_UNLOCK"));

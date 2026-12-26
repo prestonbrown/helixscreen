@@ -59,7 +59,8 @@ bool AmsBackendAd5xIfs::on_gcode_response_line(const std::string& line) {
     bool phase_changed = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (phase_tracker_.active) {
+        if (job_.running()) {
+            const AmsAction before = system_info_.action;
             static const helix::Regex heat_re(R"(Heating the nozzle to\s+(\d+))");
             helix::RegexMatch m;
             if (helix::regex_search(line, m, heat_re)) {
@@ -68,19 +69,18 @@ bool AmsBackendAd5xIfs::on_gcode_response_line(const std::string& line) {
                     set_phase_heat_target_locked(helix::temperature_rules::degrees_to_deci(degrees),
                                                  last_extruder_temp_deci_);
                     spdlog::debug("{} Phase: RESPOND heat target {}°C", backend_log_tag(), degrees);
-                    phase_changed = apply_phase_action_locked();
                 }
             } else if (line.find("Unloading filament") != std::string::npos) {
                 // In a swap this is the first half of the load it was sent as,
                 // and that load's own answer has to end it.
-                if (!phase_tracker_.swap_expected) {
+                if (!phase_tracker_.swap) {
                     phase_tracker_.is_unload = true;
-                    phase_changed = apply_phase_action_locked();
                 }
             } else if (line.find("Loading filament") != std::string::npos) {
                 phase_tracker_.is_unload = false;
-                phase_changed = apply_phase_action_locked();
             }
+            show_action_locked();
+            phase_changed = system_info_.action != before;
         }
     }
     // Lock released — publish the synthesized phase transition so the UI's
@@ -1101,32 +1101,6 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
                 }
             }
 
-            // Phase finalize from Chan: Chan==0 confirms an unload reached the
-            // empty state; Chan>0 confirms a load seated a channel. Same
-            // progressed-gate as the extruder_slot path so the early
-            // post-dispatch query can't finalize before the op physically ran.
-            if (phase_tracker_.active) {
-                const bool progressed = phase_tracker_.is_unload ? phase_tracker_.seen_head_drop
-                                                                 : phase_tracker_.seen_head_rise;
-                // Until a swap feeds its own lane, Chan names the outgoing one.
-                const bool reached_end = phase_tracker_.is_unload ? (chan == 0)
-                                         : phase_tracker_.swap_port > 0
-                                             ? chan == phase_tracker_.swap_port
-                                             : chan > 0;
-                if (progressed && reached_end) {
-                    spdlog::info("{} Phase: IFS_STATUS Chan={} confirms {} complete -> IDLE",
-                                 backend_log_tag(), chan,
-                                 phase_tracker_.is_unload ? "unload" : "load");
-                    system_info_.action = AmsAction::IDLE;
-                    if (phase_tracker_.is_unload) {
-                        clear_head_loaded_after_unload_locked();
-                    }
-                    end_phase_tracking_locked();
-                    set_operation_detail_locked("");
-                    chan_changed = true;
-                }
-            }
-
             // Belt-and-suspenders head-loaded derivation. Run it HERE in
             // Phase 1 — after seated_chan_/port_presence_ were updated above but
             // before the slot-state refresh below — so a frame carrying BOTH the
@@ -1271,38 +1245,6 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             if (active_tool_ != new_active_tool) {
                 active_tool_ = new_active_tool;
                 recompute_current_slot_locked();
-                changed = true;
-            }
-        }
-
-        // Phase-tracker quick-finish: GET_ZCOLOR's extruder_slot is zmod's
-        // fork-independent view of the toolhead — ABSENT after a successful
-        // unload, SET after a successful load. When a tracked op has physically
-        // progressed past the cut/feed (a head transition was seen) and this
-        // query confirms the end state, finalize to IDLE immediately rather than
-        // waiting for the 90s timeout backstop. The progressed-gate prevents the
-        // early post-dispatch query (unload_filament schedules one immediately)
-        // from finalizing before the op has even run. (When ifs_chan is present
-        // the finalize already ran above; phase_tracker_.active is now false so
-        // this is a no-op — guarded anyway for clarity.)
-        if (phase_tracker_.active && result.saw_valid_response && !result.ifs_chan.has_value()) {
-            const bool progressed = phase_tracker_.is_unload ? phase_tracker_.seen_head_drop
-                                                             : phase_tracker_.seen_head_rise;
-            const bool reached_end =
-                phase_tracker_.is_unload
-                    ? !result.extruder_slot.has_value()
-                    : result.extruder_slot.has_value() &&
-                          (phase_tracker_.swap_port == 0 ||
-                           *result.extruder_slot + 1 == phase_tracker_.swap_port);
-            if (progressed && reached_end) {
-                spdlog::info("{} Phase: zcolor confirms {} complete -> IDLE", backend_log_tag(),
-                             phase_tracker_.is_unload ? "unload" : "load");
-                system_info_.action = AmsAction::IDLE;
-                if (phase_tracker_.is_unload) {
-                    clear_head_loaded_after_unload_locked();
-                }
-                end_phase_tracking_locked();
-                set_operation_detail_locked("");
                 changed = true;
             }
         }

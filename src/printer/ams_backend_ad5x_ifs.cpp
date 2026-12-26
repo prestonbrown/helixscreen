@@ -48,7 +48,7 @@ namespace ams_backend_ad5x_ifs_detail {
 } // namespace ams_backend_ad5x_ifs_detail
 
 AmsBackendAd5xIfs::AmsBackendAd5xIfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client)
-    : AmsSubscriptionBackend(api, client) {
+    : AmsEngineBackend(api, client) {
     tool_map_.fill(kUnmappedPort);
     port_presence_.fill(false);
 
@@ -402,13 +402,7 @@ void AmsBackendAd5xIfs::request_resync() {
     schedule_zcolor_query("manual_resync");
 }
 
-AmsSystemInfo AmsBackendAd5xIfs::get_system_info() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    // Check for stuck operations on every UI poll, not just status updates.
-    // This catches cases where the printer goes silent (network drop, Klipper crash).
-    const_cast<AmsBackendAd5xIfs*>(this)->check_action_timeout();
-
+AmsSystemInfo AmsBackendAd5xIfs::system_info_locked() const {
     auto info = slots_.build_system_info(system_info_);
     // Motion-only firmware publishes no head switch: no toolhead sensor to show.
     for (auto& unit : info.units) {

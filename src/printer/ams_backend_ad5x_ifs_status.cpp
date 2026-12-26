@@ -32,8 +32,6 @@ namespace helix {
 using json = nlohmann::json;
 
 using ams_backend_ad5x_ifs_detail::ifs_units;
-using ams_backend_ad5x_ifs_detail::kZmodChangeIdleChannel;
-using ams_backend_ad5x_ifs_detail::zmod_change_channel;
 
 void AmsBackendAd5xIfs::handle_status(const json& status) {
     // First, so the frame's slot readings meet the store this answer opens.
@@ -52,6 +50,9 @@ void AmsBackendAd5xIfs::handle_status(const json& status) {
 
     bool state_changed = false;
     bool sensor_changed = false;
+    const AmsAction action_before = system_info_.action;
+    const std::string detail_before = system_info_.operation_detail;
+    const bool indeterminate_before = system_info_.operation_indeterminate;
 
     if (apply_firmware_identities_locked(status)) {
         state_changed = true;
@@ -121,24 +122,17 @@ void AmsBackendAd5xIfs::handle_status(const json& status) {
         bool detected = *sensors.motion_detected;
         bool was = head_filament_;
         parse_head_sensor(detected);
-        // During a purge, ifs_motion_sensor activity means filament is still
-        // moving — the purge is progressing, not stalled. Reset the timeout
-        // clock so a long-but-healthy purge isn't falsely failed; the PURGING
-        // budget then measures time since the last motion (#1065).
-        if (system_info_.action == AmsAction::PURGING && detected) {
-            action_start_time_ = std::chrono::steady_clock::now();
-        }
         // Motion-sensor activity means filament is still moving — a genuine
         // progress signal for the indeterminate detector, for any phase of a
         // tracked op (#1065), so a busy-but-moving op never reads as a
         // frozen "Working…".
-        if (phase_tracker_.active && detected) {
+        if (job_.running() && detected) {
             note_phase_progress_locked();
         }
         // Phase tracker (active op WE started) advances the phase on a head
         // transition. detect_load_unload_completion keeps the
         // snap-to-IDLE when the tracker is inactive.
-        if (phase_tracker_.active && was != detected) {
+        if (job_.running() && was != detected) {
             on_head_transition_locked(detected);
         }
         detect_load_unload_completion(detected);
@@ -163,7 +157,7 @@ void AmsBackendAd5xIfs::handle_status(const json& status) {
         note_head_switch_reading_locked(detected);
         head_switch_seen_ = true;
         head_switch_present_ = detected;
-        if (phase_tracker_.active && was != detected) {
+        if (job_.running() && was != detected) {
             on_head_transition_locked(detected);
         }
         detect_load_unload_completion(detected);
@@ -180,13 +174,8 @@ void AmsBackendAd5xIfs::handle_status(const json& status) {
         if (sensors.extruder_temperature) {
             last_extruder_temp_deci_ = helix::units::to_decidegrees(*sensors.extruder_temperature);
         }
-        if (phase_tracker_.active) {
-            AmsAction before = system_info_.action;
-            std::string detail_before = system_info_.operation_detail;
+        if (job_.running()) {
             on_extruder_temp_locked(last_extruder_temp_deci_, last_extruder_target_deci_);
-            if (system_info_.action != before || system_info_.operation_detail != detail_before) {
-                state_changed = true;
-            }
         }
     }
 
@@ -201,26 +190,13 @@ void AmsBackendAd5xIfs::handle_status(const json& status) {
         }
     }
 
-    // Check for stuck operations on every status update. Capture the
-    // indeterminate flag across the call: a frozen-feed frame that changed
-    // nothing else can still flip "Working…" on/off, and the UI only sees it via
-    // an EVENT_STATE_CHANGED -> sync_from_backend refresh, so treat a toggle as a
-    // state change worth publishing (#1065).
-    const bool indet_before = system_info_.operation_indeterminate;
-    const AmsAction action_before_timeout = system_info_.action;
-    // A frame that ends the Z-Mod change also reads idle; apply_zmod_change_macro
-    // below finishes that change, so the timeout check must not call it abandoned.
-    check_action_timeout(zmod_change_channel(status) == kZmodChangeIdleChannel);
-    const bool indet_toggled = system_info_.operation_indeterminate != indet_before;
-    const bool timeout_changed_action = system_info_.action != action_before_timeout;
-
-    // Unattended-runout detector (#1250). Deliberately AFTER check_action_timeout:
-    // a timed-out operation owns the ERROR state, and the runout predicate
-    // requires action == IDLE so the two can never fight over it. Its own return
-    // value drives the emit below - the dwell means the raise usually lands on a
-    // status frame that changed nothing else, and without this the action would
-    // flip to ERROR with no EVENT_STATE_CHANGED to carry it to the UI.
-    const bool runout_changed = evaluate_runout_locked();
+    apply_zmod_change_macro_locked(status);
+    show_action_locked();
+    // After the action is settled: only an idle system can have run out unattended.
+    (void)evaluate_runout_locked();
+    const bool action_changed = system_info_.action != action_before ||
+                                system_info_.operation_detail != detail_before ||
+                                system_info_.operation_indeterminate != indeterminate_before;
 
     // Consume the #1247 repair request under the same lock hold that staged
     // it; dispatch below with the lock released (execute_gcode blocks).
@@ -249,13 +225,12 @@ void AmsBackendAd5xIfs::handle_status(const json& status) {
     // board's `activity` are applied, which is what lets both ZMOD polls stand
     // down (see apply_ifs_module_objects).
     apply_ifs_module_objects(status);
-    apply_zmod_change_macro(status);
 
     // No AD5X-specific plugin subjects to publish: the auto-switchover state is
     // carried by the backend-neutral `ams_endless_state` / `ams_endless_text`
     // subjects, which AmsState derives from get_endless_spool_capabilities() when
     // it handles the EVENT_STATE_CHANGED below.
-    if (state_changed || indet_toggled || runout_changed || timeout_changed_action) {
+    if (state_changed || action_changed) {
         emit_event(EVENT_STATE_CHANGED);
     }
 
@@ -1287,49 +1262,25 @@ bool AmsBackendAd5xIfs::apply_ifs_module_objects(const json& status) {
         apply_zcolor_result(result);
     }
 
-    // Board activity -> UI action. Ops WE dispatch are finalized by their macro
-    // ack (finalize_op_after_macro) and driven by the phase tracker, which owns
-    // system_info_.action while active - so the tracker gate below keeps this
-    // mapping off our own ops entirely. What it covers is everything else: a
-    // slicer's T1 mid-print, a console IFS_LOAD, an autoinsert threading a
-    // freshly pushed-in lane. Those set no tracker and install no ack callback;
-    // the board's activity is the only Moonraker-visible signal they produce.
-    // Transitions are deliberately one-directional per frame (busy only from
-    // IDLE, idle only from a busy the board itself reported): a polling "ready"
-    // frame must never erase the HEATING a tracked op just published.
+    // The module's activity is the only word on what nobody here started: a slicer's T1, a
+    // console IFS_LOAD, a freshly pushed-in lane threading itself. It speaks once, on the change.
     bool action_changed = false;
     if (!activity.empty()) {
         std::lock_guard<std::mutex> lock(mutex_);
         const AmsAction before = system_info_.action;
         module_driver_fault_ = activity == "driver_error";
-        if (activity == "loading") {
-            if (!phase_tracker_.active && system_info_.action == AmsAction::IDLE) {
-                system_info_.action = AmsAction::LOADING;
-                action_start_time_ = std::chrono::steady_clock::now();
-                set_operation_detail_locked(TR_NOOP("IFS: loading"));
-            }
-        } else if (activity == "unloading") {
-            if (!phase_tracker_.active && system_info_.action == AmsAction::IDLE) {
-                system_info_.action = AmsAction::UNLOADING;
-                action_start_time_ = std::chrono::steady_clock::now();
-                set_operation_detail_locked(TR_NOOP("IFS: unloading"));
-            }
-        } else if (activity == "ready" || activity == "polling") {
-            if (!phase_tracker_.active && (system_info_.action == AmsAction::LOADING ||
-                                           system_info_.action == AmsAction::UNLOADING)) {
-                system_info_.action = AmsAction::IDLE;
-                set_operation_detail_locked("");
-            }
-        } else if (activity == "driver_error") {
-            // The board's stepper driver faulted. Report it unless a fault with
-            // richer state (the runout detector) already holds ERROR - and
-            // never clear it from here; the module's IFS_RESET_DRIVER recovery
-            // path owns that.
-            if (system_info_.action != AmsAction::ERROR && !runout_active_) {
-                system_info_.action = AmsAction::ERROR;
-                set_operation_detail_locked(error_text.empty() ? TR_NOOP("IFS driver error")
-                                                               : error_text);
-            }
+        const bool idle = system_info_.action == AmsAction::IDLE;
+        if (activity == "loading" && idle) {
+            report_firmware_locked(AmsAction::LOADING, TR_NOOP("IFS: loading"));
+        } else if (activity == "unloading" && idle) {
+            report_firmware_locked(AmsAction::UNLOADING, TR_NOOP("IFS: unloading"));
+        } else if ((activity == "ready" || activity == "polling") &&
+                   ams_action_is_busy(reported_action_)) {
+            report_firmware_locked(AmsAction::IDLE);
+        } else if (module_driver_fault_ && system_info_.action != AmsAction::ERROR) {
+            // Only IFS_RESET_DRIVER ends it. During a job of ours it shows once that is over.
+            report_firmware_locked(AmsAction::ERROR,
+                                   error_text.empty() ? TR_NOOP("IFS driver error") : error_text);
         }
         // clamped / unclamping are sub-second transitional states of a load or
         // unload already covered above; mapping them would guess a direction.

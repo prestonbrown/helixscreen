@@ -6,10 +6,10 @@
 #if HELIX_HAS_IFS
 
 #include "ad5x_status_parse.h"
+#include "ams_engine_backend.h"
 #include "ams_insert_signals.h"
 #include "ams_print_routing.h"
 #include "ams_step_model.h"
-#include "ams_subscription_backend.h"
 #include "ams_unit_link.h"
 #include "error_event.h"
 #include "filament_slot_override.h"
@@ -118,7 +118,7 @@ class Ad5xIfsTestAccess;
 /// publishes the count as `color_limit` on zmod_ifs and zmod_color, and every
 /// lane command takes the port number past four unchanged. The slots are
 /// grouped four to a unit ("IFS 1", "IFS 2", ...), one per physical IFS.
-class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
+class AmsBackendAd5xIfs : public AmsEngineBackend,
                           public helix::IStepOperation,
                           public helix::IPrintRouting,
                           public helix::IInsertSignals,
@@ -137,7 +137,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IUnitLink>()) {
             return static_cast<helix::IUnitLink*>(this);
         }
-        return AmsSubscriptionBackend::capability(tag);
+        return AmsEngineBackend::capability(tag);
     }
 
     /// The feeder's port reading, once one has been seen (zmod_ifs.Ports or the
@@ -448,7 +448,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// no _IFS_VARS have been seen (native zMod never populates the table).
     [[nodiscard]] helix::FirmwareRouting firmware_default_routing() const override;
 
-    [[nodiscard]] AmsSystemInfo get_system_info() const override;
     /// unit_offline() while zmod_ifs reports the IFS not answering.
     [[nodiscard]] AmsError link_refusal() const override;
     void refresh_translated_texts() override;
@@ -468,14 +467,21 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     [[nodiscard]] bool slot_unloads_to_toolhead(int slot_index, bool loaded_hint) const override;
 
   protected:
-    // Gated by AmsSubscriptionBackend's NVI wrapper. filament_ops_self_home()
-    // above is what makes that gate refuse while PAUSED too.
-    // select_slot_moves_toolhead() stays false: SET_EXTRUDER_SLOT only points
-    // the IFS at a port.
-    AmsError do_load_filament(int slot_index) override;
+    [[nodiscard]] AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override;
+    void on_job_started_locked(const JobRequest& want, const JobPlan& plan) override;
+    void on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) override;
+    void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) override;
+    [[nodiscard]] AmsSystemInfo system_info_locked() const override;
+    void expire_action_locked() override;
+    /// The module reports its load and its unload one after the other. A Z-Mod change is one
+    /// action from its start to its end.
+    [[nodiscard]] std::chrono::seconds action_budget(AmsAction action) const override {
+        return action == AmsAction::SELECTING ? kZmodChangeLimit : std::chrono::seconds(90);
+    }
+    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                        const SlotInfo& edited) const override;
+    /// Ejects the lane when what was asked for is not at the toolhead.
     AmsError do_unload_filament(int slot_index) override;
-    AmsError do_select_slot(int slot_index) override;
-    AmsError do_change_tool(int tool_number) override;
 
   public:
     // ZMOD's INSERT_PRUTOK_IFS self-swaps: _INSERT_PRUTOK_IFS runs
@@ -504,13 +510,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
         return true;
     }
 
-    AmsError recover() override;
-    AmsError reset() override;
-
-  protected:
-    AmsError do_cancel() override;
-
-  public:
     /// Retires the ERROR. On the stock IFS it also releases the operation lock
     /// with IFS_UNLOCK, which moves no filament: an operation that timed out or
     /// failed leaves the IFS locked, and the next load would hang on it. A
@@ -521,13 +520,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     [[nodiscard]] bool reset_retires_fault() const override {
         return true;
     }
-    /// Also ends the phase tracking, so a later head-sensor edge cannot drive
-    /// the steps of an operation the restart already ended.
     void on_klipper_restarted() override;
-
-    /// False while a firmware-driven filament change runs: its macro holds
-    /// the G-code queue, so a cancel would only land after the change ends.
-    [[nodiscard]] bool can_cancel_operation() const override;
 
     [[nodiscard]] std::optional<helix::ErrorEvent> current_error() const override;
 
@@ -711,12 +704,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // remap_ready() below reports, so the print-start path does not silently
     // drop a user-supplied remap.
     [[nodiscard]] std::vector<int> get_tool_mapping() const override;
-
-    /// On stock Z-Mod (zmod_direct_feed_applies_locked()) bypass is the
-    /// firmware's direct feed: enable saves the user's three settings, then
-    /// writes the direct-feed values; disable writes the saved ones back.
-    AmsError enable_bypass() override;
-    AmsError disable_bypass() override;
 
     // Match the AFC/Happy Hare pattern: HelixScreen must NOT auto-call
     // server.spoolman.post_spool_id for AD5X. AD5X has no per-spool identity
@@ -1149,7 +1136,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// reads a tool the backend reports SELECTING and a head-sensor edge in
     /// that window counts as a change, not a runout. Call with mutex_
     /// RELEASED - it locks internally.
-    void apply_zmod_change_macro(const nlohmann::json& status);
+    void apply_zmod_change_macro_locked(const nlohmann::json& status);
 
     // GET_ZCOLOR SILENT=1 primary-truth query. zmod's Adventurer5M.json
     // is a stale last-known-colors cache; SILENT=1 emits one line per
@@ -1237,13 +1224,9 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// Caller must hold mutex_.
     bool evaluate_runout_locked();
 
-    /// Drop the latched runout back to IDLE. Caller must hold mutex_.
     void clear_runout_locked(const char* why);
-    /// ERROR -> IDLE with the runout latch, phase tracking and detail cleared.
+    /// Drop the driver fault and the runout.
     void retire_fault_locked(const char* why);
-    /// recover() and reset(): retire the fault and the runout, then unlock the
-    /// IFS driver. Takes mutex_.
-    AmsError retire_fault_and_unlock(const char* why);
     /// The module's last activity was driver_error. Guarded by mutex_.
     bool module_driver_fault_ = false;
 
@@ -1283,87 +1266,57 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// the log and the sentence on screen cannot disagree. Caller holds mutex_.
     [[nodiscard]] int backup_state_locked() const;
 
-    // Between the moment WE start a load/unload (load_filament / unload_filament)
-    // and the moment the operation finalizes (head transition completes, or the
-    // action-timeout backstop fires), this tracker synthesizes the firmware's
-    // internal phases from primary signals (extruder temp/target + head sensor)
-    // and a secondary, corroborating parse of RESPOND lines. It overwrites
-    // system_info_.action so the UI's existing step mapping advances correctly,
-    // and sets a dynamic system_info_.operation_detail string.
-    //
-    // Sequences:
-    //   Unload: HEATING → (temp ≥ target) CUTTING → (head drop) UNLOADING → IDLE
-    //   Load:   HEATING → (temp ≥ target) LOADING → (head rise)  PURGING   → IDLE
-    //
-    // active gates the tracking: when INACTIVE (external or firmware-initiated
-    // action changes), detect_load_unload_completion snaps to IDLE on a head
-    // transition.
+    /// What the job of ours under way has been seen to do. The firmware names no phase, so the
+    /// extruder's temperature and the head sensors stand in for one:
+    ///   Unload: heat, cut once at temperature, retract once the head reads empty.
+    ///   Load:   heat, feed once at temperature, purge once the head reads filament.
+    /// Guarded by mutex_, like all the state below.
     struct IfsPhaseTracker {
-        bool active = false; // true between begin and finalize
         bool is_unload = false;
-        bool reached_target_once = false; // current temp ever within ~0.5°C of target
-        bool seen_head_drop = false;      // head sensor true→false (cut/retract started)
-        bool seen_head_rise = false;      // head sensor false→true (filament reached nozzle)
-        int target_deci = 0;              // heat target in deci-degrees (×10), 0 = unknown
-        // Set when load_filament() dispatches while another lane is currently
-        // seated (seated_chan_ != target). INSERT_PRUTOK_IFS then runs an
-        // IMPLICIT UNLOAD of the seated lane before the actual load, which
-        // easily runs past the 90s LOADING budget (loading ch2 with ch4
-        // seated takes ~2min in total). The flag
-        // extends LOADING to kSwapLoadingTimeoutSeconds in check_action_timeout.
-        // Cleared by end_phase_tracking_locked on op completion.
-        bool swap_expected = false;
-        int swap_port = 0; // the lane a swap ends on, 1-based; 0 = not a swap
+        bool swap = false; ///< a load that first takes another lane out
+        bool reached_target_once = false;
+        bool seen_head_drop = false;
+        bool seen_head_rise = false;
+        int target_deci = 0; ///< tenths of a degree, 0 = unknown
     };
     IfsPhaseTracker phase_tracker_;
-    int last_extruder_temp_deci_ = 0; // deci-degrees (×10)
-    // Rebuilds operation_detail in the current language while it is composed
-    // from translated parts; empty when the detail is a key or firmware text.
-    std::function<std::string()> detail_composer_;
-    int last_extruder_target_deci_ = 0; // deci-degrees (×10)
+    int last_extruder_temp_deci_ = 0;
+    int last_extruder_target_deci_ = 0;
 
-    // Capture op-start state + set active. Caller must hold mutex_.
-    void begin_phase_tracking_locked(bool is_unload);
     void set_phase_heat_target_locked(int target_deci, int temp_deci);
-    // Reset tracker (clears active). Caller must hold mutex_.
-    void end_phase_tracking_locked();
-    // Drive the phase machine on an extruder temp/target frame. Caller holds mutex_.
     void on_extruder_temp_locked(int temp_deci, int target_deci);
-    // Drive the phase machine on a head-sensor transition. Caller holds mutex_.
     void on_head_transition_locked(bool detected);
-    // Recompute system_info_.action + operation_detail + operation_phase from
-    // tracker state. Caller must hold mutex_. Returns true when
-    // system_info_.action actually changed — the caller releases mutex_ and
-    // then emits EVENT_STATE_CHANGED (the lock contract requires emit_event with
-    // the lock NOT held; see ams_subscription_backend.h). NOT emitting here is
-    // what left the busy state unpublished until the next ~1.4s status frame.
-    bool apply_phase_action_locked();
-    // Set system_info_.operation_detail to a catalog key or firmware text, shown
-    // through lv_tr(). Caller must hold mutex_.
-    void set_operation_detail_locked(std::string detail);
-    // Set operation_detail from @p compose, text built from translated parts, and
-    // keep it so refresh_translated_texts() rebuilds it in a new language.
-    // Caller must hold mutex_.
-    void set_composed_detail_locked(std::function<std::string()> compose);
-    // Finalize a phased load/unload to IDLE when its zmod macro completes (the
-    // gcode ack). The reliable terminal signal for the synthesized Retract /
-    // Purge phases, which have no sensor event of their own — without it the op
-    // sticks until the 90s timeout flips to ERROR (raza616 stuck-on-Retract /
-    // stuck-on-Purging). @p is_unload selects which op this ack belongs to. Takes
-    // mutex_ internally; no-op if the op already finalized or a different op is
-    // now in flight.
-    void finalize_op_after_macro(bool is_unload);
-    // The failure half of finalize_op_after_macro(): the zmod macro errored
-    // (e.g. "Filament 2 stalled in IFS"), so the op will never finish and goes
-    // to ERROR now with the firmware's message, instead of holding the panel
-    // busy until the action timeout. An RPC timeout is not a failure - the macro
-    // may still be running - so it leaves the op to the timeout, unless
-    // @p may_still_run is false: the macro was never sent. Same ownership rule
-    // and locking as finalize_op_after_macro().
-    void fail_op_after_macro(bool is_unload, const MoonrakerError& err, bool may_still_run = true);
-    // Home if needed, then send a load macro that finalizes or fails the op on
-    // its own answer.
-    AmsError dispatch_load_macro(std::string gcode);
+
+    /// What the firmware does on its own, beside any job of ours: the module's activity, a Z-Mod
+    /// filament change (SELECTING), the module's driver fault (ERROR, until it is retired).
+    AmsAction reported_action_ = AmsAction::IDLE;
+    std::string reported_detail_; ///< a catalog key or the firmware's own words
+    std::chrono::steady_clock::time_point reported_since_{};
+    void report_firmware_locked(AmsAction action, std::string detail = {});
+    /// Works out action, step and status line from the job under way, the runout and
+    /// reported_action_, and hands them to the engine.
+    void show_action_locked();
+
+    /// Where an unload of one slot goes.
+    struct UnloadRoute {
+        enum class To : uint8_t {
+            Refused,
+            Lane,          ///< not at the toolhead: a cold eject of the lane
+            Toolhead,      ///< heat, cut, and back into the lane
+            ClearToolhead, ///< the extruder alone, touching no lane
+        };
+        To to = To::Refused;
+        int lane = -1; ///< -1 with Toolhead: whichever the firmware has active
+        AmsError refusal;
+        bool declare_lane = false;  ///< Z-Mod's record has to be given the lane first
+        bool record_unread = false; ///< refused until the lane record is read
+    };
+    /// The one rule for what an unload does, asked by the menu's label and by the unload.
+    [[nodiscard]] UnloadRoute unload_route_locked(int slot_index) const;
+    [[nodiscard]] AmsError plan_unload_locked(int slot_index, JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_bypass_locked(bool on, JobPlan& plan) const;
+    /// Keep the user's own feed settings for the way back from direct feed.
+    void save_direct_feed_settings_locked();
 
     int find_first_tool_for_port(int port_1based) const;
 
@@ -1409,9 +1362,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     void log_seated_state_locked(const char* where) const;
 
   private:
-    /// @p zmod_change_ending: the status frame being handled ends the Z-Mod
-    /// change itself, so Klipper reading idle in it is that change finishing.
-    void check_action_timeout(bool zmod_change_ending = false);
     // Reset the indeterminate ("Working…") no-progress clock. Called on every
     // genuine load/unload progress signal. Caller must hold mutex_.
     void note_phase_progress_locked();
@@ -1582,10 +1532,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     [[nodiscard]] bool firmware_switches_bypass_locked() const;
     /// Settle bypass_pending_ against a frame just applied.
     void settle_bypass_pending_locked();
-    /// Send @p gcode as the write switching bypass to @p target;
-    /// @p on_answered runs on main once the firmware has taken it.
-    AmsError send_bypass_write(const std::string& gcode, bool target,
-                               std::function<void()> on_answered = nullptr);
     /// Where the user's settings wait while direct feed is on. Main thread.
     std::unique_ptr<zmod_direct_feed::SavedSettingsStore> direct_feed_store_ =
         std::make_unique<zmod_direct_feed::ConfigSavedSettingsStore>();
@@ -1781,47 +1727,11 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     static constexpr const char* kVendorPushVendor = "ad5x";
     static constexpr int kVendorPushMinVersion = 1;
 
-    // Action timeout tracking. action_start_time_ is reset on every phase
-    // transition (apply_phase_action_locked) so each phase gets its own window.
-    // HEATING needs a longer budget: a real AD5X cold-start unload heats
-    // ~26°C→230°C in ~158s (longer for high-temp materials approaching 300°C),
-    // which far exceeds the 90s general timeout. 300s is a UI backstop only —
-    // Klipper's own verify_heater aborts a genuinely stuck heater within ~1-2
-    // min and the macro errors out, so this never gates real functionality.
-    static constexpr int kActionTimeoutSeconds = 90;
-    static constexpr int kHeatingTimeoutSeconds = 300;
-    // A real purge runs far longer than the generic 90 s phase window (raza616:
-    // ~3 min whole-op from cold; Vger1700 hit the 90 s ERROR twice mid-purge,
-    // #1065). PURGING gets its own budget AND its clock is reset on
-    // ifs_motion_sensor activity (see handle_status), so the budget is
-    // effectively "time since filament last moved" — a long-but-healthy purge is
-    // never falsely failed, a genuinely stalled one still surfaces ERROR.
-    static constexpr int kPurgingTimeoutSeconds = 240;
-    // INSERT_PRUTOK_IFS with another lane currently seated runs an implicit
-    // UNLOAD first (heat → cut → retract, ~50-90s) before the actual load
-    // begins. The 90s LOADING budget would fire mid-swap
-    // (loading ch2 while ch4 is seated raises a "Loading error, feeding filament
-    // to nozzle (timed out)" popup even though the op completes). 180s covers the full
-    // swap with margin; the head-drop reset in on_head_transition_locked is
-    // the primary defence, this is the belt-and-suspenders backstop for
-    // firmware variants where the head sensor doesn't transition reliably.
-    static constexpr int kSwapLoadingTimeoutSeconds = 180;
-    std::chrono::steady_clock::time_point action_start_time_;
-
-    // Indeterminate ("Working…") detector (#1065). Distinct from the
-    // coarse ERROR budgets above: those flip a stalled op to ERROR after minutes,
-    // this flips a SHORT ~8s no-progress window into a busy indicator so the
-    // frozen live-temp number ("Heat 225/230") doesn't read as a hang while the
-    // shared main-thread status feed is starved on the constrained box.
-    // last_phase_progress_time_ is reset on every genuine progress signal
-    // (temp-VALUE change, head transition, motion, phase change, op start);
-    // when it goes stale past the threshold check_action_timeout raises
-    // system_info_.operation_indeterminate. last_progress_temp_deci_ gates the
-    // temp reset on a value change (not every frame) so a frozen subject — which
-    // stops changing value — lets the clock elapse. Both under mutex_.
-    static constexpr int kIndeterminateThresholdSeconds = 8;
+    /// How long a job of ours may show no progress before the live temperature gives way to
+    /// "Working…". Progress is a changed temperature, filament movement or a new phase.
+    static constexpr std::chrono::seconds kNoProgressLimit{8};
     std::chrono::steady_clock::time_point last_phase_progress_time_;
-    int last_progress_temp_deci_ = 0; // deci-degrees of the last progress-noting temp frame
+    int last_progress_temp_deci_ = 0;
 
     // Rate-limit gate for the JSON-content poll. handle_status kicks
     // poll_adventurer_json() if at least kJsonPollInterval has elapsed since
@@ -1902,10 +1812,9 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// none), re-supplied into Ports-only diff frames for the same reason
     /// zmod_last_chan_ exists. Guarded by mutex_.
     std::optional<int> module_last_chan_;
-    /// True while the SELECTING in system_info_.action was set by
-    /// apply_zmod_change_macro, so only that source clears it. Guarded by mutex_.
-    bool zmod_change_owns_action_ = false;
-    /// Whether that change started while a job held the machine. Guarded by mutex_.
+    /// How long a Z-Mod filament change may stay unfinished before it counts as abandoned.
+    static constexpr std::chrono::seconds kZmodChangeLimit{180};
+    /// Whether the Z-Mod change under way started while a job held the machine. Guarded by mutex_.
     bool zmod_change_in_job_ = false;
     /// Klipper's idle_timeout has read Printing since that change started.
     /// Guarded by mutex_.
@@ -1915,8 +1824,6 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     /// ignored until it next reads idle. Guarded by mutex_.
     bool zmod_change_stale_ = false;
 
-    /// Give up a Z-Mod change's SELECTING: action back to IDLE, channel
-    /// ignored until it reads idle again. Caller holds mutex_.
     void release_zmod_change_locked(const char* reason);
 
     // Resolved on-disk path of Adventurer5M.json when helix-screen runs on the
