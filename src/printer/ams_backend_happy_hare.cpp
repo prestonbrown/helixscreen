@@ -100,19 +100,6 @@ const nlohmann::json& hh_empty_object() {
     return empty;
 }
 
-/// Which unit a global gate index falls in, or -1 when it falls in none.
-int unit_index_for_gate(const AmsSystemInfo& info, int gate) {
-    if (gate < 0) {
-        return -1;
-    }
-    for (const AmsUnit& u : info.units) {
-        if (gate >= u.first_slot_global_index && gate < u.first_slot_global_index + u.slot_count) {
-            return u.unit_index;
-        }
-    }
-    return -1;
-}
-
 /// The console handler that reads MMU_HEATER's drying reports.
 constexpr const char* kDryReportHandler = "hh_drying_report";
 
@@ -145,7 +132,10 @@ bool zone_state_live(const std::string& firmware_state) {
 
 } // namespace
 
-// Construction / Destruction
+int AmsBackendHappyHare::unit_index_for_gate(const AmsSystemInfo& info, int gate) {
+    const AmsUnit* unit = info.unit_for_slot(gate);
+    return unit ? unit->unit_index : -1;
+}
 
 nlohmann::json AmsBackendHappyHare::required_status_objects(const helix::PrinterDiscovery& hw) {
     nlohmann::json objects = nlohmann::json::object();

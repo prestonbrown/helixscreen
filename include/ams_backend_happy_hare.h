@@ -474,6 +474,8 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override;
 
   private:
+    /// The unit global gate index @p gate falls in, -1 for none.
+    [[nodiscard]] static int unit_index_for_gate(const AmsSystemInfo& info, int gate);
     /// The gates of @p unit, by global index.
     [[nodiscard]] std::vector<int> unit_gates_locked(int unit) const;
     /// What MMU_HEATER needs to name @p unit: UNIT= and GATES=, each only on a machine with
