@@ -984,6 +984,8 @@ class UpdateChecker {
     /// sync_moonraker_channel() with this install's directory supplied; the stanza's
     /// `path:` must resolve to it.
     void sync_moonraker_channel_for(const std::string& install_root);
+    /// The sync itself, on the connection @p api; null does nothing.
+    void sync_moonraker_channel_with(helix::IMoonrakerAPI* api, const std::string& install_root);
     /// Run sync_moonraker_channel_for(@p install_root) again once no job holds the
     /// machine. Main thread only; one pending run at a time.
     void defer_moonraker_sync_until_job_ends(const std::string& install_root);

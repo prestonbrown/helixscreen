@@ -365,8 +365,8 @@ void UpdateChecker::defer_moonraker_sync_until_job_ends(const std::string& insta
         print.get_static_subjects_lifetime());
 }
 
-void UpdateChecker::sync_moonraker_channel_for(const std::string& install_root) {
-    IMoonrakerAPI* api = get_moonraker_api();
+void UpdateChecker::sync_moonraker_channel_with(IMoonrakerAPI* api,
+                                                const std::string& install_root) {
     // Firmware that supervises HelixScreen owns moonraker.conf and decides whether
     // Moonraker's update manager tracks HelixScreen at all (#2154).
     if (!api || helix::firmware_supervised())

@@ -489,6 +489,10 @@ void UpdateChecker::on_channel_changed() {
     sync_moonraker_channel();
 }
 
+void UpdateChecker::sync_moonraker_channel_for(const std::string& install_root) {
+    sync_moonraker_channel_with(get_moonraker_api(), install_root);
+}
+
 void UpdateChecker::recheck_for_channel() {
     {
         std::lock_guard<std::mutex> lock(mutex_);

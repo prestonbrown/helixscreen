@@ -2500,7 +2500,7 @@ HELIX_DISABLE_AUTO_UPDATES=1
 HELIX_DISABLE_AUTO_UPDATES=0
 ```
 
-While updates are managed externally, the app also leaves Moonraker's `[update_manager helixscreen]` stanza alone whatever its channel: the external updater owns that entry (`src/update/update_checker_moonraker.cpp#sync_moonraker_channel_for`).
+While updates are managed externally, the app also leaves Moonraker's `[update_manager helixscreen]` stanza alone whatever its channel: the external updater owns that entry (`src/update/update_checker_moonraker.cpp#sync_moonraker_channel_with`).
 
 **Set, it decides in either direction; unset, the platform does.** A truthy value suppresses and a falsy value force-enables, which is how a dev box overrides a platform that defaults to managed without a rebuild. An **empty** value counts as unset, not as falsy — `helixscreen.env` can export one, and reading it as an explicit "no" would silently re-enable self-update on a firmware-managed box.
 
