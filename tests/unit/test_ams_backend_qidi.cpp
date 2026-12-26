@@ -1437,9 +1437,15 @@ TEST_CASE("QIDI Box stop_drying uses DISABLE_BOX_DRY when timer supported",
 TEST_CASE("QIDI Box stop_drying falls back to TARGET=0", "[ams][qidi_box][dryer][write_path]") {
     RecordingQidiBackend backend;
     QidiBoxTestAccess::set_drying_timer_supported(backend, false);
-    auto err = backend.stop_drying(0);
-    REQUIRE(err.success());
-    REQUIRE(backend.sent[0] == "SET_HEATER_TEMPERATURE HEATER=heater_box1 TARGET=0");
+    REQUIRE(backend.start_drying(55.0f, 240).success());
+    // Klipper refuses the stop, so the heat is still on and the box says so.
+    backend.reject = true;
+    REQUIRE(backend.stop_drying(0).success());
+    CHECK(backend.get_dryer_info(0).active);
+    backend.reject = false;
+    REQUIRE(backend.stop_drying(0).success());
+    CHECK_FALSE(backend.get_dryer_info(0).active);
+    REQUIRE(backend.sent.back() == "SET_HEATER_TEMPERATURE HEATER=heater_box1 TARGET=0");
 }
 
 // =====================================================================

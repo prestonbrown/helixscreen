@@ -2183,6 +2183,7 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
         if (unit < 0 || unit >= static_cast<int>(dryer_info_.size())) {
             return AmsErrorHelper::not_supported("Dryer");
         }
+        ++dry_starts_[unit];
         dryer_info_[static_cast<size_t>(unit)].target_temp_c = temp_c;
         timer = drying_timer_supported_;
         dryer_info_[static_cast<size_t>(unit)].duration_min = timer ? hours * 60 : duration_min;
@@ -2199,24 +2200,37 @@ AmsError AmsBackendQidi::stop_drying(int unit) {
     const int box = unit + 1;
     spdlog::info("{} stop_drying(box={})", backend_log_tag(), box);
     bool timer;
+    unsigned cycle;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (unit < 0 || unit >= static_cast<int>(dryer_info_.size())) {
             return AmsErrorHelper::not_supported("Dryer");
         }
-        const size_t u = static_cast<size_t>(unit);
-        dry_end_epoch_[u] = 0;
-        dryer_info_[u].active = false;
-        dryer_info_[u].target_temp_c = 0.0f;
-        dryer_info_[u].remaining_min = 0;
-        dryer_info_[u].duration_min = 0;
         timer = drying_timer_supported_;
+        cycle = dry_starts_[unit];
     }
-    if (timer) {
-        return execute_gcode("DISABLE_BOX_DRY BOX=" + std::to_string(box));
-    }
-    return execute_gcode("SET_HEATER_TEMPERATURE HEATER=heater_box" + std::to_string(box) +
-                         " TARGET=0");
+    // The box reads as heating until Klipper has run the stop: a refused or unanswered one
+    // leaves the heat on. A restart sends its start before this answer, and the new cycle's
+    // state is not this stop's to clear.
+    auto stopped = [this, unit, cycle] {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const size_t u = static_cast<size_t>(unit);
+            if (u >= dryer_info_.size() || dry_starts_[unit] != cycle) {
+                return;
+            }
+            dry_end_epoch_[u] = 0;
+            dryer_info_[u].active = false;
+            dryer_info_[u].target_temp_c = 0.0f;
+            dryer_info_[u].remaining_min = 0;
+            dryer_info_[u].duration_min = 0;
+        }
+        emit_event(EVENT_STATE_CHANGED);
+    };
+    return execute_gcode(timer ? "DISABLE_BOX_DRY BOX=" + std::to_string(box)
+                               : "SET_HEATER_TEMPERATURE HEATER=heater_box" + std::to_string(box) +
+                                     " TARGET=0",
+                         std::move(stopped), nullptr, /*silent=*/true);
 }
 
 // ============================================================================
