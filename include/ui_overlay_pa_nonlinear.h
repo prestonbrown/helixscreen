@@ -360,7 +360,7 @@ class PaNonlinearOverlay : public OverlayBase {
     helix::Subject height_value_{};
     char height_value_buf_[48] = {};
     helix::Subject error_{};
-    char error_buf_[192] = {};
+    char error_buf_[256] = {};
 
     static constexpr int kPassSlots = 4;
     static constexpr int kValueRows = 4;

@@ -284,7 +284,7 @@ class SkewRingRunner {
     helix::Subject back_hidden_{};
     helix::Subject skip_hidden_{};
     helix::Subject primary_hidden_{};
-    Text<160> refusal_text_;
+    Text<256> refusal_text_;
     Text<64> ring_text_;
     Text<96> lane_text_;
     Text<96> marks_text_;

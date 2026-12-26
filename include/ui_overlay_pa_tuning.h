@@ -429,7 +429,7 @@ class PaTuningOverlay : public OverlayBase {
     helix::Subject can_save_material_{};
 
     helix::Subject error_{};
-    char error_buf_[192] = {};
+    char error_buf_[256] = {};
 
     /// Direct drive prints three towers, Bowden four.
     static constexpr int kNlPassCards = 4;

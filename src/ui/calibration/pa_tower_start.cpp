@@ -12,6 +12,7 @@
 #include "app_globals.h"
 #include "bed_drying_controller.h"
 #include "bed_plate_context.h"
+#include "core/text_io.h"
 #include "macro_param_cache.h"
 #include "print_area.h"
 #include "print_start_analyzer.h"
@@ -119,9 +120,12 @@ std::string test_print_start_refusal(const helix::tuning::MachineMacros& macros)
     if (macros.unfilled_param.empty()) {
         return {};
     }
-    return fmt::format(fmt::runtime(lv_tr("{} needs a value for {} that a test print does not "
-                                          "have. Give it a default in the macro.")),
-                       macros.unfilled_macro, macros.unfilled_param);
+    const std::string text =
+        fmt::format(fmt::runtime(lv_tr("{} needs a value for {} that a test print does not "
+                                       "have. Give it a default in the macro.")),
+                    macros.unfilled_macro, macros.unfilled_param);
+    // The screens show it from 256-byte buffers, and the macro's own names have any length.
+    return std::string(text_io::utf8_prefix(text, 255));
 }
 
 void add_test_print_commands(helix::tuning::MachineSetup& machine) {

@@ -62,7 +62,7 @@ class TestCubeOverlay : public OverlayBase {
     helix::Subject heat_{};
     helix::Subject primary_{};
     char lane_buf_[96]{};
-    char message_buf_[192]{};
+    char message_buf_[256]{};
     char time_buf_[48]{};
     char filament_buf_[48]{};
     char heat_buf_[48]{};
