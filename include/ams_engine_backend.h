@@ -99,6 +99,13 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         (void)plan;
     }
 
+    /// @p want runs unseen and nothing of it is sent yet. For what has to be in place before
+    /// Klipper reads the script.
+    virtual void on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) {
+        (void)want;
+        (void)plan;
+    }
+
     /// A job is over, and nothing has shown that yet: the place for state only the end of the
     /// script settles.
     virtual void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) {

@@ -262,6 +262,8 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
             system_info_.operation_detail.clear();
             on_job_started_locked(want, *plan);
             publish_job_locked();
+        } else {
+            on_unseen_job_locked(want, *plan);
         }
     }
     if (id != 0) {
@@ -272,8 +274,11 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
                            JobOutcome outcome, const std::string& why) {
         finish_job(id, kind, *plan, outcome, why);
     };
+    if (plan->gcode.empty()) {
+        ended(JobOutcome::Ran, {});
+        return AmsErrorHelper::success();
+    }
     auto token = lifetime_.token();
-    const bool silent = id == 0;
     const auto ran = [ended] { ended(JobOutcome::Ran, {}); };
     const auto failed = [this, id, token, ended](const MoonrakerError& err) {
         // Without a connection this runs inside execute_gcode(), whose return value
@@ -291,16 +296,19 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
                             });
         });
     };
+    // A timeout only makes the engine wait on, so no message says the command timed out. A
+    // refusal still shows: Klipper's own error line reaches the user.
+    constexpr bool kSilent = true;
     AmsError sent =
         plan->home_first
             ? ensure_homed_then(plan->gcode, ran, failed,
                                 static_cast<uint32_t>(plan->operations) *
                                     IMoonrakerAPI::kAmsOperationTimeoutMs,
-                                /*skip_homing=*/false, silent, /*caller_surfaces_errors=*/false,
+                                /*skip_homing=*/false, kSilent, /*caller_surfaces_errors=*/false,
                                 [ended](const MoonrakerError& err) {
                                     ended(JobOutcome::NotSent, err.localized_message());
                                 })
-            : execute_gcode(plan->gcode, ran, failed, silent);
+            : execute_gcode(plan->gcode, ran, failed, kSilent);
     if (!sent.success()) {
         ended(JobOutcome::NotSent, {}); // the caller reports @p sent
     }
