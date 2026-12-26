@@ -148,6 +148,8 @@ class AmsBackendOpenAms : public AmsEngineBackend {
 
     [[nodiscard]] AmsError plan_load_locked(int slot_index, JobPlan& plan) const;
     [[nodiscard]] AmsError plan_unload_locked(int slot_index, JobPlan& plan) const;
+    /// @p plan is done with the nozzle @p slot_index feeds.
+    void cool_slot_nozzle_locked(int slot_index, JobPlan& plan) const;
     [[nodiscard]] AmsError plan_change_tool_locked(int tool_number, JobPlan& plan) const;
     [[nodiscard]] AmsError unload_lane_gcode_locked(const std::string& lane,
                                                     std::string& gcode) const;

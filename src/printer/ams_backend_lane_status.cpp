@@ -284,6 +284,26 @@ bool AmsBackendLaneStatus::can_unload_from_toolhead(int slot_index) const {
     return AmsSubscriptionBackend::can_unload_from_toolhead(slot_index);
 }
 
+AmsError AmsBackendLaneStatus::can_load_lane(int /*slot_index*/) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return offered_locked(lane_status::kCapabilityLoad, "Load");
+}
+
+HeadFilamentOps AmsBackendLaneStatus::head_filament_ops(int /*head*/) const {
+    HeadFilamentOps ops;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (AmsError load = offered_locked(lane_status::kCapabilityLoad, "Load"); !load.success()) {
+        ops.load = FilamentOpSupport::Unavailable;
+        ops.load_reason = load.user_msg;
+    }
+    if (AmsError unload = offered_locked(lane_status::kCapabilityUnload, "Unload");
+        !unload.success()) {
+        ops.unload = FilamentOpSupport::Unavailable;
+        ops.unload_reason = unload.user_msg;
+    }
+    return ops;
+}
+
 AmsError AmsBackendLaneStatus::do_load_filament(int slot_index) {
     std::string gcode;
     {

@@ -735,7 +735,7 @@ helix::ams::InsertVerdict AmsBackendQidi::check_hardware_event_clear(SlotInfo& s
     spdlog::info("{} Slot {} ids {} -> {}{}", backend_log_tag(), slot_index, before, now,
                  clears ? ": another spool, its record goes" : "");
     if (clears) {
-        clear_override_locked(slot_index, &slot);
+        clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
     }
     return verdict;
 }
@@ -936,6 +936,7 @@ AmsError AmsBackendQidi::plan_load_locked(int slot_index, JobPlan& plan) const {
     if (box_uses_multi_color_) {
         // The controller heats, swaps out a seated slot, feeds and wipes.
         plan.gcode = "MULTI_COLOR_LOAD SLOT=slot" + std::to_string(slot_index);
+        plan.nozzle_done = true;
         return AmsErrorHelper::success();
     }
 
@@ -974,6 +975,7 @@ AmsError AmsBackendQidi::plan_unload_locked(int slot_index, JobPlan& plan) const
     plan.target_slot = slot->global_index;
     if (box_uses_multi_color_) {
         plan.gcode = "MULTI_COLOR_UNLOAD SLOT=slot" + std::to_string(slot->global_index);
+        plan.nozzle_done = true;
         return AmsErrorHelper::success();
     }
     plan.gcode = build_unload_gcode(slot->global_index, load_temp_for_slot(*slot));

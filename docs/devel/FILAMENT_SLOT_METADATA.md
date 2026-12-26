@@ -112,7 +112,7 @@ between two shapes with different bases, and the store's style comes from
 | Style | Key | Base | Used by |
 |-------|-----|------|---------|
 | `LaneKeyStyle::Lane` | `laneN` | 1-based (`lane1` is slot 0) | every filament-switching system: AFC, Happy Hare, ACE, CFS, IFS, QIDI, OpenAMS |
-| `LaneKeyStyle::Tool` | `T<n>` | 0-based (`T0` is slot 0) | tool changers: Snapmaker, generic `TOOL_CHANGER` |
+| `LaneKeyStyle::Tool` | `T<n>` | 0-based (`T0` is slot 0) | tool changers: Snapmaker, generic `TOOL_CHANGER`, INDX |
 
 The inner `lane` field is 0-based in both, so the offset between the outer key
 and the inner field is deliberate for `laneN` and absent for `T<n>`. Records are
@@ -173,7 +173,9 @@ values in a private namespace (`kOverrideNamespace`, prestonbrown/helixscreen#11
 A store on any namespace other than `lane_data` holds extras only
 (`holds_extras_only()`): `extras_only()` (`src/printer/filament_slot_override_store.cpp#extras_only`)
 keeps what the firmware cannot hold, which is brand, name, colour name, catalog
-pick, total weight and a registry spool's link, plus HelixScreen's bookkeeping. A spool id, material or
+pick, pressure advance, total weight and a registry spool's link, plus HelixScreen's
+bookkeeping. `ExtrasFields` narrows or widens that per firmware: Happy Hare's gate map holds the
+name, the brand on v4 and both weights from 4.2. A spool id, material or
 colour in an extras record is ignored on read and never written, because the
 firmware's value is the lane's: AFC and Happy Hare state those through their own
 status, filed as `Firmware`.
@@ -315,12 +317,12 @@ has seen, and nothing is held to send later, so editing waits:
 - The context menu's **Edit Spool** button binds its disabled state to it
   (`ui_xml/ams_context_menu.xml`), and both the menu and the spool editor show an
   inline "Loading lane details…" line while it is 0.
-- The spool editor's summary Save and the empty page's Same Filament, New Spool
-  are disabled by a `bind_state_if` cond in `ui_xml/ams_edit_overlay.xml` over the
-  ready subject (Save's also over the editor's own dirty gate,
-  `ams_edit_save_disabled`; Same Filament's also over a save in flight). It is a view-time `cond`
-  because both subjects come from `init_subjects()`, after the component
-  registers (`docs/devel/LVGL9_XML_GUIDE.md` § "Which phase registers the subject").
+- The empty page's Same Filament, New Spool is disabled by a `bind_state_if` cond in
+  `ui_xml/ams_edit_overlay.xml` over the ready subject and a save in flight. It is a
+  view-time `cond` because both subjects come from `init_subjects()`, after the component
+  registers (`docs/devel/LVGL9_XML_GUIDE.md` § "Which phase registers the subject"). Save
+  binds only the editor's own gates (`ams_edit_save_ready`, `ams_edit_save_state`); before
+  the first read the commit below refuses it.
 - `AmsState::commit_slot_edit()` (`src/printer/ams_state.cpp#commit_slot_edit`)
   refuses an edit that reaches it another way: with no printer connection it
   answers `AmsErrorHelper::not_connected()`, and before the read a
@@ -333,10 +335,19 @@ has seen, and nothing is held to send later, so editing waits:
 `AmsBackend::commit_user_edit()` (`src/printer/ams_backend.cpp#commit_user_edit`)
 is every editor's commit. It files the edit on the lane as `Pending`
 (`file_pending()`, `include/lane_source_store.h#file_pending`) before
-`apply_user_edit()` writes it, so the lane shows the edit at once. The backend's
-`apply_user_edit()` stages the record (`persist_user_record_locked()`, which runs
-`stage_user_override()`) and saves it, and writes firmware where the machine
-holds the field.
+`apply_user_edit()` writes it, so the lane shows the edit at once.
+
+`AmsEngineBackend::apply_user_edit()` (`src/printer/ams_engine_backend.cpp#apply_user_edit`)
+is the one implementation. The backend's `plan_edit_locked()` answers with an `EditPlan`
+(`include/ams_lane_plan.h`): a refusal, or the firmware command (empty when nothing in the
+machine holds the edit) and whether it goes on the lane record.
+
+- No command: the record is staged (`stage_user_override()`) and saved at once.
+- A command: the record is staged, but its save waits for the printer's answer
+  (`hold_record_save_locked()`, `answer_record_save()`).
+- The printer refuses, or the command cannot be sent: `undo_edit()` withdraws the Pending edit
+  and puts the slot and the record back as they were, keeping anything that changed since.
+- No answer: Klipper may still run it, so the edit stays and the record is saved.
 
 `user_edit_observation()` (`src/printer/lane_translation.cpp#user_edit_observation`)
 builds the Pending observation from the two editor snapshots: only fields the
@@ -351,7 +362,7 @@ A Pending value is withdrawn by whichever comes first:
 | Event | Where |
 |-------|-------|
 | **Echo.** A `Firmware` or `Record` reading states the same value | `ingest()` strips the echoed fields (`strip_echoed_fields()`, `include/lane_source_store.h#strip_echoed_fields`). Weights compare within 0.1 g, colours on their RGB. A cleared Pending field is echoed by a `Record` that leaves the field unset, since a record states "none" as `null`; firmware silent on a field is no echo, because most firmware never holds it. A `Metered` reading answers nothing, except where its producer knows it is the firmware's own word and hands it to `echo_pending()` (`include/lane_source_store.h#echo_pending`): AFC does that with its lane `weight`, which `SET_WEIGHT` writes |
-| **Write failure.** The record write fails, or the firmware refuses the command | `save_override_async()` withdraws the lane's Pending and logs at warn; AFC withdraws on a refused `SET_COLOR` / `SET_MATERIAL`. No toast: the spool editor, which waits on the lane (`await_pending()`), stays open with "Not saved: <reason>." under Save and keeps the user's values. The store's `set_on_write_failed()` hook repaints the lane |
+| **Write failure.** The record write fails, or the firmware refuses the command | `save_override_async()` withdraws the lane's Pending and logs at warn; `undo_edit()` does for a refused command, on every engine backend. No toast: the spool editor, which waits on the lane (`await_pending()`), stays open with "Not saved: <reason>." under Save and keeps the user's values. The store's `set_on_write_failed()` hook repaints the lane |
 | **Refusal.** `apply_user_edit()` fails outright | `commit_user_edit()` withdraws at once and returns the error; a partially applied edit keeps what reached firmware |
 | **Timeout.** Neither echo nor failure within `kPendingWriteTimeout` (30 s) | `expire_pending()`, run by the poll and lazily on read, withdraws it with a warn log; the lane shows what Moonraker holds. No popup |
 
@@ -399,7 +410,7 @@ presence is unknown.
 | `AmsSubscriptionBackend::persist_user_record_locked(slot, info[, material])` | Stage an edited `SlotInfo` as the slot's record and save it |
 | `persist_override_weight()` | Put a metered weight on the record |
 | `persist_override_external_identity()` | Amend a linked slot's record with what Spoolman now states (colour only when the record has none) |
-| `mirror_firmware_to_lane_data(..., MirrorPolicy)` | Mirror firmware-detected colour and material into the record on backends whose firmware does not publish `lane_data` (IFS and Snapmaker `OverwriteAlways`, CFS `FillUnsetOnly`) |
+| `mirror_firmware_to_lane_data(..., MirrorPolicy)` | Mirror firmware-detected colour and material into the record on backends whose firmware does not publish `lane_data` (IFS, Snapmaker and tool changers whose firmware states a head's filament `OverwriteAlways`, through `mirror_firmware_identity_locked()`; CFS `FillUnsetOnly`) |
 | `clear_persisted_override()` | Erase a slot's record in memory and on the printer |
 
 **Color lists across sources.** A firmware mirror names a color, never how many the spool has, so
@@ -414,16 +425,23 @@ palette states that color in both places) keeps the list.
 
 ## 6. Per-backend integration
 
+The parse hook is where a frame's readings are filed and the resolved lane is laid back on the
+slot, through the engine's `paint_lane_locked()` or `overlay_lane_locked()`
+(`src/printer/ams_engine_backend.cpp#paint_lane_locked`), which call `apply_resolved_lane()`.
+
 | Backend | Parse hook | Hardware-event signal | Record-only fields |
 |---------|------------|-----------------------|--------------------|
-| `AmsBackendAd5xIfs` | `update_slot_from_state` then `apply_resolved_lane` | `Adventurer5M.json` colour or type change on a present lane (`check_external_color_change`) runs the mirror | brand, spool name, Spoolman ids, weights, colour name |
-| `AmsBackendSnapmaker` | tail loop of `handle_status` | `filament_detect.info[ch].CARD_UID`, canonicalized | spool name, Spoolman ids, remaining weight |
+| `AmsBackendAd5xIfs` | `update_slot_from_state` | `Adventurer5M.json` colour or type change on a present lane (`check_external_color_change`, `check_external_type_change`) runs the mirror | brand, spool name, Spoolman ids, weights, colour name |
+| `AmsBackendSnapmaker` | `converge_lanes_locked` | `filament_detect.info[ch].CARD_UID`, canonicalized | spool name, Spoolman ids, remaining weight |
 | `AmsBackendMultiAce` | `rebuild_units_locked` per-bay loop | heads: the base's `CARD_UID` path; bays: the engine table's uid, else material plus colour, through the same tracker | spool name, Spoolman ids, remaining weight |
-| `AmsBackendAce` | `parse_ace_object` per-slot loop | status EMPTY/UNKNOWN to present | brand, spool name, Spoolman ids, weights, colour name |
-| `AmsBackendCfs` | `handle_status` tail loop | composite `material_type\|color_value` fingerprint | spool name, Spoolman ids, remaining weight |
-| `AmsBackendToolChanger` | `handle_status` tail loop and `initialize_tools()` tail | none (below) | every field |
-| `AmsBackendAfc` | `parse_afc_stepper` | AFC's own firmware clears | brand, name, colour name, catalog pick, total weight (extras) |
-| `AmsBackendHappyHare` | `gate_spool_id` loop in `handle_status` | the gate's spool id moving drops the departed spool's weights (`retire_departed_weights_locked()`); the frame's repaint drops its record-only fields | brand, name, colour name, catalog pick, total weight (extras) |
+| `AmsBackendAce` | `apply_slot_delta_locked`, once per slot of `parse_ace_object` | an insert whose tag reading is another spool's (`judge_insert_locked`); an insert with nothing to compare keeps the record and asks "same spool?" | brand, spool name, Spoolman ids, weights, colour name |
+| `AmsBackendCfs` | `converge_box_lanes_locked` | composite `material_type\|color_value` fingerprint | spool name, Spoolman ids, remaining weight |
+| `AmsBackendQidi` | `parse_save_variables` | the slot's saved ids, as a fingerprint (`check_hardware_event_clear`) | spool name, Spoolman ids, weights, color name |
+| `AmsBackendOpenAms` | `parse_snapshot_locked` | none | every field, without `[openams_spoolman]` |
+| `AmsBackendToolChanger` | `paint_lanes_locked` | none (below) | every field, unless the firmware states a head's material and color |
+| `AmsBackendIndx` | `ingest_tool_records_locked` | none | brand, spool name, weights, color name |
+| `AmsBackendAfc` | `apply_lane_status`, `apply_lane_data` | AFC's own firmware clears | brand, name, colour name, catalog pick, total weight (extras) |
+| `AmsBackendHappyHare` | `converge_mmu_locked` | the gate's spool id moving drops the departed spool's weights (`retire_departed_weights_locked()`); the frame's repaint drops its record-only fields | brand, name, colour name, catalog pick, total weight (extras) |
 
 "Record-only fields" are the fields a user can edit on that backend but the
 firmware never supplies: they come from the `Record`, a Pending edit or Spoolman,
@@ -435,7 +453,9 @@ Every other backend has something the machine reports. klipper-toolchanger does 
 
 - **The record is the sole source of filament identity.** `parse_tool_state()`
   reads `mounted` and `active` and nothing else, so every identity field comes
-  from the record.
+  from the record. The exception is changer firmware that keeps a material and color
+  per head (`helix::toolchanger_addon::MaterialReading`): `file_head_statement_locked()`
+  files those as `Firmware`, and the record copies them after each read.
 - **There is no hardware-event clearing.** Nothing on a tool changer can tell
   that a user swapped a spool: no RFID, no presence transition, no colour reading.
   Inventing a clear signal would throw away user data on an event that does not
@@ -443,7 +463,7 @@ Every other backend has something the machine reports. klipper-toolchanger does 
   only record there is.
 - **`initialize_tools()`** resets every slot to `kAmsDefaultSlotColor` with the
   tool name as a placeholder `spool_name` on every `set_discovered_tools()`, so it
-  ends by laying the resolved lane back on (`apply_resolved_lane`), and the store's
+  ends by laying the resolved lane back on (`paint_lanes_locked()`), and the store's
   first read repaints every slot.
 - **`T<n>` outer keys** are shared with Mainsail #2510's records rather than
   duplicating them.
@@ -481,7 +501,7 @@ is indistinguishable from a tag read.
 
 A user override survives the tag reader's next poll through the lane resolve: a
 Pending edit outranks `Firmware`, and once echoed the edit is what firmware or the
-record states. The multi-colour is the one tag field no lane observation carries,
+record states. A tag's multi-colour is not filed as a `Firmware` reading,
 so a backend lays it onto the slot only while the lane has no colour of its own,
 and `SlotInfo::assign_filament_fields` carries it through an edit.
 
@@ -623,7 +643,7 @@ Clear Spool erases what HelixScreen and the printer's firmware remember about th
 slot; what is left afterwards is what the hardware can read right now. How close
 each backend gets is set by what its firmware can be told to forget:
 
-- **AD5X IFS, AFC, CFS on Kalico, Tool Changer and Happy Hare** reach it: the
+- **AD5X IFS, AFC, CFS, Tool Changer and Happy Hare** reach it: the
   first four through write paths that cover the firmware-held fields (the tool
   changer's record is the only record there is), Happy Hare through one
   `MMU_GATE_MAP GATE=n MATERIAL= COLOR= NAME= VENDOR= SPOOLID=-1` that empties the
@@ -633,9 +653,14 @@ each backend gets is set by what its firmware can be told to forget:
   `vendor_slot{n}` (row ids start at 1, so 0 reads as no identity), mid-print too,
   because `SAVE_VARIABLE` moves nothing. A tagged spool re-populates its ids on the
   next insert, boot or RFID read.
-- **ACE, Snapmaker and stock CFS cannot** (read-only API, no empty spelling for a
-  slot value, and the tag is re-read on the next probe), so their tag-derived and
-  firmware-held values survive a clear.
+- **Stock CFS** writes `-1` for the bay's material and color. A flat box HelixScreen could
+  not identify has no verified write command and refuses.
+- **ACE** on the ACEPRO driver sends `ACE_SET_SLOT ... EMPTY=1`. On the other drivers nothing
+  writes a slot, so what the ACE reports survives a clear.
+- **Snapmaker** has no empty spelling for a head's material and color, so those survive; a
+  spool the extended firmware holds on the head is unlinked.
+- **OpenAMS** clears its record, the only one there is. With `[openams_spoolman]` it refuses:
+  the component owns the link.
 
 The gesture refuses while its lane feeds an active print
 (`clear_spool_blocked_by_print()` in `include/filament_op_slot_resolver.h`): the
@@ -651,20 +676,28 @@ The paths that clear:
   clear second. `AmsState::commit_slot_edit()` carries the Spoolman active-spool
   unlink, the identity-cache invalidation and the ToolState clear, and hands the
   backend a slot with nothing on it; Happy Hare recognizes that shape
-  (`is_full_clear()`) and answers with the gate-map wipe above. Only on the commit's
-  success does the gesture call `AmsBackend::clear_slot_override(slot)`, which resets
+  (`is_full_clear()`) and answers with the gate-map wipe above. Only when the commit
+  succeeded, or was applied in part, does the gesture call `AmsBackend::clear_slot_override(slot)`, which resets
   the lane to machine readings (`reset_lane_to_machine_readings()`: drops `Record`,
   `Pending`, `Spoolman` and `Metered`), erases the slot's record and fires
   `clear_async`. What the slot shows goes through one list,
   `src/printer/lane_apply.cpp#blank_slot_filament`; each backend's `kept_on_clear()`
   names what its firmware states and the parse will say again (color, material and
-  temperatures by default; nothing on the tool changer, OpenAMS and QIDI Box). AFC also empties them in firmware
+  temperatures by default; the brand too on CFS; brand, translucency and total weight too on
+  the U1; nothing on the tool changer, OpenAMS and QIDI Box). AFC's commit also empties them in firmware
   (`SET_MATERIAL LANE=x MATERIAL=`, `SET_COLOR LANE=x COLOR=`, `SET_WEIGHT LANE=x WEIGHT=0`).
 - **Hardware-event clear.** Each backend watches its own signal (§6) and clears
   when it transitions to a different spool. The baseline is recorded on first
   observation after startup and never triggers a clear on its own. Backends on the
   fingerprint tracker seed that baseline from the record (below), so a swap made
   while HelixScreen was off is caught on the first frame after start.
+  Another HelixScreen's edit reaches this one as the same change of reading, so a write or
+  delete decided from a reading passes `WriteCause::Reading`
+  (`src/printer/filament_slot_override_store.cpp#write_record`): the store reads the record
+  first and drops the write when the record is no longer the one it last read or wrote, or
+  when a newer write of ours has begun, then reads the records again and adopts what is
+  there. The firmware mirror and the fingerprint sink write the same way. A user's own edit
+  or clear passes `WriteCause::User` and goes straight out.
 - **Spoolman link moved by firmware.** On AFC and Happy Hare the firmware states
   the spool id, filed as `Firmware`, so the lane's link is whatever firmware says
   now; Spoolman's details count only for that id (`linked_spool_id()`,
@@ -676,8 +709,9 @@ The paths that clear:
 CFS (stock and flat schema), Snapmaker and QIDI Box run their hardware-event clear
 through `SlotFingerprintTracker` (`include/filament_slot_override_store.h#SlotFingerprintTracker`).
 Each observed identity string classifies as a `FingerprintEvent`: `NoSignal`,
-`Baseline`, `Unchanged` or `Changed`. Only `Changed` can clear the record, and
-whether it is a spool swap or the echo of our own write is the backend's call: a
+`Baseline`, `Unchanged` or `Changed`. Only `Changed` can clear the record, and only when
+`classify_insert()` (`include/lane_binding.h`) says the two readings are
+different spools. The echo of our own write is the backend's to recognize: a
 lane with a Pending edit in flight is hearing its own write.
 
 `bind_fingerprint_persistence()` ties the tracker to the records, called from each

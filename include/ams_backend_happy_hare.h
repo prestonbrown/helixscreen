@@ -908,8 +908,15 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     /// File @p entry under @p key: written now when the document has been
     /// read, else kept for the read (started here if none is out). Main thread.
     void store_hh_tuning_entry(const std::string& key, nlohmann::json entry);
-    void save_override(const std::string& key, float value);
-    void save_override(const std::string& key, int value);
+    /// Send @p key to Happy Hare, as @p spelled, and keep it as an override: shown at once, stored
+    /// when Happy Hare has taken it, back to what it was when refused. Main thread.
+    AmsError send_override(const std::string& key, float value, const std::string& spelled);
+    AmsError send_override(const std::string& key, int value);
+    template <typename T, typename Held, typename Default>
+    AmsError send_override_impl(const std::string& key, T value, const std::string& spelled,
+                                Held held, Default config_default);
+    /// The held override for a float parameter, or nullptr. Caller holds mutex_.
+    std::optional<float>* float_override_locked(std::string_view key);
     void reapply_overrides();
     /// The MMU_TEST_CONFIG parameter for tunable @p key (v3 spelling) on this
     /// install, uppercased; empty when it has none.

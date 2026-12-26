@@ -924,6 +924,23 @@ TEST_CASE_METHOD(HeaterFixture, "A lane on extruder1 heats and cools extruder1, 
         cfg->set<int>(delay_key, 1);
         cd.schedule("extruder1");
         drain_all();
+        // A target set during the delay is someone's own.
+        app.update_from_status({{"extruder1", {{"target", 240.0}}}});
+        process_lvgl(1200);
+        CHECK_FALSE(cd.has_pending_timer());
+        CHECK_FALSE(sent("TARGET=0"));
+
+        cd.schedule("extruder1");
+        drain_all();
+        // Another operation has the nozzle: wait for it, then cool.
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::CUTTING));
+        process_lvgl(1200);
+        CHECK(cd.has_pending_timer());
+        CHECK_FALSE(sent("TARGET=0"));
+        lv_subject_set_int(action, static_cast<int>(helix::AmsAction::IDLE));
+
+        cd.schedule("extruder1");
+        drain_all();
         process_lvgl(1200);
         cfg->set<int>(delay_key, prev_delay);
         app.temperature_state().init_extruders({"extruder"});

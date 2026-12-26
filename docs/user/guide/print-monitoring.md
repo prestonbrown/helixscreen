@@ -210,7 +210,7 @@ Systems that *do* raise their own runout alert show that alert instead, so one r
 
 - **AFC (Box Turtle) and Happy Hare** can switch to a backup slot if you configured one and it holds compatible filament. Otherwise their alert offers the recovery buttons.
 - **Creality CFS** always pauses the print first. The box only switches spools when **Auto-Refill** is switched on *and* another slot holds the exact same material and color. If either condition is missing, the alert says so and the print stays paused until you load filament and resume.
-- **FlashForge AD5X IFS** does not switch spools on stock firmware. Its alert tells you filament ran out and offers Resume, Purge and an IFS reset.
+- **FlashForge AD5X IFS** switches by itself when another slot holds the same material and color (the lessWaste and bambufy plugins only with their own switch on). If the print stays paused, the alert says whether a slot matches and offers **Load** (while the toolhead is empty and homed), **Resume**, **Purge** and **Recover**. The printer refuses to resume until filament is back at the toolhead.
 
 A runout alert only appears while the firmware is actually running the sensor. A sensor the printer has switched off for its own operations raises none.
 

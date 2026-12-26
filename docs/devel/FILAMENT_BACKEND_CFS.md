@@ -21,7 +21,7 @@ The `box` Klipper object is shared by several firmwares that agree on almost not
 
 | Schema | Shape | Parser |
 |--------|-------|--------|
-| `Stock` | `T1`–`T4` nested units, four parallel arrays each, material **codes** | `parse_stock_box_status()` |
+| `Stock` | `T1`–`T4` nested units, four parallel arrays each, material **codes** | `cfs::parse_stock_box()` |
 | `Flat` | One `slots[]` array of self-describing objects, plain material names, `#RRGGBB` colors | `parse_flat_box_status()` |
 
 A box can carry both shapes: an `api_version` integer beside a `slots` array is `Flat` whatever `T<n>` keys it also has (K2 Unlocked, `carmanspb/k2-unlocked`, adds `T1`..`T4` and `same_material` for OrcaSlicer). Those `T<n>` are dropped from that box's frames, deltas included, unless a frame also has `map`, `filament` or `auto_refill`, which only a stock box sends.
@@ -76,7 +76,7 @@ turns that line into the same warning toast the stock box's `filament_useup` edg
 naming the slot from its box and 1-based slot number, kept in notification history. box.py
 repeats the line while the tube runs down, so a slot warns once per runout: it re-arms when
 box.py echoes `Loading Box <n>, slot <m>` for it, and every slot re-arms when the job ends. It
-claims nothing, so the line reaches the console as before
+claims nothing, so the line still reaches the console
 (`src/printer/ams_backend_cfs.cpp#classify_error`).
 
 box.py's status shows a runout open while its clog detector stands down (`enabled` with state
@@ -175,9 +175,9 @@ A `Flat` box whose module we cannot identify still has its control paths refused
 | Operation | K2 emission | K1 emission |
 |-----------|-------------|-------------|
 | Envelope open | `SAVE_GCODE_STATE` → `BOX_SAVE_FAN` → `BOX_GO_TO_EXTRUDE_POS` → `BOX_MODE_WAIT` | `SAVE_GCODE_STATE` → `BOX_SAVE_FAN` → `BOX_ERROR_CLEAR` → `BOX_CHECK_MATERIAL` |
-| Load slot N | `CR_BOX_PRE_OPT` → `CR_BOX_EXTRUDE TNN=…` → `CR_BOX_WASTE` → `CR_BOX_FLUSH TNN=…` → `CR_BOX_END_OPT` | `BOX_EXTRUDE_MATERIAL TNN=…` → `BOX_EXTRUDER_EXTRUDE TNN=…` → `BOX_MATERIAL_FLUSH` |
+| Load slot N | `CR_BOX_PRE_OPT` → `CR_BOX_EXTRUDE TNN=…` → `CR_BOX_WASTE` → `CR_BOX_FLUSH TNN=…` → `CR_BOX_END_OPT` | `BOX_GO_TO_EXTRUDE_POS` → `BOX_EXTRUDE_MATERIAL TNN=…` → `BOX_EXTRUDER_EXTRUDE TNN=…` → `BOX_MATERIAL_FLUSH` |
 | Unload current | `CR_BOX_PRE_OPT` → `BOX_CUT_MATERIAL` → `BOX_MODE_WAIT` → `CR_BOX_RETRUDE` → `CR_BOX_END_OPT` | `BOX_CUT_MATERIAL` → `BOX_RETRUDE_MATERIAL` |
-| Envelope close (with wipe) | `BOX_NOZZLE_CLEAN` → `BOX_RESTORE_FAN` → `BOX_MOVE_TO_SAFE_POS` → `RESTORE_GCODE_STATE` | `BOX_NOZZLE_CLEAN` → `BOX_RESTORE_FAN` → `BOX_MOVE_TO_SAFE_POS` → `RESTORE_GCODE_STATE` |
+| Envelope close (K2 wipes first after a load or a change) | `BOX_NOZZLE_CLEAN` → `BOX_RESTORE_FAN` → `BOX_MOVE_TO_SAFE_POS` → `RESTORE_GCODE_STATE` | `BOX_RESTORE_FAN` → `BOX_MOVE_TO_SAFE_POS` → `RESTORE_GCODE_STATE` |
 | Tool remap | `BOX_MODIFY_TN T<src>=T<dst>` | (same syntax; persists silently and no `map` echo follows, see below) |
 | Slot identity (color, material) | `BOX_MODIFY_TN_DATA ADDR=… NUM=… PART=color_value` or `PART=material_type` + `BOX_UPDATE_SAME_MATERIAL_LIST` | (same — `PART` names match the tn_data.json fields; the same-material refresh follows on both families because group membership requires exact color equality) |
 
@@ -199,11 +199,11 @@ keeps the generic wording.
 
 The K1 envelope is shorter only because `BOX_MODE_WAIT` does not exist on K1 — verified by
 symbol grep, which finds it nowhere in the extension. `BOX_SAVE_FAN`/`BOX_RESTORE_FAN` are
-present on both families and are now emitted on both.
+present on both families and emitted on both.
 
 > **`BOX_MODIFY_TN` works on K1.** The command writes the remap table and persists all 16
-> keys to tn_data.json; it just prints nothing, which is why the #968 reporter read it as a
-> no-op. The remap applies where it is meant to: the slicer's in-print `T0`-`T15` changes
+> keys to tn_data.json; it just prints nothing, so it can look like a
+> no-op (#968). The remap applies where it is meant to: the slicer's in-print `T0`-`T15` changes
 > resolve through `Tnn_map`. Our manual load and swap emit `BOX_EXTRUDE_MATERIAL
 > TNN=<physical>` and bypass the table by design, since they already name the physical slot.
 > What is K1-specific is the missing echo: the K1 box status has no `map` field, so
@@ -217,8 +217,9 @@ present on both families and are now emitted on both.
 - **No `BOX_SET_TEMP` in the K2 envelope.** Creality's own load sends it, and it targets the
   bay's `Tn_extrude_temp` (220 C): with PETG at 240 C it would cool the nozzle mid-operation. A
   cold nozzle gets Klipper's own refusal instead (`key111`).
-- **A load and a change wipe, an unload does not.** The first two end with the nozzle full; without
+- **A K2 load and change wipe, an unload does not.** The first two end with the nozzle full; without
   the wipe a K2 Plus dripped across the bed. After an unload a wipe would push the rest back in.
+  A K1 change wipes once, between the retract and the feed.
 - **`CR_BOX_*` and not `M8200`.** That macro reads its slot with `params.I|int`, which is always 0
   on Creality's Klipper, so it loads T1A whatever it is asked.
 - **A K1 load ends at `BOX_MATERIAL_FLUSH`.** The flush ends in its own nozzle clean and retract.
@@ -243,6 +244,24 @@ sentinel when the bay is empty. An untagged spool has no vendor, so for a bay wi
 `remain_len` stands in (#1077). It latches after a removal, so it is not read for a bay whose
 `material_type` holds a tag's code, and a code this app wrote (`pushed_material_codes_`) does not
 count as one. `color_value` reads a real color on every bay and decides nothing.
+
+### Operations
+
+`src/printer/ams_backend_cfs_jobs.cpp#plan_job_locked` names the script and the filament engine
+runs it (`FILAMENT_MANAGEMENT.md`).
+
+- **Offered:** load, unload, tool change, Recover, Reset (`BOX_ERROR_CLEAR`, stock only) and
+  bypass. Selecting a lane, ejecting one, loading or unloading several at once, a measured load
+  and parking are not.
+- **Homing:** on stock firmware the engine homes an unhomed toolhead (`G28`) before a load, an
+  unload or a change, without asking. On a Fork box.py homes by itself.
+- **Cancel is not offered** (`can_cancel_operation()`): nothing stops a box script part way.
+  `cancel()` sends `CANCEL_PRINT`, and is refused while anything is under way.
+- **Recover** sends `BOX_ERROR_RESUME_PROCESS` on a K2 and `RESUME` on a K1 and a Fork. `RESUME`
+  is refused while anything is under way, since queued behind a script it would restart the print
+  unattended.
+- **Nozzle:** it stays hot after a failed operation, so a retry needs no reheat. After one that
+  finished, the delayed cooldown is scheduled.
 
 ### Implementation
 
@@ -272,7 +291,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
 
 - **Capability:** the backend answers `IStepOperation` once a frame has carried the `operation`
   key (a `null` counts). A box that never does, stock K1/K2 and older forks, keeps the phase
-  synth below, unchanged. A stock unit frame takes the capability back.
+  synth. A stock unit frame takes the capability back.
 - **Model and index:** the model is the list as reported, minus step names this build does not
   know (logged once), and `operation_phase` is the active step's position in it. A command
   that has begun no step and plans `heat` first marks that step: an unload, a swap and an
@@ -322,8 +341,8 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   is ERROR with the module's fault (below) or the error on the status line. A lost connection says
   nothing of the outcome: IDLE, marked `operation_stopped`. An answer that times out (300 s) is no
   end: the operation stays busy until Klipper is through the script (an `M400` queued behind it
-  answers), then the envelope is restored and the toolhead sensor judges it. After a failed load,
-  unload or change the nozzle is turned off, unless a print holds the printer. The user's next
+  answers), then the envelope is restored and the toolhead sensor judges it. The
+  nozzle stays hot after a failed load, unload or change. The user's next
   command clears the ERROR. The refusal reaches the user once: on a Fork the backend claims the
   report (`RefusalReport::Job`), so GcodeErrorRouter's toast stands down for the bridge's dialog;
   on stock firmware the `!!` copy is coded and the router decodes it with unit and slot
@@ -365,8 +384,8 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   console: set `[box] cut_pos_x` in printer.cfg and restart Klipper.
 - **Current slot:** a frame that reports no loaded bay clears the current slot while the module
   runs a command, except for a fresh load or resume the app dispatched, whose target slot is the
-  app's until the box names it. Without `operation` the old rule holds (kept while the action is
-  LOADING).
+  app's until the box names it. Without `operation` the slot is kept while the action is
+  LOADING.
 - **Restarts:** a Klipper restart and a backend start forget the command; the next snapshot
   restates it.
 - **Labels:** Heat nozzle, Cut filament, Unload filament (it retracts through the box, or after
@@ -379,7 +398,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   filament out by hand.
 - **Not shown yet:** `done_mm` / `total_mm` progress within a step.
 
-`AmsBackendCfs::macro_variant_` starts in the constructor from the model, `K1` when `PrinterDetector::is_creality_k1()` or `is_creality_hi()` matches and `K2` otherwise, and that model answer is kept in `model_macro_variant_`. The first flat frame carrying `api_version == 1` switches it to `Fork`; a later stock (`T<n>`) frame hands back the model's variant (`src/printer/ams_backend_cfs_status.cpp#handle_box_frame`). All member operations (`load_filament`, `unload_filament`, `change_tool`) thread `macro_variant_` into the gcode helpers. Static call sites without an explicit variant default to `K2`.
+`AmsBackendCfs::macro_variant_` starts in the constructor from the model, `K1` when `PrinterDetector::is_creality_k1()` or `is_creality_hi()` matches and `K2` otherwise, and that model answer is kept in `model_macro_variant_`. The first flat frame carrying `api_version == 1` switches it to `Fork`; a later stock (`T<n>`) frame hands back the model's variant (`src/printer/ams_backend_cfs_status.cpp#handle_box_frame`). `plan_job_locked()` passes `macro_variant_` to the gcode helpers for every load, unload and tool change. Static call sites without an explicit variant default to `K2`.
 
 **A bay's global index is the firmware's slot number on both schemas,** `(box address - 1) * 4
 + local`, so every per-bay store (lane_data overrides, lane records, RFID baselines, insert
@@ -411,8 +430,9 @@ the same way
 #### Slot edits
 
 The box holds a bay's color and material, so an edit writes them there
-(`src/printer/ams_backend_cfs_edits.cpp#box_write_locked`). The engine shows and records the edit
-at once and takes both back when Klipper refuses the write; one that is never answered stands.
+(`src/printer/ams_backend_cfs_edits.cpp#box_write_locked`). The engine shows the edit at once
+and saves its lane record when Klipper has taken the write. A refused write takes the edit back;
+one that is never answered stands and is recorded.
 What this app knows of its own writes (`pushed_material_codes_`, `unconfirmed_writes_`) goes back
 with it. While a print holds the printer an edit is refused: a box write changes the
 same-material refill groups under the print.
@@ -477,7 +497,9 @@ before the frame's readings are filed, since a reading that echoes the edit with
 while the bay's last write is unconfirmed (`unconfirmed_writes_`: the fingerprint the write
 will produce, until the box reports exactly it or `kPendingWriteTimeout` passes). The second
 covers two edits a second apart, where the second edit's record can end its Pending before
-the box restates the first. The fingerprint is `material_type|color_value`, so two blind spots
+the box restates the first. A record that already states the reading's color, material and brand
+clears nothing either: another HelixScreen's edit, whose record was read before the box
+reported it. The fingerprint is `material_type|color_value`, so two blind spots
 follow from it: a different spool with the same Creality code and color reads
 `Unchanged` and keeps the previous link and fields, and an untagged bay (sentinel code)
 yields an empty fingerprint, `NoSignal`, which never clears. In both cases the user must
@@ -518,9 +540,7 @@ the old filament is out.
 
 CFS reports `Available` + `ReadOnly` + `FirmwareManaged`, with `enabled` derived from
 `box.auto_refill` (stock) or `box.runout_swap_enabled` (flat fork) via
-`AmsSystemInfo::endless_spool_enabled`. On and off are therefore distinguishable, which the
-old two-bool struct could not express - it hardcoded `supported = true` and buried the real
-state in an untranslated `description`.
+`AmsSystemInfo::endless_spool_enabled`. On and off are therefore distinguishable.
 
 The bit is applied from any frame that carries it, whether or not a unit is up yet. The box
 sends it once, in its first full frame (often while every unit still reads `state=None`), and
@@ -534,6 +554,9 @@ setting being on. A frame without `same_material` (the flat dialect never sends 
 delta may omit it) keeps the plain `On` answer - no data is not a negative. A stock delta
 that omits the field retains the last known grouping instead of clearing it
 (presence-gated like `filament_runout`); only a schema switch to flat clears it.
+
+A Fork box publishes its swap plan (`runout`), which `get_endless_spool_config()` returns; a plan
+with no backup in it reads `OnWithoutBackup` too (`flat_backup_edges_`).
 
 On stock `get_endless_spool_config()` is empty. The box picks
 the refill spool itself from its own `same_material` groups and exposes no per-slot mapping to
@@ -655,16 +678,16 @@ during a print or pause). What it lists depends on the dialect and the printer's
 
 | Action | K1 stock | K2 stock / Kalico port |
 |--------|----------|------------------------|
-| **Calibrate Cutter** (`cfs_cutter` flow) | `BOX_FIND_CUT_POS` | `CALIBRATE_CUT_POS`, when the printer defines that `gcode_macro` |
+| **Calibrate Cutter** (`cfs_cutter` flow) | `BOX_FIND_CUT_POS` | `CALIBRATE_CUT_POS`, when the printer defines that `gcode_macro` or runs the Kalico port |
 | **Calibrate Purge Chute** (`cfs_purge_chute` flow) | `BOX_CUSTOM_COMMAND` steps | none |
-| **Tension Belts** (`cfs_belt_tension` flow) | none | `BELT_TENSION`, when the printer defines that `gcode_macro` |
+| **Tension Belts** (`cfs_belt_tension` flow) | none | `BELT_TENSION`, when the printer defines that `gcode_macro` and has motorized tensioners (`belt_mdl` objects) |
 
 Stock K2 firmware defines both macros: `CALIBRATE_CUT_POS` homes if needed and wraps
 `MOTOR_CHECK_CUT_POS`; `BELT_TENSION` homes X/Y if needed, parks with
 `BOX_MOVE_TO_SAFE_POS`, turns the steppers off and runs `BELT_MDL_SET MDL_NAME=mdlx|mdly
 MDL_N=140`. The Kalico port's `BELT_TENSION` calls `BELT_TENSION_SET AXIS=X|Y TENSION=140`
-and its `CALIBRATE_CUT_POS` is a Python command rather than a macro, so that port shows
-Tension Belts only. Both macros read `AXES`, but they disagree on `AXES=XY` (stock runs X
+and its `CALIBRATE_CUT_POS` is a Python command, which no macro list shows, so it is recognized
+by Kalico with the `motor_control` and `box` objects (`k2_cutter_calibration_available()`). Both macros read `AXES`, but they disagree on `AXES=XY` (stock runs X
 alone), so HelixScreen sends `BELT_TENSION` bare, which tensions both axes on each (#2059).
 The cutter and belt flows share one status line under the buttons
 (`ui_xml/components/cfs_cutter_status.xml`).

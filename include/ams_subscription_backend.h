@@ -518,7 +518,7 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     /// Forget the slot's record in memory and in the store, and reset its lane. @p slot, when
     /// given, loses all but kept_on_clear(). Caller holds mutex_.
-    void clear_override_locked(int slot_index, SlotInfo* slot);
+    void clear_override_locked(int slot_index, SlotInfo* slot, helix::ams::WriteCause cause);
 
     /// Call before taking a link off a record without an edit, so take_dropped_local_links() names
     /// the registry spool that left. Caller holds mutex_.

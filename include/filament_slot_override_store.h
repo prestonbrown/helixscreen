@@ -117,6 +117,16 @@ struct LaneDataRecord {
     nlohmann::json wire;
 };
 
+/// Why a lane record is written.
+enum class WriteCause {
+    User,
+    /// The firmware's reading. Every HelixScreen on the printer sees the same reading, one of them
+    /// perhaps as the echo of its own edit, so the record is read first and left alone when it is
+    /// no longer the one the store knows, or when a newer write of ours began. Dropped that way,
+    /// the write still calls back with success and on_written.
+    Reading,
+};
+
 /// Raw firmware copies (is_firmware_copy()) by slot.
 using FirmwareCopies = std::unordered_map<int, nlohmann::json>;
 
@@ -224,7 +234,8 @@ class FilamentSlotOverrideStore {
 
     /// Write @p override as slot @p slot_index's record. Refused, with an
     /// error, when the record last read for the slot names another writer.
-    void save_async(int slot_index, const FilamentSlotOverride& override, SaveCallback cb);
+    void save_async(int slot_index, const FilamentSlotOverride& override, SaveCallback cb,
+                    WriteCause cause = WriteCause::User);
 
     /// Whether the record last read for @p slot_index names another writer, so
     /// a save would be refused (Lane Status Surface S2).
@@ -233,7 +244,7 @@ class FilamentSlotOverrideStore {
     }
 
     /// Delete slot @p slot_index's record, under the same writer rule.
-    void clear_async(int slot_index, SaveCallback cb);
+    void clear_async(int slot_index, SaveCallback cb, WriteCause cause = WriteCause::User);
 
     /// Write @p key in kHelixKeysNamespace: one plain value of HelixScreen's
     /// own (not a lane record), shared by every client on the printer. Kept out
@@ -266,6 +277,9 @@ class FilamentSlotOverrideStore {
     /// Why a write to @p slot_index is refused, or empty when it may go.
     [[nodiscard]] std::string writer_refusal(int slot_index) const;
 
+    /// save_async() and clear_async(): a null @p record deletes.
+    void write_record(int slot_index, nlohmann::json record, WriteCause cause, SaveCallback cb);
+
     IMoonrakerAPI* api_;
     std::string backend_id_;
     LaneKeyStyle key_style_;
@@ -276,8 +290,6 @@ class FilamentSlotOverrideStore {
     std::function<void(int)> on_write_failed_;
 
     mutable std::mutex mutex_;
-    /// The writer of each slot's record at the last read.
-    std::unordered_map<int, std::string> writers_;
     bool read_required_ = false;
     bool read_adopted_ = false;
     ExtrasFields extras_fields_;
@@ -286,6 +298,10 @@ class FilamentSlotOverrideStore {
     struct WriteClock {
         std::atomic<int> in_flight{0};
         std::atomic<std::uint64_t> landed{0};
+        std::mutex mutex; ///< Guards what follows
+        /// Each slot's record as last read, or as our last write left it.
+        std::unordered_map<int, nlohmann::json> held;
+        std::unordered_map<int, std::uint64_t> turns; ///< Writes begun per slot
     };
     std::shared_ptr<WriteClock> clock_ = std::make_shared<WriteClock>();
 

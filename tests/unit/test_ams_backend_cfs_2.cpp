@@ -410,47 +410,6 @@ TEST_CASE("CFS clear_slot_override drops the Spoolman link and pressure advance"
     CHECK(info.brand == before.brand);
 }
 
-TEST_CASE("CFS a first or blank tag reading keeps the override",
-          "[ams][cfs][filament_slot_override]") {
-    struct Row {
-        const char* name;
-        std::vector<std::pair<const char*, const char*>> slot0; // code, color per frame
-        const char* baseline;
-    };
-    const Row row = GENERATE(
-        Row{"first observation", {{"999001", "0123456"}, {"999001", "0123456"}}, "999001|0123456"},
-        Row{"a blank reading does not move the baseline",
-            {{"101001", "0FF5500"}, {"-1", "-1"}, {"101001", "0FF5500"}},
-            "101001|0FF5500"});
-    INFO(row.name);
-
-    CfsTmpCacheDir tmp("uid_keeps_override");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-    helix::test::RegisteredWired<AmsBackendCfs> backend_reg(&api);
-    auto& backend = *backend_reg;
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "cfs");
-    CfsTestAccess::inject_override_store(backend, std::move(store));
-    mock_printer.client.mock_db_set("lane_data", "lane1",
-                                    json{{"vendor", "Polymaker"}, {"spool_id", 42}});
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
-    ovr.color_rgb = 0xFF5500;
-    CfsTestAccess::seed_override(backend, 0, ovr);
-
-    for (const auto& [code, color] : row.slot0) {
-        backend.fire_status(make_cfs_notification(make_single_unit_box(
-            {code, "101001", "101001", "101001"}, {color, "0FFFFFF", "00A2989", "0C12E1F"})));
-        const auto kept = CfsTestAccess::get_override(backend, 0);
-        REQUIRE(kept.has_value());
-        CHECK(kept->brand == "Polymaker");
-        CHECK(kept->spoolman_id == 42);
-        CHECK_FALSE(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
-    }
-    CHECK(CfsTestAccess::last_rfid_uid(backend, 0) == row.baseline);
-}
-
 // Presence/loaded-truth fixes. The firmware `box` object's RFID-derived fields
 // (color_value/material_type) latch stale data and read sentinels for untagged
 // 3rd-party spools, and box.filament is a SELECTION index — not a loaded flag.
