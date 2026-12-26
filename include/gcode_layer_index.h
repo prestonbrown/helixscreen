@@ -29,9 +29,8 @@ namespace gcode {
  * like AD5M (47MB RAM) by loading only the layers currently being viewed.
  */
 struct StreamingLayerEntry {
-    /// Bit flags for `flags`. Kept in the existing uint16 so seeding state costs
-    /// no extra bytes per layer.
-    enum Flags : uint16_t {
+    /// Bit flags for `flags`.
+    enum Flags : uint8_t {
         /// Extrusion mode in effect at this layer's byte offset: set = M82
         /// (absolute E), clear = M83 (relative E). See
         /// GCodeParser::set_initial_extrusion_mode().
@@ -42,7 +41,11 @@ struct StreamingLayerEntry {
     uint32_t byte_length; ///< Number of bytes in this layer
     float z_height;       ///< Z coordinate of this layer (mm)
     uint16_t line_count;  ///< Number of G-code lines in this layer
-    uint16_t flags;       ///< Bitfield of Flags (see above)
+    /// Exclude-object in force at this layer's byte offset, as an index for
+    /// GCodeLayerIndex::object_name(), or -1 for none. Slicers write the first
+    /// object's EXCLUDE_OBJECT_START before the Z move that opens the layer, so
+    /// it sits in the previous layer's byte range.
+    int16_t start_object{-1};
     /// Head position when this layer's byte range begins. Streaming mode
     /// parses each layer with a fresh GCodeParser, so the parser must be
     /// seeded with this position — otherwise the first move of the layer
@@ -57,18 +60,17 @@ struct StreamingLayerEntry {
     /// the per-layer parser tags segments as Unknown and the bbox filter
     /// (auto_fit) can't exclude Custom/WipeTower from the viewport.
     FeatureType start_feature_type{FeatureType::Unknown};
+    uint8_t flags; ///< Bitfield of Flags (see above)
     /// Tool active at this layer's byte offset, or -1 when no `Tn` has been seen
     /// yet at that point in the file. Same seeding rationale as start_x/y/z and
     /// start_feature_type: a tool change lives at the END of the previous
     /// layer's byte range, so a per-layer parse never sees it and tags every
     /// segment with the file's first tool instead. On a true tool changer
     /// (Snapmaker U1, which always streams) that painted the whole model in T0's
-    /// filament colour. Fits in start_feature_type's trailing padding; the struct
-    /// is still 40 bytes (see the static_assert below).
+    /// filament colour.
     int16_t start_tool{-1};
     /// Running E value at this layer's byte offset. Only meaningful when
     /// FLAG_ABSOLUTE_EXTRUSION is set; relative-mode deltas do not depend on it.
-    /// Occupies tail padding: the struct is still 40 bytes.
     float start_e{0.0f};
 
     /// Check if this entry is valid (has been populated)
@@ -83,8 +85,7 @@ struct StreamingLayerEntry {
 };
 
 // One entry per layer is held for the whole session, so growth here is paid on
-// every device: a 5M-line print indexes ~10k layers. The seeding fields added
-// over time have all landed in existing padding; this pins that.
+// every device: a 5M-line print indexes ~10k layers.
 static_assert(sizeof(StreamingLayerEntry) == 40, "StreamingLayerEntry should stay 40 bytes");
 
 /**
@@ -289,6 +290,13 @@ class GCodeLayerIndex {
         return uses_layer_markers_;
     }
 
+    /// Name for a StreamingLayerEntry::start_object, empty for -1.
+    std::string object_name(int16_t index) const {
+        return index >= 0 && static_cast<size_t>(index) < object_names_.size()
+                   ? object_names_[static_cast<size_t>(index)]
+                   : std::string{};
+    }
+
     /**
      * @brief Find layer index closest to Z height
      *
@@ -319,6 +327,7 @@ class GCodeLayerIndex {
     void clear() {
         entries_.clear();
         entries_.shrink_to_fit();
+        object_names_.clear();
         stats_ = LayerIndexStats{};
         source_path_.clear();
         uses_layer_markers_ = false;
@@ -333,7 +342,11 @@ class GCodeLayerIndex {
     }
 
   private:
+    /// Index of @p name in object_names_, added if new; -1 for an empty name.
+    int16_t intern_object(const std::string& name);
+
     std::vector<StreamingLayerEntry> entries_;
+    std::vector<std::string> object_names_; ///< Objects in force at some layer's start
     LayerIndexStats stats_;
     std::string source_path_;
     bool uses_layer_markers_{false};
