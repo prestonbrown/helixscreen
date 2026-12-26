@@ -46,7 +46,8 @@ humidity_drop::DropColors humidity_drop_colors();
 float humidity_drop_phase();
 
 /// One step of the shared wave timer: advance the phase and redraw every drop on
-/// screen with a partial fill. Does nothing while animations are off.
+/// screen with a partial fill, both only while animations are on. With no such drop on
+/// screen it pauses the timer; the next draw of one resumes it.
 void humidity_drop_tick();
 
 } // namespace helix::ui
