@@ -154,6 +154,10 @@ struct AfcExtruderSensors {
     /// tool_start / tool_end pin options. Unset until AFC reports each.
     std::optional<bool> start_sensor_fitted;
     std::optional<bool> end_sensor_fitted;
+    /// The distances AFC moves this head's filament by, in mm. Unset until AFC reports each.
+    std::optional<float> tool_stn;
+    std::optional<float> tool_stn_unload;
+    std::optional<float> tool_sensor_after_extruder;
 
     /// Whether a toolhead sensor is fitted, as far as AFC's status has said.
     [[nodiscard]] std::optional<bool> sensor_fitted() const {

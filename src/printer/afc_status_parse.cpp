@@ -179,15 +179,6 @@ std::vector<AfcExtruderInfo> parse_system_extruders(const nlohmann::json& extrud
         if (auto lanes = read_string_list(ext, "lanes")) {
             info.available_lanes = std::move(*lanes);
         }
-        if (auto v = ams::read_field<float>(ext, "tool_stn")) {
-            info.tool_stn = *v;
-        }
-        if (auto v = ams::read_field<float>(ext, "tool_stn_unload")) {
-            info.tool_stn_unload = *v;
-        }
-        if (auto v = ams::read_field<float>(ext, "tool_sensor_after_extruder")) {
-            info.tool_sensor_after_extruder = *v;
-        }
         out.push_back(std::move(info));
     }
     return out;
@@ -653,6 +644,9 @@ ExtruderObjectDelta parse_extruder_object(const nlohmann::json& data) {
     d.status = ams::read_field<std::string>(data, "status");
     d.next_pickup = ams::read_field<bool>(data, "next_pickup");
     d.is_standalone = ams::read_field<bool>(data, "is_standalone");
+    d.tool_stn = ams::read_field<float>(data, "tool_stn");
+    d.tool_stn_unload = ams::read_field<float>(data, "tool_stn_unload");
+    d.tool_sensor_after_extruder = ams::read_field<float>(data, "tool_sensor_after_extruder");
     return d;
 }
 

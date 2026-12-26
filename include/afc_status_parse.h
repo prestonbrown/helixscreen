@@ -40,9 +40,6 @@ struct AfcExtruderInfo {
     std::string name;                         ///< Extruder name ("extruder", "extruder1")
     std::string lane_loaded;                  ///< Currently loaded lane (or empty)
     std::vector<std::string> available_lanes; ///< Lanes that can feed this extruder
-    float tool_stn = 72.0f;                   ///< Sensor-to-nozzle distance (mm)
-    float tool_stn_unload = 100.0f;           ///< Unload retraction distance (mm)
-    float tool_sensor_after_extruder = 0.0f;  ///< Post-sensor clear distance (mm)
 };
 
 namespace afc {
@@ -289,6 +286,9 @@ struct ExtruderObjectDelta {
     std::optional<std::string> status;
     std::optional<bool> next_pickup;
     std::optional<bool> is_standalone;
+    std::optional<float> tool_stn;                   ///< Sensor-to-nozzle distance (mm)
+    std::optional<float> tool_stn_unload;            ///< Unload retraction distance (mm)
+    std::optional<float> tool_sensor_after_extruder; ///< Post-sensor clear distance (mm)
 };
 
 [[nodiscard]] ExtruderObjectDelta parse_extruder_object(const nlohmann::json& data);
