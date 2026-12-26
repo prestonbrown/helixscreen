@@ -6927,12 +6927,16 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 rejected_material = info.material;
             }
 
-            if (!fetch_spool && info.remaining_weight_g > 0) {
+            // AFC meters the weight down while it prints, so only a weight the edit
+            // moved goes out, or one the empty SET_SPOOL_ID just wiped.
+            const bool weight_held =
+                keeps_fields && before.remaining_weight_g == info.remaining_weight_g;
+            if (!fetch_spool && !weight_held && info.remaining_weight_g > 0) {
                 execute_gcode(set_weight_command(lane_name, info.remaining_weight_g));
                 // A weight AFC metered down holds a fraction the write drops.
                 restate_pending_as_stored(slot_index, std::nullopt, std::string(),
                                           set_weight_grams(info.remaining_weight_g));
-            } else if (emptied && before.remaining_weight_g > 0) {
+            } else if (emptied && info.remaining_weight_g <= 0 && before.remaining_weight_g > 0) {
                 execute_gcode(set_weight_command(lane_name, 0.0f));
             }
 
