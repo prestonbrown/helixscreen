@@ -773,6 +773,9 @@ class AmsSubscriptionBackend : public AmsBackend {
         int slot_index = -1;
         SlotInfo shown;
         std::optional<helix::ams::FilamentSlotOverride> record;
+        /// The edit wrote the lane record. False leaves the record alone on the way back: it
+        /// may describe something else (openams_spoolman keeps lane_data per tool).
+        bool recorded = true;
         std::optional<helix::ams::Observation> spoolman;
         /// The edit this one was made over, while its own answer is out.
         std::weak_ptr<EditUndo> earlier;

@@ -932,7 +932,9 @@ void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
     {
         std::lock_guard<std::mutex> lock(mutex_);
         edit_awaiting_echo_.erase(slot_index);
-        if (undo->record) {
+        if (!undo->recorded) {
+            // The edit left the record alone.
+        } else if (undo->record) {
             overrides_[slot_index] = *undo->record;
             if (override_store_) {
                 helix::ams::save_override_async(override_store_.get(), slot_index, *undo->record,

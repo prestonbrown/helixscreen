@@ -3,46 +3,38 @@
 
 /**
  * @file ams_engine_backend.h
- * @brief The engine every filament backend runs on
+ * @brief The engine under a filament backend
  *
  * A backend answers questions about its firmware; the engine acts. Each `*_locked` hook runs
  * with mutex_ held, reads members, and returns plain data. A hook never locks, sends, emits an
- * event, or repeats a check the engine makes: started, busy, printing, slot range, value
- * range, dryer limits.
+ * event, or repeats a check the engine makes: started, busy, dryer limits.
  *
- * Every public call and every hook runs on the main thread, answers included. mutex_ is for
+ * Every call that acts, every hook and every answer runs on the main thread. mutex_ is for
  * the readers on other threads. The engine releases it before anything is sent or emitted.
  *
- * What the engine decides for all backends:
- *  - ready_for_locked() is the one check of started, busy and printing. It runs under mutex_, in
- *    the same critical section as the plan it guards, and no backend calls it for a job;
+ * What the engine decides for its backends:
  *  - state changes when Klipper has run a command, never when it was sent;
  *  - a timeout is not an end: the job goes on until Klipper is through the script;
  *  - a job Klipper rejects ends in AmsAction::ERROR with Klipper's words;
- *  - an edit shows and is recorded at once, and goes back whole when Klipper rejects it;
- *  - temperatures only our record holds are laid over every repaint of the lane.
+ *  - an edit shows and is recorded at once, and goes back whole when the printer rejects it;
+ *  - temperatures only our record holds are laid over every repaint of the lane;
+ *  - a dryer cycle is over only once its own stop has run.
+ *
+ * Design and the parts still to come: docs/devel/plans/2026-12-26-filament-engine.md.
  */
 
 #pragma once
 
-#include "ams_action_table.h"
 #include "ams_dryer.h"
 #include "ams_job.h"
 #include "ams_lane_plan.h"
 #include "ams_subscription_backend.h"
-#include "filament_slot_override_store.h"
-#include "lane_binding.h"
+#include "dryer_summary.h"
 
-#include <any>
 #include <cstdint>
-#include <ctime>
-#include <functional>
-#include <map>
 #include <optional>
 #include <string>
 #include <unordered_map>
-#include <utility>
-#include <vector>
 
 namespace helix {
 
@@ -54,32 +46,25 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
   public:
     using AmsSubscriptionBackend::AmsSubscriptionBackend;
 
-    // Operations. Each asks plan_job_locked() and runs the plan.
-    AmsError eject_lane(int slot_index) override;
-    AmsError enable_bypass() final;
-    AmsError disable_bypass() final;
-    /// Reaches the printer while an operation is stuck, so it does not ask for idle. A backend
-    /// whose recovery would resume a paused print refuses it in its plan while job_ runs.
+    /// Recover and Reset reach the printer while an operation is stuck, so neither asks for
+    /// idle.
     AmsError recover() final;
     AmsError reset() final;
     [[nodiscard]] bool recover_available() const final;
     [[nodiscard]] bool reset_available() const final;
     /// False while a script of ours runs: Klipper would read the cancel only after it.
-    [[nodiscard]] bool can_cancel_operation() const override;
+    [[nodiscard]] bool can_cancel_operation() const final;
+    /// Drops the failure a job left on show. Sends nothing.
     AmsError clear_fault(int slot_index) override;
-    void on_klipper_restarted() override;
+    void on_klipper_restarted() final;
 
-    // Lanes
     AmsError apply_user_edit(int slot_index, const SlotInfo& edited) final;
-    void repaint_slot_from_lane(int slot_index) override;
-
-    // Device actions
-    [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
+    void repaint_slot_from_lane(int slot_index) final;
 
     // Dryer, reached through EngineDryer
     [[nodiscard]] DryerInfo dryer_info_of(int unit) const;
-    /// Starts @p request; a temp_c of 0 stops it, on the named gates or on the whole unit.
-    AmsError send_dryer(const DryingRequest& request);
+    AmsError start_dryer(const DryingRequest& request);
+    AmsError stop_dryer(int unit);
 
   protected:
     // What a backend writes
@@ -93,166 +78,73 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     [[nodiscard]] virtual helix::ams::EditPlan
     plan_edit_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) const = 0;
 
-    /// The edit is about to be sent. Moves what the backend itself keeps beside the lane, and
-    /// returns what puts that back, run under mutex_ if Klipper refuses the edit. Before the
-    /// send and not after the answer, since the firmware's echo can arrive ahead of the answer.
-    [[nodiscard]] virtual std::function<void()>
-    on_edit_started_locked(int slot_index, const helix::ams::EditPlan& plan) {
-        (void)slot_index;
-        (void)plan;
-        return {};
-    }
-
-    /// Which temperatures the firmware does not take from an edit.
-    [[nodiscard]] virtual helix::ams::RecordTemps record_temps_locked() const {
-        return {};
-    }
-
-    /// The job is about to be sent. For what has to be remembered from before it moves.
-    virtual void on_job_started_locked(const JobRequest& want, const JobPlan& plan) {
-        (void)want;
-        (void)plan;
-    }
-    /// The job's script is over. After Ran or Unanswered, a backend with a sensor to ask says
-    /// whether the filament really moved. After Refused the job has failed whatever this returns,
-    /// and a failed() verdict only words it better than Klipper did.
-    [[nodiscard]] virtual JobVerdict on_job_ended_locked(const JobRequest& want,
-                                                         const JobPlan& plan, JobOutcome outcome) {
-        (void)want;
-        (void)plan;
-        (void)outcome;
-        return {};
-    }
-
-    /// What a reader physically found on the spool @p fingerprint names. The default finds
-    /// nothing, which makes every insert ask.
-    [[nodiscard]] virtual helix::ams::SpoolEvidence
-    evidence_of_locked(int slot_index, const std::string& fingerprint) const {
-        (void)slot_index;
-        (void)fingerprint;
-        return {};
-    }
-
-    [[nodiscard]] virtual helix::printer::DeviceActionTable action_table() const {
-        return {};
-    }
-    [[nodiscard]] virtual std::vector<helix::printer::ActionTarget>
-    action_targets_locked(uint8_t kind) const {
-        (void)kind;
-        return {};
-    }
-    [[nodiscard]] virtual helix::printer::ActionState
-    action_state_locked(const helix::printer::DeviceActionSpec& spec,
-                        const helix::printer::ActionTarget& target) const {
-        (void)spec;
-        (void)target;
-        return {};
-    }
-    /// Carries out a row with no command of its own. Runs without mutex_.
-    virtual AmsError run_action(const helix::printer::DeviceActionSpec& spec,
-                                const helix::printer::ActionTarget& target, const std::any& value);
+    /// Sends @p command from EditPlan. @p refused runs on the main thread, without mutex_, when
+    /// the printer answers with an error.
+    virtual AmsError send_edit(int slot_index, const std::string& command,
+                               helix::SharedCallback<void(const MoonrakerError&)> refused) = 0;
 
     /// The dryer in @p unit as the firmware reports it, null when there is none.
-    [[nodiscard]] virtual const DryerInfo* dryer_locked(int unit) const {
-        (void)unit;
-        return nullptr;
-    }
-    /// The commands for @p request, already inside the dryer's limits; temp_c 0 is a stop.
-    [[nodiscard]] virtual AmsError dryer_gcode_locked(const DryingRequest& request,
-                                                      std::string& gcode) const;
+    [[nodiscard]] virtual const DryerInfo* dryer_locked(int unit) const = 0;
+    /// The command for @p request, already inside the dryer's limits.
+    [[nodiscard]] virtual AmsError dryer_start_gcode_locked(const DryingRequest& request,
+                                                            std::string& gcode) const = 0;
+    [[nodiscard]] virtual AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const = 0;
 
     // What a backend calls
 
     [[nodiscard]] static AmsError not_offered(const JobRequest& want);
 
-    enum class Need : uint8_t {
-        Started, ///< cancel, recover, dryer: reach the printer while an operation runs
-        Idle,    ///< no operation and no tracked run
-        NoPrint, ///< Idle, and no print that would feel the toolhead move
-    };
-    /// Whether a command may go out now. The engine asks it for every job, edit of the dryer
-    /// and bypass. A backend asks only for a command it sends outside run_job().
-    [[nodiscard]] AmsError ready_for_locked(Need need) const;
+    /// The firmware's action this frame. Call it last in a frame that rebuilt system_info_:
+    /// it writes the action, the target slot and a standing failure's text there.
+    void report_action_locked(AmsAction action);
+    /// Takes a job's failure off the status line and off the action.
+    void clear_failure_locked();
 
-    /// Files @p reading with the lane's other sources and paints @p slot from all of them.
-    void converge_lane_locked(int slot_index, SlotInfo& slot,
-                              const helix::ams::LaneReading& reading);
+    /// Paint @p slot from the lane's sources, with the record's temperatures over it.
+    void paint_lane_locked(int slot_index, SlotInfo& slot);
 
-    /// The firmware's action this frame, which system_info_.action then follows. @p token as
-    /// in AmsJob::report().
-    void report_action_locked(AmsAction action, const std::string& token = {});
-
-    /// How long the firmware may report @p action before it reads as stuck.
-    [[nodiscard]] virtual std::chrono::seconds action_budget(AmsAction action) const {
-        (void)action;
-        return kDefaultActionBudget;
+    /// One frame's reading of @p unit's dryer, for firmware that reports only the time left:
+    /// the length of a cycle this app did not start is the most time left seen since it began.
+    void watch_dryer_locked(int unit, const DryerInfo& reading);
+    /// The firmware stopped describing its dryers.
+    void forget_dryers_locked() {
+        dryer_cycles_.clear();
     }
-
-    /// Sends a short command that is no job, and hands its answer to @p answered_locked under
-    /// mutex_. nullopt is a timeout: the command still waits in Klipper's queue. Answers arrive
-    /// in the order the commands were sent, so the last one leaves the state right and nothing
-    /// has to count them.
-    AmsError send_then(const std::string& gcode,
-                       helix::SharedCallback<void(std::optional<JobOutcome>)> answered_locked);
-
-    /// When the dryer cycle this app started ends, 0 for none. @p gate -1 is the whole unit.
-    [[nodiscard]] std::time_t dryer_end_locked(int unit, int gate = -1) const;
-
-    /// Sends EditPlan::script. G-code by default; a backend whose edits go to a Moonraker
-    /// component sends them there and answers through the same two callbacks.
-    virtual AmsError send_edit(int slot_index, const helix::ams::EditPlan& plan,
-                               helix::SharedCallback<void()> written,
-                               helix::SharedCallback<void(const MoonrakerError&)> refused);
-
-    /// Plans @p want and sends it. For a backend that starts a job of its own accord; the
-    /// public operations end here too.
-    AmsError run_job(const JobRequest& want);
 
     AmsJob job_; ///< Guarded by mutex_
 
-    AmsError do_load_filament(int slot_index) override;
-    AmsError do_load_filament_measured(int slot_index) override;
-    AmsError do_unload_filament(int slot_index) override;
-    AmsError do_select_slot(int slot_index) override;
-    AmsError do_change_tool(int tool_number) override;
-    AmsError do_park_active_tool() override;
-    AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
-    AmsError do_cancel() override;
-    AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
+    AmsError do_load_filament(int slot_index) final;
+    AmsError do_unload_filament(int slot_index) final;
+    AmsError do_select_slot(int slot_index) final;
+    AmsError do_change_tool(int tool_number) final;
+    AmsError do_cancel() final;
 
   private:
-    /// A cycle this app started. It counts from any answer but a refusal, and is over only once
-    /// Klipper ran its stop: in doubt, the heat is on.
-    struct DryerRun {
-        std::time_t end_epoch = 0;
-        int duration_min = 0;
+    struct DryerCycle {
+        ChamberCycle watched; ///< what the frames showed
+        int asked_min = 0;    ///< the length this app asked for, 0 for a cycle it did not start
+        uint64_t started = 0; ///< the start's place in dryer_commands_
     };
 
-    struct SentValue {
-        std::any value;
-        std::any firmware_before; ///< another firmware value than this one replaces ours
-    };
-
+    AmsError run_job(const JobRequest& want);
+    void finish_job(uint64_t id, JobKind kind, const char* done_event, JobOutcome outcome,
+                    const std::string& why);
     [[nodiscard]] bool offers(JobKind kind) const;
-    void paint_lane_locked(int slot_index, SlotInfo& slot);
-    void finish_job(uint64_t id, const JobRequest& want, const JobPlan& plan, JobOutcome outcome,
-                    const std::string& klipper_said);
     void publish_job_locked();
-    helix::ams::InsertVerdict judge_fingerprint_locked(int slot_index, SlotInfo& slot,
-                                                       const std::string& observed);
+    [[nodiscard]] AmsError started_locked() const;
 
-    helix::ams::SlotFingerprintTracker spool_tracker_;
-    std::map<std::pair<int, int>, DryerRun> dryer_runs_;     ///< by unit and gate, -1 for all
-    std::unordered_map<std::string, SentValue> sent_values_; ///< by device action id
+    /// @p asked_min 0 is a stop.
+    AmsError send_dryer(int unit, int asked_min, uint64_t place, const std::string& gcode);
+    void settle_dryer(int unit, int asked_min, uint64_t place, std::optional<JobOutcome> outcome);
+
+    std::unordered_map<int, DryerCycle> dryer_cycles_; ///< by unit
+    /// Counts the dryer commands sent, so the answer to a stop never ends a cycle started
+    /// after it, in whatever order the two answers arrive.
+    uint64_t dryer_commands_ = 0;
 };
 
-/**
- * @brief The dryer capability, for a backend whose units have one
- *
- * A member of the backend, which returns it from capability(). A dryer that can do more than
- * hold a temperature for a time derives from this.
- */
-class EngineDryer : public IDryer {
+/// The dryer capability of an engine backend: a member of it, returned from capability().
+class EngineDryer final : public IDryer {
   public:
     explicit EngineDryer(AmsEngineBackend& engine) : engine_(engine) {}
 
@@ -265,22 +157,11 @@ class EngineDryer : public IDryer {
         request.duration_min = duration_min;
         request.fan_pct = fan_pct;
         request.unit = unit;
-        return engine_.send_dryer(request);
-    }
-    AmsError start_drying_request(const DryingRequest& request) override {
-        return engine_.send_dryer(request);
+        return engine_.start_dryer(request);
     }
     AmsError stop_drying(int unit = 0) override {
-        return stop_drying_gates(unit, {});
+        return engine_.stop_dryer(unit);
     }
-    AmsError stop_drying_gates(int unit, const std::vector<int>& gates) override {
-        DryingRequest stop;
-        stop.unit = unit;
-        stop.gates = gates;
-        return engine_.send_dryer(stop);
-    }
-    AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
-                           int unit = 0) override;
 
   private:
     AmsEngineBackend& engine_;

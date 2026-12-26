@@ -206,6 +206,7 @@ src/printer/ams_backend_indx.cpp
 src/printer/ams_backend_lane_status.cpp
 src/printer/ams_backend_multiace.cpp
 src/printer/ams_backend_openams.cpp
+src/printer/ams_engine_backend.cpp
 src/printer/ams_bypass_policy.cpp
 src/printer/ams_backend_qidi.cpp
 src/printer/nozzle_size.cpp
