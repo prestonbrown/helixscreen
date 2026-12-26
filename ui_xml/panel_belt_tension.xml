@@ -408,8 +408,7 @@
                        long_mode="dots" clickable="false" event_bubble="true">
               <bind_style name="path_a_text" subject="bt_tune_path" ref_value="0"/>
               <bind_style name="path_b_text" subject="bt_tune_path" ref_value="1"/>
-              <bind_style name="gap_matched" subject="bt_tune_phase" ref_value="2"/>
-              <bind_style name="gap_matched" subject="bt_tune_phase" ref_value="4"/>
+              <bind_style_if name="gap_matched" cond="bt_tune_phase eq 2 or bt_tune_phase eq 4"/>
             </text_body>
             <!-- Opens "Which belt is which?"; it does not bubble, so the line's swap stays a separate tap -->
             <icon name="bt_tune_line_names"
@@ -475,8 +474,7 @@
                            long_mode="wrap">
                   <bind_style name="path_a_text" subject="bt_tune_path" ref_value="0"/>
                   <bind_style name="path_b_text" subject="bt_tune_path" ref_value="1"/>
-                  <bind_style name="gap_matched" subject="bt_tune_phase" ref_value="2"/>
-                  <bind_style name="gap_matched" subject="bt_tune_phase" ref_value="4"/>
+                  <bind_style_if name="gap_matched" cond="bt_tune_phase eq 2 or bt_tune_phase eq 4"/>
                 </text_body>
               </lv_obj>
               <!-- Which tensioner to turn; tapping it opens "Which belt is which?" -->

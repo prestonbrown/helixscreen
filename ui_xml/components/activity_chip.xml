@@ -30,7 +30,10 @@
     <prop name="max_lines" type="string" default="1"/>
   </api>
   <styles>
+    <!-- residual and dim look alike but stay two styles: of two bindings on one style, the
+         last to fire decides. -->
     <style name="residual" text_color="#text_subtle"/>
+    <style name="dim" text_color="#text_subtle"/>
     <style name="accent_border" border_color="#warning"/>
     <!-- Pinned chips sit on the photo itself, so they hide what is behind them. -->
     <style name="pinned" bg_opa="90%"/>
@@ -47,7 +50,7 @@
     </heater_status>
     <text_small name="chip_text" bind_text="$text_subject" long_mode="dots" max_lines="$max_lines">
       <bind_style_if_eq name="residual" subject="$shown_subject" ref_value="2"/>
-      <bind_style_if_eq name="residual" subject="$tone_subject" ref_value="3"/>
+      <bind_style_if_eq name="dim" subject="$tone_subject" ref_value="3"/>
       <bind_style_if_eq name="styles.chip_text_warning" subject="$tone_subject" ref_value="2"/>
       <bind_style_if name="styles.chip_text_compact" cond="${compact_subject} eq 1 or ${compact_subject} eq 5"/>
     </text_small>
