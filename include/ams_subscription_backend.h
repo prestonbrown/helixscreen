@@ -817,6 +817,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// withdraws the pending edit with @p reason and repaints, less what later
     /// edits changed (settle_refused_edit_locked()). Main thread, without mutex_.
     void undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason);
+    /// An edit of @p slot_index was sent and nothing has answered it yet. Caller holds mutex_.
+    [[nodiscard]] bool edit_answer_out_locked(int slot_index) const;
     /// The error answer to the edit's firmware write: undo_edit(), except when
     /// nothing answered and Klipper may still run the write.
     [[nodiscard]] helix::SharedCallback<void(const MoonrakerError&)>

@@ -1111,6 +1111,13 @@ AmsSubscriptionBackend::undo_edit_if_rejected(std::shared_ptr<EditUndo> undo,
     };
 }
 
+bool AmsSubscriptionBackend::edit_answer_out_locked(int slot_index) const {
+    const auto edits = edit_undos_.find(slot_index);
+    return edits != edit_undos_.end() &&
+           std::any_of(edits->second.begin(), edits->second.end(),
+                       [](const EditSnapshot& edit) { return !edit.answer.expired(); });
+}
+
 bool AmsSubscriptionBackend::firmware_edit_out(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = firmware_edits_out_.find(slot_index);

@@ -3863,7 +3863,7 @@ Where the override lands, by backend:
 | AD5X IFS | `true` on stock zMod (direct feed) and the lessWaste/bambufy plugins (`external`); `false` on the Forge-X module (`src/printer/ams_backend_ad5x_ifs.cpp#firmware_switches_bypass_locked`) | Forge-X only | Forge-X: a local flag only |
 | Happy Hare | Runtime from `[mmu_machine] has_bypass`; `false` until first status | Only when `has_bypass: 0` | Consults `bypass_available_for()`; `MMU_SELECT_BYPASS` runs |
 | CFS | Converges on first full box frame: true (Fork: + payload `external` entry) | no | Consults `bypass_available_for()`: real `T<external>` on Fork, sensor-derived declaration on stock |
-| ACE | Hardcoded `false` (`src/printer/ams_backend_ace.cpp#AmsSubscriptionBackend`) | yes | `not_supported` |
+| ACE | `true` once the rig publishes `ace_pro_enabled` and has both bypass macros (`src/printer/ams_backend_ace.cpp#set_bypass_macros`) | where it is `false` | Runs the macro; refused where there is none |
 | Snapmaker | Hardcoded `false` (`src/printer/ams_backend_snapmaker.cpp#AmsSubscriptionBackend`) | yes | `not_supported` |
 | Tool Changer | Hardcoded `false` (`src/printer/ams_backend_toolchanger.cpp#AmsSubscriptionBackend`) | yes | `not_supported` |
 | QIDI Box | Hardcoded `false` (`src/printer/ams_backend_qidi.cpp#AmsSubscriptionBackend`) | yes | `not_supported` |

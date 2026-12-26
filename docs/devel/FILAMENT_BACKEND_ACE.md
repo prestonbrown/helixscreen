@@ -111,7 +111,7 @@ is the only seat signal.
 | `ace_instances` | Unit count |
 | `current_index` | **The loaded-tool signal.** The driver's tool number across every unit (`tool = instance*4 + local_slot`; each slot also publishes its own `tool`); `-1` = nothing loaded. This is the fourth and last explicit seat signal `src/printer/ams_backend_ace.cpp#parse_ace_object` arbitrates, via `seat_from_tool_locked`, which finds the slot by the `tool` each slot publishes |
 | `toolchange_in_progress` | `true` only while a toolchange runs. A failed one leaves `target_index` set for RESUME, so without this flag set the target shows as neither busy nor pending. Drivers from before 2026-10-29 lack it: there a target counts only during a running print or our own load (`src/printer/ams_backend_ace.cpp#driver_changes_tool_locked`) |
-| `target_index` | Tool number being changed *toward* mid-swap (`-1` when idle). While a toolchange runs and it names an unseated tool it is `pending_target_slot` and an idle hub reads as a driver-raised action: LOADING from an empty head; swapping out a seated tool, UNLOADING (path on the outgoing lane) until `rdm_sensor` clears, then LOADING on the target lane. The sensor is made again by the incoming strand, so a per-swap latch, not the sensor alone, holds the phase (`src/printer/ams_backend_ace.cpp#apply_target_index_locked`). |
+| `target_index` | Tool number being changed *toward* mid-swap (`-1` when idle). While a toolchange runs and it names an unseated tool it is `pending_target_slot` and an idle hub reads as a driver-raised action: LOADING from an empty head; swapping out a seated tool, UNLOADING (path on the outgoing lane) until `rdm_sensor` clears, then LOADING on the target lane. The sensor is made again by the incoming strand, so a per-swap latch, not the sensor alone, holds the phase (`src/printer/ams_backend_ace.cpp#report_firmware_action_locked`). |
 | `endless_spool_enabled`, `endless_spool_match_mode` | Endless-spool config (`false` / `"exact"` captured) |
 | `ace_pro_enabled` | Master switch; presence is the capability |
 | `toolhead_sensor`, `rdm_sensor` | Path sensors (toolhead, hub). With nothing seated, or during a driver-started swap, they place the strand: toolhead made = `TOOLHEAD`, hub only = `OUTPUT` (`#get_filament_segment`). A seated tool outside a swap answers `NOZZLE` once `target_index` is `-1` or the toolhead sensor is made; while the driver still targets it short of the toolhead (a retried feed keeps `target_index` on the current tool) the sensors place the strand. The driver persists `target_index` and can leave it latched on a loaded tool, which is why the toolhead sensor alone ends the retry. A seated tool with both sensors clear is a feed the driver paused on: `current_tool`/`current_slot` keep naming it, but it is published as not loaded and its slot is not stamped LOADED (`#path_empty_under_seat_locked`) |
@@ -136,7 +136,7 @@ field a frame does not restate keeps its last value.
 | `status_code` (ACE 2), `slots[].status_code` / `slots[].status_detail` | Device fault detail; not read |
 | `temp` | Ambient/unit temperature (top-level; feeds `DryerInfo.current_temp_c`) |
 | `slots[4]` | Per-slot inventory; each entry carries `index`, **`tool`** (its own global tool index), `status` (**inventory only** — `"ready"`/`"empty"`, never `"loaded"`), `color` (`[r,g,b]`), **`material`** (not `type`; the backend reads `material` first with `type` as the ValgACE fallback), `temp` (print temp), `rfid` |
-| `slots[].park_state` | `"unknown"` / `"parked"` / `"loaded"`, not persisted: every slot reads `"unknown"` after a driver restart. Parsed on both the object path and `/server/ace/slots` (`src/printer/ams_backend_ace.cpp#note_park_state_locked`). An absent field or any other string is `unknown`, which draws as before. An idle slot (not the seat, `target_index` `-1`, action idle) with filament present and `park_state` `"parked"` draws its strand at `OUTPUT`, the segment the hub sensor uses (`#slot_parked_at_hub_locked`). `"parked"` covers an RDM-verified park just short of the hub and a fixed-length toolhead-only unload that need not reach it; the driver does not tell them apart yet, so both draw at the hub. `"loaded"` adds nothing: the seat and the sensors place that strand. The sensors, the seat and the toolchange phase rules always win |
+| `slots[].park_state` | `"unknown"` / `"parked"` / `"loaded"`, not persisted: every slot reads `"unknown"` after a driver restart. Parsed on both the object path and `/server/ace/slots` (`src/printer/ams_backend_ace.cpp#apply_slot_delta_locked`). An absent field or any other string is `unknown`, which draws as before. An idle slot (not the seat, `target_index` `-1`, action idle) with filament present and `park_state` `"parked"` draws its strand at `OUTPUT`, the segment the hub sensor uses (`#slot_parked_at_hub_locked`). `"parked"` covers an RDM-verified park just short of the hub and a fixed-length toolhead-only unload that need not reach it; the driver does not tell them apart yet, so both draw at the hub. `"loaded"` adds nothing: the seat and the sensors place that strand. The sensors, the seat and the toolchange phase rules always win |
 | `instance` | N, the unit's place in the chain |
 | `protocol` | `"ace1_json"` (ACE Pro) or `"ace2_proto"` (ACE 2) |
 | `model`, `firmware`, `boot_firmware`, `usb_port`, `usb_path` | Identity/telemetry (`"Anycubic Color Engine Pro"` / `"V1.3.856"` captured). An ACE 2 whose device reports no model gets the driver's own label (`"ACE2 (Shared Bus)"` or `"ACE2 (<port>)"`) |
@@ -177,12 +177,12 @@ toolhead through the one hub `rdm_sensor` watches.
   has not reported is stated with no slot marked, and every instance frame resolves the
   seat again, so it lands once that unit's slots arrive.
 - **Status**: each unit's `status` word is kept apart, so one unit reading `ready` does
-  not end another's `loading` (`#set_unit_action_locked`), and an IDLE resolved from them
-  (`busy` or `ready` while the driver feeds) leaves a load sent from the screen LOADING
-  until its own ack; `connection_state` sets the unit's link.
+  not end another's `loading` (`#report_firmware_action_locked`). While a load or unload sent from the
+  screen runs, the driver's words only move it between its phases; its own answer ends it,
+  and a unit's error shows from then on. `connection_state` sets the unit's link.
 - **Dryer**: each unit keeps its own dryer and environment, and the dryer commands name
   it: `ACE_START_DRYING INSTANCE=N TEMP= DURATION=` and `ACE_STOP_DRYING INSTANCE=N`
-  (`#dryer_instance_argument`). **Without `INSTANCE=` the driver acts on every unit**, so
+  (`#dryer_instance_locked`). **Without `INSTANCE=` the driver acts on every unit**, so
   the backend never omits it once it has seen this driver. The limits are the ACE Pro
   defaults (`src/printer/ace_slot_parse.cpp#ace_pro_dryer_info`): the driver checks each
   unit against its configured `max_dryer_temperature` (60 by default) but does not
@@ -194,7 +194,7 @@ query). **The REST path shows one unit only**: instance 0, at unit 0. The backen
 ignores the argument), reads each REST slot's `tool` as the object path does, and names
 the instance `/status` reports serving in its slot and dryer commands
 (`#ace_instance_for_unit_locked`). A chain with no instance 0 answers those polls with HTTP 200 and a
-result carrying only `error`; that counts as a failed poll (`#rest_poll_answered`): the
+result carrying only `error`; that counts as a failed poll (`#rest_result_answered`): the
 inventory stands, and with no data ever the missing-bridge error surfaces.
 
 **Pushed by the HelixPrint plugin.** Where the plugin's `vendor_ace` feature is ready
@@ -260,16 +260,17 @@ These are the native verbs from GoKlipper `extras_ace.go` (ValgACE mirrors them)
 
 `ACE_CHANGE_TOOL` blocks Klipper's G-code queue until the change is over, so nothing sent
 meanwhile can stop it: a `TOOL=-1` would run after a load and unload it again. Hence
-`can_cancel_operation()` is false, no Abort is offered, and `cancel()` refuses as busy.
-When its answer times out (300 s), the action stands until Klipper has finished the script
-(`wait_out_script()`), and the seat is left to the driver's frames.
+no Abort is offered and `cancel()` refuses as busy (`#plan_job_locked`). A refused change ends
+in an error with Klipper's own words. When its answer times out (300 s), the action stands
+until Klipper has finished the script (`wait_out_script()`), and the seat is left to the
+driver's frames.
 
 > The ACEPRO driver resolves the unit for `ACE_FEED`, `ACE_RETRACT` and
 > `ACE_ENABLE/DISABLE_FEED_ASSIST` (and `ACE_SET_SLOT` and the other slot verbs) from
 > `T=<tool>` or `INSTANCE=<unit> INDEX=<local slot>`, and rejects `INDEX=` alone ("Must
 > specify either T=<tool> or INSTANCE=<inst> INDEX=<slot>", prestonbrown/helixscreen#1821).
 > Once the backend has seen an `ace_instance_N` object or the REST bridge's `ace_manager`,
-> `src/printer/ams_backend_ace.cpp#slot_command` sends the `INSTANCE=` form with the slot's
+> `src/printer/ams_backend_ace.cpp#slot_command_locked` sends the `INSTANCE=` form with the slot's
 > own unit's instance and its local index (on the REST path, the instance `/status`
 > serves); GoKlipper and ValgACE keep `INDEX=`. With nothing seated the commands address
 > the first slot of the first unit present, as slot 0 is on every driver; a slot on an
@@ -280,8 +281,8 @@ When its answer times out (300 s), the action stands until Klipper has finished 
 > When discovery lists `filament_hub`, `reset_available()` and `recover_available()` answer false
 > and `reset()` / `recover()` refuse with `NOT_SUPPORTED`, sending nothing.
 
-`reset()` sends `ACE_RESET` only once the backend is started and not busy (`check_preconditions()`);
-`recover()` sends `ACE_RECOVER` once it is started, busy or not, since a stuck operation is what
+`reset()` sends `ACE_RESET` only once the backend is started and not busy
+(`JobPlan::needs_idle`); `recover()` sends `ACE_RECOVER` once it is started, busy or not, since a stuck operation is what
 recovery is for. So an ACE wedged in `LOADING` or `PAUSED` refuses the sidebar Reset and Device
 Operations' Home as busy, while Recover still goes out.
 
@@ -303,7 +304,7 @@ These belong to ValgACE's Moonraker component (`ace_status.py`) and are used **o
 ### Tag reading
 
 `tag_reading()` keeps a bay's last frame whose `rfid` says identified (`true`, or `2` in
-the integer form): material, colour, and `temp_min`/`temp_max` when the frame carries them.
+the integer form): material, color, and `temp_min`/`temp_max` when the frame carries them.
 A finished read that found no tag (`false`, or `1`) or an emptied bay drops it; `0` and
 `3` are a read not finished yet and leave it standing. Both parse paths, the subscription
 and the REST bridge, record it (`src/printer/ams_backend_ace.cpp#note_tag_frame_locked`).
@@ -313,17 +314,18 @@ and the REST bridge, record it (`src/printer/ams_backend_ace.cpp#note_tag_frame_
 Where an edit goes depends on the driver:
 
 - **ACEPRO** (an `ace_instance_N` object, or the REST bridge's `ace_manager`): the driver keeps
-  each slot's colour, material and temperature in its inventory, so `apply_user_edit()` writes
+  each slot's color, material and temperature in its inventory, so `apply_user_edit()` writes
   them with `ACE_SET_SLOT INSTANCE=<unit> INDEX=<local> COLOR=R,G,B MATERIAL="<m>" TEMP=<t>`
   (all three required by the driver; TEMP is the edit's nozzle midpoint, else the material's
   default, 1-300; an edit with no color re-sends the one the inventory holds, else the "no
   color" gray `kAmsDefaultSlotColor`), and the lane shows the edit as Pending until the hub restates it. An edit
   naming no material is refused through the editor's inline error, except one that also clears
-  the colour, which is `ACE_SET_SLOT ... EMPTY=1`: Clear Spool's cleared edit sends that, once
+  the color, which is `ACE_SET_SLOT ... EMPTY=1`: Clear Spool's cleared edit sends that, once
   (`clear_slot_override()` is the lane half); the slot's presence comes back from the hardware
-  on the next heartbeat. The lane record is saved once the driver has run the write, and one it
-  rejects saves nothing. The driver's single per-slot `temp` is read as the slot's
-  temperature, so an edit that does not move it re-sends what the hub holds. The hub's colour
+  on the next heartbeat. The slot and the lane record take the edit at once, and both go
+  back when the driver refuses the write; a write nothing answered keeps the edit
+  (`src/printer/ams_engine_backend.cpp#apply_user_edit`). The driver's single per-slot `temp` is read as the slot's
+  temperature, so an edit that does not move it re-sends what the hub holds. The hub's color
   and material outrank the lane record. Parameters read from the driver source
   (Kobra-S1/ACEPRO, `cmd_ACE_SET_SLOT` in its ace commands module, commit 92ecc1ca); not run on hardware.
   A material holding `%`, an apostrophe or a control character is refused with nothing sent:
@@ -331,7 +333,7 @@ Where an edit goes depends on the driver:
   on `%` and shuts Klipper down, and releases before d9b927b1 single-quote that value
   unescaped (`src/printer/ams_backend_ace.cpp#ace_material_refusal`).
 - **Every other driver** (GoKlipper's `filament_hub`, ValgACE/BunnyACE `ace`, the REST bridge
-  without `ace_manager`): nothing writes a slot, so the lane record is the edit. The colour,
+  without `ace_manager`): nothing writes a slot, so the lane record is the edit. The color,
   material and brand the record states stand over the hub's memory
   (`src/printer/ams_backend_ace.cpp#file_hub_reading_locked`, `helix::ace::yield_to_record`);
   a different spool going in clears the record and the hub's reading shows again. A record
@@ -339,7 +341,7 @@ Where an edit goes depends on the driver:
   or delete) files the kept reading again beside it, so the slot follows at once
   (`src/printer/ams_backend_ace.cpp#refile_hub_reading_locked`). The repaint drops every field
   no source states any more and keeps the seated slot LOADED
-  (`src/printer/ams_backend_ace.cpp#paint_slot_from_lane_locked`).
+  (`src/printer/ams_backend_ace.cpp#repaint_locked`).
 
 Either way the lane record carries the rest: brand, spool, weights, temperatures.
 
@@ -379,13 +381,14 @@ the truth, so no `ACE_SET_SLOT ... EMPTY=1` goes out.
   is, but `ACE_SET_SLOT` marks the slot unread, so a tagged spool is read again and the tag's
   material replaces ours (`src/printer/ams_backend_ace.cpp#tag_put_back_locked`).
 - The notice stays until it is answered, and an unanswered question comes back after a restart. Its X
-  says the spool is the same and makes the material the record's
-  (`src/printer/ams_backend_ace.cpp#confirm_slot_record`). An edit does that too when it changes the
+  says the spool is the same and makes the material the record's, if the hub still states it. An edit does that too when it changes the
   material or the spool link; a saved pressure advance answers nothing. On the lane feeding a print
   the question waits for the end of the print.
 - Each slot has its own notice, so two changed slots are two questions.
 - An insert read before the records open is judged once they are, against the spool the bay held
   first (`src/printer/ams_backend_ace.cpp#judge_waiting_inserts`).
+- Inserts are judged on the object path only. A spool put in on a rig read through the REST bridge
+  asks nothing unless the hub's material changes.
 - An insert that asked leaves the material as it was, so another material set for that spool next is
   asked about as well.
 
@@ -407,11 +410,12 @@ What each driver states for a loaded slot with no tag that nobody set:
 
 Black beside a real material is copied: every fill-in black comes with one of the
 materials above, except an ACEPRO tag that carries a material but no color.
-A write that does not reach the printer refuses the edit and saves nothing. The REST bridge also reports `temp_min`/`temp_max`;
-they stand unless a user edit moved the slot's temperatures this session. The stored
-record keeps a nozzle temperature for every edit, the hub's own included, so it cannot
-say which were the user's: after a restart the hub's temperatures apply again
-(`src/printer/ams_backend_ace.cpp#apply_hub_temps_locked`).
+A write that does not reach the printer refuses the edit and saves nothing.
+
+**Temperatures.** ACEPRO's per-slot `temp` is the slot's nozzle temperature, over the record's
+(`#firmware_holds_nozzle_temp_locked`). Other drivers take no edit, so the lane record's nozzle
+temperature stands over the `temp_min`/`temp_max` their bridge reports, across restarts too, until
+the record is cleared. The bed temperature is always the record's.
 
 ### Capabilities
 
@@ -419,7 +423,7 @@ say which were the user's: after a restart the hub's temperatures apply again
 |---------|-----------|----------|
 | Endless Spool | Once the driver publishes `endless_spool_enabled` (ACEPRO) | On/off only (`ACE_ENABLE_ENDLESS_SPOOL` / `ACE_DISABLE_ENDLESS_SPOOL`); the driver picks the swap target from its match mode, so there is no per-slot backup (`src/printer/ams_backend_ace.cpp#get_endless_spool_capabilities`) |
 | Tool Mapping | No | `T<n>` loads the slot whose published `tool` is n, else slot n; no editable table |
-| Bypass Mode | Where the rig publishes `ace_pro_enabled` and has bypass macros | The macros (`ACE_BYPASS_ON` / `ACE_BYPASS_OFF` by default, user-overridable in settings) throw the ACE master switch; with no macros `enable_bypass()` refuses (prestonbrown/helixscreen#1677, `src/printer/ams_backend_ace.cpp#enable_bypass`) |
+| Bypass Mode | Where the rig publishes `ace_pro_enabled` and has bypass macros | The macros (`ACE_BYPASS_ON` / `ACE_BYPASS_OFF` by default, user-overridable in settings) throw the ACE master switch; with no macros `enable_bypass()` refuses (prestonbrown/helixscreen#1677, `src/printer/ams_backend_ace.cpp#plan_job_locked`) |
 | Spoolman | No | -- |
 | Auto-Heat on Load | No | -- |
 | Dryer | Yes | Built-in hardware dryer |
@@ -435,7 +439,7 @@ ACE is the primary backend with integrated dryer support. The `DryerInfo` struct
 
 Drying presets are derived from the filament database via `get_default_drying_presets()`.
 
-On the native path, live dryer state (status, target temp, duration, remaining time) is parsed directly from `filament_hub.dryer`. On the ACEPRO driver each unit has its own dryer, addressed by `INSTANCE=` (Path 3 above).
+On the native path, live dryer state (status, target temp, duration, remaining time) is parsed directly from `filament_hub.dryer`. On the ACEPRO driver each unit has its own dryer, addressed by `INSTANCE=` (Path 3 above). A start is refused while filament moves (`src/printer/ams_backend_ace.cpp#dryer_start_gcode_locked`). A running cycle is not changed in place: the screen asks, then stops and starts it.
 
 ---
 
