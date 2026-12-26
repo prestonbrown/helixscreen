@@ -31,6 +31,8 @@
 #include <string_view>
 #include <utility>
 
+#include "hv/json.hpp"
+
 namespace helix::printer {
 
 namespace {

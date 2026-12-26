@@ -28,6 +28,8 @@
 #include <utility>
 #include <vector>
 
+#include "hv/json.hpp"
+
 namespace helix::printer {
 
 ObservedMaterialCodes collect_observed_material_codes(const nlohmann::json& box_json,

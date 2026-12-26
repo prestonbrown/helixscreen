@@ -22,6 +22,8 @@
 #include <string>
 #include <utility>
 
+#include "hv/json.hpp"
+
 namespace helix::printer {
 
 AmsError firmware_slot_unknown(int bay) {

@@ -222,6 +222,26 @@ ToolChanger and INDX moved together, since INDX is a tool changer and sent throu
 - The changer keeps its own word (`report_changer_locked()`) beside the job instead of writing
   `system_info_.action` from six places. The mount-to-feed run stays hand-written.
 
+### What step 8 changed
+
+- `judge_job_locked()` came with it: the box answers *ok* to a load that moved nothing, so the
+  backend turns the outcome into `JobVerdict` Done, Stopped or Failed, the last in its own words.
+- `JobPlan::unwind`: the lines that put the fan and the G-code state back, each sent by itself
+  when the script may have stopped short.
+- `JobPlan::refusal_report` has three values, not two. On stock firmware the coded console line
+  is the message (`Console`): the job's ERROR stays up for one sync and settles, so no second
+  dialog opens. The Fork's jobs report themselves (`Job`). Every other backend keeps `Both`.
+- `send_job()` is one overridable step. An empty script is a success with nothing sent. The
+  external spool is a load target where `loads_external_spool_locked()` says so.
+- An edit the printer keeps under another product name waits for that name's echo.
+- `bypass_request_` is gone; the declaration moves when the job ends.
+- **No smaller by much.** The estimate took the phase tracking, the box's own command and the
+  two status schemas for duplicated rules. They are the firmware's, and stay.
+- The old edit answers stay in the base until Happy Hare has moved too: `record_once_written()`,
+  `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`.
+
+**Files:** CFS is one class in ten files, each with one subject.
+
 ### The pilot, in short
 
 ```cpp
@@ -339,7 +359,7 @@ it replaces, stop there.**
 | 5 | ToolChanger, INDX (done) | firmware that ends its own work, batch and park jobs, partly taken edits | 4,921, **4,700** | 1,773, **1,179** |
 | 6 | Happy Hare | dryer cycles by gate | 5,168, 4,255 | 1,391, 955 |
 | 7 | AD5X | none | 5,188, 4,525 | 3,469, 2,200 |
-| 8 | CFS | none; removes the old edit answers | 4,947, 4,285 | 2,795, 1,850 |
+| 8 | CFS (done) | verdict on a job, unwind, who reports a refusal | 4,947, **4,832** | 2,797, **1,101** |
 | 9 | Snapmaker, MultiACE | none | 5,397, 4,775 | 2,147, 1,470 |
 | 10 | Shared base folded into one class | removes the old hooks | 3,772, 3,285 | 3,393, 2,430 |
 | | The engine itself, after step 1 | | 0, **523** | 0, **117** |
@@ -434,9 +454,10 @@ included). AFC kept about 950 code lines more than its estimate, so the honest c
   syntax-checked.
 - That `M400` waits out every script, including ones that pause inside. It is
   `wait_out_script()`'s rule and has not been on hardware.
-- That ERROR in place of idle on CFS stock firmware does not show a second dialog beside the
-  decoded console one. The same holds for a refused OpenAMS command on the filament panel, whose
-  error dialog now opens. `fault_surface_correlation` matches exact text; check it in step 8.
+- That a refused OpenAMS command on the filament panel, whose error dialog now opens, does not
+  show beside a console one: `fault_surface_correlation` matches exact text.
+- Step 8 ran against test doubles; no K1, K2 or community box has had a load, a change, an edit or
+  a refused command from it.
 - The after-numbers for the seven backends nobody rewrote a sample of.
 - That U1 and ToolChanger fit `on_edit_started_locked()`: read against their code, not written.
 - That Moonraker answers scripts in the order it got them. Dropping CFS's bypass counter rests on

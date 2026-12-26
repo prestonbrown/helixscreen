@@ -22,6 +22,8 @@
 #include <utility>
 #include <vector>
 
+#include "hv/json.hpp"
+
 namespace helix::printer {
 
 void AmsBackendCfs::on_lane_records_read_locked() {

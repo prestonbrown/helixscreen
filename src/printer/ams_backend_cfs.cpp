@@ -39,6 +39,8 @@
 #include <utility>
 #include <vector>
 
+#include "hv/json.hpp"
+
 namespace helix::printer {
 
 namespace {

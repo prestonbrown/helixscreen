@@ -23,6 +23,8 @@
 #include <string>
 #include <utility>
 
+#include "hv/json.hpp"
+
 namespace helix::printer {
 
 void AmsBackendCfs::note_operation_pending() {

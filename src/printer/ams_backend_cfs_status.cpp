@@ -30,6 +30,8 @@
 #include <unordered_map>
 #include <utility>
 
+#include "hv/json.hpp"
+
 namespace helix::printer {
 
 void AmsBackendCfs::handle_status(const nlohmann::json& params) {
