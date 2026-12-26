@@ -15,12 +15,9 @@
 
 #include <chrono>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
-
-struct MoonrakerError;
 
 namespace helix {
 
@@ -115,10 +112,6 @@ struct JobVerdict {
         return {Kind::Failed, std::move(why)};
     }
 };
-
-/// What an error answer says about the script it answers. nullopt: Klipper may still be
-/// running it, so nothing has ended (a timeout).
-[[nodiscard]] std::optional<JobOutcome> job_outcome_of(const MoonrakerError& err);
 
 /// How long the firmware may report an action before it counts as stuck.
 inline constexpr std::chrono::seconds kDefaultActionBudget{15 * 60};

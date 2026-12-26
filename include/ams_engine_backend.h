@@ -40,6 +40,10 @@
 
 namespace helix {
 
+/// What an error answer says about the script it answers. nullopt: Klipper may still be
+/// running it, so nothing has ended (a timeout).
+[[nodiscard]] std::optional<JobOutcome> job_outcome_of(const MoonrakerError& err);
+
 class AmsEngineBackend : public AmsSubscriptionBackend {
   public:
     using AmsSubscriptionBackend::AmsSubscriptionBackend;
