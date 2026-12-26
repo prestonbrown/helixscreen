@@ -37,6 +37,7 @@
 #include "macro_choice.h"
 #include "post_op_cooldown_manager.h"
 #include "printer_discovery.h"
+#include "printer_state.h"
 #include "settings_manager.h"
 #include "spdlog/spdlog.h"
 #include "text_io.h"
@@ -699,6 +700,7 @@ void AmsBackendAce::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         target_index_ = -1;
+        toolchange_in_progress_.reset();
         driver_action_ = false;
         swap_hub_cleared_ = false;
         system_info_.pending_target_slot = -1;
@@ -1677,17 +1679,32 @@ int AmsBackendAce::tool_for_slot_locked(int slot_index) const {
     return instance_objects_ ? -1 : slot_index;
 }
 
+bool AmsBackendAce::driver_changes_tool_locked() const {
+    if (toolchange_in_progress_) {
+        return *toolchange_in_progress_;
+    }
+    // Without the flag, a target outside a running print that this screen sent
+    // nothing for is taken for a failed toolchange's.
+    return !api_ || own_op_ != AmsAction::IDLE ||
+           print_blocks_filament_op(api_->printer_state().print_state().get_print_lifecycle(),
+                                    /*backend_self_homes=*/false);
+}
+
 bool AmsBackendAce::apply_target_index_locked(const json& data) {
     // Caller holds mutex_. Absent means unchanged: notify frames carry only
     // changed fields.
     if (auto v = ams::read_integer_field(data, "target_index")) {
         target_index_ = *v;
     }
+    if (auto v = ams::read_field<bool>(data, "toolchange_in_progress")) {
+        toolchange_in_progress_ = *v;
+    }
 
     const int prev_pending = system_info_.pending_target_slot;
     const AmsAction prev_action = system_info_.action;
 
-    if (target_index_ >= 0 && target_index_ != system_info_.current_tool) {
+    if (target_index_ >= 0 && target_index_ != system_info_.current_tool &&
+        driver_changes_tool_locked()) {
         system_info_.pending_target_slot = slot_for_tool_locked(target_index_);
         if (path_sensors_seen_ && !rdm_sensor_) {
             swap_hub_cleared_ = true;

@@ -566,9 +566,14 @@ class AmsBackendAce : public AmsSubscriptionBackend {
     /// a T<n> mid-print, a macro) shows on the path before the tool seats.
     /// Swapping out a seated tool reads as UNLOADING until the hub sensor
     /// clears, so the path stays on the outgoing lane while it retracts.
+    /// A failed toolchange leaves the target set for RESUME to retry; nothing
+    /// moves then, so it shows as neither busy nor pending.
     /// Caller holds mutex_; parse the path sensors first.
     /// @return true when pending_target_slot or action changed
     bool apply_target_index_locked(const nlohmann::json& data);
+
+    /// The driver is working toward target_index_, not only remembering it.
+    [[nodiscard]] bool driver_changes_tool_locked() const;
 
     /// Seat the loaded tool from a slot index (loaded_slot, the ValgACE
     /// "loaded" scan, current_filament's parsed local index): -1 clears,
@@ -873,6 +878,8 @@ class AmsBackendAce : public AmsSubscriptionBackend {
     /// the two phases apart.
     int target_index_ = -1;
     bool driver_action_ = false;
+    /// The manager's `toolchange_in_progress`; unset on a driver without it.
+    std::optional<bool> toolchange_in_progress_;
     // The load (LOADING) or unload (UNLOADING) this backend sent and still
     // owns, IDLE when none: its action ends with the command's ack, not when a
     // unit reads ready or the driver's target clears. Guarded by mutex_.

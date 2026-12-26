@@ -1127,6 +1127,38 @@ TEST_CASE("ACE unload sent from the screen stays UNLOADING through a unit's read
     CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
 }
 
+// A toolchange that raises leaves target_index on the tool it never loaded.
+TEST_CASE_METHOD(LVGLUITestFixture, "ACE a failed toolchange mid-print leaves Load and Unload open",
+                 "[ams][ace]") {
+    const bool states_progress = GENERATE(true, false);
+    CAPTURE(states_progress);
+    MockPrinter printer;
+    AmsBackendAceTestHelper helper(&printer.api, nullptr);
+    helper.set_running(true);
+    const auto print_is = [&](const char* state) {
+        printer.state.update_from_status({{"print_stats", {{"state", state}}}});
+    };
+    print_is("printing");
+    AceTestAccess::parse_ace(helper, make_kobra_instance_object());
+    AceTestAccess::parse_ace(helper, make_kobra_manager_object(0));
+
+    json started{{"target_index", 2}};
+    json failed{{"rdm_sensor", true}};
+    if (states_progress) {
+        started["toolchange_in_progress"] = true;
+        failed["toolchange_in_progress"] = false;
+    }
+    notify_ace(helper, started);
+    REQUIRE(ams_action_is_busy(helper.get_test_system_info().action));
+
+    print_is("paused");
+    notify_ace(helper, failed);
+    const auto info = helper.get_test_system_info();
+    CHECK(info.action == AmsAction::IDLE);
+    CHECK(info.pending_target_slot == -1);
+    CHECK(helper.unload_filament(0).success());
+}
+
 TEST_CASE("ACE REST bridge reads target_index from ace_manager", "[ams][ace][1678]") {
     AmsBackendAceTestHelper helper;
     helper.test_parse_slots_response({{"slots",
