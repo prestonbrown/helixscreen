@@ -54,6 +54,10 @@ constexpr int kQidiMaxBoxes = qidi::kMaxBoxes;
 /// The helper-pack macro that dries with an off timer on firmware without box_extras.
 constexpr const char* kBoxDryMacroObject = "gcode_macro HELIX_BOX_DRY";
 
+/// How long past a cycle's end the printer's timer has to act before the app does, and
+/// how long the app waits before it asks again.
+constexpr std::time_t kOverrunGraceS = 60;
+
 bool box_dry_macro_loaded() {
     return helix::MacroParamCache::instance().has_macro("HELIX_BOX_DRY");
 }
@@ -442,6 +446,30 @@ void AmsBackendQidi::handle_status(const nlohmann::json& notification) {
     }
     if (const auto* dry_it = json_util::find_object(notification, kBoxDryMacroObject)) {
         apply_box_dry_macro(*dry_it);
+    }
+    end_overrun_heat();
+}
+
+void AmsBackendQidi::end_overrun_heat() {
+    std::vector<int> boxes;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (drying_timer_supported_) {
+            return;
+        }
+        const std::time_t now = now_fn_();
+        for (size_t u = 0; u < dryer_info_.size(); ++u) {
+            std::time_t& end = dry_end_epoch_[u];
+            if (end > 0 && dryer_info_[u].target_temp_c > 0.0f && now >= end + kOverrunGraceS) {
+                end = now;
+                boxes.push_back(static_cast<int>(u) + 1);
+            }
+        }
+    }
+    for (const int box : boxes) {
+        spdlog::warn("{} Box {} is still heating past its drying time; turning it off",
+                     backend_log_tag(), box);
+        execute_gcode(box_heater_off(box));
     }
 }
 

@@ -135,6 +135,19 @@ TEST_CASE("QIDI Box dries on a timer the printer keeps, or not at all",
     CHECK(running.update_drying(60.0f).success());
     REQUIRE(running.sent.size() == 1);
     CHECK(running.sent[0] == "HELIX_BOX_DRY BOX=1 TEMP=60 MINUTES=90 END=1005400");
+
+    // Heat a minute past its end is turned off from here, once; box_extras owns its own.
+    const json heating{{"heater_generic heater_box1", json{{"target", 60.0}}}};
+    for (const bool timer : {true, false}) {
+        running.sent.clear();
+        QidiBoxTestAccess::set_drying_timer_supported(running, timer);
+        for (const std::time_t now : {1'005'459, 1'005'460, 1'005'461}) {
+            QidiBoxTestAccess::set_clock(running, [now] { return now; });
+            running.fire_status(heating);
+            CHECK(running.sent.size() == (timer || now < 1'005'460 ? 0 : 1));
+        }
+    }
+    CHECK(running.sent.back() == "SET_HEATER_TEMPERATURE HEATER=heater_box1 TARGET=0");
     macros.clear();
 
     // The refusal names the range in the display unit (the per-test reset restores °C).
