@@ -288,7 +288,6 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         finish_job(id, kind, *plan, outcome, why);
     };
     auto token = lifetime_.token();
-    const bool silent = id == 0;
     const auto ran = [ended] { ended(JobOutcome::Ran, {}); };
     const auto failed = [this, id, token, ended](const MoonrakerError& err) {
         // Without a connection this runs inside execute_gcode(), whose return value
@@ -306,21 +305,28 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
                             });
         });
     };
-    const bool job_reports = plan->refusal_report == RefusalReport::Job;
-    AmsError sent = plan->home_first || job_reports
-                        ? ensure_homed_then(plan->gcode, ran, failed,
-                                            static_cast<uint32_t>(plan->operations) *
-                                                IMoonrakerAPI::kAmsOperationTimeoutMs,
-                                            /*skip_homing=*/!plan->home_first, silent,
-                                            /*caller_surfaces_errors=*/job_reports,
-                                            [ended](const MoonrakerError& err) {
-                                                ended(JobOutcome::NotSent, err.localized_message());
-                                            })
-                        : execute_gcode(plan->gcode, ran, failed, silent);
+    AmsError sent = send_job(*plan, ran, failed, [ended](const MoonrakerError& err) {
+        ended(JobOutcome::NotSent, err.localized_message());
+    });
     if (!sent.success()) {
         ended(JobOutcome::NotSent, {}); // the caller reports @p sent
     }
     return sent;
+}
+
+AmsError AmsEngineBackend::send_job(const JobPlan& plan, helix::SharedCallback<void()> ran,
+                                    helix::SharedCallback<void(const MoonrakerError&)> failed,
+                                    helix::SharedCallback<void(const MoonrakerError&)> not_sent) {
+    const bool silent = plan.action == AmsAction::IDLE;
+    const bool job_reports = plan.refusal_report == RefusalReport::Job;
+    if (!plan.home_first && !job_reports) {
+        return execute_gcode(plan.gcode, std::move(ran), std::move(failed), silent);
+    }
+    return ensure_homed_then(plan.gcode, std::move(ran), std::move(failed),
+                             static_cast<uint32_t>(plan.operations) *
+                                 IMoonrakerAPI::kAmsOperationTimeoutMs,
+                             /*skip_homing=*/!plan.home_first, silent,
+                             /*caller_surfaces_errors=*/job_reports, std::move(not_sent));
 }
 
 void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan,
@@ -644,9 +650,12 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
     if (plan.stored) {
         // The lane waits for the values the printer will echo, not for the ones picked. They are
         // the printer's to change on a linked spool too.
-        helix::ams::file_pending(lane_id(slot_index), helix::ams::user_edit_observation(
-                                                          edited, *plan.stored,
-                                                          /*spool_owns_linked_fields=*/false));
+        helix::ams::Observation echoed = helix::ams::user_edit_observation(
+            edited, *plan.stored, /*spool_owns_linked_fields=*/false);
+        if (plan.stored->product_name != edited.product_name) {
+            echoed.product_name = plan.stored->product_name;
+        }
+        helix::ams::file_pending(lane_id(slot_index), echoed);
     }
     if (!plan.command.empty()) {
         AmsError sent =
