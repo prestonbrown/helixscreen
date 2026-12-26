@@ -145,8 +145,11 @@ bool write_file_atomic(const std::string& link_path, std::string_view data, Dura
     // 32 bits: MIPS32 has no native 8-byte atomics, and helix-splash and
     // helix-watchdog link this file without libatomic.
     static std::atomic<uint32_t> seq{0};
-    const std::string tmp = path + "." + std::to_string(::getpid()) + "." +
-                            std::to_string(seq.fetch_add(1, std::memory_order_relaxed)) + ".tmp";
+    const std::string tmp = identity != nullptr && identity->staging_suffix != nullptr
+                                ? path + identity->staging_suffix
+                                : path + "." + std::to_string(::getpid()) + "." +
+                                      std::to_string(seq.fetch_add(1, std::memory_order_relaxed)) +
+                                      ".tmp";
 #if defined(ESP_PLATFORM)
     (void)identity; // no permissions or owners on the firmware's filesystem
     File f = open_file(tmp, "wb");
