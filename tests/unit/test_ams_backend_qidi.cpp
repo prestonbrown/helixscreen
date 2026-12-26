@@ -97,6 +97,15 @@ class RecordingQidiBackend : public AmsBackendQidi {
     // arrive because the command never reached the box.
     bool fail_dispatch = false;
     std::vector<std::string> sent;
+
+    // The lines of `sent` as the one script they were.
+    [[nodiscard]] std::string script() const {
+        std::string out;
+        for (const auto& line : sent) {
+            out += (out.empty() ? "" : "\n") + line;
+        }
+        return out;
+    }
 };
 
 // Clear Spool as the slot menu runs it: the cleared edit, which writes the
@@ -630,8 +639,7 @@ TEST_CASE("QIDI Box load_filament: heats, EXTRUDER_LOADs the slot, clears, cools
     auto err = backend.load_filament(2);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M109 S250\nEXTRUDER_LOAD SLOT=slot2\nCLEAR_NOZZLE\nM104 S0");
+    REQUIRE(backend.script() == "M109 S250\nEXTRUDER_LOAD SLOT=slot2\nCLEAR_NOZZLE\nM104 S0");
 }
 
 TEST_CASE("QIDI Box load_filament: addresses the slot directly, not value_t mapping",
@@ -645,8 +653,7 @@ TEST_CASE("QIDI Box load_filament: addresses the slot directly, not value_t mapp
     auto err = backend.load_filament(3);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M109 S250\nEXTRUDER_LOAD SLOT=slot3\nCLEAR_NOZZLE\nM104 S0");
+    REQUIRE(backend.script() == "M109 S250\nEXTRUDER_LOAD SLOT=slot3\nCLEAR_NOZZLE\nM104 S0");
 }
 
 TEST_CASE("QIDI Box load_filament: unloads a different loaded slot first",
@@ -659,9 +666,8 @@ TEST_CASE("QIDI Box load_filament: unloads a different loaded slot first",
     auto err = backend.load_filament(2);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
     REQUIRE(
-        backend.sent[0] ==
+        backend.script() ==
         "M603 S250\nENABLE_ALL_SENSOR\nM109 S250\nEXTRUDER_LOAD SLOT=slot2\nCLEAR_NOZZLE\nM104 S0");
 }
 
@@ -673,8 +679,7 @@ TEST_CASE("QIDI Box load_filament accepts global slots from later boxes",
     auto err = backend.load_filament(5);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M109 S250\nEXTRUDER_LOAD SLOT=slot5\nCLEAR_NOZZLE\nM104 S0");
+    REQUIRE(backend.script() == "M109 S250\nEXTRUDER_LOAD SLOT=slot5\nCLEAR_NOZZLE\nM104 S0");
 }
 
 TEST_CASE("QIDI Box load_filament: reloading the active slot does not self-unload",
@@ -685,9 +690,8 @@ TEST_CASE("QIDI Box load_filament: reloading the active slot does not self-unloa
     auto err = backend.load_filament(2);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
     // No leading M603 — slot 2 is already the loaded slot.
-    REQUIRE(backend.sent[0] == "M109 S250\nEXTRUDER_LOAD SLOT=slot2\nCLEAR_NOZZLE\nM104 S0");
+    REQUIRE(backend.script() == "M109 S250\nEXTRUDER_LOAD SLOT=slot2\nCLEAR_NOZZLE\nM104 S0");
 }
 
 TEST_CASE("QIDI Box unload_filament: emits M603 (stock unload)", "[ams][qidi_box][write_path]") {
@@ -696,8 +700,7 @@ TEST_CASE("QIDI Box unload_filament: emits M603 (stock unload)", "[ams][qidi_box
     auto err = backend.unload_filament(1);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M603 S250\nENABLE_ALL_SENSOR");
+    REQUIRE(backend.script() == "M603 S250\nENABLE_ALL_SENSOR");
 }
 
 TEST_CASE("QIDI Box unload_filament with -1 unloads the active slot via M603",
@@ -709,8 +712,7 @@ TEST_CASE("QIDI Box unload_filament with -1 unloads the active slot via M603",
     auto err = backend.unload_filament(-1);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M603 S250\nENABLE_ALL_SENSOR");
+    REQUIRE(backend.script() == "M603 S250\nENABLE_ALL_SENSOR");
 }
 
 TEST_CASE("QIDI Box unload_filament accepts global slots from later boxes",
@@ -721,8 +723,7 @@ TEST_CASE("QIDI Box unload_filament accepts global slots from later boxes",
     auto err = backend.unload_filament(5);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M603 S250\nENABLE_ALL_SENSOR");
+    REQUIRE(backend.script() == "M603 S250\nENABLE_ALL_SENSOR");
 }
 
 TEST_CASE("QIDI Box unload_filament with -1 and nothing loaded errors",
@@ -744,8 +745,7 @@ TEST_CASE("QIDI Box unload falls back to EXTRUDER_UNLOAD when M603 is absent",
     auto err = backend.unload_filament(1);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M109 S250\nEXTRUDER_UNLOAD SLOT=slot1\nM104 S0");
+    REQUIRE(backend.script() == "M109 S250\nEXTRUDER_UNLOAD SLOT=slot1\nM104 S0");
 }
 
 TEST_CASE("QIDI Box load omits CLEAR_NOZZLE when the macro is absent",
@@ -756,8 +756,7 @@ TEST_CASE("QIDI Box load omits CLEAR_NOZZLE when the macro is absent",
     auto err = backend.load_filament(2);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M109 S250\nEXTRUDER_LOAD SLOT=slot2\nM104 S0");
+    REQUIRE(backend.script() == "M109 S250\nEXTRUDER_LOAD SLOT=slot2\nM104 S0");
 }
 
 TEST_CASE("QIDI Box change_tool resolves to the slot and drives the load path",
@@ -769,8 +768,7 @@ TEST_CASE("QIDI Box change_tool resolves to the slot and drives the load path",
     auto err = backend.change_tool(3);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M109 S250\nEXTRUDER_LOAD SLOT=slot3\nCLEAR_NOZZLE\nM104 S0");
+    REQUIRE(backend.script() == "M109 S250\nEXTRUDER_LOAD SLOT=slot3\nCLEAR_NOZZLE\nM104 S0");
 }
 
 TEST_CASE("QIDI Box change_tool resolves tool mappings in later boxes",
@@ -781,8 +779,7 @@ TEST_CASE("QIDI Box change_tool resolves tool mappings in later boxes",
     auto err = backend.change_tool(0);
 
     REQUIRE(err.success());
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "M109 S250\nEXTRUDER_LOAD SLOT=slot5\nCLEAR_NOZZLE\nM104 S0");
+    REQUIRE(backend.script() == "M109 S250\nEXTRUDER_LOAD SLOT=slot5\nCLEAR_NOZZLE\nM104 S0");
 }
 
 TEST_CASE("QIDI Box set_tool_mapping emits SAVE_VARIABLE for value_t<N>",
@@ -2294,6 +2291,15 @@ class RecordingQidiWithApi : public AmsBackendQidi {
         (void)on_complete;
         return helix::AmsErrorHelper::success();
     }
+    helix::AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()>,
+                                  helix::SharedCallback<void(const MoonrakerError&)> on_error,
+                                  bool /*silent*/) override {
+        sent.push_back(gcode);
+        last_error = std::move(on_error);
+        return helix::AmsErrorHelper::success();
+    }
+    /// Answers the last script sent with an error callback.
+    helix::SharedCallback<void(const MoonrakerError&)> last_error;
     std::vector<std::string> sent;
 };
 
@@ -2387,6 +2393,35 @@ TEST_CASE_METHOD(QidiHomingGuardFixture,
         set_print_state(helix::PrintJobState::COMPLETE);
         REQUIRE(backend->load_filament(2).success());
         CHECK_FALSE(backend->sent.empty());
+    }
+}
+
+TEST_CASE_METHOD(QidiHomingGuardFixture,
+                 "QIDI turns the nozzle off after a load or unload Klipper fails, not in a print",
+                 "[ams][qidi_box][homing_guard]") {
+    using E = MoonrakerErrorType;
+    using P = helix::PrintJobState;
+    struct Row {
+        E error;
+        P state;
+        bool cools;
+    };
+    for (const Row& row :
+         {Row{E::JSON_RPC_ERROR, P::STANDBY, true}, Row{E::TIMEOUT, P::STANDBY, false},
+          Row{E::JSON_RPC_ERROR, P::PRINTING, false}, Row{E::JSON_RPC_ERROR, P::PAUSED, false}}) {
+        for (const bool load : {true, false}) {
+            CAPTURE(static_cast<int>(row.error), static_cast<int>(row.state), load);
+            set_print_state(P::STANDBY);
+            REQUIRE((load ? backend->load_filament(2) : backend->unload_filament(1)).success());
+            backend->sent.clear();
+            set_print_state(row.state);
+            MoonrakerError err;
+            err.type = row.error;
+            REQUIRE(backend->last_error);
+            backend->last_error(err);
+            CHECK(backend->sent ==
+                  (row.cools ? std::vector<std::string>{"M104 S0"} : std::vector<std::string>{}));
+        }
     }
 }
 

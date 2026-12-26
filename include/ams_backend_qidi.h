@@ -278,6 +278,11 @@ class AmsBackendQidi : public AmsSubscriptionBackend {
     /// the extruder.
     [[nodiscard]] std::string build_unload_gcode(int slot_index, int temp) const;
 
+    /// Send @p script, which heats the nozzle and cools it on its last line. Klipper
+    /// drops the rest of a script that raises, so the nozzle is then turned off from
+    /// here, unless a print holds it. @p home homes first where needed.
+    AmsError send_nozzle_script(const std::string& script, bool home);
+
     /// Detect firmware-version-dependent capabilities from the macro set and log
     /// a fingerprint. The 1.1.x -> 01.01.02 QIDI refactor changes the macro
     /// surface (e.g. T0-T3 absent on Q2 1.1.1), so we branch on capability rather

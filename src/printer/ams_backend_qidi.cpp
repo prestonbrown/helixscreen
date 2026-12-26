@@ -1515,6 +1515,26 @@ std::string AmsBackendQidi::build_unload_gcode(int slot_index, int temp) const {
     return g;
 }
 
+AmsError AmsBackendQidi::send_nozzle_script(const std::string& script, bool home) {
+    auto failed = [this](const MoonrakerError& err) {
+        // After a timeout the script may still be loading on the hot nozzle.
+        if (err.raised_by_klipper() && !print_holds_printer()) {
+            spdlog::warn("{} Filament script failed; turning the nozzle off", backend_log_tag());
+            execute_gcode("M104 S0");
+        }
+    };
+    if (!home) {
+        return execute_gcode(script, nullptr, std::move(failed), /*silent=*/true);
+    }
+    // A failed G28 comes before any heat of ours, so it leaves the nozzle alone.
+    return ensure_homed_then(
+        script, nullptr, std::move(failed), IMoonrakerAPI::kAmsOperationTimeoutMs,
+        /*skip_homing=*/false, /*silent=*/true, /*caller_surfaces_errors=*/false,
+        [this](const MoonrakerError& err) {
+            spdlog::error("{} Homing before the load failed: {}", backend_log_tag(), err.message);
+        });
+}
+
 AmsError AmsBackendQidi::do_load_filament(int slot_index) {
     spdlog::info("{} load_filament(slot={})", backend_log_tag(), slot_index);
     int load_temp = kQidiDefaultLoadTempC;
@@ -1570,16 +1590,16 @@ AmsError AmsBackendQidi::do_load_filament(int slot_index) {
         // The stock CLEAR_NOZZLE macro makes absolute XY/Z wipe moves with no
         // homing guard of its own (it assumes a print context). A load triggered
         // from idle may be unhomed, which would error "Must home axis first"
-        // mid-sequence and leave the hotend hot (the trailing M104 S0 never runs).
+        // mid-sequence.
         // EXTRUDER_LOAD itself doesn't move the toolhead, so only the wipe needs
         // this — route through ensure_homed_then() so Moonraker's
         // toolhead.homed_axes is checked and G28 runs first when needed.
         seq += "CLEAR_NOZZLE\n";
         seq += "M104 S0";
-        return ensure_homed_then(seq);
+        return send_nozzle_script(seq, /*home=*/true);
     }
     seq += "M104 S0";
-    return execute_gcode(seq);
+    return send_nozzle_script(seq, /*home=*/false);
 }
 
 AmsError AmsBackendQidi::do_unload_filament(int slot_index) {
@@ -1626,7 +1646,7 @@ AmsError AmsBackendQidi::do_unload_filament(int slot_index) {
     // UNLOAD_FILAMENT proved inert on Q2 firmware. M603 acts on whatever is in
     // the extruder, so the slot index only selects the unload temperature
     // (used by the EXTRUDER_UNLOAD fallback for firmware without M603).
-    return execute_gcode(build_unload_gcode(target_slot, unload_temp));
+    return send_nozzle_script(build_unload_gcode(target_slot, unload_temp), /*home=*/false);
 }
 
 AmsError AmsBackendQidi::do_select_slot(int /*slot_index*/) {
