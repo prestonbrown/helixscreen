@@ -4,7 +4,7 @@
 # Lab smoke farm runner (#1910): walk a dev-feature build of one commit with lab-smoke.sh on
 # each lab printer, then leave every printer exactly as it was.
 #
-#   scripts/lab-farm.sh [--devices NAME,...] [--out DIR] [--payload-dir DIR] [--rss] [--dry-run] <commit>
+#   scripts/lab-farm.sh [--devices NAME,...] [--out DIR] [--payload-dir DIR] [--rss] [--perf] [--dry-run] <commit>
 #
 # The build is STAGED, never deployed. Per printer: stage the payload in <parent>/helix-lab
 # beside the install (the row's lab.stage_dir), stop the service, run the staged launcher
@@ -82,6 +82,15 @@
 # since; then start the service and check its app runs from the install. The database items
 # are every namespace the app writes, and the two name keys it writes for Mainsail and Fluidd.
 #
+# --perf, after the walk and inside the same stop: the walked app is killed and fresh mock
+# instances of the staged build are measured (lib/perf_measure.sh): CPU idle, in a mock print
+# and in one with animations off, and resident memory and its peak after start, after a tour
+# of the main screens and at the end of the print samples. Each is compared with the row's
+# budgets; <out>/<device>/perf.json and one LAB_RESULTS record of kind "perf" hold them, and
+# <out>/perf.txt a line per one over budget or unmeasured. It adds about 3 minutes a device
+# (about 1 on a build with no mock). Printing is asked again before each phase; a print that
+# started meanwhile gets the staged app back before the restore waits for it.
+#
 # Results: <out>/<device>/ holds before/ and after/ (manifest, version, Moonraker database
 # items, plugin-state snapshot), walk/ (lab-smoke's summary.tsv and PNGs), app.log and
 # launcher.log (the staged app's log and its launcher's output, the last LAB_APP_LOG_MAX bytes
@@ -89,9 +98,9 @@
 #   <utc> <device> PASS|FAIL|NOT-A-PASS|SKIPPED|RESTORE-FAILED|RESTORE-PENDING <reason> <installed version> <commit> <rss_kb|-> dev-feature build
 #
 #   0  every device that ran passed, and at least one ran
-#   1  a walk failed on at least one device
+#   1  a walk failed or a measurement was over budget on at least one device
 #   2  not a pass: bad arguments or payload, missing credentials, a stage or launch failure,
-#      lab-smoke exit 2, 4 or 64
+#      lab-smoke exit 2, 4 or 64, a phase that gave no usable sample
 #   3  every selected device was skipped (offline, busy, claimed, quarantined, install
 #      mismatch, camera, unreadable database or backup)
 #   5  a restore failed or is pending: a printer is not as it was. The device's claim is kept
@@ -107,7 +116,8 @@
 # to exit after a stop that timed out), LAB_KILL_WAIT (10 s), LAB_APP_LOG_MAX (2097152 bytes
 # of each staged log kept), LAB_LOG_ROOM_KB (8192 KB free beyond the payload for those logs),
 # SETTLE
-# (30 s, --rss), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
+# (30 s, --rss and --perf), LAB_PERF_WINDOW (10 s), LAB_PERF_SAMPLES (2), LAB_PERF_TOUR_PAUSE
+# (2 s on each screen), LAB_PING_WAIT (60 s), LAB_START_WAIT (30 s for the restored app to appear),
 # LAB_LAUNCH_WAIT (30 s for the staged one),
 # LAB_STABLE (20 s it must then stay up), LAB_DRM_WAIT (60 s for it to open the DRM device).
 # Test hooks: LAB_DEVICE_ROOT reads that directory as the device's "/"; LAB_SMOKE,
@@ -155,6 +165,9 @@ LAB_START_WAIT="${LAB_START_WAIT:-30}"
 LAB_LAUNCH_WAIT="${LAB_LAUNCH_WAIT:-30}"
 LAB_DRM_WAIT="${LAB_DRM_WAIT:-60}"
 SETTLE="${SETTLE:-30}"
+LAB_PERF_WINDOW="${LAB_PERF_WINDOW:-10}"
+LAB_PERF_SAMPLES="${LAB_PERF_SAMPLES:-2}"
+LAB_PERF_TOUR_PAUSE="${LAB_PERF_TOUR_PAUSE:-2}"
 export LAB_DEVICE_ROOT="${LAB_DEVICE_ROOT:-}"
 LAB_CLOCK=""
 [ -n "$LAB_DEVICE_ROOT" ] && LAB_CLOCK="${LAB_FAKE_CLOCK_FILE:-}"
@@ -182,6 +195,8 @@ LAB_SNAPSHOT_SECTIONS="paths.txt components_ls.txt gcodes_ls.txt backups.txt uni
 # lab_config_moonraker, lab_in_list and LAB_IDLE_STATES: one definition of "idle".
 # shellcheck source=lab-smoke.sh
 . "$HERE/lab-smoke.sh"
+# shellcheck source=lib/perf_measure.sh
+. "$HERE/lib/perf_measure.sh"
 
 lf_ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 lf_log() { echo "[$(date -u +%H:%M:%S)] lab-farm: $*" >&2; }
@@ -310,6 +325,13 @@ manifest() {
           elif [ -d "$p" ]; then echo "D $p"
           fi
       done )
+}
+
+# The environment of a staged app: <data root> <writable dir>, as the app sees them. A service
+# restarts it, so the app never runs the startup relink into printer_data.
+stage_env() {
+    echo "HELIX_CACHE_DIR=$2/cache HOME=$2/home HELIX_TMP_DIR=$2/tmp HELIX_DATA_DIR=$1" \
+        "HELIX_SERVICE_RESTARTS=1 HELIX_DISABLE_AUTO_UPDATES=1 HELIX_NO_SPLASH=1 HELIX_DIAGNOSTIC_UPLOADS=0"
 }
 
 in_root() { # <path as the app sees it> [args]
@@ -450,7 +472,7 @@ deadman() { # <stage> <install> <tick> <start> <svc timeout> <moonraker url> <de
                   fi
               fi
               if job_alive; then sleep "$3"; continue; fi
-              rm -f "$_a"
+              rm -f "$_a" "$(hp "$1")/perf.go"
               # shellcheck disable=SC2046  # one word per pid
               kill_wait 10 $(stage_pids "$1" | sort -u)
               [ -n "$(pids_in "$1")$(pids_in "$2")" ] || svc_run "$4" "$5" shell >/dev/null
@@ -653,11 +675,8 @@ stoparm) # <stage> <install> <seconds> <tick> <stop> <start> <svc timeout> <url>
     ;;
 launch) # <stage> <drm or ""> <seconds>: start the staged launcher, report the staged app's pid
     _sa=$(ap "$1")
-    _env="HELIX_CACHE_DIR=$_sa/cache HELIX_LOG_DEST=file HELIX_LOG_FILE=$_sa/lab.log HELIX_DISABLE_AUTO_UPDATES=1"
-    _env="$_env HELIX_NO_SPLASH=1 HELIX_DIAGNOSTIC_UPLOADS=0 HOME=$_sa/home"
-    # Every writable path inside the stage: config, data root and cwd, temp files. A service
-    # restarts it, so the app never runs the startup relink into printer_data.
-    _env="$_env HELIX_CONFIG_DIR=$_sa/config HELIX_DATA_DIR=$_sa HELIX_TMP_DIR=$_sa/tmp HELIX_SERVICE_RESTARTS=1"
+    # Every writable path inside the stage: config, data root and cwd, temp files.
+    _env="$(stage_env "$_sa" "$_sa") HELIX_CONFIG_DIR=$_sa/config HELIX_LOG_DEST=file HELIX_LOG_FILE=$_sa/lab.log"
     [ -n "${2:-}" ] && _env="$_env HELIX_DRM_DEVICE=$2"
     _ss=""; command -v setsid >/dev/null 2>&1 && _ss=setsid
     if [ -n "$CHROOT" ]; then
@@ -676,6 +695,25 @@ launch) # <stage> <drm or ""> <seconds>: start the staged launcher, report the s
         sleep 1; _i=$((_i + 1))
     done
     echo "APP none"
+    ;;
+perf) # <stage> <flags> <settle> <window> <samples> <tour pause> <moonraker url> <drm or "">
+    BIN="$(ap "$1")/bin/helix-screen"; FLAGS=$2; SETTLE=$3; WINDOW=$4; SAMPLES=$5; TOUR_PAUSE=$6
+    PERF_URL=$7; IDLE_ONLY=false; HROOT=""
+    [ -z "$CHROOT" ] || HROOT="$R$CHROOT"
+    WORK="$(ap "$1")/perf"; SETTINGS="$(ap "$1")/config/settings.json"; SOCK=/tmp/helix-lab-perf.sock
+    PERF_ENV="$(stage_env "$(ap "$1")" "$WORK") HELIX_REMOTE_CONTROL=1${8:+ HELIX_DRM_DEVICE=$8}"
+    # killstage removes this, so a measurement that outlived its ssh call starts nothing more.
+    GO="$(hp "$1")/perf.go"; : > "$GO"
+    perf_gate() {
+        case "$(mr_state "$PERF_URL")" in
+            standby|complete|cancelled|error) return 0 ;;
+        esac
+        say "SKIPPED the printer went busy"; perf_cleanup; exit 0
+    }
+    perf_init
+    cd "$(hp "$1")" || exit 0
+    perf_phases
+    perf_kill
     ;;
 drain) # <install> <seconds>: wait for the install's app to exit (a stop that outlived its client)
     _i=0
@@ -710,6 +748,7 @@ disarm) # <stage>
     echo "DISARMED"
     ;;
 killstage) # <stage> <launcher pid> <seconds>
+    rm -f "$(hp "$1")/perf.go"
     _l=""; cmdline_has "$HELIX_PROC_ROOT" "${2:-}" "$(ap "$1")/" && _l=$2
     # shellcheck disable=SC2046  # one word per pid
     kill_wait "$3" $(stage_pids "$1" | sort -u) $_l
@@ -810,6 +849,7 @@ lf_remote() {
     { printf 'R=%s\nCHROOT=%s\nSOCK=%s\nCLOCK=%s\n' "$(shquote "$LAB_DEVICE_ROOT")" "$(shquote "$D_CHROOT")" \
           "$(shquote "$LAB_SOCK")" "$(shquote "$LAB_CLOCK")"
       cat "$HERE/lib/printer_side.sh"
+      printf '%s\n' "$PERF_REMOTE"
       printf '%s\n' "$LAB_REMOTE"; } | lf_ssh "$cmd" 2>/dev/null
 }
 
@@ -1676,6 +1716,98 @@ lf_inventory() {
     sed -n 's/^VERSION //p' <<<"$out" >"$1/version.txt"
 }
 
+# --- CPU and memory -----------------------------------------------------------------------
+
+# Every metric of a measurement against the row's budgets, one record. A value over its
+# budget, or one the measurement should have given and did not, counts against the run.
+# last_inside is the commit of the newest earlier record where that metric was inside.
+LF_PERF_RECORD='
+  [inputs | split("\t")
+   | {name: .[0], value: ((.[1] | tonumber?) // null), budget: ((.[2] | tonumber?) // null), unit: .[3]}
+   | .state = (if .value == null then "nosample" elif .budget == null then "nobudget"
+               elif .value > .budget then "over" else "ok" end)
+   | .name as $n
+   | .last_inside = ([$prior[] | select(.kind == "perf" and .device == $device)
+                      | select(any(.metrics[]; .name == $n and .state == "ok")) | .commit] | last)]
+  | {ts: $ts, kind: "perf", device: $device, version: $version, commit: $commit, detail: $detail,
+     verdict: (if any(.[]; .state == "over") then "OVER-BUDGET"
+               elif any(.[]; .state == "nosample") then "NOT-MEASURED"
+               elif any(.[]; .state == "nobudget") then "NO-BUDGET" else "IN-BUDGET" end),
+     metrics: .}'
+LF_PERF_LOG='.metrics[] | "\(.name) " +
+    (if .state == "nosample" then "no usable sample"
+     else "\(.value)\(.unit) " + (if .state == "nobudget" then "(no budget set)"
+       else "(budget \(.budget)\(.unit)) " + (if .state == "over" then "OVER" else "ok" end) end) end)'
+LF_PERF_COMMENT='. as $r | .metrics[] | select(.state == "over" or .state == "nosample")
+    | "- **\($r.device)** " + (if .state == "over"
+        then "OVER-BUDGET \(.name): \(.value)\(.unit) > \(.budget)\(.unit); " +
+             (if .last_inside then "commits \(.last_inside[0:12])..\($r.commit[0:12]) since it was last inside"
+              else "no earlier night inside on record, at \($r.commit[0:12])" end)
+        else "NOT-MEASURED \(.name): no usable sample" +
+             (if $r.detail == "" then "" else " (\($r.detail))" end) end)'
+
+# lf_perf_rows <row index> <measurement output>: "name<TAB>value<TAB>budget<TAB>unit" per
+# metric the row's build should give. A build with no mock has no print, unless the row
+# budgets one.
+lf_perf_rows() {
+    local i=$1 out=$2 phase name res b_print phases="start tour"
+    b_print=$(lf_field "$i" print_budget_pct)
+    PERF_IDLE="" PERF_PRINT="" PERF_PRINTOFF=""
+    res=$(sed -n 's/^RESULT \(MEASURED.*\)/\1/p' <<<"$out")
+    [ -z "$res" ] || perf_parse "$res"
+    # shellcheck disable=SC2086
+    printf 'cpu_idle\t%s\t%s\t%%\n' "${PERF_IDLE:+$(median $PERF_IDLE)}" "$(lf_field "$i" idle_budget_pct)"
+    if [ -n "$b_print" ] || grep -qx 'MOCK 1' <<<"$out"; then
+        phases+=" print"
+        # shellcheck disable=SC2086
+        printf 'cpu_print\t%s\t%s\t%%\n' "${PERF_PRINT:+$(median $PERF_PRINT)}" "$b_print"
+        # shellcheck disable=SC2086
+        printf 'cpu_print_anim_off\t%s\t%s\t%%\n' "${PERF_PRINTOFF:+$(median $PERF_PRINTOFF)}" \
+            "$(lf_field "$i" print_anim_off_budget_pct)"
+    fi
+    for phase in $phases; do
+        for name in rss:3 peak:4; do
+            printf '%s_%s\t%s\t%s\t kB\n' "${name%:*}" "$phase" \
+                "$(awk -v p="$phase" -v f="${name#*:}" '$1 == "MEM" && $2 == p { print $f }' <<<"$out")" \
+                "$(lf_field "$i" "mem_budget_kb.${name%:*}_$phase")"
+        done
+    done
+}
+
+# lf_perf <row index>: measure the staged build on fresh instances in place of the walked
+# one, inside the same stop and the same restore, then record it.
+lf_perf() {
+    local out="" why="" rec
+    if ! lf_idle; then
+        why="printer busy"
+    elif [ "$(lf_remote killstage "$D_STAGE" "$D_LAUNCHER" "$LAB_KILL_WAIT")" != "KILLED ok" ]; then
+        why="the walked app would not stop"
+    else
+        lf_kicker_start
+        out=$(lf_remote perf "$D_STAGE" "$(lf_field "$1" extra_flags)" "$SETTLE" "$LAB_PERF_WINDOW" \
+            "$LAB_PERF_SAMPLES" "$LAB_PERF_TOUR_PAUSE" "$(lf_watch_url)" "$D_DRM")
+        lf_kicker_stop
+        lf_remote taillog "$D_STAGE/perf/run.log" "$LAB_APP_LOG_MAX" >"$D_OUT/perf.log"
+        [ -s "$D_OUT/perf.log" ] || rm -f "$D_OUT/perf.log"
+        printf '%s\n' "$out" >"$D_OUT/perf.out"
+        # A print that started meanwhile needs a UI while the restore waits for it.
+        lf_idle || D_LAUNCHER=$(lf_remote launch "$D_STAGE" "$D_DRM" "$LAB_LAUNCH_WAIT" |
+            sed -n 's/^LAUNCHER //p')
+        # The reason in the device's own words, when it gave one.
+        why=$(sed -n 's/^RESULT MEASURED.*(\(.*\))$/\1/p; s/^RESULT SKIPPED //p; s/^RESULT INCONCLUSIVE //p' <<<"$out")
+        grep -q '^RESULT ' <<<"$out" || why="no answer from the device"
+    fi
+    rec=$(lf_perf_rows "$1" "$out" | jq -Rnc --arg ts "$(lf_ts)" --arg device "$D_NAME" \
+        --arg version "$(sed -n 's/^VERSION //p' <<<"$out")" --arg commit "$COMMIT" --arg detail "$why" \
+        --slurpfile prior <([ -z "$LAB_RESULTS" ] || cat "$LAB_RESULTS" 2>/dev/null) "$LF_PERF_RECORD")
+    printf '%s\n' "$rec" >"$D_OUT/perf.json"
+    [ -z "$LAB_RESULTS" ] || printf '%s\n' "$rec" >>"$LAB_RESULTS"
+    jq -r "$LF_PERF_LOG" <<<"$rec" | sed "s/^/$D_NAME /"
+    jq -r "$LF_PERF_COMMENT" <<<"$rec" >>"$OUT/perf.txt"
+    ! jq -e 'any(.metrics[]; .state == "over")' <<<"$rec" >/dev/null || ANY_FAIL=1
+    ! jq -e 'any(.metrics[]; .state == "nosample")' <<<"$rec" >/dev/null || ANY_NOTPASS=1
+}
+
 # --- one device ---------------------------------------------------------------------------
 
 lf_device() { # <row index>
@@ -1922,6 +2054,7 @@ lf_device() { # <row index>
         sleep "$SETTLE"
         D_RSS=$(lf_remote rss "$pid")
     fi
+    [ "$PERF" = 0 ] || [ "$walk_rc" = 3 ] || lf_perf "$1"
 
     lf_restore
     lf_restore_verdict || { lf_release; lf_honor_signal; return; }
@@ -1958,13 +2091,14 @@ lf_check_payload() { # <platform>
 
 lf_main() {
     local devices="" i name idx rows=() plats=() p bad
-    OUT=""; PAYLOAD_DIR="build/lab"; RSS=0; DRY_RUN=0; COMMIT=""
+    OUT=""; PAYLOAD_DIR="build/lab"; RSS=0; PERF=0; DRY_RUN=0; COMMIT=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --devices) devices="${2-}"; shift 2 ;;
             --out) OUT="${2-}"; shift 2 ;;
             --payload-dir) PAYLOAD_DIR="${2-}"; shift 2 ;;
             --rss) RSS=1; shift ;;
+            --perf) PERF=1; shift ;;
             --dry-run) DRY_RUN=1; shift ;;
             -h|--help) lf_usage; return 0 ;;
             -*) echo "lab-farm: unknown option $1" >&2; lf_usage; return 2 ;;

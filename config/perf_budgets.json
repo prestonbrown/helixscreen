@@ -1,10 +1,11 @@
 {
-  "_comment": "CPU budgets in percent of ONE core for scripts/perf-farm-check.sh. Percent is (delta_jiffies / HZ) / window_seconds * 100 - a jiffie delta is NOT a percentage unless the window is exactly one second.",
+  "_comment": "CPU budgets in percent of ONE core, and memory budgets in kB, for scripts/perf-farm-check.sh (CPU only) and the lab farm nightly (lab-farm.sh --perf). Percent is (delta_jiffies / HZ) / window_seconds * 100 - a jiffie delta is NOT a percentage unless the window is exactly one second.",
   "_phases": {
     "idle": "Freshly launched instance, screen awake, no print. The floor.",
     "print": "Mock print with a deliberately long filename and animations ON. A short filename does not overflow its label, no scroll animation starts, and the regression this gate exists to catch is invisible.",
     "print_anim_off": "Same, animations OFF. The sharpest probe we have: with the preference off, any remaining per-frame animation is one that IGNORES it, which is the defect class of prestonbrown/helixscreen#1440. Should sit close to the short-filename floor."
   },
+  "_memory": "A row's mem_budget_kb holds rss_start, peak_start, rss_tour, peak_tour, rss_print and peak_print: VmRSS and VmHWM in kB of a mock instance after it settled, after a tour of the main screens, and at the end of the print samples. A metric with no budget is reported as 'no budget set'. No row has any yet: docs/devel/PERFORMANCE.md says how to set them.",
   "_calibration": "Measured 2026-11-04 and 2026-11-05 on a K1C and an AD5X. Print phases, with a 1.2-dev mock-enabled build on the print status panel: animations on with a long filename K1C 16.4 and AD5X 15.8, animations off K1C 7.2 and AD5X 6.4. Idle, on the installed release: K1C 5.1, AD5X 3.5. Mock prints carry no real status stream or Klipper load, so these are a floor. Each budget leaves about 25-40 percent above the measurement. Creator 5 Pro on 2026-11-06 with the display-sleep and hidden-spinner fixes: mock idle 3.6, print with animations on 20.4, off 10.3; its print phases run hotter than the K1C and AD5X. AD5M on 2026-11-16, a mock-enabled 1.2-dev build in Forge-X's chroot: idle 2.5, print with animations on 21.2, off 8.2; the installed 1.1.0-beta.12 release idles at 3.9.",
   "devices": [
     {
@@ -36,7 +37,7 @@
       "idle_budget_pct": 5,
       "print_budget_pct": 22,
       "print_anim_off_budget_pct": 10,
-      "note": "Ingenic X2600, 2 cores, 473 MB, one-of-one Forge-X port with the app in a chroot; the unified static binary runs from outside it. No curl outside the chroot, so the state check uses wget. The init script prints Failed to start though the app starts. A release binary has no mock, so it is measured idle only.",
+      "note": "Ingenic X2600, 2 cores, 473 MB, one-of-one Forge-X port with the app in a chroot; the unified static binary runs from outside it. No curl outside the chroot, so the state check uses wget. The init script prints Failed to start though the app starts. A release binary has no mock, so perf-farm-check measures it idle only.",
       "lab": {
         "platform": "mips",
         "chroot": "/usr/data/.mod/.forge-x",
@@ -72,7 +73,7 @@
       "service_start": "/etc/init.d/helixscreen start",
       "extra_flags": "",
       "idle_budget_pct": 10,
-      "note": "Elegoo Centauri Carbon, armv7, 112 MB and already swapping at idle. Mocks are compiled OUT of this build (mk/cross.mk ENABLE_MOCKS := no), so the script detects their absence and measures idle only. BusyBox here rejects 'head -c' and bare 'head -N'.",
+      "note": "Elegoo Centauri Carbon, armv7, 112 MB and already swapping at idle. A release has no mock (mk/cross.mk ENABLE_MOCKS := no), so perf-farm-check measures idle only there; the nightly builds with the mock in and also measures print memory and CPU, which have no budget yet. BusyBox here rejects 'head -c' and bare 'head -N'.",
       "lab": {
         "platform": "cc1",
         "install_dir": "/user-resource/helixscreen",

@@ -57,7 +57,6 @@ open:
 
 - A telemetry field for overlay reopen time, opt-in like the rest, only if devices show a real range
 - A firmware link in the ESP32 gate, or a nightly on it, since syntax checks missed it once already
-- `scripts/perf-farm-check.sh` on a schedule from zeus, with results kept for trend
 
 Each must show a real question it answers, per the rule that performance code needs a measured benefit.
 

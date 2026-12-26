@@ -15,9 +15,9 @@ in [`SCREENSAVERS.md`](SCREENSAVERS.md). They are linked here, not copied.
 | File | Role |
 |------|------|
 | `scripts/perf-farm-check.sh` | Pre-release CPU gate across the physical farm: idle, mock print with animations on, mock print with animations off |
-| `scripts/perf-farm-scheduled.sh` | The same gate run unattended: a lock, a kept log per run, one JSON record per device per run in `~/.local/state/helix-perf-farm/results.jsonl`, and `--trend [device] [N]` |
-| `scripts/perf-farm/` | A systemd user timer for the scheduled run, not installed anywhere |
-| `config/perf_budgets.json` | Per-board budgets for that gate, with the calibration each budget came from |
+| `scripts/lib/perf_measure.sh` | The measuring itself: the phases, CPU sampling and memory reads |
+| `scripts/lab-farm-nightly.sh`, `scripts/lab-farm.sh --perf` | The same CPU phases, plus memory, every night on the lab printers, and `--trend [device] [N]` |
+| `config/perf_budgets.json` | Per-board CPU and memory budgets, with the calibration each CPU budget came from |
 | `scripts/linux_perf_check.py`, `tests/perf/linux_baseline.json` | Nightly main-thread instruction counts of scripted mock scenarios, against a baseline |
 | `scripts/runtime_cost.py`, `tests/perf/runtime_cost_limits.tsv`, `tests/perf/cost_probe.c` | The landing gate for memory, instructions and drawing on the mock printer (§ "The landing gate") |
 | `scripts/screensaver-perf/` | Screensaver and Pi 3B measurement harness (see `SCREENSAVERS.md`) |
@@ -65,14 +65,44 @@ idle printer, mock mode, 2026-12-23. "Off" is `HELIX_TOUCH_REFR_PERIOD_MS=0`:
 A Centauri Carbon forced on (`HELIX_TOUCH_REFR_PERIOD_MS=16`) draws a scrolled frame in 9.7 ms of
 CPU at 480x272 and goes back to 33 ms after 64 scrolled frames (`include/frame_pacing.h#RenderBudget`).
 
-## Keeping perf farm results
+## Nightly measurements on the lab printers
 
-`scripts/perf-farm-scheduled.sh` runs `perf-farm-check.sh` from the host that reaches the
-farm and keeps each device's samples, status, budgets and reported version, so a cost
-that creeps up across builds shows up in `perf-farm-scheduled.sh --trend`. It takes the
-same environment as the check. The timer in `scripts/perf-farm/` is written but not
-installed: each run stops a printer's screen service for a few minutes, so which printers
-run unattended, and at what hour, waits on prestonbrown/helixscreen#1910.
+`lab-farm-nightly.sh` walks a build of main on each lab printer and, inside the same stop and
+restore, measures it on fresh mock instances (`lab-farm.sh --perf`). It adds about 3 minutes a
+device. `perf-farm-check.sh` stays the by-hand CPU check against installed releases.
+
+| Measured | When |
+|---|---|
+| `cpu_idle` | idle instance, after 30 s |
+| `rss_start`, `peak_start` | the same instance, after the CPU samples |
+| `rss_tour`, `peak_tour` | the same instance, after visiting the six main screens |
+| `cpu_print`, `rss_print`, `peak_print` | mock print, animations on, after its CPU samples |
+| `cpu_print_anim_off` | mock print, animations off |
+
+`rss` is `VmRSS` and `peak` is `VmHWM`, in kB. A print phase counts only while the instance
+reports `printing`.
+
+Each night appends one record per device (`"kind": "perf"`) to `results.jsonl` in the nightly
+state directory, with one of these verdicts:
+
+- `IN-BUDGET`: every metric was measured and is inside its budget
+- `OVER-BUDGET`: posted on #1910 with the commits since that metric was last inside
+- `NOT-MEASURED`: a metric gave no sample; posted on #1910, and not a pass
+- `NO-BUDGET`: measured, but the row has no budget for something; not posted
+
+`lab-farm-nightly.sh --trend [device] [N]` prints the last N nights, memory in MB as
+resident/peak.
+
+**Setting a memory budget.** After at least five nights with numbers for a device, read them with
+`--trend`, take the highest of each metric, add 10 percent, and write it in kB into the row:
+
+```json
+"mem_budget_kb": {"rss_start": 0, "peak_start": 0, "rss_tour": 0, "peak_tour": 0,
+                  "rss_print": 0, "peak_print": 0}
+```
+
+A metric that swings more than 10 percent between nights of the same code needs its cause found
+before it gets a budget. When a number drops and stays down, lower the budget with it.
 
 ## Units and method
 
