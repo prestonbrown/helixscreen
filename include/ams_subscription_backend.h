@@ -604,8 +604,9 @@ class AmsSubscriptionBackend : public AmsBackend {
                                    const std::string& material,
                                    std::optional<float> remaining_weight_g = std::nullopt);
     /// The two answers to a firmware write of a person's edit, for
-    /// execute_gcode(): once Klipper has run it, @p recorded is saved as
-    /// @p slot_index's lane record; if Klipper rejects it, nothing is saved,
+    /// execute_gcode(): once Klipper has run it, or its answer timed out and it
+    /// may still, @p recorded is saved as @p slot_index's lane record; if
+    /// Klipper rejects it, nothing is saved,
     /// the lane's pending edit is withdrawn with Klipper's message (the editor
     /// reports it) and the slot is repainted. Both run on the main thread
     /// without mutex_, as execute_gcode() delivers them.
@@ -747,10 +748,14 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// before the edit, and clears it. Guarded by mutex_.
     std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
     friend class Ad5xIfsTestAccess;
-    /// One firmware write from record_once_written(): whether a Clear waits on it.
+    /// One firmware write from record_once_written(): what it saves, and whether
+    /// a Clear waits on it.
     struct FirmwareEditFate {
+        SlotInfo recorded;
         bool clear_after = false;
     };
+    /// Saves @p fate's record, or runs the Clear waiting on it. Takes mutex_.
+    void record_firmware_edit(int slot_index, const std::shared_ptr<FirmwareEditFate>& fate);
     /// The latest such write per slot, alive while its callbacks are. Guarded
     /// by mutex_.
     std::unordered_map<int, std::weak_ptr<FirmwareEditFate>> firmware_edits_out_;

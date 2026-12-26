@@ -659,27 +659,31 @@ void AmsSubscriptionBackend::update_slot_weight_impl(int slot_index, float remai
 helix::SharedCallback<void()> AmsSubscriptionBackend::record_once_written(int slot_index,
                                                                           SlotInfo recorded) {
     auto fate = std::make_shared<FirmwareEditFate>();
+    fate->recorded = std::move(recorded);
     {
         std::lock_guard<std::mutex> lock(mutex_);
         firmware_edits_out_[slot_index] = fate;
     }
-    return [this, slot_index, recorded = std::move(recorded), fate]() {
-        bool clear = false;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            const auto it = firmware_edits_out_.find(slot_index);
-            if (it != firmware_edits_out_.end() && it->second.lock() == fate) {
-                firmware_edits_out_.erase(it);
-            }
-            clear = fate->clear_after;
-            if (!clear) {
-                persist_user_record_locked(slot_index, recorded);
-            }
+    return [this, slot_index, fate]() { record_firmware_edit(slot_index, fate); };
+}
+
+void AmsSubscriptionBackend::record_firmware_edit(int slot_index,
+                                                  const std::shared_ptr<FirmwareEditFate>& fate) {
+    bool clear = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = firmware_edits_out_.find(slot_index);
+        if (it != firmware_edits_out_.end() && it->second.lock() == fate) {
+            firmware_edits_out_.erase(it);
         }
-        if (clear) {
-            clear_slot_override(slot_index);
+        clear = fate->clear_after;
+        if (!clear) {
+            persist_user_record_locked(slot_index, fate->recorded);
         }
-    };
+    }
+    if (clear) {
+        clear_slot_override(slot_index);
+    }
 }
 
 helix::SharedCallback<void(const MoonrakerError&)>
@@ -692,6 +696,14 @@ AmsSubscriptionBackend::withdraw_edit_if_rejected(int slot_index) {
         }
     }
     return [this, slot_index, fate](const MoonrakerError& err) {
+        if (err.command_may_still_run()) {
+            spdlog::warn("{} edit of slot {} timed out, kept: {}", backend_log_tag(), slot_index,
+                         err.message);
+            if (fate) {
+                record_firmware_edit(slot_index, fate);
+            }
+            return;
+        }
         spdlog::warn("{} edit of slot {} not written: {}", backend_log_tag(), slot_index,
                      err.message);
         if (fate) {

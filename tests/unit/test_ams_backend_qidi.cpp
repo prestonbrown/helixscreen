@@ -1891,8 +1891,12 @@ TEST_CASE("QIDI Box Clear Spool erases the record only once Klipper runs the cle
         REQUIRE(record.has_value());
         CHECK(record->brand == "eSUN");
     }
-    SECTION("Klipper runs it: the record goes, with no empty one after it") {
-        backend.held_complete();
+    SECTION("Klipper runs it, or its answer times out and it may: the record goes") {
+        if (GENERATE(false, true)) {
+            backend.held_error(MoonrakerError::timeout("printer.gcode.script", 1000));
+        } else {
+            backend.held_complete();
+        }
         CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
     }
 }
