@@ -2683,11 +2683,20 @@ AmsError AmsBackendAfc::dispatch_operation(std::string gcode, AmsAction action, 
     // ever see one end.
     emit_event(EVENT_STATE_CHANGED);
 
-    // A failed homing move means the payload never ships, so no ack or AFC state follows it.
-    // The error still reaches the gcode error router: this leg only unwinds.
+    // A failed homing move means the payload never ships, so no ack or AFC state follows it,
+    // and none follows a macro Klipper rejects. Both errors still reach the gcode error
+    // router: these legs only unwind.
     AmsError result = ensure_homed_then(
         std::move(gcode), [this, generation]() { finalize_dispatch_after_macro(generation); },
-        /*on_error=*/nullptr, IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false,
+        [this, generation](const MoonrakerError& err) {
+            // The macro may still be running; AFC's own state or the stuck-action budget ends it.
+            if (err.type == MoonrakerErrorType::TIMEOUT) {
+                return;
+            }
+            spdlog::warn("[AMS AFC] Dispatch #{} rejected: {}", generation, err.message);
+            abandon_dispatch(generation);
+        },
+        IMoonrakerAPI::kAmsOperationTimeoutMs, /*skip_homing=*/false,
         /*silent=*/true, /*caller_surfaces_errors=*/false,
         [this, generation](const MoonrakerError& err) {
             spdlog::error("[AMS AFC] Homing before dispatch #{} failed: {}", generation,
