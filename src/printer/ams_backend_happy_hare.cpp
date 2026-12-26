@@ -4925,6 +4925,37 @@ AmsError AmsBackendHappyHare::send_heater_command(const std::string& command,
     return result;
 }
 
+AmsError AmsBackendHappyHare::send_heater_stop(const std::vector<std::string>& targets,
+                                               std::function<void()> clear_locked) {
+    unsigned cycle;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        cycle = dry_starts_;
+    }
+    auto unanswered = std::make_shared<size_t>(targets.size());
+    auto stopped = [this, unanswered, cycle, clear_locked = std::move(clear_locked)] {
+        if (--*unanswered > 0) {
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (dry_starts_ != cycle) {
+                return;
+            }
+            clear_locked();
+        }
+        emit_event(EVENT_STATE_CHANGED);
+    };
+    AmsError result = AmsErrorHelper::not_supported("No unit with a heater");
+    for (const auto& target : targets) {
+        result = execute_gcode("MMU_HEATER STOP=1" + target, stopped, nullptr, /*silent=*/true);
+        if (!result.success()) {
+            return result;
+        }
+    }
+    return result;
+}
+
 AmsError AmsBackendHappyHare::start_drying(float temp_c, int duration_min, int fan_pct, int unit) {
     (void)fan_pct; // Happy Hare MMU_HEATER does not accept a FAN parameter
     return start_drying_cycle(temp_c, duration_min, std::nullopt, unit);
@@ -5051,6 +5082,7 @@ AmsError AmsBackendHappyHare::start_drying_cycle(float temp_c, int duration_min,
             // A shared heater rotates every empty gate when GATES= is left out.
             targets = {unit_suffix_locked(unit)};
         }
+        ++dry_starts_;
         dryer_info_.duration_min = duration_min;
         dry_end_epoch_ = now_fn_() + static_cast<std::time_t>(duration_min) * 60;
         dry_humidity_target_ = humidity_pct;
@@ -5079,16 +5111,17 @@ AmsError AmsBackendHappyHare::stop_drying(int unit) {
         if (!dryer_info_.supported) {
             return AmsErrorHelper::not_supported("Dryer not available on this hardware");
         }
+    }
+
+    spdlog::info("[AMS HappyHare] Stopping dryer (unit {})", unit);
+    return send_heater_stop(heater_targets_for_unit(unit), [this] {
         dry_end_epoch_ = 0;
         dry_humidity_target_.reset();
         forget_dry_gates_locked();
         dryer_info_.active = false;
         dryer_info_.remaining_min = 0;
         dryer_info_.duration_min = 0;
-    }
-
-    spdlog::info("[AMS HappyHare] Stopping dryer (unit {})", unit);
-    return send_heater_command("MMU_HEATER STOP=1", unit);
+    });
 }
 
 AmsError AmsBackendHappyHare::stop_drying_gates(int unit, const std::vector<int>& gates) {
@@ -5102,21 +5135,6 @@ AmsError AmsBackendHappyHare::stop_drying_gates(int unit, const std::vector<int>
             return AmsErrorHelper::not_supported("Drying selected gates");
         }
         targets = heater_targets_for_gates_locked(gates);
-        // A stopped gate leaves the selection, or a later temperature change, which is raw
-        // heater control in Happy Hare, would heat it again outside any cycle.
-        if (!targets.empty() && !dry_gates_.empty()) {
-            dry_gates_.erase(std::remove_if(dry_gates_.begin(), dry_gates_.end(),
-                                            [&gates](int g) {
-                                                return std::find(gates.begin(), gates.end(), g) !=
-                                                       gates.end();
-                                            }),
-                             dry_gates_.end());
-            if (dry_gates_.empty()) {
-                dry_end_epoch_ = 0;
-                dry_humidity_target_.reset();
-                forget_dry_gates_locked();
-            }
-        }
     }
     if (targets.empty()) {
         return AmsError{AmsResult::WRONG_STATE, "None of the selected gates exist",
@@ -5125,7 +5143,24 @@ AmsError AmsBackendHappyHare::stop_drying_gates(int unit, const std::vector<int>
     // The rest of the cycle keeps running, so its clock and targets stay as they are;
     // the next status frame says which gates are still drying.
     spdlog::info("[AMS HappyHare] Stopping dryer on selected gates (unit {})", unit);
-    return send_heater_command("MMU_HEATER STOP=1", targets);
+    return send_heater_stop(targets, [this, gates] {
+        // A stopped gate leaves the selection, or a later temperature change, which is raw
+        // heater control in Happy Hare, would heat it again outside any cycle.
+        if (dry_gates_.empty()) {
+            return;
+        }
+        dry_gates_.erase(std::remove_if(dry_gates_.begin(), dry_gates_.end(),
+                                        [&gates](int g) {
+                                            return std::find(gates.begin(), gates.end(), g) !=
+                                                   gates.end();
+                                        }),
+                         dry_gates_.end());
+        if (dry_gates_.empty()) {
+            dry_end_epoch_ = 0;
+            dry_humidity_target_.reset();
+            forget_dry_gates_locked();
+        }
+    });
 }
 
 AmsError AmsBackendHappyHare::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {

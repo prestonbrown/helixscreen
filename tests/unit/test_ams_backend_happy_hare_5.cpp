@@ -657,6 +657,18 @@ TEST_CASE_METHOD(HhHelperWithClient,
 
     states("", ""); // a cycle not yet seen live has not ended
     retarget_sends("7,8");
+    // A stop Klipper refuses leaves the cycle showing on the gates it still heats.
+    for (const char* gates : {"8", "6,7,8,9"}) {
+        helper.fail_gcode = std::string("MMU_HEATER STOP=1 UNIT=1 GATES=") + gates;
+        HappyHareTestAccess::dryer_info(helper).active = true;
+        CHECK(helper.stop_drying_gates(1, *gates == '8' ? std::vector<int>{8} : std::vector<int>{})
+                  .success());
+        CHECK(HappyHareTestAccess::dryer_info(helper).active);
+        CHECK(HappyHareTestAccess::dryer_info(helper).duration_min == 90);
+        helper.clear_captured_gcodes();
+        retarget_sends("7,8");
+    }
+    helper.fail_gcode.clear();
     CHECK(helper.stop_drying_gates(1, {8}).success());
     helper.clear_captured_gcodes();
     retarget_sends("7"); // the stopped gate left the selection
