@@ -425,6 +425,11 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
         applied.catalog_id.clear();
         applied.product_name.clear();
     }
+    // The snapshot's tool is as old as the snapshot. An edit that moved no tool leaves the
+    // lane on the one it serves now, whatever remapped it meanwhile.
+    if (info.mapped_tool == original.mapped_tool) {
+        applied.mapped_tool = get_slot_info(slot_index).mapped_tool;
+    }
 
     // The lane shows the edit from the moment it is written until its echo
     // lands. The edit states the new binding, so an earlier Pending it amends
