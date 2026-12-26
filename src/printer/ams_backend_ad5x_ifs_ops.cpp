@@ -523,9 +523,8 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        AmsError precondition = check_preconditions();
-        if (!precondition) {
-            return precondition;
+        if (AmsError refused = ready_for_locked(Need::Idle); !refused.success()) {
+            return refused;
         }
 
         // The action stays idle, so this stamp is all the runout check sees of it (#1250).
@@ -686,24 +685,27 @@ void AmsBackendAd5xIfs::retire_fault_locked(const char* why) {
 }
 
 AmsError AmsBackendAd5xIfs::clear_fault(int slot_index) {
-    if (AmsError refused = check_preconditions(); !refused.success()) {
-        // With the IFS offline nothing can be sent, but a failure of our own can still go.
-        AmsEngineBackend::clear_fault(slot_index);
-        return refused;
-    }
+    AmsError refused;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (system_info_.action != AmsAction::ERROR) {
-            return AmsErrorHelper::success();
+        refused = ready_for_locked(Need::Idle);
+        if (refused.success()) {
+            if (system_info_.action != AmsAction::ERROR) {
+                return AmsErrorHelper::success();
+            }
+            // The module says driver_error once, so a fault dropped here would never come back
+            // while the board stays faulted. Only IFS_RESET_DRIVER (recover()) clears it.
+            if (module_driver_fault_) {
+                return AmsErrorHelper::not_supported("Clearing a module driver fault");
+            }
+            retire_fault_locked("dismissed");
         }
-        // The module says driver_error once, so a fault dropped here would never come back while
-        // the board stays faulted. Only IFS_RESET_DRIVER (recover()) clears it.
-        if (module_driver_fault_) {
-            return AmsErrorHelper::not_supported("Clearing a module driver fault");
-        }
-        retire_fault_locked("dismissed");
     }
+    // With the IFS offline nothing can be sent, but a failure of our own can still go.
     const AmsError cleared = AmsEngineBackend::clear_fault(slot_index);
+    if (!refused.success()) {
+        return refused;
+    }
     // The module has no operation lock to release.
     return ifs_module_live_.load() ? cleared : execute_gcode("IFS_UNLOCK");
 }

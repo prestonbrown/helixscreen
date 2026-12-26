@@ -3451,12 +3451,12 @@ AmsError AmsBackendToolChanger::set_feeder_open(bool open) {
     }
     // The gripper is all that holds the filament, so opening it during a print or a swap drops the
     // strand. The device-operations overlay calls straight in, so this is the only gate.
-    if (auto refused = check_preconditions(/*requires_toolhead_motion=*/true); !refused) {
-        return refused;
-    }
     std::string gcode;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (AmsError refused = ready_for_locked(Need::NoPrint); !refused.success()) {
+            return refused;
+        }
         gcode = open ? feeder_.open_gcode : feeder_.close_gcode;
     }
     return execute_gcode(gcode);
@@ -3464,22 +3464,20 @@ AmsError AmsBackendToolChanger::set_feeder_open(bool open) {
 
 AmsError AmsBackendToolChanger::clean_nozzle() {
     std::string gcode;
-    bool tool_mounted = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         gcode = clean_nozzle_gcode_;
-        tool_mounted = system_info_.current_tool >= 0;
-    }
-    if (gcode.empty()) {
-        return AmsErrorHelper::not_supported("Clean nozzle");
-    }
-    // It moves the toolhead to the brush: never under a print or a swap.
-    if (auto refused = check_preconditions(/*requires_toolhead_motion=*/true); !refused) {
-        return refused;
-    }
-    if (!tool_mounted) {
-        return AmsError(AmsResult::WRONG_STATE, "Clean nozzle refused: no tool mounted",
-                        lv_tr("No tool is mounted"), "");
+        if (gcode.empty()) {
+            return AmsErrorHelper::not_supported("Clean nozzle");
+        }
+        // It moves the toolhead to the brush: never under a print or a swap.
+        if (AmsError refused = ready_for_locked(Need::NoPrint); !refused.success()) {
+            return refused;
+        }
+        if (system_info_.current_tool < 0) {
+            return AmsError(AmsResult::WRONG_STATE, "Clean nozzle refused: no tool mounted",
+                            lv_tr("No tool is mounted"), "");
+        }
     }
     spdlog::info("{} Cleaning the mounted nozzle: {}", backend_log_tag(), gcode);
     return execute_gcode(gcode);

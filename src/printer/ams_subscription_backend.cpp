@@ -1199,7 +1199,7 @@ bool AmsSubscriptionBackend::op_moves_toolhead(FilamentOp op) const {
     return true; // Unreachable; fail closed if the enum ever grows.
 }
 
-AmsError AmsSubscriptionBackend::claim_filament_op(FilamentOp op, bool check_state) {
+AmsError AmsSubscriptionBackend::claim_filament_op(FilamentOp op) {
     AmsAction pending = AmsAction::LOADING;
     switch (op) {
     case FilamentOp::Load:
@@ -1227,13 +1227,10 @@ AmsError AmsSubscriptionBackend::claim_filament_op(FilamentOp op, bool check_sta
     // acks all marshal through token.defer() — so an unlocked read here is
     // formally a race and practically quiet. Do not take that as licence to skip
     // the lock; the next background writer would make it loud.
-    if (check_state) {
-        if (auto e = state_preconditions_unlocked(); !e.success()) {
-            return e;
-        }
-    } else if (auto e = unit_link_refusal(*this); !e.success()) {
-        // A unit that does not answer refuses whichever gate its backend runs.
-        return e;
+    if (AmsError refused =
+            filament_ops_need_idle() ? ready_for_locked(Need::Idle) : unit_link_refusal(*this);
+        !refused.success()) {
+        return refused;
     }
     if (filament_op_in_flight_) {
         return AmsErrorHelper::busy(ams_action_to_string(filament_op_claimed_action_));
@@ -1251,10 +1248,8 @@ void AmsSubscriptionBackend::release_filament_op_claim() {
 
 AmsError AmsSubscriptionBackend::run_filament_op(FilamentOp op, int arg,
                                                  const std::vector<int>* batch) {
-    // Order of refusals is load-bearing and matches what check_preconditions()
-    // has always produced: not-started, then busy, then print-active.
-    if (auto e = claim_filament_op(op, filament_op_gate() == FilamentOpGate::Standard);
-        !e.success()) {
+    // The refusals in the order the user should read them: not started, busy, printing.
+    if (auto e = claim_filament_op(op); !e.success()) {
         return e;
     }
     // Owns the claim from here. Every return below releases it, including the
@@ -1371,10 +1366,13 @@ AmsError AmsSubscriptionBackend::unload_filament_batch(const std::vector<int>& s
     return run_filament_op(FilamentOp::Unload, -1, &slots);
 }
 
-AmsError AmsSubscriptionBackend::state_preconditions_unlocked() const {
+AmsError AmsSubscriptionBackend::ready_for_locked(Need need) const {
     if (!running_) {
         return AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
                                              " backend not started");
+    }
+    if (need == Need::Started) {
+        return AmsErrorHelper::success();
     }
     if (system_info_.is_busy()) {
         return AmsErrorHelper::busy(ams_action_to_string(system_info_.action));
@@ -1384,7 +1382,10 @@ AmsError AmsSubscriptionBackend::state_preconditions_unlocked() const {
     if (tracked_run_active_.load()) {
         return AmsErrorHelper::busy("a device action");
     }
-    return unit_link_refusal(*this);
+    if (AmsError offline = unit_link_refusal(*this); !offline.success()) {
+        return offline;
+    }
+    return need == Need::NoPrint ? refuse_if_printing() : AmsErrorHelper::success();
 }
 
 AmsError AmsSubscriptionBackend::validate_slot_index_locked(int slot_index) const {
@@ -1401,20 +1402,6 @@ AmsError AmsSubscriptionBackend::validate_slot_index_locked(int slot_index) cons
 AmsError AmsSubscriptionBackend::validate_slot_index(int slot_index) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return validate_slot_index_locked(slot_index);
-}
-
-AmsError AmsSubscriptionBackend::check_preconditions(bool requires_toolhead_motion) const {
-    if (auto e = state_preconditions_unlocked(); !e.success()) {
-        return e;
-    }
-    // Toolhead-motion ops (load/unload/tool-change) additionally refuse while a
-    // print is active — no-motion ops (eject_lane, select, unlock) pass false.
-    if (requires_toolhead_motion) {
-        if (auto e = refuse_if_printing(); !e.success()) {
-            return e;
-        }
-    }
-    return AmsErrorHelper::success();
 }
 
 namespace {

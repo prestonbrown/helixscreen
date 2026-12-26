@@ -174,15 +174,6 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     // Shared utilities (public for AmsState and tests)
     void emit_event(const std::string& event, const std::string& data = "");
-    /// Common gating before an AMS action runs.
-    /// @param requires_toolhead_motion When true, additionally run
-    ///        refuse_if_printing(): always refuse while PRINTING, and refuse
-    ///        while PAUSED only when paused_refuses_filament_ops() (AD5X
-    ///        `_IFS_REMOVE_CURRENT_PRUTOK` runs a buried G28 that Layer 1 cannot
-    ///        see; a ZR load mounts a head). Pausing to swap filament is the runout recovery
-    ///        workflow, so every other backend is allowed through while paused. Pass false for
-    ///        no-motion ops (eject_lane, select, unlock/recovery).
-    AmsError check_preconditions(bool requires_toolhead_motion = false) const;
     virtual AmsError execute_gcode(const std::string& gcode);
     /// Same as execute_gcode(gcode), but invokes @p on_complete when the gcode
     /// command finishes (Klipper acks the script — i.e. a long macro has fully
@@ -441,7 +432,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     // Filament operation hooks
 
     /// Backend implementation of the matching public operation. Reached only
-    /// after the gate has passed, so these must NOT call check_preconditions()
+    /// after the gate has passed, so these must NOT call ready_for_locked()
     /// or refuse_if_printing() again — one authority, in the base.
     ///
     /// Called WITHOUT mutex_ held, and with the in-flight claim held for the
@@ -504,19 +495,20 @@ class AmsSubscriptionBackend : public AmsBackend {
         return traits().select_slot_moves_toolhead;
     }
 
-    /// Which gate the public filament operations run. Neither value means
-    /// "no gate" — the print-active refusal applies either way.
-    enum class FilamentOpGate {
-        /// check_preconditions(): backend started, AMS not busy, and — for a
-        /// toolhead-motion op — no print owning the toolhead.
-        Standard,
-        /// refuse_if_printing() only, skipping the running_/busy half. For a
-        /// backend that does not drive its filament ops off those at all; see
-        /// AmsBackendQidi, which has never consulted them.
-        PrintActiveOnly,
+    /// What a command needs of the backend before it goes out, each on top of the one before.
+    enum class Need {
+        Started, ///< the backend runs
+        Idle,    ///< and nothing is under way, and the unit answers (IUnitLink)
+        NoPrint, ///< and refuse_if_printing() lets it move the toolhead
     };
-    [[nodiscard]] virtual FilamentOpGate filament_op_gate() const {
-        return FilamentOpGate::Standard;
+    /// Success, or the refusal the user reads. Ask it in the critical section that also
+    /// decides what to send. Caller holds mutex_.
+    [[nodiscard]] AmsError ready_for_locked(Need need) const;
+
+    /// Whether the public filament operations ask for Need::Idle. Without it only the unit's
+    /// link, another operation of ours and a print refuse them.
+    [[nodiscard]] virtual bool filament_ops_need_idle() const {
+        return true;
     }
 
     /// Refuse a toolhead-motion filament op while a print owns the toolhead.
@@ -529,9 +521,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// (helix::api::reject_homing_during_active_print) still refuses any
     /// app-emitted G28 in that state. Success when api_ is null (unit tests /
     /// cold-boot: print state is unknown, don't block).
-    ///
-    /// Exposed to derived backends that gate motion ops WITHOUT the running_/busy
-    /// checks in check_preconditions() (e.g. QIDI Box).
     ///
     /// @param paused_blocks Refuse a PAUSED job too, on a backend that would
     ///        otherwise allow it: for an op that leaves nothing on the carriage,
@@ -937,15 +926,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Motion classification, stated ONCE for every backend.
     [[nodiscard]] bool op_moves_toolhead(FilamentOp op) const;
 
-    /// The started/busy half of check_preconditions(), with no locking of its
-    /// own. check_preconditions() keeps its historical no-internal-lock contract
-    /// because roughly half its ~15 callers already hold mutex_ when they call
-    /// it (AFC eject_lane/reset/enable_bypass, AD5X eject_lane, ...) and would
-    /// self-deadlock on a non-recursive re-acquire. claim_filament_op() calls
-    /// this WITH mutex_ held, which is what makes the gate's read of
-    /// system_info_.action race-free on the filament-op path.
-    [[nodiscard]] AmsError state_preconditions_unlocked() const;
-
     /// cancel()'s question: an action other than IDLE (ERROR and PAUSED
     /// included: each is an operation left standing), system_info_.hidden_operation,
     /// a tracked device action, or a filament op holding its claim.
@@ -955,7 +935,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// started/busy read it has to be atomic with. Returns the refusal when the
     /// claim is denied; on success the caller owns the claim and must release it
     /// (run_filament_op() does so via FilamentOpClaim).
-    [[nodiscard]] AmsError claim_filament_op(FilamentOp op, bool check_state);
+    [[nodiscard]] AmsError claim_filament_op(FilamentOp op);
     void release_filament_op_claim();
 
     /// RAII release for claim_filament_op(). Only run_filament_op() builds one,

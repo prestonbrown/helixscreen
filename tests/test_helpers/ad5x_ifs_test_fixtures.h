@@ -433,7 +433,7 @@ struct Ad5xHomingGuardFixture : public LVGLTestFixture {
         state.init_subjects(false);
         api = std::make_unique<MoonrakerAPIMock>(mock_client, state);
         backend = std::make_unique<Ad5xHomingGuardBackend>(api.get(), &mock_client);
-        // check_preconditions() short-circuits on a stopped backend; flip running_
+        // ready_for_locked() short-circuits on a stopped backend; flip running_
         // so the print-active gate is actually reached.
         Ad5xIfsTestAccess::set_running(*backend, true);
     }

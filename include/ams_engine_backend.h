@@ -324,7 +324,6 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     void say_stuck_locked();
     /// The firmware or Klipper failed a job with JobPlan::heats_nozzle that only just ended.
     void nozzle_off_after_failure_locked();
-    [[nodiscard]] AmsError started_locked() const;
     /// Ends the ERROR of a refusal the console already explained, once the screen has seen it.
     void settle_console_refusal();
 

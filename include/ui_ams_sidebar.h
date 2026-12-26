@@ -436,8 +436,8 @@ class AmsOperationSidebar {
     [[nodiscard]] OpInputs read_op_inputs() const;
 
     // The Reset / Check-slots half, likewise re-read by handle_reset() and
-    // handle_check_gates(). Neither backend call asks check_preconditions() for
-    // the print term, so these two reads are the only guard on those paths.
+    // handle_check_gates(). Neither backend call asks about the
+    // print, so these two reads are the only guard on those paths.
     [[nodiscard]] helix::ui::MachineOpGating read_machine_op_gating() const;
 
     // Observers feeding refresh_button_gating(). ams_action / current_slot are

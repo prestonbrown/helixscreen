@@ -1804,8 +1804,8 @@ void AmsOperationSidebar::refresh_heat_step_display() {
 AmsOperationSidebar::OpInputs AmsOperationSidebar::read_op_inputs() const {
     AmsBackend* backend = AmsState::instance().get_backend();
     const auto info = AmsState::instance().system_info();
-    // AmsSystemInfo::is_busy(): the same predicate check_preconditions()
-    // refuses on, instead of a fourth open-coded `action != IDLE && != ERROR`.
+    // AmsSystemInfo::is_busy(): the same predicate the backend's
+    // ready_for_locked() refuses on.
     return {/*system_busy=*/info && info->is_busy(),
             printer_state_.print_state().get_print_lifecycle(),
             /*backend_self_homes=*/backend && backend->paused_refuses_filament_ops(),
@@ -2172,7 +2172,7 @@ void AmsOperationSidebar::handle_reset() {
 
     // The button is bound to ams_sidebar_reset_disabled, but a tap can still
     // land in the window between a print starting and the subject settling. No
-    // backend's reset() asks check_preconditions() for the print term, so
+    // backend's reset() asks about the print, so
     // nothing downstream would refuse this.
     if (read_machine_op_gating().reset_disabled) {
         spdlog::info("[AmsSidebar] Reset refused — a print owns the toolhead and this "

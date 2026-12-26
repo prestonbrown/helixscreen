@@ -40,8 +40,8 @@ using namespace std::chrono_literals;
 
 class PrintGateOnly : public helix::AmsBackendHappyHare {
     using AmsBackendHappyHare::AmsBackendHappyHare;
-    FilamentOpGate filament_op_gate() const override {
-        return FilamentOpGate::PrintActiveOnly;
+    bool filament_ops_need_idle() const override {
+        return false;
     }
 };
 
@@ -50,7 +50,7 @@ class PrintGateOnly : public helix::AmsBackendHappyHare {
 /// those are `final`) is the only way in, which is the NVI property under test.
 ///
 /// Templated on the real backend so the same assertions run against both gate
-/// modes: Happy Hare declares FilamentOpGate::Standard, PrintGateOnly the other.
+/// modes: Happy Hare needs idle, PrintGateOnly does not.
 template <typename Backend> class ClaimDouble : public Backend {
   public:
     ClaimDouble(MoonrakerAPI* api, helix::MoonrakerClient* client) : Backend(api, client) {
@@ -181,7 +181,7 @@ TEST_CASE_METHOD(ClaimFixture, "AMS filament op: a second op cannot enter while 
         CHECK(backend->hook_entries.load() == 1);
     };
     second_is_refused(headless<helix::AmsBackendHappyHare>());
-    // FilamentOpGate::PrintActiveOnly skips the busy check, not the claim.
+    // Without filament_ops_need_idle() the busy check is skipped, not the claim.
     second_is_refused(headless<PrintGateOnly>());
 }
 

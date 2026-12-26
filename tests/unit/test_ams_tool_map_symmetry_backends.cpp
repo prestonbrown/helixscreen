@@ -141,7 +141,7 @@ class ToolChangerMapProbe : public helix::AmsBackendToolChanger {
             names.push_back("T" + std::to_string(i));
         }
         set_discovered_tools(std::move(names));
-        // check_preconditions() refuses everything while the backend is stopped.
+        // ready_for_locked() refuses everything while the backend is stopped.
         running_ = true;
     }
     ~ToolChangerMapProbe() override {

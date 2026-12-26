@@ -1005,7 +1005,7 @@ std::optional<DryerInfo> AmsBackendMultiAce::dryer_locked(int unit) const {
 AmsError AmsBackendMultiAce::dryer_start_gcode_locked(const DryingRequest& request,
                                                       std::string& gcode) const {
     // The engine starts a dryer at any time; the ACE refuses one while it moves filament.
-    if (AmsError busy = check_preconditions(); !busy.success()) {
+    if (AmsError busy = ready_for_locked(Need::Idle); !busy.success()) {
         return busy;
     }
     gcode = multiace::dry_gcode(unit_for_index_locked(request.unit)->idx,

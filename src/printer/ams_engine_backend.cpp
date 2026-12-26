@@ -156,12 +156,6 @@ AmsError AmsEngineBackend::not_offered(const JobRequest& want) {
     return AmsErrorHelper::not_supported(kNames[static_cast<std::size_t>(want.kind)]);
 }
 
-AmsError AmsEngineBackend::started_locked() const {
-    return running_ ? AmsErrorHelper::success()
-                    : AmsErrorHelper::not_connected(std::string(backend_log_tag()) +
-                                                    " backend not started");
-}
-
 void AmsEngineBackend::publish_job_locked() {
     system_info_.action = job_.shown();
     system_info_.pending_target_slot = job_.target_slot();
@@ -236,7 +230,7 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         // The plan and the busy state it leads to share one critical section, so nothing
         // changes between the decision and the claim.
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError refused = started_locked(); !refused.success()) {
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
         if (want.kind == JobKind::Cancel && job_.running()) {
@@ -264,7 +258,7 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
             return AmsErrorHelper::busy(ams_action_to_string(job_.shown()));
         }
         if (plan->needs_idle) {
-            if (AmsError refused = check_preconditions(); !refused.success()) {
+            if (AmsError refused = ready_for_locked(Need::Idle); !refused.success()) {
                 return refused;
             }
         }
@@ -747,7 +741,7 @@ AmsError AmsEngineBackend::start_dryer(DryingRequest request) {
     uint64_t place = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError refused = started_locked(); !refused.success()) {
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
         const std::optional<DryerInfo> dryer = dryer_locked(request.unit);
@@ -811,7 +805,7 @@ AmsError AmsEngineBackend::stop_dryer(int unit) {
     uint64_t place = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError refused = started_locked(); !refused.success()) {
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
         if (!dryer_locked(unit)) {
@@ -829,7 +823,7 @@ AmsError AmsEngineBackend::stop_dryer_gates(int unit, const std::vector<int>& ga
     std::string gcode;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (AmsError refused = started_locked(); !refused.success()) {
+        if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
         const std::optional<DryerInfo> dryer = dryer_locked(unit);

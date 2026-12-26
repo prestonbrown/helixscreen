@@ -1026,7 +1026,7 @@ class AfcDispatchAckHelper : public AmsBackendAfc {
             if (entry)
                 entry->info.status = SlotStatus::AVAILABLE;
         }
-        // check_preconditions() refuses everything while the backend is stopped.
+        // ready_for_locked() refuses everything while the backend is stopped.
         running_ = true;
         set_event_callback([this](const std::string& event, const std::string&) {
             if (event == EVENT_STATE_CHANGED) {

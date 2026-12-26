@@ -633,9 +633,8 @@ AmsError AmsBackendAfc::recover_lane_position(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        AmsError precondition = check_preconditions();
-        if (!precondition) {
-            return precondition;
+        if (AmsError refused = ready_for_locked(Need::Idle); !refused.success()) {
+            return refused;
         }
 
         lane_name = slots_.name_of(slot_index);

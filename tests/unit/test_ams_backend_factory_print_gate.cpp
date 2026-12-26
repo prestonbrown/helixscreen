@@ -158,7 +158,7 @@ struct FactoryGateFixture : public LVGLTestFixture {
 
         REQUIRE(backend->start().success());
         REQUIRE(backend->is_running());
-        // check_preconditions() refuses a busy AMS before it ever looks at print
+        // ready_for_locked() refuses a busy AMS before it ever looks at print
         // state, so a backend that came up busy would mask the gate under test.
         REQUIRE(backend->get_current_action() == helix::AmsAction::IDLE);
 

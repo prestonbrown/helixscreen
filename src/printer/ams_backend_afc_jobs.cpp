@@ -51,7 +51,7 @@ AmsError AmsBackendAfc::ace_dryer_gcode_locked(int unit, const char* command,
 AmsError AmsBackendAfc::dryer_start_gcode_locked(const DryingRequest& request,
                                                  std::string& gcode) const {
     // AFC runs it as a script of its own, behind whatever load is under way.
-    if (AmsError refused = check_preconditions(); !refused.success()) {
+    if (AmsError refused = ready_for_locked(Need::Idle); !refused.success()) {
         return refused;
     }
     AmsError named = ace_dryer_gcode_locked(request.unit, "AFC_ACE_DRY", gcode);
@@ -70,10 +70,6 @@ bool AmsBackendAfc::supports_tool_park() const {
 }
 
 // Filament Operations
-
-// check_preconditions() provided by AmsSubscriptionBackend
-
-// execute_gcode() provided by AmsSubscriptionBackend
 
 AmsError AmsBackendAfc::execute_gcode_notify(const std::string& gcode,
                                              const std::string& success_msg,
@@ -413,13 +409,8 @@ AmsError AmsBackendAfc::eject_lane(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        AmsError precondition = check_preconditions();
-        if (!precondition) {
-            return precondition;
-        }
-
-        if (AmsError printing = refuse_if_printing(); !printing) {
-            return printing;
+        if (AmsError refused = ready_for_locked(Need::NoPrint); !refused.success()) {
+            return refused;
         }
 
         AmsError slot_err = validate_slot_index_locked(slot_index);
