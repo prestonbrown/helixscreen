@@ -371,6 +371,24 @@ struct UnitObjectDelta {
 /// Moonraker delivers only subscribed fields after the first snapshot.
 [[nodiscard]] std::vector<std::string> unit_object_fields();
 
+/// How fast AFC moves a lane's filament on a long move, from the config Klipper read.
+struct LongMoveSpeed {
+    float forward_mm_s = 0.0f;
+    float reverse_factor = 1.0f; ///< Times the forward speed
+};
+
+/// SET_LONG_MOVE_SPEED's limits: FWD_SPEED in mm/s, RWD_FACTOR a multiplier AFC raises to
+/// 0.5 when it is lower.
+constexpr float kLongMoveMinMmS = 50.0f;
+constexpr float kLongMoveMaxMmS = 500.0f;
+constexpr float kReverseFactorMin = 0.5f;
+constexpr float kReverseFactorMax = 1.2f;
+
+/// Each lane's long move speed by lowercased lane name, from configfile.settings: the
+/// lane's own option, else its unit's, else [AFC]'s. A lane none of them states is left out.
+[[nodiscard]] std::unordered_map<std::string, LongMoveSpeed>
+parse_long_move_speeds(const nlohmann::json& settings);
+
 struct UnitTopology {
     PathTopology topology = PathTopology::HUB;
     std::vector<bool> lane_is_hub_routed; ///< Parallel to the unit's lanes

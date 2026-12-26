@@ -952,4 +952,52 @@ StatusFrame parse_status_frame(const nlohmann::json& params) {
     return f;
 }
 
+std::unordered_map<std::string, LongMoveSpeed>
+parse_long_move_speeds(const nlohmann::json& settings) {
+    struct Section {
+        std::optional<float> forward;
+        std::optional<float> reverse;
+    };
+    Section machine;
+    std::unordered_map<std::string, Section> units;
+    std::unordered_map<std::string, std::pair<std::string, Section>> lanes;
+    for (auto it = settings.begin(); it != settings.end(); ++it) {
+        const std::string key = text_io::to_lower(it.key());
+        if (key.rfind("afc", 0) != 0 || !it.value().is_object()) {
+            continue;
+        }
+        const Section section{ams::read_field<float>(it.value(), "long_moves_speed"),
+                              ams::read_field<float>(it.value(), "rev_long_moves_speed_factor")};
+        const size_t space = key.find(' ');
+        if (space == std::string::npos) {
+            if (key == "afc") {
+                machine = section;
+            }
+            continue;
+        }
+        const std::string name = key.substr(space + 1);
+        // Only a lane names its unit, with its place in it after a colon ("Turtle_1:1").
+        if (const auto unit = ams::read_field<std::string>(it.value(), "unit")) {
+            lanes[name] = {text_io::to_lower(unit->substr(0, unit->find(':'))), section};
+        } else if (section.forward || section.reverse) {
+            units[name] = section;
+        }
+    }
+
+    std::unordered_map<std::string, LongMoveSpeed> speeds;
+    for (const auto& [name, lane] : lanes) {
+        const auto& [unit_name, own] = lane;
+        const auto it = units.find(unit_name);
+        const Section unit = it == units.end() ? Section{} : it->second;
+        const auto forward =
+            own.forward ? own.forward : (unit.forward ? unit.forward : machine.forward);
+        const auto reverse =
+            own.reverse ? own.reverse : (unit.reverse ? unit.reverse : machine.reverse);
+        if (forward && *forward > 0.0f && reverse) {
+            speeds[name] = {*forward, std::clamp(*reverse, kReverseFactorMin, kReverseFactorMax)};
+        }
+    }
+    return speeds;
+}
+
 } // namespace helix::afc

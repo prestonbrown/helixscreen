@@ -20,6 +20,7 @@
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "printer_state.h"
+#include "test_helpers/afc_lane_feed.h"
 #include "test_helpers/afc_test_access.h"
 
 #include <algorithm>
@@ -205,6 +206,50 @@ TEST_CASE("AFC tip method follows AFC.cfg, and is none when it does not load",
     AmsBackendAfcConfigHelper::create_configs(backend);
     AfcTestAccess::update_tip_method_from_config(backend);
     CHECK(backend.get_system_info().tip_method == TipMethod::NONE);
+}
+
+TEST_CASE("Speed multipliers scale each lane's configured speed into AFC's own units",
+          "[ams][afc][device_actions][config]") {
+    GcodeCapture backend;
+    helix::test::init_afc_lanes(backend, {"lane1", "lane2"});
+    const auto offered = [&](const char* id) {
+        const auto actions = backend.get_device_actions();
+        const auto* a = find_action(actions, id);
+        return a != nullptr && a->enabled;
+    };
+    // Without the lanes' speeds a multiplier has no mm/s to become.
+    CHECK_FALSE(offered("speed_fwd"));
+    CHECK_FALSE(offered("speed_rev"));
+
+    // lane1 takes its unit's speed over [AFC]'s, lane2 its own.
+    AfcTestAccess::apply_configfile_topology(
+        backend, AmsBackendAfc::parse_configfile_topology(nlohmann::json::parse(R"({
+            "result": {"status": {"configfile": {"settings": {
+                "afc": {"long_moves_speed": 100.0, "rev_long_moves_speed_factor": 0.9},
+                "afc_boxturtle turtle_1": {"long_moves_speed": 80.0,
+                                           "rev_long_moves_speed_factor": 0.9},
+                "afc_stepper lane1": {"unit": "Turtle_1:1"},
+                "afc_stepper lane2": {"unit": "Turtle_1:2", "long_moves_speed": 300.0}}}}}})",
+                                                                                nullptr, false)));
+
+    const auto actions = backend.get_device_actions();
+    const auto* fwd = find_action(actions, "speed_fwd");
+    const auto* rev = find_action(actions, "speed_rev");
+    REQUIRE(fwd != nullptr);
+    REQUIRE(rev != nullptr);
+    // AFC takes 50 to 500 mm/s, and lane1 at 80 and lane2 at 300 both stay inside it.
+    CHECK(fwd->min_value == Catch::Approx(0.625f));
+    CHECK(fwd->max_value == Catch::Approx(500.0f / 300.0f));
+    CHECK(std::any_cast<float>(rev->current_value) == Catch::Approx(0.9f));
+
+    REQUIRE(backend.execute_device_action("speed_fwd", std::any(1.5f)).success());
+    REQUIRE(backend.execute_device_action("speed_rev", std::any(1.1f)).success());
+    CHECK_FALSE(backend.execute_device_action("speed_rev", std::any(1.5f)).success());
+    CHECK(backend.sent ==
+          std::vector<std::string>{"SET_LONG_MOVE_SPEED LANE=lane1 FWD_SPEED=120.0",
+                                   "SET_LONG_MOVE_SPEED LANE=lane2 FWD_SPEED=450.0",
+                                   "SET_LONG_MOVE_SPEED LANE=lane1 RWD_FACTOR=1.10",
+                                   "SET_LONG_MOVE_SPEED LANE=lane2 RWD_FACTOR=1.10"});
 }
 
 TEST_CASE("AFC default sections and actions are consistent", "[defaults][afc]") {

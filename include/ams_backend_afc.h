@@ -402,6 +402,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
         /// those get a tool lane, so only those can be mounted by
         /// AFC_SELECT_TOOL.
         std::set<std::string> toolchanger_extruders;
+        /// Each lane's configured long move speed, by lowercased lane name.
+        std::unordered_map<std::string, afc::LongMoveSpeed> long_move_speeds;
         /// [AFC_form_tip] as Klipper read it; unset when the config has no section.
         std::optional<helix::tip::TipFormValues> tip_form;
         /// [AFC] form_tip_cmd; empty when the config leaves it out.
@@ -2045,6 +2047,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     std::unordered_map<std::string, bool> extruder_sensor_fitted_;
     /// ConfigfileTopology::toolchanger_extruders; empty until configfile answers.
     std::set<std::string> toolchanger_extruder_sections_;
+    /// ConfigfileTopology::long_move_speeds; empty until configfile answers.
+    std::unordered_map<std::string, afc::LongMoveSpeed> long_move_speeds_;
+    /// Each slot's configured long move speed; empty unless every lane has one.
+    /// Caller holds mutex_.
+    [[nodiscard]] std::vector<afc::LongMoveSpeed> lane_long_move_speeds_locked() const;
 
     /// Section names already reported as unresolvable — dedupes the warning so
     /// it fires once per extruder, not once per status frame.

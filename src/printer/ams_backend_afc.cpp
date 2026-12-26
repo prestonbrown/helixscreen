@@ -4648,6 +4648,7 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
         return topo;
     }
     topo.answered = true;
+    topo.long_move_speeds = afc::parse_long_move_speeds(*settings);
 
     // Klipper lowercases both section headers and option keys in
     // configfile.settings, so `[AFC_extruder T1]` arrives as
@@ -4724,6 +4725,7 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         refresh_heads_unlocked();
         unit_oams_names_ = std::move(topo.oams_names);
         toolchanger_extruder_sections_ = std::move(topo.toolchanger_extruders);
+        long_move_speeds_ = std::move(topo.long_move_speeds);
         tip_form_values_ = topo.tip_form;
         form_tip_cmd_ = std::move(topo.form_tip_cmd);
         afc_tool_cut_setting_ = topo.tool_cut;
@@ -7631,6 +7633,18 @@ const ConfigBackedAction* find_config_backed_action(std::string_view id) {
 
 } // namespace
 
+std::vector<afc::LongMoveSpeed> AmsBackendAfc::lane_long_move_speeds_locked() const {
+    std::vector<afc::LongMoveSpeed> speeds;
+    for (int i = 0; i < slots_.slot_count(); ++i) {
+        const auto it = long_move_speeds_.find(helix::text_io::to_lower(slots_.name_of(i)));
+        if (it == long_move_speeds_.end()) {
+            return {};
+        }
+        speeds.push_back(it->second);
+    }
+    return speeds;
+}
+
 std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() const {
     std::lock_guard<std::mutex> lock(mutex_);
     using helix::printer::ActionType;
@@ -7650,8 +7664,30 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         erase_action_ids(actions, {"bowden_length"});
     }
 
+    // AFC takes the forward speed in mm/s, so a multiplier means something only against the
+    // speeds the config gives the lanes, and only where each lane's result stays in AFC's range.
+    const auto speeds = lane_long_move_speeds_locked();
+    if (speeds.empty() && configfile_answered_) {
+        erase_action_ids(actions, {"speed_fwd", "speed_rev"});
+    }
+
     // Overlay dynamic values onto default actions
     for (auto& a : actions) {
+        if (a.id == "speed_fwd" || a.id == "speed_rev") {
+            if (speeds.empty()) {
+                a.enabled = false;
+                a.disable_reason = TR_NOOP("Loading configuration...");
+            } else if (a.id == "speed_fwd") {
+                const auto [slowest, fastest] =
+                    std::minmax_element(speeds.begin(), speeds.end(), [](auto& l, auto& r) {
+                        return l.forward_mm_s < r.forward_mm_s;
+                    });
+                a.min_value = std::max(a.min_value, afc::kLongMoveMinMmS / slowest->forward_mm_s);
+                a.max_value = std::min(a.max_value, afc::kLongMoveMaxMmS / fastest->forward_mm_s);
+            } else {
+                a.current_value = std::any(speeds.front().reverse_factor);
+            }
+        }
         if (a.id == "bowden_length") {
             if (const auto bowden = hub_bowden_length_unlocked(bowden_hub_unlocked(-1))) {
                 a.current_value = *bowden;
@@ -8057,21 +8093,39 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (!value_err) {
             return value_err;
         }
-        if (multiplier < 0.5f || multiplier > 2.0f) {
+        const bool forward = action_id == "speed_fwd";
+        if (forward && (multiplier < 0.5f || multiplier > 2.0f)) {
             return AmsError(AmsResult::WRONG_STATE, "Speed multiplier must be 0.5-2.0x",
                             lv_tr("Invalid value"),
                             lv_tr("Enter a multiplier between 0.5 and 2.0"));
         }
-        // AFC SET_LONG_MOVE_SPEED is per-lane; apply to all lanes
-        std::string param = (action_id == "speed_fwd") ? "FWD_SPEED" : "RWD_FACTOR";
-        if (slots_.slot_count() == 0) {
-            return AmsErrorHelper::not_supported("No AFC lanes configured");
+        if (!forward &&
+            (multiplier < afc::kReverseFactorMin || multiplier > afc::kReverseFactorMax)) {
+            return AmsError(AmsResult::WRONG_STATE, "Reverse multiplier must be 0.5-1.2x",
+                            lv_tr("Invalid value"), "");
         }
-        for (int i = 0; i < slots_.slot_count(); ++i) {
-            AmsError err = execute_gcode("SET_LONG_MOVE_SPEED LANE=" + slots_.name_of(i) + " " +
-                                         param + "=" + std::to_string(multiplier));
-            if (!err)
+        // SET_LONG_MOVE_SPEED is per lane: FWD_SPEED in mm/s, RWD_FACTOR a multiplier.
+        std::vector<std::string> commands;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto speeds = lane_long_move_speeds_locked();
+            for (size_t i = 0; i < speeds.size(); ++i) {
+                const std::string value_text =
+                    forward ? fmt::format("FWD_SPEED={:.1f}",
+                                          std::clamp(speeds[i].forward_mm_s * multiplier,
+                                                     afc::kLongMoveMinMmS, afc::kLongMoveMaxMmS))
+                            : fmt::format("RWD_FACTOR={:.2f}", multiplier);
+                commands.push_back(fmt::format("SET_LONG_MOVE_SPEED LANE={} {}",
+                                               slots_.name_of(static_cast<int>(i)), value_text));
+            }
+        }
+        if (commands.empty()) {
+            return AmsErrorHelper::not_supported("No AFC lane speeds known");
+        }
+        for (const std::string& command : commands) {
+            if (AmsError err = execute_gcode(command); !err) {
                 return err;
+            }
         }
         return AmsErrorHelper::success();
     } else if (action_id == "test_lanes") {
