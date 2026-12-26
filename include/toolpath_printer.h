@@ -51,25 +51,28 @@ class ToolpathAccelLimit {
     ToolpathAccelLimit(const ToolpathAccelLimit&) = delete;
     ToolpathAccelLimit& operator=(const ToolpathAccelLimit&) = delete;
 
-    /// The printer is ready: read what is stored, and put the limit back when a print was
-    /// cut short while nothing watched.
+    /// The printer is ready: read what is stored and, with no job running, the limit it
+    /// holds. Puts the limit back when a print was cut short while nothing watched.
     void load(IMoonrakerAPI& api);
 
     /// The printer's own limit and the one it holds now, on the main thread. A limit only a
     /// print file sets is never taken for the printer's own: the stored one is, else the
     /// configured one.
     void read(OnLimit on_limit, OnFailed on_failed);
+    /// Takes @p own, read while no job runs, as the limit to put back. A limit read during
+    /// one may be what homing or the start macro set for itself.
+    void remember(double own);
 
   private:
     void on_print_state(PrintJobState job);
     [[nodiscard]] bool names_toolpath_print() const;
-    void remember(double own);
+    /// max_accel of the printer's configuration; 0 when it names none.
+    void read_configured(std::function<void(double)> on_value, OnFailed on_failed);
     void put_back(double own);
 
     PrinterState& state_;
     double own_ = 0.0; ///< 0: unknown
     bool loaded_ = false;
-    bool job_running_ = false;
     bool following_ = false;
     uint64_t load_gen_ = 0;
     ObserverGuard print_state_observer_;

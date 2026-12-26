@@ -1216,7 +1216,8 @@ history.
 
 A print file made from a toolpath lowers the acceleration limit and puts the printer's own back in
 its last lines. `ToolpathAccelLimit` (`include/toolpath_printer.h`) covers the prints that never
-get there: it stores the printer's limit when any print of the cube's or the ring's file starts,
-whoever started it, and restores it when that print is cut short.
+get there: it follows every print of the cube's or the ring's file, whoever started it, and restores
+the limit when that print is cut short. It takes the limit only while no job runs, since homing and
+start macros lower it for themselves; without one it restores the configured `max_accel`.
 
 Not in the ESP32 image: its flash has no room for the toolpaths.

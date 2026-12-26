@@ -50,6 +50,12 @@ class AccelClient : public helix::testing::MockClientSubclass {
             on_success({{"result", {{"status", {{"toolhead", {{"max_accel", live_accel}}}}}}}});
             return 1;
         }
+        if (live_accel > 0.0 && params.contains("script")) {
+            const std::string script = params["script"];
+            if (script.rfind("SET_VELOCITY_LIMIT ACCEL=", 0) == 0) {
+                live_accel = std::stod(script.substr(25));
+            }
+        }
         return MockClientSubclass::send_jsonrpc(method, params, std::move(on_success),
                                                 std::move(on_error), timeout_ms, silent, intent);
     }
@@ -367,6 +373,20 @@ TEST_CASE_METHOD(SkewFixture, "a cut-short toolpath print leaves the printer its
         const std::string& file = api->transfers_mock().path_uploads().front().content;
         CHECK(file.find("\nSET_VELOCITY_LIMIT ACCEL=10000\n") != std::string::npos);
     }
+}
+
+TEST_CASE_METHOD(SkewFixture, "the limit homing sets is not taken for the printer's own",
+                 "[calibration][skew_ring][test_cube]") {
+    const bool ours = GENERATE(true, false);
+    if (ours) {
+        start_print();
+    }
+    const std::string file = ours ? kFile : "helix_test_cube.gcode";
+    client.live_accel = 300; // homing
+    job("printing", file);
+    client.live_accel = 10000; // the file's last lines
+    job("complete", file);
+    CHECK(client.live_accel == 10000);
 }
 
 TEST_CASE_METHOD(SkewFixture, "skew ring: a restart loses nothing", "[calibration][skew_ring]") {

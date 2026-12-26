@@ -110,31 +110,42 @@ void ToolpathAccelLimit::load(IMoonrakerAPI& api) {
     // RAW_PRINT_STATE_OK: the printer's own job, whoever started it.
     const auto job_now = [this]() { return state_.print_state().get_print_job_state(); };
     loaded_ = true;
-    job_running_ = printer_has_job(job_now());
-    following_ = job_running_ && names_toolpath_print();
-    const auto adopt = [this, job_now, gen = ++load_gen_](const nlohmann::json& doc) {
+    following_ = printer_has_job(job_now()) && names_toolpath_print();
+    const auto adopt = [this, job_now, gen = ++load_gen_](double stored) {
         if (gen != load_gen_) {
             return;
         }
-        own_ = json_util::safe_double(doc, "max_accel");
-        const PrintJobState job = job_now();
-        const bool cut_short = job == PrintJobState::CANCELLED || job == PrintJobState::ERROR;
-        if (!cut_short || !names_toolpath_print()) {
-            return;
+        if (stored > 0.0) {
+            own_ = stored;
+        }
+        if (printer_has_job(job_now())) {
+            return; // homing or a start macro may hold the limit down
         }
         read(
-            [this](double own, double live) {
-                if (toolpath::is_print_accel(live) && own != live) {
+            [this, job_now, gen](double own, double live) {
+                const PrintJobState job = job_now();
+                if (gen != load_gen_ || printer_has_job(job)) {
+                    return;
+                }
+                if (job != PrintJobState::CANCELLED && job != PrintJobState::ERROR) {
+                    remember(own);
+                } else if (names_toolpath_print() && toolpath::is_print_accel(live) &&
+                           own != live) {
                     put_back(own);
                 }
             },
             [](const std::string&) {});
     };
-    api.database_get_item(kAccelDbNamespace, kAccelDbKey,
-                          lifetime_.bg_cb("ToolpathAccelLimit::load", adopt),
-                          [](const MoonrakerError& err) {
-                              spdlog::debug("[ToolpathAccelLimit] Nothing stored: {}", err.message);
-                          });
+    api.database_get_item(
+        kAccelDbNamespace, kAccelDbKey,
+        lifetime_.bg_cb("ToolpathAccelLimit::load",
+                        [adopt](const nlohmann::json& doc) {
+                            adopt(json_util::safe_double(doc, "max_accel"));
+                        }),
+        lifetime_.bg_cb("ToolpathAccelLimit::load_failed", [adopt](const MoonrakerError& err) {
+            spdlog::debug("[ToolpathAccelLimit] Nothing stored: {}", err.message);
+            adopt(0.0);
+        }));
 }
 
 void ToolpathAccelLimit::read(OnLimit on_limit, OnFailed on_failed) {
@@ -143,37 +154,43 @@ void ToolpathAccelLimit::read(OnLimit on_limit, OnFailed on_failed) {
         on_failed(lv_tr("No connection to the printer."));
         return;
     }
-    const auto failed =
-        lifetime_.bg_cb("ToolpathAccelLimit::read_failed",
-                        [on_failed](const MoonrakerError& err) { on_failed(err.message); });
     api->advanced().get_machine_limits(
         lifetime_.bg_cb("ToolpathAccelLimit::live",
-                        [this, on_limit, on_failed, failed](const MachineLimits& limits) {
+                        [this, on_limit, on_failed](const MachineLimits& limits) {
                             const double live = limits.max_accel;
-                            IMoonrakerAPI* now = get_moonraker_api();
-                            if (!toolpath::is_print_accel(live) || !now) {
+                            if (!toolpath::is_print_accel(live)) {
                                 on_limit(live, live);
                                 return;
                             }
-                            // The printer's own limit may be the same number: its configuration
-                            // says.
-                            now->query_configfile(
-                                lifetime_.bg_cb(
-                                    "ToolpathAccelLimit::configured",
-                                    [this, on_limit, on_failed, live](const nlohmann::json& cfg) {
-                                        const double configured = configured_accel(cfg);
-                                        if (configured > 0.0 &&
-                                            std::fabs(configured - live) < 1.0) {
-                                            on_limit(live, live);
-                                        } else if (own_ > 0.0 || configured > 0.0) {
-                                            on_limit(own_ > 0.0 ? own_ : configured, live);
-                                        } else {
-                                            on_failed(lv_tr("The printer is not ready."));
-                                        }
-                                    }),
-                                failed);
+                            // The printer's own limit may be the same number.
+                            read_configured(
+                                [this, on_limit, on_failed, live](double configured) {
+                                    if (std::fabs(configured - live) < 1.0) {
+                                        on_limit(live, live);
+                                    } else if (own_ > 0.0 || configured > 0.0) {
+                                        on_limit(own_ > 0.0 ? own_ : configured, live);
+                                    } else {
+                                        on_failed(lv_tr("The printer is not ready."));
+                                    }
+                                },
+                                on_failed);
                         }),
-        failed);
+        lifetime_.bg_cb("ToolpathAccelLimit::live_failed",
+                        [on_failed](const MoonrakerError& err) { on_failed(err.message); }));
+}
+
+void ToolpathAccelLimit::read_configured(std::function<void(double)> on_value, OnFailed on_failed) {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        on_failed(lv_tr("No connection to the printer."));
+        return;
+    }
+    api->query_configfile(
+        lifetime_.bg_cb(
+            "ToolpathAccelLimit::configured",
+            [on_value](const nlohmann::json& config) { on_value(configured_accel(config)); }),
+        lifetime_.bg_cb("ToolpathAccelLimit::configured_failed",
+                        [on_failed](const MoonrakerError& err) { on_failed(err.message); }));
 }
 
 void ToolpathAccelLimit::remember(double own) {
@@ -211,17 +228,9 @@ void ToolpathAccelLimit::on_print_state(PrintJobState job) {
     if (!loaded_) {
         return; // the state is not this printer's yet
     }
-    const bool started = !job_running_ && printer_has_job(job);
-    job_running_ = printer_has_job(job);
-    if (job_running_) {
+    if (printer_has_job(job)) {
+        // The limit it holds from here on may be one that homing or the start macro set.
         following_ = following_ || names_toolpath_print();
-        if (started && following_) {
-            // The file's first lines heat and home, so the limit is still the printer's.
-            read([this](double own, double) { remember(own); },
-                 [](const std::string& reason) {
-                     spdlog::warn("[ToolpathAccelLimit] Could not read the limit: {}", reason);
-                 });
-        }
         return;
     }
     if (!following_) {
@@ -229,7 +238,12 @@ void ToolpathAccelLimit::on_print_state(PrintJobState job) {
     }
     following_ = false;
     if (job != PrintJobState::COMPLETE) {
-        put_back(own_);
+        if (own_ > 0.0) {
+            put_back(own_);
+        } else {
+            read_configured([this](double configured) { put_back(configured); },
+                            [](const std::string&) {});
+        }
         return;
     }
     // A file printed again ends with the limit of the day it was written.
@@ -460,10 +474,11 @@ void ToolpathPrinter::begin(const Request& request) {
     }
     const auto tok = lifetime_.token();
     accel->read(
-        [this, tok, job, dir, gen](double own, double) {
+        [this, accel, tok, job, dir, gen](double own, double) {
             if (!tok.expired() && gen == gen_ && preparing_) {
                 auto limited = job;
                 limited.max_accel_mm_s2 = own;
+                accel->remember(own);
                 write(limited, dir);
             }
         },
