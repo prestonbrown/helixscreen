@@ -145,7 +145,7 @@ Bay parse_bay(const json& slot, int position, const std::vector<int>& gate_statu
     if (const json* color = field(slot, "color")) {
         bay.color = ace::parse_slot_color(*color);
         // The raw device triple [0,0,0] is the tag's black only beside a
-        // material; alone it states no colour.
+        // material; alone it states no color.
         if (bay.color && *bay.color == 0 && bay.material.empty()) {
             bay.color.reset();
         }

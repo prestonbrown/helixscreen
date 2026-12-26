@@ -70,27 +70,18 @@ std::string unload_head_gcode(int head) {
     return fmt::format("AUTO_FEEDING EXTRUDER={} UNLOAD=1", head);
 }
 
-/// Parses a pending insert verdict may hold while waiting for the tag
-/// reader's filament_detect.info entry. Status frames arrive about once a
-/// second, so eight parses is roughly eight seconds: long enough for a read to
-/// land, short enough that an unverified insert cannot sit silent forever.
+/// About eight seconds of frames: long enough for a tag read, short enough that an insert no tag
+/// vouches for is asked about.
 constexpr int kSnapPendingInsertPasses = 8;
 
-/// A digit run short enough to parse as an index without overflowing. Ten or
-/// more digits exceeds the narrowest supported target's parse range, and both
-/// stoi and stoul report that by throwing, so the length is checked before the
-/// parse instead of the throw being caught after it. No real extruder or tool
-/// index comes anywhere near that many digits.
+/// Short enough to parse as an index without overflowing.
 [[nodiscard]] bool is_parsable_index(std::string_view digits) {
     return !digits.empty() && digits.size() < 10 &&
            std::all_of(digits.begin(), digits.end(),
                        [](unsigned char c) { return std::isdigit(c) != 0; });
 }
 
-// Snapmaker's recognized filament SUB_TYPE product lines. The RFID read path
-// stores SUB_TYPE into SlotInfo::spool_name (see apply_rfid_entry_locked), but
-// a user can edit spool_name to a free-form string ("My Custom Spool"), so a
-// spool_name is only a product line when it matches one of these.
+// Snapmaker's SUB_TYPE product lines. A spool_name is one of them or the user's own text.
 constexpr std::array<std::string_view, 8> kKnownSubTypes = {
     "Basic", "Matte", "SnapSpeed", "Silk", "Support", "HF", "95A", "95A HF"};
 
@@ -110,21 +101,17 @@ constexpr std::string_view kProductLineVendor = "Snapmaker";
     return helix::text_io::equals_ignore_case(brand, kProductLineVendor);
 }
 
-// The filament families the firmware's filament table marks soft (TPU, PEBA,
-// PVA), plus TPE, which is softer than any TPU and has no row there, and the
-// generic "Flex" names. The firmware's end-of-print macro skips a soft head,
-// and the stock screen refuses to enable unload-at-end on one.
+// The families the firmware's table marks soft, plus TPE and the generic "Flex" names. Its
+// end-of-print macro skips a soft head.
 constexpr std::array<std::string_view, 6> kSoftFamilies = {"TPU", "TPE",  "PEBA",
                                                            "PVA", "FLEX", "FLEXIBLE"};
 
 /// The material database's group for flexible filament.
 constexpr std::string_view kSoftCompatGroup = "TPU";
 
-/// Whether @p material is soft filament. The firmware keys its table by the
-/// exact type, so a grade it has no row for ("TPU-85A", "TPU95A") reads rigid
-/// there. This asks the material database first, then judges the family: a
-/// soft family name followed by the end or a non-letter ("PVA+", "TPU95A"),
-/// so a longer word that merely starts with one ("TPUX") stays rigid.
+/// Whether @p material is soft. The firmware's table has no row for a grade such as "TPU-85A", so
+/// this asks the material database, then the family name when no letter follows it ("PVA+",
+/// "TPU95A", not "TPUX").
 [[nodiscard]] bool is_soft_material(std::string_view material) {
     if (const auto info = filament::find_material(material);
         info && info->compat_group && kSoftCompatGroup == info->compat_group) {
@@ -140,9 +127,7 @@ constexpr std::string_view kSoftCompatGroup = "TPU";
     });
 }
 
-/// True when @p spool_name is a product line that @p brand cannot carry: the
-/// label of a Snapmaker spool left on a slot now declared as another vendor's.
-/// An empty brand names no vendor, so it contradicts nothing.
+/// @p spool_name is a product line that @p brand cannot carry. An empty brand contradicts nothing.
 [[nodiscard]] bool names_foreign_product_line(const std::string& spool_name,
                                               const std::string& brand) {
     return is_known_subtype(spool_name) && !brand.empty() && !is_product_line_vendor(brand);
@@ -160,9 +145,8 @@ constexpr std::string_view kSoftCompatGroup = "TPU";
     return value.has_value() && !is_unset_task_field(*value) ? *value : std::string{};
 }
 
-/// The spool name a tag record states: its product line, or empty when the
-/// record's brand cannot carry one. Firmware stores a placeholder SUB_TYPE
-/// beside any other vendor's spool, so "Generic" + "Basic" names no line.
+/// Empty when the record's brand cannot carry the line: the firmware stores a placeholder SUB_TYPE
+/// beside any other vendor's spool.
 [[nodiscard]] std::string tag_spool_name(const helix::ams::Observation& record) {
     std::string line = record.product_name.value_or(std::string{});
     if (names_foreign_product_line(line, record.brand.value_or(std::string{}))) {
@@ -172,24 +156,18 @@ constexpr std::string_view kSoftCompatGroup = "TPU";
 }
 
 /// Whether @p record says which spool the lane holds (a link, a brand or a
-/// name), beyond the type and colour it copies from the firmware.
+/// name), beyond the type and color it copies from the firmware.
 [[nodiscard]] bool record_names_spool(const helix::ams::FilamentSlotOverride& record) {
     return has_tracked_spool(record) || !record.brand.empty() || !record.spool_name.empty();
 }
 
-/// The spool name the lane's tag states, or empty. The vendor-cache record
-/// holds the last tag reading with our own write-back already withheld, so this
-/// is the machine's word on the spool and never an echo of an edit.
+/// The spool name the lane's tag states, or empty; never an echo of an edit.
 [[nodiscard]] std::string tag_product_line(helix::ams::LaneId lane) {
     const std::optional<helix::ams::Observation> cache = helix::ams::lane_sources(lane).firmware;
     return cache.has_value() ? tag_spool_name(*cache) : std::string{};
 }
 
-// Map a raw firmware channel_error token to a user-facing message. The firmware
-// emits machine tokens (e.g. "no_filament") that are meaningless to a user.
-// Unknown tokens fall back to the raw string so we never hide a novel error
-// behind a generic message. Single source of truth shared by the error-set path
-// here and any modal that surfaces operation_detail.
+// A channel_error token in the user's words. An unknown token is shown as it is.
 [[nodiscard]] std::string friendly_channel_error(const std::string& token, helix::ui::LaneNoun noun,
                                                  int lane_index) {
     if (token == "no_filament") {
@@ -201,10 +179,8 @@ constexpr std::string_view kSoftCompatGroup = "TPU";
     return token;
 }
 
-// User-facing message for a *_fail channel_state. The firmware
-// signals the failure in channel_state itself (e.g. "load_fail") independently
-// of the channel_error token, so surface a direction-aware message when a fail
-// state lands. lane_index is 0-based.
+// A *_fail channel_state in the user's words: the firmware reports it apart from channel_error. @p
+// lane_index is 0-based.
 [[nodiscard]] std::string friendly_channel_state_fail(const std::string& state,
                                                       helix::ui::LaneNoun noun, int lane_index) {
     const std::string lane = helix::ui::lane_label(noun, lane_index) + ": ";
@@ -218,9 +194,8 @@ constexpr std::string_view kSoftCompatGroup = "TPU";
     return lane + lv_tr("Load failed");
 }
 
-// The status line for a channel fault, in the current language. A token with no
-// wording of its own on an operation that failed reads as that failure: the
-// coded raise that follows explains the cause, and the token is a firmware word.
+// The status line for a channel fault. A token with no wording of its own on a failed operation
+// reads as that failure; the firmware's coded line that follows explains it.
 [[nodiscard]] std::string channel_fault_detail(bool from_error_token, const std::string& error,
                                                const std::string& op_state,
                                                helix::ui::LaneNoun noun, int lane_index) {
@@ -260,10 +235,8 @@ nlohmann::json AmsBackendSnapmaker::required_status_objects(const helix::Printer
             objects[name] = helix::json_util::string_array(
                 {"state", "park_pin", "active_pin", "activating_move"});
     }
-    // The batch macro's `doing` variable drives batch-feed progress, so it needs a
-    // subscription to be readable while a feed runs. Klipper keeps the config's case
-    // for the status object key, so subscribe under the name as written in
-    // printer.cfg; a guessed name makes Moonraker reject the whole subscription.
+    // Klipper keeps the config's case in the object key, and Moonraker rejects the whole
+    // subscription for one wrong name.
     const std::string batch_macro = hw.macro_config_name(helix::macro_patterns::AUTO_FEEDING_BATCH);
     if (!batch_macro.empty()) {
         objects[fmt::format("gcode_macro {}", batch_macro)] = nullptr;
@@ -287,10 +260,7 @@ AmsBackendSnapmaker::AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerCl
     system_info_.type_name = "Snapmaker SnapSwap";
     system_info_.supports_bypass = false;
     system_info_.has_hardware_bypass_sensor = false;
-    // The U1 has no filament cutter and forms no discrete tip — unload is just
-    // heat + retract. Leaving tip_method at its CUT default mislabels the unload
-    // stepper's middle phase "Cut & retract"; NONE drives the 2-step
-    // "Heat nozzle -> Retract" stepper (see recreate_step_progress_for_operation).
+    // The U1 has no cutter and forms no tip: an unload is heat and retract.
     system_info_.tip_method = TipMethod::NONE;
 
     AmsUnit unit;
@@ -316,16 +286,7 @@ AmsBackendSnapmaker::AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerCl
     system_info_.units.push_back(std::move(unit));
     system_info_.total_slots = kNumTools;
 
-    // Snapmaker U1 has a fixed 1:1 tool↔slot mapping (4 extruders, 4 slots):
-    // every head permanently holds its own spool, so the PHYSICAL routing really
-    // is identity. Consumers that need that read it here — the Load/Unload
-    // buttons, and the persisted tool-map ledger in ams_tool_map_sync.h.
-    //
-    // It is NOT the print routing, and nothing may read it as such. Which head
-    // prints logical tool N lives in print_task_config.extruder_map_table, which
-    // get_tool_mapping() below publishes. This map has no display job either:
-    // helix::ui::gcode_viewer_apply_ams_tool_colors() resolves tool colours through the
-    // routing table. Reading this map there would render every tool in head-index order.
+    // Which head holds which spool, always its own. Not the print's routing: get_tool_mapping().
     system_info_.tool_to_slot_map.reserve(kNumTools);
     for (int i = 0; i < kNumTools; i++) {
         system_info_.tool_to_slot_map.push_back(i);
@@ -338,9 +299,6 @@ AmsBackendSnapmaker::AmsBackendSnapmaker(IMoonrakerAPI* api, helix::IMoonrakerCl
 
 void AmsBackendSnapmaker::set_discovery(const helix::PrinterDiscovery& discovery) {
     std::lock_guard<std::mutex> lock(mutex_);
-    // One lookup answers both the script-shape question and the object
-    // key: the macro's config-case name is non-empty exactly when the
-    // firmware ships it.
     const std::string macro =
         discovery.macro_config_name(helix::macro_patterns::AUTO_FEEDING_BATCH);
     use_batch_macro_ = !macro.empty();
@@ -369,9 +327,8 @@ void AmsBackendSnapmaker::before_disconnect() {
 }
 
 void AmsBackendSnapmaker::on_started() {
-    // A run whose driver died leaves the firmware in its offset calibration
-    // state with heaters on. One this process owned is ended; one it did not
-    // may be another screen's, so the user decides.
+    // A run whose driver died leaves the heaters on. One this process owned is ended; another may
+    // be some other screen's, so the user decides.
     bool nozzle_offset = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -387,9 +344,8 @@ void AmsBackendSnapmaker::on_started() {
     }
 
     {
-        // A start forgets what each channel's firmware said: a frame arriving
-        // before the records are read must not be judged against a silence
-        // from the previous session.
+        // A frame that arrives before the records are read must not be judged against the last
+        // session.
         std::lock_guard<std::mutex> lock(mutex_);
         tag_names_identity_.fill(std::nullopt);
         task_vendor_.fill(std::nullopt);
@@ -441,10 +397,8 @@ void AmsBackendSnapmaker::on_lane_records_read_locked() {
 // State Queries
 
 namespace {
-/// What each U1 step projects to, by the phase index classify_channel_state()
-/// emits for its direction. Home and Select only position the head, so they
-/// read as the direction. The step model and the published action both read
-/// this, so the two cannot disagree.
+/// What each step projects to, by classify_channel_state()'s phase. Home and Select read as the
+/// direction. The step model and the published action both read this.
 std::optional<AmsAction> u1_step_action(bool unload, int phase) {
     static constexpr std::array kLoad{AmsAction::LOADING, AmsAction::LOADING, AmsAction::LOADING,
                                       AmsAction::HEATING, AmsAction::LOADING, AmsAction::PURGING};
@@ -498,27 +452,8 @@ std::optional<AmsAction> AmsBackendSnapmaker::step_action_locked() const {
 }
 
 OperationStepModel AmsBackendSnapmaker::get_operation_step_model(StepOperationType op) const {
-    // Per-direction firmware step sequence. Each step's phase_id is the index the
-    // classifier (classify_channel_state) emits into system_info_.operation_phase,
-    // which the sidebar consumes directly as the current step index via the
-    // ams_operation_phase subject. Load and unload use different-length step lists;
-    // that is safe because only one backend + one operation is live at a time, so
-    // Snapmaker owns the whole index space (classify_channel_state maps load/manual/
-    // preload states into the LOAD indices and unload states into the UNLOAD ones).
-    //
-    //   LOAD  (6 steps): Home 0 -> Select 1 -> Feed 2 -> Heat 3 (live) -> Extrude 4 -> Purge 5
-    //     load_prepare/homing -> Home; load_picking -> Select; load_feeding -> Feed
-    //     (the module pushes filament to the cold toolhead); load_heating -> Heat;
-    //     load_extruding -> Extrude (into the hot nozzle); load_flushing -> Purge.
-    //     This is filament_feed.py's own order. A load whose head is already
-    //     picked skips Select. Preload (prepare, feeding) and the manual_sta_*
-    //     family (no feeding) reuse this model and skip the steps they lack.
-    //   UNLOAD (4 steps): Home 0 -> Select 1 -> Heat 2 (live) -> Retract 3
-    //     unload_prepare/homing -> Home; unload_picking -> Select;
-    //     unload_heating/heat_finish -> Heat; unload_doing -> Retract.
-    //
-    // The Heat step shows a live nozzle temperature. All labels are
-    // wrapped in lv_tr() so they are translated and picked up by the string tooling.
+    // Each phase_id is the one classify_channel_state() gives for its direction:
+    // FILAMENT_BACKEND_SNAPMAKER_U1.md, "The channel_state Feed Machine".
     const bool unload = (op == StepOperationType::UNLOAD);
     OperationStepModel model;
     model.steps.push_back({lv_tr("Home"), 0});
@@ -539,9 +474,6 @@ OperationStepModel AmsBackendSnapmaker::get_operation_step_model(StepOperationTy
 }
 
 lv_subject_t* AmsBackendSnapmaker::get_operation_step_index_subject(StepOperationType /*op*/) {
-    // The U1 firmware drives the current step directly via the operation-phase
-    // subject (the per-direction step index from classify_channel_state), not via
-    // narration.
     return AmsState::instance().get_ams_operation_phase_subject();
 }
 
@@ -562,12 +494,7 @@ PathSegment AmsBackendSnapmaker::slot_segment_locked(int i) const {
     if (i < 0 || i >= kNumTools || !system_info_.get_slot_global(i))
         return PathSegment::NONE;
 
-    // Filament in THIS tool's toolhead draws to its own nozzle (PARALLEL: each
-    // tool feeds a dedicated nozzle): loaded per the channel_state latch, or
-    // parked short of the nozzle per the toolhead switch. The same answer as
-    // filament_loaded for the picked tool, so the aggregate and per-slot paths
-    // agree. The switch alone cannot say "loaded" (it still reads filament
-    // after an unload), which is why parked stays distinct from the latch.
+    // Loaded or parked, filament in the toolhead draws to the nozzle.
     if (head_loaded_locked(i) || parked_in_toolhead_locked(i))
         return PathSegment::NOZZLE;
 
@@ -794,11 +721,9 @@ std::string AmsBackendSnapmaker::batch_feed_gcode(const std::vector<int>& slots,
         return chain;
     }
 
-    // START snapshots every hotend target and raises the `doing` interlock;
-    // END restores those targets mid-print and zeroes them when idle. The
-    // firmware refuses a print start while `doing` is set, so END must run.
-    // NEXT_EXTRUDER names the next selected head so the firmware preheats it
-    // while the current one runs; it is omitted on the last.
+    // START saves every hotend target and raises the `doing` interlock, which refuses a print
+    // start; END restores or zeroes the targets and clears it. NEXT_EXTRUDER is the head to
+    // preheat meanwhile.
     std::string chain = "AUTO_FEEDING_BATCH ACTION=START";
     for (size_t i = 0; i < slots.size(); ++i) {
         chain += fmt::format("\nAUTO_FEEDING_BATCH ACTION=DOING EXTRUDER={} {}", slots[i], dir);
@@ -940,23 +865,15 @@ AmsBackend::FilamentOpEligibility AmsBackendSnapmaker::slot_op_eligibility_locke
     }
     const ChannelSnapshot& snap = channel_snapshots_[static_cast<size_t>(slot_index)];
 
-    // The firmware reports channel_error="no_filament" for ANY empty lane, and
-    // ""/"none" when a channel has nothing to say — none of the three is a
-    // hard fault, or every empty feeder would read as an error.
     if (channel_error_is_fault(snap.error)) {
         return E::Error;
     }
-    // An empty lane answers Empty ahead of the settled-state test: an idle
-    // empty lane reports an unsettled state ("none"/"inited"), and presence
-    // is knowable even when the state vocabulary is not.
+    // Before the settled-state test: an idle empty lane reports "none" or "inited".
     if (!snap.filament_detected) {
         return E::Empty;
     }
-    // Only these five are settled states. Anything else is mid-operation or
-    // unrecognised, and a batch must not act on a head it cannot describe.
-    // manual_sta_finish is a persistent terminal: a head that finished a
-    // manual feed sits in it until the next operation, so reading it as
-    // Busy would refuse every batch naming that head.
+    // Any other state is mid-operation or unknown. A head stays at manual_sta_finish after a hand
+    // feed until its next operation.
     const bool settled = snap.state == "wait_insert" || snap.state == "preload_finish" ||
                          snap.state == "load_finish" || snap.state == "unload_finish" ||
                          snap.state == "manual_sta_finish";
@@ -1000,14 +917,7 @@ void AmsBackendSnapmaker::on_stopped() {
 
 // Resume Preparation
 
-// NOTE: This method has no caller in tree. No auto-recover-on-pause path
-// consumes it: field testing showed the
-// motion=false + port=true signal can't distinguish "stale encoder, filament
-// at gear" from "filament preloaded 4-inches short of gear" (firmware assist
-// motor stops at preload_finish). Kept as detection infrastructure for the
-// deferred follow-up in task #19 — when we have a verifiable signal that
-// filament is *at* the extruder gear (likely filament_feed.channel_state ==
-// 'load_finish'), this gate logic gets revived and tightened.
+// Resume Preparation
 AmsBackendSnapmaker::~AmsBackendSnapmaker() = default;
 
 void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback on_ready) {
@@ -1018,9 +928,6 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (slot < 0) {
-            // Snapmaker has 1:1 tool↔slot mapping — current_tool and
-            // current_slot hold the same value. current_slot matches the
-            // slot_index convention used by other AmsBackend methods.
             slot = system_info_.current_slot;
         }
         if (slot >= 0 && slot < kNumTools) {
@@ -1029,17 +936,11 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
         }
     }
 
-    // Classify why the print paused. Terminal causes (confirmed under #991)
-    // get the restart modal up front; everything else attempts RESUME
-    // (default-recoverable). A RESUME that truly no-ops returns an ERROR through
-    // the RESUME gcode callback, which the dispatch layer handles. Every path
-    // classifies first: a Terminal pause writes nothing.
+    // Every path classifies the pause first: a Terminal one writes nothing (#991).
     helix::PauseSignals sig;
     sig.exception_id = get_printer_state().print_state().get_print_exception_id();
     sig.exception_code = get_printer_state().print_state().get_print_exception_code();
-    // On these firmware pauses print_stats.message is empty — the reason text
-    // lives in exception.message. Fall back to print_stats.message when the
-    // exception carries no text (e.g. non-Snapmaker pause paths).
+    // The firmware's own pauses give the reason in exception.message, not print_stats.message.
     sig.message = get_printer_state().print_state().get_print_exception_message();
     if (sig.message.empty()) {
         sig.message =
@@ -1061,9 +962,8 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
         return;
     }
 
-    // A load or hand feed still moving filament on the head (started from the
-    // printer's own screen, say) is answered before anything is sent: RESUME
-    // would extrude into it, and a refeed would race it.
+    // A feed still moving on the head (started from the printer's own screen, say): RESUME would
+    // extrude into it, and a refeed would race it.
     if (slot >= 0 && slot < kNumTools) {
         ChannelSnapshot snap;
         {
@@ -1081,10 +981,9 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
         }
     }
 
-    // The presence switch cannot vouch for a head whose last load failed: filament can stop
-    // short of the nozzle. Resume is the retry for the head it resumes on; any other head has
-    // to be loaded first, or loading it would leave it picked up when RESUME runs. A head fed
-    // past its feeder never reaches load_finish, and its feeder has nothing to refeed.
+    // The switch cannot vouch for a failed load. Resume retries it on the head it resumes on; any
+    // other head has to be loaded first, or loading it would leave it picked up when RESUME runs.
+    // A head fed past its feeder never reaches load_finish.
     int unconfirmed = -1;
     bool may_refeed = false;
     bool hand_fed = false;
@@ -1139,10 +1038,8 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
     }
 
     if (slot >= 0 && slot < kNumTools && !sensor_present) {
-        // A runout leaves no record repair: the user may have loaded a
-        // different spool, and the material remembered for the old one would
-        // be recorded against it. The firmware's refusal and classify_error's
-        // explanation are the answer there.
+        // No record repair after a runout: the user may have loaded a different spool. The
+        // firmware's refusal and classify_error() answer there.
         if (!may_refeed) {
             spdlog::warn("{} prepare_for_resume: tool {} ran out and this backend does not "
                          "refeed it — refusing RESUME",
@@ -1170,10 +1067,8 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
             std::lock_guard<std::mutex> lock(mutex_);
             snap = channel_snapshots_[slot];
         }
-        // The motion sensor reads present partway through a load that then
-        // fails, so on a head an automatic feeder serves, a feeder reporting a
-        // failure outranks it. RESUME extrudes into the head before it prints,
-        // which is the wrong thing to do to a jam.
+        // The motion sensor reads present partway through a load that then fails, and RESUME would
+        // extrude into that jam, so the feeder's failure outranks it.
         if (!hand_fed && feeder_serves_head(snap) && feed_failure_reported(snap)) {
             spdlog::warn("{} prepare_for_resume: tool {} sensor reads present but the feeder "
                          "reads '{}' (error '{}') — {} before RESUME",
@@ -1198,9 +1093,8 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
                      "skipping recovery",
                      backend_log_tag(), slot);
     }
-    // The firmware refuses RESUME while a used head's record names no filament
-    // type, which a tagless spool whose material was set only here leaves it
-    // in. Writing the record is allowed while paused.
+    // The firmware refuses RESUME for a used head whose record names no type: a spool with no tag
+    // whose material was set only here. A write is allowed while paused.
     std::vector<std::pair<int, std::string>> repairs;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1214,19 +1108,10 @@ void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback
 }
 
 void AmsBackendSnapmaker::run_runout_refeed(int slot, ResumeReadyCallback on_ready) {
-    // Sensor reads runout. The firmware's own INNER_RESUME auto-feed
-    // (SM_PRINT_AUTO_FEED) is gated on print_task_config.extruders_used[slot],
-    // which the firmware freezes False for the duration of a print — so a plain
-    // RESUME no-ops the feed and immediately re-pauses at CHECK_FILAMENT_RUNOUT.
-    // AUTO_FEEDING calls FEED_AUTO directly (no extruders_used gate): it homes,
-    // switches to the tool, feeds filament from the AMS port across the gap to
-    // the toolhead sensor, heats to the slot's filament temp, then extrudes and
-    // flushes — leaving the channel at load_finish with the runout sensor reading
-    // present, so the subsequent RESUME's CHECK_FILAMENT_RUNOUT passes. The gcode
-    // blocks until load_finish (success) or raises (error), and is idempotent
-    // (FEED_AUTO returns early if already loaded). Verified live on a physical U1
-    // (#991). Disabling the runout sensor around it would neuter FEED_AUTO, and no
-    // manual heat or extrude is needed: AUTO_FEEDING does both.
+    // RESUME's own feed is gated on extruders_used, frozen during a print, so a plain RESUME
+    // pauses again at once. AUTO_FEEDING has no such gate, homes, heats and flushes by itself,
+    // returns early when loaded, and blocks until load_finish or raises (#991). Leave the runout
+    // sensor on: FEED_AUTO needs it.
     if (!api_) {
         spdlog::warn("{} prepare_for_resume: IMoonrakerAPI unavailable", backend_log_tag());
         if (on_ready) {
@@ -1254,11 +1139,7 @@ void AmsBackendSnapmaker::run_runout_refeed(int slot, ResumeReadyCallback on_rea
                  "(AUTO_FEEDING) before RESUME",
                  backend_log_tag(), slot);
 
-    // AUTO_FEEDING heats + feeds + flushes (~86s) before the resume lands. The
-    // pending-action UI only shows an optimistic spinner with no text, so tell
-    // the user what the wait is — otherwise the long pause reads as a hang.
-    // prepare_for_resume runs on the main thread (resume-button path), so this
-    // toast is safe to raise directly here.
+    // The refeed takes about 86 s under a spinner with no text.
     publish_notice({NoticeSeverity::INFO, lv_tr("Refeeding filament — this may take a minute"),
                     /*duration_ms=*/8000});
 
@@ -1286,9 +1167,7 @@ void AmsBackendSnapmaker::run_runout_refeed(int slot, ResumeReadyCallback on_rea
                     mark_load_unconfirmed_locked(slot, msg);
                     refeed_in_flight_ = false;
                 }
-                // Load failed → RESUME is never dispatched; report failure.
-                // The copy names the head, not the firmware's own error
-                // text, which spells it with a 0-based extruder name.
+                // The text names the head: the firmware's spells it with a 0-based extruder name.
                 if (cb) {
                     cb(unconfirmed_load_error(slot, "prepare_for_resume AMS load failed: " + msg));
                 }
@@ -1422,9 +1301,8 @@ void AmsBackendSnapmaker::apply_print_state_locked(const std::string& state) {
     const bool was_in_progress = print_in_progress_locked();
     print_state_ = state;
     const bool in_progress = print_in_progress_locked();
-    // A load's outcome and the used-heads check each belong to one print. The
-    // first state a connection reads is no change of print: a reconnect
-    // mid-print keeps them, and one that finds no print forgets them.
+    // A load's outcome and the used-heads check belong to one print. A reconnect mid-print keeps
+    // them; one that finds no print forgets them.
     if ((had_state && was_in_progress != in_progress) || (!had_state && !in_progress)) {
         load_unconfirmed_.fill(false);
         used_heads_checked_ = false;
@@ -1445,9 +1323,8 @@ void AmsBackendSnapmaker::note_print_start_from_here() {
 
 bool AmsBackendSnapmaker::used_heads_check_due_locked(bool frame_names_state,
                                                       bool frame_names_file) {
-    // A frame naming the print's state or file arms the check. After a
-    // restart that never left the print, frames of the cancelled print can
-    // still read printing, so only the new file's name arms it.
+    // After a restart that never left the print, frames of the canceled print can still read
+    // printing, so only the new file's name arms the check.
     const bool names_this_print =
         awaiting_restart_file_ ? frame_names_file : (frame_names_state || frame_names_file);
     if (used_heads_checked_ || !names_this_print || !print_state_ || *print_state_ != "printing") {
@@ -1660,12 +1537,8 @@ AmsError AmsBackendSnapmaker::can_set_tool_mapping(int /*tool_number*/, int /*sl
 
 namespace {
 
-/// The tracker fingerprint for one RFID reading, built from exactly the fields
-/// the insert rule judges (prestonbrown/helixscreen#1710): the UID when the
-/// read produced one, else the tag's material and colour when the tag decoded
-/// but its UID did not, else "-" for a finished read that found no tag. A bare
-/// UID is the spelling records already persist as helix_fingerprint, so it
-/// cannot grow a prefix without every restart reading as a swap.
+/// What the insert rule judges of one tag reading (#1710): the UID, else the material and color,
+/// else "-" for a finished read with no tag. The UID stands bare because records store it so.
 std::string fingerprint_from_evidence(const helix::ams::SpoolEvidence& evidence) {
     if (!evidence.tag_uid.empty()) {
         return evidence.tag_uid;
@@ -1679,10 +1552,8 @@ std::string fingerprint_from_evidence(const helix::ams::SpoolEvidence& evidence)
     return "";
 }
 
-/// The reading a fingerprint names, for the comparison side of the insert
-/// rule. Inverse of fingerprint_from_evidence(); "" names no reading. A stored
-/// fingerprint is foreign input, so a colour that does not parse reads as none
-/// rather than throwing.
+/// Inverse of fingerprint_from_evidence(); "" names no reading. A stored color that does not parse
+/// reads as none.
 std::optional<helix::ams::SpoolEvidence> evidence_from_fingerprint(const std::string& fingerprint) {
     if (fingerprint.empty()) {
         return std::nullopt;
@@ -1693,7 +1564,7 @@ std::optional<helix::ams::SpoolEvidence> evidence_from_fingerprint(const std::st
         return evidence;
     }
     if (fingerprint.rfind("M|", 0) == 0) {
-        // A tag whose UID never decoded: material and colour stand, and the
+        // A tag whose UID never decoded: material and color stand, and the
         // UID is the one part of the read still outstanding.
         const size_t split = fingerprint.find('|', 2);
         evidence.material = fingerprint.substr(2, split - 2);
@@ -1725,9 +1596,7 @@ void AmsBackendSnapmaker::apply_extruders_locked(const snapmaker::StatusDelta& d
             continue;
         }
 
-        // The tool state (pins, activating move, offset, counters, fitted
-        // nozzle) feeds the toolchanger logic and the runout checks. The fitted
-        // nozzle is also on screen, so a new one is a state change.
+        // The fitted nozzle is on screen, so a new one is a state change.
         auto& tool = extruder_states_[static_cast<size_t>(i)];
         const auto nozzle_before = std::make_pair(tool.nozzle_diameter, tool.nozzle_volume_type);
         tool.apply(*extruder);
@@ -1735,9 +1604,8 @@ void AmsBackendSnapmaker::apply_extruders_locked(const snapmaker::StatusDelta& d
             fx.changed = true;
         }
 
-        // A parked tool is not the loaded one. LOADED itself is written only by
-        // the per-frame recompute after the sensor parse: an active pin says the
-        // tool is on the carriage, not that it has filament at the nozzle.
+        // A parked tool is not the loaded one. LOADED is written by
+        // derive_active_tool_loaded_locked().
         auto* slot = system_info_.units[0].get_slot(i);
         if (slot && extruder->park_pin.value_or(false) && slot->status != SlotStatus::AVAILABLE) {
             slot->status = SlotStatus::AVAILABLE;
@@ -1763,10 +1631,7 @@ bool AmsBackendSnapmaker::tool_change_in_flight_locked() const {
 
 void AmsBackendSnapmaker::apply_active_tool_locked(const snapmaker::StatusDelta& delta,
                                                    FrameEffects& fx) {
-    // Detect active tool from extruder pin state and toolhead.extruder. Only
-    // update when we have actual evidence: incremental status updates may omit
-    // extruder/toolhead keys, so preserve the current value when no relevant
-    // data is present (prevents oscillation between valid and -1).
+    // Only a frame that says something about the heads moves the active tool.
     bool has_extruder_data = false;
     int active = -1;
     for (int i = 0; i < kNumTools; i++) {
@@ -1778,11 +1643,8 @@ void AmsBackendSnapmaker::apply_active_tool_locked(const snapmaker::StatusDelta&
         }
     }
     if (delta.toolhead_extruder) {
-        // "extruder" = 0, "extruder1" = 1, etc. An unparseable name leaves
-        // whatever the per-extruder state decided above. toolhead.extruder names
-        // the last head used, not a mounted one: a head reporting PARKED is on
-        // its dock, so the per-extruder answer stands, -1 when every head is
-        // parked (prestonbrown/helixscreen#1784).
+        // toolhead.extruder names the last head used, not a mounted one, so a head reporting
+        // PARKED stays off the carriage (#1784).
         if (const auto tool_number = helix::tool_number_for_extruder(*delta.toolhead_extruder)) {
             const bool named_head_parked = *tool_number >= 0 && *tool_number < kNumTools &&
                                            extruder_states_[*tool_number].state == "PARKED";
@@ -1792,10 +1654,8 @@ void AmsBackendSnapmaker::apply_active_tool_locked(const snapmaker::StatusDelta&
         }
         has_extruder_data = true;
     } else {
-        // Parking leaves toolhead.extruder as it was, so a park arrives as
-        // deltas carrying only the head's own fields: its state, and its active
-        // pin, which can drop a frame later with no state beside it. The mounted
-        // head reporting PARKED with no active pin is evidence on its own.
+        // A park changes only the head's own fields: its state, and its active pin, which can drop
+        // a frame later with no state beside it.
         const bool frame_has_head_data = std::any_of(delta.extruders.begin(), delta.extruders.end(),
                                                      [](const auto& e) { return e.has_value(); });
         const int current = system_info_.current_tool;
@@ -1819,9 +1679,6 @@ void AmsBackendSnapmaker::apply_active_tool_locked(const snapmaker::StatusDelta&
                 prev_slot->status = SlotStatus::AVAILABLE;
             }
         }
-        // A pick alone says nothing about filament; the active tool's LOADED
-        // status and filament_loaded are derived after the sensor parse, from the
-        // latch and the toolhead switch.
         system_info_.current_tool = active;
         system_info_.current_slot = active; // 1:1 tool-to-slot on Snapmaker
         fx.changed = true;
@@ -1835,30 +1692,20 @@ void AmsBackendSnapmaker::apply_filament_detect_locked(const snapmaker::StatusDe
     }
     const auto& detect = *delta.filament_detect;
 
-    // RFID info per channel. Only apply it when it carries real values (not
-    // "NONE"): print_task_config is the authoritative source, and RFID
-    // supplements it when tags are present.
     for (int i = 0; i < kNumTools; i++) {
         if (detect.info[i]) {
             apply_rfid_entry_locked(i, *detect.info[i], fx);
         }
     }
 
-    // Filament state per channel: [int, int, int, int], the entrance/tag reader
-    // per channel. It reads 0 once filament has been fed THROUGH it to the
-    // toolhead, so a 0 is not "no filament": lane presence is declared at the
-    // parse convergence point from the port sensor and the loaded-at-toolhead
-    // latch, and this array only seeds a status for slots nothing better has
-    // spoken for.
+    // The tag reader's own presence reads 0 once filament is fed through it, so it only seeds a
+    // status nothing better has spoken for.
     for (int i = 0; i < kNumTools; i++) {
         if (!detect.state[i]) {
             continue;
         }
         auto* slot = system_info_.units[0].get_slot(i);
         if (slot) {
-            // Only set from filament_detect if extruder state hasn't already
-            // provided a more authoritative status (LOADED/AVAILABLE via
-            // park_pin/active_pin)
             if (slot->status == SlotStatus::UNKNOWN) {
                 slot->status = (*detect.state[i] != 0) ? SlotStatus::AVAILABLE : SlotStatus::EMPTY;
             }
@@ -1869,16 +1716,9 @@ void AmsBackendSnapmaker::apply_filament_detect_locked(const snapmaker::StatusDe
 
 void AmsBackendSnapmaker::apply_rfid_entry_locked(int i, const SnapmakerRfidInfo& rfid,
                                                   FrameEffects& fx) {
-    // Capture what this reading physically got off the spool,
-    // before any early exit, so the insert rule sees it
-    // regardless of whether the rest of the RFID fields apply.
-    // A read is finished only when it named a tag: a UID names
-    // it, and a decoded MAIN_TYPE with no UID leaves the UID
-    // the one part still outstanding (material and colour
-    // stand as evidence without it). A NONE entry with no UID
-    // is three indistinguishable states - reader disabled,
-    // untagged spool, empty channel - so it files no evidence
-    // at all and the fingerprint comes out empty (no signal).
+    // What the insert rule judges, taken before any early exit. A decoded MAIN_TYPE with no UID
+    // leaves the read unfinished. NONE with no UID is a reader that is off, a spool with no tag or
+    // an empty channel, so it is no evidence.
     tag_names_identity_[static_cast<size_t>(i)] =
         rfid.main_type != "NONE" || (!rfid.sub_type.empty() && rfid.sub_type != "NONE");
     tag_has_card_[static_cast<size_t>(i)] = rfid.has_card;
@@ -1895,14 +1735,8 @@ void AmsBackendSnapmaker::apply_rfid_entry_locked(int i, const SnapmakerRfidInfo
     if (!rfid.uid.empty()) {
         evidence.tag_read_complete = true;
     }
-    // A pending insert is judged HERE: this entry is the
-    // reader's answer for the spool that just went in, which
-    // the port edge could not know. A UID or a decoded
-    // MAIN_TYPE verifies it - the tail's
-    // check_hardware_event_clear judges any swap from this
-    // very reading - and an entry that files nothing is the
-    // reader saying no tag is behind the insert, so the stored
-    // record could describe a spool that left (#1710).
+    // This entry is the reader's answer for the spool that just went in: a UID or MAIN_TYPE
+    // verifies it, anything else means no tag stands behind it (#1710).
     if (pending_insert_passes_[i] > 0) {
         pending_insert_passes_[i] = 0;
         if (rfid.uid.empty() && rfid.main_type == "NONE") {
@@ -1919,9 +1753,7 @@ void AmsBackendSnapmaker::apply_rfid_entry_locked(int i, const SnapmakerRfidInfo
         }
     }
 
-    // The vendor cache mirrors the firmware's info, so an entry naming no tag
-    // leaves nothing cached: the record of an earlier tag would otherwise keep
-    // describing a spool the reader no longer reports.
+    // An entry naming no tag ends what an earlier tag stated.
     if (rfid.main_type == "NONE") {
         auto* slot = system_info_.units[0].get_slot(i);
         if (slot && !*tag_names_identity_[static_cast<size_t>(i)] &&
@@ -1930,10 +1762,8 @@ void AmsBackendSnapmaker::apply_rfid_entry_locked(int i, const SnapmakerRfidInfo
         }
         return;
     }
-    // A filled entry whose CARD_UID names no card was written over the API (the
-    // Extended Firmware's filament_detect/set), not read off a spool, so it is
-    // no vendor reading: what an earlier tag left cached goes with it. An entry
-    // with no readable CARD_UID says nothing about a card either way.
+    // A filled entry with no card was written over the API (the Extended Firmware's
+    // filament_detect/set), not read off a spool. An unreadable CARD_UID says nothing either way.
     if (rfid.has_card == std::optional<bool>(false)) {
         auto* slot = system_info_.units[0].get_slot(i);
         if (slot && retract_tag_reading_locked(i, *slot)) {
@@ -1950,50 +1780,24 @@ void AmsBackendSnapmaker::apply_rfid_entry_locked(int i, const SnapmakerRfidInfo
             slot->brand = brand;
         slot->color_rgb = rfid.color_rgb;
         slot->total_weight_g = static_cast<float>(rfid.weight_g);
-        // A tag read is a cache of what a vendor printed, not a
-        // sensor of identity: it survives the spool leaving the
-        // channel, so it never carries presence.
-        //
-        // Every value here is this parse's own, never slot->*.
-        // SlotInfo persists across frames and
-        // paint_lane_locked rewrites it in place at the tail
-        // of every one, so
-        // reading the struct back would file a user's edit as
-        // something the tag says.
-        //
+        // What the vendor printed: it survives the spool leaving, so it carries no presence. Every
+        // value is this entry's own, never slot->*, which may hold a user's edit.
         helix::ams::Observation cache(helix::ams::ObservationSource::Firmware);
         if (!rfid.main_type.empty())
             cache.material = rfid.main_type;
-        // Both spellings of "the tag named no vendor" retract
-        // the brand here: whole-record replacement means this
-        // record states what THIS read said, and a field the
-        // read is silent about is not one it still stands
-        // behind. SlotInfo above tests only the literal "NONE",
-        // so it blanks on an absent key and KEEPS its last
-        // value on the literal. That one input is the only
-        // place the two layers disagree.
+        // An absent vendor and "NONE" both say the tag names none.
         if (!brand.empty() && brand != "NONE")
             cache.brand = brand;
-        // SnapmakerRfidInfo::color_rgb rests on
-        // kAmsDefaultSlotColor when the tag carried no
-        // ARGB_COLOR, which is that struct's "no reading" and
-        // not a grey anybody chose.
+        // The default slot color stands for "no reading".
         if (helix::ams::is_declarable_color(rfid.color_rgb))
             cache.color_rgb = rfid.color_rgb;
-        // SUB_TYPE names the product line inside MAIN_TYPE
-        // ("Silk" inside "PLA"), so it is the branded product
-        // and routing it to material would destroy the
-        // material.
+        // SUB_TYPE is the product line inside MAIN_TYPE ("Silk" inside "PLA").
         if (!rfid.sub_type.empty() && rfid.sub_type != "NONE")
             cache.product_name = rfid.sub_type;
         if (rfid.weight_g > 0)
             cache.total_weight_g = static_cast<float>(rfid.weight_g);
         record_tag_reading_locked(i, rfid, cache, *slot);
-        // SUB_TYPE is Snapmaker's product-line name ("SnapSpeed" for
-        // their PLA line, akin to Polymaker's "PolyLite"), shown as
-        // the spool name; the tag carries no colour name. Blank when
-        // the tag names no line or names it beside a brand that cannot
-        // carry it: a kept name would outlive the spool it described.
+        // Blank when the tag names no line: a kept name would outlive its spool.
         slot->spool_name = tag_spool_name(cache);
         tag_firmware_[static_cast<size_t>(i)] = cache;
         file_head_firmware_locked(i);
@@ -2015,22 +1819,11 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
         apply_port_presence_locked(i, *channel.filament_detected, fx);
     }
 
-    // channel_state is the single authoritative signal for load state and
-    // operation progress. classify_channel_state maps every firmware state (39
-    // total) to {action, phase, terminal, fail, latch set/clear}; the parse
-    // reads off that one table rather than scattered string compares. The
-    // defaults are the intended "nothing to report" sentinels: "" is checked by
-    // the !state.empty() gate, "ok" by classify_channel_state.
+    // "" and "ok" are the values for "nothing to report".
     const std::string state = channel.channel_state.value_or("");
     const std::string error = channel.channel_error.value_or("ok");
 
-    // Keep the raw fields for eligibility queries; the latch below collapses
-    // them to a single bit. Status frames are deltas: start from the previous
-    // snapshot and overwrite only the keys this frame carries, so a
-    // channel_state-only frame leaves filament_detected/module_exist standing
-    // and a filament_detected-only frame does not blank state (the feeder frame
-    // never carries the motion sensor's enabled flag, so that field rides the
-    // same rule).
+    // Frames are deltas: only the keys this one carries overwrite the snapshot.
     ChannelSnapshot snap = channel_snapshots_[static_cast<size_t>(i)];
     const bool was_load_confirmed = feeder_reports_loaded(snap);
     const std::string prev_state = snap.state;
@@ -2062,10 +1855,8 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
         snap.disable_auto = *channel.disable_auto;
         snap.auto_reported = true;
     }
-    // The op lifecycle, error surfacing and batch
-    // verification read the op's outcome; the latch and the
-    // step bar read where the filament is. They differ only
-    // when the outcome survives in channel_action_state alone.
+    // The job and the batch read the operation's outcome; the latch and the step bar read where
+    // the filament is. They differ only when the outcome survives in channel_action_state alone.
     helix::snapmaker::OpOutcome resolved = helix::snapmaker::resolve_op_outcome(
         snap.state, prev_action_state, snap.action_state, snap.pending_outcome);
     snap.pending_outcome = std::move(resolved.held);
@@ -2102,16 +1893,13 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
         unload_in_flight_[i] = false;
     }
 
-    // A frame carries a channel's state or error only when it changed, or
-    // whole when a subscription starts, which rebuilds the marks after a
-    // reconnect.
+    // The first frame of a subscription is whole, which rebuilds the marks after a reconnect.
     if ((channel.channel_state || channel.channel_error) &&
         feed_failure_reported(channel_snapshots_[static_cast<size_t>(i)])) {
         mark_load_unconfirmed_locked(i, op_state);
     }
-    // A frame settles the refeed only when it is decisive: loaded with no
-    // error, or a failure. load_finish can land a frame before channel_error
-    // turns ok; that frame waits for the next one, within the timeout.
+    // Decisive is loaded with no error, or a failure. load_finish can land a frame before
+    // channel_error turns ok.
     if (refeed_wait_ && refeed_wait_->slot == i &&
         (channel.channel_state || channel.channel_error)) {
         const ChannelSnapshot& now = channel_snapshots_[static_cast<size_t>(i)];
@@ -2124,10 +1912,6 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
     apply_channel_outcome_locked(i, op_state, op_info, error, outcome_is_new, fx);
     advance_batch_locked(i, op_state, op_info, fx);
 
-    // Trace the firmware channel_state sequence during a load/unload: the
-    // true physical completion is a different event from an intermediate
-    // one (preload_finish is staged-in-buffer), and the order is
-    // firmware-specific.
     if (!state.empty() || settled_outcome) {
         spdlog::debug("[AmsBackendSnapmaker] tool {} channel_state='{}' "
                       "op_state='{}' error='{}' -> action={} current_slot={}",
@@ -2138,16 +1922,10 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
 
 void AmsBackendSnapmaker::apply_port_presence_locked(int i, bool detected, FrameEffects& fx) {
     if (i >= 0 && i < kNumTools) {
-        // The port flag's false -> true edge is an insert into the channel; the first
-        // sighting is the baseline, not an edge. The tag reader's answer lands a frame
-        // or two later, so the edge holds a pending verdict for the info loop to judge
-        // (#1710). A drop cancels one: the spool left before any read.
-        //
-        // A feed the firmware itself drives - its own tool-change unload/load, or one
-        // of our batch ops - drops and raises this flag too, and no spool changed
-        // hands, so it arms nothing. The edge runs before this frame's channel_state
-        // parse, so the gate reads the channel's last reported state; the state parse
-        // below cancels anything the ordering missed.
+        // A rise is an insert, except the first sighting and a feed the firmware drives itself,
+        // which drops and raises this flag too. The tag reader answers a frame or two later
+        // (#1710). This runs before the frame's channel_state, which cancels what the order
+        // missed.
         const bool firmware_driven = batch_.active || helix::snapmaker::channel_state_in_progress(
                                                           channel_snapshots_[i].state);
         if (detected && feed_presence_seen_[i] && !port_sensor_filament_present_[i] &&
@@ -2181,29 +1959,17 @@ void AmsBackendSnapmaker::apply_port_presence_locked(int i, bool detected, Frame
 void AmsBackendSnapmaker::apply_channel_progress_locked(int i, const std::string& state,
                                                         const ChannelStateInfo& info,
                                                         FrameEffects& fx) {
-    // A feed under way on this channel is the firmware
-    // moving filament itself, so a presence edge that
-    // armed a pending verdict this parse was not a user
-    // insert; the spool never left.
+    // The firmware moved the filament itself: no spool went in.
     if (pending_insert_passes_[i] > 0 &&
         (info.action == AmsAction::LOADING || info.action == AmsAction::UNLOADING)) {
         pending_insert_passes_[i] = 0;
     }
 
-    // A channel reporting any state at all makes the
-    // lane's presence inputs live for the
-    // convergence-point ingest below.
     if (!state.empty()) {
         feed_presence_seen_[i] = true;
     }
 
-    // Mirror the granular firmware sub-phase into the system
-    // info so the sidebar step bar can show the real
-    // Home/Select/Heat/Move sequence. -1 for any non-active
-    // state (idle, *_finish, *_fail, preload_finish). Updated
-    // only when the firmware actually reports a channel_state,
-    // so an incremental status omitting it doesn't clear the
-    // phase spuriously.
+    // -1 for a resting or finished state. Kept when the frame reports no state.
     if (!state.empty()) {
         if (system_info_.operation_phase != info.phase) {
             system_info_.operation_phase = info.phase;
@@ -2211,21 +1977,11 @@ void AmsBackendSnapmaker::apply_channel_progress_locked(int i, const std::string
         }
     }
 
-    // Capture the head whose channel is mid-op; the single
-    // derivation of operation_working_slot below decides
-    // what the header names from it (batch cursor wins).
     if (fx.in_progress_head < 0 &&
         (info.action == AmsAction::LOADING || info.action == AmsAction::UNLOADING)) {
         fx.in_progress_head = i;
     }
 
-    // "Loaded at toolhead" latch. Driven purely
-    // from channel_state transitions, NOT the motion sensor
-    // (which fails to clear after an unload on current firmware).
-    // SET on load_finish; CLEAR on unload_finish / wait_insert /
-    // preload_finish; KEEP on every transient / in-progress /
-    // fail state. Mirrors the firmware's persisted
-    // config['load_finish'].
     if (!state.empty() && !info.ignore) {
         if (info.sets_loaded) {
             port_emptied_since_load_[i] = false;
@@ -2244,14 +2000,8 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
                                                        const ChannelStateInfo& op_info,
                                                        const std::string& error,
                                                        bool outcome_is_new, FrameEffects& fx) {
-    // Error surfacing: either a firmware channel_error token OR a *_fail channel_state.
-    // Preserve the multi-color false-alarm guard — the firmware reports channel_error="no_filament"
-    // for ANY empty lane, and briefly a *_fail channel_state when it auto-feeds a lane deliberately
-    // left unloaded for a multi-color print (heads 0+2 used, head 1 empty). Neither must latch the
-    // whole backend into action=Error and pop a spurious modal on such an idle empty non-active
-    // lane. An error is real when the lane holds filament (lane not empty), is the active lane, or
-    // an operation is genuinely underway on it (an in-progress LOADING/UNLOADING state — a *_fail
-    // is terminal, so the same empty-lane guard applies to it as to the no_filament token).
+    // An idle empty lane reads "no_filament", and briefly *_fail when the firmware tries to feed a
+    // lane left empty for a multi-color print. Neither may put the backend into ERROR.
     const bool has_error_token = error != "ok" && !error.empty() && error != "none";
     if (has_error_token || op_info.is_fail) {
         if (!lane_counts_for_fault_locked(i, op_info.action)) {
@@ -2279,23 +2029,10 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
             fx.changed = fx.changed || fx.action != op_info.action;
             fx.action = op_info.action;
         } else if (op_info.is_terminal) {
-            // A *_finish state resolves the operation. The
-            // latch above carries its load meaning; the active
-            // tool's LOADED status and filament_loaded are
-            // derived from it after the sensor parse.
-            //
-            // current_slot / current_tool are NOT reset here: they track which toolhead is picked
-            // up on the carriage (toolhead.extruder is the authority, set in the extruder-pin parse
-            // above), which is independent of whether feeder filament is at the nozzle. A tool fed
-            // without the feeders (TPU loaded straight into the toolhead) stays picked up while its
-            // channel reports unload_finish permanently, and unload_active_filament() needs
-            // current_slot to name that tool: with no slot it dispatches the bare
-            // INNER_FILAMENT_UNLOAD, which the firmware runs on T0.
+            // current_slot stays: it is the head on the carriage. A head fed by hand reads
+            // unload_finish for good, and an unload with no slot sends the bare
+            // INNER_FILAMENT_UNLOAD, which runs on T0.
             if (op_state == "unload_finish" && outcome_is_new) {
-                // Deferred to after the lock, as emit_event is:
-                // calls into AmsState stay outside our mutex,
-                // because the backend registry takes its own
-                // lock before ours (AmsBackendRegistry).
                 fx.unloaded_lanes.push_back(i);
             }
             if (outcome_is_new && ams_action_is_busy(fx.action)) {
@@ -2305,13 +2042,8 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
                 fx.changed = true;
             }
         }
-        // A resting state (none / inited / wait_insert, and
-        // preload_finish after anything but a preload) leaves
-        // the action untouched: one also appears while the
-        // nozzle heats for an unload, and the op's own
-        // outcome, when a resting state hides it, arrives as
-        // settled_outcome above. The latch already handled
-        // the resting states' clears.
+        // A resting state leaves the action alone: one also appears while the nozzle heats for an
+        // unload.
     }
 }
 
@@ -2345,18 +2077,9 @@ AmsBackendSnapmaker::live_fault_text(const std::set<int>& tools_used) const {
 
 void AmsBackendSnapmaker::advance_batch_locked(int i, const std::string& op_state,
                                                const ChannelStateInfo& op_info, FrameEffects& fx) {
-    // Batch verification. Only the plan's cursor head can
-    // advance the cursor, so a sibling channel repeating its
-    // settled state in this frame is inert. The direction's
-    // own terminal is matched exactly: manual_sta_finish ends
-    // a single-op lifecycle but a load
-    // batch counts a head only at load_finish (unload at
-    // unload_finish). A *_fail on the cursor head stops the
-    // batch where it stands; the error branch above has
-    // already set operation_detail to the failure message,
-    // which must win over a progress line. Runs after the
-    // terminal resolution so its operation_detail.clear()
-    // cannot wipe the progress string this writes.
+    // Only the cursor head advances the batch, and only at the direction's own end:
+    // manual_sta_finish is no load_finish. Runs after the outcome above, whose
+    // operation_detail.clear() would wipe the progress line.
     if (batch_.active && i == batch_.heads[batch_.cursor]) {
         if (op_info.is_fail) {
             batch_.active = false;
@@ -2366,14 +2089,9 @@ void AmsBackendSnapmaker::advance_batch_locked(int i, const std::string& op_stat
             ++batch_.cursor;
             batch_.active = batch_.cursor < batch_.heads.size();
             if (batch_.active) {
-                // "Load 2 of 4" — the head now in progress.
-                // The words arrive pretranslated from dispatch, so
-                // this parse makes no LVGL calls.
                 system_info_.operation_detail = batch_progress_text(batch_);
             } else {
-                // Every head verified. Nothing is in
-                // progress, and no later frame clears the
-                // line once the action is IDLE.
+                // No later frame clears the line once the action is IDLE.
                 system_info_.operation_detail.clear();
             }
             fx.changed = true;
@@ -2383,11 +2101,7 @@ void AmsBackendSnapmaker::advance_batch_locked(int i, const std::string& op_stat
 
 void AmsBackendSnapmaker::apply_batch_state_locked(const snapmaker::StatusDelta& delta,
                                                    FrameEffects& fx) {
-    // The batch macro's `doing` save-variable is the firmware's own word on
-    // whether a batch script is running. A false reading retires any plan this
-    // process still holds active: the script ended without the cursor head
-    // reaching a terminal or a *_fail (lost response, script abort, a feeder
-    // wedging mid-feed), and no channel_state detector covers that end.
+    // The firmware's own word that the script ended, however it ended.
     if (delta.batch_doing && !*delta.batch_doing && batch_.active) {
         batch_.active = false;
         fx.batch_retired = true;
@@ -2398,14 +2112,8 @@ void AmsBackendSnapmaker::apply_batch_state_locked(const snapmaker::StatusDelta&
 }
 
 void AmsBackendSnapmaker::apply_working_slot_locked(FrameEffects& fx) {
-    // ONE derivation of "the head an operation is working on": the batch cursor
-    // while a plan is active, else the head whose channel reported an
-    // in-progress state, else none. A toolhead-only delta carries no channel
-    // evidence, so mid-op it keeps the previous answer instead of flapping the
-    // header back to the carriage tool; a batch the firmware just reported
-    // ended carries nothing forward. current_slot is NOT touched here: it stays
-    // the carriage answer its other consumers (bypass unload, filament panel
-    // gating, the loaded card) read.
+    // The batch cursor, else the head whose channel is at work, else none. A frame with no channel
+    // in it keeps the last answer. current_slot stays the carriage's.
     int working_slot = -1;
     if (batch_.active) {
         working_slot = batch_.heads[batch_.cursor];
@@ -2424,17 +2132,11 @@ void AmsBackendSnapmaker::apply_working_slot_locked(FrameEffects& fx) {
 
 void AmsBackendSnapmaker::apply_print_task_config_locked(const snapmaker::StatusDelta& delta,
                                                          FrameEffects& fx) {
-    // print_task_config is the authoritative filament record from Snapmaker's
-    // task manager: per-extruder type, vendor, color and presence, plus the
-    // routing of the running print.
     if (!delta.print_task_config) {
         return;
     }
     const auto& ptc = *delta.print_task_config;
 
-    // Firmware-stored preferences are held as told, never filed as lane
-    // observations: they are a write surface like the filament_type/vendor/color
-    // fields below.
     const auto replenish_before = print_preferences_.auto_replenish;
     print_preferences_.merge(ptc.preferences);
     // Auto-replenish is the Endless Spool switch, which AmsState republishes
@@ -2450,10 +2152,6 @@ void AmsBackendSnapmaker::apply_print_task_config_locked(const snapmaker::Status
 
 void AmsBackendSnapmaker::apply_task_routing_locked(const snapmaker::PrintTaskConfigDelta& ptc,
                                                     FrameEffects& fx) {
-    // extruder_map_table: [int x32], logical tool -> physical head. The
-    // firmware's own routing authority for the running print (see the member's
-    // doc comment). Mirrored verbatim; interpretation belongs to
-    // get_tool_mapping()'s callers, not here.
     if (ptc.extruder_map_table && *ptc.extruder_map_table != extruder_map_table_) {
         spdlog::debug("[AMS Snapmaker] extruder_map_table changed ({} entries)",
                       ptc.extruder_map_table->size());
@@ -2468,17 +2166,8 @@ void AmsBackendSnapmaker::apply_task_routing_locked(const snapmaker::PrintTaskCo
         fx.changed = true;
     }
 
-    // Snapshot the routing while the task is still configured. Both fields are
-    // members, so this is evaluated against the accumulated state rather than
-    // only what THIS frame carried: an incremental update that names one of
-    // them still lands on the right answer.
-    //
-    // This is the only moment the routing is knowable. Once the print ends the
-    // firmware clears extruders_used and resets the table, and a reprint has
-    // nothing left to read: no detail view, no picker, no colour match to
-    // recompute. An empty table is never snapshotted: "known: nothing" is
-    // indistinguishable from a real answer to the caller, and the honest value
-    // is "not known".
+    // Kept for a reprint: once the print ends the firmware resets both fields. Judged on the held
+    // state, since a frame may carry only one of them. An empty table is not an answer.
     const bool task_configured_now =
         std::any_of(extruders_used_.begin(), extruders_used_.end(), [](bool b) { return b; });
     if (task_configured_now && !extruder_map_table_.empty() &&
@@ -2508,11 +2197,8 @@ void AmsBackendSnapmaker::apply_task_slot_identity_locked(
         }
     }
 
-    // print_task_config is the head's firmware record: whoever set it (the
-    // machine's own screen, a slicer, a console, or this backend's edit), it is
-    // what the head prints with, so converge_lanes_locked() files it as the
-    // lane's Firmware reading (file_head_firmware_locked()). An edit of ours is
-    // shown as pending until this echoes it.
+    // Whoever set the record, it is what the head prints with, so it is the lane's Firmware
+    // reading (file_head_firmware_locked()).
     for (int i = 0; i < kNumTools; i++) {
         auto* slot = system_info_.units[0].get_slot(i);
         if (!slot) {
@@ -2559,12 +2245,7 @@ void AmsBackendSnapmaker::apply_task_slot_identity_locked(
 
 void AmsBackendSnapmaker::apply_toolhead_sensors_locked(const snapmaker::StatusDelta& delta,
                                                         FrameEffects& fx) {
-    // The U1's [filament_motion_sensor e{N}_filament] is a motion runout during
-    // a print (filament_detected:false when extrusion outruns the encoder, then
-    // PAUSE via pause_on_runout) and a presence switch otherwise (it copies the
-    // toolhead pin). Mirror the flag: the path canvas breaks the spool->toolhead
-    // line on runout, and outside a print it answers whether filament sits in
-    // the toolhead.
+    // A motion runout during a print, a copy of the toolhead switch otherwise.
     for (const auto& sensor : delta.toolhead_sensors) {
         const int tool_idx = sensor.tool;
 
@@ -2594,13 +2275,9 @@ void AmsBackendSnapmaker::apply_toolhead_sensors_locked(const snapmaker::StatusD
 }
 
 void AmsBackendSnapmaker::derive_active_tool_loaded_locked(FrameEffects& fx) {
-    // The active tool's loaded answers, derived from held state on every
-    // frame so they cannot depend on which fields this frame carried: a
-    // pick and the channel_state it pairs with often arrive in different
-    // frames. filament_loaded ("filament in the toolhead") follows a
-    // reported toolhead switch, which also breaks the canvas line on a
-    // mid-print runout, and falls back to the latch. LOADED status (loaded
-    // to the nozzle, the Load gate) needs the latch and no runout.
+    // Derived from held state, since a pick and its channel_state often arrive in different
+    // frames. filament_loaded follows a reported toolhead switch, else the latch; LOADED needs the
+    // latch and no runout.
     if (system_info_.current_tool >= 0 && system_info_.current_tool < kNumTools) {
         const int t = system_info_.current_tool;
         const bool switch_known = toolhead_switch_reported_[t];
@@ -2626,15 +2303,7 @@ void AmsBackendSnapmaker::derive_active_tool_loaded_locked(FrameEffects& fx) {
 }
 
 void AmsBackendSnapmaker::demote_runout_slots_locked(FrameEffects& fx) {
-    // Per-slot runout demotion: any slot whose motion sensor reports
-    // no filament should be AVAILABLE (spool present, ready to feed), not
-    // LOADED. Without this, the AMS context menu's Load button is gated off
-    // (pending_is_loaded_ from slot.status==LOADED disables it) and the user
-    // has no way to re-feed filament from the UI after a runout — they get
-    // Unload/Reset on a slot that has no filament between feeder and nozzle.
-    // EMPTY is wrong here because the slot's RFID/print_task_config still
-    // reports a spool present; AVAILABLE accurately captures "spool yes,
-    // filament-at-toolhead no".
+    // AVAILABLE, not LOADED or EMPTY: the spool is still there, and Load has to be on offer.
     for (int i = 0; i < kNumTools; ++i) {
         if (sensor_filament_present_[i])
             continue;
@@ -2650,29 +2319,14 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
     if (spoollink_) {
         release_moved_spools_locked(fx);
     }
-    // Parse convergence point. After every firmware-sourced field on the
-    // SlotInfo has been populated above, loop through slots and lay each
-    // lane's resolved values on top. check_hardware_event_clear must run
-    // FIRST so it sees firmware-truth fields (not the resolved view) and
-    // can clear a stale override when a physical spool swap is detected.
-    // paint_lane_locked runs after, so the final SlotInfo the UI reads
-    // through get_slot_info / the emitted event reflects what the lane
-    // resolves to.
-    //
-    // Snapmaker has multiple parse paths feeding the same slot (RFID info,
-    // print_task_config, filament_feed). Rather than hook the override logic
-    // into each one, we run it once here at the tail — the tradeoff is that
-    // get_slot_info during a partial parse would observe uncleared overrides,
-    // but since everything runs under mutex_ and handle_status is the
-    // only writer, there's no observable window.
+    // Once per frame, after every section has written its fields. The insert rule runs first, on
+    // what the firmware said, then the lane is painted.
     for (int i = 0; i < kNumTools; ++i) {
         auto* slot = system_info_.units[0].get_slot(i);
         if (!slot)
             continue;
 
-        // A pending insert ages one pass per parse. A read that never
-        // lands (reader disabled, the channel's entry never came) must
-        // not hold its verdict forever: past the bound, ask (#1710).
+        // A read that never lands must not hold the verdict forever (#1710).
         if (pending_insert_passes_[i] > 0 &&
             ++pending_insert_passes_[i] > kSnapPendingInsertPasses) {
             pending_insert_passes_[i] = 0;
@@ -2680,18 +2334,10 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
             fx.unverified_insert_lanes.push_back(i);
         }
 
-        // A channel this parse carried no filament_detect.info for keeps
-        // its default evidence, which the insert rule reads as no signal -
-        // so the call is unconditional rather than gated on which keys the
-        // notification happened to carry.
         check_hardware_event_clear(*slot, i, fx.observed_evidence[i]);
-        // Copy the head's firmware type and colour into its lane_data record,
-        // for OrcaSlicer's MoonrakerPrinterAgent and other record readers:
-        // print_task_config's, else the tag the reader names. Only the
-        // firmware's own fields are copied, never the painted slot, which
-        // carries an edit still on its way. A head whose record the firmware
-        // reset (NONE once the filament left) states no spool: copying that
-        // would erase the identity record_restores_locked() writes back.
+        // For OrcaSlicer and other readers of the lane record. Only the firmware's own fields: the
+        // painted slot may carry an edit still on its way. A record the firmware reset states
+        // nothing, or the copy would erase what record_restores_locked() writes back.
         file_head_firmware_locked(i);
         const auto ti = static_cast<size_t>(i);
         const bool holds_filament =
@@ -2707,17 +2353,8 @@ void AmsBackendSnapmaker::converge_lanes_locked(FrameEffects& fx) {
             }
         }
 
-        // Lane presence: the port/buffer sensor OR the loaded-at-toolhead
-        // latch. The port sensor is the spool-side reading; the latch
-        // carries filament fed through to the nozzle — the point at which
-        // the entrance/tag reader (filament_detect.state) drops to 0, so
-        // that array is not a presence source. Declared here, at the
-        // tail of the parse, so both member arrays already hold this
-        // frame's values when the lane resolves below; the arrays persist
-        // across delta frames, so a frame silent on both signals leaves
-        // the last reading standing. A lane filament_feed has never
-        // reported stays silent too: the array defaults are "no reading
-        // yet", not "no filament".
+        // The port sensor sees the spool side, the latch filament fed through to the nozzle. A
+        // lane filament_feed never reported stays silent.
         if (feed_presence_seen_[i]) {
             helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
             sensed.present = port_sensor_filament_present_[i] || head_loaded_locked(i);
@@ -2758,10 +2395,8 @@ void AmsBackendSnapmaker::record_tag_reading_locked(int slot_index, const Snapma
         kept = std::move(reading);
     }
 
-    // The firmware mirror's lane record names no list, so the tag's is laid
-    // onto the slot here (a user's own multi-color edit, which the record
-    // does state, lands over it), except while an edit's colour is on its
-    // way to the head.
+    // The record names no color list, so the tag's is laid on here, except while an edit's color
+    // is on its way to the head.
     if (const auto pending = helix::ams::lane_sources(lane_id(slot_index)).pending;
         pending.has_value() && pending->color_rgb.has_value()) {
         return;
@@ -2789,10 +2424,8 @@ void AmsBackendSnapmaker::file_head_firmware_locked(int head) {
     helix::ams::Observation stated = tag_firmware_[idx].value_or(
         helix::ams::Observation(helix::ams::ObservationSource::Firmware));
     bool says_anything = tag_firmware_[idx].has_value();
-    // print_task_config is what the head prints with: its type and colour
-    // outrank the tag's. A record reset to NONE states nothing. Its vendor is
-    // a category (Snapmaker or the placeholder Generic), not the spool's
-    // brand, so the brand stays the tag's or the lane record's.
+    // The record's type and color outrank the tag's. Its vendor is only Snapmaker or Generic, not
+    // the spool's brand, which stays the tag's or the lane record's.
     if (task_type_[idx] && !is_unset_task_field(*task_type_[idx])) {
         stated.material = *task_type_[idx];
         if (task_color_[idx]) {
@@ -2818,11 +2451,8 @@ bool AmsBackendSnapmaker::retract_tag_reading_locked(int slot_index, SlotInfo& s
     }
     file_head_firmware_locked(slot_index);
 
-    // A SlotInfo field still holding the dropped record's value got it from
-    // the tag; print_task_config is the firmware's other word on the head, so
-    // it takes the field back, and a head it never spoke for goes blank. A
-    // field that moved since was written by something else and stays.
-    // A declaring source lays its values back over these at the tail.
+    // A field still holding the dropped value got it from the tag: the head's record takes it
+    // back, or it goes blank. A field that moved since is someone else's.
     const auto i = static_cast<size_t>(slot_index);
     if (cache->material.has_value() && slot.material == *cache->material) {
         slot.material = task_field_value(task_type_[i]);
@@ -2860,15 +2490,9 @@ bool AmsBackendSnapmaker::retract_tag_reading_locked(int slot_index, SlotInfo& s
 }
 
 void AmsBackendSnapmaker::track_active_port_present_locked(FrameEffects& fx) {
-    // First-gate (port) filament presence for the ACTIVE tool (#991). The
-    // runout dialog gates Resume on THIS signal — the port/buffer sensor that
-    // flips true the moment a user re-feeds a spool — NOT the toolhead motion
-    // sensor (sensor_filament_present_), which stays "runout" until extrusion.
-    // No active tool → treat as present (1) so Resume is never gated. So is a
-    // head loaded by hand: its port is empty whatever the head holds. Computed
-    // under mutex_ (reads current_tool + the port array); published after the
-    // mutex is released. Only publish on an actual change to avoid spamming
-    // the UpdateQueue on every incremental notify.
+    // The runout dialog gates Resume on the port, which sees a spool the moment it goes back in,
+    // not on the toolhead sensor, which reads runout until extrusion (#991). No active tool, or
+    // one loaded by hand, reads as present.
     int active_tool = system_info_.current_tool;
     bool active_port_present = !(active_tool >= 0 && active_tool < kNumTools) ||
                                port_sensor_filament_present_[active_tool] ||
@@ -2971,25 +2595,19 @@ void AmsBackendSnapmaker::handle_status(const nlohmann::json& status) {
     dispatch_effects(fx);
 }
 
-// Everything a frame decided that reaches outside mutex_: AmsState takes its own
-// mutex and AmsState::add_backend() takes that one first and then ours via
-// set_event_callback(), the UI queue and gcode dispatch must not run under
-// either, and emit_event() re-enters get_system_info().
+// What reaches outside mutex_: AmsState takes its own mutex and then ours, gcode and the UI queue
+// must not run under either, and emit_event() reads the state again.
 void AmsBackendSnapmaker::dispatch_effects(const FrameEffects& fx) {
     if (fx.port_present_changed) {
         AmsState::instance().set_active_tool_port_present(last_published_port_present_ != 0);
     }
 
-    // Record the just-unloaded lanes so FilamentSensorManager suppresses the
-    // runout modal during the grace window when the user is EXPECTED to pull
-    // filament out of the lane.
+    // The user is expected to pull filament out now: no runout dialog for it.
     for (int lane : fx.unloaded_lanes) {
         AmsState::instance().mark_slot_unloaded(lane);
     }
 
-    // An insert the RFID side vouches nothing for asks whether the stored record still
-    // describes the spool that went in (#1710). The notice re-checks its own guards
-    // (print-feeding lane, lane with nothing to clear) on the UI thread.
+    // Asks whether the stored record still describes the spool that went in (#1710).
     for (int lane : fx.unverified_insert_lanes) {
         offer_same_spool(lane);
     }
@@ -3033,16 +2651,8 @@ void AmsBackendSnapmaker::dispatch_effects(const FrameEffects& fx) {
 
 void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_index,
                                                      const helix::ams::SpoolEvidence& observed) {
-    // The bookkeeping lives in the shared tracker (CFS runs the same one);
-    // the verdict on a change is the insert rule's.
-    //
-    //   NoSignal  = the frame answered no RFID info for the channel. Baseline
-    //               untouched, no clear.
-    //   Baseline  = first reading. Even when the override was saved against a
-    //               different spool, the first observation is NEVER a swap
-    //               signal; paint_lane_locked runs after us and a declared
-    //               value outranks this reading.
-    //   Unchanged = the same reading repeated.
+    // A first reading is the baseline, never a swap, even when the record was saved against
+    // another spool.
     std::string old_fingerprint;
     const auto event =
         rfid_tracker_.observe(slot_index, fingerprint_from_evidence(observed), &old_fingerprint);
@@ -3077,9 +2687,6 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
                  backend_log_tag(), slot_index, old_fingerprint,
                  fingerprint_from_evidence(observed));
 
-    // Delegate the erase + field reset + clear_async to the shared helpers so
-    // hardware-event clears and user-initiated clears share one field-reset
-    // policy. Caller already holds mutex_.
     (void)ovr_it; // erased inside clear_override_locked
     clear_override_locked(slot_index, &slot);
     AmsBackendSnapmaker::after_override_cleared_locked(slot_index, slot);
@@ -3101,13 +2708,7 @@ void AmsBackendSnapmaker::after_override_cleared_locked(int slot_index, SlotInfo
 
 std::vector<int> AmsBackendSnapmaker::task_routing(const std::vector<bool>& extruders_used,
                                                    const std::vector<int>& extruder_map) {
-    // Gate on a task actually being configured. With no task the firmware holds
-    // a default identity map, and answering [0,1,2,3] there would hand callers a
-    // confident wrong routing for any file whose tools do not line up with the
-    // lanes — the identity-as-truth mistake this accessor exists to end, just
-    // moved one layer down. All-false extruders_used is the firmware's own "no
-    // task" signal: it sets the flags when a task is set up and clears them when
-    // the print ends (observed idle [F,F,F,F], mid-print [F,F,T,F]).
+    // With no task the table reads a default identity, which would route a file wrongly.
     const bool task_configured =
         std::any_of(extruders_used.begin(), extruders_used.end(), [](bool b) { return b; });
     if (!task_configured) {
@@ -3123,17 +2724,13 @@ std::vector<int> AmsBackendSnapmaker::get_tool_mapping() const {
 
 std::vector<int> AmsBackendSnapmaker::last_print_tool_mapping() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // Deliberately NOT gated on a task being configured: the whole point is to
-    // answer after the task has ended, which is when a reprint asks. Empty means
-    // no configured task has ever been observed.
+    // Answers after the task has ended, which is when a reprint asks.
     return last_task_extruder_map_;
 }
 
 std::string AmsBackendSnapmaker::build_preprint_gcode(const std::set<int>& tools_used,
                                                       const std::map<int, int>& remap) const {
-    // The unload choice travels with every start, including one whose routing
-    // is unknown (empty tools_used): it needs no routing and the firmware
-    // forgets it when each print ends.
+    // Sent even when the routing is unknown: the firmware forgets it when each print ends.
     std::string gcode = preprint_gcode(tools_used, remap);
     const std::string unload = end_unload_gcode();
     if (!unload.empty())
@@ -3192,18 +2789,12 @@ std::string AmsBackendSnapmaker::preprint_gcode(const std::set<int>& tools_used,
         return "";
     }
 
-    // Ask the backend's own routing table rather than restating it here.
-    // FilamentMapper::identity_filtered_remap() decides which mappings count as
-    // genuine remaps from this same table; a second copy of it would let the two
-    // halves disagree about which head a tool defaults to, filtering a mapping
-    // out as identity while resolving it somewhere else.
+    // The table FilamentMapper::identity_filtered_remap() filters by, so the two agree on a tool's
+    // default head.
     const helix::FirmwareRouting routing = default_routing();
 
-    // Resolve every used logical tool to the head it must print from: the user's
-    // remap when there is one, the firmware default otherwise. A tool the routing
-    // gives no head (-1) is dropped: MAP_EXTRUDER=-1 clears the firmware's
-    // `>= PHYSICAL_EXTRUDER_NUM` bounds check and then indexes
-    // extruder_map_table[-1], which in Python is the LAST entry.
+    // A tool with no head is dropped: MAP_EXTRUDER=-1 passes the firmware's bounds check and
+    // writes the table's last entry.
     std::map<int, int> resolved;
     for (int t : tools_used) {
         auto it = remap.find(t);
@@ -3222,20 +2813,8 @@ std::string AmsBackendSnapmaker::preprint_gcode(const std::set<int>& tools_used,
 
     std::vector<std::string> lines;
 
-    // Emit SET_PRINT_EXTRUDER_MAP for EVERY used tool, including the ones landing
-    // on their firmware-default head.
-    //
-    // Emitting only the genuine remaps leaves the rest at whatever the PREVIOUS
-    // print wrote: the command sets one entry and resets nothing, and the
-    // firmware's reset_print_info() does not run between our send and the print.
-    // So a job that remapped T0->head2 leaves extruder_map_table[0]=2 behind, and
-    // the next job — needing plain T0->head0 and therefore emitting nothing for
-    // it — prints from head 2. That also corrupts the SET_PRINT_USED_EXTRUDERS
-    // line below, which assumes the default applies. Writing each used entry
-    // explicitly makes the table say exactly what this print means, which is
-    // also what lets get_tool_mapping() be read back as truth.
-    //
-    // std::map iterates in ascending key order, so the sequence is deterministic.
+    // Every used tool, also one on its default head: the command sets one entry and nothing resets
+    // the rest before the print, so an entry left out keeps the last print's head.
     for (const auto& [logical, physical] : resolved) {
         lines.push_back(fmt::format("SET_PRINT_EXTRUDER_MAP CONFIG_EXTRUDER={} MAP_EXTRUDER={}",
                                     logical, physical));
@@ -3263,10 +2842,7 @@ std::string AmsBackendSnapmaker::preprint_gcode(const std::set<int>& tools_used,
 
 namespace {
 
-/// The VENDOR and FILAMENT_SUBTYPE a record write sends for @p slot. The stock
-/// screen offers only these two vendors; anything else the firmware would
-/// store verbatim, and other Snapmaker tooling compares it. A slot naming no
-/// product line sends @p kept_subtype when the caller has one.
+/// The stock screen offers only these two vendors, and other Snapmaker tools compare the field.
 std::pair<std::string, std::string> record_vendor_subtype(const SlotInfo& slot,
                                                           const std::string& kept_subtype = {}) {
     std::string vendor =
@@ -3290,11 +2866,8 @@ std::string AmsBackendSnapmaker::build_filament_config_gcode(int head, const Slo
     const auto [vendor, subtype] = record_vendor_subtype(slot, kept_subtype);
     std::string tail = spool_id > 0 ? fmt::format(" FILAMENT_SPOOL_ID={}", spool_id) : "";
     tail += force ? " FORCE=1" : "";
-    // Colour rides its own line, as the stock screen sends it: the firmware's
-    // colour forms are parsed apart from the identity fields.
-    // SOFT=1 makes the firmware store the head as soft when its own table has
-    // no row for the type. Rigid is left to the table: SOFT=0 would override a
-    // row that knows better.
+    // Color goes on its own line, as the stock screen sends it. SOFT=1 marks a type the firmware's
+    // table has no row for; SOFT=0 would override a row that knows better, so it is never sent.
     const char* soft_arg = is_soft_material(slot.material) ? " SOFT=1" : "";
     const std::string identity =
         fmt::format("SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER={} VENDOR={} FILAMENT_TYPE={} "
@@ -3303,18 +2876,18 @@ std::string AmsBackendSnapmaker::build_filament_config_gcode(int head, const Slo
                     IMoonrakerAPI::gcode_param_value(subtype), soft_arg, tail);
     // The alpha byte carries translucency; the firmware keeps it in
     // filament_color_rgba and filament_color_multi.alpha.
-    const std::string colour = fmt::format(
+    const std::string color = fmt::format(
         "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER={} FILAMENT_COLOR_RGBA={:06X}{:02X}{}", head,
         slot.color_rgb & 0xFFFFFFu, helix::filament_alpha(slot.translucent), tail);
     switch (lines) {
     case RecordLines::Identity:
         return identity;
-    case RecordLines::Colour:
-        return colour;
+    case RecordLines::Color:
+        return color;
     case RecordLines::Both:
         break;
     }
-    return identity + "\n" + colour;
+    return identity + "\n" + color;
 }
 
 std::optional<bool> AmsBackendSnapmaker::record_write_needs_force_locked(int head) const {
@@ -3323,11 +2896,8 @@ std::optional<bool> AmsBackendSnapmaker::record_write_needs_force_locked(int hea
         // A head SpoolLink holds a spool for refuses a plain write too.
         return task_spool_id_[idx].value_or(0) > 0;
     }
-    // filament_official alone does not mean a tag: the Extended Firmware's
-    // filament_detect/set marks every write carrying fields official, and a
-    // later clear leaves the flag set. Only a card the reader saw is the
-    // tag's record to keep. A reader reporting no card for a head the user is
-    // editing yields to the edit: asking for it is the user's intent.
+    // filament_official alone does not mean a tag: the Extended Firmware's filament_detect/set
+    // sets it and a later clear leaves it. Only a card the reader saw keeps its record.
     if (tag_has_card_[idx].value_or(true)) {
         return std::nullopt;
     }
@@ -3335,9 +2905,8 @@ std::optional<bool> AmsBackendSnapmaker::record_write_needs_force_locked(int hea
 }
 
 bool AmsBackendSnapmaker::record_writes_held_locked(int head) const {
-    // Every record write runs FLOW_RESET_K on its head, resetting its pressure
-    // advance, and the firmware never refuses one mid-print; nor may one land
-    // between the offset calibration's steps.
+    // Every record write runs FLOW_RESET_K on its head, resetting its pressure advance, and the
+    // firmware never refuses one mid-print.
     if (calibration_holds_heads_locked()) {
         return true;
     }
@@ -3347,10 +2916,8 @@ bool AmsBackendSnapmaker::record_writes_held_locked(int head) const {
         printing = *print_state_ == "printing";
         paused = *print_state_ == "paused";
     } else if (get_printer_state().are_subjects_initialized()) {
-        // Before this backend's own frames have named a state, the app's
-        // print state answers.
-        // RAW_PRINT_STATE_OK: the write is gated on what the job is doing to
-        // the heads, not on the lifecycle the UI shows.
+        // RAW_PRINT_STATE_OK: until this backend's frames name a state, what the job does to the
+        // heads.
         const PrintJobState job = get_printer_state().print_state().get_print_job_state();
         printing = job == PrintJobState::PRINTING;
         paused = job == PrintJobState::PAUSED;
@@ -3362,9 +2929,8 @@ bool AmsBackendSnapmaker::record_writes_held_locked(int head) const {
         return true;
     }
     if (paused) {
-        // The runout reload: the firmware forgot the head's type when the
-        // filament left, and the resume has to write one before RESUME runs,
-        // so naming the new spool costs no reset the resume would not make.
+        // The runout reload: the firmware forgot the type with the filament, and the resume has to
+        // write one anyway.
         const auto idx = static_cast<size_t>(head);
         return !(task_type_[idx] && is_unset_task_field(*task_type_[idx]));
     }
@@ -3409,7 +2975,7 @@ AmsBackendSnapmaker::plan_record_write_locked(int head, const SlotInfo& info,
             task_translucent_[idx] == info.translucent) {
             return std::nullopt;
         }
-        return RecordWrite{*needs_force, RecordLines::Colour, {}, spool_id};
+        return RecordWrite{*needs_force, RecordLines::Color, {}, spool_id};
     }
     std::string kept_subtype = kept_subtype_locked(head, info);
     RecordLines lines = RecordLines::Both;
@@ -3428,18 +2994,18 @@ AmsBackendSnapmaker::plan_record_write_locked(int head, const SlotInfo& info,
              !helix::text_io::equals_ignore_case(*task_vendor_[idx], vendor)) ||
             (task_subtype_[idx] &&
              !helix::text_io::equals_ignore_case(*task_subtype_[idx], subtype));
-        // A colour not seen yet goes out beside an identity change, and
+        // A color not seen yet goes out beside an identity change, and
         // never alone.
-        const bool colour_known = task_color_[idx].has_value();
-        const bool colour_differs =
-            colour_known && (*task_color_[idx] != (info.color_rgb & 0xFFFFFFu) ||
-                             task_translucent_[idx] != info.translucent);
-        if (identity_differs && (colour_differs || !colour_known)) {
+        const bool color_known = task_color_[idx].has_value();
+        const bool color_differs =
+            color_known && (*task_color_[idx] != (info.color_rgb & 0xFFFFFFu) ||
+                            task_translucent_[idx] != info.translucent);
+        if (identity_differs && (color_differs || !color_known)) {
             lines = RecordLines::Both;
         } else if (identity_differs) {
             lines = RecordLines::Identity;
-        } else if (colour_differs) {
-            lines = RecordLines::Colour;
+        } else if (color_differs) {
+            lines = RecordLines::Color;
         } else {
             return std::nullopt;
         }
@@ -3475,16 +3041,13 @@ std::vector<std::pair<int, std::string>> AmsBackendSnapmaker::official_flag_repa
         if (official_repair_sent_[idx] || task_spool_id_[idx].value_or(0) > 0) {
             continue;
         }
-        // Only a filled entry with no card behind it, on a channel that has
-        // shown no card this session, is an API write's record: an empty entry
-        // is also what a reader that is off reports for a real spool.
+        // A filled entry with no card, on a channel that has shown none this session, is an API
+        // write's. An empty entry is also what a reader that is off reports for a real spool.
         if (!task_official_[idx].value_or(false) || !tag_names_identity_[idx].value_or(false) ||
             !tag_has_card_[idx].has_value() || *tag_has_card_[idx] || card_seen_[idx]) {
             continue;
         }
-        // The record has to be the one this backend's edit wrote. A record
-        // naming anything else came from some other writer, whose choice a
-        // forced rewrite would discard.
+        // A record naming anything but this backend's own edit is another writer's choice.
         const auto& sent = sent_record_[idx];
         if (!sent || !task_type_[idx] ||
             !helix::text_io::equals_ignore_case(*task_type_[idx], sent->material)) {
@@ -3537,9 +3100,8 @@ std::vector<std::pair<int, std::string>> AmsBackendSnapmaker::record_restores_lo
         if (insert_since_declaration_[idx] || pending_insert_passes_[idx] > 0) {
             continue;
         }
-        // The firmware's clear does not say the spool left: unload-at-end
-        // leaves it in the feeder. An empty port does, and a spool that went
-        // in since is one nobody has named.
+        // The cleared record does not say the spool left: unload-at-end leaves it in the feeder. A
+        // spool that went in since is one nobody has named.
         const bool spool_in_lane =
             (feed_presence_seen_[idx] && port_sensor_filament_present_[idx]) ||
             head_loaded_locked(head);
@@ -3547,11 +3109,8 @@ std::vector<std::pair<int, std::string>> AmsBackendSnapmaker::record_restores_lo
             helix::snapmaker::channel_state_in_progress(channel_snapshots_[idx].state)) {
             continue;
         }
-        // The record copies every type the firmware states, so a type alone
-        // is no reason to rewrite the head (each write resets its flow
-        // calibration): only a record that also names the spool, which only
-        // an edit or a Spoolman link puts there, or an edit the firmware has
-        // not stated yet.
+        // The lane record copies every type the firmware states, so a type alone is no reason to
+        // rewrite the head: only one an edit or a Spoolman link named, or an edit not stated yet.
         if (unechoed_edit_locked(head) == nullptr) {
             const auto ovr = overrides_.find(head);
             if (ovr == overrides_.end() || ovr->second.material.empty() ||
@@ -3626,9 +3185,7 @@ std::string AmsBackendSnapmaker::unset_record_restore_locked(int head) const {
     if (!slot) {
         return {};
     }
-    // The type and color written back are the edit the firmware has not
-    // stated yet, else the record's: the last ones the firmware itself
-    // stated, which the record copied before the reset.
+    // The edit the firmware has not stated yet, else what it last stated itself.
     SlotInfo restore = *slot;
     if (const SentRecord* edit = unechoed_edit_locked(head)) {
         restore.material = edit->material;
@@ -3644,9 +3201,8 @@ std::string AmsBackendSnapmaker::unset_record_restore_locked(int head) const {
             restore.translucent = ovr->second.translucent.value_or(slot->translucent);
         }
     }
-    // The reset dropped SpoolLink's id for the head too. A seated card tied to
-    // another spool brings that one back, and filament that went in since the
-    // lane was described may be another spool's, so its use is not charged here.
+    // The reset dropped SpoolLink's id too. A seated card brings its own spool back, and filament
+    // that went in since may be another spool's, so its use is not charged here.
     const int linked =
         spoollink_ && !insert_since_declaration_[idx] ? record_spool_locked(head) : 0;
     const int spool_id = card_spool_[idx] == 0 || card_spool_[idx] == linked ? linked : 0;
@@ -3738,10 +3294,8 @@ void AmsBackendSnapmaker::send_resume_repairs_then(std::vector<std::pair<int, st
         /*caller_surfaces_errors=*/false);
 }
 
-// A coded fault the U1 table words (snapmaker::word_fault): the fault-code
-// classifier's event with our summary as its title and the cause and fix as its
-// text. A feeder failure that pauses a print waits on the user, so it blocks
-// with the ways on; idle, it answers the command the user just sent.
+// A feeder failure that pauses a print waits on the user, so it blocks and offers the ways on;
+// idle, it answers the command the user just sent.
 std::optional<helix::ErrorEvent>
 AmsBackendSnapmaker::classify_coded_fault(const std::string& raw_line,
                                           const helix::ClassifyContext& ctx) const {
@@ -3761,9 +3315,8 @@ AmsBackendSnapmaker::classify_coded_fault(const std::string& raw_line,
     e->detail = worded->detail;
     e->runout_lane = snapmaker::runout_head(*code);
     const bool job_waits = ctx.is_printing || ctx.is_paused || ctx.is_job_paused;
-    // The firmware keeps a runout standing after the print it paused ends, and
-    // replays it on every reconnect. With no job waiting it is a leftover; a
-    // live idle runout is the filament sensor's own "Filament removed" notice.
+    // The firmware replays an old runout on every reconnect. With no job waiting it is a leftover;
+    // a live idle one is the filament sensor's own notice.
     if (e->runout_lane >= 0 && !job_waits) {
         e->leftover = true;
         return e;
@@ -3776,9 +3329,8 @@ AmsBackendSnapmaker::classify_coded_fault(const std::string& raw_line,
         snapmaker::severity_of(code->level) == snapmaker::ExceptionSeverity::Informational) {
         return e;
     }
-    // The way on is the failed operation again, which the firmware heats and picks
-    // for itself; Resume refuses until the head reports a finished load. A fault
-    // with no retry, or naming no head, leaves the choice to the Filament panel.
+    // The way on is the same operation again; Resume refuses until the head reports a finished
+    // load. A fault with no retry or no head leaves it to the Filament panel.
     const auto retry = snapmaker::feed_retry(*code);
     const bool head_known = code->index >= 0 && code->index < kNumTools;
     helix::RecoveryAction load_again{lv_tr("Open Filament"), "",
@@ -3801,15 +3353,8 @@ AmsBackendSnapmaker::classify_coded_fault(const std::string& raw_line,
     return e;
 }
 
-// The U1 blocks RESUME whenever a used extruder still reads filament_type
-// "" or "NONE" in print_task_config: INNER_CHECK_AND_RELOAD_FILAMENT_INFO
-// raises `e<N> not edit filament`. Tagless third-party spools land here,
-// because only a Snapmaker RFID spool fills that field on its own.
-//
-// The refusal is raised oneshot, so it never reaches print_stats.exception --
-// that still holds whatever paused the print, typically a runout. The generic
-// classifier would see an uncoded `!!` on a paused printer and offer Resume,
-// which this fault refuses again, redisplaying the same modal indefinitely.
+// A used head whose record names no type: `e<N> not edit filament`, raised by
+// INNER_CHECK_AND_RELOAD_FILAMENT_INFO on RESUME.
 std::optional<helix::ErrorEvent>
 AmsBackendSnapmaker::classify_error(const std::string& raw_line,
                                     const helix::ClassifyContext& ctx) const {
@@ -3852,10 +3397,8 @@ AmsBackendSnapmaker::classify_error(const std::string& raw_line,
     // No log here: the router asks this ahead of the `!!` copy too, and logs
     // the classified event when it presents it.
 
-    // No gcode fixes this in one tap: SET_PRINT_FILAMENT_CONFIG needs a vendor,
-    // type and subtype the user has to choose. So the action set is a plain
-    // dismiss and the sentence carries the fix. Offering Resume here would
-    // rebuild the loop this classifier exists to break.
+    // The user has to choose the type, so the text carries the fix. Resume would only be refused
+    // again.
     std::vector<helix::RecoveryAction> actions;
     actions.push_back(
         {lv_tr("OK"), "", "ams_backend_snapmaker::not_edit_filament_dismiss", "", false});
@@ -3879,11 +3422,8 @@ bool head_is_soft(const std::vector<bool>& soft, size_t head) {
     return head < soft.size() && soft[head];
 }
 
-/// The unload-at-end list for the toolheads the firmware reports, in its list
-/// order. The firmware clears its own list when every print ends, so the
-/// setting is the record of what the user picked. A soft head goes out as 0:
-/// the firmware's end macro trusts its own soft flag, which can call loaded
-/// soft filament rigid. The saved bit itself is kept for a later rigid spool.
+/// The saved list for the toolheads the firmware reports. A soft head goes out as 0, since the end
+/// macro trusts the firmware's own soft flag; the saved bit stays for a later rigid spool.
 std::vector<bool> end_unload_list(const snapmaker::PrintPreferences& p,
                                   const std::vector<bool>& soft) {
     std::vector<bool> list(p.end_unload_filament.size());
@@ -4001,10 +3541,7 @@ std::string AmsBackendSnapmaker::build_preference_gcode(const std::string& actio
                                                         const std::any& value) const {
     snapmaker::PrintPreferences changes;
 
-    // Values arrive from the UI thread's action callback, so every cast is
-    // pointer-form: a value whose type does not match the action reads as
-    // absent and refuses like a malformed id, never as a bad_any_cast out
-    // of the callback.
+    // A value of the wrong type reads as absent and is refused.
     if (action_id == "snapmaker_replenish_ignore_color") {
         const auto [v, err] = printer::device_action_value<bool>(value, "setting");
         if (!err) {
@@ -4030,10 +3567,8 @@ std::string AmsBackendSnapmaker::build_preference_gcode(const std::string& actio
         }
         changes.filament_entangle_sen = v;
     } else if (const auto tool = tool_from_action_id(kEndUnloadPrefix, action_id)) {
-        // END_UNLOAD_FILAMENT takes the whole list, so the untouched tools
-        // travel at their saved values or they are cleared. The firmware's
-        // own list is not used: it lags a tap behind, and it is cleared when
-        // each print ends.
+        // The command takes the whole list. The firmware's own lags a tap behind and is cleared
+        // when a print ends, so the saved one is sent.
         const auto prefs = print_preferences();
         // A tool past the reported list is a stale id from before the firmware
         // reported fewer toolheads.
@@ -4290,7 +3825,7 @@ void AmsBackendSnapmaker::store_persisted_running_records(
 
 std::optional<helix::runout_other_head::FilamentRecord>
 AmsBackendSnapmaker::task_record_locked(int head) const {
-    // The record Auto-Replenish compares: vendor, type, subtype and colour
+    // The record Auto-Replenish compares: vendor, type, subtype and color
     // record. A head whose vendor or type reads NONE is never a candidate.
     const auto idx = static_cast<size_t>(head);
     const auto& multi = task_color_multi_[idx];
@@ -4389,10 +3924,8 @@ AmsBackendSnapmaker::runout_other_head_facts(int runout_head) const {
     const auto& kept = pause_records_[static_cast<size_t>(runout_head)];
     facts.original = kept ? kept : task_record_locked(runout_head);
     facts.routing = extruder_map_table_;
-    // RESUME refuses while the action code is not IDLE, and INNER_RESUME holds
-    // PRINT_RESUMING or PRINT_REPLENISHING through its heat, purge and clean,
-    // with the print still paused (fluidd.cfg INNER_RESUME, pause_resume.py
-    // cmd_RESUME). The firmware's own Auto-Replenish runs inside that window.
+    // RESUME refuses while the action code is not IDLE, which covers the heat, purge and clean of
+    // a resume or of the firmware's own Auto-Replenish, with the print still paused.
     facts.printer_busy = facts.paused && action_code_ && *action_code_ != kActionCodeIdle;
     for (int i = 0; i < kNumTools; ++i) {
         const auto& snap = channel_snapshots_[static_cast<size_t>(i)];
@@ -4401,9 +3934,8 @@ AmsBackendSnapmaker::runout_other_head_facts(int runout_head) const {
         h.head = i;
         h.nozzle_diameter = ext.nozzle_diameter;
         h.nozzle_flow = ext.nozzle_volume_type.value_or(std::string{});
-        // The firmware's own tests (print_task_config.py
-        // cmd_INNER_AUTO_REPLENISH_FILAMENT): the feeder can supply the head
-        // now, or it finished a load into it.
+        // As cmd_INNER_AUTO_REPLENISH_FILAMENT tests it: the feeder can supply the head now, or it
+        // finished a load into it.
         h.feeder_can_supply = snap.module_exist && !snap.disable_auto && snap.filament_detected &&
                               snap.sensor_enabled;
         h.loaded_by_feeder = snap.state == "load_finish" || h.feeder_can_supply;
@@ -4421,9 +3953,7 @@ AmsError AmsBackendSnapmaker::apply_endless_spool_enabled(bool enabled) {
 }
 
 std::string AmsBackendSnapmaker::end_unload_gcode(bool print_running) const {
-    // The firmware resets end_unload_filament when every print ends, so the
-    // saved choice is re-sent ahead of each one. Before it has reported its
-    // list, the head count and support for the command are both unknown.
+    // Before the firmware reports its list, neither the head count nor its support is known.
     const auto prefs = print_preferences();
     if (prefs.end_unload_filament.empty()) {
         return {};

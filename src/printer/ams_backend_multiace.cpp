@@ -199,9 +199,8 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
     }
 
     if (d.ace_heads && active_locked()) {
-        // The engine's own list of ACE-driven heads, against ours from the
-        // per-head flags. A disagreement means the two readings of its mode
-        // drifted; the flags are what the engine's commands act on.
+        // The engine's own list of ACE-driven heads must agree with the per-head flags, which are
+        // what its commands act on.
         std::vector<int> ours;
         for (int h = 0; h < kHeads; ++h) {
             if (ace_fed_locked(h)) {
@@ -219,10 +218,7 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
         changed = true;
     }
 
-    // The engine's own account of a load that failed: the frame hides the
-    // route (load_failed) and this says why, on the rising edge only so a
-    // stream of frames carrying the standing failure reports it once.
-    // Collected here under the lock; handle_status emits outside it.
+    // The frame hides the route of a failed load, and this says why, once per failure.
     for (int h : load_failed_heads) {
         mark_load_unconfirmed_locked(h, "engine reported load_failed");
         pending_load_failed_errors_.push_back(AmsErrorHelper::position_label(tool_noun(), h) +
@@ -329,15 +325,9 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                     }
                 }
 
-                // The engine's bay table is also the bay's identity signal,
-                // the role a head's RFID reading plays: a change runs the
-                // shared insert rule and a different-spool verdict clears the
-                // bay's user edit, the same hardware-event clear a head with
-                // a tag has. A bay entry stating no identity (an empty bay)
-                // and an absent entry are both no signal: they state nothing
-                // about a DIFFERENT spool, so the baseline waits for one.
-                // Must run before the ingest below so the clear sees the
-                // engine's own reading, not the lane's resolved view.
+                // The bay table is judged by the insert rule as a head's tag is: a different spool
+                // clears the bay's user edit. An entry with no identity is no signal. Runs before
+                // the lane is painted.
                 helix::ams::SpoolEvidence bay_evidence;
                 if (bay) {
                     bay_evidence.tag_uid = bay->uid;
@@ -348,13 +338,8 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                 }
                 check_hardware_event_clear(slot, slot.global_index, bay_evidence);
 
-                // The engine's own table is the bay's machine reading, the role
-                // a head's RFID tag plays: filed whole (an absent bay entry
-                // states nothing, retracting what an earlier frame said), then
-                // outranked by the lane's resolution, where a user's edit - and,
-                // after a restart, its stored record - declares what the bay
-                // holds. Temps no engine frame carries come from the stored
-                // record alone.
+                // The bay table is the lane's Firmware reading, filed whole; a user's edit stands
+                // over it. Temperatures come from the record alone.
                 helix::ams::Observation engine(helix::ams::ObservationSource::Firmware);
                 if (shown) {
                     if (!shown->material.empty()) {
@@ -461,12 +446,10 @@ std::optional<bool> AmsBackendMultiAce::head_loaded_override_locked(int head) co
     if (loading.value_or(false)) {
         return false;
     }
-    // head_source is written at a load's start and kept through an unload that
-    // could not verify itself, so the retry pulls the right bay: the route alone
-    // never proves filament in the head. The sensor at the extruder does, and it
-    // reads through a Klipper restart, which resets the channel to wait_insert.
-    // On a runout the printing head's sensor clears while filament is still in
-    // its nozzle, so the sensor speaks for every head but that one.
+    // head_source is written when a load starts and kept through an unload that could not verify
+    // itself, so the route alone never proves filament in the head. The sensor at the extruder
+    // does, except on the printing head, where it clears at a runout with filament still in the
+    // nozzle.
     const bool printing_head = print_in_progress_locked() && head == system_info_.current_tool;
     const bool sensor_empty = at_extruder_locked(head) == false && !printing_head;
     if (loading && sensor_empty) {
@@ -479,9 +462,8 @@ std::optional<bool> AmsBackendMultiAce::head_loaded_override_locked(int head) co
 }
 
 bool AmsBackendMultiAce::resume_may_refeed_locked(int head) const {
-    // The engine owns the feed state machine for every head while its contract
-    // is in force, and loads through ACE_LOAD_HEAD; AUTO_FEEDING is the stock
-    // firmware's load, which the engine is not known to honour mid-print.
+    // The engine loads every head through ACE_LOAD_HEAD; it is not known to honor the stock
+    // AUTO_FEEDING mid-print.
     (void)head;
     return !active_locked();
 }
@@ -628,10 +610,8 @@ int AmsBackendMultiAce::spool_display_number(int slot_index) const {
         return -1;
     }
     std::lock_guard<std::mutex> lock(mutex_);
-    // A routed head aliases its bay; every other lane (bays, unrouted heads)
-    // numbers in global order, so the numbers on spool-owning lanes run 1..N.
-    // Only indices a unit actually covers count: a gap the engine left in the
-    // ace numbering is not a spool, so the numbers stay consecutive.
+    // A routed head aliases its bay; the other lanes number in global order. A gap in the ACE
+    // numbering is no spool.
     const auto aliased = [this](int head) {
         return head < kHeads && ace_fed_locked(head) && routed_bay_locked(head).has_value();
     };
@@ -770,8 +750,7 @@ AmsError AmsBackendMultiAce::plan_head_load_locked(int head, JobPlan& plan) cons
     if (auto refusal = head_load_refusal_locked(head, ace_head)) {
         return *refusal;
     }
-    // Head mode defaults to the wired unit and the head's last bay. Multi mode defaults to the
-    // globally active unit, which need not be the one this head was fed from, so there the bay
+    // Multi mode defaults to the globally active unit, which need not be this head's, so the bay
     // is always named.
     std::optional<std::pair<int, int>> bay;
     if (ace_head && mode_ == multiace::Mode::MULTI) {
@@ -820,9 +799,8 @@ AmsError AmsBackendMultiAce::plan_bay_load_locked(int slot_index, int head, JobP
         fill_feed_plan(plan, multiace::load_gcode(head, bay), /*load=*/true, slot_index);
         return AmsErrorHelper::success();
     }
-    // ACE_LOAD_HEAD answers OK and feeds nothing into a head that still holds
-    // filament, so the unload goes alone and the load waits for a frame that
-    // shows the head empty (advance_pending_load()).
+    // ACE_LOAD_HEAD answers OK and feeds nothing into a head that still holds filament: the unload
+    // goes alone, and the load follows from advance_pending_load().
     fill_feed_plan(plan, multiace::unload_gcode(head), /*load=*/false, slot_index);
     plan.done_event = nullptr;
     return AmsErrorHelper::success();
@@ -886,9 +864,8 @@ AmsError AmsBackendMultiAce::plan_batch_locked(const JobRequest& want, JobPlan& 
     std::string script;
     if (!load && !loaded_heads.empty() &&
         std::is_permutation(heads.begin(), heads.end(), loaded_heads.begin(), loaded_heads.end())) {
-        // The engine's own unload-all: its loop walks all four heads and
-        // unloads every one whose motion sensor sees filament, ACE-fed,
-        // feeder and manual alike (its _unload_all_heads).
+        // The engine's own unload-all covers every head whose motion sensor sees filament,
+        // whatever feeds it.
         script = multiace::unload_all_gcode();
     } else {
         for (const int h : heads) {
@@ -985,9 +962,8 @@ void AmsBackendMultiAce::advance_pending_load() {
         pending = *pending_load_;
         const bool empty = !head_loaded_locked(pending.head) &&
                            !head_source_[static_cast<size_t>(pending.head)].has_value();
-        // Expiry is judged before emptiness: a head that empties only after
-        // its window closed was emptied by something other than this unload,
-        // and the user has already been told the load is off.
+        // Expiry first: a head that empties after its window was emptied by something else, and
+        // the user has been told the load is off.
         const bool expired = pending.unloaded_at && std::chrono::steady_clock::now() >
                                                         *pending.unloaded_at + pending_load_grace_;
         if (!active_locked()) {

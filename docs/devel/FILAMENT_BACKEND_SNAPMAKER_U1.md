@@ -414,7 +414,11 @@ conservative prefix/suffix fallback for unknown future states
   the module pushes filament to the cold toolhead, then the nozzle heats and the extruder
   pulls it in). A load whose head is already picked skips Select; manual feed has no
   Feed and preload stops at Feed. UNLOAD uses 4 steps (Home -> Select -> Heat ->
-  Retract). The Heat step shows a live nozzle temperature. The current index is published through the
+  Retract). By state, for a load: `load_prepare`/`load_homing` Home, `load_picking` Select,
+  `load_feeding` Feed, `load_heating` Heat, `load_extruding` Extrude, `load_flushing` Purge; for an
+  unload: `unload_prepare`/`unload_homing` Home, `unload_picking` Select,
+  `unload_heating`/`unload_heat_finish` Heat, `unload_doing` Retract. The Heat step shows a live
+  nozzle temperature. The current index is published through the
   shared `ams_operation_phase` subject, which the sidebar consumes generically
   (`src/printer/ams_backend_snapmaker.cpp`). Two traits keep the bar on the right list:
   `holds_optimistic_action`, because `channel_state` stays idle between the firmware
@@ -442,7 +446,7 @@ conservative prefix/suffix fallback for unknown future states
   filament and retry." for the `no_filament` token), except when the feeder is empty,
   idle, and not the active feeder — the firmware reports `no_filament` for any empty
   feeder, which must not latch a spurious error modal on a deliberately unloaded head in a
-  multi-color print (`src/printer/ams_backend_snapmaker.cpp#friendly_channel_error`, `1321-1354`).
+  multi-color print (`src/printer/ams_backend_snapmaker.cpp#friendly_channel_error`).
 - **Resume refusal.** RESUME is refused while a used extruder's `filament_type` in
   `print_task_config` is empty or `NONE` (a tagless third-party spool), with
   `!! e<N> not edit filament`. `classify_error()` turns it, while paused or printing, into a
@@ -466,7 +470,7 @@ user printing TPU without feeders (field report recorded at
 `src/printer/ams_backend_snapmaker.cpp#handle_status`). Feeders reaching `unload_finish` are reported to
 `AmsState::mark_slot_unloaded()` after the mutex is released so `FilamentSensorManager`
 suppresses the runout modal during the expected pull-out grace window
-(`src/printer/ams_backend_snapmaker.cpp#handle_status`, `src/printer/ams_backend_snapmaker.cpp#handle_status`) — calls into
+(`src/printer/ams_backend_snapmaker.cpp#dispatch_effects`) — calls into
 `AmsState` stay outside the backend mutex because the backend registry takes its own lock
 before a backend's (`include/ams_backend_registry.h#AmsBackendRegistry`).
 

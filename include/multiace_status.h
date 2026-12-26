@@ -68,7 +68,7 @@ struct Bay {
     int index = 0;
     SlotStatus status = SlotStatus::UNKNOWN;
     std::string material, subtype, brand, sku, uid;
-    /// nullopt when the bay states no colour, including the raw [0,0,0] the
+    /// nullopt when the bay states no color, including the raw [0,0,0] the
     /// device reports for a bay with no material.
     std::optional<uint32_t> color;
     int rfid = 0;
@@ -138,7 +138,7 @@ struct Event {
 
 [[nodiscard]] StatusDelta parse_ace_status(const nlohmann::json& ace);
 
-/// The colour @p source names: nullopt for "" (unknown), a value otherwise,
+/// The color @p source names: nullopt for "" (unknown), a value otherwise,
 /// "000000" being black.
 [[nodiscard]] std::optional<uint32_t> head_source_color(const HeadSource& source);
 
