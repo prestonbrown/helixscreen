@@ -62,6 +62,7 @@ Klipper SHAPER_CALIBRATE
 | `include/ui_panel_input_shaper.h` | Input shaper panel (overlay) |
 | `src/ui/calibration/ui_panel_input_shaper.cpp` | Panel implementation |
 | `ui_xml/input_shaper_panel.xml` | XML layout with subject bindings |
+| `ui_xml/components/shaper_result_card.xml` | One axis's result card (chart, chips, table) |
 | `include/ui_shaper_sweep_chart.h`, `src/ui/calibration/ui_shaper_sweep_chart.cpp` | `ShaperSweepChart`: the live chart in the panel's MEASURING view |
 | `include/live_sweep_preview.h`, `include/sweep_response_estimator.h` | The stream-to-points pipeline behind every live sweep chart (`BELT_TENSION.md` § Live preview) |
 | `include/ui_panel_calibration_pid.h` | PID calibration panel |
@@ -280,7 +281,7 @@ Per chip (11 per axis matching `kMaxShapers`; only chips backed by a CSV curve a
 ### Event Flow
 
 ```
-User taps chip -> input_shaper_chip_x_2_cb (XML event callback)
+User taps chip -> input_shaper_chip_x_cb, user_data "2" (XML event callback)
   -> InputShaperPanel::handle_chip_x_clicked(2)
     -> select_shaper_overlay('X', 2)   (re-click of the selection returns early - kept)
       -> hide previous chip's series + clear its active subject
@@ -607,12 +608,12 @@ Set `INPUT_SHAPER_AUTO_START=1` to auto-start X axis calibration when the panel 
 
 ### Adding a New Shaper Type
 
-The CSV parser auto-discovers shaper columns from the header, and the chip toggles and comparison table rows are pre-built for up to 11 shapers (`kMaxShapers` in `ui_panel_input_shaper.h`) - stock Klipper's five plus Kalico's six smooth shapers fit with no code changes. To support more than 11, increase `kMaxShapers` and add the corresponding chip XML elements and callback registrations. The exception is client-side re-scoring: a genuinely new shaper type still needs a new taps function in `shaper_response.h` (see "Adding Support for New Shaper Types" above), or its verdict row and live-before overlays stay hidden.
+The CSV parser auto-discovers shaper columns from the header, and the chip toggles and comparison table rows are pre-built for up to 11 shapers (`kMaxShapers` in `ui_panel_input_shaper.h`) - stock Klipper's five plus Kalico's six smooth shapers fit with no code changes. To support more than 11, increase `kMaxShapers` and the two `<repeat count="11">` in `components/shaper_result_card.xml`. The exception is client-side re-scoring: a genuinely new shaper type still needs a new taps function in `shaper_response.h` (see "Adding Support for New Shaper Types" above), or its verdict row and live-before overlays stay hidden.
 
 ### Adding a New Calibration Metric
 
 1. Add the field to `ShaperOption` in `calibration_types.h`
-2. Add a column to the comparison table XML in `input_shaper_panel.xml`
+2. Add a column to the comparison table XML in `components/shaper_result_card.xml`
 3. Add a subject binding for the new column in `InputShaperPanel::init_subjects()`
 4. Populate the value in `InputShaperPanel::populate_axis_result()`
 

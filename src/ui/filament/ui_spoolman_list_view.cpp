@@ -4,7 +4,6 @@
 #include "ui_spoolman_list_view.h"
 
 #include "ui_spool_canvas.h"
-#include "ui_virtual_list.h"
 
 #include "color_utils.h"
 #include "format_utils.h"
@@ -18,63 +17,6 @@
 #include <cstdio>
 
 namespace helix::ui {
-
-// Destruction
-
-SpoolmanListView::~SpoolmanListView() {
-    cleanup();
-}
-
-// Setup / Cleanup
-
-bool SpoolmanListView::setup(lv_obj_t* container) {
-    if (!container) {
-        spdlog::error("[SpoolmanListView] Cannot setup - null container");
-        return false;
-    }
-
-    if (container_ == container) {
-        return true; // same tree still alive; pool stays valid
-    }
-    // A different container means the tree the pool was built under is gone
-    // (hot-reload rebuild deletes and re-creates the widget tree on the same
-    // surviving panel). Cached pointers would dangle. The net unhooks the old
-    // container itself and runs the destroyed hook (the pool wipe) before
-    // this view adopts the new tree.
-    retarget_container_net(container);
-
-    container_ = container;
-    spdlog::trace("[SpoolmanListView] Setup complete");
-    return true;
-}
-
-void SpoolmanListView::clear_cached_state() {
-    pool_.clear();
-    pool_indices_.clear();
-    leading_spacer_ = nullptr;
-    trailing_spacer_ = nullptr;
-    visible_start_ = -1;
-    visible_end_ = -1;
-    total_items_ = 0;
-    cached_row_height_ = 0;
-    cached_row_gap_ = 0;
-    last_leading_height_ = -1;
-    last_trailing_height_ = -1;
-}
-
-void SpoolmanListView::on_netted_container_destroyed() {
-    container_ = nullptr;
-    clear_cached_state();
-}
-
-void SpoolmanListView::cleanup() {
-    // Remove the delete net first when the container still outlives this view,
-    // so it can never fire into a destroyed owner.
-    detach_container_net();
-    clear_cached_state();
-    container_ = nullptr;
-    spdlog::debug("[SpoolmanListView] cleanup()");
-}
 
 static SpoolmanListView::RowWidgets cache_row_widgets(lv_obj_t* row) {
     SpoolmanListView::RowWidgets rw;
@@ -90,48 +32,26 @@ static SpoolmanListView::RowWidgets cache_row_widgets(lv_obj_t* row) {
     return rw;
 }
 
-void SpoolmanListView::reset() {
-    for (auto& rw : pool_) {
-        lv_obj_set_hidden(rw.root, true);
-    }
-    std::fill(pool_indices_.begin(), pool_indices_.end(), static_cast<ssize_t>(-1));
-    if (leading_spacer_) {
-        lv_obj_set_height(leading_spacer_, 0);
-    }
-    if (trailing_spacer_) {
-        lv_obj_set_height(trailing_spacer_, 0);
-    }
-    visible_start_ = -1;
-    visible_end_ = -1;
-    total_items_ = 0;
-    last_leading_height_ = -1;
-    last_trailing_height_ = -1;
-    spdlog::debug("[SpoolmanListView] reset()");
+SpoolmanListView::~SpoolmanListView() {
+    cleanup();
 }
 
-// Pool Initialization
-
-bool SpoolmanListView::add_pool_row() {
-    if (!container_) {
-        return false;
-    }
-    lv_obj_t* row =
-        static_cast<lv_obj_t*>(lv_xml_create(container_, "spoolman_spool_row", nullptr));
-    if (!row) {
-        return false;
-    }
-    lv_obj_set_hidden(row, true); // XML_HIDDEN_OK: pooled row, shown by show_window
-    pool_.push_back(cache_row_widgets(row));
-    return true;
+bool SpoolmanListView::setup(lv_obj_t* container) {
+    VirtualRowList::Rows rows;
+    rows.build = [this](lv_obj_t* parent) {
+        auto* row = static_cast<lv_obj_t*>(lv_xml_create(parent, "spoolman_spool_row", nullptr));
+        if (row) {
+            row_widgets_.push_back(cache_row_widgets(row));
+        }
+        return row;
+    };
+    rows.dropped = [this] { row_widgets_.clear(); };
+    return list_.setup(container, nullptr, std::move(rows));
 }
 
 // Row Configuration
 
 void SpoolmanListView::configure_row(RowWidgets& rw, const SpoolInfo& spool, int active_spool_id) {
-    if (!rw.root) {
-        return;
-    }
-
     // Store spool ID in user_data for click handling
     lv_obj_set_user_data(rw.root, reinterpret_cast<void*>(static_cast<intptr_t>(spool.id)));
 
@@ -212,153 +132,32 @@ void SpoolmanListView::configure_row(RowWidgets& rw, const SpoolInfo& spool, int
         lv_obj_set_hidden(rw.active_indicator, !is_active);
     }
     lv_obj_set_state(rw.root, LV_STATE_CHECKED, is_active);
-
-    lv_obj_set_hidden(rw.root, false);
 }
 
 // Population / Visibility
 
 void SpoolmanListView::populate(const std::vector<SpoolInfo>& spools, int active_spool_id,
                                 bool preserve_scroll) {
-    if (!container_) {
-        return;
-    }
-
-    spdlog::debug("[SpoolmanListView] Populating with {} spools (preserve_scroll={})",
-                  spools.size(), preserve_scroll);
-
-    // One row up front to measure; the rest are sized from the viewport below
-    if (pool_.empty() && add_pool_row()) {
-        pool_indices_.push_back(-1);
-    }
-
-    // Create spacers if needed
-    create_spacers(container_, leading_spacer_, trailing_spacer_);
-
-    // Cache row dimensions on first populate
-    if (cached_row_height_ == 0 && !pool_.empty() && !spools.empty()) {
-        configure_row(pool_[0], spools[0], active_spool_id);
-        lv_obj_update_layout(container_);
-
-        cached_row_height_ = lv_obj_get_height(pool_[0].root);
-        cached_row_gap_ = lv_obj_get_style_pad_row(container_, LV_PART_MAIN);
-
-        spdlog::debug("[SpoolmanListView] Cached row dimensions: height={} gap={}",
-                      cached_row_height_, cached_row_gap_);
-    }
-
-    // Reset visible range, spacer caches
-    visible_start_ = -1;
-    visible_end_ = -1;
-    last_leading_height_ = -1;
-    last_trailing_height_ = -1;
-
-    // Invalidate pool indices to force reconfiguration on data change
-    std::fill(pool_indices_.begin(), pool_indices_.end(), static_cast<ssize_t>(-1));
-
-    if (!preserve_scroll) {
-        lv_obj_scroll_to_y(container_, 0, LV_ANIM_OFF);
-    }
-
-    // The viewport is read from the laid-out container; one that was just unhidden has none yet
-    lv_obj_update_layout(container_);
-    const int row_stride = (cached_row_height_ > 0 ? cached_row_height_ : 56) + cached_row_gap_;
-    grow_pool_to(pool_rows_for_viewport(lv_obj_get_height(container_), row_stride,
-                                        static_cast<int>(spools.size()), kBufferRows,
-                                        static_cast<size_t>(kPoolSize)),
-                 pool_indices_, [this] { return add_pool_row(); });
-    update_visible(spools, active_spool_id);
-
-    spdlog::debug("[SpoolmanListView] Populated: {} spools, pool size {}", spools.size(),
-                  pool_.size());
+    list_.populate(spools.size(), preserve_scroll, [&](size_t slot, size_t index) {
+        configure_row(row_widgets_[slot], spools[index], active_spool_id);
+    });
 }
 
 void SpoolmanListView::update_visible(const std::vector<SpoolInfo>& spools, int active_spool_id) {
-    if (!container_ || pool_.empty() || spools.empty()) {
-        for (auto& rw : pool_) {
-            lv_obj_set_hidden(rw.root, true);
-        }
-        sync_list_spacers(container_, leading_spacer_, trailing_spacer_, VirtualWindow{},
-                          last_leading_height_, last_trailing_height_);
-        visible_start_ = -1;
-        visible_end_ = -1;
-        total_items_ = 0;
-        return;
-    }
-
-    int32_t scroll_y = lv_obj_get_scroll_y(container_);
-    int32_t viewport_height = lv_obj_get_height(container_);
-
-    int total_rows = static_cast<int>(spools.size());
-
-    int row_height = cached_row_height_ > 0 ? cached_row_height_ : 56;
-    int row_stride = row_height + cached_row_gap_;
-
-    const VirtualWindow win =
-        compute_window(scroll_y, viewport_height, row_stride, total_rows, kBufferRows);
-    const int first_visible = win.first;
-    const int last_visible = win.last;
-
-    // Force re-render if total item count changed (e.g. filter applied)
-    bool data_changed = (total_rows != total_items_);
-
-    // Skip if unchanged (unless data set size changed)
-    if (!data_changed && first_visible == visible_start_ && last_visible == visible_end_) {
-        return;
-    }
-
-    total_items_ = total_rows;
-
-    spdlog::debug(
-        "[SpoolmanListView] Rendering rows {}-{} of {} (scroll_y={} viewport={} data_changed={})",
-        first_visible, last_visible, total_rows, scroll_y, viewport_height, data_changed);
-
-    sync_list_spacers(container_, leading_spacer_, trailing_spacer_, win, last_leading_height_,
-                      last_trailing_height_);
-
-    show_window(
-        container_, pool_indices_, first_visible, last_visible, data_changed,
-        [this](size_t slot) { return pool_[slot].root; },
-        [&](size_t slot, ssize_t spool_idx) {
-            configure_row(pool_[slot], spools[static_cast<size_t>(spool_idx)], active_spool_id);
-        },
-        [this](size_t slot) { lv_obj_set_hidden(pool_[slot].root, true); });
-
-    spdlog::debug("[SpoolmanListView] Spacers: leading={}px trailing={}px, visible rows={}, "
-                  "container content_h={} child_count={}",
-                  win.leading_px, win.trailing_px, last_visible - first_visible,
-                  lv_obj_get_content_height(container_), lv_obj_get_child_count(container_));
-
-    visible_start_ = first_visible;
-    visible_end_ = last_visible;
-}
-
-void SpoolmanListView::refresh_content(const std::vector<SpoolInfo>& spools, int active_spool_id) {
-    if (!container_ || pool_.empty() || visible_start_ < 0) {
-        return;
-    }
-
-    for (size_t i = 0; i < pool_.size(); i++) {
-        ssize_t spool_idx = pool_indices_[i];
-        if (spool_idx >= 0 && static_cast<size_t>(spool_idx) < spools.size()) {
-            configure_row(pool_[i], spools[spool_idx], active_spool_id);
-        }
-    }
+    list_.update_visible(spools.size(), [&](size_t slot, size_t index) {
+        configure_row(row_widgets_[slot], spools[index], active_spool_id);
+    });
 }
 
 void SpoolmanListView::update_active_indicators(const std::vector<SpoolInfo>& spools,
                                                 int active_spool_id) {
-    if (!container_ || pool_.empty()) {
-        return;
-    }
-
-    for (size_t i = 0; i < pool_.size(); i++) {
-        ssize_t spool_idx = pool_indices_[i];
+    for (size_t i = 0; i < row_widgets_.size(); i++) {
+        const ssize_t spool_idx = list_.index_in(i);
         if (spool_idx < 0 || static_cast<size_t>(spool_idx) >= spools.size()) {
             continue;
         }
 
-        auto& rw = pool_[i];
+        auto& rw = row_widgets_[i];
         bool is_active = (spools[spool_idx].id == active_spool_id);
 
         lv_obj_set_state(rw.root, LV_STATE_CHECKED, is_active);

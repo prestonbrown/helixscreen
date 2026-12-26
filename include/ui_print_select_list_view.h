@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "ui_container_delete_net.h"
+#include "ui_virtual_row_list.h"
 
 #include "core/subject.h"
 
@@ -21,14 +21,8 @@ namespace helix::ui {
  * @file ui_print_select_list_view.h
  * @brief Virtualized list view for print file selection
  *
- * Manages a fixed pool of list row widgets that are recycled as the user scrolls.
- * Similar to PrintSelectCardView but for tabular list display.
- *
- * ## Key Features:
- * - Fixed widget pool (kPoolSize rows created once)
- * - Spacer-based virtualization for smooth scrolling
- * - Per-row subjects for declarative text binding
- * - Staggered entrance animation on population
+ * The rows of a VirtualRowList: builds and fills a file row, with per-row subjects for
+ * its text, and animates the rows in when the list is populated.
  */
 
 /**
@@ -74,25 +68,13 @@ using MetadataFetchCallback = std::function<void(size_t start, size_t end)>;
 /**
  * @brief Virtualized list view with widget pooling
  */
-class PrintSelectListView : public ContainerDeleteNet {
+class PrintSelectListView {
   public:
     PrintSelectListView();
     ~PrintSelectListView();
 
-    // Non-copyable
-    PrintSelectListView(const PrintSelectListView&) = delete;
-    PrintSelectListView& operator=(const PrintSelectListView&) = delete;
-    // Non-movable: the container's LV_EVENT_DELETE net is keyed to this
-    // instance, so a move would strand it on the moved-from object. The
-    // views are held by unique_ptr and never moved; the compiler enforces
-    // that staying true.
-    PrintSelectListView(PrintSelectListView&&) = delete;
-    PrintSelectListView& operator=(PrintSelectListView&&) = delete;
-
     // Configuration
 
-    static constexpr int kPoolSize = 40;                ///< Fixed pool of list row widgets
-    static constexpr int kBufferRows = 2;               ///< Extra rows above/below viewport
     static constexpr int32_t kEntranceDurationMs = 150; ///< Animation duration for row entrance
     static constexpr int32_t kStaggerDelayMs = 40;      ///< Delay between row animations
     static constexpr int32_t kSlideOffsetY = 15;        ///< Initial Y offset for slide animation
@@ -149,56 +131,25 @@ class PrintSelectListView : public ContainerDeleteNet {
     // State Queries
 
     [[nodiscard]] bool is_initialized() const {
-        return !list_pool_.empty();
+        return list_.slot_count() > 0;
     }
 
+    /// File indices [start, end) shown now; both -1 when none are
     void get_visible_range(int& start, int& end) const {
-        start = visible_start_;
-        end = visible_end_;
+        list_.visible_range(start, end);
     }
 
   private:
-    // Widget References
-    lv_obj_t* container_ = nullptr;
-    lv_obj_t* leading_spacer_ = nullptr;
-    lv_obj_t* trailing_spacer_ = nullptr;
+    VirtualRowList list_;
+    std::vector<std::unique_ptr<ListRowWidgetData>> row_data_; ///< By list slot
 
-    // Pool State
-    std::vector<lv_obj_t*> list_pool_;
-    std::vector<ssize_t> list_pool_indices_;
-    std::vector<std::unique_ptr<ListRowWidgetData>> list_data_pool_;
-
-    // Visible Range
-    int visible_start_ = -1;
-    int visible_end_ = -1;
-    int total_items_ = 0;
-
-    // Cached Dimensions (set once after first layout)
-    int cached_row_height_ = 0;
-    int cached_row_gap_ = 0;
-
-    // Cached Spacer Heights (avoid redundant lv_obj_set_height → relayout)
-    int last_leading_height_ = -1;
-    int last_trailing_height_ = -1;
-
-    // Callbacks
     FileClickCallback on_file_click_;
-    MetadataFetchCallback on_metadata_fetch_;
 
-    // Internal Methods
-    void init_pool();
-    void configure_row(lv_obj_t* row, size_t pool_index, size_t file_index,
-                       const PrintFileData& file);
-    /// Drop every cached pointer/counter WITHOUT touching any widget. Safe to
-    /// run while the tree those pointers refer to is mid-deletion.
-    void clear_cached_state();
+    lv_obj_t* build_row(lv_obj_t* container);
+    void configure_row(size_t slot, const PrintFileData& file);
+    /// Drops the per-row data once the rows are gone.
+    void drop_row_data();
 
-    /// ContainerDeleteNet: the tree the pool was built under is being deleted
-    /// (panel rebuild, teardown, shutdown). Drop the pool before its pointers
-    /// dangle; it must not outlive the tree (prestonbrown/helixscreen#1396).
-    void on_netted_container_destroyed() override;
-
-    // Static Callbacks
     static void on_row_clicked(lv_event_t* e);
 };
 

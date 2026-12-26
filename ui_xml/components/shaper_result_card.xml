@@ -1,0 +1,137 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One axis's input shaper result: recommended shaper, response chart with its
+     legend and shaper chips, and the comparison table. The chips and table rows
+     are InputShaperPanel::kMaxShapers long. -->
+<component>
+  <api>
+    <prop name="axis" type="string" default="x"/>
+    <prop name="title" type="string" default=""/>
+    <prop name="title_tag" type="string" default=""/>
+    <!-- When the card says the firmware overwrote the staged X result. -->
+    <prop name="fw_warn_cond" type="string" default=""/>
+  </api>
+  <view extends="lv_obj"
+        width="100%" height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"
+        style_pad_all="#space_md" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+    <bind_flag_if_eq subject="is_results_has_${axis}" flag="hidden" ref_value="0"/>
+    <!-- Card header: axis label + recommended shaper -->
+    <lv_obj width="100%"
+            height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"
+            style_flex_cross_place="center" scrollable="false">
+      <text_body text="$title" translation_tag="$title_tag"/>
+      <text_small bind_text="is_result_${axis}_shaper" style_text_color="#text_muted"/>
+    </lv_obj>
+    <!-- Firmware overwrote the staged X result during the Y run (fork behavior) -->
+    <lv_obj name="fw_overwrite_warn_${axis}"
+            width="100%" height="content" style_bg_color="#warning" style_bg_opa="25" style_radius="#border_radius"
+            style_border_width="1" style_border_color="#warning" style_pad_all="#space_sm" flex_flow="row"
+            style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false">
+      <bind_flag_if cond="$fw_warn_cond" flag="hidden" invert="true"/>
+      <icon src="alert" size="sm" variant="warning"/>
+      <text_small text="Firmware saved X = Y's value; the measured X result was discarded"
+                  style_text_color="#warning" flex_grow="1"/>
+    </lv_obj>
+    <!-- Y-axis quantity caption and the series legend, then the frequency
+         response chart (hidden when no freq data) -->
+    <lv_obj name="chart_header_${axis}"
+            width="100%" height="content" style_pad_all="0" flex_flow="row_wrap" style_flex_main_place="space_between"
+            style_flex_cross_place="center" style_pad_column="#space_md" style_pad_row="#space_xs" scrollable="false">
+      <text_small name="chart_${axis}_caption" text="Relative vibration" style_text_color="#text_muted">
+        <bind_flag_if_eq subject="is_${axis}_has_freq_data" flag="hidden" ref_value="0"/>
+      </text_small>
+      <text_small name="no_chart_reason_${axis}"
+                  width="100%" bind_text="is_no_chart_reason" style_text_color="#text_muted" long_mode="wrap">
+        <bind_flag_if_not_eq subject="is_${axis}_has_freq_data" flag="hidden" ref_value="0"/>
+      </text_small>
+      <!-- Legend: colored dots with series labels -->
+      <lv_obj name="legend_${axis}"
+              width="content" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_xs"
+              style_flex_cross_place="center" scrollable="false">
+        <bind_flag_if_eq subject="is_${axis}_has_freq_data" flag="hidden" ref_value="0"/>
+        <!-- Measured PSD dot + label -->
+        <lv_obj name="legend_${axis}_measured_dot"
+                width="#legend_dot_size" height="#legend_dot_size" style_radius="4" style_bg_opa="255"
+                style_bg_color="#chart_measured" style_pad_all="0" scrollable="false"/>
+        <text_small name="legend_${axis}_measured_label" text="Measured (shaper off)" style_text_color="#text_muted"/>
+        <!-- Active shaper dot + label -->
+        <lv_obj name="legend_${axis}_shaper_dot"
+                width="#legend_dot_size" height="#legend_dot_size" style_radius="4" style_bg_opa="255"
+                style_bg_color="0x66BB6A" style_pad_all="0" style_margin_left="#space_xs" scrollable="false"/>
+        <text_small bind_text="is_${axis}_legend_shaper_label" style_text_color="#text_muted"/>
+        <!-- Previous (live-before) setting dot + label - only when a before-config was captured -->
+        <lv_obj name="legend_${axis}_previous_dot"
+                width="#legend_dot_size" height="#legend_dot_size" style_radius="4" style_bg_opa="255"
+                style_bg_color="#text_muted" style_pad_all="0" style_margin_left="#space_xs" scrollable="false">
+          <bind_flag_if_eq subject="is_${axis}_has_delta" flag="hidden" ref_value="0"/>
+        </lv_obj>
+        <text_small name="legend_${axis}_previous_label" text="Previous" style_text_color="#text_muted">
+          <bind_flag_if_eq subject="is_${axis}_has_delta" flag="hidden" ref_value="0"/>
+        </text_small>
+      </lv_obj>
+    </lv_obj>
+    <lv_obj name="chart_container_${axis}"
+            width="100%" height="180" style_pad_all="0" style_radius="#border_radius" style_bg_color="#screen_bg"
+            style_bg_opa="255" scrollable="false">
+      <bind_flag_if_eq subject="is_${axis}_has_freq_data" flag="hidden" ref_value="0"/>
+    </lv_obj>
+    <!-- Shaper overlay chip toggles -->
+    <lv_obj name="chip_row_${axis}"
+            width="100%" height="content" style_pad_all="0" flex_flow="row_wrap" style_pad_gap="#space_xs"
+            style_flex_main_place="start" style_flex_cross_place="center" scrollable="false">
+      <bind_flag_if_eq subject="is_${axis}_has_freq_data" flag="hidden" ref_value="0"/>
+      <repeat count="11">
+        <ui_button name="btn_chip_${axis}_${i}"
+                   width="content" height="content" style_pad_left="#space_sm" style_pad_right="#space_sm"
+                   style_pad_top="#space_xs" style_pad_bottom="#space_xs" style_radius="12" style_border_width="1"
+                   style_border_color="#border" style_bg_opa="0" scrollable="false">
+          <bind_flag_if_le subject="is_${axis}_num_chips" flag="hidden" ref_value="$i"/>
+          <bind_state_if_eq subject="is_${axis}_chip_${i}_active" state="checked" ref_value="1"/>
+          <event_cb trigger="clicked" callback="input_shaper_chip_${axis}_cb" user_data="$i"/>
+          <text_small bind_text="is_${axis}_chip_${i}_label"/>
+        </ui_button>
+      </repeat>
+    </lv_obj>
+    <!-- Comparison table: one row per candidate shaper -->
+    <lv_obj name="shaper_table_${axis}"
+            width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="0" scrollable="false">
+      <!-- Header row -->
+      <lv_obj width="100%"
+              height="content" style_pad_all="0" style_pad_left="#space_sm" style_pad_right="#space_sm"
+              style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row" style_flex_cross_place="center"
+              style_border_width="1" style_border_color="#border" style_border_side="bottom" scrollable="false">
+        <bind_flag_if_eq subject="is_${axis}_num_shapers" flag="hidden" ref_value="0"/>
+        <text_small flex_grow="28" text="Type" style_text_color="#text_muted"/>
+        <text_small flex_grow="22" text="Peak Freq" style_text_color="#text_muted"/>
+        <text_small flex_grow="25" text="Vibration" style_text_color="#text_muted"/>
+        <text_small flex_grow="25" text="Max Accel" style_text_color="#text_muted"/>
+      </lv_obj>
+      <repeat count="11">
+        <lv_obj width="100%"
+                height="content" style_pad_all="0" style_pad_left="#space_sm" style_pad_right="#space_sm"
+                style_pad_top="#space_xs" style_pad_bottom="#space_xs" flex_flow="row" style_flex_cross_place="center"
+                style_bg_opa="0" style_bg_opa-checked="40" style_bg_color-checked="#primary" style_radius-checked="4"
+                scrollable="false">
+          <bind_flag_if_le subject="is_${axis}_num_shapers" flag="hidden" ref_value="$i"/>
+          <bind_state_if_eq subject="is_${axis}_recommended_row" state="checked" ref_value="$i"/>
+          <text_small flex_grow="28" bind_text="is_${axis}_cmp_${i}_type"/>
+          <text_small flex_grow="22" bind_text="is_${axis}_cmp_${i}_freq"/>
+          <text_small flex_grow="25" bind_text="is_${axis}_cmp_${i}_vib"/>
+          <text_small flex_grow="25" bind_text="is_${axis}_cmp_${i}_accel"/>
+        </lv_obj>
+      </repeat>
+      <!-- Explanation -->
+      <text_small width="100%"
+                  bind_text="is_result_${axis}_explanation" style_text_color="#text_muted" style_pad_top="#space_sm"/>
+      <!-- Live-before -> measured delta (hidden until a before-value exists) -->
+      <text_small width="100%"
+                  bind_text="is_${axis}_delta_text" style_text_color="#text_muted" style_pad_top="#space_sm">
+        <bind_flag_if_eq subject="is_${axis}_has_delta" flag="hidden" ref_value="0"/>
+      </text_small>
+      <!-- Old setting re-scored on today's measured spectrum -->
+      <text_small width="100%" bind_text="is_${axis}_verdict_text" style_text_color="#text_muted">
+        <bind_flag_if_eq subject="is_${axis}_has_verdict" flag="hidden" ref_value="0"/>
+      </text_small>
+    </lv_obj>
+  </view>
+</component>

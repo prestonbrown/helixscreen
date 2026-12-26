@@ -17,11 +17,6 @@
 
 using namespace helix::ui;
 
-// The pool must outnumber the buffer rows above and below the viewport, or virtualization has
-// nothing left to show.
-static_assert(SpoolmanListView::kPoolSize > SpoolmanListView::kBufferRows * 2,
-              "pool must be larger than the buffer above + below the viewport");
-
 static std::vector<SpoolInfo> make_test_spools(int count) {
     std::vector<SpoolInfo> spools;
     spools.reserve(count);
@@ -63,12 +58,12 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     REQUIRE(view.is_initialized());
     // Five spools fit the viewport: one row each. Fifty need a viewport's worth plus the
-    // buffer rows below it, well short of the pool's ceiling.
+    // buffer rows around it.
     if (count == 5) {
         REQUIRE(view.pool_size() == 5);
     } else {
         REQUIRE(view.pool_size() > 5);
-        REQUIRE(view.pool_size() < static_cast<size_t>(SpoolmanListView::kPoolSize));
+        REQUIRE(view.pool_size() < 20);
     }
 }
 
@@ -162,7 +157,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - active indicator moves t
     }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - refresh_content rewrites the row labels",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "SpoolmanListView - a repopulate in place rewrites the row labels",
                  "[spoolman_list_view][ui_integration]") {
     SpoolmanListView view;
     lv_obj_t* container = make_list(view, test_screen());
@@ -177,16 +173,13 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - refresh_content rewrites
     lv_obj_t* weight_label = lv_obj_find_by_name(row, "weight_text");
     REQUIRE(weight_label != nullptr);
 
-    // Asserting the pre-refresh text is what makes the post-refresh assertion
-    // mean something: it proves refresh_content changed the label rather than
-    // the label having read "42 g" all along.
     REQUIRE(std::string(lv_label_get_text(weight_label)) == "1000 g");
 
     spools[0].remaining_weight_g = 42.0;
-    view.refresh_content(spools, 1);
+    view.populate(spools, 1, /*preserve_scroll=*/true);
     process_lvgl(50);
 
-    // Rows are recycled in place, so the label pointer stays valid.
+    // A row that stays on screen keeps its widget, and so its label.
     REQUIRE(std::string(lv_label_get_text(weight_label)) == "42 g");
 }
 

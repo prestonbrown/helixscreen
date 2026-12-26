@@ -228,7 +228,9 @@
 -   ui_xml/components/icon_picker_cell.xml
 -   ui_xml/components/ipp_print_modal.xml
 -   ui_xml/components/job_queue_row.xml
+-   ui_xml/components/language_row.xml
 -   ui_xml/components/lock_screen.xml
+-   ui_xml/components/machine_limit_section.xml
 -   ui_xml/components/material_temps_row.xml
 -   ui_xml/components/motion_jog_arrows.xml
 -   ui_xml/components/motion_jog_arrows_home.xml
@@ -301,6 +303,8 @@
 -   ui_xml/components/printer_switch_row.xml
 -   ui_xml/components/printer_type_row.xml
 -   ui_xml/components/progress_bar_estimate.xml
+-   ui_xml/components/retraction_slider_section.xml
+-   ui_xml/components/shaper_result_card.xml
 -   ui_xml/components/spaghetti_detection_modal.xml
 -   ui_xml/components/speed_flow_part.xml
 -   ui_xml/components/spool_tag_lane_choice.xml
@@ -528,7 +532,6 @@
 -   ui_xml/wizard_filament_row.xml
 -   ui_xml/wizard_filament_sensor_select.xml
 -   ui_xml/wizard_heater_select.xml
--   ui_xml/wizard_language_chooser.xml
 -   ui_xml/wizard_led_select.xml
 -   ui_xml/wizard_preferences.xml
 -   ui_xml/wizard_printer_identify.xml

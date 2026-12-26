@@ -32,145 +32,20 @@
 
         <!-- Language items: flag icon + label in a row. user_data is the Settings
              language index; the chosen row is lit through wizard_language_choice. -->
-        <lv_button name="lang_item_en"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="0"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_en" inner_align="contain"/>
-          <text_body text="English" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="0"/>
-        </lv_button>
-
-        <lv_button name="lang_item_en_gb"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="1"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_en-GB" inner_align="contain"/>
-          <text_body text="English (UK)" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="1"/>
-        </lv_button>
-
-        <lv_button name="lang_item_de"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="2"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_de" inner_align="contain"/>
-          <text_body text="Deutsch" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="2"/>
-        </lv_button>
-
-        <lv_button name="lang_item_fr"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="3"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_fr" inner_align="contain"/>
-          <text_body text="Français" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="3"/>
-        </lv_button>
-
-        <lv_button name="lang_item_es"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="4"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_es" inner_align="contain"/>
-          <text_body text="Español" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="4"/>
-        </lv_button>
-
-        <lv_button name="lang_item_ru"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="5"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_ru" inner_align="contain"/>
-          <text_body text="Русский" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="5"/>
-        </lv_button>
-
-        <lv_button name="lang_item_pt"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="6"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_pt" inner_align="contain"/>
-          <text_body text="Português" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="6"/>
-        </lv_button>
-
-        <lv_button name="lang_item_it"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="7"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_it" inner_align="contain"/>
-          <text_body text="Italiano" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="7"/>
-        </lv_button>
-
-        <lv_button name="lang_item_pl"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="8"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_pl" inner_align="contain"/>
-          <text_body text="Polski" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="8"/>
-        </lv_button>
-
-        <lv_button name="lang_item_tr"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="9"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_tr" inner_align="contain"/>
-          <text_body text="Türkçe" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="9"/>
-        </lv_button>
-
-        <lv_button name="lang_item_nl"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="10"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_nl" inner_align="contain"/>
-          <text_body text="Nederlands" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="10"/>
-        </lv_button>
-
-        <lv_button name="lang_item_zh"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="11"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_zh" inner_align="contain"/>
-          <text_body text="中文" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="11"/>
-        </lv_button>
-
-        <lv_button name="lang_item_ja"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="12"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_ja" inner_align="contain"/>
-          <text_body text="日本語" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="12"/>
-        </lv_button>
-
-        <lv_button name="lang_item_ko"
-                   width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md"
-                   flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_lg">
-          <style name="styles.picker_row_base"/>
-          <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="13"/>
-          <lv_image width="#language_flag_w" height="#language_flag_h" src="flag_ko" inner_align="contain"/>
-          <text_body text="한국어" flex_grow="1"/>
-          <event_cb trigger="clicked" callback="on_language_selected" user_data="13"/>
-        </lv_button>
+        <language_row name="lang_item_en" flag="flag_en" label="English" index="0"/>
+        <language_row name="lang_item_en_gb" flag="flag_en-GB" label="English (UK)" index="1"/>
+        <language_row name="lang_item_de" flag="flag_de" label="Deutsch" index="2"/>
+        <language_row name="lang_item_fr" flag="flag_fr" label="Français" index="3"/>
+        <language_row name="lang_item_es" flag="flag_es" label="Español" index="4"/>
+        <language_row name="lang_item_ru" flag="flag_ru" label="Русский" index="5"/>
+        <language_row name="lang_item_pt" flag="flag_pt" label="Português" index="6"/>
+        <language_row name="lang_item_it" flag="flag_it" label="Italiano" index="7"/>
+        <language_row name="lang_item_pl" flag="flag_pl" label="Polski" index="8"/>
+        <language_row name="lang_item_tr" flag="flag_tr" label="Türkçe" index="9"/>
+        <language_row name="lang_item_nl" flag="flag_nl" label="Nederlands" index="10"/>
+        <language_row name="lang_item_zh" flag="flag_zh" label="中文" index="11"/>
+        <language_row name="lang_item_ja" flag="flag_ja" label="日本語" index="12"/>
+        <language_row name="lang_item_ko" flag="flag_ko" label="한국어" index="13"/>
 
       </lv_obj>
     </ui_card>

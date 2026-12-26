@@ -21,7 +21,7 @@ using helix::calibration::SweepColumn;
 using helix::calibration::SweepPoint;
 
 lv_color_t shaper_raw_psd_color() {
-    // The legend dot in input_shaper_panel.xml binds the same token.
+    // The legend dot in components/shaper_result_card.xml binds the same token.
     return theme_manager_get_color("chart_measured");
 }
 

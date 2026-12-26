@@ -4,7 +4,6 @@
 #include "ui_print_select_list_view.h"
 
 #include "ui_panel_print_select.h" // For PrintFileData
-#include "ui_virtual_list.h"
 
 #include "core/gcode_filename.h"
 #include "core/subject.h"
@@ -15,7 +14,6 @@
 
 #include <spdlog/spdlog.h>
 
-#include <algorithm>
 #include <cstring>
 
 using helix::gcode::strip_gcode_extension;
@@ -37,35 +35,24 @@ PrintSelectListView::~PrintSelectListView() {
 
 bool PrintSelectListView::setup(lv_obj_t* container, FileClickCallback on_file_click,
                                 MetadataFetchCallback on_metadata_fetch) {
-    if (!container) {
-        spdlog::error("[PrintSelectListView] Cannot setup - null container");
+    VirtualRowList::Rows rows;
+    rows.build = [this](lv_obj_t* parent) { return build_row(parent); };
+    rows.window_changed = std::move(on_metadata_fetch);
+    rows.dropped = [this] { drop_row_data(); };
+    if (!list_.setup(container, nullptr, std::move(rows))) {
         return false;
     }
-
-    if (container_ != container) {
-        // A different container means the tree the pool was built under is
-        // gone (hot-reload rebuild deletes and re-creates the widget tree on
-        // the same surviving panel). Cached pointers would dangle. The net
-        // unhooks the old container itself and runs the destroyed hook (the
-        // pool wipe) before this view adopts the new tree.
-        retarget_container_net(container);
-    }
-
-    container_ = container;
     on_file_click_ = std::move(on_file_click);
-    on_metadata_fetch_ = std::move(on_metadata_fetch);
-
-    spdlog::trace("[PrintSelectListView] Setup complete");
     return true;
 }
 
-void PrintSelectListView::clear_cached_state() {
+void PrintSelectListView::drop_row_data() {
     // Reset subjects - this properly removes all attached observers.
     // We reset each subject instead of calling lv_observer_delete() because
     // widget-bound observers can be auto-removed by LVGL when widgets are
     // deleted, leaving dangling pointers.
     if (lv_is_initialized()) {
-        for (auto& data : list_data_pool_) {
+        for (auto& data : row_data_) {
             if (data) {
                 data->filename_subject.reset();
                 data->size_subject.reset();
@@ -75,125 +62,75 @@ void PrintSelectListView::clear_cached_state() {
         }
     }
 
-    list_data_pool_.clear();
-    list_pool_.clear();
-    list_pool_indices_.clear();
-
-    leading_spacer_ = nullptr;
-    trailing_spacer_ = nullptr;
-    visible_start_ = -1;
-    visible_end_ = -1;
-    total_items_ = 0;
-    last_leading_height_ = -1;
-    last_trailing_height_ = -1;
-}
-
-void PrintSelectListView::on_netted_container_destroyed() {
-    container_ = nullptr;
-    clear_cached_state();
+    row_data_.clear();
 }
 
 void PrintSelectListView::cleanup() {
-    // Remove the delete net first when the container still outlives this view,
-    // so it can never fire into a destroyed owner.
-    detach_container_net();
-    clear_cached_state();
-    container_ = nullptr;
-    spdlog::debug("[PrintSelectListView] cleanup()");
+    list_.cleanup();
 }
 
 // Pool Initialization
 
-void PrintSelectListView::init_pool() {
-    if (!container_ || !list_pool_.empty()) {
-        return;
+lv_obj_t* PrintSelectListView::build_row(lv_obj_t* container) {
+    const char* attrs[] = {"filename", "",           "file_size", "",  "modified_date",
+                           "",         "print_time", "",          NULL};
+
+    lv_obj_t* row = static_cast<lv_obj_t*>(lv_xml_create(container, "print_file_list_row", attrs));
+    if (!row) {
+        return nullptr;
     }
 
-    spdlog::debug("[PrintSelectListView] Creating {} row widgets", kPoolSize);
+    // Attach click handler ONCE at pool creation
+    lv_obj_add_event_cb(row, on_row_clicked, LV_EVENT_CLICKED, this);
 
-    list_pool_.reserve(kPoolSize);
-    list_pool_indices_.resize(kPoolSize, -1);
-    list_data_pool_.reserve(kPoolSize);
+    auto data = std::make_unique<ListRowWidgetData>();
 
-    for (int i = 0; i < kPoolSize; i++) {
-        const char* attrs[] = {"filename", "",           "file_size", "",  "modified_date",
-                               "",         "print_time", "",          NULL};
+    data->filename_subject.init_string(data->filename_buf, nullptr, sizeof(data->filename_buf), "");
+    data->size_subject.init_string(data->size_buf, nullptr, sizeof(data->size_buf), "--");
+    data->modified_subject.init_string(data->modified_buf, nullptr, sizeof(data->modified_buf),
+                                       "--");
+    data->time_subject.init_string(data->time_buf, nullptr, sizeof(data->time_buf), "--");
 
-        lv_obj_t* row =
-            static_cast<lv_obj_t*>(lv_xml_create(container_, "print_file_list_row", attrs));
-
-        if (row) {
-            lv_obj_set_hidden(row, true); // XML_HIDDEN_OK: pooled row, built once with its list
-
-            // Attach click handler ONCE at pool creation
-            lv_obj_add_event_cb(row, on_row_clicked, LV_EVENT_CLICKED, this);
-
-            auto data = std::make_unique<ListRowWidgetData>();
-
-            data->filename_subject.init_string(data->filename_buf, nullptr,
-                                               sizeof(data->filename_buf), "");
-            data->size_subject.init_string(data->size_buf, nullptr, sizeof(data->size_buf), "--");
-            data->modified_subject.init_string(data->modified_buf, nullptr,
-                                               sizeof(data->modified_buf), "--");
-            data->time_subject.init_string(data->time_buf, nullptr, sizeof(data->time_buf), "--");
-
-            lv_obj_t* filename_label =
-                helix::ui::find_required(row, "row_filename", "PrintSelectListView");
-            if (filename_label) {
-                data->filename_observer =
-                    lv_label_bind_text(filename_label, &data->filename_subject, "%s");
-            }
-
-            lv_obj_t* size_label = helix::ui::find_required(row, "row_size", "PrintSelectListView");
-            if (size_label) {
-                data->size_observer = lv_label_bind_text(size_label, &data->size_subject, "%s");
-            }
-
-            lv_obj_t* modified_label =
-                helix::ui::find_required(row, "row_modified", "PrintSelectListView");
-            if (modified_label) {
-                data->modified_observer =
-                    lv_label_bind_text(modified_label, &data->modified_subject, "%s");
-            }
-
-            lv_obj_t* time_label =
-                helix::ui::find_required(row, "row_print_time", "PrintSelectListView");
-            if (time_label) {
-                data->time_observer = lv_label_bind_text(time_label, &data->time_subject, "%s");
-            }
-
-            // Find status display widgets (controlled programmatically, no subject binding)
-            data->status_printing_icon =
-                helix::ui::find_required(row, "status_printing", "PrintSelectListView");
-            data->status_success_container =
-                helix::ui::find_required(row, "status_success_container", "PrintSelectListView");
-            data->status_success_count =
-                helix::ui::find_required(row, "status_success_count", "PrintSelectListView");
-            data->status_failed_icon =
-                helix::ui::find_required(row, "status_failed", "PrintSelectListView");
-            data->status_cancelled_icon =
-                helix::ui::find_required(row, "status_cancelled", "PrintSelectListView");
-
-            list_pool_.push_back(row);
-            list_data_pool_.push_back(std::move(data));
-        }
+    lv_obj_t* filename_label = helix::ui::find_required(row, "row_filename", "PrintSelectListView");
+    if (filename_label) {
+        data->filename_observer = lv_label_bind_text(filename_label, &data->filename_subject, "%s");
     }
 
-    spdlog::debug("[PrintSelectListView] Pool initialized with {} rows", list_pool_.size());
+    lv_obj_t* size_label = helix::ui::find_required(row, "row_size", "PrintSelectListView");
+    if (size_label) {
+        data->size_observer = lv_label_bind_text(size_label, &data->size_subject, "%s");
+    }
+
+    lv_obj_t* modified_label = helix::ui::find_required(row, "row_modified", "PrintSelectListView");
+    if (modified_label) {
+        data->modified_observer = lv_label_bind_text(modified_label, &data->modified_subject, "%s");
+    }
+
+    lv_obj_t* time_label = helix::ui::find_required(row, "row_print_time", "PrintSelectListView");
+    if (time_label) {
+        data->time_observer = lv_label_bind_text(time_label, &data->time_subject, "%s");
+    }
+
+    // Find status display widgets (controlled programmatically, no subject binding)
+    data->status_printing_icon =
+        helix::ui::find_required(row, "status_printing", "PrintSelectListView");
+    data->status_success_container =
+        helix::ui::find_required(row, "status_success_container", "PrintSelectListView");
+    data->status_success_count =
+        helix::ui::find_required(row, "status_success_count", "PrintSelectListView");
+    data->status_failed_icon =
+        helix::ui::find_required(row, "status_failed", "PrintSelectListView");
+    data->status_cancelled_icon =
+        helix::ui::find_required(row, "status_cancelled", "PrintSelectListView");
+
+    row_data_.push_back(std::move(data));
+    return row;
 }
 
 // Row Configuration
 
-void PrintSelectListView::configure_row(lv_obj_t* row, size_t pool_index, size_t file_index,
-                                        const PrintFileData& file) {
-    if (!row || pool_index >= list_data_pool_.size()) {
-        return;
-    }
-
-    ListRowWidgetData* data = list_data_pool_[pool_index].get();
-    if (!data) {
-        return;
-    }
+void PrintSelectListView::configure_row(size_t slot, const PrintFileData& file) {
+    ListRowWidgetData* data = row_data_[slot].get();
 
     if (file.is_dir)
         helix::gcode::note_displayed_filename(file.filename);
@@ -233,151 +170,36 @@ void PrintSelectListView::configure_row(lv_obj_t* row, size_t pool_index, size_t
         }
     }
     show(data->status_success_container, completed);
-
-    // Store file index for click handler
-    lv_obj_set_user_data(row, reinterpret_cast<void*>(file_index));
-
-    lv_obj_set_hidden(row, false);
 }
 
 // Population / Visibility
 
 void PrintSelectListView::populate(const std::vector<PrintFileData>& file_list,
                                    bool preserve_scroll) {
-    if (!container_) {
-        return;
-    }
-
-    spdlog::debug("[PrintSelectListView] Populating with {} files (preserve_scroll={})",
-                  file_list.size(), preserve_scroll);
-
-    int32_t saved_scroll = preserve_scroll ? lv_obj_get_scroll_y(container_) : 0;
-
-    if (list_pool_.empty()) {
-        init_pool();
-    }
-
-    create_spacers(container_, leading_spacer_, trailing_spacer_);
-
-    // Cache row dimensions on first populate (after pool exists but before hiding all rows)
-    // We need a visible, laid-out row to measure correctly
-    if (cached_row_height_ == 0 && !list_pool_.empty() && !file_list.empty()) {
-        // Temporarily configure and show first row to measure it
-        lv_obj_t* row = list_pool_[0];
-        configure_row(row, 0, 0, file_list[0]);
-        lv_obj_update_layout(container_);
-
-        cached_row_height_ = lv_obj_get_height(row);
-        cached_row_gap_ = lv_obj_get_style_pad_row(container_, LV_PART_MAIN);
-
-        spdlog::debug("[PrintSelectListView] Cached row dimensions: height={} gap={}",
-                      cached_row_height_, cached_row_gap_);
-    }
-
-    visible_start_ = -1;
-    visible_end_ = -1;
-
-    // Invalidate pool indices so rows reconfigure for the new file list
-    std::fill(list_pool_indices_.begin(), list_pool_indices_.end(), static_cast<ssize_t>(-1));
-
-    // Update visible rows (this also updates spacer heights)
-    update_visible(file_list);
-
-    if (preserve_scroll && saved_scroll > 0) {
-        lv_obj_update_layout(container_);
-        int32_t max_scroll = lv_obj_get_scroll_bottom(container_);
-        lv_obj_scroll_to_y(container_, std::min(saved_scroll, max_scroll), LV_ANIM_OFF);
-    } else {
-        lv_obj_scroll_to_y(container_, 0, LV_ANIM_OFF);
-    }
-
-    spdlog::debug("[PrintSelectListView] Populated: {} files, pool size {}", file_list.size(),
-                  list_pool_.size());
+    list_.populate(
+        file_list.size(), preserve_scroll,
+        [this, &file_list](size_t slot, size_t index) { configure_row(slot, file_list[index]); });
 }
 
 void PrintSelectListView::update_visible(const std::vector<PrintFileData>& file_list) {
-    if (!container_ || list_pool_.empty() || file_list.empty()) {
-        for (auto* row : list_pool_) {
-            lv_obj_set_hidden(row, true);
-        }
-        std::fill(list_pool_indices_.begin(), list_pool_indices_.end(), static_cast<ssize_t>(-1));
-        if (container_) {
-            sync_list_spacers(container_, leading_spacer_, trailing_spacer_, VirtualWindow{},
-                              last_leading_height_, last_trailing_height_);
-        }
-        visible_start_ = -1;
-        visible_end_ = -1;
-        total_items_ = 0;
-        return;
-    }
-
-    int32_t scroll_y = lv_obj_get_scroll_y(container_);
-    int32_t viewport_height = lv_obj_get_height(container_);
-
-    int total_rows = static_cast<int>(file_list.size());
-
-    int row_height = cached_row_height_ > 0 ? cached_row_height_ : 44;
-    int row_stride = row_height + cached_row_gap_;
-
-    const VirtualWindow win =
-        compute_window(scroll_y, viewport_height, row_stride, total_rows, kBufferRows);
-    const int first_visible = win.first;
-    const int last_visible = win.last;
-
-    bool data_changed = (total_rows != total_items_);
-
-    if (!data_changed && first_visible == visible_start_ && last_visible == visible_end_) {
-        return;
-    }
-
-    total_items_ = total_rows;
-
-    spdlog::trace("[PrintSelectListView] Scroll: y={} viewport={} visible={}-{}/{} stride={}",
-                  scroll_y, viewport_height, first_visible, last_visible, total_rows, row_stride);
-
-    sync_list_spacers(container_, leading_spacer_, trailing_spacer_, win, last_leading_height_,
-                      last_trailing_height_);
-
-    show_window(
-        container_, list_pool_indices_, first_visible, last_visible, data_changed,
-        [this](size_t slot) { return list_pool_[slot]; },
-        [&](size_t slot, ssize_t file_idx) {
-            configure_row(list_pool_[slot], slot, static_cast<size_t>(file_idx),
-                          file_list[static_cast<size_t>(file_idx)]);
-        },
-        [this](size_t slot) { lv_obj_set_hidden(list_pool_[slot], true); });
-
-    visible_start_ = first_visible;
-    visible_end_ = last_visible;
-
-    if (on_metadata_fetch_) {
-        on_metadata_fetch_(static_cast<size_t>(first_visible), static_cast<size_t>(last_visible));
-    }
+    list_.update_visible(file_list.size(), [this, &file_list](size_t slot, size_t index) {
+        configure_row(slot, file_list[index]);
+    });
 }
 
 void PrintSelectListView::refresh_content(const std::vector<PrintFileData>& file_list) {
-    if (!container_ || list_pool_.empty() || visible_start_ < 0) {
-        return;
-    }
-
-    for (size_t i = 0; i < list_pool_.size(); i++) {
-        ssize_t file_idx = list_pool_indices_[i];
-        if (file_idx >= 0 && static_cast<size_t>(file_idx) < file_list.size()) {
-            configure_row(list_pool_[i], i, static_cast<size_t>(file_idx), file_list[file_idx]);
-        }
-    }
+    list_.refresh(file_list.size(), [this, &file_list](size_t slot, size_t index) {
+        configure_row(slot, file_list[index]);
+    });
 }
 
 // Animation
 
 void PrintSelectListView::animate_entrance() {
-    if (list_pool_.empty()) {
-        return;
-    }
-
     if (!DisplaySettingsManager::instance().get_animations_enabled()) {
-        for (lv_obj_t* row : list_pool_) {
-            if (!lv_obj_is_hidden(row)) {
+        for (size_t i = 0; i < list_.slot_count(); i++) {
+            lv_obj_t* row = list_.row(i);
+            if (row && !lv_obj_is_hidden(row)) {
                 lv_obj_set_style_translate_y(row, 0, LV_PART_MAIN);
                 lv_obj_set_style_opa(row, LV_OPA_COVER, LV_PART_MAIN);
             }
@@ -387,10 +209,10 @@ void PrintSelectListView::animate_entrance() {
     }
 
     size_t animated_count = 0;
-    for (size_t i = 0; i < list_pool_.size() && animated_count < kMaxAnimatedRows; i++) {
-        lv_obj_t* row = list_pool_[i];
+    for (size_t i = 0; i < list_.slot_count() && animated_count < kMaxAnimatedRows; i++) {
+        lv_obj_t* row = list_.row(i);
 
-        if (lv_obj_is_hidden(row)) {
+        if (!row || lv_obj_is_hidden(row)) {
             continue;
         }
 
@@ -436,9 +258,10 @@ void PrintSelectListView::on_row_clicked(lv_event_t* e) {
     auto* self = static_cast<PrintSelectListView*>(lv_event_get_user_data(e));
     auto* row = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
 
-    if (self && self->on_file_click_ && row) {
-        auto file_index = reinterpret_cast<size_t>(lv_obj_get_user_data(row));
-        self->on_file_click_(file_index);
+    const ssize_t slot = self->list_.slot_of(row);
+    const ssize_t index = slot < 0 ? -1 : self->list_.index_in(static_cast<size_t>(slot));
+    if (index >= 0 && self->on_file_click_) {
+        self->on_file_click_(static_cast<size_t>(index));
     }
 }
 

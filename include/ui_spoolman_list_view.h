@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "ui_container_delete_net.h"
+#include "ui_virtual_row_list.h"
 
 #include "spoolman_types.h"
 
@@ -16,24 +16,14 @@ namespace helix::ui {
  * @file ui_spoolman_list_view.h
  * @brief Virtualized list view for Spoolman spool inventory
  *
- * Manages a fixed pool of spool row widgets that are recycled as the user scrolls.
- * Follows the same spacer-based virtualization pattern as PrintSelectListView.
- *
- * ## Key Features:
- * - Widget pool built as the visible window needs it, capped at kPoolSize rows
- * - Leading/trailing spacers for smooth scroll virtualization
- * - Imperative row updates (no per-row subjects)
- * - Spool canvas color, weight, percentage, low stock, active indicator
+ * The rows of a VirtualRowList: builds and fills a spool row.
  *
  * ## Click Handling:
  * Rows use XML event callbacks (on_spoolman_spool_row_clicked), not internal handlers.
  * configure_row() sets user_data to the spool ID for each recycled row.
  */
-class SpoolmanListView : public ContainerDeleteNet {
+class SpoolmanListView {
   public:
-    static constexpr int kPoolSize = 20;  ///< Most spool row widgets the pool grows to
-    static constexpr int kBufferRows = 2; ///< Extra rows above/below viewport
-
     /// Cached child widget pointers for a pool row (avoids lv_obj_find_by_name per scroll)
     struct RowWidgets {
         lv_obj_t* root = nullptr;
@@ -50,9 +40,6 @@ class SpoolmanListView : public ContainerDeleteNet {
     SpoolmanListView() = default;
     ~SpoolmanListView();
 
-    SpoolmanListView(const SpoolmanListView&) = delete;
-    SpoolmanListView& operator=(const SpoolmanListView&) = delete;
-
     // Setup / Cleanup
 
     /**
@@ -62,15 +49,14 @@ class SpoolmanListView : public ContainerDeleteNet {
      */
     bool setup(lv_obj_t* container);
 
-    void cleanup();
+    void cleanup() {
+        list_.cleanup();
+    }
 
-    /**
-     * @brief Reset visible state without destroying pool/container
-     *
-     * Used during deactivation to hide rows while keeping the pool intact
-     * so reactivation can repopulate without recreating widgets.
-     */
-    void reset();
+    /// Hide every row, keeping the pool for the next populate()
+    void reset() {
+        list_.reset();
+    }
 
     // Population
 
@@ -90,13 +76,6 @@ class SpoolmanListView : public ContainerDeleteNet {
     void update_visible(const std::vector<SpoolInfo>& spools, int active_spool_id);
 
     /**
-     * @brief Refresh content of visible rows without repositioning
-     * @param spools Spool data vector
-     * @param active_spool_id Currently active spool ID
-     */
-    void refresh_content(const std::vector<SpoolInfo>& spools, int active_spool_id);
-
-    /**
      * @brief Update only active indicators on visible rows
      * @param spools Spool data vector (for spool ID lookup)
      * @param active_spool_id Currently active spool ID
@@ -106,54 +85,23 @@ class SpoolmanListView : public ContainerDeleteNet {
     // State Queries
 
     [[nodiscard]] bool is_initialized() const {
-        return !pool_.empty();
+        return list_.slot_count() > 0;
     }
 
-    /// Rows built so far: the largest window shown since setup(), at most kPoolSize
+    /// Rows built so far
     [[nodiscard]] size_t pool_size() const {
-        return pool_.size();
+        return list_.slot_count();
     }
 
     [[nodiscard]] lv_obj_t* container() const {
-        return container_;
+        return list_.container();
     }
 
   private:
-    // Widget References
-    lv_obj_t* container_ = nullptr;
-    lv_obj_t* leading_spacer_ = nullptr;
-    lv_obj_t* trailing_spacer_ = nullptr;
-
-    // Pool State
-    std::vector<RowWidgets> pool_;
-    std::vector<ssize_t> pool_indices_; ///< Maps pool slot -> spool index in data vector
-
-    // Visible Range
-    int visible_start_ = -1;
-    int visible_end_ = -1;
-    int total_items_ = 0; ///< Track data size to detect filter changes
-
-    // Cached Dimensions
-    int cached_row_height_ = 0;
-    int cached_row_gap_ = 0;
-
-    // Cached Spacer Heights (avoid redundant lv_obj_set_height → relayout)
-    int last_leading_height_ = -1;
-    int last_trailing_height_ = -1;
-
-    // Internal Methods
-    /// Build one hidden pool row; false when the row component fails to create
-    bool add_pool_row();
     void configure_row(RowWidgets& rw, const SpoolInfo& spool, int active_spool_id);
 
-    /// Drop every cached pointer/counter WITHOUT touching any widget. Safe to
-    /// run while the tree those pointers refer to is mid-deletion.
-    void clear_cached_state();
-
-    /// ContainerDeleteNet: the tree the pool was built under is being deleted
-    /// (overlay rebuild, teardown, shutdown). Drop the pool before its pointers
-    /// dangle; it must not outlive the tree (prestonbrown/helixscreen#1396).
-    void on_netted_container_destroyed() override;
+    VirtualRowList list_;
+    std::vector<RowWidgets> row_widgets_; ///< By list slot
 };
 
 } // namespace helix::ui

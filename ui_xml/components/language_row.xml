@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One language in the first-run chooser: flag and name. `index` is the Settings
+     language index; the chosen row is lit through wizard_language_choice. -->
+<component>
+  <api>
+    <prop name="flag" type="string" default=""/>
+    <prop name="label" type="string" default=""/>
+    <prop name="label_tag" type="string" default=""/>
+    <prop name="index" type="string" default="0"/>
+  </api>
+  <view extends="lv_button"
+        width="100%" style_shadow_width="0" style_pad_ver="#space_sm" style_pad_hor="#space_md" flex_flow="row"
+        style_flex_cross_place="center" style_pad_gap="#space_lg">
+    <style name="styles.picker_row_base"/>
+    <bind_style_if_eq name="styles.picker_row_selected" subject="wizard_language_choice" ref_value="$index"/>
+    <lv_image width="#language_flag_w" height="#language_flag_h" src="$flag" inner_align="contain"/>
+    <text_body text="$label" translation_tag="$label_tag" flex_grow="1"/>
+    <event_cb trigger="clicked" callback="on_language_selected" user_data="$index"/>
+  </view>
+</component>
