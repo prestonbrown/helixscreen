@@ -563,7 +563,7 @@ After the power comes back and HelixScreen connects, it offers the resume when t
    - On a printer known to hold its height while unpowered: *"The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at."*
 
    Tap **Resume Print**.
-5. **Resuming the print.** The nozzle heats back to printing temperature, purges away from the part, moves back over the print and lowers to the right height, and the print continues. **Cancel** stays available until the print actually starts.
+5. **Resuming the print.** The nozzle heats back to printing temperature, primes away from the part, moves back over the print and lowers to the right height, and the print continues. **Cancel** stays available until the print actually starts.
 6. **Print resumed.** Tap **Done**. The print carries on like any other.
 
 The resume deliberately reprints a short stretch before the stopping point, so the new plastic bonds to the old. A faint line at the resume point is normal.

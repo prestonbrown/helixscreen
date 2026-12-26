@@ -2106,10 +2106,12 @@ class HelixPlr:
             # QIDI's resume homes and travels at a height of its own.
             raise self._error("plr_scan_failed", "finished_object_taller: the resume cannot be "
                               "kept clear of an object finished earlier", 400)
+        part_top = _part_top_z(scan, point)
         purge = None
-        if point.tallest is not None:
-            # The head around the nozzle could meet a finished object beside
-            # the purge line. The nozzle primes at the XY homing position.
+        purge_at_bed = helix_plr_render.purge_clears(
+            point.state.gcode_position()[2], part_top, point.tallest)
+        if not purge_at_bed and not qidi:
+            # The nozzle primes at the XY homing position, lifted.
             warnings.append("no_purge_location")
         elif not profile.purge_gcode and not qidi:
             bed = self._bed_limits(job.get("mesh"))
@@ -2127,7 +2129,6 @@ class HelixPlr:
             # over the resume point the jog left it at.
             raise self._error("plr_scan_failed", "no_purge_location: no purge line and no XY "
                               "homing position to heat the nozzle at", 400)
-        part_top = _part_top_z(scan, point)
         touch_xy = None
         if tier == 1 and not qidi:
             if point.touch is None:
@@ -2168,6 +2169,7 @@ class HelixPlr:
             skip_estimate_mm=point.skip_estimate_mm, warnings=warnings,
             requires=helix_plr_render.required_confirmations(tier, warnings, bed_cold),
             part_top_z=part_top, touch_xy=touch_xy, tallest_z=point.tallest,
+            purge_at_bed=purge_at_bed,
             mesh_fade=self.mesh_fade, park_xy=self.park_xy,
             backend=backend,
         )

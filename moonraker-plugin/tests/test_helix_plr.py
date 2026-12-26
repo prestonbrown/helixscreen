@@ -3093,11 +3093,19 @@ def test_reprepare_after_a_tier1_jog(plr, helix, resume, restarted):
 @pytest.mark.parametrize("tier, purge, tall, refused", [
     (2, "", 20.0, None), (1, "", 20.0, None), (1, "G1 Z1\nG1 X0 Y0", 20.0, None),
     (1, "", 248.5, "finished_object_taller"),                 # no room to pass over it
+    # No tower, but the part itself is 10.8 mm high: no purge down beside it either.
+    (2, "", None, None), (1, "G1 Z1\nG1 X0 Y0", None, None),
 ])
-def test_travel_clears_an_object_finished_earlier(plr, helix, tier, purge, tall, refused):
+def test_the_head_clears_what_is_already_printed(plr, helix, tier, purge, tall, refused):
     """Objects printed one at a time: a tower stands beside the cut."""
-    data = b"M83\nG1 X150 Y150 Z%.1f F6000\nG1 X160 E.5\n" % tall + straight_layers()
+    if tall is None:
+        z, data = 10.8, straight_layers().replace(b"G1 Z0.", b"G1 Z10.")
+    else:
+        z = 0.8
+        data = b"M83\nG1 X150 Y150 Z%.1f F6000\nG1 X160 E.5\n" % tall + straight_layers()
     power_cut_in_layer_4(plr, helix, data)
+    record = plr.store.load()
+    edit_snapshot(plr, **{k: record[k][:2] + [z] + record[k][3:] for k in ("live_pos", "toolhead_pos")})
     if tier == 1:
         run(helix.database.insert_item("helix-screen", "plr_profile",
                                        {"tier": 1, "purge_gcode": purge}))
@@ -3108,11 +3116,12 @@ def test_travel_clears_an_object_finished_earlier(plr, helix, tier, purge, tall,
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     if tier == 1:
-        assert plr.printer.z == pytest.approx(5.8)        # the jog starts just above the part
-        plr.printer.z = 0.8
+        assert plr.printer.z == pytest.approx(z + 5.0)    # the jog starts just above the part
+        plr.printer.z = z
     run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted" if tier == 2 else "part_top",
                               confirmations=dict.fromkeys(plr._plan.requires, True))))
-    assert min(plr.printer.travels) >= 25.0 - 1e-6 and plr.printer.z == pytest.approx(0.8)
+    assert min(plr.printer.travels) >= (tall or z) + 5.0 - 1e-6
+    assert plr.printer.z == pytest.approx(z)
 
 
 def test_reprepare_after_a_failed_commit_and_a_restart_is_refused(plr, helix, resume):

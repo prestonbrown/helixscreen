@@ -40,6 +40,11 @@ RETRACT_FEED = 2100
 PURGE_MARGIN_MM = 5.0
 PURGE_LINE_MM = 60.0
 PURGE_Z_MM = 0.3
+# The nozzle goes down to the bed only while the print is no higher than this.
+# The head's size is unknown, and part fan ducts and heater block socks of
+# common heads start about 2 mm above the nozzle tip. A finished object can
+# stand helix_plr_scan.TALLER_MM above this unnoticed, which still fits.
+PURGE_PRINT_HEIGHT_MM = 1.0
 PURGE_E_MM = 12.0
 PURGE_RETRACT_MM = 0.8
 # Primes the nozzle at the resume point after the purge's retract.
@@ -122,6 +127,8 @@ class ResumePlan(NamedTuple):
     # G-code Z of the tallest finished object, when it stands above the resume
     # line (helix_plr_scan.ResumePoint.tallest). lift_mm is then kept above it.
     tallest_z: Optional[float] = None
+    # The print is low enough (purge_clears) for a purge down at the bed.
+    purge_at_bed: bool = True
     # bed_mesh fade_start, fade_end, fade_target (None = the mesh's average).
     mesh_fade: Optional[Dict[str, Any]] = None
     # A part-free XY (the XY homing position) to heat the nozzle over when
@@ -149,6 +156,11 @@ def lift_from(plan: ResumePlan, z: float) -> float:
         return plan.lift_mm
     offset = plan.snapshot.get("gcode_offset") or [0.0, 0.0, 0.0]
     return max(plan.lift_mm, plan.tallest_z + offset[2] + plan.lift_mm - z)
+
+
+def purge_clears(*heights: Optional[float]) -> bool:
+    """Whether the head clears a print this high while the nozzle is at the bed."""
+    return max(z for z in heights if z is not None) <= PURGE_PRINT_HEIGHT_MM + 1e-6
 
 
 def _object_boxes(objects: Sequence[Any]) -> List[Tuple[float, float, float, float]]:
@@ -422,9 +434,9 @@ def _safe_z(plan: ResumePlan) -> float:
 
 
 def _purge_macro(plan: ResumePlan, profile: Any) -> str:
-    """The profile's purge macro. Not beside a finished object taller than the
-    resume line: where the macro goes, and how low, is not known."""
-    return profile.purge_gcode if plan.tallest_z is None else ""
+    """The profile's purge macro, under the purge line's rule: where the macro
+    goes, and how low, is not known."""
+    return profile.purge_gcode if plan.purge_at_bed else ""
 
 
 def _park_lines(plan: ResumePlan) -> List[str]:
