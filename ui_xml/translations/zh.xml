@@ -1186,7 +1186,6 @@
   <translation tag="Clean the nozzle, then resume." zh="请清洁喷嘴，然后恢复。"/>
   <translation tag="Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries)." zh="请清洁喷嘴、拧紧探针支架、降低探测速度，或允许更多重试次数（samples_tolerance_retries）。"/>
   <translation tag="Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST)." zh="请清洁打印板并重新生成热床网格，或让 ZMOD 在每次打印前测量（SAVE_ZMOD_DATA MESH_TEST）。"/>
-  <translation tag="Clean the plate and the nozzle tip first. Clear the bed." zh="请先清洁打印板和喷嘴尖端。清空热床。"/>
   <translation tag="Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry." zh="请清洁工具头和滑架上的弹簧针，重新安装工具头，然后重试。"/>
   <translation tag="Clean up" zh="清理"/>
   <translation tag="Clean {}" zh="清洁{}"/>
@@ -1211,19 +1210,17 @@
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it overwrites this value at every print." zh="请在切片软件的耗材配置中清除压力提前。设置了它的切片软件会在每次打印时覆盖此值。"/>
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it replaces these values at every print." zh="请在切片软件的耗材配置中清除压力提前。设置了它的切片软件会在每次打印时覆盖这些值。"/>
   <translation tag="Clear the area above and below the plate. Lay the spools on the plate, cover them with a box (a printed lid or the filament&apos;s packaging) and close the door." zh="清空热床上方和下方的区域。把料盘放在热床上,用盒子(打印的盖子或耗材的包装盒)罩住,然后关好门。"/>
+  <translation tag="Clear the bed and load {}." zh="请清空热床并装入 {}。"/>
   <translation tag="Clear the bed and the nozzle, then restart the firmware." zh="请清理热床和喷嘴，然后重启固件。"/>
   <translation tag="Clear the bed and the nozzle, then try again." zh="请清理热床和喷嘴，然后重试。"/>
   <translation tag="Clear the bed first." zh="请先清空热床。"/>
-  <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." zh="清空打印床。请守在打印机旁，观看每条测试条的打印：随时可以后退。"/>
-  <translation tag="Clear the bed. The cube prints in the middle of it." zh="请清空热床。方块将在中间打印。"/>
-  <translation tag="Clear the bed. The print takes about an hour and a half." zh="请清空热床。打印约需一个半小时。"/>
-  <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." zh="请清空热床。打印约需一个半小时。它的读数将替换目前已输入的读数。"/>
+  <translation tag="Clear the bed, then clean the plate and the nozzle tip." zh="请清空热床，然后清洁打印板和喷嘴尖端。"/>
+  <translation tag="Clear the bed, then stay and watch each strip." zh="请清空热床，然后留在旁边观察每条线。"/>
+  <translation tag="Clear the bed: this replaces the readings typed so far." zh="请清空热床：此前输入的读数将被替换。"/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." zh="请清除工具头 T{1} 的堵塞（可用冷拉），然后恢复。"/>
   <translation tag="Clear the extruder?" zh="清空挤出机？"/>
   <translation tag="Clear the nozzle and the part, then restart the firmware." zh="请清理喷嘴和模型，然后重启固件。"/>
   <translation tag="Clear the nozzle and the purge chute, load {}, then resume." zh="请清理喷嘴和排料口，加载 {}，然后恢复。"/>
-  <translation tag="Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}." zh="请清空热床并装入{}。固件在扫描{}时，会在热床中央打印测试塔。"/>
-  <translation tag="Clear the plate and load {}. The tower prints in the middle of the bed." zh="请清空热床并装入{}。测试塔打印在热床中央。"/>
   <translation tag="Clear {}?" zh="清空{}？"/>
   <translation tag="Cleared" zh="已清空"/>
   <translation tag="Cleared from settings — system unpair failed, may need OS Bluetooth" zh="已从设置中清除；系统解除配对失败，可能需使用系统蓝牙设置"/>
@@ -2656,8 +2653,6 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." zh="请将打印机归位，检查工具头在停靠位中移动顺畅，然后重试。"/>
   <translation tag="Homes X and Y" zh="X和Y归零"/>
   <translation tag="Homes X and Y if needed" zh="如有需要，X和Y归零"/>
-  <translation tag="Homes and heats by itself, ends with {}." zh="自行归位并加热，以 {} 结束。"/>
-  <translation tag="Homes and heats by itself." zh="自行归位并加热。"/>
   <translation tag="Homes the printer" zh="打印机归零"/>
   <translation tag="Homes, then probes beside each bed screw" zh="先回零，再在每颗热床螺丝旁探测"/>
   <translation tag="Homing" zh="归零"/>
@@ -3903,8 +3898,6 @@
   <translation tag="Nozzle temp must be %d-%s" zh="喷嘴温度必须为 %d-%s"/>
   <translation tag="Nozzle tip to block top" zh="喷嘴尖端到加热块顶部"/>
   <translation tag="Nozzle too cold to extrude" zh="喷嘴温度过低，无法挤出"/>
-  <translation tag="Nozzle {}" zh="喷嘴 {}"/>
-  <translation tag="Nozzle {}, bed {}" zh="喷嘴 {}，热床 {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" zh="喷嘴、热床和腔体合为一个小组件"/>
   <translation tag="Nozzle:" zh="喷嘴："/>
   <translation tag="Nozzles still heating: {}" zh="仍在加热的喷嘴: {}"/>
@@ -4262,7 +4255,6 @@
   <translation tag="Pressure Advance Tuning" zh="压力提前调校"/>
   <translation tag="Pressure advance" zh="压力提前"/>
   <translation tag="Pressure advance by material" zh="按材料压力提前"/>
-  <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." zh="压力提前随测试塔升高而增加。查看角落: 随时点击-或+,自动步进就会停止,方便你判断自己的数值。"/>
   <translation tag="Pressure advance from the nozzle sensor" zh="通过喷嘴传感器测量压力提前"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." zh="压力提前能让转角分明、线条均匀。"/>
   <translation tag="Pressure advance per lane" zh="按耗材通道的 Pressure Advance"/>
@@ -5056,6 +5048,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" zh="保存将重启 Klipper 并取消任何正在进行的打印！"/>
   <translation tag="Saving {} results" zh="正在保存 {} 项结果"/>
   <translation tag="Saving..." zh="保存中..."/>
+  <translation tag="Say whose macros a test print follows, and ask before it starts" zh="说明测试打印使用哪些宏，并在开始前询问"/>
   <translation tag="Says when a file was sliced for a different printer model" zh="文件为其他机型切片时给出提示"/>
   <translation tag="Scan" zh="扫描"/>
   <translation tag="Scan Cal" zh="扫描校准"/>
@@ -5269,7 +5262,6 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" zh="槽位、耗材通道、通道和工具从 0 开始计数，与 G-code 中的 T0 一致"/>
   <translation tag="Show temp for" zh="显示温度"/>
   <translation tag="Show text labels on icon-only home screen widgets" zh="在仅图标的主屏小组件上显示文字标签"/>
-  <translation tag="Show the macros and temperatures before a test print starts" zh="在测试打印开始前显示宏和温度"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" zh="在 Mainsail 和 Fluidd 中将此屏幕显示为网络摄像头"/>
   <translation tag="Show this screen in a web browser" zh="在网页浏览器中显示此屏幕"/>
   <translation tag="Show time left on screensavers during a print" zh="打印时在屏幕保护程序上显示剩余时间"/>
@@ -5503,9 +5495,6 @@
   <translation tag="Starts after the current print" zh="当前打印完成后开始"/>
   <translation tag="Starts automatically" zh="自动开始"/>
   <translation tag="Starts drying on its own when the box gets humid" zh="料盒湿度升高时自动开始干燥"/>
-  <translation tag="Starts with this printer&apos;s own commands." zh="使用此打印机自己的命令开始。"/>
-  <translation tag="Starts with {}, ends with {}." zh="以 {} 开始，以 {} 结束。"/>
-  <translation tag="Starts with {}." zh="以 {} 开始。"/>
   <translation tag="Startup" zh="启动"/>
   <translation tag="Startup Brightness" zh="启动亮度"/>
   <translation tag="Startup, auto-control, and macro devices" zh="启动、自动控制和宏设备"/>
@@ -6884,7 +6873,10 @@
   <translation tag="Used when a material has no entry" zh="材料没有条目时使用"/>
   <translation tag="User Guide" zh="用户指南"/>
   <translation tag="User intervention required" zh="需要手动干预"/>
+  <translation tag="Uses the start commands this printer&apos;s maker set." zh="使用打印机厂商设置的开始命令。"/>
   <translation tag="Uses tool T{}, and this printer&apos;s last tool is T{}." zh="使用工具 T{}，而此打印机的最后一个工具是 T{}。"/>
+  <translation tag="Uses your printer&apos;s {} and {} macros." zh="使用您打印机的 {} 和 {} 宏。"/>
+  <translation tag="Uses your printer&apos;s {} macro." zh="使用您打印机的 {} 宏。"/>
   <translation tag="VM Peak" zh="虚拟内存峰值"/>
   <translation tag="VM Size" zh="虚拟内存大小"/>
   <translation tag="Validating bed mesh..." zh="正在验证热床网格..."/>
@@ -7135,6 +7127,7 @@
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." zh="您的打印开始或结束宏也会设置 LED。它与自动 LED 控制可能会互相覆盖。"/>
   <translation tag="Your printer at a glance" zh="一览您的打印机"/>
   <translation tag="Your printer has an automatic filament changer" zh="您的打印机配有自动换色系统"/>
+  <translation tag="Your printer has no start macro, so HelixScreen homes and heats it." zh="您的打印机没有开始宏，因此由 HelixScreen 归位并加热。"/>
   <translation tag="Your printer was offline during setup, so hardware options were skipped. Set them up now?" zh="设置期间打印机离线，硬件选项已跳过。现在设置吗？"/>
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." zh="打印机固件管理 HelixScreen 的软件，因此 HelixPrint 插件必须由固件提供，无法在此屏幕上安装。"/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." zh="打印机的配置由其固件管理，请在固件中设置这些值。"/>

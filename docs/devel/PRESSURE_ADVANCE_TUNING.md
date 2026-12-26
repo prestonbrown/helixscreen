@@ -87,8 +87,8 @@ keeps the ramp going, and the Tune overlay shows a Tuner button while a run is a
   `helix_pa_tuning.gcode` is deleted from the printer; history then marks the job's
   file as gone and offers no reprint, which would restore a stale K.
 - **One question before a tower.** Both tuners ask "Print the test tower?" and nothing
-  else (`confirm_tower_print()`, `include/pa_tower_start.h`), naming the macros, temperatures
-  and filament; Start marks the bed cleared. With **Confirm test prints** off, only a print
+  else (`confirm_tower_print()`, `include/pa_tower_start.h`), naming the macros the
+  tower runs; Start marks the bed cleared. With **Confirm test prints** off, only a print
   still on the bed asks.
   An empty toolhead refuses the tower first (`refuse_empty_toolhead()`, from the head's own
   `head_has_filament()` or the toolhead sensors) and offers the Filament panel; an unknown

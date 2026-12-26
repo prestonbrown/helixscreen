@@ -30,7 +30,7 @@ inline constexpr const char* kUploadFilename = "helix_test_cube.gcode";
 /// Where the cube's STL is, for whoever slices it with their own profile. No scheme: it is
 /// shown to be typed.
 inline constexpr const char* kModelLink =
-    "github.com/prestonbrown/helixscreen/blob/main/tools/test_cube/cube.stl";
+    "github.com/prestonbrown/helixscreen/blob/main/docs/images/user/test-cube.stl";
 
 /// The toolpath for this nozzle, as a path under the data root (pass it to
 /// helix::asset_path()); nullopt when none ships for it.

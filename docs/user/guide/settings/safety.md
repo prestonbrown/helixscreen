@@ -54,7 +54,7 @@ Keep it on if you have macros that move the toolhead, heat the printer or do any
 
 | Setting | What happens |
 |---------|--------------|
-| **On** (default) | Before a test print starts, HelixScreen names the macros, temperatures and filament it prints with |
+| **On** (default) | Before a test print starts, HelixScreen says whose macros it follows and asks |
 | **Off** | The test print starts straight away |
 
 Test prints are the test cube, the skew ring, the pressure advance towers and the first-layer test. With the setting off, HelixScreen still asks when the last print may be on the bed. A printer's maker can have it start off. Your own choice always stands.

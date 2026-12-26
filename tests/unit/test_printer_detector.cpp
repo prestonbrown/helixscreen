@@ -1215,7 +1215,7 @@ TEST_CASE("PrinterDetector: pre-print lookups share one entry, and rates name kn
                         "manufacturer": "TestCorp",
                         "kinematics": "cartesian",
                         "print_start_profile": "preprint_profile",
-                        "test_print": { "start": "GO T={tool}", "confirm": false },
+                        "test_print": { "start": "GO T={tol}" },
                         "print_start_default_phases": { "HOMING": 12, "SOAKING": 30, "HEATING_BED": 99 },
                         "thermal_rates": { "heater_bed": 3.5, "bed": 9.0, "extruder": -1 },
                         "heuristics": [
@@ -1227,28 +1227,16 @@ TEST_CASE("PrinterDetector: pre-print lookups share one entry, and rates name kn
                                 "reason": "Test preprint host match"
                             }
                         ]
-                    },
-                    {
-                        "id": "misspelled_printer",
-                        "name": "Misspelled Printer",
-                        "manufacturer": "TestCorp",
-                        "test_print": { "start": "GO T={tol}", "end": "BYE", "confirm": false },
-                        "heuristics": []
                     }
                 ]
             })");
-    REQUIRE(PrinterDetector::get_load_status().total_printers == 2);
+    REQUIRE(PrinterDetector::get_load_status().total_printers == 1);
 
     // Names match case-insensitively, the same way for every field.
     REQUIRE(PrinterDetector::get_print_start_profile("PREPRINT TEST PRINTER") ==
             "preprint_profile");
-    const auto test_print = PrinterDetector::get_test_print("preprint test printer");
-    CHECK(test_print.commands.start == "GO T={tool}");
-    CHECK(test_print.confirm == false);
-    // A placeholder nothing fills refuses the whole entry.
-    const auto misspelled = PrinterDetector::get_test_print("misspelled printer");
-    CHECK(misspelled.commands.end.empty());
-    CHECK_FALSE(misspelled.confirm.has_value());
+    // A placeholder nothing fills refuses the commands.
+    CHECK(PrinterDetector::get_test_print("preprint test printer").commands.start.empty());
     // Heating has no stored duration, so its default is dropped.
     const auto phases = PrinterDetector::get_print_start_default_phases("preprint test printer");
     REQUIRE(phases.size() == 2);

@@ -1,23 +1,23 @@
 locale: pl
 translations:
+  'Uses the start commands this printer''s maker set.': 'Używa poleceń startowych producenta drukarki.'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': 'Drukarka nie ma makra startowego, więc HelixScreen bazuje osie i ją nagrzewa.'
+  'Uses your printer''s {} macro.': 'Używa makra {} Twojej drukarki.'
+  'Uses your printer''s {} and {} macros.': 'Używa makr {} i {} Twojej drukarki.'
+  'Clear the bed: this replaces the readings typed so far.': 'Opróżnij stół: wpisane dotąd pomiary zostaną zastąpione.'
+  'Clear the bed, then clean the plate and the nozzle tip.': 'Opróżnij stół, a potem wyczyść płytę i końcówkę dyszy.'
+  'Clear the bed and load {}.': 'Opróżnij stół i załaduj {}.'
+  'Clear the bed, then stay and watch each strip.': 'Opróżnij stół, a potem zostań i obserwuj każdy pasek.'
+  'Say whose macros a test print follows, and ask before it starts': 'Mówi, czyich makr używa wydruk testowy, i pyta przed startem'
   'Slice it yourself': 'Potnij samodzielnie'
   'Scan to get the cube''s STL file.': 'Zeskanuj, aby pobrać plik STL kostki.'
-  'Starts with this printer''s own commands.': 'Zaczyna od własnych poleceń tej drukarki.'
-  'Homes and heats by itself.': 'Samodzielnie bazuje osie i nagrzewa.'
-  'Homes and heats by itself, ends with {}.': 'Samodzielnie bazuje osie i nagrzewa, kończy przez {}.'
-  'Starts with {}.': 'Zaczyna od {}.'
-  'Starts with {}, ends with {}.': 'Zaczyna od {}, kończy przez {}.'
-  'Nozzle {}, bed {}': 'Dysza {}, stół {}'
-  'Nozzle {}': 'Dysza {}'
   '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} wymaga wartości {}, której wydruk testowy nie ma. Nadaj jej wartość domyślną w makrze.'
   'Confirm test prints': 'Potwierdzaj wydruki testowe'
-  'Show the macros and temperatures before a test print starts': 'Pokazuje makra i temperatury przed startem wydruku testowego'
   'The cube does not fit this bed.': 'Kostka nie mieści się na tym stole.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Kostkę można drukować tylko dyszami 0,2, 0,4, 0,6 i 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'Kostka jest przeznaczona dla filamentu 1,75 mm.'
   'The cube needs filament in the toolhead. Load it first.': 'Kostka wymaga filamentu w głowicy. Najpierw go załaduj.'
   'Print the cube?': 'Wydrukować kostkę?'
-  'Clear the bed. The cube prints in the middle of it.': 'Opróżnij stół. Kostka drukuje się na środku.'
   'Print the cube': 'Drukuj kostkę'
   'Test cube': 'Kostka testowa'
   'Reading the cube': 'Jak odczytać kostkę'
@@ -1262,7 +1262,6 @@ translations:
   Clean the nozzle, then resume.: Wyczyść dyszę, potem wznów.
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: Wyczyść dyszę, dokręć mocowanie sondy, zmniejsz prędkość pomiaru albo zezwól na więcej powtórzeń (samples_tolerance_retries).
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: Wyczyść płytę i zmierz nową siatkę stołu albo pozwól ZMOD mierzyć przed każdym drukiem (SAVE_ZMOD_DATA MESH_TEST).
-  Clean the plate and the nozzle tip first. Clear the bed.: Najpierw wyczyść płytę i czubek dyszy. Opróżnij stół.
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: Wyczyść piny pogo na głowicy i karetce, osadź głowicę ponownie, potem ponów.
   Clean up: Posprzątaj
   Clean {}: Wyczyść {}
@@ -1291,15 +1290,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Opróżnij stół i dyszę, potem uruchom ponownie firmware.
   Clear the bed and the nozzle, then try again.: Opróżnij stół i dyszę, potem spróbuj ponownie.
   Clear the bed first.: Najpierw opróżnij stół.
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Opróżnij stół. Zostań przy drukarce i obserwuj każdy pasek podczas druku: możesz się wycofać w każdej chwili.'
-  Clear the bed. The print takes about an hour and a half.: Opróżnij stół. Druk trwa około półtorej godziny.
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: Opróżnij stół. Druk trwa około półtorej godziny. Jego odczyty zastąpią dotąd wpisane.
   Clear the clog in head T{1} (a cold pull works), then resume.: Usuń zator w głowicy T{1} (pomaga zimne wyciąganie), potem wznów.
   Clear the extruder?: Wyczyścić ekstruder?
   Clear the nozzle and the part, then restart the firmware.: Oczyść dyszę i model, potem uruchom ponownie firmware.
   Clear the nozzle and the purge chute, load {}, then resume.: Oczyść dyszę i zsyp, załaduj {}, potem wznów.
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: Opróżnij płytę i załaduj {}. Firmware drukuje wieżę na środku stołu, zmieniając {}.
-  Clear the plate and load {}. The tower prints in the middle of the bed.: Opróżnij płytę i załaduj {}. Wieża drukuje się na środku stołu.
   Clear {}?: Wyczyścić {}?
   Cleared: Wyczyszczono
   Cleared from settings — system unpair failed, may need OS Bluetooth: Usunięto z ustawień — systemowe rozparowanie nieudane, może być potrzebny Bluetooth systemu
@@ -4502,8 +4496,6 @@ translations:
   Pressure Advance Tuning: Strojenie pressure advance
   Pressure advance: Pressure advance
   Pressure advance by material: Pressure advance według materiału
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : 'Pressure advance rośnie wraz z wieżą. Obserwuj narożniki: dotknij - lub + w dowolnej chwili, a rampa się zatrzyma, abyś ocenił własną wartość.'
   Pressure advance from the nozzle sensor: Pressure advance z czujnika dyszy
   Pressure advance keeps corners sharp and lines even.: Pressure advance utrzymuje ostre narożniki i równe linie.
   Pressure advance per lane: 'Pressure advance dla każdego toru'

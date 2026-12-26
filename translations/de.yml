@@ -1,23 +1,23 @@
 locale: de
 translations:
+  'Uses the start commands this printer''s maker set.': 'Nutzt die Startbefehle des Druckerherstellers.'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': 'Dein Drucker hat kein Startmakro, daher übernimmt HelixScreen Referenzfahrt und Aufheizen.'
+  'Uses your printer''s {} macro.': 'Nutzt das Makro {} deines Druckers.'
+  'Uses your printer''s {} and {} macros.': 'Nutzt die Makros {} und {} deines Druckers.'
+  'Clear the bed: this replaces the readings typed so far.': 'Räume das Heizbett ab: Die bisher eingegebenen Messwerte werden ersetzt.'
+  'Clear the bed, then clean the plate and the nozzle tip.': 'Räume das Heizbett ab und reinige dann Platte und Düsenspitze.'
+  'Clear the bed and load {}.': 'Räume das Heizbett ab und lade {}.'
+  'Clear the bed, then stay and watch each strip.': 'Räume das Heizbett ab, bleib dann dabei und beobachte jeden Streifen.'
+  'Say whose macros a test print follows, and ask before it starts': 'Sagt, wessen Makros ein Testdruck folgt, und fragt vor dem Start'
   'Slice it yourself': 'Selbst slicen'
   'Scan to get the cube''s STL file.': 'Scanne den Code für die STL-Datei des Würfels.'
-  'Starts with this printer''s own commands.': 'Startet mit den eigenen Befehlen dieses Druckers.'
-  'Homes and heats by itself.': 'Fährt die Referenz an und heizt selbst.'
-  'Homes and heats by itself, ends with {}.': 'Fährt die Referenz an und heizt selbst, endet mit {}.'
-  'Starts with {}.': 'Startet mit {}.'
-  'Starts with {}, ends with {}.': 'Startet mit {}, endet mit {}.'
-  'Nozzle {}, bed {}': 'Düse {}, Heizbett {}'
-  'Nozzle {}': 'Düse {}'
   '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} braucht einen Wert für {}, den ein Testdruck nicht kennt. Gib ihm im Makro einen Standardwert.'
   'Confirm test prints': 'Testdrucke bestätigen'
-  'Show the macros and temperatures before a test print starts': 'Zeigt Makros und Temperaturen, bevor ein Testdruck startet'
   'The cube does not fit this bed.': 'Der Würfel passt nicht auf dieses Heizbett.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Der Würfel druckt nur mit Düsen von 0,2, 0,4, 0,6 und 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'Der Würfel ist für 1,75-mm-Filament gemacht.'
   'The cube needs filament in the toolhead. Load it first.': 'Der Würfel braucht Filament im Werkzeugkopf. Lade es zuerst.'
   'Print the cube?': 'Würfel drucken?'
-  'Clear the bed. The cube prints in the middle of it.': 'Räume das Heizbett ab. Der Würfel wird in der Mitte gedruckt.'
   'Print the cube': 'Würfel drucken'
   'Test cube': 'Testwürfel'
   'Reading the cube': 'Den Würfel auswerten'
@@ -1258,7 +1258,6 @@ translations:
   Clean the nozzle, then resume.: 'Düse reinigen, dann fortsetzen.'
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: Düse reinigen, Tasterhalterung festziehen, Abtastgeschwindigkeit verringern oder mehr Wiederholungen erlauben (samples_tolerance_retries).
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: Platte reinigen und ein neues Bettnetz erstellen, oder ZMOD vor jedem Druck messen lassen (SAVE_ZMOD_DATA MESH_TEST).
-  Clean the plate and the nozzle tip first. Clear the bed.: Reinige zuerst Druckplatte und Düsenspitze. Räume das Heizbett frei.
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: 'Pogo-Pins an Werkzeugkopf und Schlitten reinigen, den Werkzeugkopf neu einsetzen, dann erneut versuchen.'
   Clean up: 'Bereinigen'
   Clean {}: '{} reinigen'
@@ -1289,15 +1288,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Bett und Düse freimachen, dann die Firmware neu starten.
   Clear the bed and the nozzle, then try again.: Bett und Düse freimachen, dann erneut versuchen.
   "Clear the bed first.": "Räume zuerst das Heizbett ab."
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Räume das Druckbett ab. Bleib am Drucker und beobachte jeden Streifen beim Drucken: Du kannst jederzeit zurücknehmen.'
-  Clear the bed. The print takes about an hour and a half.: Räume das Heizbett frei. Der Druck dauert etwa anderthalb Stunden.
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: Räume das Heizbett frei. Der Druck dauert etwa anderthalb Stunden. Seine Messwerte ersetzen die bisher eingegebenen.
   Clear the clog in head T{1} (a cold pull works), then resume.: Verstopfung in Kopf T{1} beseitigen (ein Cold Pull hilft), dann fortsetzen.
   Clear the extruder?: 'Extruder leeren?'
   Clear the nozzle and the part, then restart the firmware.: Düse und Teil freimachen, dann die Firmware neu starten.
   Clear the nozzle and the purge chute, load {}, then resume.: Düse und Auswurfschacht freimachen, {} laden, dann fortsetzen.
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: "Räume das Heizbett und lade {}. Die Firmware druckt ihren Turm in der Mitte des Betts, während sie {} durchfährt."
-  Clear the plate and load {}. The tower prints in the middle of the bed.: Räume das Heizbett und lade {}. Der Turm wird in der Mitte des Betts gedruckt.
   Clear {}?: '{} leeren?'
   Cleared: Geräumt
   Cleared from settings — system unpair failed, may need OS Bluetooth: Aus Einstellungen entfernt – System-Entkopplung fehlgeschlagen, ggf. OS-Bluetooth nötig
@@ -4419,8 +4413,6 @@ translations:
   Pressure Advance Tuning: Pressure-Advance-Tuning
   Pressure advance: Pressure Advance
   Pressure advance by material: 'Pressure Advance nach Material'
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : 'Pressure Advance steigt mit der Turmhöhe. Beobachte die Ecken: Tippe jederzeit - oder +, dann stoppt die Rampe und du kannst deinen eigenen Wert beurteilen.'
   Pressure advance from the nozzle sensor: 'Pressure Advance über den Düsensensor'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance hält Ecken scharf und Linien gleichmäßig.
   Pressure advance per lane: 'Pressure Advance pro Spur'

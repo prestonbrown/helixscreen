@@ -1193,13 +1193,13 @@ the front, the axis letters, and marks at 5, 10, 15 and 20 mm on the Z side. It 
 itself and changes no calibration: an XY skew the printer has loaded stays on, unlike for the ring.
 
 **The confirmation** is every test print's own, `confirm_test_print()` (`include/pa_tower_start.h`):
-the start and end macro by name, the temperatures and the filament. Settings -> Safety & Alerts ->
-Confirm test prints turns it off, and then only a print still on the bed asks. How a test print
+whose commands the printer will follow (`test_print_source()`), then the clear bed. Settings ->
+Safety & Alerts -> Confirm test prints turns it off, and then only a print still on the bed asks. How a test print
 starts on each printer: `docs/devel/PRINTER_MANAGER.md` § "Test Print Commands".
 
-**Slice it yourself** shows a QR code for `tools/test_cube/cube.stl` on main (`kModelLink`,
+**Slice it yourself** shows a QR code for `docs/images/user/test-cube.stl` on main (`kModelLink`,
 `include/test_cube_print.h`), so moving the file breaks the code on every installed screen. It is
-the 0.4 mm cube from `model.py --small`, and no package carries it. The ring has no such button: its
+the 0.4 mm cube from `model.py --small`, and 903 KB, and no package carries it. The ring has no such button: its
 print turns skew correction off, and a ring sliced elsewhere would be measured with it on.
 
 **The toolpaths.** `assets/test_cube/` has one per nozzle (0.2, 0.4, 0.6, 0.8 mm), sliced by

@@ -1186,7 +1186,6 @@
   <translation tag="Clean the nozzle, then resume." tr="Nozulu temizleyip devam edin."/>
   <translation tag="Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries)." tr="Nozulu temizleyin, prob bağlantısını sıkın, ölçüm hızını düşürün veya tekrar deneme sayısını artırın (samples_tolerance_retries)."/>
   <translation tag="Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST)." tr="Plakayı temizleyip yeni tabla haritası oluşturun veya her baskı öncesinde ZMOD ölçümünü kullanın (SAVE_ZMOD_DATA MESH_TEST)."/>
-  <translation tag="Clean the plate and the nozzle tip first. Clear the bed." tr="Önce plakayı ve nozul ucunu temizleyin. Tablayı boşaltın."/>
   <translation tag="Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry." tr="Baskı kafasındaki ve taşıyıcıdaki pogo pinleri temizleyip kafayı yeniden yerine oturtun; ardından tekrar deneyin."/>
   <translation tag="Clean up" tr="Temizle"/>
   <translation tag="Clean {}" tr="{} temizle"/>
@@ -1211,19 +1210,17 @@
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it overwrites this value at every print." tr="Dilimleyicinizin filament profilindeki Pressure Advance değerini kaldırın. Dilimleyici bu değeri ayarlıyorsa her baskıda buradaki ayarın üzerine yazar."/>
   <translation tag="Clear pressure advance in your slicer&apos;s filament profile. A slicer that sets it replaces these values at every print." tr="Dilimleyicinizin filament profilindeki Pressure Advance ayarını kaldırın. Dilimleyici bu ayarı yapıyorsa her baskıda bu değerleri değiştirir."/>
   <translation tag="Clear the area above and below the plate. Lay the spools on the plate, cover them with a box (a printed lid or the filament&apos;s packaging) and close the door." tr="Tablanın altını ve üstünü boşaltın. Makaraları tablaya koyun; basılmış bir kapakla veya filament kutusuyla üzerlerini örtüp kapağı kapatın."/>
+  <translation tag="Clear the bed and load {}." tr="Tablayı boşaltın ve {} yükleyin."/>
   <translation tag="Clear the bed and the nozzle, then restart the firmware." tr="Tablayı ve nozulu temizleyin, ardından firmware&apos;i yeniden başlatın."/>
   <translation tag="Clear the bed and the nozzle, then try again." tr="Tablayı ve nozulu temizleyin, sonra yeniden deneyin."/>
   <translation tag="Clear the bed first." tr="Önce tablayı boşaltın."/>
-  <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." tr="Tablayı boşaltın. Yazıcının yanında kalın ve her test şeridini baskı sırasında izleyin. İstediğiniz anda geri çekilebilirsiniz."/>
-  <translation tag="Clear the bed. The cube prints in the middle of it." tr="Tablayı boşaltın. Küp ortaya basılır."/>
-  <translation tag="Clear the bed. The print takes about an hour and a half." tr="Tablayı boşaltın. Baskı yaklaşık bir buçuk saat sürer."/>
-  <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." tr="Tablayı boşaltın. Baskı yaklaşık bir buçuk saat sürer. Yeni ölçümler şimdiye kadar girilenlerin yerini alır."/>
+  <translation tag="Clear the bed, then clean the plate and the nozzle tip." tr="Tablayı boşaltın, sonra plakayı ve nozul ucunu temizleyin."/>
+  <translation tag="Clear the bed, then stay and watch each strip." tr="Tablayı boşaltın, sonra başında kalıp her şeridi izleyin."/>
+  <translation tag="Clear the bed: this replaces the readings typed so far." tr="Tablayı boşaltın: şimdiye kadar girilen ölçümler değiştirilecek."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." tr="T{1} kafasındaki tıkanıklığı giderin (soğuk çekme işe yarayabilir), sonra devam edin."/>
   <translation tag="Clear the extruder?" tr="Ekstrüder boşaltılsın mı?"/>
   <translation tag="Clear the nozzle and the part, then restart the firmware." tr="Nozulu ve parçayı temizleyin, ardından firmware&apos;i yeniden başlatın."/>
   <translation tag="Clear the nozzle and the purge chute, load {}, then resume." tr="Nozulu ve atık kanalını temizleyin, {} filamentini yükleyip devam edin."/>
-  <translation tag="Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}." tr="Plakayı boşaltıp {} yükleyin. Firmware, {} değerini tararken test kulesini tablanın ortasına basar."/>
-  <translation tag="Clear the plate and load {}. The tower prints in the middle of the bed." tr="Plakayı boşaltıp {} yükleyin. Test kulesi tablanın ortasına basılır."/>
   <translation tag="Clear {}?" tr="{} temizlensin mi?"/>
   <translation tag="Cleared" tr="Temizlendi"/>
   <translation tag="Cleared from settings — system unpair failed, may need OS Bluetooth" tr="Ayarlardan silindi ancak sistem eşleştirmeyi kaldıramadı; işletim sistemi Bluetooth ayarları gerekebilir"/>
@@ -2656,8 +2653,6 @@
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." tr="Eksenleri referanslayın, kafanın yuvasında serbest hareket ettiğini kontrol edip yeniden deneyin."/>
   <translation tag="Homes X and Y" tr="X ve Y eksenlerini referanslar"/>
   <translation tag="Homes X and Y if needed" tr="Gerekiyorsa X ve Y eksenlerini referanslar"/>
-  <translation tag="Homes and heats by itself, ends with {}." tr="Kendi kendine referans alır ve ısıtır, {} ile biter."/>
-  <translation tag="Homes and heats by itself." tr="Kendi kendine referans alır ve ısıtır."/>
   <translation tag="Homes the printer" tr="Yazıcıyı referans konumuna getirir"/>
   <translation tag="Homes, then probes beside each bed screw" tr="Referans konumuna gider, ardından her tabla vidasının yanında ölçüm yapar"/>
   <translation tag="Homing" tr="Eksen referanslama"/>
@@ -3903,8 +3898,6 @@
   <translation tag="Nozzle temp must be %d-%s" tr="Nozul sıcaklığı %d-%s aralığında olmalı"/>
   <translation tag="Nozzle tip to block top" tr="Nozzle ucundan ısıtıcı bloğunun üstüne"/>
   <translation tag="Nozzle too cold to extrude" tr="Nozul ekstrüzyon için fazla soğuk"/>
-  <translation tag="Nozzle {}" tr="Nozul {}"/>
-  <translation tag="Nozzle {}, bed {}" tr="Nozul {}, tabla {}"/>
   <translation tag="Nozzle, bed, and chamber in one widget" tr="Nozul, tabla ve kabin tek bileşende"/>
   <translation tag="Nozzle:" tr="Nozul:"/>
   <translation tag="Nozzles still heating: {}" tr="Nozullar hâlâ ısınıyor: {}"/>
@@ -4262,7 +4255,6 @@
   <translation tag="Pressure Advance Tuning" tr="Basınç İlerlemesi Ayarı"/>
   <translation tag="Pressure advance" tr="Basınç ilerlemesi"/>
   <translation tag="Pressure advance by material" tr="Malzemeye göre basınç ilerlemesi"/>
-  <translation tag="Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value." tr="Kule yükseldikçe Pressure Advance artar. Köşeleri inceleyin: istediğiniz an - veya + tuşuna dokunarak artışı durdurabilir ve değeri değerlendirebilirsiniz."/>
   <translation tag="Pressure advance from the nozzle sensor" tr="Nozul sensöründen basınç ilerlemesi"/>
   <translation tag="Pressure advance keeps corners sharp and lines even." tr="Pressure Advance köşeleri keskin, çizgileri dengeli tutar."/>
   <translation tag="Pressure advance per lane" tr="Kanal başına pressure advance"/>
@@ -5056,6 +5048,7 @@
   <translation tag="Saving will restart Klipper and CANCEL any active print!" tr="Kaydetmek Klipper&apos;ı yeniden başlatır ve etkin baskıyı İPTAL EDER!"/>
   <translation tag="Saving {} results" tr="{} sonuç kaydediliyor"/>
   <translation tag="Saving..." tr="Kaydediliyor..."/>
+  <translation tag="Say whose macros a test print follows, and ask before it starts" tr="Test baskısının kimin makrolarını izlediğini söyler ve başlamadan önce sorar"/>
   <translation tag="Says when a file was sliced for a different printer model" tr="Dosya farklı bir yazıcı modeli için dilimlendiyse bildirir"/>
   <translation tag="Scan" tr="Tara"/>
   <translation tag="Scan Cal" tr="Tarama Kalibrasyonu"/>
@@ -5269,7 +5262,6 @@
   <translation tag="Show slots, lanes, gates and tools counting from 0, matching T0 in G-code" tr="Yuvaları, kanalları, geçitleri ve kafaları G-code&apos;daki T0 ile uyumlu olarak 0&apos;dan başlayarak numaralandır"/>
   <translation tag="Show temp for" tr="Sıcaklığı göster:"/>
   <translation tag="Show text labels on icon-only home screen widgets" tr="Ana ekranda yalnız simgeli bileşenlerin metin etiketlerini göster"/>
-  <translation tag="Show the macros and temperatures before a test print starts" tr="Test baskısı başlamadan önce makroları ve sıcaklıkları gösterir"/>
   <translation tag="Show this screen as a webcam in Mainsail and Fluidd" tr="Bu ekranı Mainsail ve Fluidd&apos;de web kamerası olarak göster"/>
   <translation tag="Show this screen in a web browser" tr="Bu ekranı web tarayıcısında göster"/>
   <translation tag="Show time left on screensavers during a print" tr="Baskı sırasında ekran koruyucuda kalan süreyi göster"/>
@@ -5503,9 +5495,6 @@
   <translation tag="Starts after the current print" tr="Geçerli baskıdan sonra başlar"/>
   <translation tag="Starts automatically" tr="Otomatik başlar"/>
   <translation tag="Starts drying on its own when the box gets humid" tr="Haznedeki nem arttığında kurutmayı otomatik başlatır"/>
-  <translation tag="Starts with this printer&apos;s own commands." tr="Bu yazıcının kendi komutlarıyla başlar."/>
-  <translation tag="Starts with {}, ends with {}." tr="{} ile başlar, {} ile biter."/>
-  <translation tag="Starts with {}." tr="{} ile başlar."/>
   <translation tag="Startup" tr="Açılış"/>
   <translation tag="Startup Brightness" tr="Başlangıç parlaklığı"/>
   <translation tag="Startup, auto-control, and macro devices" tr="Başlangıç, otomatik kontrol ve makro aygıtları"/>
@@ -6884,7 +6873,10 @@
   <translation tag="Used when a material has no entry" tr="Malzeme için kayıt yoksa kullanılır"/>
   <translation tag="User Guide" tr="Kullanım Kılavuzu"/>
   <translation tag="User intervention required" tr="Kullanıcı müdahalesi gerekiyor"/>
+  <translation tag="Uses the start commands this printer&apos;s maker set." tr="Yazıcı üreticisinin başlangıç komutlarını kullanır."/>
   <translation tag="Uses tool T{}, and this printer&apos;s last tool is T{}." tr="T{} baskı kafasını kullanıyor; bu yazıcının son baskı kafası T{}."/>
+  <translation tag="Uses your printer&apos;s {} and {} macros." tr="Yazıcınızın {} ve {} makrolarını kullanır."/>
+  <translation tag="Uses your printer&apos;s {} macro." tr="Yazıcınızın {} makrosunu kullanır."/>
   <translation tag="VM Peak" tr="Sanal Bellek Zirvesi"/>
   <translation tag="VM Size" tr="Sanal Bellek Boyutu"/>
   <translation tag="Validating bed mesh..." tr="Tabla yüzey haritası doğrulanıyor..."/>
@@ -7135,6 +7127,7 @@
   <translation tag="Your print start or end macro also sets LEDs. It and Automatic LED Control may override each other." tr="Baskı başlangıç veya bitiş makronuz da LED&apos;leri ayarlıyor. Bu makro ile Otomatik LED Kontrolü birbirinin ayarlarını geçersiz kılabilir."/>
   <translation tag="Your printer at a glance" tr="Yazıcınıza Genel Bakış"/>
   <translation tag="Your printer has an automatic filament changer" tr="Yazıcınızda otomatik filament değiştirici var"/>
+  <translation tag="Your printer has no start macro, so HelixScreen homes and heats it." tr="Yazıcınızda başlangıç makrosu yok, bu yüzden HelixScreen referans alır ve ısıtır."/>
   <translation tag="Your printer was offline during setup, so hardware options were skipped. Set them up now?" tr="Kurulum sırasında yazıcı çevrimdışı olduğundan donanım seçenekleri atlandı. Şimdi yapılandırılsın mı?"/>
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." tr="HelixScreen yazılımını yazıcınızın firmware&apos;i yönettiği için HelixPrint eklentisinin firmware ile birlikte sağlanması gerekir. Bu ekrandan yüklenemez."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." tr="Yazıcı yapılandırmasını firmware yönetiyor; bu değerleri oradan ayarlayın."/>

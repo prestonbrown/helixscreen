@@ -7,7 +7,7 @@
 
 uv run tools/test_cube/model.py --nozzle 0.4 --out cube.stl [--small] [--parts DIR]
 
---small draws curves and slopes with fewer facets. tools/test_cube/cube.stl, the file the
+--small draws curves and slopes with fewer facets. docs/images/user/test-cube.stl, the file the
 screen's QR code links to, is the 0.4 mm cube written with it.
 
 --parts also writes the cube for several colors, as four STL files that share one origin:

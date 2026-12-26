@@ -1,23 +1,23 @@
 locale: en
 translations:
+  'Uses the start commands this printer''s maker set.': 'Uses the start commands this printer''s maker set.'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': 'Your printer has no start macro, so HelixScreen homes and heats it.'
+  'Uses your printer''s {} macro.': 'Uses your printer''s {} macro.'
+  'Uses your printer''s {} and {} macros.': 'Uses your printer''s {} and {} macros.'
+  'Clear the bed: this replaces the readings typed so far.': 'Clear the bed: this replaces the readings typed so far.'
+  'Clear the bed, then clean the plate and the nozzle tip.': 'Clear the bed, then clean the plate and the nozzle tip.'
+  'Clear the bed and load {}.': 'Clear the bed and load {}.'
+  'Clear the bed, then stay and watch each strip.': 'Clear the bed, then stay and watch each strip.'
+  'Say whose macros a test print follows, and ask before it starts': 'Say whose macros a test print follows, and ask before it starts'
   'Slice it yourself': 'Slice it yourself'
   'Scan to get the cube''s STL file.': 'Scan to get the cube''s STL file.'
-  'Starts with this printer''s own commands.': 'Starts with this printer''s own commands.'
-  'Homes and heats by itself.': 'Homes and heats by itself.'
-  'Homes and heats by itself, ends with {}.': 'Homes and heats by itself, ends with {}.'
-  'Starts with {}.': 'Starts with {}.'
-  'Starts with {}, ends with {}.': 'Starts with {}, ends with {}.'
-  'Nozzle {}, bed {}': 'Nozzle {}, bed {}'
-  'Nozzle {}': 'Nozzle {}'
   '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} needs a value for {} that a test print does not have. Give it a default in the macro.'
   'Confirm test prints': 'Confirm test prints'
-  'Show the macros and temperatures before a test print starts': 'Show the macros and temperatures before a test print starts'
   'The cube does not fit this bed.': 'The cube does not fit this bed.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.'
   'The cube is made for 1.75 mm filament.': 'The cube is made for 1.75 mm filament.'
   'The cube needs filament in the toolhead. Load it first.': 'The cube needs filament in the toolhead. Load it first.'
   'Print the cube?': 'Print the cube?'
-  'Clear the bed. The cube prints in the middle of it.': 'Clear the bed. The cube prints in the middle of it.'
   'Print the cube': 'Print the cube'
   'Test cube': 'Test cube'
   'Reading the cube': 'Reading the cube'
@@ -1263,7 +1263,6 @@ translations:
   Clean the nozzle, then resume.: Clean the nozzle, then resume.
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).
-  Clean the plate and the nozzle tip first. Clear the bed.: Clean the plate and the nozzle tip first. Clear the bed.
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.
   Clean up: Clean up
   Clean {}: Clean {}
@@ -1292,15 +1291,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Clear the bed and the nozzle, then restart the firmware.
   Clear the bed and the nozzle, then try again.: Clear the bed and the nozzle, then try again.
   Clear the bed first.: Clear the bed first.
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.'
-  Clear the bed. The print takes about an hour and a half.: Clear the bed. The print takes about an hour and a half.
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.
   Clear the clog in head T{1} (a cold pull works), then resume.: Clear the clog in head T{1} (a cold pull works), then resume.
   Clear the extruder?: Clear the extruder?
   Clear the nozzle and the part, then restart the firmware.: Clear the nozzle and the part, then restart the firmware.
   Clear the nozzle and the purge chute, load {}, then resume.: Clear the nozzle and the purge chute, load {}, then resume.
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.
-  Clear the plate and load {}. The tower prints in the middle of the bed.: Clear the plate and load {}. The tower prints in the middle of the bed.
   Clear {}?: Clear {}?
   Cleared: Cleared
   Cleared from settings — system unpair failed, may need OS Bluetooth: Cleared from settings — system unpair failed, may need OS Bluetooth
@@ -4394,8 +4388,6 @@ translations:
   Pressure Advance Tuning: Pressure Advance Tuning
   Pressure advance: Pressure advance
   Pressure advance by material: Pressure advance by material
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
   Pressure advance from the nozzle sensor: Pressure advance from the nozzle sensor
   Pressure advance keeps corners sharp and lines even.: Pressure advance keeps corners sharp and lines even.
   Pressure advance per lane: Pressure advance per lane

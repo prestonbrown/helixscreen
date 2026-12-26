@@ -692,7 +692,7 @@ void PaTuningOverlay::refresh_setup() {
                                                       : 0.0f),
                   params.geometry.size_mm, helix::pa::layer_z(params.geometry, layers));
     // Whether the tower runs the user's own start macro or homes and heats by itself.
-    const std::string starts = test_print_start_text(params.macros);
+    const std::string starts = test_print_source(params.macros);
     lv_subject_set_string(&summary_,
                           nl_model ? text.c_str() : fmt::format("{} {}", text, starts).c_str());
 
@@ -899,15 +899,10 @@ void PaTuningOverlay::confirm_and_start() {
     if (refuse_empty_toolhead(params.tool, object_lifetime_.token())) {
         return;
     }
-    const std::string msg = fmt::format(
-        "{}\n\n{}",
-        fmt::format(fmt::runtime(lv_tr("Clear the plate and load {}. The tower prints in the "
-                                       "middle of the bed.")),
-                    params.material),
-        lv_tr("Pressure advance climbs as the tower grows. Watch the corners: tap - or + "
-              "whenever you like and the ramp stops so you can judge your own value."));
-    confirm_tower_print(msg, params, object_lifetime_.token(),
-                        []() { get_global_pa_tuning_overlay().begin_upload(); });
+    confirm_tower_print(
+        fmt::format(fmt::runtime(lv_tr("Clear the bed and load {}.")), params.material),
+        params.macros, object_lifetime_.token(),
+        []() { get_global_pa_tuning_overlay().begin_upload(); });
 }
 
 void PaTuningOverlay::fail_start(const std::string& message) {

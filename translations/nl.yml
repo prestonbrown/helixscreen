@@ -1,23 +1,23 @@
 locale: nl
 translations:
+  'Uses the start commands this printer''s maker set.': 'Gebruikt de startcommando''s van de printerfabrikant.'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': 'Je printer heeft geen startmacro, dus HelixScreen homet en verwarmt hem.'
+  'Uses your printer''s {} macro.': 'Gebruikt de macro {} van je printer.'
+  'Uses your printer''s {} and {} macros.': 'Gebruikt de macro''s {} en {} van je printer.'
+  'Clear the bed: this replaces the readings typed so far.': 'Maak het bed leeg: de tot nu toe ingevoerde metingen worden vervangen.'
+  'Clear the bed, then clean the plate and the nozzle tip.': 'Maak het bed leeg en reinig dan de plaat en de nozzlepunt.'
+  'Clear the bed and load {}.': 'Maak het bed leeg en laad {}.'
+  'Clear the bed, then stay and watch each strip.': 'Maak het bed leeg, blijf erbij en bekijk elke strook.'
+  'Say whose macros a test print follows, and ask before it starts': 'Zegt wiens macro''s een testprint volgt en vraagt het voor de start'
   'Slice it yourself': 'Zelf slicen'
   'Scan to get the cube''s STL file.': 'Scan voor het STL-bestand van de kubus.'
-  'Starts with this printer''s own commands.': 'Start met de eigen commando''s van deze printer.'
-  'Homes and heats by itself.': 'Homet en verwarmt zelf.'
-  'Homes and heats by itself, ends with {}.': 'Homet en verwarmt zelf, eindigt met {}.'
-  'Starts with {}.': 'Start met {}.'
-  'Starts with {}, ends with {}.': 'Start met {}, eindigt met {}.'
-  'Nozzle {}, bed {}': 'Nozzle {}, bed {}'
-  'Nozzle {}': 'Nozzle {}'
   '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} heeft een waarde voor {} nodig die een testprint niet heeft. Geef die een standaardwaarde in de macro.'
   'Confirm test prints': 'Testprints bevestigen'
-  'Show the macros and temperatures before a test print starts': 'Toont macro''s en temperaturen voordat een testprint start'
   'The cube does not fit this bed.': 'De kubus past niet op dit bed.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'De kubus print alleen met nozzles van 0,2, 0,4, 0,6 en 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'De kubus is gemaakt voor filament van 1,75 mm.'
   'The cube needs filament in the toolhead. Load it first.': 'De kubus heeft filament in de printkop nodig. Laad het eerst.'
   'Print the cube?': 'Kubus printen?'
-  'Clear the bed. The cube prints in the middle of it.': 'Maak het bed leeg. De kubus wordt in het midden geprint.'
   'Print the cube': 'Kubus printen'
   'Test cube': 'Testkubus'
   'Reading the cube': 'De kubus aflezen'
@@ -1258,7 +1258,6 @@ translations:
   Clean the nozzle, then resume.: Maak de nozzle schoon en hervat dan.
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: Maak de nozzle schoon, zet de probe-houder vast, verlaag de probesnelheid of sta meer pogingen toe (samples_tolerance_retries).
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: Maak de plaat schoon en maak een nieuwe bed mesh, of laat ZMOD voor elke print meten (SAVE_ZMOD_DATA MESH_TEST).
-  Clean the plate and the nozzle tip first. Clear the bed.: Maak eerst de plaat en de nozzlepunt schoon. Maak het bed leeg.
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: Maak de pogopinnen op de printkop en de wagen schoon, plaats de printkop opnieuw en probeer het nog eens.
   Clean up: Opruimen
   Clean {}: '{} schoonmaken'
@@ -1287,15 +1286,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Maak bed en nozzle vrij en herstart dan de firmware.
   Clear the bed and the nozzle, then try again.: Maak bed en nozzle vrij en probeer het opnieuw.
   Clear the bed first.: Maak eerst het bed vrij.
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Maak het bed vrij. Blijf bij de printer en kijk naar elke strook terwijl die print: je kunt op elk moment stoppen.'
-  Clear the bed. The print takes about an hour and a half.: Maak het bed leeg. De print duurt ongeveer anderhalf uur.
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: Maak het bed leeg. De print duurt ongeveer anderhalf uur. De nieuwe metingen vervangen de tot nu toe ingevoerde.
   Clear the clog in head T{1} (a cold pull works), then resume.: Verhelp de verstopping in kop T{1} (een cold pull werkt) en hervat dan.
   Clear the extruder?: De extruder leegmaken?
   Clear the nozzle and the part, then restart the firmware.: Maak nozzle en onderdeel vrij en herstart dan de firmware.
   Clear the nozzle and the purge chute, load {}, then resume.: Maak de nozzle en de purgegoot vrij, laad {} en hervat dan.
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: Maak de plaat vrij en laad {}. De firmware print zijn toren midden op het bed terwijl hij {} doorloopt.
-  Clear the plate and load {}. The tower prints in the middle of the bed.: Maak de plaat vrij en laad {}. De toren wordt midden op het bed geprint.
   Clear {}?: '{} wissen?'
   Cleared: Vrijgemaakt
   Cleared from settings — system unpair failed, may need OS Bluetooth: Uit instellingen gewist — ontkoppelen in systeem mislukt, mogelijk via OS-Bluetooth nodig
@@ -4508,8 +4502,6 @@ translations:
   Pressure Advance Tuning: Pressure advance afstellen
   Pressure advance: Pressure advance
   Pressure advance by material: Pressure advance per materiaal
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : 'Pressure advance stijgt naarmate de toren groeit. Let op de hoeken: tik wanneer je wilt op - of + en de oploop stopt, zodat je zelf een waarde kunt beoordelen.'
   Pressure advance from the nozzle sensor: Pressure advance via de nozzlesensor
   Pressure advance keeps corners sharp and lines even.: Pressure advance houdt hoeken scherp en lijnen gelijkmatig.
   Pressure advance per lane: 'Pressure advance per baan'

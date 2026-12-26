@@ -1,23 +1,23 @@
 locale: es
 translations:
+  'Uses the start commands this printer''s maker set.': 'Usa los comandos de inicio del fabricante de la impresora.'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': 'Tu impresora no tiene macro de inicio, así que HelixScreen hace el homing y la calienta.'
+  'Uses your printer''s {} macro.': 'Usa la macro {} de tu impresora.'
+  'Uses your printer''s {} and {} macros.': 'Usa las macros {} y {} de tu impresora.'
+  'Clear the bed: this replaces the readings typed so far.': 'Despeja la cama: esto reemplaza las lecturas introducidas hasta ahora.'
+  'Clear the bed, then clean the plate and the nozzle tip.': 'Despeja la cama y luego limpia la placa y la punta de la boquilla.'
+  'Clear the bed and load {}.': 'Despeja la cama y carga {}.'
+  'Clear the bed, then stay and watch each strip.': 'Despeja la cama, quédate y observa cada tira.'
+  'Say whose macros a test print follows, and ask before it starts': 'Dice qué macros sigue una impresión de prueba y pregunta antes de iniciarla'
   'Slice it yourself': 'Lamínalo tú'
   'Scan to get the cube''s STL file.': 'Escanea para obtener el archivo STL del cubo.'
-  'Starts with this printer''s own commands.': 'Empieza con los comandos propios de esta impresora.'
-  'Homes and heats by itself.': 'Hace homing y calienta por su cuenta.'
-  'Homes and heats by itself, ends with {}.': 'Hace homing y calienta por su cuenta, termina con {}.'
-  'Starts with {}.': 'Empieza con {}.'
-  'Starts with {}, ends with {}.': 'Empieza con {}, termina con {}.'
-  'Nozzle {}, bed {}': 'Boquilla {}, cama {}'
-  'Nozzle {}': 'Boquilla {}'
   '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} necesita un valor para {} que una impresión de prueba no tiene. Dale un valor predeterminado en la macro.'
   'Confirm test prints': 'Confirmar impresiones de prueba'
-  'Show the macros and temperatures before a test print starts': 'Muestra las macros y temperaturas antes de iniciar una impresión de prueba'
   'The cube does not fit this bed.': 'El cubo no cabe en esta cama.'
   'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'El cubo solo se imprime con boquillas de 0,2, 0,4, 0,6 y 0,8 mm.'
   'The cube is made for 1.75 mm filament.': 'El cubo está hecho para filamento de 1,75 mm.'
   'The cube needs filament in the toolhead. Load it first.': 'El cubo necesita filamento en el cabezal. Cárgalo primero.'
   'Print the cube?': '¿Imprimir el cubo?'
-  'Clear the bed. The cube prints in the middle of it.': 'Despeja la cama. El cubo se imprime en el centro.'
   'Print the cube': 'Imprimir el cubo'
   'Test cube': 'Cubo de prueba'
   'Reading the cube': 'Cómo leer el cubo'
@@ -1258,7 +1258,6 @@ translations:
   Clean the nozzle, then resume.: 'Limpia la boquilla y reanuda.'
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: Limpia la boquilla, aprieta el soporte de la sonda, baja la velocidad de sondeo o permite más reintentos (samples_tolerance_retries).
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: Limpia la placa y haz una nueva malla de cama, o deja que ZMOD mida antes de cada impresión (SAVE_ZMOD_DATA MESH_TEST).
-  Clean the plate and the nozzle tip first. Clear the bed.: Limpia primero la placa y la punta de la boquilla. Despeja la cama.
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: 'Limpia los pines pogo del cabezal y del carro, vuelve a asentar el cabezal y reintenta.'
   Clean up: 'Limpiar'
   Clean {}: Limpiar {}
@@ -1289,15 +1288,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Despeja la cama y la boquilla, y reinicia el firmware.
   Clear the bed and the nozzle, then try again.: Despeja la cama y la boquilla, e inténtalo de nuevo.
   "Clear the bed first.": "Despeja la cama primero."
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Despeja la cama. Quédate junto a la impresora y observa cada tira mientras se imprime: puedes retroceder en cualquier momento.'
-  Clear the bed. The print takes about an hour and a half.: Despeja la cama. La impresión tarda aproximadamente una hora y media.
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: Despeja la cama. La impresión tarda aproximadamente una hora y media. Sus lecturas sustituyen a las introducidas hasta ahora.
   Clear the clog in head T{1} (a cold pull works), then resume.: Elimina la obstrucción del cabezal T{1} (una extracción en frío funciona) y reanuda.
   Clear the extruder?: '¿Vaciar el extrusor?'
   Clear the nozzle and the part, then restart the firmware.: Despeja la boquilla y la pieza, y reinicia el firmware.
   Clear the nozzle and the purge chute, load {}, then resume.: Limpia la boquilla y el conducto de purga, carga {} y reanuda.
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: "Despeja la cama y carga {}. El firmware imprime su torre en el centro de la cama mientras recorre {}."
-  Clear the plate and load {}. The tower prints in the middle of the bed.: Despeja la cama y carga {}. La torre se imprime en el centro de la cama.
   Clear {}?: '¿Vaciar {}?'
   Cleared: Despejado
   Cleared from settings — system unpair failed, may need OS Bluetooth: Borrado de los ajustes; falló el desemparejamiento del sistema, puede que necesite el Bluetooth del SO
@@ -4419,8 +4413,6 @@ translations:
   Pressure Advance Tuning: Ajuste de Pressure Advance
   Pressure advance: Pressure Advance
   Pressure advance by material: 'Pressure Advance por material'
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : 'Pressure Advance sube a medida que crece la torre. Observa las esquinas: toca - o + cuando quieras y la rampa se detiene para que juzgues tu propio valor.'
   Pressure advance from the nozzle sensor: 'Pressure Advance con el sensor de la boquilla'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance mantiene las esquinas nítidas y las líneas uniformes.
   Pressure advance per lane: 'Pressure advance por carril'

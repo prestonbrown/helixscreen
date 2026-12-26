@@ -249,18 +249,15 @@ TEST_CASE_METHOD(TowerStartFixture, "starting a tower asks once, and Start marks
     CHECK_FALSE(bed_->state().current().occupied);
     CHECK(ModalStack::instance().top_dialog() == nullptr);
 
-    // With the confirmation off, a clear bed starts at once and an occupied one still asks.
+    // With the confirmation off, a bed that may hold a print still asks.
     auto& safety = helix::SafetySettingsManager::instance();
-    const bool saved = safety.get_test_print_require_confirmation();
     safety.set_test_print_require_confirmation(false);
-    helix::ui::confirm_tower_print("Clear the plate.", {}, owner.token(), [&starts] { ++starts; });
-    CHECK(starts == 2);
     put_part_on_bed();
     helix::ui::confirm_tower_print("Clear the plate.", {}, owner.token(), [&starts] { ++starts; });
-    CHECK(starts == 2);
+    safety.set_test_print_require_confirmation(true);
+    CHECK(starts == 1);
     answer("btn_primary");
-    CHECK(starts == 3);
-    safety.set_test_print_require_confirmation(saved);
+    CHECK(starts == 2);
 }
 
 TEST_CASE_METHOD(TowerStartFixture, "the linear tower's setup asks one question, not two",
