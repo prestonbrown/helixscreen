@@ -475,6 +475,7 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
     // What the firmware edit command takes beyond type and color, where the
     // firmware writes lane_data.
     std::string identity_params;
+    std::shared_ptr<EditUndo> undo;
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -492,6 +493,7 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
                             lv_tr("Still reading the printer's lane records"),
                             lv_tr("Try again in a moment."));
         }
+        undo = begin_edit_undo_locked(slot_index, entry->info);
         normalized_material = write_port_locked(slot_index, entry->info, info);
 
         // Brand, spool, weights, colour name and temperatures go in the
@@ -531,10 +533,12 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
         // the module purges in full after one, and shorter after a close one.
         auto err = execute_gcode(
             "IFS_SET_MATERIAL SLOT=" +
-            std::to_string(slot_index + 1) + // DISPLAY_NUMBERING_OK: gcode wire, not a label
-            " TYPE=" + normalized_material + " COLOR=" +
-            (ams::is_declarable_color(info.color_rgb) ? color_hex : "") + identity_params);
+                std::to_string(slot_index + 1) + // DISPLAY_NUMBERING_OK: gcode wire, not a label
+                " TYPE=" + normalized_material + " COLOR=" +
+                (ams::is_declarable_color(info.color_rgb) ? color_hex : "") + identity_params,
+            nullptr, undo_edit_if_rejected(undo));
         if (!err.success()) {
+            undo_edit(undo, err.user_msg);
             return err;
         }
     } else {
@@ -547,6 +551,7 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
         // picked up without ceremony.
         auto err = write_adventurer_json(slot_index, color_hex, normalized_material);
         if (!err.success()) {
+            undo_edit(undo, err.user_msg);
             return err;
         }
 
@@ -631,11 +636,7 @@ void AmsBackendAd5xIfs::paint_record_temps_locked(
     const std::string& firmware_material = materials_[static_cast<size_t>(slot_index)];
     std::string material;
     if (pending && pending->material) {
-        // The record takes an edit once it is written; until then its
-        // temperatures are the filament's before it.
-        if (firmware_edit_out_locked(slot_index)) {
-            return;
-        }
+        // The record already holds the edit's temperatures.
         material = *pending->material;
     } else if (ovr.material.empty() || ovr.material == firmware_material) {
         material = firmware_material;

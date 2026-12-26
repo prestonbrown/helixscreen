@@ -705,6 +705,7 @@ TEST_CASE("AD5X IFS lane truth: a refused firmware write leaves the record witho
     SlotInfo edit = h.backend.get_slot_info(0);
     edit.material = "PETG";
     edit.color_rgb = 0x00FF00;
+    edit.brand = "Polymaker";
     helix::test::edit_slot_as_user(h.backend, 0, edit);
 
     CHECK_FALSE(h.pending());
@@ -712,10 +713,12 @@ TEST_CASE("AD5X IFS lane truth: a refused firmware write leaves the record witho
     if (rec.is_object()) {
         CHECK(rec["color"].is_null());
         CHECK(rec["material"].is_null());
+        CHECK(rec.value("vendor_name", nlohmann::json()).is_null());
     }
     const SlotInfo shown = h.backend.get_slot_info(0);
     CHECK(shown.color_rgb == 0xFF0000u);
     CHECK(shown.material == "PLA");
+    CHECK(shown.brand.empty());
 }
 
 TEST_CASE("AD5X IFS lane truth: a CHANGE_ZCOLOR from the LCD beats the record",

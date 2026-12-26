@@ -123,11 +123,13 @@ class TestableModuleBackend : public AmsBackendAd5xIfs {
         return helix::AmsErrorHelper::success();
     }
     helix::AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()>,
-                                  helix::SharedCallback<void(const MoonrakerError&)>,
+                                  helix::SharedCallback<void(const MoonrakerError&)> on_error,
                                   bool) override {
-        captured_gcodes.push_back(gcode);
-        return helix::AmsErrorHelper::success();
+        captured_error = std::move(on_error);
+        return execute_gcode(gcode);
     }
+    /// The last command's error answer.
+    helix::SharedCallback<void(const MoonrakerError&)> captured_error;
     bool toolhead_homed() const override {
         return homed;
     }
@@ -801,6 +803,15 @@ TEST_CASE("AD5X IFS module ops dispatch the module's macros", "[ams][ad5x_ifs][i
         // Bare hex: Klipper reads '#' as a comment. SLOT is 1-based.
         CHECK(backend.has_gcode("IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3"));
         CHECK(backend.wire().fake_client().rpc_count("server.database.post_item") == posts + 1);
+
+        // An edit the module refuses leaves the lane and its record alone.
+        info.brand = "Elegoo";
+        REQUIRE(helix::test::apply_edit(backend, 1, info).success());
+        REQUIRE(backend.captured_error);
+        MoonrakerError refused;
+        refused.type = MoonrakerErrorType::JSON_RPC_ERROR;
+        backend.captured_error(refused);
+        CHECK(backend.get_slot_info(1).brand == "Polymaker");
 
         // No color is sent as none: a gray would shorten the module's purge.
         info.color_rgb = helix::kAmsDefaultSlotColor;

@@ -3511,6 +3511,8 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
                         info.spoolman_id == 0 && info.local_spool_id == 0;
     bool firmware_clear = false;
     std::string (*clear_gcode)(int) = nullptr;
+    std::shared_ptr<EditUndo> undo;
+    bool was_unset = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -3558,8 +3560,11 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             slot_index < static_cast<int>(system_info_.units[0].slots.size())) {
             auto& slot = system_info_.units[0].slots[slot_index];
             const int old_mapped_tool = slot.mapped_tool;
+            if (firmware_edit) {
+                undo = begin_edit_undo_locked(slot_index, slot);
+            }
             slot.assign_filament_fields(info);
-            const bool was_unset = head_reads_unset_locked(slot_index);
+            was_unset = head_reads_unset_locked(slot_index);
 
             // Tool mapping change: persist via ASSIGN_TOOL outside the lock.
             // slot.mapped_tool stores "which G-code tool number activates this physical
@@ -3633,17 +3638,34 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             }
         }
         restate_pending_as_stored(slot_index, rgb, firmware_type);
+        std::optional<std::pair<std::string, std::uint32_t>> waited_for;
         {
             // A lane settling after an empty reading now waits for this spool:
             // its refill states what is written here.
             std::lock_guard<std::mutex> lock(mutex_);
             const auto remembered = remembered_spool_.find(slot_index);
             if (remembered != remembered_spool_.end()) {
+                waited_for = remembered->second;
                 remembered->second = {firmware_type, rgb & 0xFFFFFFu};
             }
         }
+        const auto also_undo = [this, slot_index, waited_for, was_unset]() {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (const auto remembered = remembered_spool_.find(slot_index);
+                waited_for && remembered != remembered_spool_.end()) {
+                remembered->second = *waited_for;
+            }
+            if (was_unset) {
+                // The record says the lane is unset again.
+                file_head_statement_locked(slot_index,
+                                           static_cast<size_t>(slot_index) < head_filament_.size()
+                                               ? head_filament_[static_cast<size_t>(slot_index)]
+                                               : std::nullopt);
+            }
+        };
         AmsError sent = execute_gcode(
-            write_gcode(slot_index, IMoonrakerAPI::gcode_param_value(firmware_type), rgb));
+            write_gcode(slot_index, IMoonrakerAPI::gcode_param_value(firmware_type), rgb), nullptr,
+            undo_edit_if_rejected(undo, also_undo));
         if (!sent.success()) {
             // The slot fields, the staged override, the persisted record and
             // the event have already gone out; only the firmware's copy of

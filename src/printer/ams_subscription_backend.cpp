@@ -890,12 +890,86 @@ AmsSubscriptionBackend::withdraw_edit_if_rejected(int slot_index) {
     };
 }
 
-bool AmsSubscriptionBackend::firmware_edit_out(int slot_index) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return firmware_edit_out_locked(slot_index);
+std::shared_ptr<AmsSubscriptionBackend::EditUndo>
+AmsSubscriptionBackend::begin_edit_undo_locked(int slot_index, const SlotInfo& shown) {
+    auto undo = std::make_shared<EditUndo>();
+    undo->slot_index = slot_index;
+    undo->shown = shown;
+    if (const auto it = overrides_.find(slot_index); it != overrides_.end()) {
+        undo->record = it->second;
+    }
+    undo->spoolman = helix::ams::lane_sources(lane_id(slot_index)).spoolman;
+    std::weak_ptr<EditUndo>& latest = edit_undos_[slot_index];
+    undo->earlier = latest;
+    latest = undo;
+    return undo;
 }
 
-bool AmsSubscriptionBackend::firmware_edit_out_locked(int slot_index) const {
+void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
+                                       const std::string& reason,
+                                       const std::function<void()>& also_undo) {
+    const int slot_index = undo->slot_index;
+    const helix::ams::LaneId lane = lane_id(slot_index);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const std::shared_ptr<EditUndo> latest = edit_undos_[slot_index].lock();
+        if (latest != undo) {
+            if (latest && latest->earlier.lock() == undo) {
+                latest->shown = undo->shown;
+                latest->record = undo->record;
+                latest->spoolman = undo->spoolman;
+                latest->earlier = undo->earlier;
+            }
+            return;
+        }
+        edit_undos_.erase(slot_index);
+    }
+    spdlog::warn("{} edit of slot {} undone: {}", backend_log_tag(), slot_index, reason);
+    // Ahead of the record's own save, whose answer would settle it as written.
+    helix::ams::withdraw_pending(lane, reason);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        edit_awaiting_echo_.erase(slot_index);
+        if (undo->record) {
+            overrides_[slot_index] = *undo->record;
+            if (override_store_) {
+                helix::ams::save_override_async(override_store_.get(), slot_index, *undo->record,
+                                                backend_log_tag(), "Undone edit", lane);
+            }
+        } else {
+            overrides_.erase(slot_index);
+            if (override_store_) {
+                helix::ams::clear_override_async(override_store_.get(), slot_index,
+                                                 backend_log_tag(), "Undone edit", lane);
+            }
+        }
+        if (SlotInfo* slot = cached_slot_locked(slot_index)) {
+            slot->assign_filament_fields(undo->shown);
+        }
+    }
+    if (undo->spoolman && !helix::ams::lane_sources(lane).spoolman) {
+        helix::ams::ingest(lane, *undo->spoolman);
+    }
+    if (also_undo) {
+        also_undo();
+    }
+    repaint_slot_from_lane(slot_index);
+    emit_event(kEventSlotChanged, std::to_string(slot_index));
+}
+
+helix::SharedCallback<void(const MoonrakerError&)>
+AmsSubscriptionBackend::undo_edit_if_rejected(std::shared_ptr<EditUndo> undo,
+                                              std::function<void()> also_undo) {
+    return [this, undo = std::move(undo),
+            also_undo = std::move(also_undo)](const MoonrakerError& err) {
+        if (!err.command_may_still_run()) {
+            undo_edit(undo, err.message, also_undo);
+        }
+    };
+}
+
+bool AmsSubscriptionBackend::firmware_edit_out(int slot_index) {
+    std::lock_guard<std::mutex> lock(mutex_);
     const auto it = firmware_edits_out_.find(slot_index);
     return it != firmware_edits_out_.end() && !it->second.expired();
 }

@@ -1672,6 +1672,7 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
 
     std::optional<RecordWrite> record_write;
     std::string spool_gcode;
+    helix::SharedCallback<void(const MoonrakerError&)> on_refused;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto* slot = system_info_.units[0].get_slot(slot_index);
@@ -1725,6 +1726,18 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
                          backend_log_tag(), slot_index);
             return AmsErrorHelper::busy_with_print();
         }
+        // Left standing, a refused edit's own bookkeeping would write it to the
+        // head again as a restore.
+        on_refused = undo_edit_if_rejected(begin_edit_undo_locked(slot_index, *slot),
+                                           [this, idx, inserted = insert_since_declaration_[idx],
+                                            card = card_linked_past_[idx], spool = spool_edit_[idx],
+                                            sent = sent_record_[idx]]() {
+                                               std::lock_guard<std::mutex> relock(mutex_);
+                                               insert_since_declaration_[idx] = inserted;
+                                               card_linked_past_[idx] = card;
+                                               spool_edit_[idx] = spool;
+                                               sent_record_[idx] = sent;
+                                           });
         slot->assign_filament_fields(info);
         insert_since_declaration_[static_cast<size_t>(slot_index)] = false;
 
@@ -1771,8 +1784,10 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
         spdlog::info("{} head {}: {}", tag, slot_index, spool_gcode);
         api_->execute_gcode(
             spool_gcode, []() {},
-            [tag, slot_index](const MoonrakerError& err) {
+            [tag, slot_index, token = lifetime_.token(), on_refused](const MoonrakerError& err) {
                 spdlog::warn("{} head {} spool link failed: {}", tag, slot_index, err.message);
+                token.defer("AmsBackendSnapmaker::spool_link_refused",
+                            [on_refused, err]() { on_refused(err); });
             },
             /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
             /*caller_surfaces_errors=*/false);
@@ -1783,7 +1798,7 @@ AmsError AmsBackendSnapmaker::apply_user_edit(int slot_index, const SlotInfo& in
     // record but flags the head official, as an RFID spool, and the firmware
     // then refuses plain writes to it.
     if (record_write) {
-        write_task_filament_record(slot_index, info, *record_write);
+        write_task_filament_record(slot_index, info, *record_write, on_refused);
     }
 
     // Pass slot_index as event data so AmsState can do a targeted slot sync.
@@ -3612,8 +3627,9 @@ AmsBackendSnapmaker::plan_record_write_locked(int head, const SlotInfo& info,
     return RecordWrite{*needs_force, lines, std::move(kept_subtype), spool_id};
 }
 
-void AmsBackendSnapmaker::write_task_filament_record(int head, const SlotInfo& info,
-                                                     const RecordWrite& plan) {
+void AmsBackendSnapmaker::write_task_filament_record(
+    int head, const SlotInfo& info, const RecordWrite& plan,
+    helix::SharedCallback<void(const MoonrakerError&)> on_refused) {
     const std::string gcode = build_filament_config_gcode(head, info, plan.force, plan.lines,
                                                           plan.kept_subtype, plan.spool_id);
     if (gcode.empty() || !api_) {
@@ -3623,8 +3639,11 @@ void AmsBackendSnapmaker::write_task_filament_record(int head, const SlotInfo& i
     spdlog::info("{} writing head {} filament record: {}", tag, head, info.material);
     api_->execute_gcode(
         gcode, [tag, head]() { spdlog::debug("{} head {} filament record written", tag, head); },
-        [tag, head](const MoonrakerError& err) {
+        [tag, head, token = lifetime_.token(),
+         on_refused = std::move(on_refused)](const MoonrakerError& err) {
             spdlog::warn("{} head {} filament record write failed: {}", tag, head, err.message);
+            token.defer("AmsBackendSnapmaker::record_write_refused",
+                        [on_refused, err]() { on_refused(err); });
         },
         /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
         /*caller_surfaces_errors=*/false);

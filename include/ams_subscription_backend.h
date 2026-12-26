@@ -748,9 +748,35 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// erases nothing now. Takes mutex_.
     [[nodiscard]] bool defer_clear_to_firmware_write(int slot_index);
 
+    /// For an edit whose record is saved ahead of the firmware write, because
+    /// the record also holds what the firmware takes no part of: the lane as it
+    /// was before the edit, to go back to when the printer refuses it.
+    struct EditUndo {
+        int slot_index = -1;
+        SlotInfo shown;
+        std::optional<helix::ams::FilamentSlotOverride> record;
+        std::optional<helix::ams::Observation> spoolman;
+        /// The edit this one was made over, while its own answer is out.
+        std::weak_ptr<EditUndo> earlier;
+    };
+    /// Takes that snapshot. Call before the edit touches @p shown or the
+    /// record. Caller holds mutex_.
+    [[nodiscard]] std::shared_ptr<EditUndo> begin_edit_undo_locked(int slot_index,
+                                                                   const SlotInfo& shown);
+    /// Puts the lane, its record and its spool back as @p undo has them,
+    /// withdraws the pending edit with @p reason and repaints. An edit made
+    /// since keeps the lane, and goes back to @p undo's state if it is refused
+    /// too. @p also_undo puts back what the backend itself moved for the edit.
+    /// Main thread, without mutex_.
+    void undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason,
+                   const std::function<void()>& also_undo = {});
+    /// The error answer to the edit's firmware write: undo_edit(), except on a
+    /// timeout, after which Klipper may still run the write.
+    [[nodiscard]] helix::SharedCallback<void(const MoonrakerError&)>
+    undo_edit_if_rejected(std::shared_ptr<EditUndo> undo, std::function<void()> also_undo = {});
+
   public:
     [[nodiscard]] bool firmware_edit_out(int slot_index) override;
-    [[nodiscard]] bool firmware_edit_out_locked(int slot_index) const;
 
   protected:
     /// Save @p slot_index's staged record. A failure is reported to the user
@@ -893,6 +919,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// The latest such write per slot, alive while its callbacks are. Guarded
     /// by mutex_.
     std::unordered_map<int, std::weak_ptr<FirmwareEditFate>> firmware_edits_out_;
+    /// The latest begin_edit_undo_locked() per slot, alive while its callbacks
+    /// are. Guarded by mutex_.
+    std::unordered_map<int, std::weak_ptr<EditUndo>> edit_undos_;
     /// A read is out, and another was asked for while it was. Main thread.
     bool refresh_in_flight_ = false;
     bool refresh_again_ = false;
