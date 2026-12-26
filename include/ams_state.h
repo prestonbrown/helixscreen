@@ -291,24 +291,6 @@ class AmsState {
     lv_subject_t* get_ams_page_unit_name_subject() {
         return &ams_page_unit_name_;
     }
-    lv_subject_t* get_ams_page_has_logo_subject() {
-        return &ams_page_has_logo_;
-    }
-    lv_subject_t* get_ams_page_unit_logo_color_subject() {
-        return &ams_page_unit_logo_color_;
-    }
-    /// @}
-
-    /// @name Dryer Constants
-    /// @{
-    static constexpr int DEFAULT_DRYER_TEMP_C = 55;        ///< Default dryer temp (PETG)
-    static constexpr int DEFAULT_DRYER_DURATION_MIN = 240; ///< Default duration (4 hours)
-    static constexpr int kMinDryerTempC = 35;              ///< Minimum dryer temperature
-    static constexpr int kMaxDryerTempC = 70;              ///< Maximum dryer temperature
-    static constexpr int kMinDryerDurationMin = 30;        ///< Minimum duration (30 min)
-    static constexpr int kMaxDryerDurationMin = 720;       ///< Maximum duration (12 hours)
-    static constexpr int kDryerTempStepC = 5;              ///< Temperature adjustment step
-    static constexpr int kDryerDurationStepMin = 30;       ///< Duration adjustment step
     /// @}
 
     static AmsState& instance();
@@ -1036,17 +1018,6 @@ class AmsState {
     }
 
     /**
-     * @brief 1 while the active backend lets the user switch Endless Spool on
-     * and off (EndlessSpoolCapabilities::switchable), else 0.
-     *
-     * Registered for XML as `ams_endless_spool_switchable`; gates the one
-     * Endless Spool switch in the device-operations overlay.
-     */
-    lv_subject_t* get_endless_spool_switchable_subject() {
-        return &ams_endless_spool_switchable_;
-    }
-
-    /**
      * @brief 1 while Endless Spool is switched on (with or without a backup to
      * switch to), else 0. Registered for XML as `ams_endless_spool_on`.
      */
@@ -1116,24 +1087,6 @@ class AmsState {
      */
     lv_subject_t* get_ams_system_name_subject() {
         return &ams_system_name_;
-    }
-
-    /**
-     * @brief Get system logo path subject
-     * @return Subject holding logo image path (e.g., "A:assets/images/ams/ercf_64.png")
-     */
-    lv_subject_t* get_ams_system_logo_subject() {
-        return &ams_system_logo_;
-    }
-
-    /// 1 while the system has a logo for ams_system_logo; XML hides the image on 0.
-    lv_subject_t* get_ams_system_has_logo_subject() {
-        return &ams_system_has_logo_;
-    }
-
-    /// 1 when the system logo is full-color art (drawn untinted), 0 for a mono mark
-    lv_subject_t* get_ams_system_logo_color_subject() {
-        return &ams_system_logo_color_;
     }
 
     /**
@@ -1250,17 +1203,6 @@ class AmsState {
      */
     lv_subject_t* get_external_spool_color_subject() {
         return &external_spool_color_;
-    }
-
-    /**
-     * @brief Get external spool material subject (string)
-     * @return Subject holding the external spool's material name
-     *         (e.g. "PLA"), "" if no external spool assigned. Pure reflector
-     *         of get_external_spool_info() — updated at every site that
-     *         updates external_spool_color_.
-     */
-    lv_subject_t* get_external_spool_material_subject() {
-        return &external_spool_material_;
     }
 
     /**
@@ -1456,14 +1398,6 @@ class AmsState {
     // Dryer Subject Accessors (for AMS systems with integrated drying)
 
     /**
-     * @brief Get dryer supported subject
-     * @return Subject holding 1 if dryer is available, 0 otherwise
-     */
-    lv_subject_t* get_dryer_supported_subject() {
-        return &dryer_supported_;
-    }
-
-    /**
      * @brief Get dryer active subject
      * @return Subject holding 1 if currently drying, 0 otherwise
      */
@@ -1477,54 +1411,6 @@ class AmsState {
      */
     lv_subject_t* get_dryer_current_temp_subject() {
         return &dryer_current_temp_;
-    }
-
-    /**
-     * @brief Get dryer target temperature subject
-     * @return Subject holding target temp in degrees C (integer, 0 = off)
-     */
-    lv_subject_t* get_dryer_target_temp_subject() {
-        return &dryer_target_temp_;
-    }
-
-    /**
-     * @brief Get dryer remaining minutes subject
-     * @return Subject holding minutes remaining
-     */
-    lv_subject_t* get_dryer_remaining_min_subject() {
-        return &dryer_remaining_min_;
-    }
-
-    /**
-     * @brief Get dryer progress percentage subject
-     * @return Subject holding 0-100 progress, or -1 if not drying
-     */
-    lv_subject_t* get_dryer_progress_pct_subject() {
-        return &dryer_progress_pct_;
-    }
-
-    /**
-     * @brief Get dryer current temperature text subject
-     * @return Subject holding formatted temp string (e.g., "45C")
-     */
-    lv_subject_t* get_dryer_current_temp_text_subject() {
-        return &dryer_current_temp_text_;
-    }
-
-    /**
-     * @brief Get dryer target temperature text subject
-     * @return Subject holding formatted temp string (e.g., "55C" or "---")
-     */
-    lv_subject_t* get_dryer_target_temp_text_subject() {
-        return &dryer_target_temp_text_;
-    }
-
-    /**
-     * @brief Get dryer time remaining text subject
-     * @return Subject holding formatted time string (e.g., "2:30 left" or "")
-     */
-    lv_subject_t* get_dryer_time_text_subject() {
-        return &dryer_time_text_;
     }
 
     /// Select which AMS unit the scalar dryer subjects mirror (the opened unit).
@@ -1572,15 +1458,6 @@ class AmsState {
     lv_subject_t* get_clog_meter_label_left_subject() {
         return &clog_meter_label_left_;
     }
-    lv_subject_t* get_clog_meter_label_right_subject() {
-        return &clog_meter_label_right_;
-    }
-    lv_subject_t* get_clog_meter_note_kind_subject() {
-        return &clog_meter_note_kind_;
-    }
-    lv_subject_t* get_clog_meter_note_text_subject() {
-        return &clog_meter_note_text_;
-    }
 
     /**
      * @brief The last minute of one buffer reading, for the trace beside a slider
@@ -1626,9 +1503,6 @@ class AmsState {
     }
     lv_subject_t* get_buffer_short_text_subject() {
         return &buffer_short_text_;
-    }
-    lv_subject_t* get_buffer_lean_text_subject() {
-        return &buffer_lean_text_;
     }
     lv_subject_t* get_buffer_target_text_subject() {
         return &buffer_target_text_;
@@ -1702,48 +1576,6 @@ class AmsState {
      */
     void install_motion_sensor_observer();
 
-    /**
-     * @brief Get current modal target temperature
-     * @return Temperature in degrees C
-     */
-    [[nodiscard]] int get_modal_target_temp() const {
-        return lv_subject_get_int(const_cast<lv_subject_t*>(&modal_target_temp_));
-    }
-
-    /**
-     * @brief Get current modal duration
-     * @return Duration in minutes
-     */
-    [[nodiscard]] int get_modal_duration_min() const {
-        return lv_subject_get_int(const_cast<lv_subject_t*>(&modal_duration_min_));
-    }
-
-    lv_subject_t* get_modal_target_temp_subject() {
-        return &modal_target_temp_;
-    }
-    lv_subject_t* get_modal_duration_subject() {
-        return &modal_duration_min_;
-    }
-
-    /**
-     * @brief Adjust modal target temperature
-     * @param delta_c Change in degrees (+5 or -5)
-     */
-    void adjust_modal_temp(int delta_c);
-
-    /**
-     * @brief Adjust modal duration
-     * @param delta_min Change in minutes (+30 or -30)
-     */
-    void adjust_modal_duration(int delta_min);
-
-    /**
-     * @brief Set modal values from a preset
-     * @param temp_c Target temperature
-     * @param duration_min Duration in minutes
-     */
-    void set_modal_preset(int temp_c, int duration_min);
-
     // Currently Loaded Display Subjects (for reactive "Currently Loaded" card)
 
     /**
@@ -1768,20 +1600,6 @@ class AmsState {
      */
     lv_subject_t* get_current_weight_text_subject() {
         return &current_weight_text_;
-    }
-
-    /**
-     * @brief Get current has weight subject
-     * @return Subject holding 1 if weight data available, 0 otherwise (for visibility binding)
-     */
-    lv_subject_t* get_current_has_weight_subject() {
-        return &current_has_weight_;
-    }
-
-    /// 1 while ams_current_material_text names a filament, 0 while it is
-    /// empty or the unloaded placeholder.
-    lv_subject_t* get_current_has_material_subject() {
-        return &current_has_material_;
     }
 
     /**
@@ -2740,28 +2558,6 @@ class AmsState {
     /// @return whether the subject changed
     static bool write_slot_name(lv_subject_t* subject, size_t buf_size, const SlotInfo& slot);
 
-    /**
-     * @brief Probe for ACE via REST endpoint
-     *
-     * Makes an async REST call to /server/ace/info. If successful,
-     * creates ACE backend via lv_async_call to maintain thread safety.
-     *
-     * @param api IMoonrakerAPI instance for REST calls
-     * @param client helix::IMoonrakerClient instance for the backend
-     */
-    void probe_ace(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
-
-    /**
-     * @brief Create and start ACE backend
-     *
-     * Called on main thread after successful ACE probe.
-     * Must be called from LVGL thread context.
-     *
-     * @param api IMoonrakerAPI instance
-     * @param client helix::IMoonrakerClient instance
-     */
-    void create_ace_backend(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
-
     /// Backend-0 slot subject from @p subjects with @p lifetime set to
     /// get_subjects_lifetime(); nullptr and an empty token out of range.
     lv_subject_t* slot_subject(int slot_index, SubjectLifetime& lifetime,
@@ -3241,10 +3037,6 @@ class AmsState {
     char dryer_target_temp_text_buf_[16];
     helix::Subject dryer_time_text_{};
     char dryer_time_text_buf_[32];
-
-    // Dryer modal editing subjects (user-adjustable values)
-    helix::Subject modal_target_temp_{};  ///< Modal's target temp in °C (raw int subject)
-    helix::Subject modal_duration_min_{}; ///< Modal's duration in minutes (raw int subject)
 
     ClogInputs clog_inputs_;
 
