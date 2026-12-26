@@ -365,7 +365,8 @@ def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int])
                 continue
             least = limits.of(f"growth/{metric}/least")
             roomy = value + max(value * limits.of("ceiling/margin_percent") // 100, least)
-            if most > roomy * 1.35:
+            # The test host and a desktop differ by up to 40% on a row and share its ceiling.
+            if most > roomy * 1.5:
                 print(f"! ceiling/{row} is loose. Lower it to {roomy} so the room does not fill "
                       "up again.")
             own = f"growth/{row}/percent"
