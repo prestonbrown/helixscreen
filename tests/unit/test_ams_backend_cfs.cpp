@@ -393,6 +393,13 @@ TEST_CASE("CFS bypass: stock dialect declaration + sensor derivation", "[ams][cf
 
     SECTION("disable re-arms the CFS and clears the declaration") {
         backend.enable_bypass();
+
+        // Refused, the box is still stood down, so bypass stays on and the
+        // next disable sends it again.
+        backend.reject = true;
+        REQUIRE(backend.disable_bypass().success());
+        CHECK(backend.is_bypass_active());
+        backend.reject = false;
         backend.captured.clear();
 
         auto err = backend.disable_bypass();

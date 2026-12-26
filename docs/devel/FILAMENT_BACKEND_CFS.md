@@ -438,7 +438,8 @@ in the constructor and converges on the first full box frame in `handle_status`:
   box must stand down, or a print-file tool change / its runout refill can drive bay
   filament into the tube the external spool occupies), latches `bypass_declared_`, and
   `derive_stock_bypass_locked()` maps toolhead-sensor filament with no active lane to the
-  `-2` sentinel. `disable` re-arms with `ENABLE=1` and drops the declaration.
+  `-2` sentinel. `disable` re-arms with `ENABLE=1` and drops the declaration once Klipper has
+  run it: if it is refused, bypass stays on and the toggle can be turned off again.
 
 Two deliberate subtleties in the stock derivation:
 
