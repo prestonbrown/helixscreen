@@ -7,7 +7,7 @@
 // each with its own filament and spool, a change is a swap.
 //
 // Built on AmsBackendToolChanger, which already owns the tool slots, the slot
-// store, the optimistic swap dispatch and park. INDX publishes no changer
+// store, the edits and what a swap shows. INDX publishes no changer
 // status object, so the tool on the head comes from the macro contract in
 // indx_contract.h, fed to the base as a tool reading.
 
@@ -89,17 +89,14 @@ class AmsBackendIndx : public AmsBackendToolChanger,
 
     [[nodiscard]] std::string nozzle_heat_blocked_reason() const override;
 
-    /// The Suite's LOAD_FILAMENT takes MEASURE=1, which records the measured heat
-    /// capacity for the tool, one with a material recorded included.
+    /// The Suite's LOAD_FILAMENT takes MEASURE=1, which records the measured heat capacity for the
+    /// tool.
     [[nodiscard]] bool supports_measured_load() const override {
         return contract_.recognized && contract_.has_measured_load;
     }
 
-    /// INDX's `heat` line (INDX_SET_TEMP), its confirmed one where INDX
-    /// publishes it, for a target above 0 on the Smart Head's extruder, so
-    /// INDX's heat rules apply. nullopt (the heater command) without the screen
-    /// API or the action, for a line that names no {temp}, and for a target
-    /// that rounds to 0, which is never refused.
+    /// INDX's `heat` line, so its heat rules apply. nullopt sends the heater command: no such
+    /// action, a line naming no {temp}, or a target that rounds to 0, which is never refused.
     [[nodiscard]] std::optional<std::string> nozzle_target_gcode(const std::string& heater,
                                                                  double celsius) const override;
 
@@ -143,12 +140,8 @@ class AmsBackendIndx : public AmsBackendToolChanger,
         return AmsSubscriptionBackend::run_edit_follow_up(slot_index, before, after);
     }
 
-    /// The tool changer's edit, plus the spool link written to the tool's own
-    /// `T<n>.spool_id` macro variable where its macro declares one: that
-    /// variable is the firmware's link, so a macro or another client that
-    /// changes it wins over the lane record. On the INDX Suite a new material
-    /// or color is also recorded in INDX with INDX_SET_MATERIAL, which
-    /// `indx_api.tools` states back.
+    /// The tool changer's edit, plus the spool link and, on the Suite, the material and color where
+    /// INDX keeps them: it states both back, so a macro or another client that changes them wins.
     AmsError apply_user_edit(int slot_index, const SlotInfo& info) override;
 
     /// On the Suite a load states TYPE, so one of a tool whose lane and INDX
@@ -167,16 +160,12 @@ class AmsBackendIndx : public AmsBackendToolChanger,
     const char* backend_log_tag() const override {
         return "[AMS INDX]";
     }
-    AmsError do_change_tool(int tool_number) override;
-    AmsError do_park_active_tool() override;
-    AmsError do_load_filament(int slot_index) override;
-    AmsError do_load_filament_measured(int slot_index) override;
-    /// INDX_UNLOAD through the Suite's unload action, its confirmed line
-    /// since the user chose Unload; otherwise the base's refusal (taking
-    /// filament out is by hand).
-    AmsError do_unload_filament(int slot_index) override;
-    /// Load only: unload is by hand. One ineligible tool refuses the batch.
-    AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
+    AmsError do_change_tool(int tool_number) override; // the mounted tool is a success
+    /// LOAD_FILAMENT and INDX_UNLOAD only where the printer publishes them, and never what would
+    /// swap nozzles under a paused print. A batch loads only: unload is by hand.
+    [[nodiscard]] AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override;
+    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                        const SlotInfo& edited) const override;
     AmsError do_execute_device_action(const std::string& action_id, const std::any& value) override;
     /// The tool cycle and the calibrations report when the printer finishes
     /// them; every other action is the untracked one.
@@ -186,11 +175,8 @@ class AmsBackendIndx : public AmsBackendToolChanger,
     AmsError do_run_edit_follow_up(int slot_index, const SlotInfo& before,
                                    const SlotInfo& after) override;
 
-    /// Why the heater-model update for this edit may not be offered or sent
-    /// now, or success with @p values set to the preset it sends: the
-    /// SET_TOOL_FILAMENT macro, a preset the material names and the old one did
-    /// not, a tool with a hotend, and that tool mounted or the head empty.
-    /// Caller holds mutex_.
+    /// Why the heater-model update for this edit may not be offered or sent now, or success with @p
+    /// values set to the preset it sends. Caller holds mutex_.
     [[nodiscard]] AmsError follow_up_refusal_locked(int slot_index, const SlotInfo& before,
                                                     const SlotInfo& after, std::string& preset_key,
                                                     indx::FilamentPreset& values) const;
@@ -199,9 +185,8 @@ class AmsBackendIndx : public AmsBackendToolChanger,
     /// can heat without one.
     [[nodiscard]] virtual double nozzle_target_c() const;
 
-    /// The line for @p op from INDX's screen action: nullopt when INDX
-    /// publishes no such action (send the macro command), an empty string
-    /// when its template could not be filled (send nothing). Caller holds mutex_.
+    /// INDX's own line for @p op: nullopt when it publishes no such action (send the macro
+    /// command), empty when its template could not be filled (send nothing). Caller holds mutex_.
     [[nodiscard]] std::optional<std::string>
     screen_line_locked(helix::indx::Op op, const helix::indx::ActionParams& params,
                        bool user_asked) const;
@@ -215,14 +200,19 @@ class AmsBackendIndx : public AmsBackendToolChanger,
     /// head_filament_ops() with mutex_ held by the caller.
     [[nodiscard]] HeadFilamentOps head_filament_ops_locked(int head) const;
 
+    [[nodiscard]] AmsError plan_change_locked(int tool, JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_park_locked(JobPlan& plan) const;
+    [[nodiscard]] AmsError plan_unload_locked(int tool, JobPlan& plan) const;
+    /// One line per tool, in order. One that may not load refuses them all.
+    [[nodiscard]] AmsError plan_load_locked(const std::vector<int>& slots, bool measure,
+                                            JobPlan& plan) const;
+
     /// Why @p slot may not be loaded now, or success: the checks a single
     /// load and every tool of a batch share. Caller holds mutex_.
     [[nodiscard]] AmsError load_refusal_locked(int slot) const;
 
-    /// Raise the tool fault (a half-seated tool, or one INDX marks for
-    /// attention) as the backend's ERROR action while it holds, and withdraw it
-    /// when it clears, so the error bridge presents current_error() and its
-    /// recovery buttons. True when the action changed. Caller holds mutex_.
+    /// Raise a half-seated tool, or one INDX marks for attention, as an ERROR while it holds. True
+    /// when what shows changed. Caller holds mutex_.
     bool apply_seat_fault_locked();
 
     /// Follow `indx_api.stop` from @p before to state_: a new stop stands as
@@ -246,11 +236,13 @@ class AmsBackendIndx : public AmsBackendToolChanger,
     /// Set while name_load_material() edits the lane. Guarded by mutex_.
     bool naming_load_material_ = false;
 
-    /// The INDX_SET_MATERIAL write for an edit from @p before to @p info on
-    /// the Suite: nullopt when none is owed (no screen API or macro, the
-    /// material and color unchanged, or no material). Caller holds mutex_.
+    /// The INDX_SET_MATERIAL write an edit owes, if any. Caller holds mutex_.
     [[nodiscard]] std::optional<MaterialWrite>
     set_material_line_locked(int slot_index, const SlotInfo& before, const SlotInfo& info) const;
+
+    /// Writes the tool's Spoolman link, 0 for none; empty when the printer holds it already or
+    /// keeps none. Caller holds mutex_.
+    [[nodiscard]] std::string spool_link_gcode_locked(int slot_index, int spoolman_id) const;
 
     /// Fold the offsets @p status carries into the held ones; true when one
     /// changed. Caller holds mutex_.

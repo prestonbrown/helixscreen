@@ -173,7 +173,8 @@ TEST_CASE_METHOD(BusyGuardFixture,
     REQUIRE(tc.change_tool(1).success());
     CHECK(tc.get_current_action() == AmsAction::SELECTING);
     drain();
-    CHECK(tc.get_current_action() == AmsAction::IDLE);
+    CHECK(tc.get_current_action() == AmsAction::ERROR);
+    CHECK(tc.change_tool(1).success());
 }
 
 // The run machinery: the wait's clock, a lost printer, a print, a missing

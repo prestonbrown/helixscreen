@@ -3,12 +3,12 @@
 
 #pragma once
 
+#include "ams_engine_backend.h"
 #include "ams_feeder_control.h"
 #include "ams_lane_empty_settle.h"
 #include "ams_loaded_lane_key.h"
 #include "ams_own_tool_numbers.h"
 #include "ams_step_model.h"
-#include "ams_subscription_backend.h"
 #include "ams_tool_park.h"
 #include "cleanup_hold.h"
 #include "core/timer_guard.h"
@@ -32,42 +32,10 @@ namespace helix {
 
 class ToolChangerTestAccess;
 
-/**
- * @file ams_backend_toolchanger.h
- * @brief Physical tool changer backend implementation
- *
- * Implements the AmsBackend interface for physical tool changers using
- * viesturz/klipper-toolchanger. Unlike filament-switching systems (Happy Hare,
- * AFC), tool changers have multiple physical toolheads that are swapped.
- *
- * Key differences from filament systems:
- * - Each "slot" is a complete toolhead with its own extruder
- * - No hub/selector - path topology is PARALLEL
- * - "Loading" means mounting the tool to the carriage
- * - No bypass mode (each tool IS the path)
- *
- * Klipper Objects (viesturz/klipper-toolchanger):
- * - toolchanger.status     (string): "ready", "changing", "error", "uninitialized"
- * - toolchanger.tool       (string): Current tool name ("T0") or null
- * - toolchanger.tool_number (int): Current tool number (-1 if none)
- * - toolchanger.tool_numbers (array[int]): All tool numbers [0, 1, 2]
- * - toolchanger.tool_names  (array[string]): All tool names ["T0", "T1", "T2"]
- *
- * Per-tool Objects:
- * - tool T0.active         (bool): Is this tool selected?
- * - tool T0.mounted        (bool): Is this tool mounted on carriage?
- * - tool T0.gcode_x_offset (float): X offset for tool
- * - tool T0.gcode_y_offset (float): Y offset for tool
- * - tool T0.gcode_z_offset (float): Z offset for tool
- * - tool T0.extruder       (string): Associated extruder name
- * - tool T0.fan            (string): Associated fan name
- *
- * G-code Commands:
- * - SELECT_TOOL TOOL=T{n}  - Mount specified tool
- * - UNSELECT_TOOL          - Unmount current tool (park it)
- * - T{n}                   - Tool change macro (same as SELECT_TOOL)
- */
-class AmsBackendToolChanger : public AmsSubscriptionBackend,
+/// Physical toolheads swapped on one carriage, by viesturz/klipper-toolchanger or by a machine's
+/// own commands. A slot is a whole toolhead with its extruder, so the topology is PARALLEL and
+/// there is no bypass. The objects and commands: docs/devel/FILAMENT_BACKEND_TOOLCHANGER.md.
+class AmsBackendToolChanger : public AmsEngineBackend,
                               public helix::IFeederControl,
                               public helix::IStepOperation,
                               public helix::IToolPark,
@@ -94,28 +62,13 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::ILoadedLaneKey>()) {
             return static_cast<helix::ILoadedLaneKey*>(this);
         }
-        return AmsSubscriptionBackend::capability(tag);
+        return AmsEngineBackend::capability(tag);
     }
 
-    /**
-     * @brief Construct tool changer backend
-     *
-     * @param api Pointer to IMoonrakerAPI (for sending G-code commands)
-     * @param client Pointer to helix::IMoonrakerClient (for subscribing to updates)
-     *
-     * @note Pointers must remain valid for the lifetime of this backend.
-     * @note Call set_discovered_tools() before start() to set tool names.
-     */
+    /// Call set_discovered_tools() or set_discovery() before start().
     AmsBackendToolChanger(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
 
-    /**
-     * @brief Set discovered tool names from PrinterCapabilities
-     *
-     * Must be called before start() to initialize tool structures.
-     * Tool names are extracted from printer.objects.list (e.g., "T0", "T1").
-     *
-     * @param tool_names Vector of tool names
-     */
+    /// The tools by name ("T0", "T1"), from printer.objects.list. Before start().
     void set_discovered_tools(std::vector<std::string> tool_names);
 
     /// The tool's name, which the toolchanger status names as `tool`.
@@ -135,13 +88,10 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     void set_discovery(const helix::PrinterDiscovery& discovery) override;
 
     // State queries
-    [[nodiscard]] AmsSystemInfo get_system_info() const override;
     [[nodiscard]] AmsType get_type() const override;
 
-    /// The material list the firmware itself validates against, once a frame
-    /// has carried it. nullopt until then, or when the firmware states no such
-    /// list - which keeps the edit dropdown unrestricted, like every other
-    /// backend that treats material as a free-form label.
+    /// The firmware's own type list, once a frame has carried it; nullopt leaves the edit
+    /// unrestricted.
     [[nodiscard]] std::optional<std::vector<std::string>> get_supported_materials() const override;
 
     /// How long a swap a Z-Mod marker opened may run while Klipper never
@@ -158,23 +108,18 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// Constant capability answers; see BackendTraits.
     static constexpr BackendTraits kTraits = [] {
         BackendTraits t;
-        // Tool changers give each tool its own independent toolhead with no shared
-        // physical tray/housing, so the AMS detail view's tray graphic is hidden.
+        // No housing the tools share.
         t.has_physical_tray = false;
         // Every tool docks: the carriage can hold none.
         t.carriage_can_be_empty = true;
         // A slot's status is where its tool sits (carriage, dock, removed); nothing
         // here senses filament.
         t.slot_status_tracks_filament = false;
-        // The per-slot tool badge ("T0", "T1", ...) is redundant with the toolhead
-        // label shown below each slot on a tool changer.
+        // The label under each slot already names the head.
         t.should_hide_slot_tool_badge = true;
-        // Reset re-runs the changer's initialisation, which the toolchanger's own
-        // recovery already offers.
+        // Reset is the changer's own initialization, which Recover offers.
         t.supports_reset = false;
         t.lane_noun = helix::ui::LaneNoun::Tool;
-        // Selecting a slot mounts that toolhead: do_select_slot() forwards to
-        // do_change_tool(), which emits SELECT_TOOL and swaps the carriage.
         t.select_slot_moves_toolhead = true;
         // A clear before the first frame sticks: the stored override and the
         // lane are cleared even for a tool not cached yet.
@@ -249,18 +194,12 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     }
 
     /// A load or unload running its mount-to-feed sequence, and not already
-    /// unwinding, can be cancelled: the heater goes off and the carriage goes
+    /// unwinding, can be canceled: the heater goes off and the carriage goes
     /// back. The same predicate cancel() acts on. Main thread.
     [[nodiscard]] bool can_cancel_operation() const override;
 
-    /**
-     * @brief What each head can do with filament.
-     *
-     * Nothing on a klipper-toolchanger moves filament unless the firmware
-     * publishes a feed for that head: then Load is that feed. No feed reverses,
-     * so Unload is always the user's job. Mounting and parking are never a
-     * filament op: the toolhead tap and park_active_tool() do those.
-     */
+    /// Load is the feed the firmware publishes for the head, and nothing without one. Mounting and
+    /// parking are never a filament op: the toolhead tap and park_active_tool() do those.
     [[nodiscard]] HeadFilamentOps head_filament_ops(int head) const override;
 
     /// The answers head_filament_ops() gives, shared with the mock so its
@@ -299,20 +238,10 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         return zmod_c5_row_active();
     }
 
-    /// ASSIGN_TOOL belongs to klipper-toolchanger. A machine that drives swaps
-    /// with its own T<n> commands instead (tool_commands_.present) has no
-    /// tool-number indirection to rewrite: those macros name the physical tool
-    /// outright, and klipper-toolchanger keeps an existing T<n> macro rather
-    /// than registering its own, so even where ASSIGN_TOOL exists it never
-    /// moves a tool there.
-    ///
-    /// The file's own tool numbers are the only thing left to change, so such a
-    /// machine rewrites the job instead. That needs no firmware cooperation but
-    /// costs a download and an upload of the whole G-code, and it needs the
-    /// HelixPrint plugin and a transport that keeps a local copy - open_remap_modal()
-    /// gates on remap_block(), which asks PrintPreparationManager::gcode_rewrite_block(),
-    /// the same answer the pre-print options use, so the picker is never offered
-    /// when the rewrite cannot land.
+    /// A machine that swaps with its own T<n> commands names the physical tool in them, so
+    /// ASSIGN_TOOL moves nothing there and the job's own tool numbers are rewritten instead. That
+    /// needs the HelixPrint plugin and a local copy of the file; remap_block() gates the picker on
+    /// both.
     [[nodiscard]] RemapStrategy get_remap_strategy() const override {
         // Where the print start carries the map, the firmware routes each T<n>
         // itself: rewriting the job too would map every tool twice.
@@ -321,9 +250,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
                    : RemapStrategy::Native;
     }
 
-    /// A tool changer has one extruder per tool, so its table is identity — but it
-    /// is a real table the firmware owns and ASSIGN_TOOL rewrites, and
-    /// get_tool_mapping() returns it.
+    /// Identity until ASSIGN_TOOL rewrites it, and the firmware's.
     [[nodiscard]] bool owns_tool_mapping_table() const override {
         return true;
     }
@@ -338,9 +265,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     [[nodiscard]] helix::PrintStartParams
     print_start_params(const std::map<int, int>& tool_slots) const override;
 
-    /// Klipper tool-changers have one extruder per tool. Tool N sources slot N
-    /// directly — identity mapping — which activates per-extruder consumption
-    /// tracking in FilamentConsumptionTracker.
+    /// Extruder N feeds from slot N, which FilamentConsumptionTracker follows.
     [[nodiscard]] std::optional<int> slot_for_extruder(int extruder_idx) const override {
         if (extruder_idx < 0 || extruder_idx >= static_cast<int>(get_system_info().total_slots)) {
             return std::nullopt;
@@ -353,19 +278,13 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     [[nodiscard]] PathSegment get_filament_segment() const override;
     [[nodiscard]] PathSegment get_slot_filament_segment(int slot_index) const override;
 
-    /// Z-Mod's Creator 5 carries the same firmware-managed "endless spool
-    /// mode" the AD5X IFS backend reports for stock zMod: on runout the
-    /// firmware switches to the next head whose colour AND type both match,
-    /// with no flag for HelixScreen to write. Every other tool changer
-    /// answers the base default (Unsupported).
+    /// Z-Mod's Creator 5 switches on runout to the next head whose color and type both match, with
+    /// no setting to write.
     [[nodiscard]] helix::printer::EndlessSpoolCapabilities
     get_endless_spool_capabilities() const override;
 
-    /// A dock-sensor fault is not a loading failure: nothing is being loaded and
-    /// a hot end changer has no filament path for the user to check. Publishing
-    /// it here routes it to AmsErrorBridge with this backend's own wording,
-    /// instead of the generic load dialog whose Retry would mount the very tool
-    /// the fault says nobody can vouch for.
+    /// A dock-sensor fault in its own words. The generic load dialog's Retry would mount the very
+    /// tool nobody can vouch for.
     [[nodiscard]] std::optional<helix::ErrorEvent> current_error() const override;
     [[nodiscard]] PathSegment infer_error_segment() const override;
 
@@ -376,31 +295,11 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// Load all / Unload all on a mount-to-feed changer: one sequenced run over
     /// the tools.
     AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
+    /// A select mounts the head. do_change_tool() takes a SLOT too, not a tool number: a tap on a
+    /// lane mounts the head in it, whatever number ASSIGN_TOOL gave that head, so SELECT_TOOL is
+    /// sent the tool's name and a T<n> macro the number the listing gives that tool now. What
+    /// crosses between numbers and slots goes through the tool map.
     AmsError do_select_slot(int slot_index) override;
-
-    /**
-     * @brief Mount a physical toolhead. The argument is a SLOT INDEX.
-     *
-     * Named `tool_number` only because the base signature is, and validated as a
-     * slot: the implementation emits `SELECT_TOOL TOOL="tool <name>"`, which
-     * names the physical tool and therefore BYPASSES ASSIGN_TOOL remapping
-     * (`SELECT_TOOL T=<n>` would not: T= is a tool number, looked up in the
-     * table ASSIGN_TOOL writes). That is deliberate — a tap on lane 2 must mount the toolhead the
-     * user tapped, not whichever physical tool the slicer's T2 was reassigned to.
-     *
-     * A VRTX printer (toolchanger_addon::SwapMacro) sends its T<n> macro instead, with
-     * the number the listing currently gives the tapped tool, so the same tool mounts.
-     *
-     * So on this backend a tool number and a slot index are NOT
-     * interchangeable, and anything that has to cross between them goes through
-     * the tool map (AmsSystemInfo::tool_to_slot_map / SlotInfo::mapped_tool),
-     * never by assuming they are equal.
-     */
-    AmsError do_change_tool(int tool_number) override;
-
-    /// Whatever is on the carriage goes back to its dock: UNSELECT_TOOL, or the
-    /// machine's own unmount where its extra runs the swap.
-    AmsError do_park_active_tool() override;
 
   public:
     /// A machine whose own swap commands have no unmount can only trade one
@@ -420,69 +319,25 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     }
     [[nodiscard]] bool feeder_open() const override;
 
-    /**
-     * @brief Offer Unload only for the tool currently on the carriage.
-     *
-     * The base rule's PARALLEL arm keys on is_present(), which holds for every
-     * slot on this backend forever — a slot here is a physical toolhead, never
-     * EMPTY or UNKNOWN. That read true everywhere, so the context menu offered
-     * Unload (UNSELECT_TOOL) on tools parked in their docks and, through
-     * decide_can_load()'s inverted `!toolhead_unload` factor, kept Load disabled
-     * on all of them (prestonbrown/helixscreen#1199).
-     *
-     * A klipper-toolchanger carries exactly one tool at a time, and unload_filament()
-     * is an unmount rather than a filament retraction, so `toolchanger.tool_number`
-     * is the whole answer. Load stays offered on every docked tool, which is what
-     * mounting one means here.
-     */
+    /// Only the tool on the carriage, where a head's filament is not known apart from it.
     [[nodiscard]] bool can_unload_from_toolhead(int slot_index) const override;
 
-    /**
-     * @brief "Seated and loaded" is "mounted on the carriage" here — same answer
-     *        as can_unload_from_toolhead().
-     *
-     * The base rule (current_slot + filament_loaded) would agree on this backend
-     * in the settled case, because both fields are written from one tool number,
-     * but it cannot see a dock-sensor fault: apply_tool_sensor_locked() holds the
-     * last known tool through one on purpose, so the pair keeps naming a
-     * perfectly plausible carriage tool while the sensors say they cannot tell.
-     *
-     * That matters because the affordance gate is an OR. AmsContextMenu combines
-     * the snapshot it took at open (can_unload_from_toolhead) with the live
-     * accessors — `pending_is_loaded_ || slot_is_actively_loaded(i) ||
-     * slot_has_filament_at_toolhead(i)` — so a withdrawal by one of them is
-     * restored by any other that still reads true. Both questions therefore
-     * resolve through the same private rule, and the menu needs no knowledge of
-     * dock sensors to get the right answer.
-     */
+    /// The same rule as can_unload_from_toolhead(): the context menu offers what either allows, and
+    /// neither may read true while the dock sensors cannot say what is mounted.
     [[nodiscard]] bool slot_is_actively_loaded(int slot_index) const override;
 
     /// A per-head filament switch (WonderMaker ZR's filament<n>) reading filament,
     /// on a head the firmware can unload. False everywhere else.
     [[nodiscard]] bool slot_has_filament_at_toolhead(int slot_index) const override;
 
-    /// On a changer that mounts to feed, every docked tool is an Unload target:
-    /// nothing senses filament in a head (head_has_filament() knows only what
-    /// this screen's own completed loads fed, nullopt otherwise), and the
-    /// unload mounts the tool before it retracts, so being off the carriage is
-    /// no reason to refuse it. Withdrawn while the dock sensors are faulted,
-    /// since the run's mount and restore both depend on them.
-    ///
-    /// Fixed heads answer the same for the same reason: any head may hold
-    /// filament, and an unload aimed at one changes to it first.
+    /// A docked tool can be unloaded where the unload mounts it first (mount-to-feed) or changes to
+    /// it (fixed heads). Not while the dock sensors are faulted: the mount depends on them.
     [[nodiscard]] bool slot_filament_parked_in_toolhead(int slot_index) const override;
 
-    /// A swap is SELECTING for its whole duration on a controller that names no
-    /// direction, and UNLOADING then SELECTING on one that does. A
-    /// mount-to-feed run walks the filament vocabulary on top of that:
-    /// HEATING, LOADING, PURGING and UNLOADING are its stages.
+    /// SELECTING, or UNLOADING then SELECTING where the controller names the direction. A
+    /// mount-to-feed run adds the filament actions.
     [[nodiscard]] bool action_tracks_step_operation(AmsAction action) const override {
-        // HEATING is here despite a swap never heating: it is the optimistic
-        // marker AmsOperationSidebar::start_operation() sets the moment a user
-        // starts an operation, before any frame arrives. Omitting it made the
-        // sidebar hide the bar and clear target_load_slot_ on our OWN dispatch,
-        // after which the rest of a user-initiated swap read as externally
-        // started.
+        // HEATING is what the sidebar shows from the tap until the first frame.
         if (mounts_to_feed_) {
             return action == AmsAction::SELECTING || ams_action_is_filament_operation(action);
         }
@@ -490,24 +345,14 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
                action == AmsAction::HEATING;
     }
 
-    /// Explains the one refusal a user can do something about: the dock sensors
-    /// cannot say which tool is on the head, so every slot's Unmount is
-    /// disabled and none of them look like the reason.
+    /// Says that the dock sensors cannot name the tool on the head.
     [[nodiscard]] std::string unload_blocked_reason(int slot_index) const override;
 
-    /// Step bar for a swap, built from what THIS machine actually reports.
-    ///
-    /// A hotend changer's phases are the add-on's `operation` (dropping/picking)
-    /// and, where the controller publishes it, the frame-side gripper opening
-    /// and closing around them. A changer with neither - plain
-    /// klipper-toolchanger, or MedusaHC stock, whose only signal is
-    /// `toolchanger.status == "changing"` - returns a SUPPRESSED model: it has no
-    /// phases to show, and the generic Heat/Feed/Purge fallback describes a
-    /// filament system rather than a tool changer.
+    /// Built from what this machine reports: the controller's `operation` and its gripper. One that
+    /// reports neither gets a suppressed model, since the generic Heat/Feed/Purge steps describe no
+    /// swap.
     [[nodiscard]] OperationStepModel get_operation_step_model(StepOperationType op) const override;
 
-    /// The shared operation-phase subject. apply_tool_sensor_locked() writes the
-    /// step index into system_info_.operation_phase, the same route the U1 uses.
     [[nodiscard]] lv_subject_t* get_operation_step_index_subject(StepOperationType op) override;
     /// A mount-to-feed run knows whether it loads or unloads; nothing else is
     /// known here.
@@ -515,36 +360,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// The heater of the tool a mount-to-feed run's step belongs to.
     [[nodiscard]] std::string step_heater(int step_index) const override;
 
-    // NOTE: has_per_slot_loaded_authority() is deliberately NOT overridden, and
-    // this backend has a reason none of the others do: it carries no filament
-    // signal at all. get_slot_filament_segment() returns NOZZLE unconditionally,
-    // no per-tool switch is read, and is_filament_loaded() is just
-    // `tool_number >= 0`. The only fact the parse can state is which tool is on
-    // the carriage — single-valued, which is exactly what the aggregate
-    // current_slot + filament_loaded pair encodes, derived from
-    // klipper-toolchanger's own toolchanger.tool_number — through the forward
-    // tool map, since that number is the ASSIGNED one and ASSIGN_TOOL can point
-    // it at any physical tool. The per-slot LOADED
-    // stamp is derived FROM that pair (refresh_slot_statuses_locked), so
-    // believing it back would only add staleness — the same argument that keeps
-    // Happy Hare on the aggregate rule (prestonbrown/helixscreen#1199).
-    //
-    // In particular `tool <name>.mounted` is NOT that authority: it arrives on a
-    // separate Moonraker object, and an all-tools-mounted payload is a shape we
-    // emit ourselves in mock mode.
-    //
-    // slot_is_actively_loaded() IS overridden, which is the other route the base
-    // offers ("backends may still override outright where neither rule fits").
-    // The aggregate rule is right about which tool is seated and blind to the
-    // dock-sensor fault that says the seat cannot be read at all.
-
-    // Recovery
-    AmsError recover() override;
-    AmsError reset() override;
-    /// Both send INITIALIZE_TOOLCHANGER, which exists only with klipper-toolchanger
-    /// (tool_commands_.initialize_available on a machine driving its own swap).
-    [[nodiscard]] bool reset_available() const override;
-    [[nodiscard]] bool recover_available() const override;
+    // has_per_slot_loaded_authority() stays false: the carriage tool is the only loaded state here,
+    // and the slots' LOADED stamps are derived from it.
 
   protected:
     AmsError do_cancel() override;
@@ -559,10 +376,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// Sends the printer's nozzle-clean command; refused with no tool mounted,
     /// or while a print or another operation holds the toolhead.
     AmsError clean_nozzle();
-    /// Also drops the optimistic dispatch, which would otherwise read the
-    /// first idle frame after the restart as the middle of an operation, and
-    /// retires its generation so a late ack resolves nothing. A mount-to-feed
-    /// run ends here too, and any heaters-off a lost run still owes goes out.
+    /// A mount-to-feed run ends here too, and any heaters-off a lost run still owes goes out.
     void on_klipper_restarted() override;
     /// Re-seeds the Z-Mod tool state (T_INFO) on each edge into READY.
     void on_klippy_ready() override;
@@ -631,14 +445,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     // Tool mapping via klipper-toolchanger ASSIGN_TOOL command
     AmsError reset_tool_mappings() override;
 
-    /**
-     * @brief Declare the filament feeder this machine exposes, if any
-     *
-     * Resolved from discovery by toolchanger_addon::resolve_feeder() and handed over at
-     * construction. Absent by default, so a tool changer nobody told anything
-     * exposes no device actions -- which is every klipper-toolchanger build
-     * that swaps a whole toolhead.
-     */
+    /// toolchanger_addon::resolve_feeder(). Absent offers no feeder action.
     void set_feeder(helix::toolchanger_addon::Feeder feeder) {
         feeder_ = std::move(feeder);
     }
@@ -646,13 +453,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// Dock-sensor reader. When set, its answer overrides toolchanger.tool_number.
     void set_tool_sensor(helix::toolchanger_addon::ToolSensor sensor) {
         tool_sensor_ = std::move(sensor);
-        // The Z-Mod row's phase source is gcode-response markers, and its
-        // markers name the direction by construction (Grab/_T_IN is a pick,
-        // Unload/_T_OUT is a dock). The direction capability is therefore known
-        // from the provider row itself, not only once a marker arrives — which
-        // matters because the step bar snapshots this latch when it is built,
-        // and a bar built at dispatch time (before the macro's first marker)
-        // would otherwise pin a direction-less, suppressed sequence forever.
+        // Z-Mod's markers name the direction by construction, and a step bar built before the first
+        // one snapshots this latch.
         if (zmod_c5_row_active()) {
             direction_reported_ = true;
         }
@@ -716,26 +518,53 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     const char* backend_log_tag() const override {
         return "[AMS ToolChanger]";
     }
-    SlotInfo* cached_slot_locked(int slot_index) override;
 
-    /// Whether this machine's firmware holds each head's colour and material
+    [[nodiscard]] AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override;
+    void on_job_started_locked(const JobRequest& want, const JobPlan& plan) override;
+    void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) override;
+
+    [[nodiscard]] helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                        const SlotInfo& edited) const override;
+    [[nodiscard]] std::function<void()>
+    on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
+    void record_edit_locked(int slot_index, const SlotInfo& edited) override;
+
+    /// No frame restates a slot, so what an earlier paint left of the record goes first.
+    void prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) override {
+        show_stated_temps_locked(slot_index, slot);
+    }
+    void paint_lanes_locked();
+
+    /// What the changer itself says it is doing, and the status line's words for it (a catalog
+    /// key or the firmware's own text). Shown by the next show_operation_locked().
+    void report_changer_locked(AmsAction action, std::string detail = {});
+    /// See report_changer_locked(). Guarded by mutex_.
+    AmsAction changer_action_ = AmsAction::IDLE;
+    std::string changer_detail_;
+    /// Publish what is under way: a mount-to-feed run, else our job and what the changer reports.
+    void show_operation_locked();
+    /// The head an unload means: @p slot_index, or the mounted one for a sentinel. Caller holds
+    /// mutex_.
+    [[nodiscard]] int head_to_unload_locked(int slot_index) const;
+
+    /// Whether this machine's firmware holds each head's color and material
     /// (a material source with a writer, whose slots and palette a frame has
     /// carried): an edit writes them there, and the lane record copies them
     /// from the firmware. Caller holds mutex_.
     [[nodiscard]] bool firmware_holds_identity_locked() const;
 
-    /// Copy each head's firmware colour and material into its record, and end
+    /// Copy each head's firmware color and material into its record, and end
     /// each record's unset state the firmware has stated past.
     void on_lane_records_read_locked() override;
 
     /// Whether head @p slot_index's record says the lane is unset over exactly
-    /// the type and colour the firmware states for it now
+    /// the type and color the firmware states for it now
     /// (FilamentSlotOverride::cleared_over). Caller holds mutex_.
     [[nodiscard]] bool head_reads_unset_locked(int slot_index) const;
     /// File head @p slot_index's last firmware statement on its lane, and what
-    /// the record copies from it at the next read: no type or colour while
+    /// the record copies from it at the next read: no type or color while
     /// head_reads_unset_locked(). Caller holds mutex_.
-    void file_head_statement_locked(int slot_index, std::optional<bool> filament_present);
+    void file_head_statement_locked(int slot_index);
     /// A Clear on a head whose firmware holds its identity: the record is
     /// rebuilt from @p info, and where the firmware has no "nothing set" value
     /// (@p mark_unset) it says the lane is unset over the firmware's statement.
@@ -754,15 +583,6 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// Apply an add-on dock-sensor reading over the toolchanger's own claim.
     /// Caller holds mutex_.
     void apply_tool_sensor_locked(const helix::toolchanger_addon::ToolReading& reading);
-
-    /// Send a tool operation: set @p action optimistically, dispatch @p gcode
-    /// through ensure_homed_then(), and resolve on the macro's ack, waiting up
-    /// to @p timeout_ms for it. Caller must NOT hold mutex_ and must have
-    /// passed check_preconditions(). @p fw_load_head names the head a load the
-    /// firmware runs itself feeds, so the step bar can follow its stages.
-    AmsError dispatch_operation(std::string gcode, AmsAction action,
-                                uint32_t timeout_ms = IMoonrakerAPI::kAmsOperationTimeoutMs,
-                                std::optional<int> fw_load_head = std::nullopt);
 
   private:
     // Mount-to-feed (mount_feed_sequence.h)
@@ -849,7 +669,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
         SensorFault,
         Unreachable,
         PrintStarted,
-        /// Cancelled while a swap was under way: the swap finished first, and
+        /// Canceled while a swap was under way: the swap finished first, and
         /// the carriage stays as it left it.
         CancelledAfterSwap
     };
@@ -876,8 +696,6 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     [[nodiscard]] std::string head_label_locked(int head) const;
     /// One toast about a run, with the no-LVGL test guard in one place.
     void show_feed_toast(const std::string& message, NoticeSeverity severity);
-    /// Mirror the run onto the published action and step. Caller holds mutex_.
-    void publish_feed_state_locked();
     void register_mount_feed_listener();
     void unregister_mount_feed_listener();
     /// The command that mounts @p slot_index, and the one that parks.
@@ -1045,7 +863,7 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     std::optional<std::vector<std::string>> firmware_valid_types_;
     std::optional<std::vector<std::pair<int, std::uint32_t>>> firmware_palette_;
     bool firmware_slots_seen_ = false;
-    /// A head's material and colour as the firmware stated them.
+    /// A head's material and color as the firmware stated them.
     struct HeadStatement {
         std::string material;
         std::optional<std::uint32_t> rgb;
@@ -1059,11 +877,11 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// Each head's statement as the firmware last made it, so a frame restating
     /// it is not taken for a change. Under mutex_.
     std::vector<std::optional<HeadStatement>> firmware_slot_values_;
-    /// Per head, the material and colour the firmware states for a head that
+    /// Per head, the material and color the firmware states for a head that
     /// holds filament; what on_lane_records_read_locked() copies into the
     /// record. Under mutex_.
     std::vector<std::optional<std::pair<std::string, std::uint32_t>>> firmware_identity_;
-    /// Per head, the material and 24-bit colour its record named at
+    /// Per head, the material and 24-bit color its record named at
     /// remember_lane_spool(), or the edit that assigned it another spool;
     /// absent where the record named neither. Under mutex_.
     std::unordered_map<int, std::pair<std::string, std::uint32_t>> remembered_spool_;
@@ -1100,29 +918,15 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// HEAD row; the block-end line is what turns "no HEAD row" into "the
     /// carriage is empty".
     bool tinfo_block_saw_head_ = false;
-    /// Frame-side gripper, and whether this machine reports it AT ALL. The
-    /// second flag is what get_operation_step_model() keys on: a controller that
-    /// publishes feeder_open earns the release/grip steps, and a machine that
-    /// never mentions it gets a bar with only the phases it can actually drive
-    /// rather than two steps that would sit grey forever. Latched once true -
-    /// Moonraker republishes only changed fields, so a later frame omitting
-    /// feeder_open is not the machine retracting the capability.
+    /// The gripper, and whether this machine has ever reported it: only one that does gets the
+    /// release and grip steps. Never unlatched, since a frame names only what changed.
     bool feeder_open_ = false;
     bool feeder_state_reported_ = false;
-    /// Dock sensors cannot say what is on the head. Latched rather than inferred
-    /// from current_slot, because the sensor-error path deliberately HOLDS the
-    /// last known tool: current_slot stays >= 0 through the fault and names a
-    /// tool that may not be there.
+    /// Dock sensors cannot say what is on the head. current_slot holds the last known tool through
+    /// it.
     bool sensor_error_ = false;
-    /// The gripper has been open at some point during the operation currently
-    /// running. Cleared when it ends.
-    ///
-    /// Without this, idle-with-the-gripper-closed is ambiguous in a THIRD way:
-    /// it is the resting state, it is the closing grip at the end of a swap, and
-    /// it is also every frame between dispatching SELECT_TOOL and the machine
-    /// actually moving. Treating that last one as the closing grip paints the
-    /// bar complete for the second before the swap starts. The closing grip is
-    /// only recognisable once the gripper has actually opened.
+    /// The gripper has opened during the operation running now. Until then, idle with the gripper
+    /// closed is the wait before the carriage moves, not the closing grip.
     bool feeder_opened_this_operation_ = false;
     /// Whether this machine's phase word names the swap DIRECTION. Latched from
     /// ToolReading::phase_names_direction, which is answerable from the first
@@ -1141,11 +945,9 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// for "Printing". nullopt until a frame names it, and again from a lost
     /// connection. Guarded by mutex_.
     std::optional<bool> klipper_printing_;
-    /// A swap a Z-Mod marker opened with no dispatch of ours behind it: an
-    /// _T_IN from the console, or the pick a print's start sequence makes.
-    /// Z-Mod never says idle and no ack of ours resolves it, so Klipper
-    /// leaving "Printing" is what ends it (end_marker_swap_on_idle_locked()).
-    /// Guarded by mutex_.
+    /// A swap or load the console started (an _T_IN, a print's start sequence). Z-Mod never says
+    /// idle, so Klipper leaving "Printing" ends it (end_marker_swap_on_idle_locked()). Guarded by
+    /// mutex_.
     bool marker_swap_open_ = false;
     /// Klipper has read "Printing" since that swap opened, or no frame had
     /// named its state when it did. Guarded by mutex_.
@@ -1162,58 +964,27 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// a park this backend dispatched. Its target_tool is then the tool being
     /// parked. Guarded by mutex_.
     bool controller_op_is_park_ = false;
-    /// Whether a real non-idle operation frame ("dropping"/"picking"/"changing")
-    /// has been seen since the idle-with-gripper-open hold in
-    /// apply_tool_sensor_locked() last released. That hold exists because a
-    /// swap's own FIRST frame is idle-with-the-gripper-open, but its condition
-    /// is partly derived from the action the hold itself sets - so without a
-    /// separate signal, a machine that settles into a LATER idle-with-open
-    /// frame (e.g. an unmount that ends with the head empty and nothing to
-    /// re-grip) would keep re-satisfying the same condition forever and never
-    /// reach IDLE again. Bounding the hold with this flag means it can only
-    /// ever catch the leading idle-with-open frame: once a real operation
-    /// frame has confirmed the swap is actually running, a SUBSEQUENT idle
-    /// frame means it has settled, not recurred, and must be believed.
-    /// Reset to false when the hold releases into IDLE, and again at the start
-    /// of every fresh dispatch (begin_dispatch_locked()) in case the prior
-    /// swap reached IDLE through a path that bypassed the idle branch below
-    /// (e.g. parse_toolchanger_state() alone, on a frame with no addon data).
+    /// A phase word has said the operation runs, so the next idle frame ends it (see the
+    /// opening-frame hold in apply_tool_sensor_locked()). Cleared when it ends and when the next
+    /// starts.
     bool operation_confirmed_ = false;
 
     /// What the step at system_info_.operation_phase projects to, written with
     /// it. get_system_info() publishes it as the action while a swap runs.
     std::optional<AmsAction> step_action_;
 
-    /// Snapshot of feeder_state_reported_ / direction_reported_ taken the last
-    /// time get_operation_step_model() built a sequence. resolve_step_locked()
-    /// resolves its index against this SAME snapshot, not whatever the latches
-    /// read right now: the model is captured once (at operation start, by the
-    /// sidebar) while the index is recomputed on every frame, and Moonraker
-    /// republishes only the fields that CHANGED. A latch that flips mid-
-    /// operation without the model being rebuilt would otherwise put the index
-    /// computation against a longer/different sequence than the one actually
-    /// on screen. get_operation_step_model() is const, so these are mutable.
-    ///
-    /// step_model_captured_ stays false until the first call: nothing has
-    /// pinned a sequence yet, so resolve_step_locked() falls back to
-    /// the LIVE latches rather than the (false, false) power-on default, which
-    /// would otherwise build an always-empty sequence for any caller that asks
-    /// for the phase without ever having asked for the model first.
+    /// feeder_state_reported_ and direction_reported_ as get_operation_step_model() last read them:
+    /// the sidebar takes the model once, so resolve_step_locked() resolves every index against
+    /// these. Uncaptured means no model was asked for yet, and the live latches count.
     mutable bool step_model_captured_ = false;
     mutable bool step_model_feeder_reported_ = false;
     mutable bool step_model_direction_reported_ = false;
 
-    /**
-     * @brief Parse toolchanger state from Moonraker JSON
-     *
-     * Extracts toolchanger object and updates system_info_.
-     *
-     * @param tc_data JSON object containing toolchanger data
-     */
+    /// Caller holds mutex_.
     void parse_toolchanger_state(const nlohmann::json& tc_data);
 
     /// Latch one firmware material reading: the types and palette it carried,
-    /// and each slot's material and colour filed as vendor-cache observations.
+    /// and each slot's material and color filed as vendor-cache observations.
     /// Caller holds mutex_.
     void apply_material_reading_locked(const helix::toolchanger_addon::MaterialReading& reading);
 
@@ -1235,79 +1006,35 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// resting closed gripper. Caller holds mutex_.
     ResolvedStep resolve_step_locked(const std::string& operation, bool mid_operation) const;
 
-    /// Layer the user's stored spool metadata over a slot. Caller holds mutex_.
-    ///
-    /// Unlike every other backend that does this, there is nothing underneath:
-    /// parse_tool_state() reads `mounted` and `active` and nothing else, so
-    /// klipper-toolchanger reports no material, colour, brand or weight at all.
-    /// The store is the SOLE source of filament identity here, not a layer over
-    /// a firmware reading, and initialize_tools() resets colour to default grey
-    /// on every rediscovery - which would wipe the user's edit without the store.
-
-    /// The store is the sole source of filament identity here, so a clear
-    /// blanks every identity field: nothing will restate them.
+    /// The store is the only source of filament identity here, so a clear blanks every field:
+    /// nothing will restate them.
     [[nodiscard]] helix::ams::KeptOnClear kept_on_clear() const override {
         return {.material = false, .color = false, .temperatures = false};
     }
 
-    /**
-     * @brief Parse individual tool state from Moonraker JSON
-     *
-     * Updates the slot corresponding to this tool.
-     *
-     * @param tool_name Tool name (e.g., "T0")
-     * @param tool_data JSON object containing tool data
-     */
+    /// Caller holds mutex_.
     void parse_tool_state(const std::string& tool_name, const nlohmann::json& tool_data);
 
-    /**
-     * @brief Re-derive every slot's LOADED stamp from the carriage tool.
-     *
-     * Called from both parse paths so the per-slot status and the aggregate pair
-     * are always computed from the same value and cannot disagree. Only
-     * AVAILABLE and LOADED occur on this backend — a toolhead is always present.
-     *
-     * @note Must be called while holding mutex_.
-     */
+    /// Every slot's status from the carriage tool, so it cannot disagree with current_slot. Caller
+    /// holds mutex_.
     void refresh_slot_statuses_locked();
 
-    /**
-     * @brief Convert toolchanger status string to AmsAction
-     *
-     * @param status Status string from toolchanger.status
-     * @return Corresponding AmsAction enum value
-     */
+    /// toolchanger.status as an action.
     static AmsAction status_to_action(const std::string& status);
 
     /// The busy action a controller phase word means (`changing`/`picking`
     /// SELECTING, `dropping` UNLOADING); nullopt for `idle` and anything else.
     static std::optional<AmsAction> operation_word_action(const std::string& operation);
 
-    /**
-     * @brief Initialize tool structures based on discovered tool names
-     *
-     * Creates SlotInfo entries for each tool.
-     */
+    /// A slot per discovered tool.
     void initialize_tools();
 
-    /**
-     * @brief Find slot index for a tool name
-     *
-     * @param tool_name Tool name (e.g., "T0", "T1")
-     * @return Slot index or -1 if not found
-     */
+    /// -1 when no tool has the name.
     [[nodiscard]] int find_slot_for_tool(const std::string& tool_name) const;
 
-    /**
-     * @brief The slot holding the tool klipper-toolchanger numbers `tool_number`
-     *
-     * Tool numbers can be gapped (T0, T2, T3), so a number is not a slot index.
-     * Once toolchanger.tool_numbers/tool_names have arrived they are the answer,
-     * remaps included, and a number they do not list seats no slot. Before
-     * that, the forward tool map, then the number itself.
-     *
-     * @note Must be called while holding mutex_.
-     */
+    /// The slot holding the tool klipper-toolchanger numbers @p tool_number, remaps included.
+    /// Numbers can be gapped (T0, T2, T3). Before the listing arrives: the tool map, then the
+    /// number itself. Caller holds mutex_.
     [[nodiscard]] int slot_for_tool_number_locked(int tool_number) const;
 
     /// The G-code number the printer's listing gives slot @p slot_index's
@@ -1331,27 +1058,17 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// @note Must be called while holding mutex_.
     void seat_tool_number_locked(int tool_number);
 
-    // Optimistic dispatch + macro-ack resolution
-    //
-    // The only thing that can move the action off the value a dispatch sets is
-    // a `toolchanger.status` frame, and Moonraker only pushes fields whose value
-    // CHANGED. klipper-toolchanger short-circuits SELECT_TOOL on the tool already
-    // on the carriage ("Tool tool T4 already selected") without touching
-    // `status`, so a no-op produces no frame at all and the action never leaves
-    // SELECTING — the filament panel spins and is_busy() locks out every later
-    // operation until restart. Same approach as AFC (#1183): set the
-    // action optimistically so there is a transition to complete, and resolve it
-    // on the macro's own gcode ack when the toolchanger never claimed the op.
+    /// toolchanger.status last read as a swap under way. Guarded by mutex_.
+    bool toolchanger_acts_ = false;
 
-    /// Action the most recent dispatch set optimistically, cleared once that
-    /// dispatch has been resolved — by its ack, by klipper-toolchanger taking
-    /// the operation over, or by a newer dispatch superseding it.
-    std::optional<AmsAction> pending_dispatch_action_;
-
-    /// True once a console marker moved the action while a dispatch was pending
-    /// (Z-Mod narrates its swaps; the macro's ack is the only end it gives).
-    /// Guarded by mutex_.
-    bool dispatch_saw_marker_ = false;
+    /// changer_action_ is a swap's. Caller holds mutex_.
+    [[nodiscard]] bool swap_reported_locked() const;
+    /// Follow a swap or load the console started, which only Klipper going idle ends. Caller
+    /// holds mutex_.
+    void open_marker_swap_locked();
+    /// The step bar is off, and the next operation starts from its first step. Caller holds
+    /// mutex_.
+    void forget_steps_locked();
 
     /// The stages of a Z-Mod load the firmware runs itself. Guarded by mutex_.
     helix::toolchanger_addon::FwLoadSteps fw_load_;
@@ -1366,35 +1083,8 @@ class AmsBackendToolChanger : public AmsSubscriptionBackend,
     /// target. Main thread; must NOT hold mutex_.
     void poll_fw_load_heat();
 
-    /// Whether the pending dispatch's action was moved by console markers and
-    /// nothing that really owns the operation has taken it over. Caller holds
-    /// mutex_.
-    [[nodiscard]] bool marker_dispatch_resolvable_locked() const;
-
-    /// Forget the progress a dispatch showed: marker flag, firmware load stages
-    /// and the step they lit. Caller holds mutex_.
-    void clear_dispatch_progress_locked();
-
     /// Publish the firmware load's lit stage as the step. Caller holds mutex_.
     void publish_fw_load_locked();
-
-    /// Monotonic dispatch counter. The ack carries the generation it was issued
-    /// under, so an ack that lands after a newer dispatch resolves nothing.
-    uint64_t dispatch_generation_{0};
-
-    /// Set @p action optimistically for a dispatch that is about to go out and
-    /// return the generation its ack must present. Caller holds mutex_.
-    uint64_t begin_dispatch_locked(AmsAction action);
-
-    /// Undo an optimistic set whose gcode never left or was rejected. An
-    /// operation the controller's last phase word reports running (another
-    /// client's swap) keeps its own action. Caller must NOT hold mutex_.
-    void abandon_dispatch(uint64_t generation);
-
-    /// Resolve a dispatch to IDLE on its macro's gcode ack, but only when the
-    /// toolchanger never took the operation over. Main thread; must NOT hold
-    /// mutex_.
-    void finalize_dispatch_after_macro(uint64_t generation);
 
     // Tool changer specific state
     std::vector<std::string> tool_names_; ///< Tool names from discovery

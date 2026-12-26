@@ -200,8 +200,7 @@ TEST_CASE_METHOD(KlipperRestartFixture, "AFC drops its optimistic dispatch on a 
     CHECK(backend.get_current_action() == AmsAction::IDLE);
 }
 
-TEST_CASE_METHOD(KlipperRestartFixture,
-                 "ToolChanger drops its optimistic dispatch on a Klipper restart",
+TEST_CASE_METHOD(KlipperRestartFixture, "ToolChanger drops its operation on a Klipper restart",
                  "[ams][toolchanger][klipper_restart_expiry]") {
     helix::AmsBackendToolChanger backend(nullptr, nullptr);
     helix::ToolChangerTestAccess::arm_dispatch(backend, AmsAction::SELECTING);
