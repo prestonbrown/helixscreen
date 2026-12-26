@@ -1795,6 +1795,7 @@
   <translation tag="Dryers" pl="Suszarki"/>
   <translation tag="Drying" pl="Suszenie"/>
   <translation tag="Drying is already running" pl="Suszenie już trwa"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." pl="Suszenie wymaga aktualnych makr pomocniczych HelixScreen. Najpierw je zainstaluj lub zaktualizuj."/>
   <translation tag="Drying on the bed" pl="Suszenie na stole"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" pl="Postęp suszenia i wilgotność dla boxów, komory i stołu"/>
   <translation tag="Drying restarted" pl="Suszenie uruchomione ponownie"/>

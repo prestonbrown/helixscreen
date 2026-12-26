@@ -80,6 +80,9 @@ enum class AmsResult {
     RESUME_REQUIRES_RESTART, ///< RESUME cannot proceed — virtual_sdcard inactive,
                              ///< caller must offer "restart from beginning" UX
 
+    // Setup
+    HELPER_MACROS_REQUIRED, ///< Needs HelixScreen's helper macros loaded on the printer
+
     // Generic
     UNKNOWN_ERROR ///< Unexpected error condition
 };
@@ -145,6 +148,8 @@ inline const char* ams_result_to_string(AmsResult result) {
         return lv_tr("Not Supported");
     case AmsResult::RESUME_REQUIRES_RESTART:
         return lv_tr("Resume Requires Restart");
+    case AmsResult::HELPER_MACROS_REQUIRED:
+        return lv_tr("Helper Macros");
     default:
         return lv_tr("Unknown Error");
     }

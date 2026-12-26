@@ -1738,6 +1738,7 @@
   <translation tag="Dryers" ko="건조기"/>
   <translation tag="Drying" ko="건조 중"/>
   <translation tag="Drying is already running" ko="건조가 이미 진행 중입니다"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." ko="건조하려면 최신 HelixScreen 보조 매크로가 필요합니다. 먼저 설치하거나 업데이트하세요."/>
   <translation tag="Drying on the bed" ko="베드에서 건조 중"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" ko="건조 박스, 챔버 및 베드의 건조 진행률과 습도"/>
   <translation tag="Drying restarted" ko="건조 재시작됨"/>

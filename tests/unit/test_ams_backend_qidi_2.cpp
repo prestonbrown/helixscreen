@@ -12,6 +12,7 @@
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
 #include "lane_source_store.h"
+#include "macro_param_cache.h"
 #include "moonraker_api_mock.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
@@ -78,40 +79,63 @@ TEST_CASE("QIDI Box config query refines max temp (heater_generic section)",
     REQUIRE(QidiBoxTestAccess::get_dryer(backend).max_temp_c == Catch::Approx(80.0f));
 }
 
-TEST_CASE("QIDI Box dries with the box's timer commands, else the bare heater",
+TEST_CASE("QIDI Box dries on a timer the printer keeps, or not at all",
           "[ams][qidi_box][dryer][write_path]") {
     struct Row {
         const char* name;
         bool timer;
+        bool macros;
         bool start;
         float temp;
         const char* sent; // nullptr = refused
     };
     const Row rows[] = {
-        {"start with a timer", true, true, 55.0f, "ENABLE_BOX_DRY BOX=1 TEMP=55 END_TIME=4"},
-        {"start without one", false, true, 55.0f,
-         "SET_HEATER_TEMPERATURE HEATER=heater_box1 TARGET=55"},
-        {"start out of range", false, true, 150.0f, nullptr},
-        {"stop with a timer", true, false, 0.0f, "DISABLE_BOX_DRY BOX=1"},
-        {"stop without one", false, false, 0.0f,
+        {"start with a timer", true, false, true, 55.0f, "ENABLE_BOX_DRY BOX=1 TEMP=55 END_TIME=4"},
+        {"start on the macro", false, true, true, 55.0f,
+         "HELIX_BOX_DRY BOX=1 TEMP=55 MINUTES=240 END=1014400"},
+        {"start with nothing to end it", false, false, true, 55.0f, nullptr},
+        {"start out of range", false, true, true, 150.0f, nullptr},
+        {"stop with a timer", true, false, false, 0.0f, "DISABLE_BOX_DRY BOX=1"},
+        {"stop with the macro", false, true, false, 0.0f,
+         "SET_HEATER_TEMPERATURE HEATER=heater_box1 TARGET=0\nHELIX_BOX_DRY_STOP BOX=1"},
+        {"stop without it", false, false, false, 0.0f,
          "SET_HEATER_TEMPERATURE HEATER=heater_box1 TARGET=0"},
     };
+    auto& macros = helix::MacroParamCache::instance();
     for (const auto& row : rows) {
         INFO(row.name);
+        macros.clear();
+        if (row.macros) {
+            macros.populate_from_configfile(json::object(), {"HELIX_BOX_DRY"});
+        }
         helix::test::StartedBackend<RecordingQidiBackend> backend;
         QidiBoxTestAccess::set_drying_timer_supported(backend, row.timer);
+        QidiBoxTestAccess::set_clock(backend, [] { return std::time_t{1'000'000}; });
         const auto err = row.start ? backend.start_drying(row.temp, 240) : backend.stop_drying(0);
         if (row.sent) {
             CHECK(err.success());
             REQUIRE(backend.sent.size() == 1);
             CHECK(backend.sent[0] == row.sent);
-            // Heat nothing times reads as running, so the user can stop it.
+            // A heated box reads as running, so the user can stop it.
             CHECK((row.timer || QidiBoxTestAccess::get_dryer(backend).active == row.start));
         } else {
             CHECK_FALSE(err.success());
             CHECK(backend.sent.empty());
         }
     }
+
+    // A retarget re-arms the timer on what is left, and the end the macro keeps
+    // restores the countdown after a restart.
+    macros.populate_from_configfile(json::object(), {"HELIX_BOX_DRY"});
+    helix::test::StartedBackend<RecordingQidiBackend> running;
+    QidiBoxTestAccess::set_clock(running, [] { return std::time_t{1'000'000}; });
+    running.fire_status(json{{"heater_generic heater_box1", json{{"target", 55.0}}},
+                             {"gcode_macro HELIX_BOX_DRY", json{{"end_1", 1'000'000 + 90 * 60}}}});
+    CHECK(QidiBoxTestAccess::get_dryer(running).remaining_min == 90);
+    CHECK(running.update_drying(60.0f).success());
+    REQUIRE(running.sent.size() == 1);
+    CHECK(running.sent[0] == "HELIX_BOX_DRY BOX=1 TEMP=60 MINUTES=90 END=1005400");
+    macros.clear();
 
     // The refusal names the range in the display unit (the per-test reset restores °C).
     helix::units::set_display_temp_unit(helix::units::TempUnit::Fahrenheit);

@@ -1880,6 +1880,7 @@ translations:
   Drying: Séchage
   Drying is already running: Un séchage est déjà en cours
 
+  Drying needs the current HelixScreen helper macros. Install or update them first.: Le séchage nécessite la version actuelle des macros d’aide HelixScreen. Installez-les ou mettez-les à jour d’abord.
   Drying on the bed: Séchage sur le plateau
 
   Drying progress and humidity for boxes, the chamber, and the bed: 'Progression du séchage et humidité des boîtes, de l''enceinte et du plateau'

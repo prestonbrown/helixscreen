@@ -1850,6 +1850,7 @@ translations:
   Drying: Essiccazione
   Drying is already running: Un'essiccazione è già in corso
 
+  Drying needs the current HelixScreen helper macros. Install or update them first.: L’essiccazione richiede le macro di ausilio HelixScreen aggiornate. Installale o aggiornale prima.
   Drying on the bed: Essiccazione sul piano
 
   Drying progress and humidity for boxes, the chamber, and the bed: 'Avanzamento dell''essiccazione e umidità di box, camera e piano'

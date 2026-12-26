@@ -38,10 +38,10 @@ def macro_body(name):
     return textwrap.dedent("\n".join(body))
 
 
-def render(name, printer, params):
+def render(name, printer, params, **context):
     # Klipper's gcode_macro environment: '{' '}' for expressions.
     env = jinja2.Environment("{%", "%}", "{", "}", extensions=["jinja2.ext.do"])
-    out = env.from_string(macro_body(name)).render(printer=printer, params=params)
+    out = env.from_string(macro_body(name)).render(printer=printer, params=params, **context)
     return [line.strip() for line in out.splitlines() if line.strip()]
 
 

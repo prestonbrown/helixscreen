@@ -108,6 +108,7 @@ void MoonrakerClientMock::Impl::append_material_zoffset_objects(json& objects) c
         add(kHelixObject);
         add("gcode_macro _HELIX_MATERIAL_PA");
         add("gcode_macro _HELIX_MATERIAL_PA_LANE");
+        add("gcode_macro HELIX_BOX_DRY");
         add("helix_lane_pa");
         add("save_variables");
         break;

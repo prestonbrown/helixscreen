@@ -137,6 +137,10 @@ std::string with_alias_block(std::string content, const std::string& block) {
  * matching version bump in helix_macros.cfg).
  */
 std::optional<std::string> parse_installed_version(const PrinterDiscovery& hardware) {
+    if (hardware.has_helix_macro("HELIX_BOX_DRY")) {
+        return "2.6.0";
+    }
+
     if (hardware.has_macro("_HELIX_MATERIAL_PA_LANE")) {
         return "2.5.0";
     }

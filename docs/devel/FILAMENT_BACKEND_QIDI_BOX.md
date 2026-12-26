@@ -66,7 +66,8 @@ All control runs through Klipper gcode macros and `SAVE_VARIABLE` — **no dedic
 | `SAVE_VARIABLE VARIABLE=value_t<N> VALUE='"slot<M>"'` | Tool remap (`RemapStrategy::Native`, the unified remap path). Klipper shell-splits the parameters, stripping one layer of quotes, and `SAVE_VARIABLE` literal_evals the rest, so the value goes as a quoted Python string; `VALUE="slot<M>"` arrives as `slot<M>` and is rejected |
 | `SAVE_VARIABLE VARIABLE={filament,color,vendor}_slot<N>` | Persisting slot metadata back to the Box's RFID indices, and the metadata clear (`VALUE=0` x3, see Slot Metadata below) |
 | `ENABLE_BOX_DRY` / `DISABLE_BOX_DRY BOX=<n>` | Dryer start/stop when the box_extras timer is present |
-| `SET_HEATER_TEMPERATURE HEATER=heater_box<N>` | Dryer start/stop fallback |
+| `HELIX_BOX_DRY` / `HELIX_BOX_DRY_STOP BOX=<n>` | Dryer without box_extras: heat with a printer-side off timer (helper macros) |
+| `SET_HEATER_TEMPERATURE HEATER=heater_box<N> TARGET=0` | Dryer stop without box_extras |
 
 Firmware capabilities (`M603`, `CLEAR_NOZZLE` presence) are fingerprinted from the macro cache at startup; the 1.1.x → 01.01.02 QIDI refactor changes the macro surface, so the backend branches on capability rather than a version string. Slot metadata display comes from a bounded fetch of `officiall_filas_list.cfg` (`[fila<N>]` temperature profiles, `[colordict]` palette, `[vendor_list]`).
 
@@ -209,7 +210,7 @@ observation on a Max 4 (01.01.07.01). Not yet seen on our own Box hardware.
 | Spoolman | Optional | Works through standard Moonraker `[spoolman]` |
 | Slot Overrides | Yes | Store-backed through the shared `lane_data` namespace (`backend_id` `qidi`); spool-swap detection via the fingerprint tracker (Slot Metadata below) |
 | Auto-Heat on Load | Yes | The backend drives `EXTRUDER_LOAD` with its own heat → load → wipe → cool envelope (`supports_auto_heat_on_load() = true`); the UI must not run its own preheat |
-| Dryer | Yes | Per-box PTC heater + aht20 humidity, 35-90°C (ceiling refined from configfile), up to 720 min, allowed during print (#1019). `ENABLE_BOX_DRY` when the box_extras timer is present, `SET_HEATER_TEMPERATURE` otherwise; countdown from `box_drying_state` end_time |
+| Dryer | Yes | Per-box PTC heater + aht20 humidity, 35-90°C (ceiling refined from configfile), up to 720 min, allowed during print (#1019). `ENABLE_BOX_DRY` when the box_extras timer is present, the `HELIX_BOX_DRY` helper macro otherwise; countdown from `box_drying_state` end_time or the macro's `end_<box>`. See [QIDI_BOX_HEATER.md](printer-research/QIDI_BOX_HEATER.md#command-policy-start_drying--update_drying--stop_drying) |
 | Lane Eject | Yes (capability-gated) | `supports_lane_eject()` only when `[force_move]` is enabled or the Max 4 `multi_color_controller` dialect is detected (#1041, #1083) |
 | Device Actions | Eject params | `get_device_actions()` publishes the user-tunable eject distance and speed as two sliders in Filament Control |
 | Error channel | Yes | A blocked slot (`slot<N>` negative) raises a sticky CRITICAL `ErrorEvent`: worded from `retry_step` with Retry where Faults and Retry below allows it, else dismiss-only (#1172, #1041) |
