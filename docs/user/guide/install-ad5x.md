@@ -2,7 +2,7 @@
 
 How to run HelixScreen on the built-in 4.3" touchscreen of a FlashForge Adventurer 5X with the ZMOD firmware mod: turn it on, update it and remove it.
 
-> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) handles an Adventurer 5X on Forge-X with the IFS module, not on ZMOD. See [With the Easy Installer](#with-the-easy-installer). The ZMOD steps are below.
+> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) does not set up an Adventurer 5X on ZMOD or stock firmware. Use this guide.
 
 ## What You Need
 
@@ -20,16 +20,6 @@ ZMOD installs and updates HelixScreen itself, through Moonraker's update manager
 To go back to the stock screen, run `DISPLAY_ON`.
 
 > **Read ZMOD's warning first.** With the stock screen off, the printer no longer runs the stock screen's print start and end routines, so bed leveling, Z-offset and your slicer's start and end G-code work differently. See ZMOD's [DISPLAY_OFF documentation](https://github.com/ghzserg/zmod/blob/main/docs/en/System.md) before you switch.
-
----
-
-## With the Easy Installer
-
-The [easy installer](https://helixscreen.org/installer/) handles an Adventurer 5X running **Forge-X** with the **IFS** module. It does not handle an Adventurer 5X on ZMOD, on stock firmware, or on Forge-X without the IFS; on ZMOD, use [Install](#install) above. It signs in as `root` with Forge-X's usual password and asks for yours if that fails.
-
-- **Install and update:** it installs HelixScreen and restarts the printer so Forge-X starts it. If it says the screen setting changed since the printer last started, reboot the printer and run it again. An update follows the channel you are on and never installs an older version over a newer one.
-- **Remove HelixScreen:** it backs up the printer to your computer, removes HelixScreen and restarts the printer with the screen Forge-X is set to show. If Forge-X was set to show no screen before HelixScreen, the screen stays blank and you use the printer from a browser.
-- **Back up this printer** and **Restore from a backup:** print history, settings and config, kept on your computer.
 
 ---
 

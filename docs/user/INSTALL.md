@@ -50,7 +50,6 @@ The app updates itself.
 | [Creality K1, K1C, K1 Max](guide/install-k1.md#with-the-easy-installer) already on Simple AF or rooted with Moonraker | Yes | Yes | Yes | Yes / Yes |
 | [Creality K2, K2 Plus, K2 Pro](guide/install-k2.md#with-the-easy-installer) | No | Yes | No | No / No |
 | [Flashforge Adventurer 5M, 5M Pro](guide/install-ad5m.md#with-the-easy-installer) on Forge-X | No | Yes | Yes | Yes / No |
-| [Flashforge Adventurer 5X](guide/install-ad5x.md#with-the-easy-installer) on Forge-X with the IFS module | Yes | Yes | Yes | Yes / Yes |
 | [Elegoo Centauri Carbon](guide/install-cc1.md#with-the-easy-installer) on OpenCentauri COSMOS | Yes | Yes | Yes | Yes / Yes |
 | [Flashforge Creator 5, 5 Pro](guide/easy-installer-unsupported.md#flashforge-creator-5) on Z-Mod | No | No | Switches back to Z-Mod's screen; HelixScreen stays installed | Yes / Yes |
 | [BigTreeTech K-Touch](guide/install-esp32.md#with-the-easy-installer), over USB | Yes | Yes | No | No / No |
