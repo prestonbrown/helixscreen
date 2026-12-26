@@ -26,14 +26,15 @@ inline void publish_options(Subject& subject, const std::string& options) {
 /// the only pointer into the buffer, and its observers read it afresh on every notify.
 class SizedOptions {
   public:
-    /// The buffer to hand the subject's init: room for the empty list.
+    /// The size of the buffer initial() returns. A constant, since a call that passes both
+    /// evaluates its arguments in either order.
+    static constexpr size_t kInitialCapacity = 16;
+
+    /// The buffer to hand the subject's init, with kInitialCapacity: room for the empty list.
     char* initial() {
-        capacity_ = kMinCapacity;
+        capacity_ = kInitialCapacity;
         buf_ = std::make_unique<char[]>(capacity_);
         return buf_.get();
-    }
-    size_t capacity() const {
-        return capacity_;
     }
 
     /// Like publish_options(), for any length of list.
@@ -58,7 +59,6 @@ class SizedOptions {
     }
 
   private:
-    static constexpr size_t kMinCapacity = 16;
     static constexpr size_t kShrinkFloor = 256;
     static constexpr size_t kRound = 64;
     std::unique_ptr<char[]> buf_;
