@@ -168,7 +168,7 @@ def check_install_roots(manifest, f):
         shared_header: "kInstallRoots",
         "src/diagnostics/log_collector.cpp": "log roots",
         "src/update/update_checker.cpp": "find_local_installer",
-        "src/diagnostics/debug_bundle_collector.cpp": "crash.txt config dirs",
+        "src/diagnostics/debug_bundle_collector_crash.cpp": "crash.txt config dirs",
     }
     for path, label in consumers.items():
         text = read(path)

@@ -47,7 +47,7 @@ ROWS
     contains "$root" "$output"
 }
 
-CONSUMERS="src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector.cpp src/update/update_checker.cpp"
+CONSUMERS="src/diagnostics/log_collector.cpp src/diagnostics/debug_bundle_collector_crash.cpp src/update/update_checker.cpp"
 
 @test "no hook puts cache or logs inside that platform's install root" {
     # The roots each hook's platform installs to, from set_install_paths.
