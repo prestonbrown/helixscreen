@@ -44,9 +44,10 @@ carriage) are heads that never leave the machine. `toolchanger_addon::fixed_head
 names them in slot order; it is empty for klipper-toolchanger, for every provider in
 `toolchanger_addon.cpp`, and for a printer with `tool` objects of its own, whose heads may
 dock. The backend then seats the tool `toolhead.extruder` names, answers `heads_are_fixed()`
-true and `carriage_can_be_empty()` false, so nothing offers Pick up or Park, and keeps Load
-and Unload open on every head, since the active head says nothing about filament. An
-operation aimed at another head sends its `T<n>` first. IDEX copy and mirror modes still read
+true and `carriage_can_be_empty()` false, so nothing offers Pick up or Park. The backend has no
+feed for these heads (`head_filament_ops()` answers Manual): a Load or Unload runs the macro the
+user chose in Standard Macros, and without one the screen says to do it by hand and sends nothing.
+The Filament panel sends another head's `T<n>` before an operation aimed at it. IDEX copy and mirror modes still read
 as one active head (prestonbrown/helixscreen#1201), so a runout sensor on either head counts
 while a print is paused, and bed drying does not take the active head as loaded. A home-built changer with real docks and
 no Klipper tool objects counts as fixed heads too, so T0 reads as active after a boot with
@@ -56,9 +57,11 @@ every tool docked.
 
 - Each "slot" is a complete toolhead with its own extruder
 - No hub/selector -- path topology is `PARALLEL`
-- "Loading" means mounting the tool to the carriage
+- Mounting a tool (Pick up, a slot select) is a tool change. Load moves filament, and only where
+  the firmware publishes a feed or the machine feeds through the mounted tool (MedusaHC);
+  elsewhere Load and Unload are done by hand
 - No bypass mode (each tool IS the path)
-- Tool mapping is fixed (tools ARE slots)
+- A slot is always the same physical tool; only the G-code number that selects it can move
 
 ### Klipper Objects
 
@@ -72,14 +75,14 @@ every tool docked.
 | `tool_numbers` | int[] | All tool numbers, ascending [0, 1, 2] |
 | `tool_names` | string[] | Each tool's config section, in `tool_numbers` order ["tool T0", "tool T1", "tool T2"]. Discovery orders the slots by it (below) |
 
-**Tool order.** A slot's index is its Klipper tool number: slot `n` is labelled "T`n`" and selected by
+**Tool order.** Slots follow the Klipper tool numbers in order, and a slot is selected by
 the name of its `[tool ...]` object, `SELECT_TOOL TOOL="tool <name>"`. The objects list names the tools but not their numbers, so discovery
 sorts them naturally (T2 before T10) and then, once the subscription's first status
 arrives, puts them in `toolchanger.tool_names` order
 (`PrinterDiscovery::order_tools_by_number`). `[tool Right]` numbered 0 therefore takes
 slot 0 ahead of `[tool Left]` numbered 1. Tools with no `tool_number` follow the numbered
 ones. Numbers with gaps (0, 1, 5) still map slot by position: slot 2 mounts the third tool,
-but is labelled `T2`.
+and is labeled with that tool's own number, `T5`, where labels are T numbers (below).
 
 **Tool number style.** A rig whose `[tool]` sections are all named `T<n>` is labeled that way
 on its docks, so the backend answers `ToolNumberStyle::Gcode` and the nozzle badge, the
@@ -119,7 +122,7 @@ is not known to be `T<n>`. The per-printer Tool Numbers setting overrides the an
 non-settled states are easy to get wrong:
 
 - `uninitialized` -> `AmsAction::RESETTING`, which `is_busy()`, so the precondition gate
-  refuses a tool tap until Reset sends `INITIALIZE_TOOLCHANGER`. With `initialize_on: manual`
+  refuses a tool tap until Home or Recover in Device Operations sends `INITIALIZE_TOOLCHANGER`. With `initialize_on: manual`
   (what MedusaHC ships) Klipper would reject the select anyway; with the default `first-use`
   the select would have initialized the changer by itself.
 - `initializing` -> `AmsAction::RESETTING`. It homes and moves the carriage.
@@ -139,6 +142,13 @@ answer: a swap it still reports goes on after the script has ended, or was refus
 another client's swap runs. A mount-to-feed run is a sequence of its own and shows its own
 action over both.
 
+**What an operation does around its command.** A mount, park, load or unload homes an unhomed
+printer first (`G28`, no question asked); `INITIALIZE_TOOLCHANGER` does not. A mount and a park are
+refused while the dock sensors cannot name the mounted tool, and a park also while a print is
+paused. A load or unload that worked starts the delayed cooldown of that head's own heater. A mount, a park
+and a failure start none, and a mount-to-feed run turns its heaters off itself.
+Cancel is offered only for a mount-to-feed run: a swap is not stopped part way.
+
 An edit of the tool number is sent as `ASSIGN_TOOL` once the rest of the edit is accepted.
 Where the firmware holds color and type (Z-Mod), an edit it refuses, or that cannot be sent, goes
 back whole.
@@ -155,8 +165,8 @@ back whole.
 | Tool Mapping | Yes | With klipper-toolchanger: `RemapStrategy::Native` - `set_tool_mapping()` emits `ASSIGN_TOOL TOOL="tool T{n}" N={tool}` (three in one script when the number is another tool's: a swap through a spare number), so a G-code T-number can point at any physical tool. `parse_toolchanger_state()` resolves `tool_number` back through the forward map. Without it (`tool_commands_.present`, the machine swaps with its own `T<n>` commands): `RemapStrategy::GcodeRewrite` - the job file is rewritten before printing, which needs the HelixPrint plugin. See [the remapper](FILAMENT_MANAGEMENT.md#gcode-tool-remapper) for what that rewrite does and does not move. With `ASSIGN_TOOL` each toolhead answers to one number (`lane_answers_to_one_tool()`), so the print start refuses a map that puts two of the file's tools on one toolhead, by pick or by leaving a used tool on the toolhead another was moved to (`gate_shared_lane_remap`). The gate reads each tool's lane from `print_start_lane_sent()`, the rule the sender uses, and does not run for a reprint, which writes no table |
 | Bypass Mode | No | Not applicable - each tool is its own path. [The force override](FILAMENT_MANAGEMENT.md#bypass-visibility-and-the-force-override) shows the external spool for tracking only |
 | Spoolman | Fields only | `spoolman_id`/`spoolman_vendor_id` persist in slot overrides; no toolchanger-specific Spoolman wiring exists in the backend |
-| Slot metadata | Yes | The `lane_data` record `T<n>` (writer `helixscreen`) is the tool's identity: material, colour, brand, spool id, weights and nozzle/bed temps. The firmware supplies none of it (Z-Mod's `zmod_color` aside, below), so the record is the sole source, read at connect, after each write and on the 10 s poll. A Mainsail `T<n>` record with no `writer` is read and replaced on the next edit. `initialize_tools()` and every status frame paint the slots through the lane resolver (`apply_resolved_lane`) - see [FILAMENT_SLOT_METADATA.md](FILAMENT_SLOT_METADATA.md#tool-changer-is-the-odd-one-out). MedusaHC and INDX inherit this |
-| Auto-Heat on Load | No | -- |
+| Slot metadata | Yes | The `lane_data` record `T<n>` (writer `helixscreen`) is the tool's identity: material, color, brand, spool id, weights and nozzle/bed temps. The firmware supplies none of it (Z-Mod's `zmod_color` aside, below), so the record is the sole source, read at connect, after each write and on the 10 s poll. A Mainsail `T<n>` record with no `writer` is read and replaced on the next edit. `initialize_tools()` and every status frame paint the slots through the lane resolver (`apply_resolved_lane`) - see [FILAMENT_SLOT_METADATA.md](FILAMENT_SLOT_METADATA.md#tool-changer-is-the-odd-one-out). MedusaHC and INDX inherit this |
+| Auto-Heat on Load | Machine-dependent | Yes where the firmware or a mount-to-feed run does the load (Z-Mod with its AFC objects, WonderMaker ZR with the marker macro, MedusaHC); a plain changer has no load to heat for |
 | Dryer | No | -- |
 | Device Actions | Machine-dependent | None by default. A tool changer with an add-on feeder exposes `open_feeder`/`close_feeder`, and one with a nozzle-clean command `clean_nozzle` - see [FILAMENT_BACKEND_MEDUSAHC.md](FILAMENT_BACKEND_MEDUSAHC.md) |
 | Operation step bar | Machine-dependent | Suppressed unless the machine reports phases. A plain klipper-toolchanger has only `toolchanger.status == "changing"`, which is not a sequence, so it renders no step bar rather than the legacy Heat/Feed/Purge one - nothing heats, feeds or purges when the whole hot end is swapped. A changer with an add-on phase source gets a real bar; see [FILAMENT_BACKEND_MEDUSAHC.md](FILAMENT_BACKEND_MEDUSAHC.md) § "The operation step bar" |
@@ -293,7 +303,7 @@ driving pre-print checks as before.
 
 ### Firmware material source
 
-Z-Mod stores each head's material and colour in firmwareRes/config/filament.json on the
+Z-Mod stores each head's material and color in firmwareRes/config/filament.json on the
 printer and exports them through `zmod_color.get_status()`. `read_materials()`
 (`src/printer/toolchanger_addon.cpp#read_materials`, parsing in
 `include/zmod_color_status.h`) turns a frame into per-slot material/hex readings plus
@@ -301,11 +311,12 @@ printer and exports them through `zmod_color.get_status()`. `read_materials()`
 `ObservationSource::Firmware` observation through `helix::ams::ingest()`, which outranks
 the lane record and Spoolman's details.
 
-Once a frame has carried both `slots` and `palette`, a user edit that moves colour or
+Once a frame has carried both `slots` and `palette`, a user edit that moves color or
 material also sends the writer's gcode
-(`src/printer/ams_backend_toolchanger.cpp#apply_user_edit`). The lane shows the edit as
+(`src/printer/ams_backend_toolchanger.cpp#plan_edit_locked`), and the record is saved once Klipper
+has run it. The lane shows the edit as
 pending until an echo matches it or 30 s pass; the firmware's reading then wins. As on
-AD5X IFS and the U1, the `T<n>` record takes the edit's other fields and copies colour and
+AD5X IFS and the U1, the `T<n>` record takes the edit's other fields and copies color and
 material from the firmware on each frame for a head that states both and is not reported
 empty (`apply_material_reading_locked`, `firmware_holds_identity_locked`), so OrcaSlicer
 reads what the head holds. Before the first such frame (a Z-Mod build without
@@ -316,23 +327,23 @@ ghzserg/z_c5pro#1) the edit goes to the record alone, as on any tool changer.
   compat group before sending, and a type the firmware lists but that is unsafe on a
   gcode line (`IMoonrakerAPI::is_safe_material_param()`) is refused with an error and
   never sent.
-- **Colours:** filament.json stores a colour as an index into Z-Mod's 24-entry
+- **Colors:** filament.json stores a color as an index into Z-Mod's 24-entry
   `COLOR_MAPPING`; a hex outside it is saved as index 0, white. The writer snaps the
-  picked colour to the nearest palette entry (squared RGB distance,
+  picked color to the nearest palette entry (squared RGB distance,
   `include/color_utils.h#nearest_palette_key`, the same rule QIDI Box uses) before
   sending.
 - **Clear:** the firmware cannot store or report "nothing": `CHANGE_ZCOLOR TYPE=?` is stored as
   PLA, and a stored `?` is reported as PLA. So a Clear sends no `CHANGE_ZCOLOR`
   (`toolchanger_addon::MaterialSource::clear_gcode` is null); the lane record is rebuilt empty
-  and its `helix_cleared_over` names the type and colour the head stated at the Clear
+  and its `helix_cleared_over` names the type and color the head stated at the Clear
   (`FilamentSlotOverride::cleared_over`). The lane reads unset while the head states exactly
   that pair, across restarts (`AmsBackendToolChanger::head_reads_unset_locked`). Any other
   pair the firmware states, or a user edit of the lane, ends it. The Clear's record drop
   (`clear_slot_override`) keeps that record.
 - **SILENT=1:** `CHANGE_ZCOLOR` with `HEX` and `TYPE` runs `GET_ZCOLOR` on the same
   command, which opens a Mainsail/Fluidd prompt unless `SILENT=1` is set. The command
-  needs both `HEX` and `TYPE` to write without a prompt, so a colour-only edit sends the
-  slot's current type and a material-only edit sends its current (snapped) colour.
+  needs both `HEX` and `TYPE` to write without a prompt, so a color-only edit sends the
+  slot's current type and a material-only edit sends its current (snapped) color.
 
 ### Filament feed and unload
 
@@ -340,7 +351,7 @@ Z-Mod's own Load for a head is `CHANGE_TOOL LANE=E<n>`: with the afclite shim pr
 (Z-Mod 1.7.4+, `zmod_afclite`) that command heats only the selected head and feeds it,
 verified on a Creator 5 Pro by a contributor (prestonbrown/helixscreen#1779). The Z-Mod
 row builds exactly that command through `toolchanger_addon::resolve_tool_feed()`, and
-`AmsBackendToolChanger::do_load_filament()` sends it. The shim runs `_T_IN_ZCOLOR` itself;
+`AmsBackendToolChanger::plan_job_locked()` plans it. The shim runs `_T_IN_ZCOLOR` itself;
 HelixScreen never calls `_T_IN_ZCOLOR` directly, because its `SLOT` base and `NAPR`
 polarity are not confirmed for the C5 (the plugin is not published, and the AD5X source
 reads the opposite way).
@@ -385,7 +396,7 @@ tracked as prestonbrown/helixscreen#1714 follow-up work.
 
 ### Endless spool
 
-Z-Mod's C5 firmware switches to the next head whose colour AND type both match on runout
+Z-Mod's C5 firmware switches to the next head whose color AND type both match on runout
 (its docs call this "endless spool mode"), always on with no flag to write. The backend
 reports it exactly as the AD5X IFS backend reports stock zMod: Available /
 FirmwareManaged / ReadOnly, provider `"zmod"` (`get_endless_spool_capabilities`, gated on
@@ -411,8 +422,8 @@ the quoted object name the table above sends with "TOOL must be T0..T3"
 
 The row reads no sensor object of its own: `toolchanger.tool_number` is already derived
 from Reforge's dock and grab sensors. Reforge has no `INITIALIZE_TOOLCHANGER`, so the
-backend offers no reset (`initialize_available` is false), and a tool remap is refused as
-on Z-Mod. A Reforge build that runs AFC over its changer publishes AFC objects and is
+backend offers no reset (`initialize_available` is false), and a tool remap from the slot editor
+is refused as on Z-Mod. A Reforge build that runs AFC over its changer publishes AFC objects and is
 driven by the AFC backend, which this row does not touch.
 
 Z-Mod 1.7.4 additionally publishes an **AFC shim** (`zmod_afclite` registering `AFC`,
@@ -431,7 +442,7 @@ no `zmod_afclite` object. `PrinterDiscovery::has_zmod_afc()` names it (`AFC` bes
 
 Where Z-Mod's Moonraker reads `tools` (`helix::print_start::takes_tool_slots()`),
 `print_start_params()` answers the print's map as `printer.print.start`'s `tools`, each head
-as its 1-based slot (`helix::print_start`), so Z-Mod's colour prompt does not open for a
+as its 1-based slot (`helix::print_start`), so Z-Mod's color prompt does not open for a
 print HelixScreen starts. Z-Mod passes `tools` on to `SET_ZCOLOR` as `T<i>=<slot>` whatever
 its `AFC` setting, so this holds with the built-in AFC on or off. The remap strategy is then
 Native, not GcodeRewrite: a pick is stored locally (Z-Mod has no `ASSIGN_TOOL`) and Print

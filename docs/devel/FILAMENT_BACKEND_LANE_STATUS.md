@@ -72,13 +72,17 @@ not used: nothing on screen shows them.
 
 ## Commands
 
-| Action | Sent | Offered when |
+| Action | Sent | Accepted when |
 |---|---|---|
 | Load | `CHANGE_TOOL LANE=<lane>` | `kind` is `controller` and `capabilities` lists `load` |
 | Unload | `TOOL_UNLOAD LANE=<lane>` | `kind` is `controller` and `capabilities` lists `unload` |
 
 Everything else (select, tool change, reset, recover, cancel, bypass, tool
 mapping) is refused as not supported.
+
+The command goes out as it is, with no homing and no nozzle command around it. What
+shows while it runs is the producer's own `state`, not the command's answer, and an
+error stands until the producer clears it.
 
 **The producer owns its records** ("one writer per machine", SPEC.md §5), so
 this backend writes nothing to `lane_data`: edits and Clear are refused, and a

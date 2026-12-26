@@ -15,26 +15,26 @@ HelixScreen uses a backend abstraction layer to support multiple multi-filament 
                          │  AmsState   │  Singleton LVGL subject bridge
                          │ (ams_state) │  Thread-safe subject updates
                          └──────┬──────┘
-                                │ owns backends_[] vector
-              ┌─────────────────┼─────────────────┐
-              ▼                 ▼                  ▼
-       Backend 0 (primary)   Backend 1        Backend N
-       flat slot subjects    BackendSlot-      BackendSlot-
-       (backward compat)     Subjects          Subjects
-              │                 │                  │
-    ┌─────────▼─────────┐      │                  │
-    │     AmsBackend     │  Abstract interface     │
-    │  (ams_backend.h)   │  Factory: create() / create_mock()
-    └─────────┬──────────┘                         │
-     ┌────────┼─────────┬───────────┬──────────────┘
-     ▼        ▼         ▼           ▼           ▼           ▼           ▼
-  ┌────────┐ ┌────────┐ ┌────────┐ ┌──────────┐ ┌──────────┐ ┌────────┐ ┌──────────┐
-  │Happy   │ │  AFC   │ │  ACE   │ │  Tool    │ │ AD5X IFS │ │  CFS   │ │  Mock    │
-  │Hare    │ │Backend │ │Backend │ │ Changer  │ │ Backend  │ │Backend │ │ Backend  │
-  └────────┘ └────────┘ └────────┘ └──────────┘ └──────────┘ └────────┘ └──────────┘
-       │          │          │           │            │           │            │
-  Moonraker  Moonraker   REST API   Moonraker   Moonraker  Moonraker    In-memory
-  WebSocket  WebSocket   Polling    WebSocket   WebSocket  WebSocket    simulation
+                                │ the printer's one backend (AmsBackendRegistry)
+                      ┌─────────▼──────────┐
+                      │     AmsBackend     │  Abstract interface
+                      │  (ams_backend.h)   │  Factory: create() / create_mock()
+                      └─────────┬──────────┘
+              ┌─────────────────┴──────────────────┐
+              ▼                                    ▼
+  ┌─────────────────────────┐              ┌──────────────┐
+  │ AmsSubscriptionBackend  │              │AmsBackendMock│  In-memory simulation
+  │ Moonraker, lane records │              └──────────────┘
+  └───────────┬─────────────┘
+       ┌──────┴───────────────────┐
+       ▼                          ▼
+  ┌───────────────────┐   ┌─────────────────────┐
+  │ AmsEngineBackend  │   │AmsBackendLaneStatus │  lanes another program runs
+  │ jobs, edits, dryer│   └─────────────────────┘
+  └────────┬──────────┘
+           ▼
+  AFC, Happy Hare, OpenAMS, ACE, CFS, QIDI Box, AD5X IFS,
+  ToolChanger (parent of INDX), Snapmaker U1 (parent of MultiACE)
 
                          ┌─────────────┐
                          │  ToolState  │  Singleton: tool abstraction
@@ -62,6 +62,10 @@ HelixScreen uses a backend abstraction layer to support multiple multi-filament 
 | `include/ams_backend_toolchanger.h` | Physical tool changer (viesturz/klipper-toolchanger) |
 | `include/ams_backend_ad5x_ifs.h` | FlashForge AD5X IFS (Intelligent Filament Switching) |
 | `include/ams_backend_cfs.h` | Creality Filament System (K2 series, RS-485) |
+| `include/ams_backend_qidi.h` | QIDI Box |
+| `include/ams_backend_snapmaker.h`, `include/ams_backend_multiace.h` | Snapmaker U1, and the U1 with ACE Pro units in front of it |
+| `include/ams_backend_indx.h` | Bondtech INDX, on top of the tool changer |
+| `include/ams_backend_lane_status.h` | A generic `lane_status` producer; not an engine backend |
 | `include/ams_backend_mock.h` | Mock backend for development and testing |
 | `src/printer/ams_backend.cpp` | Factory methods, plus the shared endless-spool validation / reset / eligibility base |
 | `src/printer/ams_endless_spool.cpp` | Backend-agnostic endless-spool model: restriction text, group builders, the one group-to-edge projection ([§ Endless Spool](#endless-spool-shared-model)) |
@@ -70,7 +74,7 @@ HelixScreen uses a backend abstraction layer to support multiple multi-filament 
 | `include/printer_temperature_state.h` | `ExtruderInfo` struct, multi-extruder dynamic subjects |
 | `include/preflight_validator.h` | Pre-print tool-vs-slot validation; takes bypass as a required input ([§ Bypass suppresses the pre-print filament gates](#bypass-suppresses-the-pre-print-filament-gates)) |
 | `include/print_start_checks.h` | Print-start gate pipeline pure core (context, rules, ordered gate list) |
-| `include/ui_ams_context_menu.h` | Slot context menu: actions only (load, unload, check, preload, edit, spoolman) |
+| `include/ui_ams_context_menu.h` | Slot context menu: filament actions (load, unload or eject, purge, check, preload, clear error), tool actions (pick up, park) and spool actions (select, scan, edit, remove) |
 | `include/ui_ams_lane_settings.h` | A lane's Feeds Tool and Runout Backup: what the editor's two dropdowns offer, refuse and write |
 | `include/ui_ams_edit_overlay.h` | The lane spool editor: one overlay, six pages on the `ams_edit_page` subject, the model in `include/spool_editor.h` ([§ The lane spool editor](#the-lane-spool-editor-ui_ams_edit_overlay)) |
 | `include/spool_assign.h` | The editor's pure decisions: which page a lane opens on, spool sizes and steps, the archive threshold, list ranking, Undo |
@@ -201,7 +205,8 @@ aggregate, and add a test that fails if it stops.
 | CFS | `true` | `T{n}.filament` letter + toolhead switch (#1199) |
 | ACE | `true` | arbitrated seated slot, stamped every parse path (#1199) |
 | Happy Hare | `false` | `mmu.gate` / `mmu.filament` *are* the firmware truth |
-| Toolchanger | `false` | `toolchanger.tool_number` *is* the firmware truth; no per-tool filament signal exists |
+| Toolchanger, INDX | overrides outright | the slot is the tool on the carriage, and the dock sensors are not faulted (`slot_is_mounted_locked()`) |
+| Lane Status | `false` | the producer's own loaded lane |
 
 Every backend that opted in derives its stamp from the same inputs the aggregate pair is
 assigned from, so the per-slot and aggregate rules cannot disagree. That is deliberate: it
@@ -248,15 +253,18 @@ the toolhead. The stamp itself is re-derived on every `printer.mmu` frame
 (`refresh_gate_statuses_locked()`) because `gate_status`, `gate` and `filament` arrive in
 independent deltas: a toolchange typically carries the latter two alone.
 
-Toolchanger stays on the aggregate rule too, and for a reason none of the others have: it
-carries **no filament signal at all**. `get_slot_filament_segment()` returns `NOZZLE`
-unconditionally, no per-tool switch is read, and `is_filament_loaded()` is nothing more than
-`tool_number >= 0`. The only fact the parse can state is *which tool is on the carriage*,
-which is single-valued: precisely what the aggregate pair encodes, assigned verbatim from
-klipper-toolchanger's own `toolchanger.tool_number`. Being `PARALLEL` does not change that:
-the topology describes independent filament paths, but this backend cannot see filament in
-any of them, and its load/unload verbs are `SELECT_TOOL` / `UNSELECT_TOOL`: mount and
-unmount, of which exactly one tool at a time is the subject.
+Toolchanger answers a different question: *which tool is on the carriage*. klipper-toolchanger
+states no filament, so `slot_is_actively_loaded()` and `can_unload_from_toolhead()` are both
+overridden with `slot_is_mounted_locked()`: the slot is `current_slot`, and the dock sensors
+are not faulted (a fault keeps the last known tool on the screen, which nobody can vouch for).
+On a plain changer the load and unload verbs are `SELECT_TOOL` / `UNSELECT_TOOL`: mount and
+unmount, of which exactly one tool at a time is the subject. Two kinds of machine say more:
+
+- With a filament switch per head and an unload command for it (WonderMaker ZR),
+  `slot_has_filament_at_toolhead()` reads that switch.
+- Where a load mounts the head and feeds it, or the heads are fixed,
+  `slot_filament_parked_in_toolhead()` offers Unload on a docked head too, since the unload
+  picks that head up first.
 
 `tool <name>.mounted` is emphatically *not* that authority. It arrives on a separate
 Moonraker object from the one that writes the aggregate, and an all-tools-mounted payload is
@@ -269,11 +277,12 @@ path, and the two writers cannot disagree; opting in would be safe but pointless
 stamp is derived *from* the aggregate.
 
 The `PARALLEL` arm of `can_unload_from_toolhead()` needs an override here.
-`is_present()` is true for every toolchanger slot forever: a slot here is a physical
-toolhead, never `EMPTY` or `UNKNOWN`, so the base rule would read true everywhere. Through
+`is_present()` is true for every tool in the machine: a slot here is a physical toolhead,
+`EMPTY` only where a dock sensor reads vacant for a tool that is not on the carriage. So the
+base rule would read true nearly everywhere. Through
 `decide_can_load()`'s inverted `!toolhead_unload` factor that would leave **Load disabled on
 every tool**, and through `decide_unload_mode()` it would offer Unload (`UNSELECT_TOOL T=<n>`)
-on tools parked in their docks. The backend overrides it with `slot_index == current_tool`.
+on tools parked in their docks.
 `slot_unloads_to_toolhead()` stays on the base rule: an unmount *is* a toolhead operation,
 and with no lane eject or lane recovery a docked tool correctly lands on
 `UnloadMode::Unavailable`.
@@ -299,11 +308,12 @@ meaning loaded-to-hub. Native Anycubic GoKlipper has no per-slot `"loaded"` at a
 vocabulary is `empty`/`ready`/`preload`/`running`/`runout` and it answers the seated
 question with the separate top-level `current_filament` (`"<unitId>-<localIndex>"`). So the
 vocabulary map is left alone. Instead `apply_seated_slot_stamp_locked()` stamps whichever
-slot the parse *arbitrated* to: from the ValgACE `"loaded"` scan, `loaded_slot`, or
-`current_filament`, in that precedence, and a HUB backend has exactly one. The REST
+slot the parse *arbitrated* to: the ValgACE `"loaded"` scan, `loaded_slot`,
+`current_filament`, then the ACEPRO manager's `current_index`, the last one a frame states
+winning, and a HUB backend has exactly one. The REST
 fallback needs both ends of the stamp because `/status` owns `loaded_slot` while `/slots`
-owns the slot vector: without it, each `/slots` poll would demote the seated slot and
-report a spurious change every 500 ms.
+owns the slot vector: without it, each `/slots` poll (every 500 ms while the unit works, 2 s
+while idle) would demote the seated slot and report a spurious change.
 
 ACE's Kobra-S1 driver also states a per-slot `park_state` (`unknown` / `parked` / `loaded`).
 It drives one thing: an idle slot (not the seat, no toolchange or load in flight) the driver
@@ -328,10 +338,10 @@ RPC response callbacks arrive on a libhv background thread, and backends marshal
 Moonraker status frames are deltas: a frame names only the fields that changed. The Snapmaker, Happy Hare and CFS backends therefore split `handle_status` into three steps:
 
 1. **Parse** (`snapmaker_status_parse`, `happy_hare_status_parse`, `cfs_status_parse`): pure functions over the frame that return structs of `std::optional` fields. An omitted, null or mistyped field reads as `nullopt`, so a parse can never reset state. Per-lane arrays read through `ams::read_indexed` / `ams::read_array` (`include/ams_status_json.h`). The parse runs before the backend mutex is taken.
-2. **Apply**: named `apply_*_locked` steps run under `mutex_` in a fixed order, each overlaying only what its slice of the frame carried onto the state the backend holds. The order is load-bearing (for example the Snapmaker RFID step runs before the feed step, and the Happy Hare fault edge reads `reason_for_pause` before the selector step rewrites it); the golden-sequence tests (`[golden]`) pin it.
+2. **Apply**: named `apply_*_locked` steps run under `mutex_` in a fixed order, each overlaying only what its slice of the frame carried onto the state the backend holds. The order is load-bearing (for example the Snapmaker RFID step runs before the feed step, and the Happy Hare fault edge reads `reason_for_pause` before the selector step rewrites it).
 3. **Dispatch**: anything that reaches outside the backend mutex (`AmsState` calls, `queue_update`, gcode, `emit_event`) is collected in a `FrameEffects` / `MmuFrame` struct while locked and run after the lock is released.
 
-A new status field means a new optional in the parse struct, an overlay in the owning apply step, and a line in the golden sequence if it changes what the frame leaves behind.
+A new status field means a new optional in the parse struct, and an overlay in the owning apply step.
 
 ---
 
@@ -412,7 +422,7 @@ panel, not a slicer-to-printer write.
 
 - **Wire-format spec (public):** [`../specs/filament_slots.md`](../specs/filament_slots.md)
 - **Implementation notes (internal):** [`FILAMENT_SLOT_METADATA.md`](FILAMENT_SLOT_METADATA.md)
-- **Lane source model (the read path):** [`architecture/07-filament-ams.md`](architecture/07-filament-ams.md) § "Lane identity by source" - the per-source `Observation` / `resolve()` model that carries where a value came from instead of inferring it from the value's shape. All nine backends file their readings there, the lane records read from Moonraker are filed whole as `Record`, a human slot edit is filed as `Pending` until its write echoes, fails or times out, and every backend's parse ends by laying the resolved lane back onto the `SlotInfo` it just built, so what a user sees is what `resolve()` ranked. `FilamentSlotOverride` is the shape a record is read into and written from; there is no local copy of it. Editing is disabled until a backend's first lane-record read lands (`ams_lane_records_ready`): [`FILAMENT_SLOT_METADATA.md`](FILAMENT_SLOT_METADATA.md) § "Editing waits for the first read".
+- **Lane source model (the read path):** [`architecture/07-filament-ams.md`](architecture/07-filament-ams.md) § "Lane identity by source" - the per-source `Observation` / `resolve()` model that carries where a value came from instead of inferring it from the value's shape. Every backend files its readings there, the lane records read from Moonraker are filed whole as `Record`, a human slot edit is filed as `Pending` until its write echoes, fails or times out, and every backend's parse ends by laying the resolved lane back onto the `SlotInfo` it just built, so what a user sees is what `resolve()` ranked. `FilamentSlotOverride` is the shape a record is read into and written from; there is no local copy of it. Editing is disabled until a backend's first lane-record read lands (`ams_lane_records_ready`): [`FILAMENT_SLOT_METADATA.md`](FILAMENT_SLOT_METADATA.md) § "Editing waits for the first read".
 
 ### Material names as G-code parameter values
 
@@ -458,13 +468,16 @@ Per backend:
 | AFC | `SET_MATERIAL LANE={lane} MATERIAL={material}` | `is_safe_material_param()` + `gcode_param_value()` |
 | Happy Hare | `MMU_GATE_MAP GATE={n} … MATERIAL={material}` | same pair |
 | CFS (Fork) | `_BOX_SLOT_SET SLOT={n} MATERIAL=… BRAND=… NAME=…` | `is_safe_material_param()` on the material (letters, digits, space and `+ - _ . ( ) /` only), `is_safe_text_param()` on brand and name (printable ASCII except `" \ # ; *`), every value always quoted (`slot_set_gcode`). The command requires a material, so a refused one sends nothing; a refused brand or name goes out empty and the lane record keeps it |
-| ACE (ACEPRO driver) | `ACE_SET_SLOT INSTANCE={i} INDEX={n} COLOR=r,g,b MATERIAL=… TEMP=…` | `ace_material_refusal()`: `%` (the driver's `SAVE_VARIABLE` shuts Klipper down on it), an apostrophe (older drivers single-quote that value unescaped) and control characters are refused; any other text, UTF-8 included, goes out through `quoted_gcode_param_value()`, which escapes `"` and `\` (`set_slot_gcode`). MATERIAL is required, so a refused one sends nothing |
-| AD5X IFS | `_IFS_VARS types="['PLA', …]"` | `build_type_list_value()` emits an already-quoted Python list literal. This is a mirror to the lessWaste/bambufy plugin, not the primary persistence path |
-| Tool changer (Z-Mod) | `CHANGE_ZCOLOR SLOT={n} HEX={RRGGBB} TYPE={material} SILENT=1` | `SLOT` is 1-based: the backend's 0-based slot index plus one. `HEX` and `TYPE` are both required for a prompt-free write, so the send always carries the slot's current colour too, snapped to the firmware palette first; `normalize_material()` maps into `zmod_color.valid_types` by compat group, then `is_safe_material_param()` + `gcode_param_value()` (`src/printer/ams_backend_toolchanger.cpp#apply_user_edit`). See [FILAMENT_BACKEND_TOOLCHANGER.md](FILAMENT_BACKEND_TOOLCHANGER.md#z-mod-on-the-creator-5-pro) |
+| ACE (ACEPRO driver) | `ACE_SET_SLOT INSTANCE={i} INDEX={n} COLOR=r,g,b MATERIAL=… TEMP=…` | `ace_material_refusal()`: `%` (the driver's `SAVE_VARIABLE` shuts Klipper down on it), an apostrophe (older drivers single-quote that value unescaped) and control characters are refused; any other text, UTF-8 included, goes out through `quoted_gcode_param_value()`, which escapes `"` and `\` (`set_slot_gcode_locked`). MATERIAL is required, so a refused one sends nothing |
+| AD5X IFS | `IFS_SET_MATERIAL SLOT={n} TYPE={material} COLOR={RRGGBB}` with Kiln OS's module, else a write to `Adventurer5M.json` | `normalize_material()` maps into the firmware's own type list, so no free text goes out. A lessWaste or bambufy plugin also gets a mirror, `_IFS_VARS types="['PLA', …]"`, whose already-quoted Python list literal `build_type_list_value()` emits |
+| Snapmaker U1 | `SET_PRINT_FILAMENT_CONFIG … FILAMENT_TYPE={material} FILAMENT_SUBTYPE={line}` | `is_safe_material_param()` + `gcode_param_value()`; a material that fails it stays in the lane record only |
+| INDX | its own set-material line | `is_safe_material_param()`, one word (`src/printer/indx_contract.cpp`); a refused type is left out and the rest of the edit goes on |
+| Tool changer (Z-Mod) | `CHANGE_ZCOLOR SLOT={n} HEX={RRGGBB} TYPE={material} SILENT=1` | `SLOT` is 1-based: the backend's 0-based slot index plus one. `HEX` and `TYPE` are both required for a prompt-free write, so the send always carries the slot's current colour too, snapped to the firmware palette first; `normalize_material_to()` maps into `zmod_color.valid_types` by compat group, then `is_safe_material_param()` + `gcode_param_value()` (`src/printer/ams_backend_toolchanger.cpp#plan_edit_locked`). See [FILAMENT_BACKEND_TOOLCHANGER.md](FILAMENT_BACKEND_TOOLCHANGER.md#z-mod-on-the-creator-5-pro) |
 
-Backends that persist through `FilamentSlotOverrideStore` (IFS, Snapmaker, ACE on a driver that stores no edit)
-or through a numeric id (QIDI Box's `SAVE_VARIABLE VARIABLE=filament_slot{n}`)
-never put the string on a G-code line and need neither helper.
+A backend whose edit lives only in the lane record (ACE on a driver that stores no edit, a
+plain tool changer, OpenAMS), or that writes a numeric id (QIDI Box's
+`SAVE_VARIABLE VARIABLE=filament_slot{n}`), never puts the string on a G-code line and needs
+neither helper.
 
 The same shlex mechanism bites `SDCARD_PRINT_FILE FILENAME=` on the power-loss
 resume path, which needs a *blocklist* rather than an allowlist because a slicer
@@ -474,11 +487,10 @@ filename legitimately carries characters no material name would - see
 **A rejected material is an error, not a silent skip.** The AFC and Happy Hare edit plans
 (`EditPlan::left_out`) send every *other* write, then
 return `AmsErrorHelper::material_not_sendable()`, a partial success naming the material.
-ACE and CFS, whose one command requires the material, send nothing and return the same
-error without the partial flag, so the lane drops the pending edit and shows what the
-unit holds. The user keeps the color,
-weight and Spoolman link and is told which part did not land; returning success
-for a write that never happened is what made this invisible for so long.
+ACE and the CFS Fork, whose one command requires the material, refuse the edit
+(`EditPlan::refusal`): nothing is sent or recorded, and the lane shows what the unit holds.
+A partial edit keeps the color, weight and Spoolman link, and the user is told which part
+did not land.
 
 ### CFS: telling Creality's daemon about an edit
 
@@ -532,13 +544,13 @@ Behavior:
 
 Each line is transformed from its ORIGINAL text and no line needs to see any other, so a swap (`1<->2`) cannot chain. That independence is what lets the rule run file to file: `apply_to_file(in_path, out_path, remap)` holds one line at a time, so a 400MB job costs what a 4KB one does. `apply_to_string()` runs the same per-line rule over content a caller already holds; a file being printed goes through `apply_to_file()`. Byte-for-byte contract either way: unmatched lines pass through untouched, CRLF survives, and a final line with no trailing newline keeps it that way.
 
-**The warning for what it leaves.** `GcodeToolRemapper::unremapped_tool_params(line)` returns the keys of the tool-naming `KEY=VALUE` parameters on a line that the rewrite leaves alone: any key containing `EXTRUDER` or `TOOL`, a bare `T` key (MedusaHC's own `MHC_SET T=<n>`), or a `T<digits>` key. `INITIAL_TOOL` and `TOOL` are reported only when their value is not a plain number (`TOOL=T0`), because that is exactly when the rewrite leaves them. It lives beside the rewrite so the two read one key list (`kToolParamKeys`): a key the rewrite learns to handle stops being reported in the same change. `helix::printer::start_params_remap_leaves()` (`include/ams_remap.h`) adds the strategy half: only `GcodeRewrite` edits the file, so only it can leave a stale tool number there, and every other strategy answers empty. `PrintSelectPanel::start_macro_remap_note()` feeds it the `PRINT_START`/`START_PRINT` line the ops scan already cached for the selected file (`PrintPreparationManager::print_start_for()`, which answers only for the file the scan was built for, and which the pre-print temperature pass reads too), and the Filament Mapping dialog shows the result as a warning banner above the tool rows (`FilamentMappingModal::set_start_macro_note()`, `ui_xml/filament_mapping_overlay.xml`). No scan for this file, no start line, or no reported keys means no banner.
+**The warning for what it leaves.** `GcodeToolRemapper::unremapped_tool_params(line)` returns the keys of the tool-naming `KEY=VALUE` parameters on a line that the rewrite leaves alone: any key containing `EXTRUDER` or `TOOL`, a bare `T` key (MedusaHC's own `MHC_SET T=<n>`), or a `T<digits>` key. `INITIAL_TOOL` and `TOOL` are reported only when their value is not a plain number (`TOOL=T0`), because that is exactly when the rewrite leaves them. It lives beside the rewrite so the two read one key list (`kToolParamKeys`): a key the rewrite learns to handle stops being reported in the same change. `helix::printer::start_params_remap_leaves()` (`include/ams_remap.h`) adds the strategy half: only `GcodeRewrite` edits the file, so only it can leave a stale tool number there, and every other strategy answers empty. `PrintSelectPanel::start_macro_remap_note()` feeds it the `PRINT_START`/`START_PRINT` line the ops scan already cached for the selected file (`PrintPreparationManager::print_start_for()`, which answers only for the file the scan was built for, and which the pre-print temperature pass reads too), and the Filament Mapping page shows the result as a warning banner above the tool rows (`FilamentMappingOverlay::set_start_macro_note()`, `ui_xml/filament_mapping_overlay.xml`). No scan for this file, no start line, or no reported keys means no banner.
 
-The banner also follows the picks. The key list is computed once per open, but whether it shows is decided by `helix::printer::start_macro_note_shown()`, true only while the page's current picks move at least one tool off its own number. Those picks are read through `helix::printer::gcode_rewrite_remap()`, the same function `PrintSelectPanel::apply_remap()` builds its rewrite map with, so an auto or unmapped pick (`mapped_slot` -1) is not a move here for the same reason the rewrite leaves it alone. Identity picks rewrite no tool number and leave the start line consistent with the body, so they show nothing. `FilamentMappingModal::rebuild_rows()` publishes the visibility, and every change to the picks (a row pick, the auto-color toggle, a recalculation, a show after Cancel restored the originals) ends there. The banner is advisory: it does not block the remap, because a macro that already heats every tool it is handed is correct as sliced.
+The banner also follows the picks. The key list is computed once per open, but whether it shows is decided by `helix::printer::start_macro_note_shown()`, true only while the page's current picks move at least one tool off its own number. Those picks are read through `helix::printer::gcode_rewrite_remap()`, the same function `PrintSelectPanel::apply_remap()` builds its rewrite map with, so an auto or unmapped pick (`mapped_slot` -1) is not a move here for the same reason the rewrite leaves it alone. Identity picks rewrite no tool number and leave the start line consistent with the body, so they show nothing. `FilamentMappingOverlay::rebuild_rows()` publishes the visibility, and every change to the picks (a row pick, the auto-color toggle, a recalculation, a show after Cancel restored the originals) ends there. The banner is advisory: it does not block the remap, because a macro that already heats every tool it is handed is correct as sliced.
 
 The detector is a name heuristic. It reports `EXTRUDER=285` on a line where that is a temperature, and it cannot see a macro that heats a tool it looks up some other way. The first costs one unnecessary warning; the second is why the user guide recommends putting tool heating in plain `M104`/`M109 T<n>` lines the rewrite does move.
 
-Backends are consumers, not implementers: `AmsBackend::get_remap_strategy()` routes (`include/ams_backend.h`). `Native` (Happy Hare, AFC, CFS, AD5X IFS, Tool Changer with klipper-toolchanger, QIDI Box) and `PrePrintSend` (the U1 emits firmware-native `print_task_config` gcode, no file rewrite) never reach the remapper. `GcodeRewrite` is the generic fallback for firmware with no internal routing table. A tool changer driving swaps with its own `T<n>` commands rather than klipper-toolchanger takes it (`AmsBackendToolChanger::get_remap_strategy`), because `ASSIGN_TOOL` does not exist there and Klipper answers an unknown command by logging it and carrying on, so a remap sent to such a machine reads as applied and prints the firmware's own mapping. Every MedusaHC takes it, with or without klipper-toolchanger beside its controller, because its own `T<n>` macros do the swap and `ASSIGN_TOOL` never changes them ([FILAMENT_BACKEND_MEDUSAHC.md](FILAMENT_BACKEND_MEDUSAHC.md#tool-mapping)). ACE will adopt it once its `ACE_CHANGE_TOOL` family is implemented and validated, and until then ACE stays `None` (`include/ams_backend_ace.h`).
+Backends are consumers, not implementers: `AmsBackend::get_remap_strategy()` routes (`include/ams_backend.h`). `Native` (Happy Hare, AFC, CFS on Creality's own module, AD5X IFS, Tool Changer with klipper-toolchanger, QIDI Box) and `PrePrintSend` (the U1 emits firmware-native `print_task_config` gcode, a CFS Fork with `BOX_PRINT_MAP` the map of the next print, no file rewrite) never reach the remapper. AFC firmware that maps tools per print itself, and a Fork without a print map, answer `None`. `GcodeRewrite` is the generic fallback for firmware with no internal routing table. A tool changer driving swaps with its own `T<n>` commands rather than klipper-toolchanger takes it (`AmsBackendToolChanger::get_remap_strategy`), because `ASSIGN_TOOL` does not exist there and Klipper answers an unknown command by logging it and carrying on, so a remap sent to such a machine reads as applied and prints the firmware's own mapping. Every MedusaHC takes it, with or without klipper-toolchanger beside its controller, because its own `T<n>` macros do the swap and `ASSIGN_TOOL` never changes them ([FILAMENT_BACKEND_MEDUSAHC.md](FILAMENT_BACKEND_MEDUSAHC.md#tool-mapping)). ACE will adopt it once its `ACE_CHANGE_TOOL` family is implemented and validated, and until then ACE stays `None` (`include/ams_backend_ace.h`).
 
 When it runs, the production path is `PrintSelectPanel::apply_remap()` -> `PrintPreparationManager::modify_and_print_with_remap()` (`src/ui/print/ui_print_preparation_manager.cpp`), file to file at every stage: download the original to a temp file, rewrite it to a second temp file through `apply_to_file()`, upload that, and print it via the HelixPrint plugin under the ORIGINAL filename. No stage holds the job in memory. A remap that changes no line prints the original directly, no copy. When the plugin reports its `server_edits` feature ready, nothing is downloaded or uploaded: the remap travels as a one-edit `tool_remap` list to `server.helix.print_edited`, and the plugin applies the same per-line rule beside the file (`moonraker-plugin/helix_edits.py`), pinned to `apply_to_file()` byte for byte by `tests/fixtures/gcode_edits/` ([PRINT_START_INTEGRATION.md § How a choice reaches the sliced file](PRINT_START_INTEGRATION.md#how-a-choice-reaches-the-sliced-file)). That copy prints even when it changes nothing. The staged upload path is built by `helix::gcode::make_rewritten_gcode_path()`, the one spelling of that name, because the post-print cleanup, the startup sweep and `resolve_gcode_filename()` all recognise a staged copy by its prefix, and a path built any other way is invisible to all three at once.
 
@@ -587,17 +599,18 @@ through `set_firmware_spool_retention()` (`AFC_SET_REMEMBER_SPOOL` per lane).
 
 ### OrcaSlicer compatibility: by backend
 
-All HelixScreen-managed AMS backends write the AFC-standard `lane_data`
-record on edit, so every one of them round-trips to OrcaSlicer with no
+Every printer gets an AFC-standard `lane_data` record for each edited lane, written by
+HelixScreen or by the firmware, so every one of them reaches OrcaSlicer with no
 additional configuration. **Verified against OrcaSlicer upstream/main
 (post-2.4.0-beta nightly)**, source MoonrakerPrinterAgent.cpp
 `fetch_moonraker_filament_data()`.
 
 | Backend | Writer | Key style | How OrcaSlicer picks it up |
 |---------|--------|-----------|----------------------------|
-| AD5X IFS | HelixScreen (`FilamentSlotOverrideStore`) | `laneN` (1-based) | `lane_data` namespace |
+| AD5X IFS | HelixScreen (`FilamentSlotOverrideStore`); Kiln OS from plugin API 1.12 (`src/printer/firmware_lane_writer.cpp`) | `laneN` (1-based) | `lane_data` namespace |
+| QIDI Box | HelixScreen (`FilamentSlotOverrideStore`) | `laneN` (1-based) | `lane_data` namespace |
 | Snapmaker U1 | HelixScreen (`FilamentSlotOverrideStore`) | `T<n>` (0-based): tool changer | `lane_data` namespace |
-| ACE (Anycubic ACE Pro) | HelixScreen (`FilamentSlotOverrideStore`) | `laneN` (1-based) | `lane_data` namespace |
+| ACE (Anycubic ACE Pro) | HelixScreen (`FilamentSlotOverrideStore`), or the ACEPRO driver where its config has it sync `lane_data` | `laneN` (1-based) | `lane_data` namespace |
 | CFS (Creality K2) | HelixScreen (`FilamentSlotOverrideStore`) | `laneN` (1-based) | `lane_data` namespace |
 | OpenAMS (klipper_openams) | HelixScreen (`FilamentSlotOverrideStore`) | `laneN` (1-based) | `lane_data` namespace |
 | AFC / Box Turtle | AFC's own Klipper plugin | `T(n)` per mapping (virtual-tools firmware, #832); `laneN` (1-based) before | `lane_data` namespace (AFC is the originator) |
@@ -609,9 +622,10 @@ not hardcoded per backend: tool changers (Snapmaker U1, generic
 klipper-toolchanger) write `T<n>`, filament systems write `laneN`. See the
 interoperability subsection below.
 
-IFS, Snapmaker, ACE, CFS, and OpenAMS share the `FilamentSlotOverrideStore`
-infrastructure and publish to `lane_data`; AFC and Happy Hare each write
-`lane_data` via their own Klipper plugins. **HelixScreen never writes
+All HelixScreen writers share the `FilamentSlotOverrideStore`; AFC and Happy Hare each write
+`lane_data` via their own Klipper plugins, and so do the ACEPRO driver and Kiln OS where
+they are its writer. Beside such a firmware HelixScreen keeps what the firmware has no field
+for in a private namespace. **HelixScreen never writes
 `lane_data` for the AFC or Happy Hare backends**: those plugins own their
 records, and HelixScreen's AFC/HH backends route user edits through G-code
 (`SET_COLOR`/`SET_MATERIAL`, `MMU_GATE_MAP`) only. The reason is stronger than
@@ -620,9 +634,8 @@ clobber risk: AFC deletes every key in the namespace on each Klipper boot
 so a record we wrote there would vanish on reboot, and a *read* landing in that
 window sees a partial namespace. Treat `lane_data` as neither durable nor
 atomic for AFC. User overrides go to a private namespace instead (#1158).
-(Earlier docs said HH reached Orca solely via the live `mmu` Klipper object.
-That is outdated: HH's `push_lane_data` now writes the namespace directly and
-Orca prefers it; the `mmu` object is the fallback.)
+(HH's `push_lane_data` writes the namespace and Orca prefers it; the live `mmu`
+Klipper object is the fallback.)
 
 **AFC moved its outer key from `laneN` to `T<n>`** (shipped on upstream `DEV`
 2026-08-16, Klipper-Add-On #832: the 1.3 release line). One lane can answer
@@ -664,14 +677,14 @@ Mainsail, is in
   `PETG`, `ABS`…); marketing names won't match. (Vendor-aware matching for the
   generic Moonraker sync is proposed upstream on
   `feat/moonraker-vendor-aware-filament-match`; until it lands, assume the
-  type-only behaviour above.)
+  type-only behavior above.)
 
 #### Two-string identity: `material` (Orca wire) vs `filament_type` (HelixScreen)
 
 A lane's display type and its Orca match string are **not the same string**.
 HelixScreen stores the precise identity the user chose: `ASA-GF`, `PLA Silk`,
 `PPS-CF`, but Orca can only match a type string its own library carries. Writing
-the precise string verbatim is what caused the original bug: OrcaSlicer resolves an
+the precise string verbatim gives the wrong preset: OrcaSlicer resolves an
 unmatched `material` to **the first library preset whose name contains "PLA"**
 (Preset.cpp:3300), and because that bogus id then resolves cleanly it
 **short-circuits the similarity search** that would otherwise have found a closer
@@ -750,14 +763,8 @@ summary:
   one slot. A tool changer converges on `T<n>` (matching Mainsail) to avoid
   exactly this.
 
-**Lesson (recorded inline so we don't re-derive it):** verify wire-format
-claims against the tools' **source**, not their PR or release text. Mainsail
-#2510's companion PR broadened an AFC `map` TypeScript type to `string[]`,
-which looked like a schema change but was speculative: upstream AFC still
-emits a scalar `map`. Confirming against MoonrakerPrinterAgent.cpp (Orca) and
-the AFC plugin source, not the PR descriptions, is what kept this change
-correct. Cite exact source lines in the spec so a future reader re-verifies the
-same way.
+Verify a wire-format claim against the tools' **source** (Orca's
+MoonrakerPrinterAgent.cpp, the AFC plugin), never their PR or release text.
 
 ---
 
@@ -872,10 +879,10 @@ is a scoped value type: construct it, query it, let it fall out of scope. Idle
 RAM footprint is zero; nothing is parsed until something asks for it.
 
 ```cpp
-// Small slice: only products carrying a code in one scheme. Used by CFS decode -
-// built once at the top of a box-state enrichment pass, destroyed at the end.
-auto cat = FilamentCatalog::load_codes("cfs");
-const EffectiveFilament* mat = cat.resolve_code("cfs", mat_id);
+// Small slice: only products carrying a code in one scheme. Used by CFS decode.
+// Shared and cached until a save changes the user overlay.
+auto cat = FilamentCatalog::load_codes_cached("cfs");
+const EffectiveFilament* mat = cat->resolve_code("cfs", mat_id);
 
 // Whole catalog + user overlay merged in. What the catalog picker browses;
 // transient for the lifetime of a picker session, not resident otherwise.
@@ -883,19 +890,18 @@ auto full = FilamentCatalog::load_full();
 ```
 
 Other query methods: `resolve_id(id)`, `products_for_type(type)`,
-`products_for_brand(brand)`, `all_brands()`, `all_products()`. The tradeoff
-(accepted): CFS re-parses its small coded slice on every poll rather than
-caching: worth it for zero idle RAM on memory-constrained devices (AD5M,
-K1). A debounce cache is a future escape hatch only if profiling ever shows
-the re-parse cost matters.
+`products_for_brand(brand)`, `all_brands()`, `all_products()`. The one resident
+piece is the coded slice: `load_codes_cached()` keeps it per scheme and rebuilds it
+when a save bumps `user_overlay_generation()`, so a CFS poll parses nothing.
+`load_codes()` is the uncached build behind it.
 
-**Consumers.** `AmsBackendCfs` decodes material ids through
-`FilamentCatalog::load_codes("cfs").resolve_code("cfs", mat_id)`
-(`src/printer/ams_backend_cfs.cpp`). On the UI side,
+**Consumers.** The CFS code decodes material ids through
+`FilamentCatalog::load_codes_cached("cfs")`
+(`src/printer/cfs_status_parse.cpp`, `src/printer/ams_backend_cfs_edits.cpp`). On the UI side,
 `FilamentCatalogSelector` (`src/ui/filament/ui_filament_catalog_selector.cpp`) is the
 vendor/type/product browser; `FilamentCatalogPickerOverlay`
-(`src/ui/filament/ui_filament_catalog_picker.cpp`) is a thin `Modal` over it, where a tap
-on a product row is the pick and closes the dialog (Cancel and a tap outside pick nothing),
+(`src/ui/filament/ui_filament_catalog_picker.cpp`) is a thin `OverlayBase` panel over it, where a tap
+on a product row is the pick and closes the panel (Back picks nothing),
 which the spool editor opens from "Browse catalog..." (§ "The lane spool editor"). The editor's
 Material list reads the pure family queries `all_families()` (or `families_allowing()`
 under a firmware list) and `variants_in_family()`, its Brand list `all_brands()` and its
@@ -994,7 +1000,7 @@ spool preset has its own), the markup shows one glyph or the other from it, and 
 leaves the temperature line only the room the glyph takes. Both rows are `clickable="false"`, so
 neither takes
 a press from the button. A hold on a preset still opens `filament_catalog_picker`; for
-that caller the dialog shows a row bound to `catalog_picker_macro_shown`, `catalog_picker_macro_set`,
+that caller the panel shows a row bound to `catalog_picker_macro_shown`, `catalog_picker_macro_set`,
 `catalog_picker_macro_heats` and `catalog_picker_macro_name`, and its click opens the material's edit
 view through `MaterialTempsOverlay::show_material`. The selector sits in a host that fills what the
 body has left, so the product list gives the row its height and ends above the buttons. Whether a
@@ -1133,7 +1139,7 @@ and discards the clone. `filaments.json` carries a top-level `_attribution`
 field naming OrcaSlicer, its repo URL, the pinned tag, and its license, e.g.:
 
 ```json
-"_attribution": "Factual filament data derived from OrcaSlicer (github.com/SoftFever/OrcaSlicer, tag v2.4.1, AGPL-3.0). No OrcaSlicer profile files are shipped."
+"_attribution": "Factual filament data derived from OrcaSlicer (github.com/SoftFever/OrcaSlicer, tag v2.4.1, filament ids from tag v2.5.0-beta, AGPL-3.0). No OrcaSlicer profile files are shipped."
 ```
 
 ---
@@ -1164,10 +1170,11 @@ bar would read as loaded. It is safe only
 because the whole cell is dimmed: the dimming is the disclaimer. Do not reuse
 `lane_fill_level()`'s ghosted value on a surface that does not dim.
 
-`UNKNOWN` is classified exactly as `EMPTY`, so it inherits the identity split. It
-is not a steady state on any backend: every `SlotStatus::UNKNOWN` assignment is
-skeleton construction before firmware data lands, so treating it as `Present`
-would briefly show filament in a lane that has none.
+`UNKNOWN` is classified as `EMPTY`, so it inherits the identity split, except that a lane
+with a configured weight is `Ghosted`. Most `SlotStatus::UNKNOWN` assignments are skeleton
+construction before firmware data lands, and a few last: an AD5X whose IFS does not answer,
+a `lane_status` lane with no presence reading, a QIDI or ACE state word the parser does not
+know. Treating it as `Present` would show filament nobody reported.
 
 Loaded-ness and error are **decorations** layered over a base state, from their
 own subjects. A blocked lane still has filament; an active lane is still
@@ -2087,13 +2094,13 @@ that differ only in spelling count as the same filament.
 #### Lane Settings
 
 The lane's own settings are not spool data, so they never enter `SlotInfo`, but they save with the
-spool. A dropdown pick only stages `lane_working_` (`stage_lane_settings()` redraws the lane
+spool. A dropdown pick only stages `SpoolForm::lane_working` (`stage_lane_settings()` redraws the lane
 line); the one check made at the pick is `lane_settings::backup_refused()`, which toasts and puts
 the dropdown back. A Save writes the difference through `helix::ui::lane_settings`
 (`commit_assigned_tool()`, `commit_backup()`) via `commit_lane_settings()`, before the spool's
 change is submitted; a list pick does the same. A Save that changed only lane settings writes no
-spool edit and closes the editor. A refused write toasts why, rolls that field back to
-`lane_original_`, and stops the save, so the spool's edits stay on the draft and the save line
+spool edit and closes the editor. A refused write toasts why, puts the lane settings back to
+`SpoolForm::lane_original`, and stops the save, so the spool's edits stay on the draft and the save line
 says the spool was not saved. Staged lane settings count in `is_dirty()` like any other edit.
 
 - **Assigned Tool** ("The toolhead this lane loads into") shows only where
@@ -2589,7 +2596,7 @@ A backend fault reaches the user through one of **two independent channels**. Th
 | Hook | `AmsBackend::classify_error(raw_line, ctx)` | `AmsBackend::current_error()` |
 | Transport | Moonraker `notify_gcode_response` | Moonraker `notify_status_update` |
 | Dispatched from | `GcodeErrorRouter::process_line()`, `src/application/gcode_error_router.cpp#on_notify_gcode_response`, **exactly once per line**, before the generic `error_classify::classify()` | `AmsErrorBridge::on_action_changed()`, `src/application/ams_error_bridge.cpp#on_action_changed`, **only on the rising edge** into `AmsAction::ERROR` |
-| Pre-filtering | **None.** Every response line is handed to every backend. Each override gates itself | The `AmsAction::ERROR` edge is the entire gate. A backend that never assigns that action is never asked, even if it overrides the hook |
+| Pre-filtering | **None.** Every response line is handed to the active backend. The override gates itself | The `AmsAction::ERROR` edge, and a fault standing while the print is paused (below). A backend that never assigns that action is asked only then |
 | Presentation | `decide_presentation()` → toast / modal / `MODAL_WITH_RECOVER` | `RecoveryModalPresenter::present()` directly |
 | Returning `nullopt` | Defers to `error_classify::classify()` | Falls through to the bridge's last-resort toast (`surface_unhandled_error()`) |
 
@@ -2621,13 +2628,18 @@ take the stop reason.
 
 | Backend | Channel A gate | Channel B gate | Recovery actions (`build_recovery_actions()`) |
 |---------|----------------|----------------|-----------------------------------------------|
-| **AFC** | `is_bang_line()`, then a `tool_end` jam/break/runout signature, else any pausing `!!` while `error_state_` | `error_state_` set (the stuck-action latch returns `nullopt`: that fault is ours, not AFC's) | Resume (primary, hot) · Unload (hot) *or* Eject lane (cold) depending on `tool_start_sensor_` · AFC_RESET (danger) |
-| **Happy Hare** | `is_bang_line()`, then an HH-authored `MMU issue` line (in a print `MMU issue detected. ...\nReason: <reason>`; outside one, where HH never pauses, `MMU issue: <reason>`), or any line while paused with a non-empty `reason_for_pause_`. The detail is the line's own reason (HH keeps only the first in `reason_for_pause`), newlines shown as ". "; when that reason is the stored first one and the status has already reported v4.2's `pause_hint` (what to do next), the hint follows on its own line and `raw_detail` stays the reason | - (HH publishes no Error `action`; a fault is `print_state: pause_locked` plus `reason_for_pause`, which the backend turns into the slot error and path highlight, cleared when the reason goes empty on resume or cancel) | Backend-derived; title is "Filament runout" when the detail says runout. `duplicates_firmware_prompt()` claims HH's own pause prompt (`Happy Hare Error Notice` through v4.1, `Happy Hare Pause Notice` from v4.2), which the presenter closes when the popup shows |
-| **AD5X IFS** | - | `AmsAction::ERROR`, raised by `evaluate_runout_locked()` or by an operation timeout | Runout: Resume (primary, hot) · Purge (hot): `_GOTO_TRASH`+`PURGE_FILAMENT` on zMod, else `M83`+`G1 E` · `IFS_UNLOCK` (danger, cold). Timeout: `IFS_UNLOCK` alone. **No "Load slot N"**: every IFS load path self-homes and trash-moves into the part |
-| **CFS** | **inverted**, `is_bang_line()` returns `nullopt`, so `!!` `key8xx` codes stay with the generic classifier. Claims only paused `respond_info` lines matching the auto-refill give-up wording |, (never assigns `AmsAction::ERROR`) | Resume (primary, hot) · Reset CFS = `BOX_ERROR_CLEAR` (danger, cold) |
-| **QIDI Box** | - | `AmsAction::ERROR`, raised by a negative `slot<N>` state word (blocked lane) | Lone dismiss: recovery gcode unknown, clearance is manual (#1041) |
+| **AFC** | `is_bang_line()`, then a `tool_end` jam/break/runout signature, else, while paused, "Hub not clear when trying to load", else any `!!` while paused with `error_state_` | `error_state_` set (the stuck-action latch returns `nullopt`: that fault is ours, not AFC's) | Resume (primary, hot) · Unload (`TOOL_UNLOAD`, hot) while the head's sensors or the loaded flag say filament is there, *else* Eject (`LANE_UNLOAD`, cold) · Recover = `AFC_RESET` (danger). A blocked hub gets Load T`<n>` and an Eject of the lane in the hub instead |
+| **Happy Hare** | `is_bang_line()`, then an HH-authored `MMU issue` line (in a print `MMU issue detected. ...\nReason: <reason>`; outside one, where HH never pauses, `MMU issue: <reason>`), or any line while paused with a non-empty `reason_for_pause_`. The detail is the line's own reason (HH keeps only the first in `reason_for_pause`), newlines shown as ". "; when that reason is the stored first one and the status has already reported v4.2's `pause_hint` (what to do next), the hint follows on its own line and `raw_detail` stays the reason | - (HH publishes no Error `action`; a fault is `print_state: pause_locked` plus `reason_for_pause`, which the backend turns into the slot error and path highlight, cleared when the reason goes empty on resume or cancel) | Resume (primary, hot; only while paused) · Recover = `MMU_RECOVER` · Unload = `MMU_UNLOAD` (hot, filament loaded) · Clog Settings after a FlowGuard trip · Unlock = `MMU_UNLOCK` (danger). Title "Filament Runout" when the detail says runout. `duplicates_firmware_prompt()` claims HH's own pause prompt (`Happy Hare Error Notice` through v4.1, `Happy Hare Pause Notice` from v4.2), which the presenter closes when the popup shows |
+| **AD5X IFS** | - | `AmsAction::ERROR`: a runout, a failed operation, the module's driver fault, or an operation past its time | Runout: Load = `INSERT_PRUTOK_IFS PRUTOK={n}` (primary; only with the toolhead homed and empty, checked again at the tap, because the macro's `_G28` would otherwise probe into the part) · Resume (hot) · Purge (hot) · Recover = `IFS_UNLOCK`, or `IFS_RESET_DRIVER` with Kiln OS's module (danger). Anything else: Recover alone. An IFS that does not answer gets neither Load nor Recover |
+| **CFS** | **inverted**, `is_bang_line()` returns `nullopt`, so `!!` `key8xx` codes stay with the generic classifier. Claims only paused `respond_info` lines matching the auto-refill give-up wording | `AmsAction::ERROR` with a reason: an operation Klipper refused, or the box's own error | Runout: Resume (primary, hot) · Reset CFS (danger, cold; left out where the variant has no reset command). Failed operation: Reset CFS alone |
+| **QIDI Box** | A `Code:` fault line whose code `TRY_MOVE_AGAIN` retries, on the Plus 4 and Q2 only | `AmsAction::ERROR`, raised by a negative `slot<N>` state word (blocked lane) | Retry while the print is paused and `retry_step` names that slot; else a lone dismiss, since what clears a blocked slot is not known (#1041) |
 | **Snapmaker** | `is_bang_line()`, then a coded `exception_manager` fault (`classify_coded_fault()`: every code worded; a runout with no job waiting is a `leftover` the router drops; a 525 feeder fault while a job waits blocks with its way on), else, while paused or printing, the firmware's `e<N> not edit filament` resume refusal, as "Filament not set" with `command_refusal` set (§ third channel below) | - | Feeder fault: Load or Unload of the fault's head (`load_lane` / `unload_lane` guided flows) or Open Filament, Cancel Print, Close. Filament not set: lone OK dismiss, no one-tap gcode sets a filament type. Runout itself is the generic modal's, as below, plus Use Another Toolhead (§ "Continuing a runout on another head") |
-| **ACE**, **Tool changer** | - | - | - (generic runout modal owns these; see below) |
+| **MultiACE** | `is_bang_line()` with one of its own exception codes, else the Snapmaker rules | - | Lone OK |
+| **Tool changer** | - | Dock sensors that disagree, or the feed shim's own fault text | - |
+| **INDX** | - | Macros not recognized, a tool half seated, a fault on the held tool, or INDX's stop record | Tool is seated · Remove tool, each after a confirmation |
+| **OpenAMS** | - | The manager's fault text | Reset with its clear script, else OK |
+| **Lane Status** | - | The producer's `error_active` | Lone OK |
+| **ACE** | - | - | - (generic runout modal owns these; see below) |
 
 **There is a third channel, and it decides whether Channel A speaks at all.** When the fault
 originated in a macro *we* sent, the same rejection also comes back as the JSON-RPC error reply
@@ -2662,7 +2674,7 @@ A merely-`silent` request records **nothing** in the RPC ledger. `silent` means 
 
 `RecoveryModalPresenter` separately dedups on `detail` **plus** the action set (a `command_refusal` event first clears that memory, since it answers the command just sent): the action set is part of the identity because AFC legitimately emits byte-identical text on both channels with different affordances (#1171). Backends should populate `ErrorEvent::raw_detail` with the firmware's untranslated wording when `detail` has been rewritten, or the ledger has nothing the other channel can match.
 
-**Who owns the runout surface.** Both channels compete with a third surface: the generic sensor-driven modal (`FilamentRunoutHandler` on the pause edge, `PrintStatusWidget` when idle), gated by `RuntimeConfig::should_show_runout_modal()`. A fourth entry point, the home-panel "Filament Sensor" tile (`FilamentSensorWidget`), opens the same `RunoutGuidanceModal` on a deliberate tap while printing or paused, and `SensorSettingsOverlay` when the tracked sensor is disabled - see "The five dispatch surfaces" below. The rule is **one surface per printer**: that predicate returns false exactly for the backends in the table above that raise their own runout fault (AFC, Happy Hare, AD5X IFS, CFS), and true for hub backends that raise nothing (ACE, QIDI Box), so a runout on those still gets a surface (#1250).
+**Who owns the runout surface.** Both channels compete with a third surface: the generic sensor-driven modal (`FilamentRunoutHandler` on the pause edge, `PrintStatusWidget` when idle), gated by `RuntimeConfig::should_show_runout_modal()`. A fourth entry point, the home-panel "Filament Sensor" tile (`FilamentSensorWidget`), opens the same `RunoutGuidanceModal` on a deliberate tap while printing or paused, and `SensorSettingsOverlay` when the tracked sensor is disabled - see "The dispatch surfaces" below. The rule is **one surface per printer**: that predicate returns false exactly for the backends in the table above that raise their own runout fault (AFC, Happy Hare, AD5X IFS, CFS), and true for every backend that does not declare `raises_runout_fault()` (ACE, QIDI Box, OpenAMS, Lane Status), for every tool changer, and while bypass is on, so a runout there still gets a surface (#1250).
 
 Note that for AFC, Happy Hare, AD5X IFS and CFS the generic surface is *also* structurally blind: each claims its own sensors through `owns_filament_sensor()`, so `PrinterHardware::is_ams_sensor()` hides them from the wizard's sensor picker, they never get a `FilamentSensorRole`, and `FilamentSensorManager::has_real_runout()` skips them. The suppression above is belt-and-braces for the configs where an AMS lane sensor *does* carry a role (AFC's `...eN_filament` naming is the case `has_real_runout()`'s lane-mapping branch exists for).
 
@@ -2672,44 +2684,35 @@ Every runout ALERT additionally requires the firmware to be *running* the sensor
 
 ## Filament Op Dispatch: Which Surface Owns What
 
-More than one screen can start a Load. Every time one of them grew its own answer to
-"what do I do when there is no AMS backend?", the answers diverged: a full three-tier
-fallback on the Filament panel, a silent return in the AMS sidebar, and a navigate-away in
-both runout dialogs. The already-mounted guard existed only in the sidebar, so the same
-firmware no-op that the sidebar refused left the Filament panel's Load button spinning for
-the full 120 s guard timeout (bundle 9KRXZ62P). On Snapmaker U1 the two surfaces sent
-*different G-code for the same button label*: `T{n}`, which seats the carriage and feeds
-nothing, versus `AUTO_FEEDING EXTRUDER={n} LOAD=1`.
-
-The decision is now one shared, display-free layer; the surfaces own only how the answer is
+More than one screen can start a Load, and the same button must do the same thing on each.
+The decision is one shared, display-free layer; the surfaces own only how the answer is
 presented.
 
 | Header | Owns |
 |--------|------|
 | `include/filament_op_dispatch.h` | `plan_load()` / `plan_unload()`, which tier, which backend call, or which refusal. Also `unload_target_is_loaded()`. Header-only, takes plain values (`AmsSystemInfo` + `BackendCaps`), no `AmsBackend*` |
 | `include/filament_op_slot_resolver.h` | `resolve_op_button_slot()`, which slot a tool's buttons act on; `compute_op_button_gating()`, whether Load/Unload are enabled |
-| `src/ui/filament_op_router.{h,cpp}` | Tiers 2 and 3: `dispatch_filament_macro()` with its `ParamPolicy`, the shared `MacroParamOverlay`, and `filament_load_fallback_gcode()` / `filament_unload_fallback_gcode()` / `filament_purge_fallback_gcode()` |
-| `include/filament_op_execute.h` | `execute_filament_load()` / `execute_filament_unload()` / `execute_filament_purge()` - shared EXECUTION of a plan once `plan_load()`/`plan_unload()` has picked the tier: switches over `FilamentTier`, dispatches the configured macro or falls back to raw gcode. Used by `PrintStatusWidget`, `FilamentRunoutHandler`, and `FilamentSensorWidget` |
+| `include/filament_op_router.h`, `src/ui/filament/filament_op_router.cpp` | Tiers 2 and 3: `dispatch_filament_macro()` with its `ParamPolicy`, the shared `MacroParamOverlay`, and `filament_load_fallback_gcode()` / `filament_unload_fallback_gcode()` / `filament_purge_fallback_gcode()` |
+| `include/filament_op_execute.h` | `execute_filament_load()` / `execute_filament_unload()` / `execute_filament_purge()` - shared EXECUTION of a plan once `plan_load()`/`plan_unload()` has picked the tier: switches over `FilamentTier`, dispatches the configured macro or falls back to raw gcode. Used by every surface; what differs per surface goes in as a `FilamentOpSurface` |
 
-Tier 1 deliberately stays with the callers on `FilamentPanel` and `AmsOperationSidebar` - the
-backend call there is inseparable from each surface's own guard, stepper, and spinner
-bookkeeping (the preheat state machine on the sidebar, `operation_guard_` and the on-button
-spinner on the panel). The other three surfaces share one execution layer instead
-(`filament_op_execute.h`) because none of them carry that kind of surface-owned bookkeeping.
+Tier 1 stays with the caller only on `AmsOperationSidebar`: its backend call is inseparable
+from its stepper and preheat display. Every other surface, the Filament panel included, hands
+its hooks (guard, spinner, refusal copy) to the shared executor as a `FilamentOpSurface`.
 
-### The five dispatch surfaces
+### The dispatch surfaces
 
 | Surface | Entry point | Raised by | Dispatches? |
 |---------|-------------|-----------|-------------|
-| Filament panel | `FilamentPanel::execute_load()` / `execute_unload()` | The Load / Unload buttons on the Filament nav panel | Yes - full ladder, `ParamPolicy::Prompt`, own execution |
-| AMS operation sidebar | `AmsOperationSidebar::handle_load_with_preheat(slot)` / `handle_unload(slot)` | Slot grid + context menu on the AMS panel and the AMS Overview panel (both own a `unique_ptr` to one) | Yes - full ladder, `ParamPolicy::Prompt`, own execution |
+| Filament panel | `FilamentPanel::execute_load()` / `execute_unload()` | The Load / Unload buttons on the Filament nav panel | Yes - full ladder, `ParamPolicy::Prompt`, via `filament_op_execute.h` with its own `op_surface()` |
+| AMS operation sidebar | `AmsOperationSidebar::handle_load_with_preheat(slot)` / `handle_unload(slot)` | Slot grid + context menu on the AMS panel and the AMS Overview panel (both own a `unique_ptr` to one) | Yes - full ladder, `ParamPolicy::Prompt`; tier 1 is its own, the macro and raw tiers go through `filament_op_execute.h` |
 | Mid-print runout dialog | `FilamentRunoutHandler::dispatch_load()` | `RunoutGuidanceModal`'s Load button during a print or runout pause | Yes - full ladder, `ParamPolicy::Suppress`, via `filament_op_execute.h` |
 | Idle runout dialog | `PrintStatusWidget::show_idle_runout_modal()` | A real runout detected while STANDBY / COMPLETE / CANCELLED | Yes - `PrintStatusWidget::dispatch_load()` calls `filament_op_execute.h` directly (`src/ui/panel_widgets/print_status_widget.cpp#dispatch_load`); it does not hand off to the Filament panel |
 | Home tile | `FilamentSensorWidget::handle_click()` | Tap on the "Filament Sensor" home-panel tile | Depends on state - disabled sensor opens `SensorSettingsOverlay` (no dispatch); printing shows `RunoutGuidanceModal` status-only (no dispatch); otherwise the full Load/Unload/Purge modal dispatches via `filament_op_execute.h`, same as the runout dialogs |
 
-None of the five surfaces navigate away to dispatch anymore. `plan_load()` /
-`plan_unload()` answer the tier decision for all of them; `filament_op_execute.h` runs
-that decision for the three surfaces above that don't own a per-surface execution ladder.
+The external-spool menu, the bed-drying dialog, the guided device flows of a fault dialog
+(`load_lane` / `unload_lane`), the unload lane choice and the unclaimed-toolhead dialog
+dispatch through the same executor. `plan_load()` / `plan_unload()` answer the tier decision
+for all of them.
 
 **The head picker** (`HeadPickerOverlay`, `include/ui_head_picker_overlay.h`) is what the
 sidebar's Load and Unload open, described in
@@ -2750,8 +2753,9 @@ read the current tool or slot:
 values a test can build: `read_filament_head_view()` (`include/filament_op_execute.h`)
 reads a `FilamentHeadView` off the live backend, and three pure functions decide.
 
-- `decide_filament_actions()` is the sidebar. Load opens the head picker on every printer;
-  Unload is one tap on one head and the picker on several. A docking machine
+- `decide_filament_actions()` is the sidebar. Load opens the head picker, unless the machine
+  already names the slot (`direct_load_slot()`: the bypass spool while bypass is on, or the
+  selected gate with nothing loaded); Unload is one tap on one head and the picker on several. A docking machine
   (`carriage_can_be_empty()`) where no head has an automatic filament op shows **Pick up...**
   and **Park** in their place. Where heads dock and a feed exists, Park stands beside Load
   and Unload. A direction no head can do by machine is disabled with the head's reason,
@@ -2761,12 +2765,14 @@ reads a `FilamentHeadView` off the live backend, and three pure functions decide
   on a docking machine adds Mount (disabled with "Already mounted" on the mounted one) and,
   on the mounted head, Park.
 - `decide_head_picker_rows(view, op)` is the picker. A row names the slot the op uses; a
-  head with no assigned slot is disabled with "Assign a slot first". The preselection is
+  head with no assigned slot is disabled with "Assign a slot first", or offers each lane that
+  feeds it where several do. A loaded head is disabled for Load, an empty one for both. The
+  preselection is
   the selected head, else the mounted one, and only when that head can act. It is a
   preselection, never a precondition.
 
 Busy and print gating disable every action with no reason (the stepper or the print says
-why). The shared executor (`execute_filament_load()` / `execute_filament_unload()`) and
+why). A unit that does not answer disables every action with its own reason. The shared executor (`execute_filament_load()` / `execute_filament_unload()`) and
 the sidebar's per-slot handlers refuse a non-automatic head through
 `notify_if_filament_op_unavailable()`, which toasts the reason and sends nothing, so a
 runout dialog or the sensor tile explains instead of mounting. The runout surfaces take
@@ -2775,8 +2781,10 @@ their head from the runout itself: `FilamentSensorManager::real_runout_lane()` t
 
 | Backend | Heads | Load / Unload |
 |---|---|---|
-| Happy Hare, AFC (one extruder), ACE, CFS, QIDI, AD5X IFS, OpenAMS | 1 | Automatic |
-| Snapmaker U1, multiACE | 4 | Automatic, batch of 4; a multiACE bay maps to its routed head |
+| Happy Hare, AFC (one extruder), ACE, CFS, QIDI, AD5X IFS, OpenAMS | 1 | Automatic. A CFS whose cutter position is not calibrated: Unavailable, both ways |
+| Snapmaker U1, multiACE | 4 | Automatic, batch of 4; a U1 head with no working feeder loads by hand; a multiACE bay maps to its routed head |
+| INDX | one per tool | Load Automatic with INDX's `LOAD_FILAMENT` macro, else Manual; Unload Manual unless INDX offers one; Unavailable on a tool with no hotend |
+| Tool changer whose feed has an unload command (WonderMaker ZR) | one per tool | Automatic both ways |
 | Creator 5 with the afclite feed | one per tool | Load Automatic (the feed), Unload Manual (cut at the head) |
 | MedusaHC (one extruder drive) | one per tool | Automatic: the backend mounts the tool, heats, prompts the operator, purges and restores the carriage ([FILAMENT_BACKEND_MEDUSAHC.md](FILAMENT_BACKEND_MEDUSAHC.md#loading-and-unloading-filament)) |
 | klipper-toolchanger with no feed | one per tool | Manual: the sidebar shows Mount and Park |
@@ -2811,6 +2819,8 @@ slot's `mapped_tool`. Every other call takes the slot.
 | Refusal | Meaning | Reached from |
 |---------|---------|--------------|
 | `SelectSlot` | The backend wants a slot and none resolved | Load only |
+| `BypassLoaded` | A lane was named, bypass is on and its filament is still in the toolhead: only a hand clears it | Load only |
+| `BackendRefused` | `AmsBackend::can_load_lane()` would refuse this lane; `backend_refusal` carries why. Decided before anything heats or homes | Load only |
 | `NothingLoaded` | No slot resolved, or nothing at that slot worth pulling | Unload only: its *only* refusal |
 
 ### Stock load macros that are one step of a wizard
@@ -2909,7 +2919,8 @@ after the macro tier's unload and appended by `AmsBackendQidi` to its own `M603`
 the backend merely existing. `AmsBackend::requires_slot_selection_for_load()` defaults to
 `!is_bypass_active()`, so an active bypass drops past the backend to an auto-detected
 `LOAD_FILAMENT` macro: on a stock Creality printer that is `LOAD_MATERIAL`, and it is how a
-bypass spool loads at all.
+bypass spool loads at all. A load that names a lane stays on the backend, which ends the
+bypass itself; with the bypass filament still in the toolhead it is refused (`BypassLoaded`).
 
 `plan_unload()` gates tier 1 on `caps.present` alone, because the CFS backend has to own the
 bypass unload: the vendor's `QUIT_MATERIAL` does not finish it. See the next section.
@@ -2945,20 +2956,18 @@ This is also why an auto-detected `QUIT_MATERIAL` must not outrank the backend: 
 unload macro, it matches the detector, and on bypass it silently leaves filament in the
 extruder.
 
-### Load-vs-swap and already-mounted exist only on the load side
+### Load-vs-swap exists only on the load side
 
 A machine with filament already seated cannot simply feed another lane, so when
 `needs_unload_before_load(info)` is true and the target slot has a `mapped_tool`, `plan_load()`
 rewrites the call to `change_tool(mapped_tool)`. Centralized so the UI and the backend agree
-(#968). A target with **no** tool mapping falls through to a plain `load_filament()` rather
-than synthesising an unload: every backend that arm could reach already chains the unload
-inside its own load (ACE's `change_tool()` *is* `load_filament()`; QIDI prepends the unload
-itself; AFC's `CHANGE_TOOL` is the toolchange verb), and Happy Hare (the one backend whose
-`load_filament()` is a bare `MMU_LOAD GATE={n}`) is precisely the backend the UI is
-forbidden to help (`allows_implicit_chaining()` is false, #1229). Unload asks none of this.
+(#968). Three cases stay a plain `load_filament()`: the slot already seated, a backend whose
+load feeds a named head (`load_feeds_filament()`: tool changers with a feed), and one whose
+load clears the seated lane itself (`load_swaps_seated_lane()`: AFC, Happy Hare). So does a
+target with **no** tool mapping, rather than synthesizing an unload: every backend that arm
+could reach chains the unload inside its own load. Unload asks none of this.
 
-Neither asymmetry is visible in `plan_unload()`'s signature, which is why both call sites
-carry a comment saying so. Read `include/filament_op_dispatch.h` before "fixing" either.
+Neither asymmetry is visible in `plan_unload()`'s signature. Read `include/filament_op_dispatch.h` before "fixing" either.
 
 ### Shared policy vs per-surface presentation
 
@@ -2985,15 +2994,13 @@ carry a comment saying so. Read `include/filament_op_dispatch.h` before "fixing"
 | `FilamentSensorWidget` (home tile) | No navigation either - toast-only refusals, and the modal stays up for a repeated Purge tap. Also owns the tap-routing decision itself (`decide_tap_destination()` in `filament_widget_tap_policy.h`): disabled sensor vs. printing vs. everything else |
 | All of the above | Toast copy, and whether to toast at all. On a *dispatch* failure that is not purely presentational: the send's `caller_surfaces_errors` says whether this surface's `on_error` really shows the user something, and a surface that claims it silences `GcodeErrorRouter`'s `!!` report of the same rejection. A surface that only logs must pass `false`: see `RPC_ERROR_OWNERSHIP.md` |
 
-Two consequences worth naming, because they look like bugs and are not:
+Consequences worth naming, because they look like bugs and are not:
 
-- **The sidebar is silent on a refusal; the panel toasts.** The AMS grid already highlights
-  the mounted slot and greys the unpickable ones, so a toast there narrates what the user
-  can see. On the Filament panel the button is the only feedback there is.
-- **Tool changers skip the sidebar's stepper and the preheat.** `SELECT_TOOL` owns its own
-  heat sequence (the backend claims `supports_auto_heat_on_load`, so `preheat_skip_reason()`
-  skips) and the backend sets `SELECTING` at dispatch, resolving on the macro ack (#1183);
-  an optimistic `HEATING` stepper would fight it. Only the *decision* is shared.
+- **The sidebar says nothing when a load names no slot; the panel toasts.** The AMS grid
+  already shows what can be picked. Every other refusal it does say: the backend's own reason,
+  "Remove the bypass spool from the toolhead first", "No filament loaded to unload".
+- **A backend that heats for itself gets no preheat** (`supports_auto_heat_on_load()`,
+  `unload_heats_hotend()`), so the first step the sidebar shows is the backend's own.
 - **A preheat outlives the surface that asked.** A dialog can be dismissed and the AMS panel
   closed mid-heat; `FilamentOpHeater` runs the op once the nozzle is hot either way. The same
   request again (op, slot and owning surface) while it waits cancels it (the heater goes back
@@ -3005,7 +3012,7 @@ Two consequences worth naming, because they look like bugs and are not:
   also fires when its own request is not run. The cooldown afterwards turns off the
   extruder that was heated, which need not be the active one.
 - **The optimistic action outlives backend silence.** A backend that declares
-  `BackendTraits::holds_optimistic_action` (Happy Hare, Snapmaker U1)
+  `BackendTraits::holds_optimistic_action` (Happy Hare, CFS, Snapmaker U1)
   reports `IDLE` through the UI preheat (the U1 also until its firmware starts), and every sync (the
   sidebar's 1.5s stall watchdog included) would copy that. For those, `start_operation()`
   calls `AmsState::hold_optimistic_action()`, so a backend `IDLE` leaves the action alone
@@ -3027,7 +3034,7 @@ Two more where the surface deliberately does **not** use the plan's value:
   `plan.ams_arg`: its own Unload button means "whatever is active" and passes `-1`, which the
   AD5X IFS backend keys on to send `IFS_REMOVE_CURRENT_PRUTOK`. The Filament panel does the
   opposite and passes its resolved slot explicitly, because re-resolving `current_slot` inside
-  the backend was the U1 wrong-tool unload bug.
+  the backend can unload the wrong tool on the U1.
 
 ### The lifetime hazard in tier 2
 
@@ -3079,24 +3086,23 @@ standby temperature, or a material hotter than the hotend allows, opens the dial
 
 ### Rules for contributors
 
-**Adding a fifth dispatch surface.** Do not write another ladder.
+**Adding a dispatch surface.** Do not write another ladder.
 
-1. Read the backend's answers into a `BackendCaps` (`present`,
-   `requires_slot_selection_for_load()`, `needs_unload_before_load(info)`, `get_type() ==
-   AmsType::TOOL_CHANGER`): the existing surfaces do this in three or four lines each.
-2. Call `plan_load()` / `plan_unload()` and `switch` on `plan.tier`. Handle all four arms,
-   including `Refused`.
-3. Tier 1 is yours (the backend call sits inside your own guard/stepper bookkeeping). Tiers 2
-   and 3 come from `dispatch_filament_macro()` and the two fallback-G-code helpers: do not
-   re-derive either.
-4. Pick a `ParamPolicy`: `Suppress` if your surface already owns a dialog, `Prompt`
-   otherwise. If you pick `Prompt` and you are not immortal, capture a lifetime token.
-5. Add a case to `tests/unit/test_filament_dispatch_surfaces.cpp`: its whole point is that
+1. Call `execute_filament_load()` / `execute_filament_unload()` / `execute_filament_purge()`.
+   They read the caps, plan, preheat, dispatch and report.
+2. A surface with state of its own (a spinner, its own refusal copy) passes a
+   `FilamentOpSurface` with those hooks.
+3. Pick its `ParamPolicy`: `Suppress` if your surface already owns a dialog, `Prompt`
+   otherwise. If you pick `Prompt` and you are not immortal, set `guard` and `alive` from a
+   lifetime token.
+4. Add a case to `tests/unit/test_filament_dispatch_surfaces.cpp`: its whole point is that
    all surfaces answer the same question the same way.
 
 **Adding a new backend.** Do not add a UI branch for it. The plan is driven entirely by
 `requires_slot_selection_for_load()`, `needs_unload_before_load()`, `is_bypass_active()`,
-`get_type()`, `slot_is_actively_loaded()`, and `slot_has_filament_at_toolhead()`. If the plan
+`can_load_lane()`, `load_feeds_filament()`, `load_swaps_seated_lane()`,
+`toolhead_filament_unaccounted()`, `slot_is_actively_loaded()`, and
+`slot_has_filament_at_toolhead()`. If the plan
 is wrong for your hardware, the fix is in one of those predicates or in
 `filament_op_dispatch.h`, never in a surface. See also "Per-Slot Load Authority" and
 "Adding a filament backend".
@@ -3104,13 +3110,12 @@ is wrong for your hardware, the fix is in one of those predicates or in
 **Deciding whether a new question is shared policy or presentation.** In order:
 
 1. *Would two surfaces answering it differently be a bug the user could see?* Yes -> shared.
-   The four divergences above all failed this test.
+
 2. *Does the answer depend on the printer, the firmware, or the backend, or on which screen
    the user is standing on?* Printer -> shared. Screen -> presentation.
 3. *Does answering it need a widget, a timer, a stepper, or `this`?* If yes it cannot live in
    the planner, which takes plain values by design so the whole decision compiles and runs in
-   a binary with no printer and no display (`tests/unit/test_filament_op_dispatch.cpp`,
-   `test_filament_op_dispatch.cpp`). If a question fails 3 but passes 1, split it: the
+   a binary with no printer and no display (`tests/unit/test_filament_op_dispatch.cpp`). If a question fails 3 but passes 1, split it: the
    *rule* goes in the planner, the *effect* stays in the surface. That split is exactly what
    `plan.ams_call` is.
 
@@ -3133,7 +3138,7 @@ load_target = max(new_material_temp, last_nonzero_nozzle_target, current_actual_
 **Latch lifecycle.**
 - **Set:** every status update with `target > 0` (per extruder).
 - **Survives:** cooldown to 0 (the whole point).
-- **Reset:** on **unload only**: the filament is physically pulled, so nothing is left to purge. Every unload clears it at dispatch, after any preheat (which heats to it): the executor's `dispatch_unload()` and the sidebar's `dispatch_backend_unload()` call `clear_load_latch()`.
+- **Reset:** on **unload**: the filament is physically pulled, so nothing is left to purge. Every unload clears it at dispatch, after any preheat (which heats to it): the executor's `dispatch_unload()` and the sidebar's `dispatch_backend_unload()` call `clear_load_latch()`. Also when another nozzle is mounted on a machine whose heads share one heater (`heads_share_heater()`): a different melt zone.
 - **Not persisted** across restart: a power cycle means a cold printer that reheats anyway, and persistence is where staleness would bite.
 
 **Where the guard lives.** `TemperatureController::set_target(HeaterType, celsius, opts)` applies the floor when `opts.keep_previous_hot` is set. Nozzle only: bed/chamber and any send without the flag are untouched, so cooldown-to-0 and deliberate manual keypad lowers still work.
@@ -3143,7 +3148,8 @@ load_target = max(new_material_temp, last_nonzero_nozzle_target, current_actual_
 |-----------|------|-----------|
 | Material preset tap (`handle_preset_button`, `handle_spool_preset_button`, Home `PreheatWidget`) | ❌ off | a request for that temperature; load/unload apply the floor when the swap happens |
 | Filament-op preheat (`FilamentOpHeater::run_after_preheat`: every load/unload/purge/extrude/retract surface) | ✅ on | controller computes the max; `decide_preheat()` folds the latch into the wait too, so a cooled nozzle still reheats to purge |
-| Manual keypad entry (`handle_custom_nozzle_confirmed`) | ❌ off | deliberate override |
+| Fault-dialog buttons that need a hot nozzle (`RecoveryModalPresenter`), the cold pull's soak | ✅ on | reheat to where the filament still flows |
+| Manual keypad entry | ❌ off | deliberate override |
 | Cooldown-to-0 | ❌ off | must still reach 0 |
 
 **User feedback.** When (and only when) the guard raises the target above the request, an info toast fires: *"Holding nozzle at N°C to purge previous filament."* (plus an `spdlog::info` line). No toast when the request already clears the floor.
@@ -3223,7 +3229,7 @@ enum class AmsType {
 };
 ```
 
-Helper functions: `is_tool_changer()` and `is_filament_system()` distinguish between the two categories.
+Helper functions: `is_tool_changer()` and `is_filament_system()`. They are two questions, not halves of one: the Snapmaker U1 answers yes to both, `NONE` to neither.
 
 ---
 
@@ -3251,14 +3257,17 @@ unit-testable (`tests/unit/test_ams_endless_spool.cpp`).
 | Editability | `EndlessSpoolEditability` | `ReadOnly` / `PerSlot` / `Group` |
 
 The axes are independent because real backends occupy the corners. CFS is
-available-and-read-only whether auto-refill is on or off, so a single `supported` bool
-rendered both states identically. `RequiresPlugin` is retained in the enum for a future
-backend whose package genuinely can be missing; no backend currently uses it, since the
-AD5X stock-zMod path moved to `Available`/`FirmwareManaged` once source-read of
-`ANALOG_PRUTOK` established that switchover is always-on there. `Unknown` is not `Off`: only
+available-and-read-only whether auto-refill is on or off, which a single `supported` bool
+could not say. `RequiresPlugin` is for a backend whose package can be missing; no backend
+answers it. `Unknown` is not `Off`: only
 `Off` justifies telling the user that no automatic switchover will happen. `OnWithoutBackup`
-(CFS, #1391) is `On` plus a grouping-derived negative: the setting is on, but no two lanes
-currently group, so a runout would stop the print anyway.
+(CFS and ACE, #1391) is `On` plus a grouping-derived negative: the setting is on, but no two lanes
+currently group, so a runout would stop the print anyway. A flat CFS module answers for the
+loaded spool alone and sets `backup_loaded_only`, which picks the matching sentence.
+
+`switchable` is a fourth, separate fact: the UI may turn the feature on and off through
+`set_endless_spool_enabled()`. Happy Hare, CFS (except a flat module whose dialect is not
+verified), ACE and the U1 set it.
 
 Editability carries a shape, not just a yes/no, because the write shape matters to the UI: a
 `PerSlot` write touches one slot (AFC `SET_RUNOUT`), while a `Group` write can move other
@@ -3274,16 +3283,11 @@ natively - a product name is never translated, which is why it is allowed to be 
 `available()` and `editable()` are the convenience predicates callers use; `editable()`
 implies `available()`.
 
-This replaced `{bool supported; bool editable; std::string description;}`, where
-`description` was never displayed yet carried load-bearing state as untranslated English
-("Auto-refill enabled", "...read-only on multi-unit") that no UI could safely show in any
-language but ours.
-
 ### Groups, and the single projection
 
 `get_endless_spool_config()` returns **one** `EndlessSpoolConfig` for the whole system,
 holding `std::vector<EndlessSpoolGroup>`. A group has `id` (the backend's own group number,
-or -1 for one we synthesised), `members` (global slot indices) and `ordered`:
+or -1 for one we synthesized), `members` (global slot indices) and `ordered`:
 
 - `ordered = true` - `members[i]` hands off to `members[i+1]`; the last member has no
   successor. An AFC `SET_RUNOUT` edge is a two-member ordered group. Overlapping ordered
@@ -3339,7 +3343,7 @@ because the `EVENT_STATE_CHANGED` handler already marshals through `helix::ui::q
 
 | Subject | Type | Meaning |
 |---------|------|---------|
-| `ams_endless_state` | int, `EndlessSpoolStatusKind` | `Hidden` 0 / `On` 1 / `Off` 2 / `Unknown` 3 / `NeedsPlugin` 4. A UI contract: append, never renumber. `Hidden` is 0 so one `bind_flag_if_eq ref_value="0"` hides the row |
+| `ams_endless_state` | int, `EndlessSpoolStatusKind` | `Hidden` 0 / `On` 1 / `Off` 2 / `Unknown` 3 / `NeedsPlugin` 4 / `OnWithoutBackup` 5. A UI contract: append, never renumber. `Hidden` is 0 so one `bind_flag_if_eq ref_value="0"` hides the row |
 | `ams_endless_text` | string | The translated sentence, possibly with an embedded newline. Bind to a `long_mode="wrap"` label |
 
 Wording rules, all pinned by tests in `test_ams_endless_spool.cpp`:
@@ -3352,9 +3356,8 @@ Wording rules, all pinned by tests in `test_ams_endless_spool.cpp`:
   keep.
 - `RequiresPlugin` names `provider` when the backend knows the package
   ("Needs the lessWaste package to switch spools") and otherwise falls back to the restriction
-  text. **No backend populates `provider` in that state today**: AD5X cannot know whether the
-  user would install lessWaste or bambufy, so the generic
-  "No automatic backup-spool package is installed" is what actually renders on stock zMod.
+  text ("No Endless Spool package is installed"). No backend answers `RequiresPlugin`, so
+  neither sentence renders. Stock zMod is `Available` and always on.
 - A non-`None` restriction is appended on its own line, from
   `endless_spool_restriction_text()` and never a second copy of that prose. "It will not
   switch" and "and here is why you cannot change that from here" are two different facts.
@@ -3383,20 +3386,23 @@ it `ams_manage_row`).
 (`src/printer/ams_backend.cpp` § "Endless Spool - shared validation"). It owns every
 rejection, in order: feature unavailable; feature read-only (carrying the translated
 restriction reason); `endless_spool_slot_count() <= 0`, reported as `NotReady`; `slot_index`
-out of range; `backup_slot` out of range; `backup_slot == slot_index`. A backend never repeats these guards.
+out of range; `backup_slot` out of range; `backup_slot == slot_index`; the feature switched off
+where `edits_need_enabled` (Happy Hare 3 ignores an edit made while it is off). A backend never
+repeats these guards.
 
 A backend supplies only these:
 
 | Hook | Responsibility |
 |------|----------------|
 | `apply_endless_spool_backup(slot, backup)` (protected virtual) | Transport only. Reached **after** the base accepted the write, so it must not re-check availability, editability, ranges or self-backup - and must not update a local mirror of the mapping before its transport has accepted the command. |
+| `apply_endless_spool_enabled(on)` (protected virtual) | The on/off command, reached through the non-virtual `set_endless_spool_enabled()` only where the capabilities say `switchable`. Happy Hare, CFS, ACE and the U1 override it. |
+| `apply_endless_spool_batch(target)` (protected virtual) | Every slot's relation in one go. Happy Hare overrides it, since its command states the whole partition. |
 | `endless_spool_slot_count()` (protected virtual) | How many slots the relation spans; drives range validation and the reset loop. Default `get_system_info().total_slots`. Override when the transport's slot space differs, or to report 0 while not ready. |
 | `endless_spool_backup_eligibility(slot, backup)` | May this lane stand in for that one? Returns `BackupEligibility` (`Eligible` / `GradeDiffers` / `Incompatible`), not a bool. The base default asks two questions in order: `filament::materials_compatible()` for the polymer (one compat group, except that a `"Support"`-category material such as HIPS or PVA matches only itself; `include/filament_database.h#are_materials_compatible`), then `filament::grades_match()` for the grade, so a filled variant of the right polymer answers `GradeDiffers` - tagged in the dropdown, still selectable, because a swap that keeps the print alive beats a print that dies at a runout. An unknown material on either side stays `Eligible` rather than blocking a slot the user simply has not labelled. AD5X IFS overrides it with the rule its firmware actually enforces - exact material **and** exact colour **and** the port reporting filament present - sharing `backup_eligible_locked()` with `find_backup_slot_locked()` so its runout hint text and its eligibility answer cannot diverge, and answering only `Eligible`/`Incompatible` because a lane its firmware will not select is not a choice worth offering. |
 
 `reset_endless_spool()` has a real base implementation: walk
 `set_endless_spool_backup(slot, -1)` over every slot, continue past failures so it clears as
-many as it can, return the first error. That loop was AFC's private implementation; AFC
-deleted its copy and every editable backend gets it now. Happy Hare overrides it because its
+many as it can, return the first error. Happy Hare overrides it because its
 firmware has an actual primitive.
 
 `get_endless_spool_capabilities()` and `get_endless_spool_config()` overrides take the
@@ -3414,30 +3420,30 @@ parsed bit needs a home in that struct: CFS `box.auto_refill` (stock) /
 **derives** `caps.enabled` rather than answering independently, so the two cannot diverge.
 Read the capabilities, not the field.
 
-CFS, Happy Hare and the mock read the field directly. Two backends are one step removed and
-say so at the site: AD5X IFS keeps a `std::optional<bool>` (`ifs_backup_variable_`) as its
-source of truth because a plain bool cannot express `Unknown`, and mirrors it into the field
-so `get_system_info()` agrees; AFC has no enable bit to read at all and reports `On`
-unconditionally, its field seeded once from `afc_default_capabilities()`.
-
-The field replaced `AmsSystemInfo::supports_endless_spool`, which answered the *availability*
-question a second time and provably disagreed with `get_endless_spool_capabilities()` on CFS
-whenever auto-refill was off.
+CFS, Happy Hare, OpenAMS and the mock read the field. AD5X IFS keeps a `std::optional<bool>`
+(`ifs_backup_variable_`) as its source of truth because a plain bool cannot express `Unknown`,
+and mirrors it into the field so `get_system_info()` agrees; ACE does the same with
+`endless_spool_on_`. AFC has no enable bit to read at all and reports `On` unconditionally, its
+field seeded once from `afc_default_capabilities()`.
 
 ### Per-backend state
 
 | Backend | Availability | `enabled` derived from | Editability | Restriction | Per-slot relation? |
 |---------|--------------|------------------------|-------------|-------------|--------------------|
 | AFC | `Available` | Hardcoded `On` - a lane either names a runout lane or it does not, so there is no on/off switch to read | `PerSlot` (`SET_RUNOUT LANE= RUNOUT=`) | `None` | Yes - `endless_spool_config_from_edges(slots_.backup_edges())` |
-| Happy Hare | `Available` | `mmu.endless_spool_enabled`; forced to `Unknown` before `slots_` is initialised | `Group` (any unit count); `ReadOnly` with auto groups | `None`; `GroupsFollowSlots` with `endless_spool_auto_groups`; `NotReady` before the registry initialises | Yes - `endless_spool_config_from_groups()` over each gate's `endless_spool_group` |
-| CFS | `Available` | `box.auto_refill` / `box.runout_swap_enabled` | `ReadOnly` | `FirmwareManaged` | **No, deliberately** - see below |
+| Happy Hare | `Available` | `mmu.endless_spool_enabled`; forced to `Unknown` before `slots_` is initialized | `Group` (any unit count), `switchable`; `ReadOnly` with auto groups | `None`; `GroupsFollowSlots` with `endless_spool_auto_groups`; `NotReady` before the registry initialises | Yes - `endless_spool_config_from_groups()` over each gate's `endless_spool_group` |
+| CFS | `Available` | `box.auto_refill` / `box.runout_swap_enabled`; `Unknown` until a frame states it; `OnWithoutBackup` when nothing groups | `ReadOnly`, `switchable` (a flat module only once its dialect is verified) | `FirmwareManaged`; `NotReady` until a frame states the bit | Stock: **no, deliberately**, see below. A flat module that publishes its swap plan: yes, for the loaded spool, while on |
 | AD5X IFS | `Available` in all three modes (stock zMod, bambufy, lessWaste) | stock zMod: always `On` (ANALOG_PRUTOK has no toggle); plugin path: `variable_backup`, with a genuine `Unknown` when it was never read | `ReadOnly` | `FirmwareManaged` on stock zMod; `PluginReadOnly` on the plugin path | No |
 | Snapmaker U1 | `Available` once `print_task_config`'s Auto-Replenish preference is reported (nothing before) | the Auto-Replenish preference | `ReadOnly`, `switchable` (the one Endless Spool switch writes it through `SET_PRINT_PREFERENCES`) | `FirmwareManaged`: the firmware picks the backup head | No. Continuing a runout on a head the user picks is the chooser below |
-| ACE, QIDI Box, Tool Changer | `Unsupported` (base default; no override at all) | -- | `ReadOnly` | `None` | No |
+| multiACE | As the Snapmaker U1 | | | | |
+| ACE | `Available` once the driver reports its endless spool bit (nothing before) | that bit; `OnWithoutBackup` when no two slots pair | `ReadOnly`, `switchable` | `FirmwareManaged` | Yes, computed from the slots |
+| OpenAMS | `Available` once the manager reports its groups (nothing before) | whether any group exists | `ReadOnly` | `FirmwareManaged` | Yes - the manager's groups |
+| Tool Changer, INDX | `Unsupported`; on Z-Mod's Creator 5, `Available` with provider `zmod` | Creator 5: always `On` | `ReadOnly` | Creator 5: `FirmwareManaged` | No |
+| QIDI Box, Lane Status | `Unsupported` (base default) | -- | `ReadOnly` | `None` | No |
 | Mock | `set_endless_spool_supported()` | `system_info_.endless_spool_enabled` | `PerSlot` when `set_endless_spool_editable(true)`, else `ReadOnly` | `FirmwareManaged` when read-only | Yes - edges from its `SlotRegistry` |
 
-CFS, and AD5X IFS in every mode (stock zMod, bambufy, lessWaste), report `Available` while
-leaving `get_endless_spool_config()` unoverridden. That is the truthful answer, not an
+Stock CFS, and AD5X IFS in every mode (stock zMod, bambufy, lessWaste), report `Available`
+with an empty `get_endless_spool_config()`. That is the truthful answer, not an
 omission: the firmware picks the backup itself and exposes no per-slot mapping to read, so
 the base's empty relation is correct, and it is what keeps the spool editor from drawing a
 dropdown that could only ever read "None" (see [Lane Settings in the Spool Editor](#lane-settings-in-the-spool-editor)).
@@ -3577,7 +3583,14 @@ The dryer is the `IDryer` capability (`include/ams_dryer.h`), reached with `back
 | `start_drying_request(request)` | `start_drying()`, or `start_drying_to_humidity()` with a target; NOT_SUPPORTED with gates or rotation | The overlay's one start call. `DryingRequest` carries temp, minutes, optional humidity target, unit, and optionally `gates` and `rotate`. Override only to take a selection |
 | `stop_drying_gates(unit, gates)` | `stop_drying()` with no gates; NOT_SUPPORTED with some | Stop just those gates; the rest of the cycle keeps running |
 | `update_drying(temp, minutes, fan, unit)` | NOT_SUPPORTED | Change temp/time mid-session |
+| `set_keep_dry(unit, on)` | NOT_SUPPORTED | Turn a dryer's own keep-dry mode on or off |
 | `get_drying_presets()` | `get_default_drying_presets()` | Return material-preset list |
+
+A backend on the engine holds an `EngineDryer`, which answers all of these except `set_keep_dry()` through `AmsEngineBackend` (`include/ams_engine_backend.h#EngineDryer`):
+
+- **Start** needs a started backend and a dryer on that unit. Gates, rotation or a humidity target the dryer lacks are refused, then the temperature and duration limits. ACE, MultiACE and AFC also refuse while the filament system is busy.
+- **Update** sends only what a running cycle can take. Anything else answers not-supported, and the overlay stops and restarts the cycle.
+- **A lost answer counts as heating.** A start Klipper refused, or that never left, leaves the dryer off; a start with no answer counts as running. A stop counts only once Klipper ran it.
 
 ### Shared Dryer Decisions
 
@@ -3592,14 +3605,16 @@ The dryer is the `IDryer` capability (`include/ams_dryer.h`), reached with `back
 
 | Backend | Boxes | Drying | Command |
 |---------|-------|--------|---------|
-| ACE (Anycubic ACE Pro) | Heated, one | ✅ | `ACE_START_DRYING TEMP=<t> DURATION=<m>` / `ACE_STOP_DRYING` |
+| ACE (Anycubic ACE Pro) | Heated, one per ACE | ✅ | `ACE_START_DRYING TEMP=<t> DURATION=<m>` / `ACE_STOP_DRYING`, naming the unit when the driver runs several |
+| multiACE | Heated, one per ACE unit; none on the U1's own heads | ✅ | `ACE_DRY ACE=<n> TEMP=<t> DURATION=<m>` / `ACE_STOP_DRYING ACE=<n>` |
+| OpenAMS | Heated where the unit offers a dryer, passive where it only reports climate | ✅ units with a dryer | `OAMS_DRYER_START OAMS=<n> TARGET=<t> DURATION=<seconds>` / `OAMS_DRYER_STOP OAMS=<n>`. A unit that needs its bays unloaded refuses while one is loaded |
 | Happy Hare | Heated and/or passive, per box or per gate | ✅ | `MMU_HEATER DRY=1 TEMP=<t> TIMER=<mins>` / `MMU_HEATER STOP=1` (TIMER is minutes; see [Happy Hare Specifics](#happy-hare-specifics)) |
-| QIDI Box | Heated, one per box | ✅ | `ENABLE_BOX_DRY BOX=<n> TEMP=<t> END_TIME=<h>` / `DISABLE_BOX_DRY BOX=<n>`, with `SET_HEATER_TEMPERATURE` fallback when `box_extras` is absent. Write-path always enabled (commands verified vs QIDI firmware, #1030). |
+| QIDI Box | Heated, one per box | ✅ | `ENABLE_BOX_DRY BOX=<n> TEMP=<t> END_TIME=<h>` / `DISABLE_BOX_DRY BOX=<n>`; END_TIME is whole hours, rounded up. Without `box_extras`: the helper macros `HELIX_BOX_DRY BOX=<n> TEMP=<t> MINUTES=<m> END=<epoch>` / `HELIX_BOX_DRY_STOP`, and a start is refused until they are installed, since nothing else would end the heat. A stop always turns the heater off directly first |
 | CFS (Creality K2) | Passive, one per box | ❌ | No drying hardware - CFS reports temperature and humidity only |
-| AFC (Box Turtle / OpenAMS / ACE) | Heated, one per ACE unit | ✅ ACE units only | `AFC_ACE_DRY UNIT=<name> TEMP=<t> DURATION=<m>` / `AFC_ACE_DRY_STOP UNIT=<name>` ([FILAMENT_BACKEND_AFC.md](FILAMENT_BACKEND_AFC.md#ace-pro-units-afc_ace-name-afc_ace2-name)) |
+| AFC (Box Turtle / OpenAMS / ACE) | Heated, one per ACE unit; passive where a unit only reports climate | ✅ ACE units only | `AFC_ACE_DRY UNIT=<name> TEMP=<t> DURATION=<m>` / `AFC_ACE_DRY_STOP UNIT=<name>` ([FILAMENT_BACKEND_AFC.md](FILAMENT_BACKEND_AFC.md#ace-pro-units-afc_ace-name-afc_ace2-name)) |
 | AD5X IFS | None | ❌ | Not supported |
 | Snapmaker U1 (SnapSwap) | None | ❌ | Not supported |
-| Tool Changer | None | ❌ | Not applicable |
+| Tool Changer, INDX, Lane Status | None | ❌ | Not applicable |
 
 ### QIDI Box Specifics
 
@@ -3654,17 +3669,26 @@ Dryer status flows into `AmsState::sync_dryer_from_backend()` the same way slot 
 The `AmsContextMenu` (`ui_ams_context_menu.h`) is actions only, so it never scrolls: with
 plugin items it goes side by side, and where even that is wider than the screen the groups
 that do not fit wrap under the others (`ContextMenu::decide_column_flow()`).
+`AmsContextMenu::decide_slot_ops()` decides the load, unload, eject and recover buttons.
 
 | Action | Description | Availability |
 |--------|-------------|------------|
-| **Load** | Load filament from this slot | When slot has filament and not at toolhead |
-| **Unload** | Unload filament from extruder | When filament is loaded to extruder |
-| **Eject** | Eject filament from hub back to spool | When hub-loaded but not at toolhead, and `supports_lane_eject()` is true (AFC and Happy Hare) |
-| **Check Slot** | Check this gate's sensor | `supports_gate_check()` |
+| **Load** | Load filament from this slot | The slot has filament, is not at the toolhead, and the backend can load it. A refusal shows its reason under the button |
+| **Load and Measure** | Load, measuring as it goes | `supports_measured_load` (INDX) |
+| **Unload** | Unload filament from the extruder | The lane is loaded. On a lane parked short of the toolhead the same button reads **Eject** or **Recover** (next rows) |
+| **Eject** | Move the lane's filament back to the spool | `supports_lane_eject()`: AFC, Happy Hare, AD5X IFS, and the QIDI Box where its firmware allows the move. A backend that cannot says why instead (`eject_unavailable_reason()`). It stands beside Unload on a loaded lane where `ejects_loaded_lane()` |
+| **Recover** | Pull a stranded strand back | `ILaneRecovery::can_recover_lane_position()`, or a force eject on a lane that reads empty |
+| **Purge**, **Enable/Disable Bypass** | Purge the external spool, switch bypass | The external spool's menu only |
+| **Calibrate PA** | Pressure advance for this lane's filament | Where the printer can run it |
+| **Check Slot** | Check this gate's sensor | `supports_gate_check()`; greyed while the system is busy |
 | **Preload** | Park the lane's filament ready for a later load | `supports_lane_preload()` |
-| **Edit Spool** | Open the spool editor on the lane's summary or empty page; its Lane Settings page holds the lane's Feeds Tool and Runout Backup | Always |
-| **Select Spool** / **Scan QR Code** | Open the spool editor on its New Spool list, or scan a spool label, to put a Spoolman spool in this slot | With Spoolman |
-| **Remove** | Clear the slot's assignment | When the slot carries one |
+| **Feed Filament** | Jog a hand-fed strand to the lane's sensor | `ILaneMove::lane_hand_feedable()` (AFC) |
+| **Clear Error** | Clear a fault latched on the lane | `ILaneFaults::has_clearable_fault()` (AFC) |
+| **Mark Available** | Tell the firmware a gate it marked empty has filament | `IGateSelector::gate_marked_empty()` (Happy Hare) |
+| **Pick up** / **Park** | Mount this tool, or dock it | Tool changers |
+| **Edit Spool** | Open the spool editor on the lane's summary or empty page; its Lane Settings page holds the lane's Feeds Tool and Runout Backup | Greyed until the lane records have been read (`ams_lane_records_ready`) |
+| **Select Spool** / **Scan QR Code** / **Scan Spool Tag** | Open the spool editor on its New Spool list, or scan a label or tag, to put a spool in this slot | Select and QR with Spoolman; the tag with a tag reader |
+| **Remove** | Clear the slot's assignment | When the slot carries one. Greyed, with the reason, while a print draws from the lane or the backend refuses (`clear_spool_refusal()`) |
 
 Moving the selector to a gate is the selector menu's (`ams_selector_menu.xml`), not this one's.
 
@@ -3675,8 +3699,7 @@ Its Feeds Tool dropdown is populated from `backend->get_tool_mapping()`.
 
 The backup dropdown is populated from `backend->get_endless_spool_config()`, which is a
 *group* relation, projected to this slot's single successor with
-`helix::printer::endless_spool_backup_for()` - the same projection the panel's arrow renderer
-uses (see [Endless Spool](#endless-spool-shared-model)). Its row visibility is the pure
+`helix::printer::endless_spool_backup_for()` (see [Endless Spool](#endless-spool-shared-model)). Its row visibility is the pure
 predicate `helix::ui::lane_settings::show_backup_row(caps, cfg, slot)`:
 
 - Not `available()` - hidden.
@@ -3713,10 +3736,10 @@ The `AmsDeviceOperationsOverlay` (`ui_ams_device_operations_overlay.h`) consolid
 
 | Action | G-code (varies by backend) | Description |
 |--------|---------------------------|-------------|
-| Home | `MMU_HOME` / `AFC_RESET` | Reset to home position (label follows `IGateSelector::reset_button_label()`, else `Reset`; AFC sends `AFC_RESET`, not `AFC_HOME`) |
-| Recover | `MMU_RECOVER` / `AFC_RESET` | Attempt error recovery. A backend answering `supports_recover_with_state()` opens `AmsRecoverStateModal` instead, which sends the user's asserted slot and loaded state through `recover_with_state()` |
-| Abort | `cancel()` | Cancel current operation; with none in flight it sends nothing |
-| Bypass Toggle | `enable_bypass()` / `disable_bypass()` | Toggle bypass mode (if supported) |
+| Home | `MMU_HOME` / `AFC_RESET` | `reset()`; greyed unless `reset_available()` (label follows `IGateSelector::reset_button_label()`, else `Reset`; AFC sends `AFC_RESET`, not `AFC_HOME`) |
+| Recover | `MMU_RECOVER` / `AFC_RESET` | Attempt error recovery; greyed unless `recover_available()`. A backend answering `supports_recover_with_state()` opens `AmsRecoverStateModal` instead, which sends the user's asserted slot and loaded state through `recover_with_state()` |
+| Abort | `cancel()` | Cancel current operation; with none in flight it sends nothing. Greyed while there is nothing it could reach (`ams_cancel_reach()`), and while a script of ours runs, which Klipper cannot interrupt. On the AD5X IFS it stays offered during our own load, waits behind the running script, and frees the screen at once |
+| Bypass Toggle | `enable_bypass()` / `disable_bypass()` | Toggle bypass mode. Hidden with no bypass; a read-only line where a hardware sensor sets it |
 
 ### Statistics and maintenance counters
 
@@ -3752,33 +3775,29 @@ its tiles, and `AmsPanel` and the overview's unit page lay their slots out again
 `unit_art_effective_picks()` differs from the picks they laid out (checked on every bump and
 when `AmsPanel` opens). Nothing on the backend side reads the pick.
 
-### The Bypass Toggle row: one shared policy for all three surfaces
+### The Bypass Toggle row: one shared policy for every surface
 
-The table's last row names the backend calls, not the UI path. Three surfaces flip bypass,
-and all three route through one shared policy object, `BypassToggleController`
+The table's last row names the backend calls, not the UI path. Every surface that flips bypass
+routes through one shared policy object, `BypassToggleController`
 (`src/ui/filament/ui_bypass_toggle_controller.cpp`): the AMS sidebar's toggle (`include/ui_ams_sidebar.h#bypass_toggle_`), the home-panel
-Bypass tile (`src/ui/panel_widgets/bypass_widget.h#toggle_`), and this overlay's own switch
-(`include/ui_ams_device_operations_overlay.h`). Each owns an instance and forwards its
-click to `toggle()`, which runs every guard before touching the backend:
+Bypass tile (`src/ui/panel_widgets/bypass_widget.h#toggle_`), this overlay's own switch
+(`include/ui_ams_device_operations_overlay.h`), the external spool's menu
+(`include/ui_external_spool_menu.h`) and the unclaimed-filament prompt below. Each owns an
+instance. `toggle()` runs every guard before touching the backend:
 
-- **Print guard** (`:26-36`): "Bypass cannot be changed while printing". Asked of the
+- **Print guard**: "Bypass cannot be changed while printing". Asked of the
   print lifecycle via `job_holds_machine()`, not `print_stats.state`: Preparing and Paused
   count too, because filament is already staged mid-path and a pre-start block may be
   homing.
-- **Hardware-sensor refusal** (`:44-49`): `has_hardware_bypass_sensor` means firmware owns
-  bypass; the toggle only reports it.
-- **Unload-first chaining** (`:62-79`): enabling while a lane is loaded, on a backend that
-  allows implicit chaining, first unloads the active lane and arms an `ams_action`
-  observer; the UNLOADING→IDLE edge issues the `enable_bypass()`, an ERROR edge disarms
-  without enabling. The controller observes the action subject itself while the chain is
-  armed: before the extraction only the sidebar fed that subject, so a chain started from
-  the home tile never saw its completing edge.
-
-The overlay switch was the last holdout: its handler called `enable_bypass()` /
-`disable_bypass()` directly, with its own hardware-sensor check but neither the print guard
-nor the unload chain. On a backend whose `enable_bypass()` carries no filament-loaded
-refusal of its own (AD5X IFS), a tap mid-print therefore reached the firmware, and on the
-rest it stranded the loaded lane's filament behind the external feed.
+- **Hardware-sensor refusal**: `has_hardware_bypass_sensor` means the sensor sets bypass;
+  a tap says "Bypass controlled by sensor".
+- **One change at a time**: a tap while a change is still under way says "Bypass is still
+  changing".
+- **Unload-first chaining**: enabling while a lane is loaded, or while the head still holds
+  filament (`load_unloads_toolhead_now()`), on a backend that allows implicit chaining, first
+  unloads the active lane and observes `ams_data_revision`. `poll_pending_engage()` sends
+  `enable_bypass()` once the backend is idle and the lane and head read clear. An ERROR ends the
+  chain without enabling, and so does `kPendingChainMs` of idle with the lane still loaded.
 
 Both switch surfaces (this one and the sidebar's) additionally re-publish
 `ams_bypass_active` after `toggle()` returns. A `ui_switch` flips its own CHECKED state
@@ -3832,15 +3851,14 @@ bypass off.
 
 ### Bypass visibility and the force override
 
-Two pure predicates decide whether any bypass UI exists. Both had been inlined at four render
-sites, where three of the four had already drifted apart, so neither may be re-derived locally:
+Two pure predicates decide whether any bypass UI exists. Neither may be re-derived locally:
 
 | Predicate | Header | Rule |
 |-----------|--------|------|
-| `bypass_available(supports_bypass, force_override)` | `ams_bypass_policy.h` | `supports_bypass \|\| force_override` - folds the user's override into the firmware's report |
+| `bypass_available(supports_bypass, force_override, overridable)` | `ams_bypass_policy.h` | `supports_bypass \|\| (force_override && overridable)` - folds the user's override into the firmware's report, on a kind of system that can bypass at all |
 | `bypass_node_visible(supports_bypass, bypass_active, bypass_is_virtual, always_show)` | `ui_bypass_spool_widget.h` | Additionally hides a *virtual* bypass sensor (`AmsBackend::bypass_is_virtual()`, AFC) while disengaged (#1229) unless `always_show` |
 
-`bypass_available_for(bool)` and `bypass_node_visible_for(const AmsBackend*)` gather the live
+`bypass_available_for(const AmsSystemInfo&)` and `bypass_node_visible_for(const AmsBackend*)` gather the live
 inputs from `SettingsManager` and the backend; the render sites call the `_for` variants. The
 firmware's own `supports_bypass` is never overwritten, so switching the override off restores
 reality without a re-parse.
@@ -3859,13 +3877,14 @@ Where the override lands, by backend:
 | Backend | `supports_bypass` | Override row shown | `enable_bypass()` with override on |
 |---------|-------------------|--------------------|------------------------------------|
 | AFC | `afc_defaults` caps, default `true` | no | Consults `bypass_available_for()` |
-| AD5X IFS | `true` on stock zMod (direct feed) and the lessWaste/bambufy plugins (`external`); `false` on the Forge-X module (`src/printer/ams_backend_ad5x_ifs.cpp#firmware_switches_bypass_locked`) | Forge-X only | Forge-X: a local flag only |
+| AD5X IFS | `true` on stock zMod (direct feed) and the lessWaste/bambufy plugins (`external`); `false` on the Forge-X module (`src/printer/ams_backend_ad5x_ifs.cpp#firmware_switches_bypass_locked`) | Forge-X only | Forge-X: a local flag only, nothing is sent. Every mode refuses while filament is loaded and during a print |
 | Happy Hare | Runtime from `[mmu_machine] has_bypass`; `false` until first status | Only when `has_bypass: 0` | Consults `bypass_available_for()`; `MMU_SELECT_BYPASS` runs |
 | CFS | Converges on first full box frame: true (Fork: + payload `external` entry) | no | Consults `bypass_available_for()`: real `T<external>` on Fork, sensor-derived declaration on stock |
 | ACE | `true` once the rig publishes `ace_pro_enabled` and has both bypass macros (`src/printer/ams_backend_ace.cpp#set_bypass_macros`) | where it is `false` | Runs the macro; refused where there is none |
-| Snapmaker | Hardcoded `false` (`src/printer/ams_backend_snapmaker.cpp#AmsEngineBackend`) | yes | `not_supported` |
-| Tool Changer | Hardcoded `false` (`src/printer/ams_backend_toolchanger.cpp#AmsBackendToolChanger`) | yes | `not_supported` |
-| QIDI Box | Hardcoded `false` (`src/printer/ams_backend_qidi.cpp#AmsBackendQidi`) | yes | `not_supported` |
+| Snapmaker | Hardcoded `false` (`src/printer/ams_backend_snapmaker.cpp#AmsEngineBackend`) | no | `not_supported` |
+| Tool Changer, INDX | Hardcoded `false` (`src/printer/ams_backend_toolchanger.cpp#AmsBackendToolChanger`) | no | `not_supported` |
+| QIDI Box | Hardcoded `false` (`src/printer/ams_backend_qidi.cpp#AmsBackendQidi`) | no | `not_supported` |
+| OpenAMS, Lane Status | `false` | no | `not_supported` |
 
 Happy Hare is the one backend where the override changes machine behavior rather than only the
 UI: `cmd_MMU_SELECT_BYPASS` never checks `has_bypass`, it deselects the gear steppers and
@@ -3894,7 +3913,7 @@ The input is `AmsState::any_bypass_active()`, which polls every backend's `is_by
 Two things it is deliberately **not**:
 
 - **Not `AmsSystemInfo::current_slot == -2`.** The AFC backend sets that at
-  `src/printer/ams_backend_afc_status.cpp#apply_afc_state` while parsing `bypass_state`, but nine later writes in the same
+  `src/printer/ams_backend_afc_status.cpp#apply_afc_state` while parsing `bypass_state`, but later writes in the same
   file can overwrite it, including the mount-state derivation from #1229, which is
   intentionally unguarded so it cannot re-latch. `is_bypass_active()` returns the firmware's own
   report and is stable.
@@ -3904,33 +3923,25 @@ Two things it is deliberately **not**:
 Engaging bypass moves no slot, so the per-slot delta scan never bumps `slots_version`, and
 `slots_version` is the only thing that re-runs the detail view's cached pre-flight result.
 `sync_from_backend()` therefore bumps it on the `any_bypass_active()` edge (both directions), or
-engaging bypass with a file already open would leave the stale block in place. Verified on a
-Voron/BoxTurtle with AFC's `virtual_bypass`: the log shows
-`Bypass -> true, bumping slots_version` followed immediately by a recompute from `block=true` to
-`block=false`.
+engaging bypass with a file already open would leave the stale block in place.
 
-Only the backends whose `is_bypass_active()` can return `true` reach any of this: the five
-display-and-tracking rows below never suppress anything.
-
-On the bottom five rows the override is display-and-tracking only. Their `is_bypass_active()`
-returns a literal `false`, so `bypass_node_visible()` reaches the `!bypass_is_virtual` branch and renders
-the node; tapping it opens `show_external_spool_menu()`, which writes the bypass spool's lane
-record (`AmsState::set_external_spool_info()`) and sends no G-code. The sidebar
-toggle, however, is gated on the same `ams_supports_bypass` subject, so it appears too and then
-fails with the backend's `not_supported`.
+Only the backends whose `is_bypass_active()` can return `true` reach any of this. The kinds of
+system that can never bypass (`bypass_overridable` false) show no bypass node, no toggle and no
+override row.
 
 > **Adding a backend:** if the override is meant to engage a command the firmware can actually
-> run, guard `enable_bypass()` with `bypass_available_for(system_info_.supports_bypass)` rather
-> than `system_info_.supports_bypass` directly - that is what AFC, Happy Hare and the mock do.
-> A hardcoded `not_supported` is the correct answer only when no command exists at all.
+> run, guard the bypass plan with `bypass_available_for(system_info_)` rather
+> than `system_info_.supports_bypass` directly - that is what AFC and Happy Hare do.
+> Where no command exists at all, set `bypass_overridable` false in `kAmsTypeTraits`.
 
-**Where the at-tap chain lives now.** The dialog half of the table above is the print-start
+**Where the at-tap chain lives.** The dialog half of the table above is the print-start
 gate pipeline: `PrintStartController::run_gates_from()` iterates
 `default_print_start_gates()` (`include/print_start_checks.h`): pure gates over a single
 `gather_print_start_context()` snapshot, in order. The file's own questions come first: a
 command this printer treats as an emergency stop (`printer_stopping_command`), then whether the
 file fits the printer at all (`fit_check`: travel, heater limits, tools, nozzle and model;
 `include/fit_check.h`, documented with the HelixPrint plugin's `fit_check_blocks_autostart`),
+then whether it was sliced for another build plate with other bed temperatures (`build_plate`),
 then whether the file's materials can share one print (`mixed_temperature_materials`, below).
 The filament gates follow:
 
@@ -3946,7 +3957,9 @@ The filament gates follow:
 3. `unaccounted_toolhead_filament`: filament in the toolhead that no lane accounts for
 4. `required_filament_present`: the empty-lane / runout dialog (at-tap sibling of the
    pre-flight block above); a single-tool bypass print skips lane truth entirely: its
-   mapped lanes describe filament that is not being printed with
+   mapped lanes describe filament that is not being printed with. `shared_lane_remap` follows it
+   and blocks a mapping that puts two tools on one toolhead where the printer gives each toolhead
+   one tool number
 5. `unresolved_tools`: the color-mismatch dialog above
 6. `material_compatibility`: file material vs. loaded spool, in two passes. First
    `FilamentMapper::materials_match()` decides whether the **polymer** is right; anything it
@@ -3959,7 +3972,8 @@ The filament gates follow:
    The grade axis is whether the filament carries solid particles, not what the marketing
    calls it. `kVariantAffixes[]` in `src/printer/filament_variants.cpp` carries a `filled`
    column: CF, GF, AERO, LW, Wood, Marble, Metal and Glow are filled (abrasive and/or
-   flow-altering); `+`, Silk, Matte, HS, HF and HT are not. So a file sliced ASA-GF against a
+   flow-altering); Silk, Matte, HS, HF, HT and Creality's CR prefix are not. A trailing `+` is
+   unfilled too, by a rule of its own. So a file sliced ASA-GF against a
    loaded ASA spool warns, PLA against PLA+ does not. The dialog wording is directional -
    filled filament on an unfilled profile names the hardened-nozzle risk, the reverse only
    notes it will run slower and hotter than needed. Both are click-through warnings, and
@@ -4036,8 +4050,10 @@ with `HELIX_MOCK_AMS_STATE=unaccounted` under `--test`.
 
 #### The door-open gate
 
-`door_open` (`src/printer/print_start_checks.cpp#gate_door_open`) is the last entry: a door
-closes in a second, so it is asked after every question about the file and the filament. It
+`door_open` (`src/printer/print_start_checks.cpp#gate_door_open`) comes after every question about
+the file and the filament, since a door closes in a second. Only `outer_wall_speed` (a wall speed
+in a measured ripple band) and `timelapse_frames` (a layer-mode timelapse the file never triggers)
+follow it. It
 reads two context fields that `PrintStartController::gather_print_start_context()` fills from
 `helix::sensors::InputSensorManager`:
 
@@ -4107,9 +4123,10 @@ external-spool scripts.
 
 ### Bypass companions: runout arming and the external lane
 
-Two cross-cutting behaviors ride the same `any_bypass_active()` edge in
-`AmsState::sync_from_backend()`. Both live in their own abstraction layers: AmsState only
-notifies; per the vendor/layer rules no backend implements either one itself.
+Two cross-cutting behaviors go with the bypass, each in its own abstraction layer: the
+`any_bypass_active()` edge in `AmsState::sync_from_backend()` arms runout sensors, and each write
+of the external spool publishes its lane record. AmsState only notifies; no backend class below
+`AmsSubscriptionBackend` implements either one.
 
 **Runout arming** (`FilamentSensorManager::on_bypass_active_changed`): filament fed through
 the bypass passes no backend lane, so mid-print runout protection falls to the toolhead
@@ -4254,13 +4271,12 @@ sliders in its **Filament Control** section (`AmsBackendQidi::get_device_actions
 Most `HELIX_MOCK_AMS` modes are mock HARDWARE: `MoonrakerClientMock` publishes the objects a real
 controller does and answers the G-code its backend sends, so `--test` runs the production backend
 (`helix::mock::mock_hardware_backend()` in `include/mock_persona.h` is the one list). `AmsBackendMock`
-remains for the fictional screenshot topologies (`mixed`, `multi`, `torture`, `stealth`,
-`afc_direct`, `vivid`, `htlf_toolchanger`), the default Happy Hare when a
-scenario knob only it serves is set, and as a seedable backend for unit tests.
+remains for the default Happy Hare when a scenario knob only it serves is set
+(`helix::mock::kMockBackendKnobs`), and as a seedable backend for unit tests.
 
 ### Activation
 
-Mock mode is activated when `RuntimeConfig::should_mock_ams()` returns true (typically via the `--test` CLI flag). The factory method `AmsBackend::create()` automatically returns a mock backend in this case.
+Mock mode is activated when `RuntimeConfig::should_mock_ams()` returns true (typically via the `--test` CLI flag). The factory method `AmsBackend::create()` then returns `AmsBackendMock`, or nothing for a mode that is mock hardware, whose backend real discovery builds.
 
 Pass `--real-ams` alongside `--test` to opt back out and drive a real backend (e.g. `AmsBackendHappyHare`) against the mock Moonraker client instead of `AmsBackendMock`. This is what makes backend-specific chokepoints reachable under `--test`: for example `AmsSubscriptionBackend::ensure_homed_then()`'s G28 in front of an unhomed operation, which `AmsBackendMock` never goes near since it doesn't inherit `AmsSubscriptionBackend`. The default persona's Happy Hare is itself mock hardware: `helix::mock::HappyHareSim` (`src/mock/moonraker_client_mock_happy_hare.cpp`) publishes Happy Hare 4 on one unit (an ERCF by default; `ercf`, `tradrack`, `kms` and the `hh_*` modes name another) and answers the `MMU_*` and `T<n>` commands the backend sends, stepping `action` and `filament_pos` through each move, so plain `--test` already runs `AmsBackendHappyHare` unless a knob only `AmsBackendMock` serves is set (`docs/devel/MOCK_ENVIRONMENT_VARIABLES.md` § `HELIX_MOCK_AMS`).
 
@@ -4432,7 +4448,7 @@ the only runout surface the user has.
 `AmsBackend::firmware_default_routing()` answers which physical head a logical
 tool routes to with **no remap applied** - the firmware's own default map. The
 base implementation is lane-per-tool (tool N owns lane N), which is correct for
-AFC, Happy Hare, klipper-toolchanger, CFS, QIDI and ACE, so most backends
+AFC, Happy Hare, klipper-toolchanger, CFS and QIDI, so most backends
 override nothing.
 
 Override only when the hardware genuinely disagrees:
@@ -4446,7 +4462,7 @@ Override only when the hardware genuinely disagrees:
 
 `AmsBackendAd5xIfs` is the third shape: it publishes an arbitrary 16-entry
 tool -> port table, so it builds `FirmwareRouting::head_for_tool` directly (ports
-are 1-based there and `5` is the unmapped sentinel).
+are 1-based there and `5` is the unmapped sentinel). ACE and OpenAMS override it too.
 
 **This is not the live map.** `AmsSystemInfo::tool_to_slot_map` carries what the
 firmware is doing right now, and it is not uniformly available - an AFC tracks it,
@@ -4530,8 +4546,7 @@ return it from `traits()`; the predicates of the same names read it and cannot b
 Any field you leave alone keeps the base answer. A capability that depends on discovery,
 configuration that arrives later, or live status (`manages_active_spool()`,
 `supports_lane_eject()` on QIDI, `delegates_homing_to_printer()` on AFC, ...) is still a
-virtual: override it instead. The mock persona standing in for your system copies your
-`kTraits` (step 5), and `tests/unit/test_ams_backend_traits.cpp` pins that.
+virtual: override it instead.
 
 ```cpp
 static constexpr BackendTraits kTraits = [] {
@@ -4570,14 +4585,14 @@ A caller spells out what a backend without the interface means: the sidebar's bu
   a controller reports the gripper during discovery. The tool changer backend implements it.
 - `IStepOperation` (`include/ams_step_model.h`) -- A step bar from a firmware phase source: the model,
   the subject carrying the current step, the operation the backend knows it is running, each step's
-  heater, and which actions the bar follows. The Snapmaker U1, the AD5X IFS and the tool changer
+  heater, and which actions the bar follows. The Snapmaker U1, the AD5X IFS, CFS and the tool changer
   implement it. Everything else gets its bar through `operation_step_model()`: the narration template
   below, or the coarse fallback.
 - `IInsertSignals` (`include/ams_insert_signals.h`) -- A lane's own insert reading and its tag reader's
-  verdict, for the insert watcher (§ Insert prompts). The Snapmaker U1 and MultiACE implement it. Without
+  verdict, for the insert watcher (§ Insert prompts). The Snapmaker U1, MultiACE, the AD5X IFS and AFC implement it. Without
   it an insert is the slot status rising on a lane with a prep sensor, and no reader is waited on.
 - `IDryer` (`include/ams_dryer.h`) -- Drying cycles and the per-unit `DryerInfo` (§ Data Flow above). ACE Pro,
-  MultiACE, OpenAMS, the QIDI box, Happy Hare and the mock implement it; `DryerInfo::supported` says whether
+  MultiACE, OpenAMS, AFC, the QIDI box, Happy Hare and the mock implement it; `DryerInfo::supported` says whether
   this machine's unit has the hardware.
 - `IPrintRouting` (`include/ams_print_routing.h`) -- Gcode the firmware gets ahead of a job: the pre-print
   step and its refusal, a reprint's recorded routing, standing options and the purge preamble. The Snapmaker U1,
@@ -4621,11 +4636,16 @@ A caller spells out what a backend without the interface means: the sidebar's bu
   gates the Link Spools from Tags setting. CFS implements it (stock schema). Without it the setting is hidden.
 - `IToolPark` (`include/ams_tool_park.h`) -- Docking the mounted tool: `supports_tool_park()` per machine and
   `park_active_tool()`, which runs through `AmsSubscriptionBackend::run_park_active_tool()` (print gate and
-  claim). The tool changer, INDX, the Snapmaker U1, MultiACE and the mock implement it. Callers ask
+  claim). The tool changer, INDX, the Snapmaker U1, MultiACE and AFC implement it. Callers ask
   `helix::usable_tool_park()`, nullptr where the machine cannot park.
 - `IEditFollowUp` (`include/ams_edit_follow_up.h`) -- The question a slot edit raises about printer state it did
-  not write, and the run on yes (§ Edit follow-ups). INDX implements it; its run goes through
+  not write, and the run on yes (§ Edit follow-ups). INDX and the Snapmaker U1 implement it. INDX's run goes through
   `AmsSubscriptionBackend::run_edit_follow_up()`, which refuses while a print holds the printer.
+- Smaller ones, each explained in its own header: `ILaneMove`, `ILoadSensorPlace`, `ITipForming` (AFC);
+  `INextSpoolAssign`, `IPathSensors`, `IAmsStatistics` (AFC, Happy Hare); `IPauseDeadlines` (Happy Hare);
+  `ISkewSupport` (AFC, CFS, Happy Hare); `ILoadedLaneKey` (AFC, CFS, Happy Hare, ACE, the tool changer);
+  `ISlotMaterialCodes`, `ICfsCalibration` (CFS); `ILaneNouns` (MultiACE); `ILoadMaterial`,
+  `INozzleHeatCommand` (INDX); `IOwnToolNumbers` (the tool changer).
 
 **Optional overrides (with default implementations):**
 
@@ -4635,7 +4655,7 @@ A caller spells out what a backend without the interface means: the sidebar's bu
 - `get_device_sections()`, `get_device_actions()`, `do_execute_device_action()` -- Device-specific actions. `execute_device_action()` is `final` in the subscription base and refuses an id the two lists do not offer
 - `set_discovery()` -- Discovery configuration: pull and resolve what this backend needs from the `PrinterDiscovery` snapshot, before `start()`
 - `supports_auto_heat_on_unload` (`kTraits`) -- The unload counterpart: the backend's unload command heats the hotend itself, or (a tool changer's unmount) moves no filament through it. Set only where what the backend sends provably heats: a wrong claim runs a cold extrude, a missing one costs a second wait. A backend whose unloads differ answers per call through `unload_heats_hotend(slot)` (Snapmaker's bare fallback does not heat); CFS makes no claim. Read through `preheat_skip_reason()` like the load claim.
-- `supports_auto_heat_on_load` (`kTraits`) -- Auto-heat capability. It is one of three reasons a surface skips its own preheat, and **no surface should read it directly**: ask `helix::ui::preheat_skip_reason()` (`include/filament_op_execute.h`), which also covers the "Allow cold load/unload" setting and a stock macro that heats in its own body (`helix::filament_macros::macro_heats_hotend()`, `include/filament_macro_profiles.h`). The AMS sidebar reading only this one is what left that setting ignored on the AMS panel (prestonbrown/helixscreen#1494).
+- `supports_auto_heat_on_load` (`kTraits`) -- Auto-heat capability. It is one of three reasons a surface skips its own preheat, and **no surface should read it directly**: ask `helix::ui::preheat_skip_reason()` (`include/filament_op_execute.h`), which also covers the "Allow cold load/unload" setting and a stock macro that heats in its own body (`helix::filament_macros::macro_heats_hotend()`, `include/filament_macro_profiles.h`).
 - `supports_lane_eject()` + `eject_lane()` -- Cold retract of a lane's filament back to the spool. Without the predicate the context menu never offers Eject, whatever `eject_lane()` does.
 - `has_per_slot_loaded_authority` (`kTraits`) -- Set true only when the firmware reports load state **per slot**. Leave it false when your per-slot answer is derived from an aggregate "current slot" pointer, or a mid-toolchange null will drop the highlight.
 
@@ -4671,15 +4691,12 @@ builds the class through the row's `construct`.
 
 ### 5. Add Mock Support
 
-In `src/printer/ams_backend.cpp`, extend the `HELIX_MOCK_AMS` mode switch in `create_mock_with_features()`:
+A new system is mock hardware, so `--test` runs your production backend:
 
-```cpp
-} else if (ams_type == "mysystem") {
-    mock->set_my_system_mode(true);
-}
-```
-
-Add corresponding `set_my_system_mode()` to `AmsBackendMock` if the new system has unique UI characteristics that need simulation. A new persona also gets a case in `AmsBackendMock::traits()` returning your `kTraits`, and a section in `tests/unit/test_ams_backend_traits.cpp`.
+- a row in `mock_hardware_backend()` (`include/mock_persona.h`) that names the `HELIX_MOCK_AMS` mode;
+- a simulator in its own `src/mock/moonraker_client_mock_*.cpp` (`moonraker_client_mock_openams.cpp` is
+  an example), which publishes the status objects your firmware does and answers the G-code your backend sends;
+- the mode in `MOCK_ENVIRONMENT_VARIABLES.md`, and your backend in `tests/unit/test_ams_backend_traits.cpp`.
 
 ### 6. Update AmsState (if needed)
 
@@ -4708,7 +4725,7 @@ Beyond slot assignment, HelixScreen provides full Spoolman spool management:
 
 - **SpoolmanPanel overlay**: Browse, search, edit, and delete spools with virtualized list (20-row pool)
 - **New Spool Wizard**: 3-step guided creation: Vendor → Filament → Spool Details
-- **Context menu**: Per-spool actions: Set Active, Edit, Delete
+- **Context menu**: Per-spool actions: Set Active, load next (AFC and Happy Hare), Edit, Print Label, Duplicate, Archive, Delete
 - **Edit modal**: Update weight, price, lot number, notes via PATCH
 
 ### Spool Wizard Architecture
@@ -4722,7 +4739,7 @@ The wizard (`SpoolWizardOverlay`) is a 3-step overlay:
 Key patterns:
 - **Slide-in panels** for vendor/filament creation (not inline): keeps list scroll area maximized; nothing reaches the wizard until Save
 - **Vendor filtering**: Filament API uses `vendor.id=X` (Spoolman's dot-notation filter syntax)
-- **Color picker**: HSV picker + preset swatches, launched from filament creation modal
+- **Color picker**: HSV picker + preset swatches, launched from the filament creation panel
 - **Atomic creation**: Creates vendor → filament → spool in sequence with best-effort rollback on failure
 - **Row selection**: `LV_STATE_CHECKED` with `selected_style` (primary left border + elevated bg)
 
@@ -4741,7 +4758,7 @@ Key patterns:
 | `ui_xml/wizard_filament_row.xml` | Selectable filament row (lv_button with checked style) |
 | `src/ui/components/ui_color_picker_page.cpp` | Color page and `ColorPickerPanel` (used by filament creation) |
 
-The wizard steps above are the reference for the wizard's behaviour.
+The wizard steps above are the reference for the wizard's behavior.
 
 ---
 
@@ -4756,7 +4773,7 @@ The wizard steps above are the reference for the wizard's behaviour.
 | "No multi-filament system detected" | `mmu` object not in Klipper | Verify Happy Hare is installed and `[mmu]` section exists in printer.cfg |
 | Gate status all "Unknown" | Subscription not receiving updates | Check Moonraker connection, verify `printer.mmu` is subscribable |
 | Tool mapping not updating | Stale TTG map | Try reset tool mappings (sends 1:1 mapping for all tools) |
-| Bypass button disabled | Hardware bypass sensor detected | System auto-detects bypass via sensor, manual toggle not available |
+| No bypass switch, only a status line | Hardware bypass sensor detected | The sensor sets bypass; there is no manual toggle |
 
 #### AFC
 
@@ -4810,26 +4827,35 @@ All backends log with prefixes:
 | Prefix | Backend |
 |--------|---------|
 | `[AMS Backend]` | Factory/creation |
-| `[AMS Happy Hare]` / `[AmsBackendHappyHare]` | Happy Hare |
+| `[AMS HappyHare]` | Happy Hare |
 | `[AMS AFC]` | AFC |
-| `[AMS ACE]` | ACE (Anycubic ACE Pro) |
+| `[ACE]` | ACE (Anycubic ACE Pro) |
+| `[AMS CFS]` | CFS |
+| `[AMS QIDI Box]` | QIDI Box |
+| `[AMS Snapmaker]` | Snapmaker U1 |
+| `[AMS multiACE]` | multiACE |
+| `[AMS OpenAMS]` | OpenAMS |
 | `[AMS ToolChanger]` | Tool Changer |
+| `[AMS INDX]` | INDX |
 | `[AMS AD5X-IFS]` | AD5X IFS |
+| `[AMS LaneStatus]` | Lane Status |
 | `[AmsBackendMock]` | Mock |
 
 ### Error Result Codes
 
-See `ams_error.h` for the full `AmsResult` enum. Key results:
+See `ams_error.h` for the full `AmsResult` enum. What a backend answers:
 
-| Result | Recoverable | Typical Cause |
-|--------|-------------|---------------|
-| `FILAMENT_JAM` | Yes | Filament stuck in path |
-| `SLOT_BLOCKED` | Yes | Slot obstructed |
-| `EXTRUDER_COLD` | Yes | Nozzle below load temp |
-| `LOAD_FAILED` | Yes | Load did not complete |
-| `UNLOAD_FAILED` | Yes | Unload did not complete |
-| `BUSY` | No (wait) | Another operation in progress |
-| `NOT_SUPPORTED` | No | Feature not available on this backend |
-| `HOMING_FAILED` | Yes | Selector home failed |
+| Result | Typical Cause |
+|--------|---------------|
+| `NOT_CONNECTED` | No connection to the printer |
+| `BUSY` | Another operation in progress |
+| `WRONG_STATE` | The operation cannot run as things stand (a print holds the printer, filament still loaded, lane empty) |
+| `NOT_SUPPORTED` | Feature not available on this backend |
+| `INVALID_SLOT` | No such lane |
+| `COMMAND_FAILED` | Klipper refused the command |
+| `TIMEOUT` | No answer in time |
+
+These are refusals and lost commands. A jam or a failed load is not a result code: the firmware
+reports it, and it reaches the user through `current_error()` or `classify_error()`.
 
 `AmsErrorHelper` provides factory methods for creating user-friendly error messages with suggestions for each error type.

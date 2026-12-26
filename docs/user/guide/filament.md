@@ -116,9 +116,16 @@ Loading or unloading normally heats the nozzle to the material's temperature bef
 
 ### What happens to the nozzle afterward
 
-Loading or unloading heats the nozzle to material temperature. Two minutes after the operation finishes, HelixScreen turns the extruder heater back off: the delay lets you run several operations in a row without the nozzle cooling in between, and a running print is never touched.
+Loading or unloading heats the nozzle to material temperature. What happens next depends on how it ended:
 
-If your filament system already handles this (AFC does), turn off **Settings > Printing > Cool nozzle after filament ops** so only one of them is driving the heater. It's a per-printer setting. See [Printing settings](settings/printing.md#cool-nozzle-after-filament-ops).
+- **It finished.** HelixScreen turns the nozzle heater off two minutes later, on every filament system and whether HelixScreen or the printer did the heating. The delay lets you run several operations in a row. On a printer with several nozzles, it turns off the one that was loaded or unloaded. Some systems turn it off sooner themselves.
+- **You set a new temperature during the two minutes.** HelixScreen leaves it alone.
+- **You only changed or parked a tool,** without moving filament. The nozzle keeps its temperature.
+- **It failed.** The nozzle stays hot, so you can clear the filament and try again. Turn it off yourself if you walk away. A QIDI Box turns it off, unless QIDI's multi-color controller runs the box. So does an AD5X without Z-Mod's IFS module.
+- **You canceled while it was heating.** The heater goes back off if it was off before.
+- **A print is running or paused.** HelixScreen leaves the temperature to the print.
+
+To keep the nozzle hot after an operation, turn off **Settings > Printing > Cool nozzle after filament ops**. It's a per-printer setting. See [Printing settings](settings/printing.md#cool-nozzle-after-filament-ops).
 
 ### Loading on a QIDI (M604)
 
@@ -146,7 +153,7 @@ With a QIDI Box, box slots load and unload the way the stock screen does them.
 2. What is loaded now.
 3. The action buttons: Load, Unload and the others your system offers (a Happy Hare printer shows Home here).
 
-A printer with a multi-material system (Happy Hare, AFC, OpenAMS, ACE, a tool changer, the Snapmaker U1, the Creality CFS, the AD5X IFS, the QIDI Box) gets a Filament System panel that draws your slots and the filament path. Tap the slot bars on the Filament panel's Multi-Filament card to open it (the whole row of bars is one tap target, and **Manage** beside it does the same; with several heads it is a smaller button, and in portrait on a printer with several heads, where the bars sit in the Operations header, they end in a chevron instead). The panel's header has a gear that opens Multi-Filament System Management. The details live on their own pages:
+A printer with a multi-material system (Happy Hare, AFC, OpenAMS, ACE, a tool changer, Bondtech INDX, the Snapmaker U1, the Creality CFS, the AD5X IFS, the QIDI Box, or a system that publishes Lane Status) gets a Filament System panel that draws your slots and the filament path. Tap the slot bars on the Filament panel's Multi-Filament card to open it (the whole row of bars is one tap target, and **Manage** beside it does the same; with several heads it is a smaller button, and in portrait on a printer with several heads, where the bars sit in the Operations header, they end in a chevron instead). The panel's header has a gear that opens Multi-Filament System Management. The details live on their own pages:
 
 | Topic | Page |
 |-------|------|
@@ -242,10 +249,13 @@ HelixScreen shows one filament system per printer. When a printer has more than 
 | **Happy Hare** | MMU2, ERCF, 3MS, Tradrack, EMU |
 | **AFC** | Box Turtle, OpenAMS, ViViD, Elegoo CANVAS (on COSMOS) |
 | **OpenAMS** | klipper_openams without AFC. Needs a klipper_openams version that publishes its UI API; Load and Unload also need the `OPENAMS_LOAD` / `OPENAMS_UNLOAD` macros from its `oams_macros.cfg` |
-| **ACE** | Anycubic ACE Pro (via ValgACE/BunnyACE/DuckACE Klipper drivers) |
+| **ACE** | Anycubic ACE Pro (on Anycubic's native firmware, or via the ValgACE, BunnyACE, DuckACE or ACEPRO Klipper drivers) |
 | **Tool Changer** | Toolchanger-based filament routing |
 | **AD5X IFS** | FlashForge Adventurer 5X Intelligent Filament Switching (requires ZMOD firmware v1.7.0 or newer) |
-| **SnapSwap** | Snapmaker U1 4-toolhead changer (parallel, one independent toolhead per slot) |
+| **SnapSwap** | Snapmaker U1 4-toolhead changer (parallel, one independent toolhead per slot), also with ACE Pro units through multiACE |
+| **QIDI Box** | QIDI's four-slot filament box, one to four units |
+| **Bondtech INDX** | One Smart Head with passive tools in a dock. See [Bondtech INDX](filament-tool-changers.md#bondtech-indx) |
+| **Lane Status** | Any other system that publishes Lane Status |
 
 ### Elegoo CANVAS
 

@@ -20,10 +20,11 @@ The home screen can show every drying cycle at a glance with the [Filament Dryer
 | **QIDI Box** | Temperature, humidity, and drying (PTC heater; QIDI PLUS4, Q2, MAX4) |
 | **Happy Hare** | Temperature and humidity wherever sensors are configured, drying wherever a filament heater is. A setup with per-lane heaters and sensors reports each lane as its own box |
 | **OpenAMS** | Temperature and humidity, and drying, for each unit whose firmware reports a sensor or offers a dryer. Under AFC, an OpenAMS unit's sensor is read but the dryer is not offered |
+| **Snapmaker U1 with multiACE** | Temperature, humidity and drying for each ACE unit. A dryer can't be started while filament is moving |
 | **Creality CFS** | Temperature and humidity, one box per unit. The CFS has no heater, so there is nothing to start |
 | **Standalone dryers** | A dryer that is not part of a filament unit, such as the Flashforge VDS. See [Standalone Dryers](#standalone-dryers) |
 
-Other AFC units (Box Turtle and the rest), AD5X IFS, Snapmaker U1 and tool changers report no environment data at all, so nothing appears for them.
+Other AFC units (Box Turtle and the rest), AD5X IFS, a Snapmaker U1 without multiACE, and tool changers report no environment data at all, so nothing appears for them.
 
 > **QIDI Box note:** QIDI firmware with the `box_extras` plugin times a drying cycle itself. On firmware without it, HelixScreen needs its helper macros on the printer: they turn the heater off when the time is up, even with HelixScreen closed. If they are missing or old, **Start** offers to install or update them.
 

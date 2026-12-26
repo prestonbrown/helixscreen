@@ -52,7 +52,7 @@ whichever of these the printer is running:
 
 > The sections below (`filament_hub` schema, REST endpoints, etc.) document Paths 1-3,
 > which the backend handles today. Path 4 is documented in its own section; detection
-> recognises it and hands the printer back to the U1 backend, so the schema work below
+> recognizes it and hands the printer back to the U1 backend, so the schema work below
 > does not apply to it.
 
 ### Path 4: multiACE (Snapmaker U1 + ACE Pro)
@@ -213,7 +213,7 @@ back on its own cadence. `on_started` / `on_stopping` reset the tracker. The rul
 shared with the AD5X IFS backend; the plugin side is in
 [HELIXPRINT_PLUGIN.md](HELIXPRINT_PLUGIN.md).
 
-| Endpoint | Behaviour |
+| Endpoint | Behavior |
 |----------|-----------|
 | `GET /server/ace/status[?instance=N]` | One instance's `get_status()` verbatim **plus** an envelope: `instance_index` (the instance served), `instances[]` (every unit's get_status), `ace_manager` (the manager fields — **`current_index` seats here**, `#parse_status_response`), `ace_instance_count`. With `?instance=N` it serves instance N. **Without it the bridge picks the instance whose number equals `current_index`** (a tool number, not an instance), else instance 0, so the served unit would change with the seat, which is why the backend always asks for instance 0. The top-level `status` field is the action alias for the bridge's `action` |
 | `GET /server/ace/slots[?instance=N]` | `{slots: [...]}` — the slots of the instance `/status` would serve for the same arguments, each with its `tool`; `material` key confirmed live |
@@ -258,12 +258,16 @@ These are the native verbs from GoKlipper `extras_ace.go` (ValgACE mirrors them)
 | `ACE_START_DRYING TEMP={t} DURATION={m}` | Start drying |
 | `ACE_STOP_DRYING` | Stop drying |
 
-`ACE_CHANGE_TOOL` blocks Klipper's G-code queue until the change is over, so nothing sent
-meanwhile can stop it: a `TOOL=-1` would run after a load and unload it again. Hence
-no Abort is offered and `cancel()` refuses as busy (`#plan_job_locked`). A refused change ends
-in an error with Klipper's own words. When its answer times out (300 s), the action stands
-until Klipper has finished the script (`wait_out_script()`), and the seat is left to the
-driver's frames.
+Load, Select and a tool change all send one `ACE_CHANGE_TOOL TOOL=<n>`: Select loads the slot,
+and with another tool seated the driver retracts that one first. Unload sends `TOOL=-1`. None is
+homed first. `ACE_CHANGE_TOOL` blocks Klipper's G-code queue until the change is over, so nothing
+sent meanwhile can stop it: a `TOOL=-1` would run after a load and unload it again. Hence
+no Abort is offered, and `cancel()` refuses: as busy while a change of ours runs, as not
+supported for one the driver started (`#plan_job_locked`). A refused change ends in an error with
+Klipper's own words and leaves the nozzle hot for a retry; one that ran, or whose answer was
+lost, starts the delayed nozzle cooldown (`JobPlan::nozzle_done`). When its answer times out
+(300 s), the action stands until Klipper has finished the script (`wait_out_script()`), and the
+seat is left to the driver's frames.
 
 > The ACEPRO driver resolves the unit for `ACE_FEED`, `ACE_RETRACT` and
 > `ACE_ENABLE/DISABLE_FEED_ASSIST` (and `ACE_SET_SLOT` and the other slot verbs) from
@@ -305,7 +309,7 @@ These belong to ValgACE's Moonraker component (`ace_status.py`) and are used **o
 
 `tag_reading()` keeps a bay's last frame whose `rfid` says identified (`true`, or `2` in
 the integer form): material, color, and `temp_min`/`temp_max` when the frame carries them.
-A finished read that found no tag (`false`, or `1`) or an emptied bay drops it; `0` and
+A finished read that found no tag (`1`), a frame stating the hub's own memory (`false`) or an emptied bay drops it; `0` and
 `3` are a read not finished yet and leave it standing. Both parse paths, the subscription
 and the REST bridge, record it (`src/printer/ams_backend_ace.cpp#note_tag_frame_locked`).
 
@@ -322,9 +326,11 @@ Where an edit goes depends on the driver:
   naming no material is refused through the editor's inline error, except one that also clears
   the color, which is `ACE_SET_SLOT ... EMPTY=1`: Clear Spool's cleared edit sends that, once
   (`clear_slot_override()` is the lane half); the slot's presence comes back from the hardware
-  on the next heartbeat. The slot and the lane record take the edit at once, and both go
-  back when the driver refuses the write; a write nothing answered keeps the edit
-  (`src/printer/ams_engine_backend.cpp#apply_user_edit`). The driver's single per-slot `temp` is read as the slot's
+  on the next heartbeat. The slot shows the edit at once, and it goes back when the driver
+  refuses the write; a write nothing answered keeps it
+  (`src/printer/ams_engine_backend.cpp#apply_user_edit`). A record in `lane_data` is saved once
+  the driver has answered; one in the private namespace is saved at once and put back on a
+  refusal (`src/printer/ams_subscription_backend.cpp#hold_record_save_locked`). The driver's single per-slot `temp` is read as the slot's
   temperature, so an edit that does not move it re-sends what the hub holds. The hub's color
   and material outrank the lane record. Parameters read from the driver source
   (Kobra-S1/ACEPRO, `cmd_ACE_SET_SLOT` in its ace commands module, commit 92ecc1ca); not run on hardware.
@@ -410,7 +416,7 @@ What each driver states for a loaded slot with no tag that nobody set:
 
 Black beside a real material is copied: every fill-in black comes with one of the
 materials above, except an ACEPRO tag that carries a material but no color.
-A write that does not reach the printer refuses the edit and saves nothing.
+A write that does not reach the printer refuses the edit and leaves the record as it was.
 
 **Temperatures.** ACEPRO's per-slot `temp` is the slot's nozzle temperature, over the record's
 (`#firmware_holds_nozzle_temp_locked`). Other drivers take no edit, so the lane record's nozzle
@@ -421,9 +427,9 @@ the record is cleared. The bed temperature is always the record's.
 
 | Feature | Supported | Editable |
 |---------|-----------|----------|
-| Endless Spool | Once the driver publishes `endless_spool_enabled` (ACEPRO) | On/off only (`ACE_ENABLE_ENDLESS_SPOOL` / `ACE_DISABLE_ENDLESS_SPOOL`); the driver picks the swap target from its match mode, so there is no per-slot backup (`src/printer/ams_backend_ace.cpp#get_endless_spool_capabilities`) |
+| Endless Spool | Once the driver publishes `endless_spool_enabled` (ACEPRO) | On/off (`ACE_ENABLE_ENDLESS_SPOOL` / `ACE_DISABLE_ENDLESS_SPOOL`) and the match mode (`ACE_SET_ENDLESS_SPOOL_MODE MODE=exact`, `material` or `next`, a device action); the driver picks the swap target from its match mode, so there is no per-slot backup (`src/printer/ams_backend_ace.cpp#get_endless_spool_capabilities`) |
 | Tool Mapping | No | `T<n>` loads the slot whose published `tool` is n, else slot n; no editable table |
-| Bypass Mode | Where the rig publishes `ace_pro_enabled` and has bypass macros | The macros (`ACE_BYPASS_ON` / `ACE_BYPASS_OFF` by default, user-overridable in settings) throw the ACE master switch; with no macros `enable_bypass()` refuses (prestonbrown/helixscreen#1677, `src/printer/ams_backend_ace.cpp#plan_job_locked`) |
+| Bypass Mode | Where the rig publishes `ace_pro_enabled` and has bypass macros | The macros (`ACE_BYPASS_ON` / `ACE_BYPASS_OFF` by default, user-overridable in settings) throw the ACE master switch, only while nothing is under way; turning it on also refuses with a tool seated; with no macros `enable_bypass()` refuses (prestonbrown/helixscreen#1677, `src/printer/ams_backend_ace.cpp#plan_job_locked`) |
 | Spoolman | No | -- |
 | Auto-Heat on Load | No | -- |
 | Dryer | Yes | Built-in hardware dryer |
@@ -434,7 +440,7 @@ ACE is the primary backend with integrated dryer support. The `DryerInfo` struct
 
 - Current/target temperature
 - Duration and remaining time
-- Fan speed control
+- Whether the fan speed can be set (`supports_fan_control`, false on an ACE)
 - Hardware capability limits (min/max temp, max duration)
 
 Drying presets are derived from the filament database via `get_default_drying_presets()`.

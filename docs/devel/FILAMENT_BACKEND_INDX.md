@@ -40,7 +40,7 @@ contract. Nothing outside these two tables is read or sent.
 | Tools with no hotend | `gcode_macro TOOL_POSITIONS.no_heat_tools` | A pen or cutter: never heated, no filament ops |
 | Docks measured | `indx_api.screen.docks_calibrated` (the INDX Suite, `api_minor` 2 and later) | `False` refuses every change and park. Unknown refuses nothing: INDX Macros' docking macros refuse on their own (`_INDX_CHECK_DOCKS`) and their `!!` line reaches the user. `TOOL_POSITIONS.docks_calibrated` is never read: on the Suite it only says whether to trust `indx.cfg`'s dock positions (prestonbrown/helixscreen#2228). `indx_api` is subscribed whether or not it is listed; Klipper answers only for objects that exist |
 | Load presets | `gcode_macro LOAD_FILAMENT.filament_presets` | `TYPE=` names for Load, sent as the printer spells them |
-| Per-tool spool | `gcode_macro T<n>.spool_id` | Not upstream: read where a macro set declares it, filed as the firmware's link for the lane, so a macro or another client changing it wins over the `T<n>` record. `None`, 0 and a negative id read as no spool. An edit that moves the link makes the two writes Mainsail's spool dialog makes for a tool, `SET_GCODE_VARIABLE MACRO=T<n> VARIABLE=spool_id VALUE=<id>` and `SAVE_VARIABLE VARIABLE=t<n>__spool_id VALUE=<id>` (`None` to unlink), only for a tool whose variable has been seen (`src/printer/ams_backend_indx.cpp#apply_user_edit`) |
+| Per-tool spool | `gcode_macro T<n>.spool_id` | Not upstream: read where a macro set declares it, filed as the firmware's link for the lane, so a macro or another client changing it wins over the `T<n>` record. `None`, 0 and a negative id read as no spool. An edit that moves the link makes the two writes Mainsail's spool dialog makes for a tool, `SET_GCODE_VARIABLE MACRO=T<n> VARIABLE=spool_id VALUE=<id>` and `SAVE_VARIABLE VARIABLE=t<n>__spool_id VALUE=<id>` (`None` to unlink), only for a tool whose variable has been seen (`src/printer/ams_backend_indx.cpp#spool_link_gcode_locked`) |
 
 Status keys are matched case-insensitively and subscribed under the configured case
 (`PrinterDiscovery::macro_config_name`).
@@ -51,7 +51,7 @@ Status keys are matched case-insensitively and subscribed under the configured c
 |---|---|
 | `T<n>` when `gcode_macro T<n>` exists, else `CHANGE_TOOL TOOL=<n>` | Change tool. `T<n>` runs a user's wrapper exactly as a slicer change does. The macro homes an unhomed printer, turns the coil off before docking and `M109`s the new tool to the outgoing target |
 | `PARK_TOOL` | Park, leaving the head empty |
-| `LOAD_FILAMENT TOOL=<n> TYPE=<preset>`, or `TEMP=<c>` when the material names no preset (`helix::match_material`: case, then filament family) or is unsafe on a gcode line; INDX Macros only, the Suite's lines are below | Load: picks the tool up, sets the heater's filament model, heats, feeds and primes. Leaves the tool mounted and hot |
+| `LOAD_FILAMENT TOOL=<n> TYPE=<preset>`, or `TEMP=<c>` when the material names no preset (`helix::match_material`: case, then filament family) or is unsafe on a gcode line; INDX Macros only, the Suite's lines are below | Load: picks the tool up, sets the heater's filament model, heats, feeds and primes. Leaves the tool mounted and hot; the delayed cooldown turns the heater off, after an unload too |
 | The same, one line per tool, as one script | Batch Load, in the order chosen; the last tool stays mounted and hot. The rpc timeout is one operation's per tool |
 | `MODE_STEALTH`, `MODE_NORMAL`, `MODE_SPORT` | Speed dropdown |
 | `TC_CYCLE_ALL` | Cycle every tool: each is picked up and parked; the head ends empty |
@@ -82,8 +82,8 @@ macro is not required there. With any missing, the backend still registers but r
 `LOAD_FILAMENT` is optional; without it Load is Manual.
 
 The #1333 reporter's macros also define `INDX_LOCK`, `INDX_UNLOCK`, `INDX_FORCE_STATE`,
-`VERIFY_TOOL_PRESENT` and `T<n>.spool_id`. None of them exists in the upstream repository,
-so none is used. `T<n>.active` (for Mainsail/Fluidd's tool buttons) is recent upstream and
+`VERIFY_TOOL_PRESENT` and `T<n>.spool_id`. None of them exists in the upstream repository.
+Only `T<n>.spool_id` is used, where a macro set declares it (above). `T<n>.active` (for Mainsail/Fluidd's tool buttons) is recent upstream and
 missing on older installs, so `active_tool` is the only source of the mounted tool.
 
 ## The INDX Suite's screen API
@@ -185,6 +185,9 @@ first (`AmsBackendIndx::load_refusal_locked`): one refusal, a no-hotend tool or 
 under a paused print, refuses the whole batch, naming the reason, and nothing is sent. Unload
 is never a batch.
 
+No operation homes from here: the macros do. After a load or unload that worked, the delayed
+cooldown turns the heater off; after a failure nothing is sent. Cancel is never offered.
+
 ### Faults
 
 | Fault | Source | Shown as |
@@ -200,7 +203,7 @@ macros it carries two recovery buttons, each behind a confirm
 (`RecoveryAction::confirm_message`, see FILAMENT_MANAGEMENT.md): **Tool is seated** sends
 `MANUAL_TOOL_SEAT TOOL=<n>` ("Hold Tool 3 (T2) fully on the head..."), **Remove tool** sends
 `MANUAL_TOOL_REMOVE` ("The latch opens and Tool 3 (T2) can drop. Hold it..."). Without them the
-dialog has no buttons.
+dialog has OK alone.
 
 ## Device actions
 
@@ -211,8 +214,8 @@ nothing at all on an unrecognized contract:
 |---|---|---|
 | Speed | Tool change speed dropdown (`MODE_*`) | Any time, printing included. An unknown `mode` selects nothing and sends nothing |
 | Setup | Run INDX setup (the Suite's `setup`) | INDX's hint; refused printing or paused |
-| Calibration | Calibrate heater, Calibrate part fan (guided flows), Seat a tool by hand | Calibrations move the machine (refused printing or paused) and need a mounted tool with a hotend; the heater fit also a nozzle target of 0 ("Turn the nozzle heater off first"). Seat by hand is never greyed by a seat fault, uncalibrated docks or an empty head: it is how those get unstuck |
-| Maintenance | Cycle every tool (guided flow); on the Suite, Save a support bundle and Report INDX status | The cycle is refused printing or paused, and greyed by a seat fault or uncalibrated docks; the support bundle is refused while a print holds the printer; both it and the status report are greyed by INDX's hint |
+| Calibration | Calibrate heater, Calibrate part fan (guided flows), Seat a tool by hand | Calibrations move the machine (refused printing or paused) and need a mounted tool with a hotend; the heater fit also a nozzle target of 0 ("Turn the nozzle heater off first"). Seat by hand is never grayed by a seat fault, uncalibrated docks or an empty head: it is how those get unstuck |
+| Maintenance | Cycle every tool (guided flow); on the Suite, Save a support bundle and Report INDX status | The cycle is refused printing or paused, and grayed by a seat fault or uncalibrated docks; the support bundle is refused while a print holds the printer; both it and the status report are grayed by INDX's hint |
 | Tool Offsets | One read-only row per tool ("X 0.120  Y -0.045  Z 0.030 mm", an unknown axis `-`), and the global Z offset | None |
 
 The flows live in `src/ui/filament/ui_indx_device_flows.cpp`: each asks first, then runs through
@@ -267,8 +270,8 @@ No INDX is in the test fleet; verification goes through the #1333 reporter. Open
 - What the induction heater does with no tool on the head. It is treated as unsafe because
   upstream refuses it.
 - Where the reporter's `INDX_FORCE_STATE`, `VERIFY_TOOL_PRESENT` and `spool_id` macros come
-  from, and how `spool_id` persists a spool. `T<n>.spool_id` stays read-only until then, so a
-  spool assigned on the screen lives in HelixScreen's store.
+  from, and whether `spool_id` survives a restart there. An edit writes both the variable and its
+  `save_variables` copy, as Mainsail does.
 - Whether a user's own `T<n>` without `variable_active` behaves differently from upstream's.
   Nothing here reads `active`.
 

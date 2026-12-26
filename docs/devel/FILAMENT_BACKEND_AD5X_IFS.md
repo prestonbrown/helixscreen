@@ -31,7 +31,7 @@ Z-Mod's built-in AFC emulation (mod setting `AFC=1`) publishes `AFC`, `AFC_IFS <
 
 The backend follows that count. Both objects publish `color_limit`; `AmsBackendAd5xIfs::apply_port_count_locked()` clamps it to 4..16 (`ad5x::clamp_port_count`: never fewer than one IFS, never more than the 16-tool table) and regroups the slot registry four ports to a unit, `IFS 1`, `IFS 2`, ..., which is how Z-Mod's own AFC panel groups them ([zmod_afc.py](https://github.com/ghzserg/z_ad5x/blob/1.7/.shell/zmod_afc.py), `_units`). Slot names are the port numbers, so a lane keeps its state across the regroup; a shrinking count clears the lanes it drops. Until the count arrives the backend has four ports, so lanes 5+ appear when the jacker is detected, not at connect. The count only arrives through the status objects: Z-Mod drives more than four channels from 1.7.1 (z_ad5x#10) but publishes `zmod_ifs` / `zmod_color` (and with them `color_limit`) from 1.7.3 (z_ad5x#12), so a Jacker on 1.7.1 or 1.7.2 stays at four lanes here. A remembered seated lane is kept up to lane 16 at start and checked against the count when it is used, since the count arrives after the restore.
 
-What stays four wide: the lessWaste/bambufy `_tools` table (its "no port" value is 5, so it cannot name lane 5; a pick past lane 4 is stored unmapped there), the plugins' `_ifs_port_sensor_<N>` sensors and colour arrays, and the Forge-X `[ifs]` module path (one IFS). Native Z-Mod with its status objects is the supported jacker setup.
+What stays four wide: the lessWaste/bambufy `_tools` table (its "no port" value is 5, so it cannot name lane 5; a pick past lane 4 is stored unmapped there), the plugins' `_ifs_port_sensor_<N>` sensors and color arrays, and the Forge-X `[ifs]` module path (one IFS). Native Z-Mod with its status objects is the supported jacker setup.
 
 ### The standalone IFS module (Forge-X)
 
@@ -43,7 +43,7 @@ moment a status frame carries either object (`ifs_module_live_`):
 | Source | Data |
 |--------|------|
 | `ifs` object | `connected` / `error` / `activity` (`polling`/`ready`/`clamped`/`loading`/`unclamping`/`unloading`/`driver_error`) / `active_channel` (the F13 chan — same stickiness as zmod's Chan) / `loaded_channels` (silk bitmask decoded; the presence authority) / `pending_insert_channels` / `params` |
-| `ifs_materials` object | `slots` dict — STRING keys, `#RRGGBB`/`#RGB` colours, per-material handling `temp` — a view onto the same Adventurer5M.json `zmod_color` reads, re-read on mtime change and pushed as a diff |
+| `ifs_materials` object | `slots` dict — STRING keys, `#RRGGBB`/`#RGB` colors, per-material handling `temp` — a view onto the same Adventurer5M.json `zmod_color` reads, re-read on mtime change and pushed as a diff |
 | `save_variables.ifs_loaded` | The module's own success-confirmed lane-in-nozzle record (written at the end of `IFS_LOAD`/`IFS_UNLOAD`, survives restarts). Stronger than `active_channel`, which also tracks cold ejects — the client just reads it |
 | `filament_switch_sensor toolhead` | The module's ADC-classified toolhead switch, registered under a stock name — the head-presence authority (feeds the same `parse_head_sensor` path as zmod's `head_switch_sensor`) |
 
@@ -63,15 +63,14 @@ normal idle state, not a firmware that forgot its lane (#1897).
 | Action | Command |
 |--------|---------|
 | Load | `IFS_LOAD SLOT={n}` (resolves its own heat from the slot's material; self-unloads the outgoing lane) |
-| Toolhead unload | `IFS_UNLOAD SLOT={n}`, or bare when a live active slot exists (the macro defaults `SLOT=` from `ifs_loaded`). With no active slot the backend names the lane itself or asks the user; see "Unload with no lane named" below |
-| Lane eject | `IFS_EJECT SLOT={n}` (replaces the zmod `IFS_F24`/`F11`/`F39` sequence). Ejecting the lane `ifs_loaded` names also clears the extruder, which needs a temperature: an unlabelled lane gets `TEMP=` (the nozzle target from 150C, else 220C), a labelled one leaves it to the module's material |
+| Toolhead unload | `IFS_UNLOAD SLOT={n}`; bare only when nothing names a lane. With no active slot the backend finds the lane itself or asks the user; see "Unload with no lane named" below |
+| Lane eject | `IFS_EJECT SLOT={n}` (replaces the zmod `IFS_F24`/`F11`/`F39` sequence). Ejecting the lane `ifs_loaded` names also clears the extruder, which needs a temperature: an unlabeled lane gets `TEMP=` (the nozzle target from 150C, else 220C), a labeled one leaves it to the module's material |
 | Tool change | `T{n}` — the module maps T0..T3 to slots 1..4 itself, so the identity tool map is firmware truth |
-| Material/colour edit | `IFS_SET_MATERIAL SLOT={n} TYPE=… COLOR=7EC8E3` (bare hex — klipper's parser eats `#`; the module re-prefixes) |
-| Fault recovery / abort | `IFS_RESET_DRIVER` / `IFS_STOP` |
+| Material/color edit | `IFS_SET_MATERIAL SLOT={n} TYPE=… COLOR=7EC8E3` (bare hex — klipper's parser eats `#`; the module re-prefixes) |
+| Recover and Reset / Cancel | `IFS_RESET_DRIVER` / `IFS_STOP` |
 
-**Both ZMOD polls stand down** on the module (this is the #1344 stand-down,
-shipped here because `ifs_loaded` carries what `FFMInfo.channel` was missing on
-the zmod object path): no `Adventurer5M.json` HTTP poll, no `GET_ZCOLOR` /
+**Both ZMOD polls stand down** on the module (#1344: `ifs_loaded` carries what the zmod objects lack, the
+seated lane that `FFMInfo.channel` names): no `Adventurer5M.json` HTTP poll, no `GET_ZCOLOR` /
 `IFS_STATUS` round trips — neither command exists on that firmware, and
 `ifs_materials` pushes file changes by subscription.
 
@@ -83,7 +82,7 @@ An activity reported for 90 s without a change counts as stuck and shows ERROR (
 
 ### State Sources
 
-Stock zMod owns two Klipper objects — `zmod_ifs` and `zmod_color` — that hold the authoritative per-channel state, but their rich APIs are `printer.lookup_object()`-only (no `get_status()`), so Moonraker cannot see them. What Moonraker actually exposes depends on whether the lessWaste / bambufy plugins are installed.
+Stock zMod owns two Klipper objects — `zmod_ifs` and `zmod_color` — that hold the authoritative per-channel state. From 1.7.3 both publish a `get_status()`, which the backend subscribes to (`src/printer/ams_backend_ad5x_ifs_status.cpp#apply_zmod_status_objects`); before that they are `printer.lookup_object()`-only and Moonraker cannot see them. The rest of what Moonraker exposes depends on whether the lessWaste / bambufy plugins are installed.
 
 **Shared (stock zMod and plugins both provide):**
 
@@ -102,7 +101,7 @@ Stock zMod owns two Klipper objects — `zmod_ifs` and `zmod_color` — that hol
 | `save_variables.<prefix>_tools` | 16-element tool→port map | Not exposed on stock zMod |
 | `save_variables.<prefix>_current_tool` | Active tool index (-1 or 0-15) | Stock: `zmod_color.get_current_channel()` (lookup-only) |
 | `save_variables.<prefix>_external` | Bypass / external mode flag | Stock: `zmod_color.get_printer_data_detail().indepMatlInfo` (lookup-only) |
-| `_IFS_VARS` gcode macro | Atomic writes of the above | Stock lacks this — can't persist UI-side changes |
+| `_IFS_VARS` gcode macro | Atomic writes of the above | Stock lacks this; a slot edit there goes into `Adventurer5M.json` alone |
 
 Prefix is `less_waste` (the lessWaste plugin) or `bambufy` (the bambufy plugin); the schema is identical. Auto-detected from whichever keys are present. **Neither prefix comes from stock zMod** — the table above is the plugin-only column, and the `less_waste_*` plumbing first appeared in zMod v1.6.2 *via* the bambufy plugin framework, not in the firmware itself. A stock-zMod machine has no `save_variables` rows under either prefix.
 
@@ -110,13 +109,13 @@ Prefix is `less_waste` (the lessWaste plugin) or `bambufy` (the bambufy plugin);
 
 | Source | Data | Notes |
 |--------|------|-------|
-| `printer.ifs.tool_map` | The live tool→lane table | `{"0": 1, "1": 2, "2": 3, "3": 4}` — keys are STRING 0-based tool numbers (the `T<n>` a slicer writes; a JSON object's keys are strings whatever Python held), values are INT 1-based lanes (the number `IFS_LOAD SLOT=` speaks). Published from construction, complete table per frame; entries a frame omits unmap. Presence of this field is one of the two remap signals — see "Tool remapping" under G-code Commands |
+| `printer.ifs.tool_map` | The live tool→lane table | `{"0": 1, "1": 2, "2": 3, "3": 4}` — keys are STRING 0-based tool numbers (the `T<n>` a slicer writes; a JSON object's keys are strings whatever Python held), values are INT 1-based lanes (the number `IFS_LOAD SLOT=` speaks). Published from construction, complete table per frame; entries a frame omits unmap. Presence of this field is one of the remap signals — see "Tool remapping" under G-code Commands |
 
 The module's map is **per-print state**: identity until `IFS_MAP_TOOL` rewrites an entry, kept across pause/resume, cleared when the print ends, never persisted (a klippy restart loses it). `firmware_default_routing()` therefore answers identity on a wire-table rig — a per-print table is not a standing default. ZMOD machines never publish this object; their remap path is the `_IFS_VARS` contract in the tables above.
 
-> **Upstream wishlist:** add `get_status()` to `zmod_ifs` and `zmod_color` in stock zMod. That would close the plugin gap entirely and let HelixScreen drop the `Adventurer5M.json` polling path. Until then, users without a plugin see a degraded UI (no per-port HUB presence, no live tool map, no bypass flag, no atomic color updates).
+> **Upstream wishlist:** the status objects do not carry `FFMInfo.channel`, so the `Adventurer5M.json` poll goes on beside them (`handle_status`). A field for it would let HelixScreen drop the poll. On a Z-Mod before 1.7.3, presence comes from the console round trips below.
 
-> **Sensor-location correction:** the `ifs_motion_sensor` sits **inside the IFS immediately after the hub**, not at the toolhead. The current backend routes it through `parse_head_sensor()` as a simplification; a proper fix would map it to `PathSegment::OUTPUT` and require the toolhead switch for `filament_loaded` / load-complete detection.
+> **Sensor-location correction:** the `ifs_motion_sensor` sits **inside the IFS immediately after the hub**, not at the toolhead. The current backend routes it through `parse_head_sensor()` as a simplification; mapping it to `PathSegment::OUTPUT` would need the toolhead switch for `filament_loaded`.
 
 #### The two data sources, and which one owns what
 
@@ -149,14 +148,14 @@ On native ZMOD (no lessWaste / bambufy plugin) the backend reconciles **two** in
  "Chan": 4, "Insert": 0, "NeedInsert": false, "Stall": false, "stall_state": 0}
 ```
 
-`Ports[i]` is `(silk_state >> i) & 1`: the same RS-485 bits `GET_ZCOLOR` filters on, but already decoded to booleans. `Chan` is the seated port, and it persists at the loaded port while idle, unlike `GET_ZCOLOR`'s `Extruder:` view. Once a `Ports` array has been seen (`ifs_status_ports_seen_`), it is the presence authority on native ZMOD (plugin installs keep their per-port sensors), and it works even where `GET_ZCOLOR SILENT` degrades to a prompt. The upstream wishlist below (`get_status()` on `zmod_ifs`) would replace the console round trip with a subscription.
+`Ports[i]` is `(silk_state >> i) & 1`: the same RS-485 bits `GET_ZCOLOR` filters on, but already decoded to booleans. `Chan` is the seated port, and it persists at the loaded port while idle, unlike `GET_ZCOLOR`'s `Extruder:` view. Once a `Ports` array has been seen (`ifs_status_ports_seen_`), it is the presence authority on native ZMOD (plugin installs keep their per-port sensors), and it works even where `GET_ZCOLOR SILENT` degrades to a prompt. From 1.7.3 the same bits also arrive by subscription, as `zmod_ifs.Ports`.
 
 #### Presence ownership rule
 
 > **`Adventurer5M.json` never owns presence while a live source exists.** zmod persists
-> `ffmColorN` / `ffmTypeN` across unload and eject and never blanks them, so "non-empty colour
+> `ffmColorN` / `ffmTypeN` across unload and eject and never blanks them, so "non-empty color
 > == present" would resurrect an emptied lane on every content-changed poll (raza616's report:
-> editing channel 4's colour in zmod brought back emptied channel 1 with its stale colour, #981).
+> editing channel 4's color in zmod brought back emptied channel 1 with its stale color, #981).
 
 `parse_adventurer_json()` infers presence from the file only when nothing live competes: no
 per-port sensors (`has_per_port_sensors_`), no `IFS_STATUS` `Ports` seen
@@ -164,20 +163,21 @@ per-port sensors (`has_per_port_sensors_`), no `IFS_STATUS` `Ports` seen
 (`zcolor_silent_supported_` latched false, which happens on pre-SILENT zmod where the query
 returns a prompt dialog; `apply_zcolor_result()` sees `is_prompt_fallback`). That is the
 `if (!has_per_port_sensors_ && !zcolor_silent_supported_.load() && !ifs_status_ports_seen_.load())`
-block: a non-empty colour is present, an empty colour while IDLE is an eject.
+block: a non-empty color is present, an empty color while IDLE is an eject.
 
 Otherwise `apply_zcolor_result()` (the RS-485 silk read) or the `Ports` bits own presence, and
-the JSON parse refreshes colours and materials only, and not even those for a lane the live
-source holds present once a SILENT reply is confirmed (`zcolor_silent_confirmed_`). Every JSON
-content change schedules a `GET_ZCOLOR` right after the parse (`poll_adventurer_json()` calls
-`schedule_zcolor_query()`), so silk-truth presence re-establishes on the same event.
+the JSON parse refreshes colors and materials only, and not even those for a lane the live
+source holds present once a SILENT reply is confirmed (`zcolor_silent_confirmed_`) or a `Ports`
+array has been seen. Every JSON content change schedules a `GET_ZCOLOR` right after the parse
+(`apply_json_content()` calls `schedule_zcolor_query()`), so silk-truth presence re-establishes on the same event.
 
 A present-to-absent transition drops presence only: the lane-to-Spoolman link is kept across an
 empty lane, as on AFC and Happy Hare (#1071).
 
-> **Known minor edge (accepted):** on modern zmod, an external colour edit that arrives via the
-> JSON poll *before* `GET_ZCOLOR` has confirmed presence does not sync to `lane_data` (the
-> baseline moves without syncing).
+> **A color that arrives before presence waits.** An external color or type change read while the
+> lane does not read present leaves the baseline where it was, so it reaches `lane_data` with the
+> first reading that shows the lane present (`check_external_color_change()`,
+> `check_external_type_change()`).
 
 **save_variables keys** (all prefixed `less_waste_`):
 
@@ -199,8 +199,8 @@ The IFS talks to the printer over a serial link. When it stops answering, Klippe
 
 - `get_system_info()` reports its unit(s) `connected = false`, so the filament screens show the existing Disconnected chip (`ams_all_units_disconnected`, `ams_viewed_unit_disconnected`).
 - `apply_zcolor_result()` drops the `Ports` and `Chan` of frames that arrive while `available` is false. Lanes read `UNKNOWN`, `slot_insert_presence()` answers nullopt, and `get_slot_filament_segment()` answers NONE, so the tube stubs go neutral. `get_filament_segment()` reads the toolhead the same way. The seated lane is the exception: it stays LOADED, its tube filled to the head, while the toolhead reads filament by `head_filament_` or the head switch pair (`head_reads_loaded_locked()`; the motion sensor alone reads idle on a loaded lane).
-- The backend implements `IUnitLink` (`include/ams_unit_link.h`): `link_refusal()` answers `AmsErrorHelper::unit_offline()`, read through `unit_link_refusal()`. It is one classification with three readers. The op gate refuses with it: `AmsSubscriptionBackend::ready_for_locked()` for load, unload, tool change, eject, recover, reset, clear fault and bypass, and `claim_filament_op()` also where a backend skips the busy check. `read_filament_head_view()` / `compute_machine_op_gating()` grey the sidebar's and the slot menu's actions and put its `user_msg` in the hint under them. `AmsState::collect_available_slots()` puts it in `AvailableSlot::unavailable_reason`, so the preflight check names it instead of calling the lane empty.
-- A runout raised while the IFS does not answer offers no Load (`INSERT_PRUTOK_IFS`) and no Recover (`IFS_UNLOCK`), and its detail ends with the link refusal. The modal's buttons go straight to `execute_gcode`, past the op gate, so this is where they are kept out. A dialog already on screen when the link drops loses them too: `AmsErrorBridge::refresh_shown_lane_actions()` withdraws every button the standing fault stops offering, and `RecoveryModalPresenter::on_recovery_tapped()` refuses a tap on one with the link refusal as its toast. Going offline raises no ERROR of its own.
+- The backend implements `IUnitLink` (`include/ams_unit_link.h`): `link_refusal()` answers `AmsErrorHelper::unit_offline()`, read through `unit_link_refusal()`. It is one classification with three readers. The op gate refuses with it: `AmsSubscriptionBackend::ready_for_locked()` for load, unload, tool change, eject, reset, clear fault and bypass, `plan_job_locked()` for recover, and `claim_filament_op()` also where a backend skips the busy check. A clear fault still drops a failure of our own command from the screen. `read_filament_head_view()` / `compute_machine_op_gating()` grey the sidebar's and the slot menu's actions and put its `user_msg` in the hint under them. `AmsState::collect_available_slots()` puts it in `AvailableSlot::unavailable_reason`, so the preflight check names it instead of calling the lane empty.
+- A runout raised while the IFS does not answer offers no Load (`INSERT_PRUTOK_IFS`) and no Recover, and its detail ends with the link refusal. The modal's buttons go straight to `execute_gcode`, past the op gate, so this is where they are kept out. A dialog already on screen when the link drops loses them too: `AmsErrorBridge::refresh_shown_lane_actions()` withdraws every button the standing fault stops offering, and `RecoveryModalPresenter::on_recovery_tapped()` refuses a tap on one with the link refusal as its toast. Going offline raises no ERROR of its own.
 - Cancel is not refused for the link. It is refused while a Z-Mod filament change is under way (`can_cancel_operation()`, the rule the Cancel button follows). During a load or unload of ours it stays offered: the command waits behind the running script, but the screen is free at once (`JobPlan::frees_screen`), and the script's answer still ends the operation unless a newer one began. Z-Mod's `IFS_UNLOCK` is `IFS_F18`, whose `send_command_and_wait` yields to Klipper's reactor and raises a G-code error after its timeout (10 s, then `_recover()`'s `IFS_F112` + `IFS_F18`, each bounded). Klipper never hangs, but its G-code queue is held for about 25 s, so a cancel during a print with the IFS dead stalls the print's motion that long.
 
 When `available` comes back true the lanes stay `UNKNOWN` and refused until a port reading lands: the frame saying so is a diff that does not resend Ports that did not change. The backend queries `zmod_ifs` / `zmod_color` whole (`refresh_zmod_status_objects()`); a failed answer, or one without Ports, is asked again after 2, 5 and 10 s (`kIfsRefreshRetryDelaysMs`), and after that the lanes wait for the next frame that carries Ports.
@@ -238,7 +238,7 @@ printer and broadcasts its text as `notify_helix_vendor_state` (vendor `ad5x`, p
 once a read has parsed. The periodic poll then drops to a 30 s backstop
 (`kVendorPushBackstop`, `should_poll_json(..., pushing)`), which removes most of the
 loopback GETs the caution above is about while bounding how long a silent push can leave
-the colours stale.
+the colors stale.
 
 - One function applies a body either way: `apply_json_content(content, reason)` runs
   `note_json_content()`, then `parse_adventurer_json()` and `schedule_zcolor_query()` on a
@@ -257,7 +257,7 @@ the colours stale.
 
 #### Unattended runout detection (#1250, reported as #1247)
 
-**What it covers.** A head drop with nothing in flight: the print sits paused with an empty toolhead, and without the IFS plugins nothing switches to a backup spool.
+**What it covers.** A head drop with nothing in flight: the print sits paused with an empty toolhead, and no backup spool has been switched in.
 
 **The authority is the switch pair, never `head_filament_`.** `parse_head_sensor()` writes `head_filament_` from *both* the toolhead switch and `ifs_motion_sensor`, and the motion sensor is device-confirmed to read `filament_detected=false` on a lane that is loaded but idle. The detector uses `head_switch_seen_ && !head_switch_present_` — the same pair as the #1065 row 28 seated head-gate.
 
@@ -270,19 +270,19 @@ the colours stale.
 | Print state is **PAUSED** | A real runout stops the job. While PRINTING, the same empty head is the middle of a firmware `A_CHANGE_FILAMENT`. Klipper queues a `PAUSE` behind the running macro, so a swap cannot make the job read PAUSED with the head still empty |
 | `action == IDLE` | Neither a job of ours nor anything the firmware started is under way |
 | `now - last_filament_op_dispatch_ >= 30 s` | `eject_lane()` and an unload routed to it show no action, so only the dispatch stamp sees them |
-| The head has been empty for the confirm dwell | 30 s normally; **180 s** when a plugin with `variable_backup` on is installed, because that plugin's own switchover pauses, unloads and loads a replacement lane and must not be talked over |
+| The head has been empty for the confirm dwell | **180 s** where a switchover may be under way: stock zMod, always, and a plugin with `variable_backup` on. That switchover pauses, unloads and loads a replacement lane and must not be talked over. 30 s with a plugin whose setting is off or was never read (`runout_confirm_delay_locked()`) |
 
 On a raise: `runout_active_ = true`, `system_info_.filament_runout = true`, and the action shows ERROR for as long as it lasts. **ERROR is not decorative** — it is the only edge `AmsErrorBridge` watches, so it is the only route to `current_error()` and the recovery modal. It clears when filament returns to the switch, when the print leaves PAUSED (which is what dismisses the modal), or once a `recover()`, `reset()` or `cancel()` has run.
 
-**Fault text.** `current_error()` (`src/printer/ams_backend_ad5x_ifs_ops.cpp#current_error`) titles a runout "Filament runout" with the backend's own detail. Any other ERROR (a failed load or unload) carries the firmware's `!!` text in `operation_detail`; when `error_wording::classify()` knows it (ZMOD's IFS rows, English and Russian, `src/printer/flashforge_error_wording.cpp`), the dialog's title and detail are that row's summary, cause and fix, the same words the console copy of the line gets. Text no row knows keeps the firmware's words under "Filament System Error". `architecture/06-discovery-capabilities.md` § "Error wording" has the table and how a firmware adds rows.
+**Fault text.** `current_error()` (`src/printer/ams_backend_ad5x_ifs_ops.cpp#current_error`) titles a runout "Filament Runout" with the backend's own detail. Any other ERROR (a failed load or unload) carries the firmware's `!!` text in `operation_detail`; when `error_wording::classify()` knows it (ZMOD's IFS rows, English and Russian, `src/printer/flashforge_error_wording.cpp`), the dialog's title and detail are that row's summary, cause and fix, the same words the console copy of the line gets. Text no row knows keeps the firmware's words under "Filament System Error". `architecture/06-discovery-capabilities.md` § "Error wording" has the table and how a firmware adds rows.
 
-**Recovery actions** (`build_recovery_actions()` branches on `runout_active_`; the runout set is `runout_recovery_actions()`): while the head switch reads empty, Load (`INSERT_PRUTOK_IFS PRUTOK=<lane that ran out>`, primary, `requires_homed`) when `print_blocks_filament_load()` allows it, then `RESUME` (hot, not primary: zMod's RESUME refuses on an empty head switch), a Purge (hot): `_GOTO_TRASH` + `PURGE_FILAMENT` over the bin when the printer defines zMod's `_G28`, `_GOTO_TRASH` and `PURGE_FILAMENT`, else a plain `M83` + `G1 E50 F600` in place (`runout_purge_gcode()`), and `IFS_UNLOCK` (danger, cold-safe). With filament at the head, `RESUME` is primary and there is no Load. The detail text tells the user to load filament to the toolhead, then Resume. A failed operation offers `IFS_UNLOCK` alone.
+**Recovery actions** (`build_recovery_actions()` branches on `runout_active_`; the runout set is `runout_recovery_actions()`): while the head switch reads empty, Load (`INSERT_PRUTOK_IFS PRUTOK=<lane that ran out>`, primary, `requires_homed`) when `print_blocks_filament_load()` allows it, then `RESUME` (hot, not primary: zMod's RESUME refuses on an empty head switch), a Purge (hot): `_GOTO_TRASH` + `PURGE_FILAMENT` over the bin when the printer defines zMod's `_G28`, `_GOTO_TRASH` and `PURGE_FILAMENT`, else a plain `M83` + `G1 E50 F600` in place, slowed to what the lane's filament can flow (`runout_purge_gcode()`), and Recover (cold-safe): `IFS_UNLOCK` on Z-Mod, or the module's `IFS_RESET_DRIVER`, which is marked danger. With filament at the head, `RESUME` is primary and there is no Load. The detail text tells the user to load filament to the toolhead, then Resume. A failed operation offers Recover alone, and nothing while the IFS does not answer.
 
-**Purge over the bin.** Every user Purge surface asks the active backend for `IPrintRouting::purge_preamble_gcode(job_holds_machine)` and sends it before the purge macro or raw fallback (`helix::ui::run_after_purge_preamble()`, `src/ui/filament/filament_op_execute.cpp`). The AD5X answers `_G28` + `_GOTO_TRASH` when idle and `_GOTO_TRASH` alone while a job holds the machine, only when discovery saw both `gcode_macro _G28` and `gcode_macro _GOTO_TRASH` (stock zMod); otherwise nothing, so Forge-X and other firmware purge exactly as before. zMod's `PURGE_FILAMENT` purges in place on the AD5X because the `_T_IN` it calls is an empty stub there.
+**Purge over the bin.** Every user Purge surface asks the active backend for `IPrintRouting::purge_preamble_gcode(job_holds_machine)` and sends it before the purge macro or raw fallback (`helix::ui::run_after_purge_preamble()`, `src/ui/filament/filament_op_execute.cpp`). The AD5X answers `_G28` + `_GOTO_TRASH` when idle and `_GOTO_TRASH` alone while a job holds the machine, only when discovery saw both `gcode_macro _G28` and `gcode_macro _GOTO_TRASH` (stock zMod); otherwise nothing, so on Forge-X and other firmware the purge runs where the toolhead stands. zMod's `PURGE_FILAMENT` purges in place on the AD5X because the `_T_IN` it calls is an empty stub there.
 
-> **Load while paused needs a homed toolhead.** Every AD5X load path runs `INSERT_PRUTOK_IFS`, whose macro opens with `_G28` and then moves the toolhead on its own authority (`_GOTO_TRASH`, `_SBROS_TRASH`, `_CLEAR_REZINA` nozzle wipe). On the loadcell-Z AD5X a home with a job on the bed probes the nozzle **down into the part**, trips ZMOD's `ZCONTROL_AUTO` and shuts Klipper down (bundle `XWPBR2DX`). zMod's `_G28` is *conditional* on `homed_axes` (`FLASHFORGE_AD5X_IFS_ANALYSIS.md` §12), so `self_home_skipped_when_homed()` answers true on zMod and `print_blocks_filament_load()` lets a PAUSED job load only while `homed_axes` reads `xyz`; `homed_axes` is cleared by a Klipper error, an `M84` or a cold resume, and then the load is refused again. The macro's `_G28` condition is evaluated in Klipper when the macro runs, not when the user taps, so an `idle_timeout` `M84` landing between the tap and execution still homes. A paused load also needs an empty head: `INSERT_PRUTOK_IFS` first unloads whatever the head switch reads present (`_IFS_REMOVE_CURRENT_PRUTOK`: heat, cut, retract), so `load_unloads_toolhead_now()` makes a loaded head refuse a paused load as it refuses an unload. That rule gates the backend (`refuse_load_if_printing()`), every Load button, and the runout dialog's Load, which is built only when homed and re-checked on the tap (`RecoveryAction::requires_homed`), because a recovery button hands its gcode straight to `execute_gcode` where `reject_homing_during_active_print()` never sees the buried `_G28`. The standalone module's `IFS_LOAD` is unverified and keeps the paused refusal. Unload, tool change and Purge are unchanged: Purge never sends `_G28`, and on zMod it parks over the bin with `_GOTO_TRASH`, the same park zMod's own pause uses.
+> **Load while paused needs a homed toolhead.** Every AD5X load path runs `INSERT_PRUTOK_IFS`, whose macro opens with `_G28` and then moves the toolhead on its own authority (`_GOTO_TRASH`, `_SBROS_TRASH`, `_CLEAR_REZINA` nozzle wipe). On the loadcell-Z AD5X a home with a job on the bed probes the nozzle **down into the part**, trips ZMOD's `ZCONTROL_AUTO` and shuts Klipper down (bundle `XWPBR2DX`). zMod's `_G28` is *conditional* on `homed_axes` (`FLASHFORGE_AD5X_IFS_ANALYSIS.md` §12), so `self_home_skipped_when_homed()` answers true on zMod and `print_blocks_filament_load()` lets a PAUSED job load only while `homed_axes` reads `xyz`; `homed_axes` is cleared by a Klipper error, an `M84` or a cold resume, and then the load is refused again. The macro's `_G28` condition is evaluated in Klipper when the macro runs, not when the user taps, so an `idle_timeout` `M84` landing between the tap and execution still homes. A paused load also needs an empty head: `INSERT_PRUTOK_IFS` first unloads whatever the head switch reads present (`_IFS_REMOVE_CURRENT_PRUTOK`: heat, cut, retract), so `load_unloads_toolhead_now()` makes a loaded head refuse a paused load as it refuses an unload. That rule gates the backend (`refuse_load_if_printing()`), every Load button, and the runout dialog's Load, which is built only when homed and re-checked on the tap (`RecoveryAction::requires_homed`), because a recovery button hands its gcode straight to `execute_gcode` where `reject_homing_during_active_print()` never sees the buried `_G28`. The standalone module's `IFS_LOAD` is unverified and keeps the paused refusal. Unload and tool change are refused through a pause whatever `homed_axes` reads. Purge during a job never sends `_G28`, and on zMod it parks over the bin with `_GOTO_TRASH`, the same park zMod's own pause uses.
 
-> **Unverified, flagged rather than assumed:** whether a firmware tool change can make the job read PAUSED with the head still empty. The reasoning above (Klipper queues `PAUSE` behind the running macro) is first-principles, not a device observation, and the fleet's AD5X rig (commissioned 2026-08-23) has not yet been exercised for this case, nor is there an `ad5x` mock profile. If a false runout ever shows up mid-swap, the fix is to lengthen `kRunoutConfirmDelay` past a full swap (~2 min measured in bundle `NJB2U558`), not to loosen the PAUSED gate.
+> **Unverified, flagged rather than assumed:** whether a firmware tool change can make the job read PAUSED with the head still empty. The reasoning above (Klipper queues `PAUSE` behind the running macro) is first-principles, not a device observation, and the fleet's AD5X rig (commissioned 2026-08-23) has not been exercised for this case. A full swap measured about 2 min (bundle `NJB2U558`), longer than `kRunoutConfirmDelay`, so a false runout mid-swap calls for a longer delay, not a looser PAUSED gate.
 
 #### Auto-switchover plugin visibility
 
@@ -292,8 +292,7 @@ system will handle a runout.
 
 **All three modes have automatic slot-to-slot switchover** — verified from source
 (`zmod_ifs.py:cmd_ANALOG_PRUTOK`, `bambufy.cfg:_RUNOUT_HEAD`, `lesswaste_src.cfg:_RUNOUT_HEAD`)
-and corroborated on-device by raza616 and ninjamida. The original #1247 claim that "stock zMod
-has no backup-spool switching at all" was wrong; zmod's own user-facing name for it is
+and corroborated on-device by raza616 and ninjamida. zmod's own user-facing name for it is
 **"Infinite Spool Mode"**.
 
 | Mode | Trigger | Enable flag | Default |
@@ -305,7 +304,7 @@ has no backup-spool switching at all" was wrong; zmod's own user-facing name for
 The match rule is identical across all three: same `ffmType` AND same `ffmColor` AND the
 candidate port's presence sensor reads filament. None of the three disables switchover in
 multicolor — a report that "bambufy doesn't support multicolor" describes the *de facto*
-outcome of multicolor prints typically loading one spool per colour (so no same-colour backup
+outcome of multicolor prints typically loading one spool per color (so no same-color backup
 exists), not a code restriction.
 
 | Getter | Values |
@@ -328,9 +327,9 @@ variable dumps in `printer-research/FLASHFORGE_AD5X_IFS_ANALYSIS.md`, lessWaste 
 defaults are source-reads, not device observations. Nothing branches on the value except the
 wording, the runout-warning log, and the longer confirm delay.
 
-**The matching rule the hint text promises is strict and must stay strict**: a backup port qualifies only when its filament **type** and **colour** both equal the active spool's *and* its own port sensor reads filament present (`find_backup_slot_locked()`). This mirrors exactly what `ANALOG_PRUTOK` (zmod_ifs.py:663-667) and `_RUNOUT_HEAD` enforce on the device.
+**The matching rule the hint text promises is strict and must stay strict**: a backup port qualifies only when its filament **type** and **color** both equal the active spool's *and* its own port sensor reads filament present (`find_backup_slot_locked()`). This mirrors exactly what `ANALOG_PRUTOK` (zmod_ifs.py:663-667) and `_RUNOUT_HEAD` enforce on the device.
 
-> **PAUSE-reason follow-up, not implemented:** bambufy and lessWaste both emit `PAUSE REASON=` with one of `jam`, `broken`, `runout`, `empty`, `backup`, `loading`, `nobackup` (the last on a backup-enabled runout with no same-type+colour match — bambufy-only; verified from `bambufy.cfg`). That is a direct, unambiguous runout signal — but only on the plugin path, which is precisely the case the sensor-based detector above is *not* needed for. Parsing it would let the plugin path skip the dwell entirely. The
+> **PAUSE-reason follow-up, not implemented:** bambufy and lessWaste both emit `PAUSE REASON=` with one of `jam`, `broken`, `runout`, `empty`, `backup`, `loading`, `nobackup` (the last on a backup-enabled runout with no same-type+color match — bambufy-only; verified from `bambufy.cfg`). That is a direct, unambiguous runout signal — but only on the plugin path, which is precisely the case the sensor-based detector above is *not* needed for. Parsing it would let the plugin path skip the dwell entirely. The
 zmod analogue would be parsing `_PRINT_HEAD INFO=0` (its "no backup match" respond_raw
 marker) as the same kind of direct signal.
 
@@ -340,35 +339,68 @@ marker) as the same kind of direct signal.
 |---------|--------|
 | `INSERT_PRUTOK_IFS PRUTOK={port}` | Load filament from port (looks up temp from config) |
 | `IFS_REMOVE_PRUTOK` | **Bare, with no `PRUTOK=`: a guaranteed no-op.** `cmd_IFS_REMOVE_PRUTOK` defaults `PRUTOK=0` and returns immediately on `prutok == 0` (zmod_ifs.py:1113). Given an explicit `PRUTOK=N` it forwards to the firmware's `_IFS_REMOVE_PRUTOK` macro for lane N, which is how `IFS_REMOVE_CURRENT_PRUTOK` calls it internally. HelixScreen never sends it, bare or otherwise |
-| `REMOVE_PRUTOK_IFS PRUTOK={port}` | Toolhead unload (heat + retract the currently-loaded filament). **Not** a per-port jog — `PRUTOK=N` does not eject an idle lane; see note below |
-| `IFS_F11 PRUTOK={port} LEN={mm} SPEED={s} CHECK=0` | Cold per-lane retract — reverse one idle lane's feed motor toward the spool; no heat, no presence guard. Used for idle-lane recovery (#996) |
+| `_IFS_REMOVE_CURRENT_PRUTOK` | What HelixScreen's Unload sends on native ZMOD: home if needed, heat, cut and retract the lane in `FFMInfo.channel`, nozzle off at the end. `SET_EXTRUDER_SLOT` goes first when that record is 0 (see "Unload with no lane named") |
+| `REMOVE_PRUTOK_IFS PRUTOK={port}` | ZMOD's public toolhead unload (heat + retract the currently-loaded filament); HelixScreen does not send it. **Not** a per-port jog — `PRUTOK=N` does not eject an idle lane; see note below |
+| `IFS_F11 PRUTOK={port} LEN={mm} SPEED={s} CHECK=0` | Cold per-lane retract — reverse one idle lane's feed motor toward the spool; no heat, and with `CHECK=0` no presence guard. The middle command of the eject (#996), which HelixScreen sends without `CHECK` |
 | `A_CHANGE_FILAMENT CHANNEL={port}` | Full tool change |
-| `SET_EXTRUDER_SLOT SLOT={port}` | Select slot without loading |
-| `IFS_UNLOCK` | Reset IFS driver state machine |
+| `SET_EXTRUDER_SLOT SLOT={port}` | Select slot without loading (native ZMOD) |
+| `IFS_UNLOCK` | Lets go of every lane and releases the IFS operation lock; moves no filament. Recover, Reset and Cancel on native ZMOD |
 | `IFS_MAP_TOOL TOOL={n} SLOT={m}` | Aim slicer tool T`n` at lane `m` for this print only — `n` 0-based, `m` 1-based. Refused for a lane with no filament; the refusal surfaces as a normal gcode error (HelixScreen does not pre-validate). A hand-typed `IFS_SELECT SLOT=` is never remapped |
 | `IFS_MAP_TOOL RESET=1` | Restore the identity tool map |
-| `_IFS_VARS key=value SHOW=0` | Persist color/type/external/tool changes (the ZMOD plugin contract; on a Forge-X port machine tool mapping goes through `IFS_MAP_TOOL` instead) |
+| `_IFS_VARS key=value` | Persist color/type/external/tool changes (the ZMOD plugin contract; on a Forge-X port machine tool mapping goes through `IFS_MAP_TOOL` instead) |
 
-**Tool remapping** is served by two adapters, one per firmware stack, each keeping its own contract end to end — they share only the slot model the UI reads. `remap_ready()` / `owns_tool_mapping_table()` answer whether EITHER signal was detected; with neither, the UI shows remapping as unsupported and a caller that writes anyway gets a local-only write the firmware ignores.
+The module's own commands (`IFS_LOAD`, `IFS_UNLOAD`, `IFS_EJECT`, `T{n}`, `IFS_SET_MATERIAL`,
+`IFS_STOP`, `IFS_RESET_DRIVER`) are in "The standalone IFS module" above.
+
+#### Operations
+
+`src/printer/ams_backend_ad5x_ifs_ops.cpp#plan_job_locked` names the command; the filament engine
+sends it, shows it and ends it (`FILAMENT_MANAGEMENT.md`).
+
+| Operation | Refused when | Notes |
+|-----------|--------------|-------|
+| Load | anything is under way, a print runs, or a paused job holds a loaded or unhomed toolhead (native ZMOD); any paused job (module) | The macro takes out the seated lane first, then heats, feeds and purges |
+| Tool change | anything is under way, a print runs or is paused, or the tool maps to no port | |
+| Unload | anything is under way, a print runs or is paused, or there is nothing to unload | "Unload routing" below picks the toolhead unload or the cold eject |
+| Select | anything is under way, or a print runs or is paused; not supported on the module, where selecting a slot loads it | Never shown as busy |
+| Eject | anything is under way, or the lane is the one in the toolhead | Never shown as busy, no homing, no heat on native ZMOD |
+| Cancel | a Z-Mod filament change is under way | Cancel stays offered during our own load, waits behind the running script, and frees the screen at once |
+| Recover | a Z-Mod filament change is under way, or the IFS does not answer | |
+| Reset | as Recover, and while anything is under way | Sends what Recover sends: the firmware's hard reset (F15) has no safe macro |
+| Clear fault | anything is under way; a driver fault of the module, which only Recover ends | Native ZMOD also gets `IFS_UNLOCK`; the module gets nothing |
+
+Loading several lanes at once, unloading several and parking are not offered.
+
+- **Homing:** a load or a tool change on an unhomed toolhead is preceded by a `G28`, without
+  asking. An unload leaves the homing to its macro.
+- **Steps shown:** heat, feed, purge for a load or a change, and heat, cut, retract for an unload,
+  read off the nozzle temperature and the head sensor. After 8 s with no progress
+  (`kNoProgressLimit`) the bar turns indeterminate; the operation still ends only with its script.
+- **Nozzle:** a finished operation schedules the delayed cooldown. After a load or unload that
+  failed or was never answered, native ZMOD gets `M104 S0`, the last line of its own macro, unless
+  a print holds the printer. After a failed tool change, and on the module, the nozzle stays hot.
+- **After a load or an unload ends**, however it ended, the lanes are read again.
+
+**Tool remapping** is served by two adapters, one per firmware stack, each keeping its own contract end to end, and by Z-Mod's print start — they share only the slot model the UI reads. `owns_tool_mapping_table()` answers whether either adapter's signal was detected, `remap_ready()` also when the print start takes the map; with none of them, the UI shows remapping as unsupported and a caller that writes anyway gets a local-only write the firmware ignores.
 
 - **Forge-X port:** the `[ifs]` module's wire table (see State Sources). `set_tool_mapping()` validates the parameters and emits `IFS_MAP_TOOL`; it does **not** write the map locally — the module owns the table and the `printer.ifs.tool_map` echo is what promotes a mapping, so a refused write (a lane with no filament) leaves `get_tool_mapping()` reporting what the printer actually has.
-- **ZMOD + lessWaste/bambufy:** the plugin's `save_variables.<prefix>_tools` table. `set_tool_mapping()` applies the mapping locally and persists it with `_IFS_VARS tools=…` (`build_tool_map_value()` emits the whole 16-entry array — the macro replaces, not merges). This is the long-standing path, unchanged.
+- **ZMOD + lessWaste/bambufy:** the plugin's `save_variables.<prefix>_tools` table. `set_tool_mapping()` applies the mapping locally and persists it with `_IFS_VARS tools=…` (`build_tool_map_value()` emits the whole 16-entry array — the macro replaces, not merges). A lane past the fourth is refused, since that table cannot name it.
 
-- **Z-Mod's print start:** where Z-Mod's Moonraker reads `tools` (`helix::print_start::takes_tool_slots()`: its `server.info` lists `print_start_tools`, or, on builds from before that flag, the built-in AFC is on), it takes the print's map as `printer.print.start`'s `tools` (`"2,,1"`: index the G-code tool, value the 1-based port) and, without it, opens its own colour prompt. `print_start_params()` answers it from the print's full map (`helix::print_start`, `include/print_start_params.h`), and it alone readies `remap_ready()`: a pick lands in that print, with no table to write, so `owns_tool_mapping_table()` stays with the two adapters above. With the built-in AFC on (`has_zmod_afc()`) each pick also sends `SET_MAP LANE=lane<port> MAP=T<n>`, which keeps Z-Mod's AFC lane map (what Fluidd and Mainsail show) in step; it does not route the print, and with `AFC=0` there is no `SET_MAP` to send. A Z-Mod build that advertises neither keeps its own prompt.
+- **Z-Mod's print start:** where Z-Mod's Moonraker reads `tools` (`helix::print_start::takes_tool_slots()`: its `server.info` lists `print_start_tools`, or, on builds from before that flag, the built-in AFC is on), it takes the print's map as `printer.print.start`'s `tools` (`"2,,1"`: index the G-code tool, value the 1-based port) and, without it, opens its own color prompt. `print_start_params()` answers it from the print's full map (`helix::print_start`, `include/print_start_params.h`), and it alone readies `remap_ready()`: a pick lands in that print, with no table to write, so `owns_tool_mapping_table()` stays with the two adapters above. With the built-in AFC on (`has_zmod_afc()`) each pick also sends `SET_MAP LANE=lane<port> MAP=T<n>`, which keeps Z-Mod's AFC lane map (what Fluidd and Mainsail show) in step; it does not route the print, and with `AFC=0` there is no `SET_MAP` to send. A Z-Mod build that advertises neither keeps its own prompt.
 
 When both signals exist (stale plugin rows surviving a firmware swap), the wire table wins — it is live firmware state — and the detection logs that precedence rather than silently dropping the plugin signal.
 
-**Variable persistence**: Use `_IFS_VARS` macro (not raw `SAVE_VARIABLE`) to persist slot data. `_IFS_VARS` updates both in-memory gcode variables AND `save_variables` with the correct prefix (`less_waste_*` for lessWaste, `bambufy_*` for bambufy). `SHOW=0` suppresses the interactive dialog. Example: `_IFS_VARS colors="['FF0000', '00FF00']" SHOW=0`. **The macro ships with those two plugins only** — stock zMod does not define `_IFS_VARS` at all, which is why HelixScreen cannot persist UI-side slot edits there (see the "Stock lacks this" row above).
+**Variable persistence**: Use the `_IFS_VARS` macro (not raw `SAVE_VARIABLE`) to persist the plugin's data. `_IFS_VARS` updates both in-memory gcode variables AND `save_variables` with the correct prefix (`less_waste_*` for lessWaste, `bambufy_*` for bambufy). bambufy takes `SHOW=0`, which keeps the answer out of the console; lessWaste does not. HelixScreen adds it only when it copies a color or type changed on the printer into bambufy. **The macro ships with those two plugins only** — stock zMod does not define `_IFS_VARS` at all. A slot edit is written to `Adventurer5M.json` on every native ZMOD; the plugin's lists are a second copy.
 
-**The `colors=`/`types=` arrays are indexed differently per plugin (#1247)** — `_IFS_VARS` *replaces* them wholesale, so the payload shape must match the consumer. bambufy keeps 4-entry, **port-indexed** lists (`_RUNOUT_HEAD` iterates `ifs.types` and reads `ifs.colors[port-1]`). lessWaste keeps 16-entry, **tool-indexed** lists projected through `variable_tools` (`_IFS_VARS colors=…` at `build_ifs_list_value()`); its `_RUNOUT_HEAD` scans all 16 tool slots comparing `ifs.colors[ifs.current_tool] == ifs.colors[index]`, so a 4-entry port-indexed push truncates the arrays and no backup lane can ever match — the "filament backup fails to switch the spool" failure. Because `SAVE_VARIABLE` persists the truncation across reboots, `parse_save_variables()` also detects a short lessWaste array and `dispatch_ifs_vars_repair()` pushes a correctly-shaped replacement once (the boot-time self-heal for installs damaged by older builds).
+**The `colors=`/`types=` arrays are indexed differently per plugin (#1247)** — `_IFS_VARS` *replaces* them wholesale, so the payload shape must match the consumer. bambufy keeps 4-entry, **port-indexed** lists (`_RUNOUT_HEAD` iterates `ifs.types` and reads `ifs.colors[port-1]`). lessWaste keeps 16-entry, **tool-indexed** lists projected through `variable_tools` (`build_ifs_list_value()`); its `_RUNOUT_HEAD` scans all 16 tool slots comparing `ifs.colors[ifs.current_tool] == ifs.colors[index]`, so a 4-entry port-indexed push truncates the arrays and no backup lane can ever match — the "filament backup fails to switch the spool" failure. Because `SAVE_VARIABLE` persists the truncation across reboots, `parse_save_variables()` also detects a short lessWaste array and `dispatch_ifs_vars_repair()` pushes a correctly-shaped replacement.
 
 **Plugin compatibility**: HelixScreen auto-detects the variable prefix from whichever `save_variables` are present on the printer. Both lessWaste and bambufy use the same schema, just different prefixes.
 
-**Unload is toolhead-oriented, not per-lane**: `REMOVE_PRUTOK_IFS PRUTOK={port}` runs the toolhead unload sequence — it heats the hotend and retracts whatever filament is currently loaded to the toolhead. The `PRUTOK={port}` argument does **not** select an idle lane to jog independently; observed on a real AD5X (native ZMOD), `REMOVE_PRUTOK_IFS PRUTOK=N` unloaded the currently-loaded filament (in a different slot) and ignored port N. (Bare `IFS_REMOVE_PRUTOK` is not a third way to do this: it is a firmware no-op, see the table above.) An older note here claimed the command "can error `No filament N in IFS`". **It cannot.** That string lives in `print_result()` on `RET_SILK` (zmod_ifs.py:789), which is reached only from the load paths; the error the unload chain actually raises is `"Failed to extract filament from extruder"` (zmod_ifs.py:1140), when the extruder sensor is still tripped after the retract. A cold per-lane retract, by contrast, **is** available at the gcode layer via `IFS_F11 PRUTOK={n} LEN={mm} SPEED={s} CHECK=0` (core ZMOD — a thin wrapper over raw serial `F11 C{port}…` with no heating and, with `CHECK=0`, no presence guard). This is why HelixScreen keeps the currently-loaded slot unloadable after runout (#995); and #996 implements HelixScreen calling `IFS_F11` directly for idle-lane recovery (e.g. a snapped chunk stuck in a lane's feed path — no hot nozzle involved). See `printer-research/FLASHFORGE_AD5X_IFS_ANALYSIS.md` §12.
+**Unload is toolhead-oriented, not per-lane**: `REMOVE_PRUTOK_IFS PRUTOK={port}` runs the toolhead unload sequence — it heats the hotend and retracts whatever filament is currently loaded to the toolhead. The `PRUTOK={port}` argument does **not** select an idle lane to jog independently; observed on a real AD5X (native ZMOD), `REMOVE_PRUTOK_IFS PRUTOK=N` unloaded the currently-loaded filament (in a different slot) and ignored port N. (Bare `IFS_REMOVE_PRUTOK` is not a third way to do this: it is a firmware no-op, see the table above.) The command never errors `No filament N in IFS`: that string lives in `print_result()` on `RET_SILK` (zmod_ifs.py:789), which is reached only from the load paths; the error the unload chain actually raises is `"Failed to extract filament from extruder"` (zmod_ifs.py:1140), when the extruder sensor is still tripped after the retract. A cold per-lane retract, by contrast, **is** available at the gcode layer via `IFS_F11 PRUTOK={n} LEN={mm} SPEED={s} CHECK=0` (core ZMOD — a thin wrapper over raw serial `F11 C{port}…` with no heating and, with `CHECK=0`, no presence guard). This is why HelixScreen keeps the currently-loaded slot unloadable after runout (#995), and why it calls `IFS_F11` directly to eject an idle lane (e.g. a snapped chunk stuck in a lane's feed path — no hot nozzle involved, #996). See `printer-research/FLASHFORGE_AD5X_IFS_ANALYSIS.md` §12.
 
 #### Per-lane eject (`eject_lane()`)
 
-A real per-lane eject — pulling a whole spool's worth of filament back out of an idle lane so the user can remove it by hand — is **not** a single `IFS_F11`. A bare `IFS_F11` defaults to `LEN=90` (zmod_ifs.py `cmd_IFS_F11`, `gcmd.get_int('LEN', 90)`), which barely moves the filament, and an **unclamped** gear doesn't grip at all. `eject_lane()` (commit `dfcc83c0f`) mirrors zmod's own `_REMOVE_PRUTOK_IFS` macro with a three-command sequence:
+A real per-lane eject — pulling a whole spool's worth of filament back out of an idle lane so the user can remove it by hand — is **not** a single `IFS_F11`. A bare `IFS_F11` defaults to `LEN=90` (zmod_ifs.py `cmd_IFS_F11`, `gcmd.get_int('LEN', 90)`), which barely moves the filament, and an **unclamped** gear doesn't grip at all. On the module `eject_lane()` sends one `IFS_EJECT SLOT={n}` (see "The standalone IFS module"). On native ZMOD it mirrors zmod's own `_REMOVE_PRUTOK_IFS` macro with a three-command sequence:
 
 ```
 IFS_F24 PRUTOK={port}                          # clamp — the gear now grips
@@ -407,7 +439,7 @@ IFS_F39 PRUTOK={port}                          # unclamp — filament is free to
 entirely: the lane a menu names may not be the seated one, and a cold eject of the seated lane
 grinds un-cut filament. The AMS sidebar's panel-level Unload and the Filament panel's Unload stay
 live instead, dispatching `unload_filament(-1)`, which takes the row-4 heated
-cut, so the firmware resolves the real channel, not the screen.
+cut once the lane is known.
 
 Native ZMOD's `_IFS_REMOVE_CURRENT_PRUTOK` finds the channel itself only when
 `FFMInfo.channel` names one: with it 0, `IFS_REMOVE_PRUTOK PRUTOK=0` returns at once, so the
@@ -519,24 +551,27 @@ order), the picker, dialog and sidebar dispatch in
 head_switch_seen_ ? !head_switch_present_ : !head_filament_
 ```
 
-Positive switch evidence is required to claim empty, because the errors are not symmetric. A false *empty* cold-ejects seated, un-cut filament and grinds it (raza616 #981). A false *loaded* only reaches a firmware no-op. `head_filament_`'s known failure mode — `parse_head_sensor()` also writes it from `ifs_motion_sensor`, which reads `filament_detected=false` on a loaded-but-idle lane — produces the dangerous direction, so it can no longer claim empty on its own. Motion-only firmware never sets `head_switch_seen_`, so it falls back to the historical `!head_filament_` unchanged.
+Positive switch evidence is required to claim empty, because the errors are not symmetric. A false *empty* cold-ejects seated, un-cut filament and grinds it (raza616 #981). A false *loaded* only reaches a firmware no-op. `head_filament_`'s known failure mode — `parse_head_sensor()` also writes it from `ifs_motion_sensor`, which reads `filament_detected=false` on a loaded-but-idle lane — produces the dangerous direction, so it cannot claim empty on its own. Motion-only firmware never sets `head_switch_seen_`, so there `!head_filament_` decides.
 
-`can_unload_from_toolhead()` deliberately does **not** move onto the switch pair: it only decides whether the Unload affordance is offered, and its harmful direction is the opposite one (a false empty would hide the #995 recovery affordance for filament that is physically seated).
+`can_unload_from_toolhead()` deliberately does **not** use the switch pair: it only decides whether the Unload affordance is offered, and its harmful direction is the opposite one (a false empty would hide the #995 recovery affordance for filament that is physically seated).
 
-> **The switch pair is a proxy for a sensor we do not read.** The firmware's actual gate is `get_extruder_sensor()` (zmod_ifs.py:1149), an ADC read of `temperature_sensor filamentValue` (`result = value >= 0.72` when `value > 0.3`, `True` otherwise — a missing reading counts as loaded, zmod_ifs.py:353-361). HelixScreen subscribes to it nowhere. Subscribing is the proper fix; it needs a session on the fleet's AD5X rig (commissioned 2026-08-23) to confirm the object is published — no `ad5x` mock profile exists.
+> **The switch pair is a proxy for a sensor we do not read.** The firmware's actual gate is `get_extruder_sensor()` (zmod_ifs.py:1149), an ADC read of `temperature_sensor filamentValue` (`result = value >= 0.72` when `value > 0.3`, `True` otherwise — a missing reading counts as loaded, zmod_ifs.py:353-361). HelixScreen subscribes to it nowhere. Subscribing is the proper fix; it needs a session on the fleet's AD5X rig (commissioned 2026-08-23) to confirm the object is published.
 
 #### Lane identity: what the firmware holds and what `lane_data` holds
 
-Colour and type are the firmware's: `IFS_SET_MATERIAL` on the module, otherwise
+Color and type are the firmware's: `IFS_SET_MATERIAL` on the module, otherwise
 `Adventurer5M.json` (`write_adventurer_json`) plus the plugin's `_IFS_VARS colors=`/`types=`
 on a lessWaste/bambufy rig. HelixScreen is the `lane_data` writer here (`lane<n>`, writer
-`helixscreen`): an edit puts brand, spool name and id, weights, colour name and
-temperatures in the record, and never the edit's colour or type. The record copies colour
+`helixscreen`): an edit puts brand, spool name and id, weights, color name and
+temperatures in the record, and never the edit's color or type. The record copies color
 and type from the firmware when a firmware reading changes on a present lane
 (`check_external_color_change` / `check_external_type_change` →
 `sync_override_to_firmware_locked`), for OrcaSlicer and other `lane_data` readers; that
 copy also triggers the `_IFS_VARS` push that keeps the plugin in step with an LCD edit.
-Nothing is copied before the first record read lands. The lane shows the edit (a pending
+Nothing is copied before the first record read lands. The record is saved once the
+edit is taken: on the module when Klipper answers `IFS_SET_MATERIAL`, otherwise as soon as
+`Adventurer5M.json` is written. A refusal takes the edit off the lane and out of the record; an
+edit Klipper never answers stands. The lane shows the edit (a pending
 write) until the firmware echoes it; a type the firmware spells its own way (`Silk PLA`
 → `SILK`) waits for that spelling. An LCD, Mainsail or `CHANGE_ZCOLOR` edit is simply
 the firmware's new reading and wins. A weight persist writes only the record.
@@ -564,7 +599,7 @@ beside `TYPE=`, `COLOR=` and `TEMP=`, and `printer.ifs_materials` states them pe
   records"). Once the firmware writes `lane_data`, a lower version later in the session
   changes nothing; a stop forgets the answer, and the next start asks again.
 - **API 1.12 or later.** The store is private, `helix-screen-ifs-overrides`
-  (`AmsBackendAd5xIfs::kOverrideNamespace`, extras only): colour name, catalog pick,
+  (`AmsBackendAd5xIfs::kOverrideNamespace`, extras only): color name, catalog pick,
   product name, fingerprint, weights, and vendor and name as a fallback. Every edit goes
   out as one
   `IFS_SET_MATERIAL SLOT= TYPE= COLOR= SPOOL_ID= VENDOR="…" NAME="…" FILAMENT_ID="…" [BED_TEMP=] [TEMP=]`,
@@ -605,7 +640,7 @@ beside `TYPE=`, `COLOR=` and `TEMP=`, and `printer.ifs_materials` states them pe
 
 | Token in stream | Why it fires | Notes |
 |-----------------|--------------|-------|
-| `RUN_ZCOLOR` / `CHANGE_ZCOLOR` | Deliberate external color/material edit (AD5X LCD, Mainsail, zmod COLOR macro). HelixScreen persists colors by writing `Adventurer5M.json` directly and **never** emits these — so they can only be external. | The firmware holds colour and type, so the edit is the lane's truth (#981): its `TYPE=`/`HEX=` land in the firmware caches at once and the `lane_data` record copies them. |
+| `RUN_ZCOLOR` / `CHANGE_ZCOLOR` | Deliberate external color/material edit (AD5X LCD, Mainsail, zmod COLOR macro). HelixScreen persists colors by writing `Adventurer5M.json` directly and **never** emits these — so they can only be external. | The firmware holds color and type, so the edit is the lane's truth (#981): its `TYPE=`/`HEX=` land in the firmware caches at once and the `lane_data` record copies them. |
 | bare `Extruder: <N>` | zmod's `_SET_EXTRUDER_SLOT` (zmod_color.py `cmd_SET_EXTRUDER_SLOT`) emits `Extruder: {zslot}` via `respond_raw` at the channel-commit step near the **end** of an operation. This is the marker that catches **external unloads/loads done via zmod's own color macro**, where the stream carries no `RUN_ZCOLOR`/`CHANGE_ZCOLOR`. | Matched by a **strict** regex (`^\s*(?://\s*)?Extruder:\s*\d+\s*$`). |
 
 **Why `IN_ZCOLOR` is NOT watched.** An external unload via zmod's color macro emits `IN_ZCOLOR SLOT=N NAPR=0/1` (load/unload) — but the literal `IN_ZCOLOR` token only appears in the **dialog button *definition* echo** (`action:prompt_button Unload|IN_ZCOLOR SLOT=N NAPR=1…`) at *prompt-render* time, **not** when the unload actually runs. Watching it would false-fire on dialog-open and still miss the real unload. The bare `Extruder: <N>` channel-commit marker is the reliable terminal signal instead.
@@ -647,7 +682,7 @@ The raw IFS commands (zmod_ifs.py registrations + docs/en/AD5X.md). `F##` number
 | Feature | Supported | Editable |
 |---------|-----------|----------|
 | Endless Spool | `Available` in every mode (stock zMod `FirmwareManaged` / plugin `PluginReadOnly`) | `ReadOnly` always - see below |
-| Tool Mapping | Yes — `printer.ifs.tool_map` (Forge-X port) or `_IFS_VARS` (ZMOD + lessWaste/bambufy) | Forge-X: `IFS_MAP_TOOL` (one entry per module channel; AD5X: T0–T3 → 4 lanes). ZMOD: `_IFS_VARS tools=` (16-entry table). Neither signal: unsupported |
+| Tool Mapping | Yes — `printer.ifs.tool_map` (Forge-X port) or `_IFS_VARS` (ZMOD + lessWaste/bambufy) | Forge-X: `IFS_MAP_TOOL` (one entry per module channel; AD5X: T0–T3 → 4 lanes). ZMOD: `_IFS_VARS tools=` (16-entry table), or the print start's `tools`. None of these: unsupported |
 | Bypass Mode | Stock zMod and the plugins report `supports_bypass`; Forge-X only behind "Enable Bypass Controls" | Plugin: `_IFS_VARS external=`. Stock zMod: direct feed via `SAVE_ZMOD_DATA` (below). Forge-X: local flag only. The path draws it as a spool fed straight into the toolhead, under the hub on the head |
 | Spoolman | Optional | Works if configured |
 | Auto-Heat on Load | Yes, in the firmware's macros | -- |
@@ -659,9 +694,7 @@ The raw IFS commands (zmod_ifs.py registrations + docs/en/AD5X.md). `F##` number
 **Endless spool on IFS is read-only on purpose.** `get_endless_spool_capabilities()`
 reports `Available` + `FirmwareManaged` + `provider="zmod"` + `enabled=On` while
 `has_ifs_vars_` is false, because stock zMod's `ANALOG_PRUTOK` runs always-on with no toggle
-- the [#1247](https://github.com/prestonbrown/helixscreen/issues/1247) reporter's original
-misexpectation ("stock zMod has no switchover") was refuted by a source read of
-`zmod_ifs.py:cmd_ANALOG_PRUTOK` plus on-device confirmation from raza616. Once `_IFS_VARS`
+(#1247; `zmod_ifs.py:cmd_ANALOG_PRUTOK`, confirmed on-device by raza616). Once `_IFS_VARS`
 answers, availability stays `Available`, `provider` names the plugin (`"lessWaste"` or
 `"bambufy"`, from the detected variable prefix), `restriction` becomes `PluginReadOnly`, and
 `enabled` mirrors `variable_backup` - including a genuine `Unknown` when the key was never
@@ -673,15 +706,14 @@ demotes `has_ifs_vars_` for the session - not something to drive a user-facing t
 
 There is no per-slot relation either, so no backup dropdown appears. What the plugin *will*
 switch to is answered instead by `endless_spool_backup_eligibility()`, which IFS overrides
-with the rule the firmware enforces: exact material **and** exact colour **and** the port
+with the rule the firmware enforces: exact material **and** exact color **and** the port
 reporting filament present. It shares `backup_eligible_locked()` with
 `find_backup_slot_locked()`, so the runout detail text and the eligibility answer cannot
 drift apart.
 
-These capabilities are the ONLY path this state takes to the UI. The AD5X-specific
-`ams_ifs_plugin` / `ams_ifs_backup_enabled` subjects have been retired in favour of
-`ams_endless_state` / `ams_endless_text`, which `AmsState` publishes from
-`get_endless_spool_capabilities()` for every backend.
+These capabilities are the ONLY path this state takes to the UI. `AmsState` publishes
+`ams_endless_state` / `ams_endless_text` from `get_endless_spool_capabilities()` for every
+backend.
 
 #### Bypass on stock zMod: direct feed
 
@@ -693,9 +725,9 @@ lines to the console; its `I=` parameter opens a dialog instead, so it is never 
 
 | Setting (`save_variables` key) | Default | Values | Read by |
 |---|---|---|---|
-| `SILENT` (`silent`) | 0 | 0 colour dialog at print start; 1 no dialog, IFS on; **2 no dialog, IFS off** (`_IFS_OFF`: `SDCARD_ENABLE_FFM ENABLE=0`, motion sensor off, so the file's `T<n>` lines change nothing) | `_ZSDCARD_PRINT_FILE` (screen off) and `_PRINT_FILE` (native screen) → `SET_ZCOLOR SILENT=` |
+| `SILENT` (`silent`) | 0 | 0 color dialog at print start; 1 no dialog, IFS on; **2 no dialog, IFS off** (`_IFS_OFF`: `SDCARD_ENABLE_FFM ENABLE=0`, motion sensor off, so the file's `T<n>` lines change nothing) | `_ZSDCARD_PRINT_FILE` (screen off) and `_PRINT_FILE` (native screen) → `SET_ZCOLOR SILENT=` |
 | `AUTOINSERT` (`autoinsert`) | 1 | 1 a spool pushed into a port is fed toward the head (`IFS_AUTOINSERT`); 0 nothing | `_IFS_AUTOINSERT`, on the IFS board's insert event |
-| `USE_TRASH_ON_PRINT` (`use_trash_on_print`) | 1 | 0 no chute purge; 1 purge into the chute; 2 travel to the chute, the slicer purges | the colour-change macros, which an IFS-off print never runs |
+| `USE_TRASH_ON_PRINT` (`use_trash_on_print`) | 1 | 0 no chute purge; 1 purge into the chute; 2 travel to the chute, the slicer purges | the color-change macros, which an IFS-off print never runs |
 | `REMOVE_FILAMENT` (`remove_filament`) | 0 | 0 nothing; 1 unload the head through the IFS at print end (`IFS_REMOVE_CURRENT_PRUTOK`); in direct feed that marks a finished print failed (#2331). `END_PRINT` unloads on any non-zero integer, so HelixScreen reads one as 1 | `END_PRINT` |
 
 Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0 REMOVE_FILAMENT=0`;
@@ -721,7 +753,8 @@ Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0 REMOVE_FILAMENT=0`;
 - Disable writes the saved values back and drops the record once the call succeeds. With
   no record it sends `SILENT=0` alone. A record without `remove_filament` leaves that
   setting as the firmware has it.
-- Both refuse while a print runs or is paused.
+- Both refuse while a print runs or is paused, or anything is under way. Enable also refuses
+  while the toolhead holds filament ("Unload it before enabling bypass").
 - A print start sends no lane map in bypass: zMod's Moonraker adds `SILENT=1` to a start
   carrying `tools`, which turns the IFS back on for that print
   (`src/printer/ams_backend_ad5x_ifs_slots.cpp#print_start_params`).
@@ -767,7 +800,7 @@ empty head *switch* overrules both. The remembered lane fills in after a power c
 
 ### Open Issues & Debugging Notes
 
-> **Test-device history.** Until Aug 2026 HelixScreen shipped IFS support **blind** — no AD5X in the test fleet — and every IFS fix from that era was field-validated through users, primarily **raza616** (the most active AD5X/IFS reporter); treat that field evidence as ground truth for the fixes it validated. Our own rig (commissioned 2026-08-23: ZMOD 1.7.2 on stock base 1.1.7, stock Klipper 12 MCU — see `printers/FLASHFORGE_AD5X_SUPPORT.md` § "Firmware Quirks and Operating Rules") covers going-forward verification. Prefer regression tests + the mock backend (`HELIX_MOCK_AMS=ifs`) for anything that can't be exercised on hardware.
+> **Test devices.** Much of the firmware behavior above comes from users' printers, primarily **raza616**'s; treat that field evidence as ground truth. Our own rig: ZMOD 1.7.2 on stock base 1.1.7, stock Klipper 12 MCU — see `printers/FLASHFORGE_AD5X_SUPPORT.md` § "Firmware Quirks and Operating Rules". Prefer regression tests + the mock backend (`HELIX_MOCK_AMS=ifs`) for anything that can't be exercised on hardware.
 
 **Stuck-purge on load — KNOWN OPEN, UNRESOLVED.** Loading a lane via the multi-filament screen can leave HelixScreen stuck displaying "purging" indefinitely. **No confirmed cause; do not ship a speculative fix.** Dead ends already ruled out:
 
@@ -803,13 +836,11 @@ To actually crack it, capture — **while stuck**:
 
 AD5X users running ZMOD firmware get automatic detection — no configuration needed. When HelixScreen connects to a Moonraker instance with IFS sensors, it:
 
-1. Detects `filament_switch_sensor _ifs_port_sensor_*` in object list
+1. Detects the IFS from the object list (see "Detection" above)
 2. Sets `AmsType::AD5X_IFS`
-3. Subscribes to `save_variables` for filament state
-4. Creates `AmsBackendAd5xIfs` backend
+3. Subscribes to `save_variables` and whichever of `ifs`, `ifs_materials`, `zmod_ifs` and `zmod_color` the printer has (`required_status_objects()`)
+4. Creates the `AmsBackendAd5xIfs` backend
 5. Queries initial state via `printer.objects.query`
-
-Existing beta testers upgrading to a version with IFS support will see the filament panel populate automatically on next connection.
 
 ---
 

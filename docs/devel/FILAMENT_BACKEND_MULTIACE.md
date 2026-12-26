@@ -133,27 +133,27 @@ feeder and manual heads included: the engine owns the feed state machine for all
 | Load head lane h, head mode | `ACE_LOAD_HEAD HEAD=h` (the engine picks the wired unit and the head's last bay) | `ACE_LOAD_HEAD HEAD=h` (side feeder) |
 | Load head lane h, multi mode | `ACE_LOAD_HEAD HEAD=h ACE=k SLOT=s` from `head_source[h]`; refused when none is recorded, since a bare load takes the globally active unit | `ACE_LOAD_HEAD HEAD=h` |
 | Load bay (k,s) into its empty head h | `ACE_LOAD_HEAD HEAD=h ACE=k SLOT=s`, both always sent | n/a |
-| Same, h holding filament | `ACE_UNLOAD_HEAD HEAD=h` alone; the load follows once a frame shows the head empty | n/a |
+| Same, h holding filament or with a bay still recorded in `head_source[h]` | `ACE_UNLOAD_HEAD HEAD=h` alone; the load follows once a frame shows the head empty | n/a |
 | Load a bay while a print is printing or paused | refused, nothing sent: the engine swaps mid-print as the sliced file asks | |
 | Unload h, or its routed bay | `ACE_UNLOAD_HEAD HEAD=h` | `ACE_UNLOAD_HEAD HEAD=h` (tip-pull) |
 | Select a bay | `T<h>` when it is h's routed bay, refused otherwise | |
 | Batch unload covering every loaded head | `ACE_UNLOAD_ALL_HEADS` | |
 | Batch unload, part of the loaded heads | `ACE_UNLOAD_HEAD` per head, one script | |
+| Batch load | refused when any selected head is ACE-fed | `ACE_LOAD_HEAD` per head, one script, after every head passes the single-load checks |
+| Dry unit k | `ACE_DRY ACE=k TEMP=t DURATION=m`; stop `ACE_STOP_DRYING ACE=k` | |
 
 `ACE_UNLOAD_ALL_HEADS` is sent only when the selection is every loaded head, because the
 engine's own loop (the _unload_all_heads command handler in its ace.py module) walks all
 four heads and unloads every one whose motion sensor sees filament — ACE-fed, feeder and
 manual alike, and it counts a feeder head's tip-pull as a successful unload. Feeder and
 manual heads in the selection are therefore covered by the macro, not skipped by it.
-| Batch load | refused when any selected head is ACE-fed | `ACE_LOAD_HEAD` per head, one script, after every head passes the single-load checks |
-| Dry unit k | `ACE_DRY ACE=k TEMP=t DURATION=m`; stop `ACE_STOP_DRYING ACE=k` | |
 
 `ACE_LOAD_HEAD` answers OK and feeds nothing into a head that already holds filament, and
 returns silently for a bay whose gate is empty. So the backend refuses an empty bay before
 sending anything, and swaps a bay into an occupied head in two steps: the unload goes
 alone, and the load waits (`AmsBackendMultiAce::advance_pending_load`) for a frame showing
 `head_source[h]` null and the head's load latch clear. The unload's OK is not that proof;
-it opens a 15 s window, and a head that has not emptied when it closes drops the load, even
+it (or the end of an unload whose answer was lost) opens a 15 s window, and a head that has not emptied when it closes drops the load, even
 if the frame that finally shows it empty arrives later. So does the
 engine leaving multi/head mode, or a print holding the heads by the time the head empties
 (the shared print-active rule, so a start this screen is preparing counts before the printer
@@ -183,7 +183,7 @@ unloaded-lane grace and the batch cursor alike. A feeder head still waits for
 `unload_finish`.
 
 The dryer is per unit: unit 0 (the heads) has none, each ACE unit has the ACE Pro's
-(35-55 C, 12 h), refused outside it by the engine's dryer. A start is refused while filament
+(35-55 C, 12 h); `AmsEngineBackend::start_dryer` refuses a request outside it. A start is refused while filament
 moves; a stop never is. A unit out of reach reports an empty `dryer_status`, and keeps its last
 reading, since its heater may still be on. The ACE cannot change a running cycle, so the overlay
 stops it and starts it again.
@@ -246,9 +246,9 @@ A bay entry stating no identity — an empty bay, or an entry the frame omits �
 is no signal: the record waits for evidence, so a bay that empties and refills
 with the same material and color keeps the edit.
 
-`AmsBackendMultiAce::apply_user_edit` / `clear_slot_override` route by unit: a bay index resolves through
-`multiace::bay_of()` into its own unit's `SlotInfo` and the shared lane record
-(`persist_user_record_locked`); nothing is written to the engine. Its stable
+`AmsBackendMultiAce::plan_edit_locked`, `record_edit_locked` and `after_override_cleared_locked` route by
+unit: an index `multiace::bay_of()` resolves to a bay is stored in its own unit's `SlotInfo` and the
+shared lane record (`persist_user_record_locked`); nothing is written to the engine. Its stable
 command vocabulary (ENGINE_API.md § 3) has no command that sets a bay's label,
 and its slot-overrides file is internal state, not a documented file API. The
 engine's table is therefore filed with the color, material and brand the lane

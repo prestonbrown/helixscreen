@@ -42,7 +42,7 @@ Tap **Done** (or **Print**, when this applies the mapping and starts the print) 
 
 > **Tip:** When you actually start the print, HelixScreen re-checks these mappings and stops with a **Check filament** dialog if any required tool points at an empty slot: unless bypass is engaged, in which case the mappings aren't feeding the print and the check is skipped. See [Print Monitoring & Failure Detection](print-monitoring.md#before-a-print-starts).
 
-> **Note:** On a filament system, the card only appears when the system supports Filament Mapping. On fixed 1:1 systems (Snapmaker U1, ACE) tools always map directly to their matching slot, so there's nothing to assign.
+> **Note:** On a filament system, the card only appears when the system supports Filament Mapping. On the Anycubic ACE each tool always prints from its matching slot, so there's nothing to assign.
 
 > **Note:** The card also hides itself while **bypass is engaged on a single-tool file**, because the print takes its filament from the external spool and the mapping decides nothing: showing it would offer an assignment the print ignores. The **Bypass active** note on the file detail screen appears in its place. A *multi-tool* file with bypass engaged still shows the card: those prints do use the lanes.
 
