@@ -529,8 +529,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Every printer image copy on Home shows a newly
     auto& images = helix::PrinterImageManager::instance();
     images.init();
     const std::string prior_image = images.get_active_image_id();
-    // A deinit of the image subjects frees the observer an existing Home panel holds on them.
-    StaticPanelRegistry::instance().destroy_all();
+    StaticPanelRegistry::instance().destroy_all(); // a Home panel whose image observer is live
 
     helix::test::ScopedHomeLayout layout(nlohmann::json::array({{{"id", "printer_image"},
                                                                  {"enabled", true},
@@ -547,7 +546,6 @@ TEST_CASE_METHOD(XMLTestFixture, "Every printer image copy on Home shows a newly
     HomePanel& panel = get_global_home_panel();
     lv_obj_t* container = lv_obj_create(test_screen());
     lv_obj_set_size(container, 800, 480);
-    lv_obj_update_layout(container);
     HomePanelTestAccess::set_single_page_container(panel, container);
     HomePanelTestAccess::populate(panel);
     lv_obj_update_layout(container);
