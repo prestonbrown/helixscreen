@@ -68,6 +68,8 @@ src/network/wifi_backend_mock.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_backend_netd.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_backend_networkmanager.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_backend_wpa_supplicant.cpp  # not in the v1 Core+AMS cut
+src/network/wifi_backend_wpa_supplicant_join.cpp  # not in the v1 Core+AMS cut
+src/network/wifi_backend_wpa_supplicant_parsing.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_wpa_ctrl_io.cpp  # not in the v1 Core+AMS cut
 src/network/wifi_dhcp_client.cpp  # the wpa_supplicant backend's DHCP client; ESP-IDF runs its own
 src/network/wifi_regdomain.cpp  # not in the v1 Core+AMS cut
@@ -236,6 +238,9 @@ src/diagnostics/crash_record.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/crash_history.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/crash_reporter.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/debug_bundle_collector.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/debug_bundle_collector_crash.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/debug_bundle_collector_logs.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/debug_bundle_collector_moonraker.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/text_sanitizer.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/diag_upload_gate.cpp  # not in the v1 Core+AMS cut
 src/settings/helix_cache_dir.cpp  # firmware provides its own get_helix_cache_dir in helixapp_platform_stubs2.cpp
@@ -273,12 +278,24 @@ src/sound/sound_synthesis.cpp  # not in the v1 Core+AMS cut
 src/update/install_provenance.cpp  # telemetry, the startup config relink and plugin self-heal, which read /etc service definitions the firmware has none of
 src/platform/install_root_cwd.cpp  # chdir() into the install tree; ESP-IDF has no chdir() and the firmware has no install tree
 src/diagnostics/telemetry_manager.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_context.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_crash.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_events.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_observers.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_snapshots.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_usage.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_outcomes.cpp  # telemetry only, not in the v1 Core+AMS cut
 src/diagnostics/usage_history.cpp  # telemetry only, not in the v1 Core+AMS cut
 src/network/tls_trust.cpp  # the concrete libhv client; the firmware has no TLS
 src/sound/tracker_module_mod.cpp  # not in the v1 Core+AMS cut
 src/sound/tracker_player.cpp  # not in the v1 Core+AMS cut
 src/update/update_checker.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_archive.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_download.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_fetch.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_install.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_moonraker.cpp  # not in the v1 Core+AMS cut
+src/update/update_checker_release.cpp  # not in the v1 Core+AMS cut
 src/update/update_gate.cpp  # not in the v1 Core+AMS cut
 src/update/helix_verify.cpp  # helix-verify's command line, an installer tool for Linux printers
 src/update/update_rollback.cpp  # the firmware updates by OTA; the in-app installer it backs is off the firmware

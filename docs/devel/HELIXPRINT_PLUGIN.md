@@ -1270,7 +1270,8 @@ vendor, so the app never stops polling for a vendor the plugin cannot serve. Tra
 | `moonraker-plugin/helix_vendor_ad5x.py` | `vendor_ad5x`: stats `Adventurer5M.json` in the config root each second and on its `filelist_changed`, reads it only when the stat moved, and pushes it only when it parses as JSON |
 | `moonraker-plugin/helix_vendor_ace.py` | `vendor_ace`: calls the bridge's own endpoint handlers in-process (`find_endpoint`, both the pre-0.9 and the 0.9+ endpoint registry); reads nothing until klippy ready has shown the bridge is the source, and nothing while Moonraker has no websocket client |
 | `include/vendor_state_push.h`, `src/printer/vendor_state_push.cpp` | App side, vendor-free: `vendor_state_source()`, `vendor_state_payload()`, `VendorStateTracker`, `current_plugin_feature()`, `subscribe_vendor_state()`, `kVendorPushBackstop` |
-| `src/printer/ams_backend_ad5x_ifs.cpp` | `#refresh_vendor_push`, `#on_vendor_state`, `#apply_json_content`, `#should_poll_json` |
+| `src/printer/ams_backend_ad5x_ifs_status.cpp` | `#refresh_vendor_push`, `#on_vendor_state`, `#should_poll_json` |
+| `src/printer/ams_backend_ad5x_ifs_files.cpp` | `#apply_json_content` |
 | `src/printer/ams_backend_ace.cpp` | `#refresh_vendor_push`, `#on_vendor_state`, `#apply_rest_status`, `#apply_rest_slots`, `#note_rest_status_failure`, `#rest_data_poll_due` |
 
 **Wire.** `notify_helix_vendor_state`, params `[{"vendor": ..., "payload": ...}]` (the

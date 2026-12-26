@@ -275,7 +275,7 @@ the colours stale.
 
 On a raise: `runout_active_ = true`, `system_info_.filament_runout = true`, and `system_info_.action = AmsAction::ERROR`. **ERROR is not decorative** — it is the only edge `AmsErrorBridge` watches, so it is the only route to `current_error()` and the recovery modal. `check_action_timeout()` early-returns on ERROR, so the fault cannot be re-timed-out on top of itself. It clears when filament returns to the switch, when the print leaves PAUSED (which is what dismisses the modal), or via `recover()` / `reset()` / `cancel()`.
 
-**Fault text.** `current_error()` (`src/printer/ams_backend_ad5x_ifs.cpp#current_error`) titles a runout "Filament runout" with the backend's own detail. Any other ERROR (a failed load or unload) carries the firmware's `!!` text in `operation_detail`; when `error_wording::classify()` knows it (ZMOD's IFS rows, English and Russian, `src/printer/flashforge_error_wording.cpp`), the dialog's title and detail are that row's summary, cause and fix, the same words the console copy of the line gets. Text no row knows keeps the firmware's words under "Filament System Error". `architecture/06-discovery-capabilities.md` § "Error wording" has the table and how a firmware adds rows.
+**Fault text.** `current_error()` (`src/printer/ams_backend_ad5x_ifs_ops.cpp#current_error`) titles a runout "Filament runout" with the backend's own detail. Any other ERROR (a failed load or unload) carries the firmware's `!!` text in `operation_detail`; when `error_wording::classify()` knows it (ZMOD's IFS rows, English and Russian, `src/printer/flashforge_error_wording.cpp`), the dialog's title and detail are that row's summary, cause and fix, the same words the console copy of the line gets. Text no row knows keeps the firmware's words under "Filament System Error". `architecture/06-discovery-capabilities.md` § "Error wording" has the table and how a firmware adds rows.
 
 **Recovery actions** (`build_recovery_actions()` branches on `runout_active_`; the runout set is `runout_recovery_actions()`): while the head switch reads empty, Load (`INSERT_PRUTOK_IFS PRUTOK=<lane that ran out>`, primary, `requires_homed`) when `print_blocks_filament_load()` allows it, then `RESUME` (hot, not primary: zMod's RESUME refuses on an empty head switch), a Purge (hot): `_GOTO_TRASH` + `PURGE_FILAMENT` over the bin when the printer defines zMod's `_G28`, `_GOTO_TRASH` and `PURGE_FILAMENT`, else a plain `M83` + `G1 E50 F600` in place (`runout_purge_gcode()`), and `IFS_UNLOCK` (danger, cold-safe). With filament at the head, `RESUME` is primary and there is no Load. The detail text tells the user to load filament to the toolhead, then Resume. The operation-timeout fault keeps its lone `IFS_UNLOCK`.
 
@@ -418,7 +418,7 @@ next section covers how both find it.
 #### Unload with no lane named (#1324)
 
 When the head holds filament and `current_slot` is -1, a slotless unload has to find its
-lane before it dispatches. `src/printer/ams_backend_ad5x_ifs.cpp#decide_unload_lane` is the
+lane before it dispatches. `src/printer/ams_backend_ad5x_ifs_ops.cpp#decide_unload_lane` is the
 pure rule, over the firmware kind, the records, the per-lane presence bits and the head
 sensor; `unload_lane_decision_locked()` feeds it the live state. Top-down:
 
@@ -702,7 +702,7 @@ lines to the console; its `I=` parameter opens a dialog instead, so it is never 
 Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0 REMOVE_FILAMENT=0`;
 `SILENT=2` is the one that decides it. On stock zMod (`SAVE_ZMOD_DATA` defined, no `_IFS_VARS`, no
 `[ifs]` module) the backend's bypass is that mode
-(`src/printer/ams_backend_ad5x_ifs.cpp#enable_bypass`, `include/zmod_direct_feed.h`):
+(`src/printer/ams_backend_ad5x_ifs_ops.cpp#enable_bypass`, `include/zmod_direct_feed.h`):
 
 - Applies only where discovery finds `SAVE_ZMOD_DATA` and no `_IFS_VARS` macro (a plugin
   machine before its first rows still has the macro) and the `[ifs]` module is not live.
@@ -725,7 +725,7 @@ Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0 REMOVE_FILAMENT=0`;
 - Both refuse while a print runs or is paused.
 - A print start sends no lane map in bypass: zMod's Moonraker adds `SILENT=1` to a start
   carrying `tools`, which turns the IFS back on for that print
-  (`src/printer/ams_backend_ad5x_ifs.cpp#print_start_params`).
+  (`src/printer/ams_backend_ad5x_ifs_slots.cpp#print_start_params`).
 
 The lessWaste/bambufy plugins never read these settings (they disable
 `_IFS_AUTOINSERT` and replace `_ZSDCARD_PRINT_FILE`); their bypass is
@@ -754,7 +754,13 @@ To actually crack it, capture — **while stuck**:
 | File | Purpose |
 |------|---------|
 | `include/ams_backend_ad5x_ifs.h` | Backend class declaration |
-| `src/printer/ams_backend_ad5x_ifs.cpp` | Full implementation |
+| `src/printer/ams_backend_ad5x_ifs.cpp` | Construction, startup, small getters |
+| `src/printer/ams_backend_ad5x_ifs_status.cpp` | Status frames and save_variables applied to lane state |
+| `src/printer/ams_backend_ad5x_ifs_zcolor.cpp` | G-code console listener and `GET_ZCOLOR` / `IFS_STATUS` results |
+| `src/printer/ams_backend_ad5x_ifs_files.cpp` | `Adventurer5M.json`, `user.cfg`, `filament.json` |
+| `src/printer/ams_backend_ad5x_ifs_ops.cpp` | Load, unload, change, eject, recovery, bypass, operation phases |
+| `src/printer/ams_backend_ad5x_ifs_slots.cpp` | Slot edits, tool map, lane records, `_IFS_VARS` writes |
+| `src/printer/ams_backend_ad5x_ifs_runout.cpp` | Runout detection and endless-spool backup |
 | `include/firmware_lane_writer.h` / `src/printer/firmware_lane_writer.cpp` | Which firmware writes `lane_data` itself, and its edit command's identity parameters |
 | `tests/unit/test_ams_backend_ad5x_ifs.cpp` and its numbered parts, `tests/unit/test_ams_backend_ad5x_ifs_2.cpp` to `tests/unit/test_ams_backend_ad5x_ifs_8.cpp` (their fixtures in `tests/test_helpers/ad5x_ifs_test_fixtures.h`) | Unit tests |
 | `docs/devel/printer-research/FLASHFORGE_AD5X_IFS_ANALYSIS.md` | Protocol research |

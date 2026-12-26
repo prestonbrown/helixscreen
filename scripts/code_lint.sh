@@ -302,7 +302,7 @@ lint_centidegree_misnomer() {
 # The x100 pattern catches a decidegree read at 1/10 scale (45C shown as "4C"),
 # which the x10 tail lets through. Its identifier set is narrower: the keypad
 # converts centimm via `value / 100`, and bed-mesh Z values are distances.
-INLINE_DECIDEGREE_FILES="src/print/print_start_collector.cpp src/api/moonraker_api_controls.cpp src/api/moonraker_discovery_sequence.cpp src/printer/ams_backend_ad5x_ifs.cpp src/printer/ams_backend_cfs.cpp src/diagnostics/telemetry_manager.cpp src/ui/panel_widgets/nozzle_temps_widget.cpp src/ui/filament/ui_ams_sidebar.cpp src/ui/controls/temperature_service.cpp src/ui/controls/ui_overlay_temp_graph.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/calibration/ui_panel_calibration_pid.cpp src/ui/controls/ui_panel_controls.cpp src/ui/filament/ui_panel_filament.cpp src/ui/print/ui_print_preparation_manager.cpp src/ui/controls/ui_temp_display.cpp"
+INLINE_DECIDEGREE_FILES="src/print/print_start_collector.cpp src/api/moonraker_api_controls.cpp src/api/moonraker_discovery_sequence.cpp src/printer/ams_backend_ad5x_ifs.cpp src/printer/ams_backend_ad5x_ifs_files.cpp src/printer/ams_backend_ad5x_ifs_ops.cpp src/printer/ams_backend_ad5x_ifs_runout.cpp src/printer/ams_backend_ad5x_ifs_slots.cpp src/printer/ams_backend_ad5x_ifs_status.cpp src/printer/ams_backend_ad5x_ifs_zcolor.cpp src/printer/ams_backend_cfs.cpp src/diagnostics/telemetry_manager.cpp src/diagnostics/telemetry_manager_context.cpp src/diagnostics/telemetry_manager_crash.cpp src/diagnostics/telemetry_manager_events.cpp src/diagnostics/telemetry_manager_observers.cpp src/diagnostics/telemetry_manager_snapshots.cpp src/diagnostics/telemetry_manager_usage.cpp src/ui/panel_widgets/nozzle_temps_widget.cpp src/ui/filament/ui_ams_sidebar.cpp src/ui/controls/temperature_service.cpp src/ui/controls/ui_overlay_temp_graph.cpp src/ui/calibration/ui_panel_bed_mesh.cpp src/ui/calibration/ui_panel_calibration_pid.cpp src/ui/controls/ui_panel_controls.cpp src/ui/filament/ui_panel_filament.cpp src/ui/print/ui_print_preparation_manager.cpp src/ui/controls/ui_temp_display.cpp"
 
 inline_decidegree_offenders() {
     local pat='(target|temp|deci|nozzle|bed|chamber|heater|value)[A-Za-z_]*(\s*\))?\s*[*/]\s*10(\.0?f?)?([^0-9.]|$)'
@@ -1181,9 +1181,9 @@ lint_slot_validator() {
 # requests:: on purpose. $1 = the root holding src/.
 own_endpoint_http_offenders() {
     local root="$1" f
-    for f in update/update_checker diagnostics/telemetry_manager diagnostics/crash_reporter \
-             diagnostics/ingest_client; do
-        grep -nE '^[^/]*(requests::|HttpClient)' "$root/src/$f.cpp" | sed "s|^|${f##*/}.cpp:|"
+    for f in "$root"/src/update/update_checker*.cpp \
+             "$root"/src/diagnostics/{telemetry_manager*,crash_reporter,ingest_client}.cpp; do
+        grep -nE '^[^/]*(requests::|HttpClient)' "$f" | sed "s|^|${f##*/}:|"
     done
     # Any other file naming one of our hosts must reach it through trusted_*.
     grep -rlE 'helixscreen\.org|api\.github\.com|github(usercontent)?\.com/prestonbrown' \

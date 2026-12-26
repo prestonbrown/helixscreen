@@ -272,7 +272,7 @@ Every fan-out walks it, so a manager listed here gets all of them with no furthe
 | `src/printer/status_dispatch.cpp#dispatch_status_frame` | `update_from_status()` for every frame |
 | `src/api/moonraker_discovery_sequence.cpp#build_subscription_objects` | `extra_subscriptions()` |
 | `src/ui/settings/ui_settings_sensors.cpp` | one Settings section per manager with a `settings_section` |
-| `src/diagnostics/telemetry_manager.cpp` | per-manager `sensor_count()` |
+| `src/diagnostics/telemetry_manager_snapshots.cpp` | per-manager `sensor_count()` |
 
 Discovery is unconditional: an empty hardware list is what clears the previous printer's sensors on a printer switch.
 

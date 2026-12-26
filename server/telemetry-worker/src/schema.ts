@@ -57,7 +57,7 @@ export const MAX_SLOT = 20;
 // for a missing marker.
 const INSTALL_SOURCES = ["helix-installer", "kiauh", "helper-script", "curl", "other", "unknown"];
 const HOST_MODS = ["forge_x", "zmod", "klipper_mod", "cosmos", "paxx", "simple_af", "rinkhals", "none"];
-// Mirrors src/diagnostics/telemetry_manager.cpp#gcode_render_mode_name.
+// Mirrors src/diagnostics/telemetry_manager_context.cpp#gcode_render_mode_name.
 const GCODE_RENDER_MODES = ["auto", "3d", "2d", "thumbnail"];
 // Mirrors src/diagnostics/telemetry_outcomes.cpp#failure_class_name.
 const FAILURE_CLASSES = [
