@@ -724,6 +724,7 @@ void BarcodeScannerSettingsOverlay::handle_bt_forget(const std::string& mac) {
     // if the overlay has been destroyed (singleton lifetime + token guard).
     try {
         helix::make_thread([this, tok, mac]() {
+            bool bluez_ok = false;
             auto& loader = helix::bluetooth::BluetoothLoader::instance();
             if (!loader.is_available() || !loader.remove_device) {
                 spdlog::error("[BarcodeScannerSettings] remove_device symbol missing");
@@ -743,11 +744,12 @@ void BarcodeScannerSettingsOverlay::handle_bt_forget(const std::string& mac) {
                     } else {
                         spdlog::info("[BarcodeScannerSettings] BlueZ unpair succeeded for {}",
                                      helix::redact::mac(mac));
+                        bluez_ok = true;
                     }
                 }
             }
 
-            tok.defer([this, mac]() {
+            tok.defer([this, mac, bluez_ok]() {
                 auto& settings = helix::SettingsManager::instance();
                 if (settings.get_scanner_bt_address() == mac) {
                     settings.set_scanner_bt_address("");
@@ -764,8 +766,16 @@ void BarcodeScannerSettingsOverlay::handle_bt_forget(const std::string& mac) {
                 populate_device_list();
                 populate_bt_dropdown();
 
-                ToastManager::instance().show(ToastSeverity::SUCCESS,
-                                              lv_tr("Bluetooth scanner forgotten"), 2000);
+                if (bluez_ok) {
+                    ToastManager::instance().show(ToastSeverity::SUCCESS,
+                                                  lv_tr("Bluetooth scanner forgotten"), 2000);
+                } else {
+                    ToastManager::instance().show(
+                        ToastSeverity::WARNING,
+                        lv_tr(
+                            "Cleared from settings — system unpair failed, may need OS Bluetooth"),
+                        5000);
+                }
             });
         }).detach();
     } catch (const std::system_error& e) {
