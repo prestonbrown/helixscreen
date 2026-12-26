@@ -190,7 +190,8 @@ class SaveConfigFixture : public LVGLTestFixture {
         // up to the write and the restart before there is a worker to join.
         UpdateQueueTestAccess::drain_all(UpdateQueue::instance());
         bool joined = join_worker(kJoinTimeoutMs);
-        UpdateQueue::instance().drain();
+        // A revert's check queues its restart answer, which queues the toast.
+        UpdateQueueTestAccess::drain_all(UpdateQueue::instance());
         return joined;
     }
 
