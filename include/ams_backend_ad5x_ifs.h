@@ -1306,6 +1306,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
         // extends LOADING to kSwapLoadingTimeoutSeconds in check_action_timeout.
         // Cleared by end_phase_tracking_locked on op completion.
         bool swap_expected = false;
+        int swap_port = 0; // the lane a swap ends on, 1-based; 0 = not a swap
     };
     IfsPhaseTracker phase_tracker_;
     int last_extruder_temp_deci_ = 0; // deci-degrees (×10)
@@ -1349,9 +1350,10 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // (e.g. "Filament 2 stalled in IFS"), so the op will never finish and goes
     // to ERROR now with the firmware's message, instead of holding the panel
     // busy until the action timeout. An RPC timeout is not a failure - the macro
-    // may still be running - so it leaves the op to the timeout. Same ownership
-    // rule and locking as finalize_op_after_macro().
-    void fail_op_after_macro(bool is_unload, const MoonrakerError& err);
+    // may still be running - so it leaves the op to the timeout, unless
+    // @p may_still_run is false: the macro was never sent. Same ownership rule
+    // and locking as finalize_op_after_macro().
+    void fail_op_after_macro(bool is_unload, const MoonrakerError& err, bool may_still_run = true);
     // Home if needed, then send a load macro that finalizes or fails the op on
     // its own answer.
     AmsError dispatch_load_macro(std::string gcode);

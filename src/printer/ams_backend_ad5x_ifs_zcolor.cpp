@@ -71,8 +71,12 @@ bool AmsBackendAd5xIfs::on_gcode_response_line(const std::string& line) {
                     phase_changed = apply_phase_action_locked();
                 }
             } else if (line.find("Unloading filament") != std::string::npos) {
-                phase_tracker_.is_unload = true;
-                phase_changed = apply_phase_action_locked();
+                // In a swap this is the first half of the load it was sent as,
+                // and that load's own answer has to end it.
+                if (!phase_tracker_.swap_expected) {
+                    phase_tracker_.is_unload = true;
+                    phase_changed = apply_phase_action_locked();
+                }
             } else if (line.find("Loading filament") != std::string::npos) {
                 phase_tracker_.is_unload = false;
                 phase_changed = apply_phase_action_locked();
@@ -1104,7 +1108,11 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
             if (phase_tracker_.active) {
                 const bool progressed = phase_tracker_.is_unload ? phase_tracker_.seen_head_drop
                                                                  : phase_tracker_.seen_head_rise;
-                const bool reached_end = phase_tracker_.is_unload ? (chan == 0) : (chan > 0);
+                // Until a swap feeds its own lane, Chan names the outgoing one.
+                const bool reached_end = phase_tracker_.is_unload ? (chan == 0)
+                                         : phase_tracker_.swap_port > 0
+                                             ? chan == phase_tracker_.swap_port
+                                             : chan > 0;
                 if (progressed && reached_end) {
                     spdlog::info("{} Phase: IFS_STATUS Chan={} confirms {} complete -> IDLE",
                                  backend_log_tag(), chan,
@@ -1276,8 +1284,12 @@ void AmsBackendAd5xIfs::apply_zcolor_result(const ZColorSilentResult& result) {
         if (phase_tracker_.active && result.saw_valid_response && !result.ifs_chan.has_value()) {
             const bool progressed = phase_tracker_.is_unload ? phase_tracker_.seen_head_drop
                                                              : phase_tracker_.seen_head_rise;
-            const bool reached_end = phase_tracker_.is_unload ? !result.extruder_slot.has_value()
-                                                              : result.extruder_slot.has_value();
+            const bool reached_end =
+                phase_tracker_.is_unload
+                    ? !result.extruder_slot.has_value()
+                    : result.extruder_slot.has_value() &&
+                          (phase_tracker_.swap_port == 0 ||
+                           *result.extruder_slot + 1 == phase_tracker_.swap_port);
             if (progressed && reached_end) {
                 spdlog::info("{} Phase: zcolor confirms {} complete -> IDLE", backend_log_tag(),
                              phase_tracker_.is_unload ? "unload" : "load");

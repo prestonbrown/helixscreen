@@ -90,9 +90,8 @@ bool AmsBackendAd5xIfs::evaluate_runout_locked() {
     if (!paused) {
         return false;
     }
-    // Nothing of ours in flight. phase_tracker_ covers load/unload;
-    // action != IDLE additionally covers do_change_tool(), which sets LOADING
-    // without arming the tracker.
+    // Nothing in flight. phase_tracker_ covers our own load, unload and tool
+    // change; action != IDLE additionally covers one the firmware started.
     if (phase_tracker_.active || system_info_.action != AmsAction::IDLE) {
         return false;
     }

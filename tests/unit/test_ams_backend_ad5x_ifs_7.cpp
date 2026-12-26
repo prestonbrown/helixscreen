@@ -322,30 +322,27 @@ TEST_CASE_METHOD(Ad5xRunoutFixture,
 TEST_CASE_METHOD(Ad5xRunoutOpFixture,
                  "AD5X IFS runout: a head drop during a tool-change swap is not a runout",
                  "[ams][ad5x_ifs][runout][1250]") {
-    // The "operation in flight" gate exists because do_change_tool()
-    // sets LOADING but never arms the phase tracker, so gating on
-    // phase_tracker_.active alone would pop a runout modal on every multicolour
-    // swap that happens to land on a paused job.
     REQUIRE(backend->set_tool_mapping(0, 1).success()); // T0 -> port 2
 
     backend->fire_status(make_head_sensor(true));
     REQUIRE(backend->change_tool(0).success());
     REQUIRE(backend->has_gcode_containing("A_CHANGE_FILAMENT CHANNEL=2"));
-    REQUIRE(backend->get_current_action() == AmsAction::LOADING);
+    REQUIRE(backend->get_current_action() == AmsAction::HEATING);
 
     // Mid-swap the head empties, and the job is paused.
     set_print_state(helix::PrintJobState::PAUSED);
     backend->fire_status(make_head_sensor(false));
 
-    // Nothing armed: the action is LOADING, so an operation is in flight.
+    // Nothing armed: the swap is still in flight.
     REQUIRE_FALSE(Ad5xIfsTestAccess::head_empty_armed(*backend));
     REQUIRE_FALSE(Ad5xIfsTestAccess::evaluate_runout(*backend));
     REQUIRE_FALSE(backend->runout_active());
     REQUIRE(backend->get_current_action() == AmsAction::LOADING);
 
-    // Even if the action snaps back to IDLE (the legacy head-rise finalize) the
-    // dispatch stamp still attributes the window to the swap.
-    Ad5xIfsTestAccess::set_action(*backend, AmsAction::IDLE);
+    // Once the swap has ended, the dispatch stamp still attributes the window
+    // to it.
+    Ad5xIfsTestAccess::finalize_op_after_macro(*backend, /*is_unload=*/false);
+    REQUIRE(backend->get_current_action() == AmsAction::IDLE);
     backend->fire_status(make_head_sensor(true));
     backend->fire_status(make_head_sensor(false));
     Ad5xIfsTestAccess::age_head_empty(*backend, std::chrono::seconds(600));
