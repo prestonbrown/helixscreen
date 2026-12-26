@@ -10,6 +10,7 @@
 #include "lane_binding.h"
 #include "qidi_status_parse.h"
 
+#include <chrono>
 #include <cstdint>
 #include <ctime>
 #include <functional>
@@ -293,10 +294,13 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
 
     /// Turn off box heat still on kOverrunGraceS past the end of a HELIX_BOX_DRY cycle,
     /// in case the printer's own off timer did not. Heat with no known end, and heat the
-    /// box_extras timer owns, are left alone.
+    /// box_extras timer owns, are left alone. Timed on the steady clock: END is another
+    /// client's wall time, and this one's can step.
     void end_overrun_heat();
 
-    /// Record @p unit's cycle end (epoch s, 0 = none).
+    /// Record @p unit's cycle end (epoch s, 0 = none). A new end also times the backup
+    /// off in end_overrun_heat(): what is left of it, or the longest cycle there is when
+    /// it already reads as past.
     void set_dry_end_locked(size_t unit, std::time_t end);
 
     /// Unwrap a printer.objects.query response (`result.status.{...}`)
@@ -398,8 +402,12 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     // Dryer state for the box PTC heater (issue #1019).
     std::vector<DryerInfo> dryer_info_;      ///< Per-unit (per-box) dryer state, index = unit
     std::vector<std::time_t> dry_end_epoch_; ///< Per-unit drying end time (epoch s), 0 = none
-    bool drying_timer_supported_ = false;    ///< box_extras drying timer seen -> use ENABLE_BOX_DRY
+    /// Per-unit time end_overrun_heat() turns the heat off, empty = never
+    std::vector<std::optional<std::chrono::steady_clock::time_point>> dry_off_at_;
+    bool drying_timer_supported_ = false; ///< box_extras drying timer seen -> use ENABLE_BOX_DRY
     std::function<std::time_t()> now_fn_ = [] { return std::time(nullptr); };
+    std::function<std::chrono::steady_clock::time_point()> steady_now_fn_ =
+        std::chrono::steady_clock::now;
 
   public:
     using FilaProfile = helix::qidi::FilaProfile;

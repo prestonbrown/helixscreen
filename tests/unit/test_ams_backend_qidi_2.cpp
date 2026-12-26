@@ -129,6 +129,7 @@ TEST_CASE("QIDI Box dries on a timer the printer keeps, or not at all",
     macros.populate_from_configfile(json::object(), {"HELIX_BOX_DRY"});
     helix::test::StartedBackend<RecordingQidiBackend> running;
     QidiBoxTestAccess::set_clock(running, [] { return std::time_t{1'000'000}; });
+    QidiBoxTestAccess::set_steady_s(running, 0);
     running.fire_status(json{{"heater_generic heater_box1", json{{"target", 55.0}}},
                              {"gcode_macro HELIX_BOX_DRY", json{{"end_1", 1'000'000 + 90 * 60}}}});
     CHECK(QidiBoxTestAccess::get_dryer(running).remaining_min == 90);
@@ -136,15 +137,23 @@ TEST_CASE("QIDI Box dries on a timer the printer keeps, or not at all",
     REQUIRE(running.sent.size() == 1);
     CHECK(running.sent[0] == "HELIX_BOX_DRY BOX=1 TEMP=60 MINUTES=90 END=1005400");
 
-    // Heat a minute past its end is turned off from here, once; box_extras owns its own.
+    // A refused retarget leaves the running cycle as it was.
+    running.reject = true;
+    CHECK(running.update_drying(65.0f, 30).success());
+    CHECK(QidiBoxTestAccess::get_dryer(running).target_temp_c == 60.0f);
+    CHECK(QidiBoxTestAccess::get_dryer(running).remaining_min == 90);
+
+    // Heat a minute past its end is turned off from here, once, whatever the wall clock
+    // says; box_extras owns its own.
+    QidiBoxTestAccess::set_clock(running, [] { return std::time_t{2'000'000}; });
     const json heating{{"heater_generic heater_box1", json{{"target", 60.0}}}};
     for (const bool timer : {true, false}) {
         running.sent.clear();
         QidiBoxTestAccess::set_drying_timer_supported(running, timer);
-        for (const std::time_t now : {1'005'459, 1'005'460, 1'005'461}) {
-            QidiBoxTestAccess::set_clock(running, [now] { return now; });
+        for (const int now : {5'459, 5'460, 5'461}) {
+            QidiBoxTestAccess::set_steady_s(running, now);
             running.fire_status(heating);
-            CHECK(running.sent.size() == (timer || now < 1'005'460 ? 0 : 1));
+            CHECK(running.sent.size() == (timer || now < 5'460 ? 0 : 1));
         }
     }
     CHECK(running.sent.back() == "SET_HEATER_TEMPERATURE HEATER=heater_box1 TARGET=0");

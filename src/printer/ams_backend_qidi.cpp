@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -56,7 +57,10 @@ constexpr const char* kBoxDryMacroObject = "gcode_macro HELIX_BOX_DRY";
 
 /// How long past a cycle's end the printer's timer has to act before the app does, and
 /// how long the app waits before it asks again.
-constexpr std::time_t kOverrunGraceS = 60;
+constexpr std::chrono::seconds kOverrunGraceS{60};
+
+/// The longest cycle HELIX_BOX_DRY accepts.
+constexpr std::time_t kMaxDryS = 720 * 60;
 
 bool box_dry_macro_loaded() {
     return helix::MacroParamCache::instance().has_macro("HELIX_BOX_DRY");
@@ -253,6 +257,7 @@ AmsBackendQidi::AmsBackendQidi(IMoonrakerAPI* api, helix::IMoonrakerClient* clie
     // Per-unit: one DryerInfo per box, all sharing identical capability defaults.
     dryer_info_.assign(system_info_.units.size(), make_qidi_dryer());
     dry_end_epoch_.assign(system_info_.units.size(), 0);
+    dry_off_at_.resize(system_info_.units.size());
 
     spdlog::debug("{} Backend constructed ({} slots, write-path always on)", backend_log_tag(),
                   kNumSlots);
@@ -457,11 +462,11 @@ void AmsBackendQidi::end_overrun_heat() {
         if (drying_timer_supported_) {
             return;
         }
-        const std::time_t now = now_fn_();
+        const auto now = steady_now_fn_();
         for (size_t u = 0; u < dryer_info_.size(); ++u) {
-            std::time_t& end = dry_end_epoch_[u];
-            if (end > 0 && dryer_info_[u].target_temp_c > 0.0f && now >= end + kOverrunGraceS) {
-                end = now;
+            auto& off_at = dry_off_at_[u];
+            if (off_at && dryer_info_[u].target_temp_c > 0.0f && now >= *off_at) {
+                off_at = now + kOverrunGraceS;
                 boxes.push_back(static_cast<int>(u) + 1);
             }
         }
@@ -551,6 +556,12 @@ void AmsBackendQidi::set_dry_end_locked(size_t unit, std::time_t end) {
     // progress ring is drawn against.
     if (end > now && end != dry_end_epoch_[unit]) {
         dryer_info_[unit].duration_min = static_cast<int>((end - now) / 60);
+    }
+    if (end <= 0) {
+        dry_off_at_[unit].reset();
+    } else if (end != dry_end_epoch_[unit]) {
+        const std::time_t left = end > now ? std::min(end - now, kMaxDryS) : kMaxDryS;
+        dry_off_at_[unit] = steady_now_fn_() + std::chrono::seconds(left) + kOverrunGraceS;
     }
     dry_end_epoch_[unit] = end;
     dryer_info_[unit].active = (end > now);
@@ -731,6 +742,7 @@ void AmsBackendQidi::parse_save_variables(const nlohmann::json& variables) {
         if (dryer_info_.size() != system_info_.units.size()) {
             dryer_info_.resize(system_info_.units.size(), make_qidi_dryer());
             dry_end_epoch_.resize(system_info_.units.size(), 0);
+            dry_off_at_.resize(system_info_.units.size());
         }
     }
 
@@ -1873,7 +1885,12 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
     const int temp_i = static_cast<int>(temp_c);
     // END_TIME is whole hours: round up, so a cycle is never shorter than asked for.
     const int hours = (duration_min + 59) / 60;
+    const std::time_t end = now_fn_() + static_cast<std::time_t>(duration_min) * 60;
+    const size_t u = static_cast<size_t>(unit);
     bool timer;
+    DryerInfo info_before;
+    std::time_t end_before;
+    std::optional<std::chrono::steady_clock::time_point> off_at_before;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (unit < 0 || unit >= static_cast<int>(dryer_info_.size())) {
@@ -1886,24 +1903,39 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
                             lv_tr("Drying needs the current HelixScreen helper macros. Install "
                                   "or update them first."));
         }
-        dryer_info_[static_cast<size_t>(unit)].target_temp_c = temp_c;
-        dryer_info_[static_cast<size_t>(unit)].duration_min = timer ? hours * 60 : duration_min;
+        info_before = dryer_info_[u];
+        end_before = dry_end_epoch_[u];
+        off_at_before = dry_off_at_[u];
+        dryer_info_[u].target_temp_c = temp_c;
+        dryer_info_[u].duration_min = timer ? hours * 60 : duration_min;
+        if (!timer) {
+            set_dry_end_locked(u, end);
+        }
     }
     if (timer) {
         return execute_gcode("ENABLE_BOX_DRY BOX=" + std::to_string(box) + " TEMP=" +
                              std::to_string(temp_i) + " END_TIME=" + std::to_string(hours));
     }
-    const std::time_t end = now_fn_() + static_cast<std::time_t>(duration_min) * 60;
-    const AmsError sent = execute_gcode(
-        "HELIX_BOX_DRY BOX=" + std::to_string(box) + " TEMP=" + std::to_string(temp_i) +
-        " MINUTES=" + std::to_string(duration_min) + " END=" + std::to_string(end));
-    if (sent.success()) {
+    // No status frame corrects a target Klipper refused, so the refusal puts back what
+    // was true before: nothing for a new cycle, the running one for a retarget. After a
+    // timeout the macro may still run.
+    auto refused = [this, u, end, info_before, end_before,
+                    off_at_before](const MoonrakerError& err) {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (unit < static_cast<int>(dry_end_epoch_.size())) {
-            dry_end_epoch_[static_cast<size_t>(unit)] = end;
+        if (err.type == MoonrakerErrorType::TIMEOUT || u >= dryer_info_.size() ||
+            dry_end_epoch_[u] != end) {
+            return;
         }
-    }
-    return sent;
+        dryer_info_[u].target_temp_c = info_before.target_temp_c;
+        dryer_info_[u].duration_min = info_before.duration_min;
+        dryer_info_[u].active = info_before.active;
+        dry_end_epoch_[u] = end_before;
+        dry_off_at_[u] = off_at_before;
+    };
+    return execute_gcode(
+        "HELIX_BOX_DRY BOX=" + std::to_string(box) + " TEMP=" + std::to_string(temp_i) +
+            " MINUTES=" + std::to_string(duration_min) + " END=" + std::to_string(end),
+        nullptr, std::move(refused), /*silent=*/true);
 }
 
 AmsError AmsBackendQidi::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
@@ -1939,8 +1971,7 @@ AmsError AmsBackendQidi::stop_drying(int unit) {
             return AmsErrorHelper::not_supported("Dryer");
         }
         const size_t u = static_cast<size_t>(unit);
-        dry_end_epoch_[u] = 0;
-        dryer_info_[u].active = false;
+        set_dry_end_locked(u, 0);
         dryer_info_[u].target_temp_c = 0.0f;
         dryer_info_[u].remaining_min = 0;
         dryer_info_[u].duration_min = 0;
