@@ -179,6 +179,26 @@ after Klipper's answer reads as another spool, and the record goes.
 slot that keeps its values between frames puts the firmware's temperatures in `stated_temps_`.
 `do_load_filament()` and its siblings are `final` so far; ToolChanger is the first that needs them open.
 
+### What step 5 changed
+
+ToolChanger and INDX moved together, since INDX is a tool changer and sent through its code.
+
+- `JobPlan::firmware_ends`: the firmware says itself when it is done, so a busy action it still
+  reports outlives the script and an error it reports shows during it. With it unset nothing
+  changed for the backends already here.
+- Job kinds `LoadMeasured`, `LoadBatch`, `UnloadBatch` and `Park`, with their `do_*` overrides;
+  `JobRequest::slots`; `JobPlan::operations`, which stretches the answer's timeout over a batch.
+- The `do_*` operations, `can_cancel_operation()` and `apply_user_edit()` are open: the
+  mount-to-feed run overrides them, and the tool number is mapped after the edit.
+- `on_job_started_locked()`: what the changer said before a job is about something else.
+- `record_edit_locked()`: the firmware holds color and type, the record the rest.
+- `EditPlan::caveat`: saved, but the printer did not take all of it.
+- An edit the printer rounds waited for the picked color on a lane with a linked spool, until the
+  timeout. It waits for the rounded one now, on QIDI too.
+- `get_system_info()` publishes the step's action. The dryer hooks default to no dryer.
+- The changer keeps its own word (`report_changer_locked()`) beside the job instead of writing
+  `system_info_.action` from six places. The mount-to-feed run stays hand-written.
+
 ### The pilot, in short
 
 ```cpp
@@ -292,7 +312,7 @@ it replaces, stop there.**
 | 2 | ACE (done) | firmware phases, insert check, bypass, cooldown, edit-start hook | 2,871, **2,353** | 1,017, **310** |
 | 3 | QIDI (done) | nozzle rule, homing first, stored edit, readings kept | 1,734, **1,283** | 604, **162** |
 | 4 | AFC | `FirmwareReport`, budgets, remembered values | 6,947, 5,720 | 3,172, 2,070 |
-| 5 | ToolChanger, INDX | none | 4,921, 4,300 | 1,773, 1,170 |
+| 5 | ToolChanger, INDX (done) | firmware that ends its own work, batch and park jobs, partly taken edits | 4,921, **4,700** | 1,773, **1,179** |
 | 6 | Happy Hare | dryer cycles by gate | 5,168, 4,255 | 1,391, 955 |
 | 7 | AD5X | none | 5,188, 4,525 | 3,469, 2,200 |
 | 8 | CFS | none; removes the old edit answers | 4,947, 4,285 | 2,795, 1,850 |
@@ -316,7 +336,7 @@ What could break on hardware, and what pins it today (`tests/unit/`):
 | 2 | Load on the wrong unit; feed assist on the wrong slot | `test_ams_backend_ace.cpp`, `_multiunit` | |
 | 3 | Nozzle left hot; wrong material row written | `test_ams_backend_qidi.cpp`, `_2`, `_3` | Closed: a second load is refused, an unanswered start is watched |
 | 4 | An Idle echo ends a running job; ERROR held over a later Idle; `SET_SPOOL_ID` must stay first in an edit | `test_ams_backend_afc*.cpp`, `test_afc_lane_info_commands.cpp`, `test_afc_toolchanger_mount_state.cpp` | |
-| 5 | A swap reported done while the carriage moves | ToolChanger and `test_ams_backend_indx*.cpp` | |
+| 5 | A swap reported done while the carriage moves | ToolChanger and `test_ams_backend_indx*.cpp` | Closed: the changer's own end is believed over the answer, in `test_ams_engine_backend.cpp` |
 | 6 | Gate map overwritten; a gate's heater left on | `test_ams_backend_happy_hare*.cpp`, `test_dryer_backend_equivalence.cpp` | |
 | 7 | Cold eject of seated filament (grinds it); heating the wrong lane | `test_ams_backend_ad5x_ifs*.cpp` (the menu word against the route) | A lane left clamped after a failed retract |
 | 8 | A cut on an empty nozzle; fan or G-code state not restored; a bad argument shuts Klipper down | `test_ams_backend_cfs*.cpp`, `test_ams_cfs_failed_command.cpp`, `test_ams_cfs_flat_schema.cpp` | |

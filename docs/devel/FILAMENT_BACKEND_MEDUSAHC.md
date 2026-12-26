@@ -158,10 +158,10 @@ Without klipper-toolchanger nothing but `operation` sets the action: `changing` 
 `picking` are `SELECTING`, `dropping` is `UNLOADING`, `idle` ends the swap.
 
 A swap command Klipper rejects with a gcode error (the controller's own "MedusaHC is busy", a
-failed swap raised as an error) ends the optimistic `SELECTING` too. A reply timeout does not:
-the macro may still be running. Nor does a rejection while the controller's last `operation`
+failed swap raised as an error) ends the swap as an error with those words. A reply timeout does
+not: the macro may still be running. Nor does a rejection while the controller's last `operation`
 word is busy: that is another client's swap, which keeps the action its word maps to until its
-own `idle` frame ends it. That word counts only from a source that has said `idle` at least once
+own `idle` frame ends it, and the rejection shows then. That word counts only from a source that has said `idle` at least once
 (Z-Mod's markers never do), and a Klipper restart or a lost connection forgets it.
 
 **`feeder_open` is published on both configurations**, so the gripper phases are drivable on

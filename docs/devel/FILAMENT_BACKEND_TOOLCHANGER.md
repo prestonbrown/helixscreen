@@ -119,21 +119,29 @@ is not known to be `T<n>`. The per-printer Tool Numbers setting overrides the an
 non-settled states are easy to get wrong:
 
 - `uninitialized` -> `AmsAction::RESETTING`, which `is_busy()`, so the precondition gate
-  refuses a tool tap. That refusal is imperfect on the default `initialize_on: first-use`,
-  where `select_tool()` would have auto-initialized and the tap is what would have cleared
-  the state. It is kept anyway because letting the tap through is worse: on
-  `initialize_on: manual` (what MedusaHC ships) Klipper raises "Cannot select tool,
-  toolchanger status is uninitialized", that rejection reaches `execute_gcode()`'s error
-  callback which only logs, `on_complete` never fires, and `execute_gcode()` returns
-  success so the `if (!result)` net misses it too. The optimistic `SELECTING` would latch
-  forever, and Moonraker only republishes CHANGED fields so no second `uninitialized`
-  frame arrives to reset it. Refusing is recoverable (Reset sends
-  `INITIALIZE_TOOLCHANGER`); a latched `SELECTING` is not. Fixing it properly means
-  unwinding the dispatch from the gcode error callback, which is shared with AFC / Happy
-  Hare / CFS and wants its own change.
-- `initializing` -> `AmsAction::RESETTING`. It homes and moves the carriage, so it is
-  genuinely busy. This was unmapped until recently and fell through to `IDLE`, so a tap
-  could land mid-initialization.
+  refuses a tool tap until Reset sends `INITIALIZE_TOOLCHANGER`. With `initialize_on: manual`
+  (what MedusaHC ships) Klipper would reject the select anyway; with the default `first-use`
+  the select would have initialized the changer by itself.
+- `initializing` -> `AmsAction::RESETTING`. It homes and moves the carriage.
+
+### Who says what is running
+
+The filament engine (`include/ams_engine_backend.h`) owns an operation of ours from the tap
+until Klipper answers its script: one at a time, and a refusal ends in an error with the
+printer's words. `AmsBackendToolChanger::plan_job_locked()` only says what to send. A mount of
+the tool already on the carriage moves no status field, so that answer is its only end.
+
+What the changer says of itself is kept beside it (`report_changer_locked()`): the status
+word, the dock sensors, the console markers, the afclite fault. `show_operation_locked()` lays
+it over our job, so a fault shows at once. A changer that says when it is done
+(`toolchanger.status`, or a phase word from a source that has said `idle`) is believed over the
+answer: a swap it still reports goes on after the script has ended, or was refused because
+another client's swap runs. A mount-to-feed run is a sequence of its own and shows its own
+action over both.
+
+An edit of the tool number is sent as `ASSIGN_TOOL` once the rest of the edit is accepted.
+Where the firmware holds color and type (Z-Mod), an edit it refuses, or that cannot be sent, goes
+back whole.
 
 ### Path Topology
 
@@ -233,7 +241,7 @@ the action, the direction latch and the step bar ride the existing machinery: a 
 [Pick up tool], an unmount is [Dock tool], a change is [Dock tool, Pick up tool]. The
 direction capability is latched from the provider row itself (`set_tool_sensor`), not
 from a first marker, because the step bar snapshots the latch when it is built and a bar
-built at dispatch time — before the macro's first marker — would otherwise pin a
+built before the macro's first marker would otherwise pin a
 suppressed sequence forever. A firmware build that stops echoing the markers degrades to
 no step bar, never a wrong one; the marker text on a live swap is the one piece still
 pending hardware verification (prestonbrown/helixscreen#1714).
