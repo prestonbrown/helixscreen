@@ -47,6 +47,8 @@ HelixScreen uses a backend abstraction layer to support multiple multi-filament 
 | File | Purpose |
 |------|---------|
 | `include/ams_backend.h` | Abstract interface with factory methods |
+| `include/ams_subscription_backend.h` | `AmsSubscriptionBackend`: the connection to Moonraker, the check and claim, lane records |
+| `include/ams_engine_backend.h` | `AmsEngineBackend`: runs the jobs, edits and dryer commands a backend plans ([§ Adding a filament backend](#adding-a-filament-backend)) |
 | `include/ams_types.h` | Shared types: `SlotInfo`, `AmsAction`, `PathTopology`, `kAmsTypeTraits`, etc. (`AmsType` itself is in `include/ams_type.h`) |
 | `include/ams_error.h` | Error types with user-friendly messages |
 | `include/ams_state.h` | LVGL subject bridge (singleton) |
@@ -3097,7 +3099,7 @@ standby temperature, or a material hotter than the hotend allows, opens the dial
 `get_type()`, `slot_is_actively_loaded()`, and `slot_has_filament_at_toolhead()`. If the plan
 is wrong for your hardware, the fix is in one of those predicates or in
 `filament_op_dispatch.h`, never in a surface. See also "Per-Slot Load Authority" and
-"Developer Guide: Adding a New Backend".
+"Adding a filament backend".
 
 **Deciding whether a new question is shared policy or presentation.** In order:
 
@@ -3579,7 +3581,7 @@ The dryer is the `IDryer` capability (`include/ams_dryer.h`), reached with `back
 
 ### Shared Dryer Decisions
 
-`include/dryer_request.h` holds what the dryer backends decide the same way; each backend reads its own state, asks it, and emits its own command.
+`include/dryer_request.h` holds what every dryer decides the same way. The engine asks it before it asks a backend for its command.
 
 - `classify_dryer_request(limits, temp, minutes)` returns a verdict: accepted with the temperature and duration to send, or refused with a reason. The temperature must be a finite target above 0 within the unit's range (`dryer_temp_in_range()`; a floor of 0 is unset; a unit stating no ceiling is held to `DryerInfo`'s default one, never left unbounded) and the duration in 1..`max_duration_min`; `dryer_refusal_error()` turns a refusal into the error the overlay shows. Every backend with a dryer refuses before it sends anything: ACE, MultiACE, AFC, the QIDI box, OpenAMS (against a seven-day ceiling) and Happy Hare (its `heater_max_temp`, else `DryerInfo`'s defaults, with the default floor dropped when `heater_max_temp` sits below it; a retarget is judged too). The mock simulates and checks nothing.
 - `dryer_countdown(end_epoch, now)` is the time left of a cycle with a known end. The QIDI box and Happy Hare's HelixScreen-started cycles count down with it.
@@ -3639,7 +3641,7 @@ Happy Hare's filament dryer is driven by the `MMU_HEATER` command and configured
 
 ### Adding Dryer Support to a New Backend
 
-Inherit `IDryer` and return it from `capability()`. Implement `get_dryer_info()`, the UI polls this to drive the display, and `start_drying()` and `stop_drying()`, which make the controls functional. `update_drying()` and `get_drying_presets()` are optional enhancements.
+Hold an `EngineDryer` (`include/ams_engine_backend.h`) and return it from `capability()` for `IDryer`. Write `dryer_locked()`, the dryer as the firmware reports it, and `dryer_start_gcode_locked()` / `dryer_stop_gcode_locked()`; the engine keeps the limits, counts the cycle and settles it once Klipper answers. Call `watch_dryer_locked()` with every frame's reading.
 
 `get_environment_zones()` stays on `AmsBackend`. Its working default derives zones from `AmsUnit::environment` / `SlotInfo::environment` plus `dryer_info()`, so most backends never override it - publishing an `EnvironmentData` is enough to get a box on screen, with or without a heater behind it. [FILAMENT_ENVIRONMENT_ZONES.md](FILAMENT_ENVIRONMENT_ZONES.md) § "Adding environment support to a new backend" has the full recipe and says when an override is actually needed.
 
@@ -4323,7 +4325,64 @@ The mock backend exposes additional methods for unit testing:
 
 ---
 
-## Developer Guide: Adding a New Backend
+## Adding a filament backend
+
+A backend answers questions about its firmware; `AmsEngineBackend` acts. It never sends, locks
+across a call, shows itself busy, counts a timeout or repeats a check (started, idle, printing,
+slot range, dryer limits). Example: `AmsBackendOpenAms`
+(`include/ams_backend_openams.h`, `src/printer/ams_backend_openams.cpp`), the shortest one.
+Details of each step: [§ Filament backend reference](#filament-backend-reference).
+
+| Class | Holds |
+|---|---|
+| `AmsBackend` (`include/ams_backend.h`) | The questions and commands the UI knows |
+| `AmsSubscriptionBackend` (`include/ams_subscription_backend.h`) | Moonraker: lifecycle, frames in, G-code out, who may act now, lane records |
+| `AmsEngineBackend` (`include/ams_engine_backend.h`) | What an operation, an edit, a drying cycle and an unreported setting are, and how each ends |
+| Yours | What this firmware says and takes |
+
+In this order; every step leaves a build that runs:
+
+1. **Name it.** The `AmsType`, its rows in `kAmsTypeTraits` and `kBackendRows`, detection in
+   `printer_discovery_parse.cpp`, and `required_status_objects()`.
+2. **Read it.** `handle_status()`: under `mutex_`, turn the frame into `system_info_`, lay each lane
+   over its slot (`overlay_lane_locked()`; `paint_lane_locked()` on a slot the frame did not
+   rewrite), and call `report_action_locked()` last. After the lock, `emit_event()`. Merge first:
+   a frame holds only what changed (`AmsBackendOpenAms::parse_snapshot_locked()`).
+3. **Say what it is.** `get_type()`, `backend_log_tag()`, the four path questions, `kTraits`, and
+   `can_set_tool_mapping()`. Open the record store in `on_started()` with `open_lane_record_store()`.
+4. **Plan the operations.** `plan_job_locked(want, plan)` fills a `JobPlan` (`include/ams_job.h`):
+   script, action to show, slot, event when done, and flags for what is true of the script. Return
+   the refusal instead when it cannot run, `not_offered(want)` for a kind the firmware lacks.
+   It changes nothing: the engine also asks it whether to offer a button.
+5. **Plan an edit.** `plan_edit_locked()` fills an `EditPlan` (`include/ams_lane_plan.h`): the command,
+   and what the printer cannot keep as made. An empty plan stores the edit in our record only.
+6. **Only if the hardware has it:** `dryer_locked()` with its start and stop commands and an
+   `EngineDryer` member returned from `capability()`; device actions, `send_unreported()` for a
+   setting the firmware never states; `current_error()`; other capability interfaces.
+
+```cpp
+AmsError AmsBackendOpenAms::plan_unload_locked(int slot_index, JobPlan& plan) const {
+    if (AmsError accepts = manager_accepts_locked(); !accepts.success()) {
+        return accepts;
+    }
+    std::string lane = loaded_lane_of_slot_locked(slot_index); // else the active, else the only one
+    plan.action = AmsAction::UNLOADING;
+    plan.target_slot = slot_index;
+    plan.done_event = kEventUnloadComplete;
+    return unload_lane_gcode_locked(lane, plan.gcode);
+}
+```
+
+**Every `*_locked` hook runs under `mutex_`, which is not recursive:** a public getter called from
+one deadlocks. When the firmware knows more than Klipper's answer, override `judge_job_locked()`
+(it said *ok* and did nothing) or `on_job_ended_locked()`. Before writing any other
+mechanism, look for it in `JobPlan` and the engine's "What a backend calls".
+
+**Tests:** what your frames mean and which script each request gives. What the engine decides is
+tested once, in `tests/unit/test_ams_engine_backend.cpp`; `test_ams_backend_conformance.cpp` runs
+over every backend.
+
+## Filament backend reference
 
 ### 1. Define the AmsType
 
@@ -4437,34 +4496,31 @@ Add any component discovery (lane names, tool names, etc.) as needed.
 
 ### 3. Implement the Backend Class
 
-Create include/ams_backend_mysystem.h and src/printer/ams_backend_mysystem.cpp. Derive from `AmsSubscriptionBackend` (`include/ams_subscription_backend.h`), as every real backend does: directly, through `AmsEngineBackend` (`include/ams_engine_backend.h`; OpenAMS, with the others to follow, prestonbrown/helixscreen#2422), or through a backend it extends (`AmsBackendIndx` through `AmsBackendToolChanger`, `AmsBackendMultiAce` through `AmsBackendSnapmaker`). Only the mock derives from `AmsBackend` directly.
+Create include/ams_backend_mysystem.h and src/printer/ams_backend_mysystem.cpp, listed in
+`firmware/helixscreen-esp32/components/helixapp/app_srcs.txt`. Derive from `AmsEngineBackend`, or from the
+backend yours extends (`AmsBackendIndx` from `AmsBackendToolChanger`, `AmsBackendMultiAce` from
+`AmsBackendSnapmaker`). Two derive from less: `AmsBackendLaneStatus` from `AmsSubscriptionBackend`, since it
+shows lanes another program runs and has no jobs or edits, and the mock from `AmsBackend`.
 
-**What the subscription base implements.** Do not write these:
+**What the base classes implement.** Do not write these:
 
 - `start()`, `stop()`, `is_running()`, `set_event_callback()` -- Lifecycle and events (`final`). Use the `on_started()`, `on_stopping()`, `on_stopped()` and `additional_start_checks()` hooks instead
-- `get_current_action()`, `get_current_tool()`, `get_current_slot()`, `is_filament_loaded()` -- State queries (`final`). `get_slot_info()` is implemented too and stays overridable
-- `load_filament()`, `unload_filament()`, `select_slot()`, `change_tool()`, `load_filament_batch()`, `unload_filament_batch()` -- Filament operations (`final`). Each runs the print-active gate and the one-operation claim, then calls your `do_*` hook, so a backend cannot skip the gate. A backend that implements `IToolPark` answers `park_active_tool()` with `run_park_active_tool(supports_tool_park())`, the same gate and claim before `do_park_active_tool()`
+- `get_current_action()`, `get_current_tool()`, `get_current_slot()`, `is_filament_loaded()`, `get_system_info()` -- State queries (`final`). A backend that keeps part of the system view elsewhere overrides `system_info_locked()`. `get_slot_info()` is implemented too and stays overridable
+- `load_filament()`, `unload_filament()`, `select_slot()`, `change_tool()`, `load_filament_batch()`, `unload_filament_batch()`, `cancel()` -- Filament operations (`final`). Each asks `ready_for_locked(Need::Idle)` and the print gate, claims the one operation, and runs its `do_*` hook, which the engine answers with your `plan_job_locked()`. `cancel()` sends nothing and succeeds with nothing in flight: an action other than IDLE, `AmsSystemInfo::hidden_operation` (work the action does not show: AFC's eject queue, a tool changer's mount-to-feed run), a tracked device action, or a claimed filament op. Device Operations' Abort follows the same inputs through `ams_cancel_reach()`
+- `recover()`, `reset()`, `enable_bypass()`, `disable_bypass()`, `clear_fault()` -- Jobs too, planned by the same hook. Whether a button is offered is the same call with the plan thrown away
+- `apply_user_edit()` -- Shows and records the edit, sends the command from your `EditPlan`, and takes it all back when the printer refuses it. Every link and identity write is a person's edit through `AmsState::commit_slot_edit()`; a metered weight reaches the live slot through `update_slot_weight_impl()`, which hands a persist to `persist_slot_weight()`
 
-**Required overrides.** The subscription base's own pure virtuals:
+**Who may act now is one question,** `ready_for_locked(Need)`: `Started`, `Idle` (also nothing under way) or
+`NoPrint` (also no print the operation would disturb). A command that is no job asks it itself, in the lock
+that also reads what it plans from. A backend whose busy state can be stale answers `filament_ops_need_idle()`
+false (the QIDI Box): then only the claim and its own running job refuse a second operation.
 
-- `handle_status()` -- Parse your status object
-- `backend_log_tag()` -- The log prefix, like `"[AMS AFC]"`
-- `do_load_filament()`, `do_unload_filament()`, `do_select_slot()`, `do_change_tool()` -- The operations, reached only after the gate has passed. When one operation is really another, forward to the sibling `do_*`, never to the public entry point
-- `do_cancel()` -- The cancel, reached only while an operation is in flight. `cancel()` itself sends nothing and succeeds when none is: an action other than IDLE, `AmsSystemInfo::hidden_operation` (set by a backend whose work the action does not show: AFC's eject queue, a tool changer's mount-to-feed run), a tracked device action, or a claimed filament op. Device Operations' Abort follows the same inputs through `ams_cancel_reach()`
+**Required overrides:** `handle_status()`, `backend_log_tag()`, `get_type()`, `get_topology()`,
+`get_filament_segment()`, `get_slot_filament_segment()`, `infer_error_segment()`, `can_set_tool_mapping()`,
+`plan_job_locked()` and `plan_edit_locked()`. A backend with a mapping command also writes
+`set_tool_mapping_impl()`; `set_tool_mapping()` is non-virtual and calls it.
 
-And the pure virtuals of `AmsBackend` (`include/ams_backend.h`) that the subscription base leaves to you:
-
-- `get_type()`, `get_system_info()` -- State queries
-- `get_topology()`, `get_filament_segment()`, `get_slot_filament_segment()`, `infer_error_segment()` -- Path visualization
-- `recover()`, `reset()` -- Recovery
-- `apply_user_edit()` -- Filament identity. Every link and identity write is a person's edit
-  through `AmsState::commit_slot_edit()`; a metered weight reaches the live slot through
-  `update_slot_weight_impl()` (the `AmsSubscriptionBackend` default writes the slot and hands a
-  persist to `persist_slot_weight()`)
-- `can_set_tool_mapping()`, `set_tool_mapping_impl()` -- Tool mapping. `set_tool_mapping()` is non-virtual and calls them
-- `enable_bypass()`, `disable_bypass()`, `is_bypass_active()` -- Bypass mode
-
-**Optional `do_*` hooks**, each behind the same gate as its public entry point and each refusing with not-supported by default: `do_park_active_tool()`, `do_filament_batch()`, `do_execute_device_action()`, `do_run_device_action()` (which by default runs `do_execute_device_action()`) and `do_run_edit_follow_up()`. Two more questions shape the gate: `select_slot_moves_toolhead` (a `kTraits` field) and `filament_op_gate()`.
+**Optional `do_*` hooks**, each behind the same gate as its public entry point and each refusing with not-supported by default: `do_execute_device_action()`, `do_run_device_action()` (which by default runs `do_execute_device_action()`) and `do_run_edit_follow_up()`. A backend that implements `IToolPark` answers `park_active_tool()` with `run_park_active_tool(supports_tool_park())`. Override an operation's own `do_*` only to sequence several steps the firmware reports between, as the tool changer's mount-to-feed run does; when one operation is really another, forward to the sibling `do_*`, never to the public entry point.
 
 **Constant capabilities go in `kTraits`, not in overrides.** A capability your backend
 answers the same way for its whole life (`has_physical_tray`, `supports_auto_heat_on_load`,

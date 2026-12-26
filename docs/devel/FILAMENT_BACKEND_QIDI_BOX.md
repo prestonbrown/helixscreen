@@ -223,7 +223,7 @@ observation on a Max 4 (01.01.07.01). Not yet seen on our own Box hardware.
 | Device Actions | Eject params | `get_device_actions()` publishes the user-tunable eject distance and speed as two sliders in Filament Control |
 | Error channel | Yes | A blocked slot (`slot<N>` negative) raises a sticky CRITICAL `ErrorEvent`: worded from `retry_step` with Retry where Faults and Retry below allows it, else dismiss-only (#1172, #1041) |
 
-Not implemented: `recover()` / `reset()` / `cancel()` (return `not_supported`), bypass (above), and path visualization (`get_filament_segment()` returns `NONE`). `clear_slot_override()` IS implemented - see Slot Metadata below. `select_slot()` is deliberately `not_supported` — `load_filament()` is the only path. Filament ops gate at `FilamentOpGate::PrintActiveOnly`: `is_tool_change` is a saved variable, so one left at 1 by a crash would otherwise refuse every load from then on. A second operation is refused only while HelixScreen's own is running.
+Not implemented: `recover()` / `reset()` / `cancel()` (return `not_supported`), bypass (above), and path visualization (`get_filament_segment()` returns `NONE`). `clear_slot_override()` IS implemented - see Slot Metadata below. `select_slot()` is deliberately `not_supported` — `load_filament()` is the only path. Filament ops skip the busy check (`filament_ops_need_idle()` is false): `is_tool_change` is a saved variable, so one left at 1 by a crash would otherwise refuse every load from then on. A second operation is refused only while HelixScreen's own is running.
 
 ### Faults and Retry
 

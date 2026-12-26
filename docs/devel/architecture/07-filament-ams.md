@@ -18,7 +18,7 @@ flowchart TB
         B0["backend 0, the printer's one filament system<br/>flat slot_colors_[] / slot_statuses_[] arrays"]
     end
 
-    CONC["Concrete backends, one file each:<br/>Happy Hare, AFC, ACE, CFS, AD5X IFS, Snapmaker,<br/>QIDI Box, OpenAMS, Lane Status, Tool Changer,<br/>INDX, MultiACE<br/>- all on the AmsSubscriptionBackend NVI base"]
+    CONC["Concrete backends, one file each:<br/>Happy Hare, AFC, ACE, CFS, AD5X IFS, Snapmaker,<br/>QIDI Box, OpenAMS, Lane Status, Tool Changer,<br/>INDX, MultiACE<br/>- on AmsEngineBackend, itself on<br/>AmsSubscriptionBackend"]
 
     LANE["Lane model: LaneSourceStore<br/>one record per source, resolve() on read"]
 
@@ -47,7 +47,8 @@ flowchart TB
 | File | Role |
 |------|------|
 | [`include/ams_backend.h`](../../../include/ams_backend.h) | The `AmsBackend` contract: lifecycle, events, state queries, `BackendTraits`, capability virtuals, `create()` factories |
-| [`include/ams_subscription_backend.h`](../../../include/ams_subscription_backend.h) | `AmsSubscriptionBackend`: the NVI base every real backend derives from - final entry points, `do_*` hooks, subscription ownership, the one-in-flight op claim, resync |
+| [`include/ams_subscription_backend.h`](../../../include/ams_subscription_backend.h) | `AmsSubscriptionBackend`: the connection to Moonraker - final entry points, subscription ownership, who may act now (`ready_for_locked()`), the one-in-flight op claim, G-code with homing, lane records |
+| [`include/ams_engine_backend.h`](../../../include/ams_engine_backend.h) | `AmsEngineBackend`: runs what a backend plans - jobs ([`include/ams_job.h`](../../../include/ams_job.h)), edits ([`include/ams_lane_plan.h`](../../../include/ams_lane_plan.h)) and taking a refused one back ([`include/ams_edit_undo.h`](../../../include/ams_edit_undo.h)), drying cycles, settings the firmware never reports |
 | [`include/ams_type.h`](../../../include/ams_type.h) / [`include/ams_types.h`](../../../include/ams_types.h) | `AmsType` enum (systems + `NONE`): the only vendor taxonomy generic code sees; `kAmsTypeTraits`, one row of names and per-type facts per value |
 | [`src/printer/ams_backend.cpp`](../../../src/printer/ams_backend.cpp) | `AmsBackend::create(AmsType, ...)` and `kBackendRows`, the one table mapping enum to class |
 | [`include/ams_state.h`](../../../include/ams_state.h) | `AmsState` singleton: thread-safety note, the fixed subject set |
@@ -80,7 +81,7 @@ flowchart TB
 
 `AmsBackend` ([`include/ams_backend.h`](../../../include/ams_backend.h)) is the vendor-neutral surface: `start()`/`stop()` lifecycle, a string-event system (`EVENT_STATE_CHANGED`, `kEventSlotChanged`, `kEventLoadComplete`, ... starting at `include/ams_backend.h#EVENT_STATE_CHANGED`), state queries, filament operations, and capability questions. The constant ones are fields of one `BackendTraits` struct (`include/ams_backend.h#BackendTraits`): each backend declares a `constexpr kTraits` and the named predicates read it, so the mock's personas copy the real answers instead of restating them. The ones that depend on state stay virtuals (`manages_active_spool()`, `supports_per_tool_spool_assignment()`, `get_remap_strategy()`, ...). The static `sensor_belongs_to_backend()` dispatcher (`src/printer/ams_backend.cpp#sensor_belongs_to_backend`) keeps each backend's filament-sensor name patterns in its own file (#1054).
 
-No real backend implements the interface directly: each derives from `AmsSubscriptionBackend` ([`include/ams_subscription_backend.h#AmsSubscriptionBackend`](../../../include/ams_subscription_backend.h)), a non-virtual-interface base that makes `start()`/`stop()` and the load/unload/select/change operations `final` and dispatches to `do_*` hooks. That base is where shared discipline lives: it owns the `SubscriptionGuard` for the backend's Moonraker subscription (`include/ams_subscription_backend.h#subscription_`) and runs the print-active gate *plus a test-and-set in-flight claim* in the public entry points, so no backend can skip the gate and two surfaces cannot start concurrent ops on the same backend.
+No real backend implements the interface directly. `AmsSubscriptionBackend` ([`include/ams_subscription_backend.h#AmsSubscriptionBackend`](../../../include/ams_subscription_backend.h)) is the connection to Moonraker: it makes `start()`/`stop()` and the load/unload/select/change operations `final` and dispatches to `do_*` hooks, owns the `SubscriptionGuard` (`include/ams_subscription_backend.h#subscription_`), and runs the check for started, idle and printing *plus a test-and-set in-flight claim* in the public entry points, so no backend can skip them and two surfaces cannot start concurrent ops on the same backend. `AmsEngineBackend` ([`include/ams_engine_backend.h#AmsEngineBackend`](../../../include/ams_engine_backend.h)) stands on it and answers those hooks: a backend plans a job, an edit or a dryer command as plain data, and the engine sends it, shows it as busy, decides when it is over and takes a refused one back. Every backend derives from the engine except `AmsBackendLaneStatus`, which reads lanes another program runs and has nothing to plan. FILAMENT_MANAGEMENT.md § "Adding a filament backend" is the way in.
 
 | Backend | File | System |
 |---------|------|--------|

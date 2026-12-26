@@ -14,6 +14,12 @@ architecture, slot metadata, filament-op dispatch, endless spool, mock mode, and
 add-a-backend guide. One leaf doc per backend (`docs/devel/FILAMENT_BACKEND_*.md`)
 carries its protocol, data sources, G-code commands, topology and capability table.
 
+- **A backend plans, the engine acts.** It derives from `AmsEngineBackend` and fills `plan_job_locked()`
+  and `plan_edit_locked()`; it never sends an operation, shows itself busy, counts a timeout or
+  repeats a check by hand. What two backends would decide the same way goes in the engine
+  (`FILAMENT_MANAGEMENT.md` § "Adding a filament backend").
+- Jobs, edits, dryers: `ams_engine_backend.*`. Moonraker, homing, the started/idle/printing check
+  (`ready_for_locked()`), lane records: `ams_subscription_backend.*`.
 - `AmsState` never names a backend; vendor knowledge stays inside its `AmsBackend*`
   class (`.claude/rules/vendor-abstraction.md`).
 - **CFS on K1:** read `docs/devel/printer-research/CREALITY_CFS_K1_INTERNALS.md` first. `BOX_*` command

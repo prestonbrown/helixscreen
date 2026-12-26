@@ -1,7 +1,8 @@
 # One filament engine under eleven backends
 
-**Issue:** prestonbrown/helixscreen#2422. **Date:** 2026-12-26. **Status:** steps 1 to 4 of 10 built
-(the engine's jobs, edits, dryer, bypass, insert check and unreported settings, with OpenAMS, the ACE, the QIDI Box and AFC on it), tested on the mock only.
+**Issue:** prestonbrown/helixscreen#2422. **Date:** 2026-12-26. **Status:** all ten steps built;
+every backend but Lane Status is on the engine. Tested on test doubles only, never on a printer.
+How to write a backend: `docs/devel/FILAMENT_MANAGEMENT.md` § "Adding a filament backend".
 **Goal (Preston):** refactor as much as possible and clean up comments, for a clean, maintainable codebase. Bugs first.
 
 Eleven backends (AFC, Happy Hare, CFS, AD5X IFS, Snapmaker U1, MultiACE, ToolChanger, INDX, ACE,
@@ -50,9 +51,8 @@ engine; this is one, and the last column says which overlap it settles.
 
 Besides the table in the next section, the engine deletes every private "operation generation",
 both hand-written stuck timers, the separate `*_available()` overrides, and the dead
-`reset_tool_mappings()` overrides (74 lines). At the end
-`AmsEngineBackend` and `AmsSubscriptionBackend` become one class again; two exist only so that
-converted and unconverted backends can live side by side.
+`reset_tool_mappings()` overrides (74 lines). `AmsEngineBackend` and `AmsSubscriptionBackend`
+stay two classes ("What step 10 changed").
 
 ## One of each
 
@@ -61,20 +61,17 @@ backend deletes that backend's copy.
 
 | Rule | The one form | Deleted (step) |
 |---|---|---|
-| A refused edit goes back | `begin_edit_undo_locked()`, `undo_edit_if_rejected()`, called only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | Happy Hare `send_gate_edit()`, `gate_edits_` (6, gone). The hand-written calls in AFC (4, gone), ToolChanger and INDX (5), AD5X (7, gone), U1 (9, gone). With no user left: `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (10) |
+| A refused edit goes back | `EditUndoLog` (`include/ams_edit_undo.h`) and `undo_edit()`, used only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | Happy Hare `send_gate_edit()`, `gate_edits_` (6, gone). The hand-written calls in AFC (4, gone), ToolChanger and INDX (5), AD5X (7, gone), U1 (9, gone). `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (10, gone) |
 | The record's temperatures on a repainted lane | `apply_record_temps_locked()`, called only by the engine, in both the frame and the repaint. `firmware_holds_nozzle_temp_locked()` says that the firmware takes the nozzle's from an edit | OpenAMS's two calls (1). ACE `user_temps_`, `forget_user_temps_locked()` (2). AD5X `paint_record_temps_locked()` (7, gone). CFS's repaint hook (8, gone) |
 | A stop clears state once Klipper ran it | `send_dryer()`, `settle_dryer()` and one counter, `dryer_commands_`: a stop answered late never ends a cycle started after it. State where heat is concerned does not rest on the order of answers | QIDI `dry_starts_` and its refusal rollback (3, gone). Happy Hare `send_heater_stop()`, `dry_starts_`, `dry_end_epoch_` (6, gone). CFS `bypass_request_` (8, gone) |
 | A failed script does not leave the nozzle hot | `JobPlan::ends_nozzle_off`, sent by `finish_job()` once the script is over, unless a print holds the printer | QIDI `send_nozzle_script()` (3, gone). AD5X had its own tail (7, gone), CFS has one (8) |
 | A timeout is not an end | `run_job()` calls `wait_out_script()`; the job then ends as `Unanswered`: idle, with neither the done event nor a reason | The calls in OpenAMS (1), ACE (2), CFS (8). The early returns in AFC's dispatch (4, gone), ToolChanger's (5), AD5X `fail_op_after_macro()` (7, gone) |
 | A setting the firmware never reports | `sent_values_`, by device action id, for every backend | AFC `runtime_settings_`, `send_runtime_setting()` (4, gone) |
-| Started, busy, printing | `ready_for_locked(Need)`, under `mutex_`, in the critical section that also plans | `check_preconditions()` and its 27 calls, each with its backend; `state_preconditions_unlocked()` (10) |
+| Started, busy, printing | `ready_for_locked(Need)`, under `mutex_`, in the critical section that also plans | `check_preconditions()` and its 27 calls, `state_preconditions_unlocked()`, `FilamentOpGate` (10, gone) |
 
-**The check has one locking rule.** Today `check_preconditions()` is called both with and without
-`mutex_`. That is harmless only because everything that writes the action, and every such caller,
-runs on the main thread. It cannot lock for itself: fourteen of its 27 callers already hold the lock.
-In the engine the caller always holds it. A job asks for *Idle*, or *NoPrint* when its plan says
-`moves_toolhead`; Cancel, Recover and the dryer ask only for *Started*. Only ToolChanger's feeder
-and nozzle-clean commands, which are no jobs, call it from a backend.
+**The check has one locking rule:** the caller holds `mutex_`, and plans in the same lock. An operation
+asks for *Idle*, plus the print gate where it moves the toolhead; a command that is no job asks for
+*NoPrint* when it moves the machine; Recover, Reset and the dryer ask only for *Started*.
 
 **Two forms differ today, so merging them changes something:**
 
@@ -301,6 +298,26 @@ ToolChanger and INDX moved together, since INDX is a tool changer and sent throu
 
 **Files:** Snapmaker is one class in nine files, each with one subject.
 
+### What step 10 changed
+
+| The design | Wrong because | Now |
+|---|---|---|
+| The two classes become one | It makes one class of about 2,800 lines, and `AmsBackendLaneStatus`, which only reads another program's lanes, would have to plan jobs and edits | Two, each header saying what belongs in it. The Moonraker base: lifecycle, frames, G-code and homing, who may act, lane records. The engine: jobs, edits, dryers, unreported settings |
+| The edit undo is the base's | Only the engine undoes an edit | Moved, with the record's temperatures and `wait_out_script()`. Its arithmetic is `EditUndoLog` in `ams_edit_undo.*`: values, no backend |
+| *NoPrint* when a plan says `moves_toolhead` | No plan has that field. What moves the toolhead is known from the kind of operation, before there is a plan | `Need` has *Started*, *Idle*, *NoPrint*; the print gate of a public operation stays in `run_filament_op()` |
+| A gate enum per backend | It had two values and one user of the second | `filament_ops_need_idle()`, false for the QIDI Box |
+
+- ToolChanger's feeder and nozzle-clean commands, AFC's eject and the ACE, MultiACE, AD5X and Happy Hare
+  commands that are no jobs ask the check in the lock they plan in.
+- `reset_tool_mappings()` is gone from every backend: no screen called it.
+- **No file was split:** the longest here is `ams_backend.h`, at about 1,680 lines.
+
+**Left as it is:** a second homing helper, `ensure_homed_then()` in `src/printer/toolhead_homing.cpp`,
+serves callers that are no backend.
+
+**A gap found, unchanged:** when a slot is cleared while an earlier edit still waits for Klipper, and
+that edit is then refused, the record from before the edit may come back.
+
 ### The pilot, in short
 
 ```cpp
@@ -420,19 +437,20 @@ it replaces, stop there.**
 | 7 | AD5X (done) | unseen jobs with something to remember, jobs with nothing to send | 5,208, **4,744** | 3,497, **847** |
 | 8 | CFS (done) | verdict on a job, unwind, who reports a refusal | 4,947, **4,832** | 2,797, **1,101** |
 | 9 | Snapmaker, MultiACE (done) | a job of several operations gets their time | 5,397, **5,294** | 2,147, **1,044** |
-| 10 | Shared base folded into one class | removes the old hooks | 3,772, 3,285 | 3,393, 2,430 |
+| 10 | Shared base (done) | one started/idle/printing check; the edit undo joins the engine | 3,932, **3,504** | 3,407, **982** |
 | | The engine itself, after step 1 | | 0, **523** | 0, **117** |
 | | The engine itself, after step 2 | | 523, **635** | 117, **140** |
 | | The engine itself, after step 3 | | 641, **714** | 141, **161** |
 | | The engine itself, after step 4 | | 721, **871** | 162, **187** |
 | | The engine itself, after step 8 | | 933, **1,137** | 198, **228** |
 | | The engine itself, after step 9 | | 1,137, **1,137** | 228, **227** |
-| | The engine itself, at the end | | 0, 1,090 | 0, 265 |
+| | The engine itself, after step 10 | | 1,137, **1,418** | 227, **277** |
 
 Bold is measured. Step 1 also added 2 lines of code and 3 of comments to the shared base, and step 2
 added 7 and 1. Step 2 took another 25 code lines from OpenAMS (918 and 103, now 919 and 103), and step 3 took 15 and 4 from the ACE (now 2,338 and 306). "After" for AFC, ACE and QIDI samples came from written-out rewrites; the
 rest is estimated and good to about a third of each saving. Files: `include/ams_backend_<name>*.h`
-and `src/printer/ams_backend_<name>*.cpp`; step 10 is `ams_backend` and `ams_subscription_backend`.
+and `src/printer/ams_backend_<name>*.cpp`; step 10 is `ams_backend` and `ams_subscription_backend`, and the engine is
+`ams_engine_backend`, `ams_job`, `ams_lane_plan` and `ams_edit_undo`.
 
 What could break on hardware, and what pins it today (`tests/unit/`):
 
@@ -449,7 +467,7 @@ What could break on hardware, and what pins it today (`tests/unit/`):
 | 9 | A write during a print resets pressure advance; a batch overlaps a print start | `test_ams_backend_snapmaker*.cpp`, `test_snapmaker_batch_filament_ops.cpp`, `test_ams_backend_multiace.cpp` | Closed: a MultiACE dryer out of reach still reads as on |
 | 10 | Anything | All of the above and `test_ams_backend_conformance.cpp` | |
 
-Every step also runs `test_ams_backend_conformance.cpp`, `test_ams_paused_filament_ops.cpp`,
+Step 10 runs all of them. Every step also runs `test_ams_backend_conformance.cpp`, `test_ams_paused_filament_ops.cpp`,
 `test_ams_filament_op_claim.cpp`, `test_ams_klipper_restart_expiry.cpp` and
 `test_lane_backend_observations.cpp`. The rules in "What the engine decides" are tested once, on
 the engine, and the per-backend copies of those tests go. Steps 2, 7, 8 and 9 want one load, one
@@ -509,7 +527,15 @@ of comments; step 2 took 424 code lines and 686 of comments out again, step 3 an
 included). AFC kept about 950 code lines more than its estimate, so the honest code total is nearer
 39,200 than 38,200, and its comments about 770 fewer.
 
+**Measured at the end of step 10,** over every `ams_backend*`, `ams_subscription_backend*` and engine
+file, the mock included: code 45,215 to 43,420 (-4%), comments 20,868 to 9,036 (-57%). The code came
+out well above the estimate and the comments well below it: what the later steps took for
+duplicated rules was the firmware's own, as each of them says.
+
 ## Unproven
+
+- Step 10 ran against test doubles. It moves every backend's check and homing path without meaning to
+  change either; no printer has run a load, an edit or a restart on it.
 
 - Step 1 ran against test doubles and never on an OpenAMS. The hard cases are still only
   syntax-checked.
