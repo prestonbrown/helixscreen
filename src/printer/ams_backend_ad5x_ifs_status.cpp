@@ -762,6 +762,9 @@ void AmsBackendAd5xIfs::update_slot_from_state(int slot_index) {
 
     entry->info.mapped_tool = find_first_tool_for_port(slot_index + 1);
 
+    // Against the baseline the detectors below move.
+    drop_outgoing_temps_locked(slot_index, materials_[idx]);
+
     // External-edit detection MUST run BEFORE apply_resolved_lane: it compares
     // a firmware reading against the last firmware baseline, and
     // apply_resolved_lane overwrites entry->info with the lane's resolved
