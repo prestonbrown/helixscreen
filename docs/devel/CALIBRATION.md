@@ -55,7 +55,10 @@ cover those. The end-user view is [docs/user/guide/calibration.md](../user/guide
 | `include/ui_rotation_distance_overlay.h`, `src/ui/calibration/ui_rotation_distance_overlay.cpp`, `ui_xml/rotation_distance_overlay.xml`, `src/ui/calibration/ui_rotation_distance_sketch.cpp` | Calibration -> Rotation distance |
 | `include/skew_ring.h`, `src/calibration/skew_ring.cpp` | Skew ring: the ring's geometry and the arithmetic from eight lengths to skew, shrinkage and wall offset. No LVGL |
 | `include/skew_ring_session.h`, `src/calibration/skew_ring_session.cpp` | The readings: which spot is next, the third reading, what to measure again. Stored as they are typed |
-| `include/skew_ring_print.h`, `src/calibration/skew_ring_print.cpp` | A shipped toolpath adapted to this printer |
+| `include/toolpath_print.h`, `src/calibration/toolpath_print.cpp` | A shipped toolpath (`toolpath::Model`) adapted to this printer. No LVGL |
+| `include/toolpath_printer.h`, `src/ui/calibration/toolpath_printer.cpp` | `ToolpathPrinter`: the filament, the refusals, and one print from file to finish. The ring and the cube each own one |
+| `include/skew_ring_print.h`, `include/test_cube_print.h` | Which toolpaths the ring and the cube ship |
+| `include/ui_test_cube_overlay.h`, `src/ui/calibration/ui_test_cube_overlay.cpp`, `ui_xml/test_cube_overlay.xml` | Calibration -> Test cube; publishes `test_cube_*` |
 | `include/skew_save.h`, `src/calibration/skew_save.cpp` | The config edits that save or remove a skew, as a plan to show first. Macro reading, `MacroEdit` and `managed_by_firmware()` are `include/macro_edit.h`; the config reader and preview wording are `include/macro_edit_ui.h` |
 | `include/skew_ring_runner.h`, `src/ui/calibration/skew_ring_runner.cpp`, `src/ui/calibration/skew_save_runner.cpp` | The run and the save; publish `skew_ring_*` |
 | `src/ui/calibration/ui_skew_ring_overlay.cpp`, `ui_xml/skew_ring_overlay.xml`, `src/ui/calibration/ui_skew_ring_sketch.cpp` | Calibration -> Skew and shrinkage |
@@ -120,6 +123,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `tip_forming` | Tip forming | OnRequest | the filament system forms tips the screen can tune |
 | `rotation_distance` | Rotation distance | OnRequest | the config gives the active extruder a `rotation_distance` |
 | `skew_ring` | Skew and shrinkage | Optional | a shipped ring fits the bed (`skew_ring_fits`) |
+| `test_cube` | Test cube | OnRequest | the cube fits the bed (`test_cube_fits`) |
 
 The "Shown when" column is `applies()` (`src/printer/calibration_catalog.cpp#applies`), which
 mirrors the capability conditions the Advanced panel's old calibration rows used.
@@ -1181,3 +1185,39 @@ profile that lacks one.
 
 Klipper reports a profile name after `SET_SKEW CLEAR=1` too, so the name alone does not say that
 correction is on. Not in the ESP32 image.
+
+## Test Cube
+
+Calibration -> Test cube prints the HelixScreen cube: 25.00 mm on every side, the ribbon mark on
+the front, the axis letters, and marks at 5, 10, 15 and 20 mm on the Z side. It measures nothing
+itself and changes no calibration: an XY skew the printer has loaded stays on, unlike for the ring.
+
+**The confirmation** is every test print's own, `confirm_test_print()` (`include/pa_tower_start.h`):
+whose commands the printer will follow (`test_print_source()`), then the clear bed. Settings ->
+Safety & Alerts -> Confirm test prints turns it off, and then only a print still on the bed asks. How a test print
+starts on each printer: `docs/devel/PRINTER_MANAGER.md` § "Test Print Commands".
+
+**Slice it yourself** shows a QR code for `docs/images/user/test-cube.stl` on main (`kModelLink`,
+`include/test_cube_print.h`), so moving the file breaks the code on every installed screen. It is
+the 0.4 mm cube from `model.py --small`, and 903 KB, and no package carries it. The ring has no such button: its
+print turns skew correction off, and a ring sliced elsewhere would be measured with it on.
+
+**The toolpaths.** `assets/test_cube/` has one per nozzle (0.2, 0.4, 0.6, 0.8 mm), sliced by
+`scripts/gen_test_cube_toolpaths.py` from `tools/test_cube/model.py`, whose ribbon and letters are
+sized to each nozzle's line. `tools/test_cube/preview.py` draws a toolpath at its real line width:
+look at it before shipping a new one. OrcaSlicer's output differs from run to run, so a
+regenerated file is never byte-identical. `model.py --parts` writes the cube as four parts for a
+multicolor print from a slicer; the screen prints one color.
+
+**The print** goes through `ToolpathPrinter`, as the ring's does. `helix_test_cube.gcode` is not a
+tuner print (`is_tuner_print()`), so the usual completion message shows, and the file stays on the
+printer for a reprint. The next cube replaces it. A finished cube is dated in the calibration
+history.
+
+A print file made from a toolpath lowers the acceleration limit and puts the printer's own back in
+its last lines. `ToolpathAccelLimit` (`include/toolpath_printer.h`) covers the prints that never
+get there: it follows every print of the cube's or the ring's file, whoever started it, and restores
+the limit when that print is cut short. It takes the limit only while no job runs, since homing and
+start macros lower it for themselves; without one it restores the configured `max_accel`.
+
+Not in the ESP32 image: its flash has no room for the toolpaths.

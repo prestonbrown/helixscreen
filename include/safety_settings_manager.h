@@ -109,6 +109,20 @@ class SafetySettingsManager {
         settings_.set(Key::PowerConfirm, require);
     }
 
+    /** @brief Whether a test print (cube, ring, tower) says how it prints and asks first */
+    bool get_test_print_require_confirmation() const {
+        return settings_.get_bool(Key::TestPrintConfirm);
+    }
+    void set_test_print_require_confirmation(bool require) {
+        settings_.set(Key::TestPrintConfirm, require);
+    }
+    /** @brief Take the printer's own default, unless the user has chosen */
+    void default_test_print_require_confirmation(bool require) {
+        if (!settings_.stored(Key::TestPrintConfirm)) {
+            settings_.show_default(Key::TestPrintConfirm, require ? 1 : 0);
+        }
+    }
+
     /** @brief Remote-screen power target for the Advanced Shutdown and Reboot rows */
     PowerTarget get_power_target() const {
         return static_cast<PowerTarget>(settings_.get(Key::PowerTarget));
@@ -156,6 +170,11 @@ class SafetySettingsManager {
         return settings_.subject(Key::ToolChangeConfirm);
     }
 
+    /** @brief Test-print confirmation subject (integer: 0=print at once, 1=confirm) */
+    lv_subject_t* subject_test_print_require_confirmation() {
+        return settings_.subject(Key::TestPrintConfirm);
+    }
+
     /** @brief Motors-off confirmation subject (integer: 0=disable at once, 1=confirm) */
     lv_subject_t* subject_motors_off_require_confirmation() {
         return settings_.subject(Key::MotorsOffConfirm);
@@ -189,6 +208,7 @@ class SafetySettingsManager {
         MotorsOffConfirm,
         PowerConfirm,
         PowerTarget,
+        TestPrintConfirm,
         COUNT
     };
 

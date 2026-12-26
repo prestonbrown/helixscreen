@@ -14,6 +14,7 @@
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "panel_widget_manager.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
@@ -34,13 +35,44 @@ using json = nlohmann::json;
 
 namespace {
 
+/// Reports the acceleration limit a print left behind.
+class AccelClient : public helix::testing::MockClientSubclass {
+  public:
+    using MockClientSubclass::MockClientSubclass;
+    using MockClientSubclass::send_jsonrpc;
+    RequestId send_jsonrpc(const std::string& method, const json& params,
+                           SharedCallback<void(const json&)> on_success,
+                           SharedCallback<void(const MoonrakerError&)> on_error,
+                           uint32_t timeout_ms, bool silent,
+                           std::optional<rpc_error_policy::CallerIntent> intent) override {
+        if (live_accel > 0.0 && params.contains("objects") &&
+            params["objects"].contains("toolhead")) {
+            on_success({{"result", {{"status", {{"toolhead", {{"max_accel", live_accel}}}}}}}});
+            return 1;
+        }
+        if (live_accel > 0.0 && params.contains("script")) {
+            const std::string script = params["script"];
+            if (script.rfind("SET_VELOCITY_LIMIT ACCEL=", 0) == 0) {
+                live_accel = std::stod(script.substr(25));
+            }
+        }
+        return MockClientSubclass::send_jsonrpc(method, params, std::move(on_success),
+                                                std::move(on_error), timeout_ms, silent, intent);
+    }
+    double live_accel = 0.0;
+};
+
 /// Keeps the stored document and answers reads when the test says so.
 class SkewApi : public MoonrakerAPIMock {
   public:
     using MoonrakerAPIMock::MoonrakerAPIMock;
-    void database_get_item(const std::string&, const std::string&,
+    void database_get_item(const std::string&, const std::string& key,
                            helix::SharedCallback<void(const json&)> on_success,
                            ErrorCallback) override {
+        if (key == "toolpath_prints") {
+            on_success(stored_accel);
+            return;
+        }
         pending = std::move(on_success);
         if (!hold) {
             answer();
@@ -50,6 +82,8 @@ class SkewApi : public MoonrakerAPIMock {
                             helix::SharedCallback<void()> on_success, ErrorCallback) override {
         if (ns == "helix-screen" && key == "skew_ring") {
             stored = value;
+        } else if (key == "toolpath_prints") {
+            stored_accel = value;
         }
         if (on_success) {
             on_success();
@@ -61,6 +95,7 @@ class SkewApi : public MoonrakerAPIMock {
         }
     }
     json stored;
+    json stored_accel = json::object();
     bool hold = false;
     helix::SharedCallback<void(const json&)> pending;
 };
@@ -83,9 +118,12 @@ template <class Base> struct SkewFixtureOn : Base {
         AmsState::instance().clear_backends();
         bed_size(350);
         make_runner();
+        make_accel();
     }
     ~SkewFixtureOn() override {
         runner.reset();
+        PanelWidgetManager::instance().unregister_shared_resource<ToolpathAccelLimit>(accel.get());
+        accel.reset();
         set_moonraker_api(previous_api_);
         drain();
         client.disconnect();
@@ -99,6 +137,13 @@ template <class Base> struct SkewFixtureOn : Base {
         runner = std::make_unique<SkewRingRunner>(state);
         runner->init_subjects();
         runner->set_on_printed([this]() { ++printed; });
+    }
+    /// As a start of the app does.
+    void make_accel() {
+        accel = std::make_unique<ToolpathAccelLimit>(state);
+        PanelWidgetManager::instance().register_shared_resource<ToolpathAccelLimit>(accel.get());
+        accel->load(*api);
+        drain();
     }
     void status(const json& s) {
         state.update_from_status(s);
@@ -164,10 +209,11 @@ template <class Base> struct SkewFixtureOn : Base {
         return lv_subject_get_int(s);
     }
 
-    helix::testing::ShutdownFirst<helix::testing::MockClientSubclass> client;
+    helix::testing::ShutdownFirst<AccelClient> client;
     PrinterState state;
     std::unique_ptr<SkewApi> api;
     std::unique_ptr<SkewRingRunner> runner;
+    std::unique_ptr<ToolpathAccelLimit> accel;
     int printed = 0;
 
   private:
@@ -184,10 +230,10 @@ const std::string kFile = "helix_skew_ring.gcode";
 
 TEST_CASE_METHOD(SkewFixture, "skew ring: refuses a print it cannot make",
                  "[calibration][skew_ring]") {
-    REQUIRE(runner->can_print() == SkewRingRefusal::Ok);
+    REQUIRE(runner->can_print() == ToolpathRefusal::Ok);
     SECTION("a job holds the printer") {
         job("printing", "cube.gcode");
-        CHECK(runner->can_print() == SkewRingRefusal::JobHoldsMachine);
+        CHECK(runner->can_print() == ToolpathRefusal::JobHoldsMachine);
     }
     SECTION("filament that is not 1.75 mm") {
         PrinterDiscovery hw;
@@ -195,7 +241,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: refuses a print it cannot make",
         state.set_hardware(hw);
         drain();
         bed_size(350);
-        CHECK(runner->can_print() == SkewRingRefusal::Filament);
+        CHECK(runner->can_print() == ToolpathRefusal::Filament);
     }
 }
 
@@ -232,8 +278,8 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: print, cool, measure", "[calibration][
 
 TEST_CASE_METHOD(SkewFixture, "skew ring: prints from the lanes of a filament system",
                  "[calibration][skew_ring]") {
-    CHECK(runner->lanes().empty());
-    CHECK_FALSE(runner->lane());
+    CHECK(runner->printer().lanes().empty());
+    CHECK_FALSE(runner->printer().lane());
 
     // PLA, silk PLA, ASA and an empty lane; the loaded one is the silk PLA, fed by tool 6.
     auto mock = std::make_unique<AmsBackendMock>(4);
@@ -260,15 +306,15 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: prints from the lanes of a filament sy
         }
         return out;
     };
-    CHECK(slots(runner->lanes()) == std::vector<int>{0, 1, 2});
+    CHECK(slots(runner->printer().lanes()) == std::vector<int>{0, 1, 2});
 
     runner->select_lane(2);
-    CHECK(runner->marks_lanes().empty()); // nothing here bonds to ASA
+    CHECK(runner->printer().marks_lanes().empty()); // nothing here bonds to ASA
     runner->select_lane(1);
-    CHECK(slots(runner->marks_lanes()) == std::vector<int>{0});
-    CHECK_FALSE(runner->marks_lane());
+    CHECK(slots(runner->printer().marks_lanes()) == std::vector<int>{0});
+    CHECK_FALSE(runner->printer().marks_lane());
     runner->select_marks_lane(0);
-    REQUIRE(runner->marks_lane());
+    REQUIRE(runner->printer().marks_lane());
     PrinterDiscovery hw;
     hw.parse_objects(json::array({"extruder", "heater_bed"}));
     state.set_hardware(hw);
@@ -309,6 +355,38 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: a canceled or refused print says why",
         CHECK(api->job_mock().started_prints().empty());
         CHECK_FALSE(text("skew_ring_error").empty());
     }
+}
+
+TEST_CASE_METHOD(SkewFixture, "a cut-short toolpath print leaves the printer its own acceleration",
+                 "[calibration][skew_ring][test_cube]") {
+    const std::string cube = "helix_test_cube.gcode";
+    job("printing", cube); // from the print history
+    client.live_accel = 500;
+    make_accel();
+    SECTION("canceled after a restart") {
+        job("cancelled", cube);
+        CHECK(client.last_send_script() == "SET_VELOCITY_LIMIT ACCEL=10000.0");
+    }
+    SECTION("the next print does not take the file's limit for the printer's") {
+        job("complete", "other.gcode");
+        start_print();
+        const std::string& file = api->transfers_mock().path_uploads().front().content;
+        CHECK(file.find("\nSET_VELOCITY_LIMIT ACCEL=10000\n") != std::string::npos);
+    }
+}
+
+TEST_CASE_METHOD(SkewFixture, "the limit homing sets is not taken for the printer's own",
+                 "[calibration][skew_ring][test_cube]") {
+    const bool ours = GENERATE(true, false);
+    if (ours) {
+        start_print();
+    }
+    const std::string file = ours ? kFile : "helix_test_cube.gcode";
+    client.live_accel = 300; // homing
+    job("printing", file);
+    client.live_accel = 10000; // the file's last lines
+    job("complete", file);
+    CHECK(client.live_accel == 10000);
 }
 
 TEST_CASE_METHOD(SkewFixture, "skew ring: a restart loses nothing", "[calibration][skew_ring]") {
@@ -364,7 +442,7 @@ TEST_CASE_METHOD(SkewDialogFixture, "skew ring: print it again asks before print
     runner->print_again();
     drain();
     CHECK(helix::test::top_modal_text().find(
-              "Clean the plate and the nozzle tip first. Clear the bed.") != std::string::npos);
+              "Clear the bed, then clean the plate and the nozzle tip.") != std::string::npos);
     // Nothing prints and nothing changes until the dialog is answered.
     CHECK(runner->stage() == SkewRingStage::Cooling);
     CHECK(api->job_mock().started_prints().size() == 1);

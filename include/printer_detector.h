@@ -22,6 +22,9 @@ class Config;
 namespace helix {
 class PrinterDiscovery;
 }
+namespace helix::tuning {
+struct TestPrintEntry;
+}
 namespace helix::printer_images {
 struct HardwareFacts;
 }
@@ -504,6 +507,14 @@ class PrinterDetector {
      * @return Profile name (e.g., "forge_x"), or empty string if not specified
      */
     static std::string get_print_start_profile(const std::string& printer_name);
+
+    /**
+     * @brief How a printer runs its test prints, from its `test_print` object
+     *
+     * Empty when the entry has none. An entry whose commands hold an unknown placeholder
+     * is refused whole, with a log line, and reads as empty.
+     */
+    static helix::tuning::TestPrintEntry get_test_print(const std::string& printer_name);
 
     /**
      * @brief First-print pre-print phase durations for a printer

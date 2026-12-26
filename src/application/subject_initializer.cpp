@@ -73,6 +73,7 @@
 #include "rotation_distance_runner.h"
 #include "skew_ring_runner.h"
 #include "tip_forming_runner.h"
+#include "toolpath_printer.h"
 #endif
 #include "ui_config_restart_offer.h"
 
@@ -148,6 +149,7 @@ SubjectInitializer::~SubjectInitializer() {
     widgets.unregister_shared_resource<helix::ui::RotationDistanceRunner>(
         m_rotation_distance_runner.get());
     widgets.unregister_shared_resource<helix::ui::SkewRingRunner>(m_skew_ring_runner.get());
+    widgets.unregister_shared_resource<helix::ui::ToolpathAccelLimit>(m_toolpath_accel_limit.get());
 #endif
 }
 
@@ -542,6 +544,10 @@ void SubjectInitializer::init_temperature_control(helix::IMoonrakerAPI* api) {
     m_skew_ring_runner->init_subjects();
     helix::PanelWidgetManager::instance().register_shared_resource<helix::ui::SkewRingRunner>(
         m_skew_ring_runner.get());
+    // The acceleration limit a print of the ring or the cube changes, whoever started it.
+    m_toolpath_accel_limit = std::make_unique<helix::ui::ToolpathAccelLimit>(get_printer_state());
+    helix::PanelWidgetManager::instance().register_shared_resource<helix::ui::ToolpathAccelLimit>(
+        m_toolpath_accel_limit.get());
 #endif
 
     // Drying on the heated bed (prestonbrown/helixscreen#1730). restore() brings

@@ -69,6 +69,8 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
      Tier::OnRequest, 10, true, false, false, true, kPrereqNone},
     {StepKind::SkewRing, "skew_ring", TR_NOOP("Skew and shrinkage"), Tier::Optional, 90,
      true, false, true, true, kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
+    {StepKind::TestCube, "test_cube", TR_NOOP("Test cube"), Tier::OnRequest, 15,
+     true, false, true, false, kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
 }};
 // clang-format on
 
@@ -129,6 +131,8 @@ bool applies(const StepRow& row, const CatalogInputs& in) {
         return in.has_extruder_drive;
     case StepKind::SkewRing:
         return in.skew_ring_fits;
+    case StepKind::TestCube:
+        return in.test_cube_fits;
     }
     return false;
 }

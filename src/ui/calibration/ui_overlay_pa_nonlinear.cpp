@@ -801,14 +801,17 @@ void PaNonlinearOverlay::confirm_print() {
     if (stage_ != READY || !proc_ || proc_->done()) {
         return;
     }
+    if (const auto reason = test_print_start_refusal(params_.macros); !reason.empty()) {
+        fail(reason);
+        return;
+    }
     if (refuse_empty_toolhead(params_.tool, object_lifetime_.token())) {
         return;
     }
     confirm_tower_print(
-        fmt::format(fmt::runtime(lv_tr("Clear the plate and load {}. The firmware prints its "
-                                       "tower in the middle of the bed while it sweeps {}.")),
-                    params_.material, param_label(proc_->current().sweep.param)),
-        object_lifetime_.token(), []() { get_global_pa_nonlinear_overlay().print_pass(); });
+        fmt::format(fmt::runtime(lv_tr("Clear the bed and load {}.")), params_.material),
+        params_.macros, object_lifetime_.token(),
+        []() { get_global_pa_nonlinear_overlay().print_pass(); });
 }
 
 void PaNonlinearOverlay::print_pass() {

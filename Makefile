@@ -1772,6 +1772,9 @@ install: translation-packs
 	@if [ -d assets/images ]; then cp -a assets/images "$(DESTDIR)/opt/helixscreen/assets/"; fi
 	@if [ -d assets/sounds ]; then cp -a assets/sounds "$(DESTDIR)/opt/helixscreen/assets/"; fi
 	@if [ -d assets/config ]; then cp -a assets/config "$(DESTDIR)/opt/helixscreen/assets/"; fi
+	@# the shipped toolpaths of the skew ring and the test cube
+	@if [ -d assets/skew_ring ]; then cp -a assets/skew_ring "$(DESTDIR)/opt/helixscreen/assets/"; fi
+	@if [ -d assets/test_cube ]; then cp -a assets/test_cube "$(DESTDIR)/opt/helixscreen/assets/"; fi
 	@# filaments.json: unified filament catalog, loaded on demand by FilamentCatalog
 	@if [ -f assets/filaments.json ]; then cp -a assets/filaments.json "$(DESTDIR)/opt/helixscreen/assets/"; fi
 	@echo "  → assets/"

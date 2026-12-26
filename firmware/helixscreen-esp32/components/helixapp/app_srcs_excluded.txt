@@ -158,6 +158,7 @@ src/calibration/skew_ring.cpp  # not in the v1 Core+AMS cut
 src/calibration/skew_save.cpp  # not in the v1 Core+AMS cut
 src/calibration/skew_ring_print.cpp  # calibration print; the image ships no ring toolpaths
 src/calibration/skew_ring_session.cpp  # not in the v1 Core+AMS cut
+src/calibration/toolpath_print.cpp  # calibration print; the image ships no toolpaths
 src/calibration/sweep_synth.cpp  # not in the v1 Core+AMS cut
 src/helix_splash.cpp  # not in the v1 Core+AMS cut
 src/helix_watchdog.cpp  # not in the v1 Core+AMS cut
@@ -493,6 +494,8 @@ src/ui/calibration/ui_rotation_distance_sketch.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/skew_ring_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/skew_save_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/macro_edit_ui.cpp  # the config reader and preview wording of the screens that edit a macro
+src/ui/calibration/toolpath_printer.cpp  # prints the shipped toolpaths, which the image leaves out
+src/ui/calibration/ui_test_cube_overlay.cpp  # prints the shipped toolpaths, which the image leaves out
 src/ui/calibration/ui_skew_ring_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_skew_ring_sketch.cpp  # not in the v1 Core+AMS cut
 src/content/user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder

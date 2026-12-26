@@ -37,6 +37,7 @@ class ColdPullRunner;
 #if !defined(HELIX_PLATFORM_ESP32)
 class RotationDistanceRunner;
 class SkewRingRunner;
+class ToolpathAccelLimit;
 class TipFormRunner;
 #endif
 class PlrOfferController;
@@ -183,6 +184,7 @@ class SubjectInitializer {
     std::unique_ptr<helix::ui::RotationDistanceRunner> m_rotation_distance_runner;
     /// The skew ring calibration: its print and its readings outlive the overlay.
     std::unique_ptr<helix::ui::SkewRingRunner> m_skew_ring_runner;
+    std::unique_ptr<helix::ui::ToolpathAccelLimit> m_toolpath_accel_limit;
 #endif
     std::unique_ptr<helix::BedDryingController> m_bed_drying;
     std::unique_ptr<TemperatureService> m_temp_control_panel;

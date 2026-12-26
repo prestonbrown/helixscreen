@@ -3,6 +3,7 @@
 
 #include "tuning_test_print.h"
 
+#include "core/text_io.h"
 #include "filament_database.h"
 #include "gcode_wait_line.h"
 #include "max_flow.h"
@@ -21,8 +22,8 @@ namespace {
 /// most explicit first.
 constexpr const char* kBedParams[] = {"BED_TEMP", "BED", "BED_TEMPERATURE", "BEDTEMP"};
 constexpr const char* kNozzleParams[] = {
-    "EXTRUDER_TEMP", "EXTRUDER", "HOTEND_TEMP",         "HOTEND",
-    "NOZZLE_TEMP",   "NOZZLE",   "EXTRUDER_TEMPERATURE"};
+    "EXTRUDER_TEMP", "EXTRUDER", "HOTEND_TEMP",          "HOTEND",
+    "NOZZLE_TEMP",   "NOZZLE",   "EXTRUDER_TEMPERATURE", "TOOL_TEMP"};
 /// Spellings a start macro reads the print's material under: what a material
 /// Z offset or a vendor's per-material start sequence keys on.
 constexpr const char* kMaterialParams[] = {"MATERIAL", "FILAMENT_TYPE"};
@@ -30,29 +31,179 @@ constexpr const char* kMaterialParams[] = {"MATERIAL", "FILAMENT_TYPE"};
 /// no chamber, but a macro that reads one with no default fails without it;
 /// one with a default keeps its own heat soak.
 constexpr const char* kChamberParams[] = {"CHAMBER_TEMP", "CHAMBER", "CHAMBER_TEMPERATURE"};
+/// Spellings a start macro reads the first tool under, besides the ones selects_tool()
+/// recognizes by their default.
+constexpr const char* kToolParams[] = {"INITIAL_TOOL", "INITIAL_EXTRUDER", "TOOL"};
 
-/// Whether @p material can travel as a gcode parameter value: Klipper splits
-/// parameters on whitespace and cuts a line at '#' or ';'.
-bool material_is_param_safe(std::string_view material) {
-    return !material.empty() && std::all_of(material.begin(), material.end(), [](char c) {
-        return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '+' ||
-               c == '.';
-    });
+/// Above every nozzle diameter and below every temperature.
+constexpr double kLargestNozzleMm = 5.0;
+
+constexpr const char* kPlaceholders[] = {"nozzle_temp", "bed_temp", "chamber_temp",
+                                         "tool",        "material", "x_min",
+                                         "x_max",       "y_min",    "y_max"};
+
+/// Whether @p c can stand in a gcode parameter value: Klipper splits parameters on
+/// whitespace and cuts a line at '#' or ';'.
+bool is_param_safe(char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '+' ||
+           c == '.';
 }
 
-/// The first of @p names the macro reads; with @p only_without_default, the
-/// first it reads with no |default.
-template <size_t N>
-std::string first_known(const std::vector<MacroParam>& params, const char* const (&names)[N],
-                        bool only_without_default = false) {
-    for (const char* name : names) {
-        auto it = std::find_if(params.begin(), params.end(),
-                               [name](const MacroParam& p) { return p.name == name; });
-        if (it != params.end() && !(only_without_default && !it->default_value.empty())) {
-            return name;
+/// The part of @p material a gcode parameter can hold: "PLA Matte" is PLA.
+std::string param_safe_prefix(const std::string& material) {
+    return {material.begin(), std::find_if_not(material.begin(), material.end(), is_param_safe)};
+}
+
+template <size_t N> bool is_one_of(const std::string& name, const char* const (&names)[N]) {
+    return std::any_of(std::begin(names), std::end(names),
+                       [&name](const char* n) { return name == n; });
+}
+
+const MacroParam* find_param(const std::vector<MacroParam>& params, const char* name) {
+    const auto it = std::find_if(params.begin(), params.end(),
+                                 [name](const MacroParam& p) { return p.name == name; });
+    return it == params.end() ? nullptr : &*it;
+}
+
+/// Whether @p param is read as the nozzle temperature: a name it goes by, except a NOZZLE
+/// that defaults to a nozzle diameter, as in `params.NOZZLE|default(0.4)`.
+bool is_nozzle_temp(const MacroParam& param) {
+    if (param.name == "NOZZLE" && param.default_kind == MacroDefaultKind::Literal) {
+        const auto value = text_io::parse_leading<double>(param.default_value);
+        if (value && *value > 0.0 && *value < kLargestNozzleMm) {
+            return false;
         }
     }
-    return {};
+    return is_one_of(param.name, kNozzleParams);
+}
+
+/// Whether @p param is read as the first tool. TOOL with a default other than 0 is something
+/// else, such as a temperature in `params.TOOL|default(210)`.
+bool is_first_tool(const MacroParam& param) {
+    return is_one_of(param.name, kToolParams) &&
+           (param.name != "TOOL" || param.default_kind != MacroDefaultKind::Literal ||
+            selects_tool(param));
+}
+
+/// EXTRUDER is a temperature in most start macros and the first tool in those that read
+/// the temperature under another name.
+bool extruder_is_tool(const std::vector<MacroParam>& params) {
+    const MacroParam* extruder = find_param(params, "EXTRUDER");
+    return extruder && selects_tool(*extruder) &&
+           std::any_of(params.begin(), params.end(), [](const MacroParam& p) {
+               return p.name != "EXTRUDER" && is_nozzle_temp(p);
+           });
+}
+
+/// What the start call passes: the first spelling the macro reads of each thing it can be
+/// told, and every other spelling it cannot do without.
+std::vector<StartParam> fill_start_params(const std::vector<MacroParam>& params) {
+    std::vector<StartParam> out;
+    const auto fill = [&](const char* name, StartArg arg, bool& filled) {
+        const MacroParam* p = find_param(params, name);
+        if (p && (!filled || p->wanted)) {
+            out.push_back({p->name, arg, p->required});
+            filled = true;
+        }
+    };
+    const bool tool_in_extruder = extruder_is_tool(params);
+    bool bed = false, nozzle = false, chamber = false, material = false, tool = false;
+    for (const char* name : kBedParams) {
+        fill(name, StartArg::Bed, bed);
+    }
+    for (const char* name : kNozzleParams) {
+        const MacroParam* p = find_param(params, name);
+        if (p && is_nozzle_temp(*p) && !(tool_in_extruder && p->name == "EXTRUDER")) {
+            fill(name, StartArg::Nozzle, nozzle);
+        }
+    }
+    for (const char* name : kChamberParams) {
+        const MacroParam* p = find_param(params, name);
+        if (p && p->default_value.empty()) {
+            fill(name, StartArg::Chamber, chamber);
+        }
+    }
+    for (const char* name : kMaterialParams) {
+        fill(name, StartArg::Material, material);
+    }
+    if (tool_in_extruder) {
+        fill("EXTRUDER", StartArg::Tool, tool);
+    }
+    for (const char* name : kToolParams) {
+        if (const MacroParam* p = find_param(params, name); p && is_first_tool(*p)) {
+            fill(name, StartArg::Tool, tool);
+        }
+    }
+    if (const MacroParam* t = find_param(params, "T"); t && selects_tool(*t)) {
+        fill("T", StartArg::Tool, tool);
+    }
+    return out;
+}
+
+/// Notes the first parameter @p macro cannot run without that @p filled leaves out.
+void note_unfilled(MachineMacros& m, const std::string& macro,
+                   const std::vector<MacroParam>& params, const std::vector<StartParam>& filled) {
+    for (const MacroParam& p : params) {
+        const bool given = std::any_of(filled.begin(), filled.end(),
+                                       [&p](const StartParam& f) { return f.name == p.name; });
+        if (p.required && !given && m.unfilled_param.empty()) {
+            m.unfilled_macro = macro;
+            m.unfilled_param = p.name;
+        }
+    }
+}
+
+/// Calls @p on_name with each `{name}` of @p text and appends what it returns in its place.
+template <typename Fn> std::string replace_placeholders(std::string_view text, Fn on_name) {
+    std::string out;
+    for (;;) {
+        const size_t open = text.find('{');
+        const size_t close = open == std::string_view::npos ? open : text.find('}', open);
+        if (close == std::string_view::npos) {
+            return out.append(text);
+        }
+        out.append(text.substr(0, open));
+        out += on_name(text.substr(open + 1, close - open - 1));
+        text.remove_prefix(close + 1);
+    }
+}
+
+/// The lines of @p commands with every placeholder filled in. @p tool is the filament the
+/// command is about.
+std::vector<std::string> command_lines(const std::string& commands, const MachineSetup& m,
+                                       int tool) {
+    const std::string filled = replace_placeholders(commands, [&](std::string_view name) {
+        if (name == "nozzle_temp") {
+            return std::to_string(m.nozzle_temp);
+        }
+        if (name == "bed_temp") {
+            return std::to_string(m.bed_temp);
+        }
+        if (name == "chamber_temp") {
+            return std::string("0");
+        }
+        if (name == "tool") {
+            return std::to_string(std::max(0, tool)); // DISPLAY_NUMBERING_OK: gcode
+        }
+        if (name == "material") {
+            return param_safe_prefix(m.material);
+        }
+        const float edge = name == "x_min"   ? m.covers.x_min
+                           : name == "x_max" ? m.covers.x_max
+                           : name == "y_min" ? m.covers.y_min
+                                             : m.covers.y_max;
+        return fmt::format("{:.1f}", edge);
+    });
+    std::vector<std::string> out;
+    std::string_view rest = filled;
+    while (!rest.empty()) {
+        const size_t end = std::min(rest.find('\n'), rest.size());
+        if (const auto line = text_io::trim(rest.substr(0, end)); !line.empty()) {
+            out.emplace_back(line);
+        }
+        rest.remove_prefix(std::min(end + 1, rest.size()));
+    }
+    return out;
 }
 
 } // namespace
@@ -64,6 +215,11 @@ bool is_tuner_print(std::string_view filename) {
            filename.find(kSkewRingFilePrefix) != std::string_view::npos;
 }
 
+bool MachineMacros::start_takes(StartArg arg) const {
+    return std::any_of(start_params.begin(), start_params.end(),
+                       [arg](const StartParam& p) { return p.arg == arg; });
+}
+
 MachineMacros pick_machine_macros(const std::vector<std::string>& start_candidates,
                                   const std::vector<std::string>& end_candidates,
                                   const MacroParamsLookup& params_of) {
@@ -72,44 +228,95 @@ MachineMacros pick_machine_macros(const std::vector<std::string>& start_candidat
         return m;
     }
     for (const auto& name : start_candidates) {
-        if (auto params = params_of(name)) {
+        if (const auto params = params_of(name)) {
             m.start = name;
-            m.start_bed_param = first_known(*params, kBedParams);
-            m.start_nozzle_param = first_known(*params, kNozzleParams);
-            m.start_material_param = first_known(*params, kMaterialParams);
-            m.start_chamber_param =
-                first_known(*params, kChamberParams, /*only_without_default=*/true);
+            m.start_params = fill_start_params(*params);
+            note_unfilled(m, name, *params, m.start_params);
             break;
         }
     }
     for (const auto& name : end_candidates) {
-        if (params_of(name)) {
+        if (const auto params = params_of(name)) {
             m.end = name;
+            note_unfilled(m, name, *params, {});
             break;
         }
     }
     return m;
 }
 
-std::string start_macro_call(const MachineMacros& m, int bed_temp, int nozzle_temp,
-                             std::string_view material) {
-    if (m.start.empty()) {
-        return {};
+MachineMacros choose_print_commands(const PrintCommands& entry,
+                                    const std::vector<std::string>& start_candidates,
+                                    const std::vector<std::string>& end_candidates,
+                                    const MacroParamsLookup& params_of) {
+    static const std::vector<std::string> kNone;
+    MachineMacros m = pick_machine_macros(entry.start.empty() ? start_candidates : kNone,
+                                          entry.end.empty() ? end_candidates : kNone, params_of);
+    m.commands = entry;
+    return m;
+}
+
+std::string unknown_placeholder(const PrintCommands& commands) {
+    std::string unknown;
+    for (const std::string* text : {&commands.start, &commands.filament_change, &commands.end}) {
+        const std::string rest = replace_placeholders(*text, [&unknown](std::string_view name) {
+            if (unknown.empty() && !is_one_of(std::string(name), kPlaceholders)) {
+                unknown = fmt::format("{{{}}}", name);
+            }
+            return std::string();
+        });
+        // Only a brace that never closes is left.
+        if (const size_t open = rest.find('{'); unknown.empty() && open != std::string::npos) {
+            unknown = rest.substr(open, rest.find('\n', open) - open);
+        }
     }
-    std::string call = m.start;
-    if (!m.start_bed_param.empty()) {
-        call += fmt::format(" {}={}", m.start_bed_param, bed_temp);
-    }
-    if (!m.start_nozzle_param.empty()) {
-        call += fmt::format(" {}={}", m.start_nozzle_param, nozzle_temp);
-    }
-    if (!m.start_chamber_param.empty()) {
-        call += fmt::format(" {}=0", m.start_chamber_param);
-    }
-    if (!m.start_material_param.empty() && material_is_param_safe(material)) {
-        call += fmt::format(" {}={}", m.start_material_param, material);
+    return unknown;
+}
+
+std::string start_macro_call(const MachineSetup& m) {
+    std::string call = m.macros.start;
+    for (const StartParam& p : m.macros.start_params) {
+        switch (p.arg) {
+        case StartArg::Bed:
+            call += fmt::format(" {}={}", p.name, m.bed_temp);
+            break;
+        case StartArg::Nozzle:
+            call += fmt::format(" {}={}", p.name, m.nozzle_temp);
+            break;
+        case StartArg::Chamber:
+            call += fmt::format(" {}=0", p.name);
+            break;
+        case StartArg::Material:
+            // A cut name would pick another material's settings, so only a macro that
+            // cannot run without one gets it.
+            if (const std::string safe = param_safe_prefix(m.material);
+                p.required || (!safe.empty() && safe == m.material)) {
+                call += fmt::format(" {}={}", p.name, safe.empty() ? "UNKNOWN" : safe);
+            }
+            break;
+        case StartArg::Tool:
+            if (m.start_tool >= 0 || p.required) {
+                call += fmt::format(" {}={}", p.name, std::max(0, m.start_tool));
+            }
+            break;
+        }
     }
     return call;
+}
+
+std::vector<std::string> filament_change_lines(const MachineSetup& m, int tool) {
+    std::vector<std::string> out;
+    if (m.macros.commands.filament_change.empty()) {
+        out.push_back(fmt::format("T{}", tool)); // DISPLAY_NUMBERING_OK: gcode
+    } else {
+        out = command_lines(m.macros.commands.filament_change, m, tool);
+    }
+    out.emplace_back("G90");
+    out.emplace_back("M83");
+    out.push_back(
+        fmt::format("SET_HEATER_TEMPERATURE HEATER={} TARGET={}", m.heater, m.nozzle_temp));
+    out.push_back(heat_wait_line(m.heater, m.nozzle_temp));
+    return out;
 }
 
 std::optional<PrintArea> printable_area(const AreaSources& src) {
@@ -145,17 +352,21 @@ int fan_percent_for(const std::string& material) {
 
 std::vector<std::string> machine_ready_lines(const MachineSetup& m) {
     std::vector<std::string> out;
-    const std::string start_call =
-        start_macro_call(m.macros, m.bed_temp, m.nozzle_temp, m.material);
-    const bool macro_heats =
-        !m.macros.start_bed_param.empty() && !m.macros.start_nozzle_param.empty();
+    std::vector<std::string> start;
+    bool start_heats = true;
+    if (!m.macros.commands.start.empty()) {
+        start = command_lines(m.macros.commands.start, m, m.start_tool);
+    } else if (!m.macros.start.empty()) {
+        start.push_back(start_macro_call(m));
+        start_heats = m.macros.start_takes(StartArg::Bed) && m.macros.start_takes(StartArg::Nozzle);
+    }
     // The test's extruder is heated by name: a T parameter on M104/M109 is
     // an error where tools are lanes, and on a changer it targets a tool, not
     // a heater.
     const std::string heat_nozzle =
         fmt::format("SET_HEATER_TEMPERATURE HEATER={} TARGET={}", m.heater, m.nozzle_temp);
     out.emplace_back("G90");
-    if (start_call.empty() || !macro_heats) {
+    if (start.empty() || !start_heats) {
         // Nothing will heat the machine for us, or the macro takes no
         // temperatures: start heating now. A macro that does take them is left
         // to its own order, which often probes with a cool nozzle.
@@ -164,10 +375,10 @@ std::vector<std::string> machine_ready_lines(const MachineSetup& m) {
         }
         out.push_back(heat_nozzle);
     }
-    if (start_call.empty()) {
+    if (start.empty()) {
         out.emplace_back("G28");
     } else {
-        out.push_back(start_call);
+        out.insert(out.end(), start.begin(), start.end());
         out.emplace_back("G90");
     }
     out.emplace_back("M83");
@@ -191,7 +402,9 @@ std::vector<std::string> machine_finish_lines(const MachineSetup& m, JobEnd end)
     std::vector<std::string> out;
     const bool completed = end == JobEnd::Completed;
     if (completed) {
-        if (!m.macros.end.empty()) {
+        if (!m.macros.commands.end.empty()) {
+            out = command_lines(m.macros.commands.end, m, m.start_tool);
+        } else if (!m.macros.end.empty()) {
             out.push_back(m.macros.end);
         } else {
             out.emplace_back("G91");

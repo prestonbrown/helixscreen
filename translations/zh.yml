@@ -1,5 +1,29 @@
 locale: zh
 translations:
+  'Uses the start commands this printer''s maker set.': '使用打印机厂商设置的开始命令。'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': '您的打印机没有开始宏，因此由 HelixScreen 归位并加热。'
+  'Uses your printer''s {} macro.': '使用您打印机的 {} 宏。'
+  'Uses your printer''s {} and {} macros.': '使用您打印机的 {} 和 {} 宏。'
+  'Clear the bed: this replaces the readings typed so far.': '请清空热床：此前输入的读数将被替换。'
+  'Clear the bed, then clean the plate and the nozzle tip.': '请清空热床，然后清洁打印板和喷嘴尖端。'
+  'Clear the bed and load {}.': '请清空热床并装入 {}。'
+  'Clear the bed, then stay and watch each strip.': '请清空热床，然后留在旁边观察每条线。'
+  'Say whose macros a test print follows, and ask before it starts': '说明测试打印使用哪些宏，并在开始前询问'
+  'Slice it yourself': '自行切片'
+  'Scan to get the cube''s STL file.': '扫码获取方块的 STL 文件。'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} 需要 {} 的值，但测试打印没有该值。请在宏中为其设置默认值。'
+  'Confirm test prints': '确认测试打印'
+  'The cube does not fit this bed.': '方块放不下此热床。'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': '方块只能用 0.2、0.4、0.6 和 0.8 mm 喷嘴打印。'
+  'The cube is made for 1.75 mm filament.': '方块适用于 1.75 mm 耗材。'
+  'The cube needs filament in the toolhead. Load it first.': '打印方块需要工具头中有耗材。请先装料。'
+  'Print the cube?': '打印方块？'
+  'Print the cube': '打印方块'
+  'Test cube': '测试方块'
+  'Reading the cube': '查看方块'
+  'A 25 mm cube that shows how your printer measures and prints.': '25 mm 方块，用于检查打印机的尺寸和打印质量。'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z：各 25.00 mm。冷却后用卡尺测量。'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z 面的刻度：高度 5、10、15 和 20 mm，用于判断问题所在的高度。'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " （重复，{}/{}）"
   ' (timed out)': （超时）
@@ -1234,7 +1258,6 @@ translations:
   Clean the nozzle, then resume.: '请清洁喷嘴，然后恢复。'
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: 请清洁喷嘴、拧紧探针支架、降低探测速度，或允许更多重试次数（samples_tolerance_retries）。
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: 请清洁打印板并重新生成热床网格，或让 ZMOD 在每次打印前测量（SAVE_ZMOD_DATA MESH_TEST）。
-  Clean the plate and the nozzle tip first. Clear the bed.: '请先清洁打印板和喷嘴尖端。清空热床。'
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: '请清洁工具头和滑架上的弹簧针，重新安装工具头，然后重试。'
   Clean up: '清理'
   Clean {}: 清洁{}
@@ -1265,15 +1288,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: 请清理热床和喷嘴，然后重启固件。
   Clear the bed and the nozzle, then try again.: 请清理热床和喷嘴，然后重试。
   "Clear the bed first.": "请先清空热床。"
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 清空打印床。请守在打印机旁，观看每条测试条的打印：随时可以后退。
-  Clear the bed. The print takes about an hour and a half.: '请清空热床。打印约需一个半小时。'
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: '请清空热床。打印约需一个半小时。它的读数将替换目前已输入的读数。'
   Clear the clog in head T{1} (a cold pull works), then resume.: 请清除工具头 T{1} 的堵塞（可用冷拉），然后恢复。
   Clear the extruder?: '清空挤出机？'
   Clear the nozzle and the part, then restart the firmware.: 请清理喷嘴和模型，然后重启固件。
   Clear the nozzle and the purge chute, load {}, then resume.: 请清理喷嘴和排料口，加载 {}，然后恢复。
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: "请清空热床并装入{}。固件在扫描{}时，会在热床中央打印测试塔。"
-  Clear the plate and load {}. The tower prints in the middle of the bed.: 请清空热床并装入{}。测试塔打印在热床中央。
   Clear {}?: '清空{}？'
   Cleared: 已清空
   Cleared from settings — system unpair failed, may need OS Bluetooth: 已从设置中清除；系统解除配对失败，可能需使用系统蓝牙设置
@@ -2996,13 +3014,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: 可以在 Spoolman 的网页界面中取消归档。
   It chimes if it needs you, and when it is done.: 需要您时以及完成时会发出提示音。
   It has not reported its slots yet. Try again in a moment.: 尚未报告其料槽。请稍后再试。
-  It homes and heats on its own (no start macro found).: 自行归零并加热(未找到开始宏)。
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: 它卡在集线器传感器与集线器齿轮之间。请打开 CFS 清理集线器后重试
   It is loud. This is normal.: '噪音较大，这是正常的。'
   It is saved with the other results at the end of the calibration.: '它会在校准结束时与其他结果一起保存。'
   It runs on its own: '自动运行'
   It saves the result and restarts Klipper when it finishes.: '完成后将保存结果并重启 Klipper。'
-  It starts with your {} macro.: 使用你的{}宏开始。
   It waited too long, so the nozzle was turned off.: '等待时间过长，喷嘴已关闭。'
   It will be hidden from this list.: '将从此列表中隐藏。'
   It's a new spool: 这是新料盘
@@ -4397,8 +4413,6 @@ translations:
   Pressure Advance Tuning: 压力提前调校
   Pressure advance: 压力提前
   Pressure advance by material: '按材料压力提前'
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : '压力提前随测试塔升高而增加。查看角落: 随时点击-或+,自动步进就会停止,方便你判断自己的数值。'
   Pressure advance from the nozzle sensor: '通过喷嘴传感器测量压力提前'
   Pressure advance keeps corners sharp and lines even.: 压力提前能让转角分明、线条均匀。
   Pressure advance per lane: '按耗材通道的 Pressure Advance'
