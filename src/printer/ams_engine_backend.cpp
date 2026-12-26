@@ -363,7 +363,7 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
     }
     if (may_have_run || outcome == JobOutcome::Lost) {
         for (const std::string& line : plan.unwind) {
-            execute_gcode(line, [] {}, [](const MoonrakerError&) {}, /*silent=*/false);
+            execute_gcode(line, nullptr, nullptr, /*silent=*/false);
         }
     }
     // Once an unanswered script is over, nothing says whether it reached its last line.
