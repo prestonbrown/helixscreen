@@ -63,6 +63,7 @@ Applied in order by `mk/patches.mk`. Grouped by subsystem.
 | Patch | File(s) | Purpose | Upstream |
 |-------|---------|---------|----------|
 | `lvgl_libinput_rescan_null_context.patch` | `lv_libinput.c` | `_rescan_devices()` returns false when `libinput_path_create_context()` fails (out of descriptors or memory), so the device search finds nothing this time instead of passing NULL to `libinput_path_add_device()` (#2284) | Project-specific: upstream `_rescan_devices` has no check either |
+| `lvgl_libinput_rescan_closedir.patch` | `lv_libinput.c` | `_rescan_devices()` closes `/dev/input` on every return. Otherwise each rescan leaks a file descriptor and a 32 KB buffer, once a second while the touch panel is missing (#2215) | Backport of the `closedir()` part of upstream 33d917c5a (#9855), not in v9.5.0 |
 | `lvgl_dropdown_list_label_options.patch` | `lv_dropdown.c` | Every options mutator (`set_options`, `set_options_static`, `add_option`, `clear_options`) re-points the list's label, which shows the options as static text, at the current buffer. The list lives from creation and is only hidden, so otherwise `set_selected()` lays out a label whose text was freed (#2260) | Backport of upstream 99b1296ab (#10898), not in v9.5.0 or v9.6.0 |
 | `lvgl_slider_scroll_chain.patch` | `lv_slider.c` | Block perpendicular scroll chain during drag (touchscreen UX) | PR #9828 closed — still needed at v9.5.0 |
 | `lvgl_arc_draw_guard.patch` | `lv_draw_arc.c`, `lv_arc.c` | Guard negative inner radius and zero-radius arc invalidation | PR #9830 |
