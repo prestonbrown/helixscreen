@@ -88,6 +88,10 @@ int run_detection_with_deadline(const std::vector<std::string>& argv, std::strin
     if (run.wait.outcome == ChildWaitOutcome::TimedOut) {
         spdlog::warn("[K2StockSource] detection still running after {} s, killed", deadline_s);
     }
+    // The child reports a failed exec as 127, and its stderr is not kept.
+    if (run.exit_code() == 127) {
+        spdlog::warn("[K2StockSource] {} could not start", argv[0]);
+    }
     return run.exit_code();
 #endif // __ANDROID__
 }
