@@ -750,6 +750,7 @@ class AmsSubscriptionBackend : public AmsBackend {
 
   public:
     [[nodiscard]] bool firmware_edit_out(int slot_index) override;
+    [[nodiscard]] bool firmware_edit_out_locked(int slot_index) const;
 
   protected:
     /// Save @p slot_index's staged record. A failure is reported to the user

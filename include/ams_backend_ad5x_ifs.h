@@ -999,6 +999,13 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // sync_override_to_firmware_locked(). Returns true if a sync fired.
     bool check_external_type_change(int slot_index, const std::string& observed_material,
                                     std::optional<uint32_t> observed_color, bool slot_has_filament);
+    // Drop the temperatures a person set for the slot once @p observed_material,
+    // the type the firmware states, is another material's than theirs.
+    void drop_outgoing_temps_locked(int slot_index, const std::string& observed_material);
+    // The temperatures a person set, laid on the slot: no firmware frame
+    // carries them. Only where they are those of the material the slot shows.
+    void paint_record_temps_locked(int slot_index, SlotInfo& slot,
+                                   const helix::ams::FilamentSlotOverride& ovr) const;
     // Copy the firmware's colour and type into the slot's lane_data record
     // (mirror_firmware_identity_locked()) and count the sync for the _IFS_VARS
     // push. Caller must hold mutex_. True when the record changed.

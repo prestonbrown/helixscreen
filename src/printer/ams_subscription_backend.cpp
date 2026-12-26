@@ -892,6 +892,10 @@ AmsSubscriptionBackend::withdraw_edit_if_rejected(int slot_index) {
 
 bool AmsSubscriptionBackend::firmware_edit_out(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
+    return firmware_edit_out_locked(slot_index);
+}
+
+bool AmsSubscriptionBackend::firmware_edit_out_locked(int slot_index) const {
     const auto it = firmware_edits_out_.find(slot_index);
     return it != firmware_edits_out_.end() && !it->second.expired();
 }

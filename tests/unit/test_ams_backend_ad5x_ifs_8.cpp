@@ -651,8 +651,9 @@ TEST_CASE("AD5X IFS lane truth: an edit's colour and type go to the firmware, th
     edit.material = "PETG";
     edit.color_rgb = 0x00FF00;
     edit.remaining_weight_g = 500.0f;
-    edit.nozzle_temp_min = 240;
-    edit.bed_temp = 70;
+    // Not PETG's own numbers, which stay unsaid.
+    edit.nozzle_temp_min = 243;
+    edit.bed_temp = 72;
     helix::test::edit_slot_as_user(h.backend, 0, edit);
 
     const nlohmann::json written = h.file();
@@ -666,12 +667,13 @@ TEST_CASE("AD5X IFS lane truth: an edit's colour and type go to the firmware, th
     CHECK(rec["vendor_name"] == "Polymaker");
     CHECK(rec["color"].is_null());
     CHECK(rec["material"].is_null());
-    CHECK(rec["nozzle_temp"] == 240);
-    CHECK(rec["bed_temp"] == 70);
+    CHECK(rec["nozzle_temp"] == 243);
+    CHECK(rec["bed_temp"] == 72);
 
     // Until the firmware echoes it, the lane shows the edit.
     CHECK(h.pending());
     CHECK(h.backend.get_slot_info(0).color_rgb == 0x00FF00u);
+    CHECK(h.backend.get_slot_info(0).nozzle_print_temp() == 243);
 
     h.firmware("#00FF00", "PETG");
     IfsLaneTruth::drain();
@@ -684,6 +686,14 @@ TEST_CASE("AD5X IFS lane truth: an edit's colour and type go to the firmware, th
     CHECK(shown.color_rgb == 0x00FF00u);
     CHECK(shown.material == "PETG");
     CHECK(shown.brand == "Polymaker");
+    CHECK(shown.nozzle_print_temp() == 243);
+    CHECK(shown.bed_temp == 72);
+
+    // Another type set on the printer's screen: PETG's temperatures go.
+    h.firmware("#00FF00", "PLA");
+    IfsLaneTruth::drain();
+    CHECK(h.backend.get_slot_info(0).nozzle_print_temp() == 0);
+    CHECK(h.record()["nozzle_temp"] != 243);
 }
 
 TEST_CASE("AD5X IFS lane truth: a refused firmware write leaves the record without the colour",
