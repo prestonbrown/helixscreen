@@ -2642,8 +2642,8 @@ define release-clean-assets
 	@# payload. A platform whose panel is unbounded keeps every size class and the
 	@# source PNGs; one whose manifest names candidate boards ships their union.
 	@# The CJK bins go by the build's HELIX_MAX_FONT_TIER, asked of this Makefile
-	@# for that target so this file stays its only definition: a bin for a face
-	@# the build does not link is one CjkFontManager never loads.
+	@# for that target so this file stays its only definition, and by the panel's
+	@# breakpoint: a bin for a face no text there uses only takes space and memory.
 	$(if $(2),@tier="$$($(MAKE) -s --no-print-directory PLATFORM_TARGET=$(2) print-var-HELIX_MAX_FONT_TIER | tail -n1)" && \
 		$(PLATFORM_MANIFEST) prune-assets $(2) $(1) "$$tier")
 endef

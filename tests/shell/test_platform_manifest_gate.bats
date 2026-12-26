@@ -250,19 +250,19 @@ make_ui_font_stage() {
     done
 }
 
-@test "prune: a font tier 4 build keeps exactly the CJK bins its face table maps" {
+@test "prune: a package keeps only the CJK bins text on its panel uses" {
     make_ui_font_stage
-    run python3 "$DERIVE" prune-assets ad5m "$STAGE" 4
+    run python3 "$DERIVE" prune-assets cc1 "$STAGE" 4
     [ "$status" -eq 0 ] || fail "prune failed: $output"
     run ls "$STAGE/assets/fonts/cjk"
     contains "noto_sans_cjk_28.bin" "$output"
     contains "noto_sans_cjk_18.bin" "$output"
     lacks "noto_sans_cjk_32.bin" "$output"
-    lacks "noto_sans_cjk_48.bin" "$output"
-    [ "$(ls "$STAGE"/assets/fonts/cjk/*.bin | wc -l)" -eq 11 ] || fail "tier 4 kept: $output"
+    lacks "noto_sans_cjk_26.bin" "$output"
+    [ "$(ls "$STAGE"/assets/fonts/cjk/*.bin | wc -l)" -eq 10 ] || fail "cc1 kept: $output"
 }
 
-@test "prune: refuses a package missing a CJK bin its build loads" {
+@test "prune: refuses a package missing a CJK bin its panel draws" {
     make_ui_font_stage
     rm "$STAGE/assets/fonts/cjk/noto_sans_cjk_28.bin"
     run python3 "$DERIVE" prune-assets ad5m "$STAGE" 4

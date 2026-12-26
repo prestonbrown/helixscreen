@@ -168,22 +168,25 @@ def _prune_hangul_fonts(manifest, platform_id, root, max_font_tier):
     return doomed, [f"keeping Hangul glyphs at {'/'.join(map(str, wanted))}px"]
 
 
-def _prune_cjk_ui_fonts(platform_id, root, max_font_tier):
-    """(doomed paths, notes) for the translation CJK bins the build cannot load
-    (cjk_filename_fonts.face_rows at its tier). Raises when one it can load is
-    not staged."""
+def _prune_cjk_ui_fonts(manifest, platform_id, root, max_font_tier):
+    """(doomed paths, notes) for the translation CJK bins of sizes no face draws at on
+    this package's panels, in a build of @p max_font_tier. Raises when one that
+    is drawn is not staged."""
     cjk_dir = os.path.join(root, "assets", "fonts", "cjk")
     if max_font_tier is None or not os.path.isdir(cjk_dir):
         return [], []
-    needed = {b for _face, b, _px in cjk_filename_fonts.face_rows(max_font_tier, Path(REPO_ROOT))}
+    sizes = _package_sizes(manifest, platform_id,
+                           cjk_filename_fonts.drawable_sizes_by_tier(Path(REPO_ROOT), max_font_tier))
+    needed = {b for _face, b, px in cjk_filename_fonts.face_rows(max_font_tier, Path(REPO_ROOT))
+              if px in sizes}
     staged = {n for n in os.listdir(cjk_dir) if n.endswith(".bin")}
     missing = sorted(needed - staged)
     if missing:
-        raise ManifestError(f"{platform_id}: CJK font(s) its build loads are not staged: "
+        raise ManifestError(f"{platform_id}: CJK font(s) its panel draws are not staged: "
                             f"{', '.join(missing)}")
     doomed = sorted(staged - needed)
     return ([os.path.join(cjk_dir, n) for n in doomed],
-            [f"dropped {len(doomed)} CJK font(s) a font tier {max_font_tier} build never loads"])
+            [f"dropped {len(doomed)} CJK font(s) no text on its panel uses"])
 
 
 def splash_portrait_class(manifest, width, height):
@@ -364,7 +367,7 @@ def prune_assets(manifest, platform_id, root, dry_run=False, max_font_tier=None)
 
     for font_doomed, font_notes in (_prune_cjk_filename_fonts(manifest, platform_id, root, max_font_tier),
                                     _prune_hangul_fonts(manifest, platform_id, root, max_font_tier),
-                                    _prune_cjk_ui_fonts(platform_id, root, max_font_tier)):
+                                    _prune_cjk_ui_fonts(manifest, platform_id, root, max_font_tier)):
         doomed.extend(font_doomed)
         notes.extend(font_notes)
 
