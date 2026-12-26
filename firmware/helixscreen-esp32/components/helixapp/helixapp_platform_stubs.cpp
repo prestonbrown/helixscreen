@@ -71,6 +71,9 @@ bool centauri_carbon_partition_present(const std::string&) {
 bool device_tree_soc_is(const std::string&, const std::string&) {
     return false;
 }
+bool device_tree_model_contains(const std::string&, const std::string&) {
+    return false;
+}
 } // namespace helix
 
 // --- crash_handler seam (Task 2 bucket D: ucontext.h) ----------------------

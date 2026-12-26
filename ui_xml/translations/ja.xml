@@ -1200,7 +1200,6 @@
   <translation tag="Clear Error" ja="エラーをクリア"/>
   <translation tag="Clear Lane" ja="レーンをクリア"/>
   <translation tag="Clear Lane?" ja="レーンをクリアしますか？"/>
-  <translation tag="Clear Spool" ja="スプールを解除"/>
   <translation tag="Clear and clean the build plate, then resume." ja="ビルドプレートを片付けて清掃してから再開してください。"/>
   <translation tag="Clear any debris from the carriage and the head&apos;s latch, seat the head again, then home and resume." ja="キャリッジとヘッドのラッチから異物を取り除き、ヘッドを装着し直してから、ホーミングして再開してください。"/>
   <translation tag="Clear any filament from around the nozzle and the purge area, then load the head again." ja="ノズル付近とパージエリアのフィラメントを取り除いてから、ヘッドに再度装填してください。"/>

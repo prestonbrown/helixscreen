@@ -3,7 +3,7 @@
 //
 // CFS flat-schema parse tests.
 //
-// Community Kalico ports of the K2 (Jacob10383/kalico + an unpublished
+// Community Kalico ports of the K2 (Jacob10383/kalico,
 // klippy/extras/box.py) reimplement Creality's closed CFS module and publish a
 // `box` status object with ZERO key overlap with the stock schema: a flat
 // `slots[]` array instead of the stock `T1`..`T4` nested unit objects. The
@@ -640,8 +640,14 @@ TEST_CASE_METHOD(CfsGoldenFixture,
 
 TEST_CASE_METHOD(CfsGoldenFixture, "CFS: a stock unit frame after flat ones returns to stock",
                  "[ams][cfs][flat]") {
-    feed(box_frame(load_box_fixture("cfs_fork_four_box_L8MMBCCK.json")));
+    json both = load_box_fixture("cfs_fork_four_box_L8MMBCCK.json");
+    both["T1"] = golden_unit("None", {"Creality", "Creality", "none", "none"});
+    CHECK(AmsBackendCfs::detect_schema(both) == CfsSchema::Flat);
+    feed(box_frame(both));
+    // The T{n} mirror changes by itself and names no stock unit.
+    feed(box_frame(json{{"T1", both["T1"]}}));
     REQUIRE(CfsTestAccess::macro_variant(backend) == CfsMacroVariant::Fork);
+    REQUIRE(backend.get_system_info().units.size() == 4);
 
     feed(box_frame(json{{"state", "connect"},
                         {"filament", 1},

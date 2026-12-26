@@ -53,7 +53,8 @@ bool is_moonraker_on_same_host(std::string_view host);
 [[nodiscard]] std::string canonical_ip(std::string ip);
 
 /// Every address assigned to one of this machine's interfaces, IPv4 and IPv6, in
-/// canonical numeric form. Empty where interfaces cannot be enumerated.
+/// canonical numeric form. Empty where interfaces cannot be enumerated. While a hung
+/// network driver keeps the kernel from answering, the last answer (KernelQuery).
 [[nodiscard]] std::vector<std::string> local_interface_ips();
 
 /// The address a LAN client most likely reaches this machine on: the first IPv4

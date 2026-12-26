@@ -220,9 +220,9 @@
                       width="100%" long_mode="wrap" text="Loading lane details…" style_text_color="#text_muted">
             <bind_flag_if_eq subject="ams_lane_records_ready" flag="hidden" ref_value="1"/>
           </text_small>
-          <!-- Clear Spool Button — shown only when the slot has a Spoolman assignment -->
+          <!-- Remove button: shown only when the slot has a Spoolman assignment -->
           <ui_button name="btn_clear_spool"
-                     height="#button_height_sm" icon="close" text="Clear Spool" variant="ghost" clickable="true"
+                     height="#button_height_sm" icon="close" text="Remove" variant="ghost" clickable="true"
                      style_flex_main_place="start">
             <bind_flag_if_eq subject="ams_slot_clear_shown" flag="hidden" ref_value="0"/>
             <bind_state_if_eq subject="ams_slot_can_clear" state="disabled" ref_value="0"/>

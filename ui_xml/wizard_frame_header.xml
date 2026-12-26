@@ -30,8 +30,8 @@
                              shows subtitle_compact_subject instead
        subtitle_compact="2"  the same, and in portrait too (under the title)
        stacked="1"           the subtitle stays on its own line under the title at
-                             480x272 too, and in portrait may wrap to a second line
-                             before its dots; the bar grows to fit -->
+                             480x272 too, and there or in portrait may wrap to a second
+                             line before its dots; the bar grows to fit -->
 <component>
   <consts>
     <px name="bar_h" value="6"/>
@@ -147,7 +147,7 @@
             <lv_obj name="cal_header_subtitle_box"
                     height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
               <style name="cal_hdr_fill"/>
-              <bind_flag_if cond="ui_is_portrait eq 1 and ${stacked}" flag="hidden"/>
+              <bind_flag_if cond="(ui_breakpoint eq 0 or ui_is_portrait eq 1) and ${stacked}" flag="hidden"/>
               <text_body name="cal_header_subtitle"
                          text="$subtitle" translation_tag="$subtitle_tag" long_mode="dots"
                          style_text_font="#cal_font_subtitle" style_text_color="$subtitle_color"
@@ -163,12 +163,12 @@
               </text_body>
             </lv_obj>
           </if>
-          <!-- A stacked header in portrait: the same subtitle, allowed two lines. -->
+          <!-- A stacked header at the micro tier or in portrait: the same subtitle, allowed two lines. -->
           <if cond="${subtitle_compact} eq 0 and ${stacked} eq 1">
             <lv_obj name="cal_header_subtitle_box_tall"
                     height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
               <style name="cal_hdr_fill"/>
-              <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="ui_breakpoint ne 0 and ui_is_portrait eq 0" flag="hidden"/>
               <text_body name="cal_header_subtitle_tall"
                          text="$subtitle" translation_tag="$subtitle_tag" long_mode="dots" max_lines="2"
                          style_text_font="#cal_font_subtitle" style_text_color="$subtitle_color"

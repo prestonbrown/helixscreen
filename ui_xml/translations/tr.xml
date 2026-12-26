@@ -1200,7 +1200,6 @@
   <translation tag="Clear Error" tr="Hatayı Temizle"/>
   <translation tag="Clear Lane" tr="Kanalı Temizle"/>
   <translation tag="Clear Lane?" tr="Kanal temizlensin mi?"/>
-  <translation tag="Clear Spool" tr="Makarayı Kaldır"/>
   <translation tag="Clear and clean the build plate, then resume." tr="Baskı plakasını boşaltıp temizleyin, ardından devam edin."/>
   <translation tag="Clear any debris from the carriage and the head&apos;s latch, seat the head again, then home and resume." tr="Taşıyıcıdaki ve kafa mandalındaki kalıntıları temizleyin, kafayı yeniden yerleştirip eksenleri referanslayın ve baskıyı sürdürün."/>
   <translation tag="Clear any filament from around the nozzle and the purge area, then load the head again." tr="Nozul çevresindeki ve filament boşaltma alanındaki kalıntıları temizleyip kafayı yeniden takın."/>

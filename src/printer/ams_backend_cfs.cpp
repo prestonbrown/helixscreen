@@ -332,13 +332,22 @@ void AmsBackendCfs::query_box_state() {
     }
 }
 
+// A flat box that states its API version. Such a box may also carry T{n}
+// objects and `same_material`, mirroring its trays for slicers.
+static bool is_versioned_flat(const nlohmann::json& box_json) {
+    const auto* version = helix::json_util::find_member(box_json, "api_version");
+    return version != nullptr && version->is_number_integer() &&
+           helix::json_util::find_array(box_json, "slots") != nullptr;
+}
+
 CfsSchema AmsBackendCfs::detect_schema(const nlohmann::json& box_json) {
     if (!box_json.is_object()) {
         return CfsSchema::Stock;
     }
-    // A `T{n}` key is decisive for Stock: no flat payload carries one, and if a
-    // future firmware ever carried both, the stock parser has the richer decode
-    // (material codes, RFID UIDs, tool map) so it should win.
+    if (is_versioned_flat(box_json)) {
+        return CfsSchema::Flat;
+    }
+    // Otherwise a `T{n}` key is decisive for Stock.
     for (int n = 1; n <= 4; ++n) {
         if (helix::json_util::has_member(box_json, "T" + std::to_string(n))) {
             return CfsSchema::Stock;
@@ -687,9 +696,8 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
         if (buffer_it != nullptr) {
             BufferHealth buffer;
             // `active` is the fork's enable flag. state_code/status_code are
-            // small enums whose meanings are NOT documented anywhere we can
-            // read (box.py is unpublished), so they are deliberately NOT
-            // decoded into a state string — an invented mapping would surface
+            // small enums with no documented meanings, so they are deliberately
+            // NOT decoded into a state string — an invented mapping would surface
             // confident nonsense in the UI. Only the enable flag is trusted.
             buffer.fault_detection_enabled =
                 helix::json_util::safe_bool(*buffer_it, "active", false);
@@ -1137,9 +1145,26 @@ void AmsBackendCfs::handle_status(const nlohmann::json& params) {
     }
 }
 
-void AmsBackendCfs::handle_box_frame(const nlohmann::json& box, bool print_holds_machine,
+void AmsBackendCfs::handle_box_frame(const nlohmann::json& reported, bool print_holds_machine,
                                      std::map<int, int>& insert_probes) {
-    spdlog::trace("[AMS CFS] Received box data with {} keys", box.size());
+    spdlog::trace("[AMS CFS] Received box data with {} keys", reported.size());
+
+    // A versioned flat box's T{n} objects are its mirror, not stock units, in
+    // its deltas too. Only a stock box sends `map`, `filament` or
+    // `auto_refill`, so a frame with one is a change of firmware.
+    const bool mirrors_trays =
+        (is_versioned_flat(reported) || is_versioned_flat(flat_box_state_)) &&
+        !helix::json_util::has_member(reported, "map") &&
+        !helix::json_util::has_member(reported, "filament") &&
+        !helix::json_util::has_member(reported, "auto_refill");
+    nlohmann::json own_fields;
+    if (mirrors_trays) {
+        own_fields = reported;
+        for (int n = 1; n <= 4; ++n) {
+            own_fields.erase("T" + std::to_string(n));
+        }
+    }
+    const nlohmann::json& box = mirrors_trays ? own_fields : reported;
 
     // The module sends `operation` whole whenever it changes, null between
     // commands; a frame without the key leaves it as it was.

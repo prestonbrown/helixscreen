@@ -1249,7 +1249,6 @@ translations:
   Clear Error: Limpar erro
   Clear Lane: Limpar Lane
   Clear Lane?: 'Limpar Lane?'
-  Clear Spool: Remover bobina
   Clear and clean the build plate, then resume.: 'Esvazie e limpe a placa e retome.'
   Clear any debris from the carriage and the head's latch, seat the head again, then home and resume.: 'Remova a sujeira do carro e da trava do cabeçote, encaixe o cabeçote novamente, faça home e retome.'
   Clear any filament from around the nozzle and the purge area, then load the head again.: 'Remova o filamento em volta do bico e da área de purga e carregue o cabeçote novamente.'

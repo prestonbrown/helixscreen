@@ -80,7 +80,7 @@
     <!-- Unified Responsive Spacing System (space_*)                         -->
     <!-- ===================================================================== -->
     <!-- Runtime selects appropriate variant via ui_theme_register_responsive_spacing()
-         based on screen height: MICRO (≤272), TINY (273-390), SMALL (391-460),
+         based on screen height: MICRO (≤300), TINY (301-390), SMALL (391-460),
          MEDIUM (461-550), LARGE (551-700), XLARGE (701-1000), XXLARGE (>1000)
          Target hardware: 480x272 (MICRO), 480x320 (TINY), 480x400 (SMALL),
          800x480 (MEDIUM), 1024x600 (LARGE), 1280x720 (XLARGE), 1440p+ (XXLARGE)

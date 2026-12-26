@@ -3247,8 +3247,12 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
 }
 
 void AmsBackendSnapmaker::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
-    forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
     slot.spool_name = tag_product_line(lane_id(slot_index));
+    // A feeder bay's index lies past the heads, the only slots with a tag reader and a sent record.
+    if (slot_index >= kNumTools) {
+        return;
+    }
+    forget_unechoed_edit_locked(static_cast<size_t>(slot_index));
     if (const auto& tag = tag_readings_[static_cast<size_t>(slot_index)]) {
         slot.multi_color_hexes = tag->multi_color_hexes;
     }

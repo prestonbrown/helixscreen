@@ -23,7 +23,7 @@
          (MICRO+TINY): the portrait cramping this task addresses is carried
          entirely by the second clause, and widening the orientation-
          independent clause to TINY would also hide Max/Min on a 480x320
-         LANDSCAPE panel (273-390 narrow-axis), which was never asked for and
+         LANDSCAPE panel (301-390 narrow-axis), which was never asked for and
          was never cramped by this task's changes — its landscape info
          column has the same headroom question as the 1024x600 case above.
          This is a subject_expr (declarative rule 7) rather than a

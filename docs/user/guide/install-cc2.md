@@ -1,6 +1,6 @@
 # Installing HelixScreen on the Elegoo Centauri Carbon 2
 
-> **Untested.** Nobody on the HelixScreen team has run HelixScreen on a Centauri Carbon 2 yet. Everything below comes from the COSMOS firmware's published configuration, not from a working printer. **Ask on [Discord](https://discord.gg/RZCT2StKhr) before you flash**, and tell us how it goes.
+> **Confirmed by one user so far.** HelixScreen runs on the built-in screen of a Centauri Carbon 2 Combo with CANVAS on COSMOS: setup, touch and a 20-minute print all worked. The HelixScreen team has not tested it. If something looks wrong on yours, tell us on [Discord](https://discord.gg/RZCT2StKhr).
 
 The Centauri Carbon 2 (and the Centauri Carbon 2 Combo with its CANVAS four-color unit) can run HelixScreen the same way as the original [Centauri Carbon](install-cc1.md): flash the community [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, then install HelixScreen on top of it.
 
@@ -16,10 +16,12 @@ The Centauri Carbon 2 (and the Centauri Carbon 2 Combo with its CANVAS four-colo
 
 Once COSMOS runs on the printer, the steps are the Centauri Carbon's: [Step 2: Install HelixScreen](install-cc1.md#step-2-install-helixscreen). The installer recognizes COSMOS and installs the Centauri Carbon build. Service control, logs, updating and uninstalling work as on the [Centauri Carbon](install-cc1.md#service-control-and-logs).
 
-What we don't know yet:
+What was checked on that printer:
 
-- whether the Centauri Carbon build drives the CC2's built-in screen correctly (its size, rotation and touch);
-- how much memory is left for HelixScreen on the CC2.
+- the picture is the right way round, touch lines up and greys look grey;
+- about 27 MB of memory was still free after a print.
+
+A Centauri Carbon 2 without CANVAS has not been tried yet.
 
 If HelixScreen doesn't start on the built-in screen, uninstall it as the Centauri Carbon guide shows, and run HelixScreen on a separate screen instead ([Remote Screen Setup](../INSTALL.md#remote-screen-setup-run-on-a-separate-device)).
 

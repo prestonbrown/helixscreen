@@ -1200,7 +1200,6 @@
   <translation tag="Clear Error" nl="Fout wissen"/>
   <translation tag="Clear Lane" nl="Baan leegmaken"/>
   <translation tag="Clear Lane?" nl="Baan leegmaken?"/>
-  <translation tag="Clear Spool" nl="Spoel wissen"/>
   <translation tag="Clear and clean the build plate, then resume." nl="Maak de printplaat vrij en schoon en hervat dan."/>
   <translation tag="Clear any debris from the carriage and the head&apos;s latch, seat the head again, then home and resume." nl="Verwijder vuil van de wagen en de vergrendeling van de kop, plaats de kop opnieuw, home en hervat dan."/>
   <translation tag="Clear any filament from around the nozzle and the purge area, then load the head again." nl="Verwijder filament rond de nozzle en het purgegebied en laad de kop daarna opnieuw."/>

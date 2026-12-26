@@ -116,7 +116,7 @@ class WiFiManagerTestAccess {
     }
     static void reset_os_link_probe() {
         WiFiManager::os_link_probe_ = []() {
-            return helix::ui::wifi::probe_os_wifi_link().has_link;
+            return helix::ui::wifi::current_os_wifi_link().has_link;
         };
     }
     static bool os_link_up() {

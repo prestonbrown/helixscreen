@@ -25,6 +25,7 @@ The `-s WIDTHxHEIGHT` flag sets the window size. The `--test` flag runs against 
 | Size | Category | Notes |
 |------|----------|-------|
 | `480x272` | Micro | Smallest supported. Controls switches to a denser arrangement here. |
+| `532x300` | Micro | Elegoo Centauri Carbon 2. Same tokens as 480x272 with a little more room. |
 | `480x320` | Tiny | Where most bugs live. |
 | `800x480` | Standard / Medium | The "default" target. Most common screen. |
 | `1024x600` | Large | Waveshare 7" and similar. |
@@ -72,8 +73,8 @@ There is **one tier table and two ladders**. Both feed the same seven tiers belo
 
 | Tier | Index | Suffix | Axis range | Target Devices | Fallback |
 |------|-------|--------|-------------|----------------|----------|
-| MICRO | 0 | `_micro` | <= 272px | 480x272 | Falls back to `_tiny` |
-| TINY | 1 | `_tiny` | 273 -- 390px | 480x320 | Falls back to `_small` |
+| MICRO | 0 | `_micro` | <= 300px | 480x272, 532x300 | Falls back to `_tiny` |
+| TINY | 1 | `_tiny` | 301 -- 390px | 480x320 | Falls back to `_small` |
 | SMALL | 2 | `_small` | 391 -- 460px | 480x400, 1920x440 | **Required** (core tier) |
 | MEDIUM | 3 | `_medium` | 461 -- 550px | 800x480 | **Required** (core tier) |
 | LARGE | 4 | `_large` | 551 -- 700px | 1024x600 | **Required** (core tier) |

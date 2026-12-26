@@ -130,6 +130,26 @@ pi aarch64
 EOF
 }
 
+@test "extract_release: a first install on a Centauri Carbon 2 takes that printer's preset" {
+    export HELIX_DT_MODEL="$BATS_TEST_TMPDIR/model"
+    local model want
+    while read -r model want; do
+        rm -rf "$INSTALL_DIR"
+        printf 'Elegoo Centauri Carbon %s\0' "$model" > "$HELIX_DT_MODEL"
+        stage_release arm32
+        echo cc1 > "$STAGING/config/settings.json"
+        mkdir -p "$STAGING/assets/config/presets"
+        echo cc2 > "$STAGING/assets/config/presets/cc2.json"
+        pack_release
+        run extract_release cc1
+        [ "$status" -eq 0 ] || fail "model $model: $output"
+        [ "$(cat "$INSTALL_DIR/config/settings.json")" = "$want" ] || fail "model $model: wrong preset"
+    done <<'EOF'
+1 cc1
+2 cc2
+EOF
+}
+
 @test "extract_release: an update keeps the user's settings and files and takes the new bundled ones" {
     setup_existing_install
     local conf="$INSTALL_DIR/config"

@@ -1087,7 +1087,7 @@ deploy_platform_hooks() {
     local hooks_src="${install_dir}/assets/config/platform/hooks-${platform}.sh"
 
     if [ ! -f "$hooks_src" ]; then
-        log_warn "No platform hooks for: $platform"
+        log_warn "No platform hooks for: $(platform_label "$platform")"
         return 0
     fi
 
@@ -1110,7 +1110,7 @@ deploy_platform_hooks() {
     # assumed. A missing hooks.sh leaves each platform_* function the no-op stub
     # the init script declares, and nothing else reports that.
     if [ -s "${install_dir}/platform/hooks.sh" ]; then
-        log_info "Deployed platform hooks: $platform"
+        log_info "Deployed platform hooks: $(platform_label "$platform")"
     else
         log_warn "Platform hooks NOT deployed: ${install_dir}/platform/hooks.sh is missing or empty"
     fi

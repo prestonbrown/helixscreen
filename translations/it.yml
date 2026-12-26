@@ -1249,7 +1249,6 @@ translations:
   Clear Error: Cancella errore
   Clear Lane: Svuota corsia
   Clear Lane?: 'Svuotare la corsia?'
-  Clear Spool: Rimuovi bobina
   Clear and clean the build plate, then resume.: 'Libera e pulisci il piano di stampa, poi riprendi.'
   Clear any debris from the carriage and the head's latch, seat the head again, then home and resume.: 'Rimuovi eventuali detriti dal carrello e dal fermo della testina, riposiziona la testina, poi esegui l''homing e riprendi.'
   Clear any filament from around the nozzle and the purge area, then load the head again.: 'Rimuovi il filamento attorno all''ugello e nell''area di spurgo, poi carica di nuovo la testina.'
