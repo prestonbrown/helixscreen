@@ -248,7 +248,8 @@ inline constexpr PluginReasonText kPluginReasonTexts[] = {
     {"store_unwritable", TR_NOOP("The plugin can't save its recovery data to disk.")},
     {"not_listed", TR_NOOP("Not set up for this printer model yet.")},
     {"gantry_drops",
-     TR_NOOP("This printer's gantry drops when the power is cut, so a print can't be resumed.")},
+     TR_NOOP("Cutting the power can tilt this printer's bed or gantry, so a print can't be "
+             "resumed.")},
     {"delta_kinematics",
      TR_NOOP("A delta printer can't home X and Y without moving Z, so a print can't be resumed.")},
     {"firmware_recovery", TR_NOOP("This printer's firmware has its own power-loss recovery.")},

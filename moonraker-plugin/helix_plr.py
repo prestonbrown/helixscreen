@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import struct
 import threading
@@ -294,13 +295,34 @@ def firmware_prompts_recovery(configfile_settings: Any, save_variables: Any = No
 GUARD_UNREAD = "klipper_config_unread"
 
 
+# The longest screw lead trusted to stay where it stopped without power (mm).
+Z_HOLDS_LEAD_MM = 4.0
+
+
+def z_can_tilt(configfile_settings: Dict[str, Any]) -> bool:
+    """Whether separate Z motors could settle unevenly without power. The user
+    jogs down to one point of the part, so an even drop cancels out, but a tilt
+    stays, and leveling again probes over the part.
+
+    rotation_distance is what one turn of the screw or belt pulley travels: a
+    screw's lead, or a belt drive's pulley circumference (24 mm for the
+    smallest common one). gear_ratio only says how the motor turns it, and
+    dividing by it would make a geared belt (40 mm at 80:12) read as a 6 mm
+    screw. A drive that cannot be read counts as able to tilt."""
+    motors = [cfg for name, cfg in configfile_settings.items()
+              if re.match(r"stepper_z\d*$", str(name))]
+    if len(motors) < 2:
+        return False
+    leads = [_num(m.get("rotation_distance")) if isinstance(m, dict) else None for m in motors]
+    return any(lead is None or not 0 < lead <= Z_HOLDS_LEAD_MM for lead in leads)
+
+
 def unlisted_guard(configfile_settings: Any, status: Any, firmware_resume: bool) -> Optional[str]:
     """Why a printer the app's database does not list must not act at its
     default tier, or None.
 
-    - `gantry_drops`: a [quad_gantry_level] gantry hangs on four Z motors.
-      On belts it drops and racks when the power goes, and levelling it
-      again probes over the part.
+    - `gantry_drops`: a [quad_gantry_level] gantry hangs on four Z motors,
+      or z_can_tilt().
     - `firmware_recovery`: the firmware runs its own recovery (one of
       FIRMWARE_RECOVERY_FIELDS or FIRMWARE_RECOVERY_SECTIONS, or a firmware
       the print_state adapter serves).
@@ -317,6 +339,8 @@ def unlisted_guard(configfile_settings: Any, status: Any, firmware_resume: bool)
             fields = status.get(obj)
             if isinstance(fields, dict) and fields.get(field) is not None:
                 return "firmware_recovery"
+    if isinstance(configfile_settings, dict) and z_can_tilt(configfile_settings):
+        return "gantry_drops"
     return None
 
 

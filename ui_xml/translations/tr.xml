@@ -1566,6 +1566,7 @@
   <translation tag="Cutting" tr="Kesiliyor"/>
   <translation tag="Cutting filament" tr="Filament kesiliyor"/>
   <translation tag="Cutting filament..." tr="Filament kesiliyor..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." tr="Elektrik kesilince bu yazıcının tablası veya köprüsü eğilebildiğinden baskı devam ettirilemiyor."/>
   <translation tag="Cycle every tool" tr="Tüm kafaları sırayla değiştir"/>
   <translation tag="Cycling tools..." tr="Kafalar sırayla değiştiriliyor..."/>
   <translation tag="DETECTED USB PRINTERS" tr="ALGILANAN USB YAZICILAR"/>
@@ -6410,7 +6411,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." tr="Bu yazıcının ürün yazılımında kendi elektrik kesintisi kurtarma özelliği bulunuyor."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." tr="Bu yazıcının firmware&apos;i Moonraker&apos;ı salt okunur tutuyor, bu nedenle HelixPrint eklentisi bu yazıcıya kurulamaz."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." tr="Bu yazıcının firmware’i, güncelleme olduğunda bunu kendi arayüzünden sunar."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." tr="Bu yazıcıda elektrik kesilince köprü aşağı düştüğünden baskı devam ettirilemiyor."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." tr="Bu yazıcının referanslama geçersiz kılması, X ve Y ile birlikte Z&apos;yi de referansladığından baskı devam ettirilemiyor."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." tr="Bu yazıcının referanslama geçersiz kılması, Z&apos;yi hareket ettirebilen komutlar çalıştırdığından baskı devam ettirilemiyor."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." tr="Bu yazıcının referanslama geçersiz kılması, X ve Y referanslanırken Z konumunu ayarladığından baskı devam ettirilemiyor."/>

@@ -6633,7 +6633,7 @@ translations:
   This printer's firmware has its own power-loss recovery.: "El firmware de esta impresora tiene su propia recuperación tras corte de energía."
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'El firmware de esta impresora mantiene Moonraker en solo lectura, así que el plugin HelixPrint no se puede instalar en ella.'
   This printer's firmware offers updates by itself when one is available.: 'El firmware de esta impresora ofrece actualizaciones por sí mismo cuando hay una disponible.'
-  This printer's gantry drops when the power is cut, so a print can't be resumed.: "El pórtico de esta impresora cae cuando se corta la energía, así que no se puede reanudar una impresión."
+  Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.: "Al cortarse la energía, la cama o el pórtico de esta impresora puede inclinarse, así que no se puede reanudar una impresión."
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: "El homing override de esta impresora hace home en Z junto con X e Y, así que no se puede reanudar una impresión."
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: "El homing override de esta impresora fija la posición de Z al hacer home en X e Y, así que no se puede reanudar una impresión."
   This printer's homing override runs commands that may move Z, so a print can't be resumed.: "El homing override de esta impresora ejecuta comandos que pueden mover Z, así que no se puede reanudar una impresión."

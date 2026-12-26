@@ -295,11 +295,20 @@ def test_parse_profile_reads_listed_and_reason():
     assert parse_profile({"tier": 0, "reason": 7}).reason is None
 
 
+def z_motors(*leads, **more):
+    return dict({"stepper_z%s" % (i or ""): {"rotation_distance": d} for i, d in enumerate(leads)},
+                **more)
+
+
 @pytest.mark.parametrize(
     "settings, status, qidi, expected",
     [
         ({}, {}, False, None),
-        ({"printer": {"kinematics": "corexy"}, "z_tilt": {}}, {}, False, None),
+        (z_motors(8.0), {}, False, None),
+        (z_motors(4.0, 4.0, 4.0, z_tilt={}), {}, False, None),
+        (z_motors(4.0, 4.1), {}, False, "gantry_drops"),
+        (z_motors(8.0, 8.0, 8.0), {}, False, "gantry_drops"),
+        (z_motors(4.0, None), {}, False, "gantry_drops"),
         ({"quad_gantry_level": {"gantry_corners": []}}, {}, False, "gantry_drops"),
         ({}, {"print_stats": {"state": "standby", "power_loss": 0}}, False, "firmware_recovery"),
         ({}, {"print_stats": {"state": "standby", "power_loss": None}}, False, None),

@@ -275,13 +275,13 @@ in the `helix-screen` namespace, so it has them with the screen off:
 
 Listed printers: the Qidi Q2 (`backend: qidi_print_state`, eMMC, tier 2). Tier 2
 replicates QIDI's own stock resume, which already trusts the Z the steppers held;
-the Q2 results are under "Testing" below. The Sovol SV08 and SV08 Max are listed at
-tier 1 only so the plugin's levelled-gantry veto does not refuse them: four Z lead
-screws hold their gantry. Listed at tier 0, with the `reason` the plugin reports:
+the Q2 results are under "Testing" below. Listed at tier 0, with the `reason` the
+plugin reports:
 
 | Models | `reason` | Why |
 |---|---|---|
-| Voron 2.4, PFA Micron | `gantry_drops` | The flying gantry hangs on four belted Z motors: it drops and racks when the power goes, and re-levelling it (`QUAD_GANTRY_LEVEL`) probes over the part |
+| Voron 2.4, PFA Micron | `gantry_drops` | The flying gantry hangs on four belted Z motors: it drops and racks when the power goes, and re-leveling it (`QUAD_GANTRY_LEVEL`) probes over the part |
+| Sovol SV08, SV08 Max | `gantry_drops` | The same design: four belted Z motors (`rotation_distance: 40`, `gear_ratio: 80:12` in Sovol's configs). How far the gantry settles is not measured. Not `firmware_recovery`: Sovol's `RESUME_INTERRUPTED` runs from Sovol's own screen, HelixScreen has no backend for it, and a build without it tilts all the same |
 | FLSUN V400, Super Racer, Delta, S1, T1 Pro; Doron Velta; Venture Delta | `delta_kinematics` | `G28 X Y` cannot home a delta without Z; the plugin's XY homing check refuses it too |
 | Creality K1, K1C, K1 Max, K1 SE (and CFS variants), K2, K2 Plus (stock, k2-improvements, Jacobean), K2 Pro (stock, k2-improvements, Jacobean), Hi, Ender-3 V3, Ender-3 V3 KE; Snapmaker U1; every QIDI but the Q2 | `firmware_recovery` (`backend: vendor`) | The firmware runs its own recovery, which the Creality, Snapmaker and legacy QIDI backends serve; the plugin saves and offers nothing |
 
@@ -541,8 +541,17 @@ is wrong for, and reports the code as the feature's reason:
 | Evidence | Code |
 |---|---|
 | A `[quad_gantry_level]` section | `gantry_drops`: a belted flying gantry drops and racks unpowered, and levelling probes over the part |
+| Two or more of `[stepper_z]`, `[stepper_z1]`, ... with any `rotation_distance` over 4 mm, or none readable (`z_can_tilt`) | `gantry_drops`: the motors can settle unevenly. An even drop cancels out when the user jogs to the part; a tilt does not |
 | `print_stats.power_loss` or `virtual_sdcard.pl_env_valid` in the status, a `[gcode_macro DETECT_INTERRUPTION]` or `[gcode_macro RESUME_INTERRUPTED]` section (QIDI's stock recovery, the same macros `plr_resume_macro_present` looks for), or the QIDI print_state adapter selected | `firmware_recovery`: the firmware runs its own recovery |
 | No configfile read on this Klippy connection yet: before the first ready, after Klippy goes away, or when the object list, the configfile query, the subscription or the QIDI detection fails | `klipper_config_unread`: the veto fails closed, so an unlisted printer is withheld until Klipper is read |
+
+`z_can_tilt` reads `rotation_distance` alone: on a screw it is the lead, on a belt the
+pulley's circumference, 24 mm for the smallest common pulley, so every belt is over the
+limit. `gear_ratio` is not divided out, because a belt at 40 mm and 80:12 would then
+read as a 6 mm screw. 8 mm screws can turn under the bed's weight; between 4 and 8 mm
+nothing is measured, so those are refused too. It cannot see a 4 mm ball screw, which
+turns easily and passes. One Z motor, CoreXZ included, never counts: there is nothing
+to tilt against. A firmware with its own recovery reports `firmware_recovery` first.
 
 The guard starts as `klipper_config_unread` and goes back to it in `on_klippy_gone`;
 only a ready whose configfile read succeeded replaces it. A guard that changes clears
