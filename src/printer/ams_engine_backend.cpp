@@ -146,6 +146,12 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         if (want.kind == JobKind::Cancel && job_.running()) {
             return AmsErrorHelper::busy("an operation this screen started");
         }
+        // An unload may also name a sentinel, which is below every slot.
+        const bool names_slot = want.kind == JobKind::Load || want.kind == JobKind::Select ||
+                                (want.kind == JobKind::Unload && want.target >= 0);
+        if (AmsError bad = validate_slot_index_locked(want.target); names_slot && !bad.success()) {
+            return bad;
+        }
         if (AmsError refused = plan_job_locked(want, *plan); !refused.success()) {
             return refused;
         }
@@ -401,7 +407,9 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
     std::function<void()> put_back;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        SlotInfo* slot = cached_slot_locked(slot_index);
+        SlotInfo* slot = validate_slot_index_locked(slot_index).success()
+                             ? cached_slot_locked(slot_index)
+                             : nullptr;
         if (!slot) {
             return AmsErrorHelper::invalid_slot(lane_noun(), slot_index,
                                                 slot_index_bound_locked() - 1);

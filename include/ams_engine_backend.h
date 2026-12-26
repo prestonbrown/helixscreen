@@ -7,7 +7,7 @@
  *
  * A backend answers questions about its firmware; the engine acts. Each `*_locked` hook runs
  * with mutex_ held, reads members, and returns plain data. A hook never locks, sends, emits an
- * event, or repeats a check the engine makes: started, busy, dryer limits.
+ * event, or repeats a check the engine makes: started, busy, slot range, dryer limits.
  *
  * Every call that acts, every hook and every answer runs on the main thread. mutex_ is for
  * the readers on other threads. The engine releases it before anything is sent or emitted.
