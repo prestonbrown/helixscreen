@@ -208,7 +208,7 @@ Adding a firmware: write its rows from the firmware's own raise sites in a new `
 | Print stop reason, `reason_summary()` ([`src/print/print_stop_reason.cpp`](../../../src/print/print_stop_reason.cpp)) | The summary alone, else the text unchanged |
 | Event journal ([`src/printer/printer_event_journal.cpp`](../../../src/printer/printer_event_journal.cpp)) | `journal_class(category)`: `heater`, `mcu`, `homing`, `move`, `command`, `filament`, `other`. The live recorder and the backfills pass discovery, so firmware rows class on their firmware |
 | Klippy connection state ([`src/printer/printer_network_state.cpp`](../../../src/printer/printer_network_state.cpp)) | `Category::McuConnect` marks a board Klipper could not reach at startup |
-| AD5X IFS fault dialog ([`src/printer/ams_backend_ad5x_ifs.cpp`](../../../src/printer/ams_backend_ad5x_ifs.cpp)) | A failed load or unload's `!!` text in the same words its console copy gets |
+| AD5X IFS fault dialog ([`src/printer/ams_backend_ad5x_ifs_ops.cpp`](../../../src/printer/ams_backend_ad5x_ifs_ops.cpp)) | A failed load or unload's `!!` text in the same words its console copy gets |
 
 Text no row knows keeps the firmware's words everywhere. The RPC channel's cross-source dedup keys on the raw text, not the wording (`../RPC_ERROR_OWNERSHIP.md` § "What the record does").
 
