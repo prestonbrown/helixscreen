@@ -19,6 +19,7 @@
 2   ui_xml/calibration_routine_overlay.xml
 1   ui_xml/calibration_run_overlay.xml
 2   ui_xml/calibration_tool_offset_panel.xml
+1   ui_xml/calibration_zoffset_panel.xml
 1   ui_xml/chamber_dryer_modal.xml
 4   ui_xml/cold_pull_overlay.xml
 1   ui_xml/wizard_calibration.xml
@@ -151,7 +152,6 @@
 -   ui_xml/components/calibration_run_prereq_row.xml
 -   ui_xml/calibration_hub_tile.xml
 -   ui_xml/calibration_pid_panel.xml
--   ui_xml/calibration_zoffset_panel.xml
 -   ui_xml/wizard_frame_footer.xml
 -   ui_xml/wizard_frame_header.xml
 -   ui_xml/chamber_air_target_row.xml
