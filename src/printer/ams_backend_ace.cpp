@@ -1032,8 +1032,16 @@ std::string AmsBackendAce::set_slot_gcode(int slot_index, const SlotInfo& info) 
         ace_material_refusal(info.material, slot_index)) {
         return {};
     }
-    const uint32_t rgb =
-        helix::ams::is_declarable_color(info.color_rgb) ? info.color_rgb & 0xFFFFFFu : 0u;
+    // The driver requires a color and stores whatever it is given, so an edit
+    // naming none keeps the one the inventory holds. An entry with no material
+    // holds only the driver's default black: there the "no color" gray goes
+    // out, which reads back as no color.
+    uint32_t rgb = info.color_rgb;
+    if (!helix::ams::is_declarable_color(rgb)) {
+        const auto held = helix::ams::lane_sources(lane_id(slot_index)).firmware;
+        const bool stated = held && held->color_rgb && !held->material.value_or("").empty();
+        rgb = stated ? *held->color_rgb : kAmsDefaultSlotColor;
+    }
     return slot_command("ACE_SET_SLOT", slot_index) +
            fmt::format(" COLOR={},{},{} MATERIAL={} TEMP={}", (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF,
                        rgb & 0xFF, IMoonrakerAPI::quoted_gcode_param_value(info.material), nozzle);

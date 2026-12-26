@@ -1869,6 +1869,24 @@ TEST_CASE("ACE on the ACEPRO driver writes edits to the hub's inventory",
     REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), cleared).success());
     static_cast<helix::AmsBackend&>(b).clear_slot_override(0);
     CHECK(b.captured_gcodes == std::vector<std::string>{"ACE_SET_SLOT INSTANCE=0 INDEX=0 EMPTY=1"});
+    b.pending_ack();
+
+    // The command requires a color, so an edit naming none sends the one the
+    // inventory holds; an empty entry's black is nobody's color.
+    const auto colorless_edit_sends = [&b](const char* material) {
+        SlotInfo colorless = b.get_slot_info(0);
+        colorless.material = material;
+        colorless.color_rgb = helix::kAmsDefaultSlotColor;
+        colorless.nozzle_temp_min = colorless.nozzle_temp_max = 220;
+        b.captured_gcodes.clear();
+        REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), colorless).success());
+        b.pending_ack();
+        return b.captured_gcodes.at(0);
+    };
+    hub_reads("", "#000000");
+    CHECK(colorless_edit_sends("PLA").find(" COLOR=128,128,128 ") != std::string::npos);
+    hub_reads("PLA", "#00FF80");
+    CHECK(colorless_edit_sends("ABS").find(" COLOR=0,255,128 ") != std::string::npos);
 }
 
 TEST_CASE("ACE a Clear while the hub write is out waits for the hub's answer",

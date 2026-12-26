@@ -315,7 +315,8 @@ Where an edit goes depends on the driver:
   each slot's colour, material and temperature in its inventory, so `apply_user_edit()` writes
   them with `ACE_SET_SLOT INSTANCE=<unit> INDEX=<local> COLOR=R,G,B MATERIAL="<m>" TEMP=<t>`
   (all three required by the driver; TEMP is the edit's nozzle midpoint, else the material's
-  default, 1-300), and the lane shows the edit as Pending until the hub restates it. An edit
+  default, 1-300; an edit with no color re-sends the one the inventory holds, else the "no
+  color" gray `kAmsDefaultSlotColor`), and the lane shows the edit as Pending until the hub restates it. An edit
   naming no material is refused through the editor's inline error, except one that also clears
   the colour, which is `ACE_SET_SLOT ... EMPTY=1`: Clear Spool's cleared edit sends that, once
   (`clear_slot_override()` is the lane half); the slot's presence comes back from the hardware
