@@ -329,22 +329,7 @@ std::function<void()> AmsBackendAfc::on_edit_started_locked(int slot_index, cons
     if (edit_fetches_spool(before, edited)) {
         release_fetched_fields(lane_id(slot_index)); // the lane shows what AFC takes from Spoolman
     }
-    const int tool = edited.mapped_tool;
-    if (tool < 0 || tool == before.mapped_tool) {
-        return {};
-    }
-    const int was = before.mapped_tool;
-    const int displaced = slots_.slot_for_tool(tool);
-    slots_.set_tool_mapping(slot_index, tool);
-    return [this, slot_index, was, displaced, tool] {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (was >= 0) {
-            slots_.set_tool_mapping(slot_index, was);
-        }
-        if (displaced >= 0 && displaced != slot_index) {
-            slots_.set_tool_mapping(displaced, tool);
-        }
-    };
+    return map_tool_with_edit_locked(slots_, slot_index, before, edited);
 }
 
 #if HELIX_HAS_AMS_DEVICE_EXTRAS

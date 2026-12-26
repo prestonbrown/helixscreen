@@ -46,6 +46,10 @@
 
 namespace helix {
 
+namespace printer {
+class SlotRegistry;
+}
+
 /// What an error answer says about the script it answers. nullopt: Klipper may still be
 /// running it, so nothing has ended (a timeout).
 [[nodiscard]] std::optional<JobOutcome> job_outcome_of(const MoonrakerError& err);
@@ -134,6 +138,13 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         (void)edited;
         return {};
     }
+
+    /// The tool @p edited gives the lane, moved in @p slots at once. Returns what puts both lanes'
+    /// tools back, for on_edit_started_locked(), or nothing when the edit moves none. The backend
+    /// that keeps @p slots sends the mapping with the edit.
+    [[nodiscard]] std::function<void()>
+    map_tool_with_edit_locked(helix::printer::SlotRegistry& slots, int slot_index,
+                              const SlotInfo& before, const SlotInfo& edited);
 
     /// Writes an accepted edit to the lane's record. A backend whose firmware holds part of the
     /// spool leaves that part to the firmware's echo.

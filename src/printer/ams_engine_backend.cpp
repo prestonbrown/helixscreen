@@ -12,6 +12,7 @@
 #include "moonraker_error.h"
 #include "notice.h"
 #include "post_op_cooldown_manager.h"
+#include "slot_registry.h"
 #include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
@@ -566,6 +567,27 @@ void AmsEngineBackend::repaint_slot_from_lane(int slot_index) {
     if (SlotInfo* slot = cached_slot_locked(slot_index)) {
         paint_lane_locked(slot_index, *slot);
     }
+}
+
+std::function<void()>
+AmsEngineBackend::map_tool_with_edit_locked(helix::printer::SlotRegistry& slots, int slot_index,
+                                            const SlotInfo& before, const SlotInfo& edited) {
+    const int tool = edited.mapped_tool;
+    const int was = before.mapped_tool;
+    if (tool < 0 || tool == was) {
+        return {};
+    }
+    const int displaced = slots.slot_for_tool(tool);
+    slots.set_tool_mapping(slot_index, tool);
+    return [this, &slots, slot_index, was, displaced, tool] {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (was >= 0) {
+            slots.set_tool_mapping(slot_index, was);
+        }
+        if (displaced >= 0 && displaced != slot_index) {
+            slots.set_tool_mapping(displaced, tool);
+        }
+    };
 }
 
 AmsError AmsEngineBackend::send_edit(int /*slot_index*/, const std::string& command,
