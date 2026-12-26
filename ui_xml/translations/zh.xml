@@ -1757,6 +1757,7 @@
   <translation tag="During auto refill, the old filament would not purge out of the toolhead." zh="自动续料时，旧耗材无法从工具头中排出。"/>
   <translation tag="Dust and old grease on the X and Y rails or rods cause noise, ringing and wear." zh="X、Y 导轨或光杆上的灰尘和旧油脂会导致噪音、振纹和磨损。"/>
   <translation tag="Dusty board and power supply fans run hot and fail early." zh="积灰的主板和电源风扇温度高，易早期损坏。"/>
+  <translation tag="E-Stop" zh="急停"/>
   <translation tag="E-Stop (M112)" zh="急停 (M112)"/>
   <translation tag="E-Stop Confirmation" zh="急停确认"/>
   <translation tag="EDDY CURRENT" zh="EDDY CURRENT"/>
@@ -5546,6 +5547,7 @@
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." zh="停止打印 &quot;{}&quot;？&#10;&#10;5秒后将无法撤销。"/>
   <translation tag="Stop reloading the saved bed mesh?" zh="停止重新加载已保存的热床网格？"/>
   <translation tag="Stop the check?" zh="停止检查？"/>
+  <translation tag="Stop the printer at once" zh="立即停止打印机"/>
   <translation tag="Stop the running cycle before starting another" zh="请先停止当前周期，再启动新的周期"/>
   <translation tag="Stop the tower?" zh="停止测试塔？"/>
   <translation tag="Stop tuning" zh="停止调整"/>

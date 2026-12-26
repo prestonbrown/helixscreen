@@ -1880,6 +1880,7 @@ translations:
   During auto refill, the old filament would not purge out of the toolhead.: Bij automatisch bijvullen kon het oude filament niet uit de printkop gepurged worden.
   Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.: Stof en oud vet op de X- en Y-rails of -stangen veroorzaken geluid, ringing en slijtage.
   Dusty board and power supply fans run hot and fail early.: Stoffige ventilatoren van board en voeding worden heet en gaan vroeg stuk.
+  E-Stop: Noodstop
   E-Stop (M112): Noodstop (M112)
   E-Stop Confirmation: Noodstop bevestigen
   EDDY CURRENT: EDDY CURRENT
@@ -5811,6 +5812,7 @@ translations:
     Dit kan na 5 seconden niet ongedaan worden gemaakt.'
   Stop reloading the saved bed mesh?: Stoppen met herladen van de opgeslagen bed mesh?
   Stop the check?: Controle stoppen?
+  Stop the printer at once: Stop de printer onmiddellijk
   Stop the running cycle before starting another: Stop de lopende cyclus voordat je een nieuwe start
   Stop the tower?: Toren stoppen?
   Stop tuning: Afstellen stoppen

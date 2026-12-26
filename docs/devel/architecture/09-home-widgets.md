@@ -85,6 +85,7 @@ The built-in catalog (gate subjects from the def table; "-" means always availab
 | `power_device` | `PowerDeviceWidget` (`src/ui/widgets/`) | `power_device_count` |
 | `network` | `NetworkWidget` | - |
 | `firmware_restart` | `TileWidget` (sizing only) | - |
+| `estop` | `TileWidget` (sizing only) | - |
 | `tool_switcher` | `ToolSwitcherWidget` | - |
 | `led` | `LedWidget` | `led_controllable` |
 | `led_controls` | `LedControlsWidget` | `led_has_devices` |

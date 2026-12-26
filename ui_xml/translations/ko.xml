@@ -1757,6 +1757,7 @@
   <translation tag="During auto refill, the old filament would not purge out of the toolhead." ko="자동 리필 중 기존 필라멘트가 툴헤드에서 퍼지되지 않았습니다."/>
   <translation tag="Dust and old grease on the X and Y rails or rods cause noise, ringing and wear." ko="X축 및 Y축 레일이나 로드의 먼지와 오래된 그리스는 소음, 링잉 및 마모의 원인이 됩니다."/>
   <translation tag="Dusty board and power supply fans run hot and fail early." ko="메인보드 및 전원 공급 장치 팬에 먼지가 쌓이면 과열되어 수명이 단축됩니다."/>
+  <translation tag="E-Stop" ko="비상 정지"/>
   <translation tag="E-Stop (M112)" ko="비상 정지 (M112)"/>
   <translation tag="E-Stop Confirmation" ko="비상 정지 확인"/>
   <translation tag="EDDY CURRENT" ko="와전류 (EDDY CURRENT)"/>
@@ -5546,6 +5547,7 @@
   <translation tag="Stop printing &quot;{}&quot;?&#10;&#10;This cannot be undone after 5 seconds." ko="&quot;{}&quot; 출력을 중지할까요?&#10;&#10;5초가 지나면 되돌릴 수 없습니다."/>
   <translation tag="Stop reloading the saved bed mesh?" ko="저장된 베드 메시 다시 불러오기를 중지할까요?"/>
   <translation tag="Stop the check?" ko="점검을 중지할까요?"/>
+  <translation tag="Stop the printer at once" ko="프린터를 즉시 정지"/>
   <translation tag="Stop the running cycle before starting another" ko="다른 주기를 시작하기 전에 실행 중인 주기를 중지하세요"/>
   <translation tag="Stop the tower?" ko="타워 출력을 중지할까요?"/>
   <translation tag="Stop tuning" ko="튜닝 중지"/>

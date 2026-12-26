@@ -35,6 +35,7 @@ constexpr TileContentRow kPureXmlTiles[] = {
     {"notifications", "", "", "Alerts", false, true},
     {"firmware_restart", "", "", "Restart", false, false},
     {"lock", "", "", "Lock", false, false},
+    {"estop", "", "", "E-Stop", false, false},
     // The spool view stands where a glyph would, and the caption is the one
     // panel_widget_ams.xml draws. A tile whose glyph box is too short for a
     // row of spools draws them without the caption.

@@ -1886,6 +1886,7 @@ translations:
   During auto refill, the old filament would not purge out of the toolhead.: Во время автопополнения не удалось прочистить печатающую головку от старого филамента.
   Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.: "Пыль и старая смазка на рельсах или валах X и Y вызывают шум, рябь и износ."
   Dusty board and power supply fans run hot and fail early.: "Пыльные вентиляторы платы и БП перегреваются и быстро выходят из строя."
+  E-Stop: Авар. стоп
   E-Stop (M112): Авар. стоп (M112)
   E-Stop Confirmation: Подтверждение аварийной остановки
   EDDY CURRENT: EDDY CURRENT
@@ -5712,6 +5713,7 @@ translations:
   : "Остановить печать \"{}\"?\n\nЭто нельзя будет отменить через 5 секунд."
   Stop reloading the saved bed mesh?: Больше не загружать сохранённую сетку?
   Stop the check?: Остановить проверку?
+  Stop the printer at once: Немедленно остановить принтер
   Stop the running cycle before starting another: 'Остановите текущий цикл, прежде чем запускать новый'
   Stop the tower?: "Остановить башню?"
   Stop tuning: 'Завершить настройку'

@@ -1884,6 +1884,7 @@ translations:
   During auto refill, the old filament would not purge out of the toolhead.: ''
   Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.: ''
   Dusty board and power supply fans run hot and fail early.: ''
+  E-Stop: ''
   E-Stop (M112): ''
   E-Stop Confirmation: ''
   EDDY CURRENT: ''
@@ -5688,6 +5689,7 @@ translations:
   : ""
   Stop reloading the saved bed mesh?: ''
   Stop the check?: ''
+  Stop the printer at once: ''
   Stop the running cycle before starting another: ''
   Stop the tower?: ''
   Stop tuning: ''

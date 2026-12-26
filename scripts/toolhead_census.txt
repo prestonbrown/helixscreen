@@ -253,6 +253,7 @@
 -   ui_xml/components/panel_widget_clog_detection.xml
 -   ui_xml/components/panel_widget_control_buttons.xml
 -   ui_xml/components/panel_widget_dryer.xml
+-   ui_xml/components/panel_widget_estop.xml
 -   ui_xml/components/panel_widget_exclude_map.xml
 -   ui_xml/components/panel_widget_fan.xml
 -   ui_xml/components/panel_widget_fan_stack.xml
