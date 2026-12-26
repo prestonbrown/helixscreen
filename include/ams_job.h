@@ -54,6 +54,12 @@ struct JobPlan {
     bool nozzle_done = false;
     /// Refused while anything is under way.
     bool needs_idle = false;
+    /// The toolhead has to be homed: the engine homes it first when it is not. A homing that
+    /// fails ends the job with nothing of it sent.
+    bool home_first = false;
+    /// The last line turns the nozzle off. A script Klipper stops never gets there, so the
+    /// engine sends that line itself, unless a print holds the printer.
+    bool ends_nozzle_off = false;
 };
 
 /// How a job's script ended.

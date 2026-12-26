@@ -15,9 +15,11 @@
  * What the engine decides for its backends:
  *  - state changes when Klipper has run a command, never when it was sent;
  *  - a timeout is not an end: the job goes on until Klipper is through the script;
+ *  - one job at a time: a second one is refused, not queued behind it;
  *  - a job Klipper rejects ends in AmsAction::ERROR with Klipper's words;
  *  - an edit shows and is recorded at once, and goes back whole when the printer rejects it;
  *  - temperatures only our record holds are laid over every repaint of the lane;
+ *  - a script that failed before turning the nozzle off leaves it off all the same;
  *  - a dryer cycle is over only once its own stop has run.
  *
  * Design and the parts still to come: docs/devel/plans/2026-12-26-filament-engine.md.
@@ -29,6 +31,7 @@
 #include "ams_job.h"
 #include "ams_lane_plan.h"
 #include "ams_subscription_backend.h"
+#include "ams_tag_reading.h"
 #include "dryer_summary.h"
 
 #include <cstdint>
@@ -36,6 +39,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace helix {
 
@@ -69,7 +73,12 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     // Dryer, reached through EngineDryer
     [[nodiscard]] DryerInfo dryer_info_of(int unit) const;
     AmsError start_dryer(const DryingRequest& request);
+    /// A new target or length for the running cycle; a negative one stays as it is.
+    AmsError update_dryer(DryingRequest request);
     AmsError stop_dryer(int unit);
+
+    /// What the tag of the spool in @p slot_index states, from tag_readings_.
+    [[nodiscard]] std::optional<helix::ams::TagReading> tag_reading(int slot_index) const final;
 
   protected:
     // What a backend writes
@@ -115,12 +124,19 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         return false;
     }
 
-    /// The dryer in @p unit as the firmware reports it, null when there is none.
-    [[nodiscard]] virtual const DryerInfo* dryer_locked(int unit) const = 0;
-    /// The command for @p request, already inside the dryer's limits.
+    /// The dryer in @p unit as the firmware reports it, nullopt when there is none.
+    [[nodiscard]] virtual std::optional<DryerInfo> dryer_locked(int unit) const = 0;
+    /// The command for @p request, already inside the dryer's limits. Also sent to change a
+    /// running cycle where DryerInfo::supports_live_temp and supports_live_duration are both set.
     [[nodiscard]] virtual AmsError dryer_start_gcode_locked(const DryingRequest& request,
                                                             std::string& gcode) const = 0;
     [[nodiscard]] virtual AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const = 0;
+    /// @p unit now counts as heating for @p start, which ran or may have, or without one as
+    /// off, since a stop ran. For what a backend keeps of a cycle beside the frames.
+    virtual void on_dryer_settled_locked(int unit, const std::optional<DryingRequest>& start) {
+        (void)unit;
+        (void)start;
+    }
 
     // What a backend calls
 
@@ -137,6 +153,9 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     void overlay_lane_locked(int slot_index, SlotInfo& slot);
     /// The same on a slot no frame has just rewritten: what earlier paints left goes first.
     void paint_lane_locked(int slot_index, SlotInfo& slot);
+    /// Put the temperatures in stated_temps_ on @p slot, none where it has none. For a slot
+    /// that keeps its values between frames: what a record painted there goes with the record.
+    void show_stated_temps_locked(int slot_index, SlotInfo& slot) const;
 
     /// What one frame says of @p bay (any stable number the backend keys its bays by), nullopt
     /// when it could not tell. True when a spool was put in: the bay was last seen empty and
@@ -160,6 +179,10 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     }
 
     AmsJob job_; ///< Guarded by mutex_
+    /// By slot, what the spool's tag states. Guarded by mutex_.
+    std::unordered_map<int, helix::ams::TagReading> tag_readings_;
+    /// By slot, the nozzle range (min, max) the firmware last stated. Guarded by mutex_.
+    std::unordered_map<int, std::pair<int, int>> stated_temps_;
 
     AmsError do_load_filament(int slot_index) final;
     AmsError do_unload_filament(int slot_index) final;
@@ -186,9 +209,11 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     void publish_job_locked();
     [[nodiscard]] AmsError started_locked() const;
 
-    /// @p asked_min 0 is a stop.
-    AmsError send_dryer(int unit, int asked_min, uint64_t place, const std::string& gcode);
-    void settle_dryer(int unit, int asked_min, uint64_t place, std::optional<JobOutcome> outcome);
+    /// Without @p start it is a stop.
+    AmsError send_dryer(int unit, const std::optional<DryingRequest>& start, uint64_t place,
+                        const std::string& gcode);
+    void settle_dryer(int unit, const std::optional<DryingRequest>& start, uint64_t place,
+                      std::optional<JobOutcome> outcome);
 
     std::unordered_map<int, bool> bay_present_;        ///< what each bay last read as
     std::unordered_map<int, DryerCycle> dryer_cycles_; ///< by unit
@@ -206,18 +231,27 @@ class EngineDryer final : public IDryer {
         return engine_.dryer_info_of(unit);
     }
     AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override {
-        DryingRequest request;
-        request.temp_c = temp_c;
-        request.duration_min = duration_min;
-        request.fan_pct = fan_pct;
-        request.unit = unit;
-        return engine_.start_dryer(request);
+        return engine_.start_dryer(request(temp_c, duration_min, fan_pct, unit));
+    }
+    AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
+                           int unit = 0) override {
+        return engine_.update_dryer(request(temp_c, duration_min, fan_pct, unit));
     }
     AmsError stop_drying(int unit = 0) override {
         return engine_.stop_dryer(unit);
     }
 
   private:
+    [[nodiscard]] static DryingRequest request(float temp_c, int duration_min, int fan_pct,
+                                               int unit) {
+        DryingRequest request;
+        request.temp_c = temp_c;
+        request.duration_min = duration_min;
+        request.fan_pct = fan_pct;
+        request.unit = unit;
+        return request;
+    }
+
     AmsEngineBackend& engine_;
 };
 

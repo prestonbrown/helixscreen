@@ -653,10 +653,11 @@ AmsError AmsBackendOpenAms::clear_fault(int slot_index) {
 
 // Dryer
 
-const DryerInfo* AmsBackendOpenAms::dryer_locked(int unit) const {
+std::optional<DryerInfo> AmsBackendOpenAms::dryer_locked(int unit) const {
     const auto u = static_cast<std::size_t>(unit);
-    return unit >= 0 && u < unit_dryers_.size() && unit_dryers_[u].offered ? &unit_dryers_[u].info
-                                                                           : nullptr;
+    return unit >= 0 && u < unit_dryers_.size() && unit_dryers_[u].offered
+               ? std::optional(unit_dryers_[u].info)
+               : std::nullopt;
 }
 
 AmsError AmsBackendOpenAms::dryer_start_gcode_locked(const DryingRequest& request,

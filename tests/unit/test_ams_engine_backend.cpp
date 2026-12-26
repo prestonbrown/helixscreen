@@ -171,8 +171,8 @@ class PlainBackend : public AmsEngineBackend {
     bool firmware_holds_nozzle_temp_locked() const override {
         return holds_nozzle_temp;
     }
-    const DryerInfo* dryer_locked(int unit) const override {
-        return unit == 0 ? &dryer : nullptr;
+    std::optional<DryerInfo> dryer_locked(int unit) const override {
+        return unit == 0 ? std::optional(dryer) : std::nullopt;
     }
     AmsError dryer_start_gcode_locked(const DryingRequest&, std::string& gcode) const override {
         gcode = "DRY";

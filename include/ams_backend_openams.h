@@ -118,7 +118,7 @@ class AmsBackendOpenAms : public AmsEngineBackend {
 
     /// The unit's own heater (openams only: klipper_openams publishes no `devices`). Offered
     /// when the unit advertises dryer_start or dryer_stop: a running one withdraws its start.
-    [[nodiscard]] const DryerInfo* dryer_locked(int unit) const override;
+    [[nodiscard]] std::optional<DryerInfo> dryer_locked(int unit) const override;
     [[nodiscard]] AmsError dryer_start_gcode_locked(const DryingRequest& request,
                                                     std::string& gcode) const override;
     [[nodiscard]] AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const override;

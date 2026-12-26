@@ -930,10 +930,10 @@ bool AmsBackendAce::is_bypass_active() const {
 
 // Dryer
 
-const DryerInfo* AmsBackendAce::dryer_locked(int unit) const {
-    static const DryerInfo kUnreported = helix::ace::ace_pro_dryer_info();
+std::optional<DryerInfo> AmsBackendAce::dryer_locked(int unit) const {
     const auto u = static_cast<size_t>(unit);
-    return unit >= 0 && u < unit_states_.size() ? &unit_states_[u].dryer : &kUnreported;
+    return unit >= 0 && u < unit_states_.size() ? unit_states_[u].dryer
+                                                : helix::ace::ace_pro_dryer_info();
 }
 
 AmsError AmsBackendAce::dryer_instance_locked(int unit, std::string& argument) const {
@@ -1435,10 +1435,10 @@ bool AmsBackendAce::apply_slot_delta_locked(SlotInfo& slot, const helix::ace::Sl
 
     // ACEPRO keeps one temperature per slot, `temp`.
     const int temp = entry.temp.value_or(0);
-    auto& [temp_min, temp_max] = hub_temps_[idx];
+    auto& [temp_min, temp_max] = stated_temps_[idx];
     temp_min = entry.temp_min.value_or(temp > 0 ? temp : temp_min);
     temp_max = entry.temp_max.value_or(temp > 0 ? temp : temp_max);
-    show_hub_temps_locked(idx, slot);
+    show_stated_temps_locked(idx, slot);
 
     overlay_lane_locked(idx, slot);
     return shown() != before;
@@ -1478,7 +1478,7 @@ void AmsBackendAce::forget_bay_history_locked() {
     unjudged_inserts_.clear();
     edited_over_tag_.clear();
     hub_readings_.clear();
-    hub_temps_.clear();
+    stated_temps_.clear();
 }
 
 void AmsBackendAce::note_tag_frame_locked(int slot_index, const helix::ace::SlotDelta& entry,
@@ -1517,12 +1517,6 @@ void AmsBackendAce::note_tag_frame_locked(int slot_index, const helix::ace::Slot
         edited->second = reading.material.value_or("");
     }
     tag_readings_.insert_or_assign(slot_index, std::move(reading));
-}
-
-std::optional<helix::ams::TagReading> AmsBackendAce::tag_reading(int slot_index) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    const auto reading = tag_readings_.find(slot_index);
-    return reading == tag_readings_.end() ? std::nullopt : std::optional(reading->second);
 }
 
 void AmsBackendAce::check_insert_locked(SlotInfo& slot, const helix::ams::SpoolEvidence& read) {
@@ -1634,13 +1628,6 @@ void AmsBackendAce::repaint_slot_from_lane(int slot_index) {
     }
 }
 
-void AmsBackendAce::show_hub_temps_locked(int slot_index, SlotInfo& slot) const {
-    const auto stated = hub_temps_.find(slot_index);
-    std::tie(slot.nozzle_temp_min, slot.nozzle_temp_max) =
-        stated == hub_temps_.end() ? std::pair(0, 0) : stated->second;
-    slot.bed_temp = 0; // no driver states one
-}
-
 void AmsBackendAce::repaint_locked(int slot_index, SlotInfo& slot) {
     const SlotInfo shown = slot;
     // The stamp comes off first, so the status it covers is painted, not LOADED.
@@ -1673,7 +1660,7 @@ void AmsBackendAce::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) 
     if (hub_readings_.count(slot_index) == 0) {
         return;
     }
-    show_hub_temps_locked(slot_index, slot);
+    show_stated_temps_locked(slot_index, slot);
     show_no_filament_identity(slot);
     if (!held.material.empty()) {
         slot.material = held.material;

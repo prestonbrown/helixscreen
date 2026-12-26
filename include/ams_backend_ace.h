@@ -112,10 +112,6 @@ class AmsBackendAce : public AmsEngineBackend, public helix::ILoadedLaneKey {
     /// is a lane's only identity.
     [[nodiscard]] bool lane_record_is_only_identity() const override;
 
-    /// A bay's last identified tag read. Dropped when the bay empties or a finished read finds
-    /// no tag.
-    [[nodiscard]] std::optional<helix::ams::TagReading> tag_reading(int slot_index) const override;
-
     /// Keeps the seated slot's LOADED mark over the repaint. On ACEPRO, material, color and
     /// nozzle temperature stay as shown until the hub states them again.
     void repaint_slot_from_lane(int slot_index) override;
@@ -161,7 +157,7 @@ class AmsBackendAce : public AmsEngineBackend, public helix::ILoadedLaneKey {
         return names_unit_in_commands();
     }
 
-    [[nodiscard]] const DryerInfo* dryer_locked(int unit) const override;
+    [[nodiscard]] std::optional<DryerInfo> dryer_locked(int unit) const override;
     [[nodiscard]] AmsError dryer_start_gcode_locked(const DryingRequest& request,
                                                     std::string& gcode) const override;
     [[nodiscard]] AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const override;
@@ -417,7 +413,6 @@ class AmsBackendAce : public AmsEngineBackend, public helix::ILoadedLaneKey {
     std::unordered_map<
         int, std::pair<std::optional<helix::ams::SpoolEvidence>, helix::ams::SpoolEvidence>>
         unjudged_inserts_;
-    std::unordered_map<int, helix::ams::TagReading> tag_readings_;
     /// ACE_SET_SLOT makes ACEPRO read a tagged spool again, and the tag's material then
     /// replaces the one just set: the material of the tag each slot was edited over, until the
     /// bay empties.
@@ -433,10 +428,6 @@ class AmsBackendAce : public AmsEngineBackend, public helix::ILoadedLaneKey {
     void repaint_locked(int slot_index, SlotInfo& slot);
     /// The hub's last reading per slot, as stated.
     std::map<int, helix::ams::Observation> hub_readings_;
-    /// The hub's last nozzle range per slot, {min, max}: what a slot shows once the record that
-    /// stood over it is gone.
-    std::unordered_map<int, std::pair<int, int>> hub_temps_;
-    void show_hub_temps_locked(int slot_index, SlotInfo& slot) const;
 
     // The record's `fingerprint` is the material the hub stated for the spool it describes.
     // Another material from the hub makes the record doubtful, and the user is asked:

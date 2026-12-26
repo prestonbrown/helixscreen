@@ -12,6 +12,7 @@
 #pragma once
 
 #include "ams_error.h"
+#include "ams_types.h"
 
 #include <optional>
 #include <string>
@@ -22,6 +23,9 @@ namespace helix::ams {
 struct EditPlan {
     /// Set: the edit cannot be stored, and nothing is written anywhere.
     std::optional<AmsError> refusal;
+    /// The edit as the lane will hold it, where the printer cannot take it as made: a color
+    /// snapped to its palette, a product name reduced to its material. Unset: as made.
+    std::optional<SlotInfo> stored;
     /// HelixScreen's own lane record keeps the edit. False where the printer's side holds the
     /// whole spool; the record is then neither written nor put back.
     bool record = true;

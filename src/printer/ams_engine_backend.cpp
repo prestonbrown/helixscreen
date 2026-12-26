@@ -5,6 +5,8 @@
 
 #include "dryer_request.h"
 #include "lane_apply.h"
+#include "lane_source_store.h"
+#include "lane_translation.h"
 #include "moonraker_error.h"
 #include "notice.h"
 #include "post_op_cooldown_manager.h"
@@ -14,6 +16,7 @@
 #include <algorithm>
 #include <memory>
 #include <mutex>
+#include <tuple>
 #include <utility>
 
 namespace helix {
@@ -146,6 +149,9 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         if (AmsError refused = plan_job_locked(want, *plan); !refused.success()) {
             return refused;
         }
+        if (plan->action != AmsAction::IDLE && job_.running()) {
+            return AmsErrorHelper::busy(ams_action_to_string(job_.shown()));
+        }
         if (plan->needs_idle) {
             if (AmsError refused = check_preconditions(); !refused.success()) {
                 return refused;
@@ -166,25 +172,32 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         finish_job(id, kind, *plan, outcome, why);
     };
     auto token = lifetime_.token();
-    AmsError sent = execute_gcode(
-        plan->gcode, [ended] { ended(JobOutcome::Ran, {}); },
-        [this, id, token, ended](const MoonrakerError& err) {
-            // Without a connection this runs inside execute_gcode(), whose return value
-            // below then ends the job first.
-            token.defer("AmsEngineBackend::job_failed", [this, id, ended, err] {
-                const auto outcome = job_outcome_of(err);
-                if (outcome || id == 0) { // nobody waits for an unseen job
-                    ended(outcome.value_or(JobOutcome::Unanswered), err.localized_message());
-                    return;
-                }
-                wait_out_script([ended] { ended(JobOutcome::Unanswered, {}); },
-                                [ended](const MoonrakerError& gone) {
-                                    ended(job_outcome_of(gone).value_or(JobOutcome::Lost),
-                                          gone.localized_message());
-                                });
-            });
-        },
-        /*silent=*/id == 0);
+    const bool silent = id == 0;
+    const auto ran = [ended] { ended(JobOutcome::Ran, {}); };
+    const auto failed = [this, id, token, ended](const MoonrakerError& err) {
+        // Without a connection this runs inside execute_gcode(), whose return value
+        // below then ends the job first.
+        token.defer("AmsEngineBackend::job_failed", [this, id, ended, err] {
+            const auto outcome = job_outcome_of(err);
+            if (outcome || id == 0) { // nobody waits for an unseen job
+                ended(outcome.value_or(JobOutcome::Unanswered), err.localized_message());
+                return;
+            }
+            wait_out_script([ended] { ended(JobOutcome::Unanswered, {}); },
+                            [ended](const MoonrakerError& gone) {
+                                ended(job_outcome_of(gone).value_or(JobOutcome::Lost),
+                                      gone.localized_message());
+                            });
+        });
+    };
+    AmsError sent =
+        plan->home_first
+            ? ensure_homed_then(plan->gcode, ran, failed, IMoonrakerAPI::kAmsOperationTimeoutMs,
+                                /*skip_homing=*/false, silent, /*caller_surfaces_errors=*/false,
+                                [ended](const MoonrakerError& err) {
+                                    ended(JobOutcome::NotSent, err.localized_message());
+                                })
+            : execute_gcode(plan->gcode, ran, failed, silent);
     if (!sent.success()) {
         ended(JobOutcome::NotSent, {}); // the caller reports @p sent
     }
@@ -209,6 +222,12 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
     }
     if (!why.empty()) {
         spdlog::warn("{} Operation failed: {}", backend_log_tag(), why);
+    }
+    // Once an unanswered script is over, nothing says whether it reached its last line.
+    if (plan.ends_nozzle_off &&
+        (outcome == JobOutcome::Refused || outcome == JobOutcome::Unanswered) &&
+        !print_holds_printer()) {
+        execute_gcode("M104 S0", nullptr, nullptr, /*silent=*/true);
     }
     if (plan.nozzle_done && (outcome == JobOutcome::Ran || outcome == JobOutcome::Unanswered)) {
         PostOpCooldownManager::instance().schedule();
@@ -325,6 +344,19 @@ void AmsEngineBackend::paint_lane_locked(int slot_index, SlotInfo& slot) {
     overlay_lane_locked(slot_index, slot);
 }
 
+void AmsEngineBackend::show_stated_temps_locked(int slot_index, SlotInfo& slot) const {
+    const auto stated = stated_temps_.find(slot_index);
+    std::tie(slot.nozzle_temp_min, slot.nozzle_temp_max) =
+        stated == stated_temps_.end() ? std::pair(0, 0) : stated->second;
+    slot.bed_temp = 0; // no firmware states one
+}
+
+std::optional<helix::ams::TagReading> AmsEngineBackend::tag_reading(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto reading = tag_readings_.find(slot_index);
+    return reading == tag_readings_.end() ? std::nullopt : std::optional(reading->second);
+}
+
 bool AmsEngineBackend::spool_put_in_locked(int bay, std::optional<bool> present) {
     if (!present) {
         return false;
@@ -378,13 +410,19 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
         if (plan.refusal) {
             return *plan.refusal;
         }
-        undo = begin_edit_undo_locked(slot_index, *slot, edited);
+        const SlotInfo& kept = plan.stored ? *plan.stored : edited;
+        undo = begin_edit_undo_locked(slot_index, *slot, kept);
         undo->recorded = plan.record;
-        put_back = on_edit_started_locked(slot_index, *slot, edited);
-        slot->assign_filament_fields(edited);
+        put_back = on_edit_started_locked(slot_index, *slot, kept);
+        slot->assign_filament_fields(kept);
         if (plan.record) {
-            persist_user_record_locked(slot_index, edited);
+            persist_user_record_locked(slot_index, kept);
         }
+    }
+    if (plan.stored) {
+        // The lane waits for the values the printer will echo, not for the ones picked.
+        helix::ams::file_pending(lane_id(slot_index),
+                                 helix::ams::user_edit_observation(edited, *plan.stored));
     }
     if (!plan.command.empty()) {
         AmsError sent =
@@ -402,11 +440,8 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
 
 DryerInfo AmsEngineBackend::dryer_info_of(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);
-    const DryerInfo* dryer = dryer_locked(unit);
-    if (!dryer) {
-        return DryerInfo{.supported = false};
-    }
-    DryerInfo info = *dryer;
+    const std::optional<DryerInfo> dryer = dryer_locked(unit);
+    DryerInfo info = dryer.value_or(DryerInfo{.supported = false});
     const auto cycle = dryer_cycles_.find(unit);
     if (info.active && info.duration_min <= 0 && cycle != dryer_cycles_.end()) {
         info.duration_min = std::max({0, cycle->second.asked_min, cycle->second.watched.total_min});
@@ -430,7 +465,7 @@ AmsError AmsEngineBackend::start_dryer(const DryingRequest& request) {
         if (AmsError refused = started_locked(); !refused.success()) {
             return refused;
         }
-        const DryerInfo* dryer = dryer_locked(request.unit);
+        const std::optional<DryerInfo> dryer = dryer_locked(request.unit);
         if (!dryer) {
             return AmsErrorHelper::not_supported("Dryer");
         }
@@ -448,7 +483,26 @@ AmsError AmsEngineBackend::start_dryer(const DryingRequest& request) {
         }
         place = ++dryer_commands_;
     }
-    return send_dryer(request.unit, request.duration_min, place, gcode);
+    return send_dryer(request.unit, request, place, gcode);
+}
+
+AmsError AmsEngineBackend::update_dryer(DryingRequest request) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const std::optional<DryerInfo> dryer = dryer_locked(request.unit);
+        // One command restates both, so a dryer that can change only one of them restarts.
+        if (!dryer || !dryer->active || !dryer->supports_live_temp ||
+            !dryer->supports_live_duration) {
+            return AmsErrorHelper::not_supported("Dryer");
+        }
+        if (request.temp_c < 0.0f) {
+            request.temp_c = dryer->target_temp_c;
+        }
+        if (request.duration_min < 0) {
+            request.duration_min = dryer->remaining_min;
+        }
+    }
+    return start_dryer(request);
 }
 
 AmsError AmsEngineBackend::stop_dryer(int unit) {
@@ -467,22 +521,21 @@ AmsError AmsEngineBackend::stop_dryer(int unit) {
         }
         place = ++dryer_commands_;
     }
-    return send_dryer(unit, 0, place, gcode);
+    return send_dryer(unit, std::nullopt, place, gcode);
 }
 
-AmsError AmsEngineBackend::send_dryer(int unit, int asked_min, uint64_t place,
-                                      const std::string& gcode) {
+AmsError AmsEngineBackend::send_dryer(int unit, const std::optional<DryingRequest>& start,
+                                      uint64_t place, const std::string& gcode) {
     return execute_gcode(
-        gcode,
-        [this, unit, asked_min, place] { settle_dryer(unit, asked_min, place, JobOutcome::Ran); },
-        [this, unit, asked_min, place](const MoonrakerError& err) {
-            settle_dryer(unit, asked_min, place, job_outcome_of(err));
+        gcode, [this, unit, start, place] { settle_dryer(unit, start, place, JobOutcome::Ran); },
+        [this, unit, start, place](const MoonrakerError& err) {
+            settle_dryer(unit, start, place, job_outcome_of(err));
         },
         /*silent=*/true);
 }
 
-void AmsEngineBackend::settle_dryer(int unit, int asked_min, uint64_t place,
-                                    std::optional<JobOutcome> outcome) {
+void AmsEngineBackend::settle_dryer(int unit, const std::optional<DryingRequest>& start,
+                                    uint64_t place, std::optional<JobOutcome> outcome) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         const auto cycle = dryer_cycles_.find(unit);
@@ -490,17 +543,18 @@ void AmsEngineBackend::settle_dryer(int unit, int asked_min, uint64_t place,
             return; // a newer start has been answered already
         }
         // In doubt the heat is on: only a refused start and a stop that ran count as off.
-        if (asked_min > 0) {
+        if (start) {
             if (outcome == JobOutcome::Refused || outcome == JobOutcome::NotSent) {
                 return;
             }
-            dryer_cycles_[unit] = {{}, asked_min, place};
+            dryer_cycles_[unit] = {{}, start->duration_min, place};
         } else {
             if (outcome != JobOutcome::Ran) {
                 return;
             }
             dryer_cycles_.erase(unit);
         }
+        on_dryer_settled_locked(unit, start);
     }
     emit_event(EVENT_STATE_CHANGED);
 }
