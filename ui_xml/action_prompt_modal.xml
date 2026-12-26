@@ -1,12 +1,14 @@
 <?xml version="1.0"?>
 <!-- Copyright 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Modal for Klipper action:prompt dialogs -->
+<!-- A Klipper action prompt as a dialog; action_prompt_overlay is the panel shown
+     when this card would scroll. -->
 <!-- Buttons are created dynamically in C++ based on PromptData -->
 <!-- NOTE: Backdrop created programmatically by Modal system -->
+<!-- DIALOG_OK: a prompt that would scroll opens as action_prompt_overlay. -->
 <!-- MODAL_CHROME_OK: no token ladder can budget this card. Text, the AFC diagram and the
      button rows share one scroll area, the frame's dialog_body, which
-     ActionPromptModal::fit_rows() caps at the 85% card cap less the measured header and
+     PromptContent::fit_rows() caps at the 85% card cap less the measured header and
      footer, so the footer stays on the card however many buttons a macro sends.
      The severity icon comes from ActionPromptModal as the icon / icon_variant props. -->
 <component>
@@ -22,30 +24,7 @@
     <!-- Text, the AFC diagram and the button rows scroll together in the body;
          the footer below stays on the card. -->
     <dialog_frame-body style_pad_left="0" style_pad_right="0" style_pad_bottom="0" style_pad_gap="0" scroll_dir="ver">
-      <lv_obj name="content_container"
-              width="100%" height="content" style_min_height="40" style_pad_left="#space_lg" style_pad_right="#space_lg"
-              style_pad_top="#space_xs" style_pad_bottom="#space_md" flex_flow="column" style_pad_gap="#space_xs"
-              scrollable="false">
-        <bind_flag_if_eq subject="action_prompt_has_text" flag="hidden" ref_value="0"/>
-        <!-- Text lines will be added dynamically -->
-      </lv_obj>
-      <!-- AFC filament position diagram: self-hides unless the prompt's text
-           names an AFC lane fault (prestonbrown/helixscreen#1184). -->
-      <lv_obj width="100%"
-              height="content" style_pad_left="#space_lg" style_pad_right="#space_lg" style_pad_top="0"
-              style_pad_bottom="#space_md" style_bg_opa="0" style_border_width="0" scrollable="false">
-        <fault_path name="fault_path"/>
-        <bind_flag_if_eq subject="fault_path_segment" flag="hidden" ref_value="0"/>
-      </lv_obj>
-      <!-- Regular buttons: one action_prompt_button_row per button group or run
-           of ungrouped buttons, stacked -->
-      <lv_obj name="button_container"
-              width="100%" height="content" style_pad_left="#space_md" style_pad_right="#space_md"
-              style_pad_top="#space_sm" style_pad_bottom="#space_sm" flex_flow="column" style_pad_gap="#space_sm"
-              scrollable="false">
-        <bind_flag_if_eq subject="action_prompt_has_buttons" flag="hidden" ref_value="0"/>
-        <!-- Rows are added dynamically based on PromptData.buttons -->
-      </lv_obj>
+      <action_prompt_body/>
     </dialog_frame-body>
     <dialog_frame-footer>
       <!-- Horizontal divider above footer -->

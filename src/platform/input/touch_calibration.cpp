@@ -197,6 +197,7 @@ std::optional<TouchCalibration> factory_touch_fit(board::Board board) {
     case board::Board::K1:
     case board::Board::K2:
     case board::Board::Cc1:
+    case board::Board::Cc2:
     case board::Board::FlsunV400:
     case board::Board::SnapmakerU1:
         break;

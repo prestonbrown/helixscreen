@@ -198,8 +198,8 @@ Every responsive value requires three core variants: `_small`, `_medium`, `_larg
 **Breakpoints (7 tiers, shared by both axis ladders):**
 | Suffix | Axis range | Target Devices | Fallback |
 |--------|------------|----------------|----------|
-| `_micro` | ≤272px | 480×272 | → `_tiny` → `_small` |
-| `_tiny` | 273-390px | 480×320 | → `_small` |
+| `_micro` | ≤300px | 480×272, 532×300 | → `_tiny` → `_small` |
+| `_tiny` | 301-390px | 480×320 | → `_small` |
 | `_small` | 391-460px | 480×400, 1920×440 | required |
 | `_medium` | 461-550px | 800×480 | required |
 | `_large` | 551-700px | 1024×600 | required |

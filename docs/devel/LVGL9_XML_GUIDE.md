@@ -1525,7 +1525,7 @@ A card of settings rows under a `setting_group_header`. When every row in it is 
 HelixScreen has a responsive design token system with 7 breakpoints, semantic spacing, responsive fonts, and more. See the **[UI Contributor Guide](UI_CONTRIBUTOR_GUIDE.md)** for the complete reference - it covers breakpoints, spacing tokens, font tokens, component tokens, color system, and how to add new tokens.
 
 Quick summary for reference:
-- **Breakpoints** are selected from the narrow axis, `min(width, height)`, not the height: MICRO (≤272), TINY (273-390), SMALL (391-460), MEDIUM (461-550), LARGE (551-700), XLARGE (701-1000), XXLARGE (>1000)
+- **Breakpoints** are selected from the narrow axis, `min(width, height)`, not the height: MICRO (≤300), TINY (301-390), SMALL (391-460), MEDIUM (461-550), LARGE (551-700), XLARGE (701-1000), XXLARGE (>1000)
 - **Spacing:** `#space_xxs` through `#space_2xl` - always use tokens, never hardcoded pixels
 - **Fonts:** Use `<text_heading>`, `<text_body>`, `<text_small>`, `<text_xs>` components
 - **Colors:** Use `#token_name` in XML (e.g., `style_bg_color="#card_bg"`)

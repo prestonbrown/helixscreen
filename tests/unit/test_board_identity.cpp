@@ -148,6 +148,23 @@ TEST_CASE("the FLSUN V400 is the Centauri's partition on the V400's SoC", "[boar
     CHECK(resolve("armv7", sonic.string()) == Board::Generic);
 }
 
+TEST_CASE("a COSMOS host is the Centauri Carbon its device tree names", "[board]") {
+    TempDirGuard tmp;
+    const auto exec = fs::perms::owner_all;
+    for (const auto& [model, board, evidence] :
+         {std::tuple{"Elegoo Centauri Carbon 1", Board::Cc1, Evidence::CosmosHost},
+          std::tuple{"Elegoo Centauri Carbon 2", Board::Cc2, Evidence::CosmosHostAndModel}}) {
+        INFO(model);
+        const std::string root = make_cosmos_root(tmp.path / info(board).key, exec);
+        fs::create_directories(fs::path(root) / "proc/device-tree");
+        std::ofstream(fs::path(root) / "proc/device-tree/model", std::ios::binary) << model << '\0';
+        // One package serves both, so its name must not decide the model.
+        const auto r = resolve_with_evidence("armv7", root, "helixscreen-cc1.zip");
+        CHECK(r.board == board);
+        CHECK(r.evidence == evidence);
+    }
+}
+
 TEST_CASE("installed_package_asset reads the install's release_info.json asset_name", "[board]") {
     TempDirGuard tmp;
     const fs::path good = tmp.path / "good";
@@ -182,6 +199,7 @@ TEST_CASE("each board row's hardware facts and release names", "[board]") {
         {Board::K1, true, false, false, false, false, false, "k1"},
         {Board::K2, true, false, false, true, false, false, ""},
         {Board::Cc1, true, false, false, false, false, false, "cc1"},
+        {Board::Cc2, true, false, false, false, false, false, "cc1"},
         {Board::FlsunV400, true, false, false, false, false, false, "cc1"},
         {Board::SnapmakerU1, true, false, false, false, false, false, ""},
     };

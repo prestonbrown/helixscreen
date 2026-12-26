@@ -1071,7 +1071,7 @@ void WizardWifiStep::apply_wifi_backend_state() {
         // socket). In that case the printer is genuinely online, so show a
         // "system-managed" connected state instead of painting a hard failure
         // (helixscreen#1059).
-        helix::ui::wifi::OsWifiLink os_link = helix::ui::wifi::probe_os_wifi_link();
+        helix::ui::wifi::OsWifiLink os_link = helix::ui::wifi::current_os_wifi_link();
         if (os_link.has_link) {
             spdlog::info("[{}] Managed WiFi backend down but OS link is up on '{}' "
                          "(system-managed)",

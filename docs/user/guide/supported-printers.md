@@ -231,7 +231,7 @@ The **Anycubic ACE Pro** filament system is integrated on the Kobra 2 Pro, Kobra
 |---|---|---|
 | **Creality Sonic Pad** | Its own 32-bit ARM build for the Sonic Pad's screen. Needs [SonicPad-Debian](https://github.com/Jpe230/SonicPad-Debian), the only firmware tested; stock Creality OpenWrt is untested | Supported |
 | **Elegoo Centauri Carbon** | Runs on the printer with [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/) firmware, and ships with a factory white-balance setting for the camera | Tested |
-| **Elegoo Centauri Carbon 2 / 2 Combo** | Recognized on [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/), with the Combo's [CANVAS](filament.md#elegoo-canvas) four-color unit. Running on the printer's own screen is untested; see [Installing on the Centauri Carbon 2](install-cc2.md) | Preliminary |
+| **Elegoo Centauri Carbon 2 / 2 Combo** | Recognized on [OpenCentauri COSMOS](https://docs.opencentauri.cc/klipper-conversion/cosmos/cosmos/), with the Combo's [CANVAS](filament.md#elegoo-canvas) four-color unit. A user confirmed it on the printer's own screen; see [Installing on the Centauri Carbon 2](install-cc2.md) | Community |
 | **Creality Hi** | Recognized automatically as a bed-slinger with optional CFS | Preliminary |
 
 ---
@@ -258,7 +258,7 @@ HelixScreen keeps nothing about your lanes on the screen itself. A lane's detail
 |--------|---------------------------|--------------------------------|
 | AFC (Box Turtle, ViViD) | Spool link, material, color, weight, tool mapping | Brand, spool name, color name, catalog pick and full weight, in HelixScreen's own record beside AFC's (AFC owns the shared one) |
 | Happy Hare | Spool link, material, color, name, temperature, and brand on Happy Hare 4 | Brand on older versions, full weight, color name and catalog pick, in HelixScreen's own record beside Happy Hare's. A Happy Hare that fills its gates from Spoolman takes changes only in Spoolman |
-| OpenAMS with openams_spoolman | Everything, in Spoolman, through openams_spoolman | Nothing: name and color name cannot be kept, and Clear Spool belongs to openams_spoolman |
+| OpenAMS with openams_spoolman | Everything, in Spoolman, through openams_spoolman | Nothing: name and color name cannot be kept, and Remove belongs to openams_spoolman |
 | OpenAMS on its own | Nothing | Everything |
 | Creality CFS | Material and color (and the tag's spool, read from RFID) | Everything else |
 | FlashForge AD5X | Material and color | Everything else |

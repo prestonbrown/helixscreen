@@ -1833,7 +1833,7 @@ The save rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a chang
 | Page | `kPage*` | What it holds | Reached from |
 |------|----------|---------------|--------------|
 | Summary | `kPageSummary` (0) | The lane strip, the Filament, Color and Remaining fields, the temperatures, the Slot Settings row, the Spoolman Details row on a linked spool | Opening a holder that holds a spool or has a draft; Back from any page |
-| Empty | `kPageEmpty` (1) | What the holder last held, **Same Filament, New Spool**, **New Spool**, **Choose a Spool**, **Clear Spool** | Opening a holder with nothing assigned; a Remove that took |
+| Empty | `kPageEmpty` (1) | What the holder last held, **Same Filament, New Spool**, **New Spool**, **Choose a Spool**, **Remove** | Opening a holder with nothing assigned; a Remove that took |
 | Spool list | `kPageList` (2) | The user's spools, titled **My Spools**; **New Spool** in the footer | **Choose a Spool**, **Change Spool**, the lane menu's **Select Spool** |
 | Filament form | `kPageFilament` (3) | Brand, Product or Material, Color, Temps, and the spool tiles of a new spool | A tap on the Filament field when the catalog did not load |
 | Lane Settings | `kPageLane` (4) | **Assigned Tool**, **Runout Backup**, Pressure advance, the runout sentence | The summary's Slot Settings row |
@@ -1917,7 +1917,7 @@ holder's record when the editor opened or the spool a remove on this page just t
   with its Spoolman link and spool name dropped. Nothing is written until Save.
 - **New Spool** starts a blank draft (`handle_start_new_spool()`), full 1 kg.
 - **Choose a Spool** opens the list.
-- **Clear Spool** shows for a holder that still carries a record or Spoolman link.
+- **Remove** shows for a holder that still carries a record or Spoolman link.
 
 #### The spool list
 
@@ -3469,11 +3469,12 @@ active head, each head's nozzle, feeder, record and `load_failed`, the logical-t
 `printer_busy`. `runout_other_head::supported(type)` gates the whole feature.
 
 The runout dialog (`FilamentRunoutHandler`, `RunoutGuidanceModal`) shows **Use Another Toolhead**
-while `RunoutOtherHeadModal::available()` (`worth_offering()`: the runout head's feeder cannot
+while `RunoutOtherHeadOverlay::available()` (`worth_offering()`: the runout head's feeder cannot
 supply it, the printer is idle inside the pause, the routing has not moved) and re-checks every
-second while the dialog is up. The button stacks the chooser (`RunoutOtherHeadModal`,
-`ui_xml/runout_other_head_modal.xml`) on the runout dialog: one row per head with its verdict,
-then a confirmation naming what differs. After the send, `SwitchWatch` judges the outcome by its
+second while the dialog is up. The button opens the chooser panel (`RunoutOtherHeadOverlay`,
+`ui_xml/runout_other_head_overlay.xml`) and the runout dialog closes under it, keeping its state:
+one row per head with its verdict, then a confirmation dialog naming what differs. Back brings the
+runout dialog back; leaving for another screen parks it as a notice. After the send, `SwitchWatch` judges the outcome by its
 target with `judge_switch()` (`Wait` / `Done` / `Diverted` / `Stranded` / `Fail`) while the runout
 dialog shows a switching state with every action disabled. The U1's rules, timings and
 recovery dialogs are in `FILAMENT_BACKEND_SNAPMAKER_U1.md` § "Continuing a runout on another head".
@@ -3664,7 +3665,7 @@ that do not fit wrap under the others (`ContextMenu::decide_column_flow()`).
 | **Preload** | Park the lane's filament ready for a later load | `supports_lane_preload()` |
 | **Edit Spool** | Open the spool editor on the lane's summary or empty page; its Lane Settings page holds the lane's Feeds Tool and Runout Backup | Always |
 | **Select Spool** / **Scan QR Code** | Open the spool editor on its New Spool list, or scan a spool label, to put a Spoolman spool in this slot | With Spoolman |
-| **Clear Spool** | Clear the slot's assignment | When the slot carries one |
+| **Remove** | Clear the slot's assignment | When the slot carries one |
 
 Moving the selector to a gate is the selector menu's (`ams_selector_menu.xml`), not this one's.
 

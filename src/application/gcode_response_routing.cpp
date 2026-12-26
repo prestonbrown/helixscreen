@@ -68,7 +68,7 @@ void GcodeResponseRouting::attach(IMoonrakerClient* client, IMoonrakerAPI* api) 
         });
     }
 
-    // The dialog closed on this screen. The manager decides what that means for
+    // The prompt closed on this screen. The manager decides what that means for
     // the prompt and whether Klipper is told, the way Mainsail tells it.
     m_action_prompt_modal->set_dismiss_callback([this, api](PromptCloseKind kind) {
         if (!m_action_prompt_manager || !m_action_prompt_manager->closed_on_screen(kind) || !api) {
@@ -83,7 +83,7 @@ void GcodeResponseRouting::attach(IMoonrakerClient* client, IMoonrakerAPI* api) 
             0, false, nullptr, /*caller_surfaces_errors=*/false);
     });
 
-    // The manager runs on the main thread, so the modal follows it in lock-step.
+    // The manager runs on the main thread, so the prompt follows it in lock-step.
     m_action_prompt_manager->set_on_show([this](const PromptData& data) {
         // The fault dialog on screen already reports what this prompt repeats.
         // Closed here and not on the printer, like a sweep: the firmware still
@@ -106,7 +106,7 @@ void GcodeResponseRouting::attach(IMoonrakerClient* client, IMoonrakerAPI* api) 
     m_action_prompt_manager->set_on_close([this]() {
         spdlog::info("[ActionPrompt] Closing prompt");
         if (m_action_prompt_modal) {
-            m_action_prompt_modal->hide();
+            m_action_prompt_modal->close_prompt();
         }
     });
 

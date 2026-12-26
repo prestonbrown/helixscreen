@@ -301,7 +301,7 @@ void QueuedJobStarter::run_checks(const Pending& pending, FileStartFacts facts) 
         controller_->initiate();
     };
 
-    // A used tool mapped to an empty slot: the same modal a Print tap shows.
+    // A used tool mapped to an empty slot: the same question a Print tap asks.
     const PreflightResult preflight =
         preflight_for(facts, prep_->enabled_options_need_material([this](const std::string& id) {
             return saved_option_state(saved_, id);
@@ -312,36 +312,35 @@ void QueuedJobStarter::run_checks(const Pending& pending, FileStartFacts facts) 
     }
 
     spdlog::info("[QueuedJobStart] Queued job {} maps a used tool to an empty slot", job.job_id);
-    // The starter outlives every start, so the dialog answers only the start
+    // The starter outlives every start, so the question answers only the start
     // that opened it: a finished or abandoned one has nothing left to drive.
     const auto current = [this, gen = start_generation_]() {
         return in_flight_ && gen == start_generation_;
     };
     auto chosen = std::make_shared<bool>(false);
-    auto modal = std::make_unique<ui::PreflightCheckModal>();
-    modal->set_checks(preflight);
-    modal->set_on_force([current, chosen, start_gates]() {
+    ui::PreflightActions actions;
+    actions.on_force = [current, chosen, start_gates]() {
         if (!current()) {
             return;
         }
         *chosen = true;
         start_gates();
-    });
+    };
     // Remap edits the file view's mapping card, so the job goes there.
-    modal->set_on_remap([this, current, chosen]() {
+    actions.on_remap = [this, current, chosen]() {
         if (!current()) {
             return;
         }
         *chosen = true;
         open_in_file_view("Remap chosen", false);
-    });
-    modal->set_on_closed([this, current, chosen]() {
+    };
+    actions.on_closed = [this, current, chosen]() {
         if (!current() || *chosen) {
             return;
         }
         finish(Outcome::NotStarted);
-    });
-    if (!Modal::show_owned(std::move(modal), lv_screen_active())) {
+    };
+    if (!ui::show_preflight_check(preflight, std::move(actions))) {
         finish(Outcome::NotStarted);
     }
 }

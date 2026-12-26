@@ -181,6 +181,10 @@ bool centauri_carbon_partition_present(const std::string& probe_root = "/");
 /// Resolves under `probe_root` (default "/").
 bool device_tree_soc_is(const std::string& soc, const std::string& probe_root = "/");
 
+/// True when the host's device tree `model` string contains @p name ("Centauri Carbon 2").
+/// False on a host without a device tree. Resolves under `probe_root` (default "/").
+bool device_tree_model_contains(const std::string& name, const std::string& probe_root = "/");
+
 /// The printer-database spelling of a board ("FlashForge Creator 5 Pro"), the
 /// same names ad5x_board_name() prints in the installer.
 const char* flashforge_machine_display_name(FlashForgeMachine machine);

@@ -2,6 +2,7 @@
 #include "ui_wizard_calibration.h"
 
 #include "ui_calibration_run_overlay.h"
+#include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_wizard.h"
 
@@ -33,9 +34,12 @@ void WizardCalibrationStep::init_subjects() {
             names += names.empty() ? lv_tr(s.name) : std::string(", ") + lv_tr(s.name);
         }
     }
+    const int hands = hands_on_minutes(picked);
     const std::string time =
-        fmt::format(fmt::runtime(lv_tr("About {} min. You are needed for the first {} min.")),
-                    total_minutes(picked), hands_on_minutes(picked));
+        hands > 0
+            ? fmt::format(fmt::runtime(lv_tr("About {} min. You are needed for the first {} min.")),
+                          total_minutes(picked), hands)
+            : time_away_line(AwayKind::Runs, total_minutes(picked));
     if (steps_text_.is_live()) {
         lv_subject_set_string(&steps_text_, names.c_str());
         lv_subject_set_string(&time_text_, time.c_str());

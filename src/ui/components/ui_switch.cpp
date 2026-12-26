@@ -57,13 +57,13 @@ void ui_switch_init_size_presets(lv_display_t* display) {
     // Margin calculation: knob extends ~25% beyond track on each side
     // vert_margin = height * 0.25 (rounded up)
     // horiz_margin = similar, but knob extends horizontally too
-    if (resp_res <= UI_BREAKPOINT_MICRO_MAX) { // ≤272: 480x272
+    if (resp_res <= UI_BREAKPOINT_MICRO_MAX) { // ≤300: 480x272
         SIZE_TINY = {24, 12, 1, 3, 3};
         SIZE_SMALL = {32, 16, 1, 4, 4};
         SIZE_MEDIUM = {40, 20, 1, 5, 5};
         SIZE_LARGE = {48, 24, 2, 6, 6};
         spdlog::trace("[Switch] Initialized MICRO screen presets (min_dim={}px)", resp_res);
-    } else if (resp_res <= UI_BREAKPOINT_SMALL_MAX) { // 273-460: 480x320, 480x400, 1920x440
+    } else if (resp_res <= UI_BREAKPOINT_SMALL_MAX) { // 301-460: 480x320, 480x400, 1920x440
         // TINY/SMALL share presets — switch elements are too small to benefit from separate tiers
         SIZE_TINY = {32, 16, 1, 4, 4};
         SIZE_SMALL = {40, 20, 1, 5, 5};
@@ -393,7 +393,7 @@ void ui_switch_register_responsive_constants() {
     const char* switch_height_large;
     const char* knob_pad_large;
 
-    if (greater_res <= UI_BREAKPOINT_MICRO_MAX) { // ≤272: 480x272
+    if (greater_res <= UI_BREAKPOINT_MICRO_MAX) { // ≤300: 480x272
         switch_height = "16";
         switch_width = "32";
         knob_pad = "1";

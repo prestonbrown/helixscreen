@@ -225,7 +225,7 @@ Tapping the mounted toolhead, or any slot's filament tube or spool, opens the sl
 | **Edit Spool** | Open the spool editor to see or change what the slot holds: the material, brand, color and remaining weight, and in its Lane Settings the tool the slot feeds and its Endless Spool backup. See [Editing Filament Properties](#editing-filament-properties). |
 | **Select Spool** | Open the spool editor on your list of Spoolman spools, to put one in this slot. Only shown when Spoolman is configured. See [Putting in a different spool](#putting-in-a-different-spool). |
 | **Scan QR Code** | Scan a filament QR code to auto-fill spool data. Only shown when Spoolman is configured. |
-| **Clear Spool** | Erase everything HelixScreen and the printer's firmware remember about this slot: your saved edits, the slot's spool details, and the Spoolman link, plus the printer's own record where the firmware lets it be wiped (Happy Hare's whole gate map entry, the QIDI Box's stored slot values, the CFS's stored color and material, an ACE slot on the ACEPRO driver). What is left afterwards is only what the hardware can physically read - on the Snapmaker U1 and on ACE drivers other than ACEPRO the firmware's record cannot be wiped (it is read-only), so the slot repopulates from it, and an RFID spool's tag is read again the next time it goes in. Shown whenever the slot carries an assignment, loaded or not. Refused on the lane feeding an active, paused or preparing print - the button grays out and says why. |
+| **Remove** | Erase everything HelixScreen and the printer's firmware remember about this slot: your saved edits, the slot's spool details, and the Spoolman link, plus the printer's own record where the firmware lets it be wiped (Happy Hare's whole gate map entry, the QIDI Box's stored slot values, the CFS's stored color and material, an ACE slot on the ACEPRO driver). What is left afterwards is only what the hardware can physically read - on the Snapmaker U1 and on ACE drivers other than ACEPRO the firmware's record cannot be wiped (it is read-only), so the slot repopulates from it, and an RFID spool's tag is read again the next time it goes in. Shown whenever the slot carries an assignment, loaded or not. Refused on the lane feeding an active, paused or preparing print - the button grays out and says why. |
 
 **Remove filament (ACE units under AFC).** An ACE's feeders keep their grip on a strand after an eject. When you tap **Eject** on one of its lanes and the eject finishes with filament still in the lane, a toast says the lane "stays in" the unit "until you remove it" and offers **Remove filament**, which stays up for about ten seconds. Tapping it opens a **Remove Filament** dialog:
 
@@ -236,7 +236,7 @@ Tapping the mounted toolhead, or any slot's filament tube or spool, opens the sl
 
 No toast appears while the eject runs, after a failed or aborted eject, or when the lane already reads empty.
 
-> **Note:** On a Happy Hare printer that fills its gates from Spoolman (Spoolman pull mode), the firmware side is refused for both edits and Clear Spool, and the reason names Spoolman: make color, material and spool changes in Spoolman itself. Clear Spool still clears HelixScreen's own copy, so remove the spool in Spoolman to finish the job.
+> **Note:** On a Happy Hare printer that fills its gates from Spoolman (Spoolman pull mode), the firmware side is refused for both edits and Remove, and the reason names Spoolman: make color, material and spool changes in Spoolman itself. Remove still clears HelixScreen's own copy, so remove the spool in Spoolman to finish the job.
 
 **Endless Spool** switches to another spool when one runs out mid-print. Creality calls it Auto-Refill, Snapmaker Auto-Replenish, zMod Infinite Spool Mode, AFC infinite spool and Happy Hare EndlessSpool; HelixScreen calls it Endless Spool everywhere except on a vendor's own toggle. On systems that support it, the spool editor's **Lane Settings** page has:
 
@@ -287,7 +287,7 @@ A slot with nothing assigned opens on its empty page. It shows the spool the slo
 - **Same Filament, New Spool** starts a full 1 kg spool of the filament the slot last held. This is the quickest way to reload after a spool runs out. Nothing is written until you tap **Save**.
 - **New Spool** starts a blank full spool for you to describe.
 - **Choose a Spool** opens your spool list: see [Putting in a different spool](#putting-in-a-different-spool).
-- **Clear Spool** appears when the empty slot still remembers its old spool: see [Clearing a slot](#clearing-a-slot).
+- **Remove** appears when the empty slot still remembers its old spool: see [Clearing a slot](#clearing-a-slot).
 
 ### Putting in a different spool
 
@@ -375,7 +375,7 @@ On a slot linked to a Spoolman spool, **Spoolman Details** on the summary opens 
 
 ### Clearing a slot
 
-**Remove** takes the spool off the slot. It clears the slot exactly as **Clear Spool** in the slot menu does (see [Slot Context Menu](#slot-context-menu)), and needs no Spoolman connection.
+**Remove** takes the spool off the slot and needs no Spoolman connection. The slot menu has the same button (see [Slot Context Menu](#slot-context-menu)).
 
 1. Tap **Remove**. HelixScreen asks **Clear Lane 3?** and explains that the slot forgets the spool while nothing is unloaded.
 2. If the slot holds a Spoolman spool, the question also offers **Spool is empty, archive it in Spoolman**. It is ticked for you when the spool ran out or has less than 20 g left. Leave it ticked to archive the spool in Spoolman, or untick it to keep the spool in your inventory.

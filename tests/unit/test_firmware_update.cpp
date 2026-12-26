@@ -81,6 +81,7 @@ TEST_CASE("Firmware update: each host gets its firmware's row, only the stock U1
         {host(Board::Creator5), "flashforge_creator5", false},
         {host(Board::Creator5Pro), "flashforge_creator5_pro", false},
         {host(Board::Cc1, "cosmos"), "elegoo_cc1", false},
+        {host(Board::Cc2, "cosmos"), "elegoo_cc1", false},
         {host(Board::Generic, "none", "QIDI Max 4"), "qidi", false},
         {host(Board::FlsunV400), "", false},
         {host(Board::Generic, "none", "Voron 2.4"), "", false},

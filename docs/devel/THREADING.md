@@ -911,6 +911,7 @@ LVGL C event-dispatch frame or a `noexcept` boundary - aborts the process with
 |----------|-----|
 | HTTP: REST / API / timelapse / thumbnails / small uploads | `helix::http::HttpExecutor::fast().submit(fn)` (4 workers) |
 | HTTP: bundles / gcode / large transfers | `helix::http::HttpExecutor::slow().submit(fn)` (1 worker) |
+| Interface, address or radio reads (`getifaddrs`, `/proc/net/wireless`): a hung WiFi driver blocks them | `helix::KernelQuery<T>::ask(fn)` (at most 250 ms, then the last answer), or `HttpExecutor::kernel().submit(fn)` (1 worker) |
 | sd-bus / BlueZ DBus call | `helix::bluetooth::BusThread::run_sync(fn)` |
 | BT-over-RFCOMM / USB print / QR decode / device discovery | `try { std::thread([...]{}).detach(); } catch (const std::system_error& e) { /* toast + error callback */ }` |
 | Long-lived worker (member variable, joined in dtor) | `helix::make_thread` (lint-gated: it installs the thread's signal stack, so an overflow still writes a crash file) |
@@ -1187,7 +1188,7 @@ Relevant tags: `[state]` (subjects/observers), `[connection]` (WebSocket lifecyc
 | `include/core/observer_factory.h` | `observe<V>` (`Dispatch::Deferred` / `Immediate`), `observe_print_state`, `observe_print_lifecycle` |
 | `include/ui_utils.h` | `safe_delete_deferred`, `safe_clean_children`, `safe_delete_subtree` |
 | `include/core/static_subject_registry.h` | Shutdown cleanup registry |
-| `include/core/http_executor.h` | `HttpExecutor::fast()` / `slow()` pools |
+| `include/core/http_executor.h` | `HttpExecutor::fast()` / `slow()` / `kernel()` pools |
 | `src/bluetooth/bt_bus_thread.h` | BlueZ `BusThread` |
 | `include/core/timer_guard.h` | `LvglTimerGuard` RAII |
 | `include/ui_widget_memory.h` | `lvgl_unique_ptr` / `lvgl_make_unique` |

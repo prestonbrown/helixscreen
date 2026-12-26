@@ -368,7 +368,8 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
      * <lane>_prep / <lane>_load / <lane>_selector for every discovered lane;
      * per-buffer sensors <buffer>_expanded / <buffer>_compressed for every
      * discovered buffer; <hub>_Hub for every discovered AFC_hub; AFC's own
-     * quiet_mode switch; and the HTLF <unit>_home_pin suffix (any unit name).
+     * quiet_mode switch; the HTLF <unit>_home_pin suffix (any unit name); and the
+     * stock runout switch a CANVAS replaces, while the printer does not report it.
      * Reads lane/buffer/hub names from @p discovery. Static; see
      * AmsBackend::sensor_belongs_to_backend (#1054).
      */

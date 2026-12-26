@@ -248,9 +248,10 @@ TEST_CASE("is_printer_embedded follows the board", "[platform]") {
     board::set_current_override(board::Board::Generic);
     CHECK_FALSE(is_printer_embedded());
 
-    for (board::Board b : {board::Board::Ad5m, board::Board::Ad5x, board::Board::Creator5,
-                           board::Board::Creator5Pro, board::Board::K1, board::Board::K2,
-                           board::Board::Cc1, board::Board::FlsunV400, board::Board::SnapmakerU1}) {
+    for (board::Board b :
+         {board::Board::Ad5m, board::Board::Ad5x, board::Board::Creator5, board::Board::Creator5Pro,
+          board::Board::K1, board::Board::K2, board::Board::Cc1, board::Board::Cc2,
+          board::Board::FlsunV400, board::Board::SnapmakerU1}) {
         board::set_current_override(b);
         INFO("board: " << board::info(b).key);
         CHECK(is_printer_embedded());

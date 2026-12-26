@@ -51,11 +51,11 @@ install_recovery_script() {
     _helix_recovery_lib || return 1
 
     if [ -z "$(helix_recover_script_for_platform "$platform")" ]; then
-        log_info "No local recovery script needed for platform: $platform"
+        log_info "No local recovery script needed for platform: $(platform_label "$platform")"
         return 0
     fi
     write_recovery_script "$install_dir" "$platform" "$fs" || return 1
-    log_success "Installed helix-recover.sh for $platform → $install_dir/bin/helix-recover.sh"
+    log_success "Installed helix-recover.sh for $(platform_label "$platform") → $install_dir/bin/helix-recover.sh"
 }
 
 # Remove the local recovery script on uninstall. No-op when absent.

@@ -803,7 +803,7 @@ print_platform_banner() {
     fi
 
     if [ "$platform" != "pi" ] && [ "$platform" != "pi32" ]; then
-        log_info "Detected platform: ${BOLD}${platform}${NC}"
+        log_info "Detected platform: ${BOLD}$(platform_label "$platform")${NC}"
         return 0
     fi
 

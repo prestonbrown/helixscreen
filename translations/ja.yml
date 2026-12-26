@@ -1249,7 +1249,6 @@ translations:
   Clear Error: エラーをクリア
   Clear Lane: レーンをクリア
   Clear Lane?: 'レーンをクリアしますか？'
-  Clear Spool: スプールを解除
   Clear and clean the build plate, then resume.: 'ビルドプレートを片付けて清掃してから再開してください。'
   Clear any debris from the carriage and the head's latch, seat the head again, then home and resume.: 'キャリッジとヘッドのラッチから異物を取り除き、ヘッドを装着し直してから、ホーミングして再開してください。'
   Clear any filament from around the nozzle and the purge area, then load the head again.: 'ノズル付近とパージエリアのフィラメントを取り除いてから、ヘッドに再度装填してください。'

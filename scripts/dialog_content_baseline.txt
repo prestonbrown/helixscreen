@@ -1,6 +1,3 @@
 # Dialogs that ask for more than a confirmation or a one-word answer.
 # Shrink-only: delete a dialog's line when it becomes a panel, and add none.
 # scripts/check_xml_rules.py --rule dialog-content; docs/devel/MODAL_SYSTEM.md "Dialog or panel".
-action_prompt_modal
-preflight_check_modal
-runout_other_head_modal

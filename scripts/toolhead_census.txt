@@ -130,6 +130,7 @@
 -   ui_xml/ams_unit_tile.xml
 -   ui_xml/barcode_scanner_settings.xml
 # A nozzle size moves nothing; the change plan refuses it while a job runs.
+-   ui_xml/preflight_check_overlay.xml
 -   ui_xml/toolhead_flow_row.xml
 -   ui_xml/toolhead_size_row.xml
 # A head's card: its rows above, and a max flow cap kept in the settings.
@@ -285,6 +286,7 @@
 -   ui_xml/components/pin_entry_modal.xml
 -   ui_xml/components/plugin_menu_column_row.xml
 -   ui_xml/components/plugin_menu_row.xml
+-   ui_xml/components/preflight_check_body.xml
 -   ui_xml/components/preflight_check_modal.xml
 -   ui_xml/components/preview_icon_button.xml
 -   ui_xml/components/preview_stack.xml
@@ -444,7 +446,7 @@
 -   ui_xml/restart_prompt_dialog.xml
 -   ui_xml/retraction_settings_overlay.xml
 -   ui_xml/runout_guidance_modal.xml
--   ui_xml/runout_other_head_modal.xml
+-   ui_xml/runout_other_head_overlay.xml
 -   ui_xml/security_settings_overlay.xml
 -   ui_xml/sensor_row.xml
 -   ui_xml/sensors_overlay.xml

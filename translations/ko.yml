@@ -1249,7 +1249,6 @@ translations:
   Clear Error: '오류 지우기'
   Clear Lane: '레인 비우기'
   Clear Lane?: '레인을 비울까요?'
-  Clear Spool: '스풀 비우기'
   Clear and clean the build plate, then resume.: '빌드 플레이트를 비우고 청소한 후 재개하세요.'
   Clear any debris from the carriage and the head's latch, seat the head again, then home and resume.: '캐리지와 헤드 래치의 이물질을 제거하고 헤드를 다시 장착한 후 원점 복귀하고 재개하세요.'
   Clear any filament from around the nozzle and the purge area, then load the head again.: '노즐 주변과 퍼지 영역의 필라멘트를 제거한 후 헤드를 다시 로드하세요.'
