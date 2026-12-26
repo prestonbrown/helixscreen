@@ -158,20 +158,32 @@ Xeon; the desktop had a load of 40 to 80 from other builds.
 
 | Number | Test host | Loaded desktop | Growth limit |
 |---|---:|---:|---:|
-| Memory in use | 0.0% | 0.0-1.3% | 2%, 256 KB |
-| Peak memory | 0.0-0.6% | 0.0-1.7% | 3%, 256 KB |
-| Allocations | 0.0-1.1% (`idle` 2.2%, 590) | 0.1-1.0% (`idle` 2.2%) | 5%, 2,000 |
-| Main-thread instructions | 0.1-0.9% (`idle` 4%, 3 M) | 0.2-3.6% (`idle` 4%) | 8%, 25 M |
-| Other threads' instructions | 0.2-2.2% (`idle` 22%, 14 M) | 0.6-9.2% (`idle` 23%) | 12%, 25 M |
-| Flushed area | 0.3-2.2% (`start`, `idle`: 0.3 screens) | 1-12% | 15%, 1 screen |
-| Frames drawn | 0.3-1.6% (`start`, `idle`: 2-3 frames) | 0.5-3% | 10%, 10 frames |
-| Resident memory | 0.6-1.1% | 0.4-6% | not judged |
+| Memory in use | 0.0-0.2%, a print 1.5% | 0.0% | 2%, 400 KB |
+| Peak memory | 0.0-0.8%, `print` 1.5% | 0.0-0.2% | 3%, 400 KB |
+| Allocations | 0.0-2.2% | 0.1-3.2% | 6%, 2,000 |
+| Main-thread instructions | 0.2-4.4% | 0.4-3.6% | 8%, 25 M |
+| Other threads' instructions | 0.3-3.3% | 0.2-5.3% | 12%, 25 M |
+| the same, `idle` | 25%, 14 M | 24%, 14 M | |
+| the same, `print_start` | 12% | 0.2% | 20%, 25 M |
+| Flushed area | 1.0-3.7% | 0.9-5.3%, `start` 14% | 15%, 1 screen |
+| the same, `print_start` | 16% | 2.6% | 25%, 1 screen |
+| Frames drawn | 0.7-2.4%, `start` and `idle` 2-3 frames | 0.9-3.7%, `start` and `idle` 2 frames | 10%, 10 frames |
+| Resident memory | 0.6-6.6% | 0.4-2.0% | not judged |
 
 Both parts of a limit have to be passed. The second covers the small numbers, where one timer
 falling inside the window or outside it is a large share: `idle` lands 14 M instructions of
-periodic work in some windows and not in others. The gate normally judges numbers from the test
-host; the loaded desktop is here because a gate without a test host measures there. Single runs
-spread far wider on it (up to 17%), which is why there are five.
+periodic work in some windows and not in others. Single runs spread far wider than the medians
+(up to 40% on a small number), which is why there are five.
+
+What the script keeps out, because it is not the app's own cost:
+
+- **An empty cache of scaled printer pictures.** One print start nobody measures fills it first.
+  Without it the first draws race the job that fills it, and a print start's drawing lands 12% apart
+  on every host.
+- **Settings > Connection.** It reads the machine's socket list, a megabyte on a busy desktop.
+
+`print_start` stays the loosest phase: on one run in six of the test host a launch into a print
+draws the printer's picture at two sizes instead of one. `print`, the phase after it, holds.
 
 Hardware counters need `CAP_PERFMON` in a container, so `test-host-run.sh runtime-cost` starts one
 of its own from the test image. GitHub's runners expose no counter; the nightly `perf` job

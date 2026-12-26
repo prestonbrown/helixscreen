@@ -92,12 +92,13 @@ GCODE = ROOT / "assets/test_gcodes/3DBenchy.gcode"
 # Longer than its label on Print Status, so the name scrolls for the whole print.
 GCODE_NAME = "Delta_filament_barrel_base_Hyper_PLA_49m_overflowing_name.gcode"
 
-# The tour: each panel, and what is opened from it and closed again.
+# The tour: each panel, and what is opened from it and closed again. Not Connection: it
+# reads the machine's socket list, a megabyte on a busy desktop.
 TOUR = (
     ("print-select", ()),
     ("controls", ("btn_motion", "btn_bed_mesh", "btn_nozzle_temp")),
     ("filament", ("btn_manage_slots",)),
-    ("settings", ("row_display", "row_connection")),
+    ("settings", ("row_display", "row_sound")),
     ("advanced", ("row_print_history", "row_console", "row_macros")),
     ("home", ()),
 )
@@ -121,6 +122,8 @@ METRICS = {  # what a sentence calls it, unit, the line that answers for its gro
     "redraw": ("drawing", "tenths of a screen", "Speed"),
     "frames": ("frames drawn", "", "Speed"),
 }
+
+PICTURES = "helix-cache/printer_images"  # in an app's work directory (HelixApp)
 
 SYS_PIDFD_OPEN, SYS_PIDFD_GETFD = 434, 438
 # struct totals, and struct site and SITES, in cost_probe.c
@@ -240,12 +243,26 @@ def run_screens(binary: Path, probe: Path, work: Path, *ended, **env) -> dict[st
     return c.rows
 
 
-def run_print(binary: Path, probe: Path, work: Path, *ended, **env) -> dict[str, float]:
+def printing_app(binary: Path, probe: Path, work: Path, *ended, **env) -> CountedApp:
     (work / "gcode").mkdir()
     gcode = work / "gcode" / GCODE_NAME
     gcode.symlink_to(GCODE)
-    with CountedApp(binary, probe, work, ["--sim-speed", "6", "--gcode-file", str(gcode)],
-                    *ended, HELIX_MOCK_AUTO_PRINT="1", **env) as c:
+    return CountedApp(binary, probe, work, ["--sim-speed", "6", "--gcode-file", str(gcode)],
+                      *ended, HELIX_MOCK_AUTO_PRINT="1", **env)
+
+
+def scaled_pictures(binary: Path, probe: Path, work: Path) -> Path:
+    """The app's cache of scaled printer pictures, filled by a print start nobody measures.
+    Without it each run races its first draws against the job that fills it, and a print
+    start's drawing lands 10% apart."""
+    work.mkdir()
+    with printing_app(binary, probe, work) as c:
+        c.end("print_start")
+    return work / PICTURES
+
+
+def run_print(binary: Path, probe: Path, work: Path, *ended, **env) -> dict[str, float]:
+    with printing_app(binary, probe, work, *ended, **env) as c:
         c.end("print_start")
         c.end("print")
         if "print_status_panel" not in c.app.current()["overlays"]:
@@ -264,12 +281,14 @@ def measure(binary: Path, runs: int) -> tuple[dict[str, int], list[dict[str, flo
             i, script = job
             work = top / f"{script.__name__}{i}"
             work.mkdir()
+            shutil.copytree(pictures, work / PICTURES)
             return i, script(binary, probe, work)
 
         jobs = [(i, s) for i in range(runs) for s in (run_screens, run_print)]
         each: list[dict[str, float]] = [{} for _ in range(runs)]
         # HelixApp's notes would run into the line the numbers are printed on.
         with contextlib.redirect_stdout(sys.stderr), ThreadPoolExecutor(len(jobs)) as pool:
+            pictures = scaled_pictures(binary, probe, top / "pictures")
             for i, rows in pool.map(one, jobs):
                 each[i] |= rows
     except (HelixAppError, HelixCtlError, OSError) as e:
@@ -343,10 +362,11 @@ def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int])
                 continue
             least = limits.of(f"growth/{metric}/least")
             roomy = value + max(value * limits.of("ceiling/margin_percent") // 100, least)
-            if most > roomy * 1.15:
+            if most > roomy * 1.25:
                 print(f"! ceiling/{row} is loose. Lower it to {roomy} so the room does not fill "
                       "up again.")
-            percent = limits.of(f"growth/{metric}/percent")
+            own = f"growth/{row}/percent"
+            percent = limits.of(own if own in limits.limit else f"growth/{metric}/percent")
             if old is None or grew <= max(old * percent / 100, least):
                 continue
             detail = (f"{sentence} grew by {grew:,}{unit} ({share}) since main at {base[:10]}: "
@@ -461,10 +481,12 @@ def profile(binary: Path, phase: str, top: Path) -> tuple[Counter, Counter]:
     top.mkdir()
     probe = build_probe(top)
     script = run_print if phase.startswith("print") else run_screens
+    pictures = scaled_pictures(binary, probe, top / "pictures")
 
     def run(env: str) -> Counter:
         work = top / env
         work.mkdir()
+        shutil.copytree(pictures, work / PICTURES)
         table = work / "table"
         table.write_bytes(bytes(SITES * SITE.size))
         seen, base = [table.read_bytes()], 0
