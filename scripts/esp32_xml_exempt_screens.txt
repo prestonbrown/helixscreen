@@ -110,6 +110,7 @@ wizard_connection.xml
 wizard_fan_select.xml
 wizard_filament_sensor_select.xml
 wizard_heater_select.xml
+components/language_row.xml
 wizard_language_chooser.xml
 wizard_led_select.xml
 wizard_printer_identify.xml
