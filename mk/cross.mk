@@ -1552,7 +1552,8 @@ DEPLOY_TAR_EXCLUDES += --exclude='ui_xml/translations/*.xml'
 # The staged dev-feature build scripts/lab-farm.sh runs beside an install (#1910):
 # build/lab/<LAB_PLATFORM>.tar holding bin/helix-screen, helix-splash, helix-launcher.sh,
 # .build-features and .lab-platform (the name the runner checks: ad5m and cc1 share a build
-# dir), the asset dirs with the deploy excludes, and the prerendered images. It carries no
+# dir), the asset dirs with the deploy excludes, the prerendered images, and the one test
+# gcode lab-farm.sh --perf prints. It carries no
 # helix-watchdog, no platform/hooks.sh and no moonraker-plugin: the staged launcher then arms
 # no rollback guard and runs no platform start hook, and the app's plugin self-heal finds no
 # install.sh to point Moonraker's plugin link at the stage with. It does not compile; build first with
@@ -1581,7 +1582,8 @@ lab-payload:
 	@for d in prerendered printers/prerendered; do \
 		if [ -d build/assets/images/$$d ]; then mkdir -p $(LAB_STAGE_TMP)/assets/images/$$d && cp build/assets/images/$$d/*.bin $(LAB_STAGE_TMP)/assets/images/$$d/ 2>/dev/null; fi; \
 	done; true
-	@tar -cf $(LAB_PAYLOAD) -C $(LAB_STAGE_TMP) bin $(LAB_ASSET_DIRS)
+	@mkdir -p $(LAB_STAGE_TMP)/assets/test_gcodes && cp assets/test_gcodes/3DBenchy.gcode $(LAB_STAGE_TMP)/assets/test_gcodes/
+	@tar -cf $(LAB_PAYLOAD) -C $(LAB_STAGE_TMP) bin $(LAB_ASSET_DIRS) $(if $(filter assets,$(LAB_ASSET_DIRS)),,assets)
 	@rm -rf $(LAB_STAGE_TMP)
 	@echo "$(GREEN)✓ $(LAB_PAYLOAD) from $(LAB_BIN_DIR)$(RESET)"
 

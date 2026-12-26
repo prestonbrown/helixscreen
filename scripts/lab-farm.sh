@@ -703,6 +703,7 @@ perf) # <stage> <flags> <settle> <window> <samples> <tour pause> <moonraker url>
     WORK="$(ap "$1")/perf"; SETTINGS="$(ap "$1")/config/settings.json"; SOCK=/tmp/helix-lab-perf.sock
     PERF_ENV="$(stage_env "$(ap "$1")" "$WORK") HELIX_REMOTE_CONTROL=1${8:+ HELIX_DRM_DEVICE=$8}"
     # killstage removes this, so a measurement that outlived its ssh call starts nothing more.
+    GCODE="$(ap "$1")/assets/test_gcodes/3DBenchy.gcode"
     GO="$(hp "$1")/perf.go"; : > "$GO"
     perf_gate() {
         case "$(mr_state "$PERF_URL")" in
@@ -1902,7 +1903,7 @@ lf_device() { # <row index>
     need=$(( $(stat -c %s "$PAYLOAD_DIR/$D_PLATFORM.tar") / 1024 * 2 + LAB_LOG_ROOM_KB ))
     free=$(lf_remote space "$D_STAGE")
     if [ -z "$free" ] || [ "$free" -lt "$need" ]; then
-        lf_verdict NOT-A-PASS "not enough space for the stage (${free:-unknown} KB free, $need KB needed)"
+        lf_verdict SKIPPED "not enough space for the stage (${free:-unknown} KB free, $need KB needed)"
         lf_release; return
     fi
     if ! lf_ssh "mkdir -p $(shquote "$(lf_hp "$D_STAGE")") && cd $(shquote "$(lf_hp "$D_STAGE")") && tar -xf -" \

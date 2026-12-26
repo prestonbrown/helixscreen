@@ -34,6 +34,8 @@ perf_samples_json() { # "3.6 3.5" -> [3.6,3.5]
 #   HROOT     the host path of the root the app runs in (empty: no chroot)
 #   WORK      a work dir as the app sees it, removed by perf_cleanup
 #   SETTINGS  the settings.json each instance starts from, as the app sees it
+#   GCODE     the only file the mock print may load, as the app sees it, or empty: the
+#             printer's own first gcode, else the install's test gcode
 #   SETTLE WINDOW SAMPLES IDLE_ONLY
 #   PERF_ENV  more environment for the app (words without spaces)
 #   SOCK      a ctl socket path, or empty: the build's screens are not toured
@@ -146,20 +148,24 @@ perf_phases() {
     fi
 
     # A long name is the point: overflow is what starts the scroll animation.
-    # First match in this order: the printer's own files as the app sees them, then as the
-    # host does, then the install's test gcode. ls sorts its operands, so the order is kept
-    # by testing each candidate in turn.
     GC=""
-    _inst=$(dirname "$(dirname "$BIN")")
-    for _root in "$HROOT" "${R:-}"; do
-        for _gc in "$_root"/usr/data/printer_data/gcodes/*.gcode "$_root"/mnt/UDISK/printer_data/gcodes/*.gcode \
-                "$_root"/usr/data/printer_data/gcodes/**/*.gcode "$_root"/usr/data/gcodes/*.gcode \
-                "$_root"/root/printer_data/gcodes/*.gcode; do
-            [ -f "$_gc" ] && { GC="$_gc"; break 2; }
+    if [ -n "$GCODE" ]; then
+        [ -f "$HROOT$GCODE" ] && GC="$HROOT$GCODE"
+    else
+        # First match in this order: the printer's own files as the app sees them, then as
+        # the host does, then the install's test gcode. ls sorts its operands, so the order
+        # is kept by testing each candidate in turn.
+        _inst=$(dirname "$(dirname "$BIN")")
+        for _root in "$HROOT" "${R:-}"; do
+            for _gc in "$_root"/usr/data/printer_data/gcodes/*.gcode "$_root"/mnt/UDISK/printer_data/gcodes/*.gcode \
+                    "$_root"/usr/data/printer_data/gcodes/**/*.gcode "$_root"/usr/data/gcodes/*.gcode \
+                    "$_root"/root/printer_data/gcodes/*.gcode; do
+                [ -f "$_gc" ] && { GC="$_gc"; break 2; }
+            done
         done
-    done
-    [ -n "$GC" ] || { [ -f "$HROOT$_inst/assets/test_gcodes/3DBenchy.gcode" ] &&
-        GC="$HROOT$_inst/assets/test_gcodes/3DBenchy.gcode"; }
+        [ -n "$GC" ] || { [ -f "$HROOT$_inst/assets/test_gcodes/3DBenchy.gcode" ] &&
+            GC="$HROOT$_inst/assets/test_gcodes/3DBenchy.gcode"; }
+    fi
     if [ -z "$GC" ]; then
         say "MEASURED hz=$HZ idle=$IDLE print= printoff= (no gcode on device for the print phase)"
         return 0

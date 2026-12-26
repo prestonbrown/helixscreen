@@ -79,7 +79,8 @@ device. `perf-farm-check.sh` stays the by-hand CPU check against installed relea
 | `cpu_print_anim_off` | mock print, animations off |
 
 `rss` is `VmRSS` and `peak` is `VmHWM`, in kB. A print phase counts only while the instance
-reports `printing`.
+reports `printing`. The mock print loads the payload's own `3DBenchy.gcode`, never a file on the
+printer, so the numbers move only with the build.
 
 Each night appends one record per device (`"kind": "perf"`) to `results.jsonl` in the nightly
 state directory, with one of these verdicts:

@@ -228,7 +228,7 @@ tests/shell/test_zoneinfo_bundle_gate.bats	assets/zoneinfo/ scripts/regen_zonein
 tests/shell/test_doc_anchors_gate.bats	scripts/doc_anchors.py scripts/qc/doc_anchors.sh scripts/quality-checks.sh
 tests/shell/test_depfile_moved_source.bats	mk/depfiles.mk
 tests/shell/test_env_leaks_gate.bats	scripts/check_env_leaks.py mk/tests.mk .github/workflows/nightly.yml
-tests/shell/test_lab_farm.bats	scripts/lab-farm.sh scripts/lab-smoke.sh scripts/lib/farm_devices.sh scripts/lib/printer_side.sh scripts/lib/perf_measure.sh scripts/perf-farm-check.sh config/perf_budgets.json config/restore-user-config.sh
+tests/shell/test_lab_farm.bats	scripts/lab-farm.sh scripts/lab-smoke.sh scripts/lib/farm_devices.sh scripts/lib/printer_side.sh scripts/lib/perf_measure.sh scripts/perf-farm-check.sh config/perf_budgets.json mk/cross.mk config/restore-user-config.sh
 tests/shell/test_lab_farm_nightly.bats	scripts/lab-farm-nightly.sh scripts/lab-farm/ scripts/helix-claim config/perf_budgets.json
 tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh
 tests/shell/test_ci_docs_only.bats	scripts/gate_select.py .github/workflows/build.yml scripts/ci-docs-only.sh scripts/catch2_shard_tests.py
