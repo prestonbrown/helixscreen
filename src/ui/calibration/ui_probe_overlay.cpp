@@ -16,6 +16,7 @@
 #include "core/static_panel_registry.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "error_event.h"
 #include "gcode_response_lines.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
@@ -650,8 +651,7 @@ void ProbeOverlay::run_probe_accuracy() {
             }
 
             // Check for errors
-            if (line.rfind("!! ", 0) == 0 || line.rfind("Error:", 0) == 0 ||
-                line.find("error:") != std::string::npos) {
+            if (helix::is_klipper_error_line(line)) {
                 spdlog::error("[Probe] PROBE_ACCURACY error: {}", line);
                 api->unregister_method_callback("notify_gcode_response", handler_name);
 

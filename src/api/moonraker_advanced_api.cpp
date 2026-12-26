@@ -14,6 +14,7 @@
 #include "core/operation_timeout_guard.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
+#include "error_event.h"
 #include "gcode_response_lines.h"
 #include "gcode_unknown_command.h"
 #include "helix_regex.h"
@@ -982,7 +983,7 @@ namespace helix {
  *
  * Error handling:
  *   - "Unknown command" with "PID_CALIBRATE" - command not recognized
- *   - "Error"/"error"/"!! " - Klipper error messages
+ *   - is_klipper_error_line(), except is_advisory()
  *
  * Note: No timeout is implemented. Caller should implement UI-level timeout if needed.
  */
@@ -1042,15 +1043,20 @@ class PIDCalibrateCollector final : public CalibrationCollector {
             return;
         }
 
-        // Broader error detection
-        if (line.find("Error") != std::string::npos || line.find("error") != std::string::npos ||
-            line.rfind("!! ", 0) == 0) {
+        if (is_klipper_error_line(line) && !is_advisory(line)) {
             fail(line);
             return;
         }
     }
 
   private:
+    /// Kalico's dual-loop PID prints two warnings with the error prefix when the
+    /// target sits close to inner_target_temp, then calibrates as asked.
+    static bool is_advisory(const std::string& line) {
+        return line.find("below `inner_target_temp`") != std::string::npos ||
+               line.find("might prevent successful calibration") != std::string::npos;
+    }
+
     void complete_success(float kp, float ki, float kd) {
         complete([&]() {
             spdlog::info("[PIDCalibrateCollector] PID result: Kp={:.3f} Ki={:.3f} Kd={:.3f}", kp,
@@ -1085,7 +1091,7 @@ namespace helix {
  *
  * Error handling:
  *   - "Unknown command" naming proc.command_word: firmware cannot do this
- *   - a line starting "!! " or "Error:": a Klipper error
+ *   - is_klipper_error_line()
  *   - proc.failure_pattern: the firmware ending the run in its own words
  *
  * No timeout here; the caller owns the UI-level one.
@@ -1155,9 +1161,8 @@ class PACalibrateCollector final : public CalibrationCollector {
             return;
         }
 
-        // Only a line Klipper marks as an error: progress lines can carry words
-        // like "fitting error" and must not end the run.
-        if (line.rfind("!! ", 0) == 0 || line.rfind("Error:", 0) == 0 ||
+        // failure_pattern: this firmware can end a run in an info line.
+        if (is_klipper_error_line(line) ||
             (has_failure_re_ && helix::regex_search(line, failure_re_))) {
             fail(line);
             return;
@@ -1271,9 +1276,7 @@ class MPCCalibrateCollector final : public CalibrationCollector {
             return;
         }
 
-        // Broader error detection
-        if (line.find("Error") != std::string::npos || line.find("error") != std::string::npos ||
-            line.rfind("!! ", 0) == 0) {
+        if (is_klipper_error_line(line)) {
             fail(line);
             return;
         }
@@ -1364,7 +1367,7 @@ class MPCCalibrateCollector final : public CalibrationCollector {
             return;
         }
 
-        if (line.find("Error") != std::string::npos || line.rfind("!! ", 0) == 0) {
+        if (is_klipper_error_line(line)) {
             fail(line);
             return;
         }
@@ -1414,7 +1417,7 @@ namespace helix {
  *
  * Error handling:
  *   - "Unknown command" - screws_tilt_adjust not configured
- *   - "!! " prefix - Klipper emergency/critical errors
+ *   - is_klipper_error_line()
  *
  * Completion is signaled by the execute_gcode success callback (JSON-RPC response),
  * NOT by an "ok" line in notify_gcode_response. Klipper may send intermediate "ok"
@@ -1477,8 +1480,7 @@ class ScrewsTiltCollector final : public CalibrationCollector {
             parse_screw_line(line);
         }
 
-        // Klipper emergency/critical errors start with "!! "
-        if (line.rfind("!! ", 0) == 0) {
+        if (is_klipper_error_line(line)) {
             fail(line);
         }
     }
@@ -1703,9 +1705,7 @@ class InputShaperCollector final : public CalibrationCollector {
             return;
         }
 
-        // Error detection
-        if (line.rfind("!! ", 0) == 0 || line.rfind("Error: ", 0) == 0 ||
-            line.find("error:") != std::string::npos) {
+        if (is_klipper_error_line(line)) {
             fail(line);
         }
     }
@@ -2056,7 +2056,7 @@ class BeltResonanceCollector final : public CalibrationCollector {
 
   protected:
     void on_response(const std::string& line) override {
-        if (line.rfind("!! ", 0) == 0 || line.rfind("Error: ", 0) == 0) {
+        if (is_klipper_error_line(line)) {
             fail(line);
             return;
         }
@@ -2140,7 +2140,7 @@ namespace helix {
  *
  * Error handling:
  *   - "Unknown command" - MEASURE_AXES_NOISE not available (no accelerometer)
- *   - "Error"/"error"/"!! " - Klipper error messages
+ *   - is_klipper_error_line()
  */
 class NoiseCheckCollector final : public CalibrationCollector {
   public:
@@ -2167,10 +2167,7 @@ class NoiseCheckCollector final : public CalibrationCollector {
             return;
         }
 
-        // Error detection
-        if (line.rfind("!! ", 0) == 0 ||                // Emergency errors
-            line.rfind("Error:", 0) == 0 ||             // Standard errors
-            line.find("error:") != std::string::npos) { // Python traceback
+        if (is_klipper_error_line(line)) {
             fail(line);
         }
     }
@@ -2247,9 +2244,7 @@ namespace helix {
  *   "Mesh bed leveling complete"
  *
  * Error handling:
- *   - "!! " prefix - Klipper emergency/critical errors
- *   - "Error:" prefix - Standard Klipper errors
- *   - "error:" in line - Python traceback errors
+ *   - is_klipper_error_line()
  */
 class BedMeshProgressCollector final : public CalibrationCollector {
   public:
@@ -2282,9 +2277,7 @@ class BedMeshProgressCollector final : public CalibrationCollector {
 
     void on_response(const std::string& line) override {
         // Check for errors first
-        if (line.rfind("!! ", 0) == 0 ||                // Emergency errors
-            line.rfind("Error:", 0) == 0 ||             // Standard errors
-            line.find("error:") != std::string::npos) { // Python traceback
+        if (is_klipper_error_line(line)) {
             fail(line);
             return;
         }
