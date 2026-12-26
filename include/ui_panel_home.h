@@ -136,12 +136,6 @@ class HomePanel : public PanelBase {
     /// grid container.
     helix::GridDimensions page_grid(int page) const;
 
-    /// True if the active pointer lies beyond the edit-mode cancel threshold
-    /// from where the latest press on the grid landed. False when no press
-    /// point is recorded or no pointer is being read. A tile whose tap must not
-    /// fire from a swipe asks this.
-    bool finger_drifted_since_press() const;
-
   private:
     SubjectManager subjects_;
     bool populating_widgets_ = false; // Reentrancy guard for populate_widgets()
@@ -170,6 +164,11 @@ class HomePanel : public PanelBase {
     /// Log, once per press for PRESSING and once for the release, what kept an
     /// edit-mode @p what ("press" or "release") from the grid.
     void log_grid_input_dropped(const char* what, bool once_per_press);
+    /// True if the active pointer lies beyond the edit-mode cancel threshold
+    /// from where the latest press landed. False when no press point is
+    /// recorded.
+    bool finger_drifted_since_press() const;
+
     // Image change observer (triggers printer image refresh)
     ObserverGuard image_changed_observer_;
     /// Rebuilds the pages when a theme change brings a different grid look.
