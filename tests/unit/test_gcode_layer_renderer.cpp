@@ -192,9 +192,8 @@ ParsedGCodeFile make_overlapping_boxes_gcode() {
 }
 
 // 12 z-steps. The bottom layer is object "base" in the low XY corner; every
-// layer above is object "tower" in the high corner. Each layer wraps its own
-// EXCLUDE_OBJECT_START/END so a layer chunk parsed in isolation (streaming)
-// still carries object attribution.
+// layer above is object "tower" in the high corner. As slicers write it, each
+// EXCLUDE_OBJECT_START comes before the Z move that opens its layer.
 std::string make_streaming_pick_gcode() {
     std::ostringstream out;
     out << "; streaming pick fixture\nG28\nG90\nM82\n";
@@ -203,9 +202,9 @@ std::string make_streaming_pick_gcode() {
         const char* name = (i == 0) ? "base" : "tower";
         const int x0 = (i == 0) ? 10 : 70;
         const int y0 = (i == 0) ? 10 : 70;
+        out << "EXCLUDE_OBJECT_START NAME=" << name << "\n";
         out << "G1 Z" << (0.2f * static_cast<float>(i + 1)) << " F1000\n";
         out << "G1 X" << x0 << " Y" << y0 << " F3000\n";
-        out << "EXCLUDE_OBJECT_START NAME=" << name << "\n";
         out << "G1 X" << (x0 + 20) << " Y" << y0 << " E" << e++ << "\n";
         out << "G1 X" << (x0 + 20) << " Y" << (y0 + 20) << " E" << e++ << "\n";
         out << "EXCLUDE_OBJECT_END NAME=" << name << "\n";
