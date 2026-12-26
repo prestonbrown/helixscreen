@@ -4166,6 +4166,7 @@ translations:
   Output Pin: Pin di uscita
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Fuori dal consueto ({:.2f}-{:.2f}) per un estrusore {}. Conviene rimisurare prima di fidarsene.'
   Outsides print large, insides small.: Esterni grandi, interni piccoli.
+  'Some models, like Voron parts, already allow for shrinkage. Check yours first.': 'Alcuni modelli, come le parti Voron, compensano già il ritiro. Verifica prima di impostarlo.'
   Outsides print small, insides large.: Esterni piccoli, interni grandi.
   'Over {}: prints at {}.': "Oltre {}: stampa a {}."
   Over-temperature: 'Sovratemperatura'

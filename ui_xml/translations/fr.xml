@@ -5375,6 +5375,7 @@
   <translation tag="Some backup files could not be restored." fr="Certains fichiers de sauvegarde n&apos;ont pas pu être restaurés."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." fr="Certains filaments ne correspondent pas à l&apos;intention du trancheur."/>
   <translation tag="Some mapped slots are short on filament:" fr="Certains slots affectés manquent de filament :"/>
+  <translation tag="Some models, like Voron parts, already allow for shrinkage. Check yours first." fr="Certains modèles, comme les pièces Voron, compensent déjà le retrait. Vérifiez avant de régler."/>
   <translation tag="Some settings will take effect after restart." fr="Certains paramètres prendront effet après redémarrage."/>
   <translation tag="Something else changed the nozzle temperature." fr="La température de la buse a été modifiée par autre chose."/>
   <translation tag="Something is on the build plate" fr="Un objet est sur la plaque d&apos;impression"/>

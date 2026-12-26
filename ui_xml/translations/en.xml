@@ -5367,6 +5367,7 @@
   <translation tag="Some backup files could not be restored." en="Some backup files could not be restored."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." en="Some filaments don&apos;t match the slicer&apos;s intent."/>
   <translation tag="Some mapped slots are short on filament:" en="Some mapped slots are short on filament:"/>
+  <translation tag="Some models, like Voron parts, already allow for shrinkage. Check yours first." en="Some models, like Voron parts, already allow for shrinkage. Check yours first."/>
   <translation tag="Some settings will take effect after restart." en="Some settings will take effect after restart."/>
   <translation tag="Something else changed the nozzle temperature." en="Something else changed the nozzle temperature."/>
   <translation tag="Something is on the build plate" en="Something is on the build plate"/>

@@ -228,6 +228,14 @@
             <text_small name="skew_ring_size_detail_text"
                         width="100%" bind_text="skew_ring_size_detail" long_mode="wrap" style_pad_hor="#space_xs"
                         style_text_color="#text_muted"/>
+            <text_small name="skew_ring_shrink_note_text"
+                        width="100%"
+                        text="Some models, like Voron parts, already allow for shrinkage. Check yours first."
+                        long_mode="wrap" style_pad_hor="#space_xs" style_text_color="#text_muted">
+              <!-- The smallest screens have room for this or for the lines a doubtful print adds. -->
+              <bind_flag_if cond="ui_breakpoint eq 0 and (skew_ring_has_walls eq 1 or skew_ring_has_note eq 1)"
+                            flag="hidden"/>
+            </text_small>
             <lv_obj name="skew_ring_walls_box"
                     width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xxs" style_bg_opa="0"
                     style_border_width="0" flex_flow="column" scrollable="false">

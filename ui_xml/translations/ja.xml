@@ -5367,6 +5367,7 @@
   <translation tag="Some backup files could not be restored." ja="一部のバックアップファイルを復元できませんでした。"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." ja="一部のフィラメントがスライサーの設定と一致しません。"/>
   <translation tag="Some mapped slots are short on filament:" ja="一部の割り当て済みスロットのフィラメントが不足しています:"/>
+  <translation tag="Some models, like Voron parts, already allow for shrinkage. Check yours first." ja="Voron のパーツのように、収縮を見込んで設計されたモデルもあります。設定する前に確認してください。"/>
   <translation tag="Some settings will take effect after restart." ja="一部の設定は再起動後に有効になります。"/>
   <translation tag="Something else changed the nozzle temperature." ja="ほかの操作でノズル温度が変更されました。"/>
   <translation tag="Something is on the build plate" ja="ビルドプレートに何かあります"/>

@@ -4179,6 +4179,7 @@ translations:
   Output Pin: Broche de sortie
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Hors de la plage habituelle ({:.2f}-{:.2f}) pour un extrudeur {}. À remesurer avant de s''y fier.'
   Outsides print large, insides small.: Extérieurs trop grands, intérieurs trop petits.
+  'Some models, like Voron parts, already allow for shrinkage. Check yours first.': 'Certains modèles, comme les pièces Voron, compensent déjà le retrait. Vérifiez avant de régler.'
   Outsides print small, insides large.: Extérieurs trop petits, intérieurs trop grands.
   'Over {}: prints at {}.': "Plus de {} : imprime à {}."
   Over-temperature: 'Surchauffe'

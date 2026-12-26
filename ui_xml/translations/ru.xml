@@ -5439,6 +5439,7 @@
   <translation tag="Some backup files could not be restored." ru="Не удалось восстановить некоторые файлы резервной копии."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." ru="Некоторые филаменты не соответствуют замыслу слайсера."/>
   <translation tag="Some mapped slots are short on filament:" ru="В некоторых сопоставленных слотах мало филамента:"/>
+  <translation tag="Some models, like Voron parts, already allow for shrinkage. Check yours first." ru="Некоторые модели, например детали Voron, уже учитывают усадку. Проверьте перед настройкой."/>
   <translation tag="Some settings will take effect after restart." ru="Некоторые настройки вступят в силу после перезапуска."/>
   <translation tag="Something else changed the nozzle temperature." ru="Что-то другое изменило температуру сопла."/>
   <translation tag="Something is on the build plate" ru="На печатной пластине что-то есть"/>

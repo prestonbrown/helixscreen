@@ -5367,6 +5367,7 @@
   <translation tag="Some backup files could not be restored." ko="일부 백업 파일을 복원하지 못했습니다."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." ko="일부 필라멘트가 슬라이서 설정과 일치하지 않습니다."/>
   <translation tag="Some mapped slots are short on filament:" ko="매핑된 일부 슬롯의 필라멘트 잔량이 부족합니다:"/>
+  <translation tag="Some models, like Voron parts, already allow for shrinkage. Check yours first." ko="Voron 부품처럼 이미 수축을 고려해 설계된 모델도 있습니다. 설정하기 전에 확인하세요."/>
   <translation tag="Some settings will take effect after restart." ko="일부 설정은 재시작 후에 적용됩니다."/>
   <translation tag="Something else changed the nozzle temperature." ko="다른 작업이 노즐 온도를 변경했습니다."/>
   <translation tag="Something is on the build plate" ko="빌드 플레이트 위에 물체가 감지됨"/>

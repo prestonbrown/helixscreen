@@ -5367,6 +5367,7 @@
   <translation tag="Some backup files could not be restored." zh="部分备份文件无法恢复。"/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." zh="部分耗材与切片软件的设定不一致。"/>
   <translation tag="Some mapped slots are short on filament:" zh="部分已映射槽位耗材不足："/>
+  <translation tag="Some models, like Voron parts, already allow for shrinkage. Check yours first." zh="有些模型（如 Voron 零件）已预留收缩量。设置前请先确认。"/>
   <translation tag="Some settings will take effect after restart." zh="某些设置将在重启后生效。"/>
   <translation tag="Something else changed the nozzle temperature." zh="喷嘴温度被其他操作更改。"/>
   <translation tag="Something is on the build plate" zh="打印板上有异物"/>

@@ -5367,6 +5367,7 @@
   <translation tag="Some backup files could not be restored." tr="Bazı yedek dosyaları geri yüklenemedi."/>
   <translation tag="Some filaments don&apos;t match the slicer&apos;s intent." tr="Bazı filamentler dilimleyicide belirlenen malzemelerle eşleşmiyor."/>
   <translation tag="Some mapped slots are short on filament:" tr="Eşleştirilmiş bazı yuvalardaki filament miktarı yetersiz:"/>
+  <translation tag="Some models, like Voron parts, already allow for shrinkage. Check yours first." tr="Voron parçaları gibi bazı modeller büzülmeyi zaten hesaba katar. Ayarlamadan önce kontrol edin."/>
   <translation tag="Some settings will take effect after restart." tr="Bazı ayarlar yeniden başlatmadan sonra geçerli olacak."/>
   <translation tag="Something else changed the nozzle temperature." tr="Nozul sıcaklığını başka bir şey değiştirdi."/>
   <translation tag="Something is on the build plate" tr="Baskı tablasının üzerinde bir şey var"/>

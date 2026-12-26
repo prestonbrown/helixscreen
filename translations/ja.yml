@@ -4166,6 +4166,7 @@ translations:
   Output Pin: 出力ピン
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: '通常範囲（{:.2f}-{:.2f}、{} エクストルーダー）外です。信頼する前に再測定をおすすめします。'
   Outsides print large, insides small.: '外寸が大きく、内寸が小さく印刷されています。'
+  'Some models, like Voron parts, already allow for shrinkage. Check yours first.': 'Voron のパーツのように、収縮を見込んで設計されたモデルもあります。設定する前に確認してください。'
   Outsides print small, insides large.: '外寸が小さく、内寸が大きく印刷されています。'
   'Over {}: prints at {}.': "{}超過: {}で印刷します。"
   Over-temperature: '過昇温'

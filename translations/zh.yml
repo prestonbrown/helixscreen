@@ -4166,6 +4166,7 @@ translations:
   Output Pin: 输出引脚
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: '超出常见范围（{:.2f}-{:.2f}，{} 挤出机）。建议再次测量后再采用。'
   Outsides print large, insides small.: '外尺寸偏大，内尺寸偏小。'
+  'Some models, like Voron parts, already allow for shrinkage. Check yours first.': '有些模型（如 Voron 零件）已预留收缩量。设置前请先确认。'
   Outsides print small, insides large.: '外尺寸偏小，内尺寸偏大。'
   'Over {}: prints at {}.': "超过 {}:以 {} 打印。"
   Over-temperature: '过温'

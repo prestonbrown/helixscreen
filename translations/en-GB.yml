@@ -4145,6 +4145,7 @@ translations:
   Output Pin: ''
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: ''
   Outsides print large, insides small.: ''
+  'Some models, like Voron parts, already allow for shrinkage. Check yours first.': ''
   Outsides print small, insides large.: ''
   'Over {}: prints at {}.': ''
   Over-temperature: ''

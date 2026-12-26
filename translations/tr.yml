@@ -4107,6 +4107,7 @@ translations:
   "Output Pin": "Çıkış Pini"
   "Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.": "Olağan {:.2f}-{:.2f} aralığının dışında ({} ekstrüder). Sonuca güvenmeden önce yeniden ölçün."
   Outsides print large, insides small.: "Dış ölçüler büyük, iç ölçüler küçük basılıyor."
+  'Some models, like Voron parts, already allow for shrinkage. Check yours first.': 'Voron parçaları gibi bazı modeller büzülmeyi zaten hesaba katar. Ayarlamadan önce kontrol edin.'
   Outsides print small, insides large.: "Dış ölçüler küçük, iç ölçüler büyük basılıyor."
   "Over {}: prints at {}.": "{} üzeri: {} hızında basılır."
   "Overheating": "Aşırı Isınma"

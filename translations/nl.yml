@@ -4252,6 +4252,7 @@ translations:
   Output Pin: Output-pin
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: Buiten het gebruikelijke {:.2f}-{:.2f} voor een {}-extruder. Meet nog eens voordat je erop vertrouwt.
   Outsides print large, insides small.: Buitenmaten te groot, binnenmaten te klein.
+  'Some models, like Voron parts, already allow for shrinkage. Check yours first.': 'Sommige modellen, zoals Voron-onderdelen, houden al rekening met krimp. Controleer dit voor je het instelt.'
   Outsides print small, insides large.: Buitenmaten te klein, binnenmaten te groot.
   'Over {}: prints at {}.': 'Boven {}: print op {}.'
   Over-temperature: Overtemperatuur
