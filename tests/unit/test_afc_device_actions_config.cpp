@@ -88,7 +88,15 @@ class GcodeCapture : public AmsBackendAfc {
         sent.push_back(gcode);
         return AmsErrorHelper::success();
     }
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> /*on_complete*/,
+                           helix::SharedCallback<void(const MoonrakerError&)> on_error,
+                           bool /*silent*/) override {
+        sent.push_back(gcode);
+        refuse = std::move(on_error);
+        return AmsErrorHelper::success();
+    }
     std::vector<std::string> sent;
+    helix::SharedCallback<void(const MoonrakerError&)> refuse; ///< The last command's on_error
 };
 } // namespace
 
@@ -173,6 +181,21 @@ TEST_CASE("Purge and brush toggles send their AFC_TOGGLE_MACRO command",
     CHECK(backend.execute_device_action("brush_enabled", std::any(true)).success());
     CHECK(backend.sent ==
           std::vector<std::string>{"AFC_TOGGLE_MACRO POOP=0", "AFC_TOGGLE_MACRO WIPE=1"});
+
+    // AFC publishes neither, so the switches hold what was sent until AFC refuses it.
+    const auto shown = [&](const char* id) {
+        const auto actions = backend.get_device_actions();
+        const auto* a = find_action(actions, id);
+        return a != nullptr && std::any_cast<bool>(a->current_value);
+    };
+    CHECK_FALSE(shown("purge_enabled"));
+    CHECK(shown("brush_enabled"));
+    backend.refuse(MoonrakerError::timeout("printer.gcode.script", 1000));
+    CHECK(shown("brush_enabled"));
+    MoonrakerError refused;
+    refused.type = MoonrakerErrorType::JSON_RPC_ERROR;
+    backend.refuse(refused);
+    CHECK_FALSE(shown("brush_enabled"));
 }
 
 TEST_CASE("AFC tip method follows AFC.cfg, and is none when it does not load",

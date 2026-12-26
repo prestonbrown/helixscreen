@@ -6590,6 +6590,7 @@ void AmsBackendAfc::on_klipper_restarted() {
         std::lock_guard<std::mutex> lock(mutex_);
         pending_dispatch_action_.reset();
         ++dispatch_generation_;
+        runtime_settings_.clear();
         target_dropped = system_info_.pending_target_slot >= 0;
         system_info_.pending_target_slot = -1;
     }
@@ -7891,6 +7892,13 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
         }
     }
 
+    for (auto& a : actions) {
+        const auto it = runtime_settings_.find(a.id);
+        if (it != runtime_settings_.end() && it->second.has_value()) {
+            a.current_value = it->second;
+        }
+    }
+
     // A slider cannot show a value outside its range, and the first touch would send one
     // inside it: a CANVAS's hub sits at the toolhead, 8 mm from the gears, under a bowden
     // slider that starts at 100 mm. Such a row stays, disabled, saying why.
@@ -7920,6 +7928,44 @@ std::vector<helix::printer::DeviceAction> AmsBackendAfc::get_device_actions() co
     }
 
     return actions;
+}
+
+AmsError AmsBackendAfc::send_runtime_setting(const std::string& action_id, const std::any& value,
+                                             const std::vector<std::string>& commands) {
+    std::any previous;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        previous = std::exchange(runtime_settings_[action_id], value);
+    }
+    const auto put_back = [this, action_id, value, previous]() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const auto it = runtime_settings_.find(action_id);
+            // A later change to the same setting stands.
+            if (it == runtime_settings_.end() ||
+                !helix::printer::device_action_values_equal(it->second, value)) {
+                return;
+            }
+            it->second = previous;
+        }
+        emit_event(EVENT_STATE_CHANGED);
+    };
+    for (const std::string& command : commands) {
+        AmsError err = execute_gcode(
+            command, nullptr,
+            [put_back](const MoonrakerError& refusal) {
+                // A command still waiting its turn answers with a timeout.
+                if (refusal.type != MoonrakerErrorType::TIMEOUT) {
+                    put_back();
+                }
+            },
+            /*silent=*/true);
+        if (!err) {
+            put_back();
+            return err;
+        }
+    }
+    return AmsErrorHelper::success();
 }
 
 AmsError AmsBackendAfc::write_config_setting(const std::string& action_id, const std::any& value) {
@@ -8122,12 +8168,7 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (commands.empty()) {
             return AmsErrorHelper::not_supported("No AFC lane speeds known");
         }
-        for (const std::string& command : commands) {
-            if (AmsError err = execute_gcode(command); !err) {
-                return err;
-            }
-        }
-        return AmsErrorHelper::success();
+        return send_runtime_setting(action_id, std::any(multiplier), commands);
     } else if (action_id == "test_lanes") {
         return execute_gcode("AFC_TEST_LANES");
     } else if (action_id == "change_blade") {
@@ -8291,16 +8332,16 @@ AmsError AmsBackendAfc::do_execute_device_action(const std::string& action_id,
         if (!value_err) {
             return value_err;
         }
-        execute_gcode(fmt::format("AFC_TOGGLE_MACRO POOP={}", val ? 1 : 0));
-        return AmsErrorHelper::success();
+        return send_runtime_setting(action_id, std::any(val),
+                                    {fmt::format("AFC_TOGGLE_MACRO POOP={}", val ? 1 : 0)});
     }
     if (action_id == "brush_enabled") {
         const auto [val, value_err] = printer::device_action_value<bool>(value, "brush state");
         if (!value_err) {
             return value_err;
         }
-        execute_gcode(fmt::format("AFC_TOGGLE_MACRO WIPE={}", val ? 1 : 0));
-        return AmsErrorHelper::success();
+        return send_runtime_setting(action_id, std::any(val),
+                                    {fmt::format("AFC_TOGGLE_MACRO WIPE={}", val ? 1 : 0)});
     }
 
     // The other config-backed settings are written at once to the file that holds them.
