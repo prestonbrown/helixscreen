@@ -48,8 +48,8 @@
 namespace helix {
 namespace {
 
-/// What a row takes from a backend's class. Empty for a backend this build
-/// leaves out, which is all that a HELIX_HAS_* gate decides in this file.
+/// What a row takes from a backend's class. Empty for a backend a HELIX_HAS_* gate leaves out of
+/// this build.
 struct BackendClassOps {
     AmsBackendRow::Construct construct = nullptr;
     AmsBackendRow::OwnsFilamentSensor owns_filament_sensor = nullptr;
@@ -169,21 +169,12 @@ constexpr BackendClassOps kSnapmakerOps{};
 namespace helix {
 
 namespace {
-// ACE (500ms REST poll) and AD5X IFS (5s whole-file HTTP poll) are the only
-// AMS backends that need a raw HTTP transport instead of the WebSocket
-// JSON-RPC channel every other backend rides. On ESP32 that transport is
-// EspHttpLane: a single dedicated worker thread with a bounded, capped fetch
-// model, and an evaluation arm pending a real-hardware budget/latency
-// measurement, so it is gated by CONFIG_HELIX_AMS_HTTP_POLL_BACKENDS (default
-// n). Flipping the flag is the only delta between "unsupported on this
-// screen" and a real backend. Desktop always supports both (unconditional
-// real HTTP stack).
+// ACE (REST every 500 ms) and AD5X IFS (whole files every 5 s) poll over plain HTTP. On ESP32 that
+// is one worker thread with capped fetches (EspHttpLane), off unless
+// CONFIG_HELIX_AMS_HTTP_POLL_BACKENDS.
 #if defined(ESP_PLATFORM)
 bool http_poll_ams_backends_supported() {
-    // A Kconfig bool set to 'n' (the default) is OMITTED from sdkconfig.h
-    // entirely, not defined as 0 — so this must be a preprocessor #if, not a
-    // runtime return of the macro's value (the latter fails to compile when
-    // off: the token is simply undeclared).
+    // An `n` in Kconfig leaves the macro undefined, so only #if can ask.
 #if CONFIG_HELIX_AMS_HTTP_POLL_BACKENDS
     return true;
 #else
@@ -197,12 +188,11 @@ constexpr bool http_poll_ams_backends_supported() {
 #endif
 } // namespace
 
-// Endless Spool - shared validation, reset loop and eligibility rule
+// Endless spool
 
 namespace {
 
-/// The one self-backup rejection, so every backend phrases the condition the same
-/// way.
+/// The one wording for a slot backing up itself.
 AmsError endless_spool_self_backup_error(int slot_index) {
     return AmsError(AmsResult::INVALID_SLOT,
                     "Slot " + std::to_string(slot_index) +
@@ -210,7 +200,7 @@ AmsError endless_spool_self_backup_error(int slot_index) {
                     "A slot cannot back itself up", "Select a different backup slot", slot_index);
 }
 
-/// The one refusal of an edit the firmware would drop while the feature is off.
+/// The firmware would drop the edit while the feature is off.
 AmsError endless_spool_off_error() {
     return AmsError(AmsResult::WRONG_STATE,
                     "The firmware ignores endless spool edits while the feature is off",
@@ -218,12 +208,11 @@ AmsError endless_spool_off_error() {
                     lv_tr("Turn Endless Spool on, then edit the backups"));
 }
 
-/// Whether @p caps refuses an edit right now because the feature is off.
 bool endless_spool_edit_needs_enabling(const helix::printer::EndlessSpoolCapabilities& caps) {
     return caps.edits_need_enabled && caps.enabled != helix::printer::EndlessSpoolEnabled::On;
 }
 
-/// The one read-only rejection, carrying the backend's translated reason.
+/// The one read-only refusal, with the backend's translated reason.
 AmsError endless_spool_read_only_error(helix::printer::EndlessSpoolRestriction restriction) {
     std::string reason = helix::printer::endless_spool_restriction_text(restriction);
     return AmsError(AmsResult::NOT_SUPPORTED,
@@ -302,18 +291,15 @@ AmsError AmsBackend::reset_endless_spool() {
         return endless_spool_read_only_error(caps.restriction);
     }
 
-    // Same guard as set_endless_spool_backup(): a backend that is editable() but
-    // has not yet reported total_slots would otherwise skip the loop entirely and
-    // hand back success() — the user confirms a destructive warning, nothing is
-    // cleared, and nothing says so.
+    // Without slots known, the loop would clear nothing and report success for a warning the user
+    // confirmed.
     const int slot_count = endless_spool_slot_count();
     if (slot_count <= 0) {
         return endless_spool_read_only_error(helix::printer::EndlessSpoolRestriction::NotReady);
     }
     spdlog::info("[AMS Backend] Clearing endless spool backups for {} slots", slot_count);
 
-    // Continue past failures so as many slots as possible end up cleared, and
-    // report the first error.
+    // Goes on past a failure, so as many slots as possible end up cleared.
     AmsError first_error = AmsErrorHelper::success();
     for (int slot = 0; slot < slot_count; ++slot) {
         AmsError result = set_endless_spool_backup(slot, -1);
@@ -459,8 +445,7 @@ AmsBackend::endless_spool_backup_eligibility(int slot_index, int backup_slot) co
     if (slot_index < 0 || backup_slot < 0 || slot_index == backup_slot) {
         return BackupEligibility::Incompatible;
     }
-    // An unknown material on either side is eligible rather than blocking a
-    // slot the user has simply not labelled yet.
+    // A lane nobody labeled is not blocked.
     const std::string material = get_slot_info(slot_index).material;
     const std::string backup_material = get_slot_info(backup_slot).material;
     if (material.empty() || backup_material.empty()) {
@@ -469,8 +454,7 @@ AmsBackend::endless_spool_backup_eligibility(int slot_index, int backup_slot) co
     if (!filament::materials_compatible(material, backup_material)) {
         return BackupEligibility::Incompatible;
     }
-    // Same polymer. A filled grade still prints, so this is a heads-up rather
-    // than a refusal - see BackupEligibility's own note.
+    // A filled grade still prints, so this is a heads-up.
     return filament::grades_match(material, backup_material) ? BackupEligibility::Eligible
                                                              : BackupEligibility::GradeDiffers;
 }
@@ -479,8 +463,7 @@ OperationStepModel operation_step_model(const AmsBackend& backend, StepOperation
     if (const IStepOperation* const steps = backend.as<IStepOperation>()) {
         return steps->get_operation_step_model(op);
     }
-    // The coarse bar follows the action, so an operation the action does not
-    // show (AFC's lane eject) has nothing for it to step through.
+    // The coarse bar follows the action, which does not show a hidden operation (AFC's lane eject).
     if (backend.get_system_info().hidden_operation) {
         OperationStepModel none;
         none.suppressed = true;
@@ -517,9 +500,8 @@ std::vector<helix::printer::EnvironmentZone> AmsBackend::get_environment_zones(i
         }
         const AmsUnit& au = info.units[u];
         const DryerInfo dryer = dryer_info(*this, unit_idx);
-        // Only a running cycle is visible here. Queued needs a firmware report that
-        // this layer does not receive, so a backend that caps concurrent heaters
-        // overrides to say so.
+        // Queued needs a firmware report this layer does not get: a backend that caps its heaters
+        // overrides.
         const ZoneDryingState state =
             dryer.active ? ZoneDryingState::Active : ZoneDryingState::Idle;
 
@@ -540,8 +522,7 @@ std::vector<helix::printer::EnvironmentZone> AmsBackend::get_environment_zones(i
                 z.unit_index = unit_idx;
                 z.env = *s.environment;
                 z.dryer = dryer;
-                // A dryer that heats gates one by one reports each lane's own part in
-                // the cycle; one running gate does not make the whole unit Active.
+                // One heating gate does not make the whole unit active.
                 z.state = dryer.supports_gate_selection ? s.drying_state : state;
                 if (dryer.supports_gate_selection) {
                     z.dryer.active = z.state == ZoneDryingState::Active;
@@ -550,13 +531,9 @@ std::vector<helix::printer::EnvironmentZone> AmsBackend::get_environment_zones(i
             }
         } else if (au.environment.has_value() || dryer.supported) {
             EnvironmentZone z;
-            // Falls back to an ordinal rather than the empty string: AmsUnit::name
-            // carries no non-empty invariant, and two empty names would otherwise
-            // collide on id == "" and let update_from_backend()'s id-match bind the
-            // wrong zone's values.
+            // A name can be empty, and two zones sharing the id "" would swap values.
             z.id = au.name.empty() ? "unit-" + std::to_string(unit_idx) : au.name;
-            // The unit's name as every other screen shows it. A nameless unit keeps the
-            // empty label, which zone_display_label() turns into a translated one.
+            // A unit without a name keeps the empty label, which zone_display_label() translates.
             z.label = au.display_name.empty() && au.name.empty()
                           ? std::string{}
                           : helix::ui::unit_display_name(au, unit_idx);
@@ -617,29 +594,13 @@ std::optional<int> AmsBackend::head_source_slot(int head, const AmsSystemInfo& i
 }
 
 AmsError AmsBackend::unload_active_filament() {
-    // Single source of truth for "unload active slot". Reads current_slot ONCE
-    // from the same get_system_info() snapshot the caller would use, then
-    // forwards. Backends' unload_filament overrides do not re-resolve -1 →
-    // current_slot themselves, so the UI's "is anything loaded?" check and the
-    // unload call can't diverge on different snapshots.
-    //
-    // If current_slot is -1 (no active tool), -1 is forwarded — each backend
-    // documents its own behavior for that case (Snapmaker: bare leaf macro,
-    // Toolchanger: not_loaded, AFC: bare TOOL_UNLOAD).
     return unload_filament(get_system_info().current_slot);
 }
 
 void AmsBackend::update_slot_weight(int slot_index, float remaining_weight_g, float total_weight_g,
                                     bool persist) {
-    // File the reading before the backend stores it, so a backend that refuses
-    // the write still leaves the meter's own number on the lane rather than a
-    // record that disagrees with every store.
-    //
-    // Only what this call states is filed. A total below zero is the caller
-    // saying it has no total to report, and the record says so rather than
-    // carrying an old one forward: an unobserved total leaves whatever the
-    // backend holds standing, which is the same "leave it unchanged" the
-    // parameter asks for.
+    // On the lane first, so a backend that refuses the write still shows the reading. Only what the
+    // call states: without a total, the one the lane has stands.
     helix::ams::Observation metered(helix::ams::ObservationSource::Metered);
     if (remaining_weight_g >= 0.0F) {
         metered.remaining_weight_g = remaining_weight_g;
@@ -650,8 +611,7 @@ void AmsBackend::update_slot_weight(int slot_index, float remaining_weight_g, fl
     if (metered.remaining_weight_g.has_value() || metered.total_weight_g.has_value()) {
         helix::ams::ingest(lane_id(slot_index), metered);
     }
-    // The meter's write is newer than an edit's weight still waiting to echo,
-    // so that weight would never echo: it is superseded, not failed.
+    // Newer than an edit's weight still waiting for its echo, which would never come.
     if (persist && metered.remaining_weight_g.has_value()) {
         helix::ams::supersede_pending_weight(lane_id(slot_index));
     }
@@ -674,9 +634,8 @@ void AmsBackend::apply_resolved_lane(SlotInfo& slot, int slot_index) {
 
 namespace {
 
-/// @p edited, unlinked when it keeps a spool of the printer's registry and gives it another
-/// brand, material or name. The registry's record says what that spool is, and a lane edit does
-/// not rewrite it, so a lane described as something else no longer holds that spool.
+/// @p edited, unlinked when it keeps a spool of the printer's registry and gives it another brand,
+/// material or name: the registry says what that spool is, so the lane holds another one.
 SlotInfo unlink_redescribed_local_spool(const SlotInfo& original, const SlotInfo& edited) {
     SlotInfo out = edited;
     const LinkedSpool link = spool_link_of(edited);
@@ -704,9 +663,8 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
     const LinkedSpool new_link = spool_link_of(info);
     const bool binding_changed = spool_link_of(original) != new_link;
 
-    // An edit that keeps a spool cannot move what the spool states about
-    // itself. A catalog pick names the product of the spool that was bound, so
-    // binding a different spool takes it off the slot; an unlink keeps it.
+    // An edit that keeps a spool cannot move what the spool states. A catalog pick names the
+    // product of the spool then linked, so another spool takes it off; an unlink keeps it.
     SlotInfo applied = firmware_owns_lane_identity()
                            ? info
                            : helix::ams::keep_spool_owned_identity(
@@ -715,23 +673,20 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
         applied.catalog_id.clear();
         applied.product_name.clear();
     }
-    // The snapshot's tool is as old as the snapshot. An edit that moved no tool leaves the
-    // lane on the one it serves now, whatever remapped it meanwhile.
+    // The snapshot's tool is as old as the snapshot.
     if (requested.mapped_tool == original.mapped_tool) {
         applied.mapped_tool = get_slot_info(slot_index).mapped_tool;
     }
 
-    // The lane shows the edit from the moment it is written until its echo
-    // lands. The edit states the new binding, so an earlier Pending it amends
-    // names the new spool too.
+    // The lane shows the edit until its echo lands. The edit states the new link, so an earlier
+    // Pending it amends names the new spool too.
     helix::ams::Observation edit =
         helix::ams::user_edit_observation(original, applied, !firmware_owns_lane_identity());
     narrow_edit_to_echoes(edit);
     helix::ams::file_pending(lane, edit);
 
-    // Nor did an edit that left the weight alone state one: the snapshot's is what the spool
-    // weighed when the editor opened, and a print meters it down meanwhile. Binding another
-    // spool states that spool's weight, whatever the number.
+    // The snapshot's weight is what the spool weighed when the editor opened, and a print meters it
+    // down meanwhile. Another spool states its own weight, whatever the number.
     if (info.remaining_weight_g == original.remaining_weight_g &&
         !(binding_changed && new_link.any())) {
         applied.remaining_weight_g = get_slot_info(slot_index).remaining_weight_g;
@@ -744,8 +699,7 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
         repaint_slot_from_lane(slot_index);
         return err;
     }
-    // The previous spool's details go once the new binding is written; a
-    // refused relink keeps the spool still bound described.
+    // Once the new link is written: a refused one keeps the spool still linked.
     if (binding_changed) {
         const auto spoolman = helix::ams::lane_sources(lane).spoolman;
         if (spoolman.has_value() && helix::ams::described_spool(*spoolman) != new_link) {
@@ -754,8 +708,7 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
     }
     repaint_slot_from_lane(slot_index);
 
-    // The rest of the edit is saved, but a field the user moved and the spool
-    // kept is not, and reporting success would tell them it was.
+    // The rest is saved, but the field the spool kept is not, and success would say it was.
     const std::vector<std::string_view> kept =
         helix::ams::spool_owned_fields_dropped(original, info, applied);
     if (kept.empty()) {
@@ -794,8 +747,6 @@ match_material(const std::string& material, const std::vector<std::string>& list
         }
     }
 
-    // Firmware-specific aliases (e.g. "Silk PLA" -> "SILK" on AD5X, which the
-    // shared filament DB groups differently).
     for (const auto& [alias, target] : aliases) {
         if (helix::text_io::to_lower(alias) == input_lc) {
             return target;
@@ -826,17 +777,13 @@ AmsBackend::normalize_material_to(const std::string& material,
     if (!supported || supported->empty()) {
         return material;
     }
-    // Fallback: first whitelist entry (typically the safest / most common).
     return match_material(material, *supported, get_material_aliases())
         .value_or(supported->front());
 }
 
 #ifdef HELIX_ENABLE_MOCKS
 
-// `mock_client` (when non-null) is the client the caller wants the AMS mock
-// bound to. The AMS mock subscribes to its active-gcode-tool notifications so
-// the active-tool indicator follows the gcode (mock-side proxy for production's
-// printer.mmu.tool / toolchanger.tool_number).
+// The mock follows @p mock_client's active-tool notifications, when given.
 static std::unique_ptr<AmsBackendMock>
 create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullptr) {
     const std::string ams_type = helix::mock::effective_mock_ams(std::getenv("HELIX_MOCK_AMS"),
@@ -874,14 +821,9 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         spdlog::info("[AMS Backend] Mock Happy Hare with {} units", unit_layout.size());
     }
 
-    // Find the moonraker mock to subscribe to. get_moonraker_client_mock() is
-    // the registered client narrowed to the concrete mock type — non-null only
-    // when the client really is a MoonrakerClientMock, which is what a
-    // dynamic_cast would establish (the firmware builds -fno-rtti).
-    // When the caller named a client explicitly, it only counts if it is that
-    // same object. The AmsState init path calls AmsBackend::create(NONE, null,
-    // null) before the factory hooks up specific backends, so the registered
-    // mock is the only handle we have at that point.
+    // The mock client to follow. AmsState creates the backend with null clients before the factory
+    // knows any, so the registered one is the only handle; a client the caller named has to be that
+    // same one.
     ::MoonrakerClientMock* mc = get_moonraker_client_mock();
     if (mc && mock_client && static_cast<IMoonrakerClient*>(mc) != mock_client) {
         mc = nullptr;
@@ -911,14 +853,9 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         }
     }
 
-    // HELIX_MOCK_REMAP_READY — declared remap route, not usable yet
-    // The AD5X-IFS-before-`_IFS_VARS` shape: RemapStrategy::Native declared,
-    // remap_ready() false, so every "can this printer remap" gate answers no.
-    // It is the state all three readiness-gated UI surfaces act on (the
-    // pre-flight Remap button, the detail-view chip tap, the AMS edit overlay's
-    // tool dropdown), and without this knob it is unreachable in a --test run,
-    // which is how a backend could declare a route it cannot use and no mock run
-    // would show it.
+    // HELIX_MOCK_REMAP_READY=0: a Native remap that is not usable yet, as an AD5X IFS before
+    // `_IFS_VARS` is found. The Remap button, the chips in the detail view and the tool dropdown
+    // all go by it.
     if (const char* ready_env = std::getenv("HELIX_MOCK_REMAP_READY")) {
         if (std::string(ready_env) == "0") {
             mock->set_remap_ready(false);
@@ -927,16 +864,13 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         }
     }
 
-    // HELIX_MOCK_REMAP — seed per-tool→slot mapping (test-only)
-    // CSV of "tool:slot" pairs, e.g. "0:3,2:1". Sets each named slot's
-    // firmware tool mapping so FilamentMapper::compute_defaults() resolves the
-    // tool to that slot — lets the two-tone swatch show a non-identity remap.
+    // HELIX_MOCK_REMAP="0:3,2:1": tool:slot pairs the firmware mapping starts with.
     if (const char* remap_env = std::getenv("HELIX_MOCK_REMAP")) {
         mock->apply_remap_overrides(remap_env);
         spdlog::info("[AMS Backend] Mock remap overrides applied: '{}'", remap_env);
     }
 
-    // HELIX_MOCK_AMS_STATE — visual scenario
+    // HELIX_MOCK_AMS_STATE
     const char* mock_state_env = std::getenv("HELIX_MOCK_AMS_STATE");
     std::string state_scenario;
 
@@ -945,16 +879,12 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
     }
 
     if (!state_scenario.empty() && state_scenario != "idle") {
-        // All non-idle scenarios are applied after start() for consistency.
-        // loading/bypass: require running_=true (use interruptible sleep + thread)
-        // error: applied directly in start() (no thread needed, but deferred for uniformity)
+        // Applied after start(), since loading and bypass need a running backend.
         mock->set_initial_state_scenario(state_scenario);
         spdlog::info("[AMS Backend] Mock state scenario: {}", state_scenario);
     }
 
-    // Orthogonal features (kept separate)
-
-    // Enable mock dryer by default (disable with HELIX_MOCK_DRYER=0)
+    // HELIX_MOCK_DRYER=0 turns the dryer off.
     const char* dryer_env = std::getenv("HELIX_MOCK_DRYER");
     bool dryer_enabled =
         !dryer_env || (std::string(dryer_env) != "0" && std::string(dryer_env) != "false");
@@ -974,11 +904,8 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
             }
         }
 
-        // Optionally run an active drying session so the countdown ticks live
-        // (HELIX_MOCK_DRYING). Uses the real countdown thread, so it respects
-        // HELIX_MOCK_DRYER_SPEED. A 6h / 55 C session already ~1/3 through (4:00
-        // left) so the countdown and progress bar read consistently with a typical
-        // 6h preset.
+        // HELIX_MOCK_DRYING: a 6 h, 55 C cycle with 4 h left, on the real countdown
+        // (HELIX_MOCK_DRYER_SPEED).
         if (std::getenv("HELIX_MOCK_DRYING")) {
             mock->set_dryer_initial_elapsed_min(120);
             mock->start_drying(55.0f, 360, 50, 0);
@@ -986,7 +913,7 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         }
     }
 
-    // Environment sensor mode (auto-detects from dryer state if not specified)
+    // HELIX_MOCK_AMS_ENV; without it the dryer decides.
     const char* env_mode_env = std::getenv("HELIX_MOCK_AMS_ENV");
     if (env_mode_env) {
         std::string env_mode = helix::text_io::to_lower(env_mode_env);
@@ -1025,13 +952,12 @@ create_mock_with_features(int gate_count, IMoonrakerClient* mock_client = nullpt
         spdlog::info("[AMS Backend] Mock lane fill: {}", fill_env);
     }
 
-    // Simulate mid-print tool change progress (3rd of 5 swaps) for visual testing
+    // The third of five swaps.
     mock->set_toolchange_progress(2, 5);
 
     return mock;
 }
 
-// Check if mock mode is requested and not explicitly disabled via HELIX_MOCK_AMS=none
 static std::unique_ptr<AmsBackend> try_create_mock(IMoonrakerClient* mock_client = nullptr) {
     const auto* config = get_runtime_config();
     if (!config->should_mock_ams()) {
@@ -1044,10 +970,8 @@ static std::unique_ptr<AmsBackend> try_create_mock(IMoonrakerClient* mock_client
         spdlog::info("[AMS Backend] Mock AMS disabled via HELIX_MOCK_AMS=none");
         return nullptr;
     }
-    // Mock HARDWARE, not a mock backend: MoonrakerClientMock seeds the objects and
-    // frames that firmware publishes, and declining here lets real discovery build
-    // the production backend against them, the same escape hatch
-    // HELIX_MOCK_AMS=none uses.
+    // Then the mock client publishes what that firmware does, and discovery builds the production
+    // backend on it.
     const char* printer_env = std::getenv("HELIX_MOCK_PRINTER");
     if (const char* backend = helix::mock::mock_hardware_backend(mode, printer_env)) {
         spdlog::info("[AMS Backend] HELIX_MOCK_AMS={} selects mock hardware ({}), not a mock "
@@ -1056,12 +980,9 @@ static std::unique_ptr<AmsBackend> try_create_mock(IMoonrakerClient* mock_client
         return nullptr;
     }
 
-    // Everything else stays on AmsBackendMock. The fictional screenshot topologies
-    // (mixed, multi, torture, stealth, vivid, htlf_toolchanger) model no single
-    // firmware: they combine units no one controller publishes, to fill and overflow
-    // the panel's layouts, so there is no production backend for mock frames to drive.
-    // The default Happy Hare lands here too when a scenario knob only this mock
-    // serves (helix::mock::kMockBackendKnobs) is set.
+    // The rest runs AmsBackendMock: the made-up topologies (mixed, multi, torture, stealth, vivid,
+    // htlf_toolchanger) match no firmware, and only this mock serves
+    // helix::mock::kMockBackendKnobs.
     spdlog::debug("[AMS Backend] Creating mock backend with {} gates (mock mode enabled)",
                   config->mock_ams_gate_count);
     return create_mock_with_features(config->mock_ams_gate_count, mock_client);
@@ -1119,8 +1040,8 @@ constexpr AmsBackendRow make_row(AmsType type, const BackendClassOps& ops, bool 
             ops.private_lane_record_namespace};
 }
 
-// NONE comes first: it answers for a value with no row. AmsBackend::required_status_objects()
-// merges in this order, and a later row wins a key two rows share.
+// NONE comes first: it answers for a value with no row. required_status_objects() merges in this
+// order, and a later row wins a key two rows share.
 //
 //       type, class, needs_http_poll, tool_changer, filament_system, aliases, telemetry feature
 constexpr AmsBackendRow kBackendRows[] = {
@@ -1173,9 +1094,7 @@ AmsType ams_type_from_string(std::string_view str) {
 
 bool AmsBackend::sensor_belongs_to_backend(AmsType type, const std::string& bare_name,
                                            const helix::PrinterDiscovery& discovery) {
-    // A backend's named (keyword-free) filament sensors, by the patterns it declares
-    // in its own translation unit (#1054). Every other sensor is caught only by the
-    // keyword substring path in PrinterHardware.
+    // Sensors named without a system's keyword. PrinterHardware finds the others by keyword.
     const auto owns = ams_backend_row(type).owns_filament_sensor;
     return owns && owns(bare_name, discovery);
 }
@@ -1214,8 +1133,7 @@ nlohmann::json AmsBackend::required_status_objects(const helix::PrinterDiscovery
             objects[it.key()] = it.value();
         }
     }
-    // A tag reader that is not the producer publishes its own object, read by
-    // whichever backend names the lanes it reports (SPEC.md §2.4).
+    // A tag reader that is not the producer has an object of its own (SPEC.md §2.4).
     if (hw.mmu_type() != AmsType::NONE) {
         for (const auto& name : helix::lane_tags::reader_objects(hw.printer_objects())) {
             objects[name] = nullptr;
@@ -1283,9 +1201,8 @@ helix::FirmwareRouting AmsBackend::firmware_default_routing() const {
     if (firmware_picks_lanes_at_print()) {
         return helix::FirmwareRouting::picked_at_print();
     }
-    // Only a table the firmware keeps, and has reported at least once, is what
-    // it routes by. A table no frame has stated yet holds nothing but our own
-    // optimistic writes, and a per-print map is not a standing table at all.
+    // Before the printer states its table, this holds only defaults and our own writes; a map sent
+    // per print is no standing table.
     if (!firmware_reported_tool_mapping() || get_remap_strategy() != RemapStrategy::Native) {
         return helix::FirmwareRouting::identity();
     }
@@ -1294,16 +1211,12 @@ helix::FirmwareRouting AmsBackend::firmware_default_routing() const {
 }
 
 helix::printer::ToolMappingOrigin AmsBackend::tool_mapping_origin() const {
-    // A printer that publishes its own live table has already said what will
-    // print. Nothing about the shape of that answer makes it less true, so it
-    // needs no second opinion from us.
+    // The printer has said what will print.
     if (firmware_reported_tool_mapping()) {
         return helix::printer::ToolMappingOrigin::Deliberate;
     }
 
-    // Otherwise the routing is vouched for only where it still reflects a lane
-    // somebody aimed a tool at here. A table that has moved on since is back to
-    // speaking for itself.
+    // Else the user's choice counts only while the routing still agrees with it.
     const std::vector<int> routing = get_tool_mapping();
     std::lock_guard<std::mutex> lock(authored_mappings_mutex_);
     for (const auto& [tool, slot] : authored_mappings_) {

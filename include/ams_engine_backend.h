@@ -22,7 +22,7 @@
  *  - a script that failed before turning the nozzle off leaves it off all the same;
  *  - a dryer cycle is over only once its own stop has run.
  *
- * Design and the parts still to come: docs/devel/plans/2026-12-26-filament-engine.md.
+ * How to write a backend: docs/devel/FILAMENT_MANAGEMENT.md § "Adding a filament backend".
  */
 
 #pragma once
@@ -324,13 +324,10 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     };
 
     AmsError run_job(const JobRequest& want);
-    /// For a script whose answer timed out: Klipper may still be running it, so
-    /// the operation is not over and nothing may be queued behind it yet. Sends
-    /// M400, which Klipper's gcode queue answers only after that script, and
-    /// asks again for as long as that times out too. @p on_ended runs once the
-    /// script is over, which says nothing of how it went; @p on_error runs when
-    /// the printer went away instead. Both on the main thread. Call without
-    /// holding mutex_.
+    /// For a script whose answer timed out, which Klipper may still be running: sends M400, which
+    /// its G-code queue answers only after that script, again for as long as that times out too.
+    /// @p on_ended runs once the script is over, however it went; @p on_error when the printer
+    /// went away. Both on the main thread. Call without mutex_.
     void wait_out_script(helix::SharedCallback<void()> on_ended,
                          helix::SharedCallback<void(const MoonrakerError&)> on_error);
 
@@ -340,12 +337,10 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     /// edit with @p reason and repaints, less what later edits changed. Main thread, without
     /// mutex_.
     void undo_edit(const std::shared_ptr<EditUndo>& undo, const std::string& reason);
-    /// Lay the temperatures @p slot_index's record states onto @p slot. The lane
-    /// sources carry none (apply_resolved_lane()), so a backend whose firmware
-    /// holds none of its own for an edit calls this wherever it paints a slot,
-    /// or the next edit saves the firmware's temperatures over the picked
-    /// product's. Skipped when the lane shows another material than the record
-    /// names. Caller holds mutex_.
+    /// Lay the temperatures @p slot_index's record states onto @p slot, unless the lane shows
+    /// another material than the record names. The lane sources carry none
+    /// (apply_resolved_lane()), and without this the next edit would save the firmware's over the
+    /// picked product's. Caller holds mutex_.
     void apply_record_temps_locked(int slot_index, SlotInfo& slot) const;
 
     [[nodiscard]] bool offers(JobKind kind) const;
