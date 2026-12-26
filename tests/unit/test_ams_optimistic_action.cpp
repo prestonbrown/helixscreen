@@ -413,7 +413,8 @@ TEST_CASE_METHOD(OptimisticSidebarFixture, "A send that is refused or fails ends
     REQUIRE(api_.sent == row.sent);
     let_watchdog_run();
     CHECK_FALSE(held());
-    CHECK(shown_action() == AmsAction::IDLE);
+    const bool ends_in_error = row.fail != nullptr && !row.u1;
+    CHECK(shown_action() == (ends_in_error ? AmsAction::ERROR : AmsAction::IDLE));
     if (row.u1) {
         CHECK_FALSE(steps_shown());
     }
@@ -492,26 +493,22 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
 }
 
 namespace {
-int ignored_ticks() {
-    return lv_subject_get_int(AmsState::instance().get_ams_operation_ignored_subject());
-}
 void settle_queue() {
     helix::ui::UpdateQueue::instance().drain_until_empty();
 }
 } // namespace
 
 TEST_CASE_METHOD(OptimisticSidebarFixture,
-                 "Happy Hare: a load answered without starting is reported, once",
-                 "[ams][happy_hare][backend_ignored]") {
+                 "Happy Hare: a load answered without starting ends in an error",
+                 "[ams][happy_hare]") {
     auto& hh = build_hh();
     api_.hold_acks = true;
-    const int before = ignored_ticks();
 
     SECTION("the firmware ignores it: ok with the action still Idle") {
         REQUIRE(hh.load_filament(1).success());
         api_.ack_held();
         settle_queue();
-        CHECK(ignored_ticks() == before + 1);
+        CHECK(shown_action() == AmsAction::ERROR);
     }
     SECTION("an unhomed printer homes first, then the load runs") {
         hh.homed = false;
@@ -526,7 +523,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
         hh.feed_mmu({{"action", "Idle"}});
         api_.ack_held();
         settle_queue();
-        CHECK(ignored_ticks() == before);
+        CHECK(shown_action() == AmsAction::IDLE);
         CHECK(api_.sent.size() == 2);
     }
 }
@@ -560,6 +557,7 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
     CHECK(api_.sent.empty());
 
     SECTION("the firmware's load ends elsewhere: ours is sent once") {
+        api_.hold_acks = true;
         hh.feed_mmu({{"action", "Idle"}});
         settle();
         REQUIRE(api_.sent.size() == 1);
@@ -822,13 +820,13 @@ TEST_CASE_METHOD(OptimisticSidebarFixture,
                  "Happy Hare: the Idle-gap hold ends on an error and on a stop",
                  "[ams][optimistic_action][happy_hare][2329]") {
     auto& hh = build_hh();
-    SECTION("the command fails: HH's Idle reads Idle") {
+    SECTION("the command fails: HH's Idle leaves the error standing") {
         api_.fail = {"T1"};
         (void)hh.load_filament(1);
         settle_queue(); // the refusal reaches the backend on the main thread
         REQUIRE(api_.sent == std::vector<std::string>{"T1"});
         hh.feed_mmu({{"action", "Idle"}});
-        CHECK(hh.get_system_info().action == AmsAction::IDLE);
+        CHECK(hh.get_system_info().action == AmsAction::ERROR);
     }
     SECTION("the backend stops with no answer: the hold goes with it") {
         api_.hold_acks = true;

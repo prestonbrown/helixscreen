@@ -138,7 +138,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .tag_links = &cfs},
         {.backend = &happy_hare,
          .gates = &happy_hare,
-         .dryer = &happy_hare,
+         .dryer = happy_hare.as<IDryer>(),
          .clog = &happy_hare,
          .prompt_dedup = &happy_hare},
         {.backend = &mock, .gates = &mock, .dryer = &mock, .routing = &mock},

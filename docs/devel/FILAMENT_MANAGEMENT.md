@@ -469,8 +469,8 @@ resume path, which needs a *blocklist* rather than an allowlist because a slicer
 filename legitimately carries characters no material name would - see
 [`POWER_LOSS_RECOVERY.md`](POWER_LOSS_RECOVERY.md). Do not merge the two.
 
-**A rejected material is an error, not a silent skip.** `AmsBackendAfc::apply_user_edit()`
-and `AmsBackendHappyHare::apply_user_edit()` issue every *other* write first, then
+**A rejected material is an error, not a silent skip.** The AFC and Happy Hare edit plans
+(`EditPlan::left_out`) send every *other* write, then
 return `AmsErrorHelper::material_not_sendable()`, a partial success naming the material.
 ACE and CFS, whose one command requires the material, send nothing and return the same
 error without the partial flag, so the lane drops the pending edit and shows what the
@@ -3005,13 +3005,13 @@ Two consequences worth naming, because they look like bugs and are not:
   also fires when its own request is not run. The cooldown afterwards turns off the
   extruder that was heated, which need not be the active one.
 - **The optimistic action outlives backend silence.** A backend that declares
-  `BackendTraits::holds_optimistic_action` (Happy Hare, Snapmaker U1) sets no action at dispatch and
-  reports `IDLE` through the UI preheat and until its firmware starts, and every sync (the
+  `BackendTraits::holds_optimistic_action` (Happy Hare, Snapmaker U1)
+  reports `IDLE` through the UI preheat (the U1 also until its firmware starts), and every sync (the
   sidebar's 1.5s stall watchdog included) would copy that. For those, `start_operation()`
   calls `AmsState::hold_optimistic_action()`, so a backend `IDLE` leaves the action alone
   until the backend reports a busy action of its own, which takes over for the rest of the
   operation. Dispatch restarts the budget (`hand_operation_to_backend()`). The hold ends on
-  a refused dispatch, a backend `kEventError` (Happy Hare emits one when its gcode or the
+  a refused dispatch, a backend `kEventError` (Happy Hare emits one when its operation or the
   pre-op G28 fails, the U1 when its `AUTO_FEEDING` fails), a backend
   `kEventLoadComplete` / `kEventUnloadComplete` (the U1 raises one when its
   `AUTO_FEEDING` answers OK), an abandoned preheat (sidebar torn down, or the nozzle target taken
@@ -3583,7 +3583,7 @@ The dryer is the `IDryer` capability (`include/ams_dryer.h`), reached with `back
 
 `include/dryer_request.h` holds what the dryer backends decide the same way; each backend reads its own state, asks it, and emits its own command.
 
-- `classify_dryer_request(limits, temp, minutes)` returns a verdict: accepted with the temperature and duration to send, or refused with a reason. The temperature must be a finite target above 0 within the unit's range (`dryer_temp_in_range()`; a floor of 0 is unset; a unit stating no ceiling is held to `DryerInfo`'s default one, never left unbounded) and the duration in 1..`max_duration_min`; `dryer_refusal_error()` turns a refusal into the error the overlay shows. Every backend with a dryer refuses before it sends anything: ACE, MultiACE, AFC, the QIDI box, OpenAMS (against a seven-day ceiling) and Happy Hare (its `heater_max_temp`, else `DryerInfo`'s defaults, with the default floor dropped when `heater_max_temp` sits below it; a retarget and a retime are judged too, a retime before its stop). The mock simulates and checks nothing.
+- `classify_dryer_request(limits, temp, minutes)` returns a verdict: accepted with the temperature and duration to send, or refused with a reason. The temperature must be a finite target above 0 within the unit's range (`dryer_temp_in_range()`; a floor of 0 is unset; a unit stating no ceiling is held to `DryerInfo`'s default one, never left unbounded) and the duration in 1..`max_duration_min`; `dryer_refusal_error()` turns a refusal into the error the overlay shows. Every backend with a dryer refuses before it sends anything: ACE, MultiACE, AFC, the QIDI box, OpenAMS (against a seven-day ceiling) and Happy Hare (its `heater_max_temp`, else `DryerInfo`'s defaults, with the default floor dropped when `heater_max_temp` sits below it; a retarget is judged too). The mock simulates and checks nothing.
 - `restart_drying(dryer, temp, minutes, fan, unit)` is a stop-and-restart adjustment over `restart_request()`: a negative temperature keeps the target, a negative duration keeps what is left. MultiACE and AFC use it for `update_drying()`.
 - `dryer_countdown(end_epoch, now)` is the time left of a cycle with a known end. The QIDI box and Happy Hare's HelixScreen-started cycles count down with it.
 

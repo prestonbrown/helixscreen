@@ -13,6 +13,7 @@
 #include "moonraker_error.h"
 #include "notice.h"
 #include "post_op_cooldown_manager.h"
+#include "slot_registry.h"
 #include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
@@ -145,6 +146,7 @@ AmsError AmsEngineBackend::not_offered(const JobRequest& want) {
                                              "Batch filament ops",
                                              "Unload",
                                              "Batch filament ops",
+                                             "Eject",
                                              "Slot selection",
                                              "Tool change",
                                              "Tool park",
@@ -245,9 +247,10 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         // An unload may also name a sentinel, which is below every slot.
         const bool external =
             want.target == helix::ui::kExternalSpoolSlot && loads_external_spool_locked();
-        const bool names_slot =
-            (want.kind == JobKind::Load && !external) || want.kind == JobKind::LoadMeasured ||
-            want.kind == JobKind::Select || (want.kind == JobKind::Unload && want.target >= 0);
+        const bool names_slot = (want.kind == JobKind::Load && !external) ||
+                                want.kind == JobKind::LoadMeasured ||
+                                want.kind == JobKind::Select || want.kind == JobKind::Eject ||
+                                (want.kind == JobKind::Unload && want.target >= 0);
         if (AmsError bad = validate_slot_index_locked(want.target); names_slot && !bad.success()) {
             return bad;
         }
@@ -441,6 +444,10 @@ AmsError AmsEngineBackend::do_cancel() {
     return run_job({JobKind::Cancel});
 }
 
+AmsError AmsEngineBackend::run_eject(int slot_index) {
+    return run_job({JobKind::Eject, slot_index});
+}
+
 AmsError AmsEngineBackend::recover() {
     return run_job({JobKind::Recover});
 }
@@ -621,6 +628,27 @@ void AmsEngineBackend::repaint_slot_from_lane(int slot_index) {
     }
 }
 
+std::function<void()>
+AmsEngineBackend::map_tool_with_edit_locked(helix::printer::SlotRegistry& slots, int slot_index,
+                                            const SlotInfo& before, const SlotInfo& edited) {
+    const int tool = edited.mapped_tool;
+    const int was = before.mapped_tool;
+    if (tool < 0 || tool == was) {
+        return {};
+    }
+    const int displaced = slots.slot_for_tool(tool);
+    slots.set_tool_mapping(slot_index, tool);
+    return [this, &slots, slot_index, was, displaced, tool] {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (was >= 0) {
+            slots.set_tool_mapping(slot_index, was);
+        }
+        if (displaced >= 0 && displaced != slot_index) {
+            slots.set_tool_mapping(displaced, tool);
+        }
+    };
+}
+
 AmsError AmsEngineBackend::send_edit(int /*slot_index*/, const std::string& command,
                                      helix::SharedCallback<void(const MoonrakerError&)> refused) {
     return execute_gcode(command, [] {}, std::move(refused), /*silent=*/false);
@@ -695,7 +723,27 @@ void AmsEngineBackend::watch_dryer_locked(int unit, const DryerInfo& reading) {
     }
 }
 
-AmsError AmsEngineBackend::start_dryer(const DryingRequest& request) {
+namespace {
+/// What @p request asks for that @p dryer cannot do. Its humidity target is brought inside
+/// what the dryer takes.
+AmsError dryer_lacks(const DryerInfo& dryer, DryingRequest& request) {
+    if (!request.gates.empty() && !dryer.supports_gate_selection) {
+        return AmsErrorHelper::not_supported("Drying selected gates");
+    }
+    if (request.rotate && !dryer.supports_rotation) {
+        return AmsErrorHelper::not_supported("Rotating spools while drying");
+    }
+    if (request.humidity_pct) {
+        request.humidity_pct = dryer.humidity_target(*request.humidity_pct);
+        if (!request.humidity_pct) {
+            return AmsErrorHelper::not_supported("Dryer humidity target");
+        }
+    }
+    return AmsErrorHelper::success();
+}
+} // namespace
+
+AmsError AmsEngineBackend::start_dryer(DryingRequest request) {
     std::string gcode;
     uint64_t place = 0;
     {
@@ -706,6 +754,9 @@ AmsError AmsEngineBackend::start_dryer(const DryingRequest& request) {
         const std::optional<DryerInfo> dryer = dryer_locked(request.unit);
         if (!dryer) {
             return AmsErrorHelper::not_supported("Dryer");
+        }
+        if (AmsError refused = dryer_lacks(*dryer, request); !refused.success()) {
+            return refused;
         }
         const DryerLimits limits = DryerLimits::of(*dryer);
         if (!(limits.max_temp_c > 0.0f)) {
@@ -725,13 +776,26 @@ AmsError AmsEngineBackend::start_dryer(const DryingRequest& request) {
 }
 
 AmsError AmsEngineBackend::update_dryer(DryingRequest request) {
+    std::string retarget;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         const std::optional<DryerInfo> dryer = dryer_locked(request.unit);
-        // One command restates both, so a dryer that can change only one of them restarts.
+        // A change the dryer cannot take while it runs is the caller's to make by a restart.
         if (!dryer || !dryer->active || !dryer->supports_live_temp ||
-            !dryer->supports_live_duration) {
+            (!dryer->supports_live_duration && request.duration_min >= 0)) {
             return AmsErrorHelper::not_supported("Dryer");
+        }
+        if (!dryer->supports_live_duration) {
+            const DryerLimits limits = DryerLimits::of(*dryer);
+            if (!dryer_temp_in_range(limits, request.temp_c)) {
+                return dryer_refusal_error(
+                    {DryerRefusal::Temperature, request.temp_c, request.duration_min}, limits);
+            }
+            if (AmsError refused =
+                    dryer_retarget_gcode_locked(request.unit, request.temp_c, retarget);
+                !refused.success()) {
+                return refused;
+            }
         }
         if (request.temp_c < 0.0f) {
             request.temp_c = dryer->target_temp_c;
@@ -740,7 +804,7 @@ AmsError AmsEngineBackend::update_dryer(DryingRequest request) {
             request.duration_min = dryer->remaining_min;
         }
     }
-    return start_dryer(request);
+    return retarget.empty() ? start_dryer(std::move(request)) : execute_gcode(retarget);
 }
 
 AmsError AmsEngineBackend::stop_dryer(int unit) {
@@ -760,6 +824,25 @@ AmsError AmsEngineBackend::stop_dryer(int unit) {
         place = ++dryer_commands_;
     }
     return send_dryer(unit, std::nullopt, place, gcode);
+}
+
+AmsError AmsEngineBackend::stop_dryer_gates(int unit, const std::vector<int>& gates) {
+    std::string gcode;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (AmsError refused = started_locked(); !refused.success()) {
+            return refused;
+        }
+        const std::optional<DryerInfo> dryer = dryer_locked(unit);
+        if (!dryer || !dryer->supports_gate_selection) {
+            return AmsErrorHelper::not_supported("Drying selected gates");
+        }
+        if (AmsError refused = dryer_stop_gates_gcode_locked(unit, gates, gcode);
+            !refused.success()) {
+            return refused;
+        }
+    }
+    return execute_gcode(gcode);
 }
 
 AmsError AmsEngineBackend::send_dryer(int unit, const std::optional<DryingRequest>& start,

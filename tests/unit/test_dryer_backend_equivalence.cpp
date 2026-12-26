@@ -189,49 +189,14 @@ TEST_CASE("Happy Hare refuses a dryer request outside the heater's range",
     const AmsError hot = helper.start_drying(80.0f, 60);
     CHECK(hot.suggestion == "Set temperature between 35°C and 70°C");
 
-    SECTION("a retarget outside the range sends no setpoint") {
+    SECTION("a running cycle takes a new target in range, and no new length") {
+        HappyHareTestAccess::dryer_info(helper).active = true;
         helper.clear_captured_gcodes();
         CHECK_FALSE(helper.update_drying(80.0f, -1, -1, 0).success());
+        CHECK(helper.update_drying(-1.0f, 90, -1, 0).result == AmsResult::NOT_SUPPORTED);
         CHECK(helper.captured_gcodes.empty());
-    }
-    SECTION("a retime that cannot restart leaves the running cycle alone") {
-        HappyHareTestAccess::dryer_info(helper).target_temp_c = 50.0f;
-        helper.clear_captured_gcodes();
-        CHECK_FALSE(helper.update_drying(-1.0f, 721, -1, 0).success());
-        CHECK(helper.captured_gcodes.empty());
-    }
-    SECTION("a retime with no published target keeps a running cycle's target") {
-        // Started at reactor 1000 s for 60 min; this frame is a minute in.
-        helper.feed_mmu_status_at({{"drying",
-                                    {{{"temp", 50},
-                                      {"time", 60},
-                                      {"start_time", 1000.0},
-                                      {"end_time", 1000.0 + 60 * 60}}}}},
-                                  1060.0);
-        REQUIRE(HappyHareTestAccess::dryer_info(helper).target_temp_c == 0.0f);
-        helper.clear_captured_gcodes();
-        CHECK(helper.update_drying(-1.0f, 90, -1, 0).success());
-        CHECK(helper.captured_gcodes ==
-              std::vector<std::string>{"MMU_HEATER STOP=1", "MMU_HEATER DRY=1 TEMP=50 TIMER=90"});
-    }
-    SECTION("a retime after the cycle ended restarts nothing") {
-        // The entry stays after its end: ended at reactor 1060 s, this frame is at 1200 s.
-        helper.feed_mmu_status_at(
-            {{"drying",
-              {{{"temp", 50}, {"time", 1}, {"start_time", 1000.0}, {"end_time", 1060.0}}}}},
-            1200.0);
-        REQUIRE(HappyHareTestAccess::dryer_info(helper).target_temp_c == 0.0f);
-        helper.clear_captured_gcodes();
-        const AmsError err = helper.update_drying(-1.0f, 90, -1, 0);
-        CHECK(err.user_msg == "Dryer is not running");
-        CHECK(helper.captured_gcodes.empty());
-    }
-    SECTION("a retime with no target at all says the dryer is not running") {
-        REQUIRE(HappyHareTestAccess::dryer_info(helper).target_temp_c == 0.0f);
-        helper.clear_captured_gcodes();
-        const AmsError err = helper.update_drying(-1.0f, 90, -1, 0);
-        CHECK(err.user_msg == "Dryer is not running");
-        CHECK(helper.captured_gcodes.empty());
+        CHECK(helper.update_drying(60.0f, -1, -1, 0).success());
+        CHECK(helper.captured_gcodes == std::vector<std::string>{"MMU_HEATER TEMP=60"});
     }
     SECTION("a heater_max_temp of 0 is held to the default ceiling") {
         HappyHareTestAccess::dryer_info(helper).max_temp_c = 0.0f;

@@ -196,7 +196,7 @@ whose lanes each have their own heater has to override.
 
 Two backends override `get_environment_zones()`. Everything else takes the default walk.
 
-`AmsBackendHappyHare` (`src/printer/ams_backend_happy_hare.cpp#get_environment_zones`) snapshots
+`AmsBackendHappyHare` (`src/printer/ams_backend_happy_hare_dryer.cpp#get_environment_zones`) snapshots
 `filament_heaters_`, `environment_sensors_`, `gate_drying_states_` and `heater_temp_` under its
 mutex, then:
 

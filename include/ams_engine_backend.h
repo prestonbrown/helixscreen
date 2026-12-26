@@ -46,6 +46,10 @@
 
 namespace helix {
 
+namespace printer {
+class SlotRegistry;
+}
+
 /// What an error answer says about the script it answers. nullopt: Klipper may still be
 /// running it, so nothing has ended (a timeout).
 [[nodiscard]] std::optional<JobOutcome> job_outcome_of(const MoonrakerError& err);
@@ -77,10 +81,12 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
 
     // Dryer, reached through EngineDryer
     [[nodiscard]] DryerInfo dryer_info_of(int unit) const;
-    AmsError start_dryer(const DryingRequest& request);
+    AmsError start_dryer(DryingRequest request);
     /// A new target or length for the running cycle; a negative one stays as it is.
     AmsError update_dryer(DryingRequest request);
     AmsError stop_dryer(int unit);
+    /// Stops @p gates and leaves the rest of the cycle running; the frames say what still heats.
+    AmsError stop_dryer_gates(int unit, const std::vector<int>& gates);
 
     /// What the tag of the spool in @p slot_index states, from tag_readings_.
     [[nodiscard]] std::optional<helix::ams::TagReading> tag_reading(int slot_index) const final;
@@ -160,6 +166,13 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         return {};
     }
 
+    /// The tool @p edited gives the lane, moved in @p slots at once. Returns what puts both lanes'
+    /// tools back, for on_edit_started_locked(), or nothing when the edit moves none. The backend
+    /// that keeps @p slots sends the mapping with the edit.
+    [[nodiscard]] std::function<void()>
+    map_tool_with_edit_locked(helix::printer::SlotRegistry& slots, int slot_index,
+                              const SlotInfo& before, const SlotInfo& edited);
+
     /// Writes an accepted edit to the lane's record. A backend whose firmware holds part of the
     /// spool leaves that part to the firmware's echo.
     virtual void record_edit_locked(int slot_index, const SlotInfo& edited) {
@@ -183,8 +196,9 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         (void)unit;
         return std::nullopt;
     }
-    /// The command for @p request, already inside the dryer's limits. Also sent to change a
-    /// running cycle where DryerInfo::supports_live_temp and supports_live_duration are both set.
+    /// The command for @p request, already inside the dryer's limits and asking for nothing
+    /// DryerInfo says it cannot do. Also sent to change a running cycle where
+    /// DryerInfo::supports_live_temp and supports_live_duration are both set.
     [[nodiscard]] virtual AmsError dryer_start_gcode_locked(const DryingRequest& request,
                                                             std::string& gcode) const {
         (void)request;
@@ -193,6 +207,24 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     }
     [[nodiscard]] virtual AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const {
         (void)unit;
+        (void)gcode;
+        return AmsErrorHelper::not_supported("Dryer");
+    }
+    /// The command for a new target alone, where DryerInfo::supports_live_temp is set and
+    /// supports_live_duration is not.
+    [[nodiscard]] virtual AmsError dryer_retarget_gcode_locked(int unit, float temp_c,
+                                                               std::string& gcode) const {
+        (void)unit;
+        (void)temp_c;
+        (void)gcode;
+        return AmsErrorHelper::not_supported("Dryer");
+    }
+    /// The command that stops @p gates only, where DryerInfo::supports_gate_selection is set.
+    [[nodiscard]] virtual AmsError dryer_stop_gates_gcode_locked(int unit,
+                                                                 const std::vector<int>& gates,
+                                                                 std::string& gcode) const {
+        (void)unit;
+        (void)gates;
         (void)gcode;
         return AmsErrorHelper::not_supported("Dryer");
     }
@@ -268,6 +300,8 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     AmsError do_change_tool(int tool_number) override;
     AmsError do_park_active_tool() override;
     AmsError do_cancel() override;
+    /// For an eject_lane() that shows as an operation, as one that unloads the toolhead does.
+    AmsError run_eject(int slot_index);
 
     void on_stopped() override;
     [[nodiscard]] SlotInfo* cached_slot_locked(int slot_index) override {
@@ -324,12 +358,18 @@ class EngineDryer final : public IDryer {
     AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override {
         return engine_.start_dryer(request(temp_c, duration_min, fan_pct, unit));
     }
+    AmsError start_drying_request(const DryingRequest& request) override {
+        return engine_.start_dryer(request);
+    }
     AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
                            int unit = 0) override {
         return engine_.update_dryer(request(temp_c, duration_min, fan_pct, unit));
     }
     AmsError stop_drying(int unit = 0) override {
         return engine_.stop_dryer(unit);
+    }
+    AmsError stop_drying_gates(int unit, const std::vector<int>& gates) override {
+        return gates.empty() ? engine_.stop_dryer(unit) : engine_.stop_dryer_gates(unit, gates);
     }
 
   private:

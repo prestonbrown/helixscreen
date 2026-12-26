@@ -378,6 +378,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare loads the gate it is asked for, wherev
                                 {"filament", "Unloaded"}});
 
         const AmsError err = helper.load_filament(row.target);
+        const std::vector<std::string> sent = helper.captured_gcodes;
         helix::ui::UpdateQueue::instance().drain();
         if (std::string(row.sent).empty()) {
             CHECK_FALSE(err.success());
@@ -386,7 +387,7 @@ TEST_CASE_METHOD(HhFourGates, "Happy Hare loads the gate it is asked for, wherev
         } else {
             CHECK(err.success());
             CHECK(helper.can_load_lane(row.target).success());
-            CHECK(helper.captured_gcodes == std::vector<std::string>{row.sent});
+            CHECK(sent == std::vector<std::string>{row.sent});
         }
     }
 }
@@ -966,7 +967,9 @@ TEST_CASE_METHOD(HhHelperWithClient,
                          helix::test::load_happy_hare_fixture("happy_hare_v4_single_unit.json"));
     HappyHareTestAccess::dryer_info(helper).supported = true;
     REQUIRE(helper.get_dryer_info(0).supports_humidity_target);
-    REQUIRE(helper.start_drying_to_humidity(50.0f, 90, 20.0f, 0, 0).success());
+    REQUIRE(
+        helper.start_drying_request({.temp_c = 50.0f, .duration_min = 90, .humidity_pct = 20.0f})
+            .success());
     helper.test_parse_mmu_state(kAllGatesDrying);
     CHECK(helper.get_dryer_info(0).duration_min == 90);
     CHECK(helper.get_dryer_info(0).cycle_humidity_target == 20.0f);
