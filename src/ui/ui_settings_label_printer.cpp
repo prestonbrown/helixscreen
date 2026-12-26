@@ -1141,12 +1141,18 @@ void LabelPrinterSettingsOverlay::init_bt_printer_dropdown() {
 void LabelPrinterSettingsOverlay::set_bt_device_options(lv_obj_t* dropdown) {
     const std::string saved = LabelPrinterSettingsManager::instance().get_bt_address();
     std::string options;
-    for (const auto& d : bt_devices_) {
+    uint32_t selected = 0;
+    for (size_t i = 0; i < bt_devices_.size(); ++i) {
+        const auto& d = bt_devices_[i];
         if (!options.empty())
             options += "\n";
         options += bt_device_label(d.name, d.paired, d.mac == saved, d.connected);
+        if (d.mac == saved)
+            selected = static_cast<uint32_t>(i);
     }
     lv_dropdown_set_options(dropdown, options.c_str());
+    // New options select the first entry, which the closed dropdown would name.
+    lv_dropdown_set_selected(dropdown, selected);
 }
 
 void LabelPrinterSettingsOverlay::start_bt_discovery() {
@@ -1162,10 +1168,12 @@ void LabelPrinterSettingsOverlay::start_bt_discovery() {
     }
 
     bt_discovering_ = true;
-    // Keep saved paired device so it stays visible during scan
-    bt_devices_.erase(std::remove_if(bt_devices_.begin(), bt_devices_.end(),
-                                     [](const BtDeviceInfo& d) { return !d.paired; }),
-                      bt_devices_.end());
+    // Keep the saved device and paired ones so they stay listed during the scan
+    const std::string saved = LabelPrinterSettingsManager::instance().get_bt_address();
+    bt_devices_.erase(
+        std::remove_if(bt_devices_.begin(), bt_devices_.end(),
+                       [&saved](const BtDeviceInfo& d) { return !d.paired && d.mac != saved; }),
+        bt_devices_.end());
 
     // Update UI to show scanning state
     lv_subject_set_int(&bt_scanning_subject_, 1);
@@ -1345,7 +1353,13 @@ void LabelPrinterSettingsOverlay::handle_bt_printer_selected(int index) {
     // persist pairing between sessions but the saved address is enough to reconnect.
     auto& settings = LabelPrinterSettingsManager::instance();
     bool is_saved = (device.mac == settings.get_bt_address());
+    lv_obj_t* row =
+        overlay_root_ ? find_required(overlay_root_, "row_bt_printers", get_name()) : nullptr;
+    lv_obj_t* dropdown = row ? find_required(row, "dropdown", get_name()) : nullptr;
     if (!device.paired && !is_saved) {
+        // The saved printer stays the chosen one until this one has paired.
+        if (dropdown && !settings.get_bt_address().empty())
+            set_bt_device_options(dropdown);
         auto msg = fmt::format("{} {}?", lv_tr("Pair with"), device.name);
         // The MAC rides in the capture; the old lv_event_cb_t form kept it in a
         // heap std::string that only the button callbacks freed, so a dismissal
@@ -1457,6 +1471,8 @@ void LabelPrinterSettingsOverlay::handle_bt_printer_selected(int index) {
     settings.set_bt_address(device.mac);
     settings.set_bt_name(device.name);
     settings.set_bt_transport(device.is_ble ? "ble" : "spp");
+    if (dropdown)
+        set_bt_device_options(dropdown);
 
     // Enable connect button when not connected
     if (overlay_root_) {
