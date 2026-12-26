@@ -805,6 +805,7 @@ src/network/wifi_setup_qr.cpp
 src/ui/print/ui_job_queue_overlay.cpp
 src/ui/controls/ui_jog_pad.cpp
 src/ui/ui_key_nav.cpp
+src/ui/ui_lock_reason.cpp
 src/ui/components/ui_keyboard_manager.cpp
 src/ui/components/ui_keycap_style.cpp
 src/ui/components/ui_leader_line.cpp

@@ -2763,6 +2763,7 @@ translations:
   Home Selector: Selektor referenzieren
   Home the printer again so a toolhead is picked up, then retry.: 'Drucker erneut referenzieren, damit ein Werkzeugkopf aufgenommen wird, dann erneut versuchen.'
   Home the printer again so it detects the toolheads, then retry.: 'Drucker erneut referenzieren, damit er die Werkzeugköpfe erkennt, dann erneut versuchen.'
+  Home the printer first: 'Zuerst den Drucker referenzieren'
   'Home the printer first: the calibration needs X, Y and Z homed': 'Zuerst den Drucker referenzieren: Die Kalibrierung braucht X, Y und Z referenziert'
   Home the printer so every toolhead is docked, then retry.: 'Drucker referenzieren, damit alle Werkzeugköpfe angedockt sind, dann erneut versuchen.'
   Home the printer, check that the head moves freely in its dock, then try again.: Drucker referenzieren, prüfen, ob sich der Kopf frei in seinem Dock bewegt, dann erneut versuchen.
@@ -6171,6 +6172,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: 'Der gemessene Offset zwischen den Werkzeugköpfen liegt außerhalb des erlaubten Bereichs.'
   The message your printer's macros show (M117): 'Die Meldung, die die Makros deines Druckers anzeigen (M117)'
   The most this hotend melts, any material: "Was dieses Hotend höchstens schmilzt, jedes Material"
+  The motors are already off: 'Die Motoren sind bereits aus'
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : Die montierte Düse heizt auf {} und kühlt wieder ab, während das Sicherheitsmodell der Heizung ermittelt wird. Lassen Sie den Bauteillüfter aus und halten Sie brennbares Material vom Kopf fern. Das dauert mehrere Minuten.
   The name your slicer sends as the material, for example PEBA.: "Der Name, den dein Slicer als Material sendet, zum Beispiel PEBA."
@@ -7351,6 +7353,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z referenziert an einer sicheren Stelle über dem Bett, daher müssen X und Y zuerst referenziert werden.
   Z homing was asked for before X and Y were homed.: 'Z-Referenzieren wurde angefordert, bevor X und Y referenziert waren.'
   Z is at its limit ({}mm): Z ist an seinem Limit ({}mm)
+  Z is at the end of its travel: 'Z ist am Ende des Verfahrwegs'
   Z is not measured.: Z wird nicht gemessen.
   Z jog feedrate: Vorschub für die Z-Bewegung
   Z motor: "Z-Motor"

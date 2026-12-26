@@ -3,6 +3,8 @@
 
 #include "remote_pointer.h"
 
+#include "ui_lock_reason.h"
+
 #include "display_manager.h"
 #include "input_settings_manager.h"
 
@@ -77,6 +79,7 @@ bool RemotePointer::ensure_created() {
     lv_indev_set_read_cb(indev_, read_cb);
     lv_indev_set_display(indev_, disp);
     InputSettingsManager::instance().apply_to_pointer(indev_);
+    helix::ui::explain_locked_taps(indev_);
     wake_latch_ = WakeTouchLatch{};
 
     spdlog::info("[RemotePointer] Synthetic pointer device created");

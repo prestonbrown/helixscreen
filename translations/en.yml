@@ -2753,6 +2753,7 @@ translations:
   Home Selector: Home Selector
   Home the printer again so a toolhead is picked up, then retry.: Home the printer again so a toolhead is picked up, then retry.
   Home the printer again so it detects the toolheads, then retry.: Home the printer again so it detects the toolheads, then retry.
+  Home the printer first: Home the printer first
   'Home the printer first: the calibration needs X, Y and Z homed': 'Home the printer first: the calibration needs X, Y and Z homed'
   Home the printer so every toolhead is docked, then retry.: Home the printer so every toolhead is docked, then retry.
   Home the printer, check that the head moves freely in its dock, then try again.: Home the printer, check that the head moves freely in its dock, then try again.
@@ -6142,6 +6143,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: The measured offset between toolheads is outside the allowed range.
   The message your printer's macros show (M117): The message your printer's macros show (M117)
   The most this hotend melts, any material: The most this hotend melts, any material
+  The motors are already off: The motors are already off
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   The name your slicer sends as the material, for example PEBA.: The name your slicer sends as the material, for example PEBA.
@@ -7320,6 +7322,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z homes at a safe spot over the bed, so X and Y have to be homed first.
   Z homing was asked for before X and Y were homed.: Z homing was asked for before X and Y were homed.
   Z is at its limit ({}mm): Z is at its limit ({}mm)
+  Z is at the end of its travel: Z is at the end of its travel
   Z is not measured.: Z is not measured.
   Z jog feedrate: Z jog feedrate
   Z motor: Z motor

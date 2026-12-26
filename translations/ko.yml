@@ -2748,6 +2748,7 @@ translations:
   Home Selector: '셀렉터 원점 복귀'
   Home the printer again so a toolhead is picked up, then retry.: '툴헤드가 픽업되도록 프린터를 다시 원점 복귀한 후 재시도하세요.'
   Home the printer again so it detects the toolheads, then retry.: '툴헤드를 감지할 수 있도록 프린터를 다시 원점 복귀한 후 재시도하세요.'
+  Home the printer first: '먼저 프린터를 원점 복귀하세요'
   'Home the printer first: the calibration needs X, Y and Z homed': '먼저 프린터를 원점 복귀하세요: 보정하려면 X, Y, Z축 원점 복귀가 필요합니다'
   Home the printer so every toolhead is docked, then retry.: '모든 툴헤드가 도킹되도록 프린터를 원점 복귀한 후 재시도하세요.'
   Home the printer, check that the head moves freely in its dock, then try again.: '프린터를 원점 복귀하고 헤드가 도크에서 자유롭게 움직이는지 확인한 후 다시 시도하세요.'
@@ -6141,6 +6142,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: '측정된 툴헤드 간 오프셋이 허용 범위를 벗어났습니다.'
   The message your printer's macros show (M117): '프린터 매크로가 표시하는 상태 메시지 (M117)'
   The most this hotend melts, any material: '재질과 무관하게 이 핫엔드가 녹일 수 있는 최대 유량'
+  The motors are already off: '모터가 이미 꺼져 있습니다'
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : '히터 안전 모델을 보정하는 동안 장착된 노즐이 {}까지 가열된 후 다시 냉각됩니다. 파트 쿨링 팬을 끄고 헤드 주변에 가연성 물질을 두지 마세요. 몇 분 정도 소요됩니다.'
   The name your slicer sends as the material, for example PEBA.: '슬라이서가 재질 이름으로 전송하는 값입니다(예: PEBA).'
@@ -7321,6 +7323,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: '베드 위의 안전한 지점에서 Z축 원점 복귀를 수행하므로 X축과 Y축을 먼저 원점 복귀해야 합니다.'
   Z homing was asked for before X and Y were homed.: 'X축과 Y축이 원점 복귀되기 전에 Z축 원점 복귀가 요청되었습니다.'
   Z is at its limit ({}mm): 'Z축이 한계 위치({}mm)에 있습니다'
+  Z is at the end of its travel: 'Z축이 이동 범위의 끝에 있습니다'
   Z is not measured.: 'Z는 측정하지 않습니다.'
   Z jog feedrate: 'Z축 조그 이송 속도'
   Z motor: 'Z축 모터'

@@ -2647,6 +2647,7 @@
   <translation tag="Home printer first?" de="Drucker zuerst referenzieren?"/>
   <translation tag="Home the printer again so a toolhead is picked up, then retry." de="Drucker erneut referenzieren, damit ein Werkzeugkopf aufgenommen wird, dann erneut versuchen."/>
   <translation tag="Home the printer again so it detects the toolheads, then retry." de="Drucker erneut referenzieren, damit er die Werkzeugköpfe erkennt, dann erneut versuchen."/>
+  <translation tag="Home the printer first" de="Zuerst den Drucker referenzieren"/>
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" de="Zuerst den Drucker referenzieren: Die Kalibrierung braucht X, Y und Z referenziert"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." de="Drucker referenzieren, damit alle Werkzeugköpfe angedockt sind, dann erneut versuchen."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." de="Drucker referenzieren, prüfen, ob sich der Kopf frei in seinem Dock bewegt, dann erneut versuchen."/>
@@ -5996,6 +5997,7 @@
   <translation tag="The measured offset between toolheads is outside the allowed range." de="Der gemessene Offset zwischen den Werkzeugköpfen liegt außerhalb des erlaubten Bereichs."/>
   <translation tag="The message your printer&apos;s macros show (M117)" de="Die Meldung, die die Makros deines Druckers anzeigen (M117)"/>
   <translation tag="The most this hotend melts, any material" de="Was dieses Hotend höchstens schmilzt, jedes Material"/>
+  <translation tag="The motors are already off" de="Die Motoren sind bereits aus"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." de="Die montierte Düse heizt auf {} und kühlt wieder ab, während das Sicherheitsmodell der Heizung ermittelt wird. Lassen Sie den Bauteillüfter aus und halten Sie brennbares Material vom Kopf fern. Das dauert mehrere Minuten."/>
   <translation tag="The name your slicer sends as the material, for example PEBA." de="Der Name, den dein Slicer als Material sendet, zum Beispiel PEBA."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." de="Die neuen IPv4-Einstellungen konnten nicht als behalten markiert werden, daher macht der nächste Start sie rückgängig."/>
@@ -7143,6 +7145,7 @@
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." de="Z referenziert an einer sicheren Stelle über dem Bett, daher müssen X und Y zuerst referenziert werden."/>
   <translation tag="Z homing was asked for before X and Y were homed." de="Z-Referenzieren wurde angefordert, bevor X und Y referenziert waren."/>
   <translation tag="Z is at its limit ({}mm)" de="Z ist an seinem Limit ({}mm)"/>
+  <translation tag="Z is at the end of its travel" de="Z ist am Ende des Verfahrwegs"/>
   <translation tag="Z is not measured." de="Z wird nicht gemessen."/>
   <translation tag="Z jog feedrate" de="Vorschub für die Z-Bewegung"/>
   <translation tag="Z motor" de="Z-Motor"/>
