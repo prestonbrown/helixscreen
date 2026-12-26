@@ -40,6 +40,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace helix {
 
@@ -58,7 +59,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     [[nodiscard]] bool recover_available() const final;
     [[nodiscard]] bool reset_available() const final;
     /// False while a script of ours runs: Klipper would read the cancel only after it.
-    [[nodiscard]] bool can_cancel_operation() const final;
+    [[nodiscard]] bool can_cancel_operation() const override;
     /// Drops the failure a job left on show. Sends nothing.
     AmsError clear_fault(int slot_index) override;
     void on_klipper_restarted() override;
@@ -67,7 +68,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
 
     [[nodiscard]] AmsSystemInfo get_system_info() const final;
 
-    AmsError apply_user_edit(int slot_index, const SlotInfo& edited) final;
+    AmsError apply_user_edit(int slot_index, const SlotInfo& edited) override;
     void repaint_slot_from_lane(int slot_index) override;
 
     // Dryer, reached through EngineDryer
@@ -87,6 +88,13 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     /// command for is not_offered(want). Changes nothing: the engine also asks this to learn
     /// whether a control is offered.
     [[nodiscard]] virtual AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const = 0;
+
+    /// @p want is taken as the job on show, and nothing of it is sent yet. For what a backend
+    /// follows of a job beside its answer.
+    virtual void on_job_started_locked(const JobRequest& want, const JobPlan& plan) {
+        (void)want;
+        (void)plan;
+    }
 
     /// A job is over, and nothing has shown that yet: the place for state only the end of the
     /// script settles.
@@ -112,6 +120,12 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         return {};
     }
 
+    /// Writes an accepted edit to the lane's record. A backend whose firmware holds part of the
+    /// spool leaves that part to the firmware's echo.
+    virtual void record_edit_locked(int slot_index, const SlotInfo& edited) {
+        persist_user_record_locked(slot_index, edited);
+    }
+
     /// Sends @p command from EditPlan, as G-code unless a backend's printer takes something
     /// else. @p refused runs on the main thread, without mutex_, when the printer answers with
     /// an error.
@@ -125,12 +139,23 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     }
 
     /// The dryer in @p unit as the firmware reports it, nullopt when there is none.
-    [[nodiscard]] virtual std::optional<DryerInfo> dryer_locked(int unit) const = 0;
+    [[nodiscard]] virtual std::optional<DryerInfo> dryer_locked(int unit) const {
+        (void)unit;
+        return std::nullopt;
+    }
     /// The command for @p request, already inside the dryer's limits. Also sent to change a
     /// running cycle where DryerInfo::supports_live_temp and supports_live_duration are both set.
     [[nodiscard]] virtual AmsError dryer_start_gcode_locked(const DryingRequest& request,
-                                                            std::string& gcode) const = 0;
-    [[nodiscard]] virtual AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const = 0;
+                                                            std::string& gcode) const {
+        (void)request;
+        (void)gcode;
+        return AmsErrorHelper::not_supported("Dryer");
+    }
+    [[nodiscard]] virtual AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const {
+        (void)unit;
+        (void)gcode;
+        return AmsErrorHelper::not_supported("Dryer");
+    }
     /// @p unit now counts as heating for @p start, which ran or may have, or without one as
     /// off, since a stop ran. For what a backend keeps of a cycle beside the frames.
     virtual void on_dryer_settled_locked(int unit, const std::optional<DryingRequest>& start) {
@@ -184,11 +209,15 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     /// By slot, the nozzle range (min, max) the firmware last stated. Guarded by mutex_.
     std::unordered_map<int, std::pair<int, int>> stated_temps_;
 
-    AmsError do_load_filament(int slot_index) final;
-    AmsError do_unload_filament(int slot_index) final;
-    AmsError do_select_slot(int slot_index) final;
-    AmsError do_change_tool(int tool_number) final;
-    AmsError do_cancel() final;
+    /// Each runs its job. Overridden by a backend that sequences some of them itself.
+    AmsError do_load_filament(int slot_index) override;
+    AmsError do_load_filament_measured(int slot_index) override;
+    AmsError do_unload_filament(int slot_index) override;
+    AmsError do_filament_batch(const std::vector<int>& slots, bool load) override;
+    AmsError do_select_slot(int slot_index) override;
+    AmsError do_change_tool(int tool_number) override;
+    AmsError do_park_active_tool() override;
+    AmsError do_cancel() override;
 
     void on_stopped() override;
     [[nodiscard]] SlotInfo* cached_slot_locked(int slot_index) final {

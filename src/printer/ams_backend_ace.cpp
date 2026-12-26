@@ -685,6 +685,11 @@ AmsError AmsBackendAce::plan_job_locked(const JobRequest& want, JobPlan& plan) c
         }
         return AmsErrorHelper::success();
     }
+    case JobKind::LoadMeasured:
+    case JobKind::LoadBatch:
+    case JobKind::UnloadBatch:
+    case JobKind::Park:
+        return not_offered(want);
     case JobKind::Cancel:
         // A change holds Klipper's queue to its end. A TOOL=-1 sent meanwhile would run after
         // it and unload what it loaded.

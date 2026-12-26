@@ -15,14 +15,19 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace helix {
 
 enum class JobKind : uint8_t {
     Load,
+    LoadMeasured,
+    LoadBatch,
     Unload,
+    UnloadBatch,
     Select,
     ChangeTool,
+    Park,
     Cancel,
     Recover,
     Reset,
@@ -36,6 +41,7 @@ struct JobRequest {
     /// The slot, or the tool for ChangeTool. Unload also takes the unload sentinels
     /// (kActiveHeadSlot, kExternalSpoolSlot, AmsBackend::kClearToolheadSlot).
     int target = -1;
+    std::vector<int> slots = {}; ///< LoadBatch and UnloadBatch, never empty
 };
 
 /// What to send for a JobRequest, and what is true of it. Plain data: planning one
@@ -50,6 +56,9 @@ struct JobPlan {
     /// A busy action the firmware reports is a phase of this script, so it shows in place of
     /// `action`, and ends with the script.
     bool firmware_phases = false;
+    /// With firmware_phases: the firmware ends what it reports by itself. A busy action it still
+    /// reports goes on after the script, and an error it reports shows during it.
+    bool firmware_ends = false;
     /// The nozzle may cool once the script is over.
     bool nozzle_done = false;
     /// Refused while anything is under way.
@@ -60,6 +69,9 @@ struct JobPlan {
     /// The last line turns the nozzle off. A script Klipper stops never gets there, so the
     /// engine sends that line itself, unless a print holds the printer.
     bool ends_nozzle_off = false;
+    /// With home_first: how many operations the script strings together. Its answer may take
+    /// that much longer.
+    int operations = 1;
 };
 
 /// How a job's script ended.
@@ -126,6 +138,7 @@ class AmsJob {
     int target_slot_ = -1;
     int reported_slot_ = -1;
     bool firmware_phases_ = false;
+    bool firmware_ends_ = false;
     bool stopped_ = false;
     std::string failure_;
 };

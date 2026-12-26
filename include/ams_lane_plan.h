@@ -32,6 +32,9 @@ struct EditPlan {
     /// What send_edit() sends, in whatever form the backend's printer takes. Empty: nothing
     /// is sent.
     std::string command;
+    /// What the printer cannot take of an edit that is saved all the same: returned in place of
+    /// success, with AmsError::partially_applied set.
+    std::optional<AmsError> caveat;
 };
 
 } // namespace helix::ams

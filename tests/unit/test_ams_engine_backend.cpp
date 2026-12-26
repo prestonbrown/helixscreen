@@ -43,6 +43,8 @@ class PlainBackend : public AmsEngineBackend {
     bool connected = true;
     bool keeps_record = true;
     bool holds_nozzle_temp = false;
+    bool firmware_ends = false;
+    std::optional<AmsError> caveat;
     int edits_under_way = 0;
     std::vector<JobOutcome> ended;
     DryerInfo dryer{.supported = true, .active = false};
@@ -135,6 +137,7 @@ class PlainBackend : public AmsEngineBackend {
         case JobKind::Unload:
             plan = {"UNLOAD", AmsAction::UNLOADING};
             plan.firmware_phases = true;
+            plan.firmware_ends = firmware_ends;
             break;
         case JobKind::BypassOn:
             plan.gcode = "BYPASS";
@@ -155,6 +158,7 @@ class PlainBackend : public AmsEngineBackend {
         ams::EditPlan plan;
         plan.record = keeps_record;
         plan.command = "EDIT";
+        plan.caveat = caveat;
         return plan;
     }
     AmsError send_edit(int, const std::string& command,
@@ -291,6 +295,22 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: the firmware moves a job between its
     }
 }
 
+TEST_CASE_METHOD(HelixTestFixture,
+                 "Engine: a firmware that ends its own work is believed over the answer",
+                 "[ams][ams_engine]") {
+    PlainBackend backend;
+    backend.firmware_ends = true;
+    REQUIRE(backend.unload_active_filament().success());
+    backend.firmware_does(AmsAction::ERROR);
+    CHECK(backend.get_current_action() == AmsAction::ERROR);
+    backend.firmware_does(AmsAction::CUTTING);
+    backend.failed(0, error(Error::JSON_RPC_ERROR, "busy"));
+    CHECK(backend.get_current_action() == AmsAction::CUTTING);
+    backend.firmware_does(AmsAction::IDLE);
+    CHECK(backend.get_system_info().operation_detail == "busy");
+    CHECK(backend.get_current_action() == AmsAction::ERROR);
+}
+
 TEST_CASE_METHOD(HelixTestFixture, "Engine: a spool is put in only where a bay was seen empty",
                  "[ams][ams_engine]") {
     PlainBackend backend;
@@ -388,6 +408,14 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: a refused edit goes back whole, a ti
         backend->keeps_record = false;
         edit_to("PETG");
         CHECK(backend->recorded_material() == "PLA");
+    }
+    SECTION("saved, and the part the printer cannot take is said") {
+        backend->caveat = AmsErrorHelper::material_not_sendable("PETG", /*rest_saved=*/true);
+        const SlotInfo before = backend->get_slot_info(0);
+        SlotInfo edited = before;
+        edited.material = "PETG";
+        CHECK(backend->commit_user_edit(0, before, edited).partially_applied);
+        CHECK(backend->recorded_material() == "PETG");
     }
 }
 
