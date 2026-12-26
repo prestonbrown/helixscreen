@@ -752,7 +752,7 @@ void AmsOperationSidebar::stall_watchdog_cb(lv_timer_t* timer) {
     // A blocking load/unload macro can starve the WebSocket status feed on the
     // 2-core AD5X, freezing the live-temp readout and the feed-driven stall
     // check together. Drive the check on this independent clock:
-    // sync_from_backend() -> get_system_info() -> check_action_timeout() flips
+    // sync_from_backend() -> get_system_info() -> expire_action_locked() flips
     // ams_operation_indeterminate, and indeterminate_observer_ swaps the Heat
     // step to "Working…" (#1065 row 14). This is a no-op when a healthy feed is
     // already keeping the flag clear.

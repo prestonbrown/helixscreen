@@ -357,7 +357,7 @@ it replaces, stop there.**
 | 4 | AFC (done) | budgets, remembered values, nozzle off after a failed load, park, partly recorded edits | 6,947, **6,667** | 3,172, **1,301** |
 | 5 | ToolChanger, INDX (done) | firmware that ends its own work, batch and park jobs, partly taken edits | 4,921, **4,700** | 1,773, **1,179** |
 | 6 | Happy Hare | dryer cycles by gate | 5,168, 4,255 | 1,391, 955 |
-| 7 | AD5X (done) | unseen jobs with something to remember, jobs with nothing to send | 5,208, **4,745** | 3,497, **847** |
+| 7 | AD5X (done) | unseen jobs with something to remember, jobs with nothing to send | 5,208, **4,744** | 3,497, **847** |
 | 8 | CFS | none; removes the old edit answers | 4,947, 4,285 | 2,795, 1,850 |
 | 9 | Snapmaker, MultiACE | none | 5,397, 4,775 | 2,147, 1,470 |
 | 10 | Shared base folded into one class | removes the old hooks | 3,772, 3,285 | 3,393, 2,430 |
@@ -365,6 +365,7 @@ it replaces, stop there.**
 | | The engine itself, after step 2 | | 523, **635** | 117, **140** |
 | | The engine itself, after step 3 | | 641, **714** | 141, **161** |
 | | The engine itself, after step 4 | | 721, **871** | 162, **187** |
+| | The engine itself, after step 7, before 6 and 8 | | 918, **928** | 179, **185** |
 | | The engine itself, at the end | | 0, 1,090 | 0, 265 |
 
 Bold is measured. Step 1 also added 2 lines of code and 3 of comments to the shared base, and step 2
