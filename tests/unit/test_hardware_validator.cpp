@@ -502,12 +502,13 @@ TEST_CASE_METHOD(ValidatorFixture, "A missing role on a filament system's own se
 TEST_CASE_METHOD(ValidatorFixture, "A CANVAS replaces the stock runout sensor, others do not",
                  "[hardware][validator][missing_role]") {
     ScopedFilamentPrinter scoped;
-    const std::string stock = "filament_switch_sensor filament_sensor";
+    const std::string stock = GENERATE("filament_switch_sensor filament_sensor",
+                                       "filament_motion_sensor filament_motion");
     seed_roles({{stock, "runout"}});
     // Reported before the CANVAS was fitted, or carried over by a settings migration.
     HardwareValidator::set_inventory_state(&config, stock, Stored::Seen);
     const bool canvas = GENERATE(true, false);
-    CAPTURE(canvas);
+    CAPTURE(stock, canvas);
     client.set_additional_objects({"AFC", canvas ? "AFC_canvas CANVAS" : "AFC_BoxTurtle Turtle_1"});
     discover_filament_sensors(client, {});
     REQUIRE(client.hardware().mmu_type() == AmsType::AFC);

@@ -132,8 +132,8 @@ What this means for HelixScreen on a CC1:
 
 COSMOS 26.10.0 added the Centauri Carbon 2 (`meta-opencentauri/conf/machine/centauri-carbon-2.conf`,
 an Allwinner R528 like the CC1, `cortexa7thf-neon-vfpv4`). The installer's `update-cosmos`
-check sends it the `cc1` build; nothing has run on one yet, so the screen, its touch and the
-memory headroom are unverified (`docs/user/guide/install-cc2.md`).
+check sends it the `cc1` build. One user has run it with a CANVAS; what that covered is in
+`docs/user/guide/install-cc2.md`.
 
 At runtime the board is `Board::Cc2` when the device tree model names a "Centauri Carbon 2"
 (`src/platform/board_identity.cpp#resolve_with_evidence`). What differs from the CC1, from
