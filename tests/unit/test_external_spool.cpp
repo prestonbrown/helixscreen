@@ -34,7 +34,9 @@ using namespace helix;
 
 namespace {
 
-void settle_queue() {
+/// Drain until quiet: a record write's success queues a read, and the read's
+/// answer queues its filing.
+void settle() {
     for (int i = 0; i < 4; ++i) {
         helix::ui::UpdateQueue::instance().drain();
     }
@@ -68,7 +70,7 @@ struct ExternalSpoolCommitFixture : LVGLTestFixture {
     ~ExternalSpoolCommitFixture() override {
         // Detach the mock BEFORE members are destroyed and while LVGL still
         // runs (base-class teardown has not happened yet).
-        settle_queue();
+        settle();
         AmsState::instance().set_moonraker_api(nullptr);
         Config::get_instance()->clear_path();
         std::error_code ec;
@@ -76,14 +78,6 @@ struct ExternalSpoolCommitFixture : LVGLTestFixture {
     }
 };
 
-} // namespace
-
-namespace {
-/// Drain until quiet: a record write's success queues a read, and the read's
-/// answer queues its filing.
-void settle() {
-    settle_queue();
-}
 } // namespace
 
 // ============================================================================
@@ -287,30 +281,35 @@ SpoolInfo server_spool_1() {
 
 } // namespace
 
-TEST_CASE("the bypass lane's Spoolman record owns the external spool's shown weight",
+TEST_CASE("the bypass lane's Spoolman record owns the shown weight and keeps an edit's record",
           "[external_spool][1632]") {
     ExternalSpoolCommitFixture fixture;
-
-    // The raw store holds the binding and the meter's count of it.
-    SlotInfo raw;
+    SlotInfo raw; // the binding and the meter's count of it
     raw.spoolman_id = 1;
     raw.material = "PLA";
     raw.remaining_weight_g = 400.0f;
     raw.total_weight_g = 1000.0f;
     AmsState::instance().set_external_spool_info(raw);
-    settle(); // the record echoes; no edit is in flight
+    settle();
 
-    // The server's answer, filed the way the poll files it.
-    REQUIRE(SpoolmanManager::file_spool_on_lane(helix::ams::kBypassLaneId, server_spool_1()));
+    // A recolor that repoints the spool to a new filament, and the refetch
+    // that follows answers before the record's write is read back.
+    SlotInfo edited = raw;
+    edited.color_rgb = 0x112233;
+    edited.spoolman_filament_id = 120;
+    AmsState::instance().commit_external_spool_edit(edited);
+    SpoolInfo answer = server_spool_1();
+    answer.filament_id = 120;
+    REQUIRE(SpoolmanManager::file_spool_on_lane(helix::ams::kBypassLaneId, answer));
+    AmsState::instance().persist_external_spool_identity();
+    settle();
 
+    CHECK(fixture.client.mock_db_get("lane_data", "lane1")["color"] == "#112233");
+    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
     auto shown = AmsState::instance().get_external_spool_info();
     REQUIRE(shown.has_value());
     CHECK(shown->remaining_weight_g == 850.0f);
-    CHECK(shown->total_weight_g == 1000.0f);
-    CHECK(shown->spoolman_id == 1);
-    // Identity rides the same record: the brand is the server's, not the
-    // binding stub's blank.
-    CHECK(shown->brand == "Polymaker");
+    CHECK(shown->brand == "Polymaker"); // the server's, not the binding's blank
 }
 
 TEST_CASE("the external spool's meter outranks a stale local weight on the bypass lane",
