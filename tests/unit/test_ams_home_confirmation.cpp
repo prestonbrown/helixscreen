@@ -186,6 +186,37 @@ TEST_CASE("an unhomed tool changer mount homes and sends the swap in the same ca
 }
 
 namespace {
+class LiveUnhomedToolChanger : public helix::AmsBackendToolChanger {
+  public:
+    LiveUnhomedToolChanger(MoonrakerAPI* api, helix::MoonrakerClient* client)
+        : helix::AmsBackendToolChanger(api, client) {
+        running_ = true;
+    }
+    bool toolhead_homed() const override {
+        return false;
+    }
+};
+} // namespace
+
+TEST_CASE("a tool changer swap whose homing times out does not hang busy",
+          "[ams][homing][toolchanger]") {
+    LVGLTestFixture fixture;
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    MoonrakerAPIMock api(client, state);
+    LiveUnhomedToolChanger backend(&api, &client);
+    client.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "timed out", "G28");
+
+    // The swap was never sent, so only the homing move's answer can end it.
+    REQUIRE(helix::ToolChangerTestAccess::call_dispatch_operation(backend, "SELECT_TOOL T=1",
+                                                                  helix::AmsAction::SELECTING)
+                .success());
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+    CHECK(backend.get_system_info().action == helix::AmsAction::IDLE);
+}
+
+namespace {
 class UnhomedToolChanger : public helix::test::ToolChangerHelper {
   public:
     using ToolChangerHelper::ToolChangerHelper;
