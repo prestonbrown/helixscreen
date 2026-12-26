@@ -79,9 +79,6 @@ class PostOpCooldownManager {
     PostOpCooldownManager(const PostOpCooldownManager&) = delete;
     PostOpCooldownManager& operator=(const PostOpCooldownManager&) = delete;
 
-    // TIMER_DTOR_OK: the callback reaches the owner through
-    // PostOpCooldownManager::instance() rather than a captured `this`, so
-    // destroying the manager cannot leave the timer holding freed memory.
     /// The timer is spent: turn off what it was owed. Main thread only.
     void fire();
 
@@ -96,6 +93,9 @@ class PostOpCooldownManager {
     /// Record the target of each heater that has none recorded yet.
     void note_targets();
 
+    // TIMER_DTOR_OK: the callback reaches the owner through
+    // PostOpCooldownManager::instance() rather than a captured `this`, so
+    // destroying the manager cannot leave the timer holding freed memory.
     lv_timer_t* timer_ = nullptr;
     helix::CleanupHold heater_hold_;
     std::vector<Owed> heaters_;      ///< What timer_ turns off
