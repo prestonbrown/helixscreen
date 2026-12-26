@@ -26,7 +26,7 @@ The `box` Klipper object is shared by several firmwares that agree on almost not
 
 A box can carry both shapes: an `api_version` integer beside a `slots` array is `Flat` whatever `T<n>` keys it also has (K2 Unlocked, `carmanspb/k2-unlocked`, adds `T1`..`T4` and `same_material` for OrcaSlicer). Those `T<n>` are dropped from that box's frames, deltas included, unless a frame also has `map`, `filament` or `auto_refill`, which only a stock box sends.
 
-Both schemas arrive as deltas, so each parser reads a merged copy of the box rather than the frame: `stock_box_state_` merges stock frames recursively (a `T<n>` frame may carry only the unit fields that changed), and `flat_box_state_` replaces each top-level field a flat frame carries, because Klipper sends a changed field of box.py's object whole. A flat frame that edits a slot carries `slots` alone, and its `temp_c`, `humidity_pct` and `load_path` come from the merge. A frame with neither `slots` nor a `T<n>` unit is a delta of the schema the box spoke last: flat after a `slots` frame, stock after a `T<n>` frame. A `T<n>` frame after flat ones (without an `api_version`, or beside a stock-only key) returns the schema to stock and the Fork dialect to the model's own. Presence gates (`runout`, `runout_swap_enabled`, `filament_detected`) and the per-bay RFID fingerprints still read the frame itself, since a field it omits is one it said nothing about. Both merges reset at `on_started()` and when the schema switches. A bay's swap fingerprint is `material_type|color_value` on stock (`101001|0FF5500`) and `MATERIAL|RRGGBB` on flat, so across a schema switch only the color still compares: a baseline whose shape names the other schema, live or loaded from the record's persisted fingerprint, is a swap when its color differs from the reading's (stock's leading `0` aside), and otherwise is dropped so the reading becomes a first observation that the record then persists (`AmsBackendCfs::fingerprint_schema`, `src/printer/ams_backend_cfs.cpp#check_hardware_event_clear`). A shape both schemas can spell (`PLA|`) is compared as usual.
+Both schemas arrive as deltas, so each parser reads a merged copy of the box rather than the frame: `stock_box_state_` merges stock frames recursively (a `T<n>` frame may carry only the unit fields that changed), and `flat_box_state_` replaces each top-level field a flat frame carries, because Klipper sends a changed field of box.py's object whole. A flat frame that edits a slot carries `slots` alone, and its `temp_c`, `humidity_pct` and `load_path` come from the merge. A frame with neither `slots` nor a `T<n>` unit is a delta of the schema the box spoke last: flat after a `slots` frame, stock after a `T<n>` frame. A `T<n>` frame after flat ones (without an `api_version`, or beside a stock-only key) returns the schema to stock and the Fork dialect to the model's own. Presence gates (`runout`, `runout_swap_enabled`, `filament_detected`) and the per-bay RFID fingerprints still read the frame itself, since a field it omits is one it said nothing about. Both merges reset at `on_started()` and when the schema switches. A bay's swap fingerprint is `material_type|color_value` on stock (`101001|0FF5500`) and `MATERIAL|RRGGBB` on flat, so across a schema switch only the color still compares: a baseline whose shape names the other schema, live or loaded from the record's persisted fingerprint, is a swap when its color differs from the reading's (stock's leading `0` aside), and otherwise is dropped so the reading becomes a first observation that the record then persists (`AmsBackendCfs::fingerprint_schema`, `src/printer/ams_backend_cfs_lanes.cpp#check_hardware_event_clear`). A shape both schemas can spell (`PLA|`) is compared as usual.
 
 Both axes are decided **from the payload, never from `PrinterDetector`** — a community port reports as stock K2 Plus hardware by every model signal, so model detection cannot see the firmware swap. `Stock` is the default for anything ambiguous.
 
@@ -67,7 +67,7 @@ threshold less `extruder_delta_mm`, and `triggered` is the warning. A detector w
 `inactive` or `disabled`, or no extruder delta, is not counting, which the meter shows as Off
 ("Disarmed"). The module stops counting for an external spool and for the tube's tail after a
 slot runs out, and starts again from a fresh baseline when that runout ends. A build without `enabled` reports its detector as on
-(`src/printer/ams_backend_cfs.cpp#flat_clog_detection`).
+(`src/printer/ams_backend_cfs_parse.cpp#flat_clog_detection`).
 
 **Runout mid-print.** When a slot runs dry box.py keeps printing on the filament left in the
 tube and says so only as a console echo (`[BOX]: Box 1, slot 2 ran out. The print carries on
@@ -194,7 +194,7 @@ box, `BOX_RETRUDE_MATERIAL` / `CR_BOX_RETRUDE`, which retract through the box, c
 back, and phase verification raises `UnloadLeftFilament` with the switch still reading
 filament. With the latch set, that fault tells the user to remove the leftover filament by
 hand instead of suggesting the cut or retract may not have completed
-(`src/printer/ams_backend_cfs.cpp#phase_verdict_message`). Every other `UnloadLeftFilament`
+(`src/printer/ams_backend_cfs_operation.cpp#phase_verdict_message`). Every other `UnloadLeftFilament`
 keeps the generic wording.
 
 The K1 envelope is shorter only because `BOX_MODE_WAIT` does not exist on K1 — verified by
@@ -208,7 +208,7 @@ present on both families and are now emitted on both.
 > TNN=<physical>` and bypass the table by design, since they already name the physical slot.
 > What is K1-specific is the missing echo: the K1 box status has no `map` field, so
 > `reports_firmware_tool_mapping()` is false there and the optimistic local update is the only
-> confirmation (`src/printer/ams_backend_cfs.cpp#set_tool_mapping_impl`).
+> confirmation (`src/printer/ams_backend_cfs_edits.cpp#set_tool_mapping_impl`).
 > On K2 the box echoes a remap back in `map`. Mechanism:
 > [CREALITY_CFS_K1_INTERNALS.md § Tool remap](printer-research/CREALITY_CFS_K1_INTERNALS.md#tool-remap-box_modify_tn---corrected-no-defect).
 
@@ -249,7 +249,15 @@ count as one. `color_value` reads a real color on every bay and decides nothing.
 | File | Role |
 |------|------|
 | `include/ams_backend_cfs.h` | `CfsMacroVariant` enum, `AmsBackendCfs` class, static `load_gcode/unload_gcode/swap_gcode(idx, variant)` helpers (load and swap take the Fork `BOX_SELECT_SLOT` choice) |
-| `src/printer/ams_backend_cfs.cpp` | `wrap_with_envelope_k1` / `wrap_with_park_k2` envelopes, K1-vs-K2 body emission, both schema parsers, the Fork revision gates and `BOX_PRINT_MAP` |
+| `src/printer/ams_backend_cfs.cpp` | Construction, path and error reporting, endless spool, device actions |
+| `src/printer/ams_backend_cfs_parse.cpp` | Both `box` schemas, the Fork revision gates, spool fingerprints, console lines |
+| `src/printer/ams_backend_cfs_status.cpp` | A frame applied: units, bypass, active bay, unit settle |
+| `src/printer/ams_backend_cfs_operation.cpp` | The box's own command, the phases of our scripts and the verdict on them |
+| `src/printer/ams_backend_cfs_jobs.cpp` | What each job sends and what it left behind (the filament engine runs it) |
+| `src/printer/ams_backend_cfs_gcode.cpp` | The scripts of the three dialects, `BOX_PRINT_MAP` |
+| `src/printer/ams_backend_cfs_edits.cpp` | Slot edits and tool remaps |
+| `src/printer/ams_backend_cfs_lanes.cpp` | Lane readings, swaps, inserts, runouts |
+| `src/printer/ams_backend_cfs_calibration.cpp`, `ams_backend_cfs_purge.cpp` | Cutter, purge chute and belts |
 | `include/cfs_status_parse.h` / `src/printer/cfs_status_parse.cpp` | Pure parse of the small status objects around a `box` frame (frame shape, filament sensor) into `std::optional` structs |
 | `src/printer/printer_discovery_parse.cpp` | `box` object handler: enables CFS on K1 and K2 |
 
@@ -260,7 +268,7 @@ and an ordered `steps` list of `heat`, `cut`, `unload`, `pull`, `insert`, `load`
 `temperature` and `return`, each `pending`, `active` or `done`. The module inserts a step it
 did not plan and leaves a skipped one out, so the list changes mid-run; `operation` arrives
 whole, `null` between commands, and a frame without the key leaves it as it was
-(`src/printer/ams_backend_cfs.cpp#apply_box_operation`).
+(`src/printer/ams_backend_cfs_operation.cpp#apply_box_operation`).
 
 - **Capability:** the backend answers `IStepOperation` once a frame has carried the `operation`
   key (a `null` counts). A box that never does, stock K1/K2 and older forks, keeps the phase
@@ -269,7 +277,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   know (logged once), and `operation_phase` is the active step's position in it. A command
   that has begun no step and plans `heat` first marks that step: an unload, a swap and an
   External change turn the heater on and home before they activate `heat` (a primed resume
-  moves to the wastebin first) (`src/printer/ams_backend_cfs.cpp#box_shown_step_locked`). Both are
+  moves to the wastebin first) (`src/printer/ams_backend_cfs_operation.cpp#box_shown_step_locked`). Both are
   written in one frame. `AmsSystemInfo::operation_steps_revision` moves when the list changes
   and the sidebar rebuilds its bar then; advancing within a list leaves the bar alone, and a
   list that empties at the end keeps the bar until the action goes idle.
@@ -371,7 +379,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   filament out by hand.
 - **Not shown yet:** `done_mm` / `total_mm` progress within a step.
 
-`AmsBackendCfs::macro_variant_` starts in the constructor from the model, `K1` when `PrinterDetector::is_creality_k1()` or `is_creality_hi()` matches and `K2` otherwise, and that model answer is kept in `model_macro_variant_`. The first flat frame carrying `api_version == 1` switches it to `Fork`; a later stock (`T<n>`) frame hands back the model's variant (`src/printer/ams_backend_cfs.cpp#handle_box_frame`). All member operations (`load_filament`, `unload_filament`, `change_tool`) thread `macro_variant_` into the gcode helpers. Static call sites without an explicit variant default to `K2` to preserve existing test behavior.
+`AmsBackendCfs::macro_variant_` starts in the constructor from the model, `K1` when `PrinterDetector::is_creality_k1()` or `is_creality_hi()` matches and `K2` otherwise, and that model answer is kept in `model_macro_variant_`. The first flat frame carrying `api_version == 1` switches it to `Fork`; a later stock (`T<n>`) frame hands back the model's variant (`src/printer/ams_backend_cfs_status.cpp#handle_box_frame`). All member operations (`load_filament`, `unload_filament`, `change_tool`) thread `macro_variant_` into the gcode helpers. Static call sites without an explicit variant default to `K2`.
 
 **A bay's global index is the firmware's slot number on both schemas,** `(box address - 1) * 4
 + local`, so every per-bay store (lane_data overrides, lane records, RFID baselines, insert
@@ -398,12 +406,12 @@ range for the code, color; on the flat schema `material`, `brand`, `name` (the p
 and `color`, with the per-material temperature. A user edit is written into that same
 record (below), so a value set by an edit, on the printer's screen or by a tag read all read
 the same way
-(`src/printer/ams_backend_cfs.cpp#file_box_readings`, `src/printer/ams_tag_reading.cpp#keep_tag_reading`).
+(`src/printer/ams_backend_cfs_lanes.cpp#file_box_readings`, `src/printer/ams_tag_reading.cpp#keep_tag_reading`).
 
 #### Slot edits
 
 The box holds a bay's color and material, so an edit writes them there
-(`src/printer/ams_backend_cfs.cpp#box_write_locked`). The engine shows and records the edit
+(`src/printer/ams_backend_cfs_edits.cpp#box_write_locked`). The engine shows and records the edit
 at once and takes both back when Klipper refuses the write; one that is never answered stands.
 What this app knows of its own writes (`pushed_material_codes_`, `unconfirmed_writes_`) goes back
 with it. While a print holds the printer an edit is refused: a box write changes the
@@ -458,7 +466,7 @@ another supplier's record as no brand, a short vendor name as itself), and a Spo
 id from the serial field (below). The printer has no known command that writes a tag.
 
 **Swap detection.** `check_hardware_event_clear()`
-(`src/printer/ams_backend_cfs.cpp#check_hardware_event_clear`) feeds each bay's
+(`src/printer/ams_backend_cfs_lanes.cpp#check_hardware_event_clear`) feeds each bay's
 fingerprint to `rfid_tracker_` (a `helix::ams::SlotFingerprintTracker`). A `Changed`
 event on a bay with an override runs `clear_override_locked()`
 (`src/printer/ams_subscription_backend.cpp#clear_override_locked`): the override, the
@@ -483,7 +491,7 @@ its Spoolman handle (`strip_spoolman_link_on_runout_locked`).
 `GetSpoolmanSerialNum()` in MainActivity.java) carries a Spoolman spool id in the record's
 serial field, chars 29-34, as `String.format("%06d", id)` for ids 1 to 999999.
 `AmsBackendCfs::tag_record_spoolman_id` decodes it into the bay's
-`TagReading::spoolman_id` (`src/printer/ams_backend_cfs.cpp#file_box_readings`). Creality
+`TagReading::spoolman_id` (`src/printer/ams_backend_cfs_lanes.cpp#file_box_readings`). Creality
 writes its factory serial `000001` on every stock tag (CFTag's own default serial is the
 same, with reserve `000000`), so 1 names no spool, and neither do 0, a serial that is not
 six digits, a record whose supplier field (chars 6-9) is not Creality's `0276`, or anything
