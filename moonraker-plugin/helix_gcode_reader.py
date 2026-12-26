@@ -1339,6 +1339,9 @@ class LayerIndexSummary(NamedTuple):
     last: Optional[LayerCheckpoint]  # the checkpoint furthest into the file
     at_or_before: Optional[LayerCheckpoint]  # furthest one at or before max_offset
     complete: bool
+    # The highest Z a layer at or before max_offset starts from. A layer starts
+    # where the print before it ended, so no printed layer but the last is higher.
+    highest: float = 0.0
 
 
 def read_layer_index(path: str, identity: dict,
@@ -1353,6 +1356,7 @@ def read_layer_index(path: str, identity: dict,
     last = None
     best = None
     complete = False
+    highest = 0.0
     with f:
         header = None
         for line in f:
@@ -1378,9 +1382,10 @@ def read_layer_index(path: str, identity: dict,
                 continue
             if last is None or offset >= last[1]:
                 last = (layer, offset, record)
-            if (max_offset is None or offset <= max_offset) \
-                    and (best is None or offset >= best[1]):
-                best = (layer, offset, record)
+            if max_offset is None or offset <= max_offset:
+                highest = max(highest, record.get("z") or 0.0)
+                if best is None or offset >= best[1]:
+                    best = (layer, offset, record)
     if header is None:
         return None
 
@@ -1389,7 +1394,7 @@ def read_layer_index(path: str, identity: dict,
             return None
         return LayerCheckpoint(entry[0], entry[1], ModalState.from_dict(entry[2]["state"]))
 
-    return LayerIndexSummary(checkpoint(last), checkpoint(best), complete)
+    return LayerIndexSummary(checkpoint(last), checkpoint(best), complete, highest)
 
 
 def _header_identity(path: str) -> Optional[dict]:

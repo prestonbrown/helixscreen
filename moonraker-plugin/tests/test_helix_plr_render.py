@@ -302,7 +302,10 @@ FADE = {"fade_start": 1.0, "fade_end": 10.0, "fade_target": 0.0}
     (dict(part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable=None), "12.05"),
     (dict(part_top_z=12.0, mesh=FLAT_MESH, mesh_loadable="default", mesh_fade=FADE), "12.05"),
     (dict(part_top_z=12.0, mesh=SLOPE, mesh_loadable="default", touch_xy=(20.0, 0.0)), "12.25"),
-], ids=["plan_defaults", "mesh_loaded", "mesh_lost", "mesh_faded_out", "mesh_at_the_touch"])
+    # Without the mesh, 0.2 at the touch and 1.105 at the resume point part by 0.905.
+    (dict(part_top_z=12.0, mesh=SLOPE, mesh_loadable=None, touch_xy=(20.0, 0.0)), "11.145"),
+], ids=["plan_defaults", "mesh_loaded", "mesh_lost", "mesh_faded_out", "mesh_at_the_touch",
+        "mesh_lost_between_touch_and_resume"])
 def test_tier1_declares_z_at_the_part_top(given, z):
     steps = render_commit_script(plan(tier=1, **given), PROFILE, "part_top")
     assert steps[0] == ("z_reference", ["SET_KINEMATIC_POSITION Z=%s SET_HOMED=Z" % z, "G91",

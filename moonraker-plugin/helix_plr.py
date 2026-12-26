@@ -2102,8 +2102,16 @@ class HelixPlr:
         macro_vars = snapshot.get("macro_vars")
         if "macro_vars" in (snapshot.get("overflow") or []):
             macro_vars = (job.get("overflow") or {}).get("macro_vars")
+        if point.tallest is not None and qidi:
+            # QIDI's resume homes and travels at a height of its own.
+            raise self._error("plr_scan_failed", "finished_object_taller: the resume cannot be "
+                              "kept clear of an object finished earlier", 400)
         purge = None
-        if not profile.purge_gcode and not qidi:
+        if point.tallest is not None:
+            # The head around the nozzle could meet a finished object beside
+            # the purge line. The nozzle primes at the XY homing position.
+            warnings.append("no_purge_location")
+        elif not profile.purge_gcode and not qidi:
             bed = self._bed_limits(job.get("mesh"))
             if bed is not None:
                 purge = helix_plr_render.generic_purge_xy(objects, bed[0], bed[1])
@@ -2126,7 +2134,20 @@ class HelixPlr:
                 raise self._error("plr_scan_failed", "no_touch_point: nothing shows where the part "
                                   "still being printed was last printed on", 400)
             touch_xy, part_top = point.touch[:2], point.touch[2]
+            resume_xy = point.state.gcode_position()[:2]
+            if "mesh_unavailable" in warnings and helix_plr_render.mesh_z_at(mesh, *touch_xy) is None \
+                    and any(abs(a - b) > 0.001 for a, b in zip(touch_xy, resume_xy)):
+                raise self._error("plr_scan_failed", "mesh_unknown: the height at the resume "
+                                  "point cannot be told from the one touched", 400)
         live = snapshot.get("live_pos") or [0.0, 0.0, 0.0, 0.0]
+        highest = live[2]
+        if point.tallest is not None:
+            highest = max(highest, point.tallest + (snapshot.get("gcode_offset") or [0.0] * 3)[2])
+        lift_mm = helix_plr_render.lift_height(profile.z_lift_mm, highest,
+                                               self.axis_max[2] if self.axis_max else None)
+        if point.tallest is not None and lift_mm < helix_plr_render.MIN_LIFT_MM:
+            raise self._error("plr_scan_failed", "finished_object_taller: no room under the top "
+                              "of travel to pass over it", 400)
         bed_now = _num(_obj(status, "heater_bed").get("temperature"))
         warnings, bed_cold = bed_warnings(warnings, bed_target, bed_now)
         filename = job.get("filename", "")
@@ -2138,8 +2159,7 @@ class HelixPlr:
             layer=_resume_layer(point.state, snapshot.get("layer")),
             total_layers=snapshot.get("total_layers"),
             tier=tier, z_physical=live[2],
-            lift_mm=helix_plr_render.lift_height(
-                profile.z_lift_mm, live[2], self.axis_max[2] if self.axis_max else None),
+            lift_mm=lift_mm,
             snapshot=snapshot, object_defines=list(scan.object_defines),
             excluded=excluded, mesh=mesh,
             mesh_loadable=mesh_loadable, purge_xy=purge, nozzle_target=nozzle,
@@ -2147,7 +2167,8 @@ class HelixPlr:
             method=point.method, retrace_estimate_mm=point.retrace_estimate_mm,
             skip_estimate_mm=point.skip_estimate_mm, warnings=warnings,
             requires=helix_plr_render.required_confirmations(tier, warnings, bed_cold),
-            part_top_z=part_top, touch_xy=touch_xy, mesh_fade=self.mesh_fade, park_xy=self.park_xy,
+            part_top_z=part_top, touch_xy=touch_xy, tallest_z=point.tallest,
+            mesh_fade=self.mesh_fade, park_xy=self.park_xy,
             backend=backend,
         )
         self._check_renders(plan, profile)
@@ -2430,13 +2451,13 @@ class HelixPlr:
                             plan, profile, declare, lift):
                         if step == "home_xy":
                             await self._check_set_homed(homed, profile)
+                        if step == "position":
+                            # It can go down here, and the jog does.
+                            await self._forget_lift()
                         await self._send(plan_id, step, lines)
                         if step == "lift":
                             await self._note_lift((declare if declare is not None else z_now)
                                                   + lift)
-                    if plan.tier == 1:
-                        # The jog moves the nozzle down from here.
-                        await self._forget_lift()
                 self._check_abort()
             except Exception:
                 if self._sequence == "preparing":
@@ -2460,13 +2481,13 @@ class HelixPlr:
         and otherwise nothing is known: refuse.
         """
         if "z" in homed:
-            room = plan.lift_mm
+            room = plan.lift_mm if z_now is None else helix_plr_render.lift_from(plan, z_now)
             if self.axis_max and z_now is not None:
                 room = min(room, self.axis_max[2] - z_now - helix_plr_render.SAG_ALLOWANCE_MM)
             return None, max(0.0, room)
         lifted = (self.job or {}).get("lifted")
         if not isinstance(lifted, dict) or lifted.get("seq") != self._plan_seq:
-            return plan.z_physical, plan.lift_mm
+            return plan.z_physical, helix_plr_render.lift_from(plan, plan.z_physical)
         if lifted.get("valid") and _num(lifted.get("z")) is not None:
             return _num(lifted.get("z")), 0.0
         raise self._error("plr_stale_plan", "position_unknown: the nozzle moved after its lift "
@@ -3024,4 +3045,5 @@ def _scan_and_locate(path: Path, file_position: int, index_path: Optional[str],
                                             mesh_z)
         if point is not None:
             point = helix_plr_scan.leave_excluded_object(f, point, snapshot.get("excluded") or [])
+            point = helix_plr_scan.find_tallest(f, point, scan.offset, index_path, identity)
     return scan, point

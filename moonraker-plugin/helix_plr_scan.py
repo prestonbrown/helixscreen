@@ -48,6 +48,10 @@ ON_PATH_TOL_MM = 0.05
 # height and not a layer away.
 SAME_Z_TOL_MM = 0.05
 
+# Plastic up to this much above the nozzle meets the nozzle itself, not the
+# wider head around it.
+TALLER_MM = 1.0
+
 
 class ResumePoint(NamedTuple):
     offset: int  # byte offset of the first line to print, at a line boundary
@@ -59,6 +63,10 @@ class ResumePoint(NamedTuple):
     # Where the part the print goes on with is known to have plastic, and how
     # high: (x, y, z) in the G-code frame. None when nothing proves such a spot.
     touch: Optional[Tuple[float, float, float]] = None
+    # The top (G-code Z) of the tallest thing printed so far, when the head
+    # could hit it at the resume line's height: a file that prints its objects
+    # one at a time leaves finished ones standing. None when nothing is taller.
+    tallest: Optional[float] = None
 
 
 # --------------------------------------------------------------------------
@@ -351,9 +359,10 @@ def _touch_line(run: ScanResult, executed: Optional[ExecutedLine], keys: Set[str
     through = [r for r in window if path_length(r) > 0.0 and abs(r.z - z) <= SAME_Z_TOL_MM
                and _closest(r, nozzle)[0] <= ON_PATH_TOL_MM]
     # A travel through the same spot could have come before the plastic did.
-    if any(r.toolhead_de <= 0.0 for r in through):
+    if not through or any(r.toolhead_de <= 0.0 for r in through):
         return None
-    return _last_printed(through, keys)
+    # The nozzle was on one of these. Whichever it was, the first had started.
+    return through[0]
 
 
 def _feed(rec: LineRecord, speed_factor: float, max_velocity: float) -> float:
@@ -469,6 +478,12 @@ def resume_point(stream: BinaryIO, scan: ScanResult, snapshot: dict,
                 break
         touch = _touch_line(run if executed else ran, executed, _excluded_keys(excluded),
                             position, toolhead, live, offset, mesh_z)
+        # A file keeps the head clear of what it finished earlier. Of anything
+        # taller printed since, nothing says the head clears it down there.
+        if touch is not None and any(
+                rec.offset > touch.offset and rec.toolhead_de > 0.0
+                and rec.z > touch.z + TALLER_MM for rec in queued.window):
+            touch = None
     if executed is not None:
         index, retrace, skip = advance_by_time(
             run, executed, skip_fraction * save_interval_s,
@@ -483,6 +498,42 @@ def resume_point(stream: BinaryIO, scan: ScanResult, snapshot: dict,
     base = [p - g for p, g in zip(point.state.last_position, point.state.gcode_position())]
     return point._replace(touch=(touch.start_xy[0] - base[0], touch.start_xy[1] - base[1],
                                  touch.z - base[2]))
+
+
+class _Tallest(helix_gcode_reader.ScanObserver):
+    def __init__(self) -> None:
+        self.z = 0.0
+
+    def move(self, state: ModalState, start: List[float], words: List[bytes],
+             offset: int) -> None:
+        if state.last_position[2] > self.z and state.last_position[3] > start[3] \
+                and state.last_position[:2] != start[:2]:
+            self.z = state.last_position[2]
+
+
+def find_tallest(stream: BinaryIO, point: ResumePoint, head: int, index_path: Optional[str],
+                 identity: Optional[dict]) -> ResumePoint:
+    """`point` with `tallest` set, from what the file prints before the point.
+    Excluded objects count at their full height. The layer index says whether
+    an earlier layer was higher; only then is the file read from its start."""
+    state = point.state
+    if state is None:
+        return point
+    end = min(point.offset, head)
+    limit = state.last_position[2] + TALLER_MM
+    start = None
+    if index_path is not None and identity is not None:
+        summary = helix_gcode_reader.read_layer_index(index_path, identity, max_offset=end)
+        if summary is not None and summary.highest <= limit:
+            start = summary.at_or_before
+    seen = _Tallest()
+    if start is None:
+        scan_to_offset(stream, end, observer=seen)
+    else:
+        scan_to_offset(stream, end, start.offset, start.state, observer=seen)
+    if seen.z <= limit:
+        return point
+    return point._replace(tallest=seen.z - state.last_position[2] + state.gcode_position()[2])
 
 
 class ExcludedObjectOpen(Exception):
