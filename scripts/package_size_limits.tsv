@@ -1,0 +1,42 @@
+# How much a package may grow and hold, read by scripts/package_size.py. Only Preston raises a row:
+# the commit that does carries `Size-ceiling: approved by Preston, <reason>`. Lower them with
+# `scripts/package_size.py lower`, freely.
+# Every value is in KB of 1024 bytes.
+#
+# growth/: one landing. Over warn_kb is reported; over fail_kb needs a `Size: <reason>` line.
+growth/warn_kb	64
+growth/fail_kb	256
+# A ceiling is the measured size plus margin_kb; one more than loose_kb above its package is
+# reported, to be lowered.
+ceiling/margin_kb	1024
+ceiling/loose_kb	3072
+# files/: a package without its compiled half, zipped (make package-files), at every landing.
+files/ad5m	39295
+files/android	74114
+files/cc1	32404
+files/k2	39729
+files/mips	43253
+files/pi	90788
+files/pi32	90788
+files/snapmaker-u1	32215
+files/x86	90788
+files/x86-desktop	90788
+# program/: code and data (text+data) of a program, at every landing. ubuntu is what GitHub's
+# Build links, packaging-link what land-gate's step of that name links.
+program/packaging-link	53646
+program/ubuntu	54617
+# package/: the file a release publishes, program included, before it is published.
+package/ad5m	52438
+package/android-arm64	134924
+package/android-armv7	120265
+package/android-bundle	141151
+package/android-universal	243062
+package/android-x86_64	138551
+package/cc1	45548
+package/k2	58793
+package/mips	62755
+package/pi	115138
+package/pi32	114048
+package/snapmaker-u1	45430
+package/x86	116102
+package/x86-desktop	115682

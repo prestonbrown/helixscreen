@@ -48,6 +48,11 @@
 #                     branch's packaged units compiled with mocks off, their objects
 #                     scanned for mock symbols. The release gate's cross build sees the
 #                     linked result; this sees it before the branch lands
+#   package-size      scripts/package_size.py files: every platform's package without
+#                     its program, staged by the release's own rules, against main's
+#                     last numbers and the ceilings of package_size_limits.tsv. No
+#                     compile. After app-build, which writes the translation packs it
+#                     ships. Runs when something a package carries changed
 #   splash-link       CI's "Link splash + watchdog (non-LTO)" job, after app-build:
 #                     make PLATFORM_TARGET=x86-fbdev SKIP_OPTIONAL_DEPS=1 splash
 #                     watchdog, then both binaries must exist. Their compile
@@ -66,7 +71,9 @@
 #                     of its symbols outside a HELIX_ENABLE_REMOTE_CONTROL guard)
 #                     is invisible until a device build. Its own build dir keeps
 #                     the app build's flags stamp, so a gate after the first
-#                     recompiles only what changed. After splash-link (the first
+#                     recompiles only what changed. Its program's code and data are
+#                     then judged too (package_size.py program), against this
+#                     machine's own earlier number. After splash-link (the first
 #                     run builds libhv into that dir and rewrites its headers).
 #                     Runs when a source or build-system path changed
 #                     (gate_select.py)
@@ -155,6 +162,7 @@ export HELIX_TEST_MAX_LOAD=${HELIX_TEST_MAX_LOAD:-0}
 export HELIX_TEST_GATE=1
 HELIX_CLAIM=${HELIX_CLAIM:-$(dirname "$SELF")/helix-claim}
 NO_MOCKS_CHECK=${NO_MOCKS_CHECK:-$(dirname "$SELF")/check_no_mocks.py}
+PACKAGE_SIZE=${PACKAGE_SIZE:-$(dirname "$SELF")/package_size.py}
 GATE_SELECT=${GATE_SELECT:-$(dirname "$SELF")/gate_select.py}
 LAND_GATE_BASE_REF=${LAND_GATE_BASE_REF:-origin/main}
 CI_SHARDS=${CI_SHARDS:-8}
@@ -177,7 +185,7 @@ PLAN="$LAND_GATE_LOGDIR/plan.tsv"
 CHANGED_LIST="$LAND_GATE_LOGDIR/changed.txt"
 RESULTS_DIR="$LAND_GATE_LOGDIR/results"
 
-STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks splash-link packaging-link quality"
+STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks package-size splash-link packaging-link quality"
 
 TIMEOUT_BIN=$(command -v timeout || command -v gtimeout || true)
 
@@ -298,7 +306,8 @@ splash_link() {
 # left the list (a source moved into src/remote/), so a kept binary would pass.
 packaging_link() {
     rm -f build/packaging-link/bin/helix-screen
-    "$MAKE" --no-print-directory HELIX_PACKAGING=1 BUILD_DIR=build/packaging-link
+    "$MAKE" --no-print-directory HELIX_PACKAGING=1 BUILD_DIR=build/packaging-link || return 1
+    "$PACKAGE_SIZE" program packaging-link build/packaging-link/bin/helix-screen --local
 }
 
 # The stamps every compiled object depends on: one that moves rebuilds all of them.
@@ -455,6 +464,7 @@ run_step() {
         lint-xml) step lint-xml "${mk[@]}" lint-xml ;;
         lvgl-event-codes) step lvgl-event-codes "${mk[@]}" check-lvgl-event-codes ;;
         no-mocks) step no-mocks bash "$SELF" --no-mocks-check ;;
+        package-size) step package-size "$PACKAGE_SIZE" files ;;
         splash-link) step splash-link bash "$SELF" --splash-link ;;
         packaging-link) step packaging-link bash "$SELF" --packaging-link ;;
         quality)
@@ -558,6 +568,7 @@ lane() {
                 run_step ui &
                 run_step plugin &
                 run_step no-mocks &
+                run_step package-size &
                 if [ "$SWEEP_WHERE" != local ]; then run_step quality & fi
                 wait
                 # The x86-fbdev build re-installs libhv's headers in the shared
@@ -572,6 +583,7 @@ lane() {
                 blocked ui "app-build failed"
                 blocked plugin "app-build failed"
                 blocked no-mocks "app-build failed"
+                blocked package-size "app-build failed"
                 blocked splash-link "app-build failed"
                 blocked packaging-link "app-build failed"
                 [ "$SWEEP_WHERE" = local ] || blocked quality "app-build failed"

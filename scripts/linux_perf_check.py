@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Main-thread instruction counts and binary size of a Linux build, against a baseline
+"""Main-thread instruction counts of a Linux build, against a baseline
 (prestonbrown/helixscreen#2217).
 
 CPU percent on a printer is the number users feel, but it is noisy and needs the printer.
@@ -23,14 +23,12 @@ Counters:
              visible as one.
   auto       perf when a counter opens, else callgrind.
 
-Sizes: text+data (as `size` counts them) of each --size ELF binary, and the plain byte
-count of each --file-size file (a release zip), as TARGET=PATH, against the baseline's
-per-target bytes.
+Program and package sizes are scripts/package_size.py's.
 
-Run by .github/workflows/nightly.yml (perf-size job), and by hand:
+Run by .github/workflows/nightly.yml (perf job), and by hand:
   scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario print-status
   scripts/linux_perf_check.py --binary build/bin/helix-screen --scenario all --runs 3 \\
-      --size native=build/bin/helix-screen --out /tmp/perf.json
+      --out /tmp/perf.json
 
 The baseline is tests/perf/linux_baseline.json. In "warn" mode a result over its
 tolerance prints a warning and exits 0; in "enforce" mode it exits 1 naming the scenario.
@@ -390,49 +388,6 @@ def measure(binary: str, scenario: str, counter: str, runs: int, settle: float,
     }
 
 
-SHF_WRITE = 0x1
-SHF_ALLOC = 0x2
-SHT_NOBITS = 8
-
-
-def text_data_bytes(binary: str) -> int:
-    """text + data as `size` (Berkeley format) counts them, read from the ELF section headers.
-
-    Every allocated section that is not writable is text (code and read-only data); every
-    allocated, writable section with file contents is data; .bss and other NOBITS sections
-    are neither. Parsing the headers here reads a MIPS or ARM binary on any host, where the
-    host's `size` may not know the target.
-    """
-    import struct
-    with open(binary, "rb") as fh:
-        ident = fh.read(16)
-        if ident[:4] != b"\x7fELF":
-            raise ValueError(f"{binary}: not an ELF file")
-        is64 = ident[4] == 2
-        end = "<" if ident[5] == 1 else ">"
-        if is64:
-            fh.seek(0x28)
-            shoff, = struct.unpack(end + "Q", fh.read(8))
-            fh.seek(0x3A)
-        else:
-            fh.seek(0x20)
-            shoff, = struct.unpack(end + "I", fh.read(4))
-            fh.seek(0x2E)
-        shentsize, shnum = struct.unpack(end + "HH", fh.read(4))
-        total = 0
-        for i in range(shnum):
-            fh.seek(shoff + i * shentsize)
-            raw = fh.read(shentsize)
-            if is64:
-                _, sh_type, flags, _, _, size = struct.unpack(end + "IIQQQQ", raw[:40])
-            else:
-                _, sh_type, flags, _, _, size = struct.unpack(end + "IIIIII", raw[:24])
-            if not flags & SHF_ALLOC:
-                continue
-            if flags & SHF_WRITE and sh_type == SHT_NOBITS:
-                continue
-            total += size
-    return total
 
 
 # the verdict
@@ -446,7 +401,7 @@ def compare(results: dict, baseline: dict) -> list[dict]:
         entry = instr.get("scenarios", {}).get(name, {})
         base = entry.get(r["counter"])
         limit = float(entry.get("tolerance_pct", tol))
-        f = {"kind": "instructions", "name": name, "counter": r["counter"],
+        f = {"name": name, "counter": r["counter"],
              "value": r["median"], "baseline": base}
         if not base:
             f["status"] = "unbaselined"
@@ -455,36 +410,19 @@ def compare(results: dict, baseline: dict) -> list[dict]:
             f["status"] = "over" if f["delta_pct"] > limit else "ok"
             f["limit"] = f"+{limit:g}%"
         findings.append(f)
-    size = baseline.get("size", {})
-    tol_kb = int(size.get("tolerance_kb", 256))
-    for target, value in results.get("sizes", {}).items():
-        base = size.get("targets", {}).get(target)
-        f = {"kind": "size", "name": target, "value": value, "baseline": base}
-        if not base:
-            f["status"] = "unbaselined"
-        else:
-            f["delta_kb"] = round((value - base) / 1024, 1)
-            f["status"] = "over" if f["delta_kb"] > tol_kb else "ok"
-            f["limit"] = f"+{tol_kb} KB"
-        findings.append(f)
     return findings
 
 
 def describe(f: dict) -> str:
-    if f["kind"] == "instructions":
-        what = f"{f['name']} main-thread instructions ({f['counter']}) {f['value'] / 1e6:.1f}M"
-        base = f"baseline {f['baseline'] / 1e6:.1f}M, {f['delta_pct']:+.1f}%" \
-            if f["baseline"] else "no baseline"
-    else:
-        what = f"{f['name']} size {f['value'] / 1024:.0f} KB"
-        base = f"baseline {f['baseline'] / 1024:.0f} KB, {f['delta_kb']:+.1f} KB" \
-            if f["baseline"] else "no baseline"
+    what = f"{f['name']} main-thread instructions ({f['counter']}) {f['value'] / 1e6:.1f}M"
+    base = f"baseline {f['baseline'] / 1e6:.1f}M, {f['delta_pct']:+.1f}%" \
+        if f["baseline"] else "no baseline"
     limit = f", limit {f['limit']}" if f.get("limit") else ""
     return f"{f['status'].upper():11s} {what} ({base}{limit})"
 
 
 def markdown(findings: list[dict], mode: str) -> str:
-    lines = [f"### Linux perf and size ({mode} mode)", "", "| Status | Result |", "|---|---|"]
+    lines = [f"### Linux perf ({mode} mode)", "", "| Status | Result |", "|---|---|"]
     lines += [f"| {f['status']} | {describe(f)[12:]} |" for f in findings]
     return "\n".join(lines) + "\n"
 
@@ -499,10 +437,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--settle", type=float, default=None,
                     help="seconds before the window (40 native, 120 under callgrind)")
     ap.add_argument("--window", type=float, default=30.0)
-    ap.add_argument("--size", action="append", default=[], metavar="TARGET=PATH",
-                    help="a binary whose text+data is checked against the baseline target")
-    ap.add_argument("--file-size", action="append", default=[], metavar="TARGET=PATH",
-                    help="a file (a release zip) whose byte count is checked the same way")
     ap.add_argument("--baseline", default=str(DEFAULT_BASELINE))
     ap.add_argument("--out", help="write the results and findings as JSON here")
     ap.add_argument("--markdown", help="append a results table here (a job summary)")
@@ -517,18 +451,8 @@ def main(argv: list[str] | None = None) -> int:
     if scenarios and not args.binary:
         ap.error("--scenario needs --binary")
 
-    results: dict = {"scenarios": {}, "sizes": {}, "preset": PRESET,
+    results: dict = {"scenarios": {}, "preset": PRESET,
                      "resolution": RESOLUTION, "sim_speed": SIM_SPEED}
-    for specs, read in ((args.size, text_data_bytes), (args.file_size, os.path.getsize)):
-        for spec in specs:
-            target, _, path = spec.partition("=")
-            if not path:
-                ap.error(f"wants TARGET=PATH, got {spec}")
-            try:
-                results["sizes"][target] = read(path)
-            except (OSError, ValueError) as e:
-                log(f"cannot size {target}: {e}")
-                return 2
 
     counter = args.counter
     if scenarios and counter == "auto":

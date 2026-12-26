@@ -49,3 +49,9 @@ jobs:
       run: |
         set -o pipefail
         python3 scripts/ratchet_report.py --days "$DAYS" --markdown | tee -a "$GITHUB_STEP_SUMMARY"
+
+    # What each landing left the packages and the program at (scripts/package_size.py).
+    - name: Package size trend
+      run: |
+        { echo '### Package size'; echo '```'; python3 scripts/package_size.py trend -n 40; echo '```'; } |
+          tee -a "$GITHUB_STEP_SUMMARY"

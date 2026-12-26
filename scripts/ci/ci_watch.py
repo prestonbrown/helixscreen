@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 
 # The workflows ci-watch.yml listens to, by their `name:`. tests/python/test_ci_watch.py
 # checks this against the workflow_run list and against each workflow file.
-WATCHED = ["Build", "esp32-build", "Code Quality", "XML Lint", "Nightly Full Test Suite"]
+WATCHED = ["Build", "esp32-build", "Code Quality", "XML Lint", "Package Size", "Nightly Full Test Suite"]
 # Runs once a day, so its latest run judges a commit hours old: it holds an issue open
 # only when the issue is about it.
 NIGHTLY = "Nightly Full Test Suite"
