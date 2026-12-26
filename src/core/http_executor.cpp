@@ -234,9 +234,15 @@ HttpExecutor& HttpExecutor::slow() {
     return instance;
 }
 
+HttpExecutor& HttpExecutor::kernel() {
+    static HttpExecutor instance("kernel", 1);
+    return instance;
+}
+
 void HttpExecutor::start_all() {
     fast().start();
     slow().start();
+    kernel().start();
 }
 
 void HttpExecutor::stop_all() {
@@ -244,6 +250,7 @@ void HttpExecutor::stop_all() {
     // before fast lane teardown noise starts.
     slow().stop();
     fast().stop();
+    kernel().stop();
 }
 
 } // namespace helix::http

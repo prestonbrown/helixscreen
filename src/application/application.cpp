@@ -36,6 +36,7 @@
 #include "hardware_role_registry.h"
 #include "hardware_validator.h"
 #include "helix_version.h"
+#include "host_identity.h"
 #include "i_moonraker_client.h"
 #include "input_settings_manager.h"
 #include "job_queue_state.h"
@@ -702,9 +703,12 @@ int Application::run(int argc, char** argv) {
     // Phase 9b: Initialize Moonraker (creates client + API)
     // PrinterState exists from phase 9a.
     // Start HTTP executors first — the Moonraker APIs submit to them on
-    // every request. Two lanes (fast for REST, slow for file transfers)
+    // every request. Separate lanes (fast for REST, slow for file transfers)
     // prevent a large upload from head-of-line blocking status polls.
     helix::http::HttpExecutor::start_all();
+    // Learn this machine's addresses now: they are the fallback answer to "is the
+    // printer this machine" if a hung driver keeps the kernel from answering later.
+    (void)helix::local_interface_ips();
     if (!m_session.init_moonraker()) {
         shutdown();
         return 1;

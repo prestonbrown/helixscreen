@@ -226,8 +226,8 @@ void WifiLinkMonitor::poll() {
     const bool freq_ok = wifi->reports_frequency();
     wifi->get_status_async(lifetime_.token(), [this, netdev,
                                                freq_ok](const WifiBackend::ConnectionStatus& st) {
-        auto& pool = http::HttpExecutor::fast();
-        if (!st.connected || st.unresponsive || !pool.running()) {
+        auto& lane = http::HttpExecutor::kernel();
+        if (!st.connected || st.unresponsive || !lane.running()) {
             take_sample(st, {}, netdev, freq_ok);
             return;
         }
@@ -239,7 +239,7 @@ void WifiLinkMonitor::poll() {
         // WiFi driver can hold for as long as it hangs.
         auto reading = std::make_shared<char>();
         radio_read_ = reading;
-        pool.submit([this, reading, tok = lifetime_.token(), st, netdev, freq_ok]() {
+        lane.submit([this, reading, tok = lifetime_.token(), st, netdev, freq_ok]() {
             std::ifstream f("/proc/net/wireless");
             std::stringstream buf;
             buf << f.rdbuf();

@@ -18,8 +18,8 @@ namespace helix {
 ///
 /// Listing interfaces and addresses takes the kernel's network lock, which a
 /// hung WiFi driver can hold for as long as it hangs. ask() runs the question
-/// on a worker and waits at most kWait for it. While one is stuck, callers get
-/// the last answer at once and no second worker is tied up.
+/// on the kernel lane and waits at most kWait for it. While one is stuck,
+/// callers get the last answer at once.
 ///
 /// Give each question one static instance. Safe from any thread.
 template <typename T> class KernelQuery {
@@ -29,24 +29,26 @@ template <typename T> class KernelQuery {
     /// The answer, or the last one when the kernel is slow. nullopt when it is
     /// slow and has never answered.
     template <typename F> std::optional<T> ask(F question) {
-        auto& pool = http::HttpExecutor::fast();
-        // A worker may wait on the kernel, but never on its own pool.
-        if (!pool.running() || pool.on_thread() || http::HttpExecutor::slow().on_thread()) {
-            return question();
-        }
+        auto& lane = http::HttpExecutor::kernel();
         auto state = state_;
+        if (!lane.running() || lane.on_thread()) {
+            T answer = question();
+            std::lock_guard<std::mutex> lock(state->mutex);
+            state->last = std::move(answer);
+            return state->last;
+        }
         std::unique_lock<std::mutex> lock(state->mutex);
         if (!state->asking) {
             state->asking = true;
             state->give_up = std::chrono::steady_clock::now() + kWait;
             lock.unlock();
-            // Ends the question even if the pool drops the work unrun.
+            // Ends the question even if the lane drops the work unrun.
             std::shared_ptr<void> done(nullptr, [state](void*) {
                 std::lock_guard<std::mutex> l(state->mutex);
                 state->asking = false;
                 state->answered.notify_all();
             });
-            pool.submit([state, done = std::move(done), question = std::move(question)]() {
+            lane.submit([state, done = std::move(done), question = std::move(question)]() {
                 T answer = question();
                 std::lock_guard<std::mutex> l(state->mutex);
                 state->last = std::move(answer);
