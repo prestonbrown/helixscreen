@@ -6501,6 +6501,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : 'Зонд показал срабатывание ещё до начала движения: он не втянулся, сопло касается стола или его сигнал инвертирован.'
   The probe was already triggered before the move started.: 'Зонд уже сработал до начала перемещения.'
+  The printer's firmware does not allow tuning it: "Прошивка принтера не разрешает настройку"
   The printer's firmware sets this nozzle size: "Размер этого сопла задаёт прошивка принтера"
   The printer's map changed: "Карта на принтере изменилась"
   The printer's motors are calibrated. The switch is saved on the printer.: 'Моторы принтера откалиброваны. Переключатель сохраняется на принтере.'
@@ -7675,6 +7676,8 @@ translations:
   '{} Tools': 'Инструментов: {}'
   '{} accelerometers': 'Акселерометров: {}'
   '{} already has filament recorded. Load it on its own.': 'Для {} уже записан филамент. Загрузите его отдельно.'
+  '{} has no material set. Load it on its own to choose one.': 'Для {} не задан материал. Загрузите отдельно, чтобы выбрать.'
+  '{} has no material set. Pick what you are loading.': 'Для {} не задан материал. Выберите, что вы загружаете.'
   '{} and {}': '{} и {}'
   '{} and {} are both mapped here': '{} и {} оба назначены сюда'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

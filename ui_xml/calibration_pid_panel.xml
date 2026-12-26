@@ -10,6 +10,7 @@
     <!-- A heater card, idle and picked -->
     <style name="pid_card_idle" bg_color="#elevated_bg" bg_opa="24%" border_color="#primary" border_opa="0"/>
     <style name="pid_card_picked" bg_color="#primary" bg_opa="12%" border_color="#primary" border_opa="255"/>
+    <style name="pid_card_locked" opa="50%"/>
     <style name="pid_note_warn" text_color="#warning"/>
     <style name="pid_note_quiet" text_color="#text_muted"/>
   </styles>
@@ -41,8 +42,8 @@
                            left_label="Heater" right_label="Calibrate at" secondary_name="btn_advanced"
                            secondary_text="Advanced" secondary_callback="on_pid_advanced" primary_name="btn_start"
                            primary_bind_text="pid_cta_text" primary_callback="on_pid_start"
-                           primary_disabled_cond="pid_cal_not_idle eq 1" status_subject="pid_duration_text"
-                           status_sub_subject="pid_restart_note">
+                           primary_disabled_cond="pid_cal_not_idle eq 1 or pid_selected_locked eq 1"
+                           status_subject="pid_duration_text" status_sub_subject="pid_restart_note">
           <!-- What is calibrated, and what it runs today -->
           <lv_obj name="btn_heater_extruder"
                   width="100%" height="content" style_radius="#border_radius" style_border_width="2"
@@ -51,19 +52,24 @@
             <bind_style name="pid_card_picked" subject="pid_heater_is_extruder" ref_value="1"/>
             <bind_style name="pid_card_idle" subject="pid_heater_is_extruder" ref_value="0"/>
             <style name="styles.press_wash" selector="pressed"/>
+            <style name="pid_card_locked" selector="disabled"/>
+            <bind_state_if_eq subject="pid_nozzle_locked" state="disabled" ref_value="1"/>
             <event_cb trigger="clicked" callback="on_pid_heater_extruder"/>
             <text_small text="Nozzle"
                         style_text_font="#cal_font_name_bold" style_text_color="#text" clickable="false"
                         event_bubble="true"/>
             <text_small width="100%"
                         bind_text="pid_nozzle_today" style_text_font="#cal_font_detail" style_text_color="#text_muted"
-                        long_mode="wrap" clickable="false" event_bubble="true"/>
+                        long_mode="wrap" clickable="false" event_bubble="true">
+              <!-- A locked card at 480x272 has room for its reason alone -->
+              <bind_flag_if cond="ui_breakpoint eq 0 and pid_nozzle_locked eq 1" flag="hidden"/>
+            </text_small>
             <text_small width="100%"
                         bind_text="pid_nozzle_note" style_text_font="#cal_font_detail" long_mode="wrap"
                         clickable="false" event_bubble="true">
               <bind_style name="pid_note_warn" subject="pid_nozzle_note_warn" ref_value="1"/>
               <bind_style name="pid_note_quiet" subject="pid_nozzle_note_warn" ref_value="0"/>
-              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="ui_breakpoint eq 0 and pid_nozzle_locked eq 0" flag="hidden"/>
             </text_small>
           </lv_obj>
           <lv_obj name="btn_heater_bed"
@@ -73,19 +79,24 @@
             <bind_style name="pid_card_picked" subject="pid_heater_is_extruder" ref_value="0"/>
             <bind_style name="pid_card_idle" subject="pid_heater_is_extruder" ref_value="1"/>
             <style name="styles.press_wash" selector="pressed"/>
+            <style name="pid_card_locked" selector="disabled"/>
+            <bind_state_if_eq subject="pid_bed_locked" state="disabled" ref_value="1"/>
             <event_cb trigger="clicked" callback="on_pid_heater_bed"/>
             <text_small text="Bed"
                         style_text_font="#cal_font_name_bold" style_text_color="#text" clickable="false"
                         event_bubble="true"/>
             <text_small width="100%"
                         bind_text="pid_bed_today" style_text_font="#cal_font_detail" style_text_color="#text_muted"
-                        long_mode="wrap" clickable="false" event_bubble="true"/>
+                        long_mode="wrap" clickable="false" event_bubble="true">
+              <!-- A locked card at 480x272 has room for its reason alone -->
+              <bind_flag_if cond="ui_breakpoint eq 0 and pid_bed_locked eq 1" flag="hidden"/>
+            </text_small>
             <text_small width="100%"
                         bind_text="pid_bed_note" style_text_font="#cal_font_detail" long_mode="wrap" clickable="false"
                         event_bubble="true">
               <bind_style name="pid_note_warn" subject="pid_bed_note_warn" ref_value="1"/>
               <bind_style name="pid_note_quiet" subject="pid_bed_note_warn" ref_value="0"/>
-              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+              <bind_flag_if cond="ui_breakpoint eq 0 and pid_bed_locked eq 0" flag="hidden"/>
             </text_small>
           </lv_obj>
           <!-- Which extruder the nozzle card means, on a printer with several -->

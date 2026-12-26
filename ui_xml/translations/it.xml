@@ -6170,6 +6170,7 @@
   <translation tag="The printer&apos;s computer fell behind" it="Il computer della stampante è rimasto indietro"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." it="Non è stato possibile leggere la configurazione della stampante, quindi non è cambiato nulla."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" it="Il firmware della stampante sceglie dove passare a filamento esaurito"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" it="Il firmware della stampante non ne consente la taratura"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" it="Il firmware della stampante imposta questa dimensione dell&apos;ugello"/>
   <translation tag="The printer&apos;s map changed" it="La mappa della stampante è cambiata"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." it="I motori della stampante sono calibrati. L&apos;interruttore è salvato sulla stampante."/>
@@ -7531,6 +7532,8 @@
   <translation tag="{} has no filament" it="{} non ha filamento"/>
   <translation tag="{} has no filament type set" it="{} non ha un tipo di filamento impostato"/>
   <translation tag="{} has no hotend" it="{} non ha un hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." it="{} non ha un materiale impostato. Caricalo da solo per sceglierne uno."/>
+  <translation tag="{} has no material set. Pick what you are loading." it="{} non ha un materiale impostato. Scegli cosa stai caricando."/>
   <translation tag="{} heard, 3 must agree" it="{} rilevati, 3 devono concordare"/>
   <translation tag="{} heater turned off" it="Riscaldatore {} spento"/>
   <translation tag="{} heats this lane to about" it="{} scalda questa corsia a circa"/>

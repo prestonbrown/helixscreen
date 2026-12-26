@@ -6595,6 +6595,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : 'De probe was al geactiveerd voordat hij bewoog: hij is niet ingetrokken, de nozzle raakt het bed of het signaal is omgekeerd.'
   The probe was already triggered before the move started.: De probe was al geactiveerd voordat de beweging begon.
+  The printer's firmware does not allow tuning it: "De printerfirmware staat afstellen niet toe"
   The printer's firmware sets this nozzle size: De firmware van de printer bepaalt deze nozzlediameter
   The printer's map changed: "De tabel op de printer is gewijzigd"
   The printer's motors are calibrated. The switch is saved on the printer.: 'De motoren van de printer zijn gekalibreerd. De schakelaar wordt op de printer opgeslagen.'
@@ -7797,6 +7798,8 @@ translations:
   '{} Tools': '{} tools'
   '{} accelerometers': '{} accelerometers'
   '{} already has filament recorded. Load it on its own.': 'Voor {} is al filament geregistreerd. Laad het apart.'
+  '{} has no material set. Load it on its own to choose one.': 'Voor {} is geen materiaal ingesteld. Laad het apart om er een te kiezen.'
+  '{} has no material set. Pick what you are loading.': 'Voor {} is geen materiaal ingesteld. Kies wat je laadt.'
   '{} and {}': '{} en {}'
   '{} and {} are both mapped here': '{} en {} zijn hier allebei toegewezen'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

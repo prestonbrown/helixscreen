@@ -6170,6 +6170,7 @@
   <translation tag="The printer&apos;s computer fell behind" en="The printer&apos;s computer fell behind"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." en="The printer&apos;s config could not be read, so nothing was changed."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" en="The printer&apos;s firmware chooses where to switch on runout"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" en="The printer&apos;s firmware does not allow tuning it"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" en="The printer&apos;s firmware sets this nozzle size"/>
   <translation tag="The printer&apos;s map changed" en="The printer&apos;s map changed"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." en="The printer&apos;s motors are calibrated. The switch is saved on the printer."/>
@@ -7531,6 +7532,8 @@
   <translation tag="{} has no filament" en="{} has no filament"/>
   <translation tag="{} has no filament type set" en="{} has no filament type set"/>
   <translation tag="{} has no hotend" en="{} has no hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." en="{} has no material set. Load it on its own to choose one."/>
+  <translation tag="{} has no material set. Pick what you are loading." en="{} has no material set. Pick what you are loading."/>
   <translation tag="{} heard, 3 must agree" en="{} heard, 3 must agree"/>
   <translation tag="{} heater turned off" en="{} heater turned off"/>
   <translation tag="{} heats this lane to about" en="{} heats this lane to about"/>

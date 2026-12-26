@@ -6178,6 +6178,7 @@
   <translation tag="The printer&apos;s computer fell behind" fr="L&apos;ordinateur de l&apos;imprimante a pris du retard"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." fr="La configuration de l&apos;imprimante n&apos;a pas pu être lue, rien n&apos;a donc été modifié."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" fr="Le firmware de l&apos;imprimante choisit lui-même vers où basculer en fin de filament"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" fr="Le firmware de l&apos;imprimante n&apos;autorise pas son réglage"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" fr="Le firmware de l&apos;imprimante définit cette taille de buse"/>
   <translation tag="The printer&apos;s map changed" fr="La table de l&apos;imprimante a changé"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." fr="Les moteurs de l&apos;imprimante sont calibrés. L&apos;interrupteur est enregistré sur l&apos;imprimante."/>
@@ -7539,6 +7540,8 @@
   <translation tag="{} has no filament" fr="{} n&apos;a pas de filament"/>
   <translation tag="{} has no filament type set" fr="{} n&apos;a aucun type de filament défini"/>
   <translation tag="{} has no hotend" fr="{} n&apos;a pas de hotend"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." fr="Aucun matériau n’est défini pour {}. Chargez-le seul pour en choisir un."/>
+  <translation tag="{} has no material set. Pick what you are loading." fr="Aucun matériau n’est défini pour {}. Choisissez ce que vous chargez."/>
   <translation tag="{} heard, 3 must agree" fr="{} captés, 3 doivent concorder"/>
   <translation tag="{} heater turned off" fr="Chauffage {} désactivé"/>
   <translation tag="{} heats this lane to about" fr="{} chauffe cette voie à environ"/>

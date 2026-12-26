@@ -6501,6 +6501,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : 'プローブが移動を始める前から反応していました: 格納されていない、ノズルがベッドに接触している、または信号が反転しています。'
   The probe was already triggered before the move started.: '移動開始前からプローブが反応していました。'
+  The printer's firmware does not allow tuning it: "プリンターのファームウェアが調整を許可していません"
   The printer's firmware sets this nozzle size: "このノズルサイズはプリンターのファームウェアが設定します"
   The printer's map changed: "プリンターのマップが変わりました"
   The printer's motors are calibrated. The switch is saved on the printer.: 'プリンターのモーターはキャリブレーション済みです。スイッチはプリンターに保存されます。'
@@ -7675,6 +7676,8 @@ translations:
   '{} Tools': '{} ツール'
   '{} accelerometers': 加速度センサー {} 個
   '{} already has filament recorded. Load it on its own.': '{}には既にフィラメントが登録されています。単独で装填してください。'
+  '{} has no material set. Load it on its own to choose one.': '{}に素材が設定されていません。単独でロードすると選択できます。'
+  '{} has no material set. Pick what you are loading.': '{}に素材が設定されていません。ロードする素材を選んでください。'
   '{} and {}': '{}と{}'
   '{} and {} are both mapped here': '{} と {} の両方がここに割り当てられています'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

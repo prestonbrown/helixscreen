@@ -53,7 +53,7 @@ struct AutoScrewsTiltResults {
  *
  * @param status         auto_screws_tilt_adjust status object
  * @param config_section configfile.settings.auto_screws_tilt_adjust
- *                       (screw1..4 as "x,y", screw1_name..4_name)
+ *                       (screw1..4 as [x, y] or "x,y", screw1_name..4_name)
  * @param pitch_mm       bed screw thread pitch for the clock-minute conversion
  */
 AutoScrewsTiltResults parse_auto_screws_tilt(const nlohmann::json& status,

@@ -30,6 +30,7 @@
 #include "signal_macro_names.h"
 
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -897,6 +898,7 @@ class PrinterDiscovery {
     void parse_calibration_in_config(const nlohmann::json& settings) {
         calibration_in_config_ = calibration::results_in_config(settings);
         heater_controls_in_config_ = calibration::heater_controls_in_config(settings);
+        pid_locked_heaters_ = calibration::pid_locked_heaters(settings);
     }
 
     /// Step id to the result its config holds; empty before discovery.
@@ -907,6 +909,11 @@ class PrinterDiscovery {
     /// Heater name to the tuned control its config runs; empty before discovery.
     [[nodiscard]] const calibration::HeaterControls& heater_controls_in_config() const {
         return heater_controls_in_config_;
+    }
+
+    /// Whether the firmware lets @p heater be calibrated; true before discovery.
+    [[nodiscard]] bool pid_calibrate_allowed(const std::string& heater) const {
+        return pid_locked_heaters_.count(heater) == 0;
     }
 
     /// Read whether the firmware runs its print-start macro before streaming
@@ -1387,6 +1394,7 @@ class PrinterDiscovery {
     std::optional<ProbeXYOffset> probe_xy_offset_;          ///< Z probe x_offset/y_offset
     calibration::ConfigResults calibration_in_config_;      ///< From configfile.settings
     calibration::HeaterControls heater_controls_in_config_; ///< From configfile.settings
+    std::set<std::string> pid_locked_heaters_;              ///< From configfile.settings
     std::optional<double> z_position_endstop_;              ///< stepper_z position_endstop (mm)
     bool firmware_runs_start_macro_before_file_ = false;    ///< start_macro_injection.h
     int chamber_fan_resting_deci_ = 0; ///< Cooling fan's configured resting/off target
