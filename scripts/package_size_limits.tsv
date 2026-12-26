@@ -11,32 +11,32 @@ growth/fail_kb	256
 ceiling/margin_kb	1024
 ceiling/loose_kb	3072
 # files/: a package without its compiled half, zipped (make package-files), at every landing.
-files/ad5m	39295
-files/android	74114
-files/cc1	32404
-files/k2	39729
-files/mips	43253
-files/pi	90788
-files/pi32	90788
-files/snapmaker-u1	32215
-files/x86	90788
-files/x86-desktop	90788
+files/ad5m	29198
+files/android	59989
+files/cc1	22066
+files/k2	29199
+files/mips	33156
+files/pi	80334
+files/pi32	80334
+files/snapmaker-u1	22220
+files/x86	80334
+files/x86-desktop	80334
 # program/: code and data (text+data) of a program, at every landing. ubuntu is what GitHub's
 # Build links, packaging-link what land-gate's step of that name links.
 program/packaging-link	53646
 program/ubuntu	54617
 # package/: the file a release publishes, program included, before it is published.
-package/ad5m	52438
-package/android-arm64	134924
-package/android-armv7	120265
-package/android-bundle	141151
-package/android-universal	243062
-package/android-x86_64	138551
-package/cc1	45548
-package/k2	58793
-package/mips	62755
-package/pi	115138
-package/pi32	114048
-package/snapmaker-u1	45430
-package/x86	116102
-package/x86-desktop	115682
+package/ad5m	42341
+package/android-arm64	120799
+package/android-armv7	106140
+package/android-bundle	127026
+package/android-universal	228937
+package/android-x86_64	124426
+package/cc1	35210
+package/k2	48263
+package/mips	52658
+package/pi	104684
+package/pi32	103594
+package/snapmaker-u1	35435
+package/x86	105648
+package/x86-desktop	105228
