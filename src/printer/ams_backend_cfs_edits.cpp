@@ -118,6 +118,7 @@ std::function<void()> AmsBackendCfs::on_edit_started_locked(int slot_index, cons
 }
 
 AmsError AmsBackendCfs::send_edit(int slot_index, const std::string& command,
+                                  helix::SharedCallback<void()> taken,
                                   helix::SharedCallback<void(const MoonrakerError&)> refused) {
     std::optional<helix::cfs::DaemonMaterial> notice;
     {
@@ -127,7 +128,8 @@ AmsError AmsBackendCfs::send_edit(int slot_index, const std::string& command,
         }
     }
     // The daemon hears of a write only once Klipper has run it.
-    const auto written = [this, notice] {
+    const auto written = [this, notice, taken] {
+        taken();
         if (notice) {
             notify_slot_daemon(*notice);
         }

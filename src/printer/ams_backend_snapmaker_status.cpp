@@ -535,7 +535,10 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
             if (op_state == "unload_finish" && outcome_is_new) {
                 fx.unloaded_lanes.push_back(i);
             }
-            if (outcome_is_new && ams_action_is_busy(fx.action)) {
+            // A feed of ours can be over before any frame shows it under way.
+            const bool ours =
+                outcome_is_new && std::exchange(feed_asked_[static_cast<size_t>(i)], false);
+            if (ours || (outcome_is_new && ams_action_is_busy(fx.action))) {
                 fx.action = AmsAction::IDLE;
                 system_info_.operation_detail.clear();
                 // By name: another head may be on the carriage. A failed feed stays hot for the

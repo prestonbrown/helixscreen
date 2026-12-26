@@ -88,7 +88,6 @@ AmsError AmsBackendHappyHare::plan_job_locked(const JobRequest& want, JobPlan& p
     // Each of these heats the nozzle itself and parks the toolhead.
     plan.firmware_phases = true;
     plan.home_first = true;
-    plan.heats_nozzle = true;
     return AmsErrorHelper::success();
 }
 
@@ -130,7 +129,7 @@ JobVerdict AmsBackendHappyHare::judge_job_locked(const JobPlan& plan, JobOutcome
         return {};
     }
     spdlog::warn("[AMS HappyHare] '{}' answered ok but never started", plan.gcode);
-    return {JobVerdict::Kind::Ignored,
+    return {JobVerdict::Kind::Failed,
             lv_tr("The filament system didn't start the operation. Check the console.")};
 }
 

@@ -645,6 +645,7 @@ struct AfcEditedLaneFixture : HelixTestFixture {
         edit.material = "PETG";
         edit.color_rgb = 0x1E5AA8;
         REQUIRE(helix::test::apply_edit(helper, 0, edit).success());
+        helper.pending_gcode_complete();
 
         helper.clear_captured_gcodes();
     }

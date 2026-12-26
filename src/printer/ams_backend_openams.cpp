@@ -834,14 +834,16 @@ helix::ams::EditPlan AmsBackendOpenAms::plan_edit_locked(int slot_index, const S
 }
 
 AmsError AmsBackendOpenAms::send_edit(int slot_index, const std::string& command,
+                                      helix::SharedCallback<void()> taken,
                                       helix::SharedCallback<void(const MoonrakerError&)> refused) {
     auto token = lifetime_.token();
     client_->send_jsonrpc(
         "server.openams_spoolman.edit", json::parse(command, nullptr, false),
-        [this, token, slot_index](const json&) {
+        [this, token, slot_index, taken](const json&) {
             // The status that follows is the echo. The answer stands for what it does
             // not restate (a weight it rounds, a vendor it normalizes).
-            token.defer("AmsBackendOpenAms::edit_accepted", [this, slot_index]() {
+            token.defer("AmsBackendOpenAms::edit_accepted", [this, slot_index, taken]() {
+                taken();
                 helix::ams::acknowledge_pending(lane_id(slot_index));
                 query_component_status();
             });

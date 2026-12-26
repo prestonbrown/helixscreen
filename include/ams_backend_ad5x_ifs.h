@@ -279,6 +279,7 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
     on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
     void record_edit_locked(int slot_index, const SlotInfo& edited) override;
     AmsError send_edit(int slot_index, const std::string& command,
+                       helix::SharedCallback<void()> taken,
                        helix::SharedCallback<void(const MoonrakerError&)> refused) override;
     /// Ejects the lane when what was asked for is not at the toolhead.
     AmsError do_unload_filament(int slot_index) override;

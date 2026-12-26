@@ -415,15 +415,18 @@ void AmsBackendAd5xIfs::record_edit_locked(int slot_index, const SlotInfo& edite
 }
 
 AmsError AmsBackendAd5xIfs::send_edit(int slot_index, const std::string& command,
+                                      helix::SharedCallback<void()> taken,
                                       helix::SharedCallback<void(const MoonrakerError&)> refused) {
     if (ifs_module_live_.load()) {
-        return AmsEngineBackend::send_edit(slot_index, command, std::move(refused));
+        return AmsEngineBackend::send_edit(slot_index, command, std::move(taken),
+                                           std::move(refused));
     }
     // Z-Mod reads the file anew on every GET_ZCOLOR. Its CHANGE_ZCOLOR would open a dialog in
     // Mainsail and on the printer's own screen.
     if (AmsError err = write_adventurer_json(slot_index, command); !err.success()) {
         return err;
     }
+    taken();
     if (!has_ifs_vars_) {
         return AmsErrorHelper::success();
     }
