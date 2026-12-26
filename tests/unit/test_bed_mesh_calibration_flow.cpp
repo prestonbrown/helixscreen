@@ -221,7 +221,7 @@ TEST_CASE("an unknown command line fails only a shipped sequence", "[bed_mesh_fl
     const Row rows[] = {
         {"shipped", true, "// Unknown command:\"LOAD_CELL_SAVE_TARE\"", true},
         {"any other", false, "// Unknown command:\"CLEAN_NOZZLE\"", false},
-        {"only mentioned", true, "// Skipping Unknown command:\"FOO\" in a narration line", false},
+        {"only mentioned", true, "// Skipping Unknown command:\"FOO\": serial error: retry", false},
     };
     for (const Row& row : rows) {
         INFO(row.name);

@@ -305,7 +305,7 @@ class AutoScrewsTiltCollector : public std::enable_shared_from_this<AutoScrewsTi
     /// shared one.
     ///
     /// Every failure is terminal here, including TIMEOUT and
-    /// CONNECTION_LOST, which report_collector_rpc_error() absorbs for the
+    /// CONNECTION_LOST, which CalibrationCollector::on_rpc_error() absorbs for the
     /// line-driven collectors (prestonbrown/helixscreen#1543). Those wait on
     /// console lines from ONE long macro, so losing the transport and
     /// continuing to listen is safe. This is a chain of five dependent RPCs:

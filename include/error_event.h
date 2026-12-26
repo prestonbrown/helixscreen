@@ -232,4 +232,12 @@ struct GcodeErrorLine {
     return {};
 }
 
+/// True for a line Klipper marks as an error: `!! ` from any command that raises, or
+/// an `Error:` prefix. An info line (`// ...`) never is, whatever words it carries: a
+/// raising command always follows its details with a `!!` line, and a firmware reports
+/// a sensor retry or a fit residual as info while the command runs on.
+[[nodiscard]] inline bool is_klipper_error_line(const std::string& line) {
+    return parse_gcode_error_line(line).prefix != GcodeErrorPrefix::None;
+}
+
 } // namespace helix
