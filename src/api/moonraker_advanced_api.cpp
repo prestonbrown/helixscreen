@@ -875,7 +875,11 @@ class CalibrationCollector : public std::enable_shared_from_this<CalibrationColl
     /// printer's own opinion.
     void on_rpc_error(PrinterState& state, const MoonrakerError& err, uint32_t backstop_ms) {
         if (!err.command_may_still_run(core_.sent())) {
-            end_on_rpc_error(err);
+            spdlog::error("[MoonrakerAPI] Failed to send {}: {}", spec_.command, err.message);
+            cancel();
+            if (on_error_) {
+                on_error_(err);
+            }
             return;
         }
         const bool timed_out = err.type == MoonrakerErrorType::TIMEOUT;
@@ -884,15 +888,6 @@ class CalibrationCollector : public std::enable_shared_from_this<CalibrationColl
                      "listening - calibration may still be running",
                      spec_.command, timed_out ? "timeout" : "disconnect");
         core_.arm_idle_fallback(state, backstop_ms, /*stream_intact=*/timed_out);
-    }
-
-    /// Terminal: the request was refused or the printer reported a failure.
-    void end_on_rpc_error(const MoonrakerError& err) {
-        spdlog::error("[MoonrakerAPI] Failed to send {}: {}", spec_.command, err.message);
-        cancel();
-        if (on_error_) {
-            on_error_(err);
-        }
     }
 
     /// End the run as failed. The first end wins.
@@ -1093,8 +1088,6 @@ namespace helix {
  *   - "Unknown command" naming proc.command_word: firmware cannot do this
  *   - is_klipper_error_line()
  *   - proc.failure_pattern: the firmware ending the run in its own words
- *
- * No timeout here; the caller owns the UI-level one.
  */
 class PACalibrateCollector final : public CalibrationCollector {
   public:
@@ -1148,6 +1141,7 @@ class PACalibrateCollector final : public CalibrationCollector {
             }
             spdlog::debug("[PACalibrateCollector] Attempt {} of ~{} (k={:.4f})", attempt,
                           proc_.expected_attempts, k_so_far);
+            note_progress();
             if (on_progress_)
                 on_progress_(attempt, proc_.expected_attempts, k_so_far);
             return;
@@ -3067,26 +3061,18 @@ MoonrakerAdvancedAPI::start_pa_calibrate(const helix::pacal::Procedure& proc,
                                                             on_error, std::move(on_progress));
     collector->start();
 
-    const std::string command_word = proc.command_word;
-
     // silent=true: a refusal is rendered by the panel as the whole stage, in the
     // machine's own words. A global toast on top of that says it twice.
     api_.execute_gcode(
         proc.start_gcode, nullptr,
-        [collector, command_word](const MoonrakerError& err) {
+        [collector, timeout_ms = proc.timeout_ms](const MoonrakerError& err) {
             // Same contract as PID_CALIBRATE: the console result line, not this
-            // RPC, is the authority. A calibration that spends two minutes
-            // heating can outlive the RPC timeout and still be running, so on
-            // timeout we leave the collector listening.
-            if (err.type == MoonrakerErrorType::TIMEOUT) {
-                spdlog::warn("[MoonrakerAPI] {} RPC timed out; collector still listening for"
-                             " result (calibration may still be running)",
-                             command_word);
-                return;
-            }
-            collector->end_on_rpc_error(err);
+            // RPC, is the authority. The firmware measures on through a timeout or
+            // a dropped socket.
+            collector->on_rpc_error(get_printer_state(), err, timeout_ms);
         },
         proc.timeout_ms, true);
+    collector->note_sent();
 
     // Klipper cannot interrupt a running command, so cancelling only stops
     // listening: the firmware finishes the measurement it is in.
