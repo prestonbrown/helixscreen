@@ -146,6 +146,12 @@ class AmsBackendAce : public AmsSubscriptionBackend {
         return reset_available();
     }
     AmsError cancel() override;
+    /// Every ACE operation is one ACE_CHANGE_TOOL holding Klipper's gcode queue
+    /// to its end. A TOOL=-1 sent meanwhile runs after it and unloads what it
+    /// loaded, so no Abort is offered.
+    [[nodiscard]] bool can_cancel_operation() const override {
+        return false;
+    }
     /// Also forgets the toolchange target the driver last stated, so the next
     /// frame cannot re-raise the toolchange the restart already ended.
     void on_klipper_restarted() override;
@@ -673,7 +679,7 @@ class AmsBackendAce : public AmsSubscriptionBackend {
     int rest_instance_ = 0;
 
     /// Guards ACE's own RPC and REST callbacks. Separate from the base
-    /// lifetime_ because cancel() and on_stopping() expire these without
+    /// lifetime_ because on_stopping() expires these without
     /// expiring the status subscription.
     helix::AsyncLifetimeGuard op_lifetime_;
 

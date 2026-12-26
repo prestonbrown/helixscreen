@@ -1102,27 +1102,6 @@ TEST_CASE("ACE target_index leaves an error and a screen-started load alone", "[
     }
 }
 
-TEST_CASE("ACE Abort during an unload the unit reads ready still sends the cancel",
-          "[ams][ace][cancel][idle_cancel]") {
-    // The idle-cancel gate reads the action, so the unload must keep it.
-    AmsBackendAceTestHelper helper;
-    helper.set_running(true);
-    json bootstrap = json::object();
-    bootstrap["ace_instance_0"] = make_kobra_instance_object();
-    bootstrap["ace"] = make_kobra_manager_object(-1);
-    helper.test_handle_status_update({{"params", json::array({bootstrap, 4242.0})}});
-
-    REQUIRE(helper.unload_filament(0).success());
-    json unit_frame = json::object();
-    unit_frame["ace_instance_0"] = {{"status", "ready"}};
-    helper.test_handle_status_update({{"params", json::array({unit_frame, 4243.0})}});
-    helper.captured_gcodes.clear();
-
-    REQUIRE(helper.cancel().success());
-    CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_CHANGE_TOOL TOOL=-1"});
-    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
-}
-
 TEST_CASE("ACE unload sent from the screen stays UNLOADING through a unit's ready frame",
           "[ams][ace]") {
     AmsBackendAceTestHelper helper;
@@ -1145,25 +1124,6 @@ TEST_CASE("ACE unload sent from the screen stays UNLOADING through a unit's read
 
     helper.pending_ack();
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
-}
-
-TEST_CASE("ACE cancelled load leaves a later driver toolchange to end IDLE", "[ams][ace]") {
-    AmsBackendAceTestHelper helper;
-    helper.set_running(true);
-    json bootstrap = json::object();
-    bootstrap["ace_instance_0"] = make_kobra_instance_object();
-    bootstrap["ace"] = make_kobra_manager_object(-1);
-    helper.test_handle_status_update({{"params", json::array({bootstrap, 4242.0})}});
-
-    REQUIRE(helper.load_filament(2).success());
-    REQUIRE(helper.cancel().success());
-    REQUIRE(helper.get_test_system_info().action == AmsAction::IDLE);
-
-    // A toolchange the printer starts itself, then seats.
-    notify_ace(helper, {{"target_index", 1}});
-    REQUIRE(helper.get_test_system_info().action == AmsAction::LOADING);
-    notify_ace(helper, {{"current_index", 1}, {"target_index", -1}});
     CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
 }
 
@@ -1354,18 +1314,6 @@ TEST_CASE("ACE load and unload resolve in the queue pass after the ack",
         REQUIRE(helper.get_test_system_info().action == AmsAction::UNLOADING);
         CHECK(UpdateQueueTestAccess::passes_until(idle) == 1);
     }
-}
-
-TEST_CASE("ACE load answered after a cancel leaves the cancelled state alone",
-          "[ams][ace][threading][1847]") {
-    AceLiveAckHelper helper;
-
-    REQUIRE(helper.load_filament(2).success());
-    // The ack is queued; the user cancels before it runs.
-    REQUIRE(helper.cancel().success());
-    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
-
-    CHECK(helper.get_test_system_info().current_slot != 2);
 }
 
 TEST_CASE("ACE load does not seat a slot the driver never moved to", "[ams][ace][1676]") {
@@ -4230,8 +4178,7 @@ TEST_CASE("ACE dryer times: the ACE 2 Pro states both in seconds", "[ace]") {
     CHECK(dryer.remaining_min == 60);
 }
 
-// ACE's cancel is ACE_CHANGE_TOOL TOOL=-1, an unload: only right while
-// something runs.
+// ACE has no command that stops a running ACE_CHANGE_TOOL.
 
 TEST_CASE("An idle ACE cancel sends nothing", "[ams][ace][cancel][idle_cancel]") {
     AmsBackendAceTestHelper helper;
@@ -4250,7 +4197,7 @@ TEST_CASE("An idle ACE cancel sends nothing", "[ams][ace][cancel][idle_cancel]")
     CHECK(after.filament_loaded == before.filament_loaded);
 }
 
-TEST_CASE("An ACE cancel during a load sends the unload it always has",
+TEST_CASE("An ACE cancel during a load sends nothing and leaves it running",
           "[ams][ace][cancel][idle_cancel]") {
     AmsBackendAceTestHelper helper;
     helper.set_running(true);
@@ -4260,9 +4207,10 @@ TEST_CASE("An ACE cancel during a load sends the unload it always has",
     REQUIRE(helper.get_test_system_info().action == AmsAction::LOADING);
     helper.captured_gcodes.clear();
 
-    REQUIRE(helper.cancel().success());
-    CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_CHANGE_TOOL TOOL=-1"});
-    CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
+    CHECK_FALSE(helper.can_cancel_operation());
+    CHECK(helper.cancel().result == AmsResult::BUSY);
+    CHECK(helper.captured_gcodes.empty());
+    CHECK(helper.get_test_system_info().action == AmsAction::LOADING);
 }
 
 TEST_CASE("ACE reset and recover are unavailable on native GoKlipper",

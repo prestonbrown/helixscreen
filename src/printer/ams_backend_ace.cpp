@@ -583,9 +583,8 @@ AmsError AmsBackendAce::do_load_filament(int slot_index) {
     return execute_gcode(
         gcode,
         [this, token, slot_index]() {
-            // The base class already runs this on main. A cancel or stop
-            // since the send invalidated op_lifetime_, and then the answer
-            // must not overwrite the state the cancel left.
+            // The base class already runs this on main. A stop since the send
+            // invalidated op_lifetime_, and then the answer says nothing.
             if (token.expired()) { // L081_OK: AmsSubscriptionBackend runs this on main
                 return;
             }
@@ -639,9 +638,8 @@ AmsError AmsBackendAce::do_unload_filament(int /*slot_index*/) {
     return execute_gcode(
         gcode,
         [this, token]() {
-            // The base class already runs this on main. A cancel or stop
-            // since the send invalidated op_lifetime_, and then the answer
-            // must not overwrite the state the cancel left.
+            // The base class already runs this on main. A stop since the send
+            // invalidated op_lifetime_, and then the answer says nothing.
             if (token.expired()) { // L081_OK: AmsSubscriptionBackend runs this on main
                 return;
             }
@@ -886,26 +884,13 @@ void AmsBackendAce::keep_lane_records_in(const std::string& ns) {
 }
 
 AmsError AmsBackendAce::cancel() {
-    // ACE's cancel is an unload: with nothing running it would empty the head.
     if (!operation_in_flight()) {
         spdlog::info("[ACE] Cancel with no operation in flight: nothing sent");
         return AmsErrorHelper::success();
     }
-    spdlog::info("[ACE] Cancelling operation");
-
-    // Invalidate outstanding load/unload callbacks so they don't
-    // overwrite state after cancel completes
-    op_lifetime_.invalidate();
-
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        system_info_.action = AmsAction::IDLE;
-        // The invalidated ack will never clear it.
-        own_op_ = AmsAction::IDLE;
-    }
-    emit_event(EVENT_STATE_CHANGED);
-
-    return execute_gcode("ACE_CHANGE_TOOL TOOL=-1");
+    // See can_cancel_operation(): the running operation keeps its state and
+    // ends with its own answer.
+    return AmsErrorHelper::busy("ACE_CHANGE_TOOL");
 }
 
 // ============================================================================

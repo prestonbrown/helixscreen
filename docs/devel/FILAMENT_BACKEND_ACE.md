@@ -329,6 +329,10 @@ These are the real native verbs from GoKlipper `extras_ace.go` — the backend d
 | `ACE_START_DRYING TEMP={t} DURATION={m}` | Start drying |
 | `ACE_STOP_DRYING` | Stop drying |
 
+`ACE_CHANGE_TOOL` blocks Klipper's G-code queue until the change is over, so nothing sent
+meanwhile can stop it: a `TOOL=-1` would run after a load and unload it again. Hence
+`can_cancel_operation()` is false, no Abort is offered, and `cancel()` refuses as busy.
+
 > The ACEPRO driver resolves the unit for `ACE_FEED`, `ACE_RETRACT` and
 > `ACE_ENABLE/DISABLE_FEED_ASSIST` (and `ACE_SET_SLOT` and the other slot verbs) from
 > `T=<tool>` or `INSTANCE=<unit> INDEX=<local slot>`, and rejects `INDEX=` alone ("Must
