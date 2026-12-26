@@ -27,7 +27,7 @@ MAIN = {"tour/heap_kb": 20000, "tour/ui_work": 1000, "tour_again/kept_kb": 2}
     ({"tour_again/kept_kb": 2048}, {"Memory": ["+90 MB, x"]}, True, "memory never given back"),
 ], ids=["quiet", "memory", "wrong key", "reason", "speed", "ceiling", "leak"])
 def test_a_landing(monkeypatch, capsys, now, reasons, failed, said):
-    monkeypatch.setattr(gg, "limits", lambda path: LIMITS)
+    monkeypatch.setattr(gg, "limits", lambda path, parse: LIMITS)
     monkeypatch.setattr(gg, "branch_point", lambda: "")
     limits = gg.Judge(rc.LIMITS, ("Memory", "Speed"))
     limits.reasons |= reasons
