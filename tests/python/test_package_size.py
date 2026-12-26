@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import package_size as ps  # noqa: E402
 
 LIMITS = ("growth/warn_kb\t10\ngrowth/fail_kb\t100\nceiling/margin_kb\t50\nceiling/loose_kb\t5000\n"
-          "files/pi\t{pi}\nfiles/cc1\t1000\npackage/mips\t100\n")
+          "files/pi\t{pi}\nfiles/cc1\t1000\npackage/mips\t100\npackage/pi\t2000\n")
 
 
 def package(path, kb, name="new"):
@@ -68,6 +68,18 @@ def test_a_landing(repo, monkeypatch, tmp_path, capsys, kb, message, pi_limit, r
     package(ps.STAGED / "cc1/helixscreen-cc1.zip", 200, "old")
     assert judged(monkeypatch, "files") == rc
     assert said in capsys.readouterr().out
+
+
+def test_lower_brings_each_row_down_to_its_size_and_raises_none(repo, monkeypatch, tmp_path):
+    monkeypatch.delenv("ANDROID_HOME", raising=False)
+    monkeypatch.delenv("ANDROID_SDK_ROOT", raising=False)
+    package(ps.STAGED / "pi/helixscreen-pi.zip", 200)
+    package(ps.STAGED / "cc1/helixscreen-cc1.zip", 990)  # its margin would pass the row
+    package(tmp_path / "rel/helixscreen-k1.zip", 40)
+    assert judged(monkeypatch, "lower", tmp_path / "rel") == 0
+    now = ps.gg.limits(ps.LIMITS)
+    assert (now["files/pi"], now["files/cc1"], now["package/mips"]) == (251, 1000, 91)
+    assert now["package/pi"] == 2000 - (1000 - 251)  # no finished Pi package: what its files lost
 
 
 def test_a_release_over_a_ceiling_or_without_one_fails(repo, monkeypatch, tmp_path, capsys):
