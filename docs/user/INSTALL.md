@@ -19,7 +19,7 @@ If you are a developer building from source, see [DEVELOPMENT.md](../devel/DEVEL
 | A Linux desktop or laptop, with HelixScreen in a window | [Linux Desktop](guide/install-linux-desktop.md) |
 | A home server, NAS or Unraid box, with HelixScreen in a browser | [Docker](guide/install-docker.md) |
 
-A desktop [easy installer](#easy-installer-desktop-app) for Windows, macOS and Linux is coming with the HelixScreen 1.2 release. Until then, install from a terminal.
+If you would rather not use a terminal, the desktop [easy installer](#easy-installer-desktop-app) for Windows, macOS and Linux handles many of these printers.
 
 ---
 
@@ -45,24 +45,31 @@ After installing, the [setup wizard](guide/getting-started.md#first-time-setup) 
 
 ### Easy installer (desktop app)
 
-> **Coming with HelixScreen 1.2.** The easy installer is not released yet, so the beta installs from the command line above. This is what it will do.
+The HelixScreen easy installer runs on a Windows, macOS or Linux computer. [Download it](https://helixscreen.org/installer/), switch your printer on, and open the app. It looks for printers on your network, shows the ones it knows how to handle, and walks you through the rest. It signs in to the printer over SSH, with a password or your SSH key. When it is not sure what a printer is, it stops and changes nothing, and it never installs an older version of HelixScreen over a newer one. A new install takes the newest stable release, and an update follows the channel you are on.
 
-The HelixScreen easy installer runs on a Windows, macOS or Linux computer. Download it, switch your printer on, and open the app. It looks for printers on your network, shows the ones it knows how to handle, and walks you through the rest. It signs in to the printer over SSH, with a password or your SSH key. When it is not sure what a printer is, it stops and changes nothing, and it never installs an older version of HelixScreen over a newer one.
+**Opening it the first time:**
 
-At first it handles mostly updating printers that already run Klipper or a firmware mod:
+- **macOS** (universal `.dmg`, signed and notarized by Apple): macOS asks once whether to open an app downloaded from the internet. Click **Open**. If macOS asks to let the app find devices on your local network, click **Allow**.
+- **Windows** (`.exe` or `.msi`, not signed): at "Windows protected your PC", click **More info**, then **Run anyway**.
+- **Linux** (`.AppImage`, `.deb` or `.rpm`, for x86-64 and ARM64): install or run it as you would any other package of that kind.
 
-| Printer | Guide |
-|---------|-------|
-| Raspberry Pi, BTT CB1/CB2 and other Klipper hosts | [Klipper host](guide/install-generic.md) |
-| Creality K1 / K1C / K1 Max already on Simple AF or rooted | [K1 series](guide/install-k1.md) |
-| Creality K2 / K2 Plus / K2 Pro | [K2 series](guide/install-k2.md) |
-| QIDI Q2 / Max 4 / Plus 5 | [QIDI](guide/install-qidi.md) |
-| Flashforge Adventurer 5M / 5M Pro on Forge-X | [Adventurer 5M](guide/install-ad5m.md) |
-| BigTreeTech K-Touch (flashing the firmware over USB) | [K-Touch](guide/install-esp32.md#with-the-easy-installer) |
+The app updates itself.
 
-First installs on printers that need a firmware mod first (a K1 on stock firmware, the Adventurer 5M and 5X) come later. For those, use the guide for your printer in [the table below](#which-printer-are-you-installing-on).
+**What it can do for each printer:**
 
-A printer the app recognizes but cannot handle sends you to [Printers the easy installer doesn't handle](guide/easy-installer-unsupported.md). macOS and Windows may warn the first time you open the app; its download page will show how to get past that.
+| Printer | Install | Update | Remove | Back up / restore a backup |
+|---------|---------|--------|--------|----------------------------|
+| [Klipper host](guide/install-generic.md#with-the-easy-installer) on a 64-bit or 32-bit ARM board (not x86) | Yes | Yes | Yes | Yes / Yes |
+| [QIDI Q2, Max 4, Plus 5](guide/install-qidi.md#with-the-easy-installer) | Yes | Yes | Yes | Yes / Yes |
+| [Creality K1, K1C, K1 Max](guide/install-k1.md#with-the-easy-installer) already on Simple AF or rooted with Moonraker | Yes | Yes | Yes | Yes / Yes |
+| [Creality K2, K2 Plus, K2 Pro](guide/install-k2.md#with-the-easy-installer) | No | Yes | No | No / No |
+| [Flashforge Adventurer 5M, 5M Pro](guide/install-ad5m.md#with-the-easy-installer) on Forge-X | No | Yes | Yes | Yes / No |
+| [Flashforge Adventurer 5X](guide/install-ad5x.md#with-the-easy-installer) on Forge-X with the IFS module | Yes | Yes | Yes | Yes / Yes |
+| [Elegoo Centauri Carbon](guide/install-cc1.md#with-the-easy-installer) on OpenCentauri COSMOS | Yes | Yes | Yes | Yes / Yes |
+| [Flashforge Creator 5, 5 Pro](guide/easy-installer-unsupported.md#flashforge-creator-5) on Z-Mod | No | No | Switches back to Z-Mod's screen; HelixScreen stays installed | Yes / Yes |
+| [BigTreeTech K-Touch](guide/install-esp32.md#with-the-easy-installer), over USB | Yes | Yes | No | No / No |
+
+A printer the app recognizes but cannot handle gets a link to the guide that says what works instead. See [Printers the easy installer doesn't handle](guide/easy-installer-unsupported.md).
 
 ---
 
@@ -72,7 +79,7 @@ The command above works on every supported printer, but each family has its own 
 
 | Printer | Install guide |
 |---------|---------------|
-| Raspberry Pi, BTT CB1/CB2/Manta, x86 PC running Klipper | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): from a terminal |
+| Raspberry Pi, BTT CB1/CB2/Manta, x86 PC running Klipper | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): from a terminal, or the [easy installer](guide/install-generic.md#with-the-easy-installer) on ARM boards |
 | FLSUN T1 | [Raspberry Pi and Other Klipper Hosts](guide/install-generic.md): the standard installer over SSH |
 | Creality K1 / K1C / K1 Max | [K1 Series Install](guide/install-k1.md): root access, then Simple AF or the Guilouz helper script |
 | Creality K2 / K2 Plus / K2 Pro | [K2 Series Install](guide/install-k2.md): works on stock firmware |
