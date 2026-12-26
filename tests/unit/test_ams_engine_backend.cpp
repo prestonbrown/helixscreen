@@ -5,12 +5,15 @@
 // does nothing but answer its questions. What one firmware is sent is that backend's test.
 
 #include "../helix_test_fixture.h"
+#include "../test_helpers/ams_job_test_access.h"
 #include "../test_helpers/registered_backend.h"
+#include "../test_helpers/scoped_language.h"
 #include "ams_engine_backend.h"
 #include "core/update_queue.h"
 #include "lane_source_store.h"
 
 #include <algorithm>
+#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -43,6 +46,7 @@ class PlainBackend : public AmsEngineBackend {
     bool connected = true;
     bool keeps_record = true;
     bool holds_nozzle_temp = false;
+    bool unload_heats = false;
     int edits_under_way = 0;
     std::vector<JobOutcome> ended;
     DryerInfo dryer{.supported = true, .active = false};
@@ -67,9 +71,17 @@ class PlainBackend : public AmsEngineBackend {
         sent.at(i).refused(err);
         ui::UpdateQueue::instance().drain();
     }
-    void firmware_does(AmsAction action) {
+    void firmware_does(AmsAction action, const std::string& word = {}) {
         std::lock_guard<std::mutex> lock(mutex_);
-        report_action_locked(action);
+        report_action_locked(action, -1, word);
+    }
+    void firmware_says(const std::string& detail) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        system_info_.operation_detail = detail;
+    }
+    void minutes_pass(int minutes) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        AmsJobTestAccess::since(job_) -= std::chrono::minutes(minutes);
     }
     bool put_in(std::optional<bool> present) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -135,6 +147,7 @@ class PlainBackend : public AmsEngineBackend {
         case JobKind::Unload:
             plan = {"UNLOAD", AmsAction::UNLOADING};
             plan.firmware_phases = true;
+            plan.heats_nozzle = unload_heats;
             break;
         case JobKind::BypassOn:
             plan.gcode = "BYPASS";
@@ -333,6 +346,87 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: a failure stands until it is answere
         backend.ran(2);
         CHECK(backend.get_current_action() == AmsAction::IDLE);
         CHECK(backend.get_system_info().operation_detail.empty());
+    }
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "Engine: an action the firmware never ends reads as an error",
+                 "[ams][ams_engine][timeout][i18n]") {
+    PlainBackend backend;
+    const auto action = [&backend] { return backend.get_system_info().action; };
+
+    SECTION("not while a script of ours is out, and not a pause") {
+        REQUIRE(backend.unload_active_filament().success());
+        backend.firmware_does(AmsAction::CUTTING);
+        backend.minutes_pass(60);
+        CHECK(action() == AmsAction::CUTTING);
+        backend.ran(0);
+        CHECK(action() == AmsAction::IDLE);
+        backend.firmware_does(AmsAction::PAUSED);
+        backend.minutes_pass(60);
+        CHECK(action() == AmsAction::PAUSED);
+    }
+    SECTION("until the firmware says something else, or the user clears it") {
+        backend.firmware_says("Loading");
+        backend.firmware_does(AmsAction::LOADING, "Loading");
+        backend.minutes_pass(14);
+        CHECK(action() == AmsAction::LOADING);
+        backend.minutes_pass(2);
+        CHECK(action() == AmsAction::ERROR);
+        CHECK(backend.get_system_info().operation_detail == "Loading (timed out)");
+
+        // Every frame repeats the word.
+        ScopedLanguage fr("fr");
+        backend.refresh_translated_texts();
+        backend.firmware_does(AmsAction::LOADING, "Loading");
+        CHECK(action() == AmsAction::ERROR);
+        CHECK(backend.get_system_info().operation_detail == "Chargement (délai dépassé)");
+
+        SECTION("another word for the same action") {
+            backend.firmware_does(AmsAction::LOADING, "Loading Hub");
+            CHECK(action() == AmsAction::LOADING);
+        }
+        SECTION("cleared, it has its whole budget again") {
+            backend.clear_fault(-1);
+            CHECK(action() == AmsAction::LOADING);
+            backend.minutes_pass(14);
+            CHECK(action() == AmsAction::LOADING);
+        }
+        SECTION("Klipper restarts") {
+            backend.on_klipper_restarted();
+            CHECK(action() == AmsAction::IDLE);
+        }
+    }
+}
+
+TEST_CASE_METHOD(HelixTestFixture, "Engine: a script that leaves the nozzle hot, failed, does not",
+                 "[ams][ams_engine]") {
+    PlainBackend backend;
+    backend.unload_heats = true;
+    REQUIRE(backend.unload_active_filament().success());
+    const auto turned_off = [&backend] {
+        ui::UpdateQueue::instance().drain();
+        return backend.sent.back().gcode == "M104 S0";
+    };
+
+    SECTION("Klipper refused it") {
+        backend.failed(0, error(Error::JSON_RPC_ERROR, "jam"));
+        CHECK(turned_off());
+    }
+    SECTION("the firmware's error came before the answer, or right behind it") {
+        const bool before = GENERATE(true, false);
+        if (before) {
+            backend.firmware_does(AmsAction::ERROR);
+        }
+        backend.ran(0);
+        CHECK(turned_off() == before);
+        backend.firmware_does(AmsAction::ERROR);
+        CHECK(turned_off());
+        CHECK(backend.sent.size() == 2);
+    }
+    SECTION("it worked") {
+        backend.ran(0);
+        backend.firmware_does(AmsAction::IDLE);
+        CHECK_FALSE(turned_off());
     }
 }
 

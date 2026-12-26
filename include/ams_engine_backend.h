@@ -34,6 +34,7 @@
 #include "ams_tag_reading.h"
 #include "dryer_summary.h"
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -66,6 +67,7 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     AmsError disable_bypass() final;
 
     [[nodiscard]] AmsSystemInfo get_system_info() const final;
+    void refresh_translated_texts() override;
 
     AmsError apply_user_edit(int slot_index, const SlotInfo& edited) final;
     void repaint_slot_from_lane(int slot_index) override;
@@ -94,6 +96,17 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         (void)kind;
         (void)plan;
         (void)outcome;
+    }
+
+    /// How long the firmware may report @p action before it reads as stuck.
+    [[nodiscard]] virtual std::chrono::seconds action_budget(AmsAction action) const {
+        (void)action;
+        return helix::kDefaultActionBudget;
+    }
+
+    /// What get_system_info() answers, for a backend that keeps part of it elsewhere.
+    [[nodiscard]] virtual AmsSystemInfo system_info_locked() const {
+        return system_info_;
     }
 
     /// How @p edited, made on a slot that reads @p before, is stored.
@@ -144,8 +157,11 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
 
     /// The firmware's action this frame, and the slot it is working toward. Call it last in a
     /// frame that rebuilt system_info_: it writes the action, the target slot and a standing
-    /// failure's text there.
-    void report_action_locked(AmsAction action, int target_slot = -1);
+    /// failure's text there. @p word as in AmsJob::report().
+    void report_action_locked(AmsAction action, int target_slot = -1, const std::string& word = {});
+    /// Shows ERROR for an action the firmware has reported past its budget. Runs with every
+    /// report and every get_system_info().
+    virtual void expire_action_locked();
     /// Takes a job's failure off the status line and off the action.
     void clear_failure_locked();
 
@@ -188,10 +204,11 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     AmsError do_unload_filament(int slot_index) final;
     AmsError do_select_slot(int slot_index) final;
     AmsError do_change_tool(int tool_number) final;
-    AmsError do_cancel() final;
+    AmsError do_park_active_tool() final;
+    AmsError do_cancel() override;
 
     void on_stopped() override;
-    [[nodiscard]] SlotInfo* cached_slot_locked(int slot_index) final {
+    [[nodiscard]] SlotInfo* cached_slot_locked(int slot_index) override {
         return system_info_.get_slot_global(slot_index);
     }
 
@@ -207,6 +224,10 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
                     const std::string& why);
     [[nodiscard]] bool offers(JobKind kind) const;
     void publish_job_locked();
+    /// Words the stuck action's error in the current language.
+    void say_stuck_locked();
+    /// The firmware or Klipper failed a job with JobPlan::heats_nozzle that only just ended.
+    void nozzle_off_after_failure_locked();
     [[nodiscard]] AmsError started_locked() const;
 
     /// Without @p start it is a stop.
@@ -215,6 +236,9 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     void settle_dryer(int unit, const std::optional<DryingRequest>& start, uint64_t place,
                       std::optional<JobOutcome> outcome);
 
+    std::string stuck_doing_; ///< the status line the stuck action had
+    /// When the last job that leaves the nozzle hot ended, until its failure is dealt with.
+    std::optional<helix::AmsJob::Clock::time_point> heated_until_;
     std::unordered_map<int, bool> bay_present_;        ///< what each bay last read as
     std::unordered_map<int, DryerCycle> dryer_cycles_; ///< by unit
     /// Counts the dryer commands sent, so the answer to a stop never ends a cycle started

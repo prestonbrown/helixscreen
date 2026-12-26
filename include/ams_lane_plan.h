@@ -29,6 +29,10 @@ struct EditPlan {
     /// HelixScreen's own lane record keeps the edit. False where the printer's side holds the
     /// whole spool; the record is then neither written nor put back.
     bool record = true;
+    /// What that record says, where the printer's side holds part of the edit. Unset: all of it.
+    std::optional<SlotInfo> recorded;
+    /// The edit is stored but for this, which the caller tells the user once all is sent.
+    std::optional<AmsError> left_out;
     /// What send_edit() sends, in whatever form the backend's printer takes. Empty: nothing
     /// is sent.
     std::string command;

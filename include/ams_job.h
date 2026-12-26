@@ -13,6 +13,7 @@
 
 #include "ams_types.h"
 
+#include <chrono>
 #include <cstdint>
 #include <string>
 
@@ -23,6 +24,7 @@ enum class JobKind : uint8_t {
     Unload,
     Select,
     ChangeTool,
+    Park,
     Cancel,
     Recover,
     Reset,
@@ -60,6 +62,9 @@ struct JobPlan {
     /// The last line turns the nozzle off. A script Klipper stops never gets there, so the
     /// engine sends that line itself, unless a print holds the printer.
     bool ends_nozzle_off = false;
+    /// The script heats the nozzle and leaves it hot. When it fails, by Klipper's word or the
+    /// firmware's, the engine turns the nozzle off, unless a print holds the printer.
+    bool heats_nozzle = false;
 };
 
 /// How a job's script ended.
@@ -73,14 +78,19 @@ enum class JobOutcome : uint8_t {
     Lost, ///< the printer went away; nothing says what ran
 };
 
+/// How long the firmware may report one action before it counts as stuck.
+inline constexpr std::chrono::seconds kDefaultActionBudget{15 * 60};
+
 /**
  * @brief The job under way and what the firmware reports beside it
  *
  * Every call runs under the backend's mutex_. A job always ends: with its answer, or with a
- * Klipper restart.
+ * Klipper restart. Only an action the firmware reports can get stuck.
  */
 class AmsJob {
   public:
+    using Clock = std::chrono::steady_clock;
+
     /// Take @p plan as the job shown. Returns its id, 0 for an unseen one.
     uint64_t begin(const JobPlan& plan);
     /// End job @p id. A refused or unsent job shows ERROR with @p why until the next job, ours
@@ -88,13 +98,19 @@ class AmsJob {
     /// already has the reason. False when a restart or a newer job already ended @p id; an unseen
     /// job always ends.
     bool end(uint64_t id, JobOutcome outcome, const std::string& why = {});
-    /// The firmware's own action, and the slot it is working toward.
-    void report(AmsAction action, int target_slot = -1);
+    /// The firmware's own action, and the slot it is working toward. @p word is what the
+    /// firmware calls the action, where several of its words read as one: another word ends a
+    /// stuck action.
+    void report(AmsAction action, int target_slot = -1, const std::string& word = {});
+    /// The firmware has reported the same action for @p budget with no job of ours running.
+    /// Never for a pause, which waits on the user.
+    [[nodiscard]] bool overdue(std::chrono::seconds budget) const;
+    /// The reported action shows ERROR with @p why until the firmware reports another, a new
+    /// job begins, or clear_failure().
+    void give_up(const std::string& why);
     /// Klipper restarted: nothing it was running still is.
     void forget();
-    void clear_failure() {
-        failure_.clear();
-    }
+    void clear_failure();
 
     /// Our own job first (or the firmware's phase of it), then a failure once the firmware
     /// reports nothing busy, then whatever the firmware reports.
@@ -108,7 +124,10 @@ class AmsJob {
     }
     /// The running job's slot, else the one the firmware works toward; -1 without either.
     [[nodiscard]] int target_slot() const {
-        return running() ? target_slot_ : reported_slot_;
+        return running() ? target_slot_ : stuck_ ? -1 : reported_slot_;
+    }
+    [[nodiscard]] bool stuck() const {
+        return stuck_;
     }
     [[nodiscard]] const std::string& failure() const {
         return failure_;
@@ -120,6 +139,8 @@ class AmsJob {
     }
 
   private:
+    friend struct AmsJobTestAccess;
+
     uint64_t id_ = 0;
     AmsAction pending_ = AmsAction::IDLE;
     AmsAction reported_ = AmsAction::IDLE;
@@ -127,7 +148,10 @@ class AmsJob {
     int reported_slot_ = -1;
     bool firmware_phases_ = false;
     bool stopped_ = false;
+    bool stuck_ = false;
     std::string failure_;
+    std::string word_;
+    Clock::time_point since_{}; ///< when the reported action began
 };
 
 } // namespace helix

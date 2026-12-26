@@ -596,6 +596,7 @@ std::string AmsBackendOpenAms::clear_script_locked() const {
 }
 
 void AmsBackendOpenAms::refresh_translated_texts() {
+    AmsEngineBackend::refresh_translated_texts();
     std::lock_guard<std::mutex> lock(mutex_);
     apply_unit_faults(system_info_.units, unit_faults_);
     // A failed operation's text is Klipper's own and stays as it is.

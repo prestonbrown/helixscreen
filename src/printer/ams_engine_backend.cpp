@@ -7,9 +7,11 @@
 #include "lane_apply.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
+#include "lvgl.h"
 #include "moonraker_error.h"
 #include "notice.h"
 #include "post_op_cooldown_manager.h"
+#include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
 
@@ -42,7 +44,7 @@ uint64_t AmsJob::begin(const JobPlan& plan) {
     target_slot_ = plan.target_slot;
     firmware_phases_ = plan.firmware_phases;
     stopped_ = false;
-    failure_.clear();
+    clear_failure();
     return ++id_;
 }
 
@@ -65,13 +67,38 @@ bool AmsJob::end(uint64_t id, JobOutcome outcome, const std::string& why) {
     return true;
 }
 
-void AmsJob::report(AmsAction action, int target_slot) {
+void AmsJob::report(AmsAction action, int target_slot, const std::string& word) {
     if (ams_action_is_busy(action) && !ams_action_is_busy(reported_)) {
         stopped_ = false;
-        failure_.clear();
+        clear_failure();
+    }
+    if (stuck_ && (action != reported_ || word != word_)) {
+        clear_failure();
+    }
+    if (action != reported_) {
+        since_ = Clock::now();
     }
     reported_ = action;
     reported_slot_ = target_slot;
+    word_ = word;
+}
+
+bool AmsJob::overdue(std::chrono::seconds budget) const {
+    const bool ends = reported_ != AmsAction::IDLE && reported_ != AmsAction::ERROR &&
+                      reported_ != AmsAction::PAUSED;
+    return ends && !stuck_ && !running() && Clock::now() - since_ >= budget;
+}
+
+void AmsJob::give_up(const std::string& why) {
+    stuck_ = true;
+    failure_ = why;
+}
+
+void AmsJob::clear_failure() {
+    if (std::exchange(stuck_, false)) {
+        since_ = Clock::now(); // still stuck, it takes a whole budget to say so again
+    }
+    failure_.clear();
 }
 
 void AmsJob::forget() {
@@ -81,8 +108,11 @@ void AmsJob::forget() {
     pending_ = AmsAction::IDLE;
     target_slot_ = -1;
     reported_slot_ = -1;
-    if (ams_action_is_busy(reported_)) {
+    if (stuck_ || ams_action_is_busy(reported_)) {
         reported_ = AmsAction::IDLE;
+    }
+    if (stuck_) {
+        clear_failure();
     }
 }
 
@@ -90,15 +120,16 @@ AmsAction AmsJob::shown() const {
     if (running()) {
         return firmware_phases_ && ams_action_is_busy(reported_) ? reported_ : pending_;
     }
-    return !failure_.empty() && !ams_action_is_busy(reported_) ? AmsAction::ERROR : reported_;
+    return stuck_ || (!failure_.empty() && !ams_action_is_busy(reported_)) ? AmsAction::ERROR
+                                                                           : reported_;
 }
 
 // Jobs
 
 AmsError AmsEngineBackend::not_offered(const JobRequest& want) {
-    static constexpr const char* kNames[] = {"Load",        "Unload", "Slot selection",
-                                             "Tool change", "Cancel", "Recover",
-                                             "Reset",       "Bypass", "Bypass"};
+    static constexpr const char* kNames[] = {"Load",      "Unload", "Slot selection", "Tool change",
+                                             "Tool park", "Cancel", "Recover",        "Reset",
+                                             "Bypass",    "Bypass"};
     return AmsErrorHelper::not_supported(kNames[static_cast<std::size_t>(want.kind)]);
 }
 
@@ -117,13 +148,55 @@ void AmsEngineBackend::publish_job_locked() {
     }
 }
 
-void AmsEngineBackend::report_action_locked(AmsAction action, int target_slot) {
-    const bool failed = !job_.failure().empty();
-    job_.report(action, target_slot);
-    if (failed && job_.failure().empty()) {
-        clear_failure_locked();
-    } else {
-        publish_job_locked();
+void AmsEngineBackend::report_action_locked(AmsAction action, int target_slot,
+                                            const std::string& word) {
+    const std::string failure = job_.failure();
+    job_.report(action, target_slot, word);
+    if (action == AmsAction::ERROR && !job_.running()) {
+        nozzle_off_after_failure_locked();
+    }
+    if (!failure.empty() && job_.failure().empty() && system_info_.operation_detail == failure) {
+        system_info_.operation_detail.clear();
+    }
+    publish_job_locked();
+    expire_action_locked();
+}
+
+void AmsEngineBackend::nozzle_off_after_failure_locked() {
+    // Klipper's answer can beat the frame that carries the firmware's error by one status tick.
+    constexpr auto kErrorFrameLag = std::chrono::seconds(2);
+    const auto heated = std::exchange(heated_until_, std::nullopt);
+    if (!heated || AmsJob::Clock::now() - *heated > kErrorFrameLag) {
+        return;
+    }
+    lifetime_.token().defer("AmsEngineBackend::nozzle_off", [this] {
+        if (!print_holds_printer()) {
+            execute_gcode("M104 S0", nullptr, nullptr, /*silent=*/true);
+        }
+    });
+}
+
+void AmsEngineBackend::expire_action_locked() {
+    if (!job_.overdue(action_budget(job_.reported()))) {
+        return;
+    }
+    spdlog::warn("{} {} never ended; showing an error", backend_log_tag(),
+                 ams_action_to_string(job_.reported()));
+    stuck_doing_ = system_info_.operation_detail;
+    say_stuck_locked();
+}
+
+void AmsEngineBackend::say_stuck_locked() {
+    job_.give_up(stuck_doing_.empty()
+                     ? std::string(TR_NOOP("Filament operation timed out"))
+                     : std::string(lv_tr(stuck_doing_.c_str())) + lv_tr(" (timed out)"));
+    publish_job_locked();
+}
+
+void AmsEngineBackend::refresh_translated_texts() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (job_.stuck()) {
+        say_stuck_locked();
     }
 }
 
@@ -165,6 +238,7 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         }
         id = job_.begin(*plan);
         if (id != 0) {
+            heated_until_.reset();
             system_info_.operation_detail.clear();
             publish_job_locked();
         }
@@ -219,6 +293,12 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
             return;
         }
         on_job_ended_locked(kind, plan, outcome);
+        if (plan.heats_nozzle && outcome != JobOutcome::NotSent && outcome != JobOutcome::Lost) {
+            heated_until_ = AmsJob::Clock::now();
+            if (outcome == JobOutcome::Refused || job_.reported() == AmsAction::ERROR) {
+                nozzle_off_after_failure_locked();
+            }
+        }
         const bool cleared = kind == JobKind::Recover || kind == JobKind::Reset;
         if (cleared && outcome == JobOutcome::Ran && !job_.failure().empty()) {
             clear_failure_locked();
@@ -260,6 +340,10 @@ AmsError AmsEngineBackend::do_change_tool(int tool_number) {
     return run_job({JobKind::ChangeTool, tool_number});
 }
 
+AmsError AmsEngineBackend::do_park_active_tool() {
+    return run_job({JobKind::Park});
+}
+
 AmsError AmsEngineBackend::do_cancel() {
     return run_job({JobKind::Cancel});
 }
@@ -282,7 +366,9 @@ AmsError AmsEngineBackend::disable_bypass() {
 
 AmsSystemInfo AmsEngineBackend::get_system_info() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return system_info_;
+    // The UI asks for as long as an operation shows. No frame comes from a silent printer.
+    const_cast<AmsEngineBackend*>(this)->expire_action_locked();
+    return system_info_locked();
 }
 
 bool AmsEngineBackend::offers(JobKind kind) const {
@@ -324,7 +410,11 @@ void AmsEngineBackend::on_stopped() {
 void AmsEngineBackend::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        const bool was_stuck = job_.stuck();
         job_.forget();
+        if (was_stuck) {
+            clear_failure_locked();
+        }
         system_info_.pending_target_slot = -1;
         system_info_.operation_stopped = job_.stopped();
     }
@@ -424,7 +514,7 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
         put_back = on_edit_started_locked(slot_index, *slot, kept);
         slot->assign_filament_fields(kept);
         if (plan.record) {
-            persist_user_record_locked(slot_index, kept);
+            persist_user_record_locked(slot_index, plan.recorded ? *plan.recorded : kept);
         }
     }
     if (plan.stored) {
@@ -441,7 +531,7 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
         }
     }
     emit_event(kEventSlotChanged, std::to_string(slot_index));
-    return AmsErrorHelper::success();
+    return plan.left_out.value_or(AmsErrorHelper::success());
 }
 
 // Dryer
