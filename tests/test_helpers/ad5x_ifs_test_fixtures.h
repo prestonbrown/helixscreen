@@ -45,6 +45,7 @@
 #include <optional>
 #include <string>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -382,6 +383,21 @@ inline void drain_queue() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
+/// The printer answers the last command: it ran, or it was refused with @p refusal. The callbacks
+/// go once used, as the client drops them.
+template <typename Backend> void answer(Backend& backend, const std::string& refusal = {}) {
+    const auto ran = std::exchange(backend.captured_completion, nullptr);
+    const auto failed = std::exchange(backend.captured_error, nullptr);
+    if (refusal.empty()) {
+        REQUIRE(ran != nullptr);
+        ran();
+    } else {
+        REQUIRE(failed != nullptr);
+        failed(macro_error(MoonrakerErrorType::JSON_RPC_ERROR, refusal));
+    }
+    drain_queue();
+}
+
 inline std::string slot_row(int slot1, const std::string& type, const std::string& hex) {
     return "// action:prompt_button " + std::to_string(slot1) + ": " + type +
            "|RUN_ZCOLOR SLOT=" + std::to_string(slot1) + " HEX=" + hex + " TYPE=" + type +
@@ -475,6 +491,7 @@ class Ad5xRunoutOpBackend : public AmsBackendAd5xIfs {
     using AmsBackendAd5xIfs::AmsBackendAd5xIfs;
 
     std::vector<std::string> captured_gcodes;
+    helix::SharedCallback<void()> captured_completion;
 
     AmsError execute_gcode(const std::string& gcode) override {
         captured_gcodes.push_back(gcode);
@@ -483,13 +500,14 @@ class Ad5xRunoutOpBackend : public AmsBackendAd5xIfs {
     AmsError execute_gcode(const std::string& gcode,
                            helix::SharedCallback<void()> on_complete) override {
         captured_gcodes.push_back(gcode);
-        (void)on_complete;
+        captured_completion = std::move(on_complete);
         return AmsErrorHelper::success();
     }
-    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> /*on_complete*/,
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
                            helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
                            bool /*silent*/) override {
         captured_gcodes.push_back(gcode);
+        captured_completion = std::move(on_complete);
         return AmsErrorHelper::success();
     }
     bool toolhead_homed() const override {

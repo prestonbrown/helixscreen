@@ -61,11 +61,11 @@ backend deletes that backend's copy.
 
 | Rule | The one form | Deleted (step) |
 |---|---|---|
-| A refused edit goes back | `begin_edit_undo_locked()`, `undo_edit_if_rejected()`, called only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | Happy Hare `send_gate_edit()`, `gate_edits_` (6). The hand-written calls in AFC (4, gone), ToolChanger and INDX (5), AD5X (7), U1 (9). With the last user, CFS: `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (8) |
-| The record's temperatures on a repainted lane | `apply_record_temps_locked()`, called only by the engine, in both the frame and the repaint. `firmware_holds_nozzle_temp_locked()` says that the firmware takes the nozzle's from an edit | OpenAMS's two calls (1). ACE `user_temps_`, `forget_user_temps_locked()` (2). AD5X `paint_record_temps_locked()` (7). CFS's repaint hook (8) |
+| A refused edit goes back | `begin_edit_undo_locked()`, `undo_edit_if_rejected()`, called only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | Happy Hare `send_gate_edit()`, `gate_edits_` (6). The hand-written calls in AFC (4, gone), ToolChanger and INDX (5), AD5X (7, gone), U1 (9). With the last user, CFS: `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (8) |
+| The record's temperatures on a repainted lane | `apply_record_temps_locked()`, called only by the engine, in both the frame and the repaint. `firmware_holds_nozzle_temp_locked()` says that the firmware takes the nozzle's from an edit | OpenAMS's two calls (1). ACE `user_temps_`, `forget_user_temps_locked()` (2). AD5X `paint_record_temps_locked()` (7, gone). CFS's repaint hook (8) |
 | A stop clears state once Klipper ran it | `send_dryer()`, `settle_dryer()` and one counter, `dryer_commands_`: a stop answered late never ends a cycle started after it. State where heat is concerned does not rest on the order of answers | QIDI `dry_starts_` and its refusal rollback (3, gone). Happy Hare `send_heater_stop()`, `dry_starts_`, `dry_end_epoch_` (6). CFS `bypass_request_` (8) |
-| A failed script does not leave the nozzle hot | `JobPlan::ends_nozzle_off`, sent by `finish_job()` once the script is over, unless a print holds the printer | QIDI `send_nozzle_script()` (3, gone). CFS and AD5X have their own tails (7, 8) |
-| A timeout is not an end | `run_job()` calls `wait_out_script()`; the job then ends as `Unanswered`: idle, with neither the done event nor a reason | The calls in OpenAMS (1), ACE (2), CFS (8). The early returns in AFC's dispatch (4, gone), ToolChanger's (5), AD5X `fail_op_after_macro()` (7) |
+| A failed script does not leave the nozzle hot | `JobPlan::ends_nozzle_off`, sent by `finish_job()` once the script is over, unless a print holds the printer | QIDI `send_nozzle_script()` (3, gone). AD5X had its own tail (7, gone), CFS has one (8) |
+| A timeout is not an end | `run_job()` calls `wait_out_script()`; the job then ends as `Unanswered`: idle, with neither the done event nor a reason | The calls in OpenAMS (1), ACE (2), CFS (8). The early returns in AFC's dispatch (4, gone), ToolChanger's (5), AD5X `fail_op_after_macro()` (7, gone) |
 | A setting the firmware never reports | `sent_values_`, by device action id, for every backend | AFC `runtime_settings_`, `send_runtime_setting()` (4, gone) |
 | Started, busy, printing | `ready_for_locked(Need)`, under `mutex_`, in the critical section that also plans | `check_preconditions()` and its 27 calls, each with its backend; `state_preconditions_unlocked()` (10) |
 
@@ -80,7 +80,7 @@ and nozzle-clean commands, which are no jobs, call it from a backend.
 
 - *Temperatures:* a record that names only its material's default says nothing in AD5X, but is
   painted by the shared form when the firmware states none. The AD5X reading wins: painted as one
-  number it would narrow the material's range. `apply_record_temps_locked()` changes in step 7.
+  number it would narrow the material's range. `apply_record_temps_locked()` does so since step 7.
 - *Edits:* the record is saved before Klipper answers, not after. A refusal restores it, and Clear
   Spool no longer waits for the answer: its own edit is what a refusal takes back. If the app dies
   between send and refusal, the record keeps an edit the firmware never took. An edit whose answer
@@ -222,6 +222,25 @@ ToolChanger and INDX moved together, since INDX is a tool changer and sent throu
 - The changer keeps its own word (`report_changer_locked()`) beside the job instead of writing
   `system_info_.action` from six places. The mount-to-feed run stays hand-written.
 
+### What step 7 changed
+
+- **What ends a job is Klipper's answer.** AD5X used to end its own by the module's `activity`,
+  `Chan` or an extruder reading, whichever came first. Those only pick the step shown now. What the
+  firmware does by itself (a slicer's `T1`, a Z-Mod runout swap) is still reported, and shows while
+  no job of ours runs.
+- `on_unseen_job_locked()`: a job nobody waits for may have something to remember before it is sent
+  (bypass keeps the user's own settings first).
+- A plan with an empty script ends as Ran without a send: bypass where the firmware has none.
+- The engine sends its jobs silently. A timeout only means it waits on; a refusal still shows.
+- `apply_record_temps_locked()`: a recorded temperature equal to the material's default says nothing.
+- `unload_route_locked()` is the one answer to what an unload does. The menu's word, the plan and
+  the eject's refusal all use it.
+- The lane eject is no job. It answers each of its three commands to its own hold on the port, and
+  joining them into one script with an `unwind` tail would be new on hardware, so it stays.
+- A lane record Z-Mod's file has not given yet refuses the unload, as planned, but
+  `do_unload_filament()` still rereads the file, since the poll may be 30 s away.
+- Its comments went far below the goal: most repeated `FILAMENT_BACKEND_AD5X_IFS.md`.
+
 ### The pilot, in short
 
 ```cpp
@@ -338,7 +357,7 @@ it replaces, stop there.**
 | 4 | AFC (done) | budgets, remembered values, nozzle off after a failed load, park, partly recorded edits | 6,947, **6,667** | 3,172, **1,301** |
 | 5 | ToolChanger, INDX (done) | firmware that ends its own work, batch and park jobs, partly taken edits | 4,921, **4,700** | 1,773, **1,179** |
 | 6 | Happy Hare | dryer cycles by gate | 5,168, 4,255 | 1,391, 955 |
-| 7 | AD5X | none | 5,188, 4,525 | 3,469, 2,200 |
+| 7 | AD5X (done) | unseen jobs with something to remember, jobs with nothing to send | 5,208, **4,744** | 3,497, **847** |
 | 8 | CFS | none; removes the old edit answers | 4,947, 4,285 | 2,795, 1,850 |
 | 9 | Snapmaker, MultiACE | none | 5,397, 4,775 | 2,147, 1,470 |
 | 10 | Shared base folded into one class | removes the old hooks | 3,772, 3,285 | 3,393, 2,430 |
@@ -346,6 +365,7 @@ it replaces, stop there.**
 | | The engine itself, after step 2 | | 523, **635** | 117, **140** |
 | | The engine itself, after step 3 | | 641, **714** | 141, **161** |
 | | The engine itself, after step 4 | | 721, **871** | 162, **187** |
+| | The engine itself, after step 7, before 6 and 8 | | 918, **928** | 179, **185** |
 | | The engine itself, at the end | | 0, 1,090 | 0, 265 |
 
 Bold is measured. Step 1 also added 2 lines of code and 3 of comments to the shared base, and step 2
@@ -363,7 +383,7 @@ What could break on hardware, and what pins it today (`tests/unit/`):
 | 4 | An Idle echo ends a running job; ERROR held over a later Idle; `SET_SPOOL_ID` must stay first in an edit | `test_ams_backend_afc*.cpp`, `test_afc_lane_info_commands.cpp`, `test_afc_toolchanger_mount_state.cpp` | |
 | 5 | A swap reported done while the carriage moves | ToolChanger and `test_ams_backend_indx*.cpp` | Closed: the changer's own end is believed over the answer, in `test_ams_engine_backend.cpp` |
 | 6 | Gate map overwritten; a gate's heater left on | `test_ams_backend_happy_hare*.cpp`, `test_dryer_backend_equivalence.cpp` | |
-| 7 | Cold eject of seated filament (grinds it); heating the wrong lane | `test_ams_backend_ad5x_ifs*.cpp` (the menu word against the route) | A lane left clamped after a failed retract |
+| 7 | Cold eject of seated filament (grinds it); heating the wrong lane | `test_ams_backend_ad5x_ifs*.cpp` (the menu word against the route) | Closed: the three sends stay apart, so Klipper runs the unclamp whatever the retract answered |
 | 8 | A cut on an empty nozzle; fan or G-code state not restored; a bad argument shuts Klipper down | `test_ams_backend_cfs*.cpp`, `test_ams_cfs_failed_command.cpp`, `test_ams_cfs_flat_schema.cpp` | |
 | 9 | A write during a print resets pressure advance; a batch overlaps a print start | `test_ams_backend_snapmaker*.cpp`, `test_snapmaker_batch_filament_ops.cpp`, `test_ams_backend_multiace.cpp` | |
 | 10 | Anything | All of the above and `test_ams_backend_conformance.cpp` | |
@@ -441,7 +461,8 @@ included). AFC kept about 950 code lines more than its estimate, so the honest c
 - That U1 and ToolChanger fit `on_edit_started_locked()`: read against their code, not written.
 - That Moonraker answers scripts in the order it got them. Dropping CFS's bypass counter rests on
   it; the dryer does not.
-- That joining AD5X's three eject commands behaves as three sends do on native ZMOD.
+- Step 7 ran against test doubles; no AD5X has had a load, an unload or a refused command from it.
+  That joining its three eject commands behaves as three sends do on native ZMOD: not joined.
 - Step 2 ran against test doubles; no ACE has had a load, an unload or a refused command from it.
 - Step 3 ran against test doubles; no QIDI Box has run a command from it. That `M603` and
   `EXTRUDER_LOAD` raise when they fail, which the nozzle rule rests on, has not been seen.

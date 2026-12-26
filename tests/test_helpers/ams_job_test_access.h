@@ -5,10 +5,13 @@
 
 namespace helix {
 
-/// Ages the action the firmware reports.
+/// Ages the action the firmware reports and names the job under way.
 struct AmsJobTestAccess {
     static AmsJob::Clock::time_point& since(AmsJob& job) {
         return job.since_;
+    }
+    static uint64_t id(const AmsJob& job) {
+        return job.id_;
     }
 };
 

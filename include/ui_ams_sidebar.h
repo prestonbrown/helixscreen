@@ -296,7 +296,7 @@ class AmsOperationSidebar {
     // On the 2-core AD5X a blocking load/unload macro can starve the WebSocket
     // status feed, freezing the live-temp readout AND the backend's feed-driven
     // stall check together. This timer periodically calls sync_from_backend()
-    // while an op is active, so get_system_info() -> check_action_timeout() flips
+    // while an op is active, so get_system_info() -> expire_action_locked() flips
     // ams_operation_indeterminate on its own clock and the Heat step swaps to
     // "Working…". Created in setup(), deleted in cleanup() (both main-thread), so
     // it never outlives the sidebar. Runs on the LVGL main loop — if the loop

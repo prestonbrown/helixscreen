@@ -48,7 +48,9 @@ struct JobRequest {
 /// What to send for a JobRequest, and what is true of it. Plain data: planning one
 /// changes nothing, so a menu may plan a job only to learn whether it is offered.
 struct JobPlan {
-    std::string gcode; ///< one script; Klipper stops it at the first line it rejects
+    /// One script; Klipper stops it at the first line it rejects. Empty for a job that is ours
+    /// alone: it ends as run with nothing sent.
+    std::string gcode;
     /// Shown until the script is over. IDLE runs the job unseen: it neither shows as busy
     /// nor replaces a job that does.
     AmsAction action = AmsAction::IDLE;
