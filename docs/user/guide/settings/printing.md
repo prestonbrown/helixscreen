@@ -163,13 +163,13 @@ Opens quick actions (**Home**, **Recover**, **Abort**), calibration and speed se
 
 | Switch | When it appears | What it does |
 |--------|-----------------|--------------|
-| **Endless Spool** | Systems whose firmware takes an on/off switch (Creality CFS, Anycubic ACE, Snapmaker U1, single-unit Happy Hare) | Switches to a matching spool when one runs out mid-print. The firmware picks which spool |
+| **Endless Spool** | Systems whose firmware takes an on/off switch (Creality CFS, Anycubic ACE, Snapmaker U1, Happy Hare) | Switches to a matching spool when one runs out mid-print. The firmware picks which spool |
 | **Keep Spool Info on Eject** | Tool changers (including MedusaHC and INDX), OpenAMS without `[openams_spoolman]`, ACE without the ACEPRO driver; on AFC it switches AFC's own `remember_spool` | Remembers a lane's spool when it empties, so putting the same spool back after maintenance needs no new selection. On by default. Where the firmware holds the spool (Happy Hare, CFS, AD5X, QIDI Box, Snapmaker U1) the firmware decides and the switch is not shown |
 | **Link Spools from Tags** | Creality CFS, with Spoolman set up | When a spool whose tag names a Spoolman spool is put in a slot, links the slot to that spool. On by default |
 | **Always Show Bypass Spool** | AFC only | Keeps the external spool on the filament path even while bypass is off. AFC reports a bypass sensor whether or not one is wired, so the spool is hidden until you actually use bypass |
 | **Enable Bypass Controls** | Only when your firmware reports **no** bypass, on the Anycubic ACE Pro, AD5X IFS, Happy Hare and a Creality CFS on fork firmware with no external slot | Shows the bypass controls and external spool anyway, for printers where you feed filament straight to the extruder. Never offered on the Snapmaker U1, tool changers, QIDI Box, OpenAMS, INDX or Lane Status, which have no bypass to switch |
 
-Where Endless Spool backups can be edited (AFC and single-unit Happy Hare), a **Reset Endless Spool** button clears every backup.
+Where Endless Spool backups can be edited (AFC, and Happy Hare unless it builds its groups itself), a **Reset Endless Spool** button clears every backup.
 
 What **Enable Bypass Controls** gets you depends on the system:
 
@@ -357,7 +357,7 @@ By default HelixScreen won't load or unload filament while the nozzle is too col
 
 With it on, HelixScreen also skips its own preheat. Your macro runs straight away and is in charge of the temperature. This applies wherever you start a load or unload, including the Filament screen and your filament system's own screen.
 
-You don't need it for printers whose stock macros HelixScreen already knows heat on their own (QIDI's `M604` and `M603`, for example), or for filament systems that heat as part of loading (AFC, CFS, QIDI Box, AD5X IFS). HelixScreen detects those and skips its preheat whatever this switch says.
+You don't need it for printers whose stock macros HelixScreen already knows heat on their own (QIDI's `M604` and `M603`, for example), or for filament systems that heat as part of loading (AFC, CFS, QIDI Box, AD5X IFS, Snapmaker U1, INDX). HelixScreen detects those and skips its preheat whatever this switch says.
 
 ---
 
@@ -365,14 +365,14 @@ You don't need it for printers whose stock macros HelixScreen already knows heat
 
 | Setting | What happens |
 |---------|--------------|
-| **On** (default) | The nozzle heater turns off a couple of minutes after a load or unload finishes |
-| **Off** | The nozzle stays at whatever temperature the load or unload left it at |
+| **On** (default) | The nozzle heater turns off two minutes after a load or unload succeeds |
+| **Off** | HelixScreen leaves the nozzle at whatever temperature the load or unload left it at |
 
 A filament change heats the nozzle to printing temperature. Left alone, it would stay hot, using power and slowly cooking the filament inside. So HelixScreen turns the heater off when you're done. It waits two minutes first, so you can do several loads and unloads in a row without the nozzle cooling in between. Each new load or unload restarts the wait. Nothing happens during a print: the print looks after its own temperatures.
 
-**Turn this off if your filament system already does it.** [AFC](../filament.md) has its own cool-down after loading, and other filament systems are adding the same. Two timers controlling one heater only confuses things, so keep one and switch the other off.
+This covers every nozzle HelixScreen heated itself, and the Anycubic ACE, AD5X IFS, Creality CFS and Snapmaker U1 even when the printer did the heating. AFC, the QIDI Box and tool changers that heat the nozzle themselves handle it on their own, so this switch does not change them. After a load or unload that failed, the nozzle stays hot so you can try again. See [What happens to the nozzle afterward](../filament.md#what-happens-to-the-nozzle-afterward).
 
-The setting is per printer, so an AFC printer can turn it off while your other printers keep it. To change the two-minute wait, see [`cooldown_delay_seconds`](../../CONFIGURATION.md#cooldown_delay_seconds).
+The setting is per printer. To change the two-minute wait, see [`cooldown_delay_seconds`](../../CONFIGURATION.md#cooldown_delay_seconds).
 
 ---
 

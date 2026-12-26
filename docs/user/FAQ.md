@@ -237,9 +237,9 @@ Yes:
 - **Happy Hare**: MMU2, ERCF, 3MS, Tradrack and others
 - **AFC-Klipper**: Box Turtle, OpenAMS and ViViD, with full lane data, a live step bar during tool changes, and device settings and actions
 - **OpenAMS** without AFC, through klipper_openams' own interface. Load and Unload work once its updated `OPENAMS_LOAD` and `OPENAMS_UNLOAD` macros are in your macro file. Until then Unload is hidden and Load says the macro is missing
-- **Anycubic ACE Pro**, on native Anycubic firmware (such as a Kobra on Rinkhals) and on the community ValgACE, BunnyACE and DuckACE drivers
+- **Anycubic ACE Pro**, on native Anycubic firmware (such as a Kobra on Rinkhals) and on the community ValgACE, BunnyACE, DuckACE and ACEPRO drivers
 - **FlashForge AD5X IFS**, **Creality CFS**, **Snapmaker U1** and **QIDI Box**, with model-specific integration
-- **Tool changers**
+- **Tool changers**, including Bondtech INDX
 
 The multi-filament panel shows each slot with its color and material, Endless Spool arrows, Filament Mapping, a tap-to-edit popup, and checks that a material suits its slot. See [Filament](guide/filament.md) and [Supported Printers](guide/supported-printers.md#multi-material-systems-on-any-printer).
 
@@ -326,7 +326,7 @@ Yes. Go to **Settings > Printing > Macro Buttons** and scroll to **Standard Macr
 
 That is deliberate. A load or unload heats the nozzle to the material's temperature, and HelixScreen turns the heater back off two minutes later so it does not stay hot. The delay lets you run several operations back to back, and a running print is never touched.
 
-If your filament system does its own cooldown (AFC does), turn ours off at **Settings > Printing > Cool nozzle after filament ops** so the two do not both drive the heater. It is a per-printer setting. See [Printing settings](guide/settings/printing.md#cool-nozzle-after-filament-ops).
+To keep the nozzle hot, turn off **Settings > Printing > Cool nozzle after filament ops**. It is a per-printer setting. A nozzle that AFC or the QIDI Box heated is left to that system, and a load that failed leaves the nozzle hot. See [What happens to the nozzle afterward](guide/filament.md#what-happens-to-the-nozzle-afterward).
 
 <a id="can-i-customize-the-printer-image-on-the-home-screen"></a>
 ### Can I change the printer picture on the home screen?

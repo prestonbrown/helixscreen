@@ -219,7 +219,7 @@ The **Anycubic ACE Pro** filament system is integrated on the Kobra 2 Pro, Kobra
 **What works:**
 - **ACE filament system**: color and material per slot, load and unload, and [filament drying](filament.md#filament-drying-and-humidity) in the ACE's heated chamber
 
-**Requirements:** community firmware that provides Moonraker, such as [Rinkhals](https://github.com/jbatonnet/Rinkhals) on Anycubic printers. ACE support needs one of the community ACE drivers. With the ValgACE driver, the `ace_status.py` Moonraker component must be installed; if it is missing, HelixScreen shows a prompt telling you to install it. Printers running the [ACEPRO](https://github.com/Kobra-S1/ACEPRO) Klipper driver (the Kobra S1, Kobra X and Kobra 3 family on standard Klipper) need nothing extra: HelixScreen reads that driver directly. With several ACE units chained on ACEPRO, each one shows as its own unit, with its own slots and dryer.
+**Requirements:** community firmware that provides Moonraker, such as [Rinkhals](https://github.com/jbatonnet/Rinkhals) on Anycubic printers. The ACE works through Anycubic's own native firmware support or one of the community ACE drivers. With the ValgACE driver, the `ace_status.py` Moonraker component must be installed; if it is missing, HelixScreen shows a prompt telling you to install it. Printers running the [ACEPRO](https://github.com/Kobra-S1/ACEPRO) Klipper driver (the Kobra S1, Kobra X and Kobra 3 family on standard Klipper) need nothing extra: HelixScreen reads that driver directly. With several ACE units chained on ACEPRO, each one shows as its own unit, with its own slots and dryer.
 
 **Status:** Community. Recognized automatically, not yet tested on the team's hardware. ACEPRO support was built from captured status data and the driver's source, not a live machine.
 
@@ -246,7 +246,7 @@ These filament systems are not tied to one printer model. HelixScreen detects th
 - **klipper-toolchanger** (multi-toolhead machines)
 - **MedusaHC** (hotend changer, often on a Duender), detected from its controller and dock sensors, with or without klipper-toolchanger
 - **Bondtech INDX** (one Smart Head with passive tools in a dock; HelixScreen shows up to 64, the lanes scrolling sideways when they do not all fit), with either the INDX Suite or INDX Macros: see [Bondtech INDX](filament-tool-changers.md#bondtech-indx)
-- **Anycubic ACE Pro** through the ValgACE, BunnyACE, DuckACE or ACEPRO driver
+- **Anycubic ACE Pro** through Anycubic's native firmware, or the ValgACE, BunnyACE, DuckACE or ACEPRO driver
 
 Details on each are in [Filament Management](filament.md#ams--multi-material-systems).
 
