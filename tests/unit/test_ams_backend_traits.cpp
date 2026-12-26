@@ -87,6 +87,10 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         const IEditFollowUp* edit_follow_up = nullptr;
         const IToolPark* park = nullptr;
     };
+    // An engine backend's dryer is a member of it, not the backend itself.
+    const AmsBackend& openams_backend = openams;
+    const IDryer* const openams_dryer = openams_backend.as<IDryer>();
+    REQUIRE(openams_dryer != nullptr);
     const Row rows[] = {
         {.backend = &ace, .dryer = &ace},
         {.backend = &ad5x, .steps = &ad5x, .insert = &ad5x, .routing = &ad5x},
@@ -100,7 +104,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .runout_reload = &multi_ace,
          .edit_follow_up = &multi_ace,
          .park = &multi_ace},
-        {.backend = &openams, .dryer = &openams},
+        {.backend = &openams, .dryer = openams_dryer},
         {.backend = &qidi, .dryer = &qidi},
         {.backend = &snapmaker,
          .steps = &snapmaker,

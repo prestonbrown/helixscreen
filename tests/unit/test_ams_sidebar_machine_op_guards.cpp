@@ -500,11 +500,11 @@ TEST_CASE_METHOD(HelixTestFixture,
 
     SECTION("slot 4 of four") {
         CHECK(backend.unload_filament(4).result == AmsResult::INVALID_SLOT);
-        CHECK(backend.operations.empty());
+        CHECK(backend.commands.empty());
     }
     SECTION("a valid slot still unloads its lane") {
         REQUIRE(backend.unload_filament(3).success());
-        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps1"});
+        CHECK(backend.commands == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps1"});
     }
 }
 
