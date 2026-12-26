@@ -357,6 +357,9 @@ std::vector<std::string> machine_ready_lines(const MachineSetup& m) {
     if (!m.macros.commands.start.empty()) {
         start = command_lines(m.macros.commands.start, m, m.start_tool);
     } else if (!m.macros.start.empty()) {
+        if (m.macros.home_before_start) {
+            start.emplace_back("G28");
+        }
         start.push_back(start_macro_call(m));
         start_heats = m.macros.start_takes(StartArg::Bed) && m.macros.start_takes(StartArg::Nozzle);
     }
