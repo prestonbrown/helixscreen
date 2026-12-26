@@ -151,7 +151,6 @@ STAGE_TRIGGERS = {
     # check_no_mocks.py compiles the branch's packaged units with mocks off.
     'no-mocks': ('src/', 'include/', 'Makefile', 'mk/', 'lv_conf.h',
                  'scripts/check_no_mocks.py'),
-    # The release link drops src/remote/ and the mocks, so any source or build change can break it.
     # What a package carries besides the program, and the rules that put it there.
     'package-size': (
         'assets/', 'ui_xml/', 'config/', 'moonraker-plugin/', 'mk/cross.mk',
@@ -162,6 +161,7 @@ STAGE_TRIGGERS = {
         'scripts/platform_manifest.py', 'scripts/minify_xml_tree.py',
         'scripts/compact_translation_pack.py', 'scripts/translation_packs.py',
         'scripts/third_party_notices.py', 'scripts/package_size*', 'scripts/growth_gate.py'),
+    # The release link drops src/remote/ and the mocks, so any source or build change can break it.
     'packaging-link': ('src/', 'include/', 'Makefile', 'mk/', 'lv_conf.h', 'lib/', 'patches/'),
 }
 

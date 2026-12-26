@@ -1289,7 +1289,6 @@ jobs:
           exit 1
         fi
 
-    # GPL and the bundled components' licenses travel with every binary copy.
     # Nothing passes a ceiling (scripts/package_size_limits.tsv), and this runs
     # before the draft release and the R2 upload.
     - name: Verify every package is under its size ceiling
@@ -1301,6 +1300,7 @@ jobs:
         rm size.txt
         exit "$rc"
 
+    # GPL and the bundled components' licenses travel with every binary copy.
     - name: Verify packages carry their license files
       run: |
         set -euo pipefail
