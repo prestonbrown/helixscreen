@@ -7,14 +7,15 @@ How to run HelixScreen on the built-in 4.3" touchscreen of a FlashForge Adventur
 ## What You Need
 
 - A FlashForge Adventurer 5X on your network.
-- [ZMOD](https://github.com/ghzserg/zmod) **v1.7.0 or newer**. ZMOD gives the printer Klipper, Moonraker, Fluidd or Mainsail, and SSH. If your printer is still on stock firmware, install ZMOD first by following its own instructions.
+- [ZMOD](https://github.com/ghzserg/zmod) **v1.7.0 or newer**. ZMOD gives the printer Klipper, Moonraker, Fluidd or Mainsail, and SSH. If your printer is still on stock firmware, install ZMOD first by following its own instructions. Take the USB stick out once ZMOD is running: left in, it installs ZMOD again on the next start.
 
 ## Install
 
 ZMOD installs and updates HelixScreen itself, through Moonraker's update manager. Open Fluidd or Mainsail in a browser (`http://<printer-ip>`) and use its console:
 
-1. Run `ENABLE_EXTRA_PLUGINS`. This adds ZMOD's list of extra plugins to Moonraker, including a `helixscreen` update-manager entry, and reboots the printer. It does not install HelixScreen yet.
-2. When the printer is back, open the update manager in Fluidd or Mainsail and update **helixscreen**. ZMOD lists it at version v0.0.1, so the current release shows as an update; applying it downloads HelixScreen into `/srv/helixscreen`.
+1. Run `PLUGINS`. In the menu that opens, press **helixscreen: Update: Off** to turn it on, then confirm the message. Moonraker restarts with a `helixscreen` entry in its update manager. This does not install HelixScreen yet.
+   On ZMOD 1.7.5 and older, run `ENABLE_EXTRA_PLUGINS` instead. It adds the same entry and reboots the printer.
+2. When Moonraker is back, open the update manager in Fluidd or Mainsail and update **helixscreen**. ZMOD lists it at version v0.0.1, so the current release shows as an update; applying it downloads HelixScreen into `/srv/helixscreen`.
 3. Run `DISPLAY_OFF HELIX=1`. This turns the stock screen off, selects HelixScreen in its place and reboots. Do this only after step 2: with no HelixScreen files installed, the printer comes up with no screen at all.
 
 To go back to the stock screen, run `DISPLAY_ON`.
