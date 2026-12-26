@@ -239,8 +239,12 @@ bool CjkFontManager::load() {
                                       [&row](const FontEntry& e) { return e.px == row.px; });
         if (have)
             continue;
-        if (lv_font_t* cjk = load_bin(std::string(kCjkFontDir) + row.bin_filename)) {
+        // A package leaves out the sizes no text on its panel uses, so a missing bin is normal.
+        const std::string path = std::string(kCjkFontDir) + row.bin_filename;
+        if (lv_font_t* cjk = lv_binfont_create(path.c_str())) {
             loaded_fonts_.push_back({row.px, cjk});
+        } else {
+            spdlog::info("[CjkFontManager] No CJK font at {}px, skipped", row.px);
         }
     }
 

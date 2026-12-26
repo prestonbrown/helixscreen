@@ -201,6 +201,14 @@ def sizes_by_tier(root: Path = REPO_ROOT,
     return out
 
 
+def drawable_sizes_by_tier(root: Path, max_font_tier: int) -> dict[str, list[int]]:
+    """Pixel sizes of the faces AssetManager registers at each breakpoint tier, in a
+    build of that font tier: a face it does not register draws nothing there."""
+    linked = {face: px for face, _bin, px in face_rows(max_font_tier, root)}
+    return {tier: sorted({linked[f] for f in names if f in linked})
+            for tier, names in registered_names().items()}
+
+
 def all_sizes(root: Path = REPO_ROOT) -> list[int]:
     return sorted({px for sizes in sizes_by_tier(root).values() for px in sizes})
 

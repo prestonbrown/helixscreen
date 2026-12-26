@@ -64,7 +64,12 @@ Two steps, and both are needed. `gen-splash-3d-<platform>` narrows what gets
 over from another platform's build would ship with it. `release-clean-assets` in
 `mk/cross.mk` then calls `platform_manifest.py prune-assets`, which is what bounds
 the payload: it drops splash classes the panel cannot select, printer renders at
-the other size, and the source PNGs.
+the other size, and the source PNGs, the 3D logo's included once every panel the
+package serves has its own canvas. (A fixed panel turned to portrait by hand then
+boots to the flat logo.) It also drops every file listed in `unshipped_assets` in
+`platforms.json`, which no platform loads: add a new artwork source or test fixture
+there. `scripts/check_platform_manifest.py` reports a file over 16 KB that nothing
+loads, and fails when a listed file is loaded.
 
 Dropping the PNGs is safe because `get_prerendered_printer_path()` degrades
 rather than fails - prerendered, then PNG, then `generic-corexy`. The prune keeps
