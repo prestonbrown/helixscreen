@@ -24,12 +24,9 @@
       <!-- Fills the container; a one-side callout layout moves and shrinks it
            (apply_callout_layout), so it is placed from the top-left. -->
       <lv_image name="printer_image" width="100%" height="100%" inner_align="contain">
-        <!-- Dim image when disconnected (state 0) or connecting (state 1) -->
-        <bind_style name="image_dimmed" subject="printer_connection_state" ref_value="0"/>
-        <bind_style name="image_dimmed" subject="printer_connection_state" ref_value="1"/>
-        <!-- Dim image when klippy is in SHUTDOWN (state 2) or ERROR (state 3) -->
-        <bind_style name="image_dimmed" subject="klippy_state" ref_value="2"/>
-        <bind_style name="image_dimmed" subject="klippy_state" ref_value="3"/>
+        <!-- Dim while disconnected (0) or connecting (1), or klippy is in SHUTDOWN (2) or ERROR (3) -->
+        <bind_style_if name="image_dimmed"
+                       cond="printer_connection_state le 1 or klippy_state eq 2 or klippy_state eq 3"/>
       </lv_image>
 
       <!-- Live callouts: one chip per active heater/fan/light, positioned by
