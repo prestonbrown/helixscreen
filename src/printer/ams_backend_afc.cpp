@@ -6998,11 +6998,13 @@ const ConfigBackedAction* find_config_backed_action(std::string_view id) {
 std::vector<afc::LongMoveSpeed> AmsBackendAfc::lane_long_move_speeds_locked() const {
     std::vector<afc::LongMoveSpeed> speeds;
     for (int i = 0; i < slots_.slot_count(); ++i) {
-        const auto it = long_move_speeds_.find(helix::text_io::to_lower(slots_.name_of(i)));
+        const std::string lane = helix::text_io::to_lower(slots_.name_of(i));
+        const auto it = std::find_if(long_move_speeds_.begin(), long_move_speeds_.end(),
+                                     [&lane](const auto& s) { return s.lane == lane; });
         if (it == long_move_speeds_.end()) {
             return {};
         }
-        speeds.push_back(it->second);
+        speeds.push_back(*it);
     }
     return speeds;
 }
