@@ -20,11 +20,11 @@ MAIN = {"tour/heap_kb": 20000, "tour/ui_work": 1000, "tour_again/kept_kb": 2}
 @pytest.mark.parametrize("now, reasons, failed, said", [
     ({"tour/heap_kb": 20380, "tour/ui_work": 1079}, {}, False, "+1.9%"),
     ({"tour/heap_kb": 20500}, {}, True, "memory in use grew by 500 KB (+2.5%)"),
-    ({"tour/heap_kb": 20500}, {"Speed": ["x"]}, True, "`Memory: <reason>`"),
-    ({"tour/heap_kb": 20500}, {"Memory": ["a cache"]}, False, "Allowed: a cache"),
-    ({"tour/ui_work": 1090}, {"Memory": ["x"]}, True, "why tour --against"),
-    ({"tour/heap_kb": 30001}, {"Memory": ["x"]}, True, "is over its ceiling: 30,001 KB"),
-    ({"tour_again/kept_kb": 2048}, {"Memory": ["x"]}, True, "memory never given back"),
+    ({"tour/heap_kb": 20500}, {"Speed": ["+900 KB, x"]}, True, "Memory: +550 KB, <why"),
+    ({"tour/heap_kb": 20500}, {"Memory": ["+550 KB, a cache"]}, False, "Allowed: +550 KB, a cache"),
+    ({"tour/ui_work": 1090}, {"Speed": ["+40 M instructions, x"]}, True, "Speed: +55 M instructions, <why"),
+    ({"tour/heap_kb": 30001}, {"Memory": ["+90 MB, x"]}, True, "is over its ceiling: 30,001 KB"),
+    ({"tour_again/kept_kb": 2048}, {"Memory": ["+90 MB, x"]}, True, "memory never given back"),
 ], ids=["quiet", "memory", "wrong key", "reason", "speed", "ceiling", "leak"])
 def test_a_landing(monkeypatch, capsys, now, reasons, failed, said):
     monkeypatch.setattr(gg, "limits", lambda path: LIMITS)

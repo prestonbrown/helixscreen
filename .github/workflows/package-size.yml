@@ -36,7 +36,7 @@ jobs:
       with:
         submodules: false
         # The baseline is an ancestor of this commit, and the messages since it
-        # may carry a Size: line. File contents are fetched only when read.
+        # may carry a Package-size: line. File contents are fetched only when read.
         fetch-depth: 0
         filter: blob:none
 

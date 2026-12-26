@@ -23,9 +23,10 @@ THE LIMITS (scripts/package_size_limits.tsv)
 
 Growth, against the kept numbers of main's last green run:
 over growth/warn_kb it is reported, over growth/fail_kb it fails unless a commit since
-then says why on a `Size: <reason>` line. The ESP32 image gate reads the same line.
+then says why and how much on a `Package-size: +<n> KB, <reason>` line (growth_gate.py). The
+ESP32 image gate's `Size:` line is another one and allows nothing here.
 Ceilings, per package: nothing passes one. Only Preston raises a row: the commit that does
-carries `Size-ceiling: approved by Preston, <reason>`. A row far above what it limits is
+carries `Package-size-ceiling: approved by Preston, <reason>`. A row far above what it limits is
 reported so that it gets lowered.
 
 `lower` does that for every row in one go, to the measured size plus ceiling/margin_kb, and
@@ -71,6 +72,7 @@ LOCAL_NOTES = "refs/notes/package-size-local"
 ROOT = gg.ROOT
 STAGED = ROOT / "build/package-size"
 ANDROID_STAGED = ROOT / "android/app/src/main/assets"
+KEY = "Package-size"
 KB = 1024
 SHF_WRITE = 0x1
 SHF_ALLOC = 0x2
@@ -219,7 +221,7 @@ class SizeJudge(gg.Judge):
     """growth_gate's verdict, on bytes against limits kept in KB."""
 
     def __init__(self, base: str):
-        super().__init__(LIMITS, ("Size",), base)
+        super().__init__(LIMITS, (KEY,), base)
 
     def bytes_of(self, row: str) -> int:
         return self.of(row) * KB
@@ -235,7 +237,7 @@ class SizeJudge(gg.Judge):
                 self.loose(row, size)
         if over:
             self.fail(f"Over the ceiling in {LIMITS}:\n" + "\n".join(over) +
-                      "\n  A Size: line does not pass a ceiling. Make it smaller. Only Preston "
+                      f"\n  A {KEY}: line does not pass a ceiling. Make it smaller. Only Preston "
                       "raises a row:\n  ask, never edit it on your own.")
 
     def loose(self, row: str, size: int) -> None:
@@ -251,10 +253,14 @@ class SizeJudge(gg.Judge):
             return
         if most <= fail:
             print(f"! {detail}\n  Over {mb(warn)} is worth a look; over {mb(fail)} fails.")
-        elif self.reasons["Size"]:
-            print(f"→ {detail}\n  Over {mb(fail)}, allowed: {'; '.join(self.reasons['Size'])}")
+            return
+        allowed, lines = self.allowed(KEY, "KB")
+        if most <= allowed * KB:
+            print(f"→ {detail}\n  Over {mb(fail)}, allowed: {'; '.join(lines)}")
         else:
-            self.fail(f"{detail}\n  The limit for one landing is {mb(fail)}. What to do:\n{advice}")
+            self.fail(f"{detail}\n  The limit for one landing is {mb(fail)}. What to do:\n{advice}\n"
+                      "    - If it is worth its size, say so in a commit of this batch, with this line:\n"
+                      f"    {self.ask(KEY, most / KB, 'KB')}")
 
 
 def growing_files(now: dict[str, dict[str, int]], base: str, grown: set[str]) -> list[str]:
@@ -289,10 +295,8 @@ def growing_files(now: dict[str, dict[str, int]], base: str, grown: set[str]) ->
 
 FILES_ADVICE = """    - Make it smaller: fewer or smaller pictures, one shared file instead of near-copies.
     - Ship it only where it is used: `prune-assets` in scripts/platform_manifest.py drops
-      files a platform never shows.
-    - If it is worth its size, say why in a commit of this batch: `Size: <reason>`."""
-PROGRAM_ADVICE = """    - Find it: compare `nm -CS --size-sort` of this program and of main's.
-    - If it is worth its size, say why in a commit of this batch: `Size: <reason>`."""
+      files a platform never shows."""
+PROGRAM_ADVICE = """    - Find it: compare `nm -CS --size-sort` of this program and of main's."""
 
 
 def package_files(android: bool) -> dict[str, dict[str, int]]:

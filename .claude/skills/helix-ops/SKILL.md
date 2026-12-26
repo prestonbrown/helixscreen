@@ -87,8 +87,9 @@ step: `make land-gate STAGES=<step>` reruns just it on the same clean HEAD. Stag
 Before `land-main` on a train, read the train's esp32-build "Size budget gate" log (it runs on
 `train/**` pushes): the `esp32 size delta` line and any WARNING. +16 KB fails the job unless a
 commit in the batch carries a `Size: <reason>` trailer. Read the train's Package Size run the same
-way: +256 KB on any package needs that trailer, and nothing passes a ceiling. land-gate's
-`runtime-cost` step wants `Memory: <reason>` or `Speed: <reason>` the same way
+way: +256 KB on any package needs a line of its own, `Package-size: +<n> KB, <reason>`, and nothing
+passes a ceiling. land-gate's `runtime-cost` step wants `Memory:` or `Speed:` lines of the same
+form. Each failure prints the line to paste; growth above its amount still fails
 (`docs/devel/PERFORMANCE.md` § "The landing gate").
 
 ## Sharing the tree with other sessions

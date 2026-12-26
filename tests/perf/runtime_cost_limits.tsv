@@ -2,8 +2,8 @@
 # that does carries `Memory-ceiling:` or `Speed-ceiling: approved by Preston, <reason>`. Lower one freely.
 # Units: KB of 1024 bytes, allocations, millions of instructions (work), tenths of a screen (redraw), frames.
 #
-# growth/: one landing. More than percent AND more than least fails without a `Memory: <reason>` or
-# `Speed: <reason>` line. Both sit well outside what the same program measures twice (PERFORMANCE.md).
+# growth/: one landing. More than percent AND more than least fails without a line saying how
+# much and why: `Memory: +500 KB, <reason>`, `Speed: +200 M instructions, <reason>`. Both sit well outside what the same program measures twice (PERFORMANCE.md).
 growth/heap_kb/percent	2
 growth/heap_kb/least	400
 growth/peak_kb/percent	3

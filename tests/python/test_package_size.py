@@ -56,12 +56,13 @@ def judged(monkeypatch, *argv):
 @pytest.mark.parametrize("kb, message, pi_limit, rc, said", [
     (205, "x", 1000, 0, "within the limits"),
     (250, "x", 1000, 0, "is worth a look"),
-    (400, "x", 1000, 1, "assets/images/units/new.png  (in the part that grew; pi)"),
-    (400, "x\n\nSize: a new unit", 1000, 0, "allowed: a new unit"),
-    (1100, "x\n\nSize: a new unit", 1000, 1, "files/pi: 1.07 MB, at most 0.98 MB"),
-    (205, "x\n\nSize: a new unit", 1100, 1, "raises files/pi from 1000 to 1100 without"),
-    (205, "x\n\nSize-ceiling: approved by Preston, art", 1100, 0, "raised 1000 to 1100"),
-], ids=["quiet", "warn", "fail", "reason", "ceiling", "raised", "approved"])
+    (400, "x\n\nSize: +900 KB, ESP32", 1000, 1, "assets/images/units/new.png  (in the part that grew; pi)"),
+    (400, "x\n\nPackage-size: +150 KB, a new unit\nPackage-size: +0.1 MB, b", 1000, 0, "+150 KB, a new unit; +0.1 MB"),
+    (400, "x\n\nPackage-size: +150 KB, a new unit", 1000, 1, "Package-size: +56 KB, <why"),
+    (1100, "x\n\nPackage-size: +2 MB, a new unit", 1000, 1, "files/pi: 1.07 MB, at most 0.98 MB"),
+    (205, "x\n\nPackage-size: +2 MB, a new unit", 1100, 1, "raises files/pi from 1000 to 1100 without"),
+    (205, "x\n\nPackage-size-ceiling: approved by Preston, art", 1100, 0, "raised 1000 to 1100"),
+], ids=["quiet", "warn", "fail", "reason", "too little", "ceiling", "raised", "approved"])
 def test_a_landing(repo, monkeypatch, tmp_path, capsys, kb, message, pi_limit, rc, said):
     repo(message, pi_limit)
     # Numbers the branch kept itself are no baseline for it.

@@ -165,8 +165,10 @@ Five copies of each app run side by side and the median counts.
 **The limits** are `tests/perf/runtime_cost_limits.tsv`:
 
 - **Growth**, since the nearest commit of main measured on the same kind of machine with the same
-  compiler. Over the limit it fails, unless a commit since then says why: `Memory: <reason>` for
-  memory and allocations, `Speed: <reason>` for instructions, drawing and frames.
+  compiler. Over the limit it fails, unless commits since then allow it: `Memory: +500 KB, <reason>`
+  (or `allocations`), `Speed: +200 M instructions, <reason>` (or `tenths of a screen`, `frames`). The
+  amounts add up per unit, any phase may use them, and growth above their sum still fails. The
+  failure prints the line to paste. With nothing to compare with, land-gate's table shows WARN.
 - **Ceilings**, one per number, 10% above what it was when set. No reason passes one, so growth
   under the limit adds up to a stop. Only Preston raises a row, in a commit with
   `Memory-ceiling:` or `Speed-ceiling: approved by Preston, <reason>`. A loose row is reported

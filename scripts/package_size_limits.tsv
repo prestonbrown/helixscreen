@@ -1,9 +1,9 @@
 # How much a package may grow and hold, read by scripts/package_size.py. Only Preston raises a row:
-# the commit that does carries `Size-ceiling: approved by Preston, <reason>`. Lower them with
+# the commit that does carries `Package-size-ceiling: approved by Preston, <reason>`. Lower them with
 # `scripts/package_size.py lower`, freely.
 # Every value is in KB of 1024 bytes.
 #
-# growth/: one landing. Over warn_kb is reported; over fail_kb needs a `Size: <reason>` line.
+# growth/: one landing. Over warn_kb is reported; over fail_kb needs a `Package-size: +<n> KB, <reason>` line.
 growth/warn_kb	64
 growth/fail_kb	256
 # A ceiling is the measured size plus margin_kb; one more than loose_kb above its package is

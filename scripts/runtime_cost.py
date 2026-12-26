@@ -38,9 +38,10 @@ judged: it varies by more than what is worth catching.
 THE LIMITS (tests/perf/runtime_cost_limits.tsv)
 
 Growth, against the nearest commit of main measured on the same kind of machine with the
-same compiler: over the limit it fails, unless a commit since then says why on a
-`Memory: <reason>` line (heap, peak, allocations) or a `Speed: <reason>` line (work,
-redraw, frames). kept_kb has no growth limit, only its ceiling. A ceiling per row, on every
+same compiler: over the limit it fails, unless the commits since then say why and how much
+(growth_gate.py): `Memory: +500 KB, <reason>` or `Memory: +20000 allocations, <reason>`,
+`Speed: +200 M instructions, <reason>`, or the same in `tenths of a screen` or `frames`. A line
+answers for every phase that grew by up to its amount. kept_kb has no growth limit, only its ceiling. A ceiling per row, on every
 machine: nothing passes one, and only Preston raises it, in a commit with
 `Memory-ceiling:` or `Speed-ceiling: approved by Preston, <reason>`.
 
@@ -115,11 +116,11 @@ METRICS = {  # what a sentence calls it, unit, the line that answers for its gro
     "heap_kb": ("memory in use", "KB", "Memory"),
     "peak_kb": ("peak memory", "KB", "Memory"),
     "kept_kb": ("memory never given back", "KB", "Memory"),
-    "allocs": ("memory allocations", "", "Memory"),
+    "allocs": ("memory allocations", "allocations", "Memory"),
     "ui_work": ("work on the UI thread", "M instructions", "Speed"),
     "other_work": ("work on the other threads", "M instructions", "Speed"),
     "redraw": ("drawing", "tenths of a screen", "Speed"),
-    "frames": ("frames drawn", "", "Speed"),
+    "frames": ("frames drawn", "frames", "Speed"),
 }
 
 PICTURES = "helix-cache/printer_images"  # in an app's work directory (HelixApp)
@@ -339,7 +340,7 @@ def load(path: str) -> tuple[str, dict[str, int]]:
 
 def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int]) -> None:
     """Fail `limits` for every row of `now` over its ceiling, or grown past its limit since `was`."""
-    unexplained = set()
+    unexplained: dict[tuple[str, str], int] = {}
     print(f"  {'':32s}{'now':>12}{'at most':>12}   since main")
     for phase, (doing, _) in PHASES.items():
         for metric, (what, unit, key) in METRICS.items():
@@ -350,11 +351,10 @@ def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int])
             grew = value - old if old is not None else 0
             share = f"{grew / old:+.1%}" if old and metric != "kept_kb" else ""
             print(f"  {row:32s}{value:12,}{most:12,}   {share}")
-            unit = f" {unit}" if unit else ""
             sentence = f"{doing.capitalize()}: {what}"
             if value > most:
                 since = f"; main at {base[:10]} had {old:,}" if old is not None else ""
-                limits.fail(f"{sentence} is over its ceiling: {value:,}{unit}, at most {most:,}"
+                limits.fail(f"{sentence} is over its ceiling: {value:,} {unit}, at most {most:,}"
                            f"{since} (ceiling/{row} in {LIMITS}).\n"
                            f"    No {key}: line passes a ceiling. "
                            "Only Preston raises one: ask, never edit it on your own.\n"
@@ -372,16 +372,19 @@ def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int])
             percent = limits.of(own if own in limits.limit else f"growth/{metric}/percent")
             if old is None or grew <= max(old * percent / 100, least):
                 continue
-            detail = (f"{sentence} grew by {grew:,}{unit} ({share}) since main at {base[:10]}: "
+            detail = (f"{sentence} grew by {grew:,} {unit} ({share}) since main at {base[:10]}: "
                       f"{old:,} to {value:,}, and {percent}% is the most for one landing.")
-            if limits.reasons[key]:
-                print(f"→ {detail}\n    Allowed: {'; '.join(limits.reasons[key])}")
+            allowed, lines = limits.allowed(key, unit)
+            if grew <= allowed:
+                print(f"→ {detail}\n    Allowed: {'; '.join(lines)}")
                 continue
             limits.fail(f"{detail}\n    Find the cause: scripts/runtime_cost.py why {phase} "
                        "--against <main's build/bin/helix-screen>")
-            unexplained.add(key)
-    for key in sorted(unexplained):
-        print(f"  If it is worth it, say why in a commit of this batch: `{key}: <reason>`.")
+            unexplained[key, unit] = max(grew, unexplained.get((key, unit), 0))
+    if unexplained:
+        print("  If it is worth it, say so in a commit of this batch, with:")
+    for (key, unit), grew in sorted(unexplained.items()):
+        print(limits.ask(key, grew, unit))
 
 
 def cmd_judge(args) -> int:

@@ -1091,11 +1091,15 @@ quality sweep.
 accept it. The limits are one file, `scripts/package_size_limits.tsv`:
 
 - **Growth.** One landing may add 64 KB to a package unremarked. Up to 256 KB is a warning. Past
-  that it fails, unless a commit since the last kept numbers says why: `Size: <reason>`. The same
-  line answers for the ESP32 image. The report names what grew, on which packages, and the
-  largest files behind it.
+  that it fails, unless commits since the last kept numbers allow it with
+  `Package-size: +400 KB, <reason>`. The amounts add up, and growth above their sum still fails;
+  the failure prints the line to paste. The ESP32 image's `Size:` line does not count here. The
+  report names what grew, on which packages, and the largest files behind it.
+- **No package, no pass.** A platform with a `files/` row and no zip is an error, and so is a
+  GitHub run with no kept number to compare with. For the first run ever, set the repository
+  variable `GROWTH_GATE_FIRST_RUN` to `true`; delete it once main has kept its numbers.
 - **Ceilings**, one per package. No reason passes one. Only Preston raises a row, in a commit with
-  `Size-ceiling: approved by Preston, <reason>`. A row more than 3 MB above its package is
+  `Package-size-ceiling: approved by Preston, <reason>`. A row more than 3 MB above its package is
   reported. Lowering needs no approval.
 
 | Where | What it judges |

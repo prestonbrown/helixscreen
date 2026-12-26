@@ -12,10 +12,13 @@ branch's own commits never answer for that branch.
 THE LIMITS are a tracked file of "<row><tab><whole number>" lines, `#` for comments. A row
 rises only in a batch where some commit says `<Key>-ceiling: approved by Preston, <reason>`.
 
-THE REASONS are `<Key>: <reason>` lines of the commit messages since the baseline.
+THE REASONS are `<Key>: +<amount> <unit>, <reason>` lines of the commit messages since the
+baseline: `Memory: +500 KB, a cache of decoded thumbnails`. Growth passes up to the sum of
+the amounts in its unit, and no further. MB is 1024 KB.
 """
 from __future__ import annotations
 
+import math
 import os
 import re
 import subprocess
@@ -145,10 +148,14 @@ def limits(path: str) -> dict[str, int]:
     return parse_limits((ROOT / path).read_text(), path)
 
 
+# "+1,200 KB, reason": the amount, its unit, and a reason after the comma
+AMOUNT = re.compile(r"\+\s*(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z][A-Za-z ]*?)\s*,\s*\S")
+
+
 class Judge:
     """The limits file, checked for an unapproved raise since `base` (default: where the
-    branch left main), and what the commits since then say: reasons[key] is every
-    `<key>: <reason>`. `failed` is the verdict."""
+    branch left main), and what the commits since then say: reasons[key] is every line
+    after `<key>:`. `failed` is the verdict."""
 
     def __init__(self, limits_path: str, keys: tuple[str, ...], base: str = ""):
         self.failed = False
@@ -173,6 +180,33 @@ class Judge:
     def fail(self, text: str) -> None:
         self.failed = True
         print(f"✗ {text}")
+
+    def allowed(self, key: str, unit: str) -> tuple[float, list[str]]:
+        """What the `key` lines allow in `unit`, summed, and the lines that do."""
+        total, lines = 0.0, []
+        for line in self.reasons[key]:
+            m = AMOUNT.match(line)
+            if not m:
+                continue
+            n, its = float(m[1].replace(",", "")), m[2]
+            if its == "MB":
+                n, its = n * 1024, "KB"
+            if its == unit:
+                total += n
+                lines.append(line)
+        return total, lines
+
+    def ask(self, key: str, grew: float, unit: str) -> str:
+        """The line that would allow `grew`, to paste, a tenth over what is still missing."""
+        have, _ = self.allowed(key, unit)
+        need = (grew - have) * 1.1
+        step = 10 ** max(0, len(str(int(need))) - 2)
+        out = [f"    {key}: +{math.ceil(round(need / step, 6)) * step:,} {unit}, <why it is worth it>"]
+        if have:
+            out.append(f"      (the commits so far allow +{have:,.0f} {unit})")
+        out += [f"      (`{key}: {line}` allows nothing: it names no amount)"
+                for line in self.reasons[key] if not AMOUNT.match(line)]
+        return "\n".join(out)
 
     def of(self, row: str) -> int:
         """The row's limit, in the file's own unit."""
