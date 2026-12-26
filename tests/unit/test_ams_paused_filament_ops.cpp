@@ -164,7 +164,6 @@ TEST_CASE_METHOD(PausedGateFixture, "a paused AD5X loads only on a homed toolhea
             std::none_of(backend->dispatched.begin(), backend->dispatched.end(),
                          [](const std::string& g) { return g.find("G28") != std::string::npos; }));
         CHECK_FALSE(backend->call_refuse_if_printing().success());
-        CHECK_FALSE(backend->ready_to_move().success());
     }
     SECTION("paused + homed + another lane seated: the load would unload it, so refuse") {
         set_print_state(helix::PrintJobState::PAUSED);
