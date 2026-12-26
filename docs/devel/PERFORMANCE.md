@@ -98,6 +98,15 @@ no memory budget.
 `lab-farm-nightly.sh --trend [device] [N]` prints the last N nights, memory in MB as
 resident/peak.
 
+**When a night is over budget.** The line on #1910 names the device, the metric and the commits
+since that metric was last inside.
+
+1. Run `--trend` for the device. A single bad night that is back the next one needs no change.
+2. If it stays over, find the commit in that range. Measure the candidates on that printer with
+   `lab-farm.sh --perf --devices <device> <commit>`, once the printer is free.
+3. Fix or revert the commit. If the cost is intended, raise the budget, with the approval line
+   below.
+
 **Setting a memory budget.** After at least five nights with numbers for a device, read them with
 `--trend`, take the highest of each metric, add 10 percent, and write it in kB into the row:
 

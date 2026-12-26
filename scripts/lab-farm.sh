@@ -230,6 +230,8 @@ read -r -d '' LAB_REMOTE <<'REMOTE_EOF'
 set -u
 trap '' HUP
 HELIX_PROC_ROOT="$R/proc"
+# The ctl socket of a --perf instance, as the app sees it.
+PERF_SOCK=/tmp/helix-lab-perf.sock
 verb="$1"; shift
 
 hp() { printf '%s%s%s' "$R" "$CHROOT" "$1"; }
@@ -701,7 +703,7 @@ perf) # <stage> <flags> <settle> <window> <samples> <tour pause> <moonraker url>
     BIN="$(ap "$1")/bin/helix-screen"; FLAGS=$2; SETTLE=$3; WINDOW=$4; SAMPLES=$5; TOUR_PAUSE=$6
     PERF_URL=$7; IDLE_ONLY=false; HROOT=""
     [ -z "$CHROOT" ] || HROOT="$R$CHROOT"
-    WORK="$(ap "$1")/perf"; SETTINGS="$(ap "$1")/config/settings.json"; SOCK=/tmp/helix-lab-perf.sock
+    WORK="$(ap "$1")/perf"; SETTINGS="$(ap "$1")/config/settings.json"; SOCK=$PERF_SOCK
     PERF_ENV="$(stage_env "$(ap "$1")" "$WORK") HELIX_REMOTE_CONTROL=1${8:+ HELIX_DRM_DEVICE=$8}"
     # killstage removes this, so a measurement that outlived its ssh call starts nothing more.
     GCODE="$(ap "$1")/assets/test_gcodes/3DBenchy.gcode"
@@ -750,7 +752,7 @@ disarm) # <stage>
     echo "DISARMED"
     ;;
 killstage) # <stage> <launcher pid> <seconds>
-    rm -f "$(hp "$1")/perf.go"
+    rm -f "$(hp "$1")/perf.go" "$R$CHROOT$PERF_SOCK"
     _l=""; cmdline_has "$HELIX_PROC_ROOT" "${2:-}" "$(ap "$1")/" && _l=$2
     # shellcheck disable=SC2046  # one word per pid
     kill_wait "$3" $(stage_pids "$1" | sort -u) $_l

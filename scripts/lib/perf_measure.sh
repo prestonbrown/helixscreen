@@ -74,6 +74,8 @@ perf_init() {
 perf_kill() {
     [ -n "$MYPID" ] && { kill "$MYPID" 2>/dev/null; sleep 3; kill -9 "$MYPID" 2>/dev/null; }
     MYPID=""
+    # A killed instance leaves its ctl socket behind.
+    [ -z "$SOCK" ] || rm -f "$HROOT$SOCK"
 }
 perf_cleanup() { perf_kill; rm -rf "$HWORK"; }
 
