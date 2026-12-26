@@ -426,8 +426,8 @@ Anyway, and a slicer's start has no one to ask. A flow-type or printer-model fin
 
 ### Power-loss recovery (`plr`)
 
-`helix_plr.py` (with `helix_plr_scan.py`, `helix_plr_render.py` and the optional
-`helix_plr_qidi.py`) saves a snapshot during every print while its saving switch is on, and resumes an interrupted print in two confirmed steps:
+`helix_plr.py` (with `helix_plr_homing.py`, `helix_plr_scan.py`, `helix_plr_render.py` and the
+optional `helix_plr_qidi.py`) saves a snapshot during every print while its saving switch is on, and resumes an interrupted print in two confirmed steps:
 `server.helix.plr.status`, `.plan`, `.prepare`, `.commit`, `.abort` and `.discard`
 (`/server/helix/plr/...`), with progress as `notify_plr_progress`. Reply shapes, errors,
 confirmations and the resume sequence:

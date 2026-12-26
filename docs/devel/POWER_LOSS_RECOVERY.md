@@ -341,6 +341,7 @@ plugin.
 | File | Role |
 |------|------|
 | `moonraker-plugin/helix_plr.py` | Save side (storage verdict, profile and switch, snapshot record, save policy, two-slot store, layer follower), offer rules, and `HelixPlr`, the Moonraker-facing component with the endpoints |
+| `moonraker-plugin/helix_plr_homing.py` | Whether `G28 X Y` leaves Z alone: reads the homing override, a G28 macro and the macros they call; pure |
 | `moonraker-plugin/helix_plr_scan.py` | Where to resume: scan to the dispatch head, walk back to the executing line, advance by the skip fraction, the next-layer fallback, leaving an excluded object |
 | `moonraker-plugin/helix_plr_render.py` | `ResumePlan` and the prepare, commit and start G-code; pure |
 | `moonraker-plugin/helix_plr_qidi.py` | The adapter for newer QIDI firmware's own `print_state` resume |
@@ -511,12 +512,26 @@ and lowered to 1 without `z_holds_unpowered`; `qidi_print_state` needs the QIDI 
 selected and tier 2 (QIDI's sequence declares Z itself and has no jog step), else
 nothing; `generic` acts at the effective tier below.
 
-**XY homing check** (`check_xy_homing`, from `configfile.settings` at Klippy ready).
-`G28 X Y` is unsafe on a delta (`delta_kinematics`) and when a `[homing_override]` runs
-for X or Y and its G-code homes Z or a bare `G28` (`override_homes_z`), sets
-`set_position_z` (`override_sets_z`), or runs any command not on the short list known to
-leave Z alone (`override_unknown`; template tags are stripped first). Unsafe with the
-default `xy_home_gcode` makes the effective tier 0.
+**XY homing check** (`moonraker-plugin/helix_plr_homing.py#check_xy_homing`, from
+`configfile.settings` at Klippy ready). `G28 X Y` is unsafe on a delta
+(`delta_kinematics`). Otherwise the check reads what it would run: a
+`[homing_override]` that covers X or Y, a `[gcode_macro G28]`, and every macro those
+call, up to 8 deep. It refuses with:
+
+| Code | Found |
+|---|---|
+| `override_homes_z` | A `G28` that names Z, or names no axis |
+| `override_sets_z` | `set_position_z` on the override |
+| `override_unknown` | A `G0`/`G1` with a Z in either direction, `RESTORE_GCODE_STATE MOVE=`, a command not on the short list known to leave Z alone, or G-code the check cannot follow |
+
+Nothing is rendered, because a template can depend on the printer's state at resume time.
+A branch is dropped only when the parameters of `G28 X Y` rule it out (`'Z' in params`,
+`params.Z is defined`, and names set from those); every other branch counts as run. So
+the common sensorless override, one `{% if home_all or 'X' in params %}` block per axis
+calling `_HOME_X` and `_HOME_Y`, is safe, and one that lifts Z first is not. An
+expression that could add a parameter (`G28 {axes}`), a branch that starts or ends inside
+a line, and a macro that calls itself are refused. Unsafe with the default
+`xy_home_gcode` makes the effective tier 0.
 
 **The default for an unlisted printer** (`unlisted_guard`, at Klippy ready, for a
 `listed: false` profile only). The database cannot vouch for a printer it does not

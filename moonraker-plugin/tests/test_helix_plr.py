@@ -170,37 +170,59 @@ def test_profile_bad_types_take_defaults():
 # --------------------------------------------------------------------------
 
 
-def homes(gcode, **kw):
-    return {"homing_override": dict(kw, gcode=gcode)}
+def homes(gcode, macros=None, **kw):
+    return dict({"homing_override": dict(kw, gcode=gcode)},
+                **{"gcode_macro " + name: {"gcode": text} for name, text in (macros or {}).items()})
 
 
-@pytest.mark.parametrize(
-    "settings, kin, expected",
-    [
-        ({}, "corexy", (True, None, False)),
-        (homes("G28 Z", axes="z"), "corexy", (True, None, False)),
-        (homes("G28 X\nG28 Y", axes="xyz"), "corexy", (True, None, True)),
-        (homes("G28 X Y\nG1 X100 Y100\nG28 Z", axes="xyz"), "corexy",
-         (False, "override_homes_z", True)),
-        (homes("G28 ; all"), "cartesian", (False, "override_homes_z", True)),
-        (homes(["G28 X0", "g28 z0"], axes="xy"), "corexy", (False, "override_homes_z", True)),
-        ({}, "delta", (False, "delta_kinematics", False)),
-        (homes("G28 X\nG28 Y", axes="xyz", set_position_z=0.0), "corexy",
-         (False, "override_sets_z", True)),
-        (homes("_HOME_X\n_HOME_Y\n_HOME_Z", axes="xyz"), "corexy",
-         (False, "override_unknown", True)),
-        (homes("{% if 'x' not in printer.toolhead.homed_axes %}\nG28 X\n{% endif %}\n"
-               "G90\nG1 X100 F6000\nG28 Y", axes="xyz"), "corexy", (True, None, True)),
-        (homes("SET_KINEMATIC_POSITION Z=0\nG28 X Y", axes="xy"), "corexy",
-         (False, "override_unknown", True)),
-        (homes("{% if 'x' not in params %}_HOME_Z{% endif %}\nG28 X Y", axes="xyz"), "corexy",
-         (False, "override_unknown", True)),
-        (homes("{% if True %}G28 Z{% endif %}", axes="xyz"), "corexy",
-         (False, "override_homes_z", True)),
-    ],
-)
-def test_check_xy_homing(settings, kin, expected):
-    assert check_xy_homing(settings, kin) == HomingCheck(*expected)
+# A sensorless Voron: G28 X Y runs the first two branches only.
+SENSORLESS = """{% set home_all = 'X' not in params and 'Y' not in params and 'Z' not in params %}
+{% if home_all or 'X' in params %}\n_HOME_X\n{% endif %}
+{% if home_all or 'Y' in params %}\n_HOME_Y\n{% endif %}
+{% if home_all or 'Z' in params %}\nG28 Z\nG1 Z10\n{% endif %}"""
+HOME_X = "SET_TMC_CURRENT STEPPER=stepper_x CURRENT={cur}\nG28 X\nG91\nG1 X-10 F1200\nG90"
+HOME_Y = "{% if 'y' in printer.toolhead.homed_axes %}\nG1 Y{y_up} F3000\n{% endif %}\nG28 Y"
+
+
+def sensorless(home_x=HOME_X, **more):
+    return homes(SENSORLESS, dict({"_home_x": home_x, "_home_y": HOME_Y}, **more))
+
+
+@pytest.mark.parametrize("settings, reason", [
+    ({}, None),
+    (homes("G28 Z", axes="z"), None),
+    (homes("G28 X\nG28 Y"), None),
+    (homes("{% if 'x' not in printer.toolhead.homed_axes %}\nG28 X\n{% endif %}\n"
+           "G90\nG1 X100 F6000\nG28 Y"), None),
+    (sensorless(), None),
+    (sensorless("_SPLIT", _split="G28 X{% if params.Z is defined %}Z{% endif %}"), None),
+    ({"gcode_macro g28": {"gcode": "G28.1 {rawparams}", "rename_existing": "G28.1"}}, None),
+    (homes("G28 X Y\nG1 X100 Y100\nG28 Z"), "override_homes_z"),
+    (homes("G28 ; all"), "override_homes_z"),
+    (homes(["G28 X0", "g28 z0"], axes="xy"), "override_homes_z"),
+    (homes("{% if True %}G28 Z{% endif %}"), "override_homes_z"),
+    (homes("{% if not params.X %}G28 Z{% endif %}"), "override_homes_z"),    # `X` alone is empty
+    (homes(SENSORLESS.replace("home_all or 'Z' in", "printer.idle or 'Z' in"),
+           {"_home_x": HOME_X, "_home_y": HOME_Y}), "override_homes_z"),
+    (sensorless("G28 X\nG28"), "override_homes_z"),
+    ({"gcode_macro G28": {"gcode": "G0028", "rename_existing": "G0028"}}, "override_homes_z"),
+    (homes("G28 X\nG28 Y", set_position_z=0.0), "override_sets_z"),
+    (homes("_HOME_X\n_HOME_Y\n_HOME_Z"), "override_unknown"),
+    (homes("SET_KINEMATIC_POSITION Z=0\nG28 X Y", axes="xy"), "override_unknown"),
+    (homes("{% if 'x' not in params %}_HOME_Z{% endif %}\nG28 X Y"), "override_unknown"),
+    (homes("G28 X Y\nG90\nG1 Z10"), "override_unknown"),
+    (sensorless("G28 X\nG91\nG1 X-10Z-2"), "override_unknown"),
+    (sensorless("G28 X\nPROBE"), "override_unknown"),
+    (sensorless("G28 X\n_HOME_X"), "override_unknown"),                      # calls itself
+    (sensorless("G28 X {axes}"), "override_unknown"),
+    (sensorless("G28 {% if printer.idle %}X{% endif %}"), "override_unknown"),  # else a bare G28
+    (sensorless("G28 X\nRESTORE_GCODE_STATE NAME=a MOVE=1"), "override_unknown"),
+    (sensorless("G28 X\n{% if printer.idle %}"), "override_unknown"),
+])
+def test_check_xy_homing(settings, reason):
+    replaced = settings != {} and settings.get("homing_override", {}).get("axes") != "z"
+    assert check_xy_homing(settings, "corexy") == HomingCheck(reason is None, reason, replaced)
+    assert check_xy_homing(settings, "delta") == HomingCheck(False, "delta_kinematics", False)
 
 
 # --------------------------------------------------------------------------

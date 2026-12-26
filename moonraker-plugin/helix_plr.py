@@ -6,9 +6,10 @@ Design and protocol: docs/devel/POWER_LOSS_RECOVERY.md, "Inside the plugin".
 
 This module holds the save side (storage-safety verdict, PLR profile and
 switch, the two-slot snapshot store, the save policy) and the offer rules.
-helix_plr_scan.py finds the resume point, helix_plr_render.py renders the
-resume scripts, and HelixPlr at the bottom is the Moonraker-facing component
-helix_print.py creates. Everything above HelixPlr is pure and touches no
+helix_plr_homing.py reads whether G28 X Y leaves Z alone, helix_plr_scan.py
+finds the resume point, helix_plr_render.py renders the resume scripts, and
+HelixPlr at the bottom is the Moonraker-facing component helix_print.py
+creates. Everything above HelixPlr is pure and touches no
 Moonraker object. Python 3.8, stdlib only.
 """
 
@@ -28,6 +29,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 # helix_print.py loads its siblings into sys.modules in dependency order.
 import helix_gcode_reader
 import helix_printer_cfg
+import helix_plr_homing
 import helix_plr_render
 import helix_plr_scan
 
@@ -233,80 +235,11 @@ def user_enabled(record: Any) -> Optional[bool]:
 
 
 # ============================================================================
-# XY-homing safety
+# Which printers it may act on
 # ============================================================================
 
-
-class HomingCheck(NamedTuple):
-    xy_home_safe: bool
-    # "override_homes_z" | "override_sets_z" | "override_unknown" | "delta_kinematics" | None
-    reason: Optional[str]
-    # A [homing_override] runs for G28 X Y (it may home only unhomed axes).
-    has_override: bool = False
-
-
-# Commands a homing_override may run without making `G28 X Y` unsafe. Anything
-# else (a macro, SET_KINEMATIC_POSITION, a probe) may home or move Z, and the
-# override cannot be read further.
-_OVERRIDE_SAFE_COMMANDS = frozenset((
-    "G0", "G1", "G4", "G90", "G91", "M400", "M204", "M220", "M221", "M114", "M117", "M118",
-    "RESPOND", "SET_VELOCITY_LIMIT", "SET_TMC_CURRENT", "SAVE_GCODE_STATE",
-    "RESTORE_GCODE_STATE",
-))
-
-
-def _override_problem(gcode: str) -> Optional[str]:
-    """Why a homing_override's gcode makes `G28 X Y` unsafe, or None: a G28
-    that homes Z (or a bare G28), or any command not known to be harmless.
-    Template tags ({% ... %}, {{ ... }}) are dropped and the commands
-    around them read, so a one-line `{% if %}_HOME_Z{% endif %}` counts."""
-    import re
-    for line in gcode.splitlines():
-        line = re.sub(r"\{%.*?%\}|\{\{.*?\}\}|\{.*?\}", " ", line.split(";", 1)[0])
-        words = line.upper().split()
-        if not words:
-            continue
-        if words[0] == "G28":
-            axes = [w for w in words[1:] if w[:1] in ("X", "Y", "Z")]
-            if not axes or any(w[:1] == "Z" for w in axes):
-                return "override_homes_z"
-            continue
-        if words[0] not in _OVERRIDE_SAFE_COMMANDS:
-            return "override_unknown"
-    return None
-
-
-def check_xy_homing(configfile_settings: Any, kinematics: str) -> HomingCheck:
-    """Whether `G28 X Y` homes only X and Y.
-
-    A delta cannot home XY alone. A [homing_override] that runs for X or Y
-    and whose gcode homes Z would bring the nozzle down onto the part.
-    """
-    if kinematics in ("delta", "rotary_delta", "deltesian"):
-        return HomingCheck(False, "delta_kinematics")
-    override = None
-    if isinstance(configfile_settings, dict):
-        override = configfile_settings.get("homing_override")
-    if not isinstance(override, dict):
-        return HomingCheck(True, None)
-    axes = override.get("axes", "xyz")
-    if isinstance(axes, list):
-        axes = "".join(str(a) for a in axes)
-    axes = str(axes).lower()
-    if "x" not in axes and "y" not in axes:
-        return HomingCheck(True, None)
-    if override.get("set_position_z") is not None:
-        # Klipper declares Z after the override runs, replacing the frame
-        # prepare declared from the snapshot.
-        return HomingCheck(False, "override_sets_z", True)
-    gcode = override.get("gcode", "")
-    if isinstance(gcode, list):
-        gcode = "\n".join(str(g) for g in gcode)
-    problem = _override_problem(str(gcode))
-    if problem is not None:
-        return HomingCheck(False, problem, True)
-    return HomingCheck(True, None, True)
-
+HomingCheck = helix_plr_homing.HomingCheck
+check_xy_homing = helix_plr_homing.check_xy_homing
 
 # Status fields a firmware's own power-loss recovery publishes; mainline
 # Klipper has none of them.
