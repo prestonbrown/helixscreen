@@ -481,8 +481,9 @@ jobs:
     name: Perf Trend
     needs: build
     runs-on: ubuntu-22.04
-    # Three scenarios under callgrind at about three minutes each, plus setup.
-    timeout-minutes: 30
+    # Three scenarios under callgrind at about three minutes each, three one-minute
+    # runs of runtime_cost.py, plus setup.
+    timeout-minutes: 40
     # An unmeasurable scenario (exit 2) or a timeout must not redden the run while
     # tests/perf/linux_baseline.json is in "warn" mode. Drop this line when the mode
     # leaves "warn": the job is then blocking.
@@ -532,12 +533,24 @@ jobs:
           --scenario all --counter auto \
           --out perf.json --markdown "$GITHUB_STEP_SUMMARY"
 
+    # What land-gate's runtime-cost step measures, without its instruction rows (this runner
+    # has no counter for them). Three times, so the artifact shows how well the numbers repeat
+    # here; nothing is judged.
+    - name: Memory and drawing, three times
+      timeout-minutes: 8
+      run: |
+        for i in 1 2 3; do
+          python3 -u scripts/runtime_cost.py measure --each --out "runtime-cost-$i.json"
+        done
+
     - name: Upload results
       if: always()
       uses: actions/upload-artifact@v7
       with:
         name: perf-${{ github.run_id }}
-        path: perf.json
+        path: |
+          perf.json
+          runtime-cost-*.json
         if-no-files-found: ignore
         retention-days: 90
 

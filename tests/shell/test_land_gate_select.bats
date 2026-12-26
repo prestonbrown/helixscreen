@@ -57,7 +57,7 @@ if [ \"\$*\" = 'symbolic-ref --quiet --short HEAD' ] && [ \"\$(pwd -P)\" = '$rea
 fi
 exec '$real_git' \"\$@\""
     export MAKE=fake-make TEST_HOST_RUN=fake-test-host-run HELIX_CLAIM=fake-claim
-    export NO_MOCKS_CHECK=fake-no-mocks PACKAGE_SIZE=true LAND_GATE_BASE_REF=HEAD
+    export NO_MOCKS_CHECK=fake-no-mocks PACKAGE_SIZE=true RUNTIME_COST=true LAND_GATE_BASE_REF=HEAD
     export SPLASH_LINK_BIN_DIR="$BATS_TEST_TMPDIR/splash-bin"
     mkdir -p "$SPLASH_LINK_BIN_DIR"
     touch "$SPLASH_LINK_BIN_DIR/helix-splash" "$SPLASH_LINK_BIN_DIR/helix-watchdog"
@@ -77,7 +77,7 @@ row() { # <status> <step>: the table row for step has that status
     change docs/devel/BUILD_SYSTEM.md README.md
     run "$GATE"
     [ "$status" -eq 0 ]
-    for s in app-build ci-shards slow ui plugin python theme-tokens xml-schema lint-xml \
+    for s in app-build ci-shards slow runtime-cost ui plugin python theme-tokens xml-schema lint-xml \
         lvgl-event-codes no-mocks package-size splash-link packaging-link; do
         row SKIP "$s"
     done
