@@ -37,6 +37,12 @@
 #                     and the ones that do wait for app-build's row, since their
 #                     ctl tests run the binary that build links. CI's bats job
 #                     builds no app, so the first half needs none
+#   runtime-cost      scripts/runtime_cost.py gate: the app driven through one fixed script
+#                     on the mock printer, its memory, instructions and drawing counted and
+#                     judged against main's last numbers and tests/perf/runtime_cost_limits.tsv.
+#                     Where ci-shards ran and after it, over the same objects: on the test
+#                     host that is a link and a minute of running. Runs when the app, a screen
+#                     or an asset changed
 #   ui                make test-ui-ci: CI's exact tests/ui pytest slice, headless
 #   plugin            make test-plugin: the moonraker plugin pytest, also in CI's job
 #   python            make test-python: quality.yml's tests/python pytest step
@@ -163,6 +169,7 @@ export HELIX_TEST_GATE=1
 HELIX_CLAIM=${HELIX_CLAIM:-$(dirname "$SELF")/helix-claim}
 NO_MOCKS_CHECK=${NO_MOCKS_CHECK:-$(dirname "$SELF")/check_no_mocks.py}
 PACKAGE_SIZE=${PACKAGE_SIZE:-$(dirname "$SELF")/package_size.py}
+RUNTIME_COST=${RUNTIME_COST:-$(dirname "$SELF")/runtime_cost.py}
 GATE_SELECT=${GATE_SELECT:-$(dirname "$SELF")/gate_select.py}
 LAND_GATE_BASE_REF=${LAND_GATE_BASE_REF:-origin/main}
 CI_SHARDS=${CI_SHARDS:-8}
@@ -185,7 +192,7 @@ PLAN="$LAND_GATE_LOGDIR/plan.tsv"
 CHANGED_LIST="$LAND_GATE_LOGDIR/changed.txt"
 RESULTS_DIR="$LAND_GATE_LOGDIR/results"
 
-STEPS="app-build ci-shards slow bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks package-size splash-link packaging-link quality"
+STEPS="app-build ci-shards slow runtime-cost bats ui plugin python theme-tokens xml-schema lint-xml lvgl-event-codes no-mocks package-size splash-link packaging-link quality"
 
 TIMEOUT_BIN=$(command -v timeout || command -v gtimeout || true)
 
@@ -447,6 +454,7 @@ run_step() {
             else
                 step slow "${mk[@]}" test-slow SHARD_CRASH_FAILS=1 "${sel[@]}"
             fi ;;
+        runtime-cost) step runtime-cost "$RUNTIME_COST" gate ;;
         # Each half has the step timeout of its own; this one, three of them,
         # only backs those up across the wait for app-build between them.
         bats)
@@ -548,6 +556,11 @@ lane() {
             else
                 run_step ci-shards
                 run_step slow
+            fi
+            if [ "$SWEEP_WHERE" = local ] && grep -Eq '^(FAIL|TIMEOUT) ' "$ROWS_DIR/app-build" 2>/dev/null; then
+                blocked runtime-cost "app-build failed"
+            else
+                run_step runtime-cost
             fi
             if [ "$SWEEP_WHERE" = local ]; then
                 # quality starts makes of its own in this tree (an incremental app

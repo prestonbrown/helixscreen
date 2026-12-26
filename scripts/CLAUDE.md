@@ -58,6 +58,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 ### Performance Measurement
 | Script | Purpose |
 |--------|---------|
+| `runtime_cost.py` | land-gate's `runtime-cost`: memory, instructions and drawing of the app driven through a fixed script on the mock printer, against main's last numbers and `tests/perf/runtime_cost_limits.tsv` (only Preston raises a ceiling); `why PHASE` names the functions behind a number |
 | `linux_perf_check.py` | Nightly main-thread instruction counts of scripted mock scenarios, against `tests/perf/linux_baseline.json` |
 | `screensaver-perf/` | Screensaver cost on real boards (CPU, presented frames, load gate); see its README |
 | `esp32_json_cost.py` | What nlohmann/json costs in a firmware ELF: out-of-line, inlined by construct, per translation unit (#1918) |

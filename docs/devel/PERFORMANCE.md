@@ -19,6 +19,7 @@ in [`SCREENSAVERS.md`](SCREENSAVERS.md). They are linked here, not copied.
 | `scripts/perf-farm/` | A systemd user timer for the scheduled run, not installed anywhere |
 | `config/perf_budgets.json` | Per-board budgets for that gate, with the calibration each budget came from |
 | `scripts/linux_perf_check.py`, `tests/perf/linux_baseline.json` | Nightly main-thread instruction counts of scripted mock scenarios, against a baseline |
+| `scripts/runtime_cost.py`, `tests/perf/runtime_cost_limits.tsv`, `tests/perf/cost_probe.c` | The landing gate for memory, instructions and drawing on the mock printer (§ "The landing gate") |
 | `scripts/screensaver-perf/` | Screensaver and Pi 3B measurement harness (see `SCREENSAVERS.md`) |
 | `scripts/telemetry-pull.sh`, `scripts/telemetry-analyze.py` | Field memory and frame-time data from opted-in installs |
 | `include/refresh_timing.h` | Main-loop sleep caps and the timer periods that change while the display sleeps |
@@ -109,6 +110,88 @@ animation's `exec_cb` and its `var`'s name chain (`lv_obj_get_name` up the paren
 hidden flags). Symbolize the addresses with `nm -C build/mips/bin/helix-screen.debug`.
 Never commit the block. On x86, gdb against the full debug binary takes many minutes to
 load; `gdb --readnever` and raw struct reads are the fast path.
+
+## The landing gate: memory, work and drawing
+
+`make land-gate`'s `runtime-cost` step (`scripts/runtime_cost.py`, #2464) keeps the app's cost
+from growing without anyone deciding to accept it. It runs the real app headless on the mock
+printer at 800x480, animations on, through one fixed script, and counts. Nothing in it is a
+wall-clock time.
+
+| Phase | What runs |
+|---|---|
+| `start` | launch to a settled home screen, 10 s |
+| `tour` | six panels and nine overlays opened from them, each opened and closed |
+| `tour_again` | the same again. The first tour fills caches, so what this one keeps is a leak |
+| `idle` | the home screen, 10 s |
+| `print_start` | a second app launched into a mock print at `--sim-speed 6`, 25 s: loading the file and its preview, heating, the first layers |
+| `print` | 20 s more on Print Status. The file name is longer than its label, so it scrolls: that and the print animations are most of what a print costs |
+
+Per phase: memory in use at the end and at its peak, allocations, instructions on the main thread
+and on all others (LVGL draws on a thread of its own, so drawing is in the second), tenths of a
+screen flushed, frames drawn. Memory is counted by `tests/perf/cost_probe.c`, preloaded into the
+app, so no measuring code is in any build. LVGL allocates through malloc and is in the same number.
+Five copies of each app run side by side and the median counts.
+
+**The limits** are `tests/perf/runtime_cost_limits.tsv`:
+
+- **Growth**, since the nearest commit of main measured on the same kind of machine with the same
+  compiler. Over the limit it fails, unless a commit since then says why: `Memory: <reason>` for
+  memory and allocations, `Speed: <reason>` for instructions, drawing and frames.
+- **Ceilings**, one per number, 10% above what it was when set. No reason passes one, so growth
+  under the limit adds up to a stop. Only Preston raises a row, in a commit with
+  `Memory-ceiling:` or `Speed-ceiling: approved by Preston, <reason>`. A loose row is reported
+  with the number to lower it to.
+- **`tour_again/kept_kb`**, the leak check, has only its ceiling: 64 KB, against 2 KB measured.
+
+```bash
+scripts/runtime_cost.py why tour                          # which functions the phase's CPU time and
+                                                          # memory go to
+scripts/runtime_cost.py why tour --against ../x/build/bin/helix-screen   # only what it costs more
+scripts/runtime_cost.py measure                           # this tree's numbers, on this machine
+scripts/runtime_cost.py trend                             # what each gated commit cost
+```
+
+**How well the numbers repeat.** The same program measured six times (2026-12-25), each number a
+median of five; the spread is largest minus smallest over the six. The test host is a 72-thread
+Xeon; the desktop had a load of 40 to 80 from other builds.
+
+| Number | Test host | Loaded desktop | Growth limit |
+|---|---:|---:|---:|
+| Memory in use | 0.0-0.2%, a print 1.5% | 0.0% | 2%, 400 KB |
+| Peak memory | 0.0-0.8%, `print` 1.5% | 0.0-0.2% | 3%, 400 KB |
+| Allocations | 0.0-2.2% | 0.1-3.2% | 6%, 2,000 |
+| Main-thread instructions | 0.2-4.4% | 0.4-3.6% | 8%, 25 M |
+| Other threads' instructions | 0.3-3.3% | 0.2-5.3% | 12%, 25 M |
+| the same, `idle` | 25%, 14 M | 24%, 14 M | |
+| the same, `print_start` | 12% | 0.2% | 20%, 25 M |
+| Flushed area | 1.0-3.7% | 0.9-5.3%, `start` 14% | 15%, 1 screen |
+| the same, `print_start` | 16% | 2.6% | 25%, 1 screen |
+| Frames drawn | 0.7-2.4%, `start` and `idle` 2-3 frames | 0.9-3.7%, `start` and `idle` 2 frames | 10%, 10 frames |
+| Resident memory | 0.6-6.6% | 0.4-2.0% | not judged |
+
+Both parts of a limit have to be passed. The second covers the small numbers, where one timer
+falling inside the window or outside it is a large share: `idle` lands 14 M instructions of
+periodic work in some windows and not in others. Single runs spread far wider than the medians
+(up to 40% on a small number), which is why there are five.
+
+What the script keeps out, because it is not the app's own cost:
+
+- **An empty cache of scaled printer pictures.** One print start nobody measures fills it first.
+  Without it the first draws race the job that fills it, and a print start's drawing lands 12% apart
+  on every host.
+- **Settings > Connection.** It reads the machine's socket list, a megabyte on a busy desktop.
+
+`print_start` stays the loosest phase: in two of the six test host measurements a launch into a print
+drew the printer's picture once more than in the others. `print`, the phase after it, holds.
+
+Hardware counters need `CAP_PERFMON` in a container, so `test-host-run.sh runtime-cost` starts one
+of its own from the test image. GitHub's runners expose no counter; the nightly `perf` job
+measures the other rows there three times and judges nothing, until those runs show how well a
+hosted runner repeats.
+
+What it misses: x86-64 is not a printer's processor, the mock is not a printer's traffic, and a
+screen the tour does not open is not measured. `perf-farm-check.sh` covers the first two.
 
 ## The nightly instruction trend
 

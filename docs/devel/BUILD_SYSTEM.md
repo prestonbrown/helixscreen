@@ -1070,7 +1070,8 @@ the files. A new `tests/ui` file with screens of its own wants a `UI_TRIGGERS` r
 `scripts/gate_select.py`; without one it runs only when it changes, when the change names its
 components, or under a valve. build.yml runs the whole slice on every push to main.
 
-The other steps go by path: `package-size` (§ "Package size") runs when something a package
+The other steps go by path: `runtime-cost` (`PERFORMANCE.md` § "The landing gate") and
+`ui` run when the app, a screen or an asset changed, `package-size` (§ "Package size") runs when something a package
 carries changed, `no-mocks` runs when an app input changed, `packaging-link` (the
 release configuration's link, `HELIX_PACKAGING=1` in `build/packaging-link`, which drops
 `src/remote/`; it then judges the size of the program it linked) when a source or build-system
