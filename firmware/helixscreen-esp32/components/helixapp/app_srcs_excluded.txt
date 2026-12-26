@@ -273,6 +273,12 @@ src/sound/sound_synthesis.cpp  # not in the v1 Core+AMS cut
 src/update/install_provenance.cpp  # telemetry, the startup config relink and plugin self-heal, which read /etc service definitions the firmware has none of
 src/platform/install_root_cwd.cpp  # chdir() into the install tree; ESP-IDF has no chdir() and the firmware has no install tree
 src/diagnostics/telemetry_manager.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_context.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_crash.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_events.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_observers.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_snapshots.cpp  # not in the v1 Core+AMS cut
+src/diagnostics/telemetry_manager_usage.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/telemetry_outcomes.cpp  # telemetry only, not in the v1 Core+AMS cut
 src/diagnostics/usage_history.cpp  # telemetry only, not in the v1 Core+AMS cut
 src/network/tls_trust.cpp  # the concrete libhv client; the firmware has no TLS
