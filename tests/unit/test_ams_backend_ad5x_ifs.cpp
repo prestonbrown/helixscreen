@@ -176,21 +176,6 @@ TEST_CASE("AD5X IFS set_tool_mapping rejects a slot the wire cannot address", "[
     REQUIRE(backend.captured_gcodes[0] == "IFS_MAP_TOOL TOOL=15 SLOT=1");
 }
 
-TEST_CASE("AD5X IFS reset_tool_mappings emits the firmware reset verb", "[ams][ad5x_ifs]") {
-    helix::test::StartedBackend<GcodeCapturingBackend> backend;
-    backend.fire_status(make_ifs_frame(identity_tool_map()));
-
-    REQUIRE(backend.reset_tool_mappings().success());
-    REQUIRE(backend.captured_gcodes.size() == 1);
-    REQUIRE(backend.captured_gcodes[0] == "IFS_MAP_TOOL RESET=1");
-
-    // Without the wire table there is nothing to reset — not_supported, the
-    // base contract's answer, stands.
-    GcodeCapturingBackend ungated(nullptr, nullptr);
-    REQUIRE_FALSE(ungated.reset_tool_mappings().success());
-    REQUIRE(ungated.captured_gcodes.empty());
-}
-
 // lessWaste reads its color and type lists by TOOL, all 16 of them (#1247);
 // bambufy reads 4 entries by port.
 TEST_CASE("AD5X IFS builds each plugin's list payloads", "[ams][ad5x_ifs]") {

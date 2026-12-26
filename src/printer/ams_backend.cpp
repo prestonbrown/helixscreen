@@ -724,7 +724,6 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
     // The lane shows the edit from the moment it is written until its echo
     // lands. The edit states the new binding, so an earlier Pending it amends
     // names the new spool too.
-    const std::uint64_t filed_before = helix::ams::pending_filings(lane);
     helix::ams::Observation edit =
         helix::ams::user_edit_observation(original, applied, !firmware_owns_lane_identity());
     narrow_edit_to_echoes(edit);
@@ -746,25 +745,11 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
         return err;
     }
     // The previous spool's details go once the new binding is written; a
-    // refused relink keeps the spool still bound described. A binding the
-    // firmware has yet to answer for is written once its echo lands.
+    // refused relink keeps the spool still bound described.
     if (binding_changed) {
-        const auto drop_previous = [lane, new_link]() {
-            const auto spoolman = helix::ams::lane_sources(lane).spoolman;
-            if (spoolman.has_value() && helix::ams::described_spool(*spoolman) != new_link) {
-                helix::ams::drop_lane_source(lane, helix::ams::ObservationSource::Spoolman);
-            }
-        };
-        if (firmware_edit_out(slot_index)) {
-            helix::ams::await_pending(
-                lane, filed_before,
-                [drop_previous](helix::ams::PendingOutcome outcome, const std::string&) {
-                    if (outcome == helix::ams::PendingOutcome::Echoed) {
-                        drop_previous();
-                    }
-                });
-        } else {
-            drop_previous();
+        const auto spoolman = helix::ams::lane_sources(lane).spoolman;
+        if (spoolman.has_value() && helix::ams::described_spool(*spoolman) != new_link) {
+            helix::ams::drop_lane_source(lane, helix::ams::ObservationSource::Spoolman);
         }
     }
     repaint_slot_from_lane(slot_index);

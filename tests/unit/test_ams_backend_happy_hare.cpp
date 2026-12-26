@@ -262,24 +262,6 @@ TEST_CASE("Happy Hare in Spoolman pull mode refuses an edit whole, but saves a t
     }
 }
 
-TEST_CASE("Happy Hare reset_tool_mappings sends one identity MMU_TTG_MAP per tool",
-          "[ams][happy_hare][tool_mapping][reset]") {
-    for (int gates : {0, 4, 8}) {
-        INFO(gates << " gates");
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        if (gates > 0)
-            helper.initialize_test_gates(gates);
-
-        REQUIRE(helper.reset_tool_mappings().success());
-        CHECK(helper.captured_gcodes.size() == static_cast<size_t>(gates));
-        for (int t = 0; t < gates; ++t) {
-            CHECK(helper.has_gcode("MMU_TTG_MAP TOOL=" + std::to_string(t) +
-                                   " GATE=" + std::to_string(t)));
-        }
-    }
-}
-
 // Endless spool
 
 TEST_CASE("Happy Hare endless spool edits send MMU_ENDLESS_SPOOL",

@@ -55,6 +55,8 @@ class AmsBackendLaneStatus : public AmsSubscriptionBackend {
 
     AmsError recover() override;
     AmsError reset() override;
+    /// Sends nothing: only the producer can end the error it reports.
+    AmsError clear_fault(int slot_index) override;
     /// The spec defines no reset or recovery command: both always refuse.
     [[nodiscard]] bool reset_available() const override {
         return false;

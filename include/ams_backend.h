@@ -103,7 +103,6 @@ struct BackendTraits {
     bool requires_preprint_send = false;
     bool supports_auto_heat_on_load = false;
     bool supports_auto_heat_on_unload = false;
-    bool printer_reports_spool_ids = false;
     bool recovers_filament_on_resume = false;
     bool has_environment_sensors = false;
     bool holds_optimistic_action = false;
@@ -211,8 +210,6 @@ class AmsBackend : public AmsCapabilityHost {
     /// Klipper rejected an Endless Spool switch after it was sent: the switch the
     /// user flipped goes back to what the backend still reports.
     static constexpr const char* kEventEndlessSpoolRefused = "ENDLESS_SPOOL_REFUSED";
-    static constexpr const char* kEventAttentionRequired =
-        "ATTENTION"; ///< User intervention needed
 
     // Lifecycle Management
 
@@ -1998,14 +1995,6 @@ class AmsBackend : public AmsCapabilityHost {
      */
     virtual AmsError apply_user_edit(int slot_index, const SlotInfo& info) = 0;
 
-    /// True while @p slot_index's last apply_user_edit() waits on the
-    /// firmware's answer, so the edit is not yet written. Takes the backend's
-    /// own lock; never called with it held.
-    [[nodiscard]] virtual bool firmware_edit_out(int slot_index) {
-        (void)slot_index;
-        return false;
-    }
-
     /// Take off @p edit, the Pending record commit_user_edit() files, each
     /// field no source on this backend ever states back, and state the rest
     /// in the form its echo arrives in. A field left that nothing answers holds
@@ -2435,18 +2424,6 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] virtual helix::printer::BackupEligibility
     endless_spool_backup_eligibility(int slot_index, int backup_slot) const;
-
-    /**
-     * @brief Reset all tool mappings to defaults
-     *
-     * Resets tool-to-slot mappings to their original/default configuration.
-     * Default behavior is typically 1:1 mapping (T0→Slot0, T1→Slot1, etc.).
-     *
-     * @return AmsError with result
-     */
-    virtual AmsError reset_tool_mappings() {
-        return AmsErrorHelper::not_supported("Reset tool mappings");
-    }
 
     /**
      * @brief Clear every endless-spool backup.
@@ -3179,13 +3156,6 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool unloads_stand_alone() const {
         return traits().unloads_stand_alone;
-    }
-
-    /// Whether this backend's firmware reports a Spoolman spool id per slot
-    /// while a spool is loaded (AFC and Happy Hare publish spool_id in their
-    /// status).
-    [[nodiscard]] bool printer_reports_spool_ids() const {
-        return traits().printer_reports_spool_ids;
     }
 
     /// Whether the firmware's own state is the authority for a lane's material

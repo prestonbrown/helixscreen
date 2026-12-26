@@ -3365,51 +3365,6 @@ AmsError AmsBackendToolChanger::send_tool_assignments(const std::vector<ToolAssi
     return execute_gcode(script);
 }
 
-AmsError AmsBackendToolChanger::reset_tool_mappings() {
-    // Return every tool to its own number, sending ASSIGN_TOOL for each tool
-    // that answers to another one.
-    std::vector<ToolAssignment> plan;
-    int tools_moved = 0;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        int tool_count = static_cast<int>(tool_names_.size());
-        // A printer that lists its tools may number them with gaps (0, 2, 3),
-        // so a slot index is not its tool's number: each tool goes back to its
-        // configured number, or the one the first listing gave it.
-        // With no ASSIGN_TOOL the badges stay the firmware's.
-        if (tool_commands_.present) {
-            return AmsErrorHelper::not_supported("Tool remapping");
-        }
-        const bool listed = !home_tool_numbers_.empty();
-        for (int i = 0; i < tool_count; ++i) {
-            const auto& name = tool_names_[static_cast<size_t>(i)];
-            const int home = listed ? own_tool_number_locked(i) : i;
-            if (home < 0 || (listed && listed_number_for_slot_locked(i) == home)) {
-                continue;
-            }
-            // An earlier tool's swap may have sent this one home already.
-            const auto& map = system_info_.tool_to_slot_map;
-            if (home < static_cast<int>(map.size()) && map[static_cast<size_t>(home)] == i) {
-                continue;
-            }
-            spdlog::info("[AMS ToolChanger] Resetting T{} -> physical {}", home, name);
-            auto steps = plan_tool_assignment_locked(home, i);
-            plan.insert(plan.end(), steps.begin(), steps.end());
-            ++tools_moved;
-        }
-    }
-
-    if (plan.empty()) {
-        spdlog::debug("[AMS ToolChanger] All tools already on their own numbers");
-        return AmsErrorHelper::success();
-    }
-
-    AmsError last_error = send_tool_assignments(plan);
-    spdlog::info("[AMS ToolChanger] Reset {} tool mapping(s) to each tool's own number",
-                 tools_moved);
-    return last_error;
-}
-
 // Device Actions
 
 std::vector<helix::printer::DeviceSection> AmsBackendToolChanger::get_device_sections() const {

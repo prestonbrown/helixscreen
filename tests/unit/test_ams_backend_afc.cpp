@@ -426,45 +426,6 @@ TEST_CASE_METHOD(AfcEditedLaneFixture, "AFC weight update without persist writes
     CHECK(record().remaining_weight_g == Catch::Approx(recorded_before));
 }
 
-// reset_tool_mappings() Tests
-
-// One command resets every lane's mapping, whatever the lane count. AFC dev/1.3
-// (Klipper-Add-On #832) calls the command AFC_RESET_MAPPING (older firmware:
-// RESET_AFC_MAPPING) and publishes multiple_tool_mapping alongside the new name. The flag's VALUE
-// is the opt-in to virtual tools and defaults false, so key presence is the version signal, never
-// the value; without the key the new name is an unknown command.
-TEST_CASE("AFC reset_tool_mappings sends one reset under the firmware's name",
-          "[ams][afc][tool_mapping][reset]") {
-    struct Row {
-        const char* name;
-        int lanes;
-        nlohmann::json state;
-        const char* gcode;
-    };
-    const Row rows[] = {
-        {"no status yet", 4, nullptr, "RESET_AFC_MAPPING RUNOUT=no"},
-        {"eight lanes", 8, nullptr, "RESET_AFC_MAPPING RUNOUT=no"},
-        {"a frame without the flag", 4, {{"led_state", true}}, "RESET_AFC_MAPPING RUNOUT=no"},
-        {"the flag reported false",
-         4,
-         {{"multiple_tool_mapping", false}},
-         "AFC_RESET_MAPPING RUNOUT=no"},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            AmsBackendAfcTestHelper helper;
-            helper.initialize_test_lanes_with_slots(r.lanes);
-            if (!r.state.is_null()) {
-                helper.feed_afc_state(r.state);
-            }
-
-            REQUIRE(helper.reset_tool_mappings().success());
-            CHECK(helper.captured_gcodes.size() == 1);
-            CHECK(helper.has_gcode(r.gcode));
-        }
-    }
-}
-
 // AFC always advertises the backup mapping as editable, so with no lanes yet a
 // wipe the user just confirmed is refused, not reported done.
 TEST_CASE("AFC reset_endless_spool clears every lane, and refuses with none",

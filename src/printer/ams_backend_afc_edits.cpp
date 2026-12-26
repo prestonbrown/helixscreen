@@ -608,16 +608,4 @@ AmsError AmsBackendAfc::apply_endless_spool_backup(int slot_index, int backup_sl
     return result;
 }
 
-AmsError AmsBackendAfc::reset_tool_mappings() {
-    spdlog::info("[AMS AFC] Resetting tool mappings");
-
-    // RUNOUT=no keeps the endless-spool lanes. The macro has one name on each generation, and the
-    // wrong one is an unknown command (#832).
-    const char* macro = afc_reset_mapping_renamed_ ? "AFC_RESET_MAPPING" : "RESET_AFC_MAPPING";
-    AmsError result = execute_gcode(fmt::format("{} RUNOUT=no", macro));
-
-    // Tool mapping will be refreshed from next status update
-    return result;
-}
-
 } // namespace helix

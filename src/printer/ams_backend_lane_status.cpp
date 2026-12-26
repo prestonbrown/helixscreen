@@ -335,6 +335,12 @@ AmsError AmsBackendLaneStatus::reset() {
     return AmsErrorHelper::not_supported("Reset through lane_status");
 }
 
+AmsError AmsBackendLaneStatus::clear_fault(int /*slot_index*/) {
+    return get_current_action() == AmsAction::ERROR
+               ? AmsErrorHelper::not_supported("Clearing a fault the firmware reports")
+               : AmsErrorHelper::success();
+}
+
 AmsError AmsBackendLaneStatus::do_cancel() {
     return AmsErrorHelper::not_supported("Cancel through lane_status");
 }

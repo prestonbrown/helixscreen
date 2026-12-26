@@ -608,17 +608,6 @@ AmsError AmsBackendAd5xIfs::set_tool_mapping_impl(int tool_number, int slot_inde
     return result;
 }
 
-AmsError AmsBackendAd5xIfs::reset_tool_mappings() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!ifs_tool_map_live_) {
-            // The plugin has no reset.
-            return AmsErrorHelper::not_supported("IFS tool map not available");
-        }
-    }
-    return execute_gcode("IFS_MAP_TOOL RESET=1");
-}
-
 std::string AmsBackendAd5xIfs::build_color_list_value() const {
     return build_ifs_list_value(/*colors=*/true);
 }

@@ -308,11 +308,6 @@ TEST_CASE("ToolChanger remap: both directions, mounting by slot, and reset",
     CHECK(info.get_slot_global(0)->status == helix::SlotStatus::AVAILABLE);
     CHECK(backend.can_unload_from_toolhead(2));
     CHECK_FALSE(backend.can_unload_from_toolhead(0));
-
-    REQUIRE(backend.reset_tool_mappings().success());
-    info = backend.get_system_info();
-    CHECK(info.tool_to_slot_map == std::vector<int>{0, 1, 2, 3});
-    require_symmetric(info);
 }
 
 #if HELIX_HAS_IFS

@@ -441,8 +441,6 @@ class AmsBackendAd5xIfs : public AmsEngineBackend,
     [[nodiscard]] AmsError can_set_tool_mapping(int tool_number, int slot_index) const override;
     AmsError set_tool_mapping_impl(int tool_number, int slot_index) override;
 
-    AmsError reset_tool_mappings() override;
-
     /// Empty when neither firmware has a tool table to read.
     [[nodiscard]] std::vector<int> get_tool_mapping() const override;
 

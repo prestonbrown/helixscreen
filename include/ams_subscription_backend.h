@@ -172,12 +172,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// right while something is running. Otherwise do_cancel().
     AmsError cancel() final;
 
-    /// Retires an ERROR this backend raised itself (fault_is_own_locked()) and
-    /// sends nothing. An ERROR that mirrors a fault the firmware still reports
-    /// is left standing and answered not_supported: clearing the mirror would
-    /// only hide it until the next status frame raised it again.
-    AmsError clear_fault(int slot_index) override;
-
     // Shared utilities (public for AmsState and tests)
     void emit_event(const std::string& event, const std::string& data = "");
     /// Common gating before an AMS action runs.
@@ -631,16 +625,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// baseline, a seated lane).
     virtual void on_lane_records_read_locked() {}
 
-    /// Whether the current ERROR is one this backend raised from its own
-    /// judgement, which clear_fault() may retire. Runs under mutex_.
-    [[nodiscard]] virtual bool fault_is_own_locked() const {
-        return false;
-    }
-
-    /// clear_fault() retired this backend's ERROR. Runs under mutex_, for a
-    /// backend that keeps state behind the fault (CFS's phase verdict).
-    virtual void on_fault_cleared_locked() {}
-
     /// Read the lane records again and repaint every slot from the reply,
     /// for a backend whose reading of the records changed (it learned what
     /// they describe). Main thread.
@@ -747,26 +731,6 @@ class AmsSubscriptionBackend : public AmsBackend {
                                    const std::string& material,
                                    std::optional<float> remaining_weight_g = std::nullopt,
                                    std::optional<float> total_weight_g = std::nullopt);
-    /// The two answers to a firmware write of a person's edit, for
-    /// execute_gcode(): once Klipper has run it, or nothing answered and it may
-    /// still, @p recorded is saved as @p slot_index's lane record; if Klipper
-    /// rejects it, nothing is saved,
-    /// the lane's pending edit is withdrawn with Klipper's message (the editor
-    /// reports it) and the slot is repainted. Both run on the main thread
-    /// without mutex_, as execute_gcode() delivers them.
-    ///
-    /// A Clear that arrives while such a write is out waits for it
-    /// (defer_clear_to_firmware_write()): Klipper's OK erases the record in
-    /// place of saving @p recorded, and a rejection keeps the record.
-    [[nodiscard]] helix::SharedCallback<void()> record_once_written(int slot_index,
-                                                                    SlotInfo recorded);
-    [[nodiscard]] helix::SharedCallback<void(const MoonrakerError&)>
-    withdraw_edit_if_rejected(int slot_index);
-    /// True when @p slot_index has a firmware write from record_once_written()
-    /// out: the record's erase then waits for Klipper's answer, and the caller
-    /// erases nothing now. Takes mutex_.
-    [[nodiscard]] bool defer_clear_to_firmware_write(int slot_index);
-
     /// For an edit whose record is saved ahead of the firmware write, because
     /// the record also holds what the firmware takes no part of: names the edit
     /// to undo_edit() when the printer refuses it. Its answer is out for as long
@@ -824,10 +788,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     [[nodiscard]] helix::SharedCallback<void(const MoonrakerError&)>
     undo_edit_if_rejected(std::shared_ptr<EditUndo> undo, std::function<void()> also_undo = {});
 
-  public:
-    [[nodiscard]] bool firmware_edit_out(int slot_index) override;
-
-  protected:
     /// Save @p slot_index's staged record. A failure is reported to the user
     /// and withdraws the lane's pending edit. Takes mutex_; call without it.
     void persist_override(int slot_index, const char* noun = "Override");
@@ -961,17 +921,6 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// reading from before the edit, and clears them. Guarded by mutex_.
     std::unordered_map<int, EditAwaitingEcho> edit_awaiting_echo_;
     friend class Ad5xIfsTestAccess;
-    /// One firmware write from record_once_written(): what it saves, and whether
-    /// a Clear waits on it.
-    struct FirmwareEditFate {
-        SlotInfo recorded;
-        bool clear_after = false;
-    };
-    /// Saves @p fate's record, or runs the Clear waiting on it. Takes mutex_.
-    void record_firmware_edit(int slot_index, const std::shared_ptr<FirmwareEditFate>& fate);
-    /// The latest such write per slot, alive while its callbacks are. Guarded
-    /// by mutex_.
-    std::unordered_map<int, std::weak_ptr<FirmwareEditFate>> firmware_edits_out_;
     /// Per slot, oldest first, from the oldest edit still unanswered on. Guarded
     /// by mutex_.
     std::unordered_map<int, std::vector<EditSnapshot>> edit_undos_;

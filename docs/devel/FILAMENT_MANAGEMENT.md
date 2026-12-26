@@ -626,12 +626,10 @@ Orca prefers it; the `mmu` object is the fallback.)
 2026-08-16, Klipper-Add-On #832: the 1.3 release line). One lane can answer
 to several `T` commands under virtual tools, which a lane-name key cannot
 express, so each mapping gets its own record and the record carries no lane
-identity. Two HelixScreen changes followed: the live AFC reader
+identity. So the live AFC reader
 (`apply_lane_data` in `ams_backend_afc_status.cpp`) joins `T(n)` keys through the
 firmware-asserted tool mapping (parking a payload that lands before any
-mapping and replaying it once one arrives: the DB query is one-shot), and
-`reset_tool_mappings()` sends `AFC_RESET_MAPPING` on firmware that reports
-`multiple_tool_mapping` (#832 deregistered the old name). The override-store
+mapping and replaying it once one arrives: the DB query is one-shot). The override-store
 reader needed nothing: it is key-agnostic and HelixScreen authors no records
 on AFC printers. Full analysis, including the new key-space overlap with
 Mainsail, is in

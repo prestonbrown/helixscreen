@@ -358,7 +358,6 @@ class AmsBackendAfc : public AmsEngineBackend,
         t.supports_auto_heat_on_load = true;
         // TOOL_UNLOAD heats the extruder itself.
         t.supports_auto_heat_on_unload = true;
-        t.printer_reports_spool_ids = true;
         // classify_error() + current_error() raise the runout, while a job runs too.
         t.raises_runout_fault = true;
         t.raises_runout_fault_during_job = true;
@@ -585,9 +584,6 @@ class AmsBackendAfc : public AmsEngineBackend,
 
     /// One directed edge per lane that names a runout lane. Takes mutex_.
     [[nodiscard]] helix::printer::EndlessSpoolConfig get_endless_spool_config() const override;
-
-    /// Keeps the endless-spool lanes.
-    AmsError reset_tool_mappings() override;
 
     [[nodiscard]] std::vector<int> get_tool_mapping() const override;
 
@@ -1002,12 +998,8 @@ class AmsBackendAfc : public AmsEngineBackend,
     // could paint another lane's spool. By name, so a reorder is harmless.
     std::set<std::string> firmware_mapped_lanes_;
 
-    // RESET_AFC_MAPPING became AFC_RESET_MAPPING (#832). The presence of multiple_tool_mapping says
-    // so; its value is the user's own setting.
-    bool afc_reset_mapping_renamed_{false};
-
-    // Its value: SET_MAP then adds the tool and leaves the lane's others, so a remap from here
-    // would seem to do nothing and is refused.
+    // AFC's multiple_tool_mapping: SET_MAP then adds the tool and leaves the lane's others, so a
+    // remap from here would seem to do nothing and is refused.
     bool afc_multiple_tool_mapping_{false};
 
     // toolchanger.status reads "error": the carriage itself has faulted.

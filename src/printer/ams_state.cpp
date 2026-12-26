@@ -1921,9 +1921,6 @@ void AmsState::on_backend_event(const std::string& event, const std::string& dat
         // so an optimistic action held over the backend's silence ends with it.
         queue_sync(true, -1, /*ends_operation=*/true);
         spdlog::warn("[AMS State] Backend error - {}", data);
-    } else if (event == AmsBackend::kEventAttentionRequired) {
-        queue_sync(true, -1);
-        spdlog::warn("[AMS State] Attention required - {}", data);
     } else if (event == AmsBackend::kEventEndlessSpoolRefused) {
         // The switch flipped itself on the tap; the backend's state never moved,
         // so an unchanged set would not notify. Re-announce it.

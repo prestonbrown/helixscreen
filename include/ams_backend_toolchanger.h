@@ -442,9 +442,6 @@ class AmsBackendToolChanger : public AmsEngineBackend,
         return !tool_commands_.present;
     }
 
-    // Tool mapping via klipper-toolchanger ASSIGN_TOOL command
-    AmsError reset_tool_mappings() override;
-
     /// toolchanger_addon::resolve_feeder(). Absent offers no feeder action.
     void set_feeder(helix::toolchanger_addon::Feeder feeder) {
         feeder_ = std::move(feeder);
@@ -1095,7 +1092,7 @@ class AmsBackendToolChanger : public AmsEngineBackend,
     std::vector<int> listed_tool_numbers_;
     std::vector<std::string> listed_tool_names_;
     /// Each tool's number in the first complete listing that named it, which
-    /// reset_tool_mappings() falls back to for a tool with no configured number.
+    /// stands in for a tool with no configured number.
     std::map<std::string, int> home_tool_numbers_;
     /// The lowest spare a plan may park on: past every spare a plan left a tool
     /// parked on, which a listing may not show yet. Cleared with the listing.

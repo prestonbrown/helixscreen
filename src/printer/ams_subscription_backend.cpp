@@ -492,8 +492,7 @@ void AmsSubscriptionBackend::sync_firmware_copies(helix::ams::FilamentSlotOverri
     }
     for (const auto& [slot, stated] : unedited) {
         const helix::ams::LaneSources sources = helix::ams::lane_sources(lane_id(slot));
-        if (sources.pending || firmware_edit_out(slot) || !sources.sensed ||
-            !sources.sensed->present) {
+        if (sources.pending || !sources.sensed || !sources.sensed->present) {
             continue;
         }
         const std::string material = stated.material.value_or(std::string{});
@@ -837,73 +836,6 @@ void AmsSubscriptionBackend::update_slot_weight_impl(int slot_index, float remai
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }
 
-helix::SharedCallback<void()> AmsSubscriptionBackend::record_once_written(int slot_index,
-                                                                          SlotInfo recorded) {
-    auto fate = std::make_shared<FirmwareEditFate>();
-    fate->recorded = std::move(recorded);
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        firmware_edits_out_[slot_index] = fate;
-    }
-    return [this, slot_index, fate]() { record_firmware_edit(slot_index, fate); };
-}
-
-void AmsSubscriptionBackend::record_firmware_edit(int slot_index,
-                                                  const std::shared_ptr<FirmwareEditFate>& fate) {
-    bool clear = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        const auto it = firmware_edits_out_.find(slot_index);
-        if (it != firmware_edits_out_.end() && it->second.lock() == fate) {
-            firmware_edits_out_.erase(it);
-        }
-        clear = fate->clear_after;
-        if (!clear) {
-            persist_user_record_locked(slot_index, fate->recorded);
-        }
-    }
-    if (clear) {
-        clear_slot_override(slot_index);
-    }
-}
-
-helix::SharedCallback<void(const MoonrakerError&)>
-AmsSubscriptionBackend::withdraw_edit_if_rejected(int slot_index) {
-    std::shared_ptr<FirmwareEditFate> fate;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (const auto it = firmware_edits_out_.find(slot_index); it != firmware_edits_out_.end()) {
-            fate = it->second.lock();
-        }
-    }
-    return [this, slot_index, fate](const MoonrakerError& err) {
-        if (err.unanswered()) {
-            spdlog::warn("{} edit of slot {} unanswered, kept: {}", backend_log_tag(), slot_index,
-                         err.message);
-            if (fate) {
-                record_firmware_edit(slot_index, fate);
-            }
-            return;
-        }
-        spdlog::warn("{} edit of slot {} not written: {}", backend_log_tag(), slot_index,
-                     err.message);
-        if (fate) {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (fate->clear_after) {
-                spdlog::warn("{} Clear of slot {} not applied: its record is kept",
-                             backend_log_tag(), slot_index);
-            }
-            const auto it = firmware_edits_out_.find(slot_index);
-            if (it != firmware_edits_out_.end() && it->second.lock() == fate) {
-                firmware_edits_out_.erase(it);
-            }
-        }
-        helix::ams::withdraw_pending(lane_id(slot_index), err.message);
-        repaint_slot_from_lane(slot_index);
-        emit_event(kEventSlotChanged, std::to_string(slot_index));
-    };
-}
-
 std::shared_ptr<AmsSubscriptionBackend::EditUndo>
 AmsSubscriptionBackend::begin_edit_undo_locked(int slot_index, const SlotInfo& shown,
                                                const SlotInfo& edited) {
@@ -1116,29 +1048,6 @@ bool AmsSubscriptionBackend::edit_answer_out_locked(int slot_index) const {
     return edits != edit_undos_.end() &&
            std::any_of(edits->second.begin(), edits->second.end(),
                        [](const EditSnapshot& edit) { return !edit.answer.expired(); });
-}
-
-bool AmsSubscriptionBackend::firmware_edit_out(int slot_index) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    const auto it = firmware_edits_out_.find(slot_index);
-    return it != firmware_edits_out_.end() && !it->second.expired();
-}
-
-bool AmsSubscriptionBackend::defer_clear_to_firmware_write(int slot_index) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    const auto it = firmware_edits_out_.find(slot_index);
-    if (it == firmware_edits_out_.end()) {
-        return false;
-    }
-    const std::shared_ptr<FirmwareEditFate> fate = it->second.lock();
-    if (!fate) {
-        firmware_edits_out_.erase(it);
-        return false;
-    }
-    fate->clear_after = true;
-    spdlog::info("{} Slot {} record clear waits for the firmware write", backend_log_tag(),
-                 slot_index);
-    return true;
 }
 
 void AmsSubscriptionBackend::persist_slot_weight(int slot_index, float remaining_weight_g,
@@ -1880,24 +1789,6 @@ AmsError AmsSubscriptionBackend::dispatch_payload(
                         [this, err, on_error]() { handle_dispatch_error(err, on_error); });
         },
         timeout_ms, silent, /*on_queued=*/nullptr, caller_surfaces, bypass_busy_gate);
-    return AmsErrorHelper::success();
-}
-
-AmsError AmsSubscriptionBackend::clear_fault(int /*slot_index*/) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (system_info_.action != AmsAction::ERROR) {
-            return AmsErrorHelper::success();
-        }
-        if (!fault_is_own_locked()) {
-            return AmsErrorHelper::not_supported("Clearing a fault the firmware reports");
-        }
-        system_info_.action = AmsAction::IDLE;
-        system_info_.operation_detail.clear();
-        on_fault_cleared_locked();
-    }
-    spdlog::info("{} Fault cleared: ERROR -> IDLE", backend_log_tag());
-    emit_event(EVENT_STATE_CHANGED);
     return AmsErrorHelper::success();
 }
 
