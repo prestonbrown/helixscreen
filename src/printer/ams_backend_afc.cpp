@@ -6740,36 +6740,6 @@ std::string AmsBackendAfc::link_spool_refusal() const {
     return link_spool_refusal_locked();
 }
 
-void AmsBackendAfc::take_back_edit(int slot_index, uint64_t edit,
-                                   const std::optional<ams::FilamentSlotOverride>& record_before,
-                                   const std::string& reason) {
-    const ams::LaneId lane = lane_id(slot_index);
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        // Another command of the edit was refused first, or a newer edit stands in its place.
-        if (lane_edits_[slot_index] != edit) {
-            return;
-        }
-        ++lane_edits_[slot_index];
-        if (record_before) {
-            overrides_[slot_index] = *record_before;
-            if (override_store_) {
-                ams::save_override_async(override_store_.get(), slot_index, *record_before,
-                                         backend_log_tag(), "Override", lane);
-            }
-        } else {
-            overrides_.erase(slot_index);
-            if (override_store_) {
-                ams::clear_override_async(override_store_.get(), slot_index, backend_log_tag(),
-                                          "Override", lane);
-            }
-        }
-    }
-    ams::withdraw_pending(lane, reason);
-    repaint_slot_from_lane(slot_index);
-    emit_event(kEventSlotChanged, std::to_string(slot_index));
-}
-
 AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
     // Set when the material could not be expressed as a G-code parameter. Reported
     // after every other write has gone out, so a name AFC cannot store costs the user
@@ -6797,6 +6767,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                             "AFC has no Spoolman configured; SET_SPOOL_ID would be ignored",
                             refusal, "");
         }
+        const std::shared_ptr<EditUndo> undo = begin_edit_undo_locked(slot_index, before);
         if (slots_.write_edit(slot_index, info)) {
             spdlog::info("[AMS AFC] Updated slot {} info: {} {}", slot_index, info.material,
                          info.color_name);
@@ -6827,11 +6798,6 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         const bool record_holds_info =
             prior_record != overrides_.end() &&
             (!prior_record->second.brand.empty() || !prior_record->second.spool_name.empty());
-        // What a refused write puts back.
-        const std::optional<ams::FilamentSlotOverride> record_before =
-            prior_record != overrides_.end() ? std::make_optional(prior_record->second)
-                                             : std::nullopt;
-        const uint64_t edit = ++lane_edits_[slot_index];
         const bool info_changed =
             info.brand != before.brand ||
             info.firmware_filament_name() != before.firmware_filament_name() || record_holds_info ||
@@ -6882,20 +6848,18 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             // dispatches.
             const auto tok = lifetime_.token();
             const auto send = [&](const std::string& command) {
-                execute_gcode(
-                    command, nullptr,
-                    [tok, this, slot_index, edit, record_before,
-                     command](const MoonrakerError& err) {
-                        if (err.type == MoonrakerErrorType::TIMEOUT) {
-                            return;
-                        }
-                        spdlog::warn("[AMS AFC] lane {} edit refused at {}: {}", slot_index + 1,
-                                     command, err.message);
-                        tok.defer("AmsBackendAfc::apply_user_edit.refused",
-                                  [this, slot_index, edit, record_before, message = err.message]() {
-                                      take_back_edit(slot_index, edit, record_before, message);
-                                  });
-                    });
+                execute_gcode(command, nullptr,
+                              [tok, this, slot_index, undo, command](const MoonrakerError& err) {
+                                  if (err.type == MoonrakerErrorType::TIMEOUT) {
+                                      return;
+                                  }
+                                  spdlog::warn("[AMS AFC] lane {} edit refused at {}: {}",
+                                               slot_index + 1, command, err.message);
+                                  tok.defer("AmsBackendAfc::apply_user_edit.refused",
+                                            [this, undo, message = err.message]() {
+                                                undo_edit(undo, message);
+                                            });
+                              });
             };
 
             // Spoolman ID FIRST — both branches of AFC's set_spoolID() rewrite the

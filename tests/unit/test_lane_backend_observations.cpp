@@ -68,12 +68,11 @@ namespace {
 /// A backend with no Moonraker behind it, registered so its lane ids are real.
 using Ad5xHarness = RegisteredBackend<AmsBackendAd5xIfs>;
 using AfcHarness = RegisteredBackend<helix::test::SentAfc>;
-using HappyHareHarness = RegisteredBackend<AmsBackendHappyHare>;
-/// A CFS whose identity writes reach the box: an edit the box never receives
-/// is refused, and these cases edit lanes.
-class SentCfs : public AmsBackendCfs {
+/// A backend whose edits reach the printer and are taken: one the printer never
+/// receives is refused, and these cases edit lanes.
+template <typename Backend> class Sent : public Backend {
   public:
-    using AmsBackendCfs::AmsBackendCfs;
+    using Backend::Backend;
     helix::AmsError execute_gcode(const std::string& /*gcode*/) override {
         return helix::AmsErrorHelper::success();
     }
@@ -87,28 +86,13 @@ class SentCfs : public AmsBackendCfs {
         return helix::AmsErrorHelper::success();
     }
 };
+using SentCfs = Sent<AmsBackendCfs>;
+using HappyHareHarness = RegisteredBackend<Sent<AmsBackendHappyHare>>;
 using CfsHarness = helix::test::RegisteredWired<SentCfs>;
 using AceHarness = RegisteredBackend<AmsBackendAce>;
 using SnapmakerHarness = helix::test::RegisteredWired<AmsBackendSnapmaker>;
 using ToolChangerHarness = RegisteredBackend<AmsBackendToolChanger>;
-/// A QIDI Box whose SAVE_VARIABLEs reach the printer, as SentCfs.
-class SentQidi : public AmsBackendQidi {
-  public:
-    using AmsBackendQidi::AmsBackendQidi;
-    helix::AmsError execute_gcode(const std::string& /*gcode*/) override {
-        return helix::AmsErrorHelper::success();
-    }
-    helix::AmsError execute_gcode(const std::string& /*gcode*/,
-                                  helix::SharedCallback<void()> on_complete,
-                                  helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
-                                  bool /*silent*/) override {
-        if (on_complete) {
-            on_complete();
-        }
-        return helix::AmsErrorHelper::success();
-    }
-};
-using QidiHarness = helix::test::RegisteredWired<SentQidi>;
+using QidiHarness = helix::test::RegisteredWired<Sent<AmsBackendQidi>>;
 
 /// An AFC backend running the real apply_user_edit dispatch chain, whose
 /// SET_COLOR/SET_MATERIAL/SET_SPOOL_ID send answers the way a refused Moonraker call does:
