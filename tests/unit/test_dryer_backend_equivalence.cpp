@@ -133,7 +133,7 @@ TEST_CASE("QIDI Box start_drying refuses outside the box's range", "[dryer_reque
     helix::test::StartedBackend<RecordingQidiBackend> backend;
     QidiBoxTestAccess::set_drying_timer_supported(backend, true);
     // The box's range is 35..90 C and 720 minutes; END_TIME is whole hours, rounded up.
-    check_requests(backend, backend.sent, 0,
+    check_requests(*backend.as<helix::IDryer>(), backend.sent, 0,
                    {
                        {35.0f, 1, "ENABLE_BOX_DRY BOX=1 TEMP=35 END_TIME=1"},
                        {90.0f, 720, "ENABLE_BOX_DRY BOX=1 TEMP=90 END_TIME=12"},

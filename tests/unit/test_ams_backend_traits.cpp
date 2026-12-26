@@ -92,7 +92,9 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
     const IDryer* const openams_dryer = openams_backend.as<IDryer>();
     const AmsBackend& ace_backend = ace;
     const IDryer* const ace_dryer = ace_backend.as<IDryer>();
-    REQUIRE((openams_dryer != nullptr && ace_dryer != nullptr));
+    const AmsBackend& qidi_backend = qidi;
+    const IDryer* const qidi_dryer = qidi_backend.as<IDryer>();
+    REQUIRE((openams_dryer != nullptr && ace_dryer != nullptr && qidi_dryer != nullptr));
     const Row rows[] = {
         {.backend = &ace, .dryer = ace_dryer},
         {.backend = &ad5x, .steps = &ad5x, .insert = &ad5x, .routing = &ad5x},
@@ -107,7 +109,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .edit_follow_up = &multi_ace,
          .park = &multi_ace},
         {.backend = &openams, .dryer = openams_dryer},
-        {.backend = &qidi, .dryer = &qidi},
+        {.backend = &qidi, .dryer = qidi_dryer},
         {.backend = &snapmaker,
          .steps = &snapmaker,
          .insert = &snapmaker,

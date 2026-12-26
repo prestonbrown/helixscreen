@@ -13,7 +13,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "ams_backend_happy_hare.h"
-#include "ams_backend_qidi.h"
 #include "ams_error.h"
 #include "ams_types.h"
 #include "moonraker_api_mock.h"
@@ -39,13 +38,19 @@ namespace {
 
 using namespace std::chrono_literals;
 
+class PrintGateOnly : public helix::AmsBackendHappyHare {
+    using AmsBackendHappyHare::AmsBackendHappyHare;
+    FilamentOpGate filament_op_gate() const override {
+        return FilamentOpGate::PrintActiveOnly;
+    }
+};
+
 /// A backend whose do_* hooks are instrumented and controllable, and which
 /// changes nothing else. Overriding the hooks (not the public entry points —
 /// those are `final`) is the only way in, which is the NVI property under test.
 ///
 /// Templated on the real backend so the same assertions run against both gate
-/// modes: Happy Hare declares FilamentOpGate::Standard, QIDI declares
-/// PrintActiveOnly.
+/// modes: Happy Hare declares FilamentOpGate::Standard, PrintGateOnly the other.
 template <typename Backend> class ClaimDouble : public Backend {
   public:
     ClaimDouble(MoonrakerAPI* api, helix::MoonrakerClient* client) : Backend(api, client) {
@@ -177,7 +182,7 @@ TEST_CASE_METHOD(ClaimFixture, "AMS filament op: a second op cannot enter while 
     };
     second_is_refused(headless<helix::AmsBackendHappyHare>());
     // FilamentOpGate::PrintActiveOnly skips the busy check, not the claim.
-    second_is_refused(headless<helix::AmsBackendQidi>());
+    second_is_refused(headless<PrintGateOnly>());
 }
 
 TEST_CASE_METHOD(ClaimFixture, "AMS filament op: exactly one of many concurrent ops wins",
