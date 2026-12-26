@@ -24,7 +24,7 @@ once at startup, has no G-code to change it, and does not report it in
 
 - The fit check (`src/printer/fit_check.cpp#fit_machine_from_settings`, `#fit_machine_with_live_nozzles`) takes config per `[extruderN]` and lets a live field win. That's correct, and it already follows a K2 change.
 - `PrinterDiscovery::nozzle_diameter_mm()` reads `[extruder]` only, default 0.4. PA tuning (`ui_overlay_pa_tuning.cpp`, line width = d × 1.125) and the nonlinear PA tower use it: wrong for any head but T0, and stale on a K2 or U1 whose live size differs from config.
-- U1 only: the Toolhead device-action rows in `src/printer/ams_backend_snapmaker.cpp#get_device_actions` set diameter and flow type.
+- U1 only: the Toolhead device-action rows in `src/printer/ams_backend_snapmaker_device_actions.cpp#get_device_actions` set diameter and flow type.
 - Nothing else lets a user set the size.
 
 ## Design

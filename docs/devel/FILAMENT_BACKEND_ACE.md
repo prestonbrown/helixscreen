@@ -88,7 +88,7 @@ on an unmodded U1. The yield is scoped to `AmsType::ACE`, so a U1 carrying a fil
 > **Do not confuse multiACE with the other U1 + ACE Pro mod.**
 > [DnG-Crafts/U1-Ace](https://github.com/DnG-Crafts/U1-Ace) registers `ace_device`, which
 > matches none of our ACE patterns, so `has_mmu_` stays false and the Snapmaker backend keeps
-> that printer (its unload path: `src/printer/ams_backend_snapmaker.cpp#plan_job_locked`,
+> that printer (its unload path: `src/printer/ams_backend_snapmaker_jobs.cpp#plan_job_locked`,
 > #974). multiACE registers plain `ace`, which we do match, and reaches the U1 path only because
 > detection then declines it. Worth checking which mod a U1 reporter has, because their
 > ACE-side symptoms differ.

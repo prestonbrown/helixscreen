@@ -210,7 +210,7 @@ wins and the caller's report becomes the fallback.
 - A backend's `classify_error()` sets `ErrorEvent::command_refusal`
   (`include/error_event.h`) on a line that says why the firmware refused a command the user
   just sent. The U1's `e<N> not edit filament` resume refusal is the one today
-  (`src/printer/ams_backend_snapmaker.cpp#classify_error`).
+  (`src/printer/ams_backend_snapmaker_faults.cpp#classify_error`).
 - The caller reports through `rpc_error_correlation::report_unless_explained(message, report)`
   instead of toasting directly. `GcodeErrorRouter` installs itself as the broadcast
   claimant (`set_broadcast_claimant()`); `explains_rpc_error()` classifies `"!! " + message`
