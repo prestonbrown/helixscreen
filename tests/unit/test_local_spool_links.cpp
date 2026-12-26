@@ -141,11 +141,16 @@ class Afc : public helix::AmsBackendAfc {
     /// What each lane edit is answered with while set, changing nothing.
     std::optional<helix::AmsError> refusal;
     /// The lane edits asked for, refused or not.
-    int edits_asked = 0;
+    mutable int edits_asked = 0;
 
-    helix::AmsError apply_user_edit(int slot_index, const SlotInfo& info) override {
+    helix::ams::EditPlan plan_edit_locked(int slot_index, const SlotInfo& before,
+                                          const SlotInfo& edited) const override {
         ++edits_asked;
-        return refusal ? *refusal : helix::AmsBackendAfc::apply_user_edit(slot_index, info);
+        auto plan = helix::AmsBackendAfc::plan_edit_locked(slot_index, before, edited);
+        if (refusal) {
+            plan.refusal = refusal;
+        }
+        return plan;
     }
     /// One AFC_stepper status frame for @p lane.
     void feed_lane(const std::string& lane, const json& data) {

@@ -57,26 +57,6 @@ AmsError dryer_refusal_error(const DryerRequestVerdict& verdict, const DryerLimi
     return AmsErrorHelper::success();
 }
 
-std::pair<float, int> restart_request(const DryerInfo& dryer, float temp_c, int duration_min) {
-    const float temp = temp_c < 0 ? dryer.target_temp_c : temp_c;
-    // A temperature change restarts the cycle, so it must restart on what is
-    // left. Reusing the session length would silently hand back time served.
-    const int duration = duration_min >= 0
-                             ? duration_min
-                             : (dryer.remaining_min > 0 ? dryer.remaining_min : dryer.duration_min);
-    return {temp, duration};
-}
-
-AmsError restart_drying(IDryer& dryer, float temp_c, int duration_min, int fan_pct, int unit) {
-    auto err = dryer.stop_drying(unit);
-    if (!err.success()) {
-        return err;
-    }
-    const auto [target_temp, target_duration] =
-        restart_request(dryer.get_dryer_info(unit), temp_c, duration_min);
-    return dryer.start_drying(target_temp, target_duration, fan_pct, unit);
-}
-
 DryerCountdown dryer_countdown(std::time_t end_epoch, std::time_t now) {
     const int remaining = static_cast<int>((end_epoch - now) / 60);
     return {remaining > 0 ? remaining : 0, remaining > 0};

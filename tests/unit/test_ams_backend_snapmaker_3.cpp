@@ -341,6 +341,22 @@ TEST_CASE_METHOD(SnapmakerFixture,
     CHECK(h.client.gcode_script_history().empty());
 }
 
+TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker: a feed gets stuck, a hand feed waits on the user",
+                 "[ams][snapmaker]") {
+    const std::string state =
+        GENERATE(std::string("manual_sta_extruding"), std::string("load_extruding"));
+    ResumeRecoveryHarness h;
+    const json frame = {
+        {"filament_feed left",
+         {{"extruder0",
+           {{"filament_detected", true}, {"channel_state", state}, {"channel_error", "ok"}}}}}};
+    h.backend.fire_status(frame);
+    REQUIRE(ams_action_is_busy(h.backend.get_system_info().action));
+    SnapmakerTestAccess::age_action(h.backend, std::chrono::minutes(20));
+    h.backend.fire_status(frame);
+    CHECK((h.backend.get_system_info().action == AmsAction::ERROR) == (state == "load_extruding"));
+}
+
 TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker resume after a paused manual load that failed",
                  "[ams][snapmaker][resume][load_unconfirmed]") {
     lv_init_safe();
@@ -701,11 +717,11 @@ TEST_CASE("Snapmaker filament config gcode sends a translucent filament's alpha"
     s.color_rgb = 0xD32F2F;
     s.translucent = true;
     CHECK(AmsBackendSnapmaker::build_filament_config_gcode(
-              2, s, false, AmsBackendSnapmaker::RecordLines::Colour) ==
+              2, s, false, AmsBackendSnapmaker::RecordLines::Color) ==
           "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=2 FILAMENT_COLOR_RGBA=D32F2F80");
     s.translucent = false;
     CHECK(AmsBackendSnapmaker::build_filament_config_gcode(
-              2, s, false, AmsBackendSnapmaker::RecordLines::Colour) ==
+              2, s, false, AmsBackendSnapmaker::RecordLines::Color) ==
           "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=2 FILAMENT_COLOR_RGBA=D32F2FFF");
 }
 

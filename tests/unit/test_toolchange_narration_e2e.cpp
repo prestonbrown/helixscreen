@@ -73,8 +73,8 @@ class ScriptedAfcBackend : public AmsBackendAfc {
         AfcTestAccess::load_afc_cfg(*this, AfcTestAccess::kStockAfcCfg);
     }
 
-    AmsSystemInfo get_system_info() const override {
-        AmsSystemInfo info = AmsBackendAfc::get_system_info();
+    AmsSystemInfo system_info_locked() const override {
+        AmsSystemInfo info = AmsBackendAfc::system_info_locked();
         info.action = action;
         info.current_slot = current_slot;
         return info;

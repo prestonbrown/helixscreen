@@ -3,6 +3,7 @@
 
 #include "ams_backend_afc.h"
 #include "ams_backend_afc_split_common.h"
+#include "notice.h"
 
 // Upstream follow-ups: version in status (#807) and lane vendor_name (#808)
 
@@ -28,6 +29,25 @@ TEST_CASE("AFC lane_data's vendor_name is the brand, and an empty one clears it 
     helper.feed_afc_state({{"lanes", lanes}});
     CHECK(helper.get_slot_info(0).brand.empty());
     CHECK(helper.get_slot_info(1).brand == "Polymaker");
+}
+
+TEST_CASE("AFC asks about a spool put into a lane it links to none", "[ams][afc]") {
+    static std::vector<int> s_offered;
+    s_offered.clear();
+    const auto previous = helix::set_ui_request_handler(
+        helix::UiRequestKind::OfferClearAfterUnverifiedInsert,
+        [](const helix::UiRequest& request) { s_offered.push_back(request.slot); });
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(3);
+    // lane1 is loaded from its first frame on; lane2 and lane3 fill, lane3 with a linked spool.
+    helper.feed_afc_stepper("lane1", {{"prep", true}, {"load", true}, {"spool_id", nullptr}});
+    helper.feed_afc_stepper("lane2", {{"prep", false}, {"load", false}, {"spool_id", nullptr}});
+    helper.feed_afc_stepper("lane3", {{"prep", false}, {"load", false}, {"spool_id", 7}});
+    helper.feed_afc_stepper("lane2", {{"prep", true}, {"load", true}});
+    helper.feed_afc_stepper("lane3", {{"prep", true}, {"load", true}});
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(s_offered == std::vector<int>{1});
+    helix::set_ui_request_handler(helix::UiRequestKind::OfferClearAfterUnverifiedInsert, previous);
 }
 
 TEST_CASE("AFC clears the operation detail when its message empties", "[ams][afc][recovery]") {
@@ -238,6 +258,9 @@ TEST_CASE("AFC load, unload and tool change stay busy until the macro acks",
     }
     REQUIRE(h.sent() == std::vector<std::string>{row.command});
     REQUIRE(h.action() == row.busy);
+    // AFC's word for before the script reached it, and for between two of its steps.
+    h.feed_state("Idle");
+    CHECK(h.action() == row.busy);
 
     h.ack(0);
 
@@ -250,20 +273,6 @@ TEST_CASE("AFC load, unload and tool change stay busy until the macro acks",
     }
 }
 
-TEST_CASE("AFC names the lane a load is headed for until the load ends",
-          "[ams][afc][dispatch][spool_spin]") {
-    AfcDispatchAckHelper h;
-    REQUIRE(h.load_filament(3).success());
-    CHECK(h.get_system_info().pending_target_slot == 3);
-    // AFC takes the load over, then the macro acks while it is still loading: the incoming
-    // lane stays named, so its spool keeps turning for the whole load.
-    h.feed_state("Loading");
-    h.ack(0);
-    CHECK(h.get_system_info().pending_target_slot == 3);
-    h.feed_state("Idle");
-    CHECK(h.get_system_info().pending_target_slot == -1);
-}
-
 TEST_CASE("AFC lane change shows the incoming lane through the load half",
           "[ams][afc][dispatch][spool_spin][toolchange]") {
     AfcDispatchAckHelper h;
@@ -271,7 +280,7 @@ TEST_CASE("AFC lane change shows the incoming lane through the load half",
     REQUIRE(h.get_system_info().current_slot == 0);
 
     // CHANGE_TOOL unloads lane1, reports Idle between the halves, then loads lane3.
-    auto change_to_lane3 = [&h]() {
+    auto change_to_lane3 = [&h](bool ours) {
         h.feed_afc({{"current_state", "Unloading"}, {"next_lane", "lane3"}});
         h.feed_afc(
             {{"current_state", "Idle"}, {"current_load", nullptr}, {"current_lane", nullptr}});
@@ -283,45 +292,20 @@ TEST_CASE("AFC lane change shows the incoming lane through the load half",
                     {"current_load", "lane3"},
                     {"current_lane", nullptr},
                     {"next_lane", nullptr}});
+        if (ours) {
+            h.ack(0);
+        }
         CHECK(h.get_system_info().pending_target_slot == -1);
         CHECK(h.get_system_info().path_active_slot() == 2);
     };
 
     SECTION("a load the user started") {
         REQUIRE(h.load_filament(2).success());
-        change_to_lane3();
+        change_to_lane3(true);
     }
     SECTION("a tool change from the print's gcode") {
-        change_to_lane3();
+        change_to_lane3(false);
     }
-}
-
-TEST_CASE("AFC load that never starts names no incoming lane", "[ams][afc][dispatch]") {
-    AfcDispatchAckHelper h;
-
-    SECTION("its homing move fails") {
-        h.homed = false;
-        h.fail_g28 = true;
-        REQUIRE(h.load_filament(2).success());
-        REQUIRE(h.sent().size() == 1);
-        CHECK(h.action() == AmsAction::IDLE);
-    }
-    SECTION("Klipper restarts under it") {
-        REQUIRE(h.load_filament(2).success());
-        REQUIRE(h.get_system_info().pending_target_slot == 2);
-        h.on_klipper_restarted();
-        CHECK(h.action() == AmsAction::IDLE);
-    }
-    SECTION("Klipper rejects it") {
-        REQUIRE(h.load_filament(2).success());
-        // No answer in time leaves the macro running.
-        h.reject(MoonrakerErrorType::TIMEOUT);
-        CHECK(h.action() == AmsAction::LOADING);
-        h.reject(MoonrakerErrorType::JSON_RPC_ERROR);
-        CHECK(h.action() == AmsAction::IDLE);
-    }
-    CHECK(h.get_system_info().pending_target_slot == -1);
-    CHECK(h.get_system_info().path_active_slot() == -1);
 }
 
 TEST_CASE("AFC dispatch resolves in the queue pass after the macro ack",
@@ -332,69 +316,6 @@ TEST_CASE("AFC dispatch resolves in the queue pass after the macro ack",
     REQUIRE(h.get_current_action() == AmsAction::LOADING);
     CHECK(helix::ui::UpdateQueueTestAccess::passes_until(
               [&] { return h.get_current_action() == AmsAction::IDLE; }) == 1);
-}
-
-TEST_CASE("AFC Idle re-echo between dispatch and ack still ends the operation",
-          "[ams][afc][dispatch][1183]") {
-    AfcDispatchAckHelper h;
-
-    REQUIRE(h.load_filament(2).success());
-    REQUIRE(h.action() == AmsAction::LOADING);
-
-    // AFC re-echoes the state it was already in. That is NOT AFC taking over —
-    // it is the no-op — but the frame itself already produced the LOADING ->
-    // IDLE transition the UI needs, so the later ack has nothing left to do.
-    h.feed_state("Idle");
-    REQUIRE(h.action() == AmsAction::IDLE);
-    REQUIRE(trace_contains(h.trace(), AmsAction::LOADING));
-
-    h.ack(0);
-    REQUIRE(h.action() == AmsAction::IDLE);
-}
-
-TEST_CASE("AFC optimistic dispatch stamps the stuck-action clock",
-          "[ams][afc][dispatch][timeout][1183]") {
-    AfcDispatchAckHelper h;
-
-    // Age the clock before dispatching. Without its own stamp the new action
-    // would inherit this elapsed time and blow the 180s LOADING budget on its
-    // very first poll.
-    h.age_action(std::chrono::seconds(1000));
-    REQUIRE(h.load_filament(0).success());
-
-    h.age_action(std::chrono::seconds(170));
-    (void)h.get_system_info(); // the sidebar's stall-watchdog poll
-    REQUIRE(h.action() == AmsAction::LOADING);
-
-    h.age_action(std::chrono::seconds(200));
-    (void)h.get_system_info();
-    REQUIRE(h.action() == AmsAction::ERROR);
-    // A timeout on an action AFC never acknowledged must not latch: the latch
-    // keys on last_raw_state_, which here is still AFC's idle token, and would
-    // re-force ERROR on every subsequent Idle frame.
-    REQUIRE_FALSE(h.latched());
-    h.feed_state("Idle");
-    REQUIRE(h.action() == AmsAction::IDLE);
-}
-
-TEST_CASE("AFC stuck-action timeout still fires for an op AFC took over",
-          "[ams][afc][dispatch][timeout][1183]") {
-    AfcDispatchAckHelper h;
-
-    REQUIRE(h.load_filament(0).success());
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::LOADING);
-
-    // AFC reports the same busy state forever and no ack ever arrives.
-    h.age_action(std::chrono::seconds(200));
-    h.feed_state("Loading");
-
-    REQUIRE(h.action() == AmsAction::ERROR);
-    // AFC owns this action, so the latch DOES arm — otherwise the next frame's
-    // "Loading" would map straight back to LOADING and flap.
-    REQUIRE(h.latched());
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::ERROR);
 }
 
 // Bypass: AFC answers for itself once the sidebar stops chaining (#1229 defect 6)

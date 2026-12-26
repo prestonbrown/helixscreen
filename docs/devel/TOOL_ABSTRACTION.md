@@ -229,7 +229,7 @@ T0, because a lane feeder always has a tool behind it. An AFC install on a toolc
 is the exception: `AmsBackendAfc` answers true once it has an `AFC_Toolchanger` unit or
 a carriage has reported its mount state (`toolchanger.tool_number`, or `on_shuttle` on a
 multi-extruder machine), and an empty carriage clears its current tool, so every head
-parked reads -1 (`src/printer/ams_backend_afc.cpp#apply_mount_state`).
+parked reads -1 (`src/printer/ams_backend_afc_status.cpp#apply_mount_state`).
 The tool switcher and the target-tool rows mark the unmounted heads faulted only when
 the backend says the current ERROR is the changer's
 (`src/ui/filament/tool_heads_model.cpp#changer_fault`): `carriage_can_be_empty()`, unless

@@ -280,6 +280,25 @@ TEST_CASE("AFC persistence writes each edited field in AFC's format", "[ams][afc
     }
 }
 
+TEST_CASE("AFC gives both lanes their tools back when it refuses the edit that moved one",
+          "[ams][afc][persistence]") {
+    AmsBackendAfcTestHelper helper;
+    helper.initialize_test_lanes_with_slots(4);
+    for (int i = 0; i < 4; ++i) {
+        AfcTestAccess::slots(helper).set_tool_mapping(i, i);
+    }
+    SlotInfo info = helper.get_slot_info(0);
+    info.mapped_tool = 2;
+    REQUIRE(helix::test::apply_edit(helper, 0, info).success());
+    REQUIRE(helper.get_slot_mapped_tool(0) == 2);
+
+    MoonrakerError err;
+    err.type = MoonrakerErrorType::JSON_RPC_ERROR;
+    std::exchange(helper.pending_gcode_error, nullptr)(err);
+    CHECK(helper.get_slot_mapped_tool(0) == 0);
+    CHECK(helper.get_tool_mapping() == std::vector<int>{0, 1, 2, 3});
+}
+
 // On AFC, SET_SPOOL_ID with an empty value is not a narrow unlink: AFC_spool.py's
 // set_spoolID() routes an empty/None id into clear_values(), which wipes material,
 // color, weight and both temps (and calls clear_lane_data()). Emitting it LAST
@@ -405,45 +424,6 @@ TEST_CASE_METHOD(AfcEditedLaneFixture, "AFC weight update without persist writes
     CHECK(helper.captured_gcodes.empty());
     CHECK(client.mock_db_get("lane_data", "lane1") == stored_before);
     CHECK(record().remaining_weight_g == Catch::Approx(recorded_before));
-}
-
-// reset_tool_mappings() Tests
-
-// One command resets every lane's mapping, whatever the lane count. AFC dev/1.3
-// (Klipper-Add-On #832) calls the command AFC_RESET_MAPPING (older firmware:
-// RESET_AFC_MAPPING) and publishes multiple_tool_mapping alongside the new name. The flag's VALUE
-// is the opt-in to virtual tools and defaults false, so key presence is the version signal, never
-// the value; without the key the new name is an unknown command.
-TEST_CASE("AFC reset_tool_mappings sends one reset under the firmware's name",
-          "[ams][afc][tool_mapping][reset]") {
-    struct Row {
-        const char* name;
-        int lanes;
-        nlohmann::json state;
-        const char* gcode;
-    };
-    const Row rows[] = {
-        {"no status yet", 4, nullptr, "RESET_AFC_MAPPING RUNOUT=no"},
-        {"eight lanes", 8, nullptr, "RESET_AFC_MAPPING RUNOUT=no"},
-        {"a frame without the flag", 4, {{"led_state", true}}, "RESET_AFC_MAPPING RUNOUT=no"},
-        {"the flag reported false",
-         4,
-         {{"multiple_tool_mapping", false}},
-         "AFC_RESET_MAPPING RUNOUT=no"},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            AmsBackendAfcTestHelper helper;
-            helper.initialize_test_lanes_with_slots(r.lanes);
-            if (!r.state.is_null()) {
-                helper.feed_afc_state(r.state);
-            }
-
-            REQUIRE(helper.reset_tool_mappings().success());
-            CHECK(helper.captured_gcodes.size() == 1);
-            CHECK(helper.has_gcode(r.gcode));
-        }
-    }
 }
 
 // AFC always advertises the backup mapping as editable, so with no lanes yet a

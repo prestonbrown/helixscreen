@@ -10,7 +10,7 @@
  * Moonraker proxies as `printer.control.nozzle_properties`, change it. This
  * header names the choices a user can pick, builds the call's params from what
  * a head reports and what the user wants, and reads the firmware's reply. No
- * I/O: the backend sends the call (AmsBackendSnapmaker::send_nozzle_change()).
+ * I/O: the backend sends the call (AmsBackendSnapmaker::change_nozzle()).
  *
  * The firmware refuses a call in a successful JSON-RPC reply whose result is
  * {"state": "error", "message": ...}; only {"state": "success"} means the nozzle

@@ -72,12 +72,9 @@ TEST_CASE("the layout fixtures parse to their modes, units and heads", "[multiac
     CHECK(u0.bays[0].status == SlotStatus::AVAILABLE);
     CHECK(u0.bays[2].status == SlotStatus::EMPTY);
 
-    CHECK(u0.dryer.supported);
-    CHECK_FALSE(u0.dryer.active);
-    CHECK(u0.dryer.min_temp_c == 35.0f);
-    CHECK(u0.dryer.max_temp_c == 55.0f);
-    const DryerInfo& drying = (*d.aces)[3].dryer;
-    CHECK(drying.active);
+    CHECK(u0.dryer.active == false);
+    const helix::ace::DryerDelta& drying = (*d.aces)[3].dryer;
+    CHECK(drying.active == true);
     CHECK(drying.target_temp_c == 45.0f);
     CHECK(drying.duration_min == 240);
     CHECK(drying.remaining_min == 180);

@@ -808,30 +808,6 @@ TEST_CASE_METHOD(HhHelperWithClient, "Happy Hare v4 disables the actions no unit
 }
 
 TEST_CASE_METHOD(HhHelperWithClient,
-                 "Happy Hare v4 whole-machine drying sends one MMU_HEATER per heated unit",
-                 "[ams][happy_hare][hh_v4]") {
-    auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");
-    helper.test_parse_mmu_state(fx["mmu_status"]);
-
-    SECTION("only the Box Turtle has heaters") {
-        connect_with_fixture(helper, client, fx);
-        helper.clear_captured_gcodes();
-        CHECK(helper.stop_drying(-1).success());
-        CHECK(helper.captured_gcodes ==
-              std::vector<std::string>{"MMU_HEATER STOP=1 UNIT=1 GATES=6,7,8,9"});
-    }
-    SECTION("both units heated") {
-        fx["mmu_machine"]["unit_0"]["filament_heater"] = "heater_generic ercf_heater";
-        connect_with_fixture(helper, client, fx);
-        helper.clear_captured_gcodes();
-        CHECK(helper.start_drying(50.0f, 60, -1, -1).success());
-        CHECK(helper.captured_gcodes ==
-              std::vector<std::string>{"MMU_HEATER DRY=1 TEMP=50 TIMER=60 UNIT=0 GATES=0,1,2,3,4,5",
-                                       "MMU_HEATER DRY=1 TEMP=50 TIMER=60 UNIT=1 GATES=6,7,8,9"});
-    }
-}
-
-TEST_CASE_METHOD(HhHelperWithClient,
                  "Happy Hare re-split keeps sensors, the tool map and the hub state",
                  "[ams][happy_hare][hh_multi_unit]") {
     const auto fx = helix::test::load_happy_hare_fixture("happy_hare_v4_two_unit.json");

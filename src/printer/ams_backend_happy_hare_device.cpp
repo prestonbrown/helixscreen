@@ -79,8 +79,7 @@ void AmsBackendHappyHare::append_v4_controls_locked(
         actions.push_back(DeviceAction::toggle("sync_feedback", TR_NOOP("Sync Feedback"),
                                                "accessories", on, {},
                                                TR_NOOP("Buffer-driven gear speed control")));
-        const bool autotune = sync_feedback_autotune_sent_.value_or(
-            config_defaults_.autotune_rotation_distance.value_or(false));
+        const bool autotune = config_defaults_.autotune_rotation_distance.value_or(false);
         actions.push_back(DeviceAction::toggle(
             "sync_feedback_autotune", TR_NOOP("Save Autotuned Rotation"), "accessories", autotune,
             {}, TR_NOOP("Keep the rotation distance sync feedback tunes")));
@@ -207,12 +206,8 @@ std::optional<AmsError> AmsBackendHappyHare::execute_v4_control(const std::strin
             // refuses when none is; the status describes the selected unit either way.
             cmd = "MMU_SYNC_FEEDBACK " + args + unit_suffix_locked(active_unit_locked());
         }
-        AmsError result = execute_gcode(cmd);
-        if (result.success() && id == "sync_feedback_autotune") {
-            std::lock_guard<std::mutex> lock(mutex_);
-            sync_feedback_autotune_sent_ = args.back() == '1';
-        }
-        return result;
+        return id == "sync_feedback_autotune" ? send_unreported(action_id, value, cmd)
+                                              : execute_gcode(cmd);
     }
 
     const bool is_control = id.substr(0, kFanControlPrefix.size()) == kFanControlPrefix;
@@ -424,6 +419,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendHappyHare::get_device_action
 
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
     append_v4_controls_locked(actions);
+    show_sent_values_locked(actions);
 #endif
     return actions;
 }
@@ -442,12 +438,8 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         return helix::printer::hh_default_action_range(id);
     };
 
-    // Simple button actions (no value required)
-    // `per_unit`: v4 resolves the unit from UNIT= (MMU_SERVO, MMU_CALIBRATE_GATE
-    // ALL=1) or infers it from a selected gate (MMU_TEST_GRIP), so these name
-    // a unit: the selected one, or for an action only some units' hardware
-    // takes, the first unit that has it. The calibrations that act on the
-    // selected gate's unit read no UNIT.
+    // `per_unit`: v4 needs UNIT= for these, the selected unit or the first with the hardware.
+    // The other calibrations act on the selected gate's unit and read no UNIT.
     struct ButtonAction {
         const char* id;
         const char* gcode;
@@ -501,9 +493,8 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
     if (action_id == "load_extruder" || action_id == "unload_extruder") {
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            AmsError precondition = check_preconditions();
-            if (!precondition) {
-                return precondition;
+            if (AmsError refused = ready_for_locked(Need::Idle); !refused.success()) {
+                return refused;
             }
         }
         return execute_gcode(action_id == "load_extruder" ? "MMU_LOAD EXTRUDER_ONLY=1"

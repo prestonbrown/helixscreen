@@ -65,14 +65,9 @@ PrinterDiscovery standalone_medusahc_discovery(int tools) {
 
 } // namespace
 
-// An uninitialized changer refuses a tool tap rather than letting it through.
-// On initialize_on: manual (what MedusaHC ships) Klipper rejects the select,
-// that rejection only logs, and the optimistic SELECTING dispatch stamped is
-// never unwound: is_busy() would refuse every later op until a restart, since
-// Moonraker republishes only changed fields. The refusal clears with Reset,
-// which sends INITIALIZE_TOOLCHANGER. An initializing changer is moving the
-// carriage, so it is busy too. The detail is a catalog key for a word we know,
-// empty where the translated action says it, and the raw word otherwise.
+// An uninitialized changer refuses a tap until Reset, an initializing one moves the carriage. The
+// detail is a catalog key for a word we know, empty where the translated action says it, and the
+// raw word otherwise.
 TEST_CASE("A toolchanger's status maps to an action, and the unready ones refuse a tap",
           "[ams][toolchanger][coldstart]") {
     struct Row {
@@ -230,6 +225,7 @@ TEST_CASE("Each changer mounts and unmounts with its own commands",
 
         if (row.unmount) {
             tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
+            tc.ack_last();
             REQUIRE(tc.park_active_tool().success());
             // DROP_TOOL takes no tool argument: only one tool is ever on the head.
             CHECK(tc.sent().back() == row.unmount);
@@ -311,6 +307,7 @@ TEST_CASE("A swap and a park walk the step bar frame by frame", "[ams][toolchang
     CHECK(tc.get_system_info().operation_phase == 1);
     CHECK(frame("picking", -1, true).operation_phase == 2); // Pick up tool
     CHECK(frame("idle", 2, false).operation_phase == 3);    // Grip filament
+    tc.ack_last();
 
     // A park dispatches as UNLOADING but releases first, and the finished one
     // reads IDLE whatever step index it left behind.
@@ -322,6 +319,7 @@ TEST_CASE("A swap and a park walk the step bar frame by frame", "[ams][toolchang
     CHECK(frame("dropping", 2, true).operation_phase == 1); // Dock tool
     CHECK(tc.get_system_info().action == AmsAction::UNLOADING);
     CHECK(frame("idle", -1, false).operation_phase == 2); // Grip filament
+    tc.ack_last();
     CHECK(tc.get_system_info().action == AmsAction::IDLE);
     CHECK(tc.get_current_action() == AmsAction::IDLE);
 

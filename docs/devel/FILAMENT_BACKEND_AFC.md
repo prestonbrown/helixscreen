@@ -111,7 +111,7 @@ the edit looks like it did nothing. While the value is true,
 editor's Assigned Tool row reads disabled with that reason
 (`src/ui/filament/ui_ams_lane_settings.cpp#tool_row_refusal`), and a slot edit sends no `SET_MAP`.
 The tool is never moved on the user's behalf: `AFC_REMOVE_MAPPING` deletes the tool's
-`T` macro from Klipper. The key's presence alone still selects `AFC_RESET_MAPPING`.
+`T` macro from Klipper.
 
 ### Hub Sensor Propagation
 
@@ -266,7 +266,8 @@ writes `lane_data` on AFC. The lane shows what AFC reports (`AFC_stepper` / `AFC
   `set_spoolID()` branches rewrite the lane), `SET_COLOR`, `SET_MATERIAL`, `SET_WEIGHT` and
   `SET_MAP`, plus `AFC_SET_SPOOL_TEMP` and `SET_FILAMENT_INFO` on an unlinked lane when AFC
   registers them ([Lane temperatures, vendor and filament name](#lane-temperatures-vendor-and-filament-name)).
-  A refused `SET_COLOR` / `SET_MATERIAL` withdraws the lane's pending edit.
+  They go out as one script, and a refusal takes the whole edit back on our side, the tool mapping
+  included. A command AFC itself rejects still answers OK, and then only the echo tells.
 - **Vendor and filament name** are held by AFC itself on DEV, which has
   `SET_FILAMENT_INFO LANE=<lane> VENDOR=<vendor> NAME=<name>` (AFC #893) and keeps them across
   restarts; a Spoolman-linked lane takes both from Spoolman. On v1.2.0, and for a value
@@ -418,6 +419,20 @@ refusal. v1.2.0, the latest release, still falls through.
 every v1.2.0 install, not a politeness mirror of an upstream guard.* Do not remove it as
 redundant.
 
+**`lane_data`'s `weight` is never read.** v1.1.x does not send it. v1.2.0 sends a stale one:
+`SET_WEIGHT` updates the lane without publishing it, and a cleared lane keeps its old weight there.
+Later AFC (AFCProject/AFC-Klipper-Add-On#805) sends a good one that looks just the same, and no
+version it reports can tell them apart. `AFC_stepper` has the live `weight` on every version.
+
+**No reported version can be trusted.** `AFC_VERSION` is bumped by hand and stood at 1.1.37 through
+the whole v1.2.0 release, and AFC stopped writing the `afc-install` namespace in its #451, so a value
+there is as old as the install. Capabilities are detected from the data and from `printer.gcode.help`.
+
+**`AFC_LANE_RESET` starts with a 50 mm retract** (its `DISTANCE` default) and tests the lane's load
+switch only after it. On a lane already behind its switch, which is how a failed reset leaves it, every
+further try drags the filament out of its gears (#1187). So a lane is offered only with that switch
+triggered.
+
 **A filament swap resets lane identity when `remember_spool` is false.** AFC re-applies
 `[afc] default_material_type` and `full_weight`, discarding material, colour and weight. Lanes
 carrying a Spoolman `spool_id` survive; lanes without one silently revert. HelixScreen follows
@@ -435,6 +450,34 @@ are `T(n)` per mapping on the virtual-tools firmware, `laneN` before):
   "T1": {"color": "00FF00", "material": "PETG", "loaded": true}
 }
 ```
+
+### Tool change hold
+
+One `CHANGE_TOOL` reports `Idle` between its steps: after the unload, through a heater wait, between
+a dock and a pickup. `next_lane` is set for all of it. So while a change is in progress an `Idle`
+keeps the action the change was in (`AmsBackendAfc::report_afc_state_locked`), for at most the
+heating budget of 5 minutes. Before v1.2.0 a `CHANGE_TOOL` that failed, or found its lane already
+loaded, left `next_lane` set, so only a lane newly named, and not the one in the toolhead, starts a
+change, and `error_state` ends it.
+
+### Order of a tool change
+
+`CHANGE_TOOL` is `TOOL_UNLOAD` of the old lane, then `TOOL_LOAD` of the new one (AFC.py, the same in
+v1.1.0 and v1.2.0):
+
+- The unload cuts (`tool_cut`), then forms the tip (`form_tip`), then retracts
+  (`do_tool_cut_tip_form()`). A hub cut comes after the retract and prints nothing.
+- The load feeds, and then `do_poop_kick_wipe()` runs poop, wipe, kick, wipe. The poop pushes the
+  old color out through the new filament, so it cannot come before the feed. The wipe is one macro
+  that runs twice; the step bar only advances, so its phases stand in the order they first occur.
+
+### Heat
+
+`CHANGE_TOOL` and `TOOL_UNLOAD` set the nozzle's target and do not turn it off when they fail. Only
+`restore_extruder_temp_on_load_or_unload` (off by default, never in a print) puts the earlier target
+back. A real failure (`handle_lane_failure`) sets `error_state`, pauses and still answers OK; a simple
+refusal ("already loaded") leaves `Idle` and answers OK. HelixScreen turns the nozzle off after a
+script of its own that Klipper refused or that ended in AFC's error, unless a print holds the printer.
 
 ### G-code Commands
 
@@ -464,7 +507,7 @@ given machine. `BT_*` macros are BoxTurtle-specific and do not exist on other un
 | `SET_SPOOL_ID LANE={name} SPOOL_ID={id}` | Python | Link a lane to a Spoolman spool |
 | `SET_BOWDEN_LENGTH HUB={hub} LENGTH={mm}` | Python | Set bowden length (mux keyed on `HUB`) |
 | `SET_RUNOUT LANE={name} RUNOUT={backup_lane}` | Python | Set endless spool backup |
-| `RESET_AFC_MAPPING RUNOUT=no` | Python | Reset tool mappings only. **Renamed `AFC_RESET_MAPPING` by the virtual-tools firmware (Klipper-Add-On #832), which deregistered the old name**; HelixScreen picks per firmware via the `multiple_tool_mapping` status flag |
+| `RESET_AFC_MAPPING RUNOUT=no` | Python | Reset tool mappings only. **Renamed `AFC_RESET_MAPPING` by the virtual-tools firmware (Klipper-Add-On #832), which deregistered the old name**; HelixScreen sends neither |
 | `AFC_CALIBRATION` | Python | Run calibration wizard |
 | `AFC_TOOLHEAD_CALIBRATION` | Python | Guided calibration of `tool_stn`, `tool_stn_unload` and the cutter retract, run through AFC's own action prompts. **AFC DEV only**, and `AFC_VERSION` did not change with it, so the backend asks `printer.gcode.help` once at start (`AmsBackendAfc::detect_afc_commands`) and adds the **Calibrate Toolhead** button at the head of the Toolhead section only when the command is registered. Older AFC answers it with `Unknown command` |
 | `AFC_RESET_MOTOR_TIME LANE={name}` | Python | Reset motor run-time counter |
@@ -740,10 +783,10 @@ when upstream rewords:
 
 | File | Owns |
 |---|---|
-| `src/printer/ams_backend_afc.cpp` `match_narration_phase()` | Channel 2 needles — loose, normalized substring |
-| `src/printer/ams_backend_afc.cpp` `match_bare_narration_phase()` | Channel 1 shapes — anchored words plus token count |
+| `src/printer/ams_backend_afc_narration.cpp` `match_narration_phase()` | Channel 2 needles — loose, normalized substring |
+| `src/printer/ams_backend_afc_narration.cpp` `match_bare_narration_phase()` | Channel 1 shapes — anchored words plus token count |
 | `include/afc_fault_position.h` (impl in `src/printer/afc_fault_position.cpp`) | Channel 3 fault-position fragments |
-| `src/printer/ams_backend_afc.cpp` `is_narration_drift_candidate()` | which unmatched lines are worth a drift hint |
+| `src/printer/ams_backend_afc_narration.cpp` `is_narration_drift_candidate()` | which unmatched lines are worth a drift hint |
 
 The literals to grep upstream for, exhaustively. Channel 2 is matched after collapsing everything
 non-alphanumeric to single spaces and lowercasing, so grep case-insensitively and ignore
@@ -1039,7 +1082,7 @@ hand-fed bypass filament goes in and never for the filament system's own input. 
 with bypass on AFC refuses lane loads ("Filament loaded in bypass, not doing tool load") and
 turns its unload into the printer's stock `UNLOAD_FILAMENT`. That refusal raises no G-code
 error, so `load_filament()` and a non-toolchanger `change_tool()` refuse first with
-`WRONG_STATE` (`src/printer/ams_backend_afc.cpp#lane_load_refusal_locked`). A virtual switch
+`WRONG_STATE` (`src/printer/ams_backend_afc_jobs.cpp#lane_load_refusal_locked`). A virtual switch
 with no filament seen at the toolhead gets "Turn off bypass mode to load from a lane"; a
 hardware switch, which the screen cannot turn off, or a strand the toolhead sensor sees gets
 "Remove the bypass spool". `can_load_lane()` answers in advance so `plan_load()` refuses
@@ -1054,7 +1097,7 @@ UI with a toolhead that reads full and a unit that reads empty.
 
 **An engaged bypass is the selected path; the toolhead sensor says whether it is fed.** While
 `bypass_state` is true, `AmsBackendAfc::apply_bypass_to_system_info()`
-(`src/printer/ams_backend_afc.cpp#apply_bypass_to_system_info`) sets `current_slot` to -2, and
+(`src/printer/ams_backend_afc_status.cpp#apply_bypass_to_system_info`) sets `current_slot` to -2, and
 `filament_loaded` from the toolhead sensor (`tool_start_status` or `tool_end_status`) when
 configfile shows an `AFC_extruder` with one wired, or true when none is. `bypass_state` is a
 mode switch, not a sensor: it stays on after the spool is pulled out, so an empty toolhead
@@ -1117,7 +1160,7 @@ backend is an `IDryer`: `get_dryer_info(unit)` answers for the ACE units that ha
 |--------|---------|
 | Start | `AFC_ACE_DRY UNIT=<name> TEMP=<°C> DURATION=<minutes>`. `FAN` is left at AFC's default: the ACE Pro firmware ignores it and runs its fan at 7000 rpm. `ROTATE=1` is not offered |
 | Stop | `AFC_ACE_DRY_STOP UNIT=<name>` |
-| Change temp or time | Stop, then start again with what is left (`helix::restart_drying`) |
+| Change temp or time | Stop, then start again with what is left (`src/ui/filament/ui_ams_environment_overlay.cpp#restart_cycle`) |
 
 AFC also registers a `temperature_ace` sensor type for `[temperature_sensor]` sections; such
 a sensor is an ordinary Klipper temperature sensor and needs nothing AFC-specific.

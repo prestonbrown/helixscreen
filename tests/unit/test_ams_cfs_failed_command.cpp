@@ -56,18 +56,6 @@ json load_fixture(const char* name) {
     return j;
 }
 
-class FailingCfs : public AmsBackendCfs {
-  public:
-    using AmsBackendCfs::AmsBackendCfs;
-    AmsError execute_gcode(const std::string& /*gcode*/) override {
-        return AmsErrorHelper::success();
-    }
-    /// The script ends when the test completes or fails it.
-    AmsError dispatch_action_script(std::string /*gcode*/) override {
-        return AmsErrorHelper::success();
-    }
-};
-
 struct FailedCommandFixture : public XMLTestFixture {
     FailedCommandFixture() : stall(load_fixture("cfs_k2plus_unload_hub_stall.json")) {
         CfsTestAccess::answer_unit_registration(*backend, json::object());
@@ -103,7 +91,7 @@ struct FailedCommandFixture : public XMLTestFixture {
         MoonrakerError err;
         err.type = MoonrakerErrorType::JSON_RPC_ERROR;
         err.message = stall["gcode_error"].get<std::string>();
-        CfsTestAccess::fail_action(*backend, err);
+        backend->fail_script(err);
         drain();
     }
 
@@ -139,7 +127,7 @@ struct FailedCommandFixture : public XMLTestFixture {
     }
 
     json stall;
-    helix::test::RegisteredWired<FailingCfs> backend;
+    helix::test::RegisteredWired<HeldScriptCfs> backend;
 };
 
 struct FailedCommandTelemetryFixture : public FailedCommandFixture, public TelemetryTestFixture {};
@@ -196,7 +184,7 @@ TEST_CASE_METHOD(FailedCommandTelemetryFixture,
     json done = recovered();
     done["box"]["loaded_slot"] = -1;
     feed(done);
-    CfsTestAccess::complete_action(*backend);
+    backend->end_script();
     drain();
     REQUIRE(action() == AmsAction::IDLE);
     tm.flush_filament_ops();
@@ -354,7 +342,7 @@ TEST_CASE("CFS job end: a box fault is cleared once, when its job ends", "[ams][
 TEST_CASE("CFS re-words the fault on a spool that ran out when the language switches",
           "[ams][cfs][i18n]") {
     HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendCfs> backend;
+    helix::test::StartedBackend<HeldScriptCfs> backend;
 
     // The box's runout latch is what words the fault, so the box has spoken first.
     backend.fire_status(helix::test::make_cfs_status_json());
@@ -365,9 +353,9 @@ TEST_CASE("CFS re-words the fault on a spool that ran out when the language swit
     // verdict stored already composed from two catalog keys; the others are
     // stored as a single key.
     ScopedLanguage de("de");
-    CfsTestAccess::force_phase_intent(backend, AmsAction::UNLOADING);
+    REQUIRE(backend.unload_filament(0).success());
     CfsTestAccess::set_filament_sensor(backend, /*seen=*/true, /*detected=*/true);
-    CfsTestAccess::complete_action(backend);
+    backend.end_script();
     REQUIRE(backend.get_system_info().action == AmsAction::ERROR);
     INFO(backend.get_system_info().operation_detail);
     REQUIRE(backend.get_system_info().operation_detail.rfind("Diese Spule ist leer", 0) == 0);
@@ -459,19 +447,6 @@ using helix::calibration::CalibrationHistory;
 
 namespace {
 
-class ScriptCfs : public AmsBackendCfs {
-  public:
-    using AmsBackendCfs::AmsBackendCfs;
-    AmsError execute_gcode(const std::string& /*gcode*/) override {
-        return AmsErrorHelper::success();
-    }
-    AmsError dispatch_action_script(std::string gcode) override {
-        scripts.push_back(std::move(gcode));
-        return AmsErrorHelper::success();
-    }
-    std::vector<std::string> scripts;
-};
-
 struct CutterGateFixture : public XMLTestFixture {
     CutterGateFixture() : box_settings(load_fixture("cfs_k2plus_configfile_box.json")) {
         CalibrationHistory::instance().clear();
@@ -520,7 +495,7 @@ struct CutterGateFixture : public XMLTestFixture {
     }
 
     json box_settings;
-    helix::test::RegisteredWired<ScriptCfs> backend;
+    helix::test::RegisteredWired<HeldScriptCfs> backend;
 };
 
 } // namespace
@@ -537,14 +512,14 @@ TEST_CASE_METHOD(CutterGateFixture, "An uncalibrated cutter blocks disengaging t
         feed(external_at_head);
         REQUIRE(backend->is_bypass_active());
         CHECK(backend->disable_bypass().result == AmsResult::WRONG_STATE);
-        CHECK(backend->scripts.empty());
+        CHECK(backend->dispatched.empty());
     }
     SECTION("calibrated: the unload runs") {
         answer_configfile(calibrated_settings());
         feed(external_at_head);
         REQUIRE(backend->is_bypass_active());
         CHECK(backend->disable_bypass().success());
-        CHECK(backend->scripts.size() == 1);
+        CHECK(backend->dispatched.size() == 1);
     }
 }
 

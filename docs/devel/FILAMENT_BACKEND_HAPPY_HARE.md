@@ -182,7 +182,7 @@ to `is_tool_changer(get_type())`, which is false for an MMU.
 
 Clear Spool empties everything the printer remembers about the gate, not just the
 spool link. Happy Hare keeps omitted `MMU_GATE_MAP` params at their current value, so
-`apply_user_edit()` detects the funnel's all-blank `SlotInfo` (and a gate that held
+`plan_edit_locked()` detects the funnel's all-blank `SlotInfo` (and a gate that held
 something) and sends one wipe:
 
 ```
@@ -222,15 +222,15 @@ The gate map holds a gate's spool id, material, colour, name, temperature and (v
 and Happy Hare writes `lane_data` itself, so HelixScreen never writes `lane_data` here. The
 lane shows the gate map, filed as the lane's `Firmware` source.
 
-- **Edits** (`AmsBackendHappyHare::apply_user_edit`) are one `MMU_GATE_MAP` naming each moved
+- **Edits** (`src/printer/ams_backend_happy_hare_edits.cpp#plan_edit_locked`) are one `MMU_GATE_MAP` naming each moved
   field (`COLOR`, `MATERIAL`, `VENDOR` on v4, `NAME`, `SPOOLID`), plus `MMU_TTG_MAP` for a tool
   remap. Every edit names `TEMP`: the new value when it moved, else `TEMP=0`. Happy Hare up to
   v4.2.0 reads an omitted `TEMP` as `default_extruder_temp` and overwrites the gate's own, and every
   version reads `TEMP=0` as "keep" (Happy Hare v4 commands/mmu_gate_map.py, v3 mmu.py
   cmd_MMU_GATE_MAP). Clear Spool names `TEMP={default_extruder_temp}`, so a cleared gate returns
   to the default temperature whether the firmware keeps or resets an omitted `TEMP`.
-  HelixScreen's own record is saved once Klipper has run the command; a refused edit puts the
-  gate's previous filament back (`send_gate_edit()`).
+  The edit shows and HelixScreen's own record is saved at once; the engine puts the previous
+  filament and record back when the command is refused, and keeps an edit nothing answered.
 - **Fields the gate map cannot hold** (brand before v4, total and remaining weight before 4.2,
   colour name, catalog pick) go to HelixScreen's extras namespace `helix-screen-hh-overrides`,
   read by the same 10 s poll as every lane record.
@@ -280,9 +280,8 @@ publishes, sets its v4 flag before the query answers.
 
 **`UNIT=` on a multi-unit v4.** v4 refuses its per-unit commands without `UNIT=` once
 `mmu_machine.num_units` is above 1. `unit_suffix_locked()` builds it, and only there:
-`MMU_HOME` and `MMU_MOTORS_ON/OFF` take `UNIT=ALL`. `MMU_HEATER` takes the unit being dried;
-a whole-machine start or stop sends one `MMU_HEATER` per unit with a heater, because
-`UNIT=ALL` stops at the first unit without one. `MMU_SERVO`, `MMU_TEST_GRIP`,
+`MMU_HOME` and `MMU_MOTORS_ON/OFF` take `UNIT=ALL`. `MMU_HEATER` takes the unit being dried,
+never `ALL`, which stops at the first unit without a heater. `MMU_SERVO`, `MMU_TEST_GRIP`,
 `MMU_CALIBRATE_GATE ALL=1` and unit-scoped `MMU_TEST_CONFIG` parameters take the selected unit
 (`printer.mmu.unit`), or, when it lacks the hardware, the first unit that has it. v3's
 `MMU_TEST_CONFIG` rejects an unknown `UNIT`, so it is never sent there.
@@ -363,8 +362,8 @@ says the hardware is there, so a printer without it lists nothing and the base r
   disabled while sync feedback is off, since Happy Hare ignores `RESET` then. Neutralize Tension
   moves the gear motor, needs filament loaded, and is `moves_machine` (refused during a print).
   `AUTOTUNE` is not in the status: the row shows the last value sent, else
-  `[mmu_unit_parameters] autotune_rotation_distance`, and forgets the sent value when the
-  configfile is read again after a Klipper restart. Release Buffer Spring sends `RELEASE=1`
+  `[mmu_unit_parameters] autotune_rotation_distance`, and forgets the sent value when Klipper
+  restarts. Release Buffer Spring sends `RELEASE=1`
   (4.1+) and shows only when the unit's buffer can take it: `[mmu_unit <name>] buffer:` names
   an `[mmu_buffer <name>]` section with an `analog_pin` (a proportional sensor) and a
   `buffer_spring_state` other than `none`. It moves the gear and needs filament loaded.
@@ -383,6 +382,35 @@ says the hardware is there, so a printer without it lists nothing and the base r
   fitted; the unit's name from the `fans` entry is passed, and on a multi-unit machine each row's
   description is the unit's `display_name`. Per-gate `GATE=`, `SOURCE=` and `ON_TEMP`/`OFF_TEMP`
   have no control.
+
+### Operations
+
+Loads, unloads, tool changes, ejects, selects, the bypass, Reset and Recover are jobs of the
+filament engine (`include/ams_engine_backend.h`): busy from the moment they are sent, one at a
+time, and ending in an error that stands when Klipper refuses them
+(`src/printer/ams_backend_happy_hare_jobs.cpp#plan_job_locked`). What is Happy Hare's own:
+
+- `printer.mmu.action` goes Idle between the phases of one command, and homes, selects and checks
+  inside it, so the last filament phase stands through those until the answer.
+- Happy Hare answers *ok* to a command it ignores (paused, disabled, bypass selected). One that
+  showed no action before its answer is reported as not started.
+- Outside a print, a load that moved and then failed also answers *ok*, with the reason on the
+  console only, so it reads as finished; the console line raises the fault.
+
+### Drying
+
+`MMU_HEATER` goes through the engine's dryer (`EngineDryer`), one cycle per unit; what Happy Hare
+adds is in `src/printer/ams_backend_happy_hare_dryer.cpp`.
+
+- **On or off** is `drying_state`, one word per gate. A stop that is refused or never answered
+  changes nothing, so the dryer still reads as on.
+- **Time left** comes from the unit's entry in `drying` where Happy Hare publishes one, else from
+  its console report, else from the cycle HelixScreen started, counted from when Klipper ran it.
+- **Gates.** `GATES=` picks some of a unit's gates, on version 4 with a heater per gate.
+  `ROTATE=1` turns their spools; from 4.2 also the spools of empty gates on a shared heater. A stop can name gates; the rest keep drying.
+- **A new temperature** (`MMU_HEATER TEMP=`) switches on every heater it names and no timer ends
+  that, so it names only gates `drying_state` shows drying or queued, and is refused when there
+  are none. A new length needs a stop and a start.
 
 ### Reset vs Recover
 

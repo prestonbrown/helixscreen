@@ -98,14 +98,6 @@ struct DryerDelta {
 /// (30-480); the ACE 2 Pro states seconds, which for any cycle exceed 480.
 [[nodiscard]] int dryer_duration_minutes(int duration);
 
-/// Fold one status-shaped object's dryer state into @p dryer, under either
-/// spelling: `dryer` (ValgACE/native) or `dryer_status` (ACEPRO driver,
-/// multiACE), each with either nested key set ({status, target_temp, duration,
-/// remain_time} or {active, current_temp, remaining_minutes, duration_minutes}).
-/// Also reads the top-level ambient `temp`, which a stated dryer current temp
-/// overrides. Absent keys leave @p dryer as it was.
-void apply_dryer_state(const nlohmann::json& data, DryerInfo& dryer);
-
 /// A bay's hub reading, on hardware that cannot store an edit: the colour,
 /// material and brand the lane's @p record states stand over what the hub
 /// remembers, since the record is the only place the edit lives. A swap

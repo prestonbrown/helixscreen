@@ -120,59 +120,18 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS load dispatches the advertised comma
     backend.feed(manager());
 
     REQUIRE(backend.load_filament(1).success());
-    CHECK(backend.operations == std::vector<std::string>{"OPENAMS_LOAD GROUP=T0 SLOT=1"});
+    CHECK(backend.commands == std::vector<std::string>{"OPENAMS_LOAD GROUP=T0 SLOT=1"});
     CHECK(backend.get_current_action() == AmsAction::LOADING);
     CHECK(backend.get_system_info().pending_target_slot == 1);
 
-    backend.events.clear();
-    backend.complete_operation();
+    // A frame rebuilds the whole system view and leaves the running job on it.
+    backend.feed(json{{"lanes", json::array({lane("idle", "T0", nullptr)})}});
+    CHECK(backend.get_current_action() == AmsAction::LOADING);
+    CHECK(backend.get_system_info().pending_target_slot == 1);
 
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-    CHECK(backend.get_system_info().pending_target_slot == -1);
+    backend.complete_operation();
     CHECK(std::find(backend.events.begin(), backend.events.end(),
                     helix::AmsBackend::kEventLoadComplete) != backend.events.end());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS load failure unwinds and keeps the reason",
-                 "[ams][openams]") {
-    OpenAmsHarness backend;
-    backend.feed(manager());
-
-    REQUIRE(backend.load_filament(2).success());
-    backend.events.clear();
-    // Unanswered is not over: the load holds until Klipper has finished it.
-    backend.fail_operation("timed out", MoonrakerErrorType::TIMEOUT);
-    REQUIRE(backend.commands == std::vector<std::string>{"M400"});
-    CHECK(backend.get_current_action() == AmsAction::LOADING);
-    backend.fail_operation("OpenAMS slot 2 is not ready");
-
-    auto info = backend.get_system_info();
-    CHECK(info.action == AmsAction::IDLE);
-    CHECK(info.pending_target_slot == -1);
-    CHECK(info.operation_detail == "OpenAMS slot 2 is not ready");
-    CHECK(std::find(backend.events.begin(), backend.events.end(),
-                    helix::AmsBackend::kEventLoadComplete) == backend.events.end());
-
-    // The reason survives the next frame, and clear_fault() retires it.
-    backend.feed(json{{"ready", true}});
-    CHECK(backend.get_system_info().operation_detail == "OpenAMS slot 2 is not ready");
-    REQUIRE(backend.clear_fault(-1).success());
-    CHECK(backend.get_system_info().operation_detail.empty());
-
-    // A new operation is accepted once the failed one has unwound.
-    REQUIRE(backend.load_filament(2).success());
-    CHECK(backend.operations.size() == 2);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS unwinds when the load cannot be sent",
-                 "[ams][openams]") {
-    OpenAmsHarness backend;
-    backend.feed(manager());
-    backend.send_succeeds = false;
-
-    CHECK_FALSE(backend.load_filament(1).success());
-    CHECK(backend.get_current_action() == AmsAction::IDLE);
-    CHECK(backend.get_system_info().pending_target_slot == -1);
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS refuses to load a slot with no spool ready",
@@ -181,7 +140,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS refuses to load a slot with no spool
     backend.feed(manager());
 
     CHECK(backend.load_filament(0).result == AmsResult::SLOT_NOT_AVAILABLE);
-    CHECK(backend.operations.empty());
+    CHECK(backend.commands.empty());
     CHECK(backend.get_current_action() == AmsAction::IDLE);
 }
 
@@ -192,7 +151,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS tool change picks a ready slot in th
     SECTION("the first member with a spool ready, skipping an empty bay") {
         backend.feed(manager());
         REQUIRE(backend.change_tool(0).success());
-        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_LOAD GROUP=T0 SLOT=1"});
+        CHECK(backend.commands == std::vector<std::string>{"OPENAMS_LOAD GROUP=T0 SLOT=1"});
     }
 
     SECTION("the member already loaded, over an earlier ready one") {
@@ -201,7 +160,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS tool change picks a ready slot in th
         m["units"][0]["slots"][1]["loaded"] = true;
         backend.feed(m);
         REQUIRE(backend.change_tool(0).success());
-        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_LOAD GROUP=T0 SLOT=1"});
+        CHECK(backend.commands == std::vector<std::string>{"OPENAMS_LOAD GROUP=T0 SLOT=1"});
     }
 
     SECTION("no member ready refuses without sending") {
@@ -209,13 +168,13 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS tool change picks a ready slot in th
         m["units"][0]["slots"][1]["ready"] = false;
         backend.feed(m);
         CHECK(backend.change_tool(0).result == AmsResult::SLOT_NOT_AVAILABLE);
-        CHECK(backend.operations.empty());
+        CHECK(backend.commands.empty());
     }
 
     SECTION("a tool with no group refuses without sending") {
         backend.feed(manager());
         CHECK(backend.change_tool(7).result == AmsResult::INVALID_TOOL);
-        CHECK(backend.operations.empty());
+        CHECK(backend.commands.empty());
     }
 }
 
@@ -231,7 +190,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS refuses every action while the manag
     CHECK(backend.load_filament(1).result == AmsResult::WRONG_STATE);
     CHECK(backend.change_tool(0).result == AmsResult::WRONG_STATE);
     CHECK(backend.unload_filament(2).result == AmsResult::WRONG_STATE);
-    CHECK(backend.operations.empty());
+    CHECK(backend.commands.empty());
 }
 
 // Missing commands disable only their own action
@@ -256,17 +215,17 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS refuses only what a missing command 
         CHECK(backend.get_system_info().total_slots == 4);
         refused_without_macro_names(backend.load_filament(1));
         CHECK(backend.change_tool(0).result == AmsResult::NOT_SUPPORTED);
-        CHECK(backend.operations.empty());
+        CHECK(backend.commands.empty());
         CHECK(backend.can_unload_from_toolhead(2));
         REQUIRE(backend.unload_filament(2).success());
-        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps"});
+        CHECK(backend.commands == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps"});
         backend.complete_operation();
         CHECK(std::find(backend.events.begin(), backend.events.end(),
                         helix::AmsBackend::kEventUnloadComplete) != backend.events.end());
         CHECK(backend.reset_available());
         CHECK(backend.recover_available());
         REQUIRE(backend.reset().success());
-        CHECK(backend.commands == std::vector<std::string>{"OAMSM_CLEAR_ERRORS"});
+        CHECK(backend.commands.back() == "OAMSM_CLEAR_ERRORS");
     }
     { // no unload: an empty lane still loads
         OpenAmsHarness backend;
@@ -274,7 +233,7 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS refuses only what a missing command 
         backend.feed(loaded_manager(commands));
         CHECK_FALSE(backend.can_unload_from_toolhead(2));
         refused_without_macro_names(backend.unload_filament(2));
-        CHECK(backend.operations.empty());
+        CHECK(backend.commands.empty());
         backend.feed(manager(json::array({lane("unloaded")}), commands));
         REQUIRE(backend.load_filament(1).success());
     }
@@ -298,34 +257,19 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS refuses only what a missing command 
 
 // Cancel
 
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS offers Abort and cancels only what cancel can reach",
+TEST_CASE_METHOD(HelixTestFixture, "OpenAMS cancels only a load the manager runs by itself",
                  "[ams][openams]") {
     OpenAmsHarness backend;
-    backend.feed(manager());
-    CHECK(backend.can_cancel_operation());
-
-    // A load started here holds the G-code queue: nothing can cancel it, and
-    // our own record of it is untouched.
-    REQUIRE(backend.load_filament(1).success());
-    CHECK_FALSE(backend.can_cancel_operation());
-    backend.feed(json{{"lanes", json::array({lane("loading", "T0", nullptr)})}});
-    CHECK(backend.cancel().result == AmsResult::BUSY);
-    CHECK(backend.commands.empty());
-    CHECK(backend.get_current_action() == AmsAction::LOADING);
-    CHECK(backend.get_system_info().pending_target_slot == 1);
-    backend.complete_operation();
-
-    // With nothing running, cancel sends nothing.
-    backend.feed(loaded_manager());
-    CHECK(backend.can_cancel_operation());
-    REQUIRE(backend.get_current_action() == AmsAction::IDLE);
-    CHECK(backend.cancel().success());
-    CHECK(backend.commands.empty());
-
-    // A load the manager runs on its own is reachable.
     backend.feed(manager(json::array({lane("loading", "T1", nullptr)})));
+    CHECK(backend.can_cancel_operation());
     REQUIRE(backend.cancel().success());
     CHECK(backend.commands == std::vector<std::string>{"OAMSM_LOAD_FILAMENT_CANCEL"});
+
+    // Its cancel command reaches no unload, so none is offered.
+    backend.feed(manager(json::array({lane("unloading", "T1", nullptr)})));
+    CHECK_FALSE(backend.can_cancel_operation());
+    CHECK(backend.cancel().result == AmsResult::WRONG_STATE);
+    CHECK(backend.commands.size() == 1);
 
     json no_cancel = all_commands();
     no_cancel.erase("cancel");

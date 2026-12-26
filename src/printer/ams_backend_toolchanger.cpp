@@ -105,7 +105,7 @@ std::string listed_tool_object_name(const std::string& listed) {
 } // namespace
 
 AmsBackendToolChanger::AmsBackendToolChanger(IMoonrakerAPI* api, IMoonrakerClient* client)
-    : AmsSubscriptionBackend(api, client) {
+    : AmsEngineBackend(api, client) {
     system_info_.type = AmsType::TOOL_CHANGER;
     system_info_.type_name = TR_NOOP("Tool Changer");
 
@@ -200,12 +200,8 @@ void AmsBackendToolChanger::on_started() {
     //
     register_mount_feed_listener();
 
-    // Per-slot spool metadata. On this backend the store is the ONLY source of
-    // filament identity - klipper-toolchanger reports none - so without it a
-    // user's colour and material are lost the moment initialize_tools() runs
-    // again on rediscovery. T<n> keys (lane_key_style_for) deliberately share
-    // the outer key Mainsail #2510 writes, so records interoperate instead of
-    // duplicating. Null api_ in unit tests simply leaves the store absent.
+    // klipper-toolchanger reports no filament identity, so a user's edit lives only in this store.
+    // Its T<n> keys (lane_key_style_for) are the ones Mainsail writes.
     if (!api_) {
         return;
     }
@@ -216,11 +212,8 @@ void AmsBackendToolChanger::on_started() {
 }
 
 void AmsBackendToolChanger::query_zmod_tool_state() {
-    // T_INFO answers state and moves nothing, so the query is safe to fire
-    // whenever the changer row is Z-Mod's. Its value is the boot case: on
-    // firmware whose zmod_color only recomputes active_tool_id inside its own
-    // commands, this is what replaces the stale dock-sensor-error boot state
-    // with where the tools actually sit.
+    // Where Z-Mod works out active_tool_id only inside its own commands, the boot state is a stale
+    // sensor error until T_INFO, which moves nothing, says where the tools sit.
     if (!api_ || !zmod_c5_row_active() || !tinfo_macro_present_) {
         return;
     }
@@ -263,6 +256,7 @@ void AmsBackendToolChanger::on_stopped() {
     // Here and not in on_stopping(): the unwind takes mutex_ and emits, and
     // stop() holds mutex_ across on_stopping().
     abandon_feed_run_after_disconnect(carriage_trusted_for_restore());
+    AmsEngineBackend::on_stopped();
 }
 
 void AmsBackendToolChanger::before_disconnect() {
@@ -339,24 +333,16 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
             // action, the direction latch and the step bar's index, while its
             // absent fields leave the tool and dock state the object carries alone.
             apply_tool_sensor_locked(*reading);
-            if (pending_dispatch_action_.has_value() &&
-                system_info_.action != *pending_dispatch_action_) {
-                dispatch_saw_marker_ = true;
-            }
             if (fw_load_.active()) {
                 fw_load_.apply(helix::toolchanger_addon::parse_fw_load_line(line));
                 publish_fw_load_locked();
             }
             // A swap nothing of ours dispatched has no ack to end it. Opened
             // here, ended by end_marker_swap_on_idle_locked().
-            const bool swapping = system_info_.action == AmsAction::SELECTING ||
-                                  system_info_.action == AmsAction::UNLOADING;
-            if (swapping && !marker_swap_open_ && !pending_dispatch_action_.has_value() &&
-                !feed_active_) {
-                marker_swap_open_ = true;
-                marker_swap_saw_printing_ = klipper_printing_.value_or(true);
-                marker_swap_opened_at_ = feed_clock_();
+            if (swap_reported_locked()) {
+                open_marker_swap_locked();
             }
+            show_operation_locked();
         }
         poll_fw_load_heat();
         emit_event(EVENT_STATE_CHANGED);
@@ -373,30 +359,21 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
                 fw_load_.apply(fw_event);
                 publish_fw_load_locked();
             } else if (fw_event == helix::toolchanger_addon::FwLoadEvent::Loading &&
-                       !pending_dispatch_action_.has_value() && !feed_active_ &&
-                       !(frame_print_state_current_ && frame_print_state_ == "printing")) {
-                // A LOAD_FILAMENT typed into the console, or the second half of
-                // a pickup the console started. Nothing of ours dispatched it,
-                // so Klipper going idle ends it like any marker swap. Inside a
-                // running print Klipper stays busy until the job ends, so no
-                // idle would close it; a paused print's load (the M600 prompt's
-                // Load button) still opens one.
-                const bool idle = system_info_.action == AmsAction::IDLE;
-                const bool swapping = system_info_.action == AmsAction::SELECTING ||
-                                      system_info_.action == AmsAction::UNLOADING;
-                if (idle || (swapping && marker_swap_open_)) {
-                    system_info_.action = AmsAction::LOADING;
-                    system_info_.operation_detail.clear();
-                    fw_load_head_ = system_info_.current_tool;
-                    fw_load_.begin_console();
-                    fw_load_.apply(fw_event);
-                    publish_fw_load_locked();
-                    if (!marker_swap_open_) {
-                        marker_swap_open_ = true;
-                        marker_swap_saw_printing_ = klipper_printing_.value_or(true);
-                        marker_swap_opened_at_ = feed_clock_();
-                    }
-                }
+                       !job_.running() && !feed_active_ &&
+                       !(frame_print_state_current_ && frame_print_state_ == "printing") &&
+                       (changer_action_ == AmsAction::IDLE ||
+                        (marker_swap_open_ && swap_reported_locked()))) {
+                // A LOAD_FILAMENT typed into the console, or the second half of a pickup the
+                // console started. Klipper going idle ends it like any marker swap, which never
+                // comes inside a running print. A paused print's load (the M600 prompt's Load
+                // button) does open one.
+                report_changer_locked(AmsAction::LOADING);
+                fw_load_head_ = system_info_.current_tool;
+                fw_load_.begin_console();
+                fw_load_.apply(fw_event);
+                publish_fw_load_locked();
+                open_marker_swap_locked();
+                show_operation_locked();
             }
         }
         poll_fw_load_heat();
@@ -430,6 +407,7 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
             }
             tinfo_block_saw_head_ = false;
         }
+        show_operation_locked();
     }
     if (changed) {
         emit_event(EVENT_STATE_CHANGED);
@@ -443,16 +421,6 @@ void AmsBackendToolChanger::on_zmod_marker_line(const std::string& line) {
 // set_event_callback() and emit_event() provided by AmsSubscriptionBackend
 
 // State Queries
-
-AmsSystemInfo AmsBackendToolChanger::get_system_info() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    AmsSystemInfo info = system_info_;
-    // system_info_.action stays the hand-kept swap state apply_tool_sensor_locked()
-    // reads back to tell a closing grip from a resting gripper; the step under
-    // way is what gets published.
-    info.action = published_action_locked();
-    return info;
-}
 
 AmsType AmsBackendToolChanger::get_type() const {
     return AmsType::TOOL_CHANGER;
@@ -471,14 +439,13 @@ void AmsBackendToolChanger::on_lane_records_read_locked() {
             continue;
         }
         if (head_reads_unset_locked(slot)) {
-            file_head_statement_locked(slot, i < head_filament_.size() ? head_filament_[i]
-                                                                       : std::nullopt);
+            file_head_statement_locked(slot);
         } else {
             record->second.cleared_over.reset();
             superseded.push_back(slot);
         }
     }
-    // The record copies colour and material from the firmware once each read
+    // The record copies color and material from the firmware once each read
     // lands, never from the frame that changed them: that frame schedules a
     // read because a tag reader may have rewritten the record, and a copy made
     // before it lands would save over the reader's spool.
@@ -512,8 +479,7 @@ bool AmsBackendToolChanger::head_reads_unset_locked(int slot_index) const {
                helix::ams::FilamentSlotOverride::FirmwarePair{stated->material, *stated->rgb};
 }
 
-void AmsBackendToolChanger::file_head_statement_locked(int slot_index,
-                                                       std::optional<bool> filament_present) {
+void AmsBackendToolChanger::file_head_statement_locked(int slot_index) {
     const size_t i = static_cast<size_t>(slot_index);
     if (slot_index < 0 || i >= firmware_slot_values_.size() || !firmware_slot_values_[i]) {
         return;
@@ -543,7 +509,8 @@ void AmsBackendToolChanger::file_head_statement_locked(int slot_index,
         firmware_identity_.resize(i + 1);
     }
     firmware_identity_[i].reset();
-    if (!unset && stated.rgb && !stated.material.empty() && filament_present != false) {
+    if (!unset && stated.rgb && !stated.material.empty() &&
+        !(i < head_filament_.size() && head_filament_[i] == false)) {
         firmware_identity_[i] = std::make_pair(stated.material, *stated.rgb);
     }
 }
@@ -565,8 +532,7 @@ void AmsBackendToolChanger::persist_clear_beside_firmware_locked(int slot_index,
                                         backend_log_tag(), "Clear", lane_id(slot_index));
     }
     // The head's statement stops counting at once, before the record's echo.
-    file_head_statement_locked(slot_index,
-                               i < head_filament_.size() ? head_filament_[i] : std::nullopt);
+    file_head_statement_locked(slot_index);
 }
 
 void AmsBackendToolChanger::remember_lane_spool(int slot_index) {
@@ -601,13 +567,6 @@ bool AmsBackendToolChanger::firmware_holds_identity_locked() const {
            firmware_palette_ && !firmware_palette_->empty();
 }
 
-SlotInfo* AmsBackendToolChanger::cached_slot_locked(int slot_index) {
-    return system_info_.get_slot_global(slot_index);
-}
-
-// get_current_action(), get_current_tool(), get_current_slot(), is_filament_loaded()
-// provided by AmsSubscriptionBackend
-
 bool AmsBackendToolChanger::slot_is_mounted_locked(int slot_index) const {
     // One tool on the carriage at a time, and "unload" here means UNSELECT_TOOL —
     // an unmount, not a filament retraction. Unmounting a docked tool is
@@ -616,19 +575,11 @@ bool AmsBackendToolChanger::slot_is_mounted_locked(int slot_index) const {
     if (slot_index < 0 || slot_index >= system_info_.total_slots) {
         return false;
     }
-    // Sensors that cannot identify the mounted tool answer NO for every slot.
-    // current_slot still names the last known tool, so without this the carriage
-    // slot reads mounted and the menu unmounts against a carriage state nobody
-    // can vouch for - exactly what holding the last known tool was meant to
-    // prevent.
+    // current_slot still names the last known tool, which nobody can vouch for now.
     if (sensor_error_) {
         return false;
     }
-    // Against current_SLOT, not current_tool. On this backend the two are
-    // deliberately not interchangeable: ASSIGN_TOOL moves a G-code tool number
-    // onto a different physical tool, and klipper-toolchanger reports the
-    // ASSIGNED number in toolchanger.tool_number. Comparing a slot index to it
-    // offers Unload on the wrong toolhead whenever a remap is in effect.
+    // The slot, not the tool: toolchanger.tool_number is the number ASSIGN_TOOL gave a tool.
     return system_info_.current_slot >= 0 && slot_index == system_info_.current_slot;
 }
 
@@ -695,35 +646,14 @@ std::string AmsBackendToolChanger::unload_blocked_reason(int slot_index) const {
 
 namespace {
 
-/// One step in a tool changer's operation bar.
-///
-/// Which steps a machine gets depends on what it reports, so the MODEL and the
-/// phase-to-index mapping are both derived from tc_step_sequence() below - but
-/// at DIFFERENT times: the model once, when the sidebar builds the bar, and
-/// the index on every frame after. Deriving both from the same function does
-/// not by itself keep them in sync - the feeder/direction latches the
-/// sequence depends on can flip between those two moments (Moonraker
-/// republishes only what CHANGED), so a step index recomputed against the
-/// CURRENT latches is not guaranteed to match the sequence the bar was
-/// actually built from.
-///
-/// What actually prevents that: get_operation_step_model() snapshots the
-/// latches into step_model_feeder_reported_ / step_model_direction_reported_,
-/// and resolve_step_locked() resolves against that SAME snapshot
-/// rather than the live latches. Once a model exists, its index is pinned to
-/// the exact sequence it was built from until the next model build refreshes
-/// the snapshot.
+/// One step in a tool changer's operation bar. The sidebar takes the model once, when it builds the
+/// bar, and the index on every frame, so both come from tc_step_sequence() under the latches
+/// get_operation_step_model() snapshots.
 enum class TcStep { Release, Dock, Pick, Change, Grip };
 
-/// Steps this machine can actually drive, in order.
-///
-/// `has_feeder`      - reports `feeder_open` ([medusahc] does)
-/// `names_direction` - a phase word distinguishing picking from dropping has
-///                     been seen
-///
-/// Empty means the machine reports no phases at all - plain klipper-toolchanger,
-/// or a MedusaHC running the stock macros with no Python extra - and the caller
-/// suppresses the bar rather than inventing steps for it.
+/// Steps this machine reports, in order. @p has_feeder: it reports `feeder_open`. @p
+/// names_direction: its phase word tells picking from dropping. Empty where it reports no phases,
+/// which shows no bar.
 std::vector<TcStep> tc_step_sequence(StepOperationType op, bool has_feeder, bool names_direction) {
     std::vector<TcStep> steps;
     if (!has_feeder && !names_direction) {
@@ -901,15 +831,8 @@ std::string AmsBackendToolChanger::step_heater(int step_index) const {
 
 AmsBackendToolChanger::ResolvedStep
 AmsBackendToolChanger::resolve_step_locked(const std::string& operation, bool mid_operation) const {
-    // Against the operation the sidebar is CURRENTLY rendering: load, unload and
-    // swap have different-length sequences, so an index is only meaningful
-    // relative to one of them. And, once a model has actually been built,
-    // against the SAME feeder/direction snapshot get_operation_step_model()
-    // built that sequence from - not the live latches, which can flip mid-
-    // operation without the rendered model being rebuilt (see
-    // step_model_feeder_reported_ in the header). Before the first model is
-    // ever built, there is nothing to stay pinned to, so fall back to the
-    // live latches rather than the snapshot's (false, false) power-on default.
+    // An index means something only in the sequence the sidebar shows: that operation's, under the
+    // latches the model was built with. No model yet means the live latches.
     const bool has_feeder =
         step_model_captured_ ? step_model_feeder_reported_ : feeder_state_reported_;
     const bool names_direction =
@@ -931,20 +854,9 @@ AmsBackendToolChanger::resolve_step_locked(const std::string& operation, bool mi
         // its own.
         wanted = names_direction ? sequence.front() : TcStep::Change;
     } else if (operation == "idle") {
-        // Both ends of a swap read idle, and the gripper is the only thing that
-        // separates them: open is the release that OPENS an operation, closed is
-        // the grip that CLOSES it. A machine that never reports the gripper
-        // cannot tell those apart, so it gets no step for an idle frame rather
-        // than a guessed one.
-        //
-        // And an idle frame is only ever a STEP while an operation is running.
-        // At rest the machine is idle with the gripper closed, which is the same
-        // wire state as the closing grip: reporting the last step there leaves
-        // operation_phase pinned at it, and AmsState publishes the action before
-        // the phase (ams_state.cpp:1453 then :1460), so the next swap's bar
-        // observes the stale end index the instant it is built and paints itself
-        // complete before the carriage has moved. Snapmaker and AD5X park at -1
-        // when idle for the same reason.
+        // Both ends of a swap read idle, told apart by the gripper: open is the release that opens
+        // it, closed the grip that closes it. The closed gripper at rest is that same state, and a
+        // step left lit there would paint the next bar complete before the carriage moves.
         if (!has_feeder || !mid_operation) {
             return {};
         }
@@ -985,7 +897,7 @@ AmsBackendToolChanger::get_endless_spool_capabilities() const {
         return {};
     }
     // Z-Mod's C5 "endless spool mode" (zmod docs, C5PRO.md): when a head runs
-    // out, the firmware switches to the next spool whose colour AND type both
+    // out, the firmware switches to the next spool whose color AND type both
     // match. Always on, no toggle to write — the same answer the AD5X IFS
     // backend gives stock zMod.
     EndlessSpoolCapabilities caps;
@@ -1038,7 +950,7 @@ std::optional<helix::ErrorEvent> AmsBackendToolChanger::current_error() const {
     if (sensor_error_) {
         // The controller's own words when it reported the failure: they name
         // the operation and the tool. Otherwise the sentence unload_blocked_reason()
-        // returns, so the dialog and the greyed-out Unmount agree.
+        // returns, so the dialog and the grayed-out Unmount agree.
         const std::string detail =
             sensor_fault_reported_ && !controller_failure_.empty()
                 ? controller_failure_text_locked()
@@ -1210,12 +1122,8 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
             }
         }
 
-        // Dock sensors, when the machine has them, are the physical truth and
-        // override whatever parse_toolchanger_state() just took from
-        // toolchanger.tool_number. MedusaHC ships verify_tool_pickup: False, so
-        // that field is only ever "what SELECT_TOOL last set" - after a failed
-        // pickup it names a tool that is not on the head. Applied AFTER the
-        // toolchanger parse above so it wins within the same frame.
+        // After the toolchanger parse, so the sensors win within one frame: with MedusaHC's
+        // verify_tool_pickup: False, tool_number is only what SELECT_TOOL last set.
         if (tool_sensor_.present) {
             if (auto reading =
                     helix::toolchanger_addon::read_tool(params, tool_sensor_.provider_name)) {
@@ -1259,21 +1167,10 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
             }
         }
 
-        // Re-layer what the lane resolves last, so nothing above can undo it. A
-        // lane whose only identity is its Spoolman record has no stored
-        // override, so this paints whether or not overrides_ holds one.
-        if (state_changed && !system_info_.units.empty()) {
-            auto& slots = system_info_.units[0].slots;
-            for (size_t i = 0; i < slots.size(); ++i) {
-                apply_resolved_lane(slots[i], static_cast<int>(i));
-            }
+        if (state_changed) {
+            paint_lanes_locked();
         }
-
-        // A mount-to-feed run owns the published operation: the swap frames its
-        // mount and restore stages raise must not end it or move its step.
-        if (feed_active_) {
-            publish_feed_state_locked();
-        }
+        show_operation_locked();
         sensor_fault = std::exchange(feed_sensor_fault_, false);
         failure_toast = std::exchange(pending_failure_toast_, std::string());
         failure_severity = pending_failure_severity_;
@@ -1340,22 +1237,104 @@ bool AmsBackendToolChanger::end_marker_swap_on_idle_locked(const nlohmann::json&
         return false;
     }
     marker_swap_open_ = false;
-    if (pending_dispatch_action_.has_value() || feed_active_ ||
-        (system_info_.action != AmsAction::SELECTING &&
-         system_info_.action != AmsAction::UNLOADING &&
-         system_info_.action != AmsAction::LOADING)) {
+    if (job_.running() || feed_active_ || !ams_action_is_busy(changer_action_)) {
         return false;
     }
     spdlog::info("{} Swap the screen did not start has ended: {}", backend_log_tag(),
                  went_idle ? "Klipper went idle" : "Klipper never reported it running");
-    system_info_.action = AmsAction::IDLE;
-    system_info_.operation_detail.clear();
+    report_changer_locked(AmsAction::IDLE);
+    forget_steps_locked();
+    return true;
+}
+
+void AmsBackendToolChanger::open_marker_swap_locked() {
+    // A swap of our own ends with its answer.
+    if (marker_swap_open_ || job_.running() || feed_active_) {
+        return;
+    }
+    marker_swap_open_ = true;
+    marker_swap_saw_printing_ = klipper_printing_.value_or(true);
+    marker_swap_opened_at_ = feed_clock_();
+}
+
+bool AmsBackendToolChanger::swap_reported_locked() const {
+    return changer_action_ == AmsAction::SELECTING || changer_action_ == AmsAction::UNLOADING;
+}
+
+void AmsBackendToolChanger::report_changer_locked(AmsAction action, std::string detail) {
+    if (changer_action_ == AmsAction::ERROR && action != AmsAction::ERROR) {
+        // The changer is out of its fault, and so out of the failure that came with it.
+        job_.clear_failure();
+    }
+    changer_action_ = action;
+    changer_detail_ = std::move(detail);
+}
+
+void AmsBackendToolChanger::expire_action_locked() {
+    // A mount-to-feed run keeps its own time limits. RESETTING stands for "uninitialized" too,
+    // where klipper-toolchanger rests until the first tool is picked.
+    if (!feed_active_ && changer_action_ != AmsAction::RESETTING) {
+        AmsEngineBackend::expire_action_locked();
+    }
+}
+
+void AmsBackendToolChanger::show_operation_locked() {
+    if (feed_active_) {
+        // The run owns what shows: the swap frames its mount and restore raise neither end it
+        // nor move its step, and the controller's words between them are no detail of the run.
+        report_action_locked(feed_action_);
+        system_info_.operation_detail.clear();
+        system_info_.operation_phase = feed_phase_;
+        step_action_ = feed_step_action_;
+        return;
+    }
+    report_action_locked(changer_action_);
+    if (job_.failure().empty() || system_info_.action != AmsAction::ERROR) {
+        system_info_.operation_detail = changer_detail_;
+    }
+}
+
+void AmsBackendToolChanger::forget_steps_locked() {
+    fw_load_.end();
     system_info_.operation_phase = -1;
     step_action_.reset();
-    fw_load_.end();
     operation_confirmed_ = false;
     feeder_opened_this_operation_ = false;
-    return true;
+}
+
+void AmsBackendToolChanger::on_job_started_locked(const JobRequest& want, const JobPlan& plan) {
+    // What the changer said last was about something else.
+    report_changer_locked(AmsAction::IDLE, plan.action == AmsAction::SELECTING
+                                               ? TR_NOOP("Tool swap")
+                                           : want.kind == JobKind::Park ? TR_NOOP("Unloading")
+                                                                        : "");
+    forget_steps_locked();
+    controller_op_is_park_ = want.kind == JobKind::Park;
+    marker_swap_open_ = false;
+    if (want.kind == JobKind::Load && zmod_c5_row_active()) {
+        fw_load_head_ = want.target;
+        fw_load_.begin(system_info_.current_tool == want.target, !toolhead_homed());
+        publish_fw_load_locked();
+    }
+    show_operation_locked();
+    spdlog::info("{} Sending: {}", backend_log_tag(), plan.gcode);
+}
+
+void AmsBackendToolChanger::on_job_ended_locked(JobKind /*kind*/, const JobPlan& plan,
+                                                JobOutcome /*outcome*/) {
+    // A changer that says when it is done is believed over the script's answer, which can come
+    // while the carriage still moves, or from a refusal because another client's swap runs.
+    const bool ends_itself =
+        toolchanger_acts_ ||
+        (operation_idle_reported_ && operation_word_action(last_operation_word_).has_value());
+    if (plan.action == AmsAction::IDLE || (ends_itself && ams_action_is_busy(changer_action_))) {
+        return;
+    }
+    if (changer_action_ == AmsAction::IDLE || ams_action_is_busy(changer_action_)) {
+        report_changer_locked(AmsAction::IDLE);
+    }
+    forget_steps_locked();
+    show_operation_locked();
 }
 
 int AmsBackendToolChanger::slot_for_tool_locked(int tool) const {
@@ -1383,20 +1362,13 @@ void AmsBackendToolChanger::apply_tool_sensor_locked(
                      backend_log_tag(), *reading.current_tool, tool_names_.size());
         reading.current_tool.reset();
     }
-    // Captured BEFORE the phase branches below overwrite the action. The closing
-    // grip of a swap and the resting closed gripper are the same wire state, and
-    // the only thing separating them is whether an operation was running.
-    // Reading system_info_.action afterwards would always say IDLE and lose that.
-    const bool was_mid_operation = pending_dispatch_action_.has_value() ||
-                                   system_info_.action == AmsAction::SELECTING ||
-                                   system_info_.action == AmsAction::UNLOADING;
-    // A mount-to-feed run publishes its own action (LOADING/UNLOADING) over the
-    // swap a stage sends, so a stage that swaps counts as a swap on its own.
-    // Only for the fault rule: the run republishes the action, phase and step
-    // after every frame, so nothing else here decides what it shows.
-    // The prompt stage tolerates the same transient: the operator is pushing a
-    // strand into a docked hot end, which can jostle a dock switch. A -2 that
-    // outlasts it is caught when the Mount is confirmed.
+    // Read before the phase word below moves it: the closing grip of a swap and the closed
+    // gripper at rest are the same wire state, told apart only by whether something ran.
+    const bool was_mid_operation = job_.running() || swap_reported_locked() ||
+                                   (feed_active_ && feed_action_ == AmsAction::UNLOADING);
+    // A run's swap stage reads as a swap for the fault rule, though the run shows its own action.
+    // So does its prompt: pushing a strand into a docked hot end can jostle a dock switch. A -2
+    // that outlasts either is caught when the mount is confirmed.
     const bool feed_swap_in_flight = feed_active_ && (feed_swap_in_flight_ || feed_prompt_up_);
 
     if (reading.current_tool.has_value()) {
@@ -1436,8 +1408,7 @@ void AmsBackendToolChanger::apply_tool_sensor_locked(
             spdlog::warn("{} Dock sensors cannot identify the mounted tool", backend_log_tag());
         }
         sensor_error_ = true;
-        system_info_.action = AmsAction::ERROR;
-        system_info_.operation_detail = kSensorErrorDetail;
+        report_changer_locked(AmsAction::ERROR, kSensorErrorDetail);
         // A run can no longer trust the carriage. It stops once this frame is
         // applied, outside mutex_.
         if (feed_active_) {
@@ -1453,10 +1424,9 @@ void AmsBackendToolChanger::apply_tool_sensor_locked(
     // A frame silent about the carriage is not the sensors agreeing: the last
     // reading they gave still stands.
     if (!(sensor_error_ && raw_sensor_fault_locked())) {
-        if (sensor_error_ && system_info_.action == AmsAction::ERROR &&
-            system_info_.operation_detail == kSensorErrorDetail) {
-            system_info_.action = AmsAction::IDLE;
-            system_info_.operation_detail.clear();
+        if (sensor_error_ && changer_action_ == AmsAction::ERROR &&
+            changer_detail_ == kSensorErrorDetail) {
+            report_changer_locked(AmsAction::IDLE);
         }
         sensor_error_ = false;
     }
@@ -1526,7 +1496,7 @@ void AmsBackendToolChanger::apply_tool_sensor_locked(
         // dispatched already said so.
         const bool opens = operation_word_action(op).has_value() &&
                            !operation_word_action(last_operation_word_).has_value();
-        if (opens && !pending_dispatch_action_.has_value()) {
+        if (opens && !job_.running()) {
             controller_op_is_park_ = op == "dropping";
         }
         last_operation_word_ = op;
@@ -1535,31 +1505,17 @@ void AmsBackendToolChanger::apply_tool_sensor_locked(
         }
     }
     if (const auto busy = operation_word_action(op)) {
-        system_info_.action = *busy;
-        system_info_.operation_detail = toolchanger_word_detail(op);
+        report_changer_locked(*busy, toolchanger_word_detail(op));
         operation_confirmed_ = true;
     } else if (op == "idle") {
-        // A swap RELEASES the filament before it moves, so its first frame is
-        // idle-with-the-gripper-open. Reporting IDLE there ends the operation in
-        // the UI the instant it starts: the step bar is torn down on step 0 and
-        // the action buttons come back mid-swap. Hold until the gripper closes.
-        //
-        // Tied to an operation actually being in flight, because the user can
-        // open the gripper by hand from the feeder panel while genuinely idle,
-        // and that must NOT read as busy.
-        //
-        // Bounded by operation_confirmed_: was_mid_operation is partly derived
-        // from the action this hold itself sets, so on its own every later
-        // idle-with-open frame would re-satisfy the condition that created it
-        // and never let go. Once a real dropping/picking/changing frame has
-        // confirmed the swap is actually running, a SUBSEQUENT idle frame means
-        // it has settled - closed normally, or open because the carriage ended
-        // empty with nothing to re-grip - not its own opening frame recurring,
-        // so it must be believed.
+        // A swap releases the filament before it moves, so its first frame reads idle with the
+        // gripper open, and is not its end. Only while something runs: a user may open the gripper
+        // at rest. And only until a phase word confirms the swap runs: an idle frame after one is
+        // its end, gripper open or not.
         const bool holding_opening_frame =
             feeder_state_reported_ && feeder_open_ && was_mid_operation && !operation_confirmed_;
         if (!holding_opening_frame) {
-            system_info_.action = AmsAction::IDLE;
+            report_changer_locked(AmsAction::IDLE);
             operation_confirmed_ = false;
             // The gripper latch is NOT cleared here. This same frame is the
             // closing grip, and the phase computation below needs the latch to
@@ -1567,7 +1523,6 @@ void AmsBackendToolChanger::apply_tool_sensor_locked(
             // exact moment the bar should light its last one.
             operation_ended = true;
         }
-        system_info_.operation_detail = toolchanger_word_detail(op);
     }
 
     // Only when the frame actually carried a phase word. Moonraker republishes
@@ -1606,7 +1561,7 @@ void AmsBackendToolChanger::apply_material_reading_locked(
         if (!slot) {
             continue;
         }
-        // A head whose material or colour the firmware now states differently
+        // A head whose material or color the firmware now states differently
         // was changed by something; its lane record may have changed with it.
         // The first statement is the boot state, not a change.
         if (i >= firmware_slot_values_.size()) {
@@ -1618,11 +1573,11 @@ void AmsBackendToolChanger::apply_material_reading_locked(
             restated = true;
         }
         seen = std::move(value);
-        file_head_statement_locked(static_cast<int>(i), slot->filament_present);
         if (slot->filament_present) {
             set_reading(head_filament_, i, *slot->filament_present);
             filament_changed = true;
         }
+        file_head_statement_locked(static_cast<int>(i));
     }
     if (filament_changed) {
         refresh_slot_statuses_locked();
@@ -1659,16 +1614,14 @@ void AmsBackendToolChanger::apply_afc_state_locked(
             spdlog::warn("{} afclite reports a fault: {}", backend_log_tag(), text);
             afclite_fault_message_ = text;
         }
-        system_info_.action = AmsAction::ERROR;
-        system_info_.operation_detail = text;
+        report_changer_locked(AmsAction::ERROR, text);
         return;
     }
     if (!afclite_fault_message_.empty()) {
         spdlog::info("{} afclite fault cleared", backend_log_tag());
         afclite_fault_message_.clear();
-        if (system_info_.action == AmsAction::ERROR) {
-            system_info_.action = AmsAction::IDLE;
-            system_info_.operation_detail.clear();
+        if (changer_action_ == AmsAction::ERROR) {
+            report_changer_locked(AmsAction::IDLE);
         }
     }
     // The activity word's vocabulary beyond "idle" is unverified, so it is
@@ -1713,27 +1666,11 @@ void AmsBackendToolChanger::parse_toolchanger_state(const nlohmann::json& tc_dat
         // klipper-toolchanger knows nothing of the docks, so its "ready" says
         // nothing about a dock-sensor fault: only the sensors agreeing ends it.
         if (!(sensor_error_ && status_action == AmsAction::IDLE)) {
-            system_info_.action = status_action;
-            system_info_.operation_detail = toolchanger_word_detail(status_str);
+            report_changer_locked(status_action, toolchanger_word_detail(status_str));
         }
+        toolchanger_acts_ = ams_action_is_busy(status_action);
         spdlog::trace("[AMS ToolChanger] Status: {} -> {}", status_str,
-                      ams_action_to_string(system_info_.action));
-
-        // The toolchanger reporting anything but "ready" means it has taken the
-        // dispatched operation over, so its own state machine owns completion
-        // from here and the pending macro ack must keep its hands off — a real
-        // SELECT_TOOL acks when the macro returns, which is well before the
-        // carriage finishes, and forcing IDLE there would report done mid-swap.
-        // A re-echoed "ready" is deliberately NOT taking over: that is the
-        // no-op case this mechanism exists to catch (#1183). It is harmless
-        // anyway — the frame already moved the action to IDLE, so the ack's own
-        // value guard drops it.
-        if (pending_dispatch_action_.has_value() && system_info_.action != AmsAction::IDLE) {
-            spdlog::debug("[AMS ToolChanger] Toolchanger took over the dispatched operation "
-                          "({} from status '{}')",
-                          ams_action_to_string(system_info_.action), status_str);
-            pending_dispatch_action_.reset();
-        }
+                      ams_action_to_string(changer_action_));
     }
 
     // Parse the tool listing before tool_number: a frame carrying both must
@@ -1772,12 +1709,8 @@ void AmsBackendToolChanger::parse_toolchanger_state(const nlohmann::json& tc_dat
         apply_listing_to_tool_map_locked();
     }
 
-    // Parse current tool: toolchanger.tool_number
-    // -1 = no tool selected
-    //
-    // With dock sensors this is only what SELECT_TOOL last set, and Moonraker
-    // sends it in deltas of its own, so it never names the carriage: the
-    // sensors do (apply_tool_sensor_locked()).
+    // -1 is no tool. With dock sensors this is only what SELECT_TOOL last set, so the sensors name
+    // the carriage (apply_tool_sensor_locked()).
     if (!tool_sensor_.present) {
         if (const auto tool_number = json_util::read_integer_field(tc_data, "tool_number")) {
             seat_tool_number_locked(*tool_number);
@@ -1918,14 +1851,8 @@ void AmsBackendToolChanger::parse_tool_state(const std::string& tool_name,
         return;
     }
 
-    // Parse mounted state: tool.mounted
-    //
-    // Recorded, but deliberately NOT the source of the slot's LOADED stamp. This
-    // is a different Moonraker object from the toolchanger one that assigns the
-    // aggregate pair, and an all-tools-mounted payload is a shape we emit
-    // ourselves in mock mode — writing `mounted ? LOADED : AVAILABLE` straight
-    // into slot.status marks every tool loaded at once (#1199). The stamp is
-    // re-derived from the carriage tool instead, so the two writers agree.
+    // Not the source of the slot's LOADED stamp: that comes from the carriage tool, so it agrees
+    // with current_slot.
     if (const auto mounted_field = json_util::read_field<bool>(tool_data, "mounted")) {
         bool mounted = *mounted_field;
         if (slot_idx < static_cast<int>(tool_mounted_.size())) {
@@ -1967,12 +1894,8 @@ void AmsBackendToolChanger::refresh_slot_statuses_locked() {
                                      dock_seated_[static_cast<size_t>(i)].has_value() &&
                                      !*dock_seated_[static_cast<size_t>(i)];
             stamped = dock_vacant ? SlotStatus::EMPTY : SlotStatus::AVAILABLE;
-            // A firmware that reports per-head filament (Z-Mod 1.7.4+) upgrades
-            // the AVAILABLE branch: a docked head whose slot says it holds no
-            // filament reads Empty. It cannot outrank the carriage arm — a
-            // mounted head that ran dry is the runout flow's question, not this
-            // stamp's — nor a dock-reported vacancy, which says the head itself
-            // is out of the machine.
+            // A docked head the firmware says is empty reads Empty (Z-Mod 1.7.4+). A mounted one
+            // that ran dry is the runout flow's, and a vacant dock means the head is gone.
             const bool no_filament = !dock_vacant && i < static_cast<int>(head_filament_.size()) &&
                                      head_filament_[static_cast<size_t>(i)].has_value() &&
                                      !*head_filament_[static_cast<size_t>(i)];
@@ -1982,19 +1905,8 @@ void AmsBackendToolChanger::refresh_slot_statuses_locked() {
         }
         slots[i].status = stamped;
 
-        // Docking is the whole of what this backend senses, and it files no
-        // identity record at all: klipper-toolchanger reports none, so the only
-        // filament identity a slot ever carries is the override store's, which
-        // is a person's statement and not a firmware reading.
-        //
-        // The dock reading files under tool_docked and leaves present unset:
-        // a toolhead in a dock says nothing about the filament in it, so
-        // filing presence would make every docked tool read as a loaded bay.
-        //
-        // The reading filed is the local this pass computed, never
-        // slots[i].status. That struct persists across frames and
-        // apply_resolved_lane() rewrites it, so anything reading it back is one
-        // inserted line away from filing a user's value as a firmware one.
+        // A docked head says nothing about filament, so presence stays unset. What is filed is what
+        // this pass read, never slots[i].status, which a paint rewrites.
         helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
         sensed.tool_docked = stamped != SlotStatus::EMPTY;
         helix::ams::ingest(lane_id(i), sensed);
@@ -2034,17 +1946,22 @@ AmsAction AmsBackendToolChanger::status_to_action(const std::string& status) {
     if (status == "initializing") {
         return AmsAction::RESETTING;
     }
-    // 'uninitialized' reads busy, which refuses the tap at the gate. On the
-    // default initialize_on: first-use select_tool() would have auto-
-    // initialized, so the tap could have cleared the state itself; on
-    // initialize_on: manual Klipper rejects it ("Cannot select tool,
-    // toolchanger status is uninitialized"), and dispatch_operation()'s error
-    // callback unwinds the optimistic SELECTING (#1183). The Reset button,
-    // which sends INITIALIZE_TOOLCHANGER, is the way out either way.
+    // Reads busy, which refuses a tap; Reset sends INITIALIZE_TOOLCHANGER. With initialize_on:
+    // manual Klipper would reject the swap anyway.
     if (status == "uninitialized") {
         return AmsAction::RESETTING;
     }
     return AmsAction::IDLE;
+}
+
+void AmsBackendToolChanger::paint_lanes_locked() {
+    if (system_info_.units.empty()) {
+        return;
+    }
+    auto& slots = system_info_.units[0].slots;
+    for (size_t i = 0; i < slots.size(); ++i) {
+        paint_lane_locked(static_cast<int>(i), slots[i]);
+    }
 }
 
 void AmsBackendToolChanger::initialize_tools() {
@@ -2078,12 +1995,8 @@ void AmsBackendToolChanger::initialize_tools() {
     system_info_.units.push_back(unit);
     system_info_.total_slots = tool_count;
 
-    // Initialize tool-to-slot mapping (1:1 for tool changers) in BOTH
-    // directions from one pass: the slot loop above deliberately leaves
-    // mapped_tool alone so this is the only writer. ASSIGN_TOOL can move a
-    // G-code tool number onto a different physical tool later; when it does,
-    // the badge (mapped_tool) and the op-button lane (tool_to_slot_map) have to
-    // move together or they name different toolheads.
+    // The only writer of a fresh map, both directions in one pass, so badge and op-button lane name
+    // the same head.
     system_info_.tool_to_slot_map.clear();
     if (!apply_listing_to_tool_map_locked()) {
         helix::printer::sync_tool_map_from_forward(system_info_, /*identity_fallback=*/true);
@@ -2093,18 +2006,8 @@ void AmsBackendToolChanger::initialize_tools() {
     // tool list arrived; re-derive so the fresh slots match it.
     refresh_slot_statuses_locked();
 
-    // initialize_tools() has just reset every slot to default grey with the tool
-    // name as a placeholder. That reset IS the wipe: klipper-toolchanger reports
-    // no filament identity, so everything a slot shows comes from its lane, and
-    // a rediscovery would otherwise throw it away. Re-layer here rather than
-    // waiting for the next status frame, so get_slot_info() is never briefly
-    // wrong.
-    if (!system_info_.units.empty()) {
-        auto& slots = system_info_.units[0].slots;
-        for (size_t i = 0; i < slots.size(); ++i) {
-            apply_resolved_lane(slots[i], static_cast<int>(i));
-        }
-    }
+    // The slots were just reset to placeholders, and a slot read before the next frame shows them.
+    paint_lanes_locked();
 
     tools_initialized_ = true;
     spdlog::info("[AMS ToolChanger] Initialized {} tools", tool_count);
@@ -2119,107 +2022,6 @@ int AmsBackendToolChanger::find_slot_for_tool(const std::string& tool_name) cons
 }
 
 // Operations
-
-// NOTE: Must be called while holding mutex_ (accesses system_info_ without lock)
-// check_preconditions() provided by AmsSubscriptionBackend
-
-// execute_gcode() provided by AmsSubscriptionBackend
-
-// Optimistic dispatch + macro-ack resolution (#1183)
-
-uint64_t AmsBackendToolChanger::begin_dispatch_locked(AmsAction action) {
-    // A newer dispatch supersedes any older one whose ack is still in flight:
-    // that ack presents a stale generation and finalize_dispatch_after_macro()
-    // drops it, so it can never resolve the operation now running.
-    const uint64_t generation = ++dispatch_generation_;
-    pending_dispatch_action_ = action;
-    dispatch_saw_marker_ = false;
-    fw_load_.end();
-    controller_op_is_park_ = action == AmsAction::UNLOADING;
-    // This dispatch's ack owns the action now.
-    marker_swap_open_ = false;
-
-    // A prior swap can reach IDLE without ever passing through the idle/ready
-    // branch of apply_tool_sensor_locked() - e.g. a frame carrying only
-    // toolchanger.status == "ready" with no addon data in it, parsed by
-    // parse_toolchanger_state() alone - which would leave operation_confirmed_
-    // stale at true. Left alone, THIS dispatch's own opening idle-with-open
-    // frame would fail to hold: a stale "already confirmed" skips the hold
-    // just as surely as a genuinely settled swap does.
-    operation_confirmed_ = false;
-
-    // Same escape path, and the gripper latch is the more damaging half of it.
-    // resolve_step_locked() reads it to tell the grip that ENDS a swap
-    // from the closed gripper that precedes one, so a value carried over from
-    // the previous operation resolves this dispatch's first closed-gripper
-    // frame to the final step - the bar paints itself complete before the
-    // carriage has moved, which is the exact failure the latch exists to
-    // prevent. apply_tool_sensor_locked() clears it when an operation ends
-    // through the idle branch; this covers the ends that never reach it.
-    feeder_opened_this_operation_ = false;
-
-    system_info_.action = action;
-    // Otherwise the sidebar keeps showing the previous operation's detail (the
-    // raw toolchanger status string) until the next frame, which for a no-op
-    // never comes.
-    system_info_.operation_detail =
-        (action == AmsAction::UNLOADING) ? TR_NOOP("Unloading") : TR_NOOP("Tool swap");
-
-    spdlog::debug("[AMS ToolChanger] Dispatch #{}: action set optimistically to {}", generation,
-                  ams_action_to_string(action));
-    return generation;
-}
-
-void AmsBackendToolChanger::abandon_dispatch(uint64_t generation) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (generation != dispatch_generation_ || !pending_dispatch_action_.has_value()) {
-            return;
-        }
-        pending_dispatch_action_.reset();
-        clear_dispatch_progress_locked();
-        // A fault a frame raised meanwhile is the machine's answer and stays.
-        if (ams_action_holds_system(system_info_.action)) {
-            // A swap the controller reports running is someone else's (the
-            // rejection is often its "MedusaHC is busy"), and its own idle
-            // frame ends it. A source that never says idle cannot end one, so
-            // its last word is no evidence of anything still running.
-            const auto running = operation_idle_reported_
-                                     ? operation_word_action(last_operation_word_)
-                                     : std::nullopt;
-            if (running) {
-                system_info_.action = *running;
-                system_info_.operation_detail = toolchanger_word_detail(last_operation_word_);
-            } else {
-                system_info_.action = AmsAction::IDLE;
-                system_info_.operation_detail.clear();
-            }
-        }
-    }
-    emit_event(EVENT_STATE_CHANGED);
-}
-
-bool AmsBackendToolChanger::marker_dispatch_resolvable_locked() const {
-    if (!dispatch_saw_marker_ || feed_active_ || sensor_error_ ||
-        system_info_.action == AmsAction::ERROR) {
-        return false;
-    }
-    // A phase source that says idle ends its own operations: while its last
-    // word is a busy one, the operation is its.
-    return !(operation_idle_reported_ && operation_word_action(last_operation_word_).has_value());
-}
-
-void AmsBackendToolChanger::clear_dispatch_progress_locked() {
-    const bool showed_steps = dispatch_saw_marker_ || fw_load_.active();
-    dispatch_saw_marker_ = false;
-    fw_load_.end();
-    if (showed_steps) {
-        system_info_.operation_phase = -1;
-        step_action_.reset();
-        operation_confirmed_ = false;
-        feeder_opened_this_operation_ = false;
-    }
-}
 
 std::optional<AmsBackendToolChanger::HeadHeat> AmsBackendToolChanger::head_heat(int head) const {
     if (!api_ || head < 0) {
@@ -2260,106 +2062,6 @@ void AmsBackendToolChanger::poll_fw_load_heat() {
 void AmsBackendToolChanger::publish_fw_load_locked() {
     system_info_.operation_phase = fw_load_.index();
     step_action_ = fw_load_.action();
-}
-
-void AmsBackendToolChanger::finalize_dispatch_after_macro(uint64_t generation) {
-    bool changed = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        // "Is the action still mine?" — three ways it can be someone else's:
-        //   * a newer dispatch bumped the generation;
-        //   * the toolchanger reported a busy status, so parse_toolchanger_state()
-        //     handed the operation to klipper-toolchanger's own state machine and
-        //     cleared the pending mark;
-        //   * something moved the action off the value this dispatch set — a
-        //     "ready" frame (which already produced the transition the UI needed)
-        //     or an "error" one.
-        // In all three the operation is already resolved or is still legitimately
-        // running, and forcing IDLE would either lie or truncate it.
-        //
-        // Console markers (Z-Mod) move the action on their own while the macro
-        // runs; that is the macro narrating itself, not a takeover.
-        if (generation != dispatch_generation_ || !pending_dispatch_action_.has_value() ||
-            (system_info_.action != *pending_dispatch_action_ &&
-             !marker_dispatch_resolvable_locked())) {
-            spdlog::debug("[AMS ToolChanger] Macro ack for dispatch #{} resolves nothing (current "
-                          "action {}, generation {})",
-                          generation, ams_action_to_string(system_info_.action),
-                          dispatch_generation_);
-            return;
-        }
-
-        // The macro ran to completion and the toolchanger never reported doing
-        // anything — the "tool T4 already selected" no-op. The gcode ack is the
-        // only completion signal that exists for it (#1183).
-        spdlog::info("[AMS ToolChanger] Macro complete (gcode ack) with no toolchanger status "
-                     "change -> IDLE");
-        pending_dispatch_action_.reset();
-        clear_dispatch_progress_locked();
-        system_info_.action = AmsAction::IDLE;
-        system_info_.operation_detail.clear();
-        changed = true;
-    }
-    if (changed) {
-        emit_event(EVENT_STATE_CHANGED);
-    }
-}
-
-AmsError AmsBackendToolChanger::dispatch_operation(std::string gcode, AmsAction action,
-                                                   uint32_t timeout_ms,
-                                                   std::optional<int> fw_load_head) {
-    uint64_t generation;
-    // The G28 ensure_homed_then() sends, or the firmware's own homing.
-    const bool needs_home = fw_load_head.has_value() && !toolhead_homed();
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        generation = begin_dispatch_locked(action);
-        if (fw_load_head) {
-            fw_load_head_ = *fw_load_head;
-            fw_load_.begin(system_info_.current_tool == *fw_load_head, needs_home);
-            publish_fw_load_locked();
-        }
-    }
-    // Publish the optimistic action immediately, and OUTSIDE mutex_: the
-    // filament panel's completion observer has to see the operation start
-    // before it can ever see one end, and the callback may call back in for
-    // state (get_current_action() takes mutex_).
-    emit_event(EVENT_STATE_CHANGED);
-
-    // A rejected command (the controller's "MedusaHC is busy", a failed swap
-    // raised as a gcode error) ends the operation it was meant to start. A reply
-    // timeout does not: the macro may still be running, and its frames end it.
-    // The `!!` line Klipper broadcasts is what the user sees, so this callback
-    // only unwinds.
-    AmsError result = ensure_homed_then(
-        std::move(gcode), [this, generation]() { finalize_dispatch_after_macro(generation); },
-        [this, generation](const MoonrakerError& err) {
-            if (err.type == MoonrakerErrorType::TIMEOUT) {
-                return;
-            }
-            spdlog::warn("[AMS ToolChanger] Dispatch #{} rejected: {}", generation, err.message);
-            abandon_dispatch(generation);
-        },
-        timeout_ms, /*skip_homing=*/false, /*silent=*/true, /*caller_surfaces_errors=*/false,
-        // The homing move ahead of it failed, or timed out: the command was
-        // never sent, so no frame of its own will end it.
-        [this, generation](const MoonrakerError& err) {
-            spdlog::warn("[AMS ToolChanger] Dispatch #{} not sent, homing failed: {}", generation,
-                         err.message);
-            abandon_dispatch(generation);
-        });
-
-    if (!result) {
-        // The gcode never left: no IMoonrakerAPI, or the send was refused. No ack
-        // will ever arrive, so undo the optimistic action instead of leaving the
-        // UI busy and every later operation locked out by is_busy().
-        spdlog::warn("[AMS ToolChanger] Dispatch #{} failed to send ({}), reverting optimistic "
-                     "action",
-                     generation, result.technical_msg);
-        abandon_dispatch(generation);
-    }
-    return result;
 }
 
 // Mount-to-feed
@@ -2423,11 +2125,8 @@ helix::mount_feed::Request AmsBackendToolChanger::build_feed_request(const std::
         req.purge_mm = purge_mm_;
     }
     req.filament_diameter_mm = get_printer_state().get_discovery().filament_diameter_mm();
-    // The prompt is the one part of the run every client of the printer sees,
-    // so it is English whatever this screen's language is.
-    // The prompt comes before any mount, so a tool it names is still in its
-    // dock unless it started on the carriage. A docked strand goes into the
-    // hot end; a mounted one in through the extruder.
+    // Every client of the printer sees the prompt, so it is English. It comes before any mount: a
+    // docked strand goes into the hot end, a mounted one through the extruder.
     req.prompt_title = load ? "Load filament" : "Unload filament";
     std::vector<int> docked;
     std::vector<int> on_carriage;
@@ -2513,16 +2212,6 @@ AmsError AmsBackendToolChanger::start_mount_feed(const std::vector<int>& heads, 
     return AmsErrorHelper::success();
 }
 
-void AmsBackendToolChanger::publish_feed_state_locked() {
-    system_info_.action = feed_action_;
-    // The status line shows operation_detail ahead of the action, and a frame
-    // writes the controller's own phase word there ("idle" between the run's
-    // swaps). The run has no detail of its own: the step under way says it.
-    system_info_.operation_detail.clear();
-    system_info_.operation_phase = feed_phase_;
-    step_action_ = feed_step_action_;
-}
-
 void AmsBackendToolChanger::send_feed_stage() {
     namespace mf = helix::mount_feed;
     if (!feed_run_) {
@@ -2565,7 +2254,7 @@ void AmsBackendToolChanger::send_feed_stage() {
         const mf::Stage* stage = feed_run_->current_stage();
         feed_swap_in_flight_ = stage != nullptr && stage->swaps;
         feed_prompt_up_ = stage != nullptr && stage->awaits_operator;
-        publish_feed_state_locked();
+        show_operation_locked();
     }
     emit_event(EVENT_STATE_CHANGED);
 
@@ -2737,11 +2426,8 @@ void AmsBackendToolChanger::on_feed_stage_failed(uint64_t generation, const std:
         return;
     }
     if (feed_run_->aborted()) {
-        // The CLEANUP itself failed to leave: no repeat of the run's toast -
-        // the run already accounted for itself. What is new is that a nozzle
-        // may still be hot, and nothing further this side can do about it. A
-        // cleanup that only closes the prompt heated nothing, so its failure
-        // adds nothing to tell.
+        // The run has told its story. New is only that a nozzle may still be hot, which a cleanup
+        // that just closes the prompt never made it.
         const helix::mount_feed::Stage* cleanup = feed_run_->current_stage();
         if (cleanup != nullptr && cleanup->heaters_off) {
             spdlog::error("[AMS ToolChanger] Mount-to-feed cleanup failed to send ({})", message);
@@ -3061,16 +2747,16 @@ void AmsBackendToolChanger::reset_feed_run() {
         feed_sensor_fault_ = false;
         feed_phase_ = -1;
         feed_step_action_.reset();
-        system_info_.action = AmsAction::IDLE;
+        report_changer_locked(AmsAction::IDLE);
         system_info_.operation_phase = -1;
         step_action_.reset();
         // The run held the published state through a sensor fault; once it is
         // over, a fault the sensors still report is what shows.
         if (tool_sensor_.present && raw_sensor_fault_locked()) {
             sensor_error_ = true;
-            system_info_.action = AmsAction::ERROR;
-            system_info_.operation_detail = kSensorErrorDetail;
+            report_changer_locked(AmsAction::ERROR, kSensorErrorDetail);
         }
+        show_operation_locked();
     }
     emit_event(EVENT_STATE_CHANGED);
 }
@@ -3159,7 +2845,7 @@ HeadFilamentOps AmsBackendToolChanger::head_filament_ops(int head) const {
     const bool feeds = tool_feed_.present && head >= 0 &&
                        static_cast<size_t>(head) < tool_feed_.head_gcode.size() &&
                        !tool_feed_.head_gcode[static_cast<size_t>(head)].empty();
-    HeadFilamentOps ops = head_ops_for(feeds, unload_is_manual());
+    HeadFilamentOps ops = head_ops_for(feeds, zmod_c5_row_active());
     if (!tool_feed_.unload_for(head).empty()) {
         ops.unload = FilamentOpSupport::Automatic;
         ops.unload_reason.clear();
@@ -3179,87 +2865,33 @@ bool AmsBackendToolChanger::slot_has_filament_at_toolhead(int slot_index) const 
 }
 
 AmsError AmsBackendToolChanger::do_load_filament(int slot_index) {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        AmsError slot_valid = validate_slot_index_locked(slot_index);
-        if (!slot_valid) {
-            return slot_valid;
-        }
-    }
     if (mounts_to_feed_) {
-        return start_mount_feed({slot_index}, /*load=*/true);
+        return do_filament_batch({slot_index}, /*load=*/true);
     }
-    // Only a feed the printer published is sent. A load never mounts a tool:
-    // the toolhead tap does that.
-    const auto head = static_cast<size_t>(slot_index);
-    if (!tool_feed_.present || head >= tool_feed_.head_gcode.size() ||
-        tool_feed_.head_gcode[head].empty()) {
-        return AmsError(AmsResult::NOT_SUPPORTED, "No filament feed for this tool",
-                        head_filament_ops(slot_index).load_reason, "");
-    }
-    // The firmware feeds the head itself, and heats it.
-    std::string cmd = tool_feed_.head_gcode[head];
-    spdlog::info("[AMS ToolChanger] Feeding tool {} via {}: {}", slot_index,
-                 tool_feed_.provider_name, cmd);
-    return dispatch_operation(std::move(cmd), AmsAction::LOADING,
-                              IMoonrakerAPI::kAmsOperationTimeoutMs,
-                              zmod_c5_row_active() ? std::optional<int>(slot_index) : std::nullopt);
+    return AmsEngineBackend::do_load_filament(slot_index);
 }
 
 AmsError AmsBackendToolChanger::do_unload_filament(int slot_index) {
-    if (mounts_to_feed_) {
-        int head = slot_index;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (head < 0) {
-                head = system_info_.current_slot;
-            }
-            if (head < 0) {
-                return AmsErrorHelper::not_loaded();
-            }
-            AmsError slot_valid = validate_slot_index_locked(head);
-            if (!slot_valid) {
-                return slot_valid;
-            }
-        }
-        return start_mount_feed({head}, /*load=*/false);
+    if (!mounts_to_feed_) {
+        return AmsEngineBackend::do_unload_filament(slot_index);
     }
-    // A firmware unload command for the head (WonderMaker ZR): it mounts a
-    // docked head, heats, retracts and puts the carriage back itself.
+    int head = slot_index;
     {
-        int head = slot_index;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (head < 0) {
-                head = system_info_.current_slot;
-            }
-        }
-        const std::string& cmd = tool_feed_.unload_for(head);
-        if (!cmd.empty()) {
-            spdlog::info("[AMS ToolChanger] Unloading tool {} via {}: {}", head,
-                         tool_feed_.provider_name, cmd);
-            return dispatch_operation(std::string(cmd), AmsAction::UNLOADING);
-        }
+        std::lock_guard<std::mutex> lock(mutex_);
+        head = head_to_unload_locked(slot_index);
     }
-    // Without a feed nothing reverses on a tool changer: taking filament out is
-    // the user's job, and an unload never unmounts a tool (park_active_tool() does).
-    return AmsError(AmsResult::NOT_SUPPORTED, "No filament unload on this tool changer",
-                    head_filament_ops(std::max(slot_index, 0)).unload_reason, "");
+    return head < 0 ? AmsErrorHelper::not_loaded() : do_filament_batch({head}, /*load=*/false);
 }
 
 AmsError AmsBackendToolChanger::do_filament_batch(const std::vector<int>& slots, bool load) {
-    if (!mounts_to_feed_) {
-        return AmsErrorHelper::not_supported("Batch filament ops");
-    }
-    if (slots.empty()) {
-        return AmsErrorHelper::invalid_parameter("batch filament op with no slots");
+    if (!mounts_to_feed_ || slots.empty()) {
+        return AmsEngineBackend::do_filament_batch(slots, load);
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (int slot : slots) {
-            AmsError slot_valid = validate_slot_index_locked(slot);
-            if (!slot_valid) {
-                return slot_valid;
+            if (AmsError bad = validate_slot_index_locked(slot); !bad.success()) {
+                return bad;
             }
             if (const char* reason = mount_refusal_locked(slot)) {
                 return AmsError(AmsResult::WRONG_STATE, "Tool change refused: no T command",
@@ -3270,76 +2902,96 @@ AmsError AmsBackendToolChanger::do_filament_batch(const std::vector<int>& slots,
     return start_mount_feed(slots, load);
 }
 
-AmsError AmsBackendToolChanger::do_park_active_tool() {
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
+AmsError AmsBackendToolChanger::do_select_slot(int slot_index) {
+    return do_change_tool(slot_index); // selecting a slot mounts its tool
+}
+
+int AmsBackendToolChanger::head_to_unload_locked(int slot_index) const {
+    return slot_index < 0 ? system_info_.current_slot : slot_index;
+}
+
+AmsError AmsBackendToolChanger::plan_job_locked(const JobRequest& want, JobPlan& plan) const {
+    plan.home_first = true;
+    plan.firmware_phases = true;
+    plan.firmware_ends = true;
+    switch (want.kind) {
+    case JobKind::Load: {
+        // Only a feed the printer publishes is sent, and the firmware heats for it. A load never
+        // mounts a tool on its own: the toolhead tap does that.
+        const auto head = static_cast<size_t>(want.target);
+        if (!tool_feed_.present || head >= tool_feed_.head_gcode.size() ||
+            tool_feed_.head_gcode[head].empty()) {
+            return AmsError(AmsResult::NOT_SUPPORTED, "No filament feed for this tool",
+                            AmsBackendToolChanger::head_filament_ops(want.target).load_reason, "");
+        }
+        plan.gcode = tool_feed_.head_gcode[head];
+        plan.action = AmsAction::LOADING;
+        break;
+    }
+    case JobKind::Unload:
+        // The firmware's own command (WonderMaker ZR) mounts a docked head, heats, retracts and
+        // puts the carriage back. Without one nothing here reverses, and an unload never parks a
+        // tool: that is Park.
+        plan.gcode = tool_feed_.unload_for(head_to_unload_locked(want.target));
+        plan.action = AmsAction::UNLOADING;
+        if (plan.gcode.empty()) {
+            return AmsError(
+                AmsResult::NOT_SUPPORTED, "No filament unload on this tool changer",
+                AmsBackendToolChanger::head_filament_ops(std::max(want.target, 0)).unload_reason,
+                "");
+        }
+        break;
+    case JobKind::Select:
+    case JobKind::ChangeTool:
+        // The target is a slot for both: see do_change_tool().
+        if (AmsError bad = validate_slot_index_locked(want.target); !bad.success()) {
+            return bad;
+        }
+        // A swap plans its moves from what is on the carriage.
+        if (sensor_error_) {
+            return sensor_fault_refusal("Tool change");
+        }
+        if (const char* reason = mount_refusal_locked(want.target)) {
+            return AmsError(AmsResult::WRONG_STATE, "Tool change refused: no T command",
+                            lv_tr(reason), "");
+        }
+        plan.gcode = mount_gcode(want.target);
+        plan.action = AmsAction::SELECTING;
+        break;
+    case JobKind::Park:
         if (sensor_error_) {
             return sensor_fault_refusal("Unmount");
         }
         if (system_info_.current_tool < 0) {
             return AmsErrorHelper::not_loaded();
         }
-    }
-
-    std::string cmd = park_gcode();
-    if (cmd.empty()) {
-        return AmsErrorHelper::not_supported("unmount");
-    }
-    // UNSELECT_TOOL has the same no-op shortcut as SELECT_TOOL — unmounting when
-    // nothing is on the carriage returns without touching toolchanger.status —
-    // so it needs the same optimistic-set + ack-resolution treatment (#1183).
-    spdlog::info("[AMS ToolChanger] Parking the current tool: {}", cmd);
-    return dispatch_operation(std::move(cmd), AmsAction::UNLOADING);
-}
-
-AmsError AmsBackendToolChanger::do_select_slot(int slot_index) {
-    // For tool changers, selecting a slot means mounting that tool
-    return do_change_tool(slot_index);
-}
-
-AmsError AmsBackendToolChanger::do_change_tool(int tool_number) {
-    std::string cmd;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        AmsError slot_valid = validate_slot_index_locked(tool_number);
-        if (!slot_valid) {
-            return slot_valid;
+        plan.gcode = park_gcode();
+        plan.action = AmsAction::UNLOADING;
+        break;
+    case JobKind::Recover:
+    case JobKind::Reset:
+        // klipper-toolchanger has no other recovery. A changer driving its own T<n> without it
+        // has nothing to reinitialize.
+        plan.home_first = false;
+        if (!tool_commands_.present || tool_commands_.initialize_available) {
+            plan.gcode = "INITIALIZE_TOOLCHANGER";
         }
-        // A swap plans its moves from what is on the carriage.
-        if (sensor_error_) {
-            return sensor_fault_refusal("Tool change");
-        }
-        if (const char* reason = mount_refusal_locked(tool_number)) {
-            return AmsError(AmsResult::WRONG_STATE, "Tool change refused: no T command",
-                            lv_tr(reason), "");
-        }
-        cmd = mount_gcode(tool_number);
+        break;
+    default:
+        break;
     }
-
-    // mount_gcode() names the physical tool, so the swap mounts the tool the
-    // user tapped whatever the slicer's T<n> was assigned to.
-    //
-    // dispatch_operation() sets SELECTING before the send — which also closes
-    // the race window where a second tap could arrive before Klipper's status
-    // update changes the action — and resolves it on the macro's ack when the
-    // toolchanger never claims the operation (#1183).
-    // Without klipper-toolchanger there is no SELECT_TOOL: the extra registers
-    // its own T<n> commands and those ARE the swap. ASSIGN_TOOL does not exist
-    // on such a machine either, so the remap concern above cannot arise.
-    spdlog::info("[AMS ToolChanger] Mounting tool {}: {}", tool_number, cmd);
-    return dispatch_operation(std::move(cmd), AmsAction::SELECTING);
+    if (plan.gcode.empty()) {
+        return not_offered(want);
+    }
+    return AmsErrorHelper::success();
 }
 
 std::string AmsBackendToolChanger::mount_gcode(int slot_index) const {
     if (tool_commands_.present) {
         return tool_commands_.select_prefix + std::to_string(slot_index);
     }
-    // A macro package's T<n> takes the tool NUMBER, so the number to send is the one
-    // the listing gives this slot's tool right now (ASSIGN_TOOL moves them). A tool
-    // with no such command is refused before this is reached (mount_refusal_locked):
-    // the package's guards (a failed change blocks the next) live in its T<n>, and a
-    // raw SELECT_TOOL would skip them.
+    // A macro package's T<n> takes the number the listing gives this slot's tool now. One without
+    // such a command never gets here (mount_refusal_locked()).
     if (swap_macro_.present) {
         const int number = listed_number_for_slot_locked(slot_index);
         return swap_macro_.has_command(number) ? swap_macro_.select_prefix + std::to_string(number)
@@ -3384,41 +3036,16 @@ std::string AmsBackendToolChanger::park_gcode() const {
 
 // Recovery Operations
 
-bool AmsBackendToolChanger::reset_available() const {
-    // INITIALIZE_TOOLCHANGER is klipper-toolchanger's; a changer driving its
-    // own T<n> without it has nothing to reinitialize from here.
-    return !tool_commands_.present || tool_commands_.initialize_available;
-}
-
-bool AmsBackendToolChanger::recover_available() const {
-    return reset_available();
-}
-
-AmsError AmsBackendToolChanger::recover() {
-    if (!recover_available()) {
-        return AmsErrorHelper::not_supported("Recover");
-    }
-    spdlog::info("[AMS ToolChanger] Attempting recovery");
-    // klipper-toolchanger doesn't have a dedicated recovery command
-    return execute_gcode("INITIALIZE_TOOLCHANGER");
-}
-
-AmsError AmsBackendToolChanger::reset() {
-    if (!reset_available()) {
-        return AmsErrorHelper::not_supported("Reset");
-    }
-    spdlog::info("[AMS ToolChanger] Resetting toolchanger");
-    return execute_gcode("INITIALIZE_TOOLCHANGER");
-}
-
 void AmsBackendToolChanger::on_klipper_restarted() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        pending_dispatch_action_.reset();
-        clear_dispatch_progress_locked();
-        ++dispatch_generation_;
-        // Whatever the controller was doing died with it.
+        // Whatever the changer was doing died with it.
         last_operation_word_.clear();
+        toolchanger_acts_ = false;
+        if (ams_action_is_busy(changer_action_)) {
+            report_changer_locked(AmsAction::IDLE);
+        }
+        forget_steps_locked();
         // A restart may have reloaded a renumbered config and dropped every
         // ASSIGN_TOOL: the next listing is the tools' numbering from scratch.
         clear_tool_listing_locked();
@@ -3427,7 +3054,7 @@ void AmsBackendToolChanger::on_klipper_restarted() {
     // again, so what the run owes its heaters can go out now.
     stop_feed_run_unreachable();
     flush_owed_heaters_off();
-    AmsSubscriptionBackend::on_klipper_restarted();
+    AmsEngineBackend::on_klipper_restarted();
 }
 
 void AmsBackendToolChanger::on_connection_lost() {
@@ -3436,11 +3063,11 @@ void AmsBackendToolChanger::on_connection_lost() {
         // the reconnect finds.
         std::lock_guard<std::mutex> lock(mutex_);
         last_operation_word_.clear();
+        toolchanger_acts_ = false;
         klipper_printing_.reset();
         // A swap still showing may still be running: the frames after the
         // reconnect decide, and the grace starts again from the drop.
-        marker_swap_open_ = marker_swap_open_ && (system_info_.action == AmsAction::SELECTING ||
-                                                  system_info_.action == AmsAction::UNLOADING);
+        marker_swap_open_ = marker_swap_open_ && swap_reported_locked();
         marker_swap_saw_printing_ = false;
         marker_swap_opened_at_ = feed_clock_();
         clear_tool_listing_locked();
@@ -3482,9 +3109,7 @@ AmsError AmsBackendToolChanger::do_cancel() {
         send_feed_stage();
         return AmsErrorHelper::success();
     }
-    spdlog::info("[AMS ToolChanger] Cancel requested (not implemented for tool changes)");
-    // Tool changes typically can't be cancelled mid-operation
-    return AmsErrorHelper::not_supported("Cancel");
+    return AmsErrorHelper::not_supported("Cancel"); // a swap is not to be stopped part way
 }
 
 bool AmsBackendToolChanger::can_cancel_operation() const {
@@ -3494,201 +3119,126 @@ bool AmsBackendToolChanger::can_cancel_operation() const {
 
 // Configuration Operations
 
+namespace {
+
+/// Whether an edit leaves the lane naming no filament.
+bool clears_lane(const SlotInfo& edited) {
+    return edited.material.empty() && edited.color_rgb == kAmsDefaultSlotColor &&
+           edited.spoolman_id == 0 && edited.local_spool_id == 0;
+}
+
+} // namespace
+
+helix::ams::EditPlan AmsBackendToolChanger::plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                             const SlotInfo& edited) const {
+    helix::ams::EditPlan plan;
+    // An edit that states no number (-1) asks for no remap.
+    if (tool_commands_.present && edited.mapped_tool >= 0 &&
+        edited.mapped_tool != before.mapped_tool) {
+        plan.left_out = AmsErrorHelper::not_supported("Tool remapping");
+        plan.left_out->partially_applied = true;
+    }
+    if (!firmware_holds_identity_locked()) {
+        return plan;
+    }
+    if (clears_lane(edited)) {
+        // Where the firmware has no "nothing set", a stand-in type and color would show a
+        // filament nobody chose: nothing is sent, and the record says the lane is unset.
+        if (material_source_.clear_gcode) {
+            plan.command = material_source_.clear_gcode(slot_index);
+        }
+        return plan;
+    }
+    if (before.color_rgb == edited.color_rgb && before.material == edited.material) {
+        return plan;
+    }
+    // The firmware takes a type from its own list and a color from its own palette.
+    plan.stored = edited;
+    plan.stored->material = normalize_material_to(edited.material, firmware_valid_types_);
+    if (!IMoonrakerAPI::is_safe_material_param(plan.stored->material)) {
+        plan.refusal = AmsErrorHelper::invalid_parameter("Material '" + plan.stored->material +
+                                                         "' cannot be stored on this printer");
+        return plan;
+    }
+    const int index = helix::nearest_palette_key(*firmware_palette_, edited.color_rgb, -1);
+    const auto snapped = std::find_if(firmware_palette_->begin(), firmware_palette_->end(),
+                                      [index](const auto& entry) { return entry.first == index; });
+    plan.stored->color_rgb =
+        snapped == firmware_palette_->end() ? firmware_palette_->front().second : snapped->second;
+    plan.command = material_source_.write_gcode(
+        slot_index, IMoonrakerAPI::gcode_param_value(plan.stored->material),
+        plan.stored->color_rgb);
+    return plan;
+}
+
+std::function<void()> AmsBackendToolChanger::on_edit_started_locked(int slot_index,
+                                                                    const SlotInfo& before,
+                                                                    const SlotInfo& edited) {
+    if (!firmware_holds_identity_locked() || clears_lane(edited) ||
+        (before.color_rgb == edited.color_rgb && before.material == edited.material)) {
+        return {};
+    }
+    // A lane settling after an empty reading now waits for this spool: its refill states what
+    // is written here.
+    std::optional<std::pair<std::string, std::uint32_t>> waited_for;
+    if (const auto it = remembered_spool_.find(slot_index); it != remembered_spool_.end()) {
+        waited_for = std::exchange(it->second, {edited.material, edited.color_rgb & 0xFFFFFFu});
+    }
+    return [this, slot_index, waited_for, was_unset = head_reads_unset_locked(slot_index)] {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (const auto it = remembered_spool_.find(slot_index);
+            waited_for && it != remembered_spool_.end()) {
+            it->second = *waited_for;
+        }
+        if (was_unset) {
+            file_head_statement_locked(slot_index); // the record says the lane is unset again
+        }
+    };
+}
+
+void AmsBackendToolChanger::record_edit_locked(int slot_index, const SlotInfo& edited) {
+    if (!firmware_holds_identity_locked()) {
+        AmsEngineBackend::record_edit_locked(slot_index, edited);
+        return;
+    }
+    if (clears_lane(edited)) {
+        persist_clear_beside_firmware_locked(slot_index, edited,
+                                             /*mark_unset=*/material_source_.clear_gcode ==
+                                                 nullptr);
+        return;
+    }
+    const bool was_unset = head_reads_unset_locked(slot_index);
+    persist_record_beside_firmware_locked(slot_index, edited);
+    if (was_unset) {
+        // The head's statement counts again, and echoes an edit choosing what it states.
+        file_head_statement_locked(slot_index);
+    }
+}
+
 AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& info) {
-    std::string physical_tool_name;
-    std::vector<ToolAssignment> assign_plan;
-    bool firmware_edit = false;
-    std::vector<std::pair<int, std::uint32_t>> palette;
-    std::string (*write_gcode)(int, const std::string&, std::uint32_t) = nullptr;
-    std::string firmware_type;
-    bool remap_refused = false;
-    bool firmware_holds_identity = false;
-    // A Clear on a head whose firmware holds its identity. Where the firmware
-    // keeps no "nothing set" value, writing it a stand-in type and colour would
-    // show the user a filament they never chose, so nothing is written and the
-    // record says the lane is unset.
-    const bool clears = info.material.empty() && info.color_rgb == kAmsDefaultSlotColor &&
-                        info.spoolman_id == 0 && info.local_spool_id == 0;
-    bool firmware_clear = false;
-    std::string (*clear_gcode)(int) = nullptr;
-    std::shared_ptr<EditUndo> undo;
-    bool was_unset = false;
+    const AmsError err = AmsEngineBackend::apply_user_edit(slot_index, info);
+    if (clears_lane(info)) {
+        forget_edit_awaiting_echo(slot_index); // an earlier color edit's
+    }
+    if (!err.success() && !err.partially_applied) {
+        return err;
+    }
+    std::vector<ToolAssignment> plan;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-
-        AmsError slot_valid = validate_slot_index_locked(slot_index);
-        if (!slot_valid) {
-            return slot_valid;
+        const SlotInfo* slot = cached_slot_locked(slot_index);
+        if (tool_commands_.present || slot == nullptr || info.mapped_tool < 0 ||
+            info.mapped_tool == slot->mapped_tool ||
+            info.mapped_tool >= static_cast<int>(system_info_.tool_to_slot_map.size())) {
+            return err;
         }
-        firmware_holds_identity = firmware_holds_identity_locked();
-        firmware_clear = firmware_holds_identity && clears;
-        clear_gcode = material_source_.clear_gcode;
-
-        // Decide the firmware write from the current slot reading. Only the
-        // decision inputs are taken here: the material check below has to run
-        // before anything is written, and it cannot run under mutex_.
-        if (!system_info_.units.empty() &&
-            slot_index < static_cast<int>(system_info_.units[0].slots.size())) {
-            const auto& slot = system_info_.units[0].slots[slot_index];
-            firmware_edit = firmware_holds_identity_locked() && !firmware_clear &&
-                            (slot.color_rgb != info.color_rgb || slot.material != info.material);
-            if (firmware_edit) {
-                palette = *firmware_palette_;
-                write_gcode = material_source_.write_gcode;
-            }
-        }
+        plan = plan_tool_assignment_locked(info.mapped_tool, slot_index);
     }
-
-    if (firmware_edit) {
-        // Outside mutex_: normalize_material() reads get_supported_materials(),
-        // which locks. The firmware stores a type from its own list, so the
-        // material is mapped before the send. A type that cannot be sent is
-        // refused here, ahead of every write below: a refused edit leaves the
-        // slot fields, the staged override, the persisted record and the
-        // slot-changed event untouched.
-        firmware_type = normalize_material(info.material);
-        if (!IMoonrakerAPI::is_safe_material_param(firmware_type)) {
-            return AmsErrorHelper::invalid_parameter("Material '" + firmware_type +
-                                                     "' cannot be stored on this printer");
-        }
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-
-        if (!system_info_.units.empty() &&
-            slot_index < static_cast<int>(system_info_.units[0].slots.size())) {
-            auto& slot = system_info_.units[0].slots[slot_index];
-            const int old_mapped_tool = slot.mapped_tool;
-            if (firmware_holds_identity) {
-                undo = begin_edit_undo_locked(slot_index, slot, info);
-            }
-            slot.assign_filament_fields(info);
-            was_unset = head_reads_unset_locked(slot_index);
-
-            // Tool mapping change: persist via ASSIGN_TOOL outside the lock.
-            // slot.mapped_tool stores "which G-code tool number activates this physical
-            // tool"; the gcode says "T<info.mapped_tool> now activates tool_names_[slot]".
-            // An edit that states no number (-1) asks for no remap.
-            const bool remap = info.mapped_tool >= 0 && info.mapped_tool != old_mapped_tool;
-            if (remap && tool_commands_.present) {
-                // No ASSIGN_TOOL on this machine: the filament half of the edit
-                // lands and the tool number stays where the firmware has it.
-                remap_refused = true;
-            } else if (remap &&
-                       info.mapped_tool < static_cast<int>(system_info_.tool_to_slot_map.size()) &&
-                       slot_index < static_cast<int>(tool_names_.size())) {
-                // One pass for both directions: writing the two fields by
-                // hand leaves both stale halves in place, so a swap ends with
-                // two lanes claiming one tool number.
-                assign_plan = plan_tool_assignment_locked(info.mapped_tool, slot_index);
-                physical_tool_name = tool_names_[slot_index];
-            }
-
-            // klipper-toolchanger supplies no material, colour, brand or
-            // weight, so the record holds the whole edit. Where the firmware
-            // holds colour and material, those go to it below and the record
-            // copies them from its echo. Saved BEFORE the remap's early
-            // return, or an edit that also moved a tool number would send
-            // ASSIGN_TOOL and drop the metadata.
-            if (firmware_clear) {
-                persist_clear_beside_firmware_locked(slot_index, info,
-                                                     /*mark_unset=*/clear_gcode == nullptr);
-            } else if (firmware_holds_identity) {
-                persist_record_beside_firmware_locked(slot_index, info);
-                if (was_unset) {
-                    // The edit ends the lane's unset state: the head's statement
-                    // counts again, and echoes an edit choosing what it states.
-                    file_head_statement_locked(
-                        slot_index, static_cast<size_t>(slot_index) < head_filament_.size()
-                                        ? head_filament_[static_cast<size_t>(slot_index)]
-                                        : std::nullopt);
-                }
-            } else {
-                persist_user_record_locked(slot_index, info);
-            }
-        }
-    }
-
-    // Emit OUTSIDE the lock to avoid deadlock with callbacks, and ahead of the
-    // remap's return so an edit that also moves a tool number is announced too.
+    spdlog::info("{} Remap via slot edit: T{} -> slot {}", backend_log_tag(), info.mapped_tool,
+                 slot_index);
     emit_event(kEventSlotChanged, std::to_string(slot_index));
-
-    if (firmware_clear) {
-        // An earlier colour edit's echo is no longer awaited.
-        forget_edit_awaiting_echo(slot_index);
-        if (clear_gcode != nullptr) {
-            AmsError sent = execute_gcode(clear_gcode(slot_index));
-            if (!sent.success()) {
-                sent.partially_applied = true;
-                return sent;
-            }
-        }
-    }
-
-    if (firmware_edit) {
-        // The colour is snapped to the firmware's own palette; the type was
-        // normalized and validated above, before any write went out.
-        const int index = helix::nearest_palette_key(palette, info.color_rgb, -1);
-        std::uint32_t rgb = palette.front().second;
-        for (const auto& [key, packed] : palette) {
-            if (key == index) {
-                rgb = packed;
-                break;
-            }
-        }
-        restate_pending_as_stored(slot_index, rgb, firmware_type);
-        std::optional<std::pair<std::string, std::uint32_t>> waited_for;
-        {
-            // A lane settling after an empty reading now waits for this spool:
-            // its refill states what is written here.
-            std::lock_guard<std::mutex> lock(mutex_);
-            const auto remembered = remembered_spool_.find(slot_index);
-            if (remembered != remembered_spool_.end()) {
-                waited_for = remembered->second;
-                remembered->second = {firmware_type, rgb & 0xFFFFFFu};
-            }
-        }
-        const auto also_undo = [this, slot_index, waited_for, was_unset]() {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (const auto remembered = remembered_spool_.find(slot_index);
-                waited_for && remembered != remembered_spool_.end()) {
-                remembered->second = *waited_for;
-            }
-            if (was_unset) {
-                // The record says the lane is unset again.
-                file_head_statement_locked(slot_index,
-                                           static_cast<size_t>(slot_index) < head_filament_.size()
-                                               ? head_filament_[static_cast<size_t>(slot_index)]
-                                               : std::nullopt);
-            }
-        };
-        AmsError sent = execute_gcode(
-            write_gcode(slot_index, IMoonrakerAPI::gcode_param_value(firmware_type), rgb), nullptr,
-            undo_edit_if_rejected(undo, also_undo));
-        if (!sent.success()) {
-            // The slot fields, the staged override, the persisted record and
-            // the event have already gone out; only the firmware's copy of
-            // colour and material is missing, and its next status frame
-            // restates the old values. The edit is still worth declaring.
-            sent.partially_applied = true;
-            return sent;
-        }
-    }
-
-    if (remap_refused) {
-        AmsError refused = AmsErrorHelper::not_supported("Tool remapping");
-        refused.partially_applied = true;
-        return refused;
-    }
-
-    if (!physical_tool_name.empty()) {
-        spdlog::info("[AMS ToolChanger] Remap via slot edit: T{} -> physical {} (slot {})",
-                     info.mapped_tool, physical_tool_name, slot_index);
-        return send_tool_assignments(assign_plan);
-    }
-
-    return AmsErrorHelper::success();
+    const AmsError sent = send_tool_assignments(plan);
+    return sent.success() ? err : sent;
 }
 
 AmsError AmsBackendToolChanger::can_set_tool_mapping(int tool_number, int slot_index) const {
@@ -3713,12 +3263,7 @@ AmsError AmsBackendToolChanger::can_set_tool_mapping_locked(int tool_number, int
 }
 
 AmsError AmsBackendToolChanger::set_tool_mapping_impl(int tool_number, int slot_index) {
-    // Remap G-code tool number to a different physical tool via klipper-toolchanger's
-    // ASSIGN_TOOL command. This makes Klipper's T<tool_number> command activate the
-    // physical tool at slot_index instead of tool_number.
-    //
-    // Example: set_tool_mapping(0, 2) gives physical T2 number 0 and physical
-    // T0 number 2 (plan_tool_assignment_locked()), so "T0" activates T2.
+    // set_tool_mapping(0, 2) gives physical T2 number 0 and physical T0 number 2.
     std::string physical_tool_name;
     std::vector<ToolAssignment> plan;
     {
@@ -3802,11 +3347,8 @@ AmsError AmsBackendToolChanger::send_tool_assignments(const std::vector<ToolAssi
     if (plan.empty()) {
         return AmsErrorHelper::success();
     }
-    // ASSIGN_TOOL is klipper-toolchanger's. tool_commands_.present means this
-    // machine drives swaps with its own T<n> commands instead, and those name
-    // the physical tool outright - there is no tool-number indirection to
-    // rewrite. Klipper logs an unknown command and carries on, so sending it
-    // anyway reads as a successful remap and prints the firmware's own mapping.
+    // Klipper logs an unknown command and carries on, so ASSIGN_TOOL sent to a machine without it
+    // would read as a remap that worked.
     if (tool_commands_.present) {
         spdlog::warn("[AMS ToolChanger] {} has no tool-number remap; T{} -> {} not sent",
                      tool_commands_.provider_name, plan.back().number, plan.back().tool_name);
@@ -3821,51 +3363,6 @@ AmsError AmsBackendToolChanger::send_tool_assignments(const std::vector<ToolAssi
             fmt::format("ASSIGN_TOOL TOOL={} N={}", tool_object_arg(step.tool_name), step.number);
     }
     return execute_gcode(script);
-}
-
-AmsError AmsBackendToolChanger::reset_tool_mappings() {
-    // Return every tool to its own number, sending ASSIGN_TOOL for each tool
-    // that answers to another one.
-    std::vector<ToolAssignment> plan;
-    int tools_moved = 0;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        int tool_count = static_cast<int>(tool_names_.size());
-        // A printer that lists its tools may number them with gaps (0, 2, 3),
-        // so a slot index is not its tool's number: each tool goes back to its
-        // configured number, or the one the first listing gave it.
-        // With no ASSIGN_TOOL the badges stay the firmware's.
-        if (tool_commands_.present) {
-            return AmsErrorHelper::not_supported("Tool remapping");
-        }
-        const bool listed = !home_tool_numbers_.empty();
-        for (int i = 0; i < tool_count; ++i) {
-            const auto& name = tool_names_[static_cast<size_t>(i)];
-            const int home = listed ? own_tool_number_locked(i) : i;
-            if (home < 0 || (listed && listed_number_for_slot_locked(i) == home)) {
-                continue;
-            }
-            // An earlier tool's swap may have sent this one home already.
-            const auto& map = system_info_.tool_to_slot_map;
-            if (home < static_cast<int>(map.size()) && map[static_cast<size_t>(home)] == i) {
-                continue;
-            }
-            spdlog::info("[AMS ToolChanger] Resetting T{} -> physical {}", home, name);
-            auto steps = plan_tool_assignment_locked(home, i);
-            plan.insert(plan.end(), steps.begin(), steps.end());
-            ++tools_moved;
-        }
-    }
-
-    if (plan.empty()) {
-        spdlog::debug("[AMS ToolChanger] All tools already on their own numbers");
-        return AmsErrorHelper::success();
-    }
-
-    AmsError last_error = send_tool_assignments(plan);
-    spdlog::info("[AMS ToolChanger] Reset {} tool mapping(s) to each tool's own number",
-                 tools_moved);
-    return last_error;
 }
 
 // Device Actions
@@ -3935,12 +3432,8 @@ std::vector<helix::printer::DeviceAction> AmsBackendToolChanger::get_device_acti
     actions.push_back(
         DA::button("close_feeder", "Close feeder", "feeder", "lock", "Grip the filament"));
 
-    // Which macro each button sends. The command names forked upstream - the
-    // original config exposes OPEN/CLOSE, the Python controller registers
-    // MHC_OPEN/MHC_CLOSE and ships legacy aliases - and a machine mid-migration
-    // can have either, both, or aliases pointing somewhere custom. Offering the
-    // macros the printer actually reports beats a free-text field nobody can
-    // typo-check.
+    // The feeder commands were renamed upstream and a machine can have either set, or aliases, so
+    // the ones the printer reports are offered.
     if (!feeder_.macro_options.empty()) {
         actions.push_back(DA::dropdown("feeder_open_macro", "Open feeder macro", "feeder",
                                        feeder_.macro_options, feeder_.open_choice, "",
@@ -3956,18 +3449,14 @@ AmsError AmsBackendToolChanger::set_feeder_open(bool open) {
     if (!feeder_.present) {
         return AmsErrorHelper::not_supported("Feeder");
     }
-    // On a hotend changer the feeder gripper is the only thing holding the
-    // filament, so opening it mid-print drops the strand and kills the job.
-    // Callers reach this with no gate of their own (the device-operations
-    // overlay calls straight through), so this is the one place that refuses.
-    // requires_toolhead_motion=true also covers the mid-tool-change window,
-    // since the AMS is busy for its duration.
-    if (auto refused = check_preconditions(/*requires_toolhead_motion=*/true); !refused) {
-        return refused;
-    }
+    // The gripper is all that holds the filament, so opening it during a print or a swap drops the
+    // strand. The device-operations overlay calls straight in, so this is the only gate.
     std::string gcode;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (AmsError refused = ready_for_locked(Need::NoPrint); !refused.success()) {
+            return refused;
+        }
         gcode = open ? feeder_.open_gcode : feeder_.close_gcode;
     }
     return execute_gcode(gcode);
@@ -3975,22 +3464,20 @@ AmsError AmsBackendToolChanger::set_feeder_open(bool open) {
 
 AmsError AmsBackendToolChanger::clean_nozzle() {
     std::string gcode;
-    bool tool_mounted = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         gcode = clean_nozzle_gcode_;
-        tool_mounted = system_info_.current_tool >= 0;
-    }
-    if (gcode.empty()) {
-        return AmsErrorHelper::not_supported("Clean nozzle");
-    }
-    // It moves the toolhead to the brush: never under a print or a swap.
-    if (auto refused = check_preconditions(/*requires_toolhead_motion=*/true); !refused) {
-        return refused;
-    }
-    if (!tool_mounted) {
-        return AmsError(AmsResult::WRONG_STATE, "Clean nozzle refused: no tool mounted",
-                        lv_tr("No tool is mounted"), "");
+        if (gcode.empty()) {
+            return AmsErrorHelper::not_supported("Clean nozzle");
+        }
+        // It moves the toolhead to the brush: never under a print or a swap.
+        if (AmsError refused = ready_for_locked(Need::NoPrint); !refused.success()) {
+            return refused;
+        }
+        if (system_info_.current_tool < 0) {
+            return AmsError(AmsResult::WRONG_STATE, "Clean nozzle refused: no tool mounted",
+                            lv_tr("No tool is mounted"), "");
+        }
     }
     spdlog::info("{} Cleaning the mounted nozzle: {}", backend_log_tag(), gcode);
     return execute_gcode(gcode);

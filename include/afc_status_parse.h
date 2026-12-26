@@ -222,9 +222,7 @@ struct StateDelta {
     /// `spoolman` present: true for a URL, false for anything else.
     std::optional<bool> spoolman_configured;
     std::optional<std::vector<std::string>> maps;
-    bool multiple_tool_mapping = false; ///< Present, whatever its value
-    /// multiple_tool_mapping's value: AFC's enable_multiple_mapping opt-in.
-    std::optional<bool> multiple_tool_mapping_on;
+    std::optional<bool> multiple_tool_mapping; ///< AFC's enable_multiple_mapping opt-in
     std::optional<bool> quiet_mode;
     std::optional<bool> led_state;
     std::optional<int> num_extruders;
@@ -373,6 +371,7 @@ struct UnitObjectDelta {
 
 /// How fast AFC moves a lane's filament on a long move, from the config Klipper read.
 struct LongMoveSpeed {
+    std::string lane; ///< lowercased
     float forward_mm_s = 0.0f;
     float reverse_factor = 1.0f; ///< Times the forward speed
 };
@@ -384,10 +383,9 @@ constexpr float kLongMoveMaxMmS = 500.0f;
 constexpr float kReverseFactorMin = 0.5f;
 constexpr float kReverseFactorMax = 1.2f;
 
-/// Each lane's long move speed by lowercased lane name, from configfile.settings: the
-/// lane's own option, else its unit's, else [AFC]'s. A lane none of them states is left out.
-[[nodiscard]] std::unordered_map<std::string, LongMoveSpeed>
-parse_long_move_speeds(const nlohmann::json& settings);
+/// Each lane's long move speed, from configfile.settings: the lane's own option, else its
+/// unit's, else [AFC]'s. A lane none of them states is left out.
+[[nodiscard]] std::vector<LongMoveSpeed> parse_long_move_speeds(const nlohmann::json& settings);
 
 struct UnitTopology {
     PathTopology topology = PathTopology::HUB;

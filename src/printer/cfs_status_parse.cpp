@@ -23,13 +23,8 @@ namespace helix::printer {
 std::string CfsMaterialDb::strip_code(const std::string& code) {
     if (code == "-1" || code == "None" || code.empty())
         return "";
-    // Firmware reports material_type as a 6-char code: one prefix digit
-    // (brand class — '1' Creality on K2, '0' Generic on K1) + the 5-char
-    // catalog id. The K1 half of the rule comes from the #968 reporter dumps
-    // (tn_data.json "000003" resolves to catalog id "00003" = Generic PETG,
-    // "000001" = Generic PLA); the original K2-only '1' strip silently failed
-    // to resolve every K1 code. Catalog ids are always 5 chars, so any 6-char
-    // report is prefixed by construction.
+    // A 6-character code is one prefix digit (the brand class) and the 5-character catalog id. K1
+    // dumps have "000003" for catalog id "00003", Generic PETG (#968).
     if (code.size() == 6)
         return code.substr(1);
     return code;
@@ -38,12 +33,8 @@ std::string CfsMaterialDb::strip_code(const std::string& code) {
 uint32_t CfsMaterialDb::parse_color(const std::string& color_str) {
     if (color_str == "-1" || color_str == "None")
         return kDefaultColor;
-    // Creality's leading-zero "0RRGGBB" is this firmware's own spelling and is
-    // owned here; what is left is ordinary hex, which helix::ams::read_lane_color
-    // reads by the same grammar as every other lane-shaped producer. A value
-    // carrying anything but a colour is refused whole rather than read up to its
-    // first bad character, so a trailing-garbage field renders as "no colour"
-    // instead of a plausible wrong one.
+    // Creality's "0RRGGBB" loses its pad; the rest is hex as every lane producer spells it.
+    // Anything else is refused whole, so it shows as no color and not as a wrong one.
     std::string hex = color_str;
     if (hex.size() == 7 && hex[0] == '0')
         hex = hex.substr(1);
@@ -433,33 +424,15 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
     info.supports_purge = true;
     info.supports_bypass = false;
 
-    // Parse auto_refill → endless spool support.
-    //
-    // Top-level box fields (auto_refill, filament, enable, filament_useup) are
-    // documented as JSON ints, unlike the per-unit scalars further down, which are
-    // documented as strings (CREALITY_CFS_K2_INTERNALS.md § "Moonraker Object: box").
-    // safe_int is therefore belt-and-braces here rather than a known-shape fix:
-    // .value("auto_refill", 0) still throws type_error.302 on a null or a string,
-    // and that throw escapes parse_box_status and drops the entire box frame.
-    //
-    // Test for an explicit 1 rather than != 0 because safe_int parses numeric
-    // strings: were the box to ever report the "-1" sentinel here (the documented
-    // absence marker everywhere else in this object), != 0 would read it as TRUE.
+    // "-1" means absent everywhere in this object and must not read as on, hence the explicit 1.
     info.endless_spool_enabled = helix::json_util::safe_int(box_json, "auto_refill", 0) == 1;
 
-    // box.filament is a stale active-lane SELECTION index, NOT a "filament
-    // loaded" truth — it retains a lane number even when nothing is loaded,
-    // producing phantom "loaded from lane N". The authoritative loaded signal
-    // is the toolhead sensor (filament_switch_sensor filament_sensor), handled
-    // in handle_status. Leave filament_loaded false here.
+    // box.filament is a selection index that outlives the filament. Only the toolhead switch says
+    // it is loaded.
     info.filament_loaded = false;
 
-    // Runout signal: box.filament_useup == 1 means no filament at the box gate.
-    // Raw firmware value here; ams_state gates display on print-paused state to
-    // avoid false positives at pre-load print start (see filament_useup decode).
-    // safe_int + "== 1" for the same reasons as auto_refill above: a null or
-    // wrong-typed value must not throw, and a "-1" must not read as a runout.
-    // "== 1" also matches this field's decode exactly, per the line above.
+    // 1 is no filament at the box gate, which is also so before a load; ams_state shows it only on
+    // a paused print.
     info.filament_runout = helix::json_util::safe_int(box_json, "filament_useup", 0) == 1;
 
     if (const auto* tool_map = helix::json_util::find_object(box_json, "map")) {
@@ -475,11 +448,7 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
             info.tool_to_slot_map.resize(max_tool + 1, -1);
             json_util::for_each_member(*tool_map, [&](const std::string& tnn_key,
                                                       const nlohmann::json& tnn_val) {
-                // The map value is a "TnnA" string; anything else (null for an
-                // unmapped tool, or a number) would make get<std::string>()
-                // throw type_error.302 out of parse_box_status and drop the
-                // whole box frame. Skip the entry instead — same is_string()
-                // discipline as the same_material group parse below.
+                // null for an unmapped tool.
                 if (!tnn_val.is_string()) {
                     return;
                 }
@@ -492,14 +461,9 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
         }
     }
 
-    // Build same_material lookup: material_type code -> material name string
-    // "same_material" contains groups like ["101001", "0000000", ["T1A"], "PLA"]
-    // where the last element is a human-readable material name. group[2] (the
-    // lane list) feeds the auto-refill capability: get_endless_spool_
-    // capabilities() answers from these ordinals whether any two lanes
-    // actually group (#1391). Presence of the array is recorded separately
-    // because "no data" (the flat dialect never sends the field) must stay
-    // distinguishable from "parsed and nothing groups".
+    // A group is ["101001", "0000000", ["T1A"], "PLA"]: the name resolves codes the catalog lacks,
+    // and the lane list says which bays back each other up (#1391). A frame without the array is
+    // not one where nothing groups.
     std::unordered_map<std::string, std::string> same_material_names;
     if (const auto* same_material = helix::json_util::find_array(box_json, "same_material")) {
         info.endless_spool_groups_reported = true;
@@ -531,12 +495,8 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
         }
     }
 
-    // Shared snapshot of ONLY the cfs-coded slice. This runs on every full box
-    // update — any `filament`/`map`/`T1..T4` key, so once per spool move, not
-    // once per session — and load_codes() re-parses the whole 100 KB catalog
-    // (~872 kB of transient heap) to keep 73 products. Cached and invalidated by
-    // user-overlay writes; the snapshot stays alive for this scope even if
-    // another thread retires it mid-parse.
+    // The cached cfs slice: this runs on every spool move, and parsing the whole catalog costs
+    // about 870 kB of heap.
     const auto cfs_catalog_snapshot = FilamentCatalog::load_codes_cached("cfs");
     const FilamentCatalog& cfs_catalog = *cfs_catalog_snapshot;
 
@@ -549,13 +509,6 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
         }
 
         const auto& unit_json = *unit_obj;
-        // safe_string, not .value(): the per-unit scalars below are documented as
-        // strings (CREALITY_CFS_K2_INTERNALS.md § "Per-Unit Fields"), but .value() with a
-        // string default THROWS type_error.302 on a JSON null or a numeric value,
-        // and that throw escapes parse_box_status and drops the whole box frame.
-        // safe_string returns the supplied default for null/wrong-type WITHOUT
-        // stringifying, so a numeric -1 yields the literal default rather than the
-        // string "-1" — the sentinel comparisons below stay exact either way.
         std::string state = helix::json_util::safe_string(unit_json, "state", "None");
         if (state == "None" || state == "-1") {
             spdlog::debug("[AMS CFS] {} disconnected (state={})", key, state);
@@ -585,12 +538,7 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
             unit.serial_number = sn;
         }
 
-        // Environment: temperature and humidity. Both are documented as STRINGS
-        // ("27", "48"), so safe_string is the faithful read. Note the residual: if
-        // a firmware variant ever sent these as numbers, safe_string yields "None"
-        // and the unit silently reports no environment data — better than today's
-        // throw, which discards every other field on the box too, but it is a
-        // silent loss. Switch to safe_float here if a numeric variant is ever seen.
+        // Documented as strings.
         std::string temp_str = helix::json_util::safe_string(unit_json, "temperature", "None");
         std::string humid_str =
             helix::json_util::safe_string(unit_json, "dry_and_humidity", "None");
@@ -602,20 +550,8 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
             unit.environment = env;
         }
 
-        // Parse the 4 slots within this unit.
-        //
-        // These four keys are array[4] on a connected unit, but a unit that drops
-        // out reports the SCALAR sentinel "-1"/"None" for the very same keys
-        // (CREALITY_CFS_K2_INTERNALS.md § "Disconnected Units"; the sibling
-        // `filament_rack` object is documented with exactly that scalar form).
-        // .value(key, json::array()) does not throw on a scalar — it round-trips
-        // through get<json> and hands back the string — but a string json has
-        // size() == 1, so the `i < size()` bounds check in the loop below passes
-        // for i == 0 and then operator[](size_type) throws type_error.305, BEFORE
-        // the .is_string() guard on that same line can run. Normalizing a
-        // non-array to an empty array makes every slot fall back to its sentinel
-        // default instead. Same is_array() discipline as build_cfs_slot_uid's
-        // `pick` lambda below.
+        // A unit that dropped out reports a scalar "-1" or "None" where these arrays were, and a
+        // string's size() is 1, so anything but an array counts as empty.
         auto array_field = [&unit_json](const char* field) -> nlohmann::json {
             const auto* it = json_util::find_array(unit_json, field);
             if (!it)
@@ -659,26 +595,16 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
                 }
             }
 
-            // Per-slot vendor string. Unlike color_value/material_type — which
-            // are LATCHED RFID data that stay pinned to the last spool after
-            // removal and thus fake "ghost" slots — `vender` reads a real vendor
-            // name or the present-but-unresolved "unknown" when a spool is
-            // seated, and a sentinel ("none"/"None"/"-1") when the bay is empty
-            // (verified against K2 Plus hardware; prestonbrown/helixscreen#1077).
+            // `vender` follows the spool: a name, or "unknown", while one is seated and a sentinel
+            // when the bay is empty. Color and material latch after a removal (#1077).
             std::string vender_str = "none";
             if (i < static_cast<int>(vender_arr.size()) && vender_arr[i].is_string()) {
                 vender_str = vender_arr[i].get<std::string>();
             }
             const bool vender_occupied = !is_vender_sentinel(vender_str);
 
-            // Brand fallback for RFID spools whose material code isn't in our
-            // DB (the DB lookup above already sets slot.brand for known codes).
-            // Priority for a vendor-occupied bay:
-            //   1. a real vendor name reported by the box, else
-            //   2. "Creality" when the tag is present but the vendor is
-            //      "unknown" — CFS RFID tags are Creality's proprietary
-            //      ecosystem, so a present-but-unresolved tag is a Creality
-            //      spool. A user override still wins over this.
+            // For a code the catalog does not know: the vendor the box names, or Creality for a tag
+            // it could not resolve, since the tags are Creality's own.
             if (slot.brand.empty() && vender_occupied) {
                 slot.brand = brand_from_vender(vender_str);
             }
@@ -692,63 +618,11 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
                     helix::text_io::parse_leading<float>(remain_str).value_or(0.0f);
             }
 
-            // Presence, in priority order. Each firmware field is used only
-            // where it is actually trustworthy:
-            //
-            //  1. `vender` is the LIVE occupancy signal for a TAGGED bay — it
-            //     reads a real vendor name (or the present-but-unresolved
-            //     "unknown") while a tag is seated and drops to a sentinel the
-            //     moment the spool is pulled. Non-sentinel => PRESENT.
-            //
-            //  2. `remain_len` is a FALLBACK that exists solely to cover
-            //     UNTAGGED 3rd-party spools: they have no RFID vendor, so
-            //     `vender` reads sentinel even though a spool is physically
-            //     seated, and the measuring wheel is the only evidence we get
-            //     (prestonbrown/helixscreen#1077).
-            //
-            //     But `remain_len` LATCHES: after a tagged spool is removed the
-            //     box keeps reporting its last length forever (observed on K2:
-            //     vender "none" alongside remain_len "50"). Applying the
-            //     untagged fallback there pins the bay AVAILABLE permanently.
-            //
-            //     A bay carrying a real latched RFID material code
-            //     (`material_type` past its sentinels) is by definition a
-            //     TAGGED bay, and the untagged fallback does not apply to it —
-            //     for those, `vender` alone decides. So the fallback is
-            //     consulted only when no tag was ever read, which is exactly
-            //     the untagged case it was written for.
-            //
-            //     `color_value` is deliberately NOT part of this test even
-            //     though it also latches. It is user-writable (the stock LCD
-            //     and our own push_slot_identity_to_firmware both write it)
-            //     and on real K2 hardware it reads a real color on EVERY bay,
-            //     tagged or not — including bays whose material_type is
-            //     "unknown". Folding it in would make has_tag_payload
-            //     permanently true, silently disabling the untagged fallback
-            //     and re-breaking #1077.
-            //
-            //     `material_type` IS written by the identity push too (#968),
-            //     so a non-sentinel code is not PROOF of a tag on its own — it
-            //     may be the user's own label echoed back. `own_labels` names
-            //     the codes we wrote, and only those; a matching code is
-            //     discounted here, because otherwise labeling a bay SUPPRESSES
-            //     the very fallback that was keeping it visible. On firmware
-            //     whose `vender` stays sentinel for untagged spools — the #1077
-            //     population this fallback exists for — that flipped a seated
-            //     spool to EMPTY the moment the user named it.
-            //
-            //     The discount is safe precisely because push_slot_identity_to_
-            //     firmware records a code ONLY when the bay's pre-push code was
-            //     a sentinel. A genuinely tagged bay is never in the map, so
-            //     relabeling one still suppresses the fallback and its latched
-            //     remain_len cannot ghost the pulled spool as AVAILABLE. What
-            //     is left is the invariant that was broken: labeling a bay does
-            //     not change how its presence is read.
-            //
-            // An override never promotes presence. It supplies IDENTITY only —
-            // a bay that reads EMPTY here stays EMPTY, and the retained
-            // identity is what ui_ams_slot.cpp ghosts (see apply_resolved_lane,
-            // which takes presence from a sensed reading and nothing else).
+            // Presence. `vender` decides for a tagged bay. An untagged spool has none, so there
+            // `remain_len` stands in (#1077), but it latches after a removal and may be read only
+            // where no tag was: a material_type code past its sentinels is a tag's, unless it is
+            // one this app wrote (@p own_labels). color_value proves nothing, since it reads a real
+            // color on every bay (FILAMENT_BACKEND_CFS.md, "Is a bay occupied").
             const bool remain_present = slot.remaining_length_m > 0.0f;
             bool code_is_own_label = false;
             if (own_labels != nullptr) {
@@ -762,25 +636,14 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
                 slot.status = SlotStatus::AVAILABLE;
             } else {
                 slot.status = SlotStatus::EMPTY;
-                // Scrub the latched display fields parse populated so a removed
-                // spool's stale color/material doesn't render on the empty bay.
-                // This resets only PARSED firmware fields — not the persistent
-                // user declaration, which the lane sources and
-                // clear_override_locked own.
+                // What is left on an empty bay is the last spool's. The lane's own declarations are
+                // not touched here.
                 slot.brand.clear();
                 slot.material.clear();
                 slot.color_name.clear();
                 slot.color_rgb = CfsMaterialDb::parse_color("-1");
                 slot.remaining_length_m = 0.0f;
             }
-
-            // mapped_tool is deliberately NOT written here. box.map, parsed
-            // above into info.tool_to_slot_map, is the box's own statement of
-            // the mapping, and the single sync_tool_map_from_forward() pass at
-            // the end of this function derives every slot's mapped_tool from
-            // it. Stamping the identity here as well is what made a
-            // BOX_MODIFY_TN remap show the right op-button lane and the wrong
-            // lane badge — two writers, one of them ignoring firmware.
 
             unit.slots.push_back(std::move(slot));
         }
@@ -798,30 +661,12 @@ AmsSystemInfo parse_stock_box(const nlohmann::json& box_json,
     }
     reserve_address_gaps(info);
 
-    // Publish both directions from the one source the box actually states —
-    // box.map. identity_fallback=true keeps the historical 1:1 default for
-    // every tool the payload leaves unmapped (and for the common case of no
-    // `map` key at all), so a box that has never been remapped parses exactly
-    // as it always did.
+    // From box.map alone, both directions; a tool it leaves out maps to its own number.
     printer::sync_tool_map_from_forward(info, /*identity_fallback=*/true);
     unmap_absent_bays(info);
 
-    // current_tool must name the tool that ROUTES THROUGH the seated lane, not
-    // the lane index: with T0 remapped onto lane 2 the print-status color dot
-    // has to read T0. Derived from the same pass above, so it cannot disagree
-    // with the badge.
-    //
-    // A seated lane that no tool maps to (possible from a PARTIAL box.map,
-    // where identity_fallback deliberately refuses to hand a claimed lane back)
-    // falls back to the lane index — the pre-remap answer — rather than
-    // publishing -1. -1 is a legitimate value of this field, but only in
-    // combination with "nothing loaded", and no consumer renders the
-    // seated-yet-toolless pair usefully: ams_current_tool.xml hides the whole
-    // indicator on `< 0`, taking the still-valid filament colour swatch with
-    // it, and ToolState::set_ams_topology() clamps a negative active_tool to 0,
-    // which lights T0 in the tool switcher and the nozzle label while a
-    // different lane is physically seated. A stale-but-plausible tool number
-    // beats both of those.
+    // The tool routed to the seated lane, which a remap makes another number than the lane's. A
+    // lane no tool maps to keeps its own number: the panels read -1 as nothing loaded.
     if (info.current_slot >= 0) {
         const auto* seated = info.get_slot_global(info.current_slot);
         const int seated_tool = seated ? seated->mapped_tool : -1;

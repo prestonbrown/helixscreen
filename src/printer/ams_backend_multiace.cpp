@@ -6,7 +6,6 @@
 #include "ace_slot_parse.h"
 #include "ams_fault_event.h"
 #include "display_numbering.h"
-#include "dryer_request.h"
 #include "klipper_extruder_naming.h"
 #include "lane_source_store.h"
 #include "lvgl.h"
@@ -174,6 +173,14 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
     }
     if (d.aces) {
         units_ = *d.aces;
+        for (size_t pos = 0; pos < units_.size(); ++pos) {
+            // A unit that states no dryer keeps its last reading: its heater may still be on.
+            DryerInfo& dryer =
+                dryers_.try_emplace(units_[pos].idx, helix::ace::ace_pro_dryer_info())
+                    .first->second;
+            units_[pos].dryer.apply(dryer);
+            watch_dryer_locked(static_cast<int>(pos) + 1, dryer);
+        }
     }
     if (d.swap_in_progress) {
         swap_in_progress_ = *d.swap_in_progress;
@@ -192,9 +199,8 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
     }
 
     if (d.ace_heads && active_locked()) {
-        // The engine's own list of ACE-driven heads, against ours from the
-        // per-head flags. A disagreement means the two readings of its mode
-        // drifted; the flags are what the engine's commands act on.
+        // The engine's own list of ACE-driven heads must agree with the per-head flags, which are
+        // what its commands act on.
         std::vector<int> ours;
         for (int h = 0; h < kHeads; ++h) {
             if (ace_fed_locked(h)) {
@@ -212,10 +218,7 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
         changed = true;
     }
 
-    // The engine's own account of a load that failed: the frame hides the
-    // route (load_failed) and this says why, on the rising edge only so a
-    // stream of frames carrying the standing failure reports it once.
-    // Collected here under the lock; handle_status emits outside it.
+    // The frame hides the route of a failed load, and this says why, once per failure.
     for (int h : load_failed_heads) {
         mark_load_unconfirmed_locked(h, "engine reported load_failed");
         pending_load_failed_errors_.push_back(AmsErrorHelper::position_label(tool_noun(), h) +
@@ -322,15 +325,9 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                     }
                 }
 
-                // The engine's bay table is also the bay's identity signal,
-                // the role a head's RFID reading plays: a change runs the
-                // shared insert rule and a different-spool verdict clears the
-                // bay's user edit, the same hardware-event clear a head with
-                // a tag has. A bay entry stating no identity (an empty bay)
-                // and an absent entry are both no signal: they state nothing
-                // about a DIFFERENT spool, so the baseline waits for one.
-                // Must run before the ingest below so the clear sees the
-                // engine's own reading, not the lane's resolved view.
+                // The bay table is judged by the insert rule as a head's tag is: a different spool
+                // clears the bay's user edit. An entry with no identity is no signal. Runs before
+                // the lane is painted.
                 helix::ams::SpoolEvidence bay_evidence;
                 if (bay) {
                     bay_evidence.tag_uid = bay->uid;
@@ -341,13 +338,8 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                 }
                 check_hardware_event_clear(slot, slot.global_index, bay_evidence);
 
-                // The engine's own table is the bay's machine reading, the role
-                // a head's RFID tag plays: filed whole (an absent bay entry
-                // states nothing, retracting what an earlier frame said), then
-                // outranked by the lane's resolution, where a user's edit - and,
-                // after a restart, its stored record - declares what the bay
-                // holds. Temps no engine frame carries come from the stored
-                // record alone.
+                // The bay table is the lane's Firmware reading, filed whole; a user's edit stands
+                // over it. Temperatures come from the record alone.
                 helix::ams::Observation engine(helix::ams::ObservationSource::Firmware);
                 if (shown) {
                     if (!shown->material.empty()) {
@@ -363,17 +355,7 @@ void AmsBackendMultiAce::rebuild_units_locked() {
                 const helix::ams::LaneId lane = lane_id(slot.global_index);
                 helix::ace::yield_to_record(engine, helix::ams::lane_sources(lane).record);
                 helix::ams::ingest(lane, engine);
-                apply_resolved_lane(slot, slot.global_index);
-                if (const auto ovr = overrides_.find(slot.global_index); ovr != overrides_.end()) {
-                    const ams::ResolvedTemps temps = ams::resolved_temps(ovr->second);
-                    if (temps.nozzle_temp > 0) {
-                        slot.nozzle_temp_min = temps.nozzle_temp;
-                        slot.nozzle_temp_max = temps.nozzle_temp;
-                    }
-                    if (temps.bed_temp > 0) {
-                        slot.bed_temp = temps.bed_temp;
-                    }
-                }
+                overlay_lane_locked(slot.global_index, slot);
                 unit.slots.push_back(std::move(slot));
             }
             total = std::max(total, unit.first_slot_global_index + unit.slot_count);
@@ -464,12 +446,10 @@ std::optional<bool> AmsBackendMultiAce::head_loaded_override_locked(int head) co
     if (loading.value_or(false)) {
         return false;
     }
-    // head_source is written at a load's start and kept through an unload that
-    // could not verify itself, so the retry pulls the right bay: the route alone
-    // never proves filament in the head. The sensor at the extruder does, and it
-    // reads through a Klipper restart, which resets the channel to wait_insert.
-    // On a runout the printing head's sensor clears while filament is still in
-    // its nozzle, so the sensor speaks for every head but that one.
+    // head_source is written when a load starts and kept through an unload that could not verify
+    // itself, so the route alone never proves filament in the head. The sensor at the extruder
+    // does, except on the printing head, where it clears at a runout with filament still in the
+    // nozzle.
     const bool printing_head = print_in_progress_locked() && head == system_info_.current_tool;
     const bool sensor_empty = at_extruder_locked(head) == false && !printing_head;
     if (loading && sensor_empty) {
@@ -482,9 +462,8 @@ std::optional<bool> AmsBackendMultiAce::head_loaded_override_locked(int head) co
 }
 
 bool AmsBackendMultiAce::resume_may_refeed_locked(int head) const {
-    // The engine owns the feed state machine for every head while its contract
-    // is in force, and loads through ACE_LOAD_HEAD; AUTO_FEEDING is the stock
-    // firmware's load, which the engine is not known to honour mid-print.
+    // The engine loads every head through ACE_LOAD_HEAD; it is not known to honor the stock
+    // AUTO_FEEDING mid-print.
     (void)head;
     return !active_locked();
 }
@@ -497,29 +476,28 @@ bool AmsBackendMultiAce::preload_finish_ends_unload_locked(int head) const {
 
 // Slot identity
 
-AmsError AmsBackendMultiAce::apply_user_edit(int slot_index, const SlotInfo& info) {
-    if (!multiace::bay_of(slot_index)) {
-        return AmsBackendSnapmaker::apply_user_edit(slot_index, info);
-    }
-    if (auto err = validate_slot_index(slot_index); err.result != AmsResult::SUCCESS) {
-        return err;
-    }
+helix::ams::EditPlan AmsBackendMultiAce::plan_edit_locked(int slot_index, const SlotInfo& before,
+                                                          const SlotInfo& edited) const {
+    // No documented engine command stores a bay edit, so the lane record alone holds it.
+    return multiace::bay_of(slot_index)
+               ? helix::ams::EditPlan{}
+               : AmsBackendSnapmaker::plan_edit_locked(slot_index, before, edited);
+}
 
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        SlotInfo* slot = system_info_.get_slot_global(slot_index);
-        if (!slot) {
-            return AmsErrorHelper::invalid_slot(lane_noun(), slot_index,
-                                                system_info_.total_slots - 1);
-        }
-        slot->assign_filament_fields(info);
-        // No documented engine command stores a bay edit, so the lane record
-        // holds it; rebuild_units_locked lets it stand over the engine's table.
-        persist_user_record_locked(slot_index, info);
-    }
+std::function<void()> AmsBackendMultiAce::on_edit_started_locked(int slot_index,
+                                                                 const SlotInfo& before,
+                                                                 const SlotInfo& edited) {
+    return multiace::bay_of(slot_index)
+               ? std::function<void()>{}
+               : AmsBackendSnapmaker::on_edit_started_locked(slot_index, before, edited);
+}
 
-    emit_event(kEventSlotChanged, std::to_string(slot_index));
-    return AmsErrorHelper::success();
+void AmsBackendMultiAce::record_edit_locked(int slot_index, const SlotInfo& edited) {
+    if (multiace::bay_of(slot_index)) {
+        persist_user_record_locked(slot_index, edited);
+    } else {
+        AmsBackendSnapmaker::record_edit_locked(slot_index, edited);
+    }
 }
 
 void AmsBackendMultiAce::after_override_cleared_locked(int slot_index, SlotInfo& slot) {
@@ -603,16 +581,13 @@ bool AmsBackendMultiAce::needs_unload_before_load(const AmsSystemInfo& info,
     return AmsBackendSnapmaker::needs_unload_before_load(info, target_slot);
 }
 
-AmsBackend::FilamentOpEligibility AmsBackendMultiAce::slot_op_eligibility(int slot_index,
-                                                                          bool load) const {
-    if (load) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (slot_index >= 0 && slot_index < kHeads && active_locked() &&
-            ace_fed_locked(slot_index)) {
-            return FilamentOpEligibility::NotSupported;
-        }
+AmsBackend::FilamentOpEligibility AmsBackendMultiAce::slot_op_eligibility_locked(int slot_index,
+                                                                                 bool load) const {
+    if (load && slot_index >= 0 && slot_index < kHeads && active_locked() &&
+        ace_fed_locked(slot_index)) {
+        return FilamentOpEligibility::NotSupported;
     }
-    return AmsBackendSnapmaker::slot_op_eligibility(slot_index, load);
+    return AmsBackendSnapmaker::slot_op_eligibility_locked(slot_index, load);
 }
 
 std::optional<int> AmsBackendMultiAce::upstream_slot(int slot_index) const {
@@ -635,10 +610,8 @@ int AmsBackendMultiAce::spool_display_number(int slot_index) const {
         return -1;
     }
     std::lock_guard<std::mutex> lock(mutex_);
-    // A routed head aliases its bay; every other lane (bays, unrouted heads)
-    // numbers in global order, so the numbers on spool-owning lanes run 1..N.
-    // Only indices a unit actually covers count: a gap the engine left in the
-    // ace numbering is not a spool, so the numbers stay consecutive.
+    // A routed head aliases its bay; the other lanes number in global order. A gap in the ACE
+    // numbering is no spool.
     const auto aliased = [this](int head) {
         return head < kHeads && ace_fed_locked(head) && routed_bay_locked(head).has_value();
     };
@@ -700,123 +673,119 @@ bool AmsBackendMultiAce::slot_is_actively_loaded(int slot_index) const {
 
 // Filament operations
 
-std::optional<AmsError> AmsBackendMultiAce::head_load_refusal(int head, bool ace_head) const {
-    if (AmsBackendSnapmaker::slot_has_filament_at_toolhead(head)) {
-        return AmsErrorHelper::slot_ineligible(
-            lane_noun_for(head), head,
-            filament_op_eligibility_reason(FilamentOpEligibility::AlreadyLoaded));
+AmsError AmsBackendMultiAce::plan_job_locked(const JobRequest& want, JobPlan& plan) const {
+    // Bay indices lie past the heads, and only the heads are tools.
+    if (want.kind == JobKind::ChangeTool && want.target >= kHeads) {
+        return AmsErrorHelper::tool_out_of_range(want.target);
+    }
+    const std::optional<int> bay_head = head_for_global_locked(want.target);
+    const bool bay = multiace::bay_of(want.target).has_value();
+    const bool routed =
+        bay && bay_head && routed_bay_locked(*bay_head) == multiace::bay_of(want.target);
+    switch (want.kind) {
+    case JobKind::Select:
+        if (bay && !routed) {
+            // Selecting a bay is a tool change to its head, which prints that bay only once it
+            // is the head's routed bay.
+            return AmsErrorHelper::slot_ineligible(
+                lane_noun_for(want.target), want.target,
+                filament_op_eligibility_reason(FilamentOpEligibility::NotLoaded));
+        }
+        return AmsBackendSnapmaker::plan_job_locked(
+            {JobKind::Select, bay ? *bay_head : want.target}, plan);
+    case JobKind::Load:
+        if (bay && !bay_head) {
+            return AmsErrorHelper::not_supported("Loading an ACE bay no toolhead is wired to");
+        }
+        if (bay) {
+            return plan_bay_load_locked(want.target, *bay_head, plan);
+        }
+        if (active_locked()) {
+            return plan_head_load_locked(want.target, plan);
+        }
+        break;
+    case JobKind::Unload:
+        if (active_locked()) {
+            return plan_unload_locked(want.target, plan);
+        }
+        break;
+    case JobKind::LoadBatch:
+    case JobKind::UnloadBatch:
+        if (active_locked()) {
+            return plan_batch_locked(want, plan);
+        }
+        break;
+    default:
+        break;
+    }
+    return AmsBackendSnapmaker::plan_job_locked(want, plan);
+}
+
+std::optional<AmsError> AmsBackendMultiAce::head_load_refusal_locked(int head,
+                                                                     bool ace_head) const {
+    const auto refuse = [&](FilamentOpEligibility e) {
+        return AmsErrorHelper::slot_ineligible(lane_noun_for(head), head,
+                                               filament_op_eligibility_reason(e));
+    };
+    if (head_loaded_locked(head)) {
+        return refuse(FilamentOpEligibility::AlreadyLoaded);
     }
     if (ace_head) {
         return std::nullopt;
     }
     // A feeder or manual head: the engine loads it through the side feeder,
     // under the same feeder preconditions the U1 checks.
-    switch (const auto e = slot_op_eligibility(head, /*load=*/true)) {
+    switch (const auto e = slot_op_eligibility_locked(head, /*load=*/true)) {
     case FilamentOpEligibility::AlreadyLoaded:
     case FilamentOpEligibility::FeederUnavailable:
     case FilamentOpEligibility::SensorDisabled:
-        return AmsErrorHelper::slot_ineligible(lane_noun_for(head), head,
-                                               filament_op_eligibility_reason(e));
+        return refuse(e);
     default:
         return std::nullopt;
     }
 }
 
-AmsError AmsBackendMultiAce::do_load_filament(int slot_index) {
-    int head = -1;
-    bool engine = false;
-    bool ace_head = false;
+AmsError AmsBackendMultiAce::plan_head_load_locked(int head, JobPlan& plan) const {
+    const bool ace_head = ace_fed_locked(head);
+    if (auto refusal = head_load_refusal_locked(head, ace_head)) {
+        return *refusal;
+    }
+    // Multi mode defaults to the globally active unit, which need not be this head's, so the bay
+    // is always named.
     std::optional<std::pair<int, int>> bay;
-    std::optional<std::pair<int, int>> recorded;
-    bool head_has_source = false;
-    bool bay_empty = false;
-    multiace::Mode mode = multiace::Mode::UNKNOWN;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        engine = active_locked();
-        mode = mode_;
-        if (slot_index >= 0 && slot_index < kHeads) {
-            head = engine ? slot_index : -1;
-        } else if (const auto h = head_for_global_locked(slot_index)) {
-            head = *h;
-            bay = multiace::bay_of(slot_index);
-            const SlotInfo* slot = system_info_.get_slot_global(slot_index);
-            bay_empty = !slot || slot->status == SlotStatus::EMPTY;
-        } else if (multiace::bay_of(slot_index)) {
-            return AmsErrorHelper::not_supported("Loading an ACE bay no toolhead is wired to");
+    if (ace_head && mode_ == multiace::Mode::MULTI) {
+        const auto& src = head_source_[static_cast<size_t>(head)];
+        if (!src || src->ace < 0 || src->slot < 0) {
+            return AmsError(AmsResult::WRONG_STATE,
+                            "multi mode: head " + std::to_string(head) +
+                                " has no recorded bay to load from",
+                            lv_tr("Select a filament slot to load"), "", head);
         }
-        if (head >= 0) {
-            ace_head = ace_fed_locked(head);
-            const auto& src = head_source_[static_cast<size_t>(head)];
-            head_has_source = src.has_value();
-            if (src && src->ace >= 0 && src->slot >= 0) {
-                recorded = std::make_pair(src->ace, src->slot);
-            }
-        }
+        bay = std::make_pair(src->ace, src->slot);
     }
+    fill_feed_plan(plan, multiace::load_gcode(head, bay), /*load=*/true, head);
+    return AmsErrorHelper::success();
+}
 
-    if (head < 0) {
-        // No engine contract, or no slot at all: the U1's own path, which
-        // validates the index.
-        return AmsBackendSnapmaker::do_load_filament(slot_index);
+AmsError AmsBackendMultiAce::plan_bay_load_locked(int slot_index, int head, JobPlan& plan) const {
+    // The engine swaps bays mid-print itself, as the sliced file asks; a bay
+    // change from the screen while a print holds the heads is refused.
+    if (AmsError held = refuse_if_printing(/*paused_blocks=*/true); !held.success()) {
+        return held;
     }
-
-    const bool head_loaded = AmsBackendSnapmaker::slot_has_filament_at_toolhead(head);
-    const auto already_loaded = [&] {
+    const SlotInfo* slot = system_info_.get_slot_global(slot_index);
+    if (!slot || slot->status == SlotStatus::EMPTY) {
+        return AmsErrorHelper::slot_not_available(lane_noun_for(slot_index), slot_index);
+    }
+    const auto bay = multiace::bay_of(slot_index);
+    const auto& src = head_source_[static_cast<size_t>(head)];
+    const bool head_loaded = head_loaded_locked(head);
+    if (head_loaded && src && std::make_pair(src->ace, src->slot) == *bay) {
         return AmsErrorHelper::slot_ineligible(
             lane_noun_for(slot_index), slot_index,
             filament_op_eligibility_reason(FilamentOpEligibility::AlreadyLoaded));
-    };
-
-    if (!bay) {
-        if (auto refusal = head_load_refusal(head, ace_head)) {
-            return *refusal;
-        }
-        if (!ace_head) {
-            AmsError err =
-                dispatch_feed(multiace::load_gcode(head, std::nullopt), kEventLoadComplete, head);
-            if (err.success()) {
-                cancel_pending_load("a new load");
-            }
-            return err;
-        }
-        if (mode == multiace::Mode::MULTI) {
-            // Multi mode defaults a bare load to the globally active unit, not
-            // to anything this head was fed from, so the bay is always named.
-            if (!recorded) {
-                return AmsError(AmsResult::WRONG_STATE,
-                                "multi mode: head " + std::to_string(head) +
-                                    " has no recorded bay to load from",
-                                lv_tr("Select a filament slot to load"), "", slot_index);
-            }
-            AmsError err =
-                dispatch_feed(multiace::load_gcode(head, recorded), kEventLoadComplete, head);
-            if (err.success()) {
-                cancel_pending_load("a new load");
-            }
-            return err;
-        }
-        // Head mode defaults to the wired unit and the head's last bay.
-        AmsError err =
-            dispatch_feed(multiace::load_gcode(head, std::nullopt), kEventLoadComplete, head);
-        if (err.success()) {
-            cancel_pending_load("a new load");
-        }
-        return err;
     }
-
-    // The engine swaps bays mid-print itself, as the sliced file asks; a bay
-    // change from the screen while a print holds the heads is refused.
-    if (auto err = refuse_if_printing(/*paused_blocks=*/true); !err.success()) {
-        return err;
-    }
-    if (bay_empty) {
-        return AmsErrorHelper::slot_not_available(lane_noun_for(slot_index), slot_index);
-    }
-    if (head_loaded && recorded == bay) {
-        return already_loaded();
-    }
-    if (head_loaded && !head_has_source) {
+    if (head_loaded && !src) {
         // Filament at the head that the engine has no record of: no bay of
         // its own to return it to, so a swap would feed a second strand.
         return AmsError(AmsResult::WRONG_STATE,
@@ -826,59 +795,127 @@ AmsError AmsBackendMultiAce::do_load_filament(int slot_index) {
                             lv_tr("Unload from toolhead first"),
                         "", slot_index);
     }
-    if (!head_loaded && !head_has_source) {
-        AmsError err = dispatch_feed(multiace::load_gcode(head, bay), kEventLoadComplete, head);
-        if (err.success()) {
-            cancel_pending_load("a new load");
+    if (!src) {
+        fill_feed_plan(plan, multiace::load_gcode(head, bay), /*load=*/true, slot_index);
+        return AmsErrorHelper::success();
+    }
+    // ACE_LOAD_HEAD answers OK and feeds nothing into a head that still holds filament: the unload
+    // goes alone, and the load follows from advance_pending_load().
+    fill_feed_plan(plan, multiace::unload_gcode(head), /*load=*/false, slot_index);
+    plan.done_event = nullptr;
+    return AmsErrorHelper::success();
+}
+
+AmsError AmsBackendMultiAce::plan_unload_locked(int slot_index, JobPlan& plan) const {
+    int head = slot_index < 0 ? system_info_.current_slot : slot_index;
+    if (head >= kHeads) {
+        const auto h = head_for_global_locked(head);
+        if (!h || routed_bay_locked(*h) != multiace::bay_of(head)) {
+            return AmsErrorHelper::not_loaded();
         }
-        return err;
+        head = *h;
+    }
+    if (head < 0) {
+        // The engine owns the feed state machine while it is active: no head
+        // resolved means nothing to unload, never the stock leaf macro.
+        return AmsErrorHelper::not_loaded();
+    }
+    // Every head, ACE-fed or not: the engine owns the feed state machine.
+    fill_feed_plan(plan, multiace::unload_gcode(head), /*load=*/false, head);
+    return AmsErrorHelper::success();
+}
+
+AmsError AmsBackendMultiAce::plan_batch_locked(const JobRequest& want, JobPlan& plan) const {
+    const bool load = want.kind == JobKind::LoadBatch;
+    std::vector<int> heads;
+    for (const int slot : want.slots) {
+        int head = slot;
+        if (slot >= kHeads) {
+            const auto h = head_for_global_locked(slot);
+            if (load || !h || routed_bay_locked(*h) != multiace::bay_of(slot)) {
+                return AmsErrorHelper::not_supported(load ? "Batch load from ACE bays"
+                                                          : "Batch unload of unrouted ACE bays");
+            }
+            head = *h;
+        }
+        if (std::find(heads.begin(), heads.end(), head) == heads.end()) {
+            heads.push_back(head);
+        }
+    }
+    if (load) {
+        if (std::any_of(heads.begin(), heads.end(), [this](int h) { return ace_fed_locked(h); })) {
+            return AmsErrorHelper::not_supported("Batch load into ACE-fed toolheads");
+        }
+        // Every head is checked before anything is sent: Klipper aborts the
+        // rest of a script at the first line that raises.
+        for (const int h : heads) {
+            if (auto refusal = head_load_refusal_locked(h, /*ace_head=*/false)) {
+                return *refusal;
+            }
+        }
     }
 
-    // ACE_LOAD_HEAD answers OK and feeds nothing into a head that still holds
-    // filament, so the unload goes alone and the load waits for a frame that
-    // shows the head empty (advance_pending_load()).
-    uint64_t id = 0;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        id = next_pending_id_++;
-        PendingBayLoad pending;
-        pending.head = head;
-        pending.bay = *bay;
-        if (const int pos = unit_position_locked(bay->first); pos >= 0) {
-            pending.unit_name = multiace::unit_display_name(units_[static_cast<size_t>(pos)]);
-        }
-        pending.id = id;
-        pending_load_ = pending;
-    }
-    const auto answered = [this, id] {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (pending_load_ && pending_load_->id == id) {
-            pending_load_->unload_answered = true;
-            pending_load_->unload_answered_at = std::chrono::steady_clock::now();
-        }
-    };
-    auto err = dispatch_feed(multiace::unload_gcode(head), answered,
-                             [this, id, answered](const MoonrakerError& e) {
-                                 if (e.type == MoonrakerErrorType::TIMEOUT) {
-                                     // The unload may still be running; the frames decide.
-                                     answered();
-                                     return;
-                                 }
-                                 {
-                                     std::lock_guard<std::mutex> lock(mutex_);
-                                     if (pending_load_ && pending_load_->id == id) {
-                                         pending_load_.reset();
-                                     }
-                                 }
-                                 emit_event(kEventError, e.message);
-                             });
-    if (!err.success()) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (pending_load_ && pending_load_->id == id) {
-            pending_load_.reset();
+    std::vector<int> loaded_heads;
+    for (int h = 0; h < kHeads; ++h) {
+        if (head_loaded_locked(h)) {
+            loaded_heads.push_back(h);
         }
     }
-    return err;
+    std::string script;
+    if (!load && !loaded_heads.empty() &&
+        std::is_permutation(heads.begin(), heads.end(), loaded_heads.begin(), loaded_heads.end())) {
+        // The engine's own unload-all covers every head whose motion sensor sees filament,
+        // whatever feeds it.
+        script = multiace::unload_all_gcode();
+    } else {
+        for (const int h : heads) {
+            script += script.empty() ? "" : "\n";
+            script += load ? multiace::load_gcode(h, std::nullopt) : multiace::unload_gcode(h);
+        }
+    }
+    fill_feed_plan(plan, std::move(script), load, heads.front());
+    plan.operations = static_cast<int>(heads.size());
+    return AmsErrorHelper::success();
+}
+
+void AmsBackendMultiAce::on_job_started_locked(const JobRequest& want, const JobPlan& plan) {
+    AmsBackendSnapmaker::on_job_started_locked(want, plan);
+    if (active_locked()) {
+        forget_batch_locked(); // the engine sequences its own batches
+    }
+    cancel_pending_load_locked("another operation");
+    if (!unloads_for_a_bay(want.kind, plan)) {
+        return;
+    }
+    PendingBayLoad pending;
+    pending.head = fed_head_locked(want.target);
+    pending.bay = *multiace::bay_of(want.target);
+    if (const int pos = unit_position_locked(pending.bay.first); pos >= 0) {
+        pending.unit_name = multiace::unit_display_name(units_[static_cast<size_t>(pos)]);
+    }
+    pending_load_ = pending;
+}
+
+void AmsBackendMultiAce::on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) {
+    AmsBackendSnapmaker::on_unseen_job_locked(want, plan);
+    cancel_pending_load_locked("a tool change");
+}
+
+void AmsBackendMultiAce::on_job_ended_locked(JobKind kind, const JobPlan& plan,
+                                             JobOutcome outcome) {
+    AmsBackendSnapmaker::on_job_ended_locked(kind, plan, outcome);
+    if (!pending_load_ || !unloads_for_a_bay(kind, plan)) {
+        return;
+    }
+    // After a lost answer the frames decide, as after an OK.
+    if (outcome != JobOutcome::Ran && outcome != JobOutcome::Unanswered) {
+        cancel_pending_load_locked("its unload failed");
+        return;
+    }
+    pending_load_->unloaded_at = std::chrono::steady_clock::now();
+    // The frame that shows the head empty can come before the unload's answer.
+    lifetime_.token().defer("AmsBackendMultiAce::advance_pending_load",
+                            [this] { advance_pending_load(); });
 }
 
 void AmsBackendMultiAce::handle_status(const nlohmann::json& status) {
@@ -895,18 +932,17 @@ void AmsBackendMultiAce::handle_status(const nlohmann::json& status) {
 }
 
 void AmsBackendMultiAce::on_klipper_restarted() {
-    cancel_pending_load("Klipper restarted");
     {
         // The engine restarts with Klipper; its first frame says again
         // whether it reports head_loading.
         std::lock_guard<std::mutex> lock(mutex_);
+        cancel_pending_load_locked("Klipper restarted");
         head_loading_.fill(std::nullopt);
     }
     AmsBackendSnapmaker::on_klipper_restarted();
 }
 
-void AmsBackendMultiAce::cancel_pending_load(const char* why) {
-    std::lock_guard<std::mutex> lock(mutex_);
+void AmsBackendMultiAce::cancel_pending_load_locked(const char* why) {
     if (pending_load_) {
         spdlog::info("{} Dropping the load of ACE {} bay {} into head {}: {}", backend_log_tag(),
                      pending_load_->bay.first + 1, pending_load_->bay.second + 1,
@@ -917,277 +953,78 @@ void AmsBackendMultiAce::cancel_pending_load(const char* why) {
 
 void AmsBackendMultiAce::advance_pending_load() {
     PendingBayLoad pending;
-    std::chrono::milliseconds grace{};
+    std::string dropped;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!pending_load_) {
             return;
         }
         pending = *pending_load_;
-        grace = pending_load_grace_;
-    }
-    // Takes mutex_ itself, so read before the decision below re-takes it.
-    const bool head_loaded = AmsBackendSnapmaker::slot_has_filament_at_toolhead(pending.head);
-    std::string dropped;
-    bool send = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (!pending_load_ || pending_load_->id != pending.id) {
-            return;
-        }
-        const bool empty =
-            !head_loaded && !head_source_[static_cast<size_t>(pending.head)].has_value();
-        // Expiry is judged before emptiness: a head that empties only after
-        // its window closed was emptied by something other than this unload,
-        // and the user has already been told the load is off.
-        const bool expired = pending.unload_answered &&
-                             std::chrono::steady_clock::now() > pending.unload_answered_at + grace;
+        const bool empty = !head_loaded_locked(pending.head) &&
+                           !head_source_[static_cast<size_t>(pending.head)].has_value();
+        // Expiry first: a head that empties after its window was emptied by something else, and
+        // the user has been told the load is off.
+        const bool expired = pending.unloaded_at && std::chrono::steady_clock::now() >
+                                                        *pending.unloaded_at + pending_load_grace_;
         if (!active_locked()) {
             dropped = "multiACE stopped driving the ACE units";
         } else if (expired) {
             dropped = fmt::format("toolhead {} did not empty in time after its unload",
                                   helix::ui::lane_number(pending.head));
-        } else if (empty) {
-            send = true;
-        } else {
+        } else if (!empty || !pending.unloaded_at) {
             return;
         }
         pending_load_.reset();
     }
-    if (send) {
-        // A print that took the heads while the unload ran owns them now.
-        if (auto err = refuse_if_printing(/*paused_blocks=*/true); !err.success()) {
-            dropped = "a print holds the toolheads";
+    if (dropped.empty()) {
+        spdlog::info("{} Head {} is empty; loading ACE {} bay {}", backend_log_tag(),
+                     pending.head + 1, pending.bay.first + 1, pending.bay.second + 1);
+        // Every check of a bay load runs again: a print that took the heads while the unload
+        // ran owns them now.
+        const AmsError sent =
+            do_load_filament(multiace::bay_global(pending.bay.first, pending.bay.second));
+        if (sent.success()) {
+            return;
         }
+        dropped = sent.user_msg;
     }
-    if (!dropped.empty()) {
-        spdlog::warn("{} Not loading ACE {} bay {} into head {}: {}", backend_log_tag(),
-                     pending.bay.first + 1, pending.bay.second + 1, pending.head + 1, dropped);
-        emit_event(kEventError, fmt::format("{} bay {} was not loaded: {}", pending.unit_name,
-                                            helix::ui::lane_number(pending.bay.second), dropped));
-        return;
-    }
-    spdlog::info("{} Head {} is empty; loading ACE {} bay {}", backend_log_tag(), pending.head + 1,
-                 pending.bay.first + 1, pending.bay.second + 1);
-    dispatch_feed(multiace::load_gcode(pending.head, pending.bay), kEventLoadComplete,
-                  pending.head);
-}
-
-AmsError AmsBackendMultiAce::do_unload_filament(int slot_index) {
-    int head = slot_index;
-    bool engine = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        engine = active_locked();
-        if (head < 0) {
-            head = system_info_.current_slot;
-        }
-        if (head >= kHeads) {
-            const auto h = head_for_global_locked(head);
-            if (!h || routed_bay_locked(*h) != multiace::bay_of(head)) {
-                return AmsErrorHelper::not_loaded();
-            }
-            head = *h;
-        }
-    }
-    if (!engine) {
-        return AmsBackendSnapmaker::do_unload_filament(head);
-    }
-    if (head < 0) {
-        // The engine owns the feed state machine while it is active: no head
-        // resolved means nothing to unload, never the stock leaf macro.
-        return AmsErrorHelper::not_loaded();
-    }
-    // Every head, ACE-fed or not: the engine owns the feed state machine.
-    AmsError err = dispatch_feed(multiace::unload_gcode(head), kEventUnloadComplete);
-    if (err.success()) {
-        cancel_pending_load("an unload");
-    }
-    return err;
-}
-
-AmsError AmsBackendMultiAce::do_select_slot(int slot_index) {
-    if (slot_index < kHeads) {
-        return AmsBackendSnapmaker::do_select_slot(slot_index);
-    }
-    int head = -1;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        const auto h = head_for_global_locked(slot_index);
-        if (h && routed_bay_locked(*h) == multiace::bay_of(slot_index)) {
-            head = *h;
-        }
-    }
-    if (head < 0) {
-        // Selecting a bay is a tool change to its head, which prints that bay
-        // only once it is the head's routed bay.
-        return AmsErrorHelper::slot_ineligible(
-            lane_noun_for(slot_index), slot_index,
-            filament_op_eligibility_reason(FilamentOpEligibility::NotLoaded));
-    }
-    return do_change_tool(head);
-}
-
-AmsError AmsBackendMultiAce::do_change_tool(int tool_number) {
-    if (tool_number >= kHeads) {
-        return AmsErrorHelper::tool_out_of_range(tool_number);
-    }
-    AmsError err = AmsBackendSnapmaker::do_change_tool(tool_number);
-    if (err.success()) {
-        cancel_pending_load("a tool change");
-    }
-    return err;
-}
-
-AmsError AmsBackendMultiAce::do_park_active_tool() {
-    AmsError err = AmsBackendSnapmaker::do_park_active_tool();
-    if (err.success()) {
-        cancel_pending_load("a tool park");
-    }
-    return err;
-}
-
-AmsError AmsBackendMultiAce::do_filament_batch(const std::vector<int>& slots, bool load) {
-    std::vector<int> heads;
-    bool engine = false;
-    bool any_ace = false;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        engine = active_locked();
-        if (engine) {
-            for (int s : slots) {
-                int head = s;
-                if (s >= kHeads) {
-                    const auto h = head_for_global_locked(s);
-                    if (load || !h || routed_bay_locked(*h) != multiace::bay_of(s)) {
-                        return AmsErrorHelper::not_supported(
-                            load ? "Batch load from ACE bays"
-                                 : "Batch unload of unrouted ACE bays");
-                    }
-                    head = *h;
-                }
-                if (head < 0 || head >= kHeads) {
-                    return validate_slot_index_locked(head);
-                }
-                if (std::find(heads.begin(), heads.end(), head) == heads.end()) {
-                    heads.push_back(head);
-                    any_ace = any_ace || ace_fed_locked(head);
-                }
-            }
-        }
-    }
-    if (!engine) {
-        return AmsBackendSnapmaker::do_filament_batch(slots, load);
-    }
-    if (heads.empty()) {
-        return AmsErrorHelper::invalid_parameter("empty batch");
-    }
-    if (load && any_ace) {
-        return AmsErrorHelper::not_supported("Batch load into ACE-fed toolheads");
-    }
-    if (load) {
-        // Every head is checked before anything is sent: Klipper aborts the
-        // rest of a script at the first line that raises.
-        for (int h : heads) {
-            if (auto refusal = head_load_refusal(h, /*ace_head=*/false)) {
-                return *refusal;
-            }
-        }
-    }
-
-    if (!load) {
-        std::vector<int> loaded_heads;
-        for (int h = 0; h < kHeads; ++h) {
-            if (AmsBackendSnapmaker::slot_has_filament_at_toolhead(h)) {
-                loaded_heads.push_back(h);
-            }
-        }
-        std::vector<int> sorted = heads;
-        std::sort(sorted.begin(), sorted.end());
-        if (!loaded_heads.empty() && sorted == loaded_heads) {
-            // The engine's own unload-all: its loop walks all four heads and
-            // unloads every one whose motion sensor sees filament, ACE-fed,
-            // feeder and manual alike (its _unload_all_heads).
-            AmsError err = dispatch_feed(multiace::unload_all_gcode(), kEventUnloadComplete);
-            if (err.success()) {
-                cancel_pending_load("a batch operation");
-            }
-            return err;
-        }
-    }
-
-    // One engine command per head; Klipper stops the script at the first one
-    // that raises.
-    std::string script;
-    for (int h : heads) {
-        if (!script.empty()) {
-            script += "\n";
-        }
-        script += load ? multiace::load_gcode(h, std::nullopt) : multiace::unload_gcode(h);
-    }
-    AmsError err =
-        dispatch_feed(std::move(script), load ? kEventLoadComplete : kEventUnloadComplete);
-    if (err.success()) {
-        cancel_pending_load("a batch operation");
-    }
-    return err;
+    spdlog::warn("{} Not loading ACE {} bay {} into head {}: {}", backend_log_tag(),
+                 pending.bay.first + 1, pending.bay.second + 1, pending.head + 1, dropped);
+    emit_event(kEventError, fmt::format("{} bay {} was not loaded: {}", pending.unit_name,
+                                        helix::ui::lane_number(pending.bay.second), dropped));
 }
 
 // Dryer
 
-DryerInfo AmsBackendMultiAce::get_dryer_info(int unit) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (const multiace::Unit* u = unit_for_index_locked(unit)) {
-        return u->dryer;
+void AmsBackendMultiAce::on_dryer_settled_locked(int unit,
+                                                 const std::optional<DryingRequest>& start) {
+    // A unit out of reach would show its last reading for good.
+    const multiace::Unit* u = start ? nullptr : unit_for_index_locked(unit);
+    if (const auto dryer = u ? dryers_.find(u->idx) : dryers_.end(); dryer != dryers_.end()) {
+        dryer->second.active = false;
     }
-    return DryerInfo{.supported = false};
 }
 
-AmsError AmsBackendMultiAce::start_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    (void)fan_pct;
-    auto err = check_preconditions();
-    if (!err.success()) {
-        return err;
-    }
-    int ace = -1;
-    DryerInfo dryer;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (const multiace::Unit* u = unit_for_index_locked(unit)) {
-            ace = u->idx;
-            dryer = u->dryer;
-        }
-    }
-    if (ace < 0) {
-        return AmsErrorHelper::not_supported("Drying on a unit with no ACE");
-    }
-    const auto limits = DryerLimits::of(dryer);
-    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
-    if (!verdict.accepted()) {
-        return dryer_refusal_error(verdict, limits);
-    }
-    spdlog::info("{} Drying ACE {}: {}°C for {} minutes", backend_log_tag(), ace + 1, temp_c,
-                 duration_min);
-    return execute_gcode(multiace::dry_gcode(ace, static_cast<int>(temp_c), duration_min));
+std::optional<DryerInfo> AmsBackendMultiAce::dryer_locked(int unit) const {
+    const multiace::Unit* u = unit_for_index_locked(unit);
+    const auto dryer = u ? dryers_.find(u->idx) : dryers_.end();
+    return dryer == dryers_.end() ? std::nullopt : std::optional(dryer->second);
 }
 
-AmsError AmsBackendMultiAce::stop_drying(int unit) {
-    int ace = -1;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (const multiace::Unit* u = unit_for_index_locked(unit)) {
-            ace = u->idx;
-        }
+AmsError AmsBackendMultiAce::dryer_start_gcode_locked(const DryingRequest& request,
+                                                      std::string& gcode) const {
+    // The engine starts a dryer at any time; the ACE refuses one while it moves filament.
+    if (AmsError busy = ready_for_locked(Need::Idle); !busy.success()) {
+        return busy;
     }
-    if (ace < 0) {
-        return AmsErrorHelper::not_supported("Drying on a unit with no ACE");
-    }
-    spdlog::info("{} Stopping drying on ACE {}", backend_log_tag(), ace + 1);
-    return execute_gcode(multiace::stop_dry_gcode(ace));
+    gcode = multiace::dry_gcode(unit_for_index_locked(request.unit)->idx,
+                                static_cast<int>(request.temp_c), request.duration_min);
+    return AmsErrorHelper::success();
 }
 
-AmsError AmsBackendMultiAce::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
+AmsError AmsBackendMultiAce::dryer_stop_gcode_locked(int unit, std::string& gcode) const {
+    gcode = multiace::stop_dry_gcode(unit_for_index_locked(unit)->idx);
+    return AmsErrorHelper::success();
 }
 
 // Errors

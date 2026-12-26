@@ -62,17 +62,6 @@ class StubBackend : public helix::AmsBackendMock {
     [[nodiscard]] bool slot_has_filament_at_toolhead(int slot) const override {
         return slot == loaded_slot_;
     }
-    void set_event_callback(EventCallback callback) override {
-        events_ = callback;
-        helix::AmsBackendMock::set_event_callback(std::move(callback));
-    }
-    /// What Happy Hare's backend does when the reply came with the action at Idle.
-    void report_ignored() {
-        if (events_) {
-            events_(kEventOperationIgnored, "MMU_LOAD");
-        }
-    }
-    EventCallback events_;
     int load_calls = 0;
     helix::AmsError load_filament(int) override {
         ++load_calls;
@@ -203,19 +192,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "#1183: a timed-out op stops its spinner and
     process_lvgl(20); // let the thawed error callback drain before teardown
 }
 
-// AFC's stuck-action backstop resolves a wedged op to ERROR and nothing else. Happy Hare answers
-// ok for MMU_LOAD with its action still Idle, and the backend reports that from the reply.
-TEST_CASE_METHOD(LVGLUITestFixture, "#1183: ERROR and an ignored load fail the op, IDLE succeeds",
-                 "[ui_integration][filament][regression][1183][backend_ignored]") {
+// A stuck, refused or ignored operation ends in ERROR and nothing else.
+TEST_CASE_METHOD(LVGLUITestFixture, "#1183: ERROR fails the op, IDLE succeeds",
+                 "[ui_integration][filament][regression][1183]") {
     struct Row {
         const char* name;
-        std::optional<AmsAction> ends; ///< nullopt: the backend reports the load ignored
-        int state;                     ///< 0 idle, 2 done (checkmark)
+        AmsAction ends;
+        int state; ///< 0 idle, 2 done (checkmark)
     };
     const Row row = GENERATE(values<Row>({
         {"ERROR", AmsAction::ERROR, 0},
         {"IDLE", AmsAction::IDLE, 2},
-        {"ignored", std::nullopt, 0},
     }));
     CAPTURE(row.name);
     TimeoutHarness h(*this);
@@ -224,13 +211,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "#1183: ERROR and an ignored load fail the o
     REQUIRE(TA::op_load_state(*h.panel) == 1);
 
     // 600 ms clears kMinSpinnerVisibleMs, so a success would have reached the done state.
-    if (row.ends) {
-        h.publish_action(AmsAction::LOADING, 10);
-        h.publish_action(*row.ends, 600);
-    } else {
-        h.mock->report_ignored();
-        process_lvgl(600);
-    }
+    h.publish_action(AmsAction::LOADING, 10);
+    h.publish_action(row.ends, 600);
 
     CHECK_FALSE(TA::operation_active(*h.panel));
     CHECK(TA::op_load_state(*h.panel) == row.state);

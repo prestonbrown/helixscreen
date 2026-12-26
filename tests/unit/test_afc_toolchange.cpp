@@ -54,7 +54,7 @@ class AfcToolchangeTestHelper : public AmsBackendAfc {
 
     bool latched() {
         std::lock_guard<std::mutex> lock(mutex_);
-        return AfcTestAccess::timed_out_state(*this).has_value();
+        return job_.stuck();
     }
 };
 } // namespace helix
