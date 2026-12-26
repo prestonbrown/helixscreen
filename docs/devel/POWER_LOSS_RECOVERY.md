@@ -632,6 +632,12 @@ after, and `Ready` between commands. A wait that ends within `GCODE_IDLE_WAIT_S`
 reads `Ready`, which is why a firmware that prompts its own recovery is
 refused outright (below).
 
+Before it heats, the generic `prepare` selects the file and seeks (`M23`, `M26`), reads
+`virtual_sdcard.file_position` back and deselects it (`_check_seek`). A Klipper that
+leaves the position at 0 is refused (`seek_ignored`): Kalico's `bleeding-edge-v2` applies
+`M26` only inside a running print, so `M24` would print the file from its first line, its
+start macro and first layer included, with the part on the bed.
+
 1. `bed_wait`, `chamber_wait`, `nozzle_in_place`: `M140`, the chamber's
    `SET_HEATER_TEMPERATURE` and `M104` go out together, the nozzle heated where it
    stands, then the plugin waits for each. Nothing moves until the bed and the nozzle
@@ -766,7 +772,7 @@ for an unlisted printer, the XY homing check's code (`delta_kinematics`,
   `no_nozzle_target`, `no_purge_location`, `no_part_top`, `excluded_object_open`,
   `unsafe_value`, `printed_copy`, `qidi_landing_below_part`, `qidi_cache_mismatch`),
   `plr_klippy_error` (Klipper's text, a heat timeout, `set_homed_unsupported`,
-  `aborted`).
+  `seek_ignored`, `aborted`).
 - Single flight: each prepare or commit is a run with its own abort flag, taken before
   its first await; `plan`, `prepare`, `commit` and `discard` answer `plr_busy` until the
   previous run has exited. An abort is checked before every G-code send and immediately

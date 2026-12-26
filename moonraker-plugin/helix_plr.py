@@ -2371,6 +2371,8 @@ class HelixPlr:
                 profile = await self.profile()
                 motion = self._prepare_motion(plan, homed, z_now) \
                     if plan.backend == "generic" else None
+                if plan.backend == "generic":
+                    await self._check_seek(plan)
             except Exception:
                 self._sequence = previous
                 raise
@@ -2572,20 +2574,51 @@ class HelixPlr:
                 or (printed and Path(printed).resolve() != Path(name).resolve()):
             raise self._error("plr_scan_failed", "qidi_cache_mismatch: %s" % name, 409)
 
+    def _link_resume_file(self, plan: Any) -> None:
+        """Put RESUME_LINK in place when the plan starts through it."""
+        if plan.start_name != RESUME_LINK:
+            return
+        gc_path = self.helix.gc_path
+        link = gc_path / RESUME_LINK
+        target = (gc_path / (self.job or {}).get("filename", plan.filename)).resolve()
+        try:
+            if link.is_symlink() or link.exists():
+                link.unlink()
+            link.symlink_to(target)
+        except OSError as e:
+            raise self._error("plr_klippy_error", "cannot link %s: %s" % (RESUME_LINK, e), 500)
+
+    def _unlink_resume_file(self, plan: Any) -> None:
+        if plan.start_name == RESUME_LINK:
+            try:
+                (self.helix.gc_path / RESUME_LINK).unlink()
+            except OSError:
+                pass
+
+    async def _check_seek(self, plan: Any) -> None:
+        """Select the file and seek as the start will, without starting, and
+        read the position back. On Kalico's bleeding-edge-v2, M26 counts only
+        inside a running print: M24 would print the file from its first line,
+        with the part still on the bed. Nothing heats or moves here."""
+        self._link_resume_file(plan)
+        try:
+            await self.helix.klippy_apis.run_gcode(helix_plr_render.render_seek(plan))
+            vsd = _obj(await self._query({"virtual_sdcard": ["file_position"]}), "virtual_sdcard")
+            await self.helix.klippy_apis.run_gcode("SDCARD_RESET_FILE")
+        except Exception as e:
+            if getattr(e, "plr_code", None):
+                raise
+            raise self._error("plr_klippy_error", str(e), 500)
+        finally:
+            self._unlink_resume_file(plan)
+        if vsd.get("file_position") != plan.resume_offset:
+            raise self._error("plr_klippy_error", "seek_ignored: this Klipper starts a file at "
+                              "its first line whatever M26 says, so it can't resume", 409)
+
     async def _start(self, plan: Any, start: str) -> None:
         """Mark the job helix-initiated, then the single start command."""
         self._check_abort()
-        gc_path = self.helix.gc_path
-        link = None
-        if plan.start_name == RESUME_LINK:
-            link = gc_path / RESUME_LINK
-            target = (gc_path / (self.job or {}).get("filename", plan.filename)).resolve()
-            try:
-                if link.is_symlink() or link.exists():
-                    link.unlink()
-                link.symlink_to(target)
-            except OSError as e:
-                raise self._error("plr_klippy_error", "cannot link %s: %s" % (RESUME_LINK, e), 500)
+        self._link_resume_file(plan)
         # Read back by the resumed job's history event, also after a restart.
         await self._ns_put(RESUMING_KEY, {"start_name": plan.start_name,
                                           "history_name": plan.history_name})
@@ -2596,11 +2629,7 @@ class HelixPlr:
             await self.helix.klippy_apis.run_gcode(start)
         except Exception as e:
             self.helix.unmark_helix_initiated(plan.start_name)
-            if link is not None:
-                try:
-                    link.unlink()
-                except OSError:
-                    pass
+            self._unlink_resume_file(plan)
             self._notify(PROGRESS_EVENT, {"plan_id": plan.plan_id, "step": "start", "state": "failed"})
             raise self._error("plr_klippy_error", str(e), 500)
         self._notify(PROGRESS_EVENT, {"plan_id": plan.plan_id, "step": "start", "state": "done"})

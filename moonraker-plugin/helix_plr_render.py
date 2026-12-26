@@ -518,10 +518,14 @@ def _file_state_lines(plan: ResumePlan) -> List[str]:
     return out
 
 
+def render_seek(plan: ResumePlan) -> str:
+    """Select the file and move to the resume offset."""
+    return "M23 %s\nM26 S%d" % (plan.start_name, plan.resume_offset)
+
+
 def render_start(plan: ResumePlan) -> str:
     """The single start command: select, seek, the state selecting cleared, start."""
-    return "\n".join(["M23 %s" % plan.start_name, "M26 S%d" % plan.resume_offset]
-                     + _file_state_lines(plan) + ["M24"])
+    return "\n".join([render_seek(plan)] + _file_state_lines(plan) + ["M24"])
 
 
 def required_confirmations(tier: int, warnings: Sequence[str], bed_cold: bool) -> List[str]:

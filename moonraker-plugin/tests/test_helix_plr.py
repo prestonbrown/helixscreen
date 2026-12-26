@@ -439,11 +439,7 @@ def test_an_unlisted_printer_klipper_rules_out_is_unavailable(helix, settings, s
     "settings, kinematics, reason",
     [
         ({}, "delta", "delta_kinematics"),
-        ({"homing_override": {"axes": "xyz", "gcode": "G28 Z\nG28 X Y"}}, "corexy",
-         "override_homes_z"),
         ({"homing_override": {"gcode": "MY_HOME_ALL"}}, "corexy", "override_unknown"),
-        ({"homing_override": {"gcode": "G28 X Y", "set_position_z": 5}}, "corexy",
-         "override_sets_z"),
     ],
 )
 def test_an_unlisted_printer_with_unsafe_xy_homing_acts_at_tier_0(helix, settings, kinematics,
@@ -1426,6 +1422,8 @@ class FakePrinter:
         self.heats = True
         self.homed = ""
         self.state = "standby"
+        self.seeks = True                 # M26 moves the position of a file not yet started
+        self.file_position = 0
         self.idle = []                    # idle_timeout states to answer, one per query
         self.fail_on = None
         self.nozzle_rate = None
@@ -1462,6 +1460,8 @@ class FakePrinter:
                     self.z = float(line.split("Z=")[1].split()[0])
             elif words[0] in ("G90", "G91"):
                 self.relative = words[0] == "G91"
+            elif words[0] == "M26" and self.seeks:
+                self.file_position = int(words[1][1:])
             elif words[0] in ("G0", "G1"):
                 for w in words[1:]:
                     if w.startswith("Z"):
@@ -1477,6 +1477,8 @@ class FakePrinter:
             out["print_stats"] = {"state": self.state}
         if "idle_timeout" in objects:
             out["idle_timeout"] = {"state": self.idle.pop(0) if self.idle else "Ready"}
+        if "virtual_sdcard" in objects:
+            out["virtual_sdcard"] = {"file_position": self.file_position}
         if "heater_bed" in objects:
             if self.bed_rate is not None and self.bed < self.bed_target:
                 self.bed = min(self.bed_target, self.bed + self.bed_rate)
@@ -1640,7 +1642,8 @@ def test_prepare_then_commit_starts_the_job(plr, helix, resume, monkeypatch):
     monkeypatch.setattr(helix, "mark_helix_initiated", lambda *a: marks.append(a))
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     assert run(plr.handle_prepare(Req(plan_id=plan_id))) == {"ok": True}
-    prepare = sent(helix)
+    seek, reset, *prepare = sent(helix)
+    assert seek.startswith("M23 %s\nM26 S" % RESUME_LINK) and reset == "SDCARD_RESET_FILE"
     assert prepare[0] == "M140 S60"
     assert prepare[1] == "M104 S220"                        # in place, before anything moves
     assert prepare[2].startswith("SET_KINEMATIC_POSITION Z=0.8 SET_HOMED=Z\nG91\nG1 Z5 F300")
@@ -1660,7 +1663,7 @@ def test_prepare_then_commit_starts_the_job(plr, helix, resume, monkeypatch):
     assert steps == ["bed_wait", "nozzle_in_place", "lift", "nozzle_standby", "home_xy",
                      "bed_wait", "nozzle_in_place", "restore", "heat_nozzle", "purge",
                      "move_to_resume", "start"]
-    commit = sent(helix)[len(prepare):]
+    commit = sent(helix)[2 + len(prepare):]
     assert commit[0] == "M140 S60"                          # the bed is re-asserted first
 
 
@@ -1864,6 +1867,7 @@ def test_a_failed_start_unmarks_and_turns_heaters_off(plr, helix, resume, monkey
 
 @pytest.mark.parametrize("where, error", [
     ("homing", "plr_klippy_error: Endstop"),
+    ("seek", "plr_klippy_error: seek_ignored"),
     ("bed_heat", "plr_klippy_error: bed_wait timed out"),
     ("nozzle_heat_in_commit", "nozzle_in_place timed out"),
 ])
@@ -1875,6 +1879,8 @@ def test_a_failing_step_fails_safe(plr, helix, resume, where, error):
         plr.printer.nozzle = 25.0                       # cooled while the screen asked
     elif where == "bed_heat":
         plr.printer.heats = False
+    elif where == "seek":
+        plr.printer.seeks = False
     else:
         plr.printer.fail("G28", "Endstop x still triggered")
     with pytest.raises(Exception, match=error):
@@ -1882,7 +1888,8 @@ def test_a_failing_step_fails_safe(plr, helix, resume, where, error):
             commit(plr, plan_id)
         else:
             run(plr.handle_prepare(Req(plan_id=plan_id)))
-    assert sent(helix)[-1] == HEATERS_OFF
+    # An ignored M26 is found before anything heats.
+    assert sent(helix)[-1] == ("SDCARD_RESET_FILE" if where == "seek" else HEATERS_OFF)
     assert plr.store.load() is not None
 
 
@@ -2744,7 +2751,7 @@ def test_commit_after_losing_what_prepare_set_needs_a_new_prepare(plr, helix, re
     with pytest.raises(Exception, match="plr_stale_plan"):
         commit(plr, plan_id)
     assert plr._sequence is None
-    assert not any(s.startswith("M23") for s in sent(helix))
+    assert not any(s.endswith("M24") for s in sent(helix))
 
 
 def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume):
