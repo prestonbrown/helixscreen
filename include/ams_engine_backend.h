@@ -80,10 +80,12 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
 
     // Dryer, reached through EngineDryer
     [[nodiscard]] DryerInfo dryer_info_of(int unit) const;
-    AmsError start_dryer(const DryingRequest& request);
+    AmsError start_dryer(DryingRequest request);
     /// A new target or length for the running cycle; a negative one stays as it is.
     AmsError update_dryer(DryingRequest request);
     AmsError stop_dryer(int unit);
+    /// Stops @p gates and leaves the rest of the cycle running; the frames say what still heats.
+    AmsError stop_dryer_gates(int unit, const std::vector<int>& gates);
 
     /// What the tag of the spool in @p slot_index states, from tag_readings_.
     [[nodiscard]] std::optional<helix::ams::TagReading> tag_reading(int slot_index) const final;
@@ -169,8 +171,9 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
         (void)unit;
         return std::nullopt;
     }
-    /// The command for @p request, already inside the dryer's limits. Also sent to change a
-    /// running cycle where DryerInfo::supports_live_temp and supports_live_duration are both set.
+    /// The command for @p request, already inside the dryer's limits and asking for nothing
+    /// DryerInfo says it cannot do. Also sent to change a running cycle where
+    /// DryerInfo::supports_live_temp and supports_live_duration are both set.
     [[nodiscard]] virtual AmsError dryer_start_gcode_locked(const DryingRequest& request,
                                                             std::string& gcode) const {
         (void)request;
@@ -179,6 +182,24 @@ class AmsEngineBackend : public AmsSubscriptionBackend {
     }
     [[nodiscard]] virtual AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const {
         (void)unit;
+        (void)gcode;
+        return AmsErrorHelper::not_supported("Dryer");
+    }
+    /// The command for a new target alone, where DryerInfo::supports_live_temp is set and
+    /// supports_live_duration is not.
+    [[nodiscard]] virtual AmsError dryer_retarget_gcode_locked(int unit, float temp_c,
+                                                               std::string& gcode) const {
+        (void)unit;
+        (void)temp_c;
+        (void)gcode;
+        return AmsErrorHelper::not_supported("Dryer");
+    }
+    /// The command that stops @p gates only, where DryerInfo::supports_gate_selection is set.
+    [[nodiscard]] virtual AmsError dryer_stop_gates_gcode_locked(int unit,
+                                                                 const std::vector<int>& gates,
+                                                                 std::string& gcode) const {
+        (void)unit;
+        (void)gates;
         (void)gcode;
         return AmsErrorHelper::not_supported("Dryer");
     }
@@ -308,12 +329,18 @@ class EngineDryer final : public IDryer {
     AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override {
         return engine_.start_dryer(request(temp_c, duration_min, fan_pct, unit));
     }
+    AmsError start_drying_request(const DryingRequest& request) override {
+        return engine_.start_dryer(request);
+    }
     AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
                            int unit = 0) override {
         return engine_.update_dryer(request(temp_c, duration_min, fan_pct, unit));
     }
     AmsError stop_drying(int unit = 0) override {
         return engine_.stop_dryer(unit);
+    }
+    AmsError stop_drying_gates(int unit, const std::vector<int>& gates) override {
+        return gates.empty() ? engine_.stop_dryer(unit) : engine_.stop_dryer_gates(unit, gates);
     }
 
   private:

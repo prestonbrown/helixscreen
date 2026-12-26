@@ -661,7 +661,27 @@ void AmsEngineBackend::watch_dryer_locked(int unit, const DryerInfo& reading) {
     }
 }
 
-AmsError AmsEngineBackend::start_dryer(const DryingRequest& request) {
+namespace {
+/// What @p request asks for that @p dryer cannot do. Its humidity target is brought inside
+/// what the dryer takes.
+AmsError dryer_lacks(const DryerInfo& dryer, DryingRequest& request) {
+    if (!request.gates.empty() && !dryer.supports_gate_selection) {
+        return AmsErrorHelper::not_supported("Drying selected gates");
+    }
+    if (request.rotate && !dryer.supports_rotation) {
+        return AmsErrorHelper::not_supported("Rotating spools while drying");
+    }
+    if (request.humidity_pct) {
+        request.humidity_pct = dryer.humidity_target(*request.humidity_pct);
+        if (!request.humidity_pct) {
+            return AmsErrorHelper::not_supported("Dryer humidity target");
+        }
+    }
+    return AmsErrorHelper::success();
+}
+} // namespace
+
+AmsError AmsEngineBackend::start_dryer(DryingRequest request) {
     std::string gcode;
     uint64_t place = 0;
     {
@@ -672,6 +692,9 @@ AmsError AmsEngineBackend::start_dryer(const DryingRequest& request) {
         const std::optional<DryerInfo> dryer = dryer_locked(request.unit);
         if (!dryer) {
             return AmsErrorHelper::not_supported("Dryer");
+        }
+        if (AmsError refused = dryer_lacks(*dryer, request); !refused.success()) {
+            return refused;
         }
         const DryerLimits limits = DryerLimits::of(*dryer);
         if (!(limits.max_temp_c > 0.0f)) {
@@ -691,13 +714,26 @@ AmsError AmsEngineBackend::start_dryer(const DryingRequest& request) {
 }
 
 AmsError AmsEngineBackend::update_dryer(DryingRequest request) {
+    std::string retarget;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         const std::optional<DryerInfo> dryer = dryer_locked(request.unit);
-        // One command restates both, so a dryer that can change only one of them restarts.
+        // A change the dryer cannot take while it runs is the caller's to make by a restart.
         if (!dryer || !dryer->active || !dryer->supports_live_temp ||
-            !dryer->supports_live_duration) {
+            (!dryer->supports_live_duration && request.duration_min >= 0)) {
             return AmsErrorHelper::not_supported("Dryer");
+        }
+        if (!dryer->supports_live_duration) {
+            const DryerLimits limits = DryerLimits::of(*dryer);
+            if (!dryer_temp_in_range(limits, request.temp_c)) {
+                return dryer_refusal_error(
+                    {DryerRefusal::Temperature, request.temp_c, request.duration_min}, limits);
+            }
+            if (AmsError refused =
+                    dryer_retarget_gcode_locked(request.unit, request.temp_c, retarget);
+                !refused.success()) {
+                return refused;
+            }
         }
         if (request.temp_c < 0.0f) {
             request.temp_c = dryer->target_temp_c;
@@ -706,7 +742,7 @@ AmsError AmsEngineBackend::update_dryer(DryingRequest request) {
             request.duration_min = dryer->remaining_min;
         }
     }
-    return start_dryer(request);
+    return retarget.empty() ? start_dryer(std::move(request)) : execute_gcode(retarget);
 }
 
 AmsError AmsEngineBackend::stop_dryer(int unit) {
@@ -726,6 +762,25 @@ AmsError AmsEngineBackend::stop_dryer(int unit) {
         place = ++dryer_commands_;
     }
     return send_dryer(unit, std::nullopt, place, gcode);
+}
+
+AmsError AmsEngineBackend::stop_dryer_gates(int unit, const std::vector<int>& gates) {
+    std::string gcode;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (AmsError refused = started_locked(); !refused.success()) {
+            return refused;
+        }
+        const std::optional<DryerInfo> dryer = dryer_locked(unit);
+        if (!dryer || !dryer->supports_gate_selection) {
+            return AmsErrorHelper::not_supported("Drying selected gates");
+        }
+        if (AmsError refused = dryer_stop_gates_gcode_locked(unit, gates, gcode);
+            !refused.success()) {
+            return refused;
+        }
+    }
+    return execute_gcode(gcode);
 }
 
 AmsError AmsEngineBackend::send_dryer(int unit, const std::optional<DryingRequest>& start,
