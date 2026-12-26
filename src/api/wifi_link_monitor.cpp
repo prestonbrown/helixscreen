@@ -3,6 +3,7 @@
 
 #include "wifi_link_monitor.h"
 
+#include "http_executor.h"
 #include "text_io.h"
 #include "wifi_backend.h"
 #include "wifi_manager.h"
@@ -11,6 +12,7 @@
 
 #include <chrono>
 #include <fstream>
+#include <memory>
 #include <sstream>
 
 namespace helix {
@@ -220,28 +222,44 @@ void WifiLinkMonitor::poll() {
     }
     const std::string netdev = wifi->netdev_name();
     const bool freq_ok = wifi->reports_frequency();
-    wifi->get_status_async(
-        lifetime_.token(), [this, netdev, freq_ok](const WifiBackend::ConnectionStatus& st) {
-            std::string proc;
-            if (st.connected && !st.unresponsive) {
-                // /proc is a kernel table read, not a device round trip; absent
-                // off Linux.
-                std::ifstream f("/proc/net/wireless");
-                std::stringstream buf;
-                buf << f.rdbuf();
-                proc = buf.str();
-            }
-            const auto sample = link_sample_from_status(st, uptime_seconds(), proc, netdev);
-            if (!sample) {
-                spdlog::debug("[WifiLink] WiFi control unresponsive — no sample");
-                return;
-            }
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                frequency_available_ = freq_ok;
-            }
-            record(*sample);
+    wifi->get_status_async(lifetime_.token(), [this, netdev,
+                                               freq_ok](const WifiBackend::ConnectionStatus& st) {
+        auto& pool = http::HttpExecutor::fast();
+        if (!st.connected || st.unresponsive || !pool.running()) {
+            take_sample(st, {}, netdev, freq_ok);
+            return;
+        }
+        if (!radio_read_.expired()) { // L081_OK: get_status_async answers on the main thread
+            spdlog::debug("[WifiLink] The last radio read has not returned, no sample");
+            return;
+        }
+        // Opening the table takes the kernel's network lock, which a hung
+        // WiFi driver can hold for as long as it hangs.
+        auto reading = std::make_shared<char>();
+        radio_read_ = reading;
+        pool.submit([this, reading, tok = lifetime_.token(), st, netdev, freq_ok]() {
+            std::ifstream f("/proc/net/wireless");
+            std::stringstream buf;
+            buf << f.rdbuf();
+            tok.defer("WifiLinkMonitor::sample", [this, st, proc = buf.str(), netdev, freq_ok]() {
+                take_sample(st, proc, netdev, freq_ok);
+            });
         });
+    });
+}
+
+void WifiLinkMonitor::take_sample(const WifiBackend::ConnectionStatus& st, const std::string& proc,
+                                  const std::string& netdev, bool freq_ok) {
+    const auto sample = link_sample_from_status(st, uptime_seconds(), proc, netdev);
+    if (!sample) {
+        spdlog::debug("[WifiLink] WiFi control unresponsive — no sample");
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        frequency_available_ = freq_ok;
+    }
+    record(*sample);
 }
 
 void WifiLinkMonitor::record(const LinkSample& s) {
