@@ -6740,6 +6740,36 @@ std::string AmsBackendAfc::link_spool_refusal() const {
     return link_spool_refusal_locked();
 }
 
+void AmsBackendAfc::take_back_edit(int slot_index, uint64_t edit,
+                                   const std::optional<ams::FilamentSlotOverride>& record_before,
+                                   const std::string& reason) {
+    const ams::LaneId lane = lane_id(slot_index);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // Another command of the edit was refused first, or a newer edit stands in its place.
+        if (lane_edits_[slot_index] != edit) {
+            return;
+        }
+        ++lane_edits_[slot_index];
+        if (record_before) {
+            overrides_[slot_index] = *record_before;
+            if (override_store_) {
+                ams::save_override_async(override_store_.get(), slot_index, *record_before,
+                                         backend_log_tag(), "Override", lane);
+            }
+        } else {
+            overrides_.erase(slot_index);
+            if (override_store_) {
+                ams::clear_override_async(override_store_.get(), slot_index, backend_log_tag(),
+                                          "Override", lane);
+            }
+        }
+    }
+    ams::withdraw_pending(lane, reason);
+    repaint_slot_from_lane(slot_index);
+    emit_event(kEventSlotChanged, std::to_string(slot_index));
+}
+
 AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
     // Set when the material could not be expressed as a G-code parameter. Reported
     // after every other write has gone out, so a name AFC cannot store costs the user
@@ -6797,6 +6827,11 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         const bool record_holds_info =
             prior_record != overrides_.end() &&
             (!prior_record->second.brand.empty() || !prior_record->second.spool_name.empty());
+        // What a refused write puts back.
+        const std::optional<ams::FilamentSlotOverride> record_before =
+            prior_record != overrides_.end() ? std::make_optional(prior_record->second)
+                                             : std::nullopt;
+        const uint64_t edit = ++lane_edits_[slot_index];
         const bool info_changed =
             info.brand != before.brand ||
             info.firmware_filament_name() != before.firmware_filament_name() || record_holds_info ||
@@ -6839,27 +6874,28 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 info.spoolman_id > 0 && IMoonrakerAPI::is_safe_material_param(info.material)
                     ? filament::slicer_material(info.material)
                     : info.material;
-            // A SET_COLOR or SET_MATERIAL Moonraker refused never reached
-            // firmware, so its echo is not coming: the lane's pending edit is
-            // withdrawn and the lane shows what AFC holds. A TIMEOUT may
+            // A command Klipper refused never reached AFC, so its echo is not
+            // coming: the edit is taken back whole, HelixScreen's own record
+            // included, and the lane shows what AFC holds. A TIMEOUT may
             // still land, so it waits for the echo or the pending timeout. Deferred off the
             // callback's thread: apply_user_edit holds mutex_ across the
             // dispatches.
             const auto tok = lifetime_.token();
-            const auto withdraw_on_failure = [tok, this, slot_index](const char* what) {
-                return [tok, this, slot_index, what](const MoonrakerError& err) {
-                    if (err.type == MoonrakerErrorType::TIMEOUT) {
-                        return;
-                    }
-                    spdlog::warn("[AMS AFC] lane {} {} write refused: {}", slot_index + 1, what,
-                                 err.message);
-                    tok.defer("AmsBackendAfc::apply_user_edit.refused",
-                              [this, slot_index, message = err.message]() {
-                                  ams::withdraw_pending(lane_id(slot_index), message);
-                                  repaint_slot_from_lane(slot_index);
-                                  emit_event(kEventSlotChanged, std::to_string(slot_index));
-                              });
-                };
+            const auto send = [&](const std::string& command) {
+                execute_gcode(
+                    command, nullptr,
+                    [tok, this, slot_index, edit, record_before,
+                     command](const MoonrakerError& err) {
+                        if (err.type == MoonrakerErrorType::TIMEOUT) {
+                            return;
+                        }
+                        spdlog::warn("[AMS AFC] lane {} edit refused at {}: {}", slot_index + 1,
+                                     command, err.message);
+                        tok.defer("AmsBackendAfc::apply_user_edit.refused",
+                                  [this, slot_index, edit, record_before, message = err.message]() {
+                                      take_back_edit(slot_index, edit, record_before, message);
+                                  });
+                    });
             };
 
             // Spoolman ID FIRST — both branches of AFC's set_spoolID() rewrite the
@@ -6872,13 +6908,12 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             // which is why an edit needs two passes to stick.
 
             if (fetch_spool) {
-                execute_gcode(
-                    fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID={}", lane_name, info.spoolman_id));
+                send(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID={}", lane_name, info.spoolman_id));
             } else if (info.spoolman_id == 0 && old_spoolman_id > 0) {
                 // The empty id is AFC's unlink. A lane with remember_spool
                 // keeps its id through it (prestonbrown/helixscreen#1717), and
                 // then shows what AFC holds once the pending unlink times out.
-                execute_gcode(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID=", lane_name));
+                send(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID=", lane_name));
             }
 
             // A field AFC already holds as the edit states it, that the lane
@@ -6902,11 +6937,10 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             if (!fetch_spool && ams::is_declarable_color(info.color_rgb) && !color_held) {
                 char color_hex[8];
                 snprintf(color_hex, sizeof(color_hex), "%06X", info.color_rgb & 0xFFFFFF);
-                execute_gcode(fmt::format("SET_COLOR LANE={} COLOR={}", lane_name, color_hex),
-                              nullptr, withdraw_on_failure("colour"));
+                send(fmt::format("SET_COLOR LANE={} COLOR={}", lane_name, color_hex));
             } else if (!fetch_spool && !ams::is_declarable_color(info.color_rgb) &&
                        ams::is_declarable_color(before.color_rgb)) {
-                execute_gcode(fmt::format("SET_COLOR LANE={} COLOR=", lane_name));
+                send(fmt::format("SET_COLOR LANE={} COLOR=", lane_name));
             }
 
             // Material (validate to prevent command injection). The material
@@ -6917,12 +6951,11 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 // The lane shows what AFC takes from Spoolman.
                 release_fetched_fields(lane_id(slot_index));
             } else if (emptied && !before.material.empty()) {
-                execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL=", lane_name));
+                send(fmt::format("SET_MATERIAL LANE={} MATERIAL=", lane_name));
             } else if (!material_held && !afc_material.empty() &&
                        IMoonrakerAPI::is_safe_material_param(afc_material)) {
-                execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane_name,
-                                          IMoonrakerAPI::gcode_param_value(afc_material)),
-                              nullptr, withdraw_on_failure("material"));
+                send(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane_name,
+                                 IMoonrakerAPI::gcode_param_value(afc_material)));
             } else if (!material_held && !info.material.empty()) {
                 spdlog::warn("[AMS AFC] Skipping SET_MATERIAL - unsafe characters in: {}",
                              info.material);
@@ -6934,25 +6967,24 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             const bool weight_held =
                 keeps_fields && before.remaining_weight_g == info.remaining_weight_g;
             if (!fetch_spool && !weight_held && info.remaining_weight_g > 0) {
-                execute_gcode(set_weight_command(lane_name, info.remaining_weight_g));
+                send(set_weight_command(lane_name, info.remaining_weight_g));
                 // A weight AFC metered down holds a fraction the write drops.
                 restate_pending_as_stored(slot_index, std::nullopt, std::string(),
                                           set_weight_grams(info.remaining_weight_g));
             } else if (emptied && info.remaining_weight_g <= 0 && before.remaining_weight_g > 0) {
-                execute_gcode(set_weight_command(lane_name, 0.0f));
+                send(set_weight_command(lane_name, 0.0f));
             }
 
             if (temp_command) {
-                execute_gcode(*temp_command);
+                send(*temp_command);
             }
             // An empty value clears that field on AFC.
             if (info_sendable && info_changed) {
                 const auto quoted = [](const std::string& v) {
                     return v.empty() ? std::string() : IMoonrakerAPI::quoted_gcode_param_value(v);
                 };
-                execute_gcode(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane_name,
-                                          quoted(info.brand),
-                                          quoted(info.firmware_filament_name())));
+                send(fmt::format("SET_FILAMENT_INFO LANE={} VENDOR={} NAME={}", lane_name,
+                                 quoted(info.brand), quoted(info.firmware_filament_name())));
             }
 
             // The Orca filament id, where AFC has a lane field for it. Only an
@@ -6964,8 +6996,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 const bool wiped = fetch_spool || unlinking;
                 if (filament_id != afc_filament_id(before) || (wiped && !filament_id.empty())) {
                     if (filament_id.empty() || IMoonrakerAPI::is_safe_gcode_param(filament_id)) {
-                        execute_gcode(fmt::format("SET_FILAMENT_ID LANE={} FILAMENT_ID={}",
-                                                  lane_name, filament_id));
+                        send(fmt::format("SET_FILAMENT_ID LANE={} FILAMENT_ID={}", lane_name,
+                                         filament_id));
                     } else {
                         spdlog::warn("[AMS AFC] Skipping SET_FILAMENT_ID - unsafe id: {}",
                                      filament_id);

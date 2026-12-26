@@ -157,6 +157,11 @@ class StartedAfc : public helix::AmsBackendAfc {
     helix::AmsError execute_gcode(const std::string&) override {
         return helix::AmsErrorHelper::success();
     }
+    helix::AmsError execute_gcode(const std::string&, helix::SharedCallback<void()>,
+                                  helix::SharedCallback<void(const MoonrakerError&)>,
+                                  bool) override {
+        return helix::AmsErrorHelper::success();
+    }
 };
 
 } // namespace

@@ -50,6 +50,12 @@ class AfcRetentionHelper : public AmsBackendAfc {
         return AmsErrorHelper::success();
     }
 
+    AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> /*on_complete*/,
+                           helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/,
+                           bool /*silent*/) override {
+        return execute_gcode(gcode);
+    }
+
     bool has_gcode(const std::string& expected) const {
         return std::find(captured_gcodes.begin(), captured_gcodes.end(), expected) !=
                captured_gcodes.end();
