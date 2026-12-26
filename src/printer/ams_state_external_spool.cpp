@@ -527,6 +527,11 @@ void AmsState::persist_external_spool_identity() {
     if (!sources.spoolman.has_value() || !sources.record.has_value() || !record.has_value()) {
         return;
     }
+    // The record read so far predates an edit still on its way, so amending it
+    // would write that edit away.
+    if (sources.pending.has_value()) {
+        return;
+    }
     std::unordered_map<int, helix::ams::FilamentSlotOverride> amended{{kOwnBypassIndex, *record}};
     if (!helix::ams::persist_override_external_identity(nullptr, amended, kOwnBypassIndex,
                                                         *sources.spoolman, kBypassTag)) {

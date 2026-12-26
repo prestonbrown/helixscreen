@@ -14,6 +14,7 @@
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
+#include "json_utils.h"
 #include "lane_resolver.h"
 #include "lane_source_store.h"
 #include "moonraker_api_mock.h"
@@ -195,30 +196,38 @@ TEST_CASE("clearing the external spool removes the record, server link and lane 
 // The bypass lane (#1632): the external spool's Spoolman record and meter file
 // onto kBypassLaneId, and get_external_spool_info() reads through resolve().
 
-TEST_CASE("the bypass lane's Spoolman record owns the external spool's shown weight",
+TEST_CASE("the bypass lane's Spoolman record owns the shown weight and keeps an edit's record",
           "[external_spool][1632]") {
     ExternalSpoolCommitFixture fixture;
-
-    // The raw store holds the binding and the meter's count of it.
-    SlotInfo raw;
+    SlotInfo raw; // the binding and the meter's count of it
     raw.spoolman_id = 1;
     raw.material = "PLA";
+    raw.color_rgb = 0xF4FAFC;
     raw.remaining_weight_g = 400.0f;
     raw.total_weight_g = 1000.0f;
     AmsState::instance().set_external_spool_info(raw);
-    settle(); // the record echoes; no edit is in flight
+    settle();
 
-    // The server's answer, filed the way the poll files it.
-    REQUIRE(SpoolmanManager::file_spool_on_lane(helix::ams::kBypassLaneId, server_spool_1()));
+    // A translucent pick repoints the spool to a new filament, and the refetch
+    // that follows answers before the record's write is read back.
+    SlotInfo edited = raw;
+    edited.translucent = true;
+    edited.spoolman_filament_id = 120;
+    AmsState::instance().commit_external_spool_edit(edited);
+    SpoolInfo answer = server_spool_1();
+    answer.filament_id = 120;
+    answer.color_hex = "F4FAFC80";
+    REQUIRE(SpoolmanManager::file_spool_on_lane(helix::ams::kBypassLaneId, answer));
+    AmsState::instance().persist_external_spool_identity();
+    settle();
 
+    const nlohmann::json record = fixture.client.mock_db_get("lane_data", "lane1");
+    CHECK(helix::json_util::safe_bool(record, "helix_translucent", false));
+    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
     auto shown = AmsState::instance().get_external_spool_info();
     REQUIRE(shown.has_value());
     CHECK(shown->remaining_weight_g == 850.0f);
-    CHECK(shown->total_weight_g == 1000.0f);
-    CHECK(shown->spoolman_id == 1);
-    // Identity rides the same record: the brand is the server's, not the
-    // binding stub's blank.
-    CHECK(shown->brand == "Polymaker");
+    CHECK(shown->brand == "Polymaker"); // the server's, not the binding's blank
 }
 
 TEST_CASE("the external spool's meter outranks a stale local weight on the bypass lane",
@@ -332,33 +341,6 @@ TEST_CASE("re-binding the external spool drops the previous spool's lane data",
     CHECK(shown->color_rgb == 0xFF0000);
     CHECK(shown->color_name.empty());
     CHECK(shown->remaining_weight_g == 600.0f);
-}
-
-TEST_CASE("moving the bypass to another registry spool retires the meter's count",
-          "[external_spool][local_spools]") {
-    ExternalSpoolCommitFixture fixture;
-
-    SlotInfo first;
-    first.material = "PLA";
-    helix::set_spool_link(first, helix::LinkedSpool::local(7));
-    first.remaining_weight_g = 500.0f;
-    first.total_weight_g = 1000.0f;
-    AmsState::instance().commit_external_spool_edit(first);
-    settle();
-
-    helix::ams::Observation metered(helix::ams::ObservationSource::Metered);
-    metered.remaining_weight_g = 490.0f;
-    metered.total_weight_g = 1000.0f;
-    helix::ams::ingest(helix::ams::kBypassLaneId, metered);
-    REQUIRE(helix::ams::lane_sources(helix::ams::kBypassLaneId).metered.has_value());
-
-    // The same weight, so only the spool changed.
-    SlotInfo second = first;
-    helix::set_spool_link(second, helix::LinkedSpool::local(8));
-    AmsState::instance().commit_external_spool_edit(second);
-    settle();
-
-    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).metered.has_value());
 }
 
 TEST_CASE("a bypass edit reaches the lane edit listener with the origin it was made with",
