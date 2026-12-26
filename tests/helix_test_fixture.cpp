@@ -958,7 +958,8 @@ void HelixTestFixture::reset_all(bool case_start) {
     // process-wide executors. Waiting here, bounded, keeps that worker from
     // counting against the next test's inflight() reads.
     for (auto [name, exec] : {std::pair{"fast", &helix::http::HttpExecutor::fast()},
-                              std::pair{"slow", &helix::http::HttpExecutor::slow()}}) {
+                              std::pair{"slow", &helix::http::HttpExecutor::slow()},
+                              std::pair{"kernel", &helix::http::HttpExecutor::kernel()}}) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
         while (exec->inflight() != 0 && std::chrono::steady_clock::now() < deadline) {
             std::this_thread::sleep_for(std::chrono::milliseconds(2));

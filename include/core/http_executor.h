@@ -24,10 +24,12 @@ using HttpWork = helix::Callback<void()>;
 /// Bounded-worker executor for HTTP work, in place of per-request std::thread
 /// spawning, which fails with EAGAIN under thread exhaustion.
 ///
-/// Two process-wide instances are exposed — `fast()` for status/REST calls
+/// Three process-wide instances are exposed: `fast()` for status/REST calls
 /// (4 workers, preserves burst parallelism for thumbnail loading etc.)
-/// and `slow()` for large file transfers (1 worker, avoids head-of-line
-/// blocking quick requests behind multi-minute uploads).
+/// `slow()` for large file transfers (1 worker, avoids head-of-line
+/// blocking quick requests behind multi-minute uploads), and `kernel()` for
+/// network questions a hung driver can leave unanswered (1 worker, so a stuck
+/// one never costs a request its worker).
 ///
 /// Public API mirrors helix::bluetooth::BusThread for consistency:
 /// submit/run_sync/stop/on_thread.
@@ -47,7 +49,7 @@ class HttpExecutor {
     /// submit() on a pool that never started drops the work.
     void start();
 
-    /// Whether the workers are running. Main thread only.
+    /// Whether the workers are running. Any thread; start() and stop() are main thread only.
     [[nodiscard]] bool running() const {
         return running_;
     }
@@ -95,10 +97,11 @@ class HttpExecutor {
     std::size_t inflight() const noexcept;
 
     /// Process-wide executors.
-    static HttpExecutor& fast(); ///< REST/API/timelapse/thumbnails (4 workers)
-    static HttpExecutor& slow(); ///< large file transfers (1 worker)
-    static void start_all();     ///< called at app init
-    static void stop_all();      ///< called at app shutdown
+    static HttpExecutor& fast();   ///< REST/API/timelapse/thumbnails (4 workers)
+    static HttpExecutor& slow();   ///< large file transfers (1 worker)
+    static HttpExecutor& kernel(); ///< reads that take the kernel's network lock (1 worker)
+    static void start_all();       ///< called at app init
+    static void stop_all();        ///< called at app shutdown
 
   private:
     // Shared state held behind a shared_ptr so it survives past HttpExecutor
@@ -135,7 +138,7 @@ class HttpExecutor {
     // (the thread's final `done.store(true)` would otherwise UAF the raw
     // pointer after stop() clears `workers_`).
     std::vector<std::shared_ptr<Worker>> workers_;
-    bool running_ = false; // main-thread only; guarded by start/stop sequencing
+    std::atomic<bool> running_{false}; // written on the main thread only
 };
 
 } // namespace helix::http

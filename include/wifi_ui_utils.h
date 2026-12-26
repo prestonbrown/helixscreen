@@ -173,6 +173,14 @@ OsWifiLink probe_os_wifi_link(const std::string& sysfs_root = "/sys",
                               const std::string& proc_root = "/proc");
 
 /**
+ * @brief probe_os_wifi_link() for the UI thread
+ *
+ * The probe can hang with the WiFi driver. This waits briefly, then answers
+ * with the last result (KernelQuery), or no link when there is none.
+ */
+OsWifiLink current_os_wifi_link();
+
+/**
  * @brief The routable IPv4 address the kernel holds on an interface
  *
  * Reads the live socket table (getifaddrs). Link-local (169.254/16) and

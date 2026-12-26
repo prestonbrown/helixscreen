@@ -48,7 +48,7 @@ using namespace helix;
 // Default OS-level link probe: true when the kernel reports a wireless iface
 // with an up link. Overridable in tests via WiFiManagerTestAccess.
 std::function<bool()> WiFiManager::os_link_probe_ = []() {
-    return helix::ui::wifi::probe_os_wifi_link().has_link;
+    return helix::ui::wifi::current_os_wifi_link().has_link;
 };
 
 bool WiFiManager::os_link_up() {

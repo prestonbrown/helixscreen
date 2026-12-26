@@ -4,6 +4,7 @@
 #include "wifi_ui_utils.h"
 
 #include "core/file_io.h"
+#include "core/kernel_query.h"
 #include "core/log_redact.h"
 #include "helix_fs.h"
 #include "lvgl.h"
@@ -296,6 +297,11 @@ std::string iface_global_ipv4([[maybe_unused]] const std::string& iface) {
     freeifaddrs(ifap);
     return found;
 #endif
+}
+
+OsWifiLink current_os_wifi_link() {
+    static KernelQuery<OsWifiLink> query;
+    return query.ask([] { return probe_os_wifi_link(); }).value_or(OsWifiLink{});
 }
 
 OsWifiLink probe_os_wifi_link(const std::string& sysfs_root, const std::string& proc_root) {
