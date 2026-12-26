@@ -9,8 +9,10 @@
 #include "filament_slot_override_store.h"
 #include "json_fwd.h"
 #include "print_start_inputs.h"
+#include "test_helpers/ams_job_test_access.h"
 #include "test_helpers/seeded_override.h"
 
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -110,6 +112,11 @@ class SnapmakerTestAccess {
         for (auto& at : b.record_restore_sent_at_) {
             at -= AmsBackendSnapmaker::kRecordRestoreSettle;
         }
+    }
+    /// The action on show began @p elapsed ago.
+    static void age_action(AmsBackendSnapmaker& b, std::chrono::minutes elapsed) {
+        std::lock_guard<std::mutex> lock(b.mutex_);
+        AmsJobTestAccess::since(b.job_) = std::chrono::steady_clock::now() - elapsed;
     }
     /// End every wait for SpoolLink to state an edit, as wall time passing does.
     static void expire_spool_edits(AmsBackendSnapmaker& b) {

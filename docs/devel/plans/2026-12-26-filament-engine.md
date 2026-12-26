@@ -283,8 +283,8 @@ ToolChanger and INDX moved together, since INDX is a tool changer and sent throu
   waits 300 s for each head (150 s before). A batch timeout no longer sends ACTION=END into a
   batch that still runs: the job ends once Klipper is through.
 - **The engine's own `M104 S0` is not used here.** It names no head, and the U1 has four: after a
-  failed feed another head may be on the carriage. The backend schedules the cooldown for the
-  head it fed, by name. A backend with several nozzles must not set `ends_nozzle_off`,
+  feed another head may be on the carriage. The backend schedules the cooldown for the head
+  whose feed finished, by name; a failed feed leaves its nozzle hot for the retry. A backend with several nozzles must not set `ends_nozzle_off`,
   `heats_nozzle` or `nozzle_done` until the engine knows which head a job heats.
 - U1 plans set `firmware_phases`, `firmware_ends` and `RefusalReport::Console`: the channel
   states are the phases, and the firmware's own coded line explains a refusal.

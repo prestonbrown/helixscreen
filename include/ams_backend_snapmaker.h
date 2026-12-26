@@ -573,6 +573,7 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     void on_job_started_locked(const JobRequest& want, const JobPlan& plan) override;
     void on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) override;
     [[nodiscard]] JobVerdict judge_job_locked(const JobPlan& plan, JobOutcome outcome) override;
+    [[nodiscard]] std::chrono::seconds action_budget(AmsAction action) const override;
     void on_job_ended_locked(JobKind kind, const JobPlan& plan, JobOutcome outcome) override;
     void on_stopped() override;
     /// Type and color go to print_task_config, the head's firmware record: RESUME refuses a used
@@ -605,9 +606,6 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     void forget_batch_locked() {
         batch_.active = false;
     }
-    /// Head @p head heated for a feed that is over. Turns off that head's nozzle, whichever head
-    /// is on the carriage by then, after the post-operation delay and never during a print.
-    static void cool_head_later(int head);
 
   private:
     // Every member below is guarded by mutex_, and every *_locked() is called with it held,

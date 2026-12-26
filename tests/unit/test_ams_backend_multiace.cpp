@@ -743,6 +743,10 @@ TEST_CASE_METHOD(MultiAceFixture, "dry targets the unit", "[multiace]") {
     ace["ace"]["aces"][3]["dryer_status"] = json::object();
     b.frame(ace);
     CHECK(dryer.get_dryer_info(4).active);
+    REQUIRE(dryer.stop_drying(4).success());
+    CHECK(dryer.get_dryer_info(4).active);
+    b.last_ok();
+    CHECK_FALSE(dryer.get_dryer_info(4).active);
 }
 
 // Errors

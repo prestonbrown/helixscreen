@@ -9,12 +9,14 @@
 #include "batch_feed_reconcile.h"
 #include "klipper_extruder_naming.h"
 #include "lane_translation.h"
-#include "post_op_cooldown_manager.h"
+#include "snapmaker_channel_state.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <lvgl.h>
 #include <optional>
 #include <utility>
@@ -237,28 +239,28 @@ void AmsBackendSnapmaker::on_job_ended_locked(JobKind kind, const JobPlan& plan,
         }
         return;
     }
-    int head = fed_head_locked(plan.target_slot);
     if (kind == JobKind::Load && plan.action == AmsAction::LOADING) {
-        mark_load_unconfirmed_locked(head, "the load's command did not succeed");
+        mark_load_unconfirmed_locked(fed_head_locked(plan.target_slot),
+                                     "the load's command did not succeed");
     }
     // A batch whose heads all finished has nothing left to end: ACTION=END then would put back
     // the targets of its START over whatever was heated since.
     if (batch_.active) {
-        head = batch_.heads[batch_.cursor];
         spdlog::warn("{} batch script failed at head {}: clearing the firmware batch interlock",
-                     backend_log_tag(), head);
+                     backend_log_tag(), batch_.heads[batch_.cursor]);
         forget_batch_locked();
         lifetime_.token().defer("AmsBackendSnapmaker::end_batch", [this] { end_firmware_batch(); });
     }
-    if (outcome != JobOutcome::NotSent) {
-        cool_head_later(head);
-    }
 }
 
-void AmsBackendSnapmaker::cool_head_later(int head) {
-    if (head >= 0 && head < kNumTools) {
-        PostOpCooldownManager::instance().schedule(helix::extruder_name_for_tool(head));
-    }
+std::chrono::seconds AmsBackendSnapmaker::action_budget(AmsAction action) const {
+    // A hand feed waits on the user for as long as they take, and the head is held meanwhile.
+    const bool hand_feed =
+        std::any_of(channel_snapshots_.begin(), channel_snapshots_.end(), [](const auto& channel) {
+            return channel.state.rfind("manual_sta_", 0) == 0 &&
+                   helix::snapmaker::channel_state_in_progress(channel.state);
+        });
+    return hand_feed ? std::chrono::hours(24 * 7) : AmsEngineBackend::action_budget(action);
 }
 
 bool AmsBackendSnapmaker::unload_heats_hotend(int slot_index) const {

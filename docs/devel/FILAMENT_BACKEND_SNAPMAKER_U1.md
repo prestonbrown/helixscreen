@@ -326,16 +326,17 @@ ACE-Pro adapter, #974).
 decides when it is over (`src/printer/ams_backend_snapmaker_jobs.cpp#plan_job_locked`). What is this firmware's own:
 
 - **The end of a feed.** A feed shows as busy from the moment it is sent until both its answer
-  and the channel's terminal state are in, whichever comes last. One step reported for 15
-  minutes with no command of ours running shows a timeout error.
+  and the channel's terminal state are in, whichever comes last. One action reported for 15
+  minutes with no command of ours running shows a timeout error, except a hand feed
+  (`manual_sta_*`), which waits on the user.
 - **A lost answer.** A timeout ends nothing. The backend waits behind the script with `M400`, so
   a batch's interlock is never ended under a batch that still runs.
 - **A failure.** Klipper's own `!!` line explains a refused feed. A `*_fail` channel state shows
   the feeder's reason and stands until the next feed.
 - **The nozzle.** `FEED_AUTO` heats the head it feeds, and that head need not be on the carriage
-  when it ends. So the nozzle is turned off by name, for the head that was fed, after the
-  post-operation delay (`src/printer/ams_backend_snapmaker_jobs.cpp#cool_head_later`), never with a bare `M104 S0`.
-  A print that holds the printer keeps it hot. The bare `INNER_FILAMENT_UNLOAD` fallback names no
+  when it ends. So a finished feed's nozzle is turned off by name after the post-operation delay
+  (`PostOpCooldownManager`), never with a bare `M104 S0`. A print that holds the printer keeps it
+  hot, and a failed feed leaves it hot for the retry. The bare `INNER_FILAMENT_UNLOAD` fallback names no
   head and does not heat.
 
 ### Batch Load/Unload

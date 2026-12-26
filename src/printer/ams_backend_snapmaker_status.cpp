@@ -11,6 +11,7 @@
 #include "klipper_extruder_naming.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
+#include "post_op_cooldown_manager.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
@@ -515,9 +516,6 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
             if (!job_.running()) {
                 job_.clear_failure(); // the channel names the feeder and what to do
             }
-            if (op_info.is_fail && outcome_is_new) {
-                cool_head_later(i);
-            }
             system_info_.operation_detail = channel_fault_detail(has_error_token, error, op_state,
                                                                  helix::lane_noun_for(*this, i), i);
             channel_fault_text_ = ChannelFaultText{i, has_error_token, error, op_state,
@@ -540,7 +538,9 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
             if (outcome_is_new && ams_action_is_busy(fx.action)) {
                 fx.action = AmsAction::IDLE;
                 system_info_.operation_detail.clear();
-                cool_head_later(i);
+                // By name: another head may be on the carriage. A failed feed stays hot for the
+                // retry.
+                PostOpCooldownManager::instance().schedule(helix::extruder_name_for_tool(i));
                 fx.changed = true;
             }
         }
@@ -949,7 +949,7 @@ bool AmsBackendSnapmaker::retract_tag_reading_locked(int slot_index, SlotInfo& s
     // A user's own weight is told apart only by the lane holding an edit or a bound spool.
     const helix::ams::LaneSources sources = helix::ams::lane_sources(lane);
     const bool user_declared = sources.pending.has_value() || sources.spoolman.has_value();
-    if (!user_declared && slot.total_weight_g == cache->total_weight_g) {
+    if (!user_declared && slot.total_weight_g == cache->total_weight_g.value_or(0.0f)) {
         slot.total_weight_g = SlotInfo{}.total_weight_g;
     }
     if (const auto kept = tag_readings_.find(slot_index);
