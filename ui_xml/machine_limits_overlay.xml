@@ -24,195 +24,51 @@
       <!-- ================================================================== -->
       <!-- MAX VELOCITY -->
       <!-- ================================================================== -->
-      <lv_obj name="max_velocity_section"
-              width="100%" height="content" scrollable="false" style_pad_left="#space_lg" style_pad_right="#space_lg"
-              style_pad_top="#space_md" style_pad_bottom="#space_md" flex_flow="column" style_pad_gap="#space_sm">
-        <!-- Section Label -->
-        <lv_obj width="100%"
-                height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_main_place="space_between" style_flex_cross_place="center">
-          <lv_obj height="content"
-                  style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
-                  style_pad_gap="#space_sm">
-            <icon src="speed" size="sm" variant="secondary"/>
-            <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-              <text_body text="Max Velocity"/>
-              <text_small text="Maximum toolhead speed (mm/s)"/>
-            </lv_obj>
-          </lv_obj>
-          <!-- Current value: tap to type an exact number -->
-          <setting_value_field name="max_velocity_field"
-                               value_subject="max_velocity_display" callback="on_limit_field_clicked" user_data="0"/>
-        </lv_obj>
-        <!-- Slider -->
-        <lv_obj width="100%"
-                height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
-                style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
-          <text_small width="40" text="50"/>
-          <lv_slider name="max_velocity_slider"
-                     flex_grow="1" min_value="50" max_value="1000" value="300" style_margin_left="#space_sm"
-                     style_margin_right="#space_sm">
-            <event_cb trigger="released" callback="on_max_velocity_changed"/>
-          </lv_slider>
-          <text_small width="50" text="1000"/>
-        </lv_obj>
-      </lv_obj>
+      <machine_limit_section name="max_velocity_section"
+                             setting="max_velocity" icon="speed" title="Max Velocity"
+                             description="Maximum toolhead speed (mm/s)" field_user_data="0" min="50" max="1000"
+                             value="300" min_label="50" min_label_width="40" max_label="1000" max_label_width="50"
+                             callback="on_max_velocity_changed"/>
       <!-- Divider -->
       <divider_horizontal/>
       <!-- ================================================================== -->
       <!-- MAX ACCELERATION -->
       <!-- ================================================================== -->
-      <lv_obj name="max_accel_section"
-              width="100%" height="content" scrollable="false" style_pad_left="#space_lg" style_pad_right="#space_lg"
-              style_pad_top="#space_md" style_pad_bottom="#space_md" flex_flow="column" style_pad_gap="#space_sm">
-        <!-- Section Label -->
-        <lv_obj width="100%"
-                height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_main_place="space_between" style_flex_cross_place="center">
-          <lv_obj height="content"
-                  style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
-                  style_pad_gap="#space_sm">
-            <icon src="speed_up" size="sm" variant="secondary"/>
-            <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-              <text_body text="Max Acceleration"/>
-              <text_small text="Maximum acceleration (mm/s²)"/>
-            </lv_obj>
-          </lv_obj>
-          <!-- Current value: tap to type an exact number -->
-          <setting_value_field name="max_accel_field"
-                               value_subject="max_accel_display" callback="on_limit_field_clicked" user_data="1"/>
-        </lv_obj>
-        <!-- Slider -->
-        <lv_obj width="100%"
-                height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
-                style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
-          <text_small width="40" text="500"/>
-          <lv_slider name="max_accel_slider"
-                     flex_grow="1" min_value="500" max_value="50000" value="3000" style_margin_left="#space_sm"
-                     style_margin_right="#space_sm">
-            <event_cb trigger="released" callback="on_max_accel_changed"/>
-          </lv_slider>
-          <text_small width="55" text="50000"/>
-        </lv_obj>
-      </lv_obj>
+      <machine_limit_section name="max_accel_section"
+                             setting="max_accel" icon="speed_up" title="Max Acceleration"
+                             description="Maximum acceleration (mm/s²)" field_user_data="1" min="500" max="50000"
+                             value="3000" min_label="500" min_label_width="40" max_label="50000" max_label_width="55"
+                             callback="on_max_accel_changed"/>
       <!-- Divider -->
       <divider_horizontal/>
       <!-- ================================================================== -->
       <!-- ACCEL TO DECEL -->
       <!-- ================================================================== -->
-      <lv_obj name="accel_to_decel_section"
-              width="100%" height="content" scrollable="false" style_pad_left="#space_lg" style_pad_right="#space_lg"
-              style_pad_top="#space_md" style_pad_bottom="#space_md" flex_flow="column" style_pad_gap="#space_sm">
-        <!-- Section Label -->
-        <lv_obj width="100%"
-                height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_main_place="space_between" style_flex_cross_place="center">
-          <lv_obj height="content"
-                  style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
-                  style_pad_gap="#space_sm">
-            <icon src="speed_down" size="sm" variant="secondary"/>
-            <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-              <text_body text="Accel to Decel"/>
-              <text_small text="Acceleration to deceleration limit (mm/s²)"/>
-            </lv_obj>
-          </lv_obj>
-          <!-- Current value: tap to type an exact number -->
-          <setting_value_field name="accel_to_decel_field"
-                               value_subject="accel_to_decel_display" callback="on_limit_field_clicked" user_data="2"/>
-        </lv_obj>
-        <!-- Slider -->
-        <lv_obj width="100%"
-                height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
-                style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
-          <text_small width="40" text="500"/>
-          <lv_slider name="accel_to_decel_slider"
-                     flex_grow="1" min_value="500" max_value="50000" value="1500" style_margin_left="#space_sm"
-                     style_margin_right="#space_sm">
-            <event_cb trigger="released" callback="on_accel_to_decel_changed"/>
-          </lv_slider>
-          <text_small width="55" text="50000"/>
-        </lv_obj>
-      </lv_obj>
+      <machine_limit_section name="accel_to_decel_section"
+                             setting="accel_to_decel" icon="speed_down" title="Accel to Decel"
+                             description="Acceleration to deceleration limit (mm/s²)" field_user_data="2" min="500"
+                             max="50000" value="1500" min_label="500" min_label_width="40" max_label="50000"
+                             max_label_width="55" callback="on_accel_to_decel_changed"/>
       <!-- Divider -->
       <divider_horizontal/>
       <!-- ================================================================== -->
       <!-- SQUARE CORNER VELOCITY -->
       <!-- ================================================================== -->
-      <lv_obj name="square_corner_velocity_section"
-              width="100%" height="content" scrollable="false" style_pad_left="#space_lg" style_pad_right="#space_lg"
-              style_pad_top="#space_md" style_pad_bottom="#space_md" flex_flow="column" style_pad_gap="#space_sm">
-        <!-- Section Label -->
-        <lv_obj width="100%"
-                height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_main_place="space_between" style_flex_cross_place="center">
-          <lv_obj height="content"
-                  style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
-                  style_pad_gap="#space_sm">
-            <icon src="cube" size="sm" variant="secondary"/>
-            <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-              <text_body text="Square Corner Velocity"/>
-              <text_small text="Max speed through corners (mm/s)"/>
-            </lv_obj>
-          </lv_obj>
-          <!-- Current value: tap to type an exact number -->
-          <setting_value_field name="square_corner_velocity_field"
-                               value_subject="square_corner_velocity_display" callback="on_limit_field_clicked"
-                               user_data="3"/>
-        </lv_obj>
-        <!-- Slider -->
-        <lv_obj width="100%"
-                height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
-                style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
-          <text_small width="30" text="1"/>
-          <!-- Tenths, not whole mm/s: this value is tuned in 0.5 steps, so the
-               slider stores 10-200 and C++ divides by 10 (SCV_DIVISOR). The
-               end labels either side still read 1 and 20. -->
-          <lv_slider name="square_corner_velocity_slider"
-                     flex_grow="1" min_value="10" max_value="200" value="50" style_margin_left="#space_sm"
-                     style_margin_right="#space_sm">
-            <event_cb trigger="released" callback="on_square_corner_velocity_changed"/>
-          </lv_slider>
-          <text_small width="30" text="20"/>
-        </lv_obj>
-      </lv_obj>
+      <machine_limit_section name="square_corner_velocity_section"
+                             setting="square_corner_velocity" icon="cube" title="Square Corner Velocity"
+                             description="Max speed through corners (mm/s)" field_user_data="3" min="10" max="200"
+                             value="50" min_label="1" min_label_width="30" max_label="20" max_label_width="30"
+                             callback="on_square_corner_velocity_changed"/>
       <!-- Divider -->
       <divider_horizontal/>
       <!-- ================================================================== -->
       <!-- EXTRUDE/RETRACT SPEED (persisted setting)                          -->
       <!-- ================================================================== -->
-      <lv_obj name="extrude_speed_section"
-              width="100%" height="content" scrollable="false" style_pad_left="#space_lg" style_pad_right="#space_lg"
-              style_pad_top="#space_md" style_pad_bottom="#space_md" flex_flow="column" style_pad_gap="#space_sm">
-        <!-- Section Label -->
-        <lv_obj width="100%"
-                height="content" style_pad_all="0" scrollable="false" flex_flow="row"
-                style_flex_main_place="space_between" style_flex_cross_place="center">
-          <lv_obj height="content"
-                  style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
-                  style_pad_gap="#space_sm">
-            <icon src="nozzle" size="sm" variant="secondary"/>
-            <lv_obj height="content" style_pad_all="0" scrollable="false" flex_flow="column" style_pad_gap="#space_xxs">
-              <text_body text="Extrude Speed"/>
-              <text_small text="Extrude/retract feedrate (Saved)"/>
-            </lv_obj>
-          </lv_obj>
-          <!-- Current value: tap to type an exact number -->
-          <setting_value_field name="extrude_speed_field"
-                               value_subject="extrude_speed_display" callback="on_limit_field_clicked" user_data="4"/>
-        </lv_obj>
-        <!-- Slider -->
-        <lv_obj width="100%"
-                height="#input_height" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_top="#space_md"
-                style_pad_bottom="#space_md" scrollable="false" flex_flow="row" style_flex_cross_place="center">
-          <text_small width="30" text="1"/>
-          <lv_slider name="extrude_speed_slider"
-                     flex_grow="1" min_value="1" max_value="50" value="5" style_margin_left="#space_sm"
-                     style_margin_right="#space_sm">
-            <event_cb trigger="released" callback="on_extrude_speed_changed"/>
-          </lv_slider>
-          <text_small width="30" text="50"/>
-        </lv_obj>
-      </lv_obj>
+      <machine_limit_section name="extrude_speed_section"
+                             setting="extrude_speed" icon="nozzle" title="Extrude Speed"
+                             description="Extrude/retract feedrate (Saved)" field_user_data="4" min="1" max="50"
+                             value="5" min_label="1" min_label_width="30" max_label="50" max_label_width="30"
+                             callback="on_extrude_speed_changed"/>
       <!-- Divider -->
       <divider_horizontal/>
       <!-- ================================================================== -->
