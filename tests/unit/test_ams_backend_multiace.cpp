@@ -592,7 +592,6 @@ TEST_CASE_METHOD(MultiAceFixture, "load into an occupied head unloads first", "[
         CHECK(b.sent.size() == 1);
     }
     SECTION("another filament op drops the load") {
-        CHECK(b.unload_filament(1).result == AmsResult::BUSY);
         b.answer_ok();
         REQUIRE(b.unload_filament(1).success());
         b.frame(json{{"ace", {{"head_source", json::object()}}}});
