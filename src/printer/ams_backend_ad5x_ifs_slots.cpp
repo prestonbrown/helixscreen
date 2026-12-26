@@ -3,6 +3,7 @@
 #if HELIX_HAS_IFS
 
 #include "ams_backend_ad5x_ifs.h"
+#include "ams_backend_ad5x_ifs_internal.h"
 #include "core/run_after.h"
 #include "firmware_lane_writer.h"
 #include "i_moonraker_api.h"
@@ -25,6 +26,7 @@ using json = nlohmann::json;
 
 bool AmsBackendAd5xIfs::sync_override_to_firmware_locked(int slot_index, uint32_t firmware_color,
                                                          const std::string& firmware_material) {
+    drop_outgoing_temps_locked(slot_index, firmware_material);
     // The record carries what the firmware holds, for OrcaSlicer and other
     // lane_data readers; the lane itself shows the firmware reading filed
     // beside it, so an LCD or CHANGE_ZCOLOR edit wins whatever the record says.
@@ -473,6 +475,7 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
     // What the firmware edit command takes beyond type and color, where the
     // firmware writes lane_data.
     std::string identity_params;
+    std::shared_ptr<EditUndo> undo;
 
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -490,6 +493,7 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
                             lv_tr("Still reading the printer's lane records"),
                             lv_tr("Try again in a moment."));
         }
+        undo = begin_edit_undo_locked(slot_index, entry->info);
         normalized_material = write_port_locked(slot_index, entry->info, info);
 
         // Brand, spool, weights, colour name and temperatures go in the
@@ -525,12 +529,16 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
         // COLOR= absent means leave-alone and empty means clear; we hold
         // the full post-edit state, so always send both. COLOR is bare
         // hex because klipper's parser eats '#' as a comment start — the
-        // module re-prefixes it on its side.
+        // module re-prefixes it on its side. An unknown color goes out empty:
+        // the module purges in full after one, and shorter after a close one.
         auto err = execute_gcode(
             "IFS_SET_MATERIAL SLOT=" +
-            std::to_string(slot_index + 1) + // DISPLAY_NUMBERING_OK: gcode wire, not a label
-            " TYPE=" + normalized_material + " COLOR=" + color_hex + identity_params);
+                std::to_string(slot_index + 1) + // DISPLAY_NUMBERING_OK: gcode wire, not a label
+                " TYPE=" + normalized_material + " COLOR=" +
+                (ams::is_declarable_color(info.color_rgb) ? color_hex : "") + identity_params,
+            nullptr, undo_edit_if_rejected(undo));
         if (!err.success()) {
+            undo_edit(undo, err.user_msg);
             return err;
         }
     } else {
@@ -543,6 +551,7 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
         // picked up without ceremony.
         auto err = write_adventurer_json(slot_index, color_hex, normalized_material);
         if (!err.success()) {
+            undo_edit(undo, err.user_msg);
             return err;
         }
 
@@ -554,12 +563,19 @@ AmsError AmsBackendAd5xIfs::apply_user_edit(int slot_index, const SlotInfo& info
         if (has_ifs_vars_) {
             std::string colors_val;
             std::string types_val;
+            // The color the file got, without its '#'.
+            std::string plugin_color =
+                ams_backend_ad5x_ifs_detail::ffm_fields_for_slot(color_hex, normalized_material)
+                    .color;
+            if (!plugin_color.empty()) {
+                plugin_color.erase(0, 1);
+            }
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 // The payload replaces the plugin's whole list, so splice the
                 // edited lane's values over the firmware-truth arrays; every
                 // other lane keeps what the printer last said.
-                colors_val = build_ifs_list_value(/*colors=*/true, slot_index, color_hex);
+                colors_val = build_ifs_list_value(/*colors=*/true, slot_index, plugin_color);
                 types_val = build_ifs_list_value(/*colors=*/false, slot_index, normalized_material);
             }
             auto colors_err = write_ifs_var("colors", colors_val);
@@ -601,6 +617,79 @@ void AmsBackendAd5xIfs::prepare_lane_repaint_locked(int slot_index, SlotInfo& sl
         slot.color_name = ovr->color_name;
     } else {
         slot.color_name.clear();
+    }
+    slot.nozzle_temp_min = 0;
+    slot.nozzle_temp_max = 0;
+    slot.nozzle_temp_recommended = 0;
+    // A firmware that writes lane_data states the bed temperature it holds.
+    if (firmware_writes_lane_records_ != true) {
+        slot.bed_temp = 0;
+    }
+    if (ovr != nullptr) {
+        paint_record_temps_locked(slot_index, slot, *ovr);
+    }
+}
+
+void AmsBackendAd5xIfs::paint_record_temps_locked(
+    int slot_index, SlotInfo& slot, const helix::ams::FilamentSlotOverride& ovr) const {
+    const auto& pending = helix::ams::lane_sources(lane_id(slot_index)).pending;
+    const std::string& firmware_material = materials_[static_cast<size_t>(slot_index)];
+    std::string material;
+    if (pending && pending->material) {
+        // The record already holds the edit's temperatures.
+        material = *pending->material;
+    } else if (ovr.material.empty() || ovr.material == firmware_material) {
+        material = firmware_material;
+    } else {
+        return;
+    }
+
+    int nozzle = ovr.nozzle_temp;
+    int bed = ovr.bed_temp;
+    if (firmware_writes_lane_records_ == true) {
+        bed = 0;
+    } else {
+        // Our lane_data record always names temperatures, the material's own
+        // where nobody set any. Those stay unsaid: as one number they would
+        // narrow the material's range.
+        helix::ams::FilamentSlotOverride unset;
+        unset.material = material;
+        const helix::ams::ResolvedTemps defaults = helix::ams::resolved_temps(unset);
+        nozzle = nozzle == defaults.nozzle_temp ? 0 : nozzle;
+        bed = bed == defaults.bed_temp ? 0 : bed;
+    }
+    if (nozzle > 0) {
+        slot.nozzle_temp_min = nozzle;
+        slot.nozzle_temp_max = nozzle;
+    }
+    if (bed > 0) {
+        slot.bed_temp = bed;
+    }
+}
+
+void AmsBackendAd5xIfs::drop_outgoing_temps_locked(int slot_index,
+                                                   const std::string& observed_material) {
+    const auto it = overrides_.find(slot_index);
+    if (it == overrides_.end() || observed_material.empty()) {
+        return;
+    }
+    const auto baseline = last_firmware_material_.find(slot_index);
+    const bool has_baseline = baseline != last_firmware_material_.end();
+    const auto& pending = helix::ams::lane_sources(lane_id(slot_index)).pending;
+    bool outgoing = false;
+    if (pending && pending->material) {
+        // The firmware still states the old type until the edit's echo.
+        outgoing = has_baseline && baseline->second != observed_material &&
+                   *pending->material != observed_material;
+    } else {
+        const std::string owner = !it->second.material.empty() ? it->second.material
+                                  : has_baseline               ? baseline->second
+                                                               : std::string{};
+        outgoing = !owner.empty() && owner != observed_material;
+    }
+    if (outgoing) {
+        it->second.nozzle_temp = 0;
+        it->second.bed_temp = 0;
     }
 }
 
@@ -803,6 +892,11 @@ std::string AmsBackendAd5xIfs::build_ifs_list_value(bool colors, int override_sl
             return override_value;
         }
         const auto i = static_cast<size_t>(port - 1);
+        // The parse's "no color" placeholder is no gray to match a lane by.
+        static const std::string kNoColor;
+        if (colors && colors_[i] == "808080") {
+            return kNoColor;
+        }
         return colors ? colors_[i] : materials_[i];
     };
     std::string ss = "\"[";

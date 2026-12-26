@@ -510,6 +510,7 @@ TEST_CASE("AD5X IFS a failed macro puts its own op in ERROR with the firmware's 
         MoonrakerErrorType type;
         bool other_direction; // the failure is for the op not in flight
         bool fails;
+        bool change = false; // a tool change, its old lane coming out when it fails
     };
     const Row rows[] = {
         {"load", false, MoonrakerErrorType::JSON_RPC_ERROR, false, true},
@@ -517,6 +518,8 @@ TEST_CASE("AD5X IFS a failed macro puts its own op in ERROR with the firmware's 
         {"an RPC timeout", false, MoonrakerErrorType::TIMEOUT, false, false},
         {"an unload's failure during a load", false, MoonrakerErrorType::JSON_RPC_ERROR, true,
          false},
+        {"a tool change", false, MoonrakerErrorType::JSON_RPC_ERROR, false, true, true},
+        {"a tool change's RPC timeout", false, MoonrakerErrorType::TIMEOUT, false, false, true},
     };
     for (const auto& row : rows) {
         INFO(row.name);
@@ -527,6 +530,13 @@ TEST_CASE("AD5X IFS a failed macro puts its own op in ERROR with the firmware's 
             Ad5xIfsTestAccess::set_current_slot(backend, 0, /*filament_loaded=*/true);
             Ad5xIfsTestAccess::set_head_filament(backend, true);
             REQUIRE(backend.unload_filament(0).success());
+        } else if (row.change) {
+            Ad5xIfsTestAccess::status_frame(backend, helix::test::ad5x_identity_tool_map_frame());
+            REQUIRE(backend.change_tool(1).success());
+            // The old strand moving past the sensor, and the console naming its
+            // unload, end nothing.
+            Ad5xIfsTestAccess::status_frame(backend, helix::test::make_motion_sensor(true));
+            Ad5xIfsTestAccess::on_gcode_response_line(backend, "// Unloading filament from IFS");
         } else {
             REQUIRE(backend.load_filament(1).success());
         }

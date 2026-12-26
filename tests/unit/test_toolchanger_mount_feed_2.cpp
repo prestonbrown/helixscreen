@@ -166,6 +166,14 @@ TEST_CASE_METHOD(BusyGuardFixture,
     // The cleanup's answer ended the run.
     CHECK_FALSE(tc.can_cancel_operation());
     CHECK(tc.get_current_action() == AmsAction::IDLE);
+
+    // A swap whose homing times out was never sent, so only that answer ends it.
+    set_idle_printing(false);
+    mock_client.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "timed out", "G28");
+    REQUIRE(tc.change_tool(1).success());
+    CHECK(tc.get_current_action() == AmsAction::SELECTING);
+    drain();
+    CHECK(tc.get_current_action() == AmsAction::IDLE);
 }
 
 // The run machinery: the wait's clock, a lost printer, a print, a missing

@@ -2193,6 +2193,9 @@ void AmsBackendCfs::converge_box_lanes_locked(BoxFrame& f) {
                     backend_log_tag());
             }
             apply_resolved_lane(slot, global_idx);
+            // The box states its catalog's temperatures for the material code,
+            // not those of the product picked on the lane.
+            apply_record_temps_locked(global_idx, slot);
         }
     }
 }
@@ -2647,16 +2650,6 @@ AmsError AmsBackendCfs::do_cancel() {
     return execute_gcode("CANCEL_PRINT");
 }
 
-namespace {
-
-/// Put @p info's filament fields on @p bay, covering every SlotInfo field the
-/// caller may have set, so get_slot_info returns them at once.
-void write_filament_fields(SlotInfo& bay, const SlotInfo& info) {
-    helix::ams::copy_resolver_owned_identity(bay, info);
-}
-
-} // namespace
-
 SlotInfo* AmsBackendCfs::bay_locked(int slot_index) {
     for (auto& unit : system_info_.units) {
         int first = unit.first_slot_global_index;
@@ -2722,7 +2715,7 @@ AmsError AmsBackendCfs::apply_user_edit(int slot_index, const SlotInfo& info) {
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (SlotInfo* target = bay_locked(slot_index)) {
-                write_filament_fields(*target, written);
+                target->assign_filament_fields(written);
             }
         }
         record();
@@ -3327,6 +3320,7 @@ AmsError AmsBackendCfs::enable_bypass() {
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        ++bypass_request_;
         bypass_declared_ = true;
         persist_bypass_declared_locked(true);
         derive_stock_bypass_locked();
@@ -3373,31 +3367,45 @@ AmsError AmsBackendCfs::disable_bypass() {
         return dispatch_action_script(unload_gcode(macro_variant_));
     }
 
+    uint64_t request = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!bypass_declared_ && system_info_.current_slot != -2) {
             return AmsErrorHelper::success();
         }
-        // Only the declaration is cleared. current_slot stays with the
-        // derivation: if the toolhead sensor still sees the external filament,
-        // bypass IS still engaged (the next update would re-derive -2 anyway),
-        // and it clears the moment the user pulls the filament free.
-        bypass_declared_ = false;
-        persist_bypass_declared_locked(false);
+        request = ++bypass_request_;
     }
-    // Re-arm the box's print participation (the enable=0 sent when bypass was
-    // declared). Fire-and-forget restore: if this send fails, the box stays
-    // stood down and the next enable/disable cycle retries — the safer of the
-    // two stale states.
-    {
-        auto err = execute_gcode("BOX_ENABLE_CFS_PRINT ENABLE=1");
-        if (err.result != AmsResult::SUCCESS) {
-            return err;
+    const auto withdraw = [this, request]() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (request != bypass_request_) {
+                return;
+            }
+            // Only the declaration is cleared. current_slot stays with the
+            // derivation: if the toolhead sensor still sees the external
+            // filament, bypass IS still engaged (the next update would
+            // re-derive -2 anyway), and it clears the moment the user pulls the
+            // filament free.
+            bypass_declared_ = false;
+            persist_bypass_declared_locked(false);
         }
-    }
-    spdlog::info("[AMS CFS] Bypass disabled (stock dialect): CFS print feed re-armed, "
-                 "declaration cleared");
-    return AmsErrorHelper::success();
+        spdlog::info("[AMS CFS] Bypass disabled (stock dialect): CFS print feed re-armed, "
+                     "declaration cleared");
+        emit_event(EVENT_STATE_CHANGED);
+    };
+    // Re-arm the box's print participation (the enable=0 sent when bypass was
+    // declared). The declaration stands until Klipper has run this: a box left
+    // stood down with nothing declared would feed no print, and a second
+    // disable would find nothing to undo.
+    return execute_gcode(
+        "BOX_ENABLE_CFS_PRINT ENABLE=1", withdraw, [withdraw](const MoonrakerError& err) {
+            if (err.command_may_still_run()) {
+                // Still queued behind a longer script, and runs after it.
+                withdraw();
+                return;
+            }
+            spdlog::warn("[AMS CFS] CFS print feed not re-armed, bypass stays on: {}", err.message);
+        });
 }
 
 std::optional<SlotInfo> AmsBackendCfs::external_spool_reading() const {
@@ -3982,6 +3990,36 @@ void AmsBackendCfs::abort_action_state(const MoonrakerError& err, bool script_se
     });
 }
 
+void AmsBackendCfs::unwind_action_script() {
+    // The Fork dialect reimplements the box in Python: its scripts carry no
+    // envelope, and it defines no fan macros at all.
+    if (!api_ || macro_variant_ == CfsMacroVariant::Fork) {
+        return;
+    }
+    // The wrap_with_park envelope emits BOX_SAVE_FAN + SAVE_GCODE_STATE upfront
+    // and relies on the tail of the script to restore them, but Klipper macros
+    // have no try/finally: a body that raised mid-sequence (key849, key851,
+    // min_extrude_temp, etc.) never ran the restore lines. Each cleanup is its
+    // own gcode_script with empty callbacks, so one failing (e.g.
+    // RESTORE_GCODE_STATE when no save exists because SAVE never ran) doesn't
+    // block the other. Worst case: cleanup is a no-op.
+    //
+    // BOX_RESTORE_FAN exists on both K1 and K2: a symbol grep of
+    // box_wrapper.cpython-38-mipsel-linux-gnu.so in
+    // CR4CU220812S11_ota_img_V2.3.5.34 shows K1 has the command (#1278).
+    //
+    // Both sends declare caller_surfaces_errors=false: the empty error
+    // callbacks report nothing, and failure here is EXPECTED (a
+    // RESTORE_GCODE_STATE with no prior SAVE is an error by design), so
+    // GcodeErrorRouter must stay free to decide rather than dedup against a
+    // report nobody made.
+    for (const char* gcode : {"BOX_RESTORE_FAN", "RESTORE_GCODE_STATE NAME=helix_cfs_load"}) {
+        api_->execute_gcode(
+            gcode, []() {}, [](const MoonrakerError&) {}, IMoonrakerAPI::kAmsOperationTimeoutMs,
+            /*silent=*/false, /*on_queued=*/nullptr, /*caller_surfaces_errors=*/false);
+    }
+}
+
 AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
     if (!api_) {
         return AmsErrorHelper::not_connected("IMoonrakerAPI not available");
@@ -4006,44 +4044,21 @@ AmsError AmsBackendCfs::dispatch_action_script(std::string gcode) {
     auto on_error = [this, token](const MoonrakerError& err) {
         // Marshal member writes (system_info_) to the main thread.
         token.defer("AmsBackendCfs::action_err", [this, err]() {
-            abort_action_state(err);
-
-            // Best-effort unwind. The wrap_with_park envelope emits
-            // BOX_SAVE_FAN + SAVE_GCODE_STATE upfront and relies on the
-            // tail of the script to restore them — but Klipper macros
-            // have no try/finally, so if the body raised mid-sequence
-            // (key849, key851, min_extrude_temp, etc.) the restore lines
-            // never ran. Fire each cleanup as a separate gcode_script
-            // with empty callbacks so one failing (e.g. RESTORE_GCODE_STATE
-            // when no save exists because SAVE never ran) doesn't block
-            // the other. Worst case: cleanup is a no-op.
-            if (api_) {
-                // BOX_RESTORE_FAN exists on BOTH K1 and K2, and both envelopes
-                // run BOX_SAVE_FAN, so both need the unwind. A symbol grep of
-                // box_wrapper.cpython-38-mipsel-linux-gnu.so in
-                // CR4CU220812S11_ota_img_V2.3.5.34 shows K1 has the command (#1278).
-                // The Fork dialect is the real exception — it reimplements the
-                // box in Python and defines no fan macros at all.
-                //
-                // Both unwind sends declare caller_surfaces_errors=false: the
-                // empty error callbacks report nothing, and failure here is
-                // EXPECTED (a RESTORE_GCODE_STATE with no prior SAVE is an
-                // error by design), so GcodeErrorRouter must stay free to
-                // decide rather than dedup against a report nobody made.
-                if (macro_variant_ != CfsMacroVariant::Fork) {
-                    api_->execute_gcode(
-                        "BOX_RESTORE_FAN", []() {}, [](const MoonrakerError&) {},
-                        IMoonrakerAPI::kAmsOperationTimeoutMs, /*silent=*/false,
-                        /*on_queued=*/nullptr, /*caller_surfaces_errors=*/false);
-                }
-                if (macro_variant_ != CfsMacroVariant::Fork) {
-                    api_->execute_gcode(
-                        "RESTORE_GCODE_STATE NAME=helix_cfs_load", []() {},
-                        [](const MoonrakerError&) {}, IMoonrakerAPI::kAmsOperationTimeoutMs,
-                        /*silent=*/false, /*on_queued=*/nullptr,
-                        /*caller_surfaces_errors=*/false);
-                }
+            const auto failed = [this](const MoonrakerError& e) {
+                abort_action_state(e);
+                unwind_action_script();
+            };
+            if (!err.command_may_still_run()) {
+                failed(err);
+                return;
             }
+            // The unwind repeats what the script's own tail did if it got there.
+            wait_out_script(
+                [this]() {
+                    unwind_action_script();
+                    finish_action();
+                },
+                failed);
         });
     };
 

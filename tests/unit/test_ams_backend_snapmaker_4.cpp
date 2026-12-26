@@ -1027,6 +1027,21 @@ TEST_CASE_METHOD(SnapmakerFixture,
     CHECK(writes[1] == "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 FILAMENT_COLOR_RGBA=FF9800FF");
     CHECK(h.backend.get_slot_info(0).material == "ASA");
 
+    SECTION("an edit the printer refuses leaves the declared spool") {
+        SlotInfo edit = h.backend.get_slot_info(0);
+        const std::string brand = edit.brand;
+        edit.material = "PETG";
+        edit.brand = "Elegoo";
+        h.printer.client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, "refused",
+                                                "SET_PRINT_FILAMENT_CONFIG");
+        helix::test::edit_slot_as_user(h.backend, 0, edit);
+        FilamentRecordHarness::drain();
+        CHECK(h.backend.get_slot_info(0).material == "ASA");
+        CHECK(h.backend.get_slot_info(0).brand == brand);
+        const auto record = SnapmakerTestAccess::get_override(h.backend, 0);
+        REQUIRE(record);
+        CHECK(record->brand == brand);
+    }
     SECTION("the same silence again sends nothing more") {
         h.printer.client.clear_gcode_script_history();
         h.frame(make_head_record(0, "NONE", "FFFFFFFF"));

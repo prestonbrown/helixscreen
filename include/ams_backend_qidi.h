@@ -316,6 +316,11 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     /// the extruder.
     [[nodiscard]] std::string build_unload_gcode(int slot_index, int temp) const;
 
+    /// Send @p script, which heats the nozzle and cools it on its last line. Klipper
+    /// drops the rest of a script that raises, so the nozzle is then turned off from
+    /// here, unless a print holds it. @p home homes first where needed.
+    AmsError send_nozzle_script(const std::string& script, bool home);
+
     /// Detect firmware-version-dependent capabilities from the macro set and log
     /// a fingerprint. The 1.1.x -> 01.01.02 QIDI refactor changes the macro
     /// surface (e.g. T0-T3 absent on Q2 1.1.1), so we branch on capability rather
@@ -404,6 +409,8 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     std::vector<std::time_t> dry_end_epoch_; ///< Per-unit drying end time (epoch s), 0 = none
     /// Per-unit time end_overrun_heat() turns the heat off, empty = never
     std::vector<std::optional<std::chrono::steady_clock::time_point>> dry_off_at_;
+    /// Drying starts sent per unit, so a stop's answer never clears a cycle started since.
+    std::unordered_map<int, unsigned> dry_starts_;
     bool drying_timer_supported_ = false; ///< box_extras drying timer seen -> use ENABLE_BOX_DRY
     std::function<std::time_t()> now_fn_ = [] { return std::time(nullptr); };
     std::function<std::chrono::steady_clock::time_point()> steady_now_fn_ =

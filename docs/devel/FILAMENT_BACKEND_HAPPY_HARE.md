@@ -229,6 +229,8 @@ lane shows the gate map, filed as the lane's `Firmware` source.
   version reads `TEMP=0` as "keep" (Happy Hare v4 commands/mmu_gate_map.py, v3 mmu.py
   cmd_MMU_GATE_MAP). Clear Spool names `TEMP={default_extruder_temp}`, so a cleared gate returns
   to the default temperature whether the firmware keeps or resets an omitted `TEMP`.
+  HelixScreen's own record is saved once Klipper has run the command; a refused edit puts the
+  gate's previous filament back (`send_gate_edit()`).
 - **Fields the gate map cannot hold** (brand before v4, total and remaining weight before 4.2,
   colour name, catalog pick) go to HelixScreen's extras namespace `helix-screen-hh-overrides`,
   read by the same 10 s poll as every lane record.

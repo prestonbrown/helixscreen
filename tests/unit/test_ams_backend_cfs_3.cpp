@@ -186,6 +186,9 @@ TEST_CASE("CFS the user's material and brand stand over what the box restates",
     edit.material = row.material;
     edit.brand = row.brand;
     edit.color_rgb = row.rgb;
+    edit.nozzle_temp_min = 226; // a product's own, not any material's default
+    edit.nozzle_temp_max = 236;
+    edit.bed_temp = 71;
     REQUIRE(b.commit_user_edit(0, b.get_slot_info(0), edit).success());
     // The box is handed the generic code it restates below.
     if (std::string_view(row.code_after) == "000001") {
@@ -200,6 +203,8 @@ TEST_CASE("CFS the user's material and brand stand over what the box restates",
     b.fire_status(make_cfs_notification(box));
     CHECK(b.get_slot_info(0).brand == row.brand);
     CHECK(b.get_slot_info(0).color_rgb == row.rgb);
+    CHECK(b.get_slot_info(0).nozzle_print_temp() == 231);
+    CHECK(b.get_slot_info(0).bed_temp == 71);
     if (*row.material) {
         CHECK(b.get_slot_info(0).material == row.material);
         CHECK_FALSE(helix::ams::lane_sources(reg.lane(0)).pending.has_value());

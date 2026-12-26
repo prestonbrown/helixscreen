@@ -159,13 +159,21 @@ TEST_CASE("A Z-Mod edit sends the firmware a CHANGE_ZCOLOR only for a new colour
 
         const SlotInfo before = tc.get_system_info().units[0].slots[static_cast<size_t>(row.slot)];
         SlotInfo info = edited(tc, row.slot, row.rgb, row.material);
-        if (row.brand) {
-            info.brand = *row.brand;
-        }
+        info.brand = row.brand.value_or("Elegoo");
         REQUIRE(tc.commit_user_edit(row.slot, before, info).success());
         if (row.sent) {
             REQUIRE_FALSE(tc.sent().empty());
             CHECK(tc.sent().back() == row.sent);
+
+            // Refused: the head and its record go back to what they were.
+            tc.reject_last_send(MoonrakerErrorType::JSON_RPC_ERROR, "refused");
+            const SlotInfo after =
+                tc.get_system_info().units[0].slots[static_cast<size_t>(row.slot)];
+            CHECK(after.color_rgb == before.color_rgb);
+            CHECK(after.material == before.material);
+            CHECK(after.brand == before.brand);
+            const auto record = ToolChangerTestAccess::get_override(tc, row.slot);
+            CHECK((!record || record->brand.empty()));
         } else {
             CHECK(zcolor_sends(tc) == 0);
         }

@@ -5,9 +5,11 @@
 
 #include "ams_unit_link.h"
 #include "core/http_executor.h"
+#include "core/text_io.h"
 #include "filament_op_dispatch.h"
 #include "filament_variants.h"
 #include "json_utils.h"
+#include "lane_apply.h"
 #include "lane_source_store.h"
 #include "lane_translation.h"
 #include "moonraker_error.h"
@@ -890,6 +892,84 @@ AmsSubscriptionBackend::withdraw_edit_if_rejected(int slot_index) {
     };
 }
 
+std::shared_ptr<AmsSubscriptionBackend::EditUndo>
+AmsSubscriptionBackend::begin_edit_undo_locked(int slot_index, const SlotInfo& shown) {
+    auto undo = std::make_shared<EditUndo>();
+    undo->slot_index = slot_index;
+    undo->shown = shown;
+    if (const auto it = overrides_.find(slot_index); it != overrides_.end()) {
+        undo->record = it->second;
+    }
+    undo->spoolman = helix::ams::lane_sources(lane_id(slot_index)).spoolman;
+    std::weak_ptr<EditUndo>& latest = edit_undos_[slot_index];
+    undo->earlier = latest;
+    latest = undo;
+    return undo;
+}
+
+void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
+                                       const std::string& reason,
+                                       const std::function<void()>& also_undo) {
+    const int slot_index = undo->slot_index;
+    const helix::ams::LaneId lane = lane_id(slot_index);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const std::shared_ptr<EditUndo> latest = edit_undos_[slot_index].lock();
+        if (latest != undo) {
+            if (latest && latest->earlier.lock() == undo) {
+                latest->shown = undo->shown;
+                latest->record = undo->record;
+                latest->spoolman = undo->spoolman;
+                latest->earlier = undo->earlier;
+            }
+            return;
+        }
+        edit_undos_.erase(slot_index);
+    }
+    spdlog::warn("{} edit of slot {} undone: {}", backend_log_tag(), slot_index, reason);
+    // Ahead of the record's own save, whose answer would settle it as written.
+    helix::ams::withdraw_pending(lane, reason);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        edit_awaiting_echo_.erase(slot_index);
+        if (undo->record) {
+            overrides_[slot_index] = *undo->record;
+            if (override_store_) {
+                helix::ams::save_override_async(override_store_.get(), slot_index, *undo->record,
+                                                backend_log_tag(), "Undone edit", lane);
+            }
+        } else {
+            overrides_.erase(slot_index);
+            if (override_store_) {
+                helix::ams::clear_override_async(override_store_.get(), slot_index,
+                                                 backend_log_tag(), "Undone edit", lane);
+            }
+        }
+        if (SlotInfo* slot = cached_slot_locked(slot_index)) {
+            slot->assign_filament_fields(undo->shown);
+        }
+    }
+    if (undo->spoolman && !helix::ams::lane_sources(lane).spoolman) {
+        helix::ams::ingest(lane, *undo->spoolman);
+    }
+    if (also_undo) {
+        also_undo();
+    }
+    repaint_slot_from_lane(slot_index);
+    emit_event(kEventSlotChanged, std::to_string(slot_index));
+}
+
+helix::SharedCallback<void(const MoonrakerError&)>
+AmsSubscriptionBackend::undo_edit_if_rejected(std::shared_ptr<EditUndo> undo,
+                                              std::function<void()> also_undo) {
+    return [this, undo = std::move(undo),
+            also_undo = std::move(also_undo)](const MoonrakerError& err) {
+        if (!err.command_may_still_run()) {
+            undo_edit(undo, err.message, also_undo);
+        }
+    };
+}
+
 bool AmsSubscriptionBackend::firmware_edit_out(int slot_index) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = firmware_edits_out_.find(slot_index);
@@ -950,6 +1030,35 @@ void AmsSubscriptionBackend::repaint_slot_from_lane(int slot_index) {
     if (SlotInfo* slot = cached_slot_locked(slot_index)) {
         prepare_lane_repaint_locked(slot_index, *slot);
         apply_resolved_lane(*slot, slot_index);
+    }
+}
+
+void AmsSubscriptionBackend::apply_record_temps_locked(int slot_index, SlotInfo& slot) const {
+    const auto it = overrides_.find(slot_index);
+    if (it == overrides_.end() || it->second.external_mirror || !lane_records_describe_slots()) {
+        return;
+    }
+    const helix::ams::FilamentSlotOverride& record = it->second;
+    const std::string shown =
+        helix::ams::resolved_lane(lane_id(slot_index)).material.value_or(slot.material);
+    if (!record.material.empty() && !helix::text_io::equals_ignore_case(record.material, shown)) {
+        return;
+    }
+    // A record naming no temperature is saved with its material's defaults
+    // (to_lane_data_record()), so one equal to the default states nothing
+    // against a temperature the firmware gives.
+    helix::ams::FilamentSlotOverride unstated;
+    unstated.material = record.material;
+    const helix::ams::ResolvedTemps defaults = helix::ams::resolved_temps(unstated);
+    const auto stands = [](int recorded, int by_default, int firmware) {
+        return recorded > 0 && recorded != firmware && (firmware == 0 || recorded != by_default);
+    };
+    if (stands(record.nozzle_temp, defaults.nozzle_temp, slot.nozzle_print_temp())) {
+        slot.nozzle_temp_min = record.nozzle_temp;
+        slot.nozzle_temp_max = record.nozzle_temp;
+    }
+    if (stands(record.bed_temp, defaults.bed_temp, slot.bed_temp)) {
+        slot.bed_temp = record.bed_temp;
     }
 }
 
@@ -1747,6 +1856,23 @@ AmsError AmsSubscriptionBackend::execute_gcode(
         // See include/rpc_error_policy.h.
         /*caller_surfaces_errors=*/false);
     return AmsErrorHelper::success();
+}
+
+void AmsSubscriptionBackend::wait_out_script(
+    helix::SharedCallback<void()> on_ended,
+    helix::SharedCallback<void(const MoonrakerError&)> on_error) {
+    spdlog::warn("{} A script outlasted its answer; waiting for Klipper to finish it",
+                 backend_log_tag());
+    execute_gcode(
+        "M400", on_ended,
+        [this, on_ended, on_error](const MoonrakerError& err) {
+            if (err.command_may_still_run()) {
+                wait_out_script(on_ended, on_error);
+            } else {
+                on_error(err);
+            }
+        },
+        /*silent=*/true);
 }
 
 } // namespace helix

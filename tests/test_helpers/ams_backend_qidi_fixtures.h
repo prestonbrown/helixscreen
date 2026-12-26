@@ -100,6 +100,14 @@ class RecordingQidiBackend : public AmsBackendQidi {
     // arrive because the command never reached the box.
     bool fail_dispatch = false;
     std::vector<std::string> sent;
+    /// Everything sent, as one script.
+    [[nodiscard]] std::string script() const {
+        std::string all;
+        for (const auto& line : sent) {
+            all += (all.empty() ? "" : "\n") + line;
+        }
+        return all;
+    }
 };
 
 static void clear_as_the_menu_does(helix::AmsBackend& backend, int slot) {
@@ -178,6 +186,15 @@ class RecordingQidiWithApi : public AmsBackendQidi {
         (void)on_complete;
         return helix::AmsErrorHelper::success();
     }
+    helix::AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()>,
+                                  helix::SharedCallback<void(const MoonrakerError&)> on_error,
+                                  bool /*silent*/) override {
+        sent.push_back(gcode);
+        last_error = std::move(on_error);
+        return helix::AmsErrorHelper::success();
+    }
+    /// Answers the last script sent with an error callback.
+    helix::SharedCallback<void(const MoonrakerError&)> last_error;
     std::vector<std::string> sent;
 };
 

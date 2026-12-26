@@ -741,7 +741,11 @@ nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_config_sections() cons
     }
     // Keyed lowercased as Klipper keys configfile.settings, with the defaults it read.
     const bool tool_cut = afc_toolhead_ && afc_toolhead_->tool_cut;
-    sections["afc"] = {{"form_tip", false}, {"tool_cut", tool_cut}, {"form_tip_cmd", "AFC"}};
+    sections["afc"] = {{"form_tip", false},
+                       {"tool_cut", tool_cut},
+                       {"form_tip_cmd", "AFC"},
+                       {"long_moves_speed", 150.0},
+                       {"rev_long_moves_speed_factor", 1.0}};
     sections["afc_form_tip"] = {{"ramming_volume", 0.0},
                                 {"toolchange_temp", 0.0},
                                 {"unloading_speed_start", 40.0},
@@ -762,7 +766,11 @@ nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_config_sections() cons
     std::vector<std::string> tools_unit;
     for (const AfcLane& l : afc_lanes_) {
         add_unique(extruders, l.extruder);
-        if (afc_units_[static_cast<size_t>(l.unit)].type == "Toolchanger") {
+        const AfcUnit& unit = afc_units_[static_cast<size_t>(l.unit)];
+        // A toolchanger's lanes live in their AFC_extruder sections.
+        if (unit.type != "Toolchanger") {
+            sections["afc_stepper " + text_io::to_lower(l.lane)] = {{"unit", unit.name}};
+        } else {
             add_unique(tools_unit, l.extruder);
         }
     }
@@ -786,6 +794,7 @@ nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_config_sections() cons
         const std::string& extruder = extruders[e];
         if (std::find(tools_unit.begin(), tools_unit.end(), extruder) != tools_unit.end()) {
             section["toolchanger_unit"] = "Tools";
+            section["unit"] = "Tools";
         }
         sections["afc_extruder " + text_io::to_lower(extruder)] = std::move(section);
     }

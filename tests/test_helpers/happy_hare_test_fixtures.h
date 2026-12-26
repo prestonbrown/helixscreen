@@ -298,8 +298,9 @@ class AmsBackendHappyHareTestHelper : public AmsBackendHappyHare {
     AmsError execute_gcode(const std::string& gcode, helix::SharedCallback<void()> on_complete,
                            helix::SharedCallback<void(const MoonrakerError&)> on_error,
                            bool silent) override {
-        // A test that hands in a recording API reads the sends there.
+        // A test that hands in an API has it answer.
         if (has_api_) {
+            captured_gcodes.push_back(gcode);
             return AmsBackendHappyHare::execute_gcode(gcode, std::move(on_complete),
                                                       std::move(on_error), silent);
         }

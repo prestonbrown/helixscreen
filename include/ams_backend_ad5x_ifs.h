@@ -999,6 +999,13 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // sync_override_to_firmware_locked(). Returns true if a sync fired.
     bool check_external_type_change(int slot_index, const std::string& observed_material,
                                     std::optional<uint32_t> observed_color, bool slot_has_filament);
+    // Drop the temperatures a person set for the slot once @p observed_material,
+    // the type the firmware states, is another material's than theirs.
+    void drop_outgoing_temps_locked(int slot_index, const std::string& observed_material);
+    // The temperatures a person set, laid on the slot: no firmware frame
+    // carries them. Only where they are those of the material the slot shows.
+    void paint_record_temps_locked(int slot_index, SlotInfo& slot,
+                                   const helix::ams::FilamentSlotOverride& ovr) const;
     // Copy the firmware's colour and type into the slot's lane_data record
     // (mirror_firmware_identity_locked()) and count the sync for the _IFS_VARS
     // push. Caller must hold mutex_. True when the record changed.
@@ -1306,6 +1313,7 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
         // extends LOADING to kSwapLoadingTimeoutSeconds in check_action_timeout.
         // Cleared by end_phase_tracking_locked on op completion.
         bool swap_expected = false;
+        int swap_port = 0; // the lane a swap ends on, 1-based; 0 = not a swap
     };
     IfsPhaseTracker phase_tracker_;
     int last_extruder_temp_deci_ = 0; // deci-degrees (×10)
@@ -1349,9 +1357,10 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     // (e.g. "Filament 2 stalled in IFS"), so the op will never finish and goes
     // to ERROR now with the firmware's message, instead of holding the panel
     // busy until the action timeout. An RPC timeout is not a failure - the macro
-    // may still be running - so it leaves the op to the timeout. Same ownership
-    // rule and locking as finalize_op_after_macro().
-    void fail_op_after_macro(bool is_unload, const MoonrakerError& err);
+    // may still be running - so it leaves the op to the timeout, unless
+    // @p may_still_run is false: the macro was never sent. Same ownership rule
+    // and locking as finalize_op_after_macro().
+    void fail_op_after_macro(bool is_unload, const MoonrakerError& err, bool may_still_run = true);
     // Home if needed, then send a load macro that finalizes or fails the op on
     // its own answer.
     AmsError dispatch_load_macro(std::string gcode);
