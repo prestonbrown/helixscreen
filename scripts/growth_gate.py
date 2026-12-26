@@ -151,9 +151,9 @@ def parse_limits(text: str, name: str) -> dict[str, int]:
     return out
 
 
-def limits(path: str) -> dict[str, int]:
+def limits(path: str, parse=parse_limits) -> dict[str, int]:
     """The rows of a limits file, by its path in the repo."""
-    return parse_limits((ROOT / path).read_text(), path)
+    return parse((ROOT / path).read_text(), path)
 
 
 LISTED = 10
@@ -165,19 +165,21 @@ AMOUNT = re.compile(r"\+\s*(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z][A-Za-z ]*?)\s*,\s*\S
 class Judge:
     """The limits file, checked for an unapproved raise since `base` (default: where the
     branch left main), and what the commits since then say: reasons[key] is every line
-    after `<key>:`. `failed` is the verdict."""
+    after `<key>:`. `parse(text, name)` reads a file that is not row-tab-number.
+    `failed` is the verdict."""
 
-    def __init__(self, limits_path: str, keys: tuple[str, ...], base: str = ""):
+    def __init__(self, limits_path: str, keys: tuple[str, ...], base: str = "",
+                 parse=parse_limits):
         self.failed = False
         self.base = base
         self.path = limits_path
-        self.limit = limits(limits_path)
+        self.limit = limits(limits_path, parse)
         since = base or branch_point()
         said = git("log", "--format=%B", f"{since}..HEAD") if since else ""
         self.reasons = {k: re.findall(rf"^{k}:[ \t]*(\S.*)$", said, re.M) for k in keys}
         approved = [a for k in keys for a in re.findall(
             rf"^{k}-ceiling:[ \t]*(approved by Preston, *\S.*)$", said, re.M)]
-        was = parse_limits(git("show", f"{since}:{limits_path}", check=False), limits_path) \
+        was = parse(git("show", f"{since}:{limits_path}", check=False), limits_path) \
             if since else {}
         for row, value in self.limit.items() if was else ():
             if row in was and value <= was[row]:

@@ -12,10 +12,7 @@ qc_perf_budgets() {
 SECTION_START=$(date +%s)
 echo -n "📈 Checking printer budget raises..."
 
-if [ ! -f scripts/growth_gate.py ]; then
-  echo ""
-  echo "⚠️  NOT CHECKED: scripts/growth_gate.py is not in this tree"
-elif python3 scripts/perf_budget_gate.py >"$QC_TMP/perf_budgets.out" 2>&1; then
+if python3 scripts/perf_budget_gate.py >"$QC_TMP/perf_budgets.out" 2>&1; then
   section_time "$SECTION_START"
   echo ""
   cat "$QC_TMP/perf_budgets.out"

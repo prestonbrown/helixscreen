@@ -28,9 +28,8 @@ def budget_rows(text: str, name: str) -> dict[str, int]:
 
 
 def main() -> int:
-    gg.parse_limits = budget_rows
     try:
-        return 1 if gg.Judge(BUDGETS, ("Perf",)).failed else 0
+        return 1 if gg.Judge(BUDGETS, ("Perf",), parse=budget_rows).failed else 0
     except gg.CannotMeasure as e:
         print(f"✗ {e}")
         return 2
