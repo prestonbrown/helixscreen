@@ -650,13 +650,14 @@ Prints a 25 mm cube with your printer's own start macro and temperatures. Use it
 3. Tap **Print the cube**. The question names the start and end macros it uses, or says that HelixScreen homes and heats by itself.
 4. Clear the bed and tap **Start**.
 
-To print it with your own profile instead, tap **Slice it yourself** and scan the code for the [cube's STL file](../../images/user/test-cube.stl) (0.9 MB).
+To print it with your own profile instead, tap **Slice it yourself** and scan the code for the [cube's STL file](../../images/user/test-cube.stl) (0.8 MB).
 
 If the screen says a macro needs a value, give that parameter a default in your start or end macro.
 
 ### Reading the Cube
 
 - **X, Y and Z**: let the cube cool, then measure each direction with a caliper. Each should be 25.00 mm.
+- **Sharp edge to the left of the name**: shows [pressure advance](#pressure-advance). A bulge at the edge means the value is too low, and a rounded or thin edge means it is too high. The sharp edge at the back is where each layer starts, so expect a line there.
 - **Marks on the Z side**: they sit 5, 10, 15 and 20 mm above the bed. Use them to tell at what height a flaw starts.
 - **X or Y off by the same amount**: usually shrinkage or too much filament. [Skew and Shrinkage](#skew-and-shrinkage) tells the two apart.
 

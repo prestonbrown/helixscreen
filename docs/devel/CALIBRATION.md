@@ -1189,7 +1189,9 @@ correction is on. Not in the ESP32 image.
 ## Test Cube
 
 Calibration -> Test cube prints the HelixScreen cube: 25.00 mm on every side, the ribbon mark on
-the front, the axis letters, and marks at 5, 10, 15 and 20 mm on the Z side. It measures nothing
+the front, the axis letters, and marks at 5, 10, 15 and 20 mm on the Z side. Two upright edges are
+sharp: the front left one shows pressure advance and stays clear of cuts and seams, and the back
+right one holds the seam (`SHARP`, `SEAM_OUT` in `model.py`). It measures nothing
 itself and changes no calibration: an XY skew the printer has loaded stays on, unlike for the ring.
 
 **The confirmation** is every test print's own, `confirm_test_print()` (`include/pa_tower_start.h`):
@@ -1199,7 +1201,7 @@ starts on each printer: `docs/devel/PRINTER_MANAGER.md` § "Test Print Commands"
 
 **Slice it yourself** shows a QR code for `docs/images/user/test-cube.stl` on main (`kModelLink`,
 `include/test_cube_print.h`), so moving the file breaks the code on every installed screen. It is
-the 0.4 mm cube from `model.py --small`, and 903 KB, and no package carries it. The ring has no such button: its
+the 0.4 mm cube from `model.py --small`, and 847 KB, and no package carries it. The ring has no such button: its
 print turns skew correction off, and a ring sliced elsewhere would be measured with it on.
 
 **The toolpaths.** `assets/test_cube/` has one per nozzle (0.2, 0.4, 0.6, 0.8 mm), sliced by
