@@ -100,6 +100,14 @@ class RecordingQidiBackend : public AmsBackendQidi {
     // arrive because the command never reached the box.
     bool fail_dispatch = false;
     std::vector<std::string> sent;
+    /// Everything sent, as one script.
+    [[nodiscard]] std::string script() const {
+        std::string all;
+        for (const auto& line : sent) {
+            all += (all.empty() ? "" : "\n") + line;
+        }
+        return all;
+    }
 };
 
 static void clear_as_the_menu_does(helix::AmsBackend& backend, int slot) {
