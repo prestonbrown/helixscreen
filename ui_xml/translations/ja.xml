@@ -194,6 +194,7 @@
   <translation tag="= Tighten" ja="= 締める"/>
   <translation tag="A" ja="A"/>
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." ja="0.2 mmノズルでは、PA、PC、TPU、カーボンファイバー・グラスファイバー入りなど、印刷できないフィラメントがあります。このツールヘッドにそのいずれかが装填されている場合、プリンターはフィラメント情報を消去するため、再設定が必要です。"/>
+  <translation tag="A 25 mm cube that shows how your printer measures and prints." ja="プリンターの寸法と印刷品質がわかる 25 mm のキューブです。"/>
   <translation tag="A blob was still molten. More cooling strokes and a cooler cool-down." ja="かたまりがまだ溶けていました。冷却ストロークを増やし、冷却温度を下げます。"/>
   <translation tag="A board could not keep up with its timing and shut down." ja="ボードがタイミングに追いつけず停止しました。"/>
   <translation tag="A board stopped answering while the printer was running." ja="プリンターの動作中にボードが応答しなくなりました。"/>
@@ -1214,6 +1215,7 @@
   <translation tag="Clear the bed and the nozzle, then try again." ja="ベッドとノズルの周りを片付けてから、もう一度お試しください。"/>
   <translation tag="Clear the bed first." ja="先にベッドの上を片付けてください。"/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." ja="ベッドを空にしてください。プリンターのそばで各ストリップの印刷を見守ってください。いつでも戻せます。"/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." ja="ベッドを空にしてください。キューブは中央に印刷されます。"/>
   <translation tag="Clear the bed. The print takes about an hour and a half." ja="ベッドを片付けてください。印刷には約1時間半かかります。"/>
   <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." ja="ベッドを片付けてください。印刷には約1時間半かかります。その読み値は、これまでに入力した値を置き換えます。"/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." ja="ヘッド T{1} の詰まりを取り除いてから（コールドプルが有効です）、再開してください。"/>
@@ -4339,6 +4341,8 @@
   <translation tag="Print setup failed" ja="印刷の準備に失敗しました"/>
   <translation tag="Print setup failed: internal error" ja="印刷の準備に失敗しました: 内部エラー"/>
   <translation tag="Print status" ja="印刷ステータス"/>
+  <translation tag="Print the cube" ja="キューブを印刷"/>
+  <translation tag="Print the cube?" ja="キューブを印刷しますか？"/>
   <translation tag="Print the first-layer test?" ja="1層目テストを印刷しますか？"/>
   <translation tag="Print the ring" ja="リングを印刷"/>
   <translation tag="Print the ring again?" ja="リングをもう一度印刷しますか？"/>
@@ -4576,6 +4580,7 @@
   <translation tag="Reader error: {}" ja="リーダーのエラー: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." ja="スロットの RFID タグを読み取るとフィラメントが動きますが、ツールヘッドにまだ装填されています。"/>
   <translation tag="Reading the config" ja="設定を読み込み中"/>
+  <translation tag="Reading the cube" ja="キューブの見方"/>
   <translation tag="Reading the current settings..." ja="現在の設定を読み取り中..."/>
   <translation tag="Reading {}" ja="読み値 {}"/>
   <translation tag="Readings don&apos;t repeat" ja="測定値が再現しません"/>
@@ -5726,6 +5731,7 @@
   <translation tag="Test RS-485 link to CFS units" ja="CFSユニットへのRS-485接続をテスト"/>
   <translation tag="Test Screensaver" ja="スクリーンセーバーをテスト"/>
   <translation tag="Test Tracker" ja="テストトラッカー"/>
+  <translation tag="Test cube" ja="テストキューブ"/>
   <translation tag="Test label printed" ja="テストラベル印刷完了"/>
   <translation tag="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}." ja="テストタワー 幅{:.0f} mm・高さ{:.0f} mm、約{}分+加熱: {}区間(各{:.0f} mm)、{}。"/>
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" ja="回転テスト: %d° (%d/%d) - %ds残り"/>
@@ -5865,6 +5871,10 @@
   <translation tag="The copy did not finish: {}" ja="コピーが完了しませんでした: {}"/>
   <translation tag="The corners do not fit. Correction needs more X travel:" ja="角が収まりません。補正にはX方向の移動量がさらに必要です:"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." ja="角を上と横から見ます。ベッドから上へ測ってください。"/>
+  <translation tag="The cube does not fit this bed." ja="このベッドにはキューブが収まりません。"/>
+  <translation tag="The cube is made for 1.75 mm filament." ja="キューブは 1.75 mm フィラメント用です。"/>
+  <translation tag="The cube needs filament in the toolhead. Load it first." ja="キューブの印刷にはツールヘッドにフィラメントが必要です。先にロードしてください。"/>
+  <translation tag="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only." ja="キューブを印刷できるノズルは 0.2、0.4、0.6、0.8 mm のみです。"/>
   <translation tag="The curve draws in as the axis sweeps" ja="軸のスイープに合わせて曲線が描かれます"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" ja="カッターの刃が戻りませんでした。切断機構にフィラメントが巻き付いていないか確認してください"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." ja="カッターがキャリブレーションされていません。フィラメントをツールヘッドから手で引き抜いてから、キャリブレーション &gt; カッター位置 を実行してください。キャリブレーションしたばかりですか？Klipperを再起動して位置を読み込んでください。"/>
@@ -7687,4 +7697,6 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ja="• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。"/>
   <translation tag="• Homing: a homing move is seeking this sensor." ja="• ホーミング: ホーミング動作がこのセンサーを探しています。"/>
   <translation tag="• It never means the nozzle over-extrudes." ja="• ノズルの押し出し過多を意味することはありません。"/>
+  <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ja="• Z 面の目盛り: 高さ 5、10、15、20 mm。不具合の高さがわかります。"/>
+  <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." ja="• X、Y、Z: 各 25.00 mm。冷めてからノギスで測定します。"/>
 </translations>

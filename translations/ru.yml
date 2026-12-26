@@ -1,5 +1,17 @@
 locale: ru
 translations:
+  'The cube does not fit this bed.': 'Куб не помещается на этот стол.'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Куб печатается только соплами 0,2, 0,4, 0,6 и 0,8 мм.'
+  'The cube is made for 1.75 mm filament.': 'Куб рассчитан на филамент 1,75 мм.'
+  'The cube needs filament in the toolhead. Load it first.': 'Для куба нужен филамент в печатающей головке. Сначала загрузите его.'
+  'Print the cube?': 'Напечатать куб?'
+  'Clear the bed. The cube prints in the middle of it.': 'Освободите стол. Куб печатается в центре.'
+  'Print the cube': 'Напечатать куб'
+  'Test cube': 'Тестовый куб'
+  'Reading the cube': 'Как читать куб'
+  'A 25 mm cube that shows how your printer measures and prints.': 'Куб 25 мм показывает точность размеров и качество печати принтера.'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y и Z: по 25,00 мм. Измерьте штангенциркулем после остывания.'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Метки на стороне Z: на 5, 10, 15 и 20 мм, чтобы найти высоту дефекта.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " (снова, {} из {})"
   ' (timed out)': ' (время ожидания истекло)'

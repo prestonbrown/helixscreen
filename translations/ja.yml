@@ -1,5 +1,17 @@
 locale: ja
 translations:
+  'The cube does not fit this bed.': 'このベッドにはキューブが収まりません。'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'キューブを印刷できるノズルは 0.2、0.4、0.6、0.8 mm のみです。'
+  'The cube is made for 1.75 mm filament.': 'キューブは 1.75 mm フィラメント用です。'
+  'The cube needs filament in the toolhead. Load it first.': 'キューブの印刷にはツールヘッドにフィラメントが必要です。先にロードしてください。'
+  'Print the cube?': 'キューブを印刷しますか？'
+  'Clear the bed. The cube prints in the middle of it.': 'ベッドを空にしてください。キューブは中央に印刷されます。'
+  'Print the cube': 'キューブを印刷'
+  'Test cube': 'テストキューブ'
+  'Reading the cube': 'キューブの見方'
+  'A 25 mm cube that shows how your printer measures and prints.': 'プリンターの寸法と印刷品質がわかる 25 mm のキューブです。'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z: 各 25.00 mm。冷めてからノギスで測定します。'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z 面の目盛り: 高さ 5、10、15、20 mm。不具合の高さがわかります。'
   '%d-%d': '%d〜%d'
   ' (again, {} of {})': " (再度、{}/{})"
   ' (timed out)': （タイムアウト）

@@ -184,10 +184,10 @@ const std::string kFile = "helix_skew_ring.gcode";
 
 TEST_CASE_METHOD(SkewFixture, "skew ring: refuses a print it cannot make",
                  "[calibration][skew_ring]") {
-    REQUIRE(runner->can_print() == SkewRingRefusal::Ok);
+    REQUIRE(runner->can_print() == ToolpathRefusal::Ok);
     SECTION("a job holds the printer") {
         job("printing", "cube.gcode");
-        CHECK(runner->can_print() == SkewRingRefusal::JobHoldsMachine);
+        CHECK(runner->can_print() == ToolpathRefusal::JobHoldsMachine);
     }
     SECTION("filament that is not 1.75 mm") {
         PrinterDiscovery hw;
@@ -195,7 +195,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: refuses a print it cannot make",
         state.set_hardware(hw);
         drain();
         bed_size(350);
-        CHECK(runner->can_print() == SkewRingRefusal::Filament);
+        CHECK(runner->can_print() == ToolpathRefusal::Filament);
     }
 }
 
@@ -232,8 +232,8 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: print, cool, measure", "[calibration][
 
 TEST_CASE_METHOD(SkewFixture, "skew ring: prints from the lanes of a filament system",
                  "[calibration][skew_ring]") {
-    CHECK(runner->lanes().empty());
-    CHECK_FALSE(runner->lane());
+    CHECK(runner->printer().lanes().empty());
+    CHECK_FALSE(runner->printer().lane());
 
     // PLA, silk PLA, ASA and an empty lane; the loaded one is the silk PLA, fed by tool 6.
     auto mock = std::make_unique<AmsBackendMock>(4);
@@ -260,15 +260,15 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: prints from the lanes of a filament sy
         }
         return out;
     };
-    CHECK(slots(runner->lanes()) == std::vector<int>{0, 1, 2});
+    CHECK(slots(runner->printer().lanes()) == std::vector<int>{0, 1, 2});
 
     runner->select_lane(2);
-    CHECK(runner->marks_lanes().empty()); // nothing here bonds to ASA
+    CHECK(runner->printer().marks_lanes().empty()); // nothing here bonds to ASA
     runner->select_lane(1);
-    CHECK(slots(runner->marks_lanes()) == std::vector<int>{0});
-    CHECK_FALSE(runner->marks_lane());
+    CHECK(slots(runner->printer().marks_lanes()) == std::vector<int>{0});
+    CHECK_FALSE(runner->printer().marks_lane());
     runner->select_marks_lane(0);
-    REQUIRE(runner->marks_lane());
+    REQUIRE(runner->printer().marks_lane());
     PrinterDiscovery hw;
     hw.parse_objects(json::array({"extruder", "heater_bed"}));
     state.set_hardware(hw);

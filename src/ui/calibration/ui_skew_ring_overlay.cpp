@@ -4,7 +4,6 @@
 
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
-#include "ui_filament_slot_picker.h"
 #include "ui_nav.h"
 #include "ui_panel_print_status.h"
 
@@ -40,36 +39,19 @@ void pick_lane(lv_event_t* e, bool marks) {
     if (!runner) {
         return;
     }
-    // Never destroyed: its destructor deletes LVGL objects, and a static's runs after
-    // lv_deinit() has freed them.
-    static FilamentSlotPicker* picker = new FilamentSlotPicker();
-    const auto now = marks ? runner->marks_lane() : runner->lane();
-    FilamentSlotPicker::Selection current;
-    if (now) {
-        current.slot_index = now->slot_index;
-        current.backend_index = now->backend_index;
-    }
-    FilamentSlotPicker::Options options;
-    options.highlight_trigger = false;
-    if (marks) {
-        options.extra_choice = lv_tr("Same as the ring");
-    }
-    options.cancel_choice = lv_tr("Cancel");
-    picker->show(
-        lv_screen_active(), lv_event_get_current_target_obj(e),
-        marks ? runner->marks_lanes() : runner->lanes(), current,
-        [marks](const FilamentSlotPicker::Selection& sel) {
+    const auto& printer = runner->printer();
+    pick_toolpath_lane(
+        lv_event_get_current_target_obj(e), marks ? printer.marks_lanes() : printer.lanes(),
+        marks ? printer.marks_lane() : printer.lane(), marks ? lv_tr("Same as the ring") : nullptr,
+        [marks](std::optional<int> slot) {
             with_runner([&](SkewRingRunner& r) {
-                if (!marks) {
-                    r.select_lane(sel.slot_index);
-                } else if (sel.is_extra) {
-                    r.select_marks_lane(std::nullopt);
-                } else {
-                    r.select_marks_lane(sel.slot_index);
+                if (marks) {
+                    r.select_marks_lane(slot);
+                } else if (slot) {
+                    r.select_lane(*slot);
                 }
             });
-        },
-        options);
+        });
 }
 
 } // namespace

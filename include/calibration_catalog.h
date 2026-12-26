@@ -42,6 +42,7 @@ enum class StepKind : uint8_t {
     TipForming,            ///< the filament system's tip forming, tuned by eye
     RotationDistance,      ///< filament fed per extruder turn, measured with a caliper
     SkewRing,              ///< XY skew and shrinkage from a printed ring's caliper readings
+    TestCube,              ///< a 25 mm cube to measure and look at
 };
 
 /// How much a step matters on this printer. Order is significance: Required first.
@@ -117,6 +118,8 @@ struct CatalogInputs {
     bool has_extruder_drive = false;
     /// A shipped skew ring fits the bed.
     bool skew_ring_fits = false;
+    /// The test cube fits the bed.
+    bool test_cube_fits = false;
     /// The firmware applies each head's own Z offset at pickup. Hides the Z
     /// offset step only with the firmware_managed strategy, whose result is an
     /// absolute SET_GCODE_OFFSET (PrinterProfileState::z_offset_cal_refused()).
@@ -148,7 +151,7 @@ struct CatalogInputs {
 /// How many firmware routines calibration_routines.h knows.
 inline constexpr size_t kRoutineCount = 5;
 /// How many steps the catalog knows: the firmware routines, then its own.
-inline constexpr size_t kStepCount = kRoutineCount + 15;
+inline constexpr size_t kStepCount = kRoutineCount + 16;
 /// Every step id the catalog knows, in run order, whatever the printer has.
 [[nodiscard]] const std::array<const char*, kStepCount>& all_step_ids();
 /// The untranslated English name of the step @p id, or nullptr for an unknown id.

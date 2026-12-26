@@ -239,6 +239,7 @@
   <translation tag="= Tighten" pl="= Dokręć"/>
   <translation tag="A" pl="A"/>
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." pl="Dysza 0,2 mm nie wydrukuje każdego filamentu, m.in. PA, PC, TPU oraz z wypełnieniem węglowym lub szklanym. Jeśli ta głowica ma załadowany któryś z nich, drukarka wyczyści informacje o filamencie i trzeba będzie ustawić je ponownie."/>
+  <translation tag="A 25 mm cube that shows how your printer measures and prints." pl="Kostka 25 mm, która pokazuje wymiary i jakość druku Twojej drukarki."/>
   <translation tag="A blob was still molten. More cooling strokes and a cooler cool-down." pl="Kropla była jeszcze stopiona. Więcej ruchów chłodzących i niższa temperatura chłodzenia."/>
   <translation tag="A board could not keep up with its timing and shut down." pl="Płyta sterująca nie nadążyła z taktowaniem i wyłączyła się."/>
   <translation tag="A board stopped answering while the printer was running." pl="Płyta sterująca przestała odpowiadać podczas pracy drukarki."/>
@@ -1265,6 +1266,7 @@
   <translation tag="Clear the bed and the nozzle, then try again." pl="Opróżnij stół i dyszę, potem spróbuj ponownie."/>
   <translation tag="Clear the bed first." pl="Najpierw opróżnij stół."/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." pl="Opróżnij stół. Zostań przy drukarce i obserwuj każdy pasek podczas druku: możesz się wycofać w każdej chwili."/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." pl="Opróżnij stół. Kostka drukuje się na środku."/>
   <translation tag="Clear the bed. The print takes about an hour and a half." pl="Opróżnij stół. Druk trwa około półtorej godziny."/>
   <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." pl="Opróżnij stół. Druk trwa około półtorej godziny. Jego odczyty zastąpią dotąd wpisane."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." pl="Usuń zator w głowicy T{1} (pomaga zimne wyciąganie), potem wznów."/>
@@ -4405,6 +4407,8 @@
   <translation tag="Print setup failed" pl="Konfiguracja druku nieudana"/>
   <translation tag="Print setup failed: internal error" pl="Konfiguracja druku nieudana: błąd wewnętrzny"/>
   <translation tag="Print status" pl="Stan druku"/>
+  <translation tag="Print the cube" pl="Drukuj kostkę"/>
+  <translation tag="Print the cube?" pl="Wydrukować kostkę?"/>
   <translation tag="Print the first-layer test?" pl="Wydrukować test pierwszej warstwy?"/>
   <translation tag="Print the ring" pl="Drukuj pierścień"/>
   <translation tag="Print the ring again?" pl="Wydrukować pierścień ponownie?"/>
@@ -4648,6 +4652,7 @@
   <translation tag="Reader error: {}" pl="Błąd czytnika: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." pl="Odczyt tagu RFID slotu przesuwa filament, a głowica nadal jest załadowana."/>
   <translation tag="Reading the config" pl="Odczyt konfiguracji"/>
+  <translation tag="Reading the cube" pl="Jak odczytać kostkę"/>
   <translation tag="Reading the current settings..." pl="Odczyt bieżących ustawień..."/>
   <translation tag="Reading {}" pl="Odczyt {}"/>
   <translation tag="Readings don&apos;t repeat" pl="Odczyty się nie powtarzają"/>
@@ -5798,6 +5803,7 @@
   <translation tag="Test RS-485 link to CFS units" pl="Testuj łącze RS-485 do jednostek CFS"/>
   <translation tag="Test Screensaver" pl="Testuj wygaszacz"/>
   <translation tag="Test Tracker" pl="Testuj śledzenie"/>
+  <translation tag="Test cube" pl="Kostka testowa"/>
   <translation tag="Test label printed" pl="Wydrukowano etykietę testową"/>
   <translation tag="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}." pl="Wieża testowa {:.0f} mm szerokości i {:.0f} mm wysokości, około {} min plus grzanie: {} pasm po {:.0f} mm przy {}."/>
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" pl="Test obrotu: %d° (%d/%d) - pozostało %ds"/>
@@ -5937,6 +5943,10 @@
   <translation tag="The copy did not finish: {}" pl="Kopiowanie nie zostało ukończone: {}"/>
   <translation tag="The corners do not fit. Correction needs more X travel:" pl="Rogi się nie mieszczą. Korekcja wymaga większego zakresu X:"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." pl="Narożniki, od góry i z boku. Mierz od płyty w górę."/>
+  <translation tag="The cube does not fit this bed." pl="Kostka nie mieści się na tym stole."/>
+  <translation tag="The cube is made for 1.75 mm filament." pl="Kostka jest przeznaczona dla filamentu 1,75 mm."/>
+  <translation tag="The cube needs filament in the toolhead. Load it first." pl="Kostka wymaga filamentu w głowicy. Najpierw go załaduj."/>
+  <translation tag="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only." pl="Kostkę można drukować tylko dyszami 0,2, 0,4, 0,6 i 0,8 mm."/>
   <translation tag="The curve draws in as the axis sweeps" pl="Krzywa rysuje się w trakcie przemiatania osi"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" pl="Ostrze obcinaka nie wróciło — sprawdź, czy filament nie owinął się wokół mechanizmu cięcia"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." pl="Obcinak nie jest skalibrowany. Wyciągnij filament z głowicy ręcznie, a potem uruchom Kalibracja &gt; Pozycja obcinaka. Właśnie skalibrowany? Uruchom ponownie Klippera, aby wczytać pozycję."/>
@@ -7789,4 +7799,6 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." pl="• Wyłączony: ignorowany do ponownego włączenia, a firmware to zapamiętuje."/>
   <translation tag="• Homing: a homing move is seeking this sensor." pl="• Bazowanie: ruch bazowania szuka tego czujnika."/>
   <translation tag="• It never means the nozzle over-extrudes." pl="• Nigdy nie oznacza nadmiernej ekstruzji dyszy."/>
+  <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." pl="• Znaczniki na boku Z: na 5, 10, 15 i 20 mm, by określić wysokość wady."/>
+  <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." pl="• X, Y i Z: po 25,00 mm. Zmierz suwmiarką po ostygnięciu."/>
 </translations>

@@ -1,5 +1,17 @@
 locale: de
 translations:
+  'The cube does not fit this bed.': 'Der Würfel passt nicht auf dieses Heizbett.'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Der Würfel druckt nur mit Düsen von 0,2, 0,4, 0,6 und 0,8 mm.'
+  'The cube is made for 1.75 mm filament.': 'Der Würfel ist für 1,75-mm-Filament gemacht.'
+  'The cube needs filament in the toolhead. Load it first.': 'Der Würfel braucht Filament im Werkzeugkopf. Lade es zuerst.'
+  'Print the cube?': 'Würfel drucken?'
+  'Clear the bed. The cube prints in the middle of it.': 'Räume das Heizbett ab. Der Würfel wird in der Mitte gedruckt.'
+  'Print the cube': 'Würfel drucken'
+  'Test cube': 'Testwürfel'
+  'Reading the cube': 'Den Würfel auswerten'
+  'A 25 mm cube that shows how your printer measures and prints.': 'Ein 25-mm-Würfel, der zeigt, wie maßhaltig und sauber dein Drucker druckt.'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y und Z: je 25,00 mm. Miss nach dem Abkühlen mit einem Messschieber.'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Marken auf der Z-Seite: in 5, 10, 15 und 20 mm Höhe, um Fehler einer Höhe zuzuordnen.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " (erneut, {} von {})"
   ' (timed out)': ' (Zeitüberschreitung)'

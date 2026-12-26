@@ -632,6 +632,31 @@ If the screen says there is a lot of skew, square the gantry first and measure a
 
 ---
 
+## Test Cube
+
+> Added in 1.2.
+
+Prints a 25 mm cube with your printer's own start macro and temperatures. Use it to check sizes and print quality, or as a first print after a change. It changes no settings.
+
+### What You Need
+
+- A 0.2, 0.4, 0.6 or 0.8 mm nozzle
+- 1.75 mm filament and a clear bed
+
+### Printing the Cube
+
+1. Open **Calibration** and tap **Test cube**.
+2. Pick the filament. The screen shows the time and how much filament it takes.
+3. Tap **Print the cube** and confirm that the bed is clear.
+
+### Reading the Cube
+
+- **X, Y and Z**: let the cube cool, then measure each direction with a caliper. Each should be 25.00 mm.
+- **Marks on the Z side**: they sit 5, 10, 15 and 20 mm above the bed. Use them to tell at what height a flaw starts.
+- **X or Y off by the same amount**: usually shrinkage or too much filament. [Skew and Shrinkage](#skew-and-shrinkage) tells the two apart.
+
+---
+
 ## Belt Balance
 
 > Added in 1.1.

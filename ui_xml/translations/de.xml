@@ -194,6 +194,7 @@
   <translation tag="= Tighten" de="= Anziehen"/>
   <translation tag="A" de="A"/>
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." de="Eine 0,2-mm-Düse kann nicht jedes Filament drucken, darunter PA, PC, TPU und kohle- oder glasfaserverstärkte Typen. Ist eines davon in diesem Werkzeugkopf geladen, löscht der Drucker dessen Filamentangaben und Sie müssen sie neu einstellen."/>
+  <translation tag="A 25 mm cube that shows how your printer measures and prints." de="Ein 25-mm-Würfel, der zeigt, wie maßhaltig und sauber dein Drucker druckt."/>
   <translation tag="A blob was still molten. More cooling strokes and a cooler cool-down." de="Ein Klumpen war noch flüssig. Mehr Kühlhübe und eine kühlere Abkühlung."/>
   <translation tag="A board could not keep up with its timing and shut down." de="Eine Platine kam mit ihrem Timing nicht nach und hat abgeschaltet."/>
   <translation tag="A board stopped answering while the printer was running." de="Eine Platine hat während des Betriebs nicht mehr geantwortet."/>
@@ -1214,6 +1215,7 @@
   <translation tag="Clear the bed and the nozzle, then try again." de="Bett und Düse freimachen, dann erneut versuchen."/>
   <translation tag="Clear the bed first." de="Räume zuerst das Heizbett ab."/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." de="Räume das Druckbett ab. Bleib am Drucker und beobachte jeden Streifen beim Drucken: Du kannst jederzeit zurücknehmen."/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." de="Räume das Heizbett ab. Der Würfel wird in der Mitte gedruckt."/>
   <translation tag="Clear the bed. The print takes about an hour and a half." de="Räume das Heizbett frei. Der Druck dauert etwa anderthalb Stunden."/>
   <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." de="Räume das Heizbett frei. Der Druck dauert etwa anderthalb Stunden. Seine Messwerte ersetzen die bisher eingegebenen."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." de="Verstopfung in Kopf T{1} beseitigen (ein Cold Pull hilft), dann fortsetzen."/>
@@ -4339,6 +4341,8 @@
   <translation tag="Print setup failed" de="Druckvorbereitung fehlgeschlagen"/>
   <translation tag="Print setup failed: internal error" de="Druckvorbereitung fehlgeschlagen: interner Fehler"/>
   <translation tag="Print status" de="Druckstatus"/>
+  <translation tag="Print the cube" de="Würfel drucken"/>
+  <translation tag="Print the cube?" de="Würfel drucken?"/>
   <translation tag="Print the first-layer test?" de="Den Erste-Schicht-Test drucken?"/>
   <translation tag="Print the ring" de="Ring drucken"/>
   <translation tag="Print the ring again?" de="Ring erneut drucken?"/>
@@ -4576,6 +4580,7 @@
   <translation tag="Reader error: {}" de="Lesegerät-Fehler: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." de="Das Lesen des RFID-Tags eines Slots bewegt Filament, und der Werkzeugkopf ist noch geladen."/>
   <translation tag="Reading the config" de="Konfiguration wird gelesen"/>
+  <translation tag="Reading the cube" de="Den Würfel auswerten"/>
   <translation tag="Reading the current settings..." de="Aktuelle Einstellungen werden gelesen..."/>
   <translation tag="Reading {}" de="Messung {}"/>
   <translation tag="Readings don&apos;t repeat" de="Messwerte wiederholen sich nicht"/>
@@ -5726,6 +5731,7 @@
   <translation tag="Test RS-485 link to CFS units" de="RS-485-Verbindung zu den CFS-Einheiten testen"/>
   <translation tag="Test Screensaver" de="Bildschirmschoner testen"/>
   <translation tag="Test Tracker" de="Test-Tracker"/>
+  <translation tag="Test cube" de="Testwürfel"/>
   <translation tag="Test label printed" de="Testetikett gedruckt"/>
   <translation tag="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}." de="Testturm {:.0f} mm breit und {:.0f} mm hoch, etwa {} min plus Aufheizen: {} Bereiche zu {:.0f} mm bei {}."/>
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" de="Drehung testen: %d° (%d/%d) - %ds verbleibend"/>
@@ -5865,6 +5871,10 @@
   <translation tag="The copy did not finish: {}" de="Das Kopieren wurde nicht abgeschlossen: {}"/>
   <translation tag="The corners do not fit. Correction needs more X travel:" de="Die Ecken passen nicht. Die Korrektur braucht mehr X-Verfahrweg:"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." de="Die Ecken, von oben und von der Seite. Vom Heizbett aus nach oben messen."/>
+  <translation tag="The cube does not fit this bed." de="Der Würfel passt nicht auf dieses Heizbett."/>
+  <translation tag="The cube is made for 1.75 mm filament." de="Der Würfel ist für 1,75-mm-Filament gemacht."/>
+  <translation tag="The cube needs filament in the toolhead. Load it first." de="Der Würfel braucht Filament im Werkzeugkopf. Lade es zuerst."/>
+  <translation tag="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only." de="Der Würfel druckt nur mit Düsen von 0,2, 0,4, 0,6 und 0,8 mm."/>
   <translation tag="The curve draws in as the axis sweeps" de="Die Kurve entsteht während des Achsdurchlaufs"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" de="Die Schneidklinge ist nicht zurückgefahren. Prüfen, ob Filament um den Schneidmechanismus gewickelt ist"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." de="Der Schneider ist nicht kalibriert. Das Filament von Hand aus dem Werkzeugkopf ziehen, dann Kalibrierung &gt; Schneiderposition ausführen. Gerade kalibriert? Klipper neu starten, um die Position zu laden."/>
@@ -7687,4 +7697,6 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." de="• Deaktiviert: ignoriert, bis er wieder eingeschaltet wird, und die Firmware merkt sich das."/>
   <translation tag="• Homing: a homing move is seeking this sensor." de="• Referenzfahrt: Eine Referenzfahrt sucht gerade diesen Sensor."/>
   <translation tag="• It never means the nozzle over-extrudes." de="• Es bedeutet nie, dass die Düse überextrudiert."/>
+  <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." de="• Marken auf der Z-Seite: in 5, 10, 15 und 20 mm Höhe, um Fehler einer Höhe zuzuordnen."/>
+  <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." de="• X, Y und Z: je 25,00 mm. Miss nach dem Abkühlen mit einem Messschieber."/>
 </translations>

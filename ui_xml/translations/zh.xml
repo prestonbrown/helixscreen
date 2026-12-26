@@ -194,6 +194,7 @@
   <translation tag="= Tighten" zh="= 拧紧"/>
   <translation tag="A" zh="辅"/>
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." zh="0.2 mm 喷嘴无法打印部分耗材，如 PA、PC、TPU、CF 或 GF 增强型。如果此工具头装有其中之一，打印机会清除其耗材信息，需要重新设置。"/>
+  <translation tag="A 25 mm cube that shows how your printer measures and prints." zh="25 mm 方块，用于检查打印机的尺寸和打印质量。"/>
   <translation tag="A blob was still molten. More cooling strokes and a cooler cool-down." zh="末端仍处于熔化状态。增加冷却行程并降低冷却温度。"/>
   <translation tag="A board could not keep up with its timing and shut down." zh="某块主板无法跟上时序，已关闭。"/>
   <translation tag="A board stopped answering while the printer was running." zh="打印机运行时某块主板停止响应。"/>
@@ -1214,6 +1215,7 @@
   <translation tag="Clear the bed and the nozzle, then try again." zh="请清理热床和喷嘴，然后重试。"/>
   <translation tag="Clear the bed first." zh="请先清空热床。"/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." zh="清空打印床。请守在打印机旁，观看每条测试条的打印：随时可以后退。"/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." zh="请清空热床。方块将在中间打印。"/>
   <translation tag="Clear the bed. The print takes about an hour and a half." zh="请清空热床。打印约需一个半小时。"/>
   <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." zh="请清空热床。打印约需一个半小时。它的读数将替换目前已输入的读数。"/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." zh="请清除工具头 T{1} 的堵塞（可用冷拉），然后恢复。"/>
@@ -4339,6 +4341,8 @@
   <translation tag="Print setup failed" zh="打印准备失败"/>
   <translation tag="Print setup failed: internal error" zh="打印准备失败: 内部错误"/>
   <translation tag="Print status" zh="打印状态"/>
+  <translation tag="Print the cube" zh="打印方块"/>
+  <translation tag="Print the cube?" zh="打印方块？"/>
   <translation tag="Print the first-layer test?" zh="打印首层测试？"/>
   <translation tag="Print the ring" zh="打印圆环"/>
   <translation tag="Print the ring again?" zh="再次打印圆环？"/>
@@ -4576,6 +4580,7 @@
   <translation tag="Reader error: {}" zh="读卡器错误：{}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." zh="读取槽位的 RFID 标签需要移动耗材，而工具头仍处于加载状态。"/>
   <translation tag="Reading the config" zh="正在读取配置"/>
+  <translation tag="Reading the cube" zh="查看方块"/>
   <translation tag="Reading the current settings..." zh="正在读取当前设置..."/>
   <translation tag="Reading {}" zh="读数 {}"/>
   <translation tag="Readings don&apos;t repeat" zh="读数无法重复"/>
@@ -5726,6 +5731,7 @@
   <translation tag="Test RS-485 link to CFS units" zh="测试与 CFS 单元的 RS-485 链路"/>
   <translation tag="Test Screensaver" zh="测试屏保"/>
   <translation tag="Test Tracker" zh="测试追踪器"/>
+  <translation tag="Test cube" zh="测试方块"/>
   <translation tag="Test label printed" zh="测试标签已打印"/>
   <translation tag="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}." zh="测试塔宽{:.0f} mm、高{:.0f} mm,约{}分钟加加热时间: 共{}段,每段{:.0f} mm,温度{}。"/>
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" zh="测试旋转: %d° (%d/%d) - 剩余%ds"/>
@@ -5865,6 +5871,10 @@
   <translation tag="The copy did not finish: {}" zh="复制未完成：{}"/>
   <translation tag="The corners do not fit. Correction needs more X travel:" zh="角落超出范围。校正需要更多的 X 行程："/>
   <translation tag="The corners, from above and the side. Measure up from the plate." zh="从上方和侧面观察拐角。从热床向上测量。"/>
+  <translation tag="The cube does not fit this bed." zh="方块放不下此热床。"/>
+  <translation tag="The cube is made for 1.75 mm filament." zh="方块适用于 1.75 mm 耗材。"/>
+  <translation tag="The cube needs filament in the toolhead. Load it first." zh="打印方块需要工具头中有耗材。请先装料。"/>
+  <translation tag="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only." zh="方块只能用 0.2、0.4、0.6 和 0.8 mm 喷嘴打印。"/>
   <translation tag="The curve draws in as the axis sweeps" zh="曲线随轴扫描绘制"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" zh="切刀未复位。请检查切刀机构上是否缠绕耗材"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." zh="切刀未校准。请先手动将耗材从工具头中拉出，然后运行 校准 &gt; 切刀位置。刚校准过？请重启 Klipper 以载入该位置。"/>
@@ -7687,4 +7697,6 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." zh="• 已禁用：在重新启用前将被忽略，固件会记住此设置。"/>
   <translation tag="• Homing: a homing move is seeking this sensor." zh="• 归位：归位动作正在定位此传感器。"/>
   <translation tag="• It never means the nozzle over-extrudes." zh="• 这从不表示喷嘴挤出过量。"/>
+  <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." zh="• Z 面的刻度：高度 5、10、15 和 20 mm，用于判断问题所在的高度。"/>
+  <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." zh="• X、Y、Z：各 25.00 mm。冷却后用卡尺测量。"/>
 </translations>

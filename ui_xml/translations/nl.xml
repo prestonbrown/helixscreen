@@ -194,6 +194,7 @@
   <translation tag="= Tighten" nl="= Aandraaien"/>
   <translation tag="A" nl="A"/>
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." nl="Een nozzle van 0,2 mm kan niet elk filament printen, waaronder PA, PC, TPU en koolstof- of glasgevulde typen. Als deze kop er een van geladen heeft, wist de printer de filamentinfo en moet je die opnieuw instellen."/>
+  <translation tag="A 25 mm cube that shows how your printer measures and prints." nl="Een kubus van 25 mm die laat zien hoe maatvast en netjes je printer print."/>
   <translation tag="A blob was still molten. More cooling strokes and a cooler cool-down." nl="Er was nog een klodder gesmolten. Meer koelslagen en een koelere afkoeling."/>
   <translation tag="A board could not keep up with its timing and shut down." nl="Een board kon zijn timing niet bijhouden en is uitgeschakeld."/>
   <translation tag="A board stopped answering while the printer was running." nl="Een board reageerde niet meer terwijl de printer draaide."/>
@@ -1214,6 +1215,7 @@
   <translation tag="Clear the bed and the nozzle, then try again." nl="Maak bed en nozzle vrij en probeer het opnieuw."/>
   <translation tag="Clear the bed first." nl="Maak eerst het bed vrij."/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." nl="Maak het bed vrij. Blijf bij de printer en kijk naar elke strook terwijl die print: je kunt op elk moment stoppen."/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." nl="Maak het bed leeg. De kubus wordt in het midden geprint."/>
   <translation tag="Clear the bed. The print takes about an hour and a half." nl="Maak het bed leeg. De print duurt ongeveer anderhalf uur."/>
   <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." nl="Maak het bed leeg. De print duurt ongeveer anderhalf uur. De nieuwe metingen vervangen de tot nu toe ingevoerde."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." nl="Verhelp de verstopping in kop T{1} (een cold pull werkt) en hervat dan."/>
@@ -4339,6 +4341,8 @@
   <translation tag="Print setup failed" nl="Printinstelling mislukt"/>
   <translation tag="Print setup failed: internal error" nl="Printinstelling mislukt: interne fout"/>
   <translation tag="Print status" nl="Printstatus"/>
+  <translation tag="Print the cube" nl="Kubus printen"/>
+  <translation tag="Print the cube?" nl="Kubus printen?"/>
   <translation tag="Print the first-layer test?" nl="De eerstelaagtest printen?"/>
   <translation tag="Print the ring" nl="Ring printen"/>
   <translation tag="Print the ring again?" nl="Ring opnieuw printen?"/>
@@ -4576,6 +4580,7 @@
   <translation tag="Reader error: {}" nl="Lezerfout: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." nl="Het lezen van de RFID-tag van een slot beweegt filament, en de printkop is nog geladen."/>
   <translation tag="Reading the config" nl="Config lezen"/>
+  <translation tag="Reading the cube" nl="De kubus aflezen"/>
   <translation tag="Reading the current settings..." nl="Huidige instellingen lezen..."/>
   <translation tag="Reading {}" nl="Meting {}"/>
   <translation tag="Readings don&apos;t repeat" nl="Metingen herhalen zich niet"/>
@@ -5726,6 +5731,7 @@
   <translation tag="Test RS-485 link to CFS units" nl="RS-485-verbinding met CFS-units testen"/>
   <translation tag="Test Screensaver" nl="Schermbeveiliging testen"/>
   <translation tag="Test Tracker" nl="Testmelodie"/>
+  <translation tag="Test cube" nl="Testkubus"/>
   <translation tag="Test label printed" nl="Testlabel geprint"/>
   <translation tag="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}." nl="Testtoren {:.0f} mm breed en {:.0f} mm hoog, ca. {} min plus opwarmen: {} banden van {:.0f} mm bij {}."/>
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" nl="Rotatie testen: %d° (%d/%d) - nog %ds"/>
@@ -5865,6 +5871,10 @@
   <translation tag="The copy did not finish: {}" nl="Het kopiëren is niet voltooid: {}"/>
   <translation tag="The corners do not fit. Correction needs more X travel:" nl="De hoeken passen niet. Correctie heeft meer X-bereik nodig:"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." nl="De hoeken, van boven en van opzij. Meet omhoog vanaf de plaat."/>
+  <translation tag="The cube does not fit this bed." nl="De kubus past niet op dit bed."/>
+  <translation tag="The cube is made for 1.75 mm filament." nl="De kubus is gemaakt voor filament van 1,75 mm."/>
+  <translation tag="The cube needs filament in the toolhead. Load it first." nl="De kubus heeft filament in de printkop nodig. Laad het eerst."/>
+  <translation tag="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only." nl="De kubus print alleen met nozzles van 0,2, 0,4, 0,6 en 0,8 mm."/>
   <translation tag="The curve draws in as the axis sweeps" nl="De curve wordt getekend terwijl de as zwaait"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" nl="Het snijmes keerde niet terug — controleer of er filament om het snijmechanisme gewikkeld zit"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." nl="De snijder is niet gekalibreerd. Trek het filament met de hand uit de printkop en voer daarna Kalibratie &gt; Snijderpositie uit. Net gekalibreerd? Herstart Klipper om de positie te laden."/>
@@ -7687,4 +7697,6 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." nl="• Uitgeschakeld: genegeerd tot hij weer aan staat, en de firmware onthoudt dat."/>
   <translation tag="• Homing: a homing move is seeking this sensor." nl="• Homing: een homing-beweging zoekt deze sensor."/>
   <translation tag="• It never means the nozzle over-extrudes." nl="• Het betekent nooit dat de nozzle overextrudeert."/>
+  <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." nl="• Streepjes op de Z-kant: op 5, 10, 15 en 20 mm, om de hoogte van een fout te vinden."/>
+  <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." nl="• X, Y en Z: elk 25,00 mm. Meet met een schuifmaat als hij is afgekoeld."/>
 </translations>

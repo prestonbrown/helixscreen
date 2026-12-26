@@ -1,5 +1,17 @@
 locale: tr
 translations:
+  'The cube does not fit this bed.': 'Küp bu tablaya sığmıyor.'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Küp yalnızca 0,2, 0,4, 0,6 ve 0,8 mm nozullarla basılır.'
+  'The cube is made for 1.75 mm filament.': 'Küp 1,75 mm filament için yapıldı.'
+  'The cube needs filament in the toolhead. Load it first.': 'Küp için baskı kafasında filament olmalı. Önce yükleyin.'
+  'Print the cube?': 'Küp basılsın mı?'
+  'Clear the bed. The cube prints in the middle of it.': 'Tablayı boşaltın. Küp ortaya basılır.'
+  'Print the cube': 'Küpü bas'
+  'Test cube': 'Test küpü'
+  'Reading the cube': 'Küpü okuma'
+  'A 25 mm cube that shows how your printer measures and prints.': 'Yazıcınızın ölçülerini ve baskı kalitesini gösteren 25 mm''lik bir küp.'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y ve Z: her biri 25,00 mm. Soğuyunca kumpasla ölçün.'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z yüzündeki işaretler: 5, 10, 15 ve 20 mm; kusurun yüksekliğini gösterir.'
   "%d-%d": "%d-%d"
   " (again, {} of {})": " (yeniden, {} / {})"
   " (timed out)": " (zaman aşımına uğradı)"

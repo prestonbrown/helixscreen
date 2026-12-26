@@ -1,5 +1,17 @@
 locale: pt
 translations:
+  'The cube does not fit this bed.': 'O cubo não cabe nesta mesa.'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'O cubo só imprime com bicos de 0,2, 0,4, 0,6 e 0,8 mm.'
+  'The cube is made for 1.75 mm filament.': 'O cubo é feito para filamento de 1,75 mm.'
+  'The cube needs filament in the toolhead. Load it first.': 'O cubo precisa de filamento no cabeçote. Carregue-o primeiro.'
+  'Print the cube?': 'Imprimir o cubo?'
+  'Clear the bed. The cube prints in the middle of it.': 'Libere a mesa. O cubo é impresso no centro.'
+  'Print the cube': 'Imprimir o cubo'
+  'Test cube': 'Cubo de teste'
+  'Reading the cube': 'Como ler o cubo'
+  'A 25 mm cube that shows how your printer measures and prints.': 'Um cubo de 25 mm que mostra as medidas e a qualidade da sua impressora.'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y e Z: 25,00 mm cada. Meça com um paquímetro depois de esfriar.'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Marcas no lado Z: a 5, 10, 15 e 20 mm, para localizar um defeito pela altura.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " (de novo, {} de {})"
   ' (timed out)': ' (tempo esgotado)'

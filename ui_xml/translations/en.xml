@@ -194,6 +194,7 @@
   <translation tag="= Tighten" en="= Tighten"/>
   <translation tag="A" en="A"/>
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." en="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again."/>
+  <translation tag="A 25 mm cube that shows how your printer measures and prints." en="A 25 mm cube that shows how your printer measures and prints."/>
   <translation tag="A blob was still molten. More cooling strokes and a cooler cool-down." en="A blob was still molten. More cooling strokes and a cooler cool-down."/>
   <translation tag="A board could not keep up with its timing and shut down." en="A board could not keep up with its timing and shut down."/>
   <translation tag="A board stopped answering while the printer was running." en="A board stopped answering while the printer was running."/>
@@ -1214,6 +1215,7 @@
   <translation tag="Clear the bed and the nozzle, then try again." en="Clear the bed and the nozzle, then try again."/>
   <translation tag="Clear the bed first." en="Clear the bed first."/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." en="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment."/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." en="Clear the bed. The cube prints in the middle of it."/>
   <translation tag="Clear the bed. The print takes about an hour and a half." en="Clear the bed. The print takes about an hour and a half."/>
   <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." en="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." en="Clear the clog in head T{1} (a cold pull works), then resume."/>
@@ -4339,6 +4341,8 @@
   <translation tag="Print setup failed" en="Print setup failed"/>
   <translation tag="Print setup failed: internal error" en="Print setup failed: internal error"/>
   <translation tag="Print status" en="Print status"/>
+  <translation tag="Print the cube" en="Print the cube"/>
+  <translation tag="Print the cube?" en="Print the cube?"/>
   <translation tag="Print the first-layer test?" en="Print the first-layer test?"/>
   <translation tag="Print the ring" en="Print the ring"/>
   <translation tag="Print the ring again?" en="Print the ring again?"/>
@@ -4576,6 +4580,7 @@
   <translation tag="Reader error: {}" en="Reader error: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." en="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded."/>
   <translation tag="Reading the config" en="Reading the config"/>
+  <translation tag="Reading the cube" en="Reading the cube"/>
   <translation tag="Reading the current settings..." en="Reading the current settings..."/>
   <translation tag="Reading {}" en="Reading {}"/>
   <translation tag="Readings don&apos;t repeat" en="Readings don&apos;t repeat"/>
@@ -5726,6 +5731,7 @@
   <translation tag="Test RS-485 link to CFS units" en="Test RS-485 link to CFS units"/>
   <translation tag="Test Screensaver" en="Test Screensaver"/>
   <translation tag="Test Tracker" en="Test Tracker"/>
+  <translation tag="Test cube" en="Test cube"/>
   <translation tag="Test label printed" en="Test label printed"/>
   <translation tag="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}." en="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}."/>
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" en="Testing rotation: %d° (%d/%d) - %ds remaining"/>
@@ -5865,6 +5871,10 @@
   <translation tag="The copy did not finish: {}" en="The copy did not finish: {}"/>
   <translation tag="The corners do not fit. Correction needs more X travel:" en="The corners do not fit. Correction needs more X travel:"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." en="The corners, from above and the side. Measure up from the plate."/>
+  <translation tag="The cube does not fit this bed." en="The cube does not fit this bed."/>
+  <translation tag="The cube is made for 1.75 mm filament." en="The cube is made for 1.75 mm filament."/>
+  <translation tag="The cube needs filament in the toolhead. Load it first." en="The cube needs filament in the toolhead. Load it first."/>
+  <translation tag="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only." en="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only."/>
   <translation tag="The curve draws in as the axis sweeps" en="The curve draws in as the axis sweeps"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" en="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." en="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position."/>
@@ -7687,4 +7697,6 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." en="• Disabled: ignored until switched back on, and the firmware remembers it."/>
   <translation tag="• Homing: a homing move is seeking this sensor." en="• Homing: a homing move is seeking this sensor."/>
   <translation tag="• It never means the nozzle over-extrudes." en="• It never means the nozzle over-extrudes."/>
+  <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." en="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height."/>
+  <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." en="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool."/>
 </translations>

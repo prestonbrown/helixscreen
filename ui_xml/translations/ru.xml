@@ -239,6 +239,7 @@
   <translation tag="= Tighten" ru="= Затянуть"/>
   <translation tag="A" ru="A"/>
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." ru="Сопло 0,2 мм может печатать не все филаменты: в их числе PA, PC, TPU и материалы с углеволокном или стекловолокном. Если в эту печатающую головку загружен один из них, принтер сотрёт данные о филаменте, и их нужно будет задать заново."/>
+  <translation tag="A 25 mm cube that shows how your printer measures and prints." ru="Куб 25 мм показывает точность размеров и качество печати принтера."/>
   <translation tag="A blob was still molten. More cooling strokes and a cooler cool-down." ru="Капля была ещё расплавлена. Больше охлаждающих ходов и ниже температура охлаждения."/>
   <translation tag="A board could not keep up with its timing and shut down." ru="Плата не успевала по времени и отключилась."/>
   <translation tag="A board stopped answering while the printer was running." ru="Плата перестала отвечать во время работы принтера."/>
@@ -1265,6 +1266,7 @@
   <translation tag="Clear the bed and the nozzle, then try again." ru="Освободите стол и сопло, затем попробуйте снова."/>
   <translation tag="Clear the bed first." ru="Сначала освободите стол."/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." ru="Освободите стол. Оставайтесь у принтера и следите за каждой полоской во время печати: подняться можно в любой момент."/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." ru="Освободите стол. Куб печатается в центре."/>
   <translation tag="Clear the bed. The print takes about an hour and a half." ru="Освободите стол. Печать займёт около полутора часов."/>
   <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." ru="Освободите стол. Печать займёт около полутора часов. Новые замеры заменят уже введённые."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." ru="Устраните засор в головке T{1} (поможет холодная протяжка), затем продолжите."/>
@@ -4405,6 +4407,8 @@
   <translation tag="Print setup failed" ru="Не удалось подготовить печать"/>
   <translation tag="Print setup failed: internal error" ru="Не удалось подготовить печать: внутренняя ошибка"/>
   <translation tag="Print status" ru="Статус печати"/>
+  <translation tag="Print the cube" ru="Напечатать куб"/>
+  <translation tag="Print the cube?" ru="Напечатать куб?"/>
   <translation tag="Print the first-layer test?" ru="Напечатать тест первого слоя?"/>
   <translation tag="Print the ring" ru="Напечатать кольцо"/>
   <translation tag="Print the ring again?" ru="Напечатать кольцо снова?"/>
@@ -4648,6 +4652,7 @@
   <translation tag="Reader error: {}" ru="Ошибка считывателя: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." ru="Чтение RFID-метки слота перемещает филамент, а печатающая головка всё ещё загружена."/>
   <translation tag="Reading the config" ru="Чтение конфигурации"/>
+  <translation tag="Reading the cube" ru="Как читать куб"/>
   <translation tag="Reading the current settings..." ru="Чтение текущих настроек..."/>
   <translation tag="Reading {}" ru="Замер {}"/>
   <translation tag="Readings don&apos;t repeat" ru="Показания не повторяются"/>
@@ -5798,6 +5803,7 @@
   <translation tag="Test RS-485 link to CFS units" ru="Проверить связь RS-485 с блоками CFS"/>
   <translation tag="Test Screensaver" ru="Проверить заставку"/>
   <translation tag="Test Tracker" ru="Трекер тестов"/>
+  <translation tag="Test cube" ru="Тестовый куб"/>
   <translation tag="Test label printed" ru="Тестовая этикетка напечатана"/>
   <translation tag="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}." ru="Тестовая башня шириной {:.0f} мм и высотой {:.0f} мм, около {} мин плюс нагрев: {} полос по {:.0f} мм при {}."/>
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" ru="Тест поворота: %d° (%d/%d) - осталось %ds"/>
@@ -5937,6 +5943,10 @@
   <translation tag="The copy did not finish: {}" ru="Копирование не завершено: {}"/>
   <translation tag="The corners do not fit. Correction needs more X travel:" ru="Углы не помещаются. Для коррекции нужен больший ход по X:"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." ru="Углы, сверху и сбоку. Измеряйте вверх от стола."/>
+  <translation tag="The cube does not fit this bed." ru="Куб не помещается на этот стол."/>
+  <translation tag="The cube is made for 1.75 mm filament." ru="Куб рассчитан на филамент 1,75 мм."/>
+  <translation tag="The cube needs filament in the toolhead. Load it first." ru="Для куба нужен филамент в печатающей головке. Сначала загрузите его."/>
+  <translation tag="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only." ru="Куб печатается только соплами 0,2, 0,4, 0,6 и 0,8 мм."/>
   <translation tag="The curve draws in as the axis sweeps" ru="Кривая строится по ходу развёртки оси"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" ru="Лезвие не вернулось. Проверьте, не намотался ли филамент на режущий механизм"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." ru="Резак не откалиброван. Вытяните филамент из печатающей головки вручную, затем запустите Калибровка &gt; Положение резака. Только что откалибровали? Перезапустите Klipper, чтобы загрузить положение."/>
@@ -7789,4 +7799,6 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ru="• Отключён: игнорируется до повторного включения, и прошивка это запоминает."/>
   <translation tag="• Homing: a homing move is seeking this sensor." ru="• Хоминг: движение хоминга ищет этот датчик."/>
   <translation tag="• It never means the nozzle over-extrudes." ru="• Это никогда не означает переэкструзию сопла."/>
+  <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ru="• Метки на стороне Z: на 5, 10, 15 и 20 мм, чтобы найти высоту дефекта."/>
+  <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." ru="• X, Y и Z: по 25,00 мм. Измерьте штангенциркулем после остывания."/>
 </translations>

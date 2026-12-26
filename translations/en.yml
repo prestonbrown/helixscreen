@@ -1,5 +1,17 @@
 locale: en
 translations:
+  'The cube does not fit this bed.': 'The cube does not fit this bed.'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.'
+  'The cube is made for 1.75 mm filament.': 'The cube is made for 1.75 mm filament.'
+  'The cube needs filament in the toolhead. Load it first.': 'The cube needs filament in the toolhead. Load it first.'
+  'Print the cube?': 'Print the cube?'
+  'Clear the bed. The cube prints in the middle of it.': 'Clear the bed. The cube prints in the middle of it.'
+  'Print the cube': 'Print the cube'
+  'Test cube': 'Test cube'
+  'Reading the cube': 'Reading the cube'
+  'A 25 mm cube that shows how your printer measures and prints.': 'A 25 mm cube that shows how your printer measures and prints.'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': ' (again, {} of {})'
   ' (timed out)': ' (timed out)'

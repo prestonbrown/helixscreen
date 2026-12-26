@@ -1,5 +1,17 @@
 locale: pl
 translations:
+  'The cube does not fit this bed.': 'Kostka nie mieści się na tym stole.'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Kostkę można drukować tylko dyszami 0,2, 0,4, 0,6 i 0,8 mm.'
+  'The cube is made for 1.75 mm filament.': 'Kostka jest przeznaczona dla filamentu 1,75 mm.'
+  'The cube needs filament in the toolhead. Load it first.': 'Kostka wymaga filamentu w głowicy. Najpierw go załaduj.'
+  'Print the cube?': 'Wydrukować kostkę?'
+  'Clear the bed. The cube prints in the middle of it.': 'Opróżnij stół. Kostka drukuje się na środku.'
+  'Print the cube': 'Drukuj kostkę'
+  'Test cube': 'Kostka testowa'
+  'Reading the cube': 'Jak odczytać kostkę'
+  'A 25 mm cube that shows how your printer measures and prints.': 'Kostka 25 mm, która pokazuje wymiary i jakość druku Twojej drukarki.'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y i Z: po 25,00 mm. Zmierz suwmiarką po ostygnięciu.'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Znaczniki na boku Z: na 5, 10, 15 i 20 mm, by określić wysokość wady.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': ' (ponownie, {} z {})'
   ' (timed out)': ' (przekroczono czas)'

@@ -194,6 +194,7 @@
   <translation tag="= Tighten" tr="= Sık"/>
   <translation tag="A" tr="A"/>
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." tr="0,2 mm nozul PA, PC, TPU ve karbon veya cam elyaf dolgulu filamentler dâhil her malzemeyi basamaz. Bu kafada bunlardan biri yüklüyse yazıcı filament bilgisini siler; yeniden ayarlamanız gerekir."/>
+  <translation tag="A 25 mm cube that shows how your printer measures and prints." tr="Yazıcınızın ölçülerini ve baskı kalitesini gösteren 25 mm&apos;lik bir küp."/>
   <translation tag="A blob was still molten. More cooling strokes and a cooler cool-down." tr="Bir plastik yığını hâlâ erimişti. Soğutma hareketlerini artırın ve soğutma sıcaklığını düşürün."/>
   <translation tag="A board could not keep up with its timing and shut down." tr="Bir kontrol kartı zamanlamaya yetişemedi ve kapandı."/>
   <translation tag="A board stopped answering while the printer was running." tr="Yazıcı çalışırken bir kontrol kartı yanıt vermeyi durdurdu."/>
@@ -1214,6 +1215,7 @@
   <translation tag="Clear the bed and the nozzle, then try again." tr="Tablayı ve nozulu temizleyin, sonra yeniden deneyin."/>
   <translation tag="Clear the bed first." tr="Önce tablayı boşaltın."/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." tr="Tablayı boşaltın. Yazıcının yanında kalın ve her test şeridini baskı sırasında izleyin. İstediğiniz anda geri çekilebilirsiniz."/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." tr="Tablayı boşaltın. Küp ortaya basılır."/>
   <translation tag="Clear the bed. The print takes about an hour and a half." tr="Tablayı boşaltın. Baskı yaklaşık bir buçuk saat sürer."/>
   <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." tr="Tablayı boşaltın. Baskı yaklaşık bir buçuk saat sürer. Yeni ölçümler şimdiye kadar girilenlerin yerini alır."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." tr="T{1} kafasındaki tıkanıklığı giderin (soğuk çekme işe yarayabilir), sonra devam edin."/>
@@ -4339,6 +4341,8 @@
   <translation tag="Print setup failed" tr="Baskı kurulumu başarısız"/>
   <translation tag="Print setup failed: internal error" tr="Baskı kurulumu başarısız: dahili hata"/>
   <translation tag="Print status" tr="Baskı durumu"/>
+  <translation tag="Print the cube" tr="Küpü bas"/>
+  <translation tag="Print the cube?" tr="Küp basılsın mı?"/>
   <translation tag="Print the first-layer test?" tr="İlk katman testi basılsın mı?"/>
   <translation tag="Print the ring" tr="Halkayı bas"/>
   <translation tag="Print the ring again?" tr="Halka yeniden basılsın mı?"/>
@@ -4576,6 +4580,7 @@
   <translation tag="Reader error: {}" tr="Okuyucu hatası: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." tr="Yuvanın RFID etiketini okumak filamenti hareket ettirir; baskı kafasında hâlâ filament yüklü."/>
   <translation tag="Reading the config" tr="Yapılandırma okunuyor"/>
+  <translation tag="Reading the cube" tr="Küpü okuma"/>
   <translation tag="Reading the current settings..." tr="Geçerli ayarlar okunuyor..."/>
   <translation tag="Reading {}" tr="Ölçüm {}"/>
   <translation tag="Readings don&apos;t repeat" tr="Ölçümler tekrarlanmıyor"/>
@@ -5726,6 +5731,7 @@
   <translation tag="Test RS-485 link to CFS units" tr="CFS üniteleriyle RS-485 bağlantısını test et"/>
   <translation tag="Test Screensaver" tr="Ekran koruyucuyu test et"/>
   <translation tag="Test Tracker" tr="İzleyiciyi test et"/>
+  <translation tag="Test cube" tr="Test küpü"/>
   <translation tag="Test label printed" tr="Test etiketi yazdırıldı"/>
   <translation tag="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}." tr="Test kulesi {:.0f} mm genişliğinde ve {:.0f} mm yüksekliğinde; ısıtma hariç yaklaşık {} dakika: {} adet {:.0f} mm bant, {}."/>
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" tr="Dönüş test ediliyor: %d° (%d/%d) - %ds kaldı"/>
@@ -5865,6 +5871,10 @@
   <translation tag="The copy did not finish: {}" tr="Kopyalama tamamlanmadı: {}"/>
   <translation tag="The corners do not fit. Correction needs more X travel:" tr="Köşeler sığmıyor. Düzeltme için daha fazla X hareketi gerekiyor:"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." tr="Köşeleri üstten ve yandan inceleyin. Ölçümü plakadan yukarı doğru yapın."/>
+  <translation tag="The cube does not fit this bed." tr="Küp bu tablaya sığmıyor."/>
+  <translation tag="The cube is made for 1.75 mm filament." tr="Küp 1,75 mm filament için yapıldı."/>
+  <translation tag="The cube needs filament in the toolhead. Load it first." tr="Küp için baskı kafasında filament olmalı. Önce yükleyin."/>
+  <translation tag="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only." tr="Küp yalnızca 0,2, 0,4, 0,6 ve 0,8 mm nozullarla basılır."/>
   <translation tag="The curve draws in as the axis sweeps" tr="Eksen tarama yaparken eğri çizilir"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" tr="Kesici bıçak geri dönmedi — kesme mekanizmasına dolanmış filament olup olmadığını kontrol edin"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." tr="Kesici kalibre edilmedi. Filamenti takım kafasından elle çekip çıkarın, ardından Kalibrasyon &gt; Kesici konumu adımını çalıştırın. Az önce kalibre ettiniz mi? Konumu yüklemek için Klipper&apos;ı yeniden başlatın."/>
@@ -7687,4 +7697,6 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." tr="• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar."/>
   <translation tag="• Homing: a homing move is seeking this sensor." tr="• Homing: bir homing hareketi bu sensörü arıyor."/>
   <translation tag="• It never means the nozzle over-extrudes." tr="• Asla nozülün fazla ekstrüzyon yaptığı anlamına gelmez."/>
+  <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." tr="• Z yüzündeki işaretler: 5, 10, 15 ve 20 mm; kusurun yüksekliğini gösterir."/>
+  <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." tr="• X, Y ve Z: her biri 25,00 mm. Soğuyunca kumpasla ölçün."/>
 </translations>

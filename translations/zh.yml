@@ -1,5 +1,17 @@
 locale: zh
 translations:
+  'The cube does not fit this bed.': '方块放不下此热床。'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': '方块只能用 0.2、0.4、0.6 和 0.8 mm 喷嘴打印。'
+  'The cube is made for 1.75 mm filament.': '方块适用于 1.75 mm 耗材。'
+  'The cube needs filament in the toolhead. Load it first.': '打印方块需要工具头中有耗材。请先装料。'
+  'Print the cube?': '打印方块？'
+  'Clear the bed. The cube prints in the middle of it.': '请清空热床。方块将在中间打印。'
+  'Print the cube': '打印方块'
+  'Test cube': '测试方块'
+  'Reading the cube': '查看方块'
+  'A 25 mm cube that shows how your printer measures and prints.': '25 mm 方块，用于检查打印机的尺寸和打印质量。'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X、Y、Z：各 25.00 mm。冷却后用卡尺测量。'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Z 面的刻度：高度 5、10、15 和 20 mm，用于判断问题所在的高度。'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " （重复，{}/{}）"
   ' (timed out)': （超时）

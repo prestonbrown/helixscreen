@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "skew_ring_print.h"
+#include "test_cube_print.h"
 
 #include <algorithm>
 #include <sstream>
@@ -18,22 +19,22 @@ const std::string kHeader = "; helix-skew-ring size=92 nozzle=0.4 first_layer=0.
                             "line_width=0.4 height=7 layers=35 seconds=90 filament_mm=12.5\n";
 constexpr const char* kRingStart = "; ring starts";
 
-skew_ring::PrintJob job_on(float x_min, float x_max, float y_min, float y_max) {
-    skew_ring::PrintJob job;
+toolpath::PrintJob job_on(float x_min, float x_max, float y_min, float y_max) {
+    toolpath::PrintJob job;
     job.bed = {x_min, x_max, y_min, y_max};
     return job;
 }
 
-std::vector<std::string> printed_lines(const std::string& moves, const skew_ring::PrintJob& job) {
+std::vector<std::string> printed_lines(const std::string& moves, const toolpath::PrintJob& job) {
     const std::string text = kHeader + kRingStart + "\n" + moves;
     std::vector<std::string> out;
-    REQUIRE(skew_ring::assemble(skew_ring::lines_of_text(text), job,
-                                [&out](std::string_view l) { out.emplace_back(l); }));
+    REQUIRE(toolpath::assemble(skew_ring::kModel, toolpath::lines_of_text(text), job,
+                               [&out](std::string_view l) { out.emplace_back(l); }));
     return out;
 }
 
 /// The lines assembled from the toolpath's own moves.
-std::vector<std::string> ring_lines(const std::string& moves, const skew_ring::PrintJob& job) {
+std::vector<std::string> ring_lines(const std::string& moves, const toolpath::PrintJob& job) {
     const auto all = printed_lines(moves, job);
     const auto from = std::find(all.begin(), all.end(), kRingStart);
     REQUIRE(from != all.end());
@@ -290,14 +291,89 @@ TEST_CASE("the skew ring refuses a toolpath it cannot place", "[calibration][ske
     std::vector<std::string> out;
     const auto sink = [&out](std::string_view l) { out.emplace_back(l); };
     const std::string no_header = "G1 X0 Y0\n";
-    CHECK_FALSE(
-        skew_ring::assemble(skew_ring::lines_of_text(no_header), job_on(0, 250, 0, 250), sink));
-    CHECK_FALSE(
-        skew_ring::assemble(skew_ring::lines_of_text(kHeader), job_on(0, 100, 0, 250), sink));
-    CHECK_FALSE(skew_ring::assemble(skew_ring::lines_of_file("assets/skew_ring/none.gcode.gz"),
-                                    job_on(0, 250, 0, 250), sink));
+    CHECK_FALSE(toolpath::assemble(skew_ring::kModel, toolpath::lines_of_text(no_header),
+                                   job_on(0, 250, 0, 250), sink));
+    CHECK_FALSE(toolpath::assemble(skew_ring::kModel, toolpath::lines_of_text(kHeader),
+                                   job_on(0, 100, 0, 250), sink));
+    CHECK_FALSE(toolpath::assemble(skew_ring::kModel,
+                                   toolpath::lines_of_file("assets/skew_ring/none.gcode.gz"),
+                                   job_on(0, 250, 0, 250), sink));
     CHECK(out.empty());
 }
+
+namespace {
+
+/// What a shipped toolpath draws, up to its markings and in all.
+struct Drawn {
+    toolpath::ToolpathInfo info;
+    double x_min = 1e9, x_max = -1e9, y_min = 1e9, y_max = -1e9;
+    double body_top = 0, marks_bottom = 1e9;
+    size_t foreign = 0, marks = 0;
+    double blob_mm = 0; ///< most filament pushed out standing still, beyond what was pulled back
+};
+
+Drawn draw(const toolpath::Model& model, const std::string& path) {
+    INFO(path);
+    Drawn d;
+    std::optional<toolpath::ToolpathInfo> info;
+    double x = 0, y = 0, z = 0, pushed = 0;
+    const auto read = toolpath::lines_of_file(path)([&](std::string_view view) {
+        if (!info) {
+            info = toolpath::parse_toolpath_info(model, view);
+            return;
+        }
+        if (view == "; marks") {
+            ++d.marks;
+            return;
+        }
+        if (view.substr(0, 3) != "G1 ") {
+            d.foreign += view.substr(0, 3) != "M10";
+            return;
+        }
+        const std::string line(view);
+        const auto nx = axis_value(line, 'X');
+        const auto ny = axis_value(line, 'Y');
+        const double e = axis_value(line, 'E').value_or(0);
+        z = axis_value(line, 'Z').value_or(z);
+        if (!nx && !ny) {
+            pushed += e;
+            d.blob_mm = std::max(d.blob_mm, pushed);
+        } else if (e > 0) {
+            if (d.marks == 0) {
+                d.body_top = std::max(d.body_top, z);
+            } else {
+                d.marks_bottom = std::min(d.marks_bottom, z);
+            }
+            for (const double px : {x, nx.value_or(x)}) {
+                d.x_min = std::min(d.x_min, px);
+                d.x_max = std::max(d.x_max, px);
+            }
+            for (const double py : {y, ny.value_or(y)}) {
+                d.y_min = std::min(d.y_min, py);
+                d.y_max = std::max(d.y_max, py);
+            }
+        } else {
+            pushed += e; // a wipe pulls back while it moves
+        }
+        x = nx.value_or(x);
+        y = ny.value_or(y);
+    });
+    REQUIRE(read);
+    REQUIRE(info);
+    d.info = *info;
+    return d;
+}
+
+/// Line centers sit half a line inside the model.
+void check_outline(const Drawn& d, double outline_mm, double margin_mm) {
+    CHECK(d.x_max - d.x_min + d.info.line_width_mm == Approx(outline_mm).margin(margin_mm));
+    CHECK(d.y_max - d.y_min + d.info.line_width_mm == Approx(outline_mm).margin(margin_mm));
+    CHECK((d.x_min + d.x_max) / 2 == Approx(0).margin(0.05));
+    CHECK((d.y_min + d.y_max) / 2 == Approx(0).margin(0.05));
+    CHECK(d.foreign == 0);
+}
+
+} // namespace
 
 TEST_CASE("every shipped skew ring toolpath is whole, centered and the right size",
           "[calibration][skew_ring][slow]") {
@@ -306,61 +382,30 @@ TEST_CASE("every shipped skew ring toolpath is whole, centered and the right siz
             const auto path = skew_ring::toolpath_asset(nozzle, ring);
             REQUIRE(path);
             INFO(*path);
-            std::optional<skew_ring::ToolpathInfo> info;
-            double x = 0, y = 0, x_min = 1e9, x_max = -1e9, y_min = 1e9, y_max = -1e9;
-            size_t foreign = 0;
-            size_t marks = 0;
-            double body_top = 0, marks_bottom = 1e9, z = 0;
-            const auto read = skew_ring::lines_of_file(*path)([&](std::string_view view) {
-                if (!info) {
-                    info = skew_ring::parse_toolpath_info(view);
-                    return;
-                }
-                if (view == "; marks") {
-                    ++marks;
-                    return;
-                }
-                if (view.substr(0, 3) != "G1 ") {
-                    foreign += view.substr(0, 3) != "M10";
-                    return;
-                }
-                const std::string line(view);
-                const auto nx = axis_value(line, 'X');
-                const auto ny = axis_value(line, 'Y');
-                z = axis_value(line, 'Z').value_or(z);
-                if (axis_value(line, 'E').value_or(0) > 0 && (nx || ny)) {
-                    if (marks == 0) {
-                        body_top = std::max(body_top, z);
-                    } else {
-                        marks_bottom = std::min(marks_bottom, z);
-                    }
-                    for (const double px : {x, nx.value_or(x)}) {
-                        x_min = std::min(x_min, px);
-                        x_max = std::max(x_max, px);
-                    }
-                    for (const double py : {y, ny.value_or(y)}) {
-                        y_min = std::min(y_min, py);
-                        y_max = std::max(y_max, py);
-                    }
-                }
-                x = nx.value_or(x);
-                y = ny.value_or(y);
-            });
-            REQUIRE(read);
-            REQUIRE(info);
-            CHECK(foreign == 0);
-            CHECK(marks == 1);
+            const Drawn d = draw(skew_ring::kModel, *path);
+            CHECK(d.marks == 1);
             // The body is 6 mm, to within half a layer; only the markings are above it.
-            CHECK(body_top == Approx(6.0).margin(info->layer_mm / 2));
-            CHECK(marks_bottom == Approx(body_top + info->layer_mm).margin(0.001));
-            CHECK(info->ring_mm == ring);
-            CHECK(info->nozzle_mm == Approx(nozzle));
-            // Line centers sit half a line inside the model, tabs included.
-            const double outline = ring + 12;
-            CHECK(x_max - x_min + info->line_width_mm == Approx(outline).margin(0.3));
-            CHECK(y_max - y_min + info->line_width_mm == Approx(outline).margin(0.3));
-            CHECK((x_min + x_max) / 2 == Approx(0).margin(0.05));
-            CHECK((y_min + y_max) / 2 == Approx(0).margin(0.05));
+            CHECK(d.body_top == Approx(6.0).margin(d.info.layer_mm / 2));
+            CHECK(d.marks_bottom == Approx(d.body_top + d.info.layer_mm).margin(0.001));
+            CHECK(d.info.size_mm == ring);
+            CHECK(d.info.nozzle_mm == Approx(nozzle));
+            check_outline(d, ring + skew_ring::kTabsMm, 0.3);
         }
     }
+}
+
+TEST_CASE("every shipped test cube toolpath is a whole, centered 25 mm cube",
+          "[calibration][test_cube][slow]") {
+    for (const float nozzle : {0.2f, 0.4f, 0.6f, 0.8f}) {
+        const auto path = test_cube::toolpath_asset(nozzle);
+        REQUIRE(path);
+        INFO(*path);
+        const Drawn d = draw(test_cube::kModel, *path);
+        CHECK(d.body_top == Approx(25.0).margin(0.001));
+        CHECK(d.info.size_mm == 25);
+        CHECK(d.info.nozzle_mm == Approx(nozzle));
+        CHECK(d.blob_mm < 0.01);
+        check_outline(d, 25.0, 0.1);
+    }
+    CHECK_FALSE(test_cube::toolpath_asset(0.5f));
 }

@@ -194,6 +194,7 @@
   <translation tag="= Tighten" ko="= 조이기"/>
   <translation tag="A" ko="A"/>
   <translation tag="A 0.2 mm nozzle can&apos;t print every filament, including PA, PC, TPU and carbon- or glass-filled types. If this head has one of them loaded, the printer clears its filament info and you&apos;ll need to set it again." ko="0.2 mm 노즐로는 PA, PC, TPU 및 탄소/유리 섬유 강화 필라멘트 등 일부 재질을 출력할 수 없습니다. 이 헤드에 해당 필라멘트가 로드되어 있으면 프린터가 필라멘트 정보를 초기화하므로 다시 설정해야 합니다."/>
+  <translation tag="A 25 mm cube that shows how your printer measures and prints." ko="프린터의 치수와 출력 품질을 보여 주는 25 mm 블록입니다."/>
   <translation tag="A blob was still molten. More cooling strokes and a cooler cool-down." ko="덩어리가 아직 녹아 있습니다. 냉각 스트로크를 늘리고 더 낮은 온도로 식히세요."/>
   <translation tag="A board could not keep up with its timing and shut down." ko="보드가 타이밍을 맞추지 못해 셧다운되었습니다."/>
   <translation tag="A board stopped answering while the printer was running." ko="프린터 작동 중 보드 응답이 중단되었습니다."/>
@@ -1214,6 +1215,7 @@
   <translation tag="Clear the bed and the nozzle, then try again." ko="베드와 노즐을 비운 후 다시 시도하세요."/>
   <translation tag="Clear the bed first." ko="먼저 베드를 비우세요."/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." ko="베드를 비우세요. 프린터 곁에서 각 스트립이 출력되는 것을 지켜보세요. 언제든지 중단할 수 있습니다."/>
+  <translation tag="Clear the bed. The cube prints in the middle of it." ko="베드를 비우세요. 블록은 가운데에 출력됩니다."/>
   <translation tag="Clear the bed. The print takes about an hour and a half." ko="베드를 비우세요. 출력에는 약 1시간 30분이 걸립니다."/>
   <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." ko="베드를 비우세요. 출력에는 약 1시간 30분이 걸립니다. 새 측정값이 지금까지 입력한 값을 대체합니다."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." ko="헤드 T{1}의 막힘을 제거한 후(콜드 풀 권장) 재개하세요."/>
@@ -4339,6 +4341,8 @@
   <translation tag="Print setup failed" ko="출력 설정 실패"/>
   <translation tag="Print setup failed: internal error" ko="출력 설정 실패: 내부 오류"/>
   <translation tag="Print status" ko="출력 상태"/>
+  <translation tag="Print the cube" ko="블록 출력"/>
+  <translation tag="Print the cube?" ko="블록을 출력할까요?"/>
   <translation tag="Print the first-layer test?" ko="첫 레이어 테스트를 출력할까요?"/>
   <translation tag="Print the ring" ko="링 출력"/>
   <translation tag="Print the ring again?" ko="링을 다시 출력할까요?"/>
@@ -4576,6 +4580,7 @@
   <translation tag="Reader error: {}" ko="리더기 오류: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." ko="슬롯의 RFID 태그를 읽을 때 필라멘트가 이동하지만, 현재 툴헤드에 필라멘트가 로드되어 있습니다."/>
   <translation tag="Reading the config" ko="설정 읽는 중"/>
+  <translation tag="Reading the cube" ko="블록 확인 방법"/>
   <translation tag="Reading the current settings..." ko="현재 설정 읽는 중..."/>
   <translation tag="Reading {}" ko="측정값 {}"/>
   <translation tag="Readings don&apos;t repeat" ko="측정값이 일정하게 반복되지 않습니다"/>
@@ -5726,6 +5731,7 @@
   <translation tag="Test RS-485 link to CFS units" ko="CFS 유닛과의 RS-485 통신 연결 테스트"/>
   <translation tag="Test Screensaver" ko="화면 보호기 테스트"/>
   <translation tag="Test Tracker" ko="트래커 테스트"/>
+  <translation tag="Test cube" ko="테스트 블록"/>
   <translation tag="Test label printed" ko="테스트 라벨 인쇄됨"/>
   <translation tag="Test tower {:.0f} mm wide and {:.0f} mm tall, about {} min plus heating: {} bands of {:.0f} mm at {}." ko="테스트 타워 (너비 {:.0f} mm, 높이 {:.0f} mm, 가열 시간 제외 약 {}분): {} 구간 × {:.0f} mm ({})."/>
   <translation tag="Testing rotation: %d° (%d/%d) - %ds remaining" ko="회전 테스트 중: %d° (%d/%d) - %d초 남음"/>
@@ -5865,6 +5871,10 @@
   <translation tag="The copy did not finish: {}" ko="복사가 끝나지 않았습니다: {}"/>
   <translation tag="The corners do not fit. Correction needs more X travel:" ko="모서리가 범위를 벗어납니다. 보정에 X 이동 거리가 더 필요합니다:"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." ko="위쪽과 측면에서 본 모서리 형태입니다. 플레이트 바닥에서부터 높이를 측정하세요."/>
+  <translation tag="The cube does not fit this bed." ko="블록이 이 베드에 맞지 않습니다."/>
+  <translation tag="The cube is made for 1.75 mm filament." ko="블록은 1.75 mm 필라멘트용입니다."/>
+  <translation tag="The cube needs filament in the toolhead. Load it first." ko="블록을 출력하려면 툴헤드에 필라멘트가 있어야 합니다. 먼저 로드하세요."/>
+  <translation tag="The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only." ko="블록은 0.2, 0.4, 0.6, 0.8 mm 노즐로만 출력할 수 있습니다."/>
   <translation tag="The curve draws in as the axis sweeps" ko="축이 스윕하는 동안 응답 곡선이 실시간으로 그려집니다"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" ko="커터 날이 원래 위치로 복귀하지 않았습니다 — 절단 장치 주변에 필라멘트가 감겨 있는지 확인하세요"/>
   <translation tag="The cutter is not calibrated. Pull the filament out of the toolhead by hand, then run Calibration &gt; Cutter position. Just calibrated it? Restart Klipper to load the position." ko="커터가 보정되지 않았습니다. 필라멘트를 툴헤드에서 손으로 빼낸 다음 보정 &gt; 커터 위치를 실행하세요. 방금 보정했나요? 위치를 불러오려면 Klipper를 재시작하세요."/>
@@ -7687,4 +7697,6 @@
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ko="• 비활성화됨: 다시 켤 때까지 무시되며 이 설정은 펌웨어에 저장됩니다."/>
   <translation tag="• Homing: a homing move is seeking this sensor." ko="• 호밍: 호밍 동작이 이 센서를 찾고 있습니다."/>
   <translation tag="• It never means the nozzle over-extrudes." ko="• 노즐 과압출을 뜻하지는 않습니다."/>
+  <translation tag="• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height." ko="• Z면의 표시: 높이 5, 10, 15, 20 mm. 결함의 높이를 알 수 있습니다."/>
+  <translation tag="• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool." ko="• X, Y, Z: 각각 25.00 mm. 식은 후 캘리퍼로 측정하세요."/>
 </translations>

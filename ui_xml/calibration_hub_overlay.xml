@@ -119,6 +119,9 @@
         <calibration_hub_tile name="cal_tile_skew_ring"
                               step="skew_ring" icon="ruler" icon_hidden="false" label="Skew and shrinkage"
                               callback="on_skew_ring_clicked"/>
+        <calibration_hub_tile name="cal_tile_test_cube"
+                              step="test_cube" icon="cube_outline" icon_hidden="false" label="Test cube"
+                              callback="on_test_cube_clicked"/>
       </lv_obj>
     </overlay_panel-overlay_content>
   </view>

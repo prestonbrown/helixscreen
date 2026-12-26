@@ -1,5 +1,17 @@
 locale: nl
 translations:
+  'The cube does not fit this bed.': 'De kubus past niet op dit bed.'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'De kubus print alleen met nozzles van 0,2, 0,4, 0,6 en 0,8 mm.'
+  'The cube is made for 1.75 mm filament.': 'De kubus is gemaakt voor filament van 1,75 mm.'
+  'The cube needs filament in the toolhead. Load it first.': 'De kubus heeft filament in de printkop nodig. Laad het eerst.'
+  'Print the cube?': 'Kubus printen?'
+  'Clear the bed. The cube prints in the middle of it.': 'Maak het bed leeg. De kubus wordt in het midden geprint.'
+  'Print the cube': 'Kubus printen'
+  'Test cube': 'Testkubus'
+  'Reading the cube': 'De kubus aflezen'
+  'A 25 mm cube that shows how your printer measures and prints.': 'Een kubus van 25 mm die laat zien hoe maatvast en netjes je printer print.'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y en Z: elk 25,00 mm. Meet met een schuifmaat als hij is afgekoeld.'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Streepjes op de Z-kant: op 5, 10, 15 en 20 mm, om de hoogte van een fout te vinden.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': ' (opnieuw, {} van {})'
   ' (timed out)': ' (time-out)'

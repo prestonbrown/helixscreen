@@ -11,19 +11,17 @@
 #include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
 #include "core/subject.h"
-#include "filament_mapper.h"
 #include "json_fwd.h"
 #include "skew_ring_print.h"
 #include "skew_ring_session.h"
 #include "skew_save_runner.h"
 #include "subject_managed_panel.h"
-#include "tuning_test_print.h"
+#include "toolpath_printer.h"
 
 #include <array>
 #include <ctime>
 #include <functional>
 #include <lvgl.h>
-#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -46,16 +44,6 @@ enum class SkewRingStage : int {
     Result = 5,
     Failed = 6, ///< the print could not be started
     Save = 7,   ///< saving or removing the skew; SkewSaveRunner says which page
-};
-
-/// Why printing the ring is refused, or Ok.
-enum class SkewRingRefusal : int {
-    Ok = 0,
-    NoRing,     ///< no shipped ring fits the bed
-    NoToolpath, ///< no ring was sliced for this nozzle
-    Filament,   ///< not 1.75 mm
-    JobHoldsMachine,
-    NotReady,
 };
 
 /// What a footer button does.
@@ -132,24 +120,19 @@ class SkewRingRunner {
 
     /// The shipped rings that fit the bed, largest first.
     [[nodiscard]] std::vector<int> rings_that_fit() const;
-    [[nodiscard]] SkewRingRefusal can_print() const;
+    [[nodiscard]] ToolpathRefusal can_print() const;
 
     /// Shows Setup unless a print or the cooling after it is under way.
     void prepare_setup();
     void select_preset(int slot);
 
-    /// The lanes the ring can print from: loaded, reachable by a tool, and with known
-    /// temperatures. Empty without a filament system, while it is bypassed, and on a tool
-    /// changer, where the ring prints from the mounted head: the presets apply there.
-    [[nodiscard]] std::vector<helix::AvailableSlot> lanes() const;
-    /// The other lanes whose filament prints and bonds like the ring's.
-    [[nodiscard]] std::vector<helix::AvailableSlot> marks_lanes() const;
     void select_lane(int slot);
     /// The lane for the letters and dots; nullopt prints them with the ring's filament.
     void select_marks_lane(std::optional<int> slot);
-    /// The ring's lane: the one picked, else the loaded one, else the first.
-    [[nodiscard]] std::optional<helix::AvailableSlot> lane() const;
-    [[nodiscard]] std::optional<helix::AvailableSlot> marks_lane() const;
+    /// The filament the ring prints from.
+    [[nodiscard]] const ToolpathPrinter& printer() const {
+        return printer_;
+    }
     /// "Print the ring": asks first, then begin_print().
     void print_ring();
     /// Writes the print file, uploads it and starts it.
@@ -206,19 +189,11 @@ class SkewRingRunner {
 
   private:
     void set_stage(SkewRingStage stage);
-    void write_print(const skew_ring::PrintJob& job, int ring, const std::string& dir);
-    void upload(const std::string& local_path);
-    void start_uploaded_print();
+    void on_start_failed(const std::string& reason);
+    void on_print_ended(PrintJobState job);
     void fail_print(const std::string& reason);
-    void delete_uploaded_file();
-    /// The print file puts the limit back at its end, which a print cut short never reaches.
-    void put_back_max_accel();
-    void watch_job();
-    /// The start can end without an answer: its job retired before the printer ran it.
-    void watch_start(std::function<void(const std::string&)> on_failed);
     /// Follow the ring print an earlier run of the app started.
     void resume_print(const nlohmann::json& doc);
-    void on_print_state(PrintJobState state);
     void begin_cooling();
     void watch_bed(bool on);
     void start_session(int ring_mm, const std::string& material);
@@ -230,16 +205,11 @@ class SkewRingRunner {
     [[nodiscard]] bool result_saved() const;
     void finish();
     void store();
-    [[nodiscard]] tuning::MachineSetup machine_setup() const;
-    [[nodiscard]] float nozzle_mm() const;
     [[nodiscard]] int bed_c() const;
-    [[nodiscard]] bool job_holds() const;
 
     void publish();
     void publish_setup();
     void publish_lanes();
-    /// What the ring prints in: the lane's material, else the preset's.
-    [[nodiscard]] std::string ring_material() const;
     void publish_measure();
     void publish_result();
     void publish_cooling();
@@ -247,9 +217,7 @@ class SkewRingRunner {
 
     PrinterState& state_;
     SkewRingStage stage_ = SkewRingStage::Setup;
-    int preset_ = 0;
-    std::optional<int> lane_;
-    std::optional<int> marks_lane_;
+    ToolpathPrinter printer_;
     /// Measuring, with no ring picked yet.
     bool choosing_ = false;
     /// Cooling, with the printed ring not yet said to be good.
@@ -264,26 +232,18 @@ class SkewRingRunner {
     std::string error_text_;
     /// The sentence about the reading just typed, or about the side to redo.
     std::string message_text_;
-    /// The tools the print file uses and the lane each one feeds from, for its start.
-    std::map<int, int> print_routing_;
     /// The ring and material of the print under way.
     int printing_ring_ = skew_ring::kRingSizesMm[0];
     std::string printing_material_;
-    /// The printer's own acceleration limit, read before the print; 0 when unknown.
-    double printing_max_accel_ = 0.0;
     /// A ring print was started and has not ended: stored, so a restart finds it again.
     bool printing_ = false;
-    bool saw_printing_ = false;
     /// The record changed since the last load() was asked for.
     bool changed_ = false;
     /// The database did not take the last write, so memory outranks what it holds.
     bool unsaved_ = false;
     uint64_t load_gen_ = 0;
-    uint64_t print_gen_ = 0;
     std::function<void()> on_printed_;
 
-    ObserverGuard print_state_observer_;
-    ObserverGuard start_observer_;
     ObserverGuard bed_observer_;
     ObserverGuard lanes_observer_;
     AsyncLifetimeGuard lifetime_;

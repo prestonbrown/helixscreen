@@ -3,39 +3,23 @@
 #include "skew_ring_runner.h"
 
 #include "ui_modal.h"
-#include "ui_panel_print_select.h"
-#include "ui_print_start_controller.h"
 #include "ui_temperature_utils.h"
 
-#include "ams_backend.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "bed_plate_context.h"
 #include "calibration_history_store.h"
-#include "core/data_root_resolver.h"
-#include "core/http_executor.h"
 #include "core/observer_factory.h"
-#include "filament_database.h"
-#include "filament_op_heater.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
-#include "klipper_extruder_naming.h"
 #include "locale_formats.h"
-#include "material_settings_manager.h"
-#include "max_flow.h"
-#include "nozzle_size.h"
-#include "pa_tower_start.h"
 #include "panel_widget_manager.h"
-#include "preset_materials.h"
 #include "print_area.h"
 #include "print_job_state.h"
-#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
-#include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "skew_ring_print.h"
-#include "tool_state.h"
 #include "translation_loader.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -43,10 +27,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <fstream>
-#include <map>
-#include <set>
 #include <utility>
 
 #include "hv/json.hpp"
@@ -69,8 +49,6 @@ constexpr double kWallsMatterMm = 0.05;
 constexpr double kSquareGantrySkew = 0.005;
 /// "No skew found" is said only when the readings could have shown one this small.
 constexpr double kNoSkewMaxError = 0.0005;
-/// How far a configured filament may be from 1.75 mm and still print the ring.
-constexpr float kDiameterToleranceMm = 0.1f;
 /// The config holds a skew to six decimals.
 constexpr double kSameSkew = 1e-6;
 
@@ -137,37 +115,19 @@ const char* odd_walls_text(skew_ring::Direction direction) {
     return lv_tr(kTexts[static_cast<size_t>(direction)]);
 }
 
-/// What a lane's filament prints at: its own values, else its material's. nullopt when
-/// neither says, as for a lane with no material set.
-std::optional<presets::SlotTemps> lane_temps(const SlotInfo& info) {
-    presets::SlotTemps temps{info.nozzle_print_temp(), info.bed_temp};
-    if (const auto material = filament::find_material(info.material)) {
-        temps.nozzle = temps.nozzle > 0 ? temps.nozzle : material->nozzle_recommended();
-        temps.bed = temps.bed > 0 ? temps.bed : material->bed_temp;
-    }
-    return temps.nozzle > 0 && temps.bed > 0 ? std::optional(temps) : std::nullopt;
-}
-
-std::optional<helix::AvailableSlot> find_lane(const std::vector<helix::AvailableSlot>& slots,
-                                              std::optional<int> slot) {
-    const auto it = std::find_if(slots.begin(), slots.end(),
-                                 [slot](const auto& s) { return slot && s.slot_index == *slot; });
-    return it == slots.end() ? std::nullopt : std::optional(*it);
-}
-
-const char* refusal_message(SkewRingRefusal refusal) {
+const char* refusal_message(ToolpathRefusal refusal) {
     switch (refusal) {
-    case SkewRingRefusal::Ok:
+    case ToolpathRefusal::Ok:
         break;
-    case SkewRingRefusal::NoRing:
+    case ToolpathRefusal::DoesNotFit:
         return lv_tr("No ring fits this bed.");
-    case SkewRingRefusal::NoToolpath:
+    case ToolpathRefusal::NoToolpath:
         return lv_tr("The ring prints with 0.4 and 0.6 mm nozzles only.");
-    case SkewRingRefusal::Filament:
+    case ToolpathRefusal::Filament:
         return lv_tr("The ring is made for 1.75 mm filament.");
-    case SkewRingRefusal::JobHoldsMachine:
+    case ToolpathRefusal::JobHoldsMachine:
         return lv_tr("A print holds the printer.");
-    case SkewRingRefusal::NotReady:
+    case ToolpathRefusal::NotReady:
         return lv_tr("The printer is not ready.");
     }
     return "";
@@ -241,12 +201,18 @@ SkewRingRunner* get_skew_ring_runner() {
 }
 
 SkewRingRunner::SkewRingRunner(PrinterState& state)
-    : state_(state), on_printed_([]() { return_to_skew_ring_overlay(); }),
-      save_(state, [this]() { publish(); }) {}
+    : state_(state),
+      printer_(state, {[this]() {
+                           printing_ = true;
+                           store();
+                       },
+                       [this]() { set_stage(SkewRingStage::Printing); },
+                       [this](const std::string& reason) { on_start_failed(reason); },
+                       [this](PrintJobState job) { on_print_ended(job); }}),
+      on_printed_([]() { return_to_skew_ring_overlay(); }), save_(state, [this]() { publish(); }) {}
 
 SkewRingRunner::~SkewRingRunner() {
     lifetime_.invalidate();
-    print_state_observer_.reset();
     bed_observer_.reset();
     lanes_observer_.reset();
     if (subjects_initialized_) {
@@ -362,7 +328,7 @@ void SkewRingRunner::store() {
                       {"last", record_to_json(last_)},
                       {"printing", printing_ ? json{{"ring_mm", printing_ring_},
                                                     {"material", printing_material_},
-                                                    {"max_accel", printing_max_accel_}}
+                                                    {"max_accel", printer_.max_accel()}}
                                              : json(nullptr)}};
     api->database_post_item(
         kSkewRingDbNamespace, kSkewRingDbKey, doc,
@@ -375,24 +341,11 @@ void SkewRingRunner::store() {
 
 // The printer
 
-bool SkewRingRunner::job_holds() const {
-    return job_holds_machine(state_.print_state().get_print_lifecycle());
-}
-
-float SkewRingRunner::nozzle_mm() const {
-    const std::string& extruder = state_.temperature_state().active_extruder_name();
-    return static_cast<float>(
-        nozzle_size::head_nozzle(nozzle_size::inputs_from_state(state_),
-                                 tool_number_for_extruder(extruder).value_or(0))
-            .value_or(nozzle_size::kDefaultNozzleMm));
-}
-
 std::vector<int> SkewRingRunner::rings_that_fit() const {
     std::vector<int> rings;
     if (const auto area = tuning::print_area_of(state_)) {
-        const double room = std::min(area->x_max - area->x_min, area->y_max - area->y_min);
         for (const int ring : skew_ring::kRingSizesMm) {
-            if (ring + skew_ring::kTabsMm <= room) {
+            if (toolpath::fits(skew_ring::kModel, ring, *area)) {
                 rings.push_back(ring);
             }
         }
@@ -400,118 +353,21 @@ std::vector<int> SkewRingRunner::rings_that_fit() const {
     return rings;
 }
 
-SkewRingRefusal SkewRingRunner::can_print() const {
-    if (job_holds()) {
-        return SkewRingRefusal::JobHoldsMachine;
-    }
-    const FilamentOpHeater* heater = get_filament_op_heater();
-    if (!printer_reachable(state_) || (heater && heater->pending())) {
-        return SkewRingRefusal::NotReady;
-    }
+ToolpathRefusal SkewRingRunner::can_print() const {
     const auto rings = rings_that_fit();
-    if (rings.empty()) {
-        return SkewRingRefusal::NoRing;
-    }
-    if (!skew_ring::toolpath_asset(nozzle_mm(), rings.front())) {
-        return SkewRingRefusal::NoToolpath;
-    }
-    if (std::fabs(state_.get_discovery().filament_diameter_mm() - 1.75f) > kDiameterToleranceMm) {
-        return SkewRingRefusal::Filament;
-    }
-    return SkewRingRefusal::Ok;
-}
-
-std::vector<helix::AvailableSlot> SkewRingRunner::lanes() const {
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend || backend->is_bypass_active() || ToolState::instance().has_multiple_extruders()) {
-        return {};
-    }
-    auto slots = AmsState::instance().collect_available_slots();
-    const auto unusable = [backend](const helix::AvailableSlot& s) {
-        return s.is_empty || s.is_external_spool() || !s.unavailable_reason.empty() ||
-               s.current_tool_mapping < 0 || !lane_temps(backend->get_slot_info(s.slot_index));
-    };
-    slots.erase(std::remove_if(slots.begin(), slots.end(), unusable), slots.end());
-    return slots;
-}
-
-std::optional<helix::AvailableSlot> SkewRingRunner::lane() const {
-    const auto slots = lanes();
-    if (slots.empty()) {
-        return std::nullopt;
-    }
-    if (const auto picked = find_lane(slots, lane_)) {
-        return picked;
-    }
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    if (backend->is_filament_loaded()) {
-        if (const auto loaded = find_lane(slots, backend->get_current_slot())) {
-            return loaded;
-        }
-    }
-    return slots.front();
-}
-
-std::vector<helix::AvailableSlot> SkewRingRunner::marks_lanes() const {
-    const auto ring = lane();
-    if (!ring) {
-        return {};
-    }
-    auto slots = lanes();
-    const auto unlike = [&ring](const helix::AvailableSlot& s) {
-        // One tool feeds one lane, so a lane on the ring's own tool cannot be changed to.
-        return s.current_tool_mapping == ring->current_tool_mapping ||
-               !filament::find_material(s.material) || !filament::find_material(ring->material) ||
-               !filament::are_materials_compatible(s.material, ring->material);
-    };
-    slots.erase(std::remove_if(slots.begin(), slots.end(), unlike), slots.end());
-    return slots;
-}
-
-std::optional<helix::AvailableSlot> SkewRingRunner::marks_lane() const {
-    return marks_lane_ ? find_lane(marks_lanes(), marks_lane_) : std::nullopt;
+    return printer_.refusal(!rings.empty(),
+                            !rings.empty() &&
+                                skew_ring::toolpath_asset(printer_.nozzle_mm(), rings.front()));
 }
 
 void SkewRingRunner::select_lane(int slot) {
-    lane_ = slot;
+    printer_.select_lane(slot);
     publish();
 }
 
 void SkewRingRunner::select_marks_lane(std::optional<int> slot) {
-    marks_lane_ = slot;
+    printer_.select_marks_lane(slot);
     publish();
-}
-
-std::string SkewRingRunner::ring_material() const {
-    const auto from = lane();
-    return from ? from->material : presets::name(preset_);
-}
-
-tuning::MachineSetup SkewRingRunner::machine_setup() const {
-    tuning::MachineSetup m;
-    auto temps = presets::slot_temps(preset_);
-    if (const auto from = lane()) {
-        temps = lane_temps(AmsState::instance().get_backend()->get_slot_info(from->slot_index));
-    }
-    if (temps) {
-        m.nozzle_temp = temps->nozzle;
-        m.bed_temp = temps->bed;
-    }
-    m.heated_bed = state_.get_discovery().has_heater_bed();
-    m.material = ring_material();
-    m.heater = state_.temperature_state().active_extruder_name();
-    if (m.heater.empty()) {
-        m.heater = "extruder";
-    }
-    m.macros = test_print_macros();
-    if (ToolState::instance().has_multiple_extruders()) {
-        m.tool = tool_number_for_extruder(m.heater).value_or(0);
-        const AmsBackend* backend = AmsState::instance().get_backend();
-        // HEAD_LABEL_OK: with no AMS backend a tool is a head
-        m.select_head_gcode = backend ? backend->head_select_gcode(m.tool)
-                                      : "T" + std::to_string(m.tool); // DISPLAY_NUMBERING_OK: gcode
-    }
-    return m;
 }
 
 // Setup
@@ -545,17 +401,15 @@ void SkewRingRunner::prepare_setup() {
 }
 
 void SkewRingRunner::select_preset(int slot) {
-    if (slot >= 0 && slot < presets::kPresetCount) {
-        preset_ = slot;
-        publish();
-    }
+    printer_.select_preset(slot);
+    publish();
 }
 
 void SkewRingRunner::print_ring() {
     if (stage_ != SkewRingStage::Setup) {
         return;
     }
-    if (can_print() != SkewRingRefusal::Ok) {
+    if (can_print() != ToolpathRefusal::Ok) {
         publish();
         return;
     }
@@ -570,8 +424,7 @@ void SkewRingRunner::print_ring() {
 
 void SkewRingRunner::confirm_print(const char* title, const char* message,
                                    std::function<void()> on_yes) {
-    // A picked lane is loaded by the print itself.
-    if (!lane() && tower_head_empty(machine_setup().tool)) {
+    if (printer_.needs_filament()) {
         error_text_ = lv_tr("The ring needs filament in the toolhead. Load it first.");
         set_stage(SkewRingStage::Setup);
         return;
@@ -614,199 +467,31 @@ void SkewRingRunner::begin_print() {
         return;
     }
     error_text_.clear();
-    if (const auto refusal = can_print(); refusal != SkewRingRefusal::Ok) {
+    if (const auto refusal = can_print(); refusal != ToolpathRefusal::Ok) {
         spdlog::info("{} Print refused ({})", kLogTag, static_cast<int>(refusal));
         publish();
         return;
     }
-    if (const std::string blocked = AmsState::instance().nozzle_heat_blocked_reason();
-        !blocked.empty()) {
-        fail_print(blocked);
-        return;
-    }
-    skew_ring::PrintJob job;
-    job.machine = machine_setup();
-    if (job.machine.tool >= 0 && job.machine.select_head_gcode.empty()) {
-        fail_print(lv_tr("The printer did not say how to pick up this toolhead yet. Try again once "
-                         "its filament system has finished connecting."));
-        return;
-    }
-    job.bed = *tuning::print_area_of(state_);
-    job.fan_percent = tuning::fan_percent_for(job.machine.material);
-    const int tool = tool_number_for_extruder(job.machine.heater).value_or(0);
-    print_routing_.clear();
-    if (const auto from = lane()) {
-        const AmsBackend* backend = AmsState::instance().get_backend();
-        const auto use = [&](const helix::AvailableSlot& s, std::optional<int>& file_tool) {
-            file_tool = s.current_tool_mapping;
-            print_routing_[s.current_tool_mapping] = s.slot_index;
-            const float limit =
-                max_flow::limit_for(s.material, backend->get_slot_info(s.slot_index).catalog_id,
-                                    tool)
-                    .mm3_s;
-            // One limit for the whole file: the slower filament's. 0 is no limit known.
-            if (limit > 0 && (job.max_flow_mm3_s <= 0 || limit < job.max_flow_mm3_s)) {
-                job.max_flow_mm3_s = limit;
-            }
-        };
-        use(*from, job.filament_tool);
-        if (const auto marks = marks_lane()) {
-            use(*marks, job.marks_tool);
-        }
-    } else {
-        const int head = std::max(0, job.machine.tool);
-        print_routing_[head] = head;
-        const auto branded = MaterialSettingsManager::instance().get_preset_filament(preset_);
-        job.max_flow_mm3_s =
-            max_flow::limit_for(job.machine.material,
-                                branded ? branded->filament_id : std::string(), tool)
-                .mm3_s;
-    }
-    job.clear_skew = state_.get_discovery().has_skew_correction();
-    job.define_object = state_.get_discovery().has_exclude_object();
-
     const int ring = rings_that_fit().front();
-    const std::string dir = get_helix_cache_dir("skew_ring");
-    if (dir.empty()) {
-        fail_print(lv_tr("No room to write the print file."));
-        return;
-    }
     printing_ring_ = ring;
-    printing_material_ = job.machine.material;
-    printing_max_accel_ = 0.0;
+    printing_material_ = printer_.material();
     set_stage(SkewRingStage::Preparing);
 
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        fail_print(lv_tr("No connection to the printer."));
-        return;
-    }
-    const auto gen = ++print_gen_;
-    api->advanced().get_machine_limits(
-        lifetime_.bg_cb("SkewRingRunner::limits",
-                        [this, job, ring, dir, gen](const MachineLimits& limits) {
-                            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
-                                auto limited = job;
-                                limited.max_accel_mm_s2 = limits.max_accel;
-                                printing_max_accel_ = limits.max_accel;
-                                write_print(limited, ring, dir);
-                            }
-                        }),
-        lifetime_.bg_cb("SkewRingRunner::limits_failed", [this, gen](const MoonrakerError& err) {
-            // The print sets its own acceleration, so without the
-            // printer's there would be none to put back.
-            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
-                fail_print(err.message);
-            }
-        }));
+    ToolpathPrinter::Request request;
+    request.model = &skew_ring::kModel;
+    request.asset = *skew_ring::toolpath_asset(printer_.nozzle_mm(), ring);
+    request.filename = skew_ring::upload_filename();
+    // The ring has to show the printer as it is.
+    request.clear_skew = state_.get_discovery().has_skew_correction();
+    printer_.begin(request);
 }
 
-void SkewRingRunner::write_print(const skew_ring::PrintJob& job, int ring, const std::string& dir) {
-    const auto asset = skew_ring::toolpath_asset(nozzle_mm(), ring);
-    if (!asset) {
-        fail_print(lv_tr("Could not write the print file."));
-        return;
-    }
-    const std::string source = asset_path(*asset);
-    const std::string out = dir + "/" + skew_ring::upload_filename();
-    spdlog::info("{} Writing {} mm ring from {}", kLogTag, ring, source);
-    // A megabyte of moves to unpack and place: off the UI thread.
-    helix::http::HttpExecutor::slow().submit(
-        [this, tok = lifetime_.token(), gen = print_gen_, job, source, out]() {
-            std::ofstream file(out, std::ios::binary | std::ios::trunc);
-            bool ok = file.good() &&
-                      skew_ring::assemble(skew_ring::lines_of_file(source), job,
-                                          [&file](std::string_view line) { file << line << '\n'; });
-            file.close();
-            ok = ok && file.good();
-            tok.defer("SkewRingRunner::written", [this, ok, gen, out]() {
-                if (gen != print_gen_ || stage_ != SkewRingStage::Preparing) {
-                    return;
-                }
-                if (ok) {
-                    upload(out);
-                } else {
-                    std::remove(out.c_str());
-                    fail_print(lv_tr("Could not write the print file."));
-                }
-            });
-        });
-}
-
-void SkewRingRunner::upload(const std::string& local_path) {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        std::remove(local_path.c_str());
-        fail_print(lv_tr("No connection to the printer."));
-        return;
-    }
-    api->transfers().upload_file_from_path(
-        "gcodes", skew_ring::upload_filename(), local_path,
-        lifetime_.bg_cb("SkewRingRunner::uploaded",
-                        [this, local_path, gen = print_gen_]() {
-                            std::remove(local_path.c_str());
-                            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
-                                start_uploaded_print();
-                            }
-                        }),
-        lifetime_.bg_cb("SkewRingRunner::upload_failed",
-                        [this, local_path, gen = print_gen_](const MoonrakerError& err) {
-                            std::remove(local_path.c_str());
-                            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
-                                fail_print(err.message);
-                            }
-                        }));
-}
-
-void SkewRingRunner::start_uploaded_print() {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        fail_print(lv_tr("No connection to the printer."));
-        return;
-    }
-    if (job_holds()) {
-        delete_uploaded_file();
-        fail_print(lv_tr("A print is already running."));
-        return;
-    }
-    printing_ = true;
-    store();
-    // Watched before the start, so the first "printing" report cannot slip past.
-    saw_printing_ = false;
-    watch_job();
-    auto on_failed = [this, gen = print_gen_](const std::string& message) {
-        if (gen != print_gen_ || stage_ != SkewRingStage::Preparing) {
-            return;
-        }
-        print_state_observer_.reset();
-        start_observer_.reset();
+void SkewRingRunner::on_start_failed(const std::string& reason) {
+    if (printing_) {
         printing_ = false;
         store();
-        delete_uploaded_file();
-        fail_print(message.empty() ? std::string(lv_tr("The printer did not start the print."))
-                                   : message);
-    };
-    const std::string file = skew_ring::upload_filename();
-    // The ordinary start path, so a toolchanger's extruder map and the pre-start sends
-    // apply as to any print.
-    auto* select_panel = find_print_select_panel();
-    if (auto* controller = select_panel ? select_panel->get_print_start_controller() : nullptr) {
-        watch_start(on_failed);
-        std::set<int> tools;
-        for (const auto& [tool, slot] : print_routing_) {
-            tools.insert(tool);
-        }
-        controller->initiate_reprint_with_routing(
-            file, tools, print_routing_, []() {},
-            [tok = lifetime_.token(), on_failed]() {
-                tok.defer("SkewRingRunner::start_failed", [on_failed]() { on_failed({}); });
-            });
-        return;
     }
-    api->job().start_print(
-        file, []() {},
-        lifetime_.bg_cb("SkewRingRunner::start_failed",
-                        [on_failed](const MoonrakerError& err) { on_failed(err.message); }));
+    fail_print(reason);
 }
 
 void SkewRingRunner::fail_print(const std::string& reason) {
@@ -815,57 +500,7 @@ void SkewRingRunner::fail_print(const std::string& reason) {
     set_stage(SkewRingStage::Failed);
 }
 
-void SkewRingRunner::put_back_max_accel() {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api || printing_max_accel_ <= 0.0) {
-        return;
-    }
-    MachineLimits limits;
-    limits.max_accel = printing_max_accel_;
-    api->advanced().set_machine_limits(
-        limits, []() {},
-        [](const MoonrakerError& err) {
-            spdlog::warn("[SkewRing] Could not put the acceleration limit back: {}", err.message);
-        });
-}
-
-void SkewRingRunner::delete_uploaded_file() {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api) {
-        return;
-    }
-    api->files().delete_file(
-        "gcodes/" + skew_ring::upload_filename(), []() {},
-        [](const MoonrakerError& err) {
-            spdlog::warn("[SkewRing] Could not delete the print file: {}", err.message);
-        });
-}
-
 // The job
-
-void SkewRingRunner::watch_job() {
-    // RAW_PRINT_STATE_OK: the run follows the printer's own job for the uploaded file,
-    // from the edge Klipper accepts it to the edge it ends, error included.
-    print_state_observer_ = observe_print_state(
-        state_.print_state().get_print_state_enum_subject(), this,
-        [](SkewRingRunner* self, PrintJobState s) { self->on_print_state(s); },
-        state_.get_subjects_lifetime());
-}
-
-void SkewRingRunner::watch_start(std::function<void(const std::string&)> on_failed) {
-    start_observer_ = observe<int>(
-        state_.print_state().get_preparing_epoch_subject(), this,
-        [on_failed = std::move(on_failed), armed = false](SkewRingRunner* self, int epoch) mutable {
-            if (epoch != 0) {
-                armed = true;
-            } else if (armed && self->state_.print_state().last_preparing_exit() !=
-                                    PreparingExit::Confirmed) {
-                const auto fail = on_failed; // it drops this observer
-                fail({});
-            }
-        },
-        state_.get_subjects_lifetime());
-}
 
 void SkewRingRunner::resume_print(const json& doc) {
     const json* job = json_util::find_object(doc, "printing");
@@ -880,36 +515,14 @@ void SkewRingRunner::resume_print(const json& doc) {
     printing_ = true;
     printing_ring_ = ring;
     printing_material_ = json_util::safe_string(*job, "material");
-    printing_max_accel_ = json_util::safe_double(*job, "max_accel");
-    // Its file still named by the printer means the print ran, whatever became of it since.
-    const std::string& file = state_.print_state().get_effective_print_filename();
-    saw_printing_ = file.find(skew_ring::upload_filename()) != std::string::npos;
-    if (saw_printing_) {
+    if (printer_.resume(skew_ring::upload_filename(), json_util::safe_double(*job, "max_accel"))) {
         set_stage(SkewRingStage::Printing);
     }
-    watch_job();
 }
 
-void SkewRingRunner::on_print_state(PrintJobState job) {
-    const std::string& file = state_.print_state().get_effective_print_filename();
-    if (printer_has_job(job)) {
-        if (!saw_printing_ && file.find(skew_ring::upload_filename()) != std::string::npos) {
-            saw_printing_ = true;
-            set_stage(SkewRingStage::Printing);
-        }
-        return;
-    }
-    // A finished state from an earlier print is still showing until ours starts.
-    if (!saw_printing_) {
-        return;
-    }
-    saw_printing_ = false;
-    print_state_observer_.reset();
-    start_observer_.reset();
-    delete_uploaded_file();
+void SkewRingRunner::on_print_ended(PrintJobState job) {
     printing_ = false;
     if (job != PrintJobState::COMPLETE) {
-        put_back_max_accel();
         store();
         error_text_ = job == PrintJobState::CANCELLED ? lv_tr("The ring print was canceled.")
                                                       : lv_tr("The ring print failed.");
@@ -978,7 +591,7 @@ void SkewRingRunner::have_ring() {
 void SkewRingRunner::new_ring() {
     const auto rings = rings_that_fit();
     if (rings.size() == 1) {
-        start_session(rings.front(), ring_material());
+        start_session(rings.front(), printer_.material());
         return;
     }
     error_text_.clear();
@@ -990,7 +603,7 @@ void SkewRingRunner::new_ring() {
 void SkewRingRunner::choose_ring(int ring_mm) {
     const auto& sizes = skew_ring::kRingSizesMm;
     if (choosing_ && std::find(sizes.begin(), sizes.end(), ring_mm) != sizes.end()) {
-        start_session(ring_mm, ring_material());
+        start_session(ring_mm, printer_.material());
     }
 }
 
@@ -1256,12 +869,12 @@ void SkewRingRunner::publish_setup() {
     const auto refusal = can_print();
     refusal_text_.set(refusal_message(refusal));
     lv_subject_set_int(&refusal_, static_cast<int>(refusal));
-    lv_subject_set_int(&preset_subject_, preset_);
+    lv_subject_set_int(&preset_subject_, printer_.preset());
     const auto rings = rings_that_fit();
     ring_text_.set(rings.empty() ? std::string()
                                  : fmt::format(fmt::runtime(lv_tr("{} mm ring")), rings.front()));
     publish_lanes();
-    const int nozzle = machine_setup().nozzle_temp;
+    const int nozzle = printer_.machine_setup().nozzle_temp;
     heat_badge_.set(nozzle > 0 ? fmt::format(fmt::runtime(lv_tr("heats to {}")),
                                              units::format_display_temp(nozzle))
                                : std::string());
@@ -1279,8 +892,8 @@ void SkewRingRunner::publish_setup() {
 }
 
 void SkewRingRunner::publish_lanes() {
-    const auto ring = lane();
-    const auto marks = marks_lane();
+    const auto ring = printer_.lane();
+    const auto marks = printer_.marks_lane();
     if (ring) {
         lane_text_.set(helix::FilamentMapper::format_slot_label(*ring));
         lv_subject_set_int(&lane_color_, static_cast<int>(ring->color_rgb));
@@ -1291,7 +904,7 @@ void SkewRingRunner::publish_lanes() {
         lv_subject_set_int(&marks_color_, static_cast<int>(marks->color_rgb));
     }
     lv_subject_set_int(&has_marks_, marks ? 1 : 0);
-    lv_subject_set_int(&has_marks_lanes_, marks_lanes().empty() ? 0 : 1);
+    lv_subject_set_int(&has_marks_lanes_, printer_.marks_lanes().empty() ? 0 : 1);
     lv_subject_set_int(&has_lanes_, ring ? 1 : 0);
 }
 
