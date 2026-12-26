@@ -257,9 +257,9 @@ bool PWMSoundBackend::initialize() {
     }
 
     // Pre-open file descriptors for fast writes in render loop
-    fd_duty_ = ::open((path + "/duty_cycle").c_str(), O_WRONLY);
-    fd_period_ = ::open((path + "/period").c_str(), O_WRONLY);
-    fd_enable_ = ::open((path + "/enable").c_str(), O_WRONLY);
+    fd_duty_ = ::open((path + "/duty_cycle").c_str(), O_WRONLY | O_CLOEXEC);
+    fd_period_ = ::open((path + "/period").c_str(), O_WRONLY | O_CLOEXEC);
+    fd_enable_ = ::open((path + "/enable").c_str(), O_WRONLY | O_CLOEXEC);
 
     if (fd_duty_ < 0 || fd_period_ < 0 || fd_enable_ < 0) {
         spdlog::warn("[PWMSoundBackend] Failed to open sysfs fds, falling back to ofstream");

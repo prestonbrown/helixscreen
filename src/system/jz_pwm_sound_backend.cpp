@@ -3,6 +3,7 @@
 #include "jz_pwm_sound_backend.h"
 
 #include "board_identity.h"
+#include "cloexec_pipe.h"
 #include "env_knobs.h"
 #include "helix_thread.h"
 #include "note_event.h"
@@ -432,7 +433,7 @@ bool JzPwmSoundBackend::initialize() {
     set_voice_knobs(knobs_); /* apply clamps */
 
     if (helix::env_flag("HELIX_JZ_LOG_VOICE")) {
-        voice_log_ = fopen(kVoiceLog, "a");
+        voice_log_ = fopen(kVoiceLog, "ae"); // e: close-on-exec
         if (voice_log_) {
             voice_log_epoch_ = std::chrono::steady_clock::now();
             fprintf(voice_log_,
@@ -495,7 +496,7 @@ bool JzPwmSoundBackend::ensure_daemon() {
         return true;
 
     auto try_connect = []() {
-        int s = socket(AF_UNIX, SOCK_STREAM, 0);
+        int s = helix::socket_cloexec(AF_UNIX, SOCK_STREAM, 0);
         if (s < 0)
             return -1;
         /* A stuck daemon must never freeze the UI thread that sends:

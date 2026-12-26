@@ -3,6 +3,7 @@
 
 #include "socket_server_base.h"
 
+#include "cloexec_pipe.h"
 #include "helix_thread.h"
 
 #include <spdlog/spdlog.h>
@@ -144,7 +145,7 @@ void SocketServerBase::accept_loop() {
         }
 
         if (fds[0].revents & POLLIN) {
-            int client_fd = accept(listener_fd_, nullptr, nullptr);
+            int client_fd = helix::accept_cloexec(listener_fd_);
             if (client_fd < 0) {
                 if (running_.load() && errno != EINVAL) {
                     spdlog::warn("[RemoteControl] accept() failed: {}", strerror(errno));

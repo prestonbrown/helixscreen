@@ -50,7 +50,7 @@ bool Fb0MailboxSink::start() {
         return true;
     }
 
-    fd_ = ::open(dev_.c_str(), O_RDWR);
+    fd_ = ::open(dev_.c_str(), O_RDWR | O_CLOEXEC);
     if (fd_ < 0) {
         warn_once("open failed");
         return false;

@@ -3,6 +3,7 @@
 
 #include "http_transport.h"
 
+#include "cloexec_pipe.h"
 #include "remote_control_server.h"
 #include "text_io.h"
 
@@ -105,7 +106,7 @@ int HttpTransport::create_listener() {
         return -1;
     }
 
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    int fd = helix::socket_cloexec(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
         spdlog::error("[RemoteControl] Failed to create TCP socket: {}", strerror(errno));
         return -1;
