@@ -4,6 +4,7 @@
 #include "ams_backend_afc.h"
 #include "ams_backend_afc_split_common.h"
 #include "notice.h"
+#include "post_op_cooldown_manager.h"
 
 // Upstream follow-ups: version in status (#807) and lane vendor_name (#808)
 
@@ -239,14 +240,22 @@ TEST_CASE("AFC load, unload and tool change stay busy until the macro acks",
         Op op;
         const char* command;
         AmsAction busy;
+        const char* cools; ///< The nozzle the lane feeds, whichever head is active
     };
-    const Row row =
-        GENERATE(Row{"load", Op::Load, "CHANGE_TOOL LANE=lane4", AmsAction::LOADING},
-                 Row{"unload", Op::Unload, "TOOL_UNLOAD LANE=lane2", AmsAction::UNLOADING},
-                 Row{"tool change", Op::ChangeTool, "T1", AmsAction::SELECTING});
+    const Row row = GENERATE(
+        Row{"load", Op::Load, "CHANGE_TOOL LANE=lane4", AmsAction::LOADING, "extruder4"},
+        Row{"unload", Op::Unload, "TOOL_UNLOAD LANE=lane2", AmsAction::UNLOADING, "extruder2"},
+        Row{"tool change", Op::ChangeTool, "T1", AmsAction::SELECTING, "extruder2"});
     INFO(row.name);
 
     AfcDispatchAckHelper h;
+    auto& cooldown = PostOpCooldownManager::instance();
+    cooldown.init();
+    cooldown.cancel();
+    for (int i = 0; i < 4; ++i) {
+        helix::AfcTestAccess::slots(h).get_mut(i)->info.extruder_name =
+            "extruder" + std::to_string(i + 1);
+    }
     if (row.op == Op::Load) {
         REQUIRE(h.load_filament(3).success());
         CHECK(h.get_system_info().pending_target_slot == 3);
@@ -268,6 +277,9 @@ TEST_CASE("AFC load, unload and tool change stay busy until the macro acks",
     CHECK(trace_contains(h.trace(), row.busy));
     CHECK(h.trace().back() == AmsAction::IDLE);
     CHECK(h.get_system_info().pending_target_slot == -1);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(cooldown.pending_heaters() == std::vector<std::string>{row.cools});
+    cooldown.shutdown();
     if (row.op == Op::Load) {
         CHECK(h.get_system_info().path_active_slot() == -1);
     }

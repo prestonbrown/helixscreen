@@ -88,6 +88,7 @@ AmsError AmsBackendHappyHare::plan_job_locked(const JobRequest& want, JobPlan& p
     // Each of these heats the nozzle itself and parks the toolhead.
     plan.firmware_phases = true;
     plan.home_first = true;
+    plan.nozzle_done = true;
     return AmsErrorHelper::success();
 }
 

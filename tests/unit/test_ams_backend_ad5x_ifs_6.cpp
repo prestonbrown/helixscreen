@@ -347,6 +347,24 @@ TEST_CASE_METHOD(QuietRunningAd5xIfs, "AD5X IFS load and unload publish the busy
     CHECK(backend.get_current_action() != AmsAction::IDLE);
     CHECK(Ad5xIfsTestAccess::job_running(backend));
     CHECK(state_changed_events >= 1);
+
+    // Cancel waits behind the script, and is the way out of a screen its answer never frees.
+    const auto first_failed = backend.captured_error;
+    REQUIRE(backend.can_cancel_operation());
+    REQUIRE(backend.cancel().success());
+    CHECK(backend.captured_gcodes.back() == "IFS_UNLOCK");
+    CHECK(backend.get_current_action() == AmsAction::IDLE);
+    CHECK(backend.get_system_info().operation_phase == -1);
+
+    const bool another = GENERATE(false, true);
+    if (another) {
+        REQUIRE(backend.load_filament(1).success());
+    }
+    first_failed(helix::test::macro_error(MoonrakerErrorType::JSON_RPC_ERROR, "Cutter jammed"));
+    helix::test::drain_queue();
+    // The canceled script's answer still counts, but never for a newer operation.
+    CHECK(Ad5xIfsTestAccess::job_running(backend) == another);
+    CHECK((backend.get_current_action() == AmsAction::ERROR) == !another);
 }
 
 // Granular step tracker (mirror Snapmaker): the AD5X synthesizes 3 phases for
