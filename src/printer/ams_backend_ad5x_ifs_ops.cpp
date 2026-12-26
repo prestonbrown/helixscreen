@@ -40,9 +40,7 @@ using ams_backend_ad5x_ifs_detail::zmod_change_channel;
 
 namespace {
 
-/// The heating phase's status line in the current language. The target and
-/// the current temperature are independently optional (0 until an extruder
-/// frame or a RESPOND line reports one), so it names only what is known.
+/// Names only the temperatures that are known.
 std::string heating_detail(int target_deci, int current_deci) {
     const auto shown = [](int deci) {
         return units::format_display_temp(helix::temperature_rules::deci_to_degrees(deci));
@@ -86,11 +84,8 @@ std::string heating_detail(int target_deci, int current_deci) {
                get_printer_state().calibration_state().get_idle_timeout_printing_subject()) == 1;
 }
 
-/// Runout recovery purge on a printer without zMod's bin macros: 50 mm of fresh
-/// filament at 10 mm/s, in place. Same numbers as the shared purge fallback
-/// (filament_purge_fallback_gcode()). A bare `G1 E` needs no homing, so it
-/// cannot reach the loadcell `_G28` that shuts the AD5X down mid-job (see
-/// build_recovery_actions()).
+/// 50 mm at 10 mm/s, like filament_purge_fallback_gcode(). A bare `G1 E` needs no homing, which
+/// mid-job would probe down into the part.
 constexpr int kRunoutPurgeMm = 50;
 constexpr int kRunoutPurgeFeedrateMmMin = 10 * 60;
 
@@ -118,9 +113,7 @@ namespace ams_backend_ad5x_ifs_detail {
 
 namespace {
 
-/// What each synthesized phase projects to, by the phase index the tracker
-/// publishes. The step model and the tracker's action both read these, so the
-/// two cannot disagree.
+/// What each step shows, by its index.
 constexpr std::array kIfsUnloadPhases{AmsAction::HEATING, AmsAction::CUTTING, AmsAction::UNLOADING};
 constexpr std::array kIfsLoadPhases{AmsAction::HEATING, AmsAction::LOADING, AmsAction::PURGING};
 
@@ -157,9 +150,7 @@ std::string AmsBackendAd5xIfs::bin_purge_preamble(const BinPurgeMacros& macros,
     if (!macros.bin_route()) {
         return {};
     }
-    // zMod's `_G28` homes only when an axis is unhomed, and `_GOTO_TRASH` is the
-    // same park its own pause uses. A job holding the machine has homed already,
-    // and homing then would probe the loadcell nozzle down into the part.
+    // A job holding the machine has homed already, and homing then would probe down into the part.
     return job_holds_machine ? "_GOTO_TRASH" : "_G28\n_GOTO_TRASH";
 }
 
@@ -518,10 +509,8 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
     int len = filament_eject_default_.first;
     int speed = filament_eject_default_.second;
     std::string material;
-    // The module's IFS_EJECT of its own loaded lane also clears the extruder,
-    // heated to TEMP=, else the slot material's temperature, else the nozzle
-    // target, and raises an error with none of them. An unlabelled lane has no
-    // material temperature, so name one.
+    // Ejecting its loaded lane, the module also clears the extruder, and raises an error when it
+    // can find no temperature. A lane without a material needs one named.
     std::optional<int> eject_temp_c;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -531,37 +520,20 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
             return precondition;
         }
 
-        // A cold lane eject leaves system_info_.action IDLE, so it is invisible
-        // to every "is something in flight" test the runout detector could make.
-        // The dispatch stamp is that test (#1250).
+        // The action stays idle, so this stamp is all the runout check sees of it (#1250).
         note_filament_op_dispatch_locked();
 
         if (auto err = validate_slot_index_locked(slot_index); !err.success()) {
             return err;
         }
 
-        // Refuse to cold-eject the lane currently seated at the toolhead: the
-        // backward retract would fight the loaded filament. Mirror AFC's wording
-        // so the UI surfaces a consistent message across backends.
-        //
-        // Shares head_empty_for_unload_routing_locked() with unload_filament()'s
-        // router by necessity, not tidiness: the router sends an empty-head
-        // unload HERE, so a refusal keyed on a different notion of "empty" could
-        // reject the very call it just routed, and tell the user to "unload from
-        // the toolhead first" for an unload that is already trying. Sharing the
-        // predicate also closes the direct-Eject-tap half of the grinding hazard:
-        // a motion-sensor false negative lets head_filament_ read false on
-        // a seated lane and wave the cold retract straight through.
+        // The retract would grind the strand in the toolhead. By the rule unload_route_locked()
+        // sends lanes here with, so it never refuses what that routed.
         if (system_info_.current_slot == slot_index && !head_empty_for_unload_routing_locked()) {
             return AmsError(AmsResult::WRONG_STATE, "Lane is loaded in toolhead",
                             lv_tr("Unload from toolhead first"), lv_tr("Use Unload before Eject"));
         }
 
-        // Resolve the cold-retract LEN/SPEED from filament.json keyed by the
-        // lane's material, falling back to the file's "default" entry (already
-        // captured in filament_eject_default_), then to the hardcoded 1000/1200
-        // the default pair is initialized to. An empty material or an
-        // un-fetched/404 filament.json simply leaves the defaults in place.
         material = materials_[slot_index];
         if (!material.empty()) {
             auto it = filament_eject_params_.find(material);
@@ -582,10 +554,7 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
     const auto finished = [this, slot_index]() { on_eject_finished(slot_index); };
     const auto failed = [finished](const MoonrakerError&) { finished(); };
     if (ifs_module_live_.load()) {
-        // Standalone module: IFS_EJECT SLOT=n is the full per-lane eject
-        // (clamp, retract the whole tube at the module's own speed, release),
-        // clearing the extruder itself when - and only when - the ejected lane
-        // is the loaded one. One command, one ack.
+        // One command clamps, retracts and lets go.
         spdlog::info("{} Eject lane {} (port {}) -> IFS_EJECT", backend_log_tag(), slot_index,
                      port);
         err39 = execute_gcode("IFS_EJECT SLOT=" + port_str +
@@ -596,13 +565,8 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
                      "SPEED={} / IFS_F39",
                      backend_log_tag(), slot_index, port, material, len, speed);
 
-        // Full per-lane eject mirroring zmod's _REMOVE_PRUTOK_IFS macro: clamp
-        // the lane (F24) so the gear actually grips, cold-retract the full tube
-        // length at the configured speed (F11 — no heat, no homing), then
-        // unclamp (F39) so the filament is free to pull out by hand. Three
-        // separate execute_gcode() calls in order, propagating the first error.
-        // Use the plain execute_gcode() helper (NOT ensure_homed_then(), which
-        // is for toolhead moves like load/unload).
+        // As Z-Mod's _REMOVE_PRUTOK_IFS: clamp so the gear grips, retract the whole tube cold, let
+        // go so the filament can be pulled out by hand.
         AmsError err = execute_gcode("IFS_F24 PRUTOK=" + port_str);
         if (!err.success()) {
             return err;
@@ -615,22 +579,11 @@ AmsError AmsBackendAd5xIfs::eject_lane(int slot_index) {
         err39 = execute_gcode("IFS_F39 PRUTOK=" + port_str, finished, failed);
     }
     if (err39.success()) {
-        // Optimistically reflect the eject locally so the menu updates at once,
-        // even if the confirming GET_ZCOLOR/IFS_STATUS poll starves behind the
-        // blocking eject gcode on the constrained AD5X (#1065: the ejected lane
-        // keeps showing loaded and still offers Eject). IFS_F11 cold-retracts the
-        // filament clear of the port silk sensor, so the lane is empty; the
-        // scheduled poll re-confirms it when it lands. The lane can't be the
-        // seated one (refused above), so clearing its presence never disturbs the
-        // seated channel. The Spoolman override is retained (#1071) — only
-        // presence drops, mirroring the IFS_STATUS Ports present->absent path.
+        // Shown at once: the next reading waits behind the eject itself (#1065). The record stays
+        // (#1071).
         bool changed = false;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            // Belt-and-suspenders (#1065): the firmware doesn't blank
-            // FFMInfo.channel / IFS_STATUS Chan on eject, so if a stale seated
-            // pointer targets the just-ejected lane, kill the Unload affordance
-            // now instead of waiting for the next head-gated poll.
             if (clear_seated_if_ejected_locked(slot_index)) {
                 changed = true;
             }
@@ -679,8 +632,7 @@ void AmsBackendAd5xIfs::judge_ejected_port(int slot_index) {
             return;
         }
         eject_hold_[idx] = EjectHold::Finished;
-        // Port sensors arrive by subscription here, on change only, so an empty
-        // reading would have released the hold already.
+        // These sensors report changes only, so an empty reading would have ended the hold already.
         still_present = has_per_port_sensors_ || ifs_module_live_.load();
         if (still_present) {
             port_presence_[idx] = true;
@@ -751,30 +703,24 @@ AmsBackendAd5xIfs::runout_recovery_actions(const RunoutRecoveryInputs& in) {
     std::vector<helix::RecoveryAction> actions;
     const bool offer_load = !in.unit_offline && !in.head_has_filament && !in.load_gcode.empty();
 
-    // The firmware's macro resolves the lane's temperature and heats itself, so
-    // the load needs no preheat. Its leading `_G28` homes only an unhomed
-    // toolhead, which is why it is offered homed and re-checked on the tap.
+    // Heats by itself. Its `_G28` homes an unhomed toolhead, so it is offered homed only and
+    // checked again on the tap.
     if (offer_load) {
         helix::RecoveryAction load{lv_tr("Load"), in.load_gcode, "ifs::load", "primary"};
         load.requires_homed = true;
         actions.push_back(std::move(load));
     }
 
-    // Resuming extrudes on the very next move, so the hotend has to be up: the
-    // post-op cooldown or idle_timeout has usually taken it down by now. With
-    // the head empty it is not primary, since the firmware refuses it.
+    // Resuming extrudes at once, so it needs a hot nozzle. With the head empty the firmware refuses
+    // it.
     actions.push_back({lv_tr("Resume"), "RESUME", "ifs::resume",
                        in.head_has_filament ? "primary" : "", /*needs_hot_nozzle=*/true});
 
-    // Clear the tail of the old spool and prime with the new one. Never sends
-    // `_G28`: the job is paused with its axes already homed. Hot-only.
     actions.push_back(
         {lv_tr("Purge"), in.purge_gcode, "ifs::purge", "", /*needs_hot_nozzle=*/true});
 
-    // Last resort: release the IFS if it wedged. The stock IFS_UNLOCK only
-    // unclamps, moves no filament and is what a plain dismiss sends; the
-    // module's IFS_RESET_DRIVER resets its stepper driver, so it reads as danger.
-    // It goes to the IFS, so it is not offered while the IFS does not answer.
+    // IFS_UNLOCK only lets go of the lanes. The module's IFS_RESET_DRIVER resets its stepper
+    // driver.
     if (!in.unit_offline) {
         const bool resets_driver = in.unlock_gcode == "IFS_RESET_DRIVER";
         actions.push_back(
@@ -784,27 +730,19 @@ AmsBackendAd5xIfs::runout_recovery_actions(const RunoutRecoveryInputs& in) {
 }
 
 std::vector<helix::RecoveryAction> AmsBackendAd5xIfs::build_recovery_actions() const {
-    // Caller holds mutex_. Atomic read is safe under the lock.
     const char* unlock_cmd = ifs_module_live_.load() ? "IFS_RESET_DRIVER" : "IFS_UNLOCK";
     if (!runout_active_) {
-        // Operation-timeout fault. The unlock command releases the firmware's
-        // operation lock; it moves no filament, so it stays tappable on a cold
-        // nozzle (needs_hot_nozzle defaults false). It goes to the IFS, so an
-        // IFS that does not answer gets no Recover.
+        // Moves no filament, so a cold nozzle is fine.
         if (!ifs_answering()) {
             return {};
         }
         return {{lv_tr("Recover"), unlock_cmd, "ifs::unlock", "primary"}};
     }
 
-    // Unattended runout: the print is paused with an empty toolhead. The load
-    // is the backend's own INSERT_PRUTOK_IFS for the lane that ran out, offered
-    // only where print_blocks_filament_load() lets a paused job load, which on
-    // the loadcell-Z AD5X means the buried `_G28` is skipped because the
-    // toolhead is homed. A home there would probe the nozzle into the part.
+    // Offered only where a paused job may load: with the toolhead homed the macro's `_G28` does
+    // nothing, else it would probe into the part.
     RunoutRecoveryInputs in;
     in.head_has_filament = head_switch_seen_ && head_switch_present_;
-    // The lane that ran out held the strand being purged out.
     float runout_limit_mm3_s = 0.0f;
     if (const SlotInfo* lane = slot_info_locked(runout_slot_)) {
         runout_limit_mm3_s = helix::max_flow::limit_for(lane->material, lane->catalog_id, 0).mm3_s;
@@ -828,9 +766,6 @@ std::optional<helix::ErrorEvent> AmsBackendAd5xIfs::current_error() const {
     if (system_info_.action != AmsAction::ERROR)
         return std::nullopt;
     if (runout_active_) {
-        // Title mirrors Happy Hare's runout wording so the two backends read the
-        // same on screen. operation_detail carries build_runout_detail_locked()'s
-        // text, including the plugin sentence.
         return helix::make_ams_fault_event(
             helix::ErrorSource::IFS, lv_tr("Filament Runout"),
             with_link_note(system_info_.operation_detail.empty()
@@ -838,9 +773,8 @@ std::optional<helix::ErrorEvent> AmsBackendAd5xIfs::current_error() const {
                                : std::string(lv_tr(system_info_.operation_detail.c_str()))),
             build_recovery_actions());
     }
-    // A failed load or unload leaves the firmware's own `!!` text as the
-    // detail; the wording table says what it means and what to do, in the same
-    // words the console copy of that line gets.
+    // The detail is the firmware's own words; the wording table says what they mean, as it does for
+    // the console.
     if (const auto known = helix::error_wording::classify(system_info_.operation_detail,
                                                           &get_printer_state().get_discovery())) {
         if (const auto worded = helix::error_wording::word(*known)) {
@@ -867,11 +801,6 @@ std::string AmsBackendAd5xIfs::with_link_note(std::string detail) const {
 
 std::optional<bool> AmsBackendAd5xIfs::toolhead_filament_unaccounted() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // The SWITCH pair is the authority (head_switch_seen_ latches only on a
-    // real filament_switch_sensor publish); head_filament_ is conflated with
-    // the motion sensor, which reads false on a loaded-but-idle lane — gating
-    // on it would misreport a healthy seated lane as unaccounted. Until the
-    // switch has ever been seen there is no observation, so no verdict.
     if (!head_switch_seen_) {
         return std::nullopt;
     }
@@ -897,15 +826,12 @@ AmsBackendAd5xIfs::decide_unload_lane(const UnloadLaneInputs& in) {
     if (in.recorded_lane >= 0) {
         return {UnloadLaneVerdict::UnloadLane, in.recorded_lane};
     }
-    // Only one lane fits in the shared path, so filament at the head with lane
-    // n holding the hub is lane n's - while lane n still holds filament.
+    // Only one lane fits in the shared path, so the filament at the head is that lane's.
     if (in.module && in.at_hub_lane >= 0 && in.at_hub_lane < kMaxPorts &&
         in.present[static_cast<size_t>(in.at_hub_lane)]) {
         return {UnloadLaneVerdict::UnloadLane, in.at_hub_lane};
     }
-    // Presence alone is only a guess: a runout tail or filament fed into the
-    // toolhead from outside the IFS breaks it, so the user confirms even a
-    // single candidate.
+    // A guess even with one lane: a runout tail, or filament fed from outside the IFS, breaks it.
     int lone = -1;
     int count = 0;
     for (int i = 0; i < kMaxPorts; ++i) {
@@ -932,12 +858,10 @@ AmsBackendAd5xIfs::UnloadLaneDecision AmsBackendAd5xIfs::unload_lane_decision_lo
     } else if (seated_chan_ > 0) {
         in.recorded_lane = seated_chan_ - 1;
     } else if (!in.module && valid_port(ffm_channel_)) {
-        // _IFS_REMOVE_CURRENT_PRUTOK resolves this lane itself.
         in.recorded_lane = ffm_channel_ - 1;
     } else if (in.module || ffm_file_channel_.has_value()) {
-        // On native ZMOD the remembered lane stands in only once the file has
-        // been read: before that the firmware may record another lane, and
-        // declaring this one would overwrite it.
+        // Not before the file is read: it may name another lane, and declaring this one would
+        // overwrite it.
         in.recorded_lane = remembered_unload_lane_locked().value_or(-1);
     }
     in.at_hub_lane = valid_port(module_at_hub_) ? module_at_hub_ - 1 : -1;
@@ -960,9 +884,7 @@ UnloadLaneQuestion AmsBackendAd5xIfs::unload_lane_question() const {
     } else if (decision.verdict == UnloadLaneVerdict::ConfirmClear) {
         question.confirm_clear_toolhead = true;
     }
-    // Native ZMOD names its lane only through FFMInfo.channel. A file read
-    // with no such record leaves no lane the firmware can be told to unload,
-    // so the extruder clear is the one answer that can run.
+    // With no such record in the file there is no lane the firmware can be told to unload.
     if (question.asks() && !ifs_module_live_.load() && ffm_file_read_ &&
         !ffm_file_channel_.has_value()) {
         question.lanes.clear();
@@ -993,9 +915,7 @@ AmsBackendAd5xIfs::native_lane_dispatch(int lane, bool file_read, std::optional<
 }
 
 int AmsBackendAd5xIfs::clear_toolhead_temp_c(int nozzle_target_deci) {
-    // No lane names a material to take a temperature from, so a nozzle the
-    // user already heated keeps its target. The module's clear refuses below
-    // 150C.
+    // The module's clear refuses below 150 C.
     const int target_c = helix::temperature_rules::deci_to_degrees(nozzle_target_deci);
     return target_c >= kClearToolheadMinTempC ? target_c : kClearToolheadFallbackTempC;
 }
@@ -1003,26 +923,18 @@ int AmsBackendAd5xIfs::clear_toolhead_temp_c(int nozzle_target_deci) {
 std::string AmsBackendAd5xIfs::clear_toolhead_gcode(bool module_live, int nozzle_target_deci) {
     const int temp_c = clear_toolhead_temp_c(nozzle_target_deci);
     if (module_live) {
-        // The module's extruder clear (cut, wipe, withdraw) with no SLOT=: it
-        // clamps and retracts no lane.
-        // The private macro does not restore a toolhead sensor an earlier
-        // failed op left muted; every public module entry point does that first.
+        // Without SLOT= it touches no lane. First the toolhead sensor is switched back on, which a
+        // failed operation leaves off and this private macro does not restore.
         return "_IFS_SENSOR_RESUME\n_IFS_CLEAR_EXTRUDER TEMP=" + std::to_string(temp_c);
     }
-    // ZMOD's own no-IFS unload, the PRUTOK=0 branch of _REMOVE_PRUTOK_IFS:
-    // home, heat, cut, drop the stub in the trash and withdraw the extruder,
-    // touching no lane. Called directly because its public wrapper fills TEMP
-    // from a lane's config, and lane 0 has none.
+    // The PRUTOK=0 branch of Z-Mod's _REMOVE_PRUTOK_IFS, which touches no lane. Its public wrapper
+    // would take TEMP from lane 0, which has none.
     return "_REMOVE_PRUTOK_IFS PRUTOK=0 TEMP=" + std::to_string(temp_c);
 }
 
 OperationStepModel AmsBackendAd5xIfs::get_operation_step_model(StepOperationType op) const {
-    // The AD5X synthesizes three firmware phases for each direction (see
-    // apply_phase_action_locked): unload = Heat → Cut → Retract, load = Heat →
-    // Feed → Purge. phase_id matches the operation_phase index (0/1/2) the
-    // ams_operation_phase subject carries. Only the Heat step shows a live
-    // nozzle temperature. Labels are wrapped in lv_tr() so they are translated
-    // and picked up by the string-extraction tooling (mirrors Snapmaker).
+    // phase_id is the step's index in system_info_.operation_phase. Only heating shows a live
+    // temperature.
     const bool unload = (op == StepOperationType::UNLOAD);
     const auto& phases = unload ? kIfsUnloadPhases : kIfsLoadPhases;
     OperationStepModel model;
@@ -1038,9 +950,7 @@ OperationStepModel AmsBackendAd5xIfs::get_operation_step_model(StepOperationType
 }
 
 lv_subject_t* AmsBackendAd5xIfs::get_operation_step_index_subject(StepOperationType /*op*/) {
-    // The synthesized phase index (0/1/2) drives the current step directly via
-    // AmsState's operation_phase subject — sync_from_backend() copies
-    // system_info_.operation_phase into it.
+    // AmsState's own operation_phase subject carries the step.
     return AmsState::instance().get_ams_operation_phase_subject();
 }
 
@@ -1149,8 +1059,7 @@ void AmsBackendAd5xIfs::detect_load_unload_completion(bool head_detected) {
 }
 
 void AmsBackendAd5xIfs::note_head_switch_reading_locked(bool detected) {
-    // Reads the PREVIOUS latch values; handle_status calls this before it
-    // overwrites head_switch_seen_ / head_switch_present_.
+    // Called before the new reading is stored.
     const bool was_seen = head_switch_seen_;
     const bool was_present = head_switch_present_;
 
@@ -1162,11 +1071,7 @@ void AmsBackendAd5xIfs::note_head_switch_reading_locked(bool detected) {
         return;
     }
 
-    // Arm on a genuine present->absent EDGE only, and only when nothing is in
-    // flight. A level test would invent a runout on a printer that booted into a
-    // paused job with an empty toolhead, and arming during an operation would
-    // attribute that operation's own head drop (a cut, a swap's implicit unload)
-    // to a runout.
+    // Only on the edge, and only when nothing is running: an operation empties the head itself.
     if (!was_seen || !was_present) {
         return;
     }
@@ -1180,8 +1085,7 @@ void AmsBackendAd5xIfs::note_head_switch_reading_locked(bool detected) {
 
 void AmsBackendAd5xIfs::note_filament_op_dispatch_locked() {
     last_filament_op_dispatch_ = std::chrono::steady_clock::now();
-    // Any candidate armed before this dispatch is now unattributable - the
-    // operation about to run is a perfectly good explanation for an empty head.
+    // This command explains an empty head.
     head_empty_since_.reset();
 }
 

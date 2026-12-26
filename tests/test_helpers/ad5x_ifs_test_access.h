@@ -550,8 +550,8 @@ class Ad5xIfsTestAccess {
         std::lock_guard<std::mutex> lock(b.mutex_);
         b.last_filament_op_dispatch_ = std::chrono::steady_clock::now() - age;
     }
-    // Run the predicate against the current clock, exactly as handle_status
-    // does after check_action_timeout(). Returns whether it changed state.
+    // Run the predicate against the current clock, as handle_status does.
+    // Returns whether it changed state.
     static bool evaluate_runout(AmsBackendAd5xIfs& b) {
         std::lock_guard<std::mutex> lock(b.mutex_);
         return b.evaluate_runout_locked();

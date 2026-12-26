@@ -27,22 +27,16 @@ using json = nlohmann::json;
 bool AmsBackendAd5xIfs::sync_override_to_firmware_locked(int slot_index, uint32_t firmware_color,
                                                          const std::string& firmware_material) {
     drop_outgoing_temps_locked(slot_index, firmware_material);
-    // The record carries what the firmware holds, for OrcaSlicer and other
-    // lane_data readers; the lane itself shows the firmware reading filed
-    // beside it, so an LCD or CHANGE_ZCOLOR edit wins whatever the record says.
+    // The record repeats what the firmware holds, for OrcaSlicer and other readers of lane_data.
+    // The lane itself shows the firmware's reading, whatever the record says.
     if (!mirror_firmware_identity_locked(slot_index, firmware_color, firmware_material)) {
-        // The baseline already moved, so no later reading repeats this change:
-        // the first record read copies it instead.
+        // No later reading repeats this change: the first record read copies it.
         if (!lane_records_ready()) {
             record_copy_owed_.insert(slot_index);
         }
         return false;
     }
 
-    // parse_adventurer_json reads external_sync_count_ before/after its loop
-    // to decide whether to also push an _IFS_VARS mirror to the
-    // lessWaste/bambufy plugin's save_variables — see the comment block there
-    // for why that's required (the plugins don't self-sync).
     ++external_sync_count_;
     return true;
 }
@@ -65,8 +59,7 @@ void AmsBackendAd5xIfs::on_lane_records_read_locked() {
 }
 
 namespace {
-/// Whether @p err says Klipper is not there to answer (restarting, or Moonraker
-/// not connected to it), as opposed to a printer that answered or timed out.
+/// Klipper is not there to answer, as opposed to one that answered or timed out.
 bool klippy_unavailable(const MoonrakerError& err) {
     return err.type == MoonrakerErrorType::NOT_READY ||
            err.type == MoonrakerErrorType::CONNECTION_LOST ||
@@ -94,8 +87,7 @@ void AmsBackendAd5xIfs::query_lane_writer(int attempt) {
                     return;
                 }
                 apply_lane_writer_status(status);
-                // A reply that does not say leaves HelixScreen the writer, as on
-                // a firmware that never is one.
+                // A reply that does not say leaves HelixScreen the writer.
                 if (!firmware_writes_lane_records_) {
                     open_ifs_lane_records(false);
                 }
@@ -106,8 +98,7 @@ void AmsBackendAd5xIfs::query_lane_writer(int attempt) {
                 if (session != lane_writer_session_ || firmware_writes_lane_records_) {
                     return;
                 }
-                // Klipper not there yet says nothing about who writes lane_data:
-                // ask again once it is ready (register_lane_writer_ready_listener()).
+                // Asked again once Klipper is ready.
                 if (klippy_unavailable(err)) {
                     spdlog::info("{} lane_data writer query: Klipper not ready ({}); asking "
                                  "once it is",
@@ -168,8 +159,8 @@ void AmsBackendAd5xIfs::apply_lane_writer_status(const json& status) {
     if (!writes || writes == firmware_writes_lane_records_ || !api_) {
         return;
     }
-    // Once the firmware has taken lane_data, a lower version later in the same
-    // session would hand its records back to a whole-record writer of ours.
+    // A lower version later in the session does not hand lane_data back: we would overwrite the
+    // firmware's records.
     if (firmware_writes_lane_records_ == true) {
         spdlog::warn("{} the firmware no longer reports writing lane_data; keeping it the "
                      "writer until reconnect",
@@ -186,7 +177,6 @@ void AmsBackendAd5xIfs::open_ifs_lane_records(bool firmware_writes) {
         own_lane_extras_.reset();
         private_store_empty_.reset();
         lane_extras_carried_ = false;
-        // The identity frames that came before the answer are the firmware's.
         for (int slot = 0; slot < port_count(); ++slot) {
             update_slot_from_state(slot);
         }
@@ -210,9 +200,8 @@ helix::ams::ExtrasFields AmsBackendAd5xIfs::private_extras_fields() {
 
 void AmsBackendAd5xIfs::configure_lane_record_store_locked(
     helix::ams::FilamentSlotOverrideStore& store) {
-    // The firmware holds type, color, spool link, vendor and name. Vendor and
-    // name stay here as well, for the text its command cannot carry; weights
-    // it has no field for.
+    // Vendor and name stay here too, for text the firmware's command cannot carry. It has no field
+    // for weights.
     store.set_extras_fields(private_extras_fields());
 }
 
@@ -221,8 +210,6 @@ void AmsBackendAd5xIfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideSto
         return;
     }
     {
-        // The firmware's identity arrives by status; lane_data is read only
-        // until the carry-over has it.
         std::lock_guard<std::mutex> lock(mutex_);
         if (own_lane_extras_) {
             return;
@@ -236,7 +223,7 @@ void AmsBackendAd5xIfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideSto
                         [this, doc]() { adopt_own_lane_extras(doc); });
         },
         [this, token](const MoonrakerError& err) {
-            // Nothing written yet is an empty namespace, not an unreachable one.
+            // An empty namespace, not an unreachable one.
             if (err.is_not_found()) {
                 token.defer("Ad5xIfsBackend::no_own_lane_extras",
                             [this]() { adopt_own_lane_extras(json::object()); });
@@ -254,8 +241,7 @@ void AmsBackendAd5xIfs::adopt_own_lane_extras(const json& namespace_doc) {
         if (entry.record.external_mirror) {
             continue;
         }
-        // Records HelixScreen wrote while it was the writer hold its notes, signed
-        // by it or carrying its keys under another writer's signature.
+        // Signed by us, or carrying our keys under another writer's signature.
         if (helix::ams::written_by_helixscreen(entry.wire)) {
             own_extras.emplace(slot,
                                helix::ams::extras_only(entry.record, private_extras_fields()));
@@ -269,11 +255,8 @@ void AmsBackendAd5xIfs::adopt_own_lane_extras(const json& namespace_doc) {
 }
 
 bool AmsBackendAd5xIfs::apply_firmware_identities_locked(const json& status) {
-    // Kept before the firmware's answer too: the status sends a slot again
-    // only when it changes.
-    // Every port the hardware can have is kept, not only today's count: the
-    // frame that raises the count is read after this, and update_slot_from_state()
-    // reads only the ports that exist.
+    // Kept before the firmware has said who writes lane_data, and for every port the hardware can
+    // have: the status repeats a slot only when it changes.
     bool changed = false;
     for (auto& [slot, identity] : helix::lane_writer::slot_identities(status)) {
         if (slot >= ad5x::kMaxPorts) {
@@ -300,11 +283,8 @@ void AmsBackendAd5xIfs::carry_over_lane_extras_locked() {
     if (!*private_store_empty_) {
         return;
     }
-    // The private store starts empty when the firmware takes lane_data: the
-    // notes HelixScreen kept in its own lane_data records move there once.
-    // lane_data itself is the firmware's and is left as it is.
-    // A slot that already holds a record of ours (an edit made since the read)
-    // keeps it.
+    // Once, and never over a record of ours made since the read. lane_data is the firmware's and
+    // stays as it is.
     int carried = 0;
     for (const auto& [slot, extras] : *own_lane_extras_) {
         if (overrides_.count(slot) > 0) {
@@ -357,12 +337,8 @@ std::string AmsBackendAd5xIfs::firmware_identity_params_locked(int slot_index,
 helix::FirmwareRouting AmsBackendAd5xIfs::firmware_default_routing() const {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    // A DEFAULT is what the firmware routes with no help. The lessWaste/bambufy
-    // plugin's table persists, so it is a standing default and the branch below
-    // reports it. The [ifs] module's tool_map is per-print state (identity
-    // until IFS_MAP_TOOL, cleared at print end), so a wire-table rig has no
-    // standing table either — and reporting one full of -1 would strand every
-    // tool unresolved, so answer the majority shape instead.
+    // The plugin's table persists, so it is a standing default. The module's lasts one print, so
+    // there the answer is lane per tool.
     if (!has_ifs_vars_) {
         return helix::FirmwareRouting::identity();
     }
@@ -468,9 +444,7 @@ SlotInfo* AmsBackendAd5xIfs::identity_slot_locked(int slot_index) {
 }
 
 SlotInfo* AmsBackendAd5xIfs::cached_slot_locked(int slot_index) {
-    // Only the lane's resolution goes stale between frames: the readings and
-    // baselines update_slot_from_state() took are still this port's own, so a
-    // repaint re-runs the paint alone.
+    // The port's readings still hold; only what is laid over them is stale.
     auto* entry = slots_.get_mut(slot_index);
     return entry ? &entry->info : nullptr;
 }
@@ -479,8 +453,7 @@ void AmsBackendAd5xIfs::prepare_lane_repaint_locked(int slot_index, SlotInfo& sl
     const auto it = overrides_.find(slot_index);
     const helix::ams::FilamentSlotOverride* ovr = it == overrides_.end() ? nullptr : &it->second;
     helix::ams::clear_lane_only_identity(slot, ovr);
-    // colour_name joins the shared set here and not in the helper: AD5X
-    // firmware has no name key at all, where Happy Hare's gate map states one.
+    // The firmware has no color name, so one here comes from a record.
     if (ovr != nullptr && !ovr->color_name.empty()) {
         slot.color_name = ovr->color_name;
     } else {
@@ -523,19 +496,12 @@ void AmsBackendAd5xIfs::drop_outgoing_temps_locked(int slot_index,
 
 bool AmsBackendAd5xIfs::remap_ready() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // Native is declared unconditionally because that is what this backend is
-    // built to do. Whether the write can LAND is this question, and two
-    // firmware stacks answer it: the Forge-X [ifs] module echoing its
-    // tool_map, or ZMOD with the lessWaste/bambufy plugin's _IFS_VARS macro.
-    // Either one alone enables remapping for its population, as does a print
-    // start that carries the map.
     return ifs_tool_map_live_ || has_ifs_vars_ || print_start_takes_tool_slots_;
 }
 
 helix::PrintStartParams
 AmsBackendAd5xIfs::print_start_params(const std::map<int, int>& tool_slots) const {
-    // A start that carries a lane map turns the IFS on for that print
-    // (Z-Mod adds SILENT=1), which is what bypass is there to stop.
+    // A start with a lane map turns the IFS on, which is what bypass is there to stop.
     if (!print_start_takes_tool_slots_ || is_bypass_active()) {
         return {};
     }
@@ -550,8 +516,7 @@ AmsBackendAd5xIfs::print_start_params(const std::map<int, int>& tool_slots) cons
 
 bool AmsBackendAd5xIfs::owns_tool_mapping_table() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // Same gate, different question: get_tool_mapping() returns {} without a
-    // contract, so there is no table for a ToolTopology to be built from.
+    // Without one there is no table to read.
     return ifs_tool_map_live_ || has_ifs_vars_;
 }
 
@@ -569,16 +534,8 @@ std::vector<int> AmsBackendAd5xIfs::get_tool_mapping() const {
             highest_mapped = static_cast<int>(t);
         }
     }
-    // Stop at the highest tool the firmware actually maps. AmsState's
-    // build_ams_topology() takes ToolTopology::tool_count straight from this
-    // vector's length, so returning all 16 addressable T-numbers makes a 4-port,
-    // single-hotend AD5X advertise a 16-tool machine. Trailing -1 padding is the
-    // only thing dropped: entries below the cut keep their index, so an unmapped
-    // T1 stays a -1 hole rather than sliding T2 down into its place. An entirely
-    // unmapped register yields an empty vector, which is what the
-    // !ifs_tool_map_live_ path above already returns and what
-    // build_ams_topology() reads as "fall back to a 1:1 map from the slot
-    // count".
+    // The length is the tool count of the machine the UI shows, so it ends at the highest mapped
+    // tool. Unmapped tools below it keep their place.
     result.resize(static_cast<size_t>(highest_mapped + 1));
     return result;
 }
@@ -597,9 +554,8 @@ AmsError AmsBackendAd5xIfs::can_set_tool_mapping(int tool_number, int slot_index
     if (wire_backed) {
         return validate_slot_index(slot_index);
     }
-    // The plugin table is four ports wide, so a lane past the fourth that an
-    // IFS Jacker adds cannot be written there. Any other out-of-range slot is
-    // stored as unmapped.
+    // The plugin's table cannot name a lane past the fourth. Any other slot out of range is stored
+    // as unmapped.
     if (plugin_backed && slot_index >= kDefaultPorts && valid_slot(slot_index)) {
         return AmsErrorHelper::invalid_slot(lane_noun(), slot_index, kDefaultPorts - 1);
     }
@@ -619,26 +575,15 @@ AmsError AmsBackendAd5xIfs::set_tool_mapping_impl(int tool_number, int slot_inde
         plugin_backed = has_ifs_vars_;
     }
 
-    // Forge-X [ifs] module: the wire owns the table. The module applies the
-    // verb and echoes the new tool_map by subscription, so there is no
-    // optimistic local write — a firmware refusal (aiming a tool at a lane
-    // with no filament) leaves get_tool_mapping() reporting what the printer
-    // actually has, and the gcode error path reports the refusal itself.
-    // slot_index is the AmsBackend contract's 0-based slot; SLOT= is the
-    // 1-based lane the module speaks. The module has no "unmapped" state
-    // (every tool always aims at a lane), so an out-of-range slot is a
-    // structural error, not a verb to send. Takes precedence when both
-    // contracts are detected (apply_ifs_tool_map_locked logs that case).
+    // The module applies it and sends its new table back, so nothing changes here until then and a
+    // refusal leaves the real table showing. Every tool there always has a lane, so an unmapped one
+    // cannot be sent.
     if (wire_backed) {
         std::string verb = "IFS_MAP_TOOL TOOL=" + std::to_string(tool_number) + " SLOT=";
         verb += std::to_string(slot_index + 1); // DISPLAY_NUMBERING_OK: gcode wire, not a label
         return execute_gcode(verb);
     }
 
-    // ZMOD + lessWaste/bambufy: the plugin's save_variables table. Applied
-    // locally (the read-back is polled, not pushed) and persisted through the
-    // _IFS_VARS macro the plugin replays at print start.
-    // can_set_tool_mapping() refused a lane the plugin table cannot name.
     const int port = valid_slot(slot_index) ? (slot_index + 1) : kUnmappedPort;
     std::string tools_val;
     {
@@ -649,14 +594,9 @@ AmsError AmsBackendAd5xIfs::set_tool_mapping_impl(int tool_number, int slot_inde
             tools_val = build_tool_map_value();
         }
     }
-    // No contract detected: nothing echoes or replays a mapping, the answer
-    // remap_ready() already gives before a caller gets here.
     AmsError result = plugin_backed ? write_ifs_var("tools", tools_val) : AmsErrorHelper::success();
-    // Z-Mod's built-in AFC keeps its own lane map for the Fluidd/Mainsail AFC
-    // panels, lane N being port N. It does not route the print, which takes
-    // the map at the start (print_start_params()), so it only follows the pick,
-    // and a refused SET_MAP never costs the table above its write. With AFC
-    // off there is no SET_MAP, though the print start may still take the map.
+    // Z-Mod's own AFC panels keep a lane map that does not route the print, so it only follows the
+    // pick and a refusal costs nothing. Without AFC there is no SET_MAP.
     if (keeps_afc_lane_map_ && port != kUnmappedPort) {
         AmsError lane_map =
             execute_gcode(fmt::format("SET_MAP LANE=lane{} MAP=T{}", port, tool_number));
@@ -671,14 +611,10 @@ AmsError AmsBackendAd5xIfs::reset_tool_mappings() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!ifs_tool_map_live_) {
-            // Only the [ifs] module has a reset verb; the plugin contract has
-            // none (its table is 16 independently-written entries), so the
-            // base's not_supported answer stands for the ZMOD path.
+            // The plugin has no reset.
             return AmsErrorHelper::not_supported("IFS tool map not available");
         }
     }
-    // The module restores the identity itself and the echo frame rewrites our
-    // copy, so no local state is touched here.
     return execute_gcode("IFS_MAP_TOOL RESET=1");
 }
 
@@ -692,29 +628,8 @@ std::string AmsBackendAd5xIfs::build_type_list_value() const {
 
 std::string AmsBackendAd5xIfs::build_ifs_list_value(bool colors, int override_slot,
                                                     const std::string& override_value) const {
-    // Shape is plugin-specific (#1247):
-    //
-    //   * bambufy: 4-entry, PORT-indexed. `_RUNOUT_HEAD` iterates `ifs.types`
-    //     (4 entries) and indexes `ifs.colors[port-1]` — the port-indexed
-    //     payload this builder produces for it.
-    //   * lessWaste: 16-entry, TOOL-indexed. `variable_tools` maps tool->port
-    //     (`[1,2,3,4,5,5,...]`) and `_RUNOUT_HEAD` scans ALL 16 tool slots
-    //     comparing `ifs.colors[ifs.current_tool] == ifs.colors[index]` (plus
-    //     type + the candidate's own port sensor) to find a backup lane. A
-    //     4-entry port-indexed payload is a wholesale replacement
-    //     (`_IFS_VARS` does SET_GCODE_VARIABLE + SAVE_VARIABLE), so one push
-    //     truncates the arrays to 4 — after which the scan of tools 4..15
-    //     reads out of range and no backup can ever match, and the runout
-    //     falls through to a plain pause with an empty toolhead.
-    //
-    // `_IFS_VARS` passes the value straight to SET_GCODE_VARIABLE, which evals
-    // it as a Python literal; both shapes ride that unchanged.
-    //
-    // Entries come from the firmware-truth arrays; an edit's push splices its
-    // own value over its lane (the arrays still hold the printer's last
-    // reading until the echo parse). override_slot < 0 reads arrays only, and
-    // an EMPTY override_value is a value — a cleared material — so the slot
-    // index alone discriminates.
+    // lessWaste looks for a backup lane by scanning all 16 tools (_RUNOUT_HEAD), so a 4-entry list
+    // would leave it none; bambufy indexes by port (#1247).
     const auto port_entry = [&](int port) -> const std::string& {
         if (port - 1 == override_slot) {
             return override_value;
@@ -738,10 +653,7 @@ std::string AmsBackendAd5xIfs::build_ifs_list_value(bool colors, int override_sl
         return ss;
     }
 
-    // Tool-indexed projection. Until the plugin's `<prefix>_tools` array has
-    // been parsed, tool_map_ is all-UNMAPPED; lessWaste's own default mapping
-    // there is identity (T0..T3 -> ports 1..4), so fall back to that rather
-    // than overwrite a fresh plugin's defaults with 16 empty entries.
+    // Until the plugin's table has been read: T0..T3 to ports 1..4, as the plugin starts out.
     bool any_mapped = false;
     for (int port : tool_map_) {
         if (valid_port(port)) {
@@ -759,9 +671,7 @@ std::string AmsBackendAd5xIfs::build_ifs_list_value(bool colors, int override_sl
         if (valid_port(port)) {
             ss += "'" + port_entry(port) + "'";
         } else {
-            // Unmapped tool: no lane, no colour. A candidate on an unmapped
-            // tool can never pass lessWaste's port-sensor check, so the empty
-            // entry is inert in `_RUNOUT_HEAD`'s comparisons.
+            // lessWaste never picks a tool without a port.
             ss += "''";
         }
     }
@@ -770,9 +680,6 @@ std::string AmsBackendAd5xIfs::build_ifs_list_value(bool colors, int override_sl
 }
 
 std::string AmsBackendAd5xIfs::build_tool_map_value() const {
-    // Integer list — no quotes around elements; the plugin writes "no port"
-    // as kPluginUnmappedPort.
-    // Example: "[1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]"
     std::string ss = "\"[";
     for (int i = 0; i < kToolMapSize; ++i) {
         if (i > 0)
@@ -790,9 +697,7 @@ AmsError AmsBackendAd5xIfs::write_ifs_var(const std::string& key, const std::str
         return AmsErrorHelper::invalid_parameter("No API connection");
     }
 
-    // Use _IFS_VARS macro to persist state — works for both lessWaste and bambufy.
-    // The macro updates in-memory gcode variables AND writes SAVE_VARIABLE with the
-    // correct prefix automatically.
+    // The macro stores the value under the plugin's own prefix.
     std::string gcode = "_IFS_VARS " + key + "=" + value;
     spdlog::debug("{} Writing IFS var: {} = {}", backend_log_tag(), key, value);
     return execute_gcode(gcode);

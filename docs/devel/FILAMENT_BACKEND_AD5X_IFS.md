@@ -650,7 +650,7 @@ The raw IFS commands (zmod_ifs.py registrations + docs/en/AD5X.md). `F##` number
 | Tool Mapping | Yes — `printer.ifs.tool_map` (Forge-X port) or `_IFS_VARS` (ZMOD + lessWaste/bambufy) | Forge-X: `IFS_MAP_TOOL` (one entry per module channel; AD5X: T0–T3 → 4 lanes). ZMOD: `_IFS_VARS tools=` (16-entry table). Neither signal: unsupported |
 | Bypass Mode | Stock zMod and the plugins report `supports_bypass`; Forge-X only behind "Enable Bypass Controls" | Plugin: `_IFS_VARS external=`. Stock zMod: direct feed via `SAVE_ZMOD_DATA` (below). Forge-X: local flag only. The path draws it as a spool fed straight into the toolhead, under the hub on the head |
 | Spoolman | Optional | Works if configured |
-| Auto-Heat on Load | No | -- |
+| Auto-Heat on Load | Yes, in the firmware's macros | -- |
 | Dryer | No | -- |
 | Device Actions | No | -- |
 | Runout detection | Yes | Sensor-derived, HelixScreen-side — see "Unattended runout detection" above |
@@ -729,6 +729,41 @@ Direct feed is `AUTOINSERT=0 SILENT=2 USE_TRASH_ON_PRINT=0 REMOVE_FILAMENT=0`;
 The lessWaste/bambufy plugins never read these settings (they disable
 `_IFS_AUTOINSERT` and replace `_ZSDCARD_PRINT_FILE`); their bypass is
 `_IFS_VARS external=`. The Forge-X module has no runtime direct-feed mode.
+
+### Firmware behavior the code relies on
+
+**Three records name the seated lane, and none is always right** (#1065, #995, #981):
+
+| Record | Moves when | Goes wrong when |
+|--------|------------|-----------------|
+| `FFMInfo.channel` (`ffm_channel_`) | the firmware loads or unloads; its own unload reads it | never blanked on an eject, and just after a load the last file read still names the lane before |
+| `IFS_STATUS` `Chan` (`seated_chan_`) | the switching mechanism engages a lane | also moves on a cold eject (`Chan:1` with `Ports:[false,...]` after ejecting idle lane 1) and when a lane is only picked in the color menu; 0 after a power cycle with a lane still loaded |
+| `Extruder:` in `GET_ZCOLOR` | filament feeds | reads None on a loaded idle lane, and on some firmware after a runout or a print's end with filament still in the head |
+
+`FFMInfo.channel` outranks `Chan`; a lane the same frame's `Ports` reads empty is not believed; an
+empty head *switch* overrules both. The remembered lane fills in after a power cycle.
+
+- **Homing in the macros.** `_INSERT_PRUTOK_IFS` and `_IFS_REMOVE_CURRENT_PRUTOK` open with `_G28`,
+  whose body is `{% if "xyz" not in printer.toolhead.homed_axes %} _HOME {% endif %}` (ZMOD 1.7.1
+  `mod/_mod/translate/*/base.cfg`, the same in every language). It homes an unhomed toolhead only,
+  so homing first never homes twice (#1248).
+- **Uploading `Adventurer5M.json` corrupts it.** Moonraker's upload does an `os.rename` from
+  `/root/printer_data/tmp` to `/usr/prog/config` (`/opt/config` for ZMOD on Forge-X), which are
+  different mounts, and Klipper then fails to boot (`EXDEV`). On the printer itself
+  `write_adventurer_json_local()` writes the file directly.
+- **An ejected lane's port reads occupied** for another 25 to 100 s, until the retract clears it,
+  and the silk sensor lags the end of the retract by about a second.
+- **A new color or type can come one parse before `Ports` reads the lane present** when a spool goes
+  in, so the change checks hold their baseline until it does.
+- **Dialog buttons echo in the console** as `// action:prompt_button <label>|<gcode>|<style>|<hex>`,
+  for example `Change color|CHANGE_ZCOLOR SLOT=4 TYPE=SILK|primary|F72224`. They list what could be
+  tapped, not what ran: the color grid alone carries 24 `CHANGE_ZCOLOR` commands.
+- **A color of `''` breaks ZMOD's own dialog**, so a lane with a type and no color is written as
+  `161616`, the default of `gcmd.get('HEX', '161616')` in zmod_color.py's `cmd_RUN_ZCOLOR`.
+- **The file rarely changes while printing.** One long session read it 3,902 times for 3 changes,
+  hence the 30 s pace.
+- **Commands queue behind a stalled IFS command**, for minutes at worst, so `GET_ZCOLOR` can time
+  out for no fault of its own and is sent silently.
 
 ### Open Issues & Debugging Notes
 
