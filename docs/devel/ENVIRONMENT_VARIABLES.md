@@ -121,7 +121,7 @@ HELIX_THEME=gruvbox ./build/bin/helix-screen --test
 HELIX_THEME=dracula ./scripts/screenshot.sh helix-screen dracula-home home
 ```
 
-**Available themes:** `ayu`, `catppuccin`, `chatgpt`, `chatgpt-classic`, `dracula`, `everforest`, `google-drive`, `google-notebooklm`, `gruvbox`, `kanagawa`, `nord`, `onedark`, `rose-pine`, `solarized`, `tokyonight`
+**Available themes:** `ayu`, `bamboo`, `catppuccin`, `chatgpt`, `cupertino`, `dracula`, `ember`, `everforest`, `gruvbox`, `hazard`, `helixscreen`, `kanagawa`, `material-design`, `midnight`, `nord`, `onedark`, `petrol`, `rose-pine`, `solarized`, `tokyonight`, `yami` (the files in `assets/config/themes/defaults/`), and any in the user themes directory
 
 ### `HELIX_TOKEN_TABLE`
 
