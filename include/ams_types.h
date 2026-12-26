@@ -1321,6 +1321,13 @@ struct SlotInfo {
                         s.pressure_advance_nozzle_mm, s.pressure_advance_source);
     }
 
+    /// identity_fields() and the rest of what an edit or an identity sync carries
+    template <class S> static auto filament_fields(S& s) {
+        return std::tuple_cat(identity_fields(s),
+                              std::tie(s.multi_color_hexes, s.color_mode, s.translucent,
+                                       s.nozzle_temp_min, s.nozzle_temp_max, s.bed_temp));
+    }
+
     /**
      * @brief Copy the filament fields an edit or an identity sync carries
      *
@@ -1331,13 +1338,8 @@ struct SlotInfo {
      * @return Whether any of them changed
      */
     bool assign_filament_fields(const SlotInfo& other) {
-        auto fields = [](auto& s) {
-            return std::tuple_cat(identity_fields(s),
-                                  std::tie(s.multi_color_hexes, s.color_mode, s.translucent,
-                                           s.nozzle_temp_min, s.nozzle_temp_max, s.bed_temp));
-        };
-        const bool changed = fields(*this) != fields(other);
-        fields(*this) = fields(other);
+        const bool changed = filament_fields(*this) != filament_fields(other);
+        filament_fields(*this) = filament_fields(other);
         return changed;
     }
 

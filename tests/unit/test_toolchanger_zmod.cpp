@@ -185,6 +185,46 @@ TEST_CASE("A Z-Mod edit sends the firmware a CHANGE_ZCOLOR only for a new colour
     }
 }
 
+TEST_CASE("Refused edits of one head are undone past each other",
+          "[toolchanger][zmod][material][write]") {
+    helix::ams::reset_lane_sources();
+    ToolChangerHelper tc(4);
+    wire_zmod(tc);
+    wire_material_source(tc);
+    tc.feed(full_zmod_color_frame());
+    const auto head = [&tc] { return tc.get_system_info().units[0].slots[0]; };
+    const auto edit = [&](std::optional<uint32_t> rgb, const std::string& brand) {
+        SlotInfo info = edited(tc, 0, rgb, std::nullopt);
+        info.brand = brand;
+        REQUIRE(tc.commit_user_edit(0, head(), info).success());
+    };
+    const SlotInfo before = head();
+    const auto refuse = [&tc](size_t send) {
+        tc.reject_send(send, MoonrakerErrorType::JSON_RPC_ERROR, "refused");
+    };
+
+    edit(0xE01010, "Elegoo");
+    SECTION("a later edit that sent nothing keeps only what it changed") {
+        edit(std::nullopt, "Polymaker");
+        refuse(0);
+        CHECK(head().color_rgb == before.color_rgb);
+        CHECK(head().brand == "Polymaker");
+        CHECK(ToolChangerTestAccess::get_override(tc, 0)->brand == "Polymaker");
+    }
+    SECTION("three edits, all refused") {
+        edit(0x0ACC38, "Polymaker");
+        edit(0x161616, "Sunlu");
+        refuse(0);
+        CHECK(head().brand == "Sunlu");
+        refuse(1);
+        refuse(2);
+        CHECK(head().color_rgb == before.color_rgb);
+        CHECK(head().brand == before.brand);
+        const auto record = ToolChangerTestAccess::get_override(tc, 0);
+        CHECK((!record || record->brand == before.brand));
+    }
+}
+
 TEST_CASE("An unsafe type is refused", "[toolchanger][zmod][material][write]") {
     helix::ams::reset_lane_sources();
     // Registered, because the refusal must also leave the lane model untouched.

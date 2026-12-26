@@ -3560,7 +3560,7 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             slot_index < static_cast<int>(system_info_.units[0].slots.size())) {
             auto& slot = system_info_.units[0].slots[slot_index];
             const int old_mapped_tool = slot.mapped_tool;
-            if (firmware_edit) {
+            if (firmware_holds_identity) {
                 undo = begin_edit_undo_locked(slot_index, slot, info);
             }
             slot.assign_filament_fields(info);

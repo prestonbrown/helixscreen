@@ -909,15 +909,19 @@ AmsSubscriptionBackend::begin_edit_undo_locked(int slot_index, const SlotInfo& s
                                                const SlotInfo& edited) {
     auto undo = std::make_shared<EditUndo>();
     undo->slot_index = slot_index;
-    undo->shown = shown;
-    undo->edited_weight_g = edited.remaining_weight_g;
+    EditSnapshot before;
+    before.answer = undo;
+    before.shown = shown;
+    before.edited_weight_g = edited.remaining_weight_g;
     if (const auto it = overrides_.find(slot_index); it != overrides_.end()) {
-        undo->record = it->second;
+        before.record = it->second;
     }
-    undo->spoolman = helix::ams::lane_sources(lane_id(slot_index)).spoolman;
-    std::weak_ptr<EditUndo>& latest = edit_undos_[slot_index];
-    undo->earlier = latest;
-    latest = undo;
+    before.spoolman = helix::ams::lane_sources(lane_id(slot_index)).spoolman;
+    std::vector<EditSnapshot>& edits = edit_undos_[slot_index];
+    edits.erase(edits.begin(), std::find_if(edits.begin(), edits.end(), [](const EditSnapshot& e) {
+                    return !e.answer.expired();
+                }));
+    edits.push_back(std::move(before));
     return undo;
 }
 
@@ -928,28 +932,121 @@ float AmsSubscriptionBackend::undone_weight(float before_g, float edited_g, floa
     return std::max(0.0f, before_g - (edited_g - live_g));
 }
 
+namespace {
+
+/// Every field of @p state that still reads as in @p base goes to @p onto's.
+template <class Fields>
+void move_unchanged_fields(Fields state, const Fields& base, const Fields& onto) {
+    std::apply(
+        [&](auto&... field) {
+            std::apply(
+                [&](const auto&... was) {
+                    std::apply(
+                        [&](const auto&... to) {
+                            ((field == was ? void(field = to) : void()), ...);
+                        },
+                        onto);
+                },
+                base);
+        },
+        state);
+}
+
+/// What a user's edit states in a lane's record.
+auto edited_record_fields(helix::ams::FilamentSlotOverride& o) {
+    return std::tie(o.brand, o.spool_name, o.spoolman_id, o.spoolman_filament_id,
+                    o.spoolman_vendor_id, o.local_spool_id, o.spoolman_orca_filament_id,
+                    o.remaining_weight_g, o.total_weight_g, o.pressure_advance,
+                    o.pressure_advance_nozzle_mm, o.pressure_advance_source, o.color_rgb,
+                    o.color_set, o.multi_color_hexes, o.color_mode, o.colors_stated, o.translucent,
+                    o.color_name, o.material, o.catalog_id, o.product_name, o.bed_temp,
+                    o.nozzle_temp, o.spool_link_adopted, o.firmware_copy, o.cleared_over);
+}
+
+} // namespace
+
+void AmsSubscriptionBackend::RefusedEdit::take_off(
+    SlotInfo& shown, std::optional<helix::ams::FilamentSlotOverride>& record) const {
+    const float weight = reweighed
+                             ? shown.remaining_weight_g
+                             : undone_weight(before.shown.remaining_weight_g,
+                                             before.edited_weight_g, shown.remaining_weight_g);
+    if (!next) {
+        shown.assign_filament_fields(before.shown);
+        record = before.record;
+    } else {
+        SlotInfo base = next->shown;
+        SlotInfo onto = before.shown;
+        move_unchanged_fields(SlotInfo::filament_fields(shown), SlotInfo::filament_fields(base),
+                              SlotInfo::filament_fields(onto));
+        // A later edit that cleared the record leaves none to put fields back in.
+        if (record || !next->record) {
+            const helix::ams::FilamentSlotOverride none;
+            auto merged = record.value_or(none);
+            auto record_base = next->record.value_or(none);
+            auto record_onto = before.record.value_or(none);
+            move_unchanged_fields(edited_record_fields(merged), edited_record_fields(record_base),
+                                  edited_record_fields(record_onto));
+            auto unset = none;
+            if (edited_record_fields(merged) == edited_record_fields(unset)) {
+                record.reset();
+            } else {
+                record = std::move(merged);
+            }
+        }
+    }
+    shown.remaining_weight_g = weight;
+    if (weight != before.shown.remaining_weight_g && record && record->remaining_weight_g >= 0.0f) {
+        record->remaining_weight_g = weight;
+    }
+}
+
+std::optional<AmsSubscriptionBackend::RefusedEdit>
+AmsSubscriptionBackend::settle_refused_edit_locked(const std::shared_ptr<EditUndo>& undo) {
+    std::vector<EditSnapshot>& edits = edit_undos_[undo->slot_index];
+    auto it = std::find_if(edits.begin(), edits.end(),
+                           [&undo](const EditSnapshot& e) { return e.answer.lock() == undo; });
+    if (it == edits.end()) {
+        return std::nullopt;
+    }
+    RefusedEdit refused;
+    refused.before = std::move(*it);
+    it = edits.erase(it);
+    if (it != edits.end()) {
+        refused.next = *it;
+    }
+    std::shared_ptr<EditUndo> unanswered;
+    for (; it != edits.end(); ++it) {
+        const bool states_weight = it->shown.remaining_weight_g != it->edited_weight_g;
+        refused.take_off(it->shown, it->record);
+        if (!it->spoolman) {
+            it->spoolman = refused.before.spoolman;
+        }
+        refused.reweighed = refused.reweighed || states_weight;
+        if (!unanswered) {
+            unanswered = it->answer.lock();
+        }
+    }
+    if (unanswered) {
+        if (undo->also_undo) {
+            unanswered->also_undo = undo->also_undo;
+        }
+        return std::nullopt;
+    }
+    return refused;
+}
+
 void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
-                                       const std::string& reason,
-                                       const std::function<void()>& also_undo) {
+                                       const std::string& reason) {
     const int slot_index = undo->slot_index;
     const helix::ams::LaneId lane = lane_id(slot_index);
+    std::optional<RefusedEdit> refused;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        const std::shared_ptr<EditUndo> latest = edit_undos_[slot_index].lock();
-        if (latest != undo) {
-            if (latest && latest->earlier.lock() == undo) {
-                const float weight =
-                    undone_weight(undo->shown.remaining_weight_g, undo->edited_weight_g,
-                                  latest->shown.remaining_weight_g);
-                latest->shown = undo->shown;
-                latest->shown.remaining_weight_g = weight;
-                latest->record = undo->record;
-                latest->spoolman = undo->spoolman;
-                latest->earlier = undo->earlier;
-            }
-            return;
-        }
-        edit_undos_.erase(slot_index);
+        refused = settle_refused_edit_locked(undo);
+    }
+    if (!refused) {
+        return;
     }
     spdlog::warn("{} edit of slot {} undone: {}", backend_log_tag(), slot_index, reason);
     // Ahead of the record's own save, whose answer would settle it as written.
@@ -959,22 +1056,20 @@ void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
         std::lock_guard<std::mutex> lock(mutex_);
         edit_awaiting_echo_.erase(slot_index);
         SlotInfo* slot = cached_slot_locked(slot_index);
-        if (slot != nullptr) {
-            const float before = undo->shown.remaining_weight_g;
-            const float weight =
-                undone_weight(before, undo->edited_weight_g, slot->remaining_weight_g);
-            if (weight != before) {
-                weight_less_used = weight;
-                undo->shown.remaining_weight_g = weight;
-                if (undo->record && undo->record->remaining_weight_g >= 0.0f) {
-                    undo->record->remaining_weight_g = weight;
-                }
-            }
+        SlotInfo shown = slot != nullptr ? *slot : refused->before.shown;
+        std::optional<helix::ams::FilamentSlotOverride> record;
+        if (const auto it = overrides_.find(slot_index); it != overrides_.end()) {
+            record = it->second;
         }
-        if (undo->record) {
-            overrides_[slot_index] = *undo->record;
+        refused->take_off(shown, record);
+        if (!refused->reweighed &&
+            shown.remaining_weight_g != refused->before.shown.remaining_weight_g) {
+            weight_less_used = shown.remaining_weight_g;
+        }
+        if (record) {
+            overrides_[slot_index] = *record;
             if (override_store_) {
-                helix::ams::save_override_async(override_store_.get(), slot_index, *undo->record,
+                helix::ams::save_override_async(override_store_.get(), slot_index, *record,
                                                 backend_log_tag(), "Undone edit", lane);
             }
         } else {
@@ -985,7 +1080,7 @@ void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
             }
         }
         if (slot != nullptr) {
-            slot->assign_filament_fields(undo->shown);
+            slot->assign_filament_fields(shown);
         }
     }
     if (weight_less_used) {
@@ -993,11 +1088,11 @@ void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
         metered.remaining_weight_g = *weight_less_used;
         helix::ams::ingest(lane, metered);
     }
-    if (undo->spoolman && !helix::ams::lane_sources(lane).spoolman) {
-        helix::ams::ingest(lane, *undo->spoolman);
+    if (refused->before.spoolman && !helix::ams::lane_sources(lane).spoolman) {
+        helix::ams::ingest(lane, *refused->before.spoolman);
     }
-    if (also_undo) {
-        also_undo();
+    if (undo->also_undo) {
+        undo->also_undo();
     }
     repaint_slot_from_lane(slot_index);
     emit_event(kEventSlotChanged, std::to_string(slot_index));
@@ -1006,10 +1101,10 @@ void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
 helix::SharedCallback<void(const MoonrakerError&)>
 AmsSubscriptionBackend::undo_edit_if_rejected(std::shared_ptr<EditUndo> undo,
                                               std::function<void()> also_undo) {
-    return [this, undo = std::move(undo),
-            also_undo = std::move(also_undo)](const MoonrakerError& err) {
+    undo->also_undo = std::move(also_undo);
+    return [this, undo = std::move(undo)](const MoonrakerError& err) {
         if (!err.unanswered()) {
-            undo_edit(undo, err.message, also_undo);
+            undo_edit(undo, err.message);
         }
     };
 }
