@@ -829,15 +829,15 @@ class GCodeLayerRenderer {
     bool ssao_cache_valid_ = false;
 
     /// Wall indexes of the layers around the one being drawn into the cache.
-    /// Layer L reads up to kNeighbourDepth layers each side, and the build
+    /// Layer L reads up to kNeighborDepth layers each side, and the build
     /// walks layers upward, so this many slots let each layer's index be built
     /// once and reused by every layer that reads it.
     struct CreaseSlot {
         int layer = -1;
         crease::WallGrid grid;
     };
-    std::array<CreaseSlot, 2 * crease::kNeighbourDepth + 1> crease_slots_;
-    /// The layer that already waited one frame for a neighbour to stream in.
+    std::array<CreaseSlot, 2 * crease::kNeighborDepth + 1> crease_slots_;
+    /// The layer that already waited one frame for a neighbor to stream in.
     /// It loads synchronously on its retry, so a slow source delays a layer
     /// by one frame at most and never stalls the build.
     int crease_deferred_layer_ = -1;
@@ -965,8 +965,8 @@ class GCodeLayerRenderer {
     /// One layer's walk through crease lookups while it draws into the cache.
     struct CreaseCursor {
         explicit CreaseCursor(float spacing_mm) : spacer(spacing_mm) {}
-        crease::NeighbourSide below;
-        crease::NeighbourSide above;
+        crease::NeighborSide below;
+        crease::NeighborSide above;
         crease::SampleSpacer spacer;
         float factor = 1.0f;
     };
@@ -975,7 +975,7 @@ class GCodeLayerRenderer {
     /// cached_up_to_layer_. The crease walk's spacer and shade carry over, so a
     /// resumed run of short wall pieces keeps the shade it had. Its neighbor
     /// lookup hints do not: a hinted lookup returns only a wall within snap
-    /// distance, which find_neighbour() reports as zero offset either way.
+    /// distance, which find_neighbor() reports as zero offset either way.
     struct PartialLayer {
         int layer = -1;
         size_t next_segment = 0;
@@ -986,8 +986,8 @@ class GCodeLayerRenderer {
     /// Segments drawn between reads of the batch clock inside one layer: a
     /// clock read per segment would cost more than the thinnest segments do.
     static constexpr size_t kSegmentsPerClockCheck = 128;
-    /// Fill `cur` with the neighbouring layers' wall indexes for `layer_idx`.
-    /// Returns false when a neighbour is not resident and `allow_load` is
+    /// Fill `cur` with the neighboring layers' wall indexes for `layer_idx`.
+    /// Returns false when a neighbor is not resident and `allow_load` is
     /// false: the layer should wait for the next frame.
     bool prepare_crease_layer(int layer_idx, CreaseCursor& cur, bool allow_load);
     /// Brightness multiplier for a crease wall drawn `screen_len` pixels long.

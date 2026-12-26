@@ -81,13 +81,13 @@ void for_each_piece(const std::vector<ToolpathSegment>& segments, Emit&& emit) {
 
 } // namespace
 
-float profile_bend(const Neighbour& below, const Neighbour& above) {
-    if (below.kind == Neighbour::Kind::NoLayer || below.kind == Neighbour::Kind::Unknown ||
-        above.kind == Neighbour::Kind::Unknown) {
+float profile_bend(const Neighbor& below, const Neighbor& above) {
+    if (below.kind == Neighbor::Kind::NoLayer || below.kind == Neighbor::Kind::Unknown ||
+        above.kind == Neighbor::Kind::Unknown) {
         return 0.0f;
     }
-    const bool below_found = below.kind == Neighbour::Kind::Found;
-    const bool above_found = above.kind == Neighbour::Kind::Found;
+    const bool below_found = below.kind == Neighbor::Kind::Found;
+    const bool above_found = above.kind == Neighbor::Kind::Found;
     if (!below_found && !above_found) {
         return 0.0f;
     }
@@ -96,7 +96,7 @@ float profile_bend(const Neighbour& below, const Neighbour& above) {
         // vertical wall meeting nothing is a right angle, one already
         // stepping nearly a radius per layer is a slope whose next step
         // happened to land just past the search.
-        const Neighbour& found = below_found ? below : above;
+        const Neighbor& found = below_found ? below : above;
         const float step = std::min(glm::length(found.offset) / kSearchRadiusMm, 1.0f);
         return kRightAngle * (1.0f - step);
     }
@@ -272,8 +272,8 @@ bool SampleSpacer::needs_sample(const ToolpathSegment& seg) {
     return true;
 }
 
-Neighbour find_neighbour(const WallGrid* grid, glm::vec2 p, float dz, uint32_t* hint) {
-    Neighbour n;
+Neighbor find_neighbor(const WallGrid* grid, glm::vec2 p, float dz, uint32_t* hint) {
+    Neighbor n;
     if (!grid) {
         return n;
     }
@@ -281,10 +281,10 @@ Neighbour find_neighbour(const WallGrid* grid, glm::vec2 p, float dz, uint32_t* 
     glm::vec2 hit;
     const float snap = snap_distance_mm(n.dz);
     if (!grid->nearest(p, hit, hint, snap)) {
-        n.kind = Neighbour::Kind::Missing;
+        n.kind = Neighbor::Kind::Missing;
         return n;
     }
-    n.kind = Neighbour::Kind::Found;
+    n.kind = Neighbor::Kind::Found;
     n.offset = hit - p;
     if (glm::dot(n.offset, n.offset) < snap * snap) {
         n.offset = glm::vec2(0.0f);
@@ -292,16 +292,16 @@ Neighbour find_neighbour(const WallGrid* grid, glm::vec2 p, float dz, uint32_t* 
     return n;
 }
 
-Neighbour NeighbourSide::lookup(glm::vec2 p) {
+Neighbor NeighborSide::lookup(glm::vec2 p) {
     if (unreadable) {
-        Neighbour n;
-        n.kind = Neighbour::Kind::Unknown;
+        Neighbor n;
+        n.kind = Neighbor::Kind::Unknown;
         return n;
     }
-    Neighbour result; // NoLayer when nothing was plausible
+    Neighbor result; // NoLayer when nothing was plausible
     for (int k = 0; k < count; ++k) {
-        const Neighbour n = find_neighbour(grids[k], p, dz[k], &hints[k]);
-        if (n.kind == Neighbour::Kind::Found) {
+        const Neighbor n = find_neighbor(grids[k], p, dz[k], &hints[k]);
+        if (n.kind == Neighbor::Kind::Found) {
             return n;
         }
         result = n;
