@@ -309,7 +309,8 @@ kept here: clog detection reads the encoder's mode (`flowguard_encoder_mode` /
 reports none of the others, so their last setting is kept in Moonraker, where every screen on
 the printer reads the same values: namespace `helix-screen`, key `hh_tuning`, one object of
 `<key>: {value, config_default}`. It is read at connect (`load_persisted_overrides()`, then
-`adopt_hh_tuning()`), written when a value changes, and re-applied (`reapply_overrides()`); an
+`adopt_hh_tuning()`), written once Happy Hare has accepted a change (`send_override()`; a refused
+value goes back to the old one), and re-applied (`reapply_overrides()`); an
 entry whose saved `config_default` no longer matches the printer's configfile is dropped, and
 one saved against the built-in default is re-pointed at the printer's. The kept keys: `gear_from_buffer_speed`,
 `gear_from_spool_speed`, `gear_unload_speed`, `selector_move_speed`, `extruder_load_speed`,

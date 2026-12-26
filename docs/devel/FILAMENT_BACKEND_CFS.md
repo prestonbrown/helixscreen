@@ -497,7 +497,9 @@ before the frame's readings are filed, since a reading that echoes the edit with
 while the bay's last write is unconfirmed (`unconfirmed_writes_`: the fingerprint the write
 will produce, until the box reports exactly it or `kPendingWriteTimeout` passes). The second
 covers two edits a second apart, where the second edit's record can end its Pending before
-the box restates the first. The fingerprint is `material_type|color_value`, so two blind spots
+the box restates the first. A record that already states the reading's color, material and brand
+clears nothing either: another HelixScreen's edit, whose record was read before the box
+reported it. The fingerprint is `material_type|color_value`, so two blind spots
 follow from it: a different spool with the same Creality code and color reads
 `Unchanged` and keeps the previous link and fields, and an untagged bay (sentinel code)
 yields an empty fingerprint, `NoSignal`, which never clears. In both cases the user must

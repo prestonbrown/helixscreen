@@ -691,6 +691,13 @@ The paths that clear:
   observation after startup and never triggers a clear on its own. Backends on the
   fingerprint tracker seed that baseline from the record (below), so a swap made
   while HelixScreen was off is caught on the first frame after start.
+  Another HelixScreen's edit reaches this one as the same change of reading, so a write or
+  delete decided from a reading passes `WriteCause::Reading`
+  (`src/printer/filament_slot_override_store.cpp#write_record`): the store reads the record
+  first and drops the write when the record is no longer the one it last read or wrote, or
+  when a newer write of ours has begun, then reads the records again and adopts what is
+  there. The firmware mirror and the fingerprint sink write the same way. A user's own edit
+  or clear passes `WriteCause::User` and goes straight out.
 - **Spoolman link moved by firmware.** On AFC and Happy Hare the firmware states
   the spool id, filed as `Firmware`, so the lane's link is whatever firmware says
   now; Spoolman's details count only for that id (`linked_spool_id()`,

@@ -77,6 +77,9 @@ not used: nothing on screen shows them.
 | Load | `CHANGE_TOOL LANE=<lane>` | `kind` is `controller` and `capabilities` lists `load` |
 | Unload | `TOOL_UNLOAD LANE=<lane>` | `kind` is `controller` and `capabilities` lists `unload` |
 
+Where one is not listed, its button is grayed out with "Feature not available"
+(`head_filament_ops()`, `can_load_lane()`).
+
 Everything else (select, tool change, reset, recover, cancel, bypass, tool
 mapping) is refused as not supported.
 
