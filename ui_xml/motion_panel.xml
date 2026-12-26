@@ -145,6 +145,7 @@
                   style_flex_cross_place="center" style_flex_track_place="center">
             <event_cb trigger="clicked" callback="on_motion_pos_clicked" user_data="x"/>
             <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
+            <bind_state_if_eq subject="user_jog_blocked" state="disabled" ref_value="1"/>
             <bind_state_if_eq subject="motion_x_homed" state="disabled" ref_value="0"/>
             <lv_label name="header_pos_x_letter" text="X" style_text_font="#font_body_bold">
               <bind_style name="axis_letter_homed" subject="motion_x_homed" ref_value="1"/>
@@ -161,6 +162,7 @@
                   style_flex_cross_place="center" style_flex_track_place="center">
             <event_cb trigger="clicked" callback="on_motion_pos_clicked" user_data="y"/>
             <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
+            <bind_state_if_eq subject="user_jog_blocked" state="disabled" ref_value="1"/>
             <bind_state_if_eq subject="motion_y_homed" state="disabled" ref_value="0"/>
             <lv_label name="header_pos_y_letter" text="Y" style_text_font="#font_body_bold">
               <bind_style name="axis_letter_homed" subject="motion_y_homed" ref_value="1"/>
@@ -177,6 +179,7 @@
                   style_flex_cross_place="center" style_flex_track_place="center">
             <event_cb trigger="clicked" callback="on_motion_pos_clicked" user_data="z"/>
             <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
+            <bind_state_if_eq subject="user_jog_blocked" state="disabled" ref_value="1"/>
             <bind_state_if_eq subject="motion_z_homed" state="disabled" ref_value="0"/>
             <lv_label name="header_pos_z_letter" text="Z" style_text_font="#font_body_bold">
               <bind_style name="axis_letter_homed" subject="motion_z_homed" ref_value="1"/>
@@ -235,6 +238,7 @@
                 style_pad_gap="#space_xs" style_flex_cross_place="center" style_flex_track_place="center">
           <event_cb trigger="clicked" callback="on_motion_pos_clicked" user_data="x"/>
           <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
+          <bind_state_if_eq subject="user_jog_blocked" state="disabled" ref_value="1"/>
           <bind_state_if_eq subject="motion_x_homed" state="disabled" ref_value="0"/>
           <lv_label name="row_pos_x_letter" text="X" style_text_font="#font_body_bold">
             <bind_style name="axis_letter_homed" subject="motion_x_homed" ref_value="1"/>
@@ -251,6 +255,7 @@
                 style_pad_gap="#space_xs" style_flex_cross_place="center" style_flex_track_place="center">
           <event_cb trigger="clicked" callback="on_motion_pos_clicked" user_data="y"/>
           <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
+          <bind_state_if_eq subject="user_jog_blocked" state="disabled" ref_value="1"/>
           <bind_state_if_eq subject="motion_y_homed" state="disabled" ref_value="0"/>
           <lv_label name="row_pos_y_letter" text="Y" style_text_font="#font_body_bold">
             <bind_style name="axis_letter_homed" subject="motion_y_homed" ref_value="1"/>
@@ -267,6 +272,7 @@
                 style_pad_gap="#space_xs" style_flex_cross_place="center" style_flex_track_place="center">
           <event_cb trigger="clicked" callback="on_motion_pos_clicked" user_data="z"/>
           <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
+          <bind_state_if_eq subject="user_jog_blocked" state="disabled" ref_value="1"/>
           <bind_state_if_eq subject="motion_z_homed" state="disabled" ref_value="0"/>
           <lv_label name="row_pos_z_letter" text="Z" style_text_font="#font_body_bold">
             <bind_style name="axis_letter_homed" subject="motion_z_homed" ref_value="1"/>
@@ -315,6 +321,8 @@
                 flex_flow="row" style_pad_gap="#space_sm">
           <lv_obj name="jog_pad_wrapper"
                   width="0" height="100%" flex_grow="1" style_pad_all="0" style_border_opa="0" scrollable="false">
+            <!-- The pad is drawn and disabled in C++; this tells a tap on it why. -->
+            <bind_state_if_eq subject="user_jog_blocked" state="disabled" ref_value="1"/>
             <bind_flag_if_not_eq subject="motion_tab" flag="hidden" ref_value="0"/>
             <bind_flag_if_not_eq subject="settings_motion_layout" flag="hidden" ref_value="0"/>
             <lv_obj name="jog_pad_container"
@@ -499,6 +507,8 @@
                    here and height="100%" claims the full row height. -->
               <lv_obj name="jog_pad_wrapper"
                       width="0" height="100%" flex_grow="1" style_pad_all="0" style_border_opa="0" scrollable="false">
+                <!-- The pad is drawn and disabled in C++; this tells a tap on it why. -->
+                <bind_state_if_eq subject="user_jog_blocked" state="disabled" ref_value="1"/>
                 <lv_obj name="jog_pad_container"
                         width="content" height="content" style_pad_all="0" style_border_opa="0" scrollable="false"
                         clickable="true" align="center"/>

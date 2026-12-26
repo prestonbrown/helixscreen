@@ -720,6 +720,17 @@ class PrinterPrintState {
     lv_subject_t* get_machine_motion_blocked_subject() {
         return &machine_motion_blocked_;
     }
+    /**
+     * @brief Whether a jog the user asks for would ruin something: 1 while a print is
+     *        Preparing or Printing, spools lie on the bed, or a firmware routine moves
+     *        the head
+     *
+     * machine_motion_blocked without the pause: a paused print is when people jog the
+     * head away to clear a clog. helix::user_jog_allowed() is the C++ reader.
+     */
+    lv_subject_t* get_user_jog_blocked_subject() {
+        return &user_jog_blocked_;
+    }
     /// True once a print_stats frame has been applied. Until then the job
     /// state subjects hold their STANDBY defaults, not what Klipper is doing.
     [[nodiscard]] bool print_stats_received() const {
@@ -1548,7 +1559,9 @@ class PrinterPrintState {
     std::atomic<bool> status_proven_{false};
     std::atomic<bool> idle_proven_{false};
     bool job_holds_ = false;
+    bool job_blocks_jog_ = false; ///< the print's half of user_jog_blocked
     void refresh_idle_proof(bool motion_blocked);
+    helix::Subject user_jog_blocked_{};        // Integer 0/1: see get_user_jog_blocked_subject()
     helix::Subject machine_motion_blocked_{};  // Integer 0/1: job_holds_machine_ || spool_latch_
                                                // || firmware_activity_holds_
     helix::Subject firmware_activity_shown_{}; // Integer 0/1

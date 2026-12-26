@@ -37,6 +37,11 @@ struct BedPlateArea {
 /// operation: the plate and the position presets may move the head.
 [[nodiscard]] bool plate_moves_allowed(PrinterState& ps);
 
+/// A move the user steers by hand (a jog, a typed coordinate) may go out: nav enabled and
+/// user_jog_blocked clear. Unlike a plate move it needs no homing and is allowed on a
+/// paused print.
+[[nodiscard]] bool user_jog_allowed(PrinterState& ps);
+
 /// Whether a part may still be on the bed, from get_bed_occupancy_state(); false with no state.
 [[nodiscard]] bool bed_may_be_occupied();
 

@@ -7,7 +7,7 @@
        (<axis>_<direction>_<size>, e.g. z_up_large or x_minus_step). The
        button lays out its icon and label when it is created, so those are
        props (`label` names the text subject; empty means icon only); size,
-       bind_icon and any disabled binding come from the instance. -->
+       bind_icon and any further disabled binding come from the instance. -->
   <api>
     <prop name="jog" type="string" default=""/>
     <prop name="icon" type="string" default="arrow_up"/>
@@ -19,6 +19,8 @@
   <view extends="ui_button"
         style_pad_ver="0" icon="$icon" icon_position="$icon_position" variant="$variant" bind_text="$label"
         icon_size="$icon_size">
+    <bind_state_if_eq subject="nav_buttons_enabled" state="disabled" ref_value="0"/>
+    <bind_state_if_eq subject="user_jog_blocked" state="disabled" ref_value="1"/>
     <event_cb trigger="clicked" callback="on_motion_jog_button" user_data="$jog"/>
     <event_cb trigger="pressed" callback="on_motion_jog_button_pressed" user_data="$jog"/>
     <event_cb trigger="released" callback="on_motion_jog_button_released"/>

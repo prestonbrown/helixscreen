@@ -17,6 +17,7 @@
 #include "hold_repeat_timer.h"
 #include "printer_capabilities_state.h"
 #include "printer_motion_state.h"
+#include "printer_network_state.h"
 #include "printer_print_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -65,6 +66,8 @@ class MotionJogFixture : public LVGLUITestFixture {
                                                   {"axis_maximum", {235.0, 235.0, 250.0, 0.0}}}}});
         // Processing these rewrites the position subjects, so cases seed positions after.
         get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+        lv_subject_set_int(get_printer_state().network_state().get_nav_buttons_enabled_subject(),
+                           1);
         lv_subject_set_int(get_printer_state().print_state().get_print_state_enum_subject(),
                            static_cast<int>(helix::PrintJobState::STANDBY));
         drain();

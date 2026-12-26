@@ -51,6 +51,11 @@ bool plate_moves_allowed(PrinterState& ps) {
            !ps.is_external_blocking_operation_active();
 }
 
+bool user_jog_allowed(PrinterState& ps) {
+    return lv_subject_get_int(ps.network_state().get_nav_buttons_enabled_subject()) != 0 &&
+           lv_subject_get_int(ps.print_state().get_user_jog_blocked_subject()) == 0;
+}
+
 bool bed_may_be_occupied() {
     const BedOccupancyState* state = get_bed_occupancy_state();
     return state && state->current().occupied;

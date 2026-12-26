@@ -80,6 +80,10 @@ Reason machine_held(lv_subject_t* /*subject*/) {
     return std::nullopt;
 }
 
+Reason jog(lv_subject_t* /*subject*/) {
+    return from_refusal(user_jog_refusal(get_printer_state()));
+}
+
 Reason tool_change(lv_subject_t* subject) {
     if (!is_set(subject)) {
         return std::nullopt;
@@ -159,6 +163,7 @@ constexpr Row kRows[] = {
     {"printer_connection_state", connection},
     {"moonraker_connection_state", connection},
     {"machine_motion_blocked", machine_held},
+    {"user_jog_blocked", jog},
     {"tool_switcher_change_blocked", tool_change},
     {"z_offset_save_motion_blocked", save_z_offset},
     {"filament_load_disabled", filament_op<true>},
@@ -196,12 +201,15 @@ void on_pointer_clicked(lv_event_t* e) {
 
 std::optional<LockReason> lock_reason(lv_obj_t* obj) {
     std::vector<const lv_subject_t*> holders;
-    lv_xml_obj_foreach_state_holder(
-        obj, LV_STATE_DISABLED,
-        [](const lv_subject_t* subject, void* out) {
-            static_cast<std::vector<const lv_subject_t*>*>(out)->push_back(subject);
-        },
-        &holders);
+    // A control disabled from C++ has no binding: the nearest disabled container speaks for it.
+    for (; obj && holders.empty(); obj = lv_obj_get_parent(obj)) {
+        lv_xml_obj_foreach_state_holder(
+            obj, LV_STATE_DISABLED,
+            [](const lv_subject_t* subject, void* out) {
+                static_cast<std::vector<const lv_subject_t*>*>(out)->push_back(subject);
+            },
+            &holders);
+    }
     if (holders.empty()) {
         return std::nullopt;
     }

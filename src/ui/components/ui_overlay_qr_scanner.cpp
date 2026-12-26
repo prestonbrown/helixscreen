@@ -20,6 +20,7 @@
 #include "i_moonraker_api.h"
 #include "printer_capabilities_state.h"
 #include "printer_motion_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "sound_manager.h"
@@ -280,7 +281,11 @@ void QrScannerOverlay::start_camera(const std::string& camera, bool move_bed) {
     const char* homed = lv_subject_get_string(state.motion_state().get_homed_axes_subject());
     bool z_homed = homed && strchr(homed, 'z') != nullptr;
 
-    if (bed_moves && z_homed) {
+    // A print, paused included, keeps its bed where it is.
+    const bool held =
+        lv_subject_get_int(state.print_state().get_machine_motion_blocked_subject()) != 0;
+
+    if (bed_moves && z_homed && !held) {
         int z_centimm = lv_subject_get_int(state.motion_state().get_position_z_subject());
         double z_mm = z_centimm / 100.0;
         constexpr double kQrScanZ = 150.0;
