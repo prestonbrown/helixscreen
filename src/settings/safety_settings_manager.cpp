@@ -34,6 +34,8 @@ static constexpr settings::PersistedSetting kSafetySettings[] = {
      "power_confirm"},
     {"settings_power_target", "/safety/power_target", Scope::Global, false, 0, 0, 2,
      "power_target"},
+    {"settings_test_print_confirm", "/safety/test_print_require_confirmation", Scope::Global, true,
+     1, 0, 1, "test_print_confirm"},
 };
 
 SafetySettingsManager& SafetySettingsManager::instance() {

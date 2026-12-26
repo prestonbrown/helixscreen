@@ -44,6 +44,7 @@
 #include "ui/ui_widget_helpers.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "skew_ring_runner.h"
+#include "toolpath_printer.h"
 #endif
 
 #include <spdlog/spdlog.h>
@@ -161,6 +162,9 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             calibration::CalibrationHistory::instance().clear();
             calibration::CalibrationHistory::instance().load(*a);
 #if !defined(HELIX_PLATFORM_ESP32)
+            if (auto* accel = helix::ui::get_toolpath_accel_limit()) {
+                accel->load(*a);
+            }
             if (auto* skew_ring = helix::ui::get_skew_ring_runner()) {
                 skew_ring->load(*a);
             }

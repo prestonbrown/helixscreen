@@ -12,6 +12,7 @@
 #include "printer_discovery.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
+#include "tuning_test_print.h"
 #include "wizard_config_paths.h"
 
 #include <algorithm>
@@ -1214,6 +1215,7 @@ TEST_CASE("PrinterDetector: pre-print lookups share one entry, and rates name kn
                         "manufacturer": "TestCorp",
                         "kinematics": "cartesian",
                         "print_start_profile": "preprint_profile",
+                        "test_print": { "start": "GO T={tol}" },
                         "print_start_default_phases": { "HOMING": 12, "SOAKING": 30, "HEATING_BED": 99 },
                         "thermal_rates": { "heater_bed": 3.5, "bed": 9.0, "extruder": -1 },
                         "heuristics": [
@@ -1233,6 +1235,8 @@ TEST_CASE("PrinterDetector: pre-print lookups share one entry, and rates name kn
     // Names match case-insensitively, the same way for every field.
     REQUIRE(PrinterDetector::get_print_start_profile("PREPRINT TEST PRINTER") ==
             "preprint_profile");
+    // A placeholder nothing fills refuses the commands.
+    CHECK(PrinterDetector::get_test_print("preprint test printer").commands.start.empty());
     // Heating has no stored duration, so its default is dropped.
     const auto phases = PrinterDetector::get_print_start_default_phases("preprint test printer");
     REQUIRE(phases.size() == 2);

@@ -1,5 +1,29 @@
 locale: fr
 translations:
+  'Uses the start commands this printer''s maker set.': 'Utilise les commandes de démarrage du fabricant de l''imprimante.'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': 'Votre imprimante n''a pas de macro de démarrage : HelixScreen fait l''origine et la chauffe.'
+  'Uses your printer''s {} macro.': 'Utilise la macro {} de votre imprimante.'
+  'Uses your printer''s {} and {} macros.': 'Utilise les macros {} et {} de votre imprimante.'
+  'Clear the bed: this replaces the readings typed so far.': 'Dégagez le plateau : les mesures déjà saisies seront remplacées.'
+  'Clear the bed, then clean the plate and the nozzle tip.': 'Dégagez le plateau, puis nettoyez la plaque et la pointe de la buse.'
+  'Clear the bed and load {}.': 'Dégagez le plateau et chargez {}.'
+  'Clear the bed, then stay and watch each strip.': 'Dégagez le plateau, puis restez et surveillez chaque bande.'
+  'Say whose macros a test print follows, and ask before it starts': 'Indique quelles macros suit une impression de test et demande avant de démarrer'
+  'Slice it yourself': 'Le trancher soi-même'
+  'Scan to get the cube''s STL file.': 'Scannez pour obtenir le fichier STL du cube.'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': '{} a besoin d''une valeur pour {} qu''une impression de test n''a pas. Donnez-lui une valeur par défaut dans la macro.'
+  'Confirm test prints': 'Confirmer les impressions de test'
+  'The cube does not fit this bed.': 'Le cube ne tient pas sur ce plateau.'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Le cube s''imprime uniquement avec des buses de 0,2, 0,4, 0,6 et 0,8 mm.'
+  'The cube is made for 1.75 mm filament.': 'Le cube est conçu pour du filament de 1,75 mm.'
+  'The cube needs filament in the toolhead. Load it first.': 'Le cube nécessite du filament dans la tête d''outil. Chargez-le d''abord.'
+  'Print the cube?': 'Imprimer le cube ?'
+  'Print the cube': 'Imprimer le cube'
+  'Test cube': 'Cube de test'
+  'Reading the cube': 'Lire le cube'
+  'A 25 mm cube that shows how your printer measures and prints.': 'Un cube de 25 mm qui montre les cotes et la qualité de votre imprimante.'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y et Z : 25,00 mm chacun. Mesurez au pied à coulisse une fois refroidi.'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Repères sur la face Z : à 5, 10, 15 et 20 mm, pour situer un défaut en hauteur.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " (encore, {} sur {})"
   ' (timed out)': ' (délai dépassé)'
@@ -1265,7 +1289,6 @@ translations:
   Clean the nozzle, then resume.: 'Nettoyez la buse, puis reprenez.'
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: Nettoyez la buse, resserrez le support de la sonde, réduisez la vitesse de palpage, ou autorisez plus de tentatives (samples_tolerance_retries).
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: Nettoyez le plateau et lancez un nouveau maillage du plateau, ou laissez ZMOD mesurer avant chaque impression (SAVE_ZMOD_DATA MESH_TEST).
-  Clean the plate and the nozzle tip first. Clear the bed.: Nettoyez d'abord la plaque et la pointe de la buse. Dégagez le plateau.
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: 'Nettoyez les pogo pins de la tête d''outil et du chariot, remettez la tête d''outil en place, puis réessayez.'
   Clean up: 'Nettoyer'
   Clean {}: Nettoyer {}
@@ -1296,15 +1319,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Dégagez le plateau et la buse, puis redémarrez le firmware.
   Clear the bed and the nozzle, then try again.: Dégagez le plateau et la buse, puis réessayez.
   "Clear the bed first.": "Dégagez d'abord le plateau."
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Dégagez le plateau. Restez près de l''imprimante et regardez chaque bande s''imprimer : vous pouvez remonter à tout moment.'
-  Clear the bed. The print takes about an hour and a half.: Dégagez le plateau. L'impression dure environ une heure et demie.
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: Dégagez le plateau. L'impression dure environ une heure et demie. Ses mesures remplacent celles déjà saisies.
   Clear the clog in head T{1} (a cold pull works), then resume.: Débouchez la tête T{1} (un cold pull fonctionne), puis reprenez.
   Clear the extruder?: 'Vider l''extrudeur ?'
   Clear the nozzle and the part, then restart the firmware.: Dégagez la buse et la pièce, puis redémarrez le firmware.
   Clear the nozzle and the purge chute, load {}, then resume.: Nettoyez la buse et la goulotte de purge, chargez {}, puis reprenez.
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: "Dégagez le plateau et chargez {}. Le firmware imprime sa tour au centre du plateau pendant qu'il fait varier {}."
-  Clear the plate and load {}. The tower prints in the middle of the bed.: Dégagez le plateau et chargez {}. La tour s'imprime au centre du plateau.
   Clear {}?: 'Vider {} ?'
   Cleared: Dégagé
   Cleared from settings — system unpair failed, may need OS Bluetooth: Effacé des paramètres ; échec du désappairage système, utiliser le Bluetooth de l'OS si besoin
@@ -3018,13 +3036,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Elle peut être désarchivée dans l'interface web de Spoolman.
   It chimes if it needs you, and when it is done.: Un signal sonore retentit s'il a besoin de vous et à la fin.
   It has not reported its slots yet. Try again in a moment.: Il n'a pas encore signalé ses emplacements. Réessayez dans un instant.
-  It homes and heats on its own (no start macro found).: Elle fait l'origine et chauffe seule (aucune macro de démarrage trouvée).
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Il est coincé entre le capteur du hub et son engrenage. Ouvrez le CFS et dégagez le hub avant de réessayer
   It is loud. This is normal.: 'C''est bruyant. C''est normal.'
   It is saved with the other results at the end of the calibration.: 'Il est enregistré avec les autres résultats à la fin de la calibration.'
   It runs on its own: 'Tout se déroule seul'
   It saves the result and restarts Klipper when it finishes.: 'À la fin, le résultat est enregistré et Klipper redémarre.'
-  It starts with your {} macro.: Elle démarre avec votre macro {}.
   It waited too long, so the nozzle was turned off.: 'L''attente a été trop longue, la buse a donc été éteinte.'
   It will be hidden from this list.: 'Elle sera masquée de cette liste.'
   It's a new spool: C'est une nouvelle bobine
@@ -4408,8 +4424,6 @@ translations:
   Pressure Advance Tuning: Réglage du Pressure Advance
   Pressure advance: Pressure Advance
   Pressure advance by material: 'Pressure Advance par matériau'
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : "Le Pressure Advance augmente avec la hauteur de la tour. Observez les angles : touchez - ou + quand vous voulez et la rampe s'arrête pour que vous jugiez votre propre valeur."
   Pressure advance from the nozzle sensor: 'Pressure Advance par le capteur de buse'
   Pressure advance keeps corners sharp and lines even.: Le Pressure Advance garde les angles nets et les lignes régulières.
   Pressure advance per lane: 'Pressure advance par voie'

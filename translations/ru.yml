@@ -1,5 +1,29 @@
 locale: ru
 translations:
+  'Uses the start commands this printer''s maker set.': 'Используются стартовые команды производителя принтера.'
+  'Your printer has no start macro, so HelixScreen homes and heats it.': 'У принтера нет стартового макроса, поэтому HelixScreen сам выполнит парковку и нагрев.'
+  'Uses your printer''s {} macro.': 'Используется макрос принтера {}.'
+  'Uses your printer''s {} and {} macros.': 'Используются макросы принтера {} и {}.'
+  'Clear the bed: this replaces the readings typed so far.': 'Освободите стол: уже введённые измерения будут заменены.'
+  'Clear the bed, then clean the plate and the nozzle tip.': 'Освободите стол, затем очистите пластину и кончик сопла.'
+  'Clear the bed and load {}.': 'Освободите стол и загрузите {}.'
+  'Clear the bed, then stay and watch each strip.': 'Освободите стол, затем оставайтесь рядом и следите за каждой полосой.'
+  'Say whose macros a test print follows, and ask before it starts': 'Сообщает, чьи макросы использует тестовая печать, и спрашивает перед началом'
+  'Slice it yourself': 'Нарезать самому'
+  'Scan to get the cube''s STL file.': 'Отсканируйте, чтобы получить STL-файл куба.'
+  '{} needs a value for {} that a test print does not have. Give it a default in the macro.': 'Макросу {} нужно значение {}, которого у тестовой печати нет. Задайте его по умолчанию в макросе.'
+  'Confirm test prints': 'Подтверждать тестовую печать'
+  'The cube does not fit this bed.': 'Куб не помещается на этот стол.'
+  'The cube prints with 0.2, 0.4, 0.6 and 0.8 mm nozzles only.': 'Куб печатается только соплами 0,2, 0,4, 0,6 и 0,8 мм.'
+  'The cube is made for 1.75 mm filament.': 'Куб рассчитан на филамент 1,75 мм.'
+  'The cube needs filament in the toolhead. Load it first.': 'Для куба нужен филамент в печатающей головке. Сначала загрузите его.'
+  'Print the cube?': 'Напечатать куб?'
+  'Print the cube': 'Напечатать куб'
+  'Test cube': 'Тестовый куб'
+  'Reading the cube': 'Как читать куб'
+  'A 25 mm cube that shows how your printer measures and prints.': 'Куб 25 мм показывает точность размеров и качество печати принтера.'
+  '• X, Y and Z: 25.00 mm each. Measure with a caliper once it is cool.': '• X, Y и Z: по 25,00 мм. Измерьте штангенциркулем после остывания.'
+  '• Marks on the Z side: 5, 10, 15 and 20 mm up, to place a flaw by height.': '• Метки на стороне Z: на 5, 10, 15 и 20 мм, чтобы найти высоту дефекта.'
   '%d-%d': '%d-%d'
   ' (again, {} of {})': " (снова, {} из {})"
   ' (timed out)': ' (время ожидания истекло)'
@@ -1234,7 +1258,6 @@ translations:
   Clean the nozzle, then resume.: 'Очистите сопло, затем продолжите.'
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: Очистите сопло, затяните крепление зонда, снизьте скорость зондирования или разрешите больше повторов (samples_tolerance_retries).
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: Очистите пластину и постройте новую сетку стола или дайте ZMOD измерять стол перед каждой печатью (SAVE_ZMOD_DATA MESH_TEST).
-  Clean the plate and the nozzle tip first. Clear the bed.: Сначала очистите пластину и кончик сопла. Освободите стол.
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: 'Очистите пого-контакты на печатающей головке и каретке, заново установите головку, затем повторите.'
   Clean up: 'Очистить'
   Clean {}: Очистите {}
@@ -1265,15 +1288,10 @@ translations:
   Clear the bed and the nozzle, then restart the firmware.: Освободите стол и сопло, затем перезапустите прошивку.
   Clear the bed and the nozzle, then try again.: Освободите стол и сопло, затем попробуйте снова.
   "Clear the bed first.": "Сначала освободите стол."
-  'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 'Освободите стол. Оставайтесь у принтера и следите за каждой полоской во время печати: подняться можно в любой момент.'
-  Clear the bed. The print takes about an hour and a half.: Освободите стол. Печать займёт около полутора часов.
-  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: Освободите стол. Печать займёт около полутора часов. Новые замеры заменят уже введённые.
   Clear the clog in head T{1} (a cold pull works), then resume.: Устраните засор в головке T{1} (поможет холодная протяжка), затем продолжите.
   Clear the extruder?: 'Очистить экструдер?'
   Clear the nozzle and the part, then restart the firmware.: Освободите сопло и деталь, затем перезапустите прошивку.
   Clear the nozzle and the purge chute, load {}, then resume.: Очистите сопло и лоток прочистки, загрузите {}, затем продолжите.
-  Clear the plate and load {}. The firmware prints its tower in the middle of the bed while it sweeps {}.: "Освободите стол и загрузите {}. Прошивка печатает башню в центре стола, перебирая {}."
-  Clear the plate and load {}. The tower prints in the middle of the bed.: Освободите стол и загрузите {}. Башня печатается в центре стола.
   Clear {}?: 'Очистить {}?'
   Cleared: Очищено
   Cleared from settings — system unpair failed, may need OS Bluetooth: Удалено из настроек; не удалось отменить сопряжение в системе, возможно нужен Bluetooth ОС
@@ -2996,13 +3014,11 @@ translations:
   It can be un-archived in Spoolman's web UI.: Это можно восстановить из архива в веб-интерфейсе Spoolman.
   It chimes if it needs you, and when it is done.: Звучит сигнал, если нужны вы, и по завершении.
   It has not reported its slots yet. Try again in a moment.: Она ещё не сообщила о своих слотах. Повторите попытку через минуту.
-  It homes and heats on its own (no start macro found).: Парковка и нагрев выполняются самостоятельно (стартовый макрос не найден).
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Он зажат между датчиком хаба и его шестернёй. Откройте CFS, освободите хаб и повторите
   It is loud. This is normal.: 'Будет громко. Это нормально.'
   It is saved with the other results at the end of the calibration.: 'Он сохраняется вместе с остальными результатами в конце калибровки.'
   It runs on its own: 'Всё выполняется само'
   It saves the result and restarts Klipper when it finishes.: 'По завершении результат сохраняется, и Klipper перезапускается.'
-  It starts with your {} macro.: Начинается с вашего макроса {}.
   It waited too long, so the nozzle was turned off.: 'Ожидание было слишком долгим, поэтому сопло выключено.'
   It will be hidden from this list.: 'Она будет скрыта из этого списка.'
   It's a new spool: Это новая катушка
@@ -4397,8 +4413,6 @@ translations:
   Pressure Advance Tuning: Настройка Pressure Advance
   Pressure advance: Pressure Advance
   Pressure advance by material: 'Pressure Advance по материалу'
-  ? 'Pressure advance climbs as the tower grows. Watch the corners: tap - or + whenever you like and the ramp stops so you can judge your own value.'
-  : 'Pressure Advance растёт вместе с башней. Следите за углами: нажмите - или + в любой момент, и рампа остановится, чтобы вы оценили своё значение.'
   Pressure advance from the nozzle sensor: 'Pressure Advance по датчику сопла'
   Pressure advance keeps corners sharp and lines even.: Pressure Advance сохраняет углы чёткими, а линии ровными.
   Pressure advance per lane: 'Pressure advance для каждого канала'

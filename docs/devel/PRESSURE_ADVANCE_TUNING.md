@@ -33,8 +33,10 @@ firmware-measured calibration is a separate screen (`include/ui_panel_calibratio
    brim and a prime line (skipped when the start macro already purges, per
    `PrintStartAnalyzer`). It starts through the printer's own start macro, found by
    `pa::pick_machine_macros()` among `PrintStartAnalyzer::kMacroNames` in the discovered
-   macro set, passing bed and nozzle temperatures under the parameter names that macro
-   takes (`BED_TEMP`/`BED`/..., `EXTRUDER_TEMP`/`EXTRUDER`/...). A macro that takes no
+   macro set, passing bed and nozzle temperatures and the first tool under the parameter
+   names that macro takes (`BED_TEMP`/`BED`/..., `EXTRUDER_TEMP`/`EXTRUDER`/...); a printer
+   entry's own commands come first ([PRINTER_MANAGER.md](PRINTER_MANAGER.md) § "Test Print
+   Commands"). A macro that takes no
    recognisable temperatures is called bare with the heaters already started; with no
    start macro the file homes and heats itself. `M190`/`M109` follow either way. It ends
    through the matching end macro (`kEndMacroNames`) or a plain cooldown. It reports
@@ -85,7 +87,9 @@ keeps the ramp going, and the Tune overlay shows a Tuner button while a run is a
   `helix_pa_tuning.gcode` is deleted from the printer; history then marks the job's
   file as gone and offers no reprint, which would restore a stale K.
 - **One question before a tower.** Both tuners ask "Print the test tower?" and nothing
-  else (`confirm_tower_print()`, `include/pa_tower_start.h`); Start marks the bed cleared.
+  else (`confirm_tower_print()`, `include/pa_tower_start.h`), naming the macros the
+  tower runs; Start marks the bed cleared. With **Confirm test prints** off, only a print
+  still on the bed asks.
   An empty toolhead refuses the tower first (`refuse_empty_toolhead()`, from the head's own
   `head_has_filament()` or the toolhead sensors) and offers the Filament panel; an unknown
   state never blocks.

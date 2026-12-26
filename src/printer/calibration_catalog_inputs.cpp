@@ -26,6 +26,7 @@
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "print_area.h"
 #include "skew_ring.h"
+#include "test_cube_print.h"
 #endif
 
 namespace helix::calibration {
@@ -96,9 +97,11 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
         hardware.pid_calibrate_allowed(state.temperature_state().active_extruder_name());
     in.bed_tunable = hardware.pid_calibrate_allowed("heater_bed");
 #if !defined(HELIX_PLATFORM_ESP32)
-    // The firmware ships neither the ring's toolpaths nor its screen.
+    // The firmware ships neither the printed parts' toolpaths nor their screens.
     if (const auto area = helix::tuning::print_area_of(state)) {
         in.skew_ring_fits = helix::skew_ring::pick_ring(*area).has_value();
+        in.test_cube_fits =
+            helix::toolpath::fits(helix::test_cube::kModel, helix::test_cube::kSizeMm, *area);
     }
 #endif
     in.nozzle_tuned = controls.count(state.temperature_state().active_extruder_name()) != 0;
