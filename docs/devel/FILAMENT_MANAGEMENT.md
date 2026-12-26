@@ -4123,9 +4123,10 @@ external-spool scripts.
 
 ### Bypass companions: runout arming and the external lane
 
-Two cross-cutting behaviors ride the same `any_bypass_active()` edge in
-`AmsState::sync_from_backend()`. Both live in their own abstraction layers: AmsState only
-notifies; per the vendor/layer rules no backend implements either one itself.
+Two cross-cutting behaviors go with the bypass, each in its own abstraction layer: the
+`any_bypass_active()` edge in `AmsState::sync_from_backend()` arms runout sensors, and each write
+of the external spool publishes its lane record. AmsState only notifies; no backend class below
+`AmsSubscriptionBackend` implements either one.
 
 **Runout arming** (`FilamentSensorManager::on_bypass_active_changed`): filament fed through
 the bypass passes no backend lane, so mid-print runout protection falls to the toolhead
