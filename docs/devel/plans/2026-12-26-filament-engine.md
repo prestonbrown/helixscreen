@@ -8,7 +8,7 @@ QIDI, OpenAMS) each carry their own version of the same work: send a command, sh
 decide when it is over, take it back when Klipper refuses, merge a status frame into a lane,
 write an edit. This plan moves that work into one class, `AmsEngineBackend`.
 
-Counts are non-blank lines on `audit/backend-fixes` at 42d6215e1b, the four bug-fix lanes merged.
+Counts are non-blank lines on `audit/backend-fixes` at 14ce0aa2c3, the four bug-fix lanes merged.
 That branch lands first; this work starts from it.
 
 ## The rule
@@ -55,7 +55,7 @@ backend deletes that backend's copy.
 
 | Rule | The one form | Deleted (step) |
 |---|---|---|
-| A refused edit goes back | `begin_edit_undo_locked()`, `undo_edit_if_rejected()`, called only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | AFC `take_back_edit()`, `lane_edits_` (4). Happy Hare `send_gate_edit()`, `gate_edits_` (6). The hand-written calls in ToolChanger and INDX (5), AD5X (7), U1 (9). With the last user, CFS: `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (8) |
+| A refused edit goes back | `begin_edit_undo_locked()`, `undo_edit_if_rejected()`, called only by the engine's `apply_user_edit()`. The edit shows and is recorded at once. What a backend keeps beside the lane moves in `on_edit_started_locked()`, which returns what puts it back | Happy Hare `send_gate_edit()`, `gate_edits_` (6). The hand-written calls in AFC (4), ToolChanger and INDX (5), AD5X (7), U1 (9). With the last user, CFS: `record_once_written()`, `withdraw_edit_if_rejected()`, `defer_clear_to_firmware_write()`, `FirmwareEditFate`, `firmware_edits_out_` (8) |
 | The record's temperatures on a repainted lane | `apply_record_temps_locked()`, called only by the engine, in both the frame and the repaint. `record_temps_locked()` says which of the two the firmware does not take from an edit | OpenAMS's two calls (1). ACE `user_temps_`, `forget_user_temps_locked()` (2). AD5X `paint_record_temps_locked()` (7). CFS's repaint hook (8) |
 | A stop clears state once Klipper ran it | `send_then()` and `dryer_runs_`. No counter: state moves on the answer for starts too, and answers come in the order of the commands, so the last one is right | QIDI `dry_starts_` and its refusal rollback (3). Happy Hare `send_heater_stop()`, `dry_starts_`, `dry_end_epoch_` (6). CFS `bypass_request_` (8) |
 | A timeout is not an end | `run_job()` calls `wait_out_script()`; the job then ends as `Unanswered`: treated as run, cleaned up as refused | The calls in OpenAMS (1), ACE (2), CFS (8). The early returns in AFC's dispatch (4), ToolChanger's (5), AD5X `fail_op_after_macro()` (7) |
@@ -218,7 +218,7 @@ it replaces, stop there.**
 | 1 | OpenAMS | jobs, edits, dryer, readings, record temperatures | 1,212, 965 | 182, 130 |
 | 2 | ACE | device actions, insert check, bypass | 2,854, 2,430 | 1,010, 650 |
 | 3 | QIDI | field rows, nozzle rule | 1,734, 1,405 | 604, 400 |
-| 4 | AFC | `FirmwareReport`, budgets, remembered values | 6,984, 5,720 | 3,178, 2,070 |
+| 4 | AFC | `FirmwareReport`, budgets, remembered values | 6,947, 5,720 | 3,172, 2,070 |
 | 5 | ToolChanger, INDX | none | 4,921, 4,300 | 1,773, 1,170 |
 | 6 | Happy Hare | dryer cycles by gate | 5,168, 4,255 | 1,391, 955 |
 | 7 | AD5X | none | 5,188, 4,525 | 3,469, 2,200 |
@@ -291,11 +291,11 @@ a tenth of what is there.
 
 | | Today | After | |
 |---|---|---|---|
-| Code | 43,338 | about 38,200 (36,800 to 39,800) | -12% |
-| Comments | 20,101 | about 13,800 (12,600 to 15,100) | -31% |
-| Both | 63,439 | about 52,000 | -18% |
+| Code | 43,301 | about 38,200 (36,800 to 39,800) | -12% |
+| Comments | 20,095 | about 13,800 (12,600 to 15,100) | -31% |
+| Both | 63,396 | about 52,000 | -18% |
 
-The issue's count of 42,726 and 20,009 was before the fixes, which added 612 and 92. Both totals
+The issue's count of 42,726 and 20,009 was before the fixes, which added 575 and 86. Both totals
 include 1,161 lines of code and 159 of comments in files no step touches.
 
 Half the code is not reachable. Most of it reads eleven firmwares that really differ, and no
