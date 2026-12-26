@@ -1999,9 +1999,8 @@ void FilamentPanel::update_external_spool_from_state() {
     auto ext = AmsState::instance().get_external_spool_info();
     if (ext.has_value()) {
         helix::ui::spool_canvas_set_filament(external_spool_canvas_, *ext);
-        float fill =
-            (ext->total_weight_g > 0) ? ext->remaining_weight_g / ext->total_weight_g : 1.0f;
-        ui_spool_canvas_set_fill_level(external_spool_canvas_, fill);
+        ui_spool_canvas_set_fill_level(external_spool_canvas_,
+                                       ext->display_fill_level().value_or(1.0f));
 
         // Update labels with material info
         if (external_spool_material_label_) {

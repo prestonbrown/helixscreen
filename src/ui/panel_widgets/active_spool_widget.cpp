@@ -214,12 +214,8 @@ void ActiveSpoolWidget::update_spool_display() {
 
     if (has_spool) {
         spool_color = lv_color_hex(active->color_rgb);
-        if (total_weight > 0) {
-            fill_level = remaining_weight / total_weight;
-            fill_level = LV_CLAMP(0.0f, fill_level, 1.0f);
-        } else {
-            fill_level = 1.0f; // No weight data -- show full
-        }
+        // Nothing to go on shows full.
+        fill_level = source_slot ? source_slot->display_fill_level().value_or(1.0f) : 1.0f;
     }
 
     // Determine which spool canvas is active based on current mode
