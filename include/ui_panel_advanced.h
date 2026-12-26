@@ -116,6 +116,10 @@ class AdvancedPanel : public PanelBase {
     /// Install action of a plugin_feature_toggle_row.
     void handle_helix_plugin_install_clicked();
 
+    /// The install and update confirmations for helix_macros.cfg.
+    void handle_helix_macros_install_clicked();
+    void handle_helix_macros_update_clicked();
+
   private:
     // Test-only access to the plugin uninstall flow.
     friend struct helix::ui::AdvancedPanelTestAccess;
@@ -134,9 +138,6 @@ class AdvancedPanel : public PanelBase {
     void handle_first_layer_coach_clicked();
     void handle_timelapse_setup_clicked();
     void handle_helix_plugin_uninstall_clicked();
-
-    void handle_helix_macros_install_clicked();
-    void handle_helix_macros_update_clicked();
 
     /// job_holds_machine subject as a bool: PRINTING, PAUSED, or a
     /// host-side Preparing block — everything a Klipper restart would kill.

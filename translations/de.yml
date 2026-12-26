@@ -1850,6 +1850,7 @@ translations:
   Drying: Trocknen
   Drying is already running: Trocknung läuft bereits
 
+  Drying needs the current HelixScreen helper macros. Install or update them first.: Zum Trocknen werden die aktuellen HelixScreen-Hilfsmakros benötigt. Installieren oder aktualisieren Sie diese zuerst.
   Drying on the bed: Trocknung auf dem Heizbett
 
   Drying progress and humidity for boxes, the chamber, and the bed: Trocknungsfortschritt und Feuchtigkeit für Boxen, Kammer und Heizbett

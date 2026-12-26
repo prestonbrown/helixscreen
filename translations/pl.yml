@@ -1850,6 +1850,7 @@ translations:
   Dryers: Suszarki
   Drying: Suszenie
   Drying is already running: Suszenie już trwa
+  Drying needs the current HelixScreen helper macros. Install or update them first.: Suszenie wymaga aktualnych makr pomocniczych HelixScreen. Najpierw je zainstaluj lub zaktualizuj.
   Drying on the bed: Suszenie na stole
   Drying progress and humidity for boxes, the chamber, and the bed: Postęp suszenia i wilgotność dla boxów, komory i stołu
   Drying restarted: 'Suszenie uruchomione ponownie'

@@ -51,6 +51,16 @@ namespace tio = helix::text_io;
 namespace {
 constexpr int kQidiSlotsPerBox = qidi::kSlotsPerBox;
 constexpr int kQidiMaxBoxes = qidi::kMaxBoxes;
+/// The helper-pack macro that dries with an off timer on firmware without box_extras.
+constexpr const char* kBoxDryMacroObject = "gcode_macro HELIX_BOX_DRY";
+
+bool box_dry_macro_loaded() {
+    return helix::MacroParamCache::instance().has_macro("HELIX_BOX_DRY");
+}
+
+std::string box_heater_off(int box) {
+    return "SET_HEATER_TEMPERATURE HEATER=heater_box" + std::to_string(box) + " TARGET=0";
+}
 
 AmsUnit make_qidi_unit(int unit_index) {
     AmsUnit unit;
@@ -210,6 +220,7 @@ nlohmann::json AmsBackendQidi::required_status_objects(const helix::PrinterDisco
         // for a string product id. Only the "box" field: the rest of the
         // controller is load-state chatter.
         objects["multi_color_controller"] = helix::json_util::string_array({"box"});
+        objects[kBoxDryMacroObject] = nullptr;
     }
     return objects;
 }
@@ -298,7 +309,7 @@ void AmsBackendQidi::on_started() {
     // objects. A machine may have 0..4 physical boxes; missing objects are
     // harmless in Moonraker's query response, and save_variables.box_count gates
     // which units are actually modeled.
-    std::vector<std::string> names{"save_variables", "box_extras"};
+    std::vector<std::string> names{"save_variables", "box_extras", kBoxDryMacroObject};
     for (int box = 1; box <= kQidiMaxBoxes; ++box) {
         names.push_back(fmt::format("heater_generic heater_box{}", box));
         names.push_back(fmt::format("aht20_f heater_box{}", box));
@@ -429,6 +440,9 @@ void AmsBackendQidi::handle_status(const nlohmann::json& notification) {
     if (const auto* be_it = json_util::find_object(notification, "box_extras")) {
         apply_box_extras(*be_it);
     }
+    if (const auto* dry_it = json_util::find_object(notification, kBoxDryMacroObject)) {
+        apply_box_dry_macro(*dry_it);
+    }
 }
 
 bool AmsBackendQidi::apply_controller_status_locked(const nlohmann::json& controller) {
@@ -480,24 +494,38 @@ void AmsBackendQidi::apply_box_extras(const nlohmann::json& box_extras) {
         d.supports_live_temp = false;
         d.supports_live_duration = false;
     }
-    const std::time_t now = now_fn_();
     for (const auto& [unit_index, end_time] : *drying) {
         if (unit_index >= static_cast<int>(dryer_info_.size())) {
             continue;
         }
-        const size_t u = static_cast<size_t>(unit_index);
-        const std::time_t end = static_cast<std::time_t>(end_time);
-        // A drying cycle started outside HelixScreen (e.g. the QIDI stock UI) carries
-        // no commanded duration, so the progress ring would be inert. When a NEW
-        // end_time appears, derive the total from the first observed remaining so the
-        // ring renders; our own start_drying() already set duration_min for UI-started
-        // cycles (this just re-derives the same value once the firmware echoes it back).
-        if (end > now && end != dry_end_epoch_[u]) {
-            dryer_info_[u].duration_min = static_cast<int>((end - now) / 60);
-        }
-        dry_end_epoch_[u] = end;
-        dryer_info_[u].active = (end > now);
+        set_dry_end_locked(static_cast<size_t>(unit_index), static_cast<std::time_t>(end_time));
     }
+}
+
+void AmsBackendQidi::apply_box_dry_macro(const nlohmann::json& variables) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (drying_timer_supported_) {
+        return;
+    }
+    for (size_t u = 0; u < dryer_info_.size(); ++u) {
+        const std::string key = "end_" + std::to_string(u + 1);
+        if (json_util::has_member(variables, key)) {
+            set_dry_end_locked(
+                u, static_cast<std::time_t>(json_util::safe_int64(variables, key.c_str())));
+        }
+    }
+}
+
+void AmsBackendQidi::set_dry_end_locked(size_t unit, std::time_t end) {
+    const std::time_t now = now_fn_();
+    // A cycle started elsewhere (the QIDI stock UI, a console) carries no commanded
+    // duration, so a new end takes its first observed remaining as the total the
+    // progress ring is drawn against.
+    if (end > now && end != dry_end_epoch_[unit]) {
+        dryer_info_[unit].duration_min = static_cast<int>((end - now) / 60);
+    }
+    dry_end_epoch_[unit] = end;
+    dryer_info_[unit].active = (end > now);
 }
 
 void AmsBackendQidi::apply_config_settings(const nlohmann::json& settings) {
@@ -1779,15 +1807,19 @@ DryerInfo AmsBackendQidi::get_dryer_info(int unit) const {
     }
     DryerInfo out = dryer_info_[static_cast<size_t>(unit)];
     const std::time_t end = dry_end_epoch_[static_cast<size_t>(unit)];
-    if (end > 0) {
-        const DryerCountdown left = dryer_countdown(end, now_fn_());
-        out.remaining_min = left.remaining_min;
-        out.active = left.running;
-    } else if (!drying_timer_supported_) {
-        // Nothing times this heat, so the heater's own target says whether it is on;
-        // the user has to be able to stop it.
-        out.active = out.target_temp_c > 0.0f;
+    if (drying_timer_supported_) {
+        if (end > 0) {
+            const DryerCountdown left = dryer_countdown(end, now_fn_());
+            out.remaining_min = left.remaining_min;
+            out.active = left.running;
+        }
+        return out;
     }
+    // The heater's own target says whether it is on, so a heated box can always
+    // be stopped; the end time only feeds the countdown.
+    out.active = out.target_temp_c > 0.0f;
+    out.remaining_min = out.active && end > 0 ? dryer_countdown(end, now_fn_()).remaining_min : 0;
+    out.supports_live_temp = out.supports_live_duration = box_dry_macro_loaded();
     return out;
 }
 
@@ -1819,16 +1851,54 @@ AmsError AmsBackendQidi::start_drying(float temp_c, int duration_min, int fan_pc
         if (unit < 0 || unit >= static_cast<int>(dryer_info_.size())) {
             return AmsErrorHelper::not_supported("Dryer");
         }
-        dryer_info_[static_cast<size_t>(unit)].target_temp_c = temp_c;
         timer = drying_timer_supported_;
+        // Nothing but HELIX_BOX_DRY ends a bare heater target, so without it no heat.
+        if (!timer && !box_dry_macro_loaded()) {
+            return AmsError(AmsResult::HELPER_MACROS_REQUIRED, "HELIX_BOX_DRY is not loaded",
+                            lv_tr("Drying needs the current HelixScreen helper macros. Install "
+                                  "or update them first."));
+        }
+        dryer_info_[static_cast<size_t>(unit)].target_temp_c = temp_c;
         dryer_info_[static_cast<size_t>(unit)].duration_min = timer ? hours * 60 : duration_min;
     }
     if (timer) {
         return execute_gcode("ENABLE_BOX_DRY BOX=" + std::to_string(box) + " TEMP=" +
                              std::to_string(temp_i) + " END_TIME=" + std::to_string(hours));
     }
-    return execute_gcode("SET_HEATER_TEMPERATURE HEATER=heater_box" + std::to_string(box) +
-                         " TARGET=" + std::to_string(temp_i));
+    const std::time_t end = now_fn_() + static_cast<std::time_t>(duration_min) * 60;
+    const AmsError sent = execute_gcode(
+        "HELIX_BOX_DRY BOX=" + std::to_string(box) + " TEMP=" + std::to_string(temp_i) +
+        " MINUTES=" + std::to_string(duration_min) + " END=" + std::to_string(end));
+    if (sent.success()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (unit < static_cast<int>(dry_end_epoch_.size())) {
+            dry_end_epoch_[static_cast<size_t>(unit)] = end;
+        }
+    }
+    return sent;
+}
+
+AmsError AmsBackendQidi::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
+    float temp = temp_c;
+    int duration = duration_min;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (unit < 0 || unit >= static_cast<int>(dryer_info_.size()) || drying_timer_supported_ ||
+            dryer_info_[static_cast<size_t>(unit)].target_temp_c <= 0.0f) {
+            return AmsErrorHelper::not_supported("Dryer");
+        }
+        const size_t u = static_cast<size_t>(unit);
+        if (temp < 0) {
+            temp = dryer_info_[u].target_temp_c;
+        }
+        if (duration < 0) {
+            // What is left, rounded up. An untimed heat has nothing left to keep,
+            // and the request is refused for its duration.
+            const std::time_t left = dry_end_epoch_[u] - now_fn_();
+            duration = dry_end_epoch_[u] > 0 ? std::max(1, static_cast<int>((left + 59) / 60)) : 0;
+        }
+    }
+    return start_drying(temp, duration, fan_pct, unit);
 }
 
 AmsError AmsBackendQidi::stop_drying(int unit) {
@@ -1851,8 +1921,12 @@ AmsError AmsBackendQidi::stop_drying(int unit) {
     if (timer) {
         return execute_gcode("DISABLE_BOX_DRY BOX=" + std::to_string(box));
     }
-    return execute_gcode("SET_HEATER_TEMPERATURE HEATER=heater_box" + std::to_string(box) +
-                         " TARGET=0");
+    // The plain command comes first: it turns the heat off whatever is installed.
+    std::string script = box_heater_off(box);
+    if (box_dry_macro_loaded()) {
+        script += "\nHELIX_BOX_DRY_STOP BOX=" + std::to_string(box);
+    }
+    return execute_gcode(script);
 }
 
 // Device actions: lane eject distance and speed

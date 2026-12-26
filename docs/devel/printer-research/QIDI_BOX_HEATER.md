@@ -293,16 +293,17 @@ The `get_dryer_info()` implementation queries three sources:
 
 Humidity comes from `aht20_f heater_box<N>`.
 
-### Command Policy (`start_drying` / `stop_drying`)
+### Command Policy (`start_drying` / `update_drying` / `stop_drying`)
 
-```
-If box_extras drying state is subscribed and present:
-    → prefer ENABLE_BOX_DRY / DISABLE_BOX_DRY  (firmware owns timer; minutes round up to whole hours)
-Else:
-    → fall back to SET_HEATER_TEMPERATURE  (manual hold, no timer)
-```
+| Printer | Start | Change while running | Stop |
+|---|---|---|---|
+| `box_extras` drying state present | `ENABLE_BOX_DRY` (firmware timer, whole hours, rounded up) | not offered; stop and start | `DISABLE_BOX_DRY` |
+| No `box_extras`, helper macros 2.6.0+ | `HELIX_BOX_DRY BOX= TEMP= MINUTES= END=` | same command, new temperature or time | `SET_HEATER_TEMPERATURE ... TARGET=0`, then `HELIX_BOX_DRY_STOP` |
+| Neither | refused (`HELPER_MACROS_REQUIRED`); the drying screen offers the macro install or update | - | `SET_HEATER_TEMPERATURE ... TARGET=0` |
 
-This means the countdown display is only available on firmware that exposes `box_extras`. On firmware without `box_extras`, the heater runs until manually stopped: nothing in Klipper or HelixScreen ends it at the requested time. `get_dryer_info()` reads such a unit as active from the heater's target, with no time left, so the overlay offers Stop.
+A bare `SET_HEATER_TEMPERATURE` holds heat forever, so HelixScreen never sends one to start.
+
+`HELIX_BOX_DRY` (`assets/config/helix_macros.cfg`) arms a `[delayed_gcode]` per box before it sets the heater, so the heat ends on time with HelixScreen closed or crashed. A Klipper restart turns the heater off and drops the timer. `END=` is the caller's Unix time for the end; the macro keeps it in `end_<box>`, which HelixScreen subscribes to so the countdown survives an app restart. Without `box_extras`, a box reads as drying while its heater target is above 0.
 
 ### Live Subscriptions
 

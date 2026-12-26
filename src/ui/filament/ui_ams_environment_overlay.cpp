@@ -18,6 +18,7 @@
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
+#include "ui_panel_advanced.h"
 #include "ui_temperature_utils.h"
 #include "ui_unit_art.h"
 #include "ui_zone_presentation.h"
@@ -27,6 +28,7 @@
 #include "ams_environment_zone.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "app_globals.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
 #include "core/observer_factory.h"
@@ -40,6 +42,8 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl.h"
 #include "preset_materials.h"
+#include "printer_plugin_status_state.h"
+#include "printer_state.h"
 #include "standalone_dryer.h"
 #include "system/usage_actions.h"
 #include "ui/ui_widget_helpers.h"
@@ -98,6 +102,16 @@ void notify_dryer_error(AmsError err, const char* context) {
         err.user_msg = lv_tr("The dryer did not take the command.");
     }
     helix::ui::notify_ams_error(err, context);
+    if (err.result != AmsResult::HELPER_MACROS_REQUIRED) {
+        return;
+    }
+    const int status = lv_subject_get_int(
+        get_printer_state().plugin_status_state().get_helix_macros_status_subject());
+    if (status == static_cast<int>(HelixMacrosStatus::Outdated)) {
+        get_global_advanced_panel().handle_helix_macros_update_clicked();
+    } else {
+        get_global_advanced_panel().handle_helix_macros_install_clicked();
+    }
 }
 
 } // namespace

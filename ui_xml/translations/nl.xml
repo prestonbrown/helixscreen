@@ -1738,6 +1738,7 @@
   <translation tag="Dryers" nl="Drogers"/>
   <translation tag="Drying" nl="Drogen"/>
   <translation tag="Drying is already running" nl="Drogen is al bezig"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." nl="Drogen vereist de huidige HelixScreen-hulpmacro&apos;s. Installeer of werk ze eerst bij."/>
   <translation tag="Drying on the bed" nl="Drogen op het bed"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" nl="Droogvoortgang en luchtvochtigheid voor boxen, de kamer en het bed"/>
   <translation tag="Drying restarted" nl="Drogen herstart"/>

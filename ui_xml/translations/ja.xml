@@ -1738,6 +1738,7 @@
   <translation tag="Dryers" ja="ドライヤー"/>
   <translation tag="Drying" ja="乾燥中"/>
   <translation tag="Drying is already running" ja="乾燥はすでに実行中です"/>
+  <translation tag="Drying needs the current HelixScreen helper macros. Install or update them first." ja="乾燥には最新の HelixScreen ヘルパーマクロが必要です。先にインストールまたは更新してください。"/>
   <translation tag="Drying on the bed" ja="ベッドで乾燥中"/>
   <translation tag="Drying progress and humidity for boxes, the chamber, and the bed" ja="ボックス、チャンバー、ベッドの乾燥の進捗と湿度"/>
   <translation tag="Drying restarted" ja="乾燥を再開しました"/>

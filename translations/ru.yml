@@ -1850,6 +1850,7 @@ translations:
   Drying: Сушка
   Drying is already running: Сушка уже идёт
 
+  Drying needs the current HelixScreen helper macros. Install or update them first.: Для сушки нужны актуальные вспомогательные макросы HelixScreen. Сначала установите или обновите их.
   Drying on the bed: Сушка на столе
 
   Drying progress and humidity for boxes, the chamber, and the bed: Ход сушки и влажность боксов, камеры и стола
