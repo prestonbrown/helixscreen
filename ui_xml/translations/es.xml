@@ -552,6 +552,7 @@
   <translation tag="Ask before turning off the stepper motors" es="Preguntar antes de desactivar los motores paso a paso"/>
   <translation tag="Ask every time" es="Preguntar siempre"/>
   <translation tag="Ask for parameters" es="Preguntar parámetros"/>
+  <translation tag="Ask if it&apos;s the same spool" es="Preguntar si es la misma bobina"/>
   <translation tag="Asked for" es="Solicitado"/>
   <translation tag="Assign" es="Asignar"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" es="Asignar macros de Klipper para controlar LEDs vía encendido/apagado, alternar o preajustes"/>
@@ -6995,6 +6996,7 @@
   <translation tag="What it does" es="Qué hace"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." es="Cuando un laminador sube e inicia un archivo que se mueve más allá del recorrido de esta impresora, calienta por encima de sus límites, usa una herramienta que no existe o fue laminado para otro tamaño de boquilla, conservar el archivo pero no iniciarlo."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." es="Cuando está activado, solo se ejecuta el macro. Cuando está desactivado, primero se establecen las temperaturas y luego se ejecuta el macro."/>
+  <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" es="Cuando entra filamento en un carril y la impresora no puede saber qué bobina es"/>
   <translation tag="When it is safe, restart the firmware." es="Cuando sea seguro, reinicia el firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." es="Cuando esta bobina se agote, la impresión continúa desde {}."/>
   <translation tag="When this spool runs out, the print pauses." es="Cuando esta bobina se agote, la impresión se pausa."/>

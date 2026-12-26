@@ -1,6 +1,8 @@
 locale: ko
 translations:
+  Ask if it's the same spool: '같은 스풀인지 확인'
   'Uses the start commands this printer''s maker set.': '프린터 제조사의 시작 명령을 사용합니다.'
+  When filament goes into a lane and the printer can't tell which spool it is: '필라멘트가 레인에 들어갔는데 프린터가 어떤 스풀인지 알 수 없을 때'
   'Your printer has no start macro, so HelixScreen homes and heats it.': '프린터에 시작 매크로가 없어 HelixScreen이 홈 이동과 가열을 합니다.'
   'Uses your printer''s {} macro.': '프린터의 {} 매크로를 사용합니다.'
   'Uses your printer''s {} and {} macros.': '프린터의 {} 및 {} 매크로를 사용합니다.'

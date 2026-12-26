@@ -41,6 +41,7 @@
 #include "printer_detector.h"
 #include "printer_print_state.h"
 #include "printer_state.h" // PrinterState, complete for get_print_lifecycle()
+#include "settings_manager.h"
 #include "spool_save_queue.h"
 #include "src/ui/filament/ui_filament_path_plan.h"
 #include "theme_manager.h"
@@ -2148,6 +2149,10 @@ void offer_clear_after_unverified_insert(int slot, const std::string& firmware_m
     if (insert_prompt_claimed(slot)) {
         spdlog::debug("[AMS] Slot {} insert belongs to the slot editor; no same-spool notice",
                       slot);
+        return;
+    }
+    // Only the plain insert question has a switch: a changed material is a warning.
+    if (firmware_material.empty() && !SettingsManager::instance().get_ams_ask_same_spool()) {
         return;
     }
     auto* backend = helix::AmsState::instance().get_backend();

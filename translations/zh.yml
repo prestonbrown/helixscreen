@@ -1,6 +1,8 @@
 locale: zh
 translations:
+  Ask if it's the same spool: '询问是否为同一料盘'
   'Uses the start commands this printer''s maker set.': '使用打印机厂商设置的开始命令。'
+  When filament goes into a lane and the printer can't tell which spool it is: '当耗材进入通道而打印机无法判断是哪个料盘时'
   'Your printer has no start macro, so HelixScreen homes and heats it.': '您的打印机没有开始宏，因此由 HelixScreen 归位并加热。'
   'Uses your printer''s {} macro.': '使用您打印机的 {} 宏。'
   'Uses your printer''s {} and {} macros.': '使用您打印机的 {} 和 {} 宏。'

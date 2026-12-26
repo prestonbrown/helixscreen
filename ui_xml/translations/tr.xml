@@ -552,6 +552,7 @@
   <translation tag="Ask before turning off the stepper motors" tr="Adım motorlarını kapatmadan önce sor"/>
   <translation tag="Ask every time" tr="Her seferinde sor"/>
   <translation tag="Ask for parameters" tr="Parametreleri sor"/>
+  <translation tag="Ask if it&apos;s the same spool" tr="Aynı makara olup olmadığını sor"/>
   <translation tag="Asked for" tr="İstenen"/>
   <translation tag="Assign" tr="Ata"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" tr="LED’leri açma, kapama, değiştirme veya ön ayarlarla kontrol etmek için Klipper makroları ata"/>
@@ -6995,6 +6996,7 @@
   <translation tag="What it does" tr="Ne işe yarar"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." tr="Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan, bulunmayan bir kafa kullanan ya da başka bir nozul boyutu için dilimlenmiş dosya gönderirse dosyayı sakla fakat baskıyı başlatma."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." tr="Etkinse yalnızca makro çalışır. Devre dışıysa önce sıcaklıklar ayarlanır, sonra makro çalıştırılır."/>
+  <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" tr="Bir hatta filament girdiğinde ve yazıcı hangi makara olduğunu anlayamadığında"/>
   <translation tag="When it is safe, restart the firmware." tr="Güvenli olduğunda firmware&apos;i yeniden başlatın."/>
   <translation tag="When this spool runs out, printing continues from {}." tr="Bu makara bittiğinde baskı {} üzerinden devam eder."/>
   <translation tag="When this spool runs out, the print pauses." tr="Bu makara bittiğinde baskı duraklar."/>

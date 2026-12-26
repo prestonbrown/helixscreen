@@ -552,6 +552,7 @@
   <translation tag="Ask before turning off the stepper motors" ko="스테퍼 모터를 끄기 전에 확인"/>
   <translation tag="Ask every time" ko="매번 확인"/>
   <translation tag="Ask for parameters" ko="파라미터 입력 요청"/>
+  <translation tag="Ask if it&apos;s the same spool" ko="같은 스풀인지 확인"/>
   <translation tag="Asked for" ko="요청량"/>
   <translation tag="Assign" ko="할당"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" ko="켜기/끄기, 토글 또는 프리셋으로 LED를 제어할 Klipper 매크로를 할당하세요"/>
@@ -6995,6 +6996,7 @@
   <translation tag="What it does" ko="기능 설명"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." ko="슬라이서에서 업로드하고 시작한 파일이 이 프린터의 이동 범위를 벗어나거나, 온도 한계를 초과하거나, 존재하지 않는 툴을 사용하거나, 다른 노즐 크기용으로 슬라이스된 경우 파일을 보관하되 출력을 시작하지 않습니다."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." ko="활성화하면 매크로만 실행됩니다. 비활성화하면 먼저 목표 온도를 설정한 후 매크로가 실행됩니다."/>
+  <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" ko="필라멘트가 레인에 들어갔는데 프린터가 어떤 스풀인지 알 수 없을 때"/>
   <translation tag="When it is safe, restart the firmware." ko="안전한 상태가 되면 펌웨어를 재시작하세요."/>
   <translation tag="When this spool runs out, printing continues from {}." ko="이 스풀이 소진되면 {}에서 출력을 이어갑니다."/>
   <translation tag="When this spool runs out, the print pauses." ko="이 스풀이 소진되면 출력이 일시정지됩니다."/>

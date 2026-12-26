@@ -3,7 +3,7 @@
 **Settings > Printing** holds the settings that change how your printer moves, heats and handles filament, and the buttons and macros HelixScreen runs for you. The page has three sections:
 
 - **MACHINE**: Machine Limits, Motion, Toolhead, Retraction Settings, Enclosure and Bed plate
-- **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Print Cost, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Material presets heat the bed and chamber, Number slots from 0, Confirm tool changes and Nozzle offset calibration
+- **FILAMENT**: Multi-Filament System Management, Spoolman, Material Temperatures, Print Cost, Z Offset by Material, Allow cold load/unload, Cool nozzle after filament ops, Edit filament on insert, Ask if it's the same spool, Material presets heat the bed and chamber, Number slots from 0, Confirm tool changes and Nozzle offset calibration
 - **EXTRAS**: Timelapse, Power-loss recovery, Resume reloads the saved bed mesh, Apply start options to prints from other apps, and Macro Buttons
 
 Rows for things your printer doesn't have are hidden, so your list may be shorter than the one pictured.
@@ -384,6 +384,17 @@ The setting is per printer, so an AFC printer can turn it off while your other p
 | **On** | The slot editor opens when you insert a new spool, so you can set its material and color |
 
 The editor opens when the printer reports a slot that was empty now holds filament, or when a filament sensor sees filament you fed in by hand (it then opens the external spool editor). It does not open during a print, while a load, unload or tool change is running, or while the editor is already open. On a slot with a tag reader, the editor opens only when the reader found no tag on the spool, because a tag already names the spool. The first reading after HelixScreen starts or reconnects is never treated as an insert.
+
+---
+
+## Ask if it's the same spool
+
+| Setting | What happens |
+|---------|--------------|
+| **On** (default) | When filament goes into a lane and the printer can't tell which spool it is, a notice asks. Tap **Clear** if it is a new spool |
+| **Off** | No notice. The lane keeps its spool details |
+
+With the switch off, **Clear Spool** in the lane menu still empties a lane's details. A notice that the printer now reports a different material for a lane appears either way.
 
 ---
 

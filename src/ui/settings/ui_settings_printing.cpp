@@ -178,6 +178,10 @@ void PrintingSettingsOverlay::register_callbacks() {
          [](lv_event_t* e) {
              apply_standard_macro_pick(StandardMacroSlot::NozzleOffsetCal, event_selected(e));
          }},
+        {"on_ams_ask_same_spool_changed",
+         [](lv_event_t* e) {
+             SettingsManager::instance().set_ams_ask_same_spool(event_checked(e));
+         }},
         {"on_filament_auto_open_editor_changed",
          [](lv_event_t* e) {
              SettingsManager::instance().set_filament_auto_open_editor(event_checked(e));

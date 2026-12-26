@@ -1,6 +1,8 @@
 locale: pt
 translations:
+  Ask if it's the same spool: 'Perguntar se é o mesmo carretel'
   'Uses the start commands this printer''s maker set.': 'Usa os comandos de início do fabricante da impressora.'
+  When filament goes into a lane and the printer can't tell which spool it is: 'Quando entra filamento em uma via e a impressora não consegue saber qual carretel é'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'A sua impressora não tem macro de início, então o HelixScreen faz o homing e a aquece.'
   'Uses your printer''s {} macro.': 'Usa a macro {} da sua impressora.'
   'Uses your printer''s {} and {} macros.': 'Usa as macros {} e {} da sua impressora.'

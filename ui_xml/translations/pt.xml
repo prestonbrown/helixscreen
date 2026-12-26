@@ -552,6 +552,7 @@
   <translation tag="Ask before turning off the stepper motors" pt="Perguntar antes de desligar os motores de passo"/>
   <translation tag="Ask every time" pt="Perguntar sempre"/>
   <translation tag="Ask for parameters" pt="Perguntar parâmetros"/>
+  <translation tag="Ask if it&apos;s the same spool" pt="Perguntar se é o mesmo carretel"/>
   <translation tag="Asked for" pt="Solicitado"/>
   <translation tag="Assign" pt="Atribuir"/>
   <translation tag="Assign Klipper macros to control LEDs via on/off, toggle, or presets" pt="Atribuir macros Klipper para controlar LEDs via ligar/desligar, alternar ou predefinições"/>
@@ -6995,6 +6996,7 @@
   <translation tag="What it does" pt="O que faz"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." pt="Quando um fatiador envia e inicia um arquivo que vai além do curso desta impressora, aquece acima dos limites, usa uma ferramenta que não existe ou foi fatiado para outro tamanho de bico, manter o arquivo mas não iniciá-lo."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." pt="Quando habilitado, apenas a macro é executada. Quando desabilitado, as temperaturas são definidas primeiro, depois a macro é executada."/>
+  <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" pt="Quando entra filamento em uma via e a impressora não consegue saber qual carretel é"/>
   <translation tag="When it is safe, restart the firmware." pt="Quando for seguro, reinicie o firmware."/>
   <translation tag="When this spool runs out, printing continues from {}." pt="Quando este carretel acabar, a impressão continua a partir de {}."/>
   <translation tag="When this spool runs out, the print pauses." pt="Quando este carretel acabar, a impressão pausa."/>
