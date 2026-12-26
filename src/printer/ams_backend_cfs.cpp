@@ -73,26 +73,16 @@ using cfs::kBaysPerBox;
 using cfs::reserve_address_gaps;
 using cfs::unmap_absent_bays;
 
-/// The exclusive upper bound every slot-index check uses: the attached unit
-/// count once a unit-bearing frame has been parsed, the TNN alphabet (4
-/// units × 4 bays) until then. total_slots is 0 until the first such frame
-/// commits it, and that 0 means the box size is UNKNOWN, not "no bays" — the
-/// print-start mapping restore fires on klippy READY, unordered against the
-/// first box frame, and its recovery record is deleted when a send is
-/// refused, so the pre-frame window stays permissive.
+/// The exclusive bound of every slot check: the attached unit count, or the 16 names T1A..T4D while
+/// total_slots is still 0. That 0 means unknown, not "no bays": the print-start mapping restore can
+/// run before the first box frame, and a refusal there loses the mapping for good (#1623).
 int slot_index_ceiling(int total_slots) {
     return total_slots > 0 ? total_slots : 16;
 }
 
-/// Harvest the material_type codes a box status actually reported, keyed three
-/// ways for material_code_locked()'s lookup chain (catalog id, then
-/// "brand|type", then type). Values are the FULL 6-char codes exactly as the
-/// firmware sent them — the writeback only ever replays those, never a
-/// synthesized value, because a malformed code can poison the wrapper's
-/// material-DB lookups and the stock LCD's slot display.
-///
-/// emplace = insert-if-absent, so the first code seen for a key stays stable
-/// across frames even when several products share a material family.
+/// The full material_type codes a frame reports, by catalog id, "brand|type" and type. Only these
+/// are ever written back: a made-up code can poison the wrapper's material lookups. The first seen
+/// for a key stands.
 struct ObservedMaterialCodes {
     std::unordered_map<std::string, std::string> by_id;         // "00003" -> "000003"
     std::unordered_map<std::string, std::string> by_brand_type; // "Generic|PETG" -> "000003"
@@ -126,10 +116,8 @@ ObservedMaterialCodes collect_observed_material_codes(const nlohmann::json& box_
             }
         });
     }
-    // same_material groups (["101001", "0FF0000", ["T1A"], "PLA"]) give a
-    // material-family name for codes our catalog cannot resolve — the K1C
-    // dumps in #968 show the box reporting these alongside the slot arrays.
-    // Covers the type-only lookup for codes that have no catalog entry.
+    // A same_material group (["101001", "0FF0000", ["T1A"], "PLA"]) names the family of a code our
+    // catalog does not know.
     if (const json* same_material = helix::json_util::find_array(box_json, "same_material")) {
         helix::json_util::for_each_element(*same_material, [&](const json& group) {
             if (!group.is_array() || group.size() < 4 || !group[0].is_string() ||
@@ -203,37 +191,16 @@ AmsBackendCfs::AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client
     : AmsEngineBackend(api, client) {
     system_info_.type = AmsType::CFS;
     system_info_.type_name = "CFS";
-    // Starts false and converges on the first full box frame in
-    // handle_status — see the convergence comment there for the two
-    // dialect rules (Fork: verified T<external> command + payload entry;
-    // stock: sensor-derived rule, no load command exists).
+    // Converges on the first full box frame (converge_box_bypass_locked()).
     system_info_.supports_bypass = false;
     system_info_.tip_method = TipMethod::CUT;
     system_info_.supports_purge = true;
 
-    // Latch K1 vs K2 macro dialect once. PrinterDetector reads the resolved
-    // printer type straight from Config, which is the only source guaranteed
-    // populated this early: the CFS backend is constructed in the discovery
-    // callback (init_subsystems_from_hardware) BEFORE auto_detect_and_save runs.
-    // Reading from Config here is therefore deliberate — do not move this to a
-    // capability snapshot that is populated later in the discovery sequence, or
-    // a saved-type K1/Hi relaunch would mis-route to the K2 dialect. #968.
-    //
-    // The Creality Hi ships the non-prefixed BOX_* dialect in its box.cfg
-    // (BOX_CUT_MATERIAL / BOX_EXTRUDE_MATERIAL / BOX_RETRUDE_MATERIAL /
-    // BOX_GO_TO_EXTRUDE_POS / BOX_SAVE_FAN / BOX_RESTORE_FAN), i.e. the K1
-    // family — NOT the K2 CR_BOX_* primitives. Route it to the K1 variant so
-    // load/unload/swap dispatch resolves to macros the firmware actually
-    // defines.
-    // TRAP for whoever adds a "Creality K2 SE" to printer_database.json: it is a
-    // K1-family board despite the name, and belongs on the K1 dialect. Its rootfs
-    // is the K1 MIPS OTA image (CR4CU220812S11 v2.3.5.34 serves CR-K1, K1 SE, K1C,
-    // CR-K1 Max, K1 Max SE, K2 SE, GS-01, GS-02 from one S55klipper_service
-    // copy_config switch), CR_BOX_* appears nowhere in it, and K2_SE's macro
-    // section is byte-identical to K1's. is_creality_k1() matches on the literal
-    // "k1", so a "k2 se" type would silently land on CR_BOX_* and every command
-    // would come back "Unknown command" — exactly the Creality Hi bug above.
-    // No creality_k2_se entry exists today, so this is latent (#1278).
+    // Read from Config, which alone is filled this early: the backend is built before
+    // auto-detection runs, so a capability snapshot would route a saved K1 or Hi to the K2 dialect
+    // (#968). The Creality Hi speaks the K1's plain BOX_* set. So does the "K2 SE", a K1-family
+    // board whose name is_creality_k1() does not match: a printer entry for it must be routed here
+    // too (#1278).
     macro_variant_ = (PrinterDetector::is_creality_k1() || PrinterDetector::is_creality_hi())
                          ? CfsMacroVariant::K1
                          : CfsMacroVariant::K2;
@@ -246,9 +213,6 @@ AmsBackendCfs::AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client
 bool AmsBackendCfs::owns_filament_sensor(const std::string& bare_name,
                                          const helix::PrinterDiscovery& discovery) {
     (void)discovery; // CFS owns a single fixed name; no discovery needed.
-    // K2 CFS exposes one filament_switch_sensor at the toolhead with the bare
-    // name "filament_sensor". Conventional elsewhere, so only claimed when CFS
-    // is the detected backend.
     return bare_name == "filament_sensor";
 }
 
@@ -290,9 +254,7 @@ void AmsBackendCfs::on_started() {
 }
 
 void AmsBackendCfs::on_lane_records_read_locked() {
-    // A persisted four-field composite seeds a baseline the current two-field
-    // fingerprint never matches, which would read as a swap at the first poll
-    // and clear every record: fold each onto the current shape first.
+    // Stored fingerprints in the older four-field shape would all read as swaps.
     for (auto& entry : overrides_) {
         entry.second.fingerprint = normalize_legacy_flat_fingerprint(entry.second.fingerprint);
     }
@@ -314,10 +276,8 @@ void AmsBackendCfs::query_box_state() {
             [this, token = lifetime_.token()](const nlohmann::json& response) {
                 const json* status_obj = helix::json_util::find_path(response, "result", "status");
                 if (status_obj && status_obj->is_object()) {
-                    // The response callback runs on the libhv WS thread; the
-                    // notify subscription defers handle_status to main, and
-                    // this entry point must match it (handle_status reads
-                    // LVGL subjects for the insert-probe gate).
+                    // Runs on the WebSocket thread; handle_status reads LVGL subjects, so it goes
+                    // to main.
                     token.defer("AmsBackendCfs::initial_state", [this, status = *status_obj]() {
                         handle_status(status);
                         spdlog::info("[AMS CFS] Initial state loaded");
@@ -353,9 +313,7 @@ CfsSchema AmsBackendCfs::detect_schema(const nlohmann::json& box_json) {
             return CfsSchema::Stock;
         }
     }
-    // is_array(), not contains(): a disconnected-unit sentinel could put a
-    // scalar "-1" here, and a string json has size() == 1, which would let a
-    // bounds-checked loop index into it and throw type_error.305.
+    // An array, not merely present: a disconnected unit can put a scalar "-1" here.
     auto* it = helix::json_util::find_array(box_json, "slots");
     if (it != nullptr) {
         return CfsSchema::Flat;
@@ -370,10 +328,8 @@ AmsBackendCfs::parse_box_status(const nlohmann::json& box_json,
                                                       : cfs::parse_stock_box(box_json, own_labels);
 }
 
-// Index of the `external: true` entry in a Flat payload's slots[], -1 when
-// absent. The Fork firmware registers T<that index> for the external spool
-// holder (external_slot = max_physical_slot + 1 — it moves with the configured
-// box_count, so it must be read from the payload, never recomputed).
+// slots[] index of the `external: true` entry, -1 for none. It follows the configured box count, so
+// it is read and never worked out.
 static int find_external_slot_index(const nlohmann::json& box_json) {
     auto* it = helix::json_util::find_array(box_json, "slots");
     if (it == nullptr) {
@@ -390,11 +346,8 @@ static int find_external_slot_index(const nlohmann::json& box_json) {
     return -1;
 }
 
-// The temp_c / humidity_pct pair of a Flat payload object: the top level on
-// every revision, and each boxes[] entry from revision 2. Unlike the stock
-// schema these are JSON numbers, not strings, but safe_float accepts either, so
-// a firmware that switches spelling will not silently drop the readings. Null
-// (an offline box) or absent is no reading.
+// temp_c and humidity_pct of the top level or, from revision 2, of a boxes[] entry. Null (an
+// offline box) or absent is no reading.
 static std::optional<EnvironmentData> flat_environment(const nlohmann::json& obj) {
     const float temp_c = helix::json_util::safe_float(obj, "temp_c", -1.0f);
     const float humidity = helix::json_util::safe_float(obj, "humidity_pct", -1.0f);
@@ -415,9 +368,7 @@ struct FlatBoxReport {
     std::optional<EnvironmentData> environment;
 };
 
-// Revision 2's per-box reports, keyed by box address - 1 (our unit index), or
-// nullopt when the payload has no boxes[] to read them from. Joined on
-// `address`, never array position.
+// Revision 2's reports by box address - 1, our unit index; nullopt without boxes[].
 static std::optional<std::map<int, FlatBoxReport>>
 flat_box_reports(const nlohmann::json& box_json) {
     if (AmsBackendCfs::fork_api_revision(box_json) < 2) {
@@ -443,10 +394,8 @@ flat_box_reports(const nlohmann::json& box_json) {
     return reports;
 }
 
-// The firmware slot number of every bay a Flat payload lists, in payload
-// order. The fork numbers slots globally, (box address - 1) * 4 + local, and
-// that number IS our bay's global index, so a box missing from the chain
-// leaves its indices unused rather than shifting the boxes behind it. An entry
+// The firmware slot number of each listed bay, in payload order. It is (box address - 1) * 4 +
+// local, which is also our global index, so a box missing from the chain leaves a gap. An entry
 // without an index takes the count of bays before it.
 static std::vector<int> flat_bay_indices(const nlohmann::json& box_json) {
     std::vector<int> indices;
@@ -487,35 +436,16 @@ int AmsBackendCfs::firmware_slot_locked(int bay) const {
     return macro_variant_ != CfsMacroVariant::Fork || system_info_.slot_exists(bay) ? bay : -1;
 }
 
-// The flat schema's colour, as a SlotInfo value.
-//
-// The grammar is helix::ams::read_lane_color's, which is every lane-shaped
-// producer's, so "#RRGGBB", a bare "RRGGBB", "#RGB", an "0x" prefix and the
-// 8-digit alpha form all mean here what they mean everywhere else. NOT
-// CfsMaterialDb::parse_color: that one owns Creality's leading-zero "0RRGGBB"
-// form and its "-1"/"None" sentinels, which are this firmware's alone.
-//
-// Both of the helper's non-colour answers land on kAmsDefaultSlotColor,
-// because SlotInfo has no other way to say "no colour": the external-spool
-// entry writes the key empty (Cleared) and a malformed value is refused rather
-// than half-read (NoReading), and a bay renders as "unknown colour" for either.
+// A lane color as every producer spells it (read_lane_color()), not CfsMaterialDb's "0RRGGBB" form,
+// which is Creality's alone. Empty and malformed both give the default color.
 static uint32_t parse_flat_slot_color(const std::string& raw) {
     const auto reading = helix::ams::read_lane_color(raw);
     return reading.kind == helix::ams::ColorReadingKind::Observed ? reading.rgb
                                                                   : kAmsDefaultSlotColor;
 }
 
-// The flat schema's box-gate presence reading, or nullopt when this frame
-// published none.
-//
-// filament_detected is the flat analogue of stock's filament_useup, inverted:
-// true means filament is at the box gate. Like every scalar in that object it
-// is nullable (the sibling filament_sensor_error ships as JSON null until the
-// sensor reads), and Moonraker subscribes `box: null`, so a delta may omit the
-// key entirely. Both cases mean "no reading", which is a different answer from
-// false — false is a runout. Returning an optional keeps that distinction at
-// the one place it is decided, so the parse and the merge gate in
-// handle_status cannot drift apart on it.
+// Filament at the box gate, nullopt when the frame says nothing: the key is missing from a delta,
+// or null before the sensor's first reading. False is a runout.
 static std::optional<bool> flat_gate_filament_present(const nlohmann::json& box_json) {
     const auto it = helix::json_util::read_field<bool>(box_json, "filament_detected");
     if (!it) {
@@ -524,12 +454,7 @@ static std::optional<bool> flat_gate_filament_present(const nlohmann::json& box_
     return *it;
 }
 
-// The literal string "None" means ABSENT on this module's text fields, and it
-// is not a chosen value: the module builds each profile entry with
-// `str(value.get(key, ""))`, so a key that is present but JSON null
-// stringifies to Python's "None" rather than falling back to the "" default.
-// Every text field can therefore arrive as "None"; surfacing it would put a
-// spool named "None" made of "None" on screen.
+// The module writes str(value), so a null text field arrives as Python's "None".
 static std::string flat_text_field(const nlohmann::json& slot_json, const char* key) {
     std::string v = helix::json_util::safe_string(slot_json, key);
     return v == "None" ? std::string{} : v;
@@ -572,12 +497,10 @@ static std::optional<SlotInfo> find_external_slot_reading(const nlohmann::json& 
     return std::nullopt;
 }
 
-/// The fork's clog detector (load_path.clog_detection): it pauses once the
-/// extruder has fed extruder_threshold_mm while the CFS encoder saw no refill.
-/// Headroom is what the extruder may still feed before that trip. The detector
-/// counts only while it has a baseline: state "inactive" or "disabled", or no
-/// extruder delta, means it is not watching (an external spool, the tube's tail
-/// after a runout).
+/// The fork's clog detector pauses once the extruder has fed extruder_threshold_mm with no refill
+/// seen by the CFS encoder; headroom is what is left of that. It counts only from a baseline:
+/// "inactive", "disabled" or no delta means it is not watching (an external spool, the tail after a
+/// runout).
 static EncoderClogInfo flat_clog_detection(const nlohmann::json& path) {
     EncoderClogInfo clog;
     const auto* det = helix::json_util::find_object(path, "clog_detection");
@@ -613,48 +536,21 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
     info.tip_method = TipMethod::CUT;
     info.supports_purge = true;
 
-    // Bypass on a Flat payload is decided at convergence in
-    // handle_status, not here: the holder entry is observable, but only
-    // the identified Fork dialect has a verified command for it (`T<external>`
-    // is registered by the port's own box.py; BOX_UNLOAD's external branch
-    // ejects it). This static parser cannot see the latched dialect, so it
-    // reports the entry's presence (find_external_slot_index) and leaves the
-    // capability false; an unidentified Flat module keeps bypass off — same
-    // rule as reject_if_flat_schema.
+    // Decided in converge_box_bypass_locked(), which knows the dialect.
     info.supports_bypass = false;
 
-    // runout_swap_enabled is the fork's endless-spool flag. safe_bool rather
-    // than .value(): every scalar in this object is nullable (`runout` itself
-    // ships as JSON null when idle).
+    // The fork's endless-spool flag.
     info.endless_spool_enabled =
         helix::json_util::safe_bool(box_json, "runout_swap_enabled", false);
 
-    // Runout is the box gate's own presence boolean, negated. No reading (key
-    // absent, or null before the sensor's first read) is not a runout, and the
-    // merge gate in handle_status tests the same optional so such a
-    // frame leaves the latch as it was.
-    //
-    // `runout` is NOT a runout signal. It is the runout-SWAP plan — the
-    // `chain` of fallback slots and the `loaded_slot` they back — which the
-    // module publishes whenever a lane is loaded, including on the
-    // load-completion frame of a wholly successful load. Treating its presence
-    // as an event arms a runout episode against the lane that just loaded, and
-    // that episode drops the lane's remembered Spoolman link the moment the bay
-    // next reads empty. parse_flat_runout_edges() reads it as the backup
-    // relation instead.
-    //
-    // filament_loaded is left false for the same reason as the stock parse —
-    // the toolhead sensor branch in handle_status is its sole writer.
+    // Not from `runout`: that is the swap plan, published whenever a lane is loaded
+    // (parse_flat_runout_edges()). filament_loaded stays false, since only the toolhead switch sets
+    // it.
     const std::optional<bool> gate_present = flat_gate_filament_present(box_json);
     info.filament_runout = gate_present.has_value() && !*gate_present;
     info.filament_loaded = false;
 
-    // Per-material recommended temps. The fork publishes a materials table the
-    // stock firmware has no equivalent for; it is keyed by the same material
-    // string each slot reports, so it resolves without a code table.
-    // A single target_temp is all the firmware gives, so min == max: a
-    // degenerate range is truthful, whereas leaving min at 0 would render as
-    // "0-300°C".
+    // The fork states one target temperature per material name, so min and max are equal.
     std::unordered_map<std::string, int> material_temps;
     auto* materials_it = helix::json_util::find_object(box_json, "materials");
     if (materials_it != nullptr) {
@@ -680,9 +576,8 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
 
     unit.environment = flat_environment(box_json);
 
-    // load_path describes the shared feed path: an encoder, a buffer, and a
-    // printhead sensor. Stock CFS reports none of these, so these flags light
-    // up path visualization that the stock backend cannot drive.
+    // The shared feed path: an encoder, a buffer and a printhead sensor, none of which stock
+    // reports.
     auto* path_it = helix::json_util::find_object(box_json, "load_path");
     if (path_it != nullptr) {
         const auto& path = *path_it;
@@ -695,29 +590,22 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
         auto* buffer_it = helix::json_util::find_object(path, "buffer");
         if (buffer_it != nullptr) {
             BufferHealth buffer;
-            // `active` is the fork's enable flag. state_code/status_code are
-            // small enums with no documented meanings, so they are deliberately
-            // NOT decoded into a state string — an invented mapping would surface
-            // confident nonsense in the UI. Only the enable flag is trusted.
+            // Only the enable flag is read: state_code and status_code have no documented meaning.
             buffer.fault_detection_enabled =
                 helix::json_util::safe_bool(*buffer_it, "active", false);
             unit.buffer_health = buffer;
         }
     }
 
-    // Slots. Each entry is self-describing — no parallel arrays, no material
-    // code table, no TNN letter math. Each bay is filed under the payload's own
-    // index, the firmware slot number, in the unit for its box address; a bay
-    // a present box did not list reads EMPTY.
+    // Each bay goes under the payload's own index, in the unit of its box address. One a present
+    // box did not list reads EMPTY.
     std::map<int, AmsUnit> boxes;
     const auto bay_indices = flat_bay_indices(box_json);
     auto* slots_it = helix::json_util::find_array(box_json, "slots");
     if (slots_it != nullptr) {
         size_t bay_ordinal = 0;
         for (const auto& slot_json : *slots_it) {
-            // A non-object entry (a "-1" sentinel, say) is skipped rather than
-            // aborting the frame — same discipline as the stock array_field
-            // guard. Skipping keeps later slots parseable.
+            // A "-1" sentinel, say.
             if (!slot_json.is_object()) {
                 continue;
             }
@@ -750,10 +638,6 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
             }
 
             SlotInfo& slot = box.slots[static_cast<size_t>(index % kBaysPerBox)];
-            // mapped_tool comes from the sync pass at the end of this function,
-            // as in the stock parse — one writer for both directions. The flat
-            // schema states no map of its own, so that pass hands every lane
-            // the 1:1 default, which is box.py's own T<n> = slot n.
 
             read_flat_slot(slot_json, slot);
             if (auto temp_it = material_temps.find(slot.material);
@@ -764,12 +648,9 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
         }
     }
 
-    // From revision 2 each box states its own reading and whether it answers in
-    // boxes[]; one it does not list keeps the chain-wide driver_ready. Before that
-    // the payload carries one, taken from the box named by load_path.box_addr
-    // (1-based; null when nothing is loaded). Only that box shows it; giving it
-    // to every box would show one sensor as several zones. With no usable
-    // address it stays on the first box.
+    // From revision 2 each box states its own climate and whether it answers. Before that there is
+    // one reading, from the box load_path.box_addr names (1-based, null when nothing is loaded), or
+    // the first box without one. Only that box shows it.
     if (const auto per_box = flat_box_reports(box_json)) {
         for (auto& [address, box] : boxes) {
             auto report = per_box->find(address);
@@ -799,10 +680,7 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
     }
     reserve_address_gaps(info);
 
-    // loaded_slot is -1 when nothing is loaded. It is a firmware slot number,
-    // so a listed bay is its own index; the external entry, which is not a
-    // bay, maps to the -2 bypass sentinel (the same convention AFC and Happy
-    // Hare use, and what AmsState's bypass subjects key off).
+    // A firmware slot number, -1 for none. The external entry is the -2 bypass sentinel.
     int loaded_slot = helix::json_util::safe_int(box_json, "loaded_slot", -1);
     if (is_flat_bay(bay_indices, loaded_slot)) {
         info.current_slot = loaded_slot;
@@ -812,9 +690,7 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
         info.current_tool = -2;
     }
 
-    // Same single-writer pass as the stock parse. The flat payload carries no
-    // `map`, so tool_to_slot_map is empty here and identity_fallback supplies
-    // the 1:1 default in BOTH directions rather than in one of them.
+    // The payload states no map, so every lane gets box.py's own default, T<n> = slot n.
     sync_tool_map_from_forward(info, /*identity_fallback=*/true);
     unmap_absent_bays(info);
 
@@ -823,10 +699,8 @@ AmsSystemInfo AmsBackendCfs::parse_flat_box_status(const nlohmann::json& box_jso
 
 std::optional<std::vector<int>>
 AmsBackendCfs::parse_flat_runout_edges(const nlohmann::json& box_json) {
-    // box.py's _runout_status builds `chain` from every other present slot with
-    // identical material and colour, in slot order, and runout_recovery swaps to
-    // chain[0]; the tail is not a succession, so the head is the one edge
-    // stated. null means nothing is loaded: no plan.
+    // box.py lists every other slot with the same material and color in `chain` and swaps to
+    // chain[0]; the tail is no succession. null: nothing is loaded.
     auto* runout_it = helix::json_util::find_object(box_json, "runout");
     if (runout_it == nullptr) {
         return std::nullopt;
@@ -850,23 +724,9 @@ AmsBackendCfs::parse_flat_runout_edges(const nlohmann::json& box_json) {
     return edges;
 }
 
-// Canonicalize per-slot RFID data into a fingerprint string used by
-// check_hardware_event_clear. CFS exposes material_type and color_value as
-// per-slot arrays; combining the raw strings (before strip_code / parse_color
-// normalize sentinels away) gives a reliable "spool fingerprint". Sentinel
-// values "-1" / "None" / empty produce an empty fingerprint string, which the
-// helper treats as "no tag / unread".
-//
-// The fingerprint is intentionally stable across the same spool: CFS rewrites
-// both fields from a server-side RFID lookup, so the same physical tag yields
-// the same material_type code and the same color_value. A user swapping to a
-// different spool changes at least one of those fields. CFS does NOT expose a
-// dedicated CARD_UID field — this composite is the documented surrogate.
-//
-// Both fields are also written by a person's edit
-// (box_write_locked()), and that write comes back as a
-// fingerprint change; check_hardware_event_clear reads a change on a lane
-// with an edit in flight as the echo, not a swap.
+// The bay's spool fingerprint: the raw material_type and color_value, which the box fills from the
+// tag and publishes no tag id beside. "" when neither was read. Our own edits write both fields too
+// (check_hardware_event_clear()).
 static std::string build_cfs_slot_uid(const nlohmann::json& unit_json, int local_index) {
     auto pick = [&](const char* field) -> std::string {
         const json* values = helix::json_util::find_array(unit_json, field);
@@ -878,9 +738,8 @@ static std::string build_cfs_slot_uid(const nlohmann::json& unit_json, int local
         if (!arr[local_index].is_string())
             return "";
         auto s = arr[local_index].get<std::string>();
-        // Treat sentinels as absent — otherwise a slot empty for two consecutive
-        // parses would look like a "stable" UID baseline and the very next real
-        // tag read would be flagged as a swap.
+        // Unread, or a bay empty for two frames would make a baseline the next real tag differs
+        // from.
         if (s == "-1" || s == "None" || s.empty())
             return "";
         return s;
@@ -893,10 +752,8 @@ static std::string build_cfs_slot_uid(const nlohmann::json& unit_json, int local
     return mat + "|" + color;
 }
 
-// Join the flat schema's evidence fields into that fingerprint's spelling.
-// The slot spec pins a fingerprint to exactly the fields an insert is judged
-// on, material and colour; brand and the product line are presentation, not
-// identity, so two readings that differ only in them are the same spool.
+// Material and color only, the fields an insert is judged on: brand and product line do not make
+// another spool.
 static std::string compose_cfs_flat_uid(const std::string& material, bool has_color,
                                         uint32_t color_rgb) {
     if (material.empty() && !has_color)
@@ -907,9 +764,6 @@ static std::string compose_cfs_flat_uid(const std::string& material, bool has_co
 }
 
 std::string AmsBackendCfs::normalize_legacy_flat_fingerprint(const std::string& stored) {
-    // "material|brand|product|HEX" from a build whose composite counted brand
-    // and the product line folds to the two-field shape. Anything else is
-    // already current or a value no build of ours wrote: left as found.
     std::string head;
     size_t start = 0;
     for (int pipes = 0; pipes < 3; ++pipes) {
@@ -928,9 +782,8 @@ std::string AmsBackendCfs::normalize_legacy_flat_fingerprint(const std::string& 
     return head + "|" + stored.substr(start);
 }
 
-// The colour half of a fingerprint as RRGGBB, uppercase: stock's "0RRGGBB"
-// loses its leading pad, so a stock and a flat reading of one colour compare
-// equal. Empty when the fingerprint carries no colour.
+// The color half as RRGGBB, uppercase and without stock's leading 0, so both schemas compare. ""
+// for none.
 static std::string fingerprint_rgb(const std::string& fingerprint) {
     const auto pipe = fingerprint.find('|');
     if (pipe == std::string::npos) {
@@ -979,9 +832,7 @@ std::optional<CfsSchema> AmsBackendCfs::fingerprint_schema(const std::string& fi
     const std::string color = fingerprint.substr(pipe + 1);
     const auto is_digit = [](char c) { return c >= '0' && c <= '9'; };
     const auto is_upper_hex = [&is_digit](char c) { return is_digit(c) || (c >= 'A' && c <= 'F'); };
-    // Stock colour_value is "0RRGGBB"; compose_cfs_flat_uid writes six
-    // uppercase hex digits. With no colour, a stock material_type is a
-    // numeric code where a flat material is a name.
+    // With no color, a stock material_type is a number where a flat material is a name.
     if (color.size() == 7) {
         return CfsSchema::Stock;
     }
@@ -995,15 +846,7 @@ std::optional<CfsSchema> AmsBackendCfs::fingerprint_schema(const std::string& fi
     return std::nullopt;
 }
 
-// The flat schema's per-slot fingerprint, fed to the same
-// check_hardware_event_clear path as the stock composite above. It carries
-// exactly the insert rule's evidence fields, material and colour (see
-// compose_cfs_flat_uid); spoolman_id is excluded because it is a binding,
-// not a tag property. Both empty
-// reads as no signal: an occupied bay whose tag did not read is not a
-// fingerprint, for the same reason a stock sentinel read is not (see
-// build_cfs_slot_uid): it must not overwrite the baseline and mask the swap
-// the next good read reports.
+// The flat counterpart. The Spoolman id is left out: it is a link, not a property of the spool.
 static std::string build_cfs_flat_slot_uid(const nlohmann::json& slot_json) {
     const auto color =
         helix::ams::read_lane_color(helix::json_util::safe_string(slot_json, "color"));
@@ -1043,9 +886,7 @@ struct AmsBackendCfs::BoxFrame {
     /// What a flat payload's external-holder entry reports, nullopt otherwise.
     std::optional<SlotInfo> external_reading;
     ObservedMaterialCodes observed_codes;
-    /// Per-bay RFID fingerprints of every unit this frame described. A bay it
-    /// did not describe is absent, and an empty fingerprint is a no-op in
-    /// check_hardware_event_clear.
+    /// Fingerprints of the bays this frame described; an empty one is no signal.
     std::unordered_map<int, std::string> observed_uids;
     /// Bays whose lane had an edit of ours in flight before this frame's
     /// readings were filed: a fingerprint change there is the edit's echo.
@@ -1057,22 +898,15 @@ void AmsBackendCfs::handle_status(const nlohmann::json& params) {
     // unit number -> bay bitmask, filled under mutex_ and dispatched after it.
     std::map<int, int> insert_probes;
 
-    // Print-lifecycle input for the insert-probe gate. handle_status runs on the
-    // main thread (the subscription defers every notify there, and on_started's
-    // initial-state query response defers through the same token), so a
-    // synchronous subject read is safe. A null api_ (unit-test rigs, cold boot)
-    // means the lifecycle is unknown, treated as not holding the machine,
-    // mirroring the filament-op guard's null path in ams_subscription_backend.
+    // Main thread, so the subject can be read here. With no API the lifecycle is unknown and holds
+    // nothing.
     bool print_holds_machine = false;
     if (api_) {
         print_holds_machine =
             job_holds_machine(api_->printer_state().print_state().get_print_lifecycle());
     }
 
-    // Drop the previous frame's derived LOADED stamp before anything below
-    // reads or rebuilds the slot vector, so the override/clear/mirror pass sees
-    // firmware truth. apply_seated_slot_stamp_locked() at the bottom re-derives
-    // it once both the box branch and the toolhead-sensor branch have run.
+    // Everything below reads what the firmware said, not the derived LOADED stamp.
     {
         std::lock_guard<std::mutex> lock(mutex_);
         clear_seated_slot_stamp_locked();
@@ -1085,25 +919,9 @@ void AmsBackendCfs::handle_status(const nlohmann::json& params) {
         changed = true;
     }
 
-    // Probe-on-insert. Firmware reports occupancy the moment a spool goes in but
-    // does NOT read its RFID, so a tagged spool sits at vender "unknown" /
-    // material_type "unknown" indefinitely and a stale override keeps painting
-    // the lane (prestonbrown/helixscreen#1077).
-    //
-    // BOX_INFO_REFRESH is the whole sequence and all three steps are load
-    // bearing — measured on a K2 Plus, bay C, red Creality PLA:
-    //
-    //   BOX_GET_RFID alone ................. no effect, tag stays unread
-    //   BOX_SET_PRE_LOADING, then GET_RFID .. vender resolves to the tag payload
-    //   BOX_GET_REMAIN_LEN before pre-load .. 100 (the "never measured" default)
-    //   BOX_GET_REMAIN_LEN after pre-load ... 50  (the real measurement)
-    //
-    // So the pre-load is not an optional convenience to be skipped: it is what
-    // makes the tag readable AND what produces the remaining-length figure.
-    // Sending only the two read commands yields a probe that probes nothing.
-    //
-    // Once the tag lands, the changed RFID fingerprint makes
-    // check_hardware_event_clear drop the stale override by itself.
+    // The firmware does not read a tag on insert, so an inserted spool stays "unknown" (#1077).
+    // BOX_INFO_REFRESH does the whole sequence: a read alone, without its pre-load, reads nothing
+    // (CREALITY_CFS_K2_INTERNALS.md). The new fingerprint then clears a stale record by itself.
     for (const auto& [unit, mask] : insert_probes) {
         spdlog::info("{} Bay insert on unit {} (NUM={}) — refreshing RFID", backend_log_tag(), unit,
                      mask);
@@ -1129,11 +947,8 @@ void AmsBackendCfs::handle_status(const nlohmann::json& params) {
         changed = true;
     }
 
-    // The lane letter and the toolhead switch arrive on independent branches
-    // above (and often on independent notifications), so the seated bay can
-    // only be resolved once both have been applied. Same independence is why
-    // the stock bypass derivation lives here too: it needs the sensor's
-    // filament_loaded AND the box branch's lane state.
+    // The bay letter and the toolhead switch often come in separate frames, so what needs both is
+    // settled after either.
     {
         std::lock_guard<std::mutex> lock(mutex_);
         apply_seated_slot_stamp_locked();
@@ -1149,9 +964,8 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& reported, bool print_
                                      std::map<int, int>& insert_probes) {
     spdlog::trace("[AMS CFS] Received box data with {} keys", reported.size());
 
-    // A versioned flat box's T{n} objects are its mirror, not stock units, in
-    // its deltas too. Only a stock box sends `map`, `filament` or
-    // `auto_refill`, so a frame with one is a change of firmware.
+    // A versioned flat box mirrors its trays as T{n} objects. Only a stock box sends `map`,
+    // `filament` or `auto_refill`, so a frame with one is a change of firmware.
     const bool mirrors_trays =
         (is_versioned_flat(reported) || is_versioned_flat(flat_box_state_)) &&
         !helix::json_util::has_member(reported, "map") &&
@@ -1172,20 +986,11 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& reported, bool print_
         apply_box_operation(*operation);
     }
 
-    // Log box.filament_useup transitions with box-local context. Decoded
-    // from a live K2 runout->reload (2026-06-18): runout / path-empty signal —
-    // 1 when no filament at the box gate (pre-load, runout), 0 when loaded
-    // and feeding. Reads only the notification's own fields — no
-    // system_info_ access, so no lock needed for the transition itself.
+    // 1 with no filament at the box gate (before a load, after a runout), 0 while it feeds.
     if (const auto filament_useup = helix::json_util::read_field<int>(box, "filament_useup")) {
         int useup = *filament_useup;
         if (useup != last_filament_useup_) {
-            // safe_int, not .value(): spdlog evaluates its arguments before it
-            // consults the log level, so a null or wrong-typed "filament"/
-            // "auto_refill"/"enable" would throw type_error.302 out of
-            // handle_status in a release build too, not just under -vv.
-            // NB these are the TOP-LEVEL box fields, documented as ints — not
-            // the same-named per-unit "filament" letter, which is a string.
+            // The top-level fields, which are ints, not a unit's `filament` letter.
             spdlog::debug("[AMS CFS] filament_useup {} -> {} (box.filament={}, "
                           "auto_refill={}, enable={})",
                           last_filament_useup_, useup,
@@ -1225,13 +1030,8 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& reported, bool print_
 
     const auto shape = cfs::classify_box_frame(box);
     const bool has_unit_data = shape.has_unit_data;
-    // A `slots` array or a T{n} unit names the frame's schema. A frame with
-    // neither is a delta of whichever schema the box spoke last: after a flat
-    // frame, a frame carrying only temp_c is a flat frame, and after a T{n}
-    // one, a frame carrying only filament_useup or map is a stock one.
-    //
-    // The Fork dialect belongs to the flat module, so a box speaking stock
-    // again takes back the model's own dialect along with the schema.
+    // `slots` or a T{n} unit names the frame's schema; a frame with neither is a delta of the last
+    // one. A box speaking stock again takes back the model's own dialect.
     if (has_unit_data && schema_ != CfsSchema::Stock) {
         schema_ = CfsSchema::Stock;
         if (macro_variant_ == CfsMacroVariant::Fork) {
@@ -1251,16 +1051,9 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& reported, bool print_
         detect_schema(box) == CfsSchema::Flat || (schema_ == CfsSchema::Flat && !has_unit_data);
     const bool is_full_update = shape.has_top_level || has_unit_data || is_flat;
 
-    // Frames are deltas in both schemas, so the parse reads the box as the
-    // merge of every frame since the session began or the schema changed. A
-    // stock unit leaves only when a frame reports it disconnected.
-    //
-    // The two merges differ on purpose. A stock frame is merged recursively,
-    // since a T{n} frame may name only the unit fields that changed. Klipper
-    // diffs box.py's flat object per top-level field and sends each changed
-    // field whole, so a flat field replaces its predecessor outright: a
-    // recursive merge would keep a key that left a nested object (a deleted
-    // `materials` entry) and erase an explicit null instead of storing it.
+    // The parse reads every frame merged. A stock frame may name only the unit fields that changed,
+    // so it merges recursively. Klipper sends each changed flat field whole, so it replaces the old
+    // one: merging would keep a deleted `materials` entry and drop an explicit null.
     if (is_flat) {
         if (!stock_box_state_.empty()) {
             stock_box_state_ = nlohmann::json::object();
@@ -1339,11 +1132,7 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& reported, bool print_
         flat_runout_open_ = false;
     }
 
-    // Snapshot under the lock: pushed_material_codes_ is written by
-    // an edit on the UI thread, and the parse
-    // itself deliberately runs before the lock taken below. At most one
-    // entry per bay (16), so the copy is not worth a second lock scope
-    // further down.
+    // A copy, since an edit writes it on the UI thread and the parse runs without the lock.
     std::unordered_map<int, std::string> own_labels;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1385,36 +1174,20 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& reported, bool print_
     frame.external_index = is_flat ? find_external_slot_index(state) : -1;
     frame.external_reading = is_flat ? find_external_slot_reading(state) : std::nullopt;
 
-    // Firmware-sourced mapping tick. box.map is what the CFS itself
-    // reports — verified on a live K2: BOX_MODIFY_TN T1A=T1B echoed back
-    // as a single-key delta in ~0.7s. This is what lets a remap restore
-    // be confirmed against the box rather than against the optimistic
-    // write set_tool_mapping() makes before sending (#1270). Bumped here
-    // rather than inside parse_box_status because that parser is static.
+    // The box's own word on the mapping: a remap comes back as a one-key delta in about 0.7 s. It
+    // confirms a restore, which the optimistic write cannot (#1270).
     if (helix::json_util::find_object(box, "map")) {
         ++firmware_map_generation_;
     }
 
-    // Harvest the material_type codes this frame reported, for the
-    // identity writeback's lookup chain (push_slot_identity_to_
-    // firmware). Runs on the same pre-lock walk as the fingerprint
-    // pass below; the merge itself happens under mutex_.
+    // Merged under mutex_ later.
     frame.observed_codes =
         collect_observed_material_codes(box, *FilamentCatalog::load_codes_cached("cfs"));
 
-    // Build observed per-slot RFID fingerprints for every unit present
-    // in this notification. Slots that weren't included stay empty
-    // (observed_uids stays at default ""), and empty-UID observations
-    // are a no-op inside check_hardware_event_clear (no baseline
-    // update, no clear) — exactly the behavior we want for incremental
-    // updates that only touch a subset of units.
+    // A bay this frame did not describe has none, which changes nothing.
     auto& observed_uids = frame.observed_uids;
     if (is_flat) {
-        // Each bay's fingerprint is filed under its firmware slot
-        // number from flat_bay_indices(), the numbering
-        // parse_flat_box_status gives the bay. The skips are the
-        // parse's own, so a fingerprint can never address a different
-        // bay than the parse put a spool on.
+        // The parse's own numbering, so a fingerprint cannot land on another bay than its spool.
         const auto bay_indices = flat_bay_indices(box);
         auto* slots_it = helix::json_util::find_array(box, "slots");
         if (slots_it != nullptr) {
@@ -1437,9 +1210,6 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& reported, bool print_
             if (!unit_obj)
                 continue;
             const auto& unit_json = *unit_obj;
-            // safe_string for the same reason as the parse_box_status
-            // unit loop: a null/wrong-typed `state` must degrade to
-            // "disconnected", not throw out of handle_status.
             std::string state = helix::json_util::safe_string(unit_json, "state", "None");
             if (state == "None" || state == "-1")
                 continue;
@@ -1455,17 +1225,9 @@ void AmsBackendCfs::handle_box_frame(const nlohmann::json& reported, bool print_
 
 void AmsBackendCfs::file_box_readings(const AmsSystemInfo& new_info,
                                       const nlohmann::json& box_state) {
-    // Firmware's own account of every bay this frame described. What
-    // makes this correct is the values, not the position: new_info is
-    // what the parse just built out of the payload, where the
-    // system_info_.units the resolve pass further down walks is the
-    // struct apply_resolved_lane() has rewritten in place on every
-    // previous frame. A translation reading that back would file a user's own
-    // edit as something the box remembers.
-    //
-    // A bay this frame did not describe is not in new_info and is filed
-    // nothing. One ingest replaces a source's record whole, so a lane
-    // the box said nothing about keeps the reading it last stated.
+    // Filed from the parse, never from system_info_, whose slots already carry the lane's own
+    // values: read back, a user's edit would pass for something the box remembers. A bay this frame
+    // did not describe keeps its last reading.
     std::unordered_map<int, int> tag_spools;
     for (const auto& unit : new_info.units) {
         if (unit.absent) {
@@ -1498,10 +1260,8 @@ void AmsBackendCfs::file_box_readings(const AmsSystemInfo& new_info,
                 sensed.present = slot_status_reports_filament(slot.status);
                 helix::ams::ingest(lane, sensed);
 
-                // What the box remembers reading off a tag, which is a
-                // cache of a past declaration and never evidence of what is
-                // loaded. `name` says which PRODUCT the bay holds, a
-                // different question from what a spool is called.
+                // A stored declaration, never evidence of what is loaded. `name` is the product the
+                // bay holds.
                 helix::ams::Observation cache(helix::ams::ObservationSource::Firmware);
                 const FirmwareYield yield = firmware_yields_to_record_locked(
                     !slot.material.empty(), slot.brand, helix::ams::lane_sources(lane).record);
@@ -1516,9 +1276,8 @@ void AmsBackendCfs::file_box_readings(const AmsSystemInfo& new_info,
                 if (slot.spoolman_id > 0)
                     cache.spoolman_id = slot.spoolman_id;
                 helix::ams::ingest(lane, cache);
-                // The flat schema states what the box holds, set by
-                // _BOX_SLOT_SET or read off a tag, without saying which, so
-                // none of it is a tag reading.
+                // What the box holds may be an edit or a tag; it does not say which, so it is no
+                // tag reading.
                 if (schema_ == CfsSchema::Flat) {
                     continue;
                 }
@@ -1529,9 +1288,6 @@ void AmsBackendCfs::file_box_readings(const AmsSystemInfo& new_info,
                                              : std::nullopt,
                     slot.nozzle_temp_max > 0 ? std::optional<int>(slot.nozzle_temp_max)
                                              : std::nullopt);
-                // The spool the tag record names. The fold above rebuilds the
-                // reading from this frame alone, and nothing of ours writes the
-                // record's serial back, so the id is this frame's too.
                 if (const auto spool = tag_spools.find(slot.global_index);
                     spool != tag_spools.end()) {
                     tag_readings_[slot.global_index].spoolman_id = spool->second;
@@ -1549,11 +1305,8 @@ AmsBackendCfs::FirmwareYield AmsBackendCfs::firmware_yields_to_record_locked(
     const bool record_stands = record_material_stands_locked(record);
     const bool record_has_brand =
         record.has_value() && record->brand.has_value() && !record->brand->empty();
-    // A generic code names no brand: it is what an edit writes for a brand the
-    // box has no code of, which the record holds. With no code at all the brand
-    // is the parse's guess from the bay's vender entry ("unknown", a raw tag
-    // id), which reads nothing off the spool and gives way to a brand the user
-    // set.
+    // A generic code states no brand: an edit writes one for a brand the box has no code for. With
+    // no code at all, the brand is a guess from `vender` and gives way to one the user set.
     const bool brand_is_vender_guess = !box_has_material_code && record_has_brand;
     FirmwareYield out;
     out.keep_material = box_has_material_code && !record_stands;
@@ -1597,9 +1350,7 @@ void AmsBackendCfs::reconcile_firmware_for_record(int slot_index,
         const bool box_has_material = bays_without_material_.count(slot_index) == 0;
         std::string_view effective_brand =
             seen_brand.has_value() ? std::string_view(*seen_brand) : std::string_view{};
-        // When the record's edit writes a Generic box code, the box's upcoming
-        // echo carries "Generic" (no brand); feed that into the shared rule so
-        // the Generic-code clause lives in one place.
+        // An edit that wrote a generic code comes back with no brand.
         if (record.brand && !record.brand->empty() && record.material &&
             !record.material->empty()) {
             const std::string code = material_code_locked(*record.material, *record.brand,
@@ -1622,9 +1373,7 @@ void AmsBackendCfs::reconcile_firmware_for_record(int slot_index,
     if (!drop_material && !drop_brand) {
         return;
     }
-    // Conditional on the field still holding the value we decided on: a fresh
-    // box frame filed between reading lane_sources() and acquiring the store's
-    // lock (e.g. a newly read RFID tag) is left standing.
+    // Only while the field still holds the value judged: a frame may have filed a new tag since.
     helix::ams::retract_firmware_fields(
         lane, [drop_material, drop_brand, seen_material, seen_brand](helix::ams::Observation& fw) {
             if (drop_material && fw.material == seen_material) {
@@ -1647,9 +1396,7 @@ void AmsBackendCfs::apply_box_frame_locked(BoxFrame& f) {
 
     apply_box_units_locked(f);
 
-    // Bays that just went from empty to occupied and still carry no
-    // resolved tag. Dispatched after the lock — execute_gcode must not
-    // run under mutex_.
+    // Sent by the caller, without the lock.
     *f.insert_probes = collect_insert_probes_locked(f.bay_venders);
 
     converge_box_bypass_locked(f);
@@ -1660,10 +1407,8 @@ void AmsBackendCfs::apply_box_frame_locked(BoxFrame& f) {
     gate_insert_probes_locked(f);
     apply_box_active_slot_locked(f);
 
-    // Runout-episode bookkeeping (#1390). Runs after the current_slot
-    // update above so the edge capture reads this frame's settled
-    // active lane, and before the convergence loop below so the strip
-    // sees the captured lane.
+    // After the active slot, which names the lane that ran out, and before the lanes, which drop
+    // its link (#1390).
     if (runout_field_present) {
         update_runout_episode_locked();
     }
@@ -1757,23 +1502,14 @@ void AmsBackendCfs::apply_box_units_locked(BoxFrame& f) {
     const bool is_flat = f.is_flat;
     AmsSystemInfo& new_info = f.new_info;
 
-    // Presence-gated, and independent of whether any unit is up. The box sends
-    // the enable bit with its first full frame, often before a unit has
-    // answered, and never again while it is unchanged, so a frame that drops
-    // it here leaves the firmware's answer unread for good. A frame without
-    // the bit says nothing about it: Moonraker subscribes `box: null`, and a
-    // frame that changed only a slot omits the bit while both parsers default
-    // it to off. Stock spells it auto_refill, the flat schema
-    // runout_swap_enabled.
+    // Whether or not a unit is up: the box sends the bit once, often before any unit has answered,
+    // and again only when it changes. A frame without it says nothing.
     if (f.states_refill_enable) {
         system_info_.endless_spool_enabled = new_info.endless_spool_enabled;
         endless_spool_enable_reported_ = true;
     }
 
-    // Read from the merged frames: a delta omits the box state while unchanged.
-    // "None" is the box before discovery has run, as every Klipper start
-    // publishes it, so it says nothing about the bus and the last reading
-    // stands.
+    // "None" is the box before discovery, which says nothing of the bus: the last reading stands.
     if (is_flat || f.bus_state == "connect") {
         bus_reported_empty_ = false;
     } else if (f.bus_state == "disconnect") {
@@ -1784,22 +1520,9 @@ void AmsBackendCfs::apply_box_units_locked(BoxFrame& f) {
         system_info_.units = std::move(new_info.units);
         system_info_.total_slots = new_info.total_slots;
         system_info_.tool_to_slot_map = std::move(new_info.tool_to_slot_map);
-        // Presence-gated like filament_runout below: a stock delta
-        // frame carries a changed T1 subtree but no same_material key
-        // (the field rides full frames), and copying the parse's empty
-        // defaults would silently revert OnWithoutBackup to plain On
-        // until the firmware re-sends the list. Copy the grouping only
-        // when this frame actually carried the field. A flat frame is
-        // the one deliberate exception: it is a schema transition, not
-        // a delta omission, and the flat dialect never sends
-        // same_material - retaining stock-era grouping would answer
-        // from a dead schema forever, so it is cleared.
-        //
-        // The flat swap plan follows the same presence rule: a delta
-        // omitting `runout` keeps the last plan, an explicit null
-        // (nothing loaded) clears it. Stock never publishes one. The
-        // plan names bays, so it is read against the merged state: the
-        // frame that changes it need not carry `slots`.
+        // Only a frame that states the grouping replaces it, or a delta would turn OnWithoutBackup
+        // back into On. A flat box never states one, so changing to it clears it. The flat swap
+        // plan follows the same rule: absent keeps it, null clears it.
         if (is_flat) {
             system_info_.endless_spool_group_ids.clear();
             system_info_.endless_spool_groups_reported = false;
@@ -1819,14 +1542,10 @@ void AmsBackendCfs::apply_box_units_locked(BoxFrame& f) {
 }
 
 bool AmsBackendCfs::converge_external_spool_only_locked() {
-    // Stock K2 firmware publishes `box` whether or not a CFS is attached; with
-    // none, the box reads "disconnect", every address "None", and the toolhead
-    // takes only the external spool (#1904). A K2 with a CFS reports exactly
-    // that from shortly after Klipper is ready until bus discovery reaches its
-    // unit, so while printer.cfg registers a unit the frames alone decide
-    // nothing until kRegisteredUnitSettle has passed (#1933). A unit seen this
-    // session keeps its place in the list even when a later frame drops it, so
-    // the verdict cannot flip back on a unit that went briefly quiet.
+    // Stock firmware publishes `box` with no CFS attached too, as "disconnect" (#1904). One with a
+    // CFS says the same until discovery reaches its unit, so while printer.cfg registers a unit the
+    // frames decide nothing before kRegisteredUnitSettle (#1933). A unit once seen keeps its place
+    // in the list.
     const bool bus_settled = unit_registration_ == UnitRegistration::None || unit_settle_expired_;
     const bool bus_empty = bus_reported_empty_ && system_info_.units.empty();
     const bool external_spool_only = bus_empty && bus_settled;
@@ -1968,23 +1687,12 @@ void AmsBackendCfs::converge_box_bypass_locked(BoxFrame& f) {
     const int external_index = f.external_index;
     const AmsSystemInfo& new_info = f.new_info;
 
-    // Bypass capability convergence. Two rules, one per dialect axis:
-    //  - Flat: only the identified Fork dialect has a verified command
-    //    for the holder (T<external>, registered by the port's own
-    //    box.py). An unidentified Flat module keeps bypass off.
-    //  - Stock: the first full box frame proves a CFS is attached, and
-    //    every stock CFS machine pairs an external holder with the
-    //    toolhead filament_sensor we already subscribe to — the
-    //    sensor-derived bypass rule is available. There is no load
-    //    command (Creality's own UI drives the box over RS-485), so
-    //    enable_bypass() is a declaration backed by that sensor, not a
-    //    gcode.
+    // A flat box has bypass only in the Fork dialect with an external entry to select. A stock box
+    // has it once a unit is attached: every such machine pairs a holder with the toolhead switch.
     external_spool_reading_ = f.external_reading;
     if (is_flat) {
         external_slot_index_ = external_index;
-        // The declaration is a stock-dialect concept; drop it if the
-        // payload ever flips dialects mid-session so is_bypass_active()
-        // cannot report a stale engage.
+        // Only stock keeps a declaration.
         bypass_declared_ = false;
         const bool fork_bypass =
             macro_variant_ == CfsMacroVariant::Fork && external_slot_index_ >= 0;
@@ -1999,26 +1707,8 @@ void AmsBackendCfs::converge_box_bypass_locked(BoxFrame& f) {
         converge_stock_supports_bypass_locked();
     }
 
-    // Cross-UI drift guard: has the CFS taken the feed back? The box
-    // naming an ACTIVE BAY is that signal, and it is the only one that
-    // means it.
-    //
-    // `enable` is not, because the box re-arms itself. Verified on a K2
-    // Plus: bypass was declared (ENABLE=0) and restored cleanly across
-    // one restart with the box still reporting enable=0, but by the next
-    // restart enable had returned to 1 with no host command in between —
-    // no BOX_ENABLE_CFS_PRINT anywhere in klippy.log, no disable_bypass()
-    // in ours, and the prints in that window were plain Moonraker
-    // start_print calls from a third-party client, which runs nothing
-    // vendor-specific. Keying the drop on enable therefore discards the
-    // declaration on the first full frame after every restart (partial
-    // frames omit the field, so it only ever bites at startup) and takes
-    // bypass down with it while the external spool is still feeding the
-    // nozzle.
-    //
-    // current_slot >= 0 keys on the feed instead: an armed box with every
-    // bay empty has taken nothing back, and a stood-down box with a lane
-    // threaded and named active has.
+    // A bay named active means the CFS took the feed back. `enable` does not: on a K2 Plus it
+    // returned to 1 by itself across a restart, with the external spool still feeding.
     if (bypass_declared_ && new_info.current_slot >= 0) {
         bypass_declared_ = false;
         persist_bypass_declared_locked(false);
@@ -2031,18 +1721,10 @@ void AmsBackendCfs::converge_box_bypass_locked(BoxFrame& f) {
 bool AmsBackendCfs::apply_box_runout_locked(BoxFrame& f) {
     const AmsSystemInfo& new_info = f.new_info;
 
-    // Deliberately do NOT touch filament_loaded here. box.filament is a
-    // selection index, not a loaded flag (see parse_box_status). The
-    // toolhead-sensor branch below is the sole writer of
-    // filament_loaded — a box update lacking the sensor param must not
-    // clobber the sensor-derived value.
+    // filament_loaded is not set here: box.filament is a selection, and only the toolhead switch
+    // says whether filament arrived.
 
-    // Update runout flag only when the field was actually present.
-    // Stock spells it filament_useup; the flat schema spells it
-    // filament_detected, and reads it inverted (see the flat parse).
-    // A delta carrying that key as null published no reading, so it is
-    // gated out by the same optional the parse consults — the latch
-    // keeps whatever the last frame with a real reading set.
+    // A frame without a reading leaves the latch alone.
     if (f.states_runout) {
         system_info_.filament_runout = new_info.filament_runout;
     }
@@ -2053,23 +1735,9 @@ void AmsBackendCfs::gate_insert_probes_locked(BoxFrame& f) {
     auto& insert_probes = *f.insert_probes;
     const bool print_holds_machine = f.print_holds_machine;
 
-    // Insert-probe gate (#1387): a box mid-operation answers an RFID
-    // refresh with busy, firmware raises key843, and the failed probe
-    // pins the bay's remain_len at 255, so a probe caught on an insert
-    // edge must wait for an idle box. Two busy signals cover the
-    // observed case:
-    //  - filament_runout, the box-wide filament_useup latch above
-    //  - print_holds_machine, read from the print lifecycle at the top
-    //    of this function (NOT system_info_.action: CFS only sets that
-    //    around our own dispatched scripts, so a runout pause leaves it
-    //    IDLE)
-    // Deferred, not dropped. Blocked probes park in deferred_probes_
-    // and re-dispatch on the first later poll that reads idle, which
-    // is also the settle the issue asked for: the deferral spans at
-    // least one full status-poll cycle between the busy observation and
-    // the probe, so no timer is needed. Entries leave the set on that
-    // dispatch, giving each probe exactly one deferred retry and never
-    // a loop; a bay probed again needs a fresh insert edge.
+    // A busy box answers a tag read with key843 and pins the bay's remain_len at 255 (#1387), so a
+    // probe waits for the first idle frame and is then sent once. Busy is the runout latch or a
+    // print holding the machine; the action says nothing of a pause.
     if (!insert_probes.empty() || !deferred_probes_.empty()) {
         if (system_info_.filament_runout || print_holds_machine) {
             if (!insert_probes.empty()) {
@@ -2081,12 +1749,7 @@ void AmsBackendCfs::gate_insert_probes_locked(BoxFrame& f) {
                 insert_probes.clear();
             }
         } else {
-            // Idle again: release the deferred probes into this frame's
-            // dispatch set. insert_probes from this frame's own edges
-            // (if any) merge in by OR. A bay the user emptied while the
-            // deferral was pending is dropped: its occupied edge is
-            // long consumed and the spool is gone, so there is nothing
-            // to probe.
+            // A bay emptied meanwhile has nothing left to probe.
             for (const auto& [unit, mask] : deferred_probes_) {
                 int live_mask = 0;
                 for (int bay = 0; bay < 4; ++bay) {
@@ -2112,17 +1775,8 @@ void AmsBackendCfs::apply_box_active_slot_locked(BoxFrame& f) {
     const bool has_unit_data = f.has_unit_data;
     const AmsSystemInfo& new_info = f.new_info;
 
-    // Active slot from T{n}.filament field ("A"/"B"/"C"/"D"). When the
-    // notification carried per-unit lane data but no unit reports an
-    // active lane (current_slot < 0) and we're not mid-load, clear the
-    // active selection. Driven solely by the per-unit T{n}.filament
-    // letter — not box.filament, which is a stale selection index, not
-    // a loaded flag. Gate on has_unit_data so a partial top-level-only
-    // update (e.g. box:{filament:N} during a tool change) can't clobber
-    // a still-valid active slot.
-    // The -2 bypass sentinel (flat payload with loaded_slot naming the
-    // external entry) takes the same copy path as a bay index — the
-    // else branch would otherwise clobber it to -1.
+    // From a unit's own `filament` letter, so only a frame with units may clear it; box.filament is
+    // a selection that goes stale. -2 is a flat box feeding its external slot.
     if (new_info.current_slot >= 0 || new_info.current_slot == -2) {
         system_info_.current_slot = new_info.current_slot;
         system_info_.current_tool = new_info.current_tool;
@@ -2135,11 +1789,7 @@ void AmsBackendCfs::apply_box_active_slot_locked(BoxFrame& f) {
 void AmsBackendCfs::converge_box_lanes_locked(BoxFrame& f) {
     const auto& observed_uids = f.observed_uids;
 
-    // Lane resolve convergence point. Firmware-sourced fields are
-    // written to system_info_.units; run the hardware-event check FIRST
-    // (so it sees firmware truth, not the resolved view) and
-    // apply_resolved_lane AFTER (so the final SlotInfo visible via
-    // get_slot_info reflects the lane's declared values).
+    // The swap checks and the mirror read what the firmware said, so the lane goes over it last.
     for (auto& unit : system_info_.units) {
         // An absent box's bays keep every record they had until it
         // reports again; its placeholder EMPTY is not a removal.
@@ -2159,34 +1809,14 @@ void AmsBackendCfs::converge_box_lanes_locked(BoxFrame& f) {
             bool cleared = check_hardware_event_clear(slot, global_idx, observed_uid,
                                                       f.edits_in_flight.count(global_idx) != 0);
             cleared |= clear_stale_override_on_removal_locked(slot, global_idx);
-            // The insert rule after them: a swap the fingerprint path
-            // may already have cleared is re-cleared harmlessly here,
-            // while an untagged insert is this path's alone to notice.
+            // After them: an untagged insert is seen only here.
             cleared |= note_insert_edge_locked(slot, global_idx);
 
-            // Mirror the box's colour/material into lane_data so
-            // OrcaSlicer's MoonrakerPrinterAgent sees the spool. Runs
-            // BEFORE apply_resolved_lane so the values reflect firmware,
-            // not the resolved view. FillUnsetOnly: an edit writes both
-            // to the box and to the record itself, and a material the box
-            // has no code for lives only in the record.
-            //
-            // The runout strip (#1390) runs inside the same !cleared
-            // gate and before the mirror: it POSTs the stripped record,
-            // which must not race a clear's DELETE, and the mirror must
-            // read the already-stripped override.
-            //
-            // Skipped on a parse that cleared: a clear fires clear_async
-            // (DELETE) and the mirror fires save_async (POST) against
-            // the SAME lane_data key. Both are async and independently
-            // ordered, so issuing them together is a write race whose
-            // outcome depends on which reply Moonraker processes last -
-            // a DELETE landing second silently drops the record we just
-            // published. The next poll republishes from firmware truth
-            // with the delete already settled.
-            // Not before the first read of the records lands: the read
-            // replaces overrides_, and a mirror save from an empty map would
-            // post a bare record over the stored one.
+            // The box's color and material go to lane_data for OrcaSlicer, filling only what the
+            // record leaves unset: an edit writes both, and a material without a code lives only in
+            // the record. Not after a clear, whose DELETE this POST would race, and not before the
+            // records are first read, when it would post a bare one over the stored one. A runout's
+            // link goes first, so the mirror sees the stripped record.
             if (!cleared && lane_records_ready()) {
                 strip_spoolman_link_on_runout_locked(slot, global_idx);
                 helix::ams::mirror_firmware_to_lane_data(
@@ -2200,10 +1830,7 @@ void AmsBackendCfs::converge_box_lanes_locked(BoxFrame& f) {
 }
 
 void AmsBackendCfs::apply_filament_sensor(const cfs::FilamentSensorDelta& sensor) {
-    // filament_detected: Klipper publishes this as null until the sensor takes
-    // its first reading, which reads as absent: a null means "no reading", not
-    // "no filament", so there is no safe default here and the previous value
-    // stands.
+    // null until the sensor's first reading, which is no reading, not "no filament".
     if (!sensor.filament_detected) {
         return;
     }
@@ -2211,20 +1838,13 @@ void AmsBackendCfs::apply_filament_sensor(const cfs::FilamentSensorDelta& sensor
     const bool detected = *sensor.filament_detected;
     system_info_.filament_loaded = detected;
 
-    // The filament_switch_sensor sits at the toolhead extruder. It trips at the
-    // END of CR_BOX_EXTRUDE — long before the load sequence's CR_BOX_WASTE +
-    // CR_BOX_FLUSH (~109 mm @ 240 °C, ~3 min) actually finishes. Don't flip
-    // `action` here: completion semantics live in `dispatch_action_script`'s
-    // gcode-script success callback, which fires when Klipper drains the *entire*
-    // script. We just mirror the live filament-present flag.
+    // The switch trips when the feed arrives, about 3 minutes before the purge ends, so it does not
+    // end a load.
 
     if (detected != last_filament_detected_) {
         on_filament_transition_locked(detected);
     }
     last_filament_detected_ = detected;
-    // A real boolean landed, so last_filament_detected_ is now an observation
-    // rather than its default. Phase verification refuses to judge anything
-    // until this flips.
     filament_sensor_seen_ = true;
 }
 
@@ -2269,10 +1889,8 @@ void AmsBackendCfs::apply_seated_slot_stamp_locked() {
     // Caller holds mutex_.
     clear_seated_slot_stamp_locked();
 
-    // Both halves are required. The T{n}.filament letter alone is a lane
-    // SELECTION — CFS reports it through a load that has not yet reached the
-    // extruder, and on K1 for a merely cassette-staged slot (#968) — so only
-    // the toolhead filament_switch_sensor makes it a seat.
+    // The box names a bay it has only selected or, on a K1, staged in the cassette (#968), so the
+    // seat needs the toolhead switch too.
     if (!system_info_.filament_loaded || system_info_.current_slot < 0) {
         return;
     }
@@ -2335,10 +1953,8 @@ PathSegment AmsBackendCfs::get_slot_filament_segment(int slot_index) const {
         }
         return PathSegment::HUB;
     case SlotStatus::LOADED:
-        // The box says this bay feeds the toolhead; a toolhead switch that has
-        // read empty says the strand has not reached it (after the cut, before
-        // the retract ends, or while the box feeds it). A switch that has not
-        // reported leaves the box's word.
+        // A switch that reads empty says the strand is not there yet; one that never reported
+        // leaves the box's word.
         return filament_sensor_seen_ && !last_filament_detected_ ? PathSegment::OUTPUT
                                                                  : PathSegment::NOZZLE;
     default:
@@ -2360,10 +1976,7 @@ PathSegment AmsBackendCfs::infer_error_segment() const {
 }
 
 bool AmsBackendCfs::flat_schema_verified() const {
-    // A flat box paired with the Fork dialect is fully driveable — the command
-    // set is verified against the module's own registration table. Only a flat
-    // box we cannot identify stays gated: emitting the stock CR_BOX_*/BOX_*
-    // sequences at an unknown module sends commands it may not define.
+    // A flat box of unknown make may define none of our commands.
     return schema_ != CfsSchema::Flat || macro_variant_ == CfsMacroVariant::Fork;
 }
 
@@ -2486,9 +2099,8 @@ std::string AmsBackendCfs::uncalibrated_cutter_reason_locked() const {
     if (helix::calibration::CalibrationHistory::instance().recorded_this_session("cutter")) {
         return {};
     }
-    // CALIBRATE_CUT_POS refuses while filament is loaded, so it comes out by hand.
-    // A calibration from before this app started is in effect but unseen until
-    // Klipper restarts: configfile is the only record of it.
+    // CALIBRATE_CUT_POS refuses while filament is loaded, so it comes out by hand. A calibration
+    // from before this app started shows only after a Klipper restart.
     return lv_tr("The cutter is not calibrated. Pull the filament out of the toolhead by hand, "
                  "then run Calibration > Cutter position. Just calibrated it? Restart Klipper "
                  "to load the position.");
@@ -2674,9 +2286,8 @@ helix::ams::EditPlan AmsBackendCfs::plan_edit_locked(int slot_index, const SlotI
     }
     SlotInfo kept = edited;
     if (macro_variant_ == CfsMacroVariant::Fork) {
-        // The module stores a material uppercased, and keeps a bay's NAME when sent an empty
-        // one, so a pick with no product or spool name would keep the old spool's. Such a bay
-        // is named from its brand and material, which the box echoes.
+        // The module uppercases a material, and keeps the old NAME when sent an empty one, so a
+        // pick without one is named from its brand and material.
         kept.material = helix::text_io::to_upper(edited.material);
         if (!kept.material.empty() && kept.firmware_filament_name().empty()) {
             kept.product_name =
@@ -2715,9 +2326,7 @@ std::function<void()> AmsBackendCfs::on_edit_started_locked(int slot_index, cons
         put(unconfirmed_writes_, unconfirmed);
     };
     if (macro_variant_ != CfsMacroVariant::Fork) {
-        // Presence must know a code on an untagged bay is ours, not a tag read. A bay whose last
-        // reading was a real code is tagged, and its relabel must not unsuppress the untagged
-        // remain_len fallback.
+        // Only a bay whose last code was not a tag's own (pushed_material_codes_).
         if (write.material_code.empty() || write.material_code == "-1") {
             pushed_material_codes_.erase(slot_index);
         } else if (is_material_code_sentinel(reported_material_code_locked(slot_index)) ||
@@ -2763,10 +2372,8 @@ std::string AmsBackendCfs::material_code_locked(const std::string& material,
         return {};
     }
     const auto catalog = FilamentCatalog::load_codes_cached("cfs");
-    // A catalog id in the full form this box reported it, else the form
-    // Creality's generic codes take on the box (a 0 prefix: "000001" is
-    // Generic PLA in a K1's tn_data.json). Another brand's prefix digit is the
-    // box's own, so an unreported branded code is never written.
+    // In the form this box reported it, else, for a generic one, with the prefix 0. Another brand's
+    // prefix is the box's own, so its code is never made up.
     const auto full_code = [this](const EffectiveFilament& f) -> std::string {
         const auto cit = f.codes.find("cfs");
         if (cit == f.codes.end()) {
@@ -2779,9 +2386,6 @@ std::string AmsBackendCfs::material_code_locked(const std::string& material,
         return f.brand == "Generic" ? "0" + cit->second : std::string{};
     };
 
-    // Most to least specific: the catalog product picked, a code this box
-    // reported for the brand and material, the generic code for the material,
-    // any code this box reported for the material.
     if (!catalog_id.empty()) {
         if (const auto* f = catalog->resolve_id(catalog_id)) {
             if (std::string code = full_code(*f); !code.empty()) {
@@ -2809,10 +2413,6 @@ std::string AmsBackendCfs::material_code_locked(const std::string& material,
         hit != observed_material_type_codes_.end()) {
         return hit->second;
     }
-    // The box pairs spools for its refill by code, so a recycled grade it has
-    // no code of goes out as the material it is a recycling of. Any other
-    // name it has no code for (a finish, a filler, a hardness) goes out as
-    // none: a code of its base polymer would pair it with plain stock.
     if (reach == MaterialCodeReach::OrRecycledBase) {
         if (const std::string base = filament::recycled_polymer(material); !base.empty()) {
             return material_code_locked(base, {}, {}, MaterialCodeReach::ExactOnly);
@@ -2829,9 +2429,8 @@ std::string AmsBackendCfs::reported_material_code_locked(int slot_index) const {
 AmsBackendCfs::BoxWrite AmsBackendCfs::box_write_locked(int slot_index, const SlotInfo& before,
                                                         const SlotInfo& edited) const {
     const bool fork = macro_variant_ == CfsMacroVariant::Fork;
-    // The link of a bay with no material is the record's alone: the Fork module takes a spool
-    // only beside a material, a stock box none. A box write would empty the bay's profile, or
-    // state its color with no material.
+    // A bay with no material has no spool to write: a Fork takes one only beside a material, and
+    // stock holds none.
     if ((edited.material.empty() || !fork) && only_unlinks(before, edited)) {
         return {};
     }
@@ -2940,16 +2539,8 @@ void AmsBackendCfs::notify_slot_daemon(const helix::cfs::DaemonMaterial& materia
 }
 
 AmsError AmsBackendCfs::can_set_tool_mapping(int tool_number, int slot_index) const {
-    // slot_index names a bay, so its bound is the attached unit count (the
-    // TNN alphabet while the box size is unknown): a remap naming a bay on an
-    // unattached unit is refused instead of leaving firmware's routing table
-    // pointing at a bay that cannot feed.
-    // tool_number is a routing-table KEY, not a bay: the T0-T15 key space
-    // exists wherever firmware's map says it does — a slicer-driven remap or
-    // Creality's own UI can hold a high key while fewer units are attached —
-    // so its bound is the TNN alphabet.
-    // Only the native route writes a table; a Fork pre-print map is sent by
-    // build_preprint_gcode() and has no BOX_MODIFY_TN to send here.
+    // The bay must exist; the tool is a key of the routing table and may be any of the 16, whatever
+    // is attached. Only the native route has a table to write.
     if (get_remap_strategy() != RemapStrategy::Native) {
         return AmsErrorHelper::not_supported("Tool remapping on this firmware's CFS module");
     }
@@ -2971,40 +2562,16 @@ AmsError AmsBackendCfs::can_set_tool_mapping(int tool_number, int slot_index) co
 }
 
 AmsError AmsBackendCfs::set_tool_mapping_impl(int tool_number, int slot_index) {
-    // CFS exposes per-print tool→slot remap via the BOX_MODIFY_TN gcode (format
-    // observed in box_wrapper.cpython-39.so: "BOX_MODIFY_TN %s=%s"). Both sides
-    // use the TNN notation (T1A..T4D) that matches the box.map JSON keys/values
-    // returned by Moonraker.
-    //
-    // Example: set_tool_mapping(0, 5) sends "BOX_MODIFY_TN T1A=T2B" — when the
-    // slicer emits T0/T1A, the CFS routes from physical slot T2B (index 5).
+    // `BOX_MODIFY_TN T1A=T2B` feeds tool 0 from slot 5. Both sides are in box.map's own names.
     if (auto err = can_set_tool_mapping(tool_number, slot_index); !err.success()) {
         return err;
     }
     const std::string tool_tnn = CfsMaterialDb::slot_to_tnn(tool_number);
     const std::string slot_tnn = CfsMaterialDb::slot_to_tnn(slot_index);
 
-    // Optimistic local update so get_tool_mapping() reflects the new mapping
-    // immediately for UI/restore-snapshot reads. The next box-status websocket
-    // update will re-confirm (or correct, if Klipper rejected the BOX_MODIFY_TN
-    // for some reason) — firmware remains the source of truth.
-    //
-    // Both directions move together (assign_tool_slot), because the AMS panel's
-    // lane badge reads mapped_tool while the filament panel's op buttons read
-    // tool_to_slot_map. Writing the forward entry alone leaves the badge on the
-    // lane the tool is moved AWAY from until the next box frame — and on K1,
-    // whose box status carries no `map` field at all, no such frame ever
-    // arrives (see reports_firmware_tool_mapping).
-    //
-    // Only lanes the current parse actually knows about can be recorded: a
-    // forward entry naming a lane with no SlotInfo has no reverse counterpart
-    // to pair with, and resolve_op_button_slot() would hand the filament panel
-    // a slot index that get_slot_global() answers with nullptr. The guard
-    // above refuses bays past the attached count only once a frame has been
-    // parsed; this re-read catches the two windows the guard cannot — a unit
-    // detaching between that check and this lock, and a remap issued before
-    // the first box frame — where the command still goes out but the local
-    // map stays untouched until a frame confirms where the lanes actually are.
+    // Shown at once; a frame confirms or corrects it, except on a K1, which publishes no map. Both
+    // directions move together: the lane badge reads one and the filament panel's buttons the
+    // other. A slot no frame has described yet is sent and not recorded.
     {
         std::lock_guard<std::mutex> lock(mutex_);
         const int known_slots = system_info_.total_slots;
@@ -3024,22 +2591,8 @@ AmsError AmsBackendCfs::set_tool_mapping_impl(int tool_number, int slot_index) {
     std::string cmd = "BOX_MODIFY_TN " + tool_tnn + "=" + slot_tnn;
     spdlog::info("[AMS CFS] Remapping tool {} -> slot {} ({})", tool_tnn, slot_tnn, cmd);
     if (macro_variant_ == CfsMacroVariant::K1) {
-        // #968 — this is NOT a no-op on K1. The command updates the wrapper's
-        // remap table and persists all 16 keys to
-        // creality/userdata/box/tn_data.json; it simply prints nothing to the
-        // console, so a bare invocation looks inert.
-        //
-        // It also lands where we want it. The remap exists for the SLICER's
-        // in-print tool changes, and those arrive as T0..T15, which is exactly
-        // the firmware entrypoint that resolves Tnn_map. (Our own manual
-        // load/swap addresses BOX_EXTRUDE_MATERIAL TNN=<physical> directly and
-        // bypasses the table — correct, since we already know the slot.)
-        //
-        // What is genuinely K1-specific is the lack of an echo: no box frame
-        // carrying the updated map ever arrives, which is why
-        // reports_firmware_tool_mapping() stays false here. The optimistic local
-        // update above is therefore the only confirmation the UI will get.
-        // See docs/devel/printer-research/CREALITY_CFS_K1_INTERNALS.md § Tool remap.
+        // The command saves the table and prints nothing, and no frame states it. It applies to the
+        // slicer's T0 to T15 (CREALITY_CFS_K1_INTERNALS.md, "Tool remap").
         spdlog::debug("[AMS CFS] K1 firmware: BOX_MODIFY_TN persists silently and applies to "
                       "the slicer's T0-T15 changes; no confirming box frame will follow.");
     }
@@ -3047,25 +2600,10 @@ AmsError AmsBackendCfs::set_tool_mapping_impl(int tool_number, int slot_index) {
 }
 
 void AmsBackendCfs::derive_stock_bypass_locked() {
-    // Stock-dialect bypass state machine, driven by the two signals no stock
-    // firmware joins for us: the toolhead filament_switch_sensor (filament at
-    // the nozzle) and the box's active-lane report (current_slot).
-    //
-    // ARMED by the user's declaration only. "Filament present with no active
-    // lane" is ambiguous on its own — it is also the #1199 state where the
-    // box drops its lane report while bay filament stays threaded, which must
-    // stay -1 (no bay may claim it, and neither may bypass). The declaration
-    // is what says "the next filament the sensor sees is mine". Engaged maps
-    // to the -2 sentinel; filament gone while -2 maps back, so the state does
-    // not outlive the spool.
-    //
-    // Flat/Fork is excluded: that firmware reports the external slot directly
-    // via loaded_slot, and this derivation would race it. The action guard
-    // keeps a mid-load sensor rise (feed reaches the toolhead before the box
-    // frame naming the bay) from reading as a bypass engage.
-    //
-    // With no unit on the bus no bay can claim the filament, so the sensor
-    // alone is unambiguous and needs no declaration.
+    // Filament at the toolhead with no active bay is also what a box shows when it drops its lane
+    // report with filament still threaded (#1199), so only the user's declaration, or a bus with no
+    // unit, makes it the external spool. A flat box reports that slot itself. Mid-action the rise
+    // is the bay's own feed.
     const bool armed =
         system_info_.external_spool_only || (bypass_declared_ && system_info_.supports_bypass);
     if (!armed || schema_ == CfsSchema::Flat || system_info_.action != AmsAction::IDLE) {
@@ -3086,10 +2624,8 @@ void AmsBackendCfs::persist_bypass_declared_locked(bool declared) {
     if (!override_store_) {
         return;
     }
-    // The value written holds until a read returns it, the write fails, or a
-    // read issued after the write's ack returns something else, so a read that
-    // left before the write landed cannot flip the toggle back, and a later
-    // write from another screen still wins.
+    // Until a read returns it, the write fails, or a read issued after the ack says otherwise: an
+    // older read cannot flip the toggle, and a later write from another screen still wins.
     bypass_declared_unconfirmed_ = declared;
     bypass_write_acked_at_read_.reset();
     const auto settled = [this, token = lifetime_.token(), tag = backend_log_tag(),
@@ -3131,11 +2667,9 @@ void AmsBackendCfs::refresh_backend_keys(helix::ams::FilamentSlotOverrideStore& 
                 std::lock_guard<std::mutex> lock(mutex_);
                 changed =
                     adopt_bypass_declaration_locked(value.is_boolean() && value.get<bool>(), read);
-                // A printer nobody declared bypass on has no key, so it is
-                // written once, as false, while this client holds no
-                // declaration (a pending one of its own is held as declared).
-                // Not a declaration of this client's: a read of another
-                // client's true right after it is adopted as usual.
+                // A missing key is written once, as false: Moonraker logs every read of a missing
+                // key as an error. That is no declaration of ours, so another client's true is
+                // still adopted.
                 if (!value.is_null()) {
                     bypass_key_seeded_ = false;
                 } else if (!bypass_key_seeded_ && !bypass_declared_ && override_store_) {
@@ -3221,9 +2755,8 @@ AmsError AmsBackendCfs::plan_bypass_on_locked(JobPlan& plan) const {
         plan_filament_move(AmsAction::LOADING, plan);
         return AmsErrorHelper::success();
     }
-    // Stock has no command that loads from the holder; the user feeds by hand. The box has to
-    // stand down all the same: with `enable` at 1 a file's tool change or a runout still drives
-    // bay filament into the tube the external spool occupies.
+    // Stock has no command that loads from the holder: the user feeds by hand. The box stands down
+    // all the same, or a tool change or a runout would drive bay filament into the same tube.
     plan.gcode = "BOX_ENABLE_CFS_PRINT ENABLE=0";
     return AmsErrorHelper::success();
 }
@@ -3284,38 +2817,10 @@ bool AmsBackendCfs::bypass_active_locked() const {
 
 namespace {
 
-/// Wrap a CR_BOX_* operation with the K2 macro envelope.
-///
-/// Sequence (better-than-stock — see notes below):
-///
-///   1. SAVE_GCODE_STATE        — preserve caller coordinate mode + feedrate
-///   2. BOX_SAVE_FAN            — suppress part-cooling during the op
-///   3. BOX_GO_TO_EXTRUDE_POS   — toolhead over waste chute (X=133/Y=378)
-///   4. BOX_MODE_WAIT           — wait for box state machine to settle
-///                                before the active phase
-///   5. <body>                  — CR_BOX_PRE_OPT, EXTRUDE/CUT/RETRUDE/etc.
-///   6. BOX_NOZZLE_CLEAN        — (load/swap only) wipe on silicone pad
-///                                at X=160-170, Y=374
-///   7. BOX_RESTORE_FAN         — restore part-cooling state
-///   8. BOX_MOVE_TO_SAFE_POS    — park at safe_pos (X=225/Y=345)
-///   9. RESTORE_GCODE_STATE
-///
-/// Stock K2 BOX_LOAD_MATERIAL_HEATING calls BOX_SET_TEMP, which targets
-/// Tn_extrude_temp (220°C). We deliberately omit it: if a user has PETG
-/// loaded at 240°C and taps Load, BOX_SET_TEMP would cool the hotend
-/// mid-op and the subsequent flush would underextrude. A cold extruder
-/// instead surfaces a friendly "Extrude below minimum temp — pre-heat
-/// first" modal via the key111 entry in KlipperErrorTable.
-///
-/// Klipper macros have no try/finally — if the body raises, steps 7-9
-/// are skipped. Best-effort unwind (independent BOX_RESTORE_FAN +
-/// RESTORE_GCODE_STATE scripts) lives in `dispatch_action_script`'s
-/// on_error path.
-///
-/// `wipe_after` toggles step 6. Load and swap end with the nozzle full
-/// of fresh filament — wipe required (observed on a K2 Plus 2026-05-23: a T1
-/// load drip-trailed across the bed). Unload ends with the nozzle empty
-/// post-cut — wipe omitted to avoid pushing dribble back into the hotend.
+/// The K2 envelope: part fan off, over the purge chute, wait for the box, @p body, park
+/// (FILAMENT_BACKEND_CFS.md, "Why the scripts are what they are"). A raise in the body skips the
+/// restores, so JobPlan::unwind sends them. @p wipe_after when the nozzle ends full: a load that
+/// does not wipe drips across the bed.
 std::string wrap_with_park_k2(const std::string& body, bool wipe_after) {
     std::string post_body = "\n";
     if (wipe_after) {
@@ -3331,41 +2836,10 @@ std::string wrap_with_park_k2(const std::string& body, bool wipe_after) {
            body + post_body;
 }
 
-/// Wrap a BOX_* step body with the K1 official CFS macro envelope (#968).
-///
-/// Every K1 load/swap/unload sequence shares the same envelope:
-///
-///   SAVE_GCODE_STATE NAME=helix_cfs_load
-///   BOX_SAVE_FAN                 — suppress part-cooling for the whole op
-///   BOX_ERROR_CLEAR
-///   BOX_CHECK_MATERIAL
-///   <body>                       — the variant-specific BOX_* step list
-///   BOX_RESTORE_FAN              — restore part-cooling before parking
-///   BOX_MOVE_TO_SAFE_POS         — park
-///   RESTORE_GCODE_STATE NAME=helix_cfs_load
-///
-/// BOX_MODE_WAIT is genuinely absent on K1 and stays out. BOX_SAVE_FAN /
-/// BOX_RESTORE_FAN are NOT: they are C-extension commands registered from
-/// box_wrapper.cpython-38-mipsel-linux-gnu.so (handlers cmd_save_fan /
-/// cmd_restore_fan), never [gcode_macro]s, so a config dump never lists them,
-/// the public K1-Max box.cfg dump included, and their absence there proves
-/// nothing. Symbol grep of the extension in CR4CU220812S11_ota_img_V2.3.5.34
-/// shows both present. Without them every K1 load, cut and flush runs with the
-/// part-cooling fan blowing across the nozzle, which is exactly what the K2
-/// envelope suppresses (#1278).
-///
-/// Ordering mirrors the K2 envelope: save before the body so the cut is covered
-/// too, restore before the park so a raise during BOX_MOVE_TO_SAFE_POS still
-/// leaves the fan in the caller's state.
-///
-/// `body` carries everything between CHECK_MATERIAL and the restore/park tail,
-/// including each builder's own positioning (BOX_GO_TO_EXTRUDE_POS) and wipe
-/// (BOX_NOZZLE_CLEAN) — load wipes after the feed, swap wipes before it, and
-/// unload has neither, so those steps live in the body rather than the envelope.
-///
-/// Klipper macros have no try/finally: if the body raises, the restore lines are
-/// skipped. The best-effort unwind in `dispatch_action_script`'s on_error path
-/// covers that, and runs BOX_RESTORE_FAN on K1 as well as K2.
+/// The K1 envelope. Its fan commands are real, though no config dump lists them; BOX_MODE_WAIT does
+/// not exist there (FILAMENT_BACKEND_CFS.md, "Firmware requirements"). The fan is restored before
+/// the park, so a raise in the park leaves it right. Positioning and wiping are in the body: a load
+/// wipes after its feed, a swap before it, an unload never.
 std::string wrap_with_envelope_k1(const std::string& body) {
     return "SAVE_GCODE_STATE NAME=helix_cfs_load\n"
            "BOX_SAVE_FAN\n"
@@ -3378,9 +2852,6 @@ std::string wrap_with_envelope_k1(const std::string& body) {
 }
 
 std::string wrap_with_park(CfsMacroVariant variant, const std::string& body, bool wipe_after) {
-    // Only the K2 (CR_BOX_*) builders route through here — the K1 builders own
-    // their wipe/positioning explicitly and call wrap_with_envelope_k1 directly.
-    // The K1 branch (envelope has no wipe knob) is kept for completeness/safety.
     return variant == CfsMacroVariant::K1 ? wrap_with_envelope_k1(body)
                                           : wrap_with_park_k2(body, wipe_after);
 }
@@ -3552,47 +3023,17 @@ std::string AmsBackendCfs::load_gcode(int idx, CfsMacroVariant variant, bool for
         return "";
     }
     if (variant == CfsMacroVariant::K1) {
-        // K1 official CFS upgrade firmware — fresh load, nozzle empty. The feed
-        // steps follow the firmware's BOX_LOAD_MATERIAL_WITHOUT_MATERIAL chain
-        //   (M104 → CHECK_MATERIAL → EXTRUDE → EXTRUDER_EXTRUDE → FLUSH),
-        // carrying explicit TNN= on the two commands that take it rather than
-        // relying on the box's implicit "current TN", which keeps the script
-        // independent of Tnn_map state.
-        //
-        // BOX_MATERIAL_FLUSH is emitted BARE. It has no TNN parameter: box.cfg
-        // documents it as `BOX_MATERIAL_FLUSH LEN=100 VELOCITY=360 TEMP=220`,
-        // and cmd_material_flush reads only LEN/VELOCITY/TEMP/PERCENT,
-        // defaulting from the [box] Tn_retrude / Tn_extrude_velocity /
-        // Tn_extrude_temp keys.
-        //
-        // The script ends at the flush: cmd_material_flush finishes with a
-        // nozzle clean and a small retract of its own, so a BOX_NOZZLE_CLEAN
-        // after it wipes a nozzle that was just wiped and buys a second trip to
-        // the cleaning positions. The firmware's WITHOUT_MATERIAL chain ends
-        // there for the same reason. A swap wipes explicitly instead, because
-        // there the clean clears the OLD material after the cut, before any
-        // flush has run.
-        //
-        // BOX_GO_TO_EXTRUDE_POS is ours — the WITHOUT_MATERIAL chain carries no
-        // positioning. It stays because the flush purges wherever the toolhead
-        // is standing, and the WITH_MATERIAL chain uses this same command to put
-        // it over the configured extrude position first.
-        //
-        // BOX_EXTRUDER_EXTRUDE drives the toolhead extruder to grab what the
-        // cassette just fed; without it the box feeds and the nozzle never
-        // extrudes. Homing is handled upstream by dispatch_action_script; do NOT
-        // add IF_NEED_HOME here. Envelope (wrap_with_envelope_k1) adds
-        // ERROR_CLEAR / CHECK_MATERIAL / fan save+restore / MOVE_TO_SAFE_POS.
+        // The firmware's own BOX_LOAD_MATERIAL_WITHOUT_MATERIAL chain, with the slot named and the
+        // toolhead put over the chute first, since the flush purges wherever it stands.
+        // BOX_MATERIAL_FLUSH takes no TNN and ends in its own clean, so no wipe follows.
+        // BOX_EXTRUDER_EXTRUDE makes the toolhead grab what the box fed.
         return wrap_with_envelope_k1("BOX_GO_TO_EXTRUDE_POS\n"
                                      "BOX_EXTRUDE_MATERIAL TNN=" +
                                      tnn + "\nBOX_EXTRUDER_EXTRUDE TNN=" + tnn +
                                      "\nBOX_MATERIAL_FLUSH");
     }
-    // Use CR_BOX_* commands directly — M8200 macro's Jinja2 `params.I|int` is broken
-    // on Creality's Klipper fork (always evaluates to 0, loading T1A regardless of I= value).
-    // CR_BOX_PRE_OPT is required before extrude — sets CFS to material-change mode.
-    // CR_BOX_WASTE must follow CR_BOX_EXTRUDE (purges transition material).
-    // wipe_after=true: nozzle is full of fresh filament; wipe before parking.
+    // Not M8200: its `params.I|int` always reads 0 on Creality's Klipper and loads T1A. PRE_OPT
+    // puts the box in material-change mode, and WASTE must follow EXTRUDE.
     return wrap_with_park(variant,
                           "CR_BOX_PRE_OPT\nCR_BOX_EXTRUDE TNN=" + tnn +
                               "\nCR_BOX_WASTE\nCR_BOX_FLUSH TNN=" + tnn + "\nCR_BOX_END_OPT",
@@ -3601,47 +3042,18 @@ std::string AmsBackendCfs::load_gcode(int idx, CfsMacroVariant variant, bool for
 
 std::string AmsBackendCfs::unload_gcode(CfsMacroVariant variant) {
     if (variant == CfsMacroVariant::Fork) {
-        // Bare BOX_UNLOAD. It takes an optional MANUAL=0|1 (a user-driven
-        // unload that skips the automated path) and explicitly REJECTS SLOT —
-        // cmd_unload raises "BOX_UNLOAD no longer accepts SLOT". We always want
-        // the automated path, so no parameters at all.
+        // box.py rejects a SLOT, and MANUAL=1 would skip the automated path.
         return "BOX_UNLOAD";
     }
     if (variant == CfsMacroVariant::K1) {
-        // K1: the step list follows the firmware's BOX_QUIT_MATERIAL chain
-        // (ERROR_CLEAR → CHECK_MATERIAL → CUT → RETRUDE), but parks through the
-        // envelope's BOX_MOVE_TO_SAFE_POS where BOX_QUIT_MATERIAL ends at
-        // BOX_GO_TO_BOX_EXTRUDE_POS. The divergence is intentional (#1278).
-        //
-        // safe_pos_y is the coordinate the firmware designates as clear of the
-        // box and cutter hardware, and BOX_MOVE_TO_SAFE_POS is where every other
-        // box operation parks. BOX_GO_TO_BOX_EXTRUDE_POS moves to the retrude
-        // working position instead; inside BOX_QUIT_MATERIAL it is the setup
-        // move for a BOX_RETRUDE_MATERIAL_WITH_TNN step that ships commented
-        // out, so on stock firmware it leaves the toolhead standing at a work
-        // position with nothing following it. A standalone unload is better off
-        // ending somewhere the firmware calls safe.
-        //
-        // BOX_CUT_MATERIAL handles the cut; BOX_RETRUDE_MATERIAL is the no-TNN
-        // retract primitive (operates on the currently-loaded slot tracked by
-        // the box driver) — the same one BOX_QUIT_MATERIAL uses in box.cfg.
-        // Nozzle is empty after the cut+retract, so no wipe. Homing handled
-        // upstream.
+        // The firmware's BOX_QUIT_MATERIAL chain, parked at the safe position instead of the
+        // working position it stops at (#1278).
         return wrap_with_envelope_k1("BOX_CUT_MATERIAL\n"
                                      "BOX_RETRUDE_MATERIAL");
     }
-    // The cut is BOX_CUT_MATERIAL, the firmware's own positioned cut. CR_BOX_CUT
-    // is a bare cutter primitive that strikes from wherever the toolhead
-    // stands, and needs the caller to stand at [box] pre_cut_pos first; the
-    // envelope leaves the head at the purge chute, where that strike runs into
-    // the frame on a K2 Pro.
-    //
-    // Unload ends with CR_BOX_RETRUDE — the nozzle is empty (cut + retracted),
-    // so no wipe needed. Skipping the wipe also avoids the wipe macro pushing
-    // anything back into the hotend during a "filament-out" state.
-    // BOX_MODE_WAIT before CR_BOX_RETRUDE mirrors the stock
-    // BOX_QUIT_MATERIAL_RETRUDE_MATERIAL sequence (state-machine settle
-    // after the cut).
+    // BOX_CUT_MATERIAL moves to the cutter first. The bare CR_BOX_CUT strikes from where the
+    // toolhead stands, which here is the purge chute, and hits the frame on a K2 Pro. The nozzle
+    // ends empty, so no wipe.
     return wrap_with_park(variant,
                           "CR_BOX_PRE_OPT\nBOX_CUT_MATERIAL\nBOX_MODE_WAIT\n"
                           "CR_BOX_RETRUDE\nCR_BOX_END_OPT",
@@ -3650,23 +3062,8 @@ std::string AmsBackendCfs::unload_gcode(CfsMacroVariant variant) {
 
 namespace {
 
-/// Back the filament out of the toolhead with the extruder alone.
-///
-/// With the box stood down the extruder is the only motor left in the path, so
-/// it has to cover the whole distance itself. `[box]` sizes the two halves it
-/// normally splits: `tn_retrude = -10` at the extruder against `tn_extrude =
-/// 140` for the path, with the box's feeder reeling the difference.
-///
-/// 80 mm because that is what the filament actually needs. Measured on a K2
-/// Plus (2026-08-18): QUIT_MATERIAL's own -13.99 mm left it gripped, and another 50 mm
-/// by hand freed it — a release point near 64 mm. Past that the stub is clear of
-/// the gears and further travel just spins them, so the margin costs nothing but
-/// a few seconds. Also the length filament_unload_fallback_gcode() already uses
-/// for a printer with no AMS at all, which is the same physical job.
-/// `tn_retrude_velocity = 600` is the box's own retract speed.
-///
-/// Relative (G91) and restored, so it composes with any caller's positioning
-/// mode. M400 so the caller's park does not overlap the pull.
+/// Moves the filament with the extruder alone, the only motor left with the box stood down. 80 mm
+/// frees it: on a K2 Plus the grip ended near 64 mm. 600 mm/min is the box's own retract speed.
 std::string feed_gcode(bool retract) {
     constexpr int kFeedMm = 80;
     constexpr int kFeedRate = 600; // [box] tn_retrude_velocity
@@ -3683,25 +3080,12 @@ std::string long_retract_gcode() {
 
 std::string AmsBackendCfs::bypass_load_gcode(CfsMacroVariant variant, bool has_load_material) {
     if (has_load_material) {
-        // Creality's own external-spool load, verified in the K2 Plus config
-        // dump: SAVE_GCODE_STATE / BOX_GO_TO_EXTRUDE_POS / FILAMENT_RACK_SAVE_FAN
-        // / FILAMENT_RACK_PRE_FLUSH / FILAMENT_RACK_SET_TEMP (guarded on the
-        // toolhead switch) / FILAMENT_RACK_FLUSH (same guard) /
-        // FILAMENT_RACK_RESTORE_FAN / SET_COOL_TEMP / BOX_MOVE_TO_SAFE_POS /
-        // RESTORE_GCODE_STATE. Heat, feed and park all live inside it.
+        // Creality's own external-spool load: heat, feed and park are all in it.
         return "LOAD_MATERIAL";
     }
 
-    // Fallback for a CFS printer that does not define LOAD_MATERIAL. The
-    // mirror of the unload fallback, using only primitives this dialect already
-    // emits, and the same 80 mm at 600 mm/min run the other way: the unload
-    // backs the filament out of the toolhead path, so the load pushes it back
-    // down the same path. The panel preheats before dispatching either op, so
-    // temperature is not this script's job.
-    //
-    // No purge: the caller has no material temperature to purge at here, and a
-    // load that leaves the previous colour in the nozzle is recoverable from the
-    // Extrusion panel, while a blind purge at the wrong temperature is not.
+    // For a printer without LOAD_MATERIAL: the unload fallback run the other way. The panel has
+    // preheated. No purge, since the material's temperature is not known here.
     return std::string("SAVE_GCODE_STATE NAME=helix_cfs_bypass\n"
                        "BOX_GO_TO_EXTRUDE_POS\n") +
            feed_gcode(/*retract=*/false) +
@@ -3711,41 +3095,14 @@ std::string AmsBackendCfs::bypass_load_gcode(CfsMacroVariant variant, bool has_l
 
 std::string AmsBackendCfs::bypass_unload_gcode(CfsMacroVariant variant, bool has_quit_material) {
     if (has_quit_material) {
-        // Creality's own external-spool unload, plus the retract it leaves out.
-        //
-        // QUIT_MATERIAL is SAVE_GCODE_STATE / BOX_GO_TO_EXTRUDE_POS /
-        // FILAMENT_RACK_SET_TEMP (guarded on the toolhead switch) /
-        // BOX_MOVE_TO_CUT + M400 / G91 G0 E-10 F360 G90 M400 (same guard) /
-        // BOX_MOVE_TO_SAFE_POS / SET_COOL_TEMP / RESTORE_GCODE_STATE. Heat, cut
-        // and park all live inside it, so it goes out bare.
-        //
-        // Its 10 mm is not a full unload and is not meant to be: `[box]` on a
-        // K2 Plus carries `tn_retrude = -10` against `tn_extrude = 140`, so the
-        // extruder only ever breaks the grip and the box's feeder motors reel
-        // the rest back down the tube. A bypass spool has no feeder. Measured on
-        // a K2 Plus 2026-08-18: QUIT_MATERIAL alone moved E by -13.99 mm and
-        // left the filament still gripped by the gears.
-        //
-        // The tail runs on a nozzle SET_COOL_TEMP has already targeted to 0.
-        // Accepted: the hotend is still within a few degrees of the panel's
-        // preheat for the ~14 s the retract takes.
+        // Creality's own external-spool unload: heat, cut and park are all in it, but it retracts
+        // only 10 mm, because in a bay unload the box reels in the rest. The tail runs with the
+        // heater already off, while the nozzle is still hot.
         return "QUIT_MATERIAL\n" + long_retract_gcode();
     }
 
-    // Fallback for a CFS printer that does not define QUIT_MATERIAL. Same shape
-    // as the vendor macro, built only from primitives this dialect's own unload
-    // already emits, so it introduces no new command-presence risk:
-    // BOX_GO_TO_EXTRUDE_POS and BOX_MOVE_TO_SAFE_POS on both, and
-    // BOX_CUT_MATERIAL, the firmware's positioned cut, on both. The cutter is
-    // toolhead-side and needs no bay. Never the K2's bare CR_BOX_CUT: it
-    // strikes from wherever the toolhead stands, and here that is the purge
-    // chute, not [box] pre_cut_pos.
-    //
-    // Deliberately NOT wrap_with_park()/wrap_with_envelope_k1(): those envelopes
-    // exist to hand the box a bay operation (BOX_MODE_WAIT, CR_BOX_PRE_OPT /
-    // CR_BOX_END_OPT, BOX_CHECK_MATERIAL), and a stood-down box is exactly what
-    // has no answer for any of them. The vendor macro skips them too.
-    //
+    // For a printer without QUIT_MATERIAL, from commands our own unload already uses. No envelope:
+    // a box that is stood down answers no bay operation.
     return std::string("SAVE_GCODE_STATE NAME=helix_cfs_bypass\n"
                        "BOX_GO_TO_EXTRUDE_POS\n"
                        "BOX_CUT_MATERIAL\nM400\n") +
@@ -3756,11 +3113,7 @@ std::string AmsBackendCfs::bypass_unload_gcode(CfsMacroVariant variant, bool has
 
 std::string AmsBackendCfs::swap_gcode(int idx, CfsMacroVariant variant, bool fork_select_slot) {
     if (variant == CfsMacroVariant::Fork) {
-        // BOX_SELECT_SLOT, or T<n> on firmware without print mapping: box.py
-        // routes either through its change engine, which cuts, retracts, loads
-        // and flushes as one operation. There is no BOX_CHANGE; that name
-        // appears only in a user-written alias macro that this firmware does
-        // not define.
+        // box.py cuts, retracts, loads and flushes on either. It has no BOX_CHANGE.
         constexpr int kCfsMaxSlots = 16;
         if (idx < 0 || idx >= kCfsMaxSlots) {
             spdlog::error("[AMS CFS] Invalid slot index for swap: {}", idx);
@@ -3774,15 +3127,8 @@ std::string AmsBackendCfs::swap_gcode(int idx, CfsMacroVariant variant, bool for
         return "";
     }
     if (variant == CfsMacroVariant::K1) {
-        // K1: nozzle loaded — follows the firmware BOX_LOAD_MATERIAL_WITH_MATERIAL
-        // step list, with explicit TNN= on the commands that take it:
-        //   ERROR_CLEAR → CHECK_MATERIAL → CUT → RETRUDE → GO_TO_EXTRUDE_POS →
-        //   NOZZLE_CLEAN → EXTRUDE → EXTRUDER_EXTRUDE → FLUSH → safe park.
-        // No BOX_MODE_WAIT on K1 firmware. BOX_EXTRUDER_EXTRUDE between EXTRUDE
-        // and FLUSH is the same auto-extrude fix as the fresh-load path (#968).
-        // Wipe (NOZZLE_CLEAN) precedes the new feed here exactly as the firmware
-        // WITH_MATERIAL chain does. BOX_MATERIAL_FLUSH is bare — it takes
-        // LEN/VELOCITY/TEMP only, never TNN. Homing handled upstream.
+        // The firmware's own BOX_LOAD_MATERIAL_WITH_MATERIAL chain, with the slot named. The wipe
+        // clears the old material, so it comes before the feed.
         return wrap_with_envelope_k1("BOX_CUT_MATERIAL\n"
                                      "BOX_RETRUDE_MATERIAL\n"
                                      "BOX_GO_TO_EXTRUDE_POS\n"
@@ -3791,12 +3137,8 @@ std::string AmsBackendCfs::swap_gcode(int idx, CfsMacroVariant variant, bool for
                                      tnn + "\nBOX_EXTRUDER_EXTRUDE TNN=" + tnn +
                                      "\nBOX_MATERIAL_FLUSH");
     }
-    // Full swap: unload current (cut+retract) then load new slot, all in one
-    // session. The cut is BOX_CUT_MATERIAL for the same reason as unload_gcode:
-    // CR_BOX_CUT strikes from wherever the toolhead stands. BOX_MODE_WAIT
-    // interposed after the cut (let the cutter recover) and before
-    // CR_BOX_EXTRUDE (new slot's state-machine handoff).
-    // Ends with flush of the NEW filament so wipe is required, same as load.
+    // Cut and retract, then load. BOX_MODE_WAIT after the cut and before the feed lets the box
+    // settle.
     return wrap_with_park(variant,
                           "CR_BOX_PRE_OPT\nBOX_CUT_MATERIAL\nBOX_MODE_WAIT\n"
                           "CR_BOX_RETRUDE\nBOX_MODE_WAIT\n"
@@ -3807,12 +3149,10 @@ std::string AmsBackendCfs::swap_gcode(int idx, CfsMacroVariant variant, bool for
 
 // Sub-phases of our own scripts
 //
-// A stock box says nothing of the step it is at, so the heat, cut, retract, feed and purge of a
-// script are read off the toolhead switch and the nozzle target:
-//   - switch true -> false: the cut is done
-//   - switch false -> true: the new filament reached the extruder
-//   - target more than 10 degrees above where heating ended: the purge
-// A box that publishes `operation` names its own steps (apply_box_operation()).
+// A stock box does not name its step, so it is read off the toolhead switch and the nozzle target:
+// the switch clears when the cut is done and trips when the new filament arrives, and a target well
+// above where heating ended is the purge. A box that publishes `operation` names its own
+// (apply_box_operation()).
 
 namespace {
 
@@ -3845,9 +3185,7 @@ BoxStepLook box_step_look(cfs::BoxStepName name, bool cooling) {
         return {lv_tr("Feed filament"), AmsAction::LOADING, false};
     case BoxStepName::Purge:
         return {lv_tr("Purge"), AmsAction::PURGING, false};
-    // The wait for the print's own nozzle temperature after the purge, which
-    // ran at the hotter of the two filaments' temperatures, so often a cool-down
-    // (the module forces the part fan on for it).
+    // The wait for the print's own temperature after a purge at the hotter of the two.
     case BoxStepName::Temperature:
         if (cooling) {
             return {lv_tr("Cool nozzle"), std::nullopt, true};
@@ -3996,9 +3334,8 @@ void AmsBackendCfs::apply_box_operation(const nlohmann::json& operation) {
         job_.mark_stopped(false);
         user_stop_text_.clear();
         box_error_lines_at_frame_ = box_error_lines_.load(std::memory_order_relaxed);
-        // The module raises its stop in the reactor slice that starts the pull or insert step, so
-        // the last running frame still shows that step ahead. Outside a print the command just
-        // ends there; in one the stopped frame can trail the script's answer.
+        // The step is still ahead in the last running frame (BoxUserStep). In a print, the stopped
+        // frame can come after the script's answer.
         box_user_step_.reset();
         if (box_operation_->kind != cfs::BoxOperationKind::Unload) {
             for (size_t i = 0; i < box_operation_->steps.size(); ++i) {
@@ -4068,9 +3405,8 @@ void AmsBackendCfs::note_user_stop_locked() {
 }
 
 bool AmsBackendCfs::keeps_optimistic_slot_locked() const {
-    // A box that reports its command says itself when nothing is loaded, so only
-    // a fresh load this app dispatched (the slot it names is not the box's yet)
-    // keeps the slot through a frame that reports none.
+    // A box that reports its command also says when nothing is loaded. Only a load this app sent
+    // keeps its slot, which the box does not name yet.
     if (box_operation_running_locked()) {
         return job_.running() && (box_operation_->kind == cfs::BoxOperationKind::Load ||
                                   box_operation_->kind == cfs::BoxOperationKind::Resume);
@@ -4137,14 +3473,8 @@ void AmsBackendCfs::on_extruder_temp_change_locked(int new_temp_deci, int new_ta
         }
     }
 
-    // Purge detection: target rises >10°C above the post-heat baseline. The
-    // K2 macro raises target multiple times — a 220→235 "operational" jump
-    // very early (before cut), then 235→240 (flush_max_temp) at purge.
-    // Macro variants may also do a single 220→240 jump well before feed.
-    // Latch the target-jump observation in pending_purge_target regardless
-    // of filament state, then promote to seen_purge_signal once the feed
-    // physically completes (seen_filament_rise = true). UNLOAD has no rise,
-    // so promotion never happens and purge correctly stays off.
+    // More than 10 degrees above where heating ended. The K2 macro also raises the target early,
+    // before the cut, so the jump counts only once new filament has arrived.
     if (phase_tracker_.reached_target_once && phase_tracker_.baseline_target_deci > 0 &&
         new_target_deci > phase_tracker_.baseline_target_deci + 100 /* 10°C deci */ &&
         !phase_tracker_.pending_purge_target) {
@@ -4192,18 +3522,11 @@ void AmsBackendCfs::report_phase_locked() {
 AmsBackendCfs::PhaseVerdict AmsBackendCfs::verify_phase_outcome(AmsAction op, bool sensor_ever_read,
                                                                 bool filament_at_end,
                                                                 bool bypass_unload) {
-    // Only the two operations that carry a filament end-state contract are
-    // judged. The synthesized sub-phases (CUTTING/PURGING) reach system_info_
-    // but never PhaseTracker::intent, and everything else (SELECTING,
-    // RESETTING, ...) makes no promise about the nozzle.
+    // Only a load and an unload promise anything about the nozzle.
     if (op != AmsAction::LOADING && op != AmsAction::UNLOADING) {
         return PhaseVerdict::Ok;
     }
 
-    // Without a real reading, filament_at_end is a default rather than an
-    // observation. Claiming a failure from it would put a modal on every
-    // successful operation on a printer whose toolhead switch is absent or has
-    // not reported yet — strictly worse than staying quiet.
     if (!sensor_ever_read) {
         return PhaseVerdict::Unverifiable;
     }
@@ -4212,10 +3535,7 @@ AmsBackendCfs::PhaseVerdict AmsBackendCfs::verify_phase_outcome(AmsAction op, bo
         return PhaseVerdict::LoadDidNotReachNozzle;
     }
     if (op == AmsAction::UNLOADING && filament_at_end) {
-        // A bypass unload is finished when the tip is clear of the melt zone,
-        // which is well short of the toolhead switch. Filament still detected is
-        // the expected end state, not a failure — the manual-pull prompt is what
-        // closes the operation out.
+        // Filament is still at the switch by design; the manual-pull prompt ends the operation.
         if (bypass_unload) {
             return PhaseVerdict::Ok;
         }
@@ -4233,9 +3553,8 @@ std::string AmsBackendCfs::phase_verdict_message(PhaseVerdict verdict, bool spoo
                        "the toolhead sensor still sees no filament. Check that the spool is "
                        "seated and the path is clear, then try again.");
     case PhaseVerdict::UnloadLeftFilament:
-        // The box retract (BOX_RETRUDE_MATERIAL / CR_BOX_RETRUDE) pulls through
-        // the box, which no longer holds a used-up spool's tail. Composed from
-        // two catalog keys, so refresh_translated_texts() re-words it.
+        // The box cannot pull back a tail that has left it. Two catalog keys, so
+        // refresh_translated_texts() can word it again.
         if (spool_used_up) {
             return std::string(lv_tr("This spool ran out, so the CFS cannot pull the leftover "
                                      "filament back.")) +
@@ -4307,9 +3626,7 @@ int AmsBackendCfs::unaccounted_toolhead_clear_slot() const {
 
 std::optional<bool> AmsBackendCfs::toolhead_filament_unaccounted() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    // Klipper reports filament_detected null until the sensor takes a first
-    // reading; before that (and on sensor-less printers) the default is not
-    // an observation — refuse to conclude.
+    // null until the first reading, and forever on a printer without the switch.
     if (!filament_sensor_seen_) {
         return std::nullopt;
     }
@@ -4321,22 +3638,8 @@ std::optional<helix::ErrorEvent> AmsBackendCfs::current_error() const {
     if (system_info_.action != AmsAction::ERROR || system_info_.operation_detail.empty()) {
         return std::nullopt;
     }
-    // AmsErrorBridge polls this on the rising edge into ERROR.
-    //
-    // Deliberately NOT build_recovery_actions(): that set is built for the
-    // runout give-up path, where the job is paused and "Resume" is the whole
-    // point. A phase-verification failure is usually a manual load from the
-    // filament panel with no print running at all, so RESUME would either do
-    // nothing or restart an unrelated job.
-    //
-    // Reset CFS alone. It clears the latched box error, moves no filament, and
-    // stays tappable on a cold nozzle. The natural retry is the user tapping
-    // Load again, which re-runs the whole envelope from a clean state.
-    //
-    // The firmware's own retry lever, BOX_TNN_RETRY_PROCESS, is deliberately
-    // not wired: it can move axes, heat, flush, AND resume a paused print on
-    // success. That last side effect makes it a poor fit for a button on a
-    // "load failed" modal, and it has not been proven on hardware (#968).
+    // Only Reset CFS: it moves nothing and works cold, and there is usually no print to resume. The
+    // firmware's BOX_TNN_RETRY_PROCESS may resume a paused print, so it is not offered.
     std::vector<helix::RecoveryAction> actions;
     if (const std::string clear = reset_gcode(macro_variant_); !clear.empty()) {
         actions.push_back({lv_tr("Reset CFS"), clear, "cfs::error_clear", "danger"});
@@ -4402,21 +3705,8 @@ std::string AmsBackendCfs::reset_gcode(CfsMacroVariant variant) {
 }
 
 std::string AmsBackendCfs::recover_gcode(CfsMacroVariant variant) {
-    // K1 does not have BOX_ERROR_RESUME_PROCESS. Verified by symbol grep of
-    // box_wrapper.cpython-38-mipsel-linux-gnu.so in the CR4CU220812S11
-    // v2.3.5.34 OTA image: neither the command string nor a
-    // cmd_error_resume_process handler is present, so emitting it on a K1
-    // returns "Unknown command" and the box is never resumed.
-    //
-    // BOX_TNN_RETRY_PROCESS is NOT the substitute despite being present. It
-    // maps to cmd_Tnn_retry_process and retries a specific tool change — the
-    // blob carries "TNN[%s] or LAST_TNN[%s] not in Tnn gcode", so it needs
-    // tool-change context a generic recover() has no business inventing.
-    //
-    // Plain RESUME is the right lever, for the same reason build_recovery_actions()
-    // already prefers it on K2: the firmware reaches the box half of recovery FROM
-    // RESUME, and it is the only command that also restarts the job. A latched box
-    // error still needs reset_gcode() (BOX_ERROR_CLEAR), which K1 does have.
+    // The other modules have no BOX_ERROR_RESUME_PROCESS; on a K1 it is an unknown command. RESUME
+    // reaches the box's half of the recovery by itself (CREALITY_CFS_K1_INTERNALS.md).
     return variant == CfsMacroVariant::K2 ? "BOX_ERROR_RESUME_PROCESS" : "RESUME";
 }
 
@@ -4424,24 +3714,13 @@ std::vector<helix::RecoveryAction> AmsBackendCfs::build_recovery_actions() const
     // Caller holds mutex_.
     std::vector<helix::RecoveryAction> actions;
 
-    // Primary: plain RESUME, deliberately NOT recover_gcode()'s
-    // BOX_ERROR_RESUME_PROCESS. That command only drives the box half of the
-    // recovery and leaves the job paused; the firmware reaches it FROM `RESUME`
-    // via RESUME_EXTERNAL_PROCESS (gcode_macro.cfg), and it early-returns unless
-    // the box is enabled AND print_stats.state is already 'paused'. RESUME is
-    // therefore the only button that both restarts the job and lets the box do
-    // its part. Resuming extrudes on the next move, so the hotend has to be up:
-    // the give-up path stops the print and idle_timeout or the post-op cooldown
-    // has usually taken the heater down by the time anyone taps this.
+    // RESUME, not BOX_ERROR_RESUME_PROCESS: that one leaves the job paused, and RESUME runs it. The
+    // next move extrudes, so the nozzle must be hot, and by now it has usually cooled.
     actions.push_back({lv_tr("Resume"), "RESUME", "cfs::resume", "primary",
                        /*needs_hot_nozzle=*/true});
 
-    // Last resort. RESUME silently does nothing when the box latched an error or
-    // was disabled (the `enable != 0` half of BOX_ERROR_RESUME_PROCESS's guard),
-    // and this is the lever that clears that. Same label and gcode the generic
-    // classifier offers for key840 so the button reads the same wherever it
-    // appears; reset_gcode() rather than a second "BOX_ERROR_CLEAR" literal.
-    // Clears state only — no filament moves, so it stays tappable cold.
+    // For a box that latched an error or was disabled, where RESUME does nothing. Moves no
+    // filament, so it works cold.
     if (const std::string clear = reset_gcode(macro_variant_); !clear.empty()) {
         actions.push_back({lv_tr("Reset CFS"), clear, "cfs::error_clear", "danger"});
     }
@@ -4528,17 +3807,10 @@ void AmsBackendCfs::watch_flat_runout_episode(const nlohmann::json& state) {
 std::optional<helix::ErrorEvent>
 AmsBackendCfs::classify_error(const std::string& raw_line,
                               const helix::ClassifyContext& ctx) const {
-    // `!!` lines are NOT ours. Every CFS fault Klipper broadcasts carries a
-    // key8xx code that error_classify::classify() already decodes (CRITICAL, and
-    // a "Reset CFS" action for key840). Claiming them here would either
-    // duplicate that or silently replace it. The give-up messages below arrive
-    // on the plain response channel instead, which no classifier looks at today.
+    // The generic classifier decodes every key8xx code. The messages below come on the plain
+    // response channel.
     if (helix::is_bang_line(raw_line)) {
-        // The one side effect of classifying: a key8xx line marks a box fault
-        // the firmware may hold latched, for the job-end clear. Safe from every
-        // caller, including the router's synthesized RPC-rejection copy and the
-        // demo overlays: a mark too many costs one BOX_ERROR_CLEAR at the end of
-        // the job, which clears nothing when no error is latched.
+        // A mark too many costs one BOX_ERROR_CLEAR at the end of the job.
         if (is_box_fault_line(raw_line)) {
             box_fault_reported_ = true;
         }
@@ -4548,13 +3820,10 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
         return std::nullopt;
     }
 
-    // box.py keeps printing when a slot runs dry, on the filament still in the
-    // tube, and says so only on the console: "[BOX]: Box 1, slot 2 ran out.
-    // The print carries on with the filament left in the tube." Its clog
-    // detector cannot count meanwhile, so the user is warned the way the stock
-    // box's runout is (handle_box_frame). A notice, not an ErrorEvent: the
-    // router presents every event as an error. Nothing is claimed, so the line
-    // still reaches every other reader.
+    // box.py prints on from the tube when a slot runs dry and says so only on the console: "[BOX]:
+    // Box 1, slot 2 ran out. The print carries on with the filament left in the tube." A notice,
+    // since the router shows every event as an error, and the line still reaches every other
+    // reader.
     const std::string_view text = helix::strip_respond_info_prefix(raw_line);
     // motor_control.py's CALIBRATE_CUT_POS, from our routine or a console:
     // "Cut calibration saved cut_pos_x=-8.7000".
@@ -4592,13 +3861,8 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
         }
     }
 
-    // The box only ever reaches these messages from its runout handler, and that
-    // handler runs behind a pause: [filament_switch_sensor filament_sensor] has
-    // pause_on_runout = true, so Klipper issues PAUSE first and only then runs
-    // runout_gcode -> BOX_CHECK_MATERIAL_REFILL (verified in the live K2 Plus
-    // config dump). Requiring PAUSED is what keeps a human echoing the same words
-    // into the console, or poking the macro by hand on an idle machine, from
-    // popping a runout modal.
+    // The box says this only from its runout handler, which Klipper runs after PAUSE. So the same
+    // words typed into the console of an idle printer raise nothing.
     if (!ctx.is_paused) {
         return std::nullopt;
     }
@@ -4607,44 +3871,23 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
     // the remainder so a firmware that drops the prefix still hits.
     std::string detail(helix::strip_respond_info_prefix(raw_line));
 
-    // The two give-up paths, matched on the distinctive fragment rather than the
-    // whole sentence. These are untranslated English literals emitted by one
-    // Creality firmware build, so the exact wording is the least durable part of
-    // this: matching a fragment survives the surrounding sentence being reworded
-    // ("no identical supplies" / "there are no identical supplies", "disable
-    // material automatic refill" / "material automatic refill is disabled").
-    // All four literals below were read directly out of
-    // box_wrapper.cpython-38-mipsel-linux-gnu.so in CR4CU220812S11_ota_img_
-    // V2.3.5.34, so these are the firmware's exact words, not guesses.
+    // Fragments rather than whole sentences, so a reworded message still matches. All four literals
+    // are from box_wrapper in the K1's V2.3.5.34 image.
     const bool no_matching_spool = helix::text_io::contains_ignore_case(detail, "identical suppl");
-    // Two spellings for "auto-refill did not run": the long-form
-    // "disable material automatic refill" and the terse "no auto refill".
-    // The latter shares no fragment with the former — it says "auto refill",
-    // not "automatic refill", and never says "disab" — so it needs its own arm.
+    // "no auto refill" shares no fragment with "disable material automatic refill".
     const bool refill_disabled =
         (helix::text_io::contains_ignore_case(detail, "automatic refill") &&
          helix::text_io::contains_ignore_case(detail, "disab")) ||
         helix::text_io::contains_ignore_case(detail, "no auto refill");
-    // Third give-up path. The wrapper HAS a same_material group for the
-    // exhausted slot, but no member of it currently reports material at its
-    // sensor — so there is nothing to switch to even though the printer is
-    // configured correctly. Different cause and different user fix from
-    // no_matching_spool, which means no compatible group exists at all.
-    //
-    // Note this string contains none of the fragments above and not even
-    // "refill", so without this arm it falls through every tier, the weak one
-    // included: the print pauses with no modal at all.
+    // The slot has a matching group, but no member of it reports material: another cause than
+    // no_matching_spool, with another fix.
     const bool no_tray_available =
         helix::text_io::contains_ignore_case(detail, "tray with ingredient");
 
     std::lock_guard<std::mutex> lock(mutex_);
 
-    // Fallback tier, for the day the wording changes out from under both matches
-    // above. It asks for far less of the string — only that the line is about
-    // refilling — and makes up the difference with machine state: the box itself
-    // says there is no filament at the gate (filament_useup / the flat schema's
-    // filament_detected) and the job is paused. Weaker evidence, so it surfaces
-    // the firmware's own words rather than a claim about which give-up path ran.
+    // For a wording none of these match: a line about refilling, on a paused job, with no filament
+    // at the gate. Weaker evidence, so it shows the firmware's own words.
     const bool weak_refill_hint = !no_matching_spool && !refill_disabled && !no_tray_available &&
                                   helix::text_io::contains_ignore_case(detail, "refill") &&
                                   system_info_.filament_runout;
@@ -4676,9 +3919,7 @@ AmsBackendCfs::classify_error(const std::string& raw_line,
 
     helix::ErrorEvent e = helix::make_ams_fault_event(
         helix::ErrorSource::CFS, lv_tr("Filament Runout"), message, build_recovery_actions());
-    // The firmware's untranslated wording is the cross-channel dedup identity —
-    // make_ams_fault_event leaves raw_detail empty, and without it the router
-    // would record only the translated sentence, which nothing else can match.
+    // The untranslated line, by which the router recognizes the same fault on another channel.
     e.raw_detail = detail;
     return e;
 }
@@ -4687,12 +3928,7 @@ helix::printer::EndlessSpoolCapabilities AmsBackendCfs::get_endless_spool_capabi
     std::lock_guard<std::mutex> lock(mutex_);
     using namespace helix::printer;
 
-    // No frame has carried the enable bit yet, so endless_spool_enabled is
-    // still its constructed default. Answering Off from that default states
-    // "will not switch spools on runout" on no evidence, and the real frame
-    // then contradicts it. Unknown says we do not know and NotReady says why,
-    // same as AmsBackendHappyHare::get_endless_spool_capabilities. A unit
-    // being up is no proxy: the box sends units and the bit independently.
+    // Until a frame states the bit, Off would be a guess. A unit being up does not mean it came.
     if (!endless_spool_enable_reported_) {
         return {.availability = EndlessSpoolAvailability::Available,
                 .enabled = EndlessSpoolEnabled::Unknown,
@@ -4700,14 +3936,8 @@ helix::printer::EndlessSpoolCapabilities AmsBackendCfs::get_endless_spool_capabi
                 .restriction = EndlessSpoolRestriction::NotReady};
     }
 
-    // Honest enablement (#1391): auto_refill on promises a refill ATTEMPT, but
-    // the box only swaps between same_material-identical spools, so when every
-    // group is a singleton a runout stops the print despite the setting being
-    // on. Say so. Only when the frame actually carried the grouping, though:
-    // the flat dialect never sends same_material, and no data is not a
-    // negative. endless_spool_config_from_groups() already encodes "a group of
-    // one backs nothing up" (and drops singletons), so this reads that rule
-    // instead of restating it.
+    // The box swaps only between identical spools, so with every group a single lane a runout stops
+    // the print (#1391). A frame that never stated the groups proves nothing.
     EndlessSpoolEnabled enabled =
         system_info_.endless_spool_enabled ? EndlessSpoolEnabled::On : EndlessSpoolEnabled::Off;
     // A flat module's swap plan covers the loaded spool alone.
@@ -4737,17 +3967,11 @@ AmsError AmsBackendCfs::apply_endless_spool_enabled(bool enabled) {
     if (auto err = reject_if_flat_schema("Endless Spool"); !err.success()) {
         return err;
     }
-    // Setter, not a toggle: the handler reads ENABLE via gcmd.get_int, and
-    // Creality's own master-server sends an explicit ENABLE=1/0 on both
-    // families ([A]: string tables in CR4CU220812S11 V2.3.5.34 and
-    // CR0CN240110C10 V1.1.4.11). The fork registers its own setter for the
-    // same flag.
+    // A setter: the handler reads ENABLE, and Creality's own master-server always sends it.
     const std::string setter = macro_variant_ == CfsMacroVariant::Fork
                                    ? "_BOX_SET_RUNOUT_SWAP ENABLE="
                                    : "BOX_ENABLE_AUTO_REFILL ENABLE=";
-    // Recorded only once Klipper has run it: a dispatch proves nothing, and a
-    // dialect without the command or a rejected send must leave the cache on
-    // the box's last word.
+    // A send that ran, not one that went out: some dialects lack the command.
     return send_endless_spool_switch(setter + (enabled ? "1" : "0"),
                                      [this, enabled]() { record_auto_refill_sent(enabled); });
 }
@@ -4807,10 +4031,7 @@ bool AmsBackendCfs::firmware_lacks_slot_material(int slot) const {
 }
 
 void AmsBackendCfs::record_auto_refill_sent(bool enable) {
-    // The box resends the bit only when it changes, so a send it accepts as
-    // a no-op is never confirmed, and the status line and switch would go on
-    // showing the old value. A later frame that carries the bit overrides
-    // this.
+    // The box resends the bit only when it changes, so it never confirms a value it already held.
     {
         std::lock_guard<std::mutex> lock(mutex_);
         system_info_.endless_spool_enabled = enable;
@@ -4820,13 +4041,8 @@ void AmsBackendCfs::record_auto_refill_sent(bool enable) {
 }
 
 bool AmsBackendCfs::reports_firmware_tool_mapping() const {
-    // Everywhere except the K1 official CFS upgrade firmware, which publishes no
-    // `map` field in its box status — so no frame confirming a remap ever
-    // arrives. Claiming confirmation support there would leave a restore waiting
-    // forever and strand pending_remap.json (#1270).
-    //
-    // This is about the STATUS surface, not the command: BOX_MODIFY_TN itself
-    // works on K1 (it persists tnn_map and the firmware's T0-T15 path reads it).
+    // A K1's status has no `map`, so waiting for one would strand a restore (#1270). The command
+    // itself works there.
     return macro_variant_ != CfsMacroVariant::K1;
 }
 
@@ -4837,9 +4053,7 @@ uint64_t AmsBackendCfs::firmware_tool_mapping_generation() const {
 
 namespace {
 
-// Gcode response lines captured while BOX_FIND_CUT_POS runs. Held by
-// shared_ptr so the WebSocket-thread handler stays valid regardless of the
-// backend's lifetime.
+// What BOX_FIND_CUT_POS printed. Shared, so the WebSocket thread's handler outlives the backend.
 struct CutterWatch {
     std::string found_line; // "Found cut position <axis>: <value>"
     std::string saved_line; // "SAVE_BOX_CFG ok: cut_pos_y=<value>"
@@ -4850,10 +4064,6 @@ std::atomic<int> s_gcode_watch_seq{0};
 } // namespace
 
 std::vector<helix::printer::DeviceSection> AmsBackendCfs::get_device_sections() const {
-    // The box operations are one-shot care commands against the CFS
-    // hardware, so a single maintenance section carries them; a split would be
-    // a taxonomy with one or two members each. The device-operations overlay
-    // renders only actions whose section matches one declared here.
     using helix::printer::device_section;
     // Described by what the section holds on this firmware: Refresh RFID and
     // the link test are each offered only where the firmware supports them.
@@ -4891,9 +4101,7 @@ std::vector<helix::printer::DeviceAction> AmsBackendCfs::get_device_actions() co
     actions.push_back(DA::button("nozzle_clean", "Clean Nozzle", "maintenance", "",
                                  "Wipe nozzle on silicone cleaning strip")
                           .with_machine_motion());
-    // A link test needs a reading that says whether each box answered: only the
-    // Fork's boxes[] carries one. Stock firmware's unit state is not known to
-    // drop when a box stops answering, so it could only ever report a pass.
+    // Only the Fork's boxes[] says whether each box answered.
     if (fork_box_links_.load()) {
         actions.push_back(DA::button("comm_test", "Communication Test", "maintenance", "",
                                      "Test RS-485 link to CFS units"));
@@ -4935,13 +4143,8 @@ std::vector<helix::printer::DeviceAction> AmsBackendCfs::get_device_actions() co
 AmsError AmsBackendCfs::do_execute_device_action(const std::string& action_id,
                                                  const std::any& value) {
     if (action_id == "refresh_rfid") {
-        // Probe every connected CFS unit's RFID tags. Inserting a spool does NOT
-        // auto-read its tag: the box reports vender/color/material as sentinels
-        // until BOX_INFO_REFRESH scans them (spool then shows as "unknown"/empty
-        // in the UI until refreshed). ADDR is the 1-based unit index; NUM is a
-        // per-slot bitflag (A=1, B=2, C=4, D=8), so NUM=15 (0b1111) refreshes all
-        // four slots of the unit. Sent verbatim on both K2 and K1 macro variants,
-        // like the other BOX_* control commands (prestonbrown/helixscreen#1077).
+        // Reads every connected unit's tags, which an insert does not (#1077). ADDR is the 1-based
+        // unit, NUM a bit per bay.
         std::vector<int> unit_addrs;
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -4978,9 +4181,7 @@ AmsError AmsBackendCfs::do_execute_device_action(const std::string& action_id,
     }
 
     if (action_id == "calibrate_purge_chute") {
-        // The section-detail overlay routes this action to the guided chute
-        // overlay instead of executing it; landing here means the routing
-        // hook did not run (e.g. a future caller bypassing the overlay).
+        // The overlay opens the guided flow instead of running this.
         return AmsErrorHelper::not_supported(
             "Purge chute calibration runs through the guided overlay");
     }
@@ -5088,12 +4289,8 @@ AmsError AmsBackendCfs::do_run_device_action(const std::string& action_id, const
     return AmsErrorHelper::success();
 }
 
-// Cutter / purge-chute calibration and K2 belt tensioning
-//
-// The K1 flows are the stock screen's verified choreography for a K1 Max
-// + CFS on fw 2.3.5.33 (prestonbrown/helixscreen#1282); the chute flow gates on
-// macro_variant_ == K1. The K2 command choice, the shared one-at-a-time send
-// and belt tensioning live in ams_backend_cfs_calibration.cpp (#2059).
+// Calibration. The K1 flows are the stock screen's own, checked on a K1 Max with fw 2.3.5.33
+// (#1282).
 
 AmsError
 AmsBackendCfs::calibrate_cutter(std::function<void(bool ok, const std::string& line)> on_result) {
@@ -5102,11 +4299,8 @@ AmsBackendCfs::calibrate_cutter(std::function<void(bool ok, const std::string& l
         return AmsErrorHelper::not_supported("Cutter calibration");
     }
 
-    // Klipper reports the result on the gcode response stream, not in the
-    // gcode/script RPC reply: listen for the terminal lines while the macro
-    // runs. The handler touches only the shared watch, so it is safe on the
-    // WebSocket thread and after the backend is gone (the entry then stays
-    // registered on the client until teardown, updating a watch nobody reads).
+    // The result comes on the response stream, not in the script's answer. The handler touches only
+    // the shared watch, so it is safe on the WebSocket thread and after the backend is gone.
     auto watch = std::make_shared<CutterWatch>();
     std::string handler;
     if (client_) {
@@ -5194,10 +4388,8 @@ AmsBackendCfs::start_chute_calibration(std::function<void()> on_ready, ChuteStep
         fail(err);
         return true;
     };
-    // XYZ_ZERO is the flow's own full home (~55s incl. PRTouch Z); PREPARE
-    // then parks Y at the box's safe position and extrudes X. Jogging may
-    // only start once both acked. Every step boundary polls the cancel flag:
-    // once the user has left the flow, no further step goes out.
+    // A full home of about 55 s, then PREPARE, which parks Y and extrudes. Each step checks whether
+    // the user has left.
     const AmsError err = execute_gcode(
         "BOX_CUSTOM_COMMAND CMD=XYZ_ZERO",
         [this, on_ready = std::move(on_ready), cancel_requested, prepare_ran, fail,
@@ -5246,9 +4438,7 @@ AmsError AmsBackendCfs::jog_chute_axis(char axis, float delta_mm) {
     if (auto e = refuse_motion_if_printing(); !e.success()) {
         return e;
     }
-    // The stock screen's script form, verbatim: the state save/restore keeps
-    // the caller's absolute/relative mode intact and M400 makes the RPC ack
-    // wait for the move to finish.
+    // The stock screen's own form. M400 makes the answer wait for the move.
     const std::string script =
         fmt::format("SAVE_GCODE_STATE NAME=myMoveState\n G91\n G0 {}{:.3f} F3000\n M400\n"
                     " RESTORE_GCODE_STATE NAME=myMoveState",
@@ -5280,10 +4470,8 @@ AmsError AmsBackendCfs::save_chute_position(std::function<void()> on_saved,
         return AmsError(AmsResult::WRONG_STATE, "Chute save refused: toolhead not homed",
                         lv_tr("Toolhead lost homing"), lv_tr("Start the calibration again"));
     }
-    // The firmware reports the pair it wrote on the gcode response stream;
-    // capture it the way calibrate_cutter watches its lines, with the same
-    // shared_ptr lifetime so the WebSocket-thread handler stays valid even
-    // after the backend is gone.
+    // The firmware reports the pair it wrote on the response stream; watched as in
+    // calibrate_cutter().
     auto watch = std::make_shared<std::string>();
     std::string handler;
     if (client_) {
@@ -5324,10 +4512,8 @@ AmsError AmsBackendCfs::save_chute_position(std::function<void()> on_saved,
                         }
                     });
     };
-    // SAVE_POS reads the LIVE toolhead position into box.cfg's
-    // extrude_pos_x/y (HelixScreen sends no coordinate); Y_SAFE re-parks
-    // after the save so the flow ends in the parked state. The save only
-    // ever runs after PREPARE, so a failure always re-parks.
+    // The firmware saves the live position; no coordinate is sent. Only ever after PREPARE, so a
+    // failure re-parks too.
     auto fail = [this, token, on_failed = std::move(on_failed),
                  unregister](const MoonrakerError& err) {
         token.defer("AmsBackendCfs::chute_save_failed",
@@ -5448,10 +4634,7 @@ AmsBackendCfs::collect_insert_probes_locked(const std::vector<cfs::BayVender>& b
         const bool occupied = !is_vender_sentinel(vender);
         bay_tag_resolved_[global_idx] = occupied && vender != "unknown";
 
-        // First sighting of this bay seeds the map WITHOUT probing. Every
-        // occupied bay would otherwise look like an insert on the first
-        // poll after startup and trigger a burst of reads for spools that
-        // have not moved.
+        // The first look at a bay is no insert, or every start would probe every spool.
         auto prev = bay_occupied_.find(global_idx);
         const bool first_sighting = prev == bay_occupied_.end();
         const bool was_occupied = !first_sighting && prev->second;
@@ -5460,14 +4643,8 @@ AmsBackendCfs::collect_insert_probes_locked(const std::vector<cfs::BayVender>& b
         if (first_sighting || !occupied || was_occupied)
             continue;
 
-        // Occupied now, empty last poll: a spool went in, so probe it.
-        //
-        // Deliberately NOT skipped when material_type already holds a real
-        // code. material_type LATCHES: bay C on the test rig read a stale
-        // 101001 from a spool removed days earlier, so "already resolved"
-        // is indistinguishable from "stale" here and skipping on it means
-        // never probing the bays that most need it. One redundant refresh
-        // on a genuinely unchanged tag is the cheaper mistake.
+        // A bay with a material code is probed too: the code latches, so it may be the last
+        // spool's.
         probes[unit] |= (1 << bay);
     }
     return probes;
@@ -5475,7 +4652,7 @@ AmsBackendCfs::collect_insert_probes_locked(const std::vector<cfs::BayVender>& b
 
 namespace {
 
-/// The colour a frame states about a bay, as evidence or absent.
+/// The color a frame states about a bay, as evidence or absent.
 std::optional<uint32_t> stated_color(uint32_t color_rgb) {
     return helix::ams::is_declarable_color(color_rgb) ? std::optional<uint32_t>{color_rgb}
                                                       : std::nullopt;
@@ -5486,21 +4663,16 @@ std::optional<uint32_t> stated_color(uint32_t color_rgb) {
 bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
                                                const std::string& observed_uid,
                                                bool edit_in_flight) {
-    // A baseline in the other schema's shape cannot equal any reading of this
-    // one, so only the colour, the one field both spell alike, still compares.
-    // A different colour is a swap and stays a Changed comparison; the same
-    // colour, or none on either side, makes the reading a first observation.
-    // The observed side must name the current schema too: a reading this
-    // schema could also have spelled the other way is compared as usual,
-    // which never leaves a slot blind to its own swaps.
+    // A baseline from the other schema can only be compared by color. The same color, or none,
+    // makes this a first reading; another color is a swap.
     if (const auto base = rfid_tracker_.baseline(slot_index)) {
         const auto base_schema = fingerprint_schema(*base);
         const std::string base_rgb = fingerprint_rgb(*base);
         const std::string observed_rgb = fingerprint_rgb(observed_uid);
-        const bool colour_moved =
+        const bool color_moved =
             !base_rgb.empty() && !observed_rgb.empty() && base_rgb != observed_rgb;
         if (base_schema && *base_schema != schema_ && fingerprint_schema(observed_uid) == schema_ &&
-            !colour_moved) {
+            !color_moved) {
             spdlog::info("{} Slot {} fingerprint {} is from the other box schema, "
                          "re-baselining on {}",
                          backend_log_tag(), slot_index, *base, observed_uid);
@@ -5511,12 +4683,8 @@ bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
     std::string old_uid;
     const auto event = rfid_tracker_.observe(slot_index, observed_uid, &old_uid);
 
-    // A write of ours the box has not yet restated. The box confirms it by
-    // reporting exactly what was written, which is that write's own echo;
-    // until then, or until
-    // kPendingWriteTimeout passes, a change is that write (or an earlier one)
-    // coming back. A later edit replaces the expectation, so the echo of an
-    // edit made a second before it still lands inside the window.
+    // Confirmed by the box reporting exactly what was written. A later edit replaces the
+    // expectation.
     bool write_unconfirmed = false;
     if (const auto it = unconfirmed_writes_.find(slot_index); it != unconfirmed_writes_.end()) {
         const bool confirmed = observed_uid == it->second.uid;
@@ -5545,17 +4713,14 @@ bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
     }
 
     if (edit_in_flight || write_unconfirmed) {
-        // The box handing back what our own edits wrote, a field at a time.
-        // The spool never moved; the baseline has advanced, so the next
-        // genuine swap is judged against the values we wrote.
+        // Our own edit coming back. The baseline has moved on, so the next real swap still shows.
         spdlog::debug("{} Slot {} RFID fingerprint {} -> {} with an edit unconfirmed - "
                       "override retained",
                       backend_log_tag(), slot_index, old_uid, observed_uid);
         return false;
     }
 
-    auto ovr_it = overrides_.find(slot_index);
-    if (ovr_it == overrides_.end()) {
+    if (overrides_.count(slot_index) == 0) {
         spdlog::debug("{} Slot {} RFID fingerprint changed {} -> {} (no override to clear)",
                       backend_log_tag(), slot_index, old_uid, observed_uid);
         return false;
@@ -5565,10 +4730,6 @@ bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
                  "(physical spool swap detected)",
                  backend_log_tag(), slot_index, old_uid, observed_uid);
 
-    // Delegate erase + field reset + clear_async to the shared helper so
-    // hardware-event clears and user-initiated clears share one field-reset
-    // policy. Caller already holds mutex_.
-    (void)ovr_it;
     clear_override_locked(slot_index, &slot);
     return true;
 }
@@ -5583,30 +4744,14 @@ bool AmsBackendCfs::clear_stale_override_on_removal_locked(SlotInfo& slot, int s
 
     const auto& o = it->second;
 
-    // Colour and material are the box's own to restate. The FillUnsetOnly
-    // auto-mirror writes ONLY color_rgb/color_set and material (see
-    // mirror_firmware_to_lane_data), so it can never populate a brand, spool
-    // name or Spoolman id. A record carrying any of those came from a user
-    // assignment (or a Spoolman link), which survives an empty bay.
-    // Without this, a bay that reads EMPTY for one poll (a genuine unload, but
-    // equally a transient unreadable-tag read) silently destroys the user's
-    // Spoolman linkage.
-    //
-    // catalog_id belongs in the same list and is NOT redundant with brand: a
-    // Generic catalog product carries an empty brand, so a user who picked one
-    // leaves brand/spool_name/ids all empty and would fall through to the
-    // auto-mirror-residue verdict below. Nothing but a user pick can ever write
-    // it — the mirror has no notion of a catalog product.
+    // The mirror writes only color and material, so anything else is the user's and stays through
+    // an empty bay. catalog_id counts by itself: a Generic product has no brand.
     if (!o.brand.empty() || !o.spool_name.empty() || has_tracked_spool(o) ||
         o.spoolman_vendor_id != 0 || !o.catalog_id.empty() || !o.product_name.empty()) {
         return false;
     }
 
-    // What's left in overrides_ for an empty bay is pure firmware auto-mirror
-    // residue — color/material describing a spool that is no longer seated.
-    // Erase it so the lane_data record stops advertising a stale
-    // color/material to OrcaSlicer, and so the lane stops declaring an identity
-    // the empty bay would go on ghosting.
+    // What is left describes a spool that is gone, and OrcaSlicer would go on reading it.
     spdlog::info("{} Slot {} reads EMPTY — clearing auto-mirrored override for the removed spool",
                  backend_log_tag(), slot_index);
     clear_override_locked(slot_index, &slot);
@@ -5709,9 +4854,7 @@ void AmsBackendCfs::update_runout_episode_locked() {
     runout_latch_seen_ = tripped ? 1 : 0;
 
     if (!tripped) {
-        // The latch cleared: a successful extrude re-established filament at
-        // the gate, so this episode is over. Whatever empties the lane next
-        // is a deliberate unload, not the runout this capture described.
+        // Filament is back at the gate, so what empties the bay next is an unload.
         if (runout_lane_ >= 0) {
             spdlog::debug("{} runout latch cleared - episode for slot {} ended without a strip",
                           backend_log_tag(), runout_lane_);
@@ -5720,19 +4863,12 @@ void AmsBackendCfs::update_runout_episode_locked() {
         return;
     }
 
-    // Only a 0 -> 1 rise this session actually witnessed is a runout edge. A
-    // first sighting already at 1 (previous == -1, session started mid-runout)
-    // has no before-state to rise from, and a latch still 1 from an earlier
-    // observation must not arm a second episode.
+    // Only a rise seen here: a session that starts tripped does not know which lane it was.
     if (previous != 0) {
         return;
     }
 
-    // Capture the feeding lane NOW. filament_runout is box-wide and sticky,
-    // and current_slot drops to -1 once no unit reports an active lane - by
-    // the time the exhausted spool is pulled, the active-lane signal is gone.
-    // -2 is the bypass sentinel, not a bay; treat it as no capture rather
-    // than storing an unmatchable lane.
+    // Now, because the active lane is gone by the time the spool is pulled. -2 is not a bay.
     runout_lane_ = system_info_.current_slot;
     if (runout_lane_ >= 0) {
         spdlog::info("{} runout observed on slot {} - its Spoolman link will be dropped once "
@@ -5762,30 +4898,19 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
 
     const LinkedSpool old_link = spool_link_of(o);
     note_local_link_dropped_locked(slot_index);
-    // Drop ONLY the spool's handle. Brand, material, color, catalog pick,
-    // declarations and temperatures describe the lane's contents and survive -
-    // the fresh spool the user loads keeps inheriting a correctly-labeled
-    // lane while the exhausted spool's id stops being re-asserted onto it.
+    // Only the link: the rest describes the lane, and the next spool may well be the same.
     set_spool_link(o, LinkedSpool{});
     o.spoolman_filament_id = 0;
     o.spoolman_vendor_id = 0;
     o.spoolman_orca_filament_id.clear();
 
-    // Immediate visibility on the live SlotInfo. apply_resolved_lane runs after
-    // this, so the zeros only survive if no lane source still declares the ids,
-    // which is what the retraction below is for. The three handles die together:
-    // a filament definition id whose spool id is gone names nothing, and the
-    // paint would put it back on the very next poll.
+    // On the live slot too; the retraction below keeps the next overlay from putting it back.
     set_spool_link(slot, LinkedSpool{});
     slot.spoolman_filament_id = 0;
     slot.spoolman_vendor_id = 0;
     slot.spoolman_orca_filament_id.clear();
 
-    // The lane's own records lose the handle too, and only the handle: #1390 is
-    // exactly that a bay's identity outlives the spool and labels the one
-    // loaded next, so brand, material and colour stay standing. Both declaring
-    // sources carry the retraction, since either can hold the id: the user's
-    // record the binding they chose, the server's the spool it named.
+    // Either of the lane's declaring sources can hold the id.
     helix::ams::retract_lane_declarations(lane_id(slot_index), [](helix::ams::Observation& kept) {
         kept.spoolman_id.reset();
         kept.local_spool_id.reset();
@@ -5799,10 +4924,8 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
                  backend_log_tag(), slot_index, old_link.spoolman_id, old_link.local_spool_id);
 
     if (override_store_) {
-        // POST the whole stripped record - clear_async would DELETE the
-        // lane_data entry the identity fields must keep. Callback captures
-        // by value only: the store may outlive this backend (same discipline
-        // as every other save_async in this file).
+        // A save, since a clear would delete what must stay. The callback must not touch the
+        // backend, which the store may outlive.
         const std::string tag = backend_log_tag();
         override_store_->save_async(slot_index, o, [tag, slot_index](bool ok, std::string err) {
             if (!ok) {
@@ -5811,16 +4934,11 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
         });
     }
 
-    // One episode, one lane, one strip: consumed here so a later transient
-    // EMPTY read while the sticky latch never cleared cannot strip a
-    // freshly relinked spool.
+    // One link per runout: the latch may stay set after the bay has a new spool.
     runout_lane_ = -1;
 }
 
 void AmsBackendCfs::clear_slot_override(int slot_index) {
-    // The lane half of Clear Spool. The box's own clear went out with the
-    // cleared edit that precedes this, so
-    // nothing is written to the box here.
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto* slot = system_info_.get_slot_global(slot_index);

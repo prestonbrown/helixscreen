@@ -26,7 +26,7 @@ The `box` Klipper object is shared by several firmwares that agree on almost not
 
 A box can carry both shapes: an `api_version` integer beside a `slots` array is `Flat` whatever `T<n>` keys it also has (K2 Unlocked, `carmanspb/k2-unlocked`, adds `T1`..`T4` and `same_material` for OrcaSlicer). Those `T<n>` are dropped from that box's frames, deltas included, unless a frame also has `map`, `filament` or `auto_refill`, which only a stock box sends.
 
-Both schemas arrive as deltas, so each parser reads a merged copy of the box rather than the frame: `stock_box_state_` merges stock frames recursively (a `T<n>` frame may carry only the unit fields that changed), and `flat_box_state_` replaces each top-level field a flat frame carries, because Klipper sends a changed field of box.py's object whole. A flat frame that edits a slot carries `slots` alone, and its `temp_c`, `humidity_pct` and `load_path` come from the merge. A frame with neither `slots` nor a `T<n>` unit is a delta of the schema the box spoke last: flat after a `slots` frame, stock after a `T<n>` frame. A `T<n>` frame after flat ones (without an `api_version`, or beside a stock-only key) returns the schema to stock and the Fork dialect to the model's own. Presence gates (`runout`, `runout_swap_enabled`, `filament_detected`) and the per-bay RFID fingerprints still read the frame itself, since a field it omits is one it said nothing about. Both merges reset at `on_started()` and when the schema switches. A bay's swap fingerprint is `material_type|color_value` on stock (`101001|0FF5500`) and `MATERIAL|RRGGBB` on flat, so across a schema switch only the colour still compares: a baseline whose shape names the other schema, live or loaded from the record's persisted fingerprint, is a swap when its colour differs from the reading's (stock's leading `0` aside), and otherwise is dropped so the reading becomes a first observation that the record then persists (`AmsBackendCfs::fingerprint_schema`, `src/printer/ams_backend_cfs.cpp#check_hardware_event_clear`). A shape both schemas can spell (`PLA|`) is compared as usual.
+Both schemas arrive as deltas, so each parser reads a merged copy of the box rather than the frame: `stock_box_state_` merges stock frames recursively (a `T<n>` frame may carry only the unit fields that changed), and `flat_box_state_` replaces each top-level field a flat frame carries, because Klipper sends a changed field of box.py's object whole. A flat frame that edits a slot carries `slots` alone, and its `temp_c`, `humidity_pct` and `load_path` come from the merge. A frame with neither `slots` nor a `T<n>` unit is a delta of the schema the box spoke last: flat after a `slots` frame, stock after a `T<n>` frame. A `T<n>` frame after flat ones (without an `api_version`, or beside a stock-only key) returns the schema to stock and the Fork dialect to the model's own. Presence gates (`runout`, `runout_swap_enabled`, `filament_detected`) and the per-bay RFID fingerprints still read the frame itself, since a field it omits is one it said nothing about. Both merges reset at `on_started()` and when the schema switches. A bay's swap fingerprint is `material_type|color_value` on stock (`101001|0FF5500`) and `MATERIAL|RRGGBB` on flat, so across a schema switch only the color still compares: a baseline whose shape names the other schema, live or loaded from the record's persisted fingerprint, is a swap when its color differs from the reading's (stock's leading `0` aside), and otherwise is dropped so the reading becomes a first observation that the record then persists (`AmsBackendCfs::fingerprint_schema`, `src/printer/ams_backend_cfs.cpp#check_hardware_event_clear`). A shape both schemas can spell (`PLA|`) is compared as usual.
 
 Both axes are decided **from the payload, never from `PrinterDetector`** — a community port reports as stock K2 Plus hardware by every model signal, so model detection cannot see the firmware swap. `Stock` is the default for anything ambiguous.
 
@@ -163,7 +163,7 @@ A `Flat` box whose module we cannot identify still has its control paths refused
 > from `box_wrapper.cpython-38-mipsel-linux-gnu.so` (handlers `cmd_save_fan` / `cmd_restore_fan`),
 > never `[gcode_macro]`s, so no config dump lists them; the symbol grep of
 > `CR4CU220812S11_ota_img_V2.3.5.34` settles it. The K1 envelope emits them, and the
-> `dispatch_action_script` error unwind runs on K1 as on K2. `BOX_MODE_WAIT` is genuinely absent.
+> unwind of a script that stopped short (`JobPlan::unwind`) runs on K1 as on K2. `BOX_MODE_WAIT` is genuinely absent.
 >
 > **Neither `box.cfg` nor `printer.gcode.help` can prove a `BOX_*` command absent.** gcode.py
 > records a description only when one is supplied, and the extension carries 5 help strings
@@ -179,7 +179,7 @@ A `Flat` box whose module we cannot identify still has its control paths refused
 | Unload current | `CR_BOX_PRE_OPT` → `BOX_CUT_MATERIAL` → `BOX_MODE_WAIT` → `CR_BOX_RETRUDE` → `CR_BOX_END_OPT` | `BOX_CUT_MATERIAL` → `BOX_RETRUDE_MATERIAL` |
 | Envelope close (with wipe) | `BOX_NOZZLE_CLEAN` → `BOX_RESTORE_FAN` → `BOX_MOVE_TO_SAFE_POS` → `RESTORE_GCODE_STATE` | `BOX_NOZZLE_CLEAN` → `BOX_RESTORE_FAN` → `BOX_MOVE_TO_SAFE_POS` → `RESTORE_GCODE_STATE` |
 | Tool remap | `BOX_MODIFY_TN T<src>=T<dst>` | (same syntax; persists silently and no `map` echo follows, see below) |
-| Slot identity (colour, material) | `BOX_MODIFY_TN_DATA ADDR=… NUM=… PART=color_value` or `PART=material_type` + `BOX_UPDATE_SAME_MATERIAL_LIST` | (same — `PART` names match the tn_data.json fields; the same-material refresh follows on both families because group membership requires exact color equality) |
+| Slot identity (color, material) | `BOX_MODIFY_TN_DATA ADDR=… NUM=… PART=color_value` or `PART=material_type` + `BOX_UPDATE_SAME_MATERIAL_LIST` | (same — `PART` names match the tn_data.json fields; the same-material refresh follows on both families because group membership requires exact color equality) |
 
 Both dialects cut with `BOX_CUT_MATERIAL`, the firmware's positioned cut. The K2's
 `CR_BOX_CUT` (`M8200 C`) is a bare cutter primitive: it strikes in X from wherever the
@@ -211,6 +211,38 @@ present on both families and are now emitted on both.
 > confirmation (`src/printer/ams_backend_cfs.cpp#set_tool_mapping_impl`).
 > On K2 the box echoes a remap back in `map`. Mechanism:
 > [CREALITY_CFS_K1_INTERNALS.md § Tool remap](printer-research/CREALITY_CFS_K1_INTERNALS.md#tool-remap-box_modify_tn---corrected-no-defect).
+
+### Why the scripts are what they are
+
+- **No `BOX_SET_TEMP` in the K2 envelope.** Creality's own load sends it, and it targets the
+  bay's `Tn_extrude_temp` (220 C): with PETG at 240 C it would cool the nozzle mid-operation. A
+  cold nozzle gets Klipper's own refusal instead (`key111`).
+- **A load and a change wipe, an unload does not.** The first two end with the nozzle full; without
+  the wipe a K2 Plus dripped across the bed. After an unload a wipe would push the rest back in.
+- **`CR_BOX_*` and not `M8200`.** That macro reads its slot with `params.I|int`, which is always 0
+  on Creality's Klipper, so it loads T1A whatever it is asked.
+- **A K1 load ends at `BOX_MATERIAL_FLUSH`.** The flush ends in its own nozzle clean and retract.
+  It reads LEN, VELOCITY, TEMP and PERCENT and no TNN. `BOX_GO_TO_EXTRUDE_POS` in front is ours:
+  the flush purges wherever the toolhead stands. Without `BOX_EXTRUDER_EXTRUDE` the box feeds and
+  the nozzle never extrudes.
+- **A K1 unload parks at the safe position.** `BOX_QUIT_MATERIAL` ends at
+  `BOX_GO_TO_BOX_EXTRUDE_POS`, the working position for a step that ships commented out (#1278).
+- **The external spool is pulled 80 mm by the extruder.** `[box]` splits a bay's travel into
+  `tn_retrude = -10` at the extruder and the rest at the box's feeder, which an external spool does
+  not pass. On a K2 Plus `QUIT_MATERIAL` moved -13.99 mm and left the filament gripped; another
+  50 mm freed it, so the grip ends near 64 mm. 600 mm/min is `tn_retrude_velocity`.
+- **`LOAD_MATERIAL` heats and flushes only with filament at the toolhead switch.** With none it
+  moves, cools and parks, and reports success.
+- **Recover is `RESUME` on a K1 and a Fork.** Neither has `BOX_ERROR_RESUME_PROCESS`; `RESUME`
+  reaches the box's half of the recovery and is what restarts the job.
+- **The purge shows only after new filament has arrived.** A K2 raises the nozzle target before the
+  cut too (220 to 235, then 235 to 240 at the purge), so the rise alone does not tell.
+
+**Is a bay occupied.** `vender` follows the spool: a name, or `unknown`, while one is seated, a
+sentinel when the bay is empty. An untagged spool has no vendor, so for a bay with no tag
+`remain_len` stands in (#1077). It latches after a removal, so it is not read for a bay whose
+`material_type` holds a tag's code, and a code this app wrote (`pushed_material_codes_`) does not
+count as one. `color_value` reads a real color on every bay and decides nothing.
 
 ### Implementation
 
@@ -246,7 +278,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   unload and pull UNLOADING, insert and load LOADING, purge PURGING; return takes the
   operation's direction). `system_info_.action` is the running command's direction (`kind`
   `unload` UNLOADING, every other kind LOADING), also for a command the app dispatched;
-  `finish_action` verification reads the intent latched at dispatch instead. The phase synth does
+  the verdict on that command reads the intent latched at dispatch instead. The phase synth does
   not write. A command the app did not dispatch (a print's tool change, a macro, the box's
   screen) borrows that direction for as long as it runs, so the bar and the busy state show, and
   hands IDLE back at its end. Any command that stopped, the app's own included, sets
@@ -277,18 +309,17 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   The same count marks a borrowed command (a console `BOX_UNLOAD`) that ends `null` after such a
   line as stopped for telemetry; his warnings during a command (an uncalibrated cutter, an unknown
   RFID tag) come before its last running frame and do not count.
-- **Failed script:** Klipper refusing the app's script, or a command in it raising, ends the
-  operation in ERROR with the module's fault (below) or the error as the status line, so
-  telemetry records a failure classed by that text and AmsErrorBridge raises the fault. A
-  lost connection or a failure before the script went out says nothing of the
-  outcome: IDLE, marked `operation_stopped`. An answer that times out (300 s) is no end at all:
-  the operation stays busy until Klipper has finished the script (`wait_out_script()`: an `M400`
-  queued behind it answers), then the envelope is restored and the toolhead sensor judges it. The user's next command clears it. The refusal
-  reaches the user once: here the backend claims the RPC report (`caller_surfaces_errors`), so
-  GcodeErrorRouter's toast of the same `!!` prose stands down for the bridge's dialog. On stock
-  firmware the `!!` copy is a coded raise the router decodes with unit and slot, so that dialog
-  is the report: the ERROR lasts one sync, for telemetry, then settles to IDLE, and Reset's
-  `BOX_ERROR_CLEAR` clears the box's own error.
+- **Failed script:** the filament engine ends the job (`AmsEngineBackend::finish_job`) and asks
+  `judge_job_locked()` what became of it. Klipper refusing the script, or a command in it raising,
+  is ERROR with the module's fault (below) or the error on the status line. A lost connection says
+  nothing of the outcome: IDLE, marked `operation_stopped`. An answer that times out (300 s) is no
+  end: the operation stays busy until Klipper is through the script (an `M400` queued behind it
+  answers), then the envelope is restored and the toolhead sensor judges it. After a failed load,
+  unload or change the nozzle is turned off, unless a print holds the printer. The user's next
+  command clears the ERROR. The refusal reaches the user once: on a Fork the backend claims the
+  report (`RefusalReport::Job`), so GcodeErrorRouter's toast stands down for the bridge's dialog;
+  on stock firmware the `!!` copy is coded and the router decodes it with unit and slot
+  (`RefusalReport::Console`), so the ERROR lasts one sync, for telemetry, then settles to IDLE.
 - **Box faults:** the module latches a fatal fault per box in `boxes[i].fault` (`category`
   `fatal`, `title`, `message`) until the box answers OK again or a new command takes the path;
   the top level carries no `fault`. Outside a print an idle machine, or the app's failed command,
@@ -312,7 +343,7 @@ whole, `null` between commands, and a frame without the key leaves it as it was
   `CALIBRATE_CUT_POS` refuses while filament is loaded. With the toolhead sensor reading
   filament, `head_filament_ops()` makes load and unload Unavailable. Load, unload, a swap sent
   as a tool change, and turning bypass off (its `_free_filament` skips the cut too) all refuse
-  through `refuse_uncalibrated_cut()`, the reason saying to pull the filament out by hand and
+  through `refuse_uncalibrated_cut_locked()`, the reason saying to pull the filament out by hand and
   calibrate. configfile changes only on a Klipper
   restart (Kalico builds `configfile.settings` once, at config load), so a cutter calibration
   recorded this session (`CalibrationHistory`) or CALIBRATE_CUT_POS's console line "Cut
@@ -363,21 +394,23 @@ Creality's own UI can hold a high key while fewer units are attached.
 
 **Tag reading.** The stock `material_type`/`color_value` arrays are latched RFID data,
 so the bay's box record is its tag reading: material, brand and the catalog's nozzle
-range for the code, colour; on the flat schema `material`, `brand`, `name` (the product)
+range for the code, color; on the flat schema `material`, `brand`, `name` (the product)
 and `color`, with the per-material temperature. A user edit is written into that same
 record (below), so a value set by an edit, on the printer's screen or by a tag read all read
 the same way
 (`src/printer/ams_backend_cfs.cpp#file_box_readings`, `src/printer/ams_tag_reading.cpp#keep_tag_reading`).
 
-**Edits are written to the box.** The box holds a bay's colour and material, so
-`apply_user_edit()` writes them there (`push_slot_identity_to_firmware`) and the lane shows
-the edit as Pending until a frame restates it. The lane record is saved once Klipper has run
-the write; a write that does not reach the printer, or that Klipper rejects, saves nothing
-and withdraws the pending edit with Klipper's message. While a print holds the printer an
-edit is refused (a box write changes the same-material refill groups under the print).
+#### Slot edits
+
+The box holds a bay's color and material, so an edit writes them there
+(`src/printer/ams_backend_cfs.cpp#box_write_locked`). The engine shows and records the edit
+at once and takes both back when Klipper refuses the write; one that is never answered stands.
+What this app knows of its own writes (`pushed_material_codes_`, `unconfirmed_writes_`) goes back
+with it. While a print holds the printer an edit is refused: a box write changes the
+same-material refill groups under the print.
 
 - **Stock:** `BOX_MODIFY_TN_DATA ... PART=color_value DATA=0RRGGBB` (`-1` for a cleared
-  colour) and `PART=material_type DATA=<code>`, then `BOX_UPDATE_SAME_MATERIAL_LIST`. The
+  color) and `PART=material_type DATA=<code>`, then `BOX_UPDATE_SAME_MATERIAL_LIST`. The
   code comes from `material_code_locked()`: the picked catalog product in the full form
   this box reported it, a code the box reported for the brand and material, the catalog's
   generic code for the material in the `0`-prefix form a K1's tn_data.json carries
@@ -387,7 +420,7 @@ edit is refused (a box write changes the same-material refill groups under the p
   the lane record holds it, and the parse lets the record's material stand over the code
   the box still carries (`record_material_stands_locked`). The parse states no brand for a
   `Generic` code, so the record's brand stands beside a generic code.
-- **Fork:** `_BOX_SLOT_SET` with every field the module holds (material, colour, brand,
+- **Fork:** `_BOX_SLOT_SET` with every field the module holds (material, color, brand,
   name, Spoolman id); the material is uppercased as box.py stores it, and that spelling is
   what the lane waits for and the record carries. An edit that empties the material sends
   `_BOX_SLOT_CLEAR`, since `_BOX_SLOT_SET` requires one. A material outside
@@ -397,11 +430,11 @@ edit is refused (a box write changes the same-material refill groups under the p
   own record.
 - **Unidentified flat module:** no write command, so an edit is refused.
 
-The colour/material mirror into the record (`converge_box_lanes_locked`) waits for the first
+The color/material mirror into the record (`converge_box_lanes_locked`) waits for the first
 read of the records to land, so a frame that beats it cannot post a bare record over a stored
 one. The lane record (`lane_data`, writer `helixscreen`) carries what the box has no field for
-(brand, spool, weights, temperatures, colour name, catalog pick, a material without a code)
-plus the colour and material for slicers. Firmware outranks the record wherever the box
+(brand, spool, weights, temperatures, color name, catalog pick, a material without a code)
+plus the color and material for slicers. Firmware outranks the record wherever the box
 states a field, except temperatures: the box only looks those up for its material code, so a
 temperature the record states for the shown material stands (`apply_record_temps_locked()`).
 
@@ -437,7 +470,7 @@ while the bay's last write is unconfirmed (`unconfirmed_writes_`: the fingerprin
 will produce, until the box reports exactly it or `kPendingWriteTimeout` passes). The second
 covers two edits a second apart, where the second edit's record can end its Pending before
 the box restates the first. The fingerprint is `material_type|color_value`, so two blind spots
-follow from it: a different spool with the same Creality code and colour reads
+follow from it: a different spool with the same Creality code and color reads
 `Unchanged` and keeps the previous link and fields, and an untagged bay (sentinel code)
 yields an empty fingerprint, `NoSignal`, which never clears. In both cases the user must
 re-pick the spool, unless the new spool's tag names a Spoolman spool: that relinks the lane
@@ -494,7 +527,7 @@ delta may omit it) keeps the plain `On` answer - no data is not a negative. A st
 that omits the field retains the last known grouping instead of clearing it
 (presence-gated like `filament_runout`); only a schema switch to flat clears it.
 
-`AmsBackendCfs` deliberately does **not** override `get_endless_spool_config()`. The box picks
+On stock `get_endless_spool_config()` is empty. The box picks
 the refill spool itself from its own `same_material` groups and exposes no per-slot mapping to
 read, so the base's empty relation is the truthful answer, and it is what keeps the context
 menu from drawing a backup dropdown that could only ever read "None". `box.same_material` is
@@ -698,7 +731,7 @@ inference. What the backend already handles on K1:
 - `BOX_MODIFY_TN` persists silently and applies to the slicer's `T0`-`T15`, the entrypoint that
   resolves `Tnn_map`.
 - **Phase verification.** The primitives record and queue failures instead of raising, so a whole
-  sequence can return success while nothing moved. `finish_action()` checks the toolhead filament
+  sequence can return success while nothing moved. `judge_job_locked()` checks the toolhead filament
   switch against the operation's latched intent and raises a fault through `current_error()`
   when they disagree, on every dialect. See [CREALITY_CFS_K1_INTERNALS.md](printer-research/CREALITY_CFS_K1_INTERNALS.md#failures-are-deferred-not-raised--fixed-host-side-verification).
 
@@ -713,7 +746,7 @@ inference. What the backend already handles on K1:
   loading filament during a runout pause.
 - **Swap flush is a deliberate choice, not a bug.** `swap_gcode()` emits a bare
   `BOX_MATERIAL_FLUSH`, matching the firmware's own `BOX_LOAD_MATERIAL_WITH_MATERIAL` macro.
-  The colour-aware `BOX_MATERIAL_CHANGE_FLUSH LAST_TNN=<old> TNN=<new>` exists and is what the
+  The color-aware `BOX_MATERIAL_CHANGE_FLUSH LAST_TNN=<old> TNN=<new>` exists and is what the
   internal `T*` path uses, but adopting it changes purge length on unowned hardware and adds a
   blockage failure mode, so it needs a K1 + CFS to settle.
 - `BOX_MODIFY_TN_DATA` syntax is confirmed correct — `PART` values are the
