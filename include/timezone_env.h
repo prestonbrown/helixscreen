@@ -25,13 +25,21 @@ namespace helix::timezone_env {
 //
 // posix_tz is the zone's POSIX rule (e.g. "EST5EDT,M3.2.0,M11.1.0"). The ESP32
 // firmware applies it instead of the IANA name, since newlib has no zoneinfo
-// reader; elsewhere it is ignored.
+// reader. Elsewhere it is the rule in force now, which a printer's own zone files
+// may be too old to know: see current_zone_dir().
 void apply(const char* iana_id, const char* posix_tz = nullptr);
 
 // Return the process to the zone it started with: the TZ it inherited, or the
 // host's /etc/localtime when it inherited none. The ESP32 has no host zone and
 // applies UTC.
 void apply_system();
+
+// Where to read @p iana_id when the host has zone files: @p bundled_dir when its file
+// carries @p posix_tz and the one in @p system_dir does not, else "" for the host's own.
+// Printer images keep the tzdata they were built with for years.
+[[nodiscard]] std::string current_zone_dir(const std::string& iana_id, const char* posix_tz,
+                                           const std::string& system_dir,
+                                           const std::string& bundled_dir);
 
 // The UTC offsets, in minutes east, that a POSIX TZ rule gives on 1 January and
 // 1 July. Understands the M-form transition rules every offered zone uses;

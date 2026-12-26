@@ -24,7 +24,7 @@ The BTT K-Touch has no Chinese or Japanese, because its firmware has no room for
 
 ## Timezone
 
-Your local timezone, so print finish times, time remaining and the clock widget show the right time. **System**, the first entry, uses the timezone of the computer HelixScreen runs on, and is the default. If that is not your local time, pick from the list of common timezones. Each one shows its offset from UTC, for example "Eastern (-5:00)". Daylight saving time is handled for you.
+Your local timezone, so print finish times, time remaining and the clock widget show the right time. **System**, the first entry, uses the timezone of the computer HelixScreen runs on, and is the default. If that is not your local time, pick from the list of common timezones. Each one shows its offset from UTC, for example "Eastern (-5:00)". Daylight saving time is handled for you. British Columbia, Alberta and Manitoba stopped changing their clocks in 2026 and have their own entries.
 
 The BTT K-Touch has no System entry, because it has no timezone of its own. The Wi-Fi setup page sets it from your phone's timezone; otherwise it shows UTC until you pick one.
 

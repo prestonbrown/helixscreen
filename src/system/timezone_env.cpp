@@ -22,6 +22,7 @@ namespace helix::timezone_env {
 namespace {
 
 constexpr const char* kDefaultSystemProbe = "/usr/share/zoneinfo/UTC";
+constexpr const char* kSystemZoneDir = "/usr/share/zoneinfo";
 constexpr const char* kDefaultBundledSubdir = "assets/zoneinfo";
 
 bool probed_ = false;
@@ -435,6 +436,15 @@ std::optional<std::string> host_posix_tz(const char* path) {
     return tzif_posix_footer(bytes);
 }
 
+std::string current_zone_dir(const std::string& iana_id, const char* posix_tz,
+                             const std::string& system_dir, const std::string& bundled_dir) {
+    if (posix_tz == nullptr || host_posix_tz((system_dir + "/" + iana_id).c_str()) == posix_tz ||
+        host_posix_tz((bundled_dir + "/" + iana_id).c_str()) != posix_tz) {
+        return "";
+    }
+    return bundled_dir;
+}
+
 void apply_system() {
     record_startup_tz();
 #ifdef ESP_PLATFORM
@@ -458,12 +468,17 @@ void apply(const char* iana_id, const char* posix_tz) {
         ::tzset();
         return;
     }
-#else
-    (void)posix_tz;
 #endif
     // musl ignores TZDIR, and every static device build links musl, so a zone
     // from the bundled tree is named by its absolute path. glibc reads that the same way.
-    const std::string tzdir = configure_tzdir();
+    std::string tzdir = configure_tzdir();
+#ifndef __ANDROID__ // bionic opens only zone names, from the system tzdata it ships
+    char cwd[PATH_MAX];
+    if (tzdir.empty() && getcwd(cwd, sizeof(cwd)) != nullptr) {
+        tzdir = current_zone_dir(iana_id, posix_tz, kSystemZoneDir,
+                                 std::string(cwd) + "/" + kDefaultBundledSubdir);
+    }
+#endif
     const std::string tz = tzdir.empty() ? std::string(iana_id) : tzdir + "/" + iana_id;
     set_process_env("TZ", tz.c_str());
     ::tzset();
