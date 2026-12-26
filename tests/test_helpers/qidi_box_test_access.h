@@ -87,6 +87,11 @@ class QidiBoxTestAccess {
     static void set_clock(AmsBackendQidi& b, std::function<std::time_t()> fn) {
         b.now_fn_ = std::move(fn);
     }
+    static void set_steady_s(AmsBackendQidi& b, int s) {
+        b.steady_now_fn_ = [s] {
+            return std::chrono::steady_clock::time_point{std::chrono::seconds(s)};
+        };
+    }
     static void apply_box_extras(AmsBackendQidi& b, const json& e) {
         b.apply_box_extras(e);
     }
