@@ -35,5 +35,5 @@ Foo::~Foo() {
 void Bar::arm() { tick_timer_ = lv_timer_create(cb, 50, this); }
 void Bar::stop() { helix::ui::lv_timer_cancel_safe(tick_timer_); }'
     [ "$status" -eq 1 ]
-    contains "defines no destructor in this TU" "$output"
+    contains "defines no destructor in its source files" "$output"
 }
