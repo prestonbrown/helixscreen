@@ -109,6 +109,9 @@ resident/peak.
 A metric that swings more than 10 percent between nights of the same code needs its cause found
 before it gets a budget. When a number drops and stays down, lower the budget with it.
 
+Raising a budget needs a commit in the same batch saying `Perf-ceiling: approved by Preston,
+<reason>` (`scripts/perf_budget_gate.py`, run by the full quality sweep).
+
 ## Units and method
 
 **Every CPU figure is percent of ONE core**, from `/proc/<pid>/stat` utime+stime over a
