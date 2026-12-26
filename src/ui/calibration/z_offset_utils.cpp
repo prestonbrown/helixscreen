@@ -16,7 +16,6 @@
 #include "gcode_help.h"
 #include "i_moonraker_api.h"
 #include "material_z_offset_state.h"
-#include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "printer_motion_state.h"
 #include "printer_network_state.h"
@@ -403,7 +402,9 @@ void fire_idle_store(lv_timer_t* /*timer*/) {
     // A print that began meanwhile has its own start macro applying the stored
     // value, and mid-start the live offset is not the user's: storing it then
     // would overwrite the stored offset.
-    if (job_holds_machine(ps.print_state().get_print_lifecycle())) {
+    // Preparing still stores: adjust() already shows the nudge as saved, and the
+    // start macro has to read it. The live check below covers an offset that moved.
+    if (lv_subject_get_int(ps.print_state().get_print_active_subject()) != 0) {
         spdlog::info("[zoffset] Idle Z-offset store skipped: a print started");
         return;
     }
