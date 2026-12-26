@@ -3890,11 +3890,15 @@ AmsError AmsBackendHappyHare::send_gate_edit(const std::string& gcode, int slot_
     const unsigned edit = ++gate_edits_[slot_index];
     auto written = record_once_written(slot_index, info);
     auto refused = [this, slot_index, edit, before = std::move(before),
+                    edited_g = info.remaining_weight_g,
                     withdraw = withdraw_edit_if_rejected(slot_index)](const MoonrakerError& err) {
         if (gate_edits_[slot_index] == edit) {
             std::lock_guard<std::mutex> lock(mutex_);
             if (auto* entry = slots_.get_mut(slot_index)) {
+                const float live_g = entry->info.remaining_weight_g;
                 entry->info.assign_filament_fields(before);
+                entry->info.remaining_weight_g =
+                    undone_weight(before.remaining_weight_g, edited_g, live_g);
             }
         }
         withdraw(err);

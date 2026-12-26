@@ -157,6 +157,7 @@ TEST_CASE("A Z-Mod edit sends the firmware a CHANGE_ZCOLOR only for a new colour
             CHECK(*types == std::vector<std::string>{"PLA", "PETG", "ABS"});
         }
 
+        tc.update_slot_weight(row.slot, 500.0f, 1000.0f, true);
         const SlotInfo before = tc.get_system_info().units[0].slots[static_cast<size_t>(row.slot)];
         SlotInfo info = edited(tc, row.slot, row.rgb, row.material);
         info.brand = row.brand.value_or("Elegoo");
@@ -165,15 +166,19 @@ TEST_CASE("A Z-Mod edit sends the firmware a CHANGE_ZCOLOR only for a new colour
             REQUIRE_FALSE(tc.sent().empty());
             CHECK(tc.sent().back() == row.sent);
 
-            // Refused: the head and its record go back to what they were.
+            // Refused: the head and its record go back to what they were, less what a
+            // print used meanwhile.
+            tc.update_slot_weight(row.slot, 495.0f, 1000.0f, true);
             tc.reject_last_send(MoonrakerErrorType::JSON_RPC_ERROR, "refused");
             const SlotInfo after =
                 tc.get_system_info().units[0].slots[static_cast<size_t>(row.slot)];
             CHECK(after.color_rgb == before.color_rgb);
             CHECK(after.material == before.material);
             CHECK(after.brand == before.brand);
+            CHECK(after.remaining_weight_g == 495.0f);
             const auto record = ToolChangerTestAccess::get_override(tc, row.slot);
             CHECK((!record || record->brand.empty()));
+            CHECK((!record || record->remaining_weight_g == 495.0f));
         } else {
             CHECK(zcolor_sends(tc) == 0);
         }

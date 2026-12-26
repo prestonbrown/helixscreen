@@ -893,10 +893,12 @@ AmsSubscriptionBackend::withdraw_edit_if_rejected(int slot_index) {
 }
 
 std::shared_ptr<AmsSubscriptionBackend::EditUndo>
-AmsSubscriptionBackend::begin_edit_undo_locked(int slot_index, const SlotInfo& shown) {
+AmsSubscriptionBackend::begin_edit_undo_locked(int slot_index, const SlotInfo& shown,
+                                               const SlotInfo& edited) {
     auto undo = std::make_shared<EditUndo>();
     undo->slot_index = slot_index;
     undo->shown = shown;
+    undo->edited_weight_g = edited.remaining_weight_g;
     if (const auto it = overrides_.find(slot_index); it != overrides_.end()) {
         undo->record = it->second;
     }
@@ -905,6 +907,13 @@ AmsSubscriptionBackend::begin_edit_undo_locked(int slot_index, const SlotInfo& s
     undo->earlier = latest;
     latest = undo;
     return undo;
+}
+
+float AmsSubscriptionBackend::undone_weight(float before_g, float edited_g, float live_g) {
+    if (before_g < 0.0f || edited_g < 0.0f || live_g < 0.0f || live_g >= edited_g) {
+        return before_g;
+    }
+    return std::max(0.0f, before_g - (edited_g - live_g));
 }
 
 void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
@@ -917,7 +926,11 @@ void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
         const std::shared_ptr<EditUndo> latest = edit_undos_[slot_index].lock();
         if (latest != undo) {
             if (latest && latest->earlier.lock() == undo) {
+                const float weight =
+                    undone_weight(undo->shown.remaining_weight_g, undo->edited_weight_g,
+                                  latest->shown.remaining_weight_g);
                 latest->shown = undo->shown;
+                latest->shown.remaining_weight_g = weight;
                 latest->record = undo->record;
                 latest->spoolman = undo->spoolman;
                 latest->earlier = undo->earlier;
@@ -929,9 +942,23 @@ void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
     spdlog::warn("{} edit of slot {} undone: {}", backend_log_tag(), slot_index, reason);
     // Ahead of the record's own save, whose answer would settle it as written.
     helix::ams::withdraw_pending(lane, reason);
+    std::optional<float> weight_less_used;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         edit_awaiting_echo_.erase(slot_index);
+        SlotInfo* slot = cached_slot_locked(slot_index);
+        if (slot != nullptr) {
+            const float before = undo->shown.remaining_weight_g;
+            const float weight =
+                undone_weight(before, undo->edited_weight_g, slot->remaining_weight_g);
+            if (weight != before) {
+                weight_less_used = weight;
+                undo->shown.remaining_weight_g = weight;
+                if (undo->record && undo->record->remaining_weight_g >= 0.0f) {
+                    undo->record->remaining_weight_g = weight;
+                }
+            }
+        }
         if (undo->record) {
             overrides_[slot_index] = *undo->record;
             if (override_store_) {
@@ -945,9 +972,14 @@ void AmsSubscriptionBackend::undo_edit(const std::shared_ptr<EditUndo>& undo,
                                                  backend_log_tag(), "Undone edit", lane);
             }
         }
-        if (SlotInfo* slot = cached_slot_locked(slot_index)) {
+        if (slot != nullptr) {
             slot->assign_filament_fields(undo->shown);
         }
+    }
+    if (weight_less_used) {
+        helix::ams::Observation metered(helix::ams::ObservationSource::Metered);
+        metered.remaining_weight_g = *weight_less_used;
+        helix::ams::ingest(lane, metered);
     }
     if (undo->spoolman && !helix::ams::lane_sources(lane).spoolman) {
         helix::ams::ingest(lane, *undo->spoolman);

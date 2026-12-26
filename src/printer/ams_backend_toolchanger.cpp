@@ -3561,7 +3561,7 @@ AmsError AmsBackendToolChanger::apply_user_edit(int slot_index, const SlotInfo& 
             auto& slot = system_info_.units[0].slots[slot_index];
             const int old_mapped_tool = slot.mapped_tool;
             if (firmware_edit) {
-                undo = begin_edit_undo_locked(slot_index, slot);
+                undo = begin_edit_undo_locked(slot_index, slot, info);
             }
             slot.assign_filament_fields(info);
             was_unset = head_reads_unset_locked(slot_index);

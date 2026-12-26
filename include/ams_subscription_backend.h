@@ -772,15 +772,20 @@ class AmsSubscriptionBackend : public AmsBackend {
     struct EditUndo {
         int slot_index = -1;
         SlotInfo shown;
+        /// The weight the edit left on the lane; a print meters it down from there.
+        float edited_weight_g = -1.0f;
         std::optional<helix::ams::FilamentSlotOverride> record;
         std::optional<helix::ams::Observation> spoolman;
         /// The edit this one was made over, while its own answer is out.
         std::weak_ptr<EditUndo> earlier;
     };
-    /// Takes that snapshot. Call before the edit touches @p shown or the
+    /// Takes that snapshot. Call before @p edited touches @p shown or the
     /// record. Caller holds mutex_.
-    [[nodiscard]] std::shared_ptr<EditUndo> begin_edit_undo_locked(int slot_index,
-                                                                   const SlotInfo& shown);
+    [[nodiscard]] std::shared_ptr<EditUndo>
+    begin_edit_undo_locked(int slot_index, const SlotInfo& shown, const SlotInfo& edited);
+    /// What a lane weighing @p before_g goes back to when an edit to @p edited_g is
+    /// refused and a print has metered it down to @p live_g since: less what was used.
+    [[nodiscard]] static float undone_weight(float before_g, float edited_g, float live_g);
     /// Puts the lane, its record and its spool back as @p undo has them,
     /// withdraws the pending edit with @p reason and repaints. An edit made
     /// since keeps the lane, and goes back to @p undo's state if it is refused

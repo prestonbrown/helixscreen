@@ -6767,7 +6767,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                             "AFC has no Spoolman configured; SET_SPOOL_ID would be ignored",
                             refusal, "");
         }
-        const std::shared_ptr<EditUndo> undo = begin_edit_undo_locked(slot_index, before);
+        const std::shared_ptr<EditUndo> undo = begin_edit_undo_locked(slot_index, before, info);
         if (slots_.write_edit(slot_index, info)) {
             spdlog::info("[AMS AFC] Updated slot {} info: {} {}", slot_index, info.material,
                          info.color_name);
