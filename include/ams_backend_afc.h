@@ -1831,6 +1831,8 @@ class AmsBackendAfc : public AmsEngineBackend,
     struct LaneFirmwareReadings {
         ams::Observation cache{ams::ObservationSource::Firmware};
         ams::Observation metered{ams::ObservationSource::Metered};
+        int nozzle_temp = 0; ///< AFC states one, not a range; 0 for none
+        int bed_temp = 0;
     };
     std::unordered_map<std::string, LaneFirmwareReadings> lane_firmware_readings_;
 

@@ -748,6 +748,10 @@ SlotInfo* AmsBackendAfc::cached_slot_locked(int slot_index) {
 }
 
 void AmsBackendAfc::prepare_lane_repaint_locked(int slot_index, SlotInfo& slot) {
+    const LaneFirmwareReadings& stated = lane_firmware_readings_[slots_.name_of(slot_index)];
+    slot.nozzle_temp_min = stated.nozzle_temp;
+    slot.nozzle_temp_max = stated.nozzle_temp;
+    slot.bed_temp = stated.bed_temp;
     // Brand and filament name come back from AFC's firmware observation or the
     // extras record when either still states them; overrides_ is refilled on
     // every read, so a field only a since-deleted record stated is cleared.
@@ -2949,7 +2953,7 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
     // Recommended bed temperature (AFC v1.2.0+; v1.1.x carries it in lane_data
     // only). A clear is the eject.
     if (data.bed_temp) {
-        slot.bed_temp = data.bed_temp->value_or(0);
+        firmware.bed_temp = data.bed_temp->value_or(0);
     }
 
     // Both ends of the nozzle pair get the one recommended temperature.
@@ -2959,9 +2963,7 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
     // source asked for. A clear is the eject: letting a stale value ride would
     // preheat the next spool to the last one's temperature.
     if (data.extruder_temp) {
-        const int temp = data.extruder_temp->value_or(0);
-        slot.nozzle_temp_min = temp;
-        slot.nozzle_temp_max = temp;
+        firmware.nozzle_temp = data.extruder_temp->value_or(0);
     }
 
     // The ONLY weight source for AFC: AFC_lane.get_status() has carried a live
@@ -3050,10 +3052,7 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
         // the notice away.
         const int firmware_id = firmware.cache.spoolman_id.value_or(0);
         if (firmware_id <= 0 && status_at_frame_start == SlotStatus::EMPTY) {
-            helix::ui::queue_update("AmsBackendAfc::apply_lane_status", [slot_index] {
-                helix::publish_ui_request(
-                    {helix::UiRequestKind::OfferClearAfterUnverifiedInsert, slot_index});
-            });
+            offer_same_spool(slot_index);
         }
     }
 
@@ -3096,8 +3095,7 @@ void AmsBackendAfc::apply_lane_status(int slot_index, const std::string& lane_na
     // binding that was just dropped. The clear goes first because the struct
     // persists across frames: a brand only an unlinked spool stated would
     // otherwise outlive the link.
-    prepare_lane_repaint_locked(slot_index, slot);
-    apply_resolved_lane(slot, slot_index);
+    paint_lane_locked(slot_index, slot);
 
     if (data.status) {
         if (*data.status == "Error") {
@@ -4797,8 +4795,7 @@ void AmsBackendAfc::apply_lane_data(const std::vector<afc::LaneDataRecord>& reco
         // same way the status path does, so which path ran last never decides
         // whether an override is visible. Must follow every firmware read
         // above so the override still wins.
-        prepare_lane_repaint_locked(i, slot);
-        apply_resolved_lane(slot, i);
+        paint_lane_locked(i, slot);
 
         // NO WEIGHT IS READ FROM lane_data, on any AFC version. This is deliberate.
         //
