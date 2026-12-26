@@ -2050,14 +2050,6 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     std::set<std::string> toolchanger_extruder_sections_;
     /// ConfigfileTopology::long_move_speeds; empty until configfile answers.
     std::unordered_map<std::string, afc::LongMoveSpeed> long_move_speeds_;
-    /// Counts each lane's edits, so an answer that comes late names the edit it is for.
-    std::unordered_map<int, uint64_t> lane_edits_;
-    /// Undo edit number @p edit of a lane, one of whose commands Klipper refused: its record
-    /// goes back to @p record_before and its pending edit is withdrawn. Nothing once a newer
-    /// edit stands. Caller must not hold mutex_.
-    void take_back_edit(int slot_index, uint64_t edit,
-                        const std::optional<ams::FilamentSlotOverride>& record_before,
-                        const std::string& reason);
     /// Settings AFC takes at runtime and publishes nowhere, by device action id, as last sent.
     /// A Klipper restart puts AFC back on its config, and drops them.
     std::map<std::string, std::any> runtime_settings_;

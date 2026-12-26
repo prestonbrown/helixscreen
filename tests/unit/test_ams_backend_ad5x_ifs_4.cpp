@@ -83,7 +83,10 @@ TEST_CASE_METHOD(RegisteredAd5xIfs, "AD5X IFS layers each lane's own record over
     CHECK(partial.remaining_weight_g == -1.0f);
     CHECK(partial.total_weight_g == -1.0f);
 
-    // A lane with no record takes a whole edit.
+    // A lane with no record takes a whole edit, once the printer's file has it.
+    const Ad5xIfsTmpCacheDir dir("whole_edit");
+    Ad5xIfsTestAccess::set_local_adventurer_json_path(backend,
+                                                      (dir.path / "Adventurer5M.json").string());
     SlotInfo edit;
     edit.color_rgb = 0xAABBCC;
     edit.material = "PETG";
