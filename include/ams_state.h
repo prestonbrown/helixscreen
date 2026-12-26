@@ -2284,6 +2284,7 @@ class AmsState {
     /**
      * @brief Take back a user edit (the Undo of a spool-assigned toast)
      *
+     * The lane keeps the tool it serves now, which is not the edit's to put back. Otherwise
      * commit_slot_edit(@p slot_index, @p after, @p before, User), which also puts the lane's
      * tag back to the pairing it had before that edit, without asking: only while the tag, and
      * the pairing the edit made, are still as that edit left them.

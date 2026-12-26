@@ -1234,6 +1234,9 @@ class AmsBackendAd5xIfs : public AmsSubscriptionBackend,
     void clear_runout_locked(const char* why);
     /// ERROR -> IDLE with the runout latch, phase tracking and detail cleared.
     void retire_fault_locked(const char* why);
+    /// recover() and reset(): retire the fault and the runout, then unlock the
+    /// IFS driver. Takes mutex_.
+    AmsError retire_fault_and_unlock(const char* why);
     /// The module's last activity was driver_error. Guarded by mutex_.
     bool module_driver_fault_ = false;
 

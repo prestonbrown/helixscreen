@@ -468,6 +468,9 @@ class PIDCalibrationPanel : public OverlayBase {
 
     // Int subject: 1 when not idle (disables the primary action)
     helix::Subject subj_cal_not_idle_{};
+    helix::Subject subj_nozzle_locked_{};
+    helix::Subject subj_bed_locked_{};
+    helix::Subject subj_selected_locked_{};
 
     // Intro, switch page and Advanced
     Page page_ = Page::INTRO;
@@ -627,6 +630,8 @@ class PIDCalibrationPanel : public OverlayBase {
     void update_switch_ready();
     void refresh_heater_controls();
     void update_heater_cards();
+    /// The firmware refuses to calibrate this heater.
+    [[nodiscard]] bool heater_locked(Heater heater) const;
     void update_badges();
     void update_cta();
     void select_preset(int slot);

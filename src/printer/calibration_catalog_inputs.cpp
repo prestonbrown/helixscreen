@@ -92,6 +92,9 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
         sensors::touch_z::firmware_touch_sets_z(hardware);
     const auto& controls = hardware.heater_controls_in_config();
     in.has_heated_bed = hardware.has_heater_bed();
+    in.nozzle_tunable =
+        hardware.pid_calibrate_allowed(state.temperature_state().active_extruder_name());
+    in.bed_tunable = hardware.pid_calibrate_allowed("heater_bed");
 #if !defined(HELIX_PLATFORM_ESP32)
     // The firmware ships neither the ring's toolpaths nor its screen.
     if (const auto area = helix::tuning::print_area_of(state)) {
@@ -128,9 +131,13 @@ HeaterPricing price_heater(PrinterState& state, const std::string& heater, int t
 }
 
 std::vector<HeaterPricing> heater_pricing(PrinterState& state) {
-    std::vector<HeaterPricing> out{
-        price_heater(state, state.temperature_state().active_extruder_name(), kRunNozzleTempC)};
-    if (state.get_discovery().has_heater_bed()) {
+    std::vector<HeaterPricing> out;
+    const auto& hardware = state.get_discovery();
+    const std::string nozzle = state.temperature_state().active_extruder_name();
+    if (hardware.pid_calibrate_allowed(nozzle)) {
+        out.push_back(price_heater(state, nozzle, kRunNozzleTempC));
+    }
+    if (hardware.has_heater_bed() && hardware.pid_calibrate_allowed("heater_bed")) {
         out.push_back(price_heater(state, "heater_bed", kRunBedTempC));
     }
     return out;

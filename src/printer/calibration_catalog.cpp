@@ -103,6 +103,7 @@ bool applies(const StepRow& row, const CatalogInputs& in) {
                !in.probe_sets_nozzle_height &&
                !(in.has_tool_offset_cal && in.hide_manual_z_calibration);
     case StepKind::Heaters:
+        return in.nozzle_tunable || (in.has_heated_bed && in.bed_tunable);
     case StepKind::PressureAdvanceTuning:
     case StepKind::FirstLayerCoach:
         return true;
@@ -139,12 +140,17 @@ bool z_offset_is_paper_test(const CatalogInputs& in) {
 }
 
 bool heaters_all_tuned(const CatalogInputs& in) {
-    return in.nozzle_tuned && (!in.has_heated_bed || in.bed_tuned);
+    return (in.nozzle_tuned || !in.nozzle_tunable) &&
+           (!in.has_heated_bed || !in.bed_tunable || in.bed_tuned);
 }
 
 BedTuning heaters_bed_tuning(const CatalogInputs& in) {
-    if (!in.has_heated_bed) {
+    if (!in.has_heated_bed || !in.bed_tunable) {
         return BedTuning::None;
+    }
+    // With the nozzle locked, the bed is all the step has to tune.
+    if (!in.nozzle_tunable) {
+        return BedTuning::Required;
     }
     return in.bed_tuned ? BedTuning::Optional : BedTuning::Required;
 }

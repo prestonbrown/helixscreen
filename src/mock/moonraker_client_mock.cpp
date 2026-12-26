@@ -3943,11 +3943,13 @@ void MoonrakerClientMock::Impl::dispatch_shaper_calibrate_response(char axis) {
         {"ei", 56.2f, 0.7f, 0.120f, 4600},       {"2hump_ei", 71.8f, 0.0f, 0.076f, 8800},
         {"3hump_ei", 89.6f, 0.0f, 0.076f, 8800},
     };
+    // Snapmaker's fork appends the fit's score (u1-klipper, klippy/extras/shaper_calibrate.py).
+    const char* fit_tail = printer_type_ == PrinterType::SNAPMAKER_U1 ? ", score = 0.012345" : "";
     for (const auto& sh : shapers) {
         snprintf(buf, sizeof(buf),
                  "Fitted shaper '%s' frequency = %.1f Hz (vibrations = %.1f%%, "
-                 "smoothing ~= %.3f)",
-                 sh.type, sh.freq, sh.vibrations, sh.smoothing);
+                 "smoothing ~= %.3f%s)",
+                 sh.type, sh.freq, sh.vibrations, sh.smoothing, fit_tail);
         lines.emplace_back(buf);
         snprintf(buf, sizeof(buf),
                  "To avoid too much smoothing with '%s' (scv: 25), suggested max_accel "

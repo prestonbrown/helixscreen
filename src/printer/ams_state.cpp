@@ -2908,7 +2908,10 @@ AmsError AmsState::drop_slot_record(int slot_index) {
 
 AmsError AmsState::undo_slot_edit(int slot_index, const SlotInfo& after, const SlotInfo& before) {
     undoing_slot_ = slot_index;
-    const AmsError err = commit_slot_edit(slot_index, after, before, SlotEditOrigin::User);
+    // The filament goes back; the tool the lane serves is not the edit's to restore.
+    SlotInfo restored = before;
+    restored.mapped_tool = after.mapped_tool;
+    const AmsError err = commit_slot_edit(slot_index, after, restored, SlotEditOrigin::User);
     undoing_slot_ = -1;
     return err;
 }

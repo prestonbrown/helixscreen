@@ -533,12 +533,6 @@ struct InputShaperResult {
     /// Path to CSV calibration data file (e.g., /tmp/calibration_data_x_*.csv)
     std::string csv_path;
 
-    /// True when Klipper reported a CSV path but its frequency-response data
-    /// could not be read (missing/unreadable file — e.g. systemd PrivateTmp
-    /// isolation hiding Klipper's /tmp output — or a malformed CSV). The
-    /// recommendation is still valid; only the chart is unavailable.
-    bool chart_data_unavailable = false;
-
     /// True when the firmware overwrote the staged X result with the Y-axis
     /// values at the end of this (Y-axis) run, discarding the measured X
     /// recommendation. Carried on the Y result because that is the run whose
@@ -546,7 +540,9 @@ struct InputShaperResult {
     /// that its measured value never reached the saved config.
     bool x_overwritten_by_firmware = false;
 
-    /// Frequency response data for graphing (frequency Hz, amplitude)
+    /// Frequency response data for graphing (frequency Hz, amplitude). Empty when
+    /// Klipper's CSV could not be read, as on any device but the printer's own
+    /// host; the recommendation and all_shapers come from the console.
     std::vector<std::pair<float, float>> freq_response;
 
     /// Per-shaper filtered response curves (for chart overlay)

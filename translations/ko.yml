@@ -6468,6 +6468,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : '이동을 시작하기 전에 프로브가 이미 트리거된 상태로 감지되었습니다: 핀이 올라가지 않았거나, 노즐이 베드에 닿아 있거나, 신호가 반전되어 있습니다.'
   The probe was already triggered before the move started.: '이동을 시작하기 전에 프로브가 이미 트리거되어 있었습니다.'
+  The printer's firmware does not allow tuning it: "프린터 펌웨어에서 튜닝을 허용하지 않습니다"
   The printer's firmware sets this nozzle size: '프린터 펌웨어에서 이 노즐 크기를 설정합니다'
   The printer's map changed: "프린터의 맵이 변경되었습니다"
   The printer's motors are calibrated. The switch is saved on the printer.: '프린터의 모터가 보정되었습니다. 스위치는 프린터에 저장됩니다.'
@@ -7638,6 +7639,8 @@ translations:
   '{} Tools': '툴 {}개'
   '{} accelerometers': '가속도계 {}개'
   '{} already has filament recorded. Load it on its own.': '{}에 이미 필라멘트가 등록되어 있습니다. 따로 로드하세요.'
+  '{} has no material set. Load it on its own to choose one.': '{}에 설정된 재질이 없습니다. 따로 로드하여 선택하세요.'
+  '{} has no material set. Pick what you are loading.': '{}에 설정된 재질이 없습니다. 로드할 재질을 선택하세요.'
   '{} and {}': '{} 및 {}'
   '{} and {} are both mapped here': '{} 및 {} 모두 여기에 매핑되어 있습니다'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

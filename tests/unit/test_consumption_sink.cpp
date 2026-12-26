@@ -2,6 +2,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/afc_wire.h"
+#include "../test_helpers/ams_backend_qidi_fixtures.h"
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
@@ -337,6 +338,37 @@ TEST_CASE_METHOD(SlotPersistFixture,
     const float remaining = backend->get_slot_info(0).remaining_weight_g;
     CHECK(remaining < 300.0f);
     CHECK(remaining > 296.0f);
+}
+
+// The Box stores no weight, so the lane's record holds it, and a status frame
+// between persists lays that record back over the metered slot.
+TEST_CASE_METHOD(AmsSlotSinkFixture, "AmsSlotSink: a QIDI Box spool counts down through repaints",
+                 "[consumption_sink][ams][qidi_box]") {
+    helix::test::RegisteredWired<helix::test::RecordingQidiBackend> qidi;
+    helix::ams::FilamentSlotOverride record;
+    record.material = "PLA";
+    record.remaining_weight_g = 500.0f;
+    record.total_weight_g = 1000.0f;
+    helix::QidiBoxTestAccess::seed_override(*qidi, 0, record);
+    const auto shown = [&] { return qidi->get_slot_info(0).remaining_weight_g; };
+    const auto repaint = [&] {
+        fire_vars(*qidi, nlohmann::json{{"slot0", 1}});
+        REQUIRE(shown() == 500.0f);
+    };
+    repaint();
+
+    AmsSlotSink sink(0, 0);
+    sink.snapshot(0.0f);
+    REQUIRE(sink.is_trackable());
+    sink.apply_delta(1000.0f); // 2.98 g
+    CHECK(shown() == Catch::Approx(497.02f).margin(0.02));
+    repaint();
+    sink.apply_delta(2000.0f);
+    CHECK(shown() == Catch::Approx(494.04f).margin(0.02));
+    repaint();
+    sink.flush();
+    CHECK(helix::QidiBoxTestAccess::get_override(*qidi, 0)->remaining_weight_g ==
+          Catch::Approx(494.04f).margin(0.02));
 }
 
 // A slot mapped to an extruder Klipper does not report never receives a delta,

@@ -197,8 +197,6 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     // the hub's next frame). The hardware-event detector runs the clear once an
     // EMPTY -> present transition confirms a physical swap.
     void after_override_cleared_locked(int slot_index, SlotInfo& slot) override;
-    /// The color list goes with a cleared record: no ACE frame restates it.
-    void clear_override_fields(SlotInfo& slot) const override;
 
     /// Keeps the seated slot's LOADED mark over the repaint. On ACEPRO, whose
     /// frames carry the slots only when the inventory changes, it paints all but
@@ -247,7 +245,6 @@ class AmsBackendAce : public AmsSubscriptionBackend,
     AmsError stop_drying(int unit = 0) override;
     AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
                            int unit = 0) override;
-    [[nodiscard]] std::vector<DryingPreset> get_drying_presets() const override;
 
     // Device Actions
 

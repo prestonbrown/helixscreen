@@ -6242,6 +6242,7 @@
   <translation tag="The printer&apos;s computer fell behind" ru="Компьютер принтера не успевает"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." ru="Не удалось прочитать конфигурацию принтера, поэтому ничего не изменено."/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" ru="Прошивка принтера сама выбирает, на что переключиться при обрыве"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" ru="Прошивка принтера не разрешает настройку"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" ru="Размер этого сопла задаёт прошивка принтера"/>
   <translation tag="The printer&apos;s map changed" ru="Карта на принтере изменилась"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." ru="Моторы принтера откалиброваны. Переключатель сохраняется на принтере."/>
@@ -7612,6 +7613,8 @@
   <translation tag="{} has no filament" ru="{}: нет филамента"/>
   <translation tag="{} has no filament type set" ru="{}: не задан тип филамента"/>
   <translation tag="{} has no hotend" ru="У {} нет хотэнда"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." ru="Для {} не задан материал. Загрузите отдельно, чтобы выбрать."/>
+  <translation tag="{} has no material set. Pick what you are loading." ru="Для {} не задан материал. Выберите, что вы загружаете."/>
   <translation tag="{} heard, 3 must agree" ru="Услышано {}, нужно 3 совпадения"/>
   <translation tag="{} heater turned off" ru="Нагреватель {} выключен"/>
   <translation tag="{} heats this lane to about" ru="{} нагревает этот канал примерно до"/>

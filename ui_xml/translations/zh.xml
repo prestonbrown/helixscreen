@@ -6170,6 +6170,7 @@
   <translation tag="The printer&apos;s computer fell behind" zh="打印机的主机处理滞后"/>
   <translation tag="The printer&apos;s config could not be read, so nothing was changed." zh="无法读取打印机的配置,因此未做任何更改。"/>
   <translation tag="The printer&apos;s firmware chooses where to switch on runout" zh="耗材用尽时切换到哪里由打印机固件自行选择"/>
+  <translation tag="The printer&apos;s firmware does not allow tuning it" zh="打印机固件不允许对其进行整定"/>
   <translation tag="The printer&apos;s firmware sets this nozzle size" zh="此喷嘴尺寸由打印机固件设定"/>
   <translation tag="The printer&apos;s map changed" zh="打印机的映射已更改"/>
   <translation tag="The printer&apos;s motors are calibrated. The switch is saved on the printer." zh="打印机的电机已校准。开关保存在打印机上。"/>
@@ -7531,6 +7532,8 @@
   <translation tag="{} has no filament" zh="{} 没有耗材"/>
   <translation tag="{} has no filament type set" zh="{} 未设置耗材类型"/>
   <translation tag="{} has no hotend" zh="{} 没有热端"/>
+  <translation tag="{} has no material set. Load it on its own to choose one." zh="{} 未设置材料。请单独装载以进行选择。"/>
+  <translation tag="{} has no material set. Pick what you are loading." zh="{} 未设置材料。请选择要装载的材料。"/>
   <translation tag="{} heard, 3 must agree" zh="听到 {} 次，需 3 次一致"/>
   <translation tag="{} heater turned off" zh="{} 加热器已关闭"/>
   <translation tag="{} heats this lane to about" zh="{} 将此耗材通道加热至约"/>

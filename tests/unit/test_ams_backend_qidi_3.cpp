@@ -241,18 +241,8 @@ TEST_CASE("QIDI Box clearing a slot drops the edit, its records and the linked b
     REQUIRE(backend.get_slot_info(0).brand == "Polymaker");
     REQUIRE(backend.get_slot_info(0).spool_name == "PolyLite Red");
 
-    SlotInfo cleared = backend.get_slot_info(0);
-    cleared.material.clear();
-    cleared.color_rgb = kAmsDefaultSlotColor;
-    cleared.color_name.clear();
-    cleared.multi_color_hexes.clear();
-    cleared.brand.clear();
-    cleared.catalog_id.clear();
-    cleared.product_name.clear();
-    cleared.clear_spoolman_link();
-    cleared.remaining_weight_g = -1;
-    cleared.total_weight_g = -1;
-    helix::test::edit_slot_as_user(backend, 0, cleared);
+    helix::test::edit_slot_as_user(backend, 0,
+                                   helix::test::funnel_cleared_copy(backend.get_slot_info(0)));
 
     CHECK(backend.get_slot_info(0).brand.empty());
     CHECK(backend.get_slot_info(0).spool_name.empty());

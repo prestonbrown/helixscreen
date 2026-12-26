@@ -297,12 +297,12 @@ Humidity comes from `aht20_f heater_box<N>`.
 
 ```
 If box_extras drying state is subscribed and present:
-    → prefer ENABLE_BOX_DRY / DISABLE_BOX_DRY  (firmware owns timer)
+    → prefer ENABLE_BOX_DRY / DISABLE_BOX_DRY  (firmware owns timer; minutes round up to whole hours)
 Else:
     → fall back to SET_HEATER_TEMPERATURE  (manual hold, no timer)
 ```
 
-This means the countdown display is only available on firmware that exposes `box_extras`. On firmware without `box_extras`, the heater runs until manually stopped.
+This means the countdown display is only available on firmware that exposes `box_extras`. On firmware without `box_extras`, the heater runs until manually stopped: nothing in Klipper or HelixScreen ends it at the requested time. `get_dryer_info()` reads such a unit as active from the heater's target, with no time left, so the overlay offers Stop.
 
 ### Live Subscriptions
 

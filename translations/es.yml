@@ -6501,6 +6501,7 @@ translations:
   ? 'The probe read as triggered before it started moving: it did not retract, the nozzle is touching the bed, or its signal is inverted.'
   : 'La sonda leía activada antes de empezar a moverse: no se retrajo, la boquilla toca la cama o su señal está invertida.'
   The probe was already triggered before the move started.: 'La sonda ya estaba activada antes de que empezara el movimiento.'
+  The printer's firmware does not allow tuning it: "El firmware de la impresora no permite ajustarlo"
   The printer's firmware sets this nozzle size: "El firmware de la impresora define este tamaño de boquilla"
   The printer's map changed: "El mapa de la impresora cambió"
   The printer's motors are calibrated. The switch is saved on the printer.: 'Los motores de la impresora están calibrados. El interruptor se guarda en la impresora.'
@@ -7675,6 +7676,8 @@ translations:
   '{} Tools': '{} herramientas'
   '{} accelerometers': '{} acelerómetros'
   '{} already has filament recorded. Load it on its own.': '{} ya tiene filamento registrado. Cárgala por separado.'
+  '{} has no material set. Load it on its own to choose one.': '{} no tiene material asignado. Cárgalo por separado para elegirlo.'
+  '{} has no material set. Pick what you are loading.': '{} no tiene material asignado. Elige lo que vas a cargar.'
   '{} and {}': '{} y {}'
   '{} and {} are both mapped here': '{} y {} están asignados aquí'
   ? '{} and {} would both print from the same toolhead. This printer gives each toolhead one tool number, so one of them would print from a different toolhead than the one shown. Choose a different toolhead for one of them in Filament Mapping.'

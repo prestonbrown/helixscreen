@@ -581,9 +581,10 @@ AdjustResult adjust(IMoonrakerAPI* api, PrinterState* ps, double session_base_mm
     // idle it holds the LAST print's probe delta and the stored offset drifts
     // by it (ghzserg/zmod#699; fixed upstream after 1.7.2, where the clear
     // becomes a no-op). Clear it on the same script, before the override reads
-    // it. Never while a job holds the machine: there the subtraction excludes the live per-print
-    // transient and is correct.
-    if (ps && !job_holds_machine(ps->print_state().get_print_lifecycle())) {
+    // it. Never mid-print: there the subtraction excludes the live per-print
+    // transient and is correct. A job still preparing on the host is not mid-print:
+    // the firmware has not probed for it, so the delta is still the last print's.
+    if (ps && lv_subject_get_int(ps->print_state().get_print_active_subject()) == 0) {
         const std::string clear = stale_probe_delta_clear_gcode(ps->get_discovery());
         if (!clear.empty()) {
             gcode = clear + "\n" + gcode;

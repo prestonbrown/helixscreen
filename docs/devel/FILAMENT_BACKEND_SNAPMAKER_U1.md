@@ -675,9 +675,9 @@ Because the UID is a hardware identifier the UI cannot write, this backend regis
 expected-echo value with the fingerprint tracker — user edits can never masquerade as a
 hardware swap (`include/ams_backend_snapmaker.h#AmsBackendSnapmaker`). Clears preserve
 firmware-populated fields (`brand`, `total_weight_g`) and reset override-exclusive ones
-(`spoolman_*`, `remaining_weight_g`, `color_name`, catalog identity)
-(`src/printer/ams_backend_snapmaker.cpp#clear_override_fields`); `spool_name` is reset to
-the product line the tag itself states, or blank.
+(`spoolman_*`, `remaining_weight_g`, `color_name`, pressure advance, catalog identity)
+(`include/ams_backend_snapmaker.h#kept_on_clear`); `spool_name` and the color
+list are reset to what the tag itself states, or blank.
 
 User edits round-trip to firmware through `SET_PRINT_FILAMENT_CONFIG` (see "Commands the
 Backend Emits"); the override persists to `lane_data` whatever the firmware takes
@@ -690,7 +690,7 @@ later drops to `NONE` is written back from it while the spool stays in the lane.
 |---------|-----------|-------|
 | Endless Spool | Once `print_task_config.auto_replenish_filament` is reported | The firmware's auto-replenish picks the backup head itself: `FirmwareManaged`, no per-slot backup, but switchable on/off (written with the print preferences' `AUTO_REPLENISH_FILAMENT=<0/1>`, `src/printer/ams_backend_snapmaker.cpp#get_endless_spool_capabilities`) |
 | Tool Mapping | Per-print only | Physical attachment fixed 1:1 and non-editable (`set_tool_mapping()` = `not_supported`); per-print ROUTING is set via `PrePrintSend` pre-print gcode and read back from `extruder_map_table` by `get_tool_mapping()` |
-| Bypass | No | `supports_bypass = false`; both entry points `not_supported` — no external spool on a toolchanger (`src/printer/ams_backend_snapmaker.cpp#AmsSubscriptionBackend`, `src/printer/ams_backend_snapmaker.cpp#enable_bypass`) |
+| Bypass | No | `supports_bypass = false`; both entry points `not_supported` — no external spool on a toolchanger (`src/printer/ams_backend_snapmaker.cpp#AmsSubscriptionBackend`, `include/ams_backend.h#enable_bypass`) |
 | Dryer | No | Not supported |
 | Recover / Reset / Cancel | No | All three return `not_supported` (`src/printer/ams_backend_snapmaker.cpp#recover`) |
 | Operation step bar | Yes | Firmware-driven per-direction steps via `ams_operation_phase`; Heat step live |
