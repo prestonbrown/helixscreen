@@ -60,7 +60,7 @@ SH
 echo "start hold=$([ -e "$DEV/tmp/helix-lab.drmhold" ] && echo yes || echo no)" >>"$SVC_LOG"
 [ -n "${FAKE_START_FAIL:-}" ] && exit 1
 sha256sum <"$DEV/pd/config/helixscreen/settings.json" >>"$BATS_TEST_TMPDIR/start-settings.log"
-FAKE_DRM_FD=1 "$FIX/fakeapp" "$DEV$APP_INSTALL/bin/helix-screen" >/dev/null 2>&1 </dev/null &
+FAKE_DRM_FD=1 "$FIX/fakeapp" "${FAKE_START_DIR:-$DEV$APP_INSTALL}/bin/helix-screen" >/dev/null 2>&1 </dev/null &
 i=0; while [ ! -e "$DEV/proc/$!/exe" ] && [ $i -lt 3000 ]; do "$REAL_SLEEP" 0.02; i=$((i + 1)); done
 echo $! >"$DEV/svc.pid"
 SH
@@ -348,7 +348,9 @@ service_running() { [ -n "$(cat "$DEV/svc.pid" 2>/dev/null)" ] && [ -e "$DEV/pro
 
 @test "a full pass leaves the install, both link targets and the links byte-identical, and removes the stage" {
     before=$(device_tree)
-    farm
+    # The service starts the app by the install's second path, as a bind mount gives it.
+    ln -s opt "$DEV/data"
+    FAKE_START_DIR="$DEV/data/helix" farm
     [ "$status" -eq 0 ]
     contains "PASS	every screen passed	helix-screen 1.1.0-installed	abc1234def	-	dev-feature build" "$output"
     [ "$(device_tree)" = "$before" ]

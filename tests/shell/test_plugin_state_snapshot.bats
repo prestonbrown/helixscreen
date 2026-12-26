@@ -125,7 +125,9 @@ path_of() { # <snapshot dir> <key>
 @test "a Pi resolves its home Moonraker, every include and both users" {
     local r="$BATS_TEST_TMPDIR/pi"
     setup_pi "$r"
-    snap "$r" p0
+    # The app runs by one path of its directory; the caller names the other.
+    ln -s pi "$r/home/pi2"
+    snap "$r" p0 --install-dir /home/pi2/helixscreen
     [ "$status" -eq 0 ] || fail "$output"
     local d
     d=$(snap_dir p0)
@@ -134,7 +136,7 @@ path_of() { # <snapshot dir> <key>
     [ "$(path_of "$d" section_file)" = /home/pi/printer_data/config/moonraker.conf ]
     [ "$(path_of "$d" moonraker_user)" = pi ]
     [ "$(path_of "$d" app_user)" = pi ]
-    [ "$(path_of "$d" install_dir)" = /home/pi/helixscreen ]
+    [ "$(path_of "$d" install_dir)" = /home/pi2/helixscreen ]
     grep -qx 'include=/home/pi/printer_data/config/extra/power.conf' "$d/paths.txt"
     grep -qx 'include=/home/pi/printer_data/config/extra/nested.cfg' "$d/paths.txt"
     [ -f "$d/files/home/pi/printer_data/config/extra/nested.cfg" ]
