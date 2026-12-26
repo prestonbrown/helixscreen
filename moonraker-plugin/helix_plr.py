@@ -6,9 +6,10 @@ Design and protocol: docs/devel/POWER_LOSS_RECOVERY.md, "Inside the plugin".
 
 This module holds the save side (storage-safety verdict, PLR profile and
 switch, the two-slot snapshot store, the save policy) and the offer rules.
-helix_plr_scan.py finds the resume point, helix_plr_render.py renders the
-resume scripts, and HelixPlr at the bottom is the Moonraker-facing component
-helix_print.py creates. Everything above HelixPlr is pure and touches no
+helix_plr_homing.py reads whether G28 X Y leaves Z alone, helix_plr_scan.py
+finds the resume point, helix_plr_render.py renders the resume scripts, and
+HelixPlr at the bottom is the Moonraker-facing component helix_print.py
+creates. Everything above HelixPlr is pure and touches no
 Moonraker object. Python 3.8, stdlib only.
 """
 
@@ -17,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import struct
 import threading
@@ -28,6 +30,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 # helix_print.py loads its siblings into sys.modules in dependency order.
 import helix_gcode_reader
 import helix_printer_cfg
+import helix_plr_homing
 import helix_plr_render
 import helix_plr_scan
 
@@ -233,80 +236,11 @@ def user_enabled(record: Any) -> Optional[bool]:
 
 
 # ============================================================================
-# XY-homing safety
+# Which printers it may act on
 # ============================================================================
 
-
-class HomingCheck(NamedTuple):
-    xy_home_safe: bool
-    # "override_homes_z" | "override_sets_z" | "override_unknown" | "delta_kinematics" | None
-    reason: Optional[str]
-    # A [homing_override] runs for G28 X Y (it may home only unhomed axes).
-    has_override: bool = False
-
-
-# Commands a homing_override may run without making `G28 X Y` unsafe. Anything
-# else (a macro, SET_KINEMATIC_POSITION, a probe) may home or move Z, and the
-# override cannot be read further.
-_OVERRIDE_SAFE_COMMANDS = frozenset((
-    "G0", "G1", "G4", "G90", "G91", "M400", "M204", "M220", "M221", "M114", "M117", "M118",
-    "RESPOND", "SET_VELOCITY_LIMIT", "SET_TMC_CURRENT", "SAVE_GCODE_STATE",
-    "RESTORE_GCODE_STATE",
-))
-
-
-def _override_problem(gcode: str) -> Optional[str]:
-    """Why a homing_override's gcode makes `G28 X Y` unsafe, or None: a G28
-    that homes Z (or a bare G28), or any command not known to be harmless.
-    Template tags ({% ... %}, {{ ... }}) are dropped and the commands
-    around them read, so a one-line `{% if %}_HOME_Z{% endif %}` counts."""
-    import re
-    for line in gcode.splitlines():
-        line = re.sub(r"\{%.*?%\}|\{\{.*?\}\}|\{.*?\}", " ", line.split(";", 1)[0])
-        words = line.upper().split()
-        if not words:
-            continue
-        if words[0] == "G28":
-            axes = [w for w in words[1:] if w[:1] in ("X", "Y", "Z")]
-            if not axes or any(w[:1] == "Z" for w in axes):
-                return "override_homes_z"
-            continue
-        if words[0] not in _OVERRIDE_SAFE_COMMANDS:
-            return "override_unknown"
-    return None
-
-
-def check_xy_homing(configfile_settings: Any, kinematics: str) -> HomingCheck:
-    """Whether `G28 X Y` homes only X and Y.
-
-    A delta cannot home XY alone. A [homing_override] that runs for X or Y
-    and whose gcode homes Z would bring the nozzle down onto the part.
-    """
-    if kinematics in ("delta", "rotary_delta", "deltesian"):
-        return HomingCheck(False, "delta_kinematics")
-    override = None
-    if isinstance(configfile_settings, dict):
-        override = configfile_settings.get("homing_override")
-    if not isinstance(override, dict):
-        return HomingCheck(True, None)
-    axes = override.get("axes", "xyz")
-    if isinstance(axes, list):
-        axes = "".join(str(a) for a in axes)
-    axes = str(axes).lower()
-    if "x" not in axes and "y" not in axes:
-        return HomingCheck(True, None)
-    if override.get("set_position_z") is not None:
-        # Klipper declares Z after the override runs, replacing the frame
-        # prepare declared from the snapshot.
-        return HomingCheck(False, "override_sets_z", True)
-    gcode = override.get("gcode", "")
-    if isinstance(gcode, list):
-        gcode = "\n".join(str(g) for g in gcode)
-    problem = _override_problem(str(gcode))
-    if problem is not None:
-        return HomingCheck(False, problem, True)
-    return HomingCheck(True, None, True)
-
+HomingCheck = helix_plr_homing.HomingCheck
+check_xy_homing = helix_plr_homing.check_xy_homing
 
 # Status fields a firmware's own power-loss recovery publishes; mainline
 # Klipper has none of them.
@@ -361,13 +295,34 @@ def firmware_prompts_recovery(configfile_settings: Any, save_variables: Any = No
 GUARD_UNREAD = "klipper_config_unread"
 
 
+# The longest screw lead trusted to stay where it stopped without power (mm).
+Z_HOLDS_LEAD_MM = 4.0
+
+
+def z_can_tilt(configfile_settings: Dict[str, Any]) -> bool:
+    """Whether separate Z motors could settle unevenly without power. The user
+    jogs down to one point of the part, so an even drop cancels out, but a tilt
+    stays, and leveling again probes over the part.
+
+    rotation_distance is what one turn of the screw or belt pulley travels: a
+    screw's lead, or a belt drive's pulley circumference (24 mm for the
+    smallest common one). gear_ratio only says how the motor turns it, and
+    dividing by it would make a geared belt (40 mm at 80:12) read as a 6 mm
+    screw. A drive that cannot be read counts as able to tilt."""
+    motors = [cfg for name, cfg in configfile_settings.items()
+              if re.match(r"stepper_z\d*$", str(name))]
+    if len(motors) < 2:
+        return False
+    leads = [_num(m.get("rotation_distance")) if isinstance(m, dict) else None for m in motors]
+    return any(lead is None or not 0 < lead <= Z_HOLDS_LEAD_MM for lead in leads)
+
+
 def unlisted_guard(configfile_settings: Any, status: Any, firmware_resume: bool) -> Optional[str]:
     """Why a printer the app's database does not list must not act at its
     default tier, or None.
 
-    - `gantry_drops`: a [quad_gantry_level] gantry hangs on four Z motors.
-      On belts it drops and racks when the power goes, and levelling it
-      again probes over the part.
+    - `gantry_drops`: a [quad_gantry_level] gantry hangs on four Z motors,
+      or z_can_tilt().
     - `firmware_recovery`: the firmware runs its own recovery (one of
       FIRMWARE_RECOVERY_FIELDS or FIRMWARE_RECOVERY_SECTIONS, or a firmware
       the print_state adapter serves).
@@ -384,6 +339,8 @@ def unlisted_guard(configfile_settings: Any, status: Any, firmware_resume: bool)
             fields = status.get(obj)
             if isinstance(fields, dict) and fields.get(field) is not None:
                 return "firmware_recovery"
+    if isinstance(configfile_settings, dict) and z_can_tilt(configfile_settings):
+        return "gantry_drops"
     return None
 
 
@@ -2438,6 +2395,8 @@ class HelixPlr:
                 profile = await self.profile()
                 motion = self._prepare_motion(plan, homed, z_now) \
                     if plan.backend == "generic" else None
+                if plan.backend == "generic":
+                    await self._check_seek(plan)
             except Exception:
                 self._sequence = previous
                 raise
@@ -2639,20 +2598,51 @@ class HelixPlr:
                 or (printed and Path(printed).resolve() != Path(name).resolve()):
             raise self._error("plr_scan_failed", "qidi_cache_mismatch: %s" % name, 409)
 
+    def _link_resume_file(self, plan: Any) -> None:
+        """Put RESUME_LINK in place when the plan starts through it."""
+        if plan.start_name != RESUME_LINK:
+            return
+        gc_path = self.helix.gc_path
+        link = gc_path / RESUME_LINK
+        target = (gc_path / (self.job or {}).get("filename", plan.filename)).resolve()
+        try:
+            if link.is_symlink() or link.exists():
+                link.unlink()
+            link.symlink_to(target)
+        except OSError as e:
+            raise self._error("plr_klippy_error", "cannot link %s: %s" % (RESUME_LINK, e), 500)
+
+    def _unlink_resume_file(self, plan: Any) -> None:
+        if plan.start_name == RESUME_LINK:
+            try:
+                (self.helix.gc_path / RESUME_LINK).unlink()
+            except OSError:
+                pass
+
+    async def _check_seek(self, plan: Any) -> None:
+        """Select the file and seek as the start will, without starting, and
+        read the position back. On Kalico's bleeding-edge-v2, M26 counts only
+        inside a running print: M24 would print the file from its first line,
+        with the part still on the bed. Nothing heats or moves here."""
+        self._link_resume_file(plan)
+        try:
+            await self.helix.klippy_apis.run_gcode(helix_plr_render.render_seek(plan))
+            vsd = _obj(await self._query({"virtual_sdcard": ["file_position"]}), "virtual_sdcard")
+            await self.helix.klippy_apis.run_gcode("SDCARD_RESET_FILE")
+        except Exception as e:
+            if getattr(e, "plr_code", None):
+                raise
+            raise self._error("plr_klippy_error", str(e), 500)
+        finally:
+            self._unlink_resume_file(plan)
+        if vsd.get("file_position") != plan.resume_offset:
+            raise self._error("plr_klippy_error", "seek_ignored: this Klipper starts a file at "
+                              "its first line whatever M26 says, so it can't resume", 409)
+
     async def _start(self, plan: Any, start: str) -> None:
         """Mark the job helix-initiated, then the single start command."""
         self._check_abort()
-        gc_path = self.helix.gc_path
-        link = None
-        if plan.start_name == RESUME_LINK:
-            link = gc_path / RESUME_LINK
-            target = (gc_path / (self.job or {}).get("filename", plan.filename)).resolve()
-            try:
-                if link.is_symlink() or link.exists():
-                    link.unlink()
-                link.symlink_to(target)
-            except OSError as e:
-                raise self._error("plr_klippy_error", "cannot link %s: %s" % (RESUME_LINK, e), 500)
+        self._link_resume_file(plan)
         # Read back by the resumed job's history event, also after a restart.
         await self._ns_put(RESUMING_KEY, {"start_name": plan.start_name,
                                           "history_name": plan.history_name})
@@ -2663,11 +2653,7 @@ class HelixPlr:
             await self.helix.klippy_apis.run_gcode(start)
         except Exception as e:
             self.helix.unmark_helix_initiated(plan.start_name)
-            if link is not None:
-                try:
-                    link.unlink()
-                except OSError:
-                    pass
+            self._unlink_resume_file(plan)
             self._notify(PROGRESS_EVENT, {"plan_id": plan.plan_id, "step": "start", "state": "failed"})
             raise self._error("plr_klippy_error", str(e), 500)
         self._notify(PROGRESS_EVENT, {"plan_id": plan.plan_id, "step": "start", "state": "done"})

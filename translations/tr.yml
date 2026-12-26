@@ -2728,6 +2728,7 @@ translations:
   "Home Selector": "Referanslama Seçimi"
   "Home the printer again so a toolhead is picked up, then retry.": "Bir baskı kafasının alınması için eksenleri yeniden referanslayın, ardından tekrar deneyin."
   "Home the printer again so it detects the toolheads, then retry.": "Baskı kafalarının algılanması için eksenleri yeniden referanslayın, ardından tekrar deneyin."
+  Home the printer first: 'Önce eksenleri referanslayın'
   "Home the printer first: the calibration needs X, Y and Z homed": "Önce eksenleri referanslayın: kalibrasyon için X, Y ve Z eksenlerinin referanslanmış olması gerekir"
   "Home the printer so every toolhead is docked, then retry.": "Tüm baskı kafalarının yuvalarında olması için eksenleri referanslayın, ardından tekrar deneyin."
   "Home the printer, check that the head moves freely in its dock, then try again.": "Eksenleri referanslayın, kafanın yuvasında serbest hareket ettiğini kontrol edip yeniden deneyin."
@@ -6081,6 +6082,7 @@ translations:
   "The measured offset between toolheads is outside the allowed range.": "Baskı kafaları arasında ölçülen ofset izin verilen aralığın dışında."
   "The message your printer's macros show (M117)": "Yazıcı makrolarının gösterdiği mesaj (M117)"
   "The most this hotend melts, any material": "Bu hotend'in herhangi bir malzemede eritebildiği en yüksek miktar"
+  The motors are already off: 'Motorlar zaten kapalı'
   ? "The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes."
   : "Takılı nozul {} sıcaklığına kadar ısınıp yeniden soğur; bu sırada ısıtıcının güvenlik modeli ayarlanır. Parça soğutma fanını kapalı tutun ve yanıcı maddeleri baskı kafasından uzaklaştırın. Bu işlem birkaç dakika sürer."
   "The name your slicer sends as the material, for example PEBA.": "Dilimleyicinizin malzeme olarak gönderdiği ad, örneğin PEBA."
@@ -6517,7 +6519,7 @@ translations:
   "This printer's firmware has its own power-loss recovery.": "Bu yazıcının ürün yazılımında kendi elektrik kesintisi kurtarma özelliği bulunuyor."
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'Bu yazıcının firmware''i Moonraker''ı salt okunur tutuyor, bu nedenle HelixPrint eklentisi bu yazıcıya kurulamaz.'
   "This printer's firmware offers updates by itself when one is available.": "Bu yazıcının firmware’i, güncelleme olduğunda bunu kendi arayüzünden sunar."
-  "This printer's gantry drops when the power is cut, so a print can't be resumed.": "Bu yazıcıda elektrik kesilince köprü aşağı düştüğünden baskı devam ettirilemiyor."
+  "Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.": "Elektrik kesilince bu yazıcının tablası veya köprüsü eğilebildiğinden baskı devam ettirilemiyor."
   "This printer's homing override homes Z along with X and Y, so a print can't be resumed.": "Bu yazıcının referanslama geçersiz kılması, X ve Y ile birlikte Z'yi de referansladığından baskı devam ettirilemiyor."
   "This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.": "Bu yazıcının referanslama geçersiz kılması, X ve Y referanslanırken Z konumunu ayarladığından baskı devam ettirilemiyor."
   "This printer's homing override runs commands that may move Z, so a print can't be resumed.": "Bu yazıcının referanslama geçersiz kılması, Z'yi hareket ettirebilen komutlar çalıştırdığından baskı devam ettirilemiyor."
@@ -7230,6 +7232,7 @@ translations:
   "Z homes at a safe spot over the bed, so X and Y have to be homed first.": "Z ekseni tablanın üzerindeki güvenli bir noktada referanslanır; bu nedenle önce X ve Y eksenleri referanslanmalıdır."
   "Z homing was asked for before X and Y were homed.": "X ve Y referanslanmadan Z referanslama istendi."
   "Z is at its limit ({}mm)": "Z sınırında ({} mm)"
+  Z is at the end of its travel: 'Z hareket aralığının sonunda'
   Z is not measured.: "Z ölçülmez."
   "Z jog feedrate": "Z elle hareket hızı"
   "Z motor": "Z motoru"

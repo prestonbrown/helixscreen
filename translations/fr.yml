@@ -2785,6 +2785,7 @@ translations:
   Home Selector: Origine du sélecteur
   Home the printer again so a toolhead is picked up, then retry.: 'Refaites la prise d''origine pour qu''une tête d''outil soit prise, puis réessayez.'
   Home the printer again so it detects the toolheads, then retry.: 'Refaites la prise d''origine pour que l''imprimante détecte les têtes d''outil, puis réessayez.'
+  Home the printer first: 'Référencez d''abord l''imprimante'
   'Home the printer first: the calibration needs X, Y and Z homed': 'Référencez d''abord l''imprimante : la calibration exige X, Y et Z référencés'
   Home the printer so every toolhead is docked, then retry.: 'Faites la prise d''origine pour que toutes les têtes d''outil soient rangées, puis réessayez.'
   Home the printer, check that the head moves freely in its dock, then try again.: Faites la prise d'origine de l'imprimante, vérifiez que la tête bouge librement dans son dock, puis réessayez.
@@ -6174,6 +6175,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: 'L''offset mesuré entre les têtes d''outil est hors de la plage autorisée.'
   The message your printer's macros show (M117): 'Le message affiché par les macros de votre imprimante (M117)'
   The most this hotend melts, any material: "Le maximum que fond cette hotend, tout matériau"
+  The motors are already off: 'Les moteurs sont déjà éteints'
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : La buse montée chauffe à {} puis refroidit pendant l'ajustement du modèle de sécurité du chauffage. Laissez le ventilateur de pièce éteint et éloignez tout matériau inflammable de la tête. Cela prend plusieurs minutes.
   The name your slicer sends as the material, for example PEBA.: "Le nom que votre slicer envoie comme matériau, par exemple PEBA."
@@ -6634,7 +6636,7 @@ translations:
   This printer's firmware has its own power-loss recovery.: "Le firmware de cette imprimante a sa propre reprise après coupure de courant."
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'Le firmware de cette imprimante garde Moonraker en lecture seule, le plugin HelixPrint ne peut donc pas y être installé.'
   This printer's firmware offers updates by itself when one is available.: 'Le firmware de cette imprimante propose lui-même les mises à jour lorsqu''il y en a une.'
-  This printer's gantry drops when the power is cut, so a print can't be resumed.: "Le portique de cette imprimante descend quand le courant est coupé, donc une impression ne peut pas être reprise."
+  Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.: "Quand le courant est coupé, le plateau ou le portique de cette imprimante peut s'incliner, donc une impression ne peut pas être reprise."
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: "Le homing override de cette imprimante référence Z en même temps que X et Y, donc une impression ne peut pas être reprise."
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: "Le homing override de cette imprimante définit la position Z quand il référence X et Y, donc une impression ne peut pas être reprise."
   This printer's homing override runs commands that may move Z, so a print can't be resumed.: "Le homing override de cette imprimante exécute des commandes qui peuvent déplacer Z, donc une impression ne peut pas être reprise."
@@ -7351,6 +7353,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z fait sa prise d'origine à un point sûr au-dessus du plateau, X et Y doivent donc être référencés d'abord.
   Z homing was asked for before X and Y were homed.: 'La prise d''origine de Z a été demandée avant celle de X et Y.'
   Z is at its limit ({}mm): Z est à sa limite ({}mm)
+  Z is at the end of its travel: 'Z est en bout de course'
   Z is not measured.: Z n'est pas mesuré.
   Z jog feedrate: Vitesse d'avance du déplacement Z
   Z motor: "Moteur Z"

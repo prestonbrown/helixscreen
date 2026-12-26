@@ -2763,6 +2763,7 @@ translations:
   Home Selector: Fazer home do seletor
   Home the printer again so a toolhead is picked up, then retry.: 'Faça home da impressora novamente para que um cabeçote seja pego e tente outra vez.'
   Home the printer again so it detects the toolheads, then retry.: 'Faça home da impressora novamente para que ela detecte os cabeçotes e tente outra vez.'
+  Home the printer first: 'Faça home da impressora primeiro'
   'Home the printer first: the calibration needs X, Y and Z homed': 'Posicione a impressora primeiro: a calibração precisa de X, Y e Z posicionados'
   Home the printer so every toolhead is docked, then retry.: 'Faça home da impressora para que todos os cabeçotes fiquem na doca e tente outra vez.'
   Home the printer, check that the head moves freely in its dock, then try again.: Faça home da impressora, verifique se o cabeçote se move livremente na doca e tente novamente.
@@ -6171,6 +6172,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: 'O offset medido entre os cabeçotes está fora da faixa permitida.'
   The message your printer's macros show (M117): 'A mensagem que as macros da sua impressora mostram (M117)'
   The most this hotend melts, any material: "O máximo que este hotend derrete, qualquer material"
+  The motors are already off: 'Os motores já estão desligados'
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : O bico montado aquece até {} e esfria de novo enquanto o modelo de segurança do aquecedor é ajustado. Mantenha a ventoinha da peça desligada e material inflamável longe do cabeçote. Isso leva vários minutos.
   The name your slicer sends as the material, for example PEBA.: "O nome que o seu slicer envia como material, por exemplo PEBA."
@@ -6631,7 +6633,7 @@ translations:
   This printer's firmware has its own power-loss recovery.: "O firmware desta impressora tem a sua própria recuperação após queda de energia."
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'O firmware desta impressora mantém o Moonraker somente leitura, então o plugin HelixPrint não pode ser instalado nela.'
   This printer's firmware offers updates by itself when one is available.: 'O firmware desta impressora oferece atualizações por conta própria quando há uma disponível.'
-  This printer's gantry drops when the power is cut, so a print can't be resumed.: "O pórtico desta impressora cai quando a energia é cortada, então uma impressão não pode ser retomada."
+  Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.: "Quando a energia é cortada, a mesa ou o pórtico desta impressora pode inclinar, então uma impressão não pode ser retomada."
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: "O homing override desta impressora faz home de Z junto com X e Y, então uma impressão não pode ser retomada."
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: "O homing override desta impressora define a posição Z ao fazer home de X e Y, então uma impressão não pode ser retomada."
   This printer's homing override runs commands that may move Z, so a print can't be resumed.: "O homing override desta impressora executa comandos que podem mover Z, então uma impressão não pode ser retomada."
@@ -7351,6 +7353,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: O Z faz home em um ponto seguro sobre a mesa, então X e Y precisam fazer home primeiro.
   Z homing was asked for before X and Y were homed.: 'O home de Z foi pedido antes do home de X e Y.'
   Z is at its limit ({}mm): Z está no seu limite ({}mm)
+  Z is at the end of its travel: 'Z está no fim do curso'
   Z is not measured.: Z não é medido.
   Z jog feedrate: Velocidade de movimento do eixo Z
   Z motor: "Motor Z"

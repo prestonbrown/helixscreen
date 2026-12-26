@@ -1566,6 +1566,7 @@
   <translation tag="Cutting" tr="Kesiliyor"/>
   <translation tag="Cutting filament" tr="Filament kesiliyor"/>
   <translation tag="Cutting filament..." tr="Filament kesiliyor..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." tr="Elektrik kesilince bu yazıcının tablası veya köprüsü eğilebildiğinden baskı devam ettirilemiyor."/>
   <translation tag="Cycle every tool" tr="Tüm kafaları sırayla değiştir"/>
   <translation tag="Cycling tools..." tr="Kafalar sırayla değiştiriliyor..."/>
   <translation tag="DETECTED USB PRINTERS" tr="ALGILANAN USB YAZICILAR"/>
@@ -2647,6 +2648,7 @@
   <translation tag="Home printer first?" tr="Önce yazıcı eksenleri referanslansın mı?"/>
   <translation tag="Home the printer again so a toolhead is picked up, then retry." tr="Bir baskı kafasının alınması için eksenleri yeniden referanslayın, ardından tekrar deneyin."/>
   <translation tag="Home the printer again so it detects the toolheads, then retry." tr="Baskı kafalarının algılanması için eksenleri yeniden referanslayın, ardından tekrar deneyin."/>
+  <translation tag="Home the printer first" tr="Önce eksenleri referanslayın"/>
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" tr="Önce eksenleri referanslayın: kalibrasyon için X, Y ve Z eksenlerinin referanslanmış olması gerekir"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." tr="Tüm baskı kafalarının yuvalarında olması için eksenleri referanslayın, ardından tekrar deneyin."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." tr="Eksenleri referanslayın, kafanın yuvasında serbest hareket ettiğini kontrol edip yeniden deneyin."/>
@@ -5996,6 +5998,7 @@
   <translation tag="The measured offset between toolheads is outside the allowed range." tr="Baskı kafaları arasında ölçülen ofset izin verilen aralığın dışında."/>
   <translation tag="The message your printer&apos;s macros show (M117)" tr="Yazıcı makrolarının gösterdiği mesaj (M117)"/>
   <translation tag="The most this hotend melts, any material" tr="Bu hotend&apos;in herhangi bir malzemede eritebildiği en yüksek miktar"/>
+  <translation tag="The motors are already off" tr="Motorlar zaten kapalı"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." tr="Takılı nozul {} sıcaklığına kadar ısınıp yeniden soğur; bu sırada ısıtıcının güvenlik modeli ayarlanır. Parça soğutma fanını kapalı tutun ve yanıcı maddeleri baskı kafasından uzaklaştırın. Bu işlem birkaç dakika sürer."/>
   <translation tag="The name your slicer sends as the material, for example PEBA." tr="Dilimleyicinizin malzeme olarak gönderdiği ad, örneğin PEBA."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." tr="Yeni IPv4 ayarlarının korunacağı kaydedilemedi; bir sonraki açılışta ayarlar geri alınacak."/>
@@ -6408,7 +6411,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." tr="Bu yazıcının ürün yazılımında kendi elektrik kesintisi kurtarma özelliği bulunuyor."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." tr="Bu yazıcının firmware&apos;i Moonraker&apos;ı salt okunur tutuyor, bu nedenle HelixPrint eklentisi bu yazıcıya kurulamaz."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." tr="Bu yazıcının firmware’i, güncelleme olduğunda bunu kendi arayüzünden sunar."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." tr="Bu yazıcıda elektrik kesilince köprü aşağı düştüğünden baskı devam ettirilemiyor."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." tr="Bu yazıcının referanslama geçersiz kılması, X ve Y ile birlikte Z&apos;yi de referansladığından baskı devam ettirilemiyor."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." tr="Bu yazıcının referanslama geçersiz kılması, Z&apos;yi hareket ettirebilen komutlar çalıştırdığından baskı devam ettirilemiyor."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." tr="Bu yazıcının referanslama geçersiz kılması, X ve Y referanslanırken Z konumunu ayarladığından baskı devam ettirilemiyor."/>
@@ -7143,6 +7145,7 @@
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." tr="Z ekseni tablanın üzerindeki güvenli bir noktada referanslanır; bu nedenle önce X ve Y eksenleri referanslanmalıdır."/>
   <translation tag="Z homing was asked for before X and Y were homed." tr="X ve Y referanslanmadan Z referanslama istendi."/>
   <translation tag="Z is at its limit ({}mm)" tr="Z sınırında ({} mm)"/>
+  <translation tag="Z is at the end of its travel" tr="Z hareket aralığının sonunda"/>
   <translation tag="Z is not measured." tr="Z ölçülmez."/>
   <translation tag="Z jog feedrate" tr="Z elle hareket hızı"/>
   <translation tag="Z motor" tr="Z motoru"/>

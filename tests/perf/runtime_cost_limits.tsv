@@ -61,7 +61,7 @@ ceiling/print_start/ui_work	3820
 ceiling/print_start/other_work	3920
 ceiling/print_start/heap_kb	15400
 ceiling/print_start/peak_kb	168000
-ceiling/print/allocs	156000
+ceiling/print/allocs	94574
 ceiling/print/redraw	234
 ceiling/print/frames	622
 ceiling/print/ui_work	888

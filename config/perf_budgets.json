@@ -78,7 +78,8 @@
         "platform": "cc1",
         "install_dir": "/user-resource/helixscreen",
         "stage_dir": "/user-resource/helix-lab",
-        "moonraker": "http://192.168.1.52"
+        "moonraker": "http://192.168.1.52",
+        "mock_print": true
       }
     },
     {

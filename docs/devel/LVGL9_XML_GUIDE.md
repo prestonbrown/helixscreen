@@ -1456,7 +1456,13 @@ The widget is registered via `ui_markdown_init()` in `xml_registration.cpp`. Thi
 
 `moves_machine="true"` on any widget that commands the toolhead or starts a print makes the XML engine bind its disabled state to `machine_motion_blocked` (`lib/helix-xml/src/xml/parsers/lv_xml_obj_parser.c`). That subject is `job_holds_machine` (a print owns the machine), the spools-on-the-bed latch ([BED_DRYING.md](BED_DRYING.md)), or a firmware routine moving the machine by itself (`include/firmware_activity.h`). The attribute composes with the widget's own `bind_state_*` children, and `scripts/check_toolhead_census.py` keeps a census of every control that should carry it. Disabling is a courtesy; the send-layer gates are the guarantee.
 
+**Jogs.** A move the user steers by hand (a jog, a typed coordinate) stays live on a paused print, so it binds `user_jog_blocked` instead: a print Preparing or Printing, the spools latch, or a firmware routine. The send side asks `helix::user_jog_allowed()` (`include/bed_plate_context.h`).
+
 **Derived guards.** A control whose toolhead risk depends on what a tap would do *now* cannot carry `moves_machine`, which always applies. It binds a C++-published guard subject instead, `<bind_state_if_eq subject="<name>" state="disabled" ref_value="1"/>`, where the subject reads 1 only while `machine_motion_blocked` does and the tap would command the machine. The census counts such a binding as a guard only when `DERIVED` in `scripts/check_toolhead_census.py` lists it, verbatim, with the exact controls (file and widget name) allowed to carry it, so a jog or home button cannot borrow it. The one entry today is `z_offset_save_motion_blocked` on the Save Z-Offset buttons ([MATERIAL_Z_OFFSET.md](MATERIAL_Z_OFFSET.md#which-material-a-save-writes)). The C++ action must still refuse the blocked case itself.
+
+#### Why a control is locked
+
+A tap on a disabled control shows a toast that says why. The words come from the subject its `bind_state_if*` or `moves_machine` binding is held by: `src/ui/ui_lock_reason.cpp` has one row per subject, in order of priority. A control bound to a subject in that table needs nothing more. For a new condition, add a row whose function checks the condition is true right now and returns the same words the handler refuses with. A subject with no row stays silent, which is right for an incomplete form or nothing to undo. A control disabled from C++ has no binding, so the nearest container with one speaks for it (the jog pad's wrapper does).
 
 #### key_nav_start
 

@@ -142,7 +142,7 @@ def reaches_cancel(
         body = entry_body[0]
         if cancels(body, member):
             return True
-        # Follow calls to other methods of the same class defined in this TU.
+        # Follow calls to other methods of the same class.
         for callee in re.findall(r'\b(\w+)\s*\(', body):
             if (cls, callee) in bodies and callee != method:
                 queue.append((callee, depth + 1))
@@ -216,6 +216,19 @@ def member_decl_lines(headers: list[Path], cls: str, member: str) -> list[str]:
     return out
 
 
+def class_files(path: Path) -> list[Path]:
+    """The other files a class in `path` may be split over: foo.cpp and every foo_*.cpp."""
+    base = path.stem
+    parts = base.split('_')
+    for n in range(1, len(parts)):
+        stem = '_'.join(parts[:n])
+        if (path.parent / f'{stem}.cpp').is_file():
+            base = stem
+            break
+    return [f for f in sorted(path.parent.glob(f'{base}*.cpp'))
+            if f != path and (f.stem == base or f.stem.startswith(base + '_'))]
+
+
 def scan(path: Path, headers: list[Path]) -> list[str]:
     raw = path.read_text(encoding='utf-8', errors='replace')
     # Every finding starts at an ARM_RE match, which blanking can only remove.
@@ -238,6 +251,18 @@ def scan(path: Path, headers: list[Path]) -> list[str]:
             if 'lv_timer_t' in body[line_start:m.start()]:
                 continue
             armed.setdefault(cls, set()).add(name)
+    if not armed:
+        return []
+
+    # The destructor and the cancel may sit in a sibling file of the same class.
+    for sibling in class_files(path):
+        text = sibling.read_text(encoding='utf-8', errors='replace')
+        if not any(f'{cls}::' in text for cls in armed):
+            continue
+        for key, val in extract_bodies(blank_cxx(text, strings="body")).items():
+            bodies.setdefault(key, val)
+        for key, val in extract_bodies(text).items():
+            raw_bodies.setdefault(key, val)
 
     findings = []
     for cls, members in sorted(armed.items()):
@@ -254,7 +279,7 @@ def scan(path: Path, headers: list[Path]) -> list[str]:
             if dtor is None:
                 findings.append(
                     f'{path}: {cls}::{member} — cancelled in {path.name}, '
-                    f'but {cls} defines no destructor in this TU'
+                    f'but {cls} defines no destructor in its source files'
                 )
                 continue
             raw_dtor = raw_bodies.get((cls, f'~{cls}'))

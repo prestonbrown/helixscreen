@@ -356,6 +356,47 @@ TEST_CASE_METHOD(MoveTabFixture, "the grid greys out while the toolhead is busy,
     CHECK_FALSE(lv_obj_has_state(park, LV_STATE_DISABLED));
 }
 
+TEST_CASE_METHOD(MoveTabFixture, "a jog is refused while a print runs and sent while it is paused",
+                 "[motion][move-tab][lock_reason]") {
+    HoldingAPI held_api{client_, get_printer_state()};
+    set_moonraker_api(&held_api);
+    auto& motion = held_api.holding_;
+    auto& panel = get_global_motion_panel();
+    const auto report = [](const char* state) {
+        get_printer_state().update_from_status({{"print_stats", {{"state", state}}}});
+        drain();
+    };
+    const auto sent = [&motion] { return motion.held.size() + motion.held_relative.size(); };
+
+    report("printing");
+    CHECK(lv_obj_has_state(panel_widget("z_up_small"), LV_STATE_DISABLED));
+    CHECK(lv_obj_has_state(panel_widget("jog_pad"), LV_STATE_DISABLED));
+    CHECK(lv_obj_has_state(panel_widget("header_pos_z_group"), LV_STATE_DISABLED));
+    CHECK_FALSE(panel.handle_jog_button("z_up_small"));
+    CHECK_FALSE(panel.jog(helix::JogDirection::N, 1.0f));
+    panel.request_axis_target('z', 40.0); // typed into a keypad opened before the print
+    CHECK(sent() == 0);
+
+    report("paused");
+    CHECK_FALSE(lv_obj_has_state(panel_widget("z_up_small"), LV_STATE_DISABLED));
+    CHECK_FALSE(lv_obj_has_state(panel_widget("jog_pad"), LV_STATE_DISABLED));
+    REQUIRE(panel.handle_jog_button("z_up_small"));
+    REQUIRE(panel.handle_jog_button("z_up_small")); // waits behind the first
+    REQUIRE(motion.held_relative.size() == 1);
+    motion.held_relative[0].on_success();
+    drain();
+    CHECK(motion.held_relative.size() == 2);
+
+    // A jog still waiting when the print resumes is dropped.
+    REQUIRE(panel.handle_jog_button("z_up_small"));
+    report("printing");
+    motion.held_relative[1].on_success();
+    drain();
+    CHECK(sent() == 2);
+    report("standby");
+    set_moonraker_api(&api_);
+}
+
 TEST_CASE_METHOD(MoveTabFixture, "motors off opens the shared confirm", "[motion][move-tab]") {
     get_global_motion_panel().set_motion_tab(1);
     drain();

@@ -1566,6 +1566,7 @@
   <translation tag="Cutting" ko="절단 중"/>
   <translation tag="Cutting filament" ko="필라멘트 절단 중"/>
   <translation tag="Cutting filament..." ko="필라멘트 절단 중..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." ko="전원이 차단되면 이 프린터의 베드나 갠트리가 기울어질 수 있으므로 출력을 재개할 수 없습니다."/>
   <translation tag="Cycle every tool" ko="모든 툴 순환"/>
   <translation tag="Cycling tools..." ko="툴 순환 중..."/>
   <translation tag="DETECTED USB PRINTERS" ko="감지된 USB 프린터"/>
@@ -2647,6 +2648,7 @@
   <translation tag="Home printer first?" ko="먼저 프린터를 원점 복귀할까요?"/>
   <translation tag="Home the printer again so a toolhead is picked up, then retry." ko="툴헤드가 픽업되도록 프린터를 다시 원점 복귀한 후 재시도하세요."/>
   <translation tag="Home the printer again so it detects the toolheads, then retry." ko="툴헤드를 감지할 수 있도록 프린터를 다시 원점 복귀한 후 재시도하세요."/>
+  <translation tag="Home the printer first" ko="먼저 프린터를 원점 복귀하세요"/>
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" ko="먼저 프린터를 원점 복귀하세요: 보정하려면 X, Y, Z축 원점 복귀가 필요합니다"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." ko="모든 툴헤드가 도킹되도록 프린터를 원점 복귀한 후 재시도하세요."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ko="프린터를 원점 복귀하고 헤드가 도크에서 자유롭게 움직이는지 확인한 후 다시 시도하세요."/>
@@ -5996,6 +5998,7 @@
   <translation tag="The measured offset between toolheads is outside the allowed range." ko="측정된 툴헤드 간 오프셋이 허용 범위를 벗어났습니다."/>
   <translation tag="The message your printer&apos;s macros show (M117)" ko="프린터 매크로가 표시하는 상태 메시지 (M117)"/>
   <translation tag="The most this hotend melts, any material" ko="재질과 무관하게 이 핫엔드가 녹일 수 있는 최대 유량"/>
+  <translation tag="The motors are already off" ko="모터가 이미 꺼져 있습니다"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." ko="히터 안전 모델을 보정하는 동안 장착된 노즐이 {}까지 가열된 후 다시 냉각됩니다. 파트 쿨링 팬을 끄고 헤드 주변에 가연성 물질을 두지 마세요. 몇 분 정도 소요됩니다."/>
   <translation tag="The name your slicer sends as the material, for example PEBA." ko="슬라이서가 재질 이름으로 전송하는 값입니다(예: PEBA)."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." ko="새 IPv4 설정을 유지 상태로 표시하지 못해 다음 시작 시 이전 설정으로 되돌아갑니다."/>
@@ -6408,7 +6411,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." ko="이 프린터의 펌웨어에는 자체 정전 복구 기능이 포함되어 있습니다."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." ko="이 프린터의 펌웨어가 Moonraker를 읽기 전용으로 유지하므로 HelixPrint 플러그인을 설치할 수 없습니다."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." ko="이 프린터의 펌웨어는 새 업데이트가 있을 때 자체적으로 업데이트를 제공합니다."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." ko="전원이 차단되면 갠트리가 아래로 처지는 구조이므로 출력을 재개할 수 없습니다."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." ko="이 프린터의 homing_override가 X, Y축과 함께 Z축도 원점 복귀하므로 출력을 재개할 수 없습니다."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." ko="이 프린터의 homing_override가 Z축을 이동시킬 수 있는 명령을 실행하므로 출력을 재개할 수 없습니다."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." ko="이 프린터의 homing_override가 X, Y축 원점 복귀 시 Z 위치를 재설정하므로 출력을 재개할 수 없습니다."/>
@@ -7143,6 +7145,7 @@
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." ko="베드 위의 안전한 지점에서 Z축 원점 복귀를 수행하므로 X축과 Y축을 먼저 원점 복귀해야 합니다."/>
   <translation tag="Z homing was asked for before X and Y were homed." ko="X축과 Y축이 원점 복귀되기 전에 Z축 원점 복귀가 요청되었습니다."/>
   <translation tag="Z is at its limit ({}mm)" ko="Z축이 한계 위치({}mm)에 있습니다"/>
+  <translation tag="Z is at the end of its travel" ko="Z축이 이동 범위의 끝에 있습니다"/>
   <translation tag="Z is not measured." ko="Z는 측정하지 않습니다."/>
   <translation tag="Z jog feedrate" ko="Z축 조그 이송 속도"/>
   <translation tag="Z motor" ko="Z축 모터"/>

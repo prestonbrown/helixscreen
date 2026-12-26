@@ -2763,6 +2763,7 @@ translations:
   Home Selector: セレクターをホーミング
   Home the printer again so a toolhead is picked up, then retry.: 'ツールヘッドが装着されるよう再度ホーミングしてから、再試行してください。'
   Home the printer again so it detects the toolheads, then retry.: 'ツールヘッドを検出できるよう再度ホーミングしてから、再試行してください。'
+  Home the printer first: '先にプリンターをホーミングしてください'
   'Home the printer first: the calibration needs X, Y and Z homed': '先にプリンターをホーミングしてください: キャリブレーションには X、Y、Z のホーミングが必要です'
   Home the printer so every toolhead is docked, then retry.: 'すべてのツールヘッドがドックに戻るようホーミングしてから、再試行してください。'
   Home the printer, check that the head moves freely in its dock, then try again.: プリンターをホーミングし、ヘッドがドック内でスムーズに動くことを確認してから、もう一度お試しください。
@@ -6171,6 +6172,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: '測定したツールヘッド間のオフセットが許容範囲外です。'
   The message your printer's macros show (M117): 'プリンターのマクロが表示するメッセージ (M117)'
   The most this hotend melts, any material: "このホットエンドが溶かせる最大量(全材料)"
+  The motors are already off: 'モーターはすでにオフです'
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : ヒーターの安全モデルを測定する間、装着中のノズルが{}まで加熱され再び冷却されます。パーツファンはオフにし、引火しやすい物をヘッドから遠ざけてください。数分かかります。
   The name your slicer sends as the material, for example PEBA.: "スライサーが素材として送る名前です。例: PEBA"
@@ -6631,7 +6633,7 @@ translations:
   This printer's firmware has its own power-loss recovery.: "このプリンターのファームウェアには独自の停電からの復帰機能があります。"
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'このプリンターのファームウェアはMoonrakerを読み取り専用にしているため、HelixPrintプラグインをインストールできません。'
   This printer's firmware offers updates by itself when one is available.: 'このプリンターのファームウェアは、更新があるときに自ら更新を提示します。'
-  This printer's gantry drops when the power is cut, so a print can't be resumed.: "このプリンターのガントリーは電源が切れると落下するため、印刷を再開できません。"
+  Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.: "このプリンターは電源が切れるとベッドまたはガントリーが傾くことがあるため、印刷を再開できません。"
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: "このプリンターのhoming overrideはXとYと同時にZもホーミングするため、印刷を再開できません。"
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: "このプリンターのhoming overrideはXとYのホーミング時にZ位置を設定するため、印刷を再開できません。"
   This printer's homing override runs commands that may move Z, so a print can't be resumed.: "このプリンターのhoming overrideはZを動かす可能性のあるコマンドを実行するため、印刷を再開できません。"
@@ -7351,6 +7353,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z はベッド上の安全な位置でホーミングするため、先に X と Y をホーミングする必要があります。
   Z homing was asked for before X and Y were homed.: 'XとYのホーミング前にZのホーミングが要求されました。'
   Z is at its limit ({}mm): Z軸は限界に達しています ({}mm)
+  Z is at the end of its travel: 'Zは可動範囲の端です'
   Z is not measured.: 'Z は測定されません。'
   Z jog feedrate: Z軸のジョグ移動速度
   Z motor: "Zモーター"

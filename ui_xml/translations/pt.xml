@@ -1566,6 +1566,7 @@
   <translation tag="Cutting" pt="Cortando"/>
   <translation tag="Cutting filament" pt="Cortando filamento"/>
   <translation tag="Cutting filament..." pt="Cortando filamento..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." pt="Quando a energia é cortada, a mesa ou o pórtico desta impressora pode inclinar, então uma impressão não pode ser retomada."/>
   <translation tag="Cycle every tool" pt="Alternar todas as ferramentas"/>
   <translation tag="Cycling tools..." pt="Alternando ferramentas..."/>
   <translation tag="DETECTED USB PRINTERS" pt="IMPRESSORAS USB DETECTADAS"/>
@@ -2647,6 +2648,7 @@
   <translation tag="Home printer first?" pt="Fazer home da impressora primeiro?"/>
   <translation tag="Home the printer again so a toolhead is picked up, then retry." pt="Faça home da impressora novamente para que um cabeçote seja pego e tente outra vez."/>
   <translation tag="Home the printer again so it detects the toolheads, then retry." pt="Faça home da impressora novamente para que ela detecte os cabeçotes e tente outra vez."/>
+  <translation tag="Home the printer first" pt="Faça home da impressora primeiro"/>
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" pt="Posicione a impressora primeiro: a calibração precisa de X, Y e Z posicionados"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." pt="Faça home da impressora para que todos os cabeçotes fiquem na doca e tente outra vez."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." pt="Faça home da impressora, verifique se o cabeçote se move livremente na doca e tente novamente."/>
@@ -5996,6 +5998,7 @@
   <translation tag="The measured offset between toolheads is outside the allowed range." pt="O offset medido entre os cabeçotes está fora da faixa permitida."/>
   <translation tag="The message your printer&apos;s macros show (M117)" pt="A mensagem que as macros da sua impressora mostram (M117)"/>
   <translation tag="The most this hotend melts, any material" pt="O máximo que este hotend derrete, qualquer material"/>
+  <translation tag="The motors are already off" pt="Os motores já estão desligados"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." pt="O bico montado aquece até {} e esfria de novo enquanto o modelo de segurança do aquecedor é ajustado. Mantenha a ventoinha da peça desligada e material inflamável longe do cabeçote. Isso leva vários minutos."/>
   <translation tag="The name your slicer sends as the material, for example PEBA." pt="O nome que o seu slicer envia como material, por exemplo PEBA."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." pt="Não foi possível marcar as novas configurações IPv4 como mantidas, então a próxima inicialização as desfaz."/>
@@ -6408,7 +6411,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." pt="O firmware desta impressora tem a sua própria recuperação após queda de energia."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." pt="O firmware desta impressora mantém o Moonraker somente leitura, então o plugin HelixPrint não pode ser instalado nela."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." pt="O firmware desta impressora oferece atualizações por conta própria quando há uma disponível."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." pt="O pórtico desta impressora cai quando a energia é cortada, então uma impressão não pode ser retomada."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." pt="O homing override desta impressora faz home de Z junto com X e Y, então uma impressão não pode ser retomada."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." pt="O homing override desta impressora executa comandos que podem mover Z, então uma impressão não pode ser retomada."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." pt="O homing override desta impressora define a posição Z ao fazer home de X e Y, então uma impressão não pode ser retomada."/>
@@ -7143,6 +7145,7 @@
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." pt="O Z faz home em um ponto seguro sobre a mesa, então X e Y precisam fazer home primeiro."/>
   <translation tag="Z homing was asked for before X and Y were homed." pt="O home de Z foi pedido antes do home de X e Y."/>
   <translation tag="Z is at its limit ({}mm)" pt="Z está no seu limite ({}mm)"/>
+  <translation tag="Z is at the end of its travel" pt="Z está no fim do curso"/>
   <translation tag="Z is not measured." pt="Z não é medido."/>
   <translation tag="Z jog feedrate" pt="Velocidade de movimento do eixo Z"/>
   <translation tag="Z motor" pt="Motor Z"/>

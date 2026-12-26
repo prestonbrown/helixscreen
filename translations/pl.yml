@@ -2781,6 +2781,7 @@ translations:
   Home Selector: Bazuj selektor
   Home the printer again so a toolhead is picked up, then retry.: Zbazuj drukarkę ponownie, aby głowica została pobrana, potem ponów.
   Home the printer again so it detects the toolheads, then retry.: Zbazuj drukarkę ponownie, aby wykryła głowice, potem ponów.
+  Home the printer first: 'Najpierw zbazuj drukarkę'
   'Home the printer first: the calibration needs X, Y and Z homed': 'Najpierw zbazuj drukarkę: kalibracja wymaga zbazowanych osi X, Y i Z'
   Home the printer so every toolhead is docked, then retry.: Zbazuj drukarkę, aby każda głowica była w doku, potem ponów.
   Home the printer, check that the head moves freely in its dock, then try again.: Zbazuj drukarkę, sprawdź, czy głowica swobodnie porusza się w doku, potem spróbuj ponownie.
@@ -6260,6 +6261,7 @@ translations:
   The measured offset between toolheads is outside the allowed range.: Zmierzony offset między głowicami jest poza dozwolonym zakresem.
   The message your printer's macros show (M117): Komunikat wyświetlany przez makra drukarki (M117)
   The most this hotend melts, any material: "Najwięcej, ile topi ten hotend, dowolny materiał"
+  The motors are already off: 'Silniki są już wyłączone'
   ? The mounted nozzle heats to {} and cools again while the heater's safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes.
   : Zamontowana dysza nagrzeje się do {} i ostygnie, podczas gdy dopasowywany jest model bezpieczeństwa grzałki. Wentylator części ma być wyłączony, a materiały łatwopalne z dala od głowicy. Trwa to kilka minut.
   The name your slicer sends as the material, for example PEBA.: "Nazwa, którą slicer wysyła jako materiał, na przykład PEBA."
@@ -6728,7 +6730,7 @@ translations:
   This printer's firmware has its own power-loss recovery.: Firmware tej drukarki ma własne odzyskiwanie po zaniku zasilania.
   This printer's firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it.: 'Firmware tej drukarki utrzymuje Moonraker w trybie tylko do odczytu, więc nie można na niej zainstalować wtyczki HelixPrint.'
   This printer's firmware offers updates by itself when one is available.: Firmware tej drukarki samo proponuje aktualizacje, gdy są dostępne.
-  This printer's gantry drops when the power is cut, so a print can't be resumed.: Brama tej drukarki opada po odcięciu zasilania, więc nie można wznowić wydruku.
+  Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed.: "Po odcięciu zasilania stół lub brama tej drukarki może się przechylić, więc nie można wznowić wydruku."
   This printer's homing override homes Z along with X and Y, so a print can't be resumed.: Nadpisanie bazowania tej drukarki bazuje Z razem z X i Y, więc nie można wznowić wydruku.
   This printer's homing override sets the Z position when it homes X and Y, so a print can't be resumed.: Nadpisanie bazowania tej drukarki ustawia pozycję Z przy bazowaniu X i Y, więc nie można wznowić wydruku.
   This printer's homing override runs commands that may move Z, so a print can't be resumed.: Nadpisanie bazowania tej drukarki wykonuje polecenia, które mogą ruszyć Z, więc nie można wznowić wydruku.
@@ -7468,6 +7470,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z bazuje w bezpiecznym miejscu nad stołem, więc X i Y muszą być zbazowane najpierw.
   Z homing was asked for before X and Y were homed.: Zażądano bazowania Z przed zbazowaniem X i Y.
   Z is at its limit ({}mm): Z jest na limicie ({}mm)
+  Z is at the end of its travel: 'Oś Z jest na końcu zakresu ruchu'
   Z is not measured.: Z nie jest mierzone.
   Z jog feedrate: Posuw ruchu ręcznego Z
   Z motor: "Silnik Z"

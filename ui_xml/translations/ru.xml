@@ -1623,6 +1623,7 @@
   <translation tag="Cutting" ru="Резка"/>
   <translation tag="Cutting filament" ru="Обрезка филамента"/>
   <translation tag="Cutting filament..." ru="Обрезка филамента..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." ru="При отключении питания стол или портал этого принтера может перекоситься, поэтому печать нельзя продолжить."/>
   <translation tag="Cycle every tool" ru="Перебрать все инструменты"/>
   <translation tag="Cycling tools..." ru="Перебор инструментов..."/>
   <translation tag="DETECTED USB PRINTERS" ru="ОБНАРУЖЕННЫЕ USB-ПРИНТЕРЫ"/>
@@ -2707,6 +2708,7 @@
   <translation tag="Home printer first?" ru="Сначала запарковать принтер?"/>
   <translation tag="Home the printer again so a toolhead is picked up, then retry." ru="Снова запаркуйте принтер, чтобы печатающая головка была взята, затем повторите."/>
   <translation tag="Home the printer again so it detects the toolheads, then retry." ru="Снова запаркуйте принтер, чтобы он обнаружил печатающие головки, затем повторите."/>
+  <translation tag="Home the printer first" ru="Сначала запаркуйте принтер"/>
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" ru="Сначала выполните парковку принтера: для калибровки нужны припаркованные X, Y и Z"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." ru="Запаркуйте принтер, чтобы все печатающие головки были в доках, затем повторите."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." ru="Выполните парковку принтера, убедитесь, что головка свободно двигается в доке, затем попробуйте снова."/>
@@ -6068,6 +6070,7 @@
   <translation tag="The measured offset between toolheads is outside the allowed range." ru="Измеренное смещение между печатающими головками вне допустимого диапазона."/>
   <translation tag="The message your printer&apos;s macros show (M117)" ru="Сообщение, которое показывают макросы принтера (M117)"/>
   <translation tag="The most this hotend melts, any material" ru="Сколько этот хотенд плавит максимум, любой материал"/>
+  <translation tag="The motors are already off" ru="Моторы уже отключены"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." ru="Установленное сопло нагреется до {} и снова остынет, пока определяется модель безопасности нагревателя. Держите обдув выключенным, а горючие материалы подальше от головки. Это займёт несколько минут."/>
   <translation tag="The name your slicer sends as the material, for example PEBA." ru="Название, которое слайсер передаёт как материал, например PEBA."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." ru="Не удалось отметить новые настройки IPv4 как сохранённые, поэтому при следующем запуске они будут отменены."/>
@@ -6480,7 +6483,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." ru="Прошивка этого принтера имеет собственное восстановление после отключения питания."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." ru="Прошивка этого принтера держит Moonraker только для чтения, поэтому плагин HelixPrint на нём установить нельзя."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." ru="Прошивка этого принтера сама предлагает обновления, когда они появляются."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." ru="Портал этого принтера опускается при отключении питания, поэтому печать нельзя продолжить."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." ru="Homing override этого принтера паркует Z вместе с X и Y, поэтому печать нельзя продолжить."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." ru="Homing override этого принтера выполняет команды, которые могут сдвинуть Z, поэтому печать нельзя продолжить."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." ru="Homing override этого принтера задаёт положение Z при парковке X и Y, поэтому печать нельзя продолжить."/>
@@ -7215,6 +7217,7 @@
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." ru="Z паркуется в безопасной точке над столом, поэтому сначала нужно выполнить парковку X и Y."/>
   <translation tag="Z homing was asked for before X and Y were homed." ru="Парковка Z запрошена до парковки X и Y."/>
   <translation tag="Z is at its limit ({}mm)" ru="Z на пределе ({}mm)"/>
+  <translation tag="Z is at the end of its travel" ru="Ось Z в конце хода"/>
   <translation tag="Z is not measured." ru="Z не измеряется."/>
   <translation tag="Z jog feedrate" ru="Скорость перемещения по оси Z"/>
   <translation tag="Z motor" ru="Мотор Z"/>

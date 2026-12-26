@@ -122,6 +122,7 @@ struct ObjectDelta {
     std::optional<int> current_index;
     PathSensors sensors;
     std::optional<int> target_index;
+    std::optional<bool> toolchange_in_progress;
     std::optional<bool> ace_pro_enabled;
     std::optional<int> feed_assist_slot;
     std::optional<bool> endless_spool_enabled;
@@ -157,6 +158,7 @@ struct StatusResponse {
     std::optional<int> manager_current_index;
     PathSensors manager_sensors;
     std::optional<int> manager_target_index;
+    std::optional<bool> manager_toolchange_in_progress;
     /// The bridge's `action`, else the unit's `status`; nullopt when the chosen
     /// field is empty or neither is a string.
     std::optional<AmsAction> action;

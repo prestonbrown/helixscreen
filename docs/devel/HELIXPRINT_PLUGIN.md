@@ -399,7 +399,7 @@ its row there.
 | `no_virtual_sdcard` | `plr` | Klipper has no [virtual_sdcard] section. |
 | `store_unwritable` | `plr` | The plugin can't save its recovery data to disk. |
 | `not_listed` | `plr` | Not set up for this printer model yet. |
-| `gantry_drops` | `plr` | This printer's gantry drops when the power is cut, so a print can't be resumed. |
+| `gantry_drops` | `plr` | Cutting the power can tilt this printer's bed or gantry, so a print can't be resumed. |
 | `delta_kinematics` | `plr` | A delta printer can't home X and Y without moving Z, so a print can't be resumed. |
 | `firmware_recovery` | `plr` | This printer's firmware has its own power-loss recovery. |
 | `klipper_config_unread` | `plr` | Waiting to read the printer's configuration from Klipper. |

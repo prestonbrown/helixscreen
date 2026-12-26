@@ -1566,6 +1566,7 @@
   <translation tag="Cutting" nl="Snijden"/>
   <translation tag="Cutting filament" nl="Filament snijden"/>
   <translation tag="Cutting filament..." nl="Filament snijden..."/>
+  <translation tag="Cutting the power can tilt this printer&apos;s bed or gantry, so a print can&apos;t be resumed." nl="Als de stroom uitvalt, kan het bed of de gantry van deze printer scheef zakken, dus een print kan niet worden hervat."/>
   <translation tag="Cycle every tool" nl="Elke tool doorlopen"/>
   <translation tag="Cycling tools..." nl="Tools doorlopen..."/>
   <translation tag="DETECTED USB PRINTERS" nl="GEDETECTEERDE USB-PRINTERS"/>
@@ -2647,6 +2648,7 @@
   <translation tag="Home printer first?" nl="Printer eerst homen?"/>
   <translation tag="Home the printer again so a toolhead is picked up, then retry." nl="Home de printer opnieuw zodat een printkop wordt opgepakt, en probeer het opnieuw."/>
   <translation tag="Home the printer again so it detects the toolheads, then retry." nl="Home de printer opnieuw zodat hij de printkoppen detecteert, en probeer het opnieuw."/>
+  <translation tag="Home the printer first" nl="Home eerst de printer"/>
   <translation tag="Home the printer first: the calibration needs X, Y and Z homed" nl="Home eerst de printer: de kalibratie vereist dat X, Y en Z gehomed zijn"/>
   <translation tag="Home the printer so every toolhead is docked, then retry." nl="Home de printer zodat elke printkop gedockt is, en probeer het opnieuw."/>
   <translation tag="Home the printer, check that the head moves freely in its dock, then try again." nl="Home de printer, controleer of de kop vrij in zijn dock beweegt en probeer het opnieuw."/>
@@ -5996,6 +5998,7 @@
   <translation tag="The measured offset between toolheads is outside the allowed range." nl="De gemeten offset tussen printkoppen ligt buiten het toegestane bereik."/>
   <translation tag="The message your printer&apos;s macros show (M117)" nl="Het bericht dat de macro&apos;s van je printer tonen (M117)"/>
   <translation tag="The most this hotend melts, any material" nl="Het maximum dat dit hotend smelt, elk materiaal"/>
+  <translation tag="The motors are already off" nl="De motoren zijn al uit"/>
   <translation tag="The mounted nozzle heats to {} and cools again while the heater&apos;s safety model is fitted. Keep the part fan off and flammable material away from the head. This takes several minutes." nl="De gemonteerde nozzle warmt op tot {} en koelt weer af terwijl het veiligheidsmodel van de verwarming wordt bepaald. Houd de printventilator uit en brandbaar materiaal weg van de kop. Dit duurt enkele minuten."/>
   <translation tag="The name your slicer sends as the material, for example PEBA." nl="De naam die je slicer als materiaal stuurt, bijvoorbeeld PEBA."/>
   <translation tag="The new IPv4 settings could not be marked as kept, so the next start undoes them." nl="De nieuwe IPv4-instellingen konden niet als behouden worden gemarkeerd, dus de volgende start maakt ze ongedaan."/>
@@ -6408,7 +6411,6 @@
   <translation tag="This printer&apos;s firmware has its own power-loss recovery." nl="De firmware van deze printer heeft een eigen herstel na stroomuitval."/>
   <translation tag="This printer&apos;s firmware keeps Moonraker read-only, so the HelixPrint plugin cannot be installed on it." nl="De firmware van deze printer houdt Moonraker alleen-lezen, dus de HelixPrint-plug-in kan er niet op worden geïnstalleerd."/>
   <translation tag="This printer&apos;s firmware offers updates by itself when one is available." nl="De firmware van deze printer biedt zelf updates aan zodra er een beschikbaar is."/>
-  <translation tag="This printer&apos;s gantry drops when the power is cut, so a print can&apos;t be resumed." nl="De gantry van deze printer zakt in als de stroom uitvalt, dus een print kan niet worden hervat."/>
   <translation tag="This printer&apos;s homing override homes Z along with X and Y, so a print can&apos;t be resumed." nl="De homing-override van deze printer homet Z samen met X en Y, dus een print kan niet worden hervat."/>
   <translation tag="This printer&apos;s homing override runs commands that may move Z, so a print can&apos;t be resumed." nl="De homing-override van deze printer voert commando&apos;s uit die Z kunnen bewegen, dus een print kan niet worden hervat."/>
   <translation tag="This printer&apos;s homing override sets the Z position when it homes X and Y, so a print can&apos;t be resumed." nl="De homing-override van deze printer zet de Z-positie bij het homen van X en Y, dus een print kan niet worden hervat."/>
@@ -7143,6 +7145,7 @@
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." nl="Z homet op een veilige plek boven het bed, dus X en Y moeten eerst gehomed worden."/>
   <translation tag="Z homing was asked for before X and Y were homed." nl="Z-homen werd gevraagd voordat X en Y gehomed waren."/>
   <translation tag="Z is at its limit ({}mm)" nl="Z staat op zijn limiet ({}mm)"/>
+  <translation tag="Z is at the end of its travel" nl="Z is aan het einde van zijn bereik"/>
   <translation tag="Z is not measured." nl="Z wordt niet gemeten."/>
   <translation tag="Z jog feedrate" nl="Verplaatssnelheid Z"/>
   <translation tag="Z motor" nl="Z-motor"/>
