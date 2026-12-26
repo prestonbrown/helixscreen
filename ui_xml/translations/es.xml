@@ -1200,7 +1200,6 @@
   <translation tag="Clear Error" es="Borrar error"/>
   <translation tag="Clear Lane" es="Vaciar carril"/>
   <translation tag="Clear Lane?" es="¿Vaciar carril?"/>
-  <translation tag="Clear Spool" es="Quitar bobina"/>
   <translation tag="Clear and clean the build plate, then resume." es="Despeja y limpia la placa de impresión, y reanuda."/>
   <translation tag="Clear any debris from the carriage and the head&apos;s latch, seat the head again, then home and resume." es="Retira la suciedad del carro y del pestillo del cabezal, vuelve a asentar el cabezal, referencia y reanuda."/>
   <translation tag="Clear any filament from around the nozzle and the purge area, then load the head again." es="Retira el filamento de alrededor de la boquilla y de la zona de purga, y vuelve a cargar el cabezal."/>

@@ -1251,7 +1251,6 @@
   <translation tag="Clear Error" ru="Сбросить ошибку"/>
   <translation tag="Clear Lane" ru="Очистить канал"/>
   <translation tag="Clear Lane?" ru="Очистить канал?"/>
-  <translation tag="Clear Spool" ru="Убрать катушку"/>
   <translation tag="Clear and clean the build plate, then resume." ru="Освободите и очистите печатную пластину, затем продолжите."/>
   <translation tag="Clear any debris from the carriage and the head&apos;s latch, seat the head again, then home and resume." ru="Уберите мусор с каретки и защёлки головки, заново установите головку, затем выполните парковку и продолжите."/>
   <translation tag="Clear any filament from around the nozzle and the purge area, then load the head again." ru="Уберите филамент вокруг сопла и в зоне прочистки, затем снова загрузите головку."/>

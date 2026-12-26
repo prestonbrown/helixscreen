@@ -1200,7 +1200,6 @@
   <translation tag="Clear Error" ko="오류 지우기"/>
   <translation tag="Clear Lane" ko="레인 비우기"/>
   <translation tag="Clear Lane?" ko="레인을 비울까요?"/>
-  <translation tag="Clear Spool" ko="스풀 비우기"/>
   <translation tag="Clear and clean the build plate, then resume." ko="빌드 플레이트를 비우고 청소한 후 재개하세요."/>
   <translation tag="Clear any debris from the carriage and the head&apos;s latch, seat the head again, then home and resume." ko="캐리지와 헤드 래치의 이물질을 제거하고 헤드를 다시 장착한 후 원점 복귀하고 재개하세요."/>
   <translation tag="Clear any filament from around the nozzle and the purge area, then load the head again." ko="노즐 주변과 퍼지 영역의 필라멘트를 제거한 후 헤드를 다시 로드하세요."/>

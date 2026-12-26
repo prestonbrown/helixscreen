@@ -258,7 +258,7 @@ HelixScreen keeps nothing about your lanes on the screen itself. A lane's detail
 |--------|---------------------------|--------------------------------|
 | AFC (Box Turtle, ViViD) | Spool link, material, color, weight, tool mapping | Brand, spool name, color name, catalog pick and full weight, in HelixScreen's own record beside AFC's (AFC owns the shared one) |
 | Happy Hare | Spool link, material, color, name, temperature, and brand on Happy Hare 4 | Brand on older versions, full weight, color name and catalog pick, in HelixScreen's own record beside Happy Hare's. A Happy Hare that fills its gates from Spoolman takes changes only in Spoolman |
-| OpenAMS with openams_spoolman | Everything, in Spoolman, through openams_spoolman | Nothing: name and color name cannot be kept, and Clear Spool belongs to openams_spoolman |
+| OpenAMS with openams_spoolman | Everything, in Spoolman, through openams_spoolman | Nothing: name and color name cannot be kept, and Remove belongs to openams_spoolman |
 | OpenAMS on its own | Nothing | Everything |
 | Creality CFS | Material and color (and the tag's spool, read from RFID) | Everything else |
 | FlashForge AD5X | Material and color | Everything else |
