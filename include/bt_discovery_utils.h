@@ -57,10 +57,11 @@ inline bool uuid_is_ble(const char* uuid) {
 /// Known printer brand entry for unified matching.
 struct PrinterBrand {
     const char* prefix;
-    bool is_ble;     // true = BLE-only (no SPP/RFCOMM)
-    bool is_brother; // true = Brother QL protocol
-    bool is_niimbot; // true = Niimbot protocol
-    bool is_makeid;  // true = MakeID protocol
+    bool is_ble;          // true = BLE-only (no SPP/RFCOMM)
+    bool is_brother;      // true = Brother QL protocol
+    bool is_niimbot;      // true = Niimbot protocol
+    bool is_makeid;       // true = MakeID protocol
+    bool is_tspl = false; // true = TSPL2 protocol
 };
 
 // Shared table of known label printer brands.
@@ -81,6 +82,9 @@ inline constexpr PrinterBrand kKnownBrands[] = {
 
     // MUNBYN — SPP
     {"MUNBYN", false, false, false, false},
+
+    // Polono — dual-mode but prints via SPP
+    {"PM240", false, false, false, false, true},
 
     // Niimbot — BLE only, custom protocol.
     // B-series share a 384-dot printhead; D-series have a 96-dot printhead.
@@ -170,6 +174,12 @@ inline bool is_niimbot_printer(const char* name) {
 inline bool is_makeid_printer(const char* name) {
     auto* brand = find_brand(name);
     return brand && brand->is_makeid;
+}
+
+/// Check if a device name indicates a printer that takes TSPL2 jobs.
+inline bool is_tspl_printer(const char* name) {
+    auto* brand = find_brand(name);
+    return brand && brand->is_tspl;
 }
 
 } // namespace helix::bluetooth

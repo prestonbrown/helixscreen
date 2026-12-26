@@ -9,6 +9,8 @@
 #include "core/update_queue.h"
 #include "helix_thread.h"
 #include "phomemo_protocol.h"
+#include "tspl_protocol.h"
+#include "usb_printer_detector.h"
 
 #include <spdlog/spdlog.h>
 
@@ -100,7 +102,9 @@ void PhomemoPrinter::print(const LabelBitmap& bitmap, const LabelSize& size,
         return;
     }
 
-    auto commands = build_raster_commands(bitmap, size);
+    auto commands = UsbPrinterDetector::is_tspl_printer(vid_, pid_)
+                        ? helix::label::tspl_build_job(bitmap, size)
+                        : build_raster_commands(bitmap, size);
     spdlog::warn("Phomemo: sending {} bytes to USB {:04x}:{:04x}", commands.size(), vid_, pid_);
 
     uint16_t vid = vid_;

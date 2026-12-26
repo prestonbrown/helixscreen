@@ -292,6 +292,7 @@ The protocol side is in [LABEL_PRINTER_SYSTEM.md](LABEL_PRINTER_SYSTEM.md). The 
 ```cpp
 static const std::vector<KnownUsbPrinter> s_known_printers = {
     {0x0493, 0x8760, "Phomemo M110"},
+    {0x3654, 0x2026, "Polono PM240", true}, // is_tspl
     // Future printers added here
 };
 ```

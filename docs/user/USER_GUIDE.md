@@ -118,7 +118,7 @@ The home screen is yours to build: pick the widgets, size them, and spread them 
 - **[Add-On Chamber Heater Setup](guide/chamber-heater.md)**: getting a BIGTREETECH Panda Breath working with Klipper.
 - **[Bluetooth Setup](guide/bluetooth-setup.md)**: enabling Bluetooth on a Pi or BTT Pi, or adding a USB dongle.
 - **[Barcode Scanner](guide/barcode-scanner.md)**: reading Spoolman QR codes with a USB or Bluetooth scanner.
-- **[Label Printing](guide/label-printing.md)**: printing spool labels on Brother QL, Phomemo, Niimbot, or MakeID printers.
+- **[Label Printing](guide/label-printing.md)**: printing spool labels on Brother QL, Phomemo, Polono, Niimbot, or MakeID printers.
 
 ### More
 

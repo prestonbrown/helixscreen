@@ -4,7 +4,7 @@ Print spool labels directly from HelixScreen. Each label leads with the **spool 
 
 There are two ways to print labels:
 
-- **Thermal label printers** (Brother, Phomemo, Niimbot, MakeID) print one label at a time onto a roll or tape. Most of this page covers them.
+- **Thermal label printers** (Brother, Phomemo, Polono, Niimbot, MakeID) print one label at a time onto a roll or tape. Most of this page covers them.
 - **An ordinary office printer** (inkjet or laser) can print onto **Avery-style sheet labels**. See [Office-Printer (Sheet) Labels](#office-printer-sheet-labels).
 
 > Label printing is not available on the Adventurer 5M and 5M Pro builds or on the BigTreeTech K-Touch (ESP32) screen. The K-Touch hides the **Label Printer** row. On the Adventurer 5M builds the row and the spool menu's **Print Label** can still appear, but they do nothing.
@@ -20,6 +20,7 @@ There are two ways to print labels:
 | **Brother QL** | Network or Bluetooth | QL-820NWB, QL-810W, QL-800 and other QL, TD and RJ models |
 | **Brother PT** | Bluetooth | PT-P300BT, PT-P710BT, PT-P910BT and other P-Touch models with Bluetooth |
 | **Phomemo** | USB or Bluetooth | M110, M120, M02, Q199 and other M and Q series |
+| **Polono** | USB or Bluetooth | PM240 (also sold as the TYPONOS PM240) |
 | **Niimbot** | Bluetooth | B21 and the other B-series printers, D11, D110 |
 | **MakeID** | Bluetooth | E1 (it advertises itself as "YichipFPGA-" followed by digits), L1, M1, with 9, 12 or 16 mm continuous tape |
 
@@ -42,7 +43,7 @@ Under **Connection Type**, set **Type**:
 | Type | Use it for |
 |------|------------|
 | **Network** | Brother QL printers on Ethernet or Wi-Fi, and office printers for sheet labels |
-| **USB** | Phomemo printers on a USB cable |
+| **USB** | Phomemo and Polono printers on a USB cable |
 | **Bluetooth** | Any supported printer paired over Bluetooth |
 
 ### Step 3: Select your printer
@@ -66,7 +67,7 @@ The **Label Size** dropdown follows the printer you picked, so a Niimbot D11 sho
 |---------|-------|
 | Brother QL | 29 mm and 38 mm continuous, 62 mm continuous, 23x23, 29x90, 62x29 and 62x100 mm |
 | Brother PT | Set automatically (see below) |
-| Phomemo | 40x30, 40x20, 50x30, 50x50, 50x80, 30x20, 25x10 and 40x60 mm |
+| Phomemo and Polono | 40x30, 40x20, 50x30, 50x50, 50x80, 30x20, 25x10 and 40x60 mm |
 | Niimbot B-series | 50x30, 40x30, 30x20, 30x40, 40x40, 50x50, 40x20, 25x30, 14x40, 14x60 and 50x80 mm |
 | Niimbot D11 and D110 | 12x22, 12x30, 12x40, 12x50, 12x60 and 12x70 mm |
 | MakeID E1 | 9x30, 9x40, 12x30, 12x40, 12x50, 16x30, 16x40 and 16x50 mm |
