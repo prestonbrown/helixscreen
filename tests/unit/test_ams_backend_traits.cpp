@@ -101,7 +101,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         {.backend = &multi_ace,
          .steps = &multi_ace,
          .insert = &multi_ace,
-         .dryer = &multi_ace,
+         .dryer = multi_ace.as<IDryer>(),
          .routing = &multi_ace,
          .shared_spools = &multi_ace,
          .runout_other_head = &multi_ace,

@@ -131,7 +131,7 @@ field a frame does not restate keeps its last value.
 | Field | Meaning |
 |-------|---------|
 | `status` | Unit state string (`"ready"` captured); same loading/unloading/error vocabulary the backend maps to `AmsAction` |
-| `dryer_status` / `dryer` | The dryer, `{status, target_temp, duration, remain_time}` — same nested shape as Path 1's `dryer`. A unit that has answered a status poll states it as `dryer_status`; before its first answer the driver's default carries `dryer`. Both spellings are accepted (`src/printer/ace_slot_parse.cpp#apply_dryer_state`) |
+| `dryer_status` / `dryer` | The dryer, `{status, target_temp, duration, remain_time}` — same nested shape as Path 1's `dryer`. A unit that has answered a status poll states it as `dryer_status`; before its first answer the driver's default carries `dryer`. Both spellings are accepted (`src/printer/ace_slot_parse.cpp#read_dryer_state`) |
 | `humidity` (ACE 2) | The unit's humidity sensor; an ACE Pro states none. Kept on the unit's environment through frames that omit it |
 | `status_code` (ACE 2), `slots[].status_code` / `slots[].status_detail` | Device fault detail; not read |
 | `temp` | Ambient/unit temperature (top-level; feeds `DryerInfo.current_temp_c`) |

@@ -6,7 +6,6 @@
 #include "ace_slot_parse.h"
 #include "ams_fault_event.h"
 #include "display_numbering.h"
-#include "dryer_request.h"
 #include "klipper_extruder_naming.h"
 #include "lane_source_store.h"
 #include "lvgl.h"
@@ -174,6 +173,14 @@ void AmsBackendMultiAce::apply_extension_locked(const nlohmann::json& status, bo
     }
     if (d.aces) {
         units_ = *d.aces;
+        for (size_t pos = 0; pos < units_.size(); ++pos) {
+            // A unit that states no dryer keeps its last reading: its heater may still be on.
+            DryerInfo& dryer =
+                dryers_.try_emplace(units_[pos].idx, helix::ace::ace_pro_dryer_info())
+                    .first->second;
+            units_[pos].dryer.apply(dryer);
+            watch_dryer_locked(static_cast<int>(pos) + 1, dryer);
+        }
     }
     if (d.swap_in_progress) {
         swap_in_progress_ = *d.swap_in_progress;
@@ -1013,59 +1020,26 @@ void AmsBackendMultiAce::advance_pending_load() {
 
 // Dryer
 
-DryerInfo AmsBackendMultiAce::get_dryer_info(int unit) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (const multiace::Unit* u = unit_for_index_locked(unit)) {
-        return u->dryer;
-    }
-    return DryerInfo{.supported = false};
+std::optional<DryerInfo> AmsBackendMultiAce::dryer_locked(int unit) const {
+    const multiace::Unit* u = unit_for_index_locked(unit);
+    const auto dryer = u ? dryers_.find(u->idx) : dryers_.end();
+    return dryer == dryers_.end() ? std::nullopt : std::optional(dryer->second);
 }
 
-AmsError AmsBackendMultiAce::start_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    (void)fan_pct;
-    auto err = check_preconditions();
-    if (!err.success()) {
-        return err;
+AmsError AmsBackendMultiAce::dryer_start_gcode_locked(const DryingRequest& request,
+                                                      std::string& gcode) const {
+    // The engine starts a dryer at any time; the ACE refuses one while it moves filament.
+    if (AmsError busy = check_preconditions(); !busy.success()) {
+        return busy;
     }
-    int ace = -1;
-    DryerInfo dryer;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (const multiace::Unit* u = unit_for_index_locked(unit)) {
-            ace = u->idx;
-            dryer = u->dryer;
-        }
-    }
-    if (ace < 0) {
-        return AmsErrorHelper::not_supported("Drying on a unit with no ACE");
-    }
-    const auto limits = DryerLimits::of(dryer);
-    const auto verdict = classify_dryer_request(limits, temp_c, duration_min);
-    if (!verdict.accepted()) {
-        return dryer_refusal_error(verdict, limits);
-    }
-    spdlog::info("{} Drying ACE {}: {}°C for {} minutes", backend_log_tag(), ace + 1, temp_c,
-                 duration_min);
-    return execute_gcode(multiace::dry_gcode(ace, static_cast<int>(temp_c), duration_min));
+    gcode = multiace::dry_gcode(unit_for_index_locked(request.unit)->idx,
+                                static_cast<int>(request.temp_c), request.duration_min);
+    return AmsErrorHelper::success();
 }
 
-AmsError AmsBackendMultiAce::stop_drying(int unit) {
-    int ace = -1;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (const multiace::Unit* u = unit_for_index_locked(unit)) {
-            ace = u->idx;
-        }
-    }
-    if (ace < 0) {
-        return AmsErrorHelper::not_supported("Drying on a unit with no ACE");
-    }
-    spdlog::info("{} Stopping drying on ACE {}", backend_log_tag(), ace + 1);
-    return execute_gcode(multiace::stop_dry_gcode(ace));
-}
-
-AmsError AmsBackendMultiAce::update_drying(float temp_c, int duration_min, int fan_pct, int unit) {
-    return restart_drying(*this, temp_c, duration_min, fan_pct, unit);
+AmsError AmsBackendMultiAce::dryer_stop_gcode_locked(int unit, std::string& gcode) const {
+    gcode = multiace::stop_dry_gcode(unit_for_index_locked(unit)->idx);
+    return AmsErrorHelper::success();
 }
 
 // Errors

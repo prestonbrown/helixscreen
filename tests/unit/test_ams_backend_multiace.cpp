@@ -409,7 +409,7 @@ TEST_CASE_METHOD(MultiAceFixture, "api_version 2 and normal mode behave as plain
     SECTION("no frame yet") {
         CapturingMultiAce b;
         CHECK(b.get_system_info().units.size() == 1);
-        CHECK_FALSE(b.get_dryer_info(1).supported);
+        CHECK_FALSE(b.as<helix::IDryer>()->get_dryer_info(1).supported);
     }
 }
 
@@ -724,32 +724,26 @@ TEST_CASE_METHOD(MultiAceFixture, "batch load runs the single-load checks per he
 
 TEST_CASE_METHOD(MultiAceFixture, "dry targets the unit", "[multiace]") {
     CapturingMultiAce b;
-    b.frame(ace_frame("head_mode_4ace.json"));
+    json ace = ace_frame("head_mode_4ace.json");
+    b.frame(ace);
+    helix::IDryer& dryer = *b.as<helix::IDryer>();
 
-    CHECK_FALSE(b.get_dryer_info(0).supported);
-    const DryerInfo idle = b.get_dryer_info(2);
-    CHECK(idle.supported);
-    CHECK(idle.max_temp_c == 55.0f);
-    CHECK(b.get_dryer_info(4).active);
+    CHECK_FALSE(dryer.get_dryer_info(0).supported);
+    CHECK_FALSE(dryer.start_drying(45.0f, 240, -1, 0).success());
+    CHECK(dryer.get_dryer_info(2).supported);
+    CHECK_FALSE(dryer.get_dryer_info(2).active);
+    CHECK(dryer.get_dryer_info(4).active);
 
-    REQUIRE(b.start_drying(45.0f, 240, -1, 2).success());
-    REQUIRE(b.stop_drying(2).success());
+    REQUIRE(dryer.start_drying(45.0f, 240, -1, 2).success());
+    REQUIRE(dryer.stop_drying(2).success());
     REQUIRE(b.sent.size() == 2);
     CHECK(b.sent[0] == "ACE_DRY ACE=1 TEMP=45 DURATION=240");
     CHECK(b.sent[1] == "ACE_STOP_DRYING ACE=1");
 
-    b.sent.clear();
-    // The ACE Pro's range is shared with the ACE backend.
-    CHECK_FALSE(b.start_drying(70.0f, 240, -1, 2).success());
-    CHECK_FALSE(b.start_drying(45.0f, 240, -1, 0).success());
-    CHECK(b.sent.empty());
-
-    // Unit 4 is drying at 45C with 180 of 240 minutes left: a temperature
-    // change restarts on what is left.
-    REQUIRE(b.update_drying(50.0f, -1, -1, 4).success());
-    REQUIRE(b.sent.size() == 2);
-    CHECK(b.sent[0] == "ACE_STOP_DRYING ACE=3");
-    CHECK(b.sent[1] == "ACE_DRY ACE=3 TEMP=50 DURATION=180");
+    // A unit out of reach states nothing of its dryer, which may still be heating.
+    ace["ace"]["aces"][3]["dryer_status"] = json::object();
+    b.frame(ace);
+    CHECK(dryer.get_dryer_info(4).active);
 }
 
 // Errors

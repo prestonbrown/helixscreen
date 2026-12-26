@@ -1008,24 +1008,6 @@ void AmsBackendSnapmaker::on_stopped() {
 // deferred follow-up in task #19 — when we have a verifiable signal that
 // filament is *at* the extruder gear (likely filament_feed.channel_state ==
 // 'load_finish'), this gate logic gets revived and tightened.
-bool AmsBackendSnapmaker::is_stuck_motion_sensor_runout(int slot_index) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    int slot = slot_index;
-    if (slot < 0) {
-        // Snapmaker has 1:1 tool↔slot mapping — current_tool and current_slot
-        // hold the same value. Either is correct; current_slot matches the
-        // convention used by other AmsBackend methods that take slot_index.
-        slot = system_info_.current_slot;
-    }
-    if (slot < 0 || slot >= kNumTools) {
-        return false;
-    }
-    // Motion (encoder) sensor latched false, port (buffer) sensor still
-    // sees filament. The encoder is stale — the slot has physical filament
-    // ready to feed, the motion sensor just hasn't been re-armed by extrusion.
-    return !sensor_filament_present_[slot] && port_sensor_filament_present_[slot];
-}
-
 AmsBackendSnapmaker::~AmsBackendSnapmaker() = default;
 
 void AmsBackendSnapmaker::prepare_for_resume(int slot_index, ResumeReadyCallback on_ready) {
@@ -2155,8 +2137,6 @@ void AmsBackendSnapmaker::apply_feed_channel_locked(const snapmaker::FeedChannel
 }
 
 void AmsBackendSnapmaker::apply_port_presence_locked(int i, bool detected, FrameEffects& fx) {
-    // Mirrored for is_stuck_motion_sensor_runout: a real runout reads both sensors false, a
-    // stale motion sensor reads motion=false, port=true. Independent of slot->status.
     if (i >= 0 && i < kNumTools) {
         // The port flag's false -> true edge is an insert into the channel; the first
         // sighting is the baseline, not an edge. The tag reader's answer lands a frame
@@ -4123,10 +4103,6 @@ AmsError nozzle_refusal(const std::string& reason) {
 
 AmsError AmsBackendSnapmaker::change_nozzle(const nlohmann::json& params,
                                             DeviceActionDone on_done) {
-    return send_nozzle_change(params, std::move(on_done));
-}
-
-AmsError AmsBackendSnapmaker::send_nozzle_change(nlohmann::json params, DeviceActionDone on_done) {
     namespace nozzle = snapmaker::nozzle;
     if (!client_) {
         return AmsErrorHelper::not_connected("No Moonraker client");

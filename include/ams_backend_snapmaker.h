@@ -411,13 +411,6 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
     [[nodiscard]] std::optional<helix::ErrorEvent>
     classify_coded_fault(const std::string& raw_line, const helix::ClassifyContext& ctx) const;
 
-    // True when the motion sensor reports runout but the port sensor still
-    // reads filament present: the encoder is stale (it never saw the
-    // start-of-print purge) but physical filament is in the buffer. No caller:
-    // the signal cannot tell a stale encoder from a short preload
-    // (FILAMENT_BACKEND_SNAPMAKER_U1.md).
-    [[nodiscard]] bool is_stuck_motion_sensor_runout(int slot_index) const;
-
     // Snapmaker U1 uses firmware-native print_task_config gcode
     // (SET_PRINT_USED_EXTRUDERS / SET_PRINT_EXTRUDER_MAP) emitted before
     // PRINT_START; no gcode-file rewrite is needed.
@@ -1557,11 +1550,6 @@ class AmsBackendSnapmaker : public AmsEngineBackend,
 
     /// Ends the head's in-flight change and re-announces the backend's state.
     void finish_nozzle_change(int head);
-
-    /// Sends a nozzle change (@p params from nozzle_size::plan_change()) and reads
-    /// the firmware's reply, which @p on_done (may be empty) receives. A refusal,
-    /// an unexpected reply or a failed send goes to nozzle_change_failed().
-    AmsError send_nozzle_change(nlohmann::json params, DeviceActionDone on_done);
 
     /// Main thread: hands @p error to @p on_done, or shows it when there is none,
     /// then re-announces the backend's state, so a row showing the refused pick

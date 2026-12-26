@@ -4,7 +4,6 @@
 #if HELIX_HAS_SNAPMAKER
 
 #include "ams_backend_snapmaker.h"
-#include "ams_dryer.h"
 #include "ams_lane_nouns.h"
 #include "ams_shared_spool_lanes.h"
 #include "multiace_status.h"
@@ -15,6 +14,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -35,13 +35,12 @@ namespace helix {
  * answers exactly as the base does: no ACE units, the stock feed path.
  */
 class AmsBackendMultiAce : public AmsBackendSnapmaker,
-                           public helix::IDryer,
                            public helix::ILaneNouns,
                            public helix::ISharedSpoolLanes {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IDryer>()) {
-            return static_cast<helix::IDryer*>(this);
+            return static_cast<helix::IDryer*>(&dryer_);
         }
         if (tag == helix::type_tag<helix::ILaneNouns>()) {
             return static_cast<helix::ILaneNouns*>(this);
@@ -103,13 +102,6 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     [[nodiscard]] bool slot_has_filament_at_toolhead(int slot_index) const override;
     [[nodiscard]] bool slot_is_actively_loaded(int slot_index) const override;
 
-    /// Unit 0 has no dryer; every ACE unit has the ACE Pro's.
-    [[nodiscard]] DryerInfo get_dryer_info(int unit = 0) const override;
-    AmsError start_drying(float temp_c, int duration_min, int fan_pct = -1, int unit = 0) override;
-    AmsError stop_drying(int unit = 0) override;
-    AmsError update_drying(float temp_c = -1, int duration_min = -1, int fan_pct = -1,
-                           int unit = 0) override;
-
     /// multiACE raises its own faults coded (id 525, a 200-band code, the head
     /// as index); they are filed as a filament error on that head. Everything
     /// else is the base's.
@@ -126,6 +118,11 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     [[nodiscard]] std::function<void()>
     on_edit_started_locked(int slot_index, const SlotInfo& before, const SlotInfo& edited) override;
     void record_edit_locked(int slot_index, const SlotInfo& edited) override;
+    /// Unit 0 has no dryer; every ACE unit has the ACE Pro's.
+    [[nodiscard]] std::optional<DryerInfo> dryer_locked(int unit) const override;
+    [[nodiscard]] AmsError dryer_start_gcode_locked(const DryingRequest& request,
+                                                    std::string& gcode) const override;
+    [[nodiscard]] AmsError dryer_stop_gcode_locked(int unit, std::string& gcode) const override;
     [[nodiscard]] AmsError plan_job_locked(const JobRequest& want, JobPlan& plan) const override;
     void on_job_started_locked(const JobRequest& want, const JobPlan& plan) override;
     void on_unseen_job_locked(const JobRequest& want, const JobPlan& plan) override;
@@ -252,6 +249,8 @@ class AmsBackendMultiAce : public AmsBackendSnapmaker,
     void note_route_evidence_locked();
     std::array<std::optional<multiace::HeadSource>, kHeads> head_source_{};
     std::vector<multiace::Unit> units_;
+    std::unordered_map<int, DryerInfo> dryers_; ///< by ACE index
+    EngineDryer dryer_{*this};
     bool swap_in_progress_ = false;
     bool unload_all_active_ = false;
     std::string swap_phase_;

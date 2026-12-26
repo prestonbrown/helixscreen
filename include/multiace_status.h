@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ace_slot_parse.h"
 #include "ams_types.h"
 
 #include <array>
@@ -86,8 +87,7 @@ struct Unit {
     /// "MMU n"; idx on engines that predate it.
     int place = 0;
     std::optional<float> temp, humidity;
-    /// ACE Pro capabilities with this unit's reported dryer state laid over.
-    DryerInfo dryer;
+    ace::DryerDelta dryer; ///< what this frame states; a unit out of reach states nothing
     std::vector<int> gate_status;
     int feed_assist = -1;
     std::vector<Bay> bays;

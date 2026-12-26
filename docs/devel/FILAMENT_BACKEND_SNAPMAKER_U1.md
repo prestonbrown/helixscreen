@@ -604,13 +604,11 @@ the runout dialog presents Resume as primary) and
 `should_suppress_idle_runout_modal() = true` (the U1 drives load/unload itself, so an
 idle feeder going empty needs no operator action) (`include/ams_backend_snapmaker.h#AmsBackendSnapmaker`).
 
-`is_stuck_motion_sensor_runout()` (motion sensor false, port sensor true = stale encoder)
-currently has **no caller in tree** — the auto-recover path that consumed it was pulled
-because that signal cannot distinguish "stale encoder" from "preloaded 4 inches short of
-the gear"; it is kept as detection infrastructure for a deferred follow-up
-(`src/printer/ams_backend_snapmaker.cpp`). The active tool's port-present flag it builds on
-is still published to `AmsState::set_active_tool_port_present()` on change (#991), which
-is what gates Resume in the runout dialog (`src/printer/ams_backend_snapmaker.cpp#handle_status`).
+A motion sensor that reads empty beside a port that reads present is not proof of a stale
+encoder: filament preloaded 4 inches short of the gear reads the same, so nothing recovers on
+that pair alone. The active tool's port flag goes to
+`AmsState::set_active_tool_port_present()` on change (#991), which is what gates Resume in the
+runout dialog (`src/printer/ams_backend_snapmaker.cpp#handle_status`).
 
 ### Pre-Print Remap (RemapStrategy::PrePrintSend)
 
@@ -843,7 +841,7 @@ HelixScreen reads both fields from the subscription into `PrinterState`'s per-ex
 
 The firmware takes a nozzle change through the webhook `control/nozzle_properties` (`_handle_control_nozzle_properties` in `<klipper>/klippy/kinematics/extruder.py`), which Moonraker proxies as `printer.control.nozzle_properties` with `{"extruder": <head>, "diameter": <mm>, "volume_type": "standard" | "high_flow"}`. `diameter` is required even to change only the flow type: without it the handler's `get_float` fails and the call is refused with `float() argument must be a string or a real number, not 'NoneType'`. `volume_type` is optional. It refuses while `print_stats.state` is `printing` or `paused`, and accepts only the diameters 0.2, 0.4, 0.6 and 0.8 and the two flow types, compared exactly. A refusal is not a JSON-RPC error: the reply is a successful one whose result is `{"state": "error", "message": "..."}`, so `{"state": "success"}` is the only answer that means the change was made. Setting 0.2 mm on a head whose loaded filament the firmware will not print through that nozzle clears the head's `print_task_config` filament info (`_set_nozzle_diameter`, `FilamentParameters.is_allow_to_print` in `<klipper>/klippy/extras/filament_parameters.py`: a type starting `PA` or `PC`, TPU, PVA, PEBA, any `-CF` or `-GF` type, or the Glow, Marble, Wood, Starlight and Aero sub-types). The firmware has High Flow parameters only for 0.4 mm: `FilamentParameters` uses the standard table at every other diameter, whatever the flow type says.
 
-The **Toolhead settings** overlay (Settings > Printing > Toolhead, also a row in the Multi-Filament settings; `src/ui/settings/ui_settings_toolhead.cpp`) shows a card per head with a **Nozzle size** dropdown of the firmware's list and a **Flow type** dropdown. The card never names the firmware: `helix::nozzle_size` (`src/printer/nozzle_size.cpp`) reports the head as a vendor-call head with `flow_variants`, and `plan_change()` / `plan_flow_change()` build the call from `snapmaker::nozzle::change_params`. The overlay executes a vendor plan through `AmsBackend::change_nozzle()`, which `AmsBackendSnapmaker` sends in `send_nozzle_change`. The rows are disabled while a print is printing or paused, a plan is refused with "Finish or cancel the print first", and the flow type is read-only with "High Flow needs a 0.4 mm nozzle" on any other diameter, unless the head is on High Flow and needs to leave it. A change away from 0.4 mm sets a High Flow head back to standard (`snapmaker::nozzle::flow_selectable`, `change_params` in `src/printer/snapmaker_nozzle_properties.cpp`). Every change names a diameter, the head's own for a flow change, and a pick of the reported value sends nothing. The 0.2 mm option asks for confirmation first (`nozzle_size::confirm_message`). The reply is read by `snapmaker::nozzle::read_reply`; a refusal, an unrecognised reply or a failed send shows "Nozzle not changed: ...", no answer shows a timeout, and a head with a change out takes no second one. An accepted change moves the card when the firmware's extruder status update arrives.
+The **Toolhead settings** overlay (Settings > Printing > Toolhead, also a row in the Multi-Filament settings; `src/ui/settings/ui_settings_toolhead.cpp`) shows a card per head with a **Nozzle size** dropdown of the firmware's list and a **Flow type** dropdown. The card never names the firmware: `helix::nozzle_size` (`src/printer/nozzle_size.cpp`) reports the head as a vendor-call head with `flow_variants`, and `plan_change()` / `plan_flow_change()` build the call from `snapmaker::nozzle::change_params`. The overlay executes a vendor plan through `AmsBackend::change_nozzle()`, which `AmsBackendSnapmaker` sends. The rows are disabled while a print is printing or paused, a plan is refused with "Finish or cancel the print first", and the flow type is read-only with "High Flow needs a 0.4 mm nozzle" on any other diameter, unless the head is on High Flow and needs to leave it. A change away from 0.4 mm sets a High Flow head back to standard (`snapmaker::nozzle::flow_selectable`, `change_params` in `src/printer/snapmaker_nozzle_properties.cpp`). Every change names a diameter, the head's own for a flow change, and a pick of the reported value sends nothing. The 0.2 mm option asks for confirmation first (`nozzle_size::confirm_message`). The reply is read by `snapmaker::nozzle::read_reply`; a refusal, an unrecognised reply or a failed send shows "Nozzle not changed: ...", no answer shows a timeout, and a head with a change out takes no second one. An accepted change moves the card when the firmware's extruder status update arrives.
 
 Mock: `MoonrakerClientMock::set_nozzle_properties` keeps the firmware's checks and their order (a call with no diameter is refused, and a bad flow type is refused after a good diameter in the same call is already applied, as the firmware does in memory), stores the result per head, pushes it as an extruder status update and reports it in the objects query. It does not model the 0.2 mm filament-info reset. Other personas answer "Method not found".
 
@@ -878,8 +876,8 @@ Mock: `MoonrakerClientMock::set_nozzle_properties` keeps the firmware's checks a
    the backend seeing `print_stats` in the initial status frame; without it the repair
    waits for the next print-state change. And a save held across a print should
    write once at `complete`/`standby`, not at a runout pause.
-2. `is_stuck_motion_sensor_runout()` has no caller — revive when a verifiable
-   "filament at the gear" signal exists (`src/printer/ams_backend_snapmaker.cpp`). Checked
+2. A stale motion sensor (motion empty, port present) can be told from a runout only with a
+   verifiable "filament at the gear" signal. Checked
    2026-08-21: the status model carries **no dedicated feeder/gear-presence field** -
    lane presence resolves from two signals: the `filament_feed` per-extruder
    `filament_detected` port sensor OR the `filament_feed.channel_state`
@@ -892,8 +890,7 @@ Mock: `MoonrakerClientMock::set_nozzle_properties` keeps the firmware's checks a
    (fed to nozzle) vs `preload_finish` (firmware assist stops short of the gear) -
    both already parsed into the channel-state machine
    (`src/printer/snapmaker_channel_state.cpp#classify_channel_state`). What is missing is rig
-   confirmation that the state reliably means "filament at the gear" before the gate
-   is revived.
+   confirmation that the state reliably means "filament at the gear".
 3. End-to-end timing of the pre-print `SET_PRINT_USED_EXTRUDERS` is unverified live.
    Code-side ordering is established (see Pre-Print Remap above): the print-start
    request is issued only after the config gcode's JSON-RPC ack. Still open,
@@ -956,7 +953,7 @@ All commands are registered in `PrintTaskConfig.__init__` (lines 111–137). Con
 | `INNER_AUTO_REPLENISH_FILAMENT` | `EXTRUDER=<0..3>` | Internal: find a matching head and continue print | n/a (internal, paused only) |
 | `INNER_PRINT_END` | *(none)* | Internal: sets `is_exec_print_end_action=True` | n/a (internal) |
 | webhook `print_task_config/set_print_preferences` | JSON-RPC params | Moonraker endpoint mirroring a subset of prefs | n/a |
-| JSON-RPC `printer.control.nozzle_properties` | `{extruder, diameter \| volume_type}` | A head's fitted nozzle, from the Toolhead settings overlay (`src/printer/ams_backend_snapmaker.cpp#send_nozzle_change`; reply read by `src/printer/snapmaker_nozzle_properties.cpp#read_reply`) | n/a |
+| JSON-RPC `printer.control.nozzle_properties` | `{extruder, diameter \| volume_type}` | A head's fitted nozzle, from the Toolhead settings overlay (`src/printer/ams_backend_snapmaker.cpp#change_nozzle`; reply read by `src/printer/snapmaker_nozzle_properties.cpp#read_reply`) | n/a |
 
 #### `SET_PRINT_EXTRUDER_MAP` — the remap primitive
 ```python
