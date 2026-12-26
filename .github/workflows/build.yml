@@ -449,9 +449,8 @@ jobs:
     if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 15
-    # write: the number is pushed to refs/notes/package-size.
     permissions:
-      contents: write
+      contents: read
     steps:
     - name: Checkout repository
       uses: actions/checkout@v6
@@ -467,15 +466,43 @@ jobs:
         name: helix-screen-ubuntu-22.04
         path: build/bin/
 
-    - name: Judge the program's size and keep it
+    - name: Judge the program's size
+      run: python3 scripts/package_size.py program ubuntu build/bin/helix-screen ${{ vars.GROWTH_GATE_FIRST_RUN == 'true' && '--first-run' || '' }} --out rows.txt
+
+    - name: Hand the numbers to the job that keeps them
+      uses: actions/upload-artifact@v7
+      with:
+        name: program-size-rows
+        path: rows.txt
+        retention-days: 7
+
+  # On its own: it may write to the repository, so it runs nothing but `record`.
+  program-size-keep:
+    name: Keep the Program Size
+    needs: program-size
+    if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+      with:
+        submodules: false
+
+    - name: Download the numbers
+      uses: actions/download-artifact@v8
+      with:
+        name: program-size-rows
+
+    - name: Push them to refs/notes/package-size
       env:
         GIT_AUTHOR_NAME: github-actions[bot]
         GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         GIT_COMMITTER_NAME: github-actions[bot]
         GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-      run: |
-        python3 scripts/package_size.py program ubuntu build/bin/helix-screen ${{ vars.GROWTH_GATE_FIRST_RUN == 'true' && '--first-run' || '' }} --out rows.txt
-        python3 scripts/package_size.py record rows.txt
+      run: python3 scripts/package_size.py record rows.txt
 
   build-macos:
     name: Build (macOS 15)
@@ -1071,7 +1098,7 @@ jobs:
   build-status:
     name: Build Status
     runs-on: ubuntu-latest
-    needs: [changes, compile-ubuntu, test-ubuntu, build-android, link-aux-binaries, test-shell, test-plugin-py38, test-telemetry-worker, program-size]
+    needs: [changes, compile-ubuntu, test-ubuntu, build-android, link-aux-binaries, test-shell, test-plugin-py38, test-telemetry-worker, program-size, program-size-keep]
     if: always()
 
     steps:
@@ -1101,6 +1128,7 @@ jobs:
         built "${{ needs.link-aux-binaries.result }}"     || failed+=("splash/watchdog link check")
         # Runs on pushes to main alone, after a good compile.
         case "${{ needs.program-size.result }}" in success | skipped) ;; *) failed+=("Program size") ;; esac
+        case "${{ needs.program-size-keep.result }}" in success | skipped) ;; *) failed+=("Program size, keeping it") ;; esac
         [ "${{ needs.changes.result }}" = "success" ]               || failed+=("Docs-only detection")
 
         if [ ${#failed[@]} -eq 0 ]; then
