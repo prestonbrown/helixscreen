@@ -4121,6 +4121,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Un tour de l''engrenage déplace {:.3f} mm, pas {:.3f}. Avec la nouvelle valeur, Klipper le tourne un peu plus.'
   One-time setup: "Configuration initiale"
   'Only on {0}: {1} Hz': "Seulement sur {0} : {1} Hz"
+  Only skipped objects are left to print.: "Il ne reste que des objets ignorés à imprimer."
   Only what the steps you picked need, asked once: Seulement ce dont les étapes choisies ont besoin, demandé une fois
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: 'Uniquement tant que cette appli est connectée. Installez le plugin HelixPrint pour couvrir chaque impression.'
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: 'Uniquement tant que cette appli est connectée. Mettez à jour le plugin HelixPrint pour couvrir chaque impression.'
@@ -4580,6 +4581,7 @@ translations:
   Prints: Impressions
   Prints Trend: Tendance des impressions
   "Prints on its own, about {}": "Imprime seul, environ {}"
+  Prints that use several tools can't be resumed.: "Les impressions qui utilisent plusieurs outils ne peuvent pas être reprises."
   'Private:': 'Privé :'
   Pro: 'Pro'
   Probe: Sonde
@@ -6207,6 +6209,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : La buse est chaude. Brossez-la avec la brosse métallique fournie, gardez la position d'ancrage propre, puis appuyez sur Suivant.
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "La buse est levée au-dessus de l'impression et X et Y sont mis à l'origine. La reprise la redescend à la hauteur où elle s'est arrêtée."
+  The nozzle moved after it was lifted, so its height is no longer known.: "La buse a bougé après avoir été levée, donc sa hauteur n'est plus connue."
   The nozzle probe finds Z zero: "La sonde de buse trouve le zéro Z"
   The nozzle target never arrived.: "La température cible de la buse n'a jamais été atteinte."
   The nozzle temperature asked for is outside the allowed range.: 'La température de buse demandée est hors de la plage autorisée.'
@@ -6240,6 +6243,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: L'impression s'est terminée avant la première couche. Rien n'a été modifié.
   The print ended before the first strip. Nothing was changed.: L'impression s'est terminée avant la première bande. Rien n'a été modifié.
   The print file is damaged: Le fichier d'impression est endommagé
+  The print file is gone or has changed.: "Le fichier d'impression a disparu ou a changé."
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : 'Le fichier d''impression l''emporte pour toute l''impression.
 
@@ -6268,6 +6272,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: 'L''imprimante peut mesurer automatiquement le décalage de chaque outil. Lancez-le dans l''écran de calibration des décalages d''outils.'
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'L''imprimante peut mesurer le pressure advance toute seule. Lancez-le sur l''écran Calibration PA.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'L''imprimante peut se mettre en pause à une couche choisie, pour changer de filament ou insérer une pièce. Choisissez la couche depuis l''aperçu d''impression.'
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "L'imprimante ne peut pas déterminer où se trouve le haut de l'impression, donc l'impression ne peut pas être reprise."
   The printer changed while you were deciding. Try again.: "L'imprimante a changé pendant votre choix. Réessayez."
   The printer changed.: "L'imprimante a changé."
   The printer config has no section for this toolhead: "La configuration de l'imprimante n'a pas de section pour cette tête d'outil"
@@ -6283,6 +6288,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "L'imprimante n'a pas confirmé le changement, il est donc peut-être enregistré. Vérifiez le réglage avant d'enregistrer à nouveau."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'L''imprimante n''a pas confirmé le démarrage de l''impression ({}). Elle peut encore démarrer : vérifiez l''imprimante avant de la relancer.'
   The printer did not finish the calibration.: "L'imprimante n'a pas terminé la calibration."
+  The printer did not reach its temperature in time.: "L'imprimante n'a pas atteint sa température à temps."
   The printer did not reply. Check that Klipper is running.: 'L''imprimante n''a pas répondu. Vérifiez que Klipper est en marche.'
   The printer did not report its toolhead limits.: 'L''imprimante n''a pas indiqué les limites de sa tête d''outil.'
   The printer did not reset the filter: 'L''imprimante n''a pas réinitialisé le filtre'
@@ -6314,6 +6320,7 @@ translations:
   The printer is back: "L'imprimante est de retour"
   The printer is back. Continue with the offset stage.: "L'imprimante est de retour. Passez à l'étape du décalage."
   The printer is busy. Run the check when no print or other motion is in progress.: 'L''imprimante est occupée. Lancez la vérification lorsqu''aucune impression ni aucun autre mouvement n''est en cours.'
+  The printer is busy. Try again when it has stopped.: "L'imprimante est occupée. Réessayez quand elle sera arrêtée."
   The printer is finishing a step's command. Save once it is done.: "L'imprimante termine la commande d'une étape. Enregistrez une fois terminé."
   The printer is not connected.: 'L''imprimante n''est pas connectée.'
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: L'imprimante n'est pas référencée. Continuer référencera tous les axes et déplacera la tête d'outil. Assurez-vous que le plateau est dégagé.
@@ -6350,6 +6357,7 @@ translations:
   The printer refused to extrude.: 'L''imprimante a refusé d''extruder.'
   The printer rejected the filament configuration. The print was not started.: L'imprimante a rejeté la configuration du filament. L'impression n'a pas été démarrée.
   The printer replied without CFS status. Check that Klipper is running.: 'L''imprimante a répondu sans l''état du CFS. Vérifiez que Klipper est en marche.'
+  The printer reported an error and stopped the resume.: "L'imprimante a signalé une erreur et a arrêté la reprise."
   The printer reported an error.: "L'imprimante a signalé une erreur."
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'L''imprimante signale les vitesses mesurées des ventilateurs. HelixScreen les affiche sur l''écran Ventilateurs.'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'L''imprimante n''indique aucun enregistrement de voie, donc seul le vidage de l''extrudeur peut décharger.'
@@ -6643,6 +6651,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "Cette imprimante utilise un modèle de pressure advance non linéaire, et une tour K classique en écraserait une partie. Utilisez le réglage non linéaire."
   "This printer's INDX macros are missing: {}": "Il manque aux macros INDX de cette imprimante : {}"
+  This printer's Klipper build can't resume a print safely.: "La version de Klipper de cette imprimante ne peut pas reprendre une impression en toute sécurité."
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "La version de Klipper de cette imprimante ne peut pas démarrer un fichier en cours de route, donc l'impression ne peut pas être reprise."
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'Le Moonraker de cette imprimante a refusé sa clé API. Vérifiez la clé dans Paramètres > Connexion.'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'Le Moonraker de cette imprimante exige une connexion. Ajoutez sa clé API dans Paramètres > Connexion.'
   This printer's Z limits leave no room for the test strips.: Les limites Z de cette imprimante ne laissent pas de place pour les bandes de test.

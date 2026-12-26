@@ -4084,6 +4084,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.
   One-time setup: One-time setup
   'Only on {0}: {1} Hz': 'Only on {0}: {1} Hz'
+  Only skipped objects are left to print.: Only skipped objects are left to print.
   Only what the steps you picked need, asked once: Only what the steps you picked need, asked once
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: Only while this app is connected. Install the HelixPrint plugin to cover every print.
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: Only while this app is connected. Update the HelixPrint plugin to cover every print.
@@ -4550,6 +4551,7 @@ translations:
   Prints: Prints
   Prints Trend: Prints Trend
   Prints on its own, about {}: Prints on its own, about {}
+  Prints that use several tools can't be resumed.: Prints that use several tools can't be resumed.
   'Private:': 'Private:'
   Pro: Pro
   Probe: Probe
@@ -6175,6 +6177,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.
+  The nozzle moved after it was lifted, so its height is no longer known.: The nozzle moved after it was lifted, so its height is no longer known.
   The nozzle probe finds Z zero: The nozzle probe finds Z zero
   The nozzle target never arrived.: The nozzle target never arrived.
   The nozzle temperature asked for is outside the allowed range.: The nozzle temperature asked for is outside the allowed range.
@@ -6207,6 +6210,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: The print ended before any layer was printed. Nothing was changed.
   The print ended before the first strip. Nothing was changed.: The print ended before the first strip. Nothing was changed.
   The print file is damaged: The print file is damaged
+  The print file is gone or has changed.: The print file is gone or has changed.
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   The print is canceled and you judge the strips printed so far.: The print is canceled and you judge the strips printed so far.
@@ -6231,6 +6235,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: The printer can measure pressure advance on its own. Run it on the PA calibration screen.
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.
+  The printer can't tell where the top of the print is, so the print can't be resumed.: The printer can't tell where the top of the print is, so the print can't be resumed.
   The printer changed while you were deciding. Try again.: The printer changed while you were deciding. Try again.
   The printer changed.: The printer changed.
   The printer config has no section for this toolhead: The printer config has no section for this toolhead
@@ -6246,6 +6251,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.'
   The printer did not finish the calibration.: The printer did not finish the calibration.
+  The printer did not reach its temperature in time.: The printer did not reach its temperature in time.
   The printer did not reply. Check that Klipper is running.: The printer did not reply. Check that Klipper is running.
   The printer did not report its toolhead limits.: The printer did not report its toolhead limits.
   The printer did not reset the filter: The printer did not reset the filter
@@ -6277,6 +6283,7 @@ translations:
   The printer is back: The printer is back
   The printer is back. Continue with the offset stage.: The printer is back. Continue with the offset stage.
   The printer is busy. Run the check when no print or other motion is in progress.: The printer is busy. Run the check when no print or other motion is in progress.
+  The printer is busy. Try again when it has stopped.: The printer is busy. Try again when it has stopped.
   The printer is finishing a step's command. Save once it is done.: The printer is finishing a step's command. Save once it is done.
   The printer is not connected.: The printer is not connected.
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.
@@ -6313,6 +6320,7 @@ translations:
   The printer refused to extrude.: The printer refused to extrude.
   The printer rejected the filament configuration. The print was not started.: The printer rejected the filament configuration. The print was not started.
   The printer replied without CFS status. Check that Klipper is running.: The printer replied without CFS status. Check that Klipper is running.
+  The printer reported an error and stopped the resume.: The printer reported an error and stopped the resume.
   The printer reported an error.: The printer reported an error.
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.
   The printer reports no lane record, so only clearing the extruder can unload it.: The printer reports no lane record, so only clearing the extruder can unload it.
@@ -6603,6 +6611,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   "This printer's INDX macros are missing: {}": "This printer's INDX macros are missing: {}"
+  This printer's Klipper build can't resume a print safely.: This printer's Klipper build can't resume a print safely.
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: This printer's Klipper build can't start a file partway through, so the print can't be resumed.
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: This printer's Moonraker rejected its API key. Check the key in Settings > Connection.
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: This printer's Moonraker requires a login. Add its API key in Settings > Connection.
   This printer's Z limits leave no room for the test strips.: This printer's Z limits leave no room for the test strips.

@@ -194,6 +194,12 @@ class PlrWizardFixture : public LVGLUITestFixture {
     std::array<lv_obj_t*, kUiPanelCount> panels_{};
 };
 
+std::string subject_text(const char* name) {
+    lv_subject_t* s = lv_xml_get_subject(nullptr, name);
+    REQUIRE(s != nullptr);
+    return lv_subject_get_string(s);
+}
+
 } // namespace
 
 TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: tier 2 resumes through prepare and commit",
@@ -317,10 +323,8 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: a failed RPC fails the wizard",
         CHECK(wizard_step() == PlrWizardStep::Failed);
         CHECK(client.count(helix::kPlrAbortRpc) == 1);
         CHECK(client.count(helix::kPlrCommitRpc) == 0);
-        lv_subject_t* error = lv_xml_get_subject(nullptr, "plr_wizard_error");
-        REQUIRE(error != nullptr);
-        CHECK(std::string(lv_subject_get_string(error)).find("plr_klippy_error") !=
-              std::string::npos);
+        CHECK_FALSE(subject_text("plr_wizard_error").empty());
+        CHECK(subject_text("plr_wizard_error").find("plr_") == std::string::npos);
     }
 }
 
@@ -375,12 +379,6 @@ int z_moves_since(const RecordingClient& client, size_t from) {
         }
     }
     return n;
-}
-
-std::string subject_text(const char* name) {
-    lv_subject_t* s = lv_xml_get_subject(nullptr, name);
-    REQUIRE(s != nullptr);
-    return lv_subject_get_string(s);
 }
 
 lv_obj_t* wizard_widget(const char* name) {
@@ -582,7 +580,12 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: a background plan failure shows 
         open();
         REQUIRE(run_past(PlrWizardStep::Offer));
         CHECK(wizard_step() == PlrWizardStep::Failed);
-        CHECK(subject_text("plr_wizard_error").find("multi_material") != std::string::npos);
+        CHECK(subject_text("plr_wizard_error") ==
+              helix::ui::plr_failure_text("plr_scan_failed: multi_material: active tool 1 / 1"));
+        // Each cause has its own sentence; an error that is not the plugin's keeps its text.
+        CHECK(helix::ui::plr_failure_text("plr_klippy_error: seek_ignored: x") !=
+              helix::ui::plr_failure_text("plr_klippy_error: x"));
+        CHECK(helix::ui::plr_failure_text("Request timed out") == "Request timed out");
     }
     SECTION("the plan stays pending after plan_ready") {
         helix::ScopedEnv fail{"HELIX_MOCK_PLR_FAIL", "plan_loop"};
@@ -711,6 +714,24 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR offer: a pushed plugin status that offer
     client.dispatch_method_callback(helix::kPlrStatusNotify, offering_status_push());
     settle();
     CHECK(PlrOfferControllerTestAccess::prompted(controller));
+    CHECK(ModalStack::instance().top_dialog() != nullptr);
+}
+
+TEST_CASE_METHOD(PlrWizardFixture, "PLR offer: a failed resume is offered again once it is closed",
+                 "[plr][prompt][generic]") {
+    OfferControllerScope scope{api};
+    helix::ui::PlrOfferController controller;
+    settle();
+    REQUIRE(PlrOfferControllerTestAccess::prompted(controller));
+    Modal::hide(ModalStack::instance().top_dialog());
+    {
+        helix::ScopedEnv fail{"HELIX_MOCK_PLR_FAIL", "plan"};
+        open();
+        REQUIRE(wizard_step() == PlrWizardStep::Failed);
+    }
+    REQUIRE(ModalStack::instance().top_dialog() == nullptr);
+    NavigationManager::instance().go_back();
+    settle();
     CHECK(ModalStack::instance().top_dialog() != nullptr);
 }
 

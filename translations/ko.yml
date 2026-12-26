@@ -4081,6 +4081,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: '기어 한 바퀴에 움직이는 거리는 {:.3f} mm이며 {:.3f}이 아닙니다. 새 값을 쓰면 Klipper가 조금 더 돌립니다.'
   One-time setup: '초기 설정'
   'Only on {0}: {1} Hz': '{0}에서만 감지됨: {1} Hz'
+  Only skipped objects are left to print.: "제외된 오브젝트만 남아 있습니다."
   Only what the steps you picked need, asked once: '선택한 단계에 필요한 항목만 한 번에 확인합니다'
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: '이 앱이 연결되어 있을 때만 적용됩니다. 모든 출력에 적용하려면 HelixPrint 플러그인을 설치하세요.'
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: '이 앱이 연결되어 있을 때만 적용됩니다. 모든 출력에 적용하려면 HelixPrint 플러그인을 설치하세요.'
@@ -4547,6 +4548,7 @@ translations:
   Prints: '출력 횟수'
   Prints Trend: '출력 추이'
   Prints on its own, about {}: '자동으로 출력됩니다 (약 {})'
+  Prints that use several tools can't be resumed.: "여러 툴을 사용하는 출력은 재개할 수 없습니다."
   'Private:': '비공개:'
   Pro: 'Pro'
   Probe: '프로브'
@@ -6174,6 +6176,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : '노즐이 뜨겁습니다. 프린터와 함께 제공된 와이어 브러시로 노즐을 깨끗이 닦고 도킹 위치를 청결하게 유지한 후 다음을 누르세요.'
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: '노즐이 출력물 위로 들어 올려지고 X축 및 Y축이 원점 복귀되었습니다. 재개하면 중단되었던 높이로 다시 내려갑니다.'
+  The nozzle moved after it was lifted, so its height is no longer known.: "노즐이 들어 올려진 뒤 움직여 높이를 더 이상 알 수 없습니다."
   The nozzle probe finds Z zero: '노즐 프로브로 Z축 원점(0)을 찾습니다'
   The nozzle target never arrived.: '노즐 목표 온도가 전달되지 않았습니다.'
   The nozzle temperature asked for is outside the allowed range.: '요청한 노즐 온도가 허용 범위를 벗어났습니다.'
@@ -6204,6 +6207,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: '레이어가 하나도 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다.'
   The print ended before the first strip. Nothing was changed.: '첫 번째 스트립이 출력되기 전에 종료되었습니다. 변경된 내용이 없습니다.'
   The print file is damaged: '출력 파일이 손상되었습니다'
+  The print file is gone or has changed.: "출력 파일이 없거나 변경되었습니다."
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : '출력 파일이 출력 전체에서 우선합니다.
 
@@ -6232,6 +6236,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: '프린터가 각 툴의 오프셋을 자동으로 측정할 수 있습니다. 툴 오프셋 보정 화면에서 실행하세요.'
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: '프린터가 프레셔 어드밴스를 자동으로 측정할 수 있습니다. PA 보정 화면에서 실행하세요.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: '필라멘트 교체나 부품 삽입을 위해 지정한 레이어에서 일시정지할 수 있습니다. 출력 미리보기에서 레이어를 설정하세요.'
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "프린터가 출력물의 윗면 위치를 알 수 없어 출력을 재개할 수 없습니다."
   The printer changed while you were deciding. Try again.: '선택하는 동안 프린터 상태가 변경되었습니다. 다시 시도하세요.'
   The printer changed.: "프린터가 변경되었습니다."
   The printer config has no section for this toolhead: '프린터 구성에 이 툴헤드에 대한 섹션이 없습니다'
@@ -6247,6 +6252,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "프린터가 변경을 확인하지 않아 저장되었을 수도 있습니다. 다시 저장하기 전에 설정을 확인하세요."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '프린터에서 출력 시작이 확인되지 않았습니다 ({}). 아직 시작 중일 수 있으니 다시 실행하기 전에 프린터 상태를 확인하세요.'
   The printer did not finish the calibration.: '프린터가 보정을 완료하지 못했습니다.'
+  The printer did not reach its temperature in time.: "프린터가 제시간에 온도에 도달하지 못했습니다."
   The printer did not reply. Check that Klipper is running.: '프린터가 응답하지 않았습니다. Klipper가 실행 중인지 확인하세요.'
   The printer did not report its toolhead limits.: '프린터에서 툴헤드 한계 범위가 보고되지 않았습니다.'
   The printer did not reset the filter: '프린터에서 필터 카운터가 초기화되지 않았습니다'
@@ -6278,6 +6284,7 @@ translations:
   The printer is back: '프린터가 다시 연결되었습니다'
   The printer is back. Continue with the offset stage.: '프린터가 다시 연결되었습니다. 오프셋 보정 단계를 계속 진행하세요.'
   The printer is busy. Run the check when no print or other motion is in progress.: '프린터가 사용 중입니다. 출력이나 다른 움직임이 없을 때 점검을 실행하세요.'
+  The printer is busy. Try again when it has stopped.: "프린터가 사용 중입니다. 멈춘 후 다시 시도하세요."
   The printer is finishing a step's command. Save once it is done.: '프린터가 현재 단계의 명령을 마무리하는 중입니다. 완료되면 저장하세요.'
   The printer is not connected.: '프린터가 연결되지 않았습니다.'
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: '프린터가 원점 복귀되지 않았습니다. 계속하면 모든 축이 원점 복귀하며 툴헤드가 움직입니다. 베드가 비어 있는지 확인하세요.'
@@ -6314,6 +6321,7 @@ translations:
   The printer refused to extrude.: '프린터가 압출을 거부했습니다.'
   The printer rejected the filament configuration. The print was not started.: '프린터가 필라멘트 구성을 거부하여 출력이 시작되지 않았습니다.'
   The printer replied without CFS status. Check that Klipper is running.: '프린터가 CFS 상태 없이 응답했습니다. Klipper가 실행 중인지 확인하세요.'
+  The printer reported an error and stopped the resume.: "프린터가 오류를 보고하고 재개를 중단했습니다."
   The printer reported an error.: '프린터에서 오류가 보고되었습니다.'
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: '프린터가 측정된 팬 회전 속도를 보고하며 팬 화면에서 확인할 수 있습니다.'
   The printer reports no lane record, so only clearing the extruder can unload it.: '프린터에 레인 기록이 없어 익스트루더 비우기 방식으로만 언로드할 수 있습니다.'
@@ -6604,6 +6612,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : '이 프린터는 비선형 프레셔 어드밴스 모델을 사용하므로 일반 K 타워를 실행하면 설정 일부가 덮어씌워집니다. 비선형 튜너를 사용하세요.'
   "This printer's INDX macros are missing: {}": '이 프린터의 INDX 매크로가 누락되었습니다: {}'
+  This printer's Klipper build can't resume a print safely.: "이 프린터의 Klipper 버전은 출력을 안전하게 재개할 수 없습니다."
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "이 프린터의 Klipper 버전은 파일을 중간부터 시작할 수 없어 출력을 재개할 수 없습니다."
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: '이 프린터의 Moonraker가 API 키를 거부했습니다. 설정 > 연결에서 키를 확인하세요.'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: '이 프린터의 Moonraker는 로그인이 필요합니다. 설정 > 연결에서 API 키를 추가하세요.'
   This printer's Z limits leave no room for the test strips.: '이 프린터의 Z축 이동 한계 내에 테스트 스트립을 출력할 공간이 부족합니다.'

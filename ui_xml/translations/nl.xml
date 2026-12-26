@@ -3952,6 +3952,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." nl="Eén omwenteling van het tandwiel verplaatst {:.3f} mm, niet {:.3f}. Met de nieuwe waarde draait Klipper het iets meer."/>
   <translation tag="One-time setup" nl="Eenmalige instelling"/>
   <translation tag="Only on {0}: {1} Hz" nl="Alleen op {0}: {1} Hz"/>
+  <translation tag="Only skipped objects are left to print." nl="Er zijn alleen nog overgeslagen objecten te printen."/>
   <translation tag="Only what the steps you picked need, asked once" nl="Alleen wat de gekozen stappen nodig hebben, één keer gevraagd"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." nl="Alleen zolang deze app verbonden is. Installeer de HelixPrint-plug-in om elke print te dekken."/>
   <translation tag="Only while this app is connected. Update the HelixPrint plugin to cover every print." nl="Alleen zolang deze app verbonden is. Werk de HelixPrint-plug-in bij om elke print te dekken."/>
@@ -4419,6 +4420,7 @@
   <translation tag="Prints" nl="Prints"/>
   <translation tag="Prints Trend" nl="Printtrend"/>
   <translation tag="Prints on its own, about {}" nl="Print zelfstandig, ongeveer {}"/>
+  <translation tag="Prints that use several tools can&apos;t be resumed." nl="Prints die meerdere tools gebruiken kunnen niet worden hervat."/>
   <translation tag="Private:" nl="Privé:"/>
   <translation tag="Pro" nl="Pro"/>
   <translation tag="Probe" nl="Probe"/>
@@ -6021,6 +6023,7 @@
   <translation tag="The nozzle is clear of the print" nl="De nozzle raakt de print niet"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." nl="De nozzle is heet. Borstel hem schoon met de meegeleverde staalborstel, houd de dockpositie schoon en tik dan op Volgende."/>
   <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." nl="De nozzle is van de print getild en X en Y zijn gehomed. Bij hervatten zakt hij terug naar de hoogte waarop hij stopte."/>
+  <translation tag="The nozzle moved after it was lifted, so its height is no longer known." nl="De nozzle is na het optillen bewogen, dus de hoogte is niet meer bekend."/>
   <translation tag="The nozzle probe finds Z zero" nl="De nozzleprobe bepaalt Z-nul"/>
   <translation tag="The nozzle target never arrived." nl="Het nozzledoel kwam nooit aan."/>
   <translation tag="The nozzle temperature asked for is outside the allowed range." nl="De gevraagde nozzletemperatuur ligt buiten het toegestane bereik."/>
@@ -6056,6 +6059,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." nl="De print eindigde voordat er een laag geprint was. Er is niets gewijzigd."/>
   <translation tag="The print ended before the first strip. Nothing was changed." nl="De print eindigde vóór de eerste strook. Er is niets gewijzigd."/>
   <translation tag="The print file is damaged" nl="Het printbestand is beschadigd"/>
+  <translation tag="The print file is gone or has changed." nl="Het printbestand is weg of gewijzigd."/>
   <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." nl="Het printbestand gaat voor tijdens de hele print.&#10;Daarna de baan, dan Spoolman, dan het materiaal, dan de printerconfiguratie.&#10;&quot;Met de hand ingesteld&quot;: hier of op een ander scherm gewijzigd."/>
   <translation tag="The print is canceled and you judge the strips printed so far." nl="De print wordt geannuleerd en je beoordeelt de tot nu toe geprinte stroken."/>
   <translation tag="The print is canceled and you judge what has printed so far." nl="De print wordt geannuleerd en je beoordeelt wat er tot nu toe geprint is."/>
@@ -6078,6 +6082,7 @@
   <translation tag="The printer can measure each tool&apos;s offset automatically. Run it on the tool offset calibration screen." nl="De printer kan de offset van elke tool automatisch meten. Start dit op het kalibratiescherm voor tool-offsets."/>
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." nl="De printer kan pressure advance zelf meten. Start dit op het PA-kalibratiescherm."/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." nl="De printer kan pauzeren op een gekozen laag, voor een filamentwissel of een inzetstuk. Stel de laag in vanuit de printvoorbeeldweergave."/>
+  <translation tag="The printer can&apos;t tell where the top of the print is, so the print can&apos;t be resumed." nl="De printer kan niet bepalen waar de bovenkant van de print is, dus de print kan niet worden hervat."/>
   <translation tag="The printer changed while you were deciding. Try again." nl="De printer veranderde terwijl je aan het kiezen was. Probeer het opnieuw."/>
   <translation tag="The printer changed." nl="De printer is gewijzigd."/>
   <translation tag="The printer config has no section for this toolhead" nl="De printerconfiguratie heeft geen sectie voor deze printkop"/>
@@ -6093,6 +6098,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." nl="De printer bevestigde de wijziging niet, dus mogelijk is die wel opgeslagen. Controleer de instelling voordat je opnieuw opslaat."/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." nl="De printer bevestigde niet dat de print is gestart ({}). Hij kan nog starten: controleer de printer voordat je hem opnieuw start."/>
   <translation tag="The printer did not finish the calibration." nl="De printer heeft de kalibratie niet afgerond."/>
+  <translation tag="The printer did not reach its temperature in time." nl="De printer heeft zijn temperatuur niet op tijd bereikt."/>
   <translation tag="The printer did not reply. Check that Klipper is running." nl="De printer antwoordde niet. Controleer of Klipper draait."/>
   <translation tag="The printer did not report its toolhead limits." nl="De printer heeft de limieten van zijn printkop niet gemeld."/>
   <translation tag="The printer did not reset the filter" nl="De printer heeft het filter niet gereset"/>
@@ -6127,6 +6133,7 @@
   <translation tag="The printer is back" nl="De printer is terug"/>
   <translation tag="The printer is back. Continue with the offset stage." nl="De printer is terug. Ga verder met de offsetfase."/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." nl="De printer is bezig. Voer de controle uit als er geen print of andere beweging loopt."/>
+  <translation tag="The printer is busy. Try again when it has stopped." nl="De printer is bezig. Probeer het opnieuw als hij stilstaat."/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." nl="De printer rondt het commando van een stap af. Sla op zodra hij klaar is."/>
   <translation tag="The printer is not connected." nl="De printer is niet verbonden."/>
   <translation tag="The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear." nl="De printer is niet gehomed. Doorgaan homet alle assen en beweegt de printkop. Zorg dat het bed vrij is."/>
@@ -6159,6 +6166,7 @@
   <translation tag="The printer refused to extrude." nl="De printer weigerde te extruderen."/>
   <translation tag="The printer rejected the filament configuration. The print was not started." nl="De printer heeft de filamentconfiguratie geweigerd. De print is niet gestart."/>
   <translation tag="The printer replied without CFS status. Check that Klipper is running." nl="De printer antwoordde zonder CFS-status. Controleer of Klipper draait."/>
+  <translation tag="The printer reported an error and stopped the resume." nl="De printer meldde een fout en heeft het hervatten gestopt."/>
   <translation tag="The printer reported an error." nl="De printer meldde een fout."/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." nl="De printer meldt gemeten ventilatortoerentallen. HelixScreen toont ze op het scherm Ventilatoren."/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." nl="De printer meldt geen baanregistratie, dus alleen het leegmaken van de extruder kan hem ontladen."/>
@@ -6412,6 +6420,8 @@
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." nl="Deze printer lijkt een {} ({}% zekerheid). Als je het model kiest, worden de voorbereidingsopties en presets ervan ingeschakeld."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." nl="Deze printer gebruikt een niet-lineair pressure advance-model, en een klassieke K-toren zou een deel ervan overschrijven. Gebruik de niet-lineaire tuner."/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" nl="De INDX-macro&apos;s van deze printer ontbreken: {}"/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." nl="De Klipper-versie van deze printer kan een print niet veilig hervatten."/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." nl="De Klipper-versie van deze printer kan een bestand niet halverwege starten, dus de print kan niet worden hervat."/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." nl="De Moonraker van deze printer weigerde de API-sleutel. Controleer de sleutel in Instellingen &gt; Verbinding."/>
   <translation tag="This printer&apos;s Moonraker requires a login. Add its API key in Settings &gt; Connection." nl="De Moonraker van deze printer vereist een login. Voeg de API-sleutel toe in Instellingen &gt; Verbinding."/>
   <translation tag="This printer&apos;s Z limits leave no room for the test strips." nl="De Z-limieten van deze printer laten geen ruimte voor de teststroken."/>

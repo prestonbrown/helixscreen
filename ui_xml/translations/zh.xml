@@ -3952,6 +3952,7 @@
   <translation tag="One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more." zh="齿轮转一圈移动 {:.3f} mm，而不是 {:.3f}。使用新值后，Klipper 会让它多转一点。"/>
   <translation tag="One-time setup" zh="一次性设置"/>
   <translation tag="Only on {0}: {1} Hz" zh="仅 {0}：{1} Hz"/>
+  <translation tag="Only skipped objects are left to print." zh="只剩下已跳过的对象。"/>
   <translation tag="Only what the steps you picked need, asked once" zh="只询问所选步骤需要的项目，仅问一次"/>
   <translation tag="Only while this app is connected. Install the HelixPrint plugin to cover every print." zh="仅在此应用连接时生效。安装 HelixPrint 插件以覆盖所有打印。"/>
   <translation tag="Only while this app is connected. Update the HelixPrint plugin to cover every print." zh="仅在此应用连接时生效。更新 HelixPrint 插件以覆盖所有打印。"/>
@@ -4419,6 +4420,7 @@
   <translation tag="Prints" zh="打印次数"/>
   <translation tag="Prints Trend" zh="打印趋势"/>
   <translation tag="Prints on its own, about {}" zh="自动打印，约 {}"/>
+  <translation tag="Prints that use several tools can&apos;t be resumed." zh="使用多个工具的打印无法恢复。"/>
   <translation tag="Private:" zh="私有："/>
   <translation tag="Pro" zh="Pro"/>
   <translation tag="Probe" zh="探针"/>
@@ -6021,6 +6023,7 @@
   <translation tag="The nozzle is clear of the print" zh="喷嘴未接触打印件"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." zh="喷嘴很烫。请用随机附带的金属刷清洁，并保持停靠位置干净，然后点击下一步。"/>
   <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." zh="喷嘴已抬离打印件，X 和 Y 已归零。恢复时会降回停止时的高度。"/>
+  <translation tag="The nozzle moved after it was lifted, so its height is no longer known." zh="喷嘴抬起后发生了移动，因此其高度已无法确定。"/>
   <translation tag="The nozzle probe finds Z zero" zh="喷嘴探针确定Z零点"/>
   <translation tag="The nozzle target never arrived." zh="喷嘴目标温度未送达。"/>
   <translation tag="The nozzle temperature asked for is outside the allowed range." zh="请求的喷嘴温度超出允许范围。"/>
@@ -6056,6 +6059,7 @@
   <translation tag="The print ended before any layer was printed. Nothing was changed." zh="打印在任何一层完成前就结束了。未做任何更改。"/>
   <translation tag="The print ended before the first strip. Nothing was changed." zh="打印在第一条测试条之前就结束了。未做任何更改。"/>
   <translation tag="The print file is damaged" zh="打印文件已损坏"/>
+  <translation tag="The print file is gone or has changed." zh="打印文件已丢失或已更改。"/>
   <translation tag="The print file wins for the whole print.&#10;Then the lane, then Spoolman, then the material, then the printer config.&#10;&quot;Set by hand&quot;: changed here or from another screen." zh="打印文件在整个打印过程中优先。&#10;其次是耗材通道、Spoolman、材料、打印机配置。&#10;“手动设置”：在此处或其他界面更改。"/>
   <translation tag="The print is canceled and you judge the strips printed so far." zh="打印将被取消，你将评判目前已打印的测试条。"/>
   <translation tag="The print is canceled and you judge what has printed so far." zh="打印将被取消，你根据已打印的部分进行判断。"/>
@@ -6078,6 +6082,7 @@
   <translation tag="The printer can measure each tool&apos;s offset automatically. Run it on the tool offset calibration screen." zh="打印机可自动测量每个工具的偏移。可在工具偏移校准页面运行。"/>
   <translation tag="The printer can measure pressure advance on its own. Run it on the PA calibration screen." zh="打印机可以自行测量压力提前量(pressure advance)。在 PA 校准界面运行。"/>
   <translation tag="The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview." zh="打印机可在选定的层暂停,用于换料或嵌入零件。在打印预览中设置层。"/>
+  <translation tag="The printer can&apos;t tell where the top of the print is, so the print can&apos;t be resumed." zh="打印机无法判断打印件顶面的位置，因此无法恢复打印。"/>
   <translation tag="The printer changed while you were deciding. Try again." zh="您决定期间打印机状态已变化，请重试。"/>
   <translation tag="The printer changed." zh="打印机已更改。"/>
   <translation tag="The printer config has no section for this toolhead" zh="打印机配置中没有此工具头的配置段"/>
@@ -6093,6 +6098,7 @@
   <translation tag="The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again." zh="打印机未确认此更改,因此它可能已保存。再次保存前请检查该设置。"/>
   <translation tag="The printer did not confirm the print started ({}). It may still start: check the printer before starting it again." zh="打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。"/>
   <translation tag="The printer did not finish the calibration." zh="打印机未完成校准。"/>
+  <translation tag="The printer did not reach its temperature in time." zh="打印机未能及时达到目标温度。"/>
   <translation tag="The printer did not reply. Check that Klipper is running." zh="打印机没有回复。请检查 Klipper 是否在运行。"/>
   <translation tag="The printer did not report its toolhead limits." zh="打印机未报告其工具头限制。"/>
   <translation tag="The printer did not reset the filter" zh="打印机未重置滤网"/>
@@ -6127,6 +6133,7 @@
   <translation tag="The printer is back" zh="打印机已恢复"/>
   <translation tag="The printer is back. Continue with the offset stage." zh="打印机已恢复。继续进行偏移阶段。"/>
   <translation tag="The printer is busy. Run the check when no print or other motion is in progress." zh="打印机正忙。请在没有打印或其他运动进行时运行检查。"/>
+  <translation tag="The printer is busy. Try again when it has stopped." zh="打印机正忙。请在其停止后重试。"/>
   <translation tag="The printer is finishing a step&apos;s command. Save once it is done." zh="打印机正在完成某个步骤的命令。完成后再保存。"/>
   <translation tag="The printer is not connected." zh="打印机未连接。"/>
   <translation tag="The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear." zh="打印机尚未归位。继续将对所有轴执行归位操作，移动工具头。请确保热床上没有障碍物。"/>
@@ -6159,6 +6166,7 @@
   <translation tag="The printer refused to extrude." zh="打印机拒绝挤出。"/>
   <translation tag="The printer rejected the filament configuration. The print was not started." zh="打印机拒绝了耗材配置。打印未启动。"/>
   <translation tag="The printer replied without CFS status. Check that Klipper is running." zh="打印机回复中没有 CFS 状态。请检查 Klipper 是否在运行。"/>
+  <translation tag="The printer reported an error and stopped the resume." zh="打印机报告了错误并中止了恢复。"/>
   <translation tag="The printer reported an error." zh="打印机报告了错误。"/>
   <translation tag="The printer reports measured fan speeds. HelixScreen shows them on the Fans screen." zh="打印机会报告测得的风扇转速。HelixScreen 在风扇界面显示。"/>
   <translation tag="The printer reports no lane record, so only clearing the extruder can unload it." zh="打印机没有耗材通道记录，所以只能通过清空挤出机来卸载。"/>
@@ -6412,6 +6420,8 @@
   <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." zh="此打印机看起来是 {}（置信度 {}%）。选择型号后会启用其打印前选项和预设。"/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." zh="此打印机使用非线性 Pressure advance 模型，经典 K 值测试塔会覆盖其中一部分。请使用非线性调校。"/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" zh="此打印机的 INDX 宏缺少：{}"/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t resume a print safely." zh="此打印机的 Klipper 版本无法安全地恢复打印。"/>
+  <translation tag="This printer&apos;s Klipper build can&apos;t start a file partway through, so the print can&apos;t be resumed." zh="此打印机的 Klipper 版本无法从文件中途开始，因此无法恢复打印。"/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." zh="此打印机的 Moonraker 拒绝了其 API 密钥。请在 设置 &gt; 连接 中检查密钥。"/>
   <translation tag="This printer&apos;s Moonraker requires a login. Add its API key in Settings &gt; Connection." zh="此打印机的 Moonraker 要求登录。请在 设置 &gt; 连接 中添加其 API 密钥。"/>
   <translation tag="This printer&apos;s Z limits leave no room for the test strips." zh="这台打印机的 Z 范围没有留给测试条的空间。"/>

@@ -119,6 +119,27 @@ PlrOfferController::PlrOfferController() {
         ps.network_state().get_klippy_state_subject(), this,
         [](PlrOfferController* self, int /*value*/) { self->request_plugin_status(); },
         ps.get_subjects_lifetime());
+
+    set_plr_wizard_left_handler([this](bool failed) { on_resume_wizard_left(failed); });
+}
+
+PlrOfferController::~PlrOfferController() {
+    set_plr_wizard_left_handler({});
+}
+
+void PlrOfferController::on_resume_wizard_left(bool failed) {
+    spdlog::info("[PLR] Resume wizard left without a resumed print (failed={})", failed);
+    prompted_this_connect_ = false;
+    if (!failed) {
+        return;
+    }
+    // What the plugin answered before the attempt is stale. A reply still in
+    // flight is too.
+    plugin_status_.reset();
+    plugin_status_failed_ = false;
+    plugin_status_inflight_ = false;
+    ++connection_generation_;
+    request_plugin_status();
 }
 
 PlrCapabilitySignals PlrOfferController::read_signals() const {
@@ -184,7 +205,7 @@ void PlrOfferController::evaluate_offer() {
     //
     // plr_should_offer is a pure self-guard: false when there is no valid
     // recovery snapshot, mid-print, already-prompted, or while the setup wizard
-    // owns the screen. Two suppression cases resolve on their own because the
+    // owns the screen. These suppression cases resolve on their own because the
     // latch below is set ONLY on the success path:
     //   - Wizard active: prompted_this_connect_ stays unset, and the
     //     wizard-active subject's 1->0 edge routes back here the moment the
@@ -193,6 +214,7 @@ void PlrOfferController::evaluate_offer() {
     //     plugin's offer before print_stats reports standby, while the
     //     lifecycle still reads the dead job. Its held -> Idle edge routes back
     //     here (on_print_lifecycle_changed).
+    //   - Resume wizard left unresumed: on_resume_wizard_left clears the latch.
     //   - Reconnect: on_connection_state_changed re-arms the latch AND forces
     //     the capability subjects to 0, so the reconnect's status re-dispatch
     //     drives real 0->1 edges back into the observers -> here. (Without the

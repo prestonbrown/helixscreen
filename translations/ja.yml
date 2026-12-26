@@ -4107,6 +4107,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'ギア1回転で動くのは{:.3f} mmで、{:.3f}ではありません。新しい値ではKlipperが回す量が少し増えます。'
   One-time setup: "初回セットアップ"
   'Only on {0}: {1} Hz': "{0}のみ: {1} Hz"
+  Only skipped objects are left to print.: "残っているのはスキップしたオブジェクトだけです。"
   Only what the steps you picked need, asked once: 選んだステップに必要なものだけを一度だけ確認します
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: 'このアプリが接続している間のみ有効です。すべての印刷に適用するにはHelixPrintプラグインをインストールしてください。'
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: 'このアプリが接続している間のみ有効です。すべての印刷に適用するにはHelixPrintプラグインを更新してください。'
@@ -4573,6 +4574,7 @@ translations:
   Prints: 印刷
   Prints Trend: 印刷傾向
   "Prints on its own, about {}": "自動で印刷、約 {}"
+  Prints that use several tools can't be resumed.: "複数のツールを使う印刷は再開できません。"
   'Private:': 'プライベート:'
   Pro: 'Pro'
   Probe: プローブ
@@ -6204,6 +6206,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : ノズルは高温です。付属のワイヤーブラシで清掃し、ドッキング位置もきれいに保ってから「次へ」をタップしてください。
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "ノズルは印刷物から持ち上げられ、XとYはホーミング済みです。再開すると、停止した高さまで再び下がります。"
+  The nozzle moved after it was lifted, so its height is no longer known.: "ノズルが持ち上げられた後に動いたため、高さがわからなくなりました。"
   The nozzle probe finds Z zero: "ノズルプローブがZゼロを検出します"
   The nozzle target never arrived.: "ノズルの目標温度が届きませんでした。"
   The nozzle temperature asked for is outside the allowed range.: '指定されたノズル温度が許容範囲外です。'
@@ -6237,6 +6240,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: レイヤーが印刷される前に印刷が終了しました。何も変更されていません。
   The print ended before the first strip. Nothing was changed.: 最初のストリップの前に印刷が終了しました。何も変更していません。
   The print file is damaged: 印刷ファイルが破損しています
+  The print file is gone or has changed.: "印刷ファイルがなくなったか、変更されています。"
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : '印刷ファイルが印刷全体で優先されます。
 
@@ -6265,6 +6269,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: 'プリンターは各ツールのオフセットを自動で測定できます。ツールオフセット校正画面で実行します。'
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'プリンターはプレッシャーアドバンスを自分で測定できます。PAキャリブレーション画面で実行できます。'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'プリンターは、フィラメント交換やインサート挿入のために、選んだレイヤーで一時停止できます。レイヤーは印刷プレビューで設定します。'
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "プリンターが印刷物の上面の位置を判断できないため、印刷を再開できません。"
   The printer changed while you were deciding. Try again.: "確認中にプリンターの状態が変わりました。もう一度お試しください。"
   The printer changed.: "プリンターが変更されました。"
   The printer config has no section for this toolhead: "プリンターの設定にこのツールヘッドのセクションがありません"
@@ -6280,6 +6285,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "プリンターが変更を確認しなかったため、保存されている可能性があります。もう一度保存する前に設定を確認してください。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。'
   The printer did not finish the calibration.: "プリンターがキャリブレーションを完了しませんでした。"
+  The printer did not reach its temperature in time.: "プリンターは時間内に目標温度に達しませんでした。"
   The printer did not reply. Check that Klipper is running.: 'プリンターが応答しませんでした。Klipperが動作しているか確認してください。'
   The printer did not report its toolhead limits.: 'プリンターがツールヘッドの限界値を報告しませんでした。'
   The printer did not reset the filter: 'プリンターがフィルターをリセットしませんでした'
@@ -6311,6 +6317,7 @@ translations:
   The printer is back: "プリンターが復帰しました"
   The printer is back. Continue with the offset stage.: "プリンターが復帰しました。オフセットのキャリブレーションに進みます。"
   The printer is busy. Run the check when no print or other motion is in progress.: 'プリンターはビジー状態です。印刷やその他の動作が行われていないときにチェックを実行してください。'
+  The printer is busy. Try again when it has stopped.: "プリンターは使用中です。停止してからもう一度お試しください。"
   The printer is finishing a step's command. Save once it is done.: "プリンターがステップのコマンドを終了中です。終わってから保存してください。"
   The printer is not connected.: 'プリンターが接続されていません。'
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: プリンターがホーミングされていません。続行すると全軸がホーミングされ、ツールヘッドが移動します。ベッドに物がないことを確認してください。
@@ -6347,6 +6354,7 @@ translations:
   The printer refused to extrude.: 'プリンターが押し出しを拒否しました。'
   The printer rejected the filament configuration. The print was not started.: プリンターがフィラメント設定を拒否しました。印刷は開始されていません。
   The printer replied without CFS status. Check that Klipper is running.: 'プリンターの応答にCFSの状態がありません。Klipperが動作しているか確認してください。'
+  The printer reported an error and stopped the resume.: "プリンターがエラーを報告し、再開を中止しました。"
   The printer reported an error.: "プリンターがエラーを報告しました。"
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'プリンターはファンの実測回転数を報告します。HelixScreenはファン画面に表示します。'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'プリンターにレーン記録がないため、取り出すにはエクストルーダーを空にするしかありません。'
@@ -6640,6 +6648,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "このプリンターは非線形のPressure advanceモデルを使用しており、従来のKタワーではその一部が上書きされます。非線形チューナーを使用してください。"
   "This printer's INDX macros are missing: {}": "このプリンターのINDXマクロに不足があります: {}"
+  This printer's Klipper build can't resume a print safely.: "このプリンターのKlipperは印刷を安全に再開できません。"
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "このプリンターのKlipperはファイルを途中から開始できないため、印刷を再開できません。"
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'このプリンターのMoonrakerがAPIキーを拒否しました。設定 > 接続 でキーを確認してください。'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'このプリンターのMoonrakerはログインを要求しています。設定 > 接続 でAPIキーを追加してください。'
   This printer's Z limits leave no room for the test strips.: このプリンターのZ範囲ではテストストリップを印刷する余地がありません。

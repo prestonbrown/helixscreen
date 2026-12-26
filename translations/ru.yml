@@ -4107,6 +4107,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Один оборот шестерни подаёт {:.3f} мм, а не {:.3f}. С новым значением Klipper вращает её чуть больше.'
   One-time setup: "Первоначальная настройка"
   'Only on {0}: {1} Hz': "Только {0}: {1} Гц"
+  Only skipped objects are left to print.: "Остались только пропущенные объекты."
   Only what the steps you picked need, asked once: Только то, что нужно выбранным шагам, спрашивается один раз
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: 'Только пока это приложение подключено. Установите плагин HelixPrint, чтобы охватить всю печать.'
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: 'Только пока это приложение подключено. Обновите плагин HelixPrint, чтобы охватить всю печать.'
@@ -4573,6 +4574,7 @@ translations:
   Prints: Печати
   Prints Trend: Тренд печатей
   "Prints on its own, about {}": "Печатает сам, около {}"
+  Prints that use several tools can't be resumed.: "Печать с несколькими инструментами нельзя продолжить."
   'Private:': 'Закрытая:'
   Pro: 'Pro'
   Probe: Зонд
@@ -6204,6 +6206,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : Сопло горячее. Очистите его металлической щёткой из комплекта, держите место парковки чистым и нажмите «Далее».
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "Сопло поднято над печатью, X и Y запаркованы. При продолжении оно опустится на высоту, где остановилось."
+  The nozzle moved after it was lifted, so its height is no longer known.: "Сопло сдвинулось после подъёма, поэтому его высота больше не известна."
   The nozzle probe finds Z zero: "Датчик сопла находит нуль Z"
   The nozzle target never arrived.: "Заданная температура сопла не поступила."
   The nozzle temperature asked for is outside the allowed range.: 'Запрошенная температура сопла вне допустимого диапазона.'
@@ -6237,6 +6240,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: Печать завершилась до первого слоя. Ничего не изменено.
   The print ended before the first strip. Nothing was changed.: Печать закончилась до первой полоски. Ничего не изменено.
   The print file is damaged: Файл печати повреждён
+  The print file is gone or has changed.: "Файл печати пропал или был изменён."
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : 'Файл печати главнее на всю печать.
 
@@ -6265,6 +6269,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: 'Принтер может автоматически измерить смещение каждого инструмента. Запустите это на экране калибровки смещений инструментов.'
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'Принтер может сам измерить pressure advance. Запускается на экране «Калибровка PA».'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'Принтер может встать на паузу на выбранном слое, для смены филамента или вставки детали. Слой задается в предпросмотре печати.'
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "Принтер не может определить, где верх модели, поэтому печать нельзя продолжить."
   The printer changed while you were deciding. Try again.: "Состояние принтера изменилось, пока вы решали. Повторите попытку."
   The printer changed.: "Принтер изменился."
   The printer config has no section for this toolhead: "В конфигурации принтера нет секции для этой головки"
@@ -6280,6 +6285,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Принтер не подтвердил изменение, поэтому оно могло сохраниться. Проверьте настройку перед повторным сохранением."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'Принтер не подтвердил начало печати ({}). Печать ещё может начаться: проверьте принтер, прежде чем запускать её снова.'
   The printer did not finish the calibration.: "Принтер не завершил калибровку."
+  The printer did not reach its temperature in time.: "Принтер не достиг нужной температуры вовремя."
   The printer did not reply. Check that Klipper is running.: 'Принтер не ответил. Проверьте, что Klipper запущен.'
   The printer did not report its toolhead limits.: 'Принтер не сообщил пределы печатающей головки.'
   The printer did not reset the filter: 'Принтер не сбросил счётчик фильтра'
@@ -6311,6 +6317,7 @@ translations:
   The printer is back: "Принтер снова на связи"
   The printer is back. Continue with the offset stage.: "Принтер снова на связи. Переходите к этапу смещения."
   The printer is busy. Run the check when no print or other motion is in progress.: 'Принтер занят. Запустите проверку, когда не идёт печать или другое движение.'
+  The printer is busy. Try again when it has stopped.: "Принтер занят. Повторите попытку, когда он остановится."
   The printer is finishing a step's command. Save once it is done.: "Принтер завершает команду шага. Сохраните, когда он закончит."
   The printer is not connected.: 'Принтер не подключён.'
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: Принтер не запаркован. Продолжение выполнит парковку всех осей, печатающая головка переместится. Убедитесь, что стол свободен.
@@ -6347,6 +6354,7 @@ translations:
   The printer refused to extrude.: 'Принтер отказался выдавливать.'
   The printer rejected the filament configuration. The print was not started.: Принтер отклонил конфигурацию филамента. Печать не была запущена.
   The printer replied without CFS status. Check that Klipper is running.: 'Принтер ответил без состояния CFS. Проверьте, что Klipper запущен.'
+  The printer reported an error and stopped the resume.: "Принтер сообщил об ошибке и прервал возобновление печати."
   The printer reported an error.: "Принтер сообщил об ошибке."
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'Принтер сообщает измеренные скорости вентиляторов. HelixScreen показывает их на экране «Вентиляторы».'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'Принтер не сообщает запись канала, поэтому выгрузить можно только очисткой экструдера.'
@@ -6640,6 +6648,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "Этот принтер использует нелинейную модель pressure advance, и классическая K-башня перезапишет часть её параметров. Используйте нелинейную настройку."
   "This printer's INDX macros are missing: {}": "В макросах INDX этого принтера отсутствует: {}"
+  This printer's Klipper build can't resume a print safely.: "Версия Klipper этого принтера не может безопасно продолжить печать."
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "Версия Klipper этого принтера не может начать файл с середины, поэтому печать нельзя продолжить."
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'Moonraker этого принтера отклонил его API-ключ. Проверьте ключ в Настройки > Соединение.'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'Moonraker этого принтера требует входа. Добавьте его API-ключ в Настройки > Соединение.'
   This printer's Z limits leave no room for the test strips.: Пределы по Z у этого принтера не оставляют места для тестовых полосок.

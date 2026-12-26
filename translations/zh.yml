@@ -4107,6 +4107,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: '齿轮转一圈移动 {:.3f} mm，而不是 {:.3f}。使用新值后，Klipper 会让它多转一点。'
   One-time setup: "一次性设置"
   'Only on {0}: {1} Hz': "仅 {0}：{1} Hz"
+  Only skipped objects are left to print.: "只剩下已跳过的对象。"
   Only what the steps you picked need, asked once: 只询问所选步骤需要的项目，仅问一次
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: '仅在此应用连接时生效。安装 HelixPrint 插件以覆盖所有打印。'
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: '仅在此应用连接时生效。更新 HelixPrint 插件以覆盖所有打印。'
@@ -4573,6 +4574,7 @@ translations:
   Prints: 打印次数
   Prints Trend: 打印趋势
   "Prints on its own, about {}": "自动打印，约 {}"
+  Prints that use several tools can't be resumed.: "使用多个工具的打印无法恢复。"
   'Private:': 私有：
   Pro: 'Pro'
   Probe: 探针
@@ -6204,6 +6206,7 @@ translations:
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : 喷嘴很烫。请用随机附带的金属刷清洁，并保持停靠位置干净，然后点击下一步。
   The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "喷嘴已抬离打印件，X 和 Y 已归零。恢复时会降回停止时的高度。"
+  The nozzle moved after it was lifted, so its height is no longer known.: "喷嘴抬起后发生了移动，因此其高度已无法确定。"
   The nozzle probe finds Z zero: "喷嘴探针确定Z零点"
   The nozzle target never arrived.: "喷嘴目标温度未送达。"
   The nozzle temperature asked for is outside the allowed range.: '请求的喷嘴温度超出允许范围。'
@@ -6237,6 +6240,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: 打印在任何一层完成前就结束了。未做任何更改。
   The print ended before the first strip. Nothing was changed.: 打印在第一条测试条之前就结束了。未做任何更改。
   The print file is damaged: 打印文件已损坏
+  The print file is gone or has changed.: "打印文件已丢失或已更改。"
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : '打印文件在整个打印过程中优先。
 
@@ -6265,6 +6269,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: '打印机可自动测量每个工具的偏移。可在工具偏移校准页面运行。'
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: '打印机可以自行测量压力提前量(pressure advance)。在 PA 校准界面运行。'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: '打印机可在选定的层暂停,用于换料或嵌入零件。在打印预览中设置层。'
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "打印机无法判断打印件顶面的位置，因此无法恢复打印。"
   The printer changed while you were deciding. Try again.: "您决定期间打印机状态已变化，请重试。"
   The printer changed.: "打印机已更改。"
   The printer config has no section for this toolhead: "打印机配置中没有此工具头的配置段"
@@ -6280,6 +6285,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "打印机未确认此更改,因此它可能已保存。再次保存前请检查该设置。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': '打印机未确认打印已开始 ({})。它仍可能开始：再次开始前请检查打印机。'
   The printer did not finish the calibration.: "打印机未完成校准。"
+  The printer did not reach its temperature in time.: "打印机未能及时达到目标温度。"
   The printer did not reply. Check that Klipper is running.: '打印机没有回复。请检查 Klipper 是否在运行。'
   The printer did not report its toolhead limits.: '打印机未报告其工具头限制。'
   The printer did not reset the filter: '打印机未重置滤网'
@@ -6311,6 +6317,7 @@ translations:
   The printer is back: "打印机已恢复"
   The printer is back. Continue with the offset stage.: "打印机已恢复。继续进行偏移阶段。"
   The printer is busy. Run the check when no print or other motion is in progress.: '打印机正忙。请在没有打印或其他运动进行时运行检查。'
+  The printer is busy. Try again when it has stopped.: "打印机正忙。请在其停止后重试。"
   The printer is finishing a step's command. Save once it is done.: "打印机正在完成某个步骤的命令。完成后再保存。"
   The printer is not connected.: '打印机未连接。'
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: 打印机尚未归位。继续将对所有轴执行归位操作，移动工具头。请确保热床上没有障碍物。
@@ -6347,6 +6354,7 @@ translations:
   The printer refused to extrude.: '打印机拒绝挤出。'
   The printer rejected the filament configuration. The print was not started.: 打印机拒绝了耗材配置。打印未启动。
   The printer replied without CFS status. Check that Klipper is running.: '打印机回复中没有 CFS 状态。请检查 Klipper 是否在运行。'
+  The printer reported an error and stopped the resume.: "打印机报告了错误并中止了恢复。"
   The printer reported an error.: "打印机报告了错误。"
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: '打印机会报告测得的风扇转速。HelixScreen 在风扇界面显示。'
   The printer reports no lane record, so only clearing the extruder can unload it.: '打印机没有耗材通道记录，所以只能通过清空挤出机来卸载。'
@@ -6640,6 +6648,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "此打印机使用非线性 Pressure advance 模型，经典 K 值测试塔会覆盖其中一部分。请使用非线性调校。"
   "This printer's INDX macros are missing: {}": "此打印机的 INDX 宏缺少：{}"
+  This printer's Klipper build can't resume a print safely.: "此打印机的 Klipper 版本无法安全地恢复打印。"
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "此打印机的 Klipper 版本无法从文件中途开始，因此无法恢复打印。"
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: '此打印机的 Moonraker 拒绝了其 API 密钥。请在 设置 > 连接 中检查密钥。'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: '此打印机的 Moonraker 要求登录。请在 设置 > 连接 中添加其 API 密钥。'
   This printer's Z limits leave no room for the test strips.: 这台打印机的 Z 范围没有留给测试条的空间。

@@ -516,7 +516,7 @@ Either way, when HelixScreen connects to the printer and finds a recovery waitin
 - **Resume** continues the interrupted print from where the power failed.
 - **Discard** clears the recovery data so the printer starts fresh next time.
 
-The offer appears once per connection while the printer is idle; if it went unanswered, it comes back the next time HelixScreen connects.
+The offer appears once per connection while the printer is idle; if it went unanswered, it comes back the next time HelixScreen connects. If a guided resume fails, the offer comes back as soon as you close the message.
 
 ### Printers with their own recovery
 
