@@ -110,7 +110,8 @@ class CapturingMultiAce : public helix::test::StartedBackend<AmsBackendMultiAce>
     /// A batch asks for a longer answer than execute_gcode() waits.
     AmsError send_job(const JobPlan& plan, helix::SharedCallback<void()> ran,
                       helix::SharedCallback<void(const MoonrakerError&)> failed,
-                      helix::SharedCallback<void(const MoonrakerError&)> /*not_sent*/) override {
+                      helix::SharedCallback<void(const MoonrakerError&)> /*not_sent*/,
+                      helix::SharedCallback<bool()> /*still_wanted*/) override {
         return execute_gcode(plan.gcode, std::move(ran), std::move(failed), true);
     }
 

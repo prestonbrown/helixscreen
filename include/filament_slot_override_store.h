@@ -302,6 +302,9 @@ class FilamentSlotOverrideStore {
         /// Each slot's record as last read, or as our last write left it.
         std::unordered_map<int, nlohmann::json> held;
         std::unordered_map<int, std::uint64_t> turns; ///< Writes begun per slot
+        /// Orders the sends themselves. No callback of a write takes it; recursive for one that
+        /// answers at once and starts another.
+        std::recursive_mutex send_order;
     };
     std::shared_ptr<WriteClock> clock_ = std::make_shared<WriteClock>();
 
@@ -316,7 +319,8 @@ class FilamentSlotOverrideStore {
 /// falls back to what Moonraker holds.
 void save_override_async(FilamentSlotOverrideStore* store, int slot_index,
                          const FilamentSlotOverride& record, const std::string& tag,
-                         const char* noun, LaneId lane = kInvalidLaneId);
+                         const char* noun, LaneId lane = kInvalidLaneId,
+                         WriteCause cause = WriteCause::User);
 
 /// Schedule @p store's deletion of @p slot_index's record. How it ends is how @p lane's pending
 /// edit ends, unless a later edit has been filed since: acknowledged, or withdrawn with the

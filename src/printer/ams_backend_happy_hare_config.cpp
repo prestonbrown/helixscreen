@@ -393,6 +393,7 @@ void AmsBackendHappyHare::adopt_hh_tuning(nlohmann::json doc, bool writable) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         user_overrides_ = loaded;
+        accepted_overrides_ = loaded;
     }
     hh_tuning_ = std::move(doc);
     if (changed && writable) {
@@ -455,8 +456,7 @@ int AmsBackendHappyHare::get_config_default_int(const std::string& key) const {
     return 0;
 }
 
-std::optional<float>* AmsBackendHappyHare::float_override_locked(std::string_view key) {
-    UserOverrides& o = user_overrides_;
+std::optional<float>* AmsBackendHappyHare::float_override(UserOverrides& o, std::string_view key) {
     const std::pair<std::string_view, std::optional<float>*> held[] = {
         {"gear_from_buffer_speed", &o.gear_from_buffer_speed},
         {"gear_from_spool_speed", &o.gear_from_spool_speed},
@@ -480,13 +480,13 @@ std::optional<float>* AmsBackendHappyHare::float_override_locked(std::string_vie
 AmsError AmsBackendHappyHare::send_override(const std::string& key, float value,
                                             const std::string& spelled) {
     return send_override_impl(
-        key, value, spelled, [this, key]() { return float_override_locked(key); },
+        key, value, spelled, [key](UserOverrides& o) { return float_override(o, key); },
         [this, key]() { return get_config_default_float(key); });
 }
 
 AmsError AmsBackendHappyHare::send_override(const std::string& key, int value) {
     return send_override_impl(
-        key, value, std::to_string(value), [this]() { return &user_overrides_.sync_to_extruder; },
+        key, value, std::to_string(value), [](UserOverrides& o) { return &o.sync_to_extruder; },
         [this, key]() { return get_config_default_int(key); });
 }
 
@@ -495,21 +495,20 @@ AmsError AmsBackendHappyHare::send_override_impl(const std::string& key, T value
                                                  const std::string& spelled, Held held,
                                                  Default config_default) {
     std::optional<std::string> cmd;
-    std::optional<T> before;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         cmd = test_config_command_locked(key, spelled);
         if (!cmd) {
             return AmsErrorHelper::not_supported("Happy Hare parameter " + key);
         }
-        before = std::exchange(*held(), value);
+        *held(user_overrides_) = value;
     }
     // Shown at once, stored only when Happy Hare took it: a stored value is sent at every connect.
-    const auto take_back = [this, held, value, before]() {
+    const auto take_back = [this, held, value]() {
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (*held() == value) {
-                *held() = before;
+            if (*held(user_overrides_) == value) {
+                *held(user_overrides_) = *held(accepted_overrides_);
             }
         }
         emit_event(EVENT_STATE_CHANGED);
@@ -520,8 +519,9 @@ AmsError AmsBackendHappyHare::send_override_impl(const std::string& key, T value
             {
                 // A read of the stored values that landed meanwhile knew nothing of this one.
                 std::lock_guard<std::mutex> lock(mutex_);
-                if (!*held()) {
-                    *held() = value;
+                *held(accepted_overrides_) = value;
+                if (!*held(user_overrides_)) {
+                    *held(user_overrides_) = value;
                 }
             }
             store_hh_tuning_entry(key, {{"value", value}, {"config_default", config_default()}});

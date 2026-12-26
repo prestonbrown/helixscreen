@@ -867,7 +867,8 @@ class AmsBackendHappyHare : public AmsEngineBackend,
         std::optional<float> toolhead_ooze_reduction;
         std::optional<int> sync_to_extruder;
     };
-    UserOverrides user_overrides_;
+    UserOverrides user_overrides_;     ///< As shown
+    UserOverrides accepted_overrides_; ///< As Happy Hare last took them
 
     // Status-backed values (from printer.mmu.* subscriptions)
     std::string led_exit_effect_;
@@ -915,8 +916,8 @@ class AmsBackendHappyHare : public AmsEngineBackend,
     template <typename T, typename Held, typename Default>
     AmsError send_override_impl(const std::string& key, T value, const std::string& spelled,
                                 Held held, Default config_default);
-    /// The held override for a float parameter, or nullptr. Caller holds mutex_.
-    std::optional<float>* float_override_locked(std::string_view key);
+    /// The entry of @p o for a float parameter, or nullptr.
+    static std::optional<float>* float_override(UserOverrides& o, std::string_view key);
     void reapply_overrides();
     /// The MMU_TEST_CONFIG parameter for tunable @p key (v3 spelling) on this
     /// install, uppercased; empty when it has none.

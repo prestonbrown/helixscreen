@@ -169,9 +169,7 @@ TEST_CASE("a Happy Hare tuning change before the document is read keeps what Moo
     // A value Happy Hare refuses is not stored: it would be refused again at every connect.
     rig.printer.client.fail_next("printer.gcode.script");
     REQUIRE(rig.reg->execute_device_action("gear_from_spool_speed", std::any(75.0)).success());
-    for (int i = 0; i < 3; ++i) {
-        helix::ui::UpdateQueue::instance().drain();
-    }
+    helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(rig.stored()["gear_from_spool_speed"]["value"] == Catch::Approx(70.0));
     CHECK(*o.gear_from_spool_speed == Catch::Approx(70.0f));
 }

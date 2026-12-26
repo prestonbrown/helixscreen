@@ -300,9 +300,21 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
                             });
         });
     };
-    AmsError sent = send_job(*plan, ran, failed, [ended](const MoonrakerError& err) {
+    const auto not_sent = [ended](const MoonrakerError& err) {
         ended(JobOutcome::NotSent, err.localized_message());
-    });
+    };
+    // A Cancel while the toolhead homes stops a script that has yet to go out.
+    const auto still_wanted = [this, id, ended]() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (job_.wants(id)) {
+                return true;
+            }
+        }
+        ended(JobOutcome::NotSent, {});
+        return false;
+    };
+    AmsError sent = send_job(*plan, ran, failed, not_sent, still_wanted);
     if (!sent.success()) {
         ended(JobOutcome::NotSent, {}); // the caller reports @p sent
     }
@@ -311,7 +323,8 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
 
 AmsError AmsEngineBackend::send_job(const JobPlan& plan, helix::SharedCallback<void()> ran,
                                     helix::SharedCallback<void(const MoonrakerError&)> failed,
-                                    helix::SharedCallback<void(const MoonrakerError&)> not_sent) {
+                                    helix::SharedCallback<void(const MoonrakerError&)> not_sent,
+                                    helix::SharedCallback<bool()> still_wanted) {
     // A timeout only makes the engine wait on, so no message says the command timed out. A
     // refusal still shows: Klipper's own error line reaches the user.
     constexpr bool kSilent = true;
@@ -323,7 +336,8 @@ AmsError AmsEngineBackend::send_job(const JobPlan& plan, helix::SharedCallback<v
                              static_cast<uint32_t>(plan.operations) *
                                  IMoonrakerAPI::kAmsOperationTimeoutMs,
                              /*skip_homing=*/!plan.home_first, kSilent,
-                             /*caller_surfaces_errors=*/job_reports, std::move(not_sent));
+                             /*caller_surfaces_errors=*/job_reports, std::move(not_sent),
+                             /*bypass_busy_gate=*/false, std::move(still_wanted));
 }
 
 void AmsEngineBackend::wait_out_script(

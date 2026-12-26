@@ -744,7 +744,8 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
     it->second.loaded = false;
     if (override_store_) {
         helix::ams::save_override_async(override_store_.get(), slot_index, it->second,
-                                        backend_log_tag(), "eject");
+                                        backend_log_tag(), "eject", helix::ams::kInvalidLaneId,
+                                        helix::ams::WriteCause::Reading);
     }
 }
 
@@ -1346,8 +1347,8 @@ AmsError AmsSubscriptionBackend::ensure_homed_then(
     std::string gcode, helix::SharedCallback<void()> on_complete,
     helix::SharedCallback<void(const MoonrakerError&)> on_error, uint32_t timeout_ms,
     bool skip_homing, bool silent, std::optional<bool> caller_surfaces_errors,
-    helix::SharedCallback<void(const MoonrakerError&)> on_predispatch_error,
-    bool bypass_busy_gate) {
+    helix::SharedCallback<void(const MoonrakerError&)> on_predispatch_error, bool bypass_busy_gate,
+    helix::SharedCallback<bool()> still_wanted) {
     if (skip_homing || delegates_homing_to_printer() || toolhead_homed()) {
         return dispatch_payload(std::move(gcode), std::move(on_complete), std::move(on_error),
                                 timeout_ms, silent, caller_surfaces_errors, bypass_busy_gate);
@@ -1356,6 +1357,15 @@ AmsError AmsSubscriptionBackend::ensure_homed_then(
     // No confirmation: asking for the operation is consent to the home it needs.
     spdlog::info("{} Sending G28 before operation", backend_log_tag());
     auto pre_err = on_predispatch_error ? on_predispatch_error : on_error;
+
+    const auto send_payload = [this, gcode = std::move(gcode), on_complete, on_error, timeout_ms,
+                               silent, caller_surfaces_errors, bypass_busy_gate, still_wanted]() {
+        if (still_wanted && !still_wanted()) {
+            return;
+        }
+        dispatch_payload(gcode, on_complete, on_error, timeout_ms, silent, caller_surfaces_errors,
+                         bypass_busy_gate);
+    };
 
     // Only tests have no IMoonrakerAPI. They record the virtual execute_gcode(), so the G28 goes
     // through it, and its result is the only failure there is.
@@ -1368,22 +1378,15 @@ AmsError AmsSubscriptionBackend::ensure_homed_then(
             handle_dispatch_error(synthetic, pre_err);
             return AmsErrorHelper::success();
         }
-        dispatch_payload(std::move(gcode), std::move(on_complete), std::move(on_error), timeout_ms,
-                         silent, caller_surfaces_errors, bypass_busy_gate);
+        send_payload();
         return AmsErrorHelper::success();
     }
 
     auto token = lifetime_.token();
     api_->execute_gcode(
         "G28",
-        [this, token, gcode = std::move(gcode), on_complete, on_error, timeout_ms, silent,
-         caller_surfaces_errors, bypass_busy_gate]() {
-            token.defer("AmsSubscriptionBackend::ensure_homed_then_g28_success",
-                        [this, gcode, on_complete, on_error, timeout_ms, silent,
-                         caller_surfaces_errors, bypass_busy_gate]() {
-                            dispatch_payload(gcode, on_complete, on_error, timeout_ms, silent,
-                                             caller_surfaces_errors, bypass_busy_gate);
-                        });
+        [token, send_payload]() {
+            token.defer("AmsSubscriptionBackend::ensure_homed_then_g28_success", send_payload);
         },
         [this, token, pre_err](const MoonrakerError& err) {
             token.defer("AmsSubscriptionBackend::ensure_homed_then_g28_error",
