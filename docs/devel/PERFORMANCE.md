@@ -182,8 +182,8 @@ What the script keeps out, because it is not the app's own cost:
   on every host.
 - **Settings > Connection.** It reads the machine's socket list, a megabyte on a busy desktop.
 
-`print_start` stays the loosest phase: on one run in six of the test host a launch into a print
-draws the printer's picture at two sizes instead of one. `print`, the phase after it, holds.
+`print_start` stays the loosest phase: in two of the six test host measurements a launch into a print
+drew the printer's picture once more than in the others. `print`, the phase after it, holds.
 
 Hardware counters need `CAP_PERFMON` in a container, so `test-host-run.sh runtime-cost` starts one
 of its own from the test image. GitHub's runners expose no counter; the nightly `perf` job
