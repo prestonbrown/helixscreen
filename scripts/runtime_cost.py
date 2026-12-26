@@ -349,20 +349,23 @@ def judge(limits: gg.Judge, base: str, now: dict[str, int], was: dict[str, int])
                 continue
             value, most, old = now[row], limits.of(f"ceiling/{row}"), was.get(row)
             grew = value - old if old is not None else 0
-            share = f"{grew / old:+.1%}" if old else ""
+            share = f"{grew / old:+.1%}" if old and metric != "kept_kb" else ""
             print(f"  {row:32s}{value:12,}{most:12,}   {share}")
             unit = f" {unit}" if unit else ""
             sentence = f"{doing.capitalize()}: {what}"
             if value > most:
-                limits.fail(f"{sentence} is over its ceiling: {value:,}{unit}, at most {most:,} "
-                           f"(ceiling/{row} in {LIMITS}).\n    No {key}: line passes a ceiling. "
+                since = f"; main at {base[:10]} had {old:,}" if old is not None else ""
+                limits.fail(f"{sentence} is over its ceiling: {value:,}{unit}, at most {most:,}"
+                           f"{since} (ceiling/{row} in {LIMITS}).\n"
+                           f"    No {key}: line passes a ceiling. "
                            "Only Preston raises one: ask, never edit it on your own.\n"
                            f"    Find the cause: scripts/runtime_cost.py why {phase}")
+                continue
             if metric == "kept_kb":
                 continue
             least = limits.of(f"growth/{metric}/least")
             roomy = value + max(value * limits.of("ceiling/margin_percent") // 100, least)
-            if most > roomy * 1.25:
+            if most > roomy * 1.35:
                 print(f"! ceiling/{row} is loose. Lower it to {roomy} so the room does not fill "
                       "up again.")
             own = f"growth/{row}/percent"
