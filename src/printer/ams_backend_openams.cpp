@@ -485,7 +485,7 @@ AmsError AmsBackendOpenAms::plan_job_locked(const JobRequest& want, JobPlan& pla
             return AmsErrorHelper::wrong_state("no OpenAMS load running", "loading");
         }
         break;
-    case JobKind::Select:
+    default:
         break;
     }
     return plan.gcode.empty() ? not_offered(want) : AmsErrorHelper::success();

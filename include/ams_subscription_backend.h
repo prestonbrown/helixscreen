@@ -1037,16 +1037,9 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// True from the instant a filament op wins the gate until its do_* hook
     /// returns. Guarded by mutex_.
     ///
-    /// This is what makes the gate a claim rather than a test. The state the
-    /// gate reads — system_info_.action — is NOT set by the op itself: every
-    /// backend that publishes an optimistic action does it inside the do_* hook,
-    /// in a LATER critical section (AFC/ToolChanger begin_dispatch_locked, ACE,
-    /// CFS, AD5X), and Happy Hare, Snapmaker and QIDI never set it at all and
-    /// wait for firmware to echo. So "check busy, then act" is two steps with a
-    /// window between them, and holding mutex_ across the check does not close
-    /// it, because the write that closes it happens after the lock is dropped.
-    /// The claim closes the check→dispatch half of that window outright, for
-    /// every backend, without extending mutex_ across the gcode send.
+    /// This is what makes the gate a claim rather than a test. The action the gate reads is set
+    /// inside the do_* hook, in a later critical section, or by the firmware's next frame. The
+    /// claim covers the time between the check and the send, without holding mutex_ across it.
     bool filament_op_in_flight_ = false;
 
     /// The action the in-flight op stands for, so a refused second op names it

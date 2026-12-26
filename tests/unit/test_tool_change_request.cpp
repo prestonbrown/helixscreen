@@ -257,14 +257,14 @@ TEST_CASE_METHOD(OfferFixture,
     if (changed == Changed::PrintStarted) {
         test::set_wire_state(state(), PrintJobState::PRINTING);
     } else if (changed == Changed::SystemPaused) {
-        rig.backend->report_action = AmsAction::PAUSED;
+        rig.backend->report_action(AmsAction::PAUSED);
         toast = "The filament system needs attention";
     } else {
-        rig.backend->report_action = AmsAction::LOADING;
+        rig.backend->report_action(AmsAction::LOADING);
         toast = ui::busy_refusal().user_msg;
     }
     test::answer_top_modal("btn_primary");
-    rig.backend->report_action = AmsAction::IDLE;
+    rig.backend->report_action(AmsAction::IDLE);
 
     CHECK(rig.backend->change_tool_calls == 0);
     CHECK(successes == 0);

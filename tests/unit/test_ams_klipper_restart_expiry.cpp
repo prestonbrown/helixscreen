@@ -188,8 +188,7 @@ TEST_CASE_METHOD(KlipperRestartFixture, "CFS ends its operation and phase tracki
     CHECK_FALSE(helix::CfsTestAccess::phase_active(backend));
 }
 
-TEST_CASE_METHOD(KlipperRestartFixture,
-                 "ToolChanger drops its optimistic dispatch on a Klipper restart",
+TEST_CASE_METHOD(KlipperRestartFixture, "ToolChanger drops its operation on a Klipper restart",
                  "[ams][toolchanger][klipper_restart_expiry]") {
     helix::AmsBackendToolChanger backend(nullptr, nullptr);
     helix::ToolChangerTestAccess::arm_dispatch(backend, AmsAction::SELECTING);

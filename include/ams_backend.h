@@ -3355,6 +3355,10 @@ class AmsBackend : public AmsCapabilityHost {
      * @return Normalized string safe to send to firmware
      */
     [[nodiscard]] virtual std::string normalize_material(const std::string& material) const;
+    /// normalize_material() against @p supported, for a caller that holds the backend's lock.
+    [[nodiscard]] std::string
+    normalize_material_to(const std::string& material,
+                          const std::optional<std::vector<std::string>>& supported) const;
 
     // Discovery Configuration (Optional - default implementations are no-ops)
 

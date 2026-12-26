@@ -832,7 +832,12 @@ match_material(const std::string& material, const std::vector<std::string>& list
 }
 
 std::string AmsBackend::normalize_material(const std::string& material) const {
-    auto supported = get_supported_materials();
+    return normalize_material_to(material, get_supported_materials());
+}
+
+std::string
+AmsBackend::normalize_material_to(const std::string& material,
+                                  const std::optional<std::vector<std::string>>& supported) const {
     if (!supported || supported->empty()) {
         return material;
     }
