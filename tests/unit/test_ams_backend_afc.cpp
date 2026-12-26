@@ -8519,6 +8519,26 @@ TEST_CASE("AFC edit stepped from a metered weight settles on the whole grams AFC
     CHECK(afc.get_slot_info(0).remaining_weight_g == Catch::Approx(930.0f));
 }
 
+TEST_CASE("AFC edit that leaves the weight alone does not send it back",
+          "[ams][afc][override][afc-edit-echo]") {
+    MockPrinter printer;
+    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> afc_reg(&printer.api, nullptr);
+    auto& afc = *afc_reg;
+    afc.initialize_test_lanes_with_slots(2);
+    afc.feed_afc_stepper("lane1", {{"status", "Loaded"}, {"material", "PLA"}, {"weight", 919.7}});
+
+    const SlotInfo original = afc.get_slot_info(0);
+    SlotInfo edit = original;
+    edit.color_rgb = 0xE53935;
+    // A print meters the lane down while the editor is open.
+    afc.feed_afc_stepper("lane1", {{"weight", 880.2}});
+    REQUIRE(afc.commit_user_edit(0, original, edit).success());
+    helix::ui::UpdateQueueTestAccess::drain_all(helix::ui::UpdateQueue::instance());
+
+    CHECK_FALSE(afc.has_gcode_starting_with("SET_WEIGHT"));
+    CHECK(afc.get_slot_info(0).remaining_weight_g == Catch::Approx(880.2f));
+}
+
 TEST_CASE("AFC override survives an eject that clears firmware fields", "[ams][afc][override]") {
     helix::test::RegisteredBackend<AmsBackendAfcTestHelper> helper_reg;
     AmsBackendAfcTestHelper& helper = *helper_reg;

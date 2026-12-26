@@ -445,6 +445,14 @@ AmsError AmsBackend::commit_user_edit(int slot_index, const SlotInfo& original,
     }
     helix::ams::file_pending(lane, edit);
 
+    // Nor did an edit that left the weight alone state one: the snapshot's is what the spool
+    // weighed when the editor opened, and a print meters it down meanwhile. Binding another
+    // spool states that spool's weight, whatever the number.
+    if (info.remaining_weight_g == original.remaining_weight_g &&
+        !(binding_changed && info.spoolman_id > 0)) {
+        applied.remaining_weight_g = get_slot_info(slot_index).remaining_weight_g;
+    }
+
     AmsError err = apply_user_edit(slot_index, applied);
     // A partly applied edit still changed what it applied.
     if (!err.success() && !err.partially_applied) {

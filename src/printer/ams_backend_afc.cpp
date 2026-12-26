@@ -6653,6 +6653,7 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
         // Capture old spoolman_id before updating for clear detection
         const int old_spoolman_id = entry->info.spoolman_id;
         const int old_mapped_tool = entry->info.mapped_tool;
+        const float old_weight_g = entry->info.remaining_weight_g;
         // Without Spoolman, AFC drops SET_SPOOL_ID and answers OK, so the link
         // would only time out. Refused before anything is written.
         if (info.spoolman_id > 0 && info.spoolman_id != old_spoolman_id &&
@@ -6754,8 +6755,11 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 rejected_material = info.material;
             }
 
-            // Weight (if valid)
-            if (info.remaining_weight_g > 0) {
+            // AFC meters the weight down while it prints, so a weight the edit left
+            // alone on the same spool is not sent back.
+            const bool weight_held =
+                info.spoolman_id == old_spoolman_id && info.remaining_weight_g == old_weight_g;
+            if (!weight_held && info.remaining_weight_g > 0) {
                 execute_gcode(set_weight_command(lane_name, info.remaining_weight_g));
                 // A weight AFC metered down holds a fraction the write drops.
                 restate_pending_as_stored(slot_index, std::nullopt, std::string(),
