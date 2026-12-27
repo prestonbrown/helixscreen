@@ -477,6 +477,7 @@ src/diagnostics/memory_monitor.cpp
 src/diagnostics/memory_utils.cpp
 src/klipper/moonraker_config_manager.cpp
 src/network/network_tester.cpp
+src/network/tcp_connect.cpp
 src/layout/panel_widget_config.cpp
 src/layout/panel_widget_registry.cpp
 src/core/pending_startup_warnings.cpp

@@ -3731,6 +3731,7 @@
   <translation tag="No profiles available" ja="利用可能なプロファイルがありません"/>
   <translation tag="No reader found" ja="リーダーが見つかりません"/>
   <translation tag="No reply from the gateway or the internet" ja="ゲートウェイからもインターネットからも応答がありません"/>
+  <translation tag="No reply from the internet" ja="インターネットから応答がありません"/>
   <translation tag="No ring fits this bed." ja="このベッドに収まるリングはありません。"/>
   <translation tag="No room to write the print file." ja="印刷ファイルを書き込む空き容量がありません。"/>
   <translation tag="No sensor fitted for this distance" ja="この距離用のセンサーが取り付けられていません"/>

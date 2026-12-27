@@ -3816,6 +3816,7 @@ translations:
   "No profiles available": "Kullanılabilir profil yok"
   No reader found: "Okuyucu bulunamadı"
   "No reply from the gateway or the internet": "Ağ geçidinden veya internetten yanıt yok"
+  No reply from the internet: "İnternetten yanıt yok"
   No ring fits this bed.: "Bu tablaya sığan halka yok."
   No room to write the print file.: "Baskı dosyasını yazacak yer yok."
   "No sensor fitted for this distance": "Bu mesafe için sensör takılı değil"

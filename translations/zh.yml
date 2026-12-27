@@ -3871,6 +3871,7 @@ translations:
   No profiles available: 无可用配置
   No reader found: '未找到读卡器'
   No reply from the gateway or the internet: "网关和互联网均无响应"
+  No reply from the internet: "互联网无响应"
   No ring fits this bed.: '没有适合此热床的圆环。'
   No room to write the print file.: '没有空间写入打印文件。'
   No sensor fitted for this distance: "未安装此距离的传感器"

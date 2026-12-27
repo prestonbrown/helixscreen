@@ -3871,6 +3871,7 @@ translations:
   No profiles available: 利用可能なプロファイルがありません
   No reader found: 'リーダーが見つかりません'
   No reply from the gateway or the internet: "ゲートウェイからもインターネットからも応答がありません"
+  No reply from the internet: "インターネットから応答がありません"
   No ring fits this bed.: 'このベッドに収まるリングはありません。'
   No room to write the print file.: '印刷ファイルを書き込む空き容量がありません。'
   No sensor fitted for this distance: "この距離用のセンサーが取り付けられていません"

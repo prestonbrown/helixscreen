@@ -7,8 +7,10 @@
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "helix_thread.h"
+#include "safe_resolve.h"
 #include "spdlog/spdlog.h"
 #include "system/child_process.h"
+#include "tcp_connect.h"
 
 #ifdef __APPLE__
 #include "core/run_capture.h"
@@ -18,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -104,7 +107,19 @@ void NetworkTester::run_test() {
 
     Probes probes{
         [this] { return get_default_gateway(); },
-        [this](const std::string& host, int timeout) { return ping_host(host, timeout); }};
+        [this](const std::string& host, int timeout) { return ping_host(host, timeout); },
+        [](const std::string& host, uint16_t port) -> std::optional<helix::ConnectFailureKind> {
+            sockaddr_in addr{};
+            if (helix::safe_resolve(host, port, addr) != 0) {
+                return helix::ConnectFailureKind::Unknown;
+            }
+            const helix::TcpConnect connected = helix::tcp_connect(addr, std::chrono::seconds(2));
+            if (connected.fd < 0) {
+                return connected.failure;
+            }
+            ::close(connected.fd);
+            return std::nullopt;
+        }};
     result_ = run_sequence(
         probes,
         [this](TestState state, const TestResult& result) {
@@ -138,11 +153,34 @@ NetworkTester::TestResult NetworkTester::run_sequence(const Probes& probes,
         return result;
     }
 
+    // Pings the host, and tries the TCP ports when ping cannot run.
+    auto reach = [&probes, &cancelled](const std::string& host,
+                                       std::initializer_list<uint16_t> ports,
+                                       bool refusal_answers) {
+        const PingReply reply = probes.ping(host, 2);
+        if (reply != PingReply::COULD_NOT_PING) {
+            return reply;
+        }
+        for (uint16_t port : ports) {
+            if (cancelled) {
+                break;
+            }
+            const auto failure = probes.tcp(host, port);
+            if (!failure || (refusal_answers && *failure == helix::ConnectFailureKind::Refused)) {
+                return PingReply::ANSWERED;
+            }
+        }
+        return PingReply::COULD_NOT_PING;
+    };
+
     spdlog::debug("[NetworkTester] Testing gateway: {}", result.gateway_ip);
-    result.gateway_ok = probes.ping(result.gateway_ip, 2);
+    const PingReply gateway = reach(result.gateway_ip, {53, 80}, true);
+    result.gateway_ok = gateway == PingReply::ANSWERED;
+    result.gateway_unknown = gateway == PingReply::COULD_NOT_PING;
     if (!result.gateway_ok) {
-        spdlog::warn("[NetworkTester] Gateway {} did not answer ping; testing the internet anyway",
-                     result.gateway_ip);
+        spdlog::warn("[NetworkTester] Gateway {} {}; testing the internet anyway",
+                     result.gateway_ip,
+                     result.gateway_unknown ? "could not be checked" : "did not answer ping");
     }
 
     if (cancelled) {
@@ -154,10 +192,10 @@ NetworkTester::TestResult NetworkTester::run_sequence(const Probes& probes,
     on_state(TestState::TESTING_INTERNET, result);
 
     spdlog::debug("[NetworkTester] Testing internet: 8.8.8.8");
-    result.internet_ok = probes.ping("8.8.8.8", 2);
+    result.internet_ok = reach("8.8.8.8", {53, 443}, false) == PingReply::ANSWERED;
     if (!result.internet_ok && !cancelled) {
         spdlog::debug("[NetworkTester] Testing internet: 1.1.1.1 (fallback)");
-        result.internet_ok = probes.ping("1.1.1.1", 2);
+        result.internet_ok = reach("1.1.1.1", {53, 443}, false) == PingReply::ANSWERED;
     }
 
     if (cancelled) {
@@ -165,9 +203,17 @@ NetworkTester::TestResult NetworkTester::run_sequence(const Probes& probes,
         return result;
     }
 
+    // Traffic that reached the internet went through the gateway.
+    if (result.internet_ok && result.gateway_unknown) {
+        result.gateway_ok = true;
+        result.gateway_unknown = false;
+    }
+
     if (!result.internet_ok) {
         result.error_message = result.gateway_ok ? "Internet unreachable (gateway OK)"
-                                                 : "No reply from the gateway or the internet";
+                               : result.gateway_unknown
+                                   ? "No reply from the internet"
+                                   : "No reply from the gateway or the internet";
         spdlog::warn("[NetworkTester] {}", result.error_message);
     } else {
         if (!result.gateway_ok) {
@@ -286,7 +332,7 @@ std::string NetworkTester::get_default_gateway() {
 #endif
 }
 
-bool NetworkTester::ping_host(const std::string& host, int timeout_sec) {
+NetworkTester::PingReply NetworkTester::ping_host(const std::string& host, int timeout_sec) {
 #ifdef __APPLE__
     const char* timeout_flag = "-t";
 #else
@@ -300,27 +346,33 @@ bool NetworkTester::ping_host(const std::string& host, int timeout_sec) {
     // argv, never a shell: host could be user-influenced
     helix::CaptureOptions options;
     options.capture_stdout = false;
+    options.capture_stderr = true;
     const helix::ChildCapture ping = helix::run_child_capture(
         {"ping", "-c", "1", timeout_flag, timeout_str, host}, helix::kNoChildTimeout, options);
     if (!ping.started) {
         spdlog::warn("[NetworkTester] Ping {} failed: ping did not start: {}", host,
                      strerror(ping.start_errno));
-        return false;
+        return PingReply::COULD_NOT_PING;
     }
     if (ping.wait.outcome != helix::ChildWaitOutcome::Exited) {
         spdlog::error("[NetworkTester] waitpid() failed: {}", strerror(ping.wait.wait_errno));
-        return false;
+        return PingReply::COULD_NOT_PING;
     }
 
     const int status = ping.wait.status;
-    bool success = ping.exit_code() == 0;
-    if (success) {
+    if (ping.exit_code() == 0) {
         spdlog::debug("[NetworkTester] Ping {} succeeded", host);
-    } else if (WIFEXITED(status)) {
-        spdlog::warn("[NetworkTester] Ping {} failed: exit status {}", host, WEXITSTATUS(status));
+        return PingReply::ANSWERED;
+    }
+    if (WIFEXITED(status)) {
+        spdlog::warn("[NetworkTester] Ping {} failed: exit status {} {}", host, WEXITSTATUS(status),
+                     ping.output);
     } else {
         spdlog::warn("[NetworkTester] Ping {} failed: child ended by signal {}", host,
                      WIFSIGNALED(status) ? WTERMSIG(status) : 0);
     }
-    return success;
+    // Silence is exit 1 with nothing on stderr. iputils exits 2 for its errors;
+    // BusyBox exits 1 for those too, and says why on stderr.
+    return ping.exit_code() == 1 && ping.output.empty() ? PingReply::NO_ANSWER
+                                                        : PingReply::COULD_NOT_PING;
 }

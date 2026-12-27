@@ -3731,6 +3731,7 @@
   <translation tag="No profiles available" ko="사용 가능한 프로필 없음"/>
   <translation tag="No reader found" ko="리더기를 찾을 수 없습니다"/>
   <translation tag="No reply from the gateway or the internet" ko="게이트웨이 또는 인터넷에서 응답이 없습니다"/>
+  <translation tag="No reply from the internet" ko="인터넷에서 응답이 없습니다"/>
   <translation tag="No ring fits this bed." ko="이 베드에 맞는 링이 없습니다."/>
   <translation tag="No room to write the print file." ko="출력 파일을 쓸 공간이 없습니다."/>
   <translation tag="No sensor fitted for this distance" ko="이 구간에 장착된 센서가 없습니다"/>

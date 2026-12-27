@@ -6,6 +6,7 @@
 #include "../lvgl_test_fixture.h"
 #include "network_tester.h"
 
+#include <algorithm>
 #include <atomic>
 #include <string>
 #include <vector>
@@ -23,17 +24,29 @@ struct Run {
     std::vector<std::string> pinged;
 };
 
-/// Runs the sequence with the given gateway and a ping that answers only `answers`.
-Run run(const std::string& gateway, std::vector<std::string> answers) {
+using Reply = NetworkTester::PingReply;
+using Hosts = std::vector<std::string>;
+
+/// Runs the sequence where only `answers` reply: to ping, or over TCP when ping cannot run.
+Run run(const std::string& gateway, Hosts answers, bool can_ping = true, Hosts refuses = {}) {
     Run r;
-    NetworkTester::Probes probes{[gateway] { return gateway; },
-                                 [&r, answers](const std::string& host, int) {
-                                     r.pinged.push_back(host);
-                                     for (const auto& a : answers)
-                                         if (a == host)
-                                             return true;
-                                     return false;
-                                 }};
+    auto in = [](const Hosts& hosts, const std::string& host) {
+        return std::find(hosts.begin(), hosts.end(), host) != hosts.end();
+    };
+    NetworkTester::Probes probes{
+        [gateway] { return gateway; },
+        [&](const std::string& host, int) {
+            r.pinged.push_back(host);
+            if (!can_ping)
+                return Reply::COULD_NOT_PING;
+            return in(answers, host) ? Reply::ANSWERED : Reply::NO_ANSWER;
+        },
+        [&](const std::string& host, uint16_t) -> std::optional<helix::ConnectFailureKind> {
+            if (in(answers, host))
+                return std::nullopt;
+            return in(refuses, host) ? helix::ConnectFailureKind::Refused
+                                     : helix::ConnectFailureKind::Timeout;
+        }};
     std::atomic<bool> cancelled{false};
     r.result = NetworkTester::run_sequence(
         probes, [&r](State s, const NetworkTester::TestResult&) { r.states.push_back(s); },
@@ -53,6 +66,8 @@ TEST_CASE("network tester: which hosts answer decides how the test ends",
         State end;
         bool warns;
         const char* error;
+        bool can_ping = true;
+        Hosts refuses = {};
     };
     const Row rows[] = {
         {"a gateway that drops ping",
@@ -90,10 +105,35 @@ TEST_CASE("network tester: which hosts answer decides how the test ends",
          State::FAILED,
          false,
          "No default gateway found"},
+        {"no ping: a gateway that refuses TCP, and refusals are no internet",
+         "192.168.1.1",
+         {},
+         {"192.168.1.1", "8.8.8.8", "1.1.1.1"},
+         State::FAILED,
+         false,
+         "Internet unreachable (gateway OK)",
+         false,
+         {"192.168.1.1", "8.8.8.8", "1.1.1.1"}},
+        {"no ping: a silent gateway is proven by the internet",
+         "192.168.1.1",
+         {"8.8.8.8"},
+         {"192.168.1.1", "8.8.8.8"},
+         State::COMPLETED,
+         false,
+         "",
+         false},
+        {"no ping and silence everywhere",
+         "192.168.1.1",
+         {},
+         {"192.168.1.1", "8.8.8.8", "1.1.1.1"},
+         State::FAILED,
+         false,
+         "No reply from the internet",
+         false},
     };
     for (const Row& row : rows) {
         INFO(row.name);
-        auto r = run(row.gateway, row.answers);
+        auto r = run(row.gateway, row.answers, row.can_ping, row.refuses);
         CHECK(r.pinged == row.pinged);
         REQUIRE_FALSE(r.states.empty());
         CHECK(r.states.back() == row.end);
@@ -111,8 +151,9 @@ TEST_CASE("network tester: a cancelled test stops without a final state",
     NetworkTester::Probes probes{[] { return std::string("192.168.1.1"); },
                                  [&cancelled](const std::string&, int) {
                                      cancelled = true;
-                                     return true;
-                                 }};
+                                     return Reply::ANSWERED;
+                                 },
+                                 {}};
     NetworkTester::run_sequence(
         probes, [&states](State s, const NetworkTester::TestResult&) { states.push_back(s); },
         cancelled);
@@ -150,6 +191,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "network test modal: each tester state maps to
     CHECK(Overlay::test_step_states(State::FAILED, r) ==
           Steps{StepState::Completed, StepState::Completed, StepState::Failed});
     CHECK(Overlay::test_result_message(State::FAILED, r) == "Internet unreachable (gateway OK)");
+
+    r.gateway_ok = false;
+    r.gateway_unknown = true;
+    CHECK(Overlay::test_step_states(State::FAILED, r) ==
+          Steps{StepState::Completed, StepState::Pending, StepState::Failed});
+    CHECK(Overlay::test_result_message(State::FAILED, r) == "No reply from the internet");
 
     r.gateway_ip.clear();
     CHECK(Overlay::test_step_states(State::FAILED, r) ==

@@ -3731,6 +3731,7 @@
   <translation tag="No profiles available" de="Keine Profile verfügbar"/>
   <translation tag="No reader found" de="Kein Lesegerät gefunden"/>
   <translation tag="No reply from the gateway or the internet" de="Keine Antwort vom Gateway oder aus dem Internet"/>
+  <translation tag="No reply from the internet" de="Keine Antwort aus dem Internet"/>
   <translation tag="No ring fits this bed." de="Kein Ring passt auf dieses Heizbett."/>
   <translation tag="No room to write the print file." de="Kein Platz für die Druckdatei."/>
   <translation tag="No sensor fitted for this distance" de="Für diese Strecke ist kein Sensor verbaut"/>

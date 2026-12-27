@@ -3791,6 +3791,7 @@
   <translation tag="No profiles available" ru="Профили недоступны"/>
   <translation tag="No reader found" ru="Считыватель не найден"/>
   <translation tag="No reply from the gateway or the internet" ru="Нет ответа от шлюза и из интернета"/>
+  <translation tag="No reply from the internet" ru="Нет ответа из интернета"/>
   <translation tag="No ring fits this bed." ru="Ни одно кольцо не помещается на этот стол."/>
   <translation tag="No room to write the print file." ru="Нет места для файла печати."/>
   <translation tag="No sensor fitted for this distance" ru="Для этого расстояния нет датчика"/>

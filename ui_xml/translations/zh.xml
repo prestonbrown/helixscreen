@@ -3731,6 +3731,7 @@
   <translation tag="No profiles available" zh="无可用配置"/>
   <translation tag="No reader found" zh="未找到读卡器"/>
   <translation tag="No reply from the gateway or the internet" zh="网关和互联网均无响应"/>
+  <translation tag="No reply from the internet" zh="互联网无响应"/>
   <translation tag="No ring fits this bed." zh="没有适合此热床的圆环。"/>
   <translation tag="No room to write the print file." zh="没有空间写入打印文件。"/>
   <translation tag="No sensor fitted for this distance" zh="未安装此距离的传感器"/>

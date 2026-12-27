@@ -3791,6 +3791,7 @@
   <translation tag="No profiles available" pl="Brak dostępnych profili"/>
   <translation tag="No reader found" pl="Nie znaleziono czytnika"/>
   <translation tag="No reply from the gateway or the internet" pl="Brak odpowiedzi od bramy i z internetu"/>
+  <translation tag="No reply from the internet" pl="Brak odpowiedzi z internetu"/>
   <translation tag="No ring fits this bed." pl="Żaden pierścień nie mieści się na tym stole."/>
   <translation tag="No room to write the print file." pl="Brak miejsca na zapis pliku druku."/>
   <translation tag="No sensor fitted for this distance" pl="Brak czujnika dla tego dystansu"/>

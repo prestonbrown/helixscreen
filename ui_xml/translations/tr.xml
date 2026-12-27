@@ -3731,6 +3731,7 @@
   <translation tag="No profiles available" tr="Kullanılabilir profil yok"/>
   <translation tag="No reader found" tr="Okuyucu bulunamadı"/>
   <translation tag="No reply from the gateway or the internet" tr="Ağ geçidinden veya internetten yanıt yok"/>
+  <translation tag="No reply from the internet" tr="İnternetten yanıt yok"/>
   <translation tag="No ring fits this bed." tr="Bu tablaya sığan halka yok."/>
   <translation tag="No room to write the print file." tr="Baskı dosyasını yazacak yer yok."/>
   <translation tag="No sensor fitted for this distance" tr="Bu mesafe için sensör takılı değil"/>

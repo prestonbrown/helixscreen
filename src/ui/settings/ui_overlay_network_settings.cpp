@@ -718,20 +718,22 @@ std::array<StepState, 3>
 NetworkSettingsOverlay::test_step_states(NetworkTester::TestState state,
                                          const NetworkTester::TestResult& result) {
     using TS = NetworkTester::TestState;
+    const StepState gateway = result.gateway_ok        ? StepState::Completed
+                              : result.gateway_unknown ? StepState::Pending
+                                                       : StepState::Failed;
     switch (state) {
     case TS::IDLE:
         return {StepState::Pending, StepState::Pending, StepState::Pending};
     case TS::TESTING_GATEWAY:
         return {StepState::Completed, StepState::Active, StepState::Pending};
     case TS::TESTING_INTERNET:
-        return {StepState::Completed, result.gateway_ok ? StepState::Completed : StepState::Failed,
-                StepState::Active};
+        return {StepState::Completed, gateway, StepState::Active};
     case TS::COMPLETED:
     case TS::FAILED:
         if (result.gateway_ip.empty()) {
             return {StepState::Failed, StepState::Pending, StepState::Pending};
         }
-        return {StepState::Completed, result.gateway_ok ? StepState::Completed : StepState::Failed,
+        return {StepState::Completed, gateway,
                 result.internet_ok ? StepState::Completed : StepState::Failed};
     }
     return {StepState::Pending, StepState::Pending, StepState::Pending};
@@ -772,6 +774,9 @@ std::string NetworkSettingsOverlay::test_result_message(NetworkTester::TestState
     }
     if (result.gateway_ip.empty()) {
         return lv_tr("No default gateway found");
+    }
+    if (result.gateway_unknown) {
+        return lv_tr("No reply from the internet");
     }
     return result.gateway_ok ? lv_tr("Internet unreachable (gateway OK)")
                              : lv_tr("No reply from the gateway or the internet");
