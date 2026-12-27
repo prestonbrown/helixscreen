@@ -1,5 +1,7 @@
 locale: zh
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: '未安装喷嘴。请先装上工具，然后重试。'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: '此喷嘴与其他喷嘴共用挤出机电机，无法单独为其中一个调整压力提前。'
   'Uses the start commands this printer''s maker set.': '使用打印机厂商设置的开始命令。'
   'Your printer has no start macro, so HelixScreen homes and heats it.': '您的打印机没有开始宏，因此由 HelixScreen 归位并加热。'
   'Uses your printer''s {} macro.': '使用您打印机的 {} 宏。'

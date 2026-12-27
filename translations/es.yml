@@ -1,5 +1,7 @@
 locale: es
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: 'No hay ninguna boquilla montada. Monta una herramienta e inténtalo de nuevo.'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Esta boquilla comparte el motor del extrusor con otras. Pressure Advance no se puede ajustar para una sola de ellas.'
   'Uses the start commands this printer''s maker set.': 'Usa los comandos de inicio del fabricante de la impresora.'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'Tu impresora no tiene macro de inicio, así que HelixScreen hace el homing y la calienta.'
   'Uses your printer''s {} macro.': 'Usa la macro {} de tu impresora.'

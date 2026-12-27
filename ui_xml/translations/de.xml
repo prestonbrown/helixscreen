@@ -3700,6 +3700,7 @@
   <translation tag="No networks found" de="Keine Netzwerke gefunden"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" de="Kein neues Netz wurde als &apos;{}&apos; gespeichert"/>
   <translation tag="No notifications" de="Keine Benachrichtigungen"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." de="Keine Düse montiert. Nimm ein Werkzeug auf und versuche es erneut."/>
   <translation tag="No objects" de="Keine Objekte"/>
   <translation tag="No objects defined for this print" de="Keine Objekte für diesen Druck definiert"/>
   <translation tag="No other toolhead can take over this print." de="Kein anderer Werkzeugkopf kann diesen Druck übernehmen."/>
@@ -6378,6 +6379,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" de="Dieser Drucker wirkt wie ein {}, ist aber als {} eingerichtet"/>
   <translation tag="This may take up to 30 seconds" de="Dies kann bis zu 30 Sekunden dauern"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." de="Dieses Netzwerk erlaubt nur WPA3, was dieser Bildschirm eventuell nicht unterstützt. Versuchen Sie ein Netzwerk, das WPA2 erlaubt."/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." de="Diese Düse teilt sich den Extrudermotor mit anderen Düsen. Pressure Advance kann nicht für eine einzelne davon eingestellt werden."/>
   <translation tag="This nozzle size can&apos;t be changed here" de="Diese Düsengröße kann hier nicht geändert werden"/>
   <translation tag="This one is best" de="Dieser ist der beste"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." de="Hier bist du gefragt. Bleib am Drucker und beobachte jeden Streifen beim Drucken: Wenn einer zu tief wird, nimm sofort zurück."/>

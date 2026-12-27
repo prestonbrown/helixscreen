@@ -22,6 +22,7 @@
 #include "safety_settings_manager.h"
 #include "src/ui/panel_widgets/filament_ops_widget.h"
 #include "system/usage_actions.h"
+#include "tool_state.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -110,6 +111,14 @@ std::string test_print_start_refusal(const helix::tuning::MachineMacros& macros)
                     macros.unfilled_macro, macros.unfilled_param);
     // The screens show it from 256-byte buffers, and the macro's own names have any length.
     return std::string(text_io::utf8_prefix(text, 255));
+}
+
+std::string test_print_nozzle_refusal(const std::string& nozzle) {
+    if (ToolState::instance().head_number_for_nozzle(nozzle)) {
+        return {};
+    }
+    spdlog::warn("[PaTower] Refusing a test print: no tool holds nozzle '{}'", nozzle);
+    return lv_tr("No nozzle is mounted. Pick up a tool, then try again.");
 }
 
 void add_test_print_commands(helix::tuning::MachineSetup& machine) {

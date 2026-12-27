@@ -1,5 +1,7 @@
 locale: en
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: 'No nozzle is mounted. Pick up a tool, then try again.'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'This nozzle shares its extruder motor with other nozzles. Pressure advance can''t be tuned for one of them alone.'
   'Uses the start commands this printer''s maker set.': 'Uses the start commands this printer''s maker set.'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'Your printer has no start macro, so HelixScreen homes and heats it.'
   'Uses your printer''s {} macro.': 'Uses your printer''s {} macro.'

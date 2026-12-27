@@ -3700,6 +3700,7 @@
   <translation tag="No networks found" it="Nessuna rete trovata"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" it="Nessuna nuova mesh è stata salvata come &apos;{}&apos;"/>
   <translation tag="No notifications" it="Nessuna notifica"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." it="Nessun ugello montato. Monta un utensile e riprova."/>
   <translation tag="No objects" it="Nessun oggetto"/>
   <translation tag="No objects defined for this print" it="Nessun oggetto definito per questa stampa"/>
   <translation tag="No other toolhead can take over this print." it="Nessun&apos;altra testina può continuare questa stampa."/>
@@ -6378,6 +6379,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" it="Questa stampante sembra una {}, ma è configurata come {}"/>
   <translation tag="This may take up to 30 seconds" it="Questo potrebbe richiedere fino a 30 secondi"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." it="Questa rete consente solo WPA3, che questo schermo potrebbe non supportare. Prova una rete che consenta WPA2."/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." it="Questo ugello condivide il motore dell&apos;estrusore con altri ugelli. Pressure Advance non può essere regolato per uno solo di essi."/>
   <translation tag="This nozzle size can&apos;t be changed here" it="La dimensione di questo ugello non può essere cambiata qui"/>
   <translation tag="This one is best" it="Questa è la migliore"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." it="Questo test richiede la tua presenza. Resta vicino alla stampante e guarda ogni striscia mentre viene stampata: se una scende troppo, risali subito."/>

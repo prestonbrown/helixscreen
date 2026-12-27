@@ -1,5 +1,7 @@
 locale: ru
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: 'Сопло не установлено. Установите инструмент и повторите попытку.'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Это сопло использует общий с другими соплами мотор экструдера. Настроить Pressure Advance только для одного из них нельзя.'
   'Uses the start commands this printer''s maker set.': 'Используются стартовые команды производителя принтера.'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'У принтера нет стартового макроса, поэтому HelixScreen сам выполнит парковку и нагрев.'
   'Uses your printer''s {} macro.': 'Используется макрос принтера {}.'

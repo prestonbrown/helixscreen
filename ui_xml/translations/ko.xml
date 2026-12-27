@@ -3700,6 +3700,7 @@
   <translation tag="No networks found" ko="네트워크를 찾을 수 없습니다"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" ko="새 메시가 &apos;{}&apos;(으)로 저장되지 않았습니다"/>
   <translation tag="No notifications" ko="알림 없음"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." ko="장착된 노즐이 없습니다. 툴을 픽업한 후 다시 시도하세요."/>
   <translation tag="No objects" ko="오브젝트 없음"/>
   <translation tag="No objects defined for this print" ko="이 출력에 정의된 오브젝트가 없습니다"/>
   <translation tag="No other toolhead can take over this print." ko="이 출력을 이어받을 수 있는 다른 툴헤드가 없습니다."/>
@@ -6378,6 +6379,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" ko="&apos;{0}&apos;처럼 보이지만 현재 &apos;{1}&apos;(으)로 설정되어 있습니다"/>
   <translation tag="This may take up to 30 seconds" ko="최대 30초 정도 소요될 수 있습니다"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." ko="이 네트워크는 WPA3만 허용하며, 이 화면은 WPA3를 지원하지 않을 수 있습니다. WPA2를 허용하는 네트워크를 사용해 보세요."/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." ko="이 노즐은 다른 노즐과 익스트루더 모터를 함께 사용합니다. 노즐 하나만 따로 프레셔 어드밴스를 튜닝할 수 없습니다."/>
   <translation tag="This nozzle size can&apos;t be changed here" ko="이 노즐 크기는 여기에서 변경할 수 없습니다"/>
   <translation tag="This one is best" ko="이 항목이 가장 좋습니다"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." ko="이 작업은 직접 확인이 필요합니다. 프린터 곁에서 각 스트립이 출력되는 것을 지켜보고, 너무 낮게 눌리면 즉시 중단하세요."/>

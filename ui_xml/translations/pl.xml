@@ -3760,6 +3760,7 @@
   <translation tag="No networks found" pl="Nie znaleziono sieci"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" pl="Nie zapisano nowej siatki jako „{}”"/>
   <translation tag="No notifications" pl="Brak powiadomień"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." pl="Żadna dysza nie jest zamontowana. Pobierz narzędzie i spróbuj ponownie."/>
   <translation tag="No objects" pl="Brak obiektów"/>
   <translation tag="No objects defined for this print" pl="Ten wydruk nie ma zdefiniowanych obiektów"/>
   <translation tag="No other toolhead can take over this print." pl="Żadna inna głowica nie może przejąć tego wydruku."/>
@@ -6450,6 +6451,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" pl="Wygląda to na {}, ale jest skonfigurowane jako {}"/>
   <translation tag="This may take up to 30 seconds" pl="To może potrwać do 30 sekund"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." pl="Ta sieć dopuszcza tylko WPA3, którego ten ekran może nie obsługiwać. Spróbuj sieci, która dopuszcza WPA2."/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." pl="Ta dysza dzieli silnik ekstrudera z innymi dyszami. Nie można dostroić pressure advance tylko dla jednej z nich."/>
   <translation tag="This nozzle size can&apos;t be changed here" pl="Rozmiaru tej dyszy nie można tu zmienić"/>
   <translation tag="This one is best" pl="Ten jest najlepszy"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." pl="Ten test wymaga twojej obecności. Zostań przy drukarce i obserwuj każdy pasek podczas druku: jeśli któryś zejdzie za nisko, od razu się wycofaj."/>

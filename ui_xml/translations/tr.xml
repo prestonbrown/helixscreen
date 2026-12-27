@@ -3700,6 +3700,7 @@
   <translation tag="No networks found" tr="Ağ bulunamadı"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" tr="&apos;{}&apos; adıyla yeni tabla haritası kaydedilmedi"/>
   <translation tag="No notifications" tr="Bildirim yok"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." tr="Takılı nozul yok. Bir takım takın ve yeniden deneyin."/>
   <translation tag="No objects" tr="Nesne yok"/>
   <translation tag="No objects defined for this print" tr="Bu baskı için nesne tanımlanmamış"/>
   <translation tag="No other toolhead can take over this print." tr="Bu baskıyı devralabilecek başka baskı kafası yok."/>
@@ -6378,6 +6379,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" tr="Bu cihaz {} gibi görünüyor ancak {} olarak yapılandırılmış"/>
   <translation tag="This may take up to 30 seconds" tr="Bu işlem 30 saniyeye kadar sürebilir"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." tr="Bu ağ yalnızca WPA3&apos;e izin veriyor; bu ekran WPA3&apos;ü desteklemeyebilir. WPA2&apos;ye izin veren bir ağ deneyin."/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." tr="Bu nozul, ekstruder motorunu diğer nozullarla paylaşıyor. Pressure Advance yalnızca biri için ayarlanamaz."/>
   <translation tag="This nozzle size can&apos;t be changed here" tr="Nozul boyutu burada değiştirilemez"/>
   <translation tag="This one is best" tr="En iyisi bu"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." tr="Bu test manuel takip gerektirir. Yazıcının yanında kalın ve her şeridi baskı sırasında izleyin. Nozul fazla alçalırsa hemen geri çekilin."/>

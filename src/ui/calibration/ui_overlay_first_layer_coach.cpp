@@ -21,7 +21,6 @@
 #include "core/temperature_units.h"
 #include "core/timer_guard.h"
 #include "gcode_response_lines.h"
-#include "klipper_extruder_naming.h"
 #include "max_flow.h"
 #include "nozzle_size.h"
 #include "pa_tower_start.h"
@@ -34,6 +33,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "system/usage_actions.h"
+#include "tool_state.h"
 #include "z_offset_utils.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -293,7 +293,8 @@ helix::coach::PrintParams FirstLayerCoachOverlay::build_params() const {
     auto& state = get_printer_state();
     p.heated_bed = state.get_discovery().has_heater_bed();
     p.heater = state.temperature_state().active_extruder_name();
-    if (p.heater.empty()) {
+    const auto& tools = helix::ToolState::instance();
+    if (p.heater.empty() && !tools.has_multiple_extruders()) {
         p.heater = "extruder";
     }
     p.filament_diameter_mm = state.get_discovery().filament_diameter_mm();
@@ -303,11 +304,13 @@ helix::coach::PrintParams FirstLayerCoachOverlay::build_params() const {
     } else {
         p.area = {};
     }
-    const int tool = helix::tool_number_for_extruder(p.heater).value_or(0);
-    p.nozzle_diameter_mm = static_cast<float>(
-        helix::nozzle_size::head_nozzle(helix::nozzle_size::inputs_from_state(state), tool)
-            .value_or(helix::nozzle_size::kDefaultNozzleMm));
-    p.max_flow_mm3_s = helix::max_flow::limit_for(p.material, std::string(), tool).mm3_s;
+    p.nozzle_diameter_mm =
+        static_cast<float>(helix::nozzle_size::nozzle_on_extruder(state, p.heater)
+                               .value_or(helix::nozzle_size::kDefaultNozzleMm));
+    p.max_flow_mm3_s =
+        helix::max_flow::limit_for(p.material, std::string(),
+                                   tools.head_number_for_nozzle(p.heater).value_or(-1))
+            .mm3_s;
     helix::coach::hold_to_flow_limit(p);
     return p;
 }
@@ -401,6 +404,10 @@ void FirstLayerCoachOverlay::begin_upload() {
         return;
     }
     auto params = build_params();
+    if (const auto reason = test_print_nozzle_refusal(params.heater); !reason.empty()) {
+        fail_start(reason);
+        return;
+    }
     run_layer_mm_ = helix::coach::layer_height_mm(params);
     const int start = helix::zoffset::displayed_z_offset_microns(get_printer_state());
     const auto limits = current_limits(params);

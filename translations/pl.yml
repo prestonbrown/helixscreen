@@ -1,5 +1,7 @@
 locale: pl
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: 'Żadna dysza nie jest zamontowana. Pobierz narzędzie i spróbuj ponownie.'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Ta dysza dzieli silnik ekstrudera z innymi dyszami. Nie można dostroić pressure advance tylko dla jednej z nich.'
   'Uses the start commands this printer''s maker set.': 'Używa poleceń startowych producenta drukarki.'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'Drukarka nie ma makra startowego, więc HelixScreen bazuje osie i ją nagrzewa.'
   'Uses your printer''s {} macro.': 'Używa makra {} Twojej drukarki.'

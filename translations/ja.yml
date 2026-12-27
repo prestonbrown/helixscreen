@@ -1,5 +1,7 @@
 locale: ja
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: 'ノズルが装着されていません。ツールを装着してから、もう一度お試しください。'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'このノズルはエクストルーダーモーターを他のノズルと共有しています。1つのノズルだけの Pressure Advance は調整できません。'
   'Uses the start commands this printer''s maker set.': 'プリンターメーカーの開始コマンドを使用します。'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'このプリンターには開始マクロがないため、HelixScreenがホーミングと加熱を行います。'
   'Uses your printer''s {} macro.': 'プリンターの{}マクロを使用します。'

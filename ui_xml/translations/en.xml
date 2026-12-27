@@ -3700,6 +3700,7 @@
   <translation tag="No networks found" en="No networks found"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" en="No new mesh was stored as &apos;{}&apos;"/>
   <translation tag="No notifications" en="No notifications"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." en="No nozzle is mounted. Pick up a tool, then try again."/>
   <translation tag="No objects" en="No objects"/>
   <translation tag="No objects defined for this print" en="No objects defined for this print"/>
   <translation tag="No other toolhead can take over this print." en="No other toolhead can take over this print."/>
@@ -6378,6 +6379,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" en="This looks like a {}, but it is set up as a {}"/>
   <translation tag="This may take up to 30 seconds" en="This may take up to 30 seconds"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." en="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2."/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." en="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone."/>
   <translation tag="This nozzle size can&apos;t be changed here" en="This nozzle size can&apos;t be changed here"/>
   <translation tag="This one is best" en="This one is best"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." en="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once."/>

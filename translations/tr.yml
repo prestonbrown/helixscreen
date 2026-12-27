@@ -1,5 +1,7 @@
 locale: tr
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: 'Takılı nozul yok. Bir takım takın ve yeniden deneyin.'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Bu nozul, ekstruder motorunu diğer nozullarla paylaşıyor. Pressure Advance yalnızca biri için ayarlanamaz.'
   'Uses the start commands this printer''s maker set.': 'Yazıcı üreticisinin başlangıç komutlarını kullanır.'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'Yazıcınızda başlangıç makrosu yok, bu yüzden HelixScreen referans alır ve ısıtır.'
   'Uses your printer''s {} macro.': 'Yazıcınızın {} makrosunu kullanır.'

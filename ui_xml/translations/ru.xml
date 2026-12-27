@@ -3760,6 +3760,7 @@
   <translation tag="No networks found" ru="Сети не найдены"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" ru="Новая сетка не сохранена как &apos;{}&apos;"/>
   <translation tag="No notifications" ru="Нет уведомлений"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." ru="Сопло не установлено. Установите инструмент и повторите попытку."/>
   <translation tag="No objects" ru="Нет объектов"/>
   <translation tag="No objects defined for this print" ru="Для этой печати не определены объекты"/>
   <translation tag="No other toolhead can take over this print." ru="Ни одна другая печатающая головка не может продолжить эту печать."/>
@@ -6450,6 +6451,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" ru="Похоже, это {}, но принтер настроен как {}"/>
   <translation tag="This may take up to 30 seconds" ru="Это может занять до 30 секунд"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." ru="Эта сеть допускает только WPA3, который этот экран может не поддерживать. Попробуйте сеть с поддержкой WPA2."/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." ru="Это сопло использует общий с другими соплами мотор экструдера. Настроить Pressure Advance только для одного из них нельзя."/>
   <translation tag="This nozzle size can&apos;t be changed here" ru="Размер этого сопла здесь изменить нельзя"/>
   <translation tag="This one is best" ru="Эта лучшая"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." ru="Этот тест требует вашего присутствия. Оставайтесь у принтера и следите за каждой полоской во время печати: если какая-то пойдёт слишком низко, сразу поднимитесь."/>

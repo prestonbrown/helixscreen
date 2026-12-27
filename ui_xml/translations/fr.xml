@@ -3708,6 +3708,7 @@
   <translation tag="No networks found" fr="Aucun réseau trouvé"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" fr="Aucun nouveau maillage n&apos;a été enregistré sous &apos;{}&apos;"/>
   <translation tag="No notifications" fr="Aucune notification"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." fr="Aucune buse n&apos;est montée. Montez un outil, puis réessayez."/>
   <translation tag="No objects" fr="Aucun objet"/>
   <translation tag="No objects defined for this print" fr="Aucun objet défini pour cette impression"/>
   <translation tag="No other toolhead can take over this print." fr="Aucune autre tête d&apos;outil ne peut reprendre cette impression."/>
@@ -6386,6 +6387,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" fr="Cette imprimante ressemble à une {}, mais elle est configurée comme {}"/>
   <translation tag="This may take up to 30 seconds" fr="Cela peut prendre jusqu&apos;à 30 secondes"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." fr="Ce réseau n&apos;accepte que le WPA3, que cet écran peut ne pas prendre en charge. Essayez un réseau qui accepte le WPA2."/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." fr="Cette buse partage son moteur d&apos;extrudeur avec d&apos;autres buses. Le Pressure Advance ne peut pas être réglé pour une seule d&apos;entre elles."/>
   <translation tag="This nozzle size can&apos;t be changed here" fr="La taille de cette buse ne peut pas être modifiée ici"/>
   <translation tag="This one is best" fr="C&apos;est la meilleure"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." fr="Ce test demande votre présence. Restez près de l&apos;imprimante et regardez chaque bande s&apos;imprimer : si l&apos;une est trop basse, remontez aussitôt."/>

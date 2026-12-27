@@ -1,5 +1,7 @@
 locale: ko
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: '장착된 노즐이 없습니다. 툴을 픽업한 후 다시 시도하세요.'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: '이 노즐은 다른 노즐과 익스트루더 모터를 함께 사용합니다. 노즐 하나만 따로 프레셔 어드밴스를 튜닝할 수 없습니다.'
   'Uses the start commands this printer''s maker set.': '프린터 제조사의 시작 명령을 사용합니다.'
   'Your printer has no start macro, so HelixScreen homes and heats it.': '프린터에 시작 매크로가 없어 HelixScreen이 홈 이동과 가열을 합니다.'
   'Uses your printer''s {} macro.': '프린터의 {} 매크로를 사용합니다.'

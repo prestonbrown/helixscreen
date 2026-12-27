@@ -1,5 +1,7 @@
 locale: nl
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: 'Er is geen nozzle gemonteerd. Pak een tool op en probeer het opnieuw.'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Deze nozzle deelt de extrudermotor met andere nozzles. Pressure advance kan niet voor één ervan apart worden afgesteld.'
   'Uses the start commands this printer''s maker set.': 'Gebruikt de startcommando''s van de printerfabrikant.'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'Je printer heeft geen startmacro, dus HelixScreen homet en verwarmt hem.'
   'Uses your printer''s {} macro.': 'Gebruikt de macro {} van je printer.'

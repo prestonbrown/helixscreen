@@ -3700,6 +3700,7 @@
   <translation tag="No networks found" zh="未找到网络"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" zh="没有新的网格保存为 &apos;{}&apos;"/>
   <translation tag="No notifications" zh="无通知"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." zh="未安装喷嘴。请先装上工具，然后重试。"/>
   <translation tag="No objects" zh="无对象"/>
   <translation tag="No objects defined for this print" zh="此次打印未定义对象"/>
   <translation tag="No other toolhead can take over this print." zh="没有其他工具头可以接替此次打印。"/>
@@ -6378,6 +6379,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" zh="这台打印机看起来是 {}，但被设置为 {}"/>
   <translation tag="This may take up to 30 seconds" zh="这可能需要 30 秒"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." zh="此网络仅允许 WPA3，此屏幕可能不支持。请尝试允许 WPA2 的网络。"/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." zh="此喷嘴与其他喷嘴共用挤出机电机，无法单独为其中一个调整压力提前。"/>
   <translation tag="This nozzle size can&apos;t be changed here" zh="此处无法更改该喷嘴尺寸"/>
   <translation tag="This one is best" zh="这条最好"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." zh="这项测试需要你在场。请守在打印机旁，观看每条测试条的打印：如果某条太低，立即后退。"/>
