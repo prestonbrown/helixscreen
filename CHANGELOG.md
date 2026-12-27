@@ -5,9 +5,9 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.0-beta.4] - 2026-12-27
+## [1.2.0-beta.5] - 2026-12-27
 
-The fourth beta of the 1.2 line. You can now measure and correct a printer's skew from the screen, print a test cube, and see why a grayed-out button is grayed out. Most dialogs that asked for more than one answer are now full pages, the spool editor and Print Tuning are redesigned, and there is a new default look. It also has early support for the Sovol M1D and many fixes to filament systems, cameras and power-loss recovery.
+This beta follows beta.3; beta.4 was never released. You can now measure and correct a printer's skew from the screen, print a test cube, and see why a grayed-out button is grayed out. Most dialogs that asked for more than one answer are now full pages, the spool editor and Print Tuning are redesigned, and there is a new default look. It also has early support for the Sovol M1D and many fixes to filament systems, cameras and power-loss recovery.
 
 ### Added
 
@@ -87,6 +87,7 @@ The fourth beta of the 1.2 line. You can now measure and correct a printer's ske
 - **Old chamber glow** no longer stays behind after you change the printer picture.
 - **Clocks in western Canada** (#2467) are right again.
 - **Frozen touchscreen** - a hung Wi-Fi driver no longer stops the screen from responding.
+- **Wi-Fi setup** - a network counts as connected only once the connection holds, and Disconnect stops a join still in progress. The network test also works where the system does not let apps ping, as on a Sonic Pad.
 - **Cameras** - a dead camera shows as dead everywhere, an old picture never passes as live, and a changed camera list is noticed without a restart.
 - **Remote screen login** (#2453) works again behind nginx.
 - **K-Touch** - an update that stalls on weak Wi-Fi continues where it stopped.
@@ -12019,7 +12020,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
-[1.2.0-beta.4]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.3...v1.2.0-beta.4
+[1.2.0-beta.5]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.3...v1.2.0-beta.5
 [1.2.0-beta.3]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.2...v1.2.0-beta.3
 [1.2.0-beta.2]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.1...v1.2.0-beta.2
 [1.2.0-beta.1]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.12...v1.2.0-beta.1
