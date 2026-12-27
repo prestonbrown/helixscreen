@@ -317,11 +317,13 @@ class SpoolmanSlotSaver {
      *
      * @param spool_id Spoolman spool ID to repoint
      * @param new_filament_id Target filament_id to set on the spool
+     * @param color_words The new color in words, for the color name the spool may carry
+     *        (spoolman::patch_recolored_spool())
      * @param on_success Called when the PATCH succeeds
      * @param on_error Called with the MoonrakerError if the PATCH fails
      */
-    void repoint_spool(int spool_id, int new_filament_id, VoidCallback on_success,
-                       ErrorCallback on_error);
+    void repoint_spool(int spool_id, int new_filament_id, const std::string& color_words,
+                       VoidCallback on_success, ErrorCallback on_error);
 
   private:
     IMoonrakerAPI* api_;

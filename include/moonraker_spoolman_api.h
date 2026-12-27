@@ -55,6 +55,10 @@ std::string parse_extra_orca_filament_id(const nlohmann::json& extra);
 /// so the key is whatever the user or a tool registered. Empty when there is none.
 std::string parse_extra_color_name(const nlohmann::json& extra);
 
+/// Set every color name @p extra holds (the fields parse_extra_color_name() reads) to
+/// @p name. False, and nothing changed, when it holds none.
+bool rename_extra_color(nlohmann::json& extra, const std::string& name);
+
 /// @p value encoded for an extra field of @p field_type, the inverse of
 /// parse_extra_number(): a text field gets a quoted string, every other type
 /// the bare number.
@@ -126,6 +130,13 @@ class MoonrakerSpoolmanAPI : public helix::ISpoolmanAPI {
     void get_spoolman_spool(int spool_id, helix::SpoolCallback on_success, ErrorCallback on_error,
                             bool silent = false) override;
 
+    void get_spoolman_spool_record(int spool_id,
+                                   std::function<void(const nlohmann::json&)> on_success,
+                                   ErrorCallback on_error) override;
+
+    void count_spoolman_filament_spools(int filament_id, std::function<void(int)> on_success,
+                                        ErrorCallback on_error) override;
+
     /**
      * @brief Set the active spool for filament tracking
      *
@@ -184,20 +195,6 @@ class MoonrakerSpoolmanAPI : public helix::ISpoolmanAPI {
      */
     void update_spoolman_filament(int filament_id, const nlohmann::json& filament_data,
                                   SuccessCallback on_success, ErrorCallback on_error) override;
-
-    /**
-     * @brief Update a filament's color in Spoolman
-     *
-     * WARNING: This affects ALL spools using this filament definition.
-     *
-     * @param filament_id Spoolman filament ID (not spool ID!)
-     * @param color_hex New color as hex string (e.g., "#FF0000")
-     * @param on_success Called when update succeeds
-     * @param on_error Called on failure
-     */
-    void update_spoolman_filament_color(int filament_id, const std::string& color_hex,
-                                        SuccessCallback on_success,
-                                        ErrorCallback on_error) override;
 
     void set_spoolman_filament_extra_number(int filament_id, const std::string& key,
                                             const std::string& display_name, double value,

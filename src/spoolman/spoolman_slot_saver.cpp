@@ -9,6 +9,7 @@
 #include "filament_variants.h"
 #include "i_moonraker_api.h"
 #include "lane_translation.h"
+#include "spool_recolor.h"
 #include "spoolman_catalog_search.h"
 #include "spoolman_manager.h"
 
@@ -361,13 +362,15 @@ void SpoolmanSlotSaver::save_impl(const SlotInfo& original, const SlotInfo& edit
 
         NewFilament filament = new_filament_for(original, edited);
         filament.replaces_filament_of_spool = spool_id;
+        const std::string color_words =
+            spoolman::color_words(filament.color_hex, filament.multi_color_hexes);
         const float weight = edited.remaining_weight_g;
         const int original_filament_id = original.spoolman_filament_id;
         const bool weight_changed = changes.spool_level;
 
         resolve_filament(
             edited.brand, filament,
-            [this, spool_id, weight, original_filament_id, weight_changed,
+            [this, spool_id, weight, original_filament_id, weight_changed, color_words,
              on_complete](int vendor_id, int filament_id) {
                 // If we resolved to the SAME filament, skip repoint
                 // (but still do weight if that also changed).
@@ -397,7 +400,7 @@ void SpoolmanSlotSaver::save_impl(const SlotInfo& original, const SlotInfo& edit
 
                 // Different filament — repoint the spool at it.
                 repoint_spool(
-                    spool_id, filament_id,
+                    spool_id, filament_id, color_words,
                     [this, spool_id, weight, vendor_id, filament_id, weight_changed,
                      on_complete]() {
                         if (weight_changed) {
@@ -662,13 +665,15 @@ void SpoolmanSlotSaver::post_filament(int vendor_id, const NewFilament& filament
         on_error);
 }
 
-void SpoolmanSlotSaver::repoint_spool(int spool_id, int new_filament_id, VoidCallback on_success,
+void SpoolmanSlotSaver::repoint_spool(int spool_id, int new_filament_id,
+                                      const std::string& color_words, VoidCallback on_success,
                                       ErrorCallback on_error) {
     nlohmann::json patch;
     patch["filament_id"] = new_filament_id;
     spdlog::info("[SpoolmanSlotSaver] Repointing spool {} -> filament {}", spool_id,
                  new_filament_id);
-    api_->spoolman().update_spoolman_spool(spool_id, patch, on_success, on_error);
+    spoolman::patch_recolored_spool(api_->spoolman(), spool_id, patch, color_words, on_success,
+                                    on_error);
 }
 
 } // namespace helix

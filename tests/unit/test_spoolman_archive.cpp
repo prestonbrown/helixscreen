@@ -21,7 +21,6 @@
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "settings_manager.h"
-#include "spool_source_spoolman.h"
 #include "spoolman_manager.h"
 #include "spoolman_types.h"
 #include "test_helpers/unique_temp_dir.h"
@@ -216,31 +215,6 @@ TEST_CASE("a queued refresh on a resurrected shell panel does nothing", "[spoolm
 
     REQUIRE(0 == std::memcmp(&before, &node, sizeof(lv_subject_t)));
     node = pristine; // ~Subject frees this node
-}
-
-TEST_CASE("a Spoolman spool edit patches the spool, and its filament only when that changed",
-          "[spoolman][spool_source]") {
-    SpoolmanArchiveFixture f;
-    SpoolInfo original = make_spool(41, "Ambrosia Pink");
-    original.filament_id = 7;
-    SpoolInfo edited = original;
-    edited.comment = "dried";
-    const bool recolored = GENERATE(false, true);
-    if (recolored) {
-        edited.color_hex = "112233";
-    }
-    int saved = 0;
-    helix::SpoolmanSpoolSource().edit(
-        original, edited, [&] { ++saved; }, [](const std::string& m) { FAIL(m); });
-    CHECK(saved == 1);
-    auto& server = f.client.spoolman_mock();
-    REQUIRE(server.spool_updates.size() == 1);
-    CHECK(server.spool_updates[0].patch == nlohmann::json{{"comment", "dried"}});
-    REQUIRE(server.filament_updates.size() == (recolored ? 1u : 0u));
-    if (recolored) {
-        CHECK(server.filament_updates[0].filament_id == 7);
-        CHECK(server.filament_updates[0].data == nlohmann::json{{"color_hex", "112233"}});
-    }
 }
 
 namespace {

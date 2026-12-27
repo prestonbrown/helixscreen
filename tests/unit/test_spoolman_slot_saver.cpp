@@ -7,6 +7,7 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_spoolman.h"
 #include "printer_state.h"
+#include "spool_source_spoolman.h"
 #include "spoolman_catalog_search.h"
 #include "spoolman_slot_saver.h"
 #include "spoolman_types.h"
@@ -109,6 +110,12 @@ TEST_CASE("SpoolmanSlotSaver save: an incomplete or unchanged slot sends Spoolma
              e.product_name = "PLA+ 2.0";
          },
          Intent::UpdateLinked, true, false, false, false},
+        {"an edit that unlinks the spool",
+         [](SlotInfo&, SlotInfo& e) {
+             e.material = "PETG";
+             e.remaining_weight_g = 111.0f;
+         },
+         Intent::UnlinkLocalOnly, true, false, false, false},
     };
     for (const Row& r : rows) {
         CAPTURE(r.what);
@@ -248,6 +255,90 @@ TEST_CASE("SpoolmanSlotSaver save: a filament edit finds or creates a record and
     }
 }
 
+TEST_CASE("a recolor in the spool editor changes that spool alone", "[spoolman][slot_saver]") {
+    struct Row {
+        const char* what;
+        std::function<void(SaverApiFixture&, std::vector<SpoolInfo>&)> setup;
+        bool in_place;
+        const char* created; // name of the filament made, "" for none
+        int filament_id;     // the spool's afterward
+        const char* color_name;
+        bool saved = true;
+        const char* color = "#1A237E";
+    };
+    const Row rows[] = {
+        {"no new color", [](auto&, auto&) {}, false, "", 100, "Dark Red", true, "8B0000"},
+        {"its only spool", [](auto&, auto& s) { s.pop_back(); }, true, "", 100, "Navy"},
+        {"shared", [](auto&, auto&) {}, false, "PLA Matte Navy", 500, "Navy"},
+        {"shared with an archived spool",
+         [](auto& f, auto&) {
+             f.api.spoolman().update_spoolman_spool(43, {{"archived", true}}, nullptr, nullptr);
+         },
+         false, "PLA Matte Navy", 500, "Navy"},
+        {"shared, and the navy one exists",
+         [](auto& f, auto&) {
+             f.client.spoolman_mock().add_filament(200, 1, "PLA", "1A237E", "PLA Matte Navy");
+         },
+         false, "", 200, "Navy"},
+        {"no saved name", [](auto&, auto& s) { s[0].color_name.clear(); }, false, "PLA Matte Navy",
+         500, ""},
+        {"a name field that refuses the write",
+         [](auto& f, auto&) { f.client.spoolman_mock().refuse_spool_patch_key = "extra"; }, false,
+         "PLA Matte Navy", 500, "Dark Red"},
+        {"a move that fails",
+         [](auto& f, auto&) { f.client.spoolman_mock().refuse_spool_patch_key = "filament_id"; },
+         false, "PLA Matte Navy", 100, "Dark Red", false},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.what);
+        SaverApiFixture f;
+        auto& mock = f.client.spoolman_mock();
+        mock.add_vendor(1, "Polymaker");
+        mock.add_filament(100, 1, "PLA", "8B0000", "PLA Matte Dark Red");
+        mock.next_created_filament_id = 500;
+        serve_only_linked_spool(f.client);
+        auto& spools = mock.get_mock_spools();
+        spools[0].filament_id = 100;
+        spools[0].vendor_id = 1;
+        spools[0].material = "PLA";
+        spools[0].filament_name = "PLA Matte Dark Red";
+        spools[0].color_hex = "8B0000";
+        spools[0].color_name = "Dark Red";
+        spools.push_back(SpoolInfo(spools[0]));
+        spools[1].id = 43;
+        r.setup(f, spools);
+
+        const SpoolInfo original = spools[0];
+        SpoolInfo edited = original;
+        edited.color_hex = r.color;
+        edited.location = "Shelf B";
+        edited.spool_weight_g = 195;
+        std::optional<bool> saved;
+        SpoolmanSpoolSource(&f.api).edit(
+            original, edited, [&] { saved = true; }, [&](const std::string&) { saved = false; });
+
+        CHECK(saved == r.saved);
+        CHECK(spools[0].filament_id == r.filament_id);
+        CHECK(spools[0].color_name == r.color_name);
+        CHECK(spools[0].location == (r.saved ? "Shelf B" : ""));
+        // Spoolman serves the spool's own empty weight, not its filament's.
+        CHECK(spools[0].spool_weight_g == (r.saved ? 195 : original.spool_weight_g));
+        CHECK(mock.filament_updates.size() == (r.in_place ? 1u : 0u));
+        if (spools.size() > 1) {
+            CHECK(spools[1].color_hex == "8B0000");
+            CHECK(spools[1].color_name == "Dark Red");
+        }
+        REQUIRE(mock.created_filaments.size() == (*r.created ? 1u : 0u));
+        if (*r.created) {
+            const auto& made = mock.created_filaments[0];
+            CHECK(made["name"] == r.created);
+            CHECK(made["color_hex"] == "#1A237E");
+            CHECK(made["vendor_id"] == 1);
+            CHECK(made["weight"] == 750);
+        }
+    }
+}
+
 TEST_CASE("SpoolmanSlotSaver is_filament_complete: a brand, a material and a chosen colour",
           "[spoolman][slot_saver]") {
     const auto slot = [](const char* brand, const char* material, uint32_t rgb) {
@@ -289,57 +380,6 @@ TEST_CASE_METHOD(SaverApiFixture,
     for (const auto& rec : client.spoolman_mock().spool_updates) {
         CHECK(rec.spool_id != original.spoolman_id);
     }
-}
-
-TEST_CASE_METHOD(SaverApiFixture, "SpoolmanSlotSaver UnlinkLocalOnly writes nothing to Spoolman",
-                 "[spoolman][slot_saver][intent]") {
-    SlotInfo original = make_test_slot();
-    SlotInfo edited = original;
-    edited.material = "PETG";
-    edited.remaining_weight_g = 111.0f;
-
-    SpoolmanSlotSaver saver(&api);
-    SaveResult got{};
-    saver.save(original, edited, SpoolmanSlotSaver::LinkIntent::UnlinkLocalOnly,
-               [&](const SaveResult& r) { got = r; });
-
-    REQUIRE(got.success);
-    CHECK(client.spoolman_mock().spool_updates.empty());
-    CHECK(client.spoolman_mock().weight_updates.empty());
-}
-
-TEST_CASE("build_spool_patches: a spool weight edit reaches the spool the display reads",
-          "[spoolman][slot_saver]") {
-    // Spoolman copies the filament's spool_weight onto a spool when it is
-    // created and serves the spool's own value from then on, which is what
-    // the edit modal shows.
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
-    std::optional<SpoolInfo> original;
-    api.spoolman().get_spoolman_spool(
-        1, [&](const std::optional<SpoolInfo>& s) { original = s; }, nullptr);
-    REQUIRE(original.has_value());
-    SpoolInfo edited = *original;
-    edited.spool_weight_g = original->spool_weight_g + 55.0;
-
-    nlohmann::json spool_patch;
-    nlohmann::json filament_patch;
-    SpoolmanSlotSaver::build_spool_patches(*original, edited, spool_patch, filament_patch);
-    if (!spool_patch.empty()) {
-        api.spoolman().update_spoolman_spool(edited.id, spool_patch, nullptr, nullptr);
-    }
-    if (!filament_patch.empty()) {
-        api.spoolman().update_spoolman_filament(edited.filament_id, filament_patch, nullptr,
-                                                nullptr);
-    }
-
-    std::optional<SpoolInfo> reread;
-    api.spoolman().get_spoolman_spool(
-        1, [&](const std::optional<SpoolInfo>& s) { reread = s; }, nullptr);
-    REQUIRE(reread.has_value());
-    CHECK(reread->spool_weight_g == Catch::Approx(edited.spool_weight_g));
 }
 
 // The Orca preset id names one filament, so it goes when the spool lands on another.

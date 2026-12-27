@@ -165,4 +165,8 @@ std::string get_color_name_from_hex(uint32_t rgb);
 /// does needs no color added from the hex, which may well call the same color otherwise.
 bool mentions_color(std::string_view text);
 
+/// @p text without its color words and the shade in front of one: "PLA Matte Dark Blue" gives
+/// "PLA Matte". Words are what whitespace separates.
+std::string without_color_words(std::string_view text);
+
 } // namespace helix

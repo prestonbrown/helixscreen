@@ -164,30 +164,34 @@ std::string helix::spoolman_detail::parse_extra_orca_filament_id(const nlohmann:
     return {};
 }
 
+namespace {
+
+constexpr std::string_view kColorNameKey = "color_name";
+
+/// The color name field @p key of an extra dict holds, empty when it holds none.
+std::string color_name_field(std::string_view key, const nlohmann::json& value) {
+    constexpr std::string_view kSuffix = "_color_name";
+    const bool named = key == kColorNameKey || (key.size() > kSuffix.size() &&
+                                                key.substr(key.size() - kSuffix.size()) == kSuffix);
+    if (!named || !value.is_string()) {
+        return {};
+    }
+    const auto decoded = nlohmann::json::parse(value.get_ref<const std::string&>(), nullptr, false);
+    return decoded.is_string()
+               ? std::string(helix::text_io::trim(decoded.get_ref<const std::string&>()))
+               : std::string();
+}
+
+} // namespace
+
 std::string helix::spoolman_detail::parse_extra_color_name(const nlohmann::json& extra) {
     if (!extra.is_object()) {
         return {};
     }
-    constexpr std::string_view kKey = "color_name";
-    constexpr std::string_view kSuffix = "_color_name";
     std::string prefixed;
     for (auto it = extra.begin(); it != extra.end(); ++it) {
-        const std::string_view key = it.key();
-        const bool exact = key == kKey;
-        if (!it->is_string() || !(exact || (key.size() > kSuffix.size() &&
-                                            key.substr(key.size() - kSuffix.size()) == kSuffix))) {
-            continue;
-        }
-        const auto decoded =
-            nlohmann::json::parse(it->get_ref<const std::string&>(), nullptr, false);
-        if (!decoded.is_string()) {
-            continue;
-        }
-        std::string name(helix::text_io::trim(decoded.get_ref<const std::string&>()));
-        if (name.empty()) {
-            continue;
-        }
-        if (exact) {
+        std::string name = color_name_field(it.key(), *it);
+        if (!name.empty() && it.key() == kColorNameKey) {
             return name;
         }
         if (prefixed.empty()) {
@@ -195,6 +199,20 @@ std::string helix::spoolman_detail::parse_extra_color_name(const nlohmann::json&
         }
     }
     return prefixed;
+}
+
+bool helix::spoolman_detail::rename_extra_color(nlohmann::json& extra, const std::string& name) {
+    if (!extra.is_object()) {
+        return false;
+    }
+    bool renamed = false;
+    for (auto it = extra.begin(); it != extra.end(); ++it) {
+        if (!color_name_field(it.key(), *it).empty()) {
+            *it = nlohmann::json(name).dump();
+            renamed = true;
+        }
+    }
+    return renamed;
 }
 
 std::string helix::spoolman_detail::encode_extra_number(const std::string& field_type,
@@ -387,6 +405,53 @@ void MoonrakerSpoolmanAPI::get_spoolman_spool(int spool_id, SpoolCallback on_suc
         0, silent);
 }
 
+void MoonrakerSpoolmanAPI::get_spoolman_spool_record(
+    int spool_id, std::function<void(const nlohmann::json&)> on_success, ErrorCallback on_error) {
+    json params;
+    params["request_method"] = "GET";
+    params["path"] = "/v1/spool/" + std::to_string(spool_id);
+    client_.send_jsonrpc(
+        "server.spoolman.proxy", params,
+        [on_success, on_error](const json& response) {
+            if (const json* result = json_util::find_object(response, "result")) {
+                on_success(*result);
+            } else if (on_error) {
+                on_error(
+                    MoonrakerError::unknown("Spoolman returned no spool", "server.spoolman.proxy"));
+            }
+        },
+        on_error);
+}
+
+void MoonrakerSpoolmanAPI::count_spoolman_filament_spools(int filament_id,
+                                                          std::function<void(int)> on_success,
+                                                          ErrorCallback on_error) {
+    json params;
+    params["request_method"] = "GET";
+    params["path"] =
+        "/v1/spool?filament.id=" + std::to_string(filament_id) + "&allow_archived=true";
+    client_.send_jsonrpc(
+        "server.spoolman.proxy", params,
+        [filament_id, on_success, on_error](const json& response) {
+            const json* result = json_util::find_array(response, "result");
+            if (!result) {
+                if (on_error) {
+                    on_error(MoonrakerError::unknown("Spoolman returned no spool list",
+                                                     "server.spoolman.proxy"));
+                }
+                return;
+            }
+            // Counted here too: a server that ignores the filter answers with every spool.
+            int count = 0;
+            for (const auto& spool : *result) {
+                const json* filament = json_util::find_object(spool, "filament");
+                count += filament && safe_int(*filament, "id", 0) == filament_id ? 1 : 0;
+            }
+            on_success(count);
+        },
+        on_error);
+}
+
 void MoonrakerSpoolmanAPI::set_active_spool(int spool_id, SuccessCallback on_success,
                                             ErrorCallback on_error) {
     spdlog::info("[SpoolmanAPI] set_active_spool({})", spool_id);
@@ -548,31 +613,6 @@ void MoonrakerSpoolmanAPI::set_spoolman_filament_extra_number(
             client_.send_jsonrpc(
                 "server.spoolman.proxy", define_params,
                 [patch](const json& /*response*/) { patch("float"); }, on_error);
-        },
-        on_error);
-}
-
-void MoonrakerSpoolmanAPI::update_spoolman_filament_color(int filament_id,
-                                                          const std::string& color_hex,
-                                                          SuccessCallback on_success,
-                                                          ErrorCallback on_error) {
-    spdlog::info("[SpoolmanAPI] Updating filament {} color to {}", filament_id, color_hex);
-
-    nlohmann::json body;
-    body["color_hex"] = color_hex;
-
-    nlohmann::json params;
-    params["request_method"] = "PATCH";
-    params["path"] = "/v1/filament/" + std::to_string(filament_id);
-    params["body"] = body;
-
-    client_.send_jsonrpc(
-        "server.spoolman.proxy", params,
-        [on_success, filament_id, color_hex](const json& /*response*/) {
-            spdlog::debug("[SpoolmanAPI] Filament {} color updated to {}", filament_id, color_hex);
-            if (on_success) {
-                on_success();
-            }
         },
         on_error);
 }

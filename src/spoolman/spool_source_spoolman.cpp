@@ -3,6 +3,8 @@
 
 #include "app_globals.h"
 #include "i_moonraker_api.h"
+#include "spool_recolor.h"
+#include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
 
 #include <spdlog/spdlog.h>
@@ -63,27 +65,21 @@ void SpoolmanSpoolSource::edit(const SpoolInfo& original, const SpoolInfo& edite
         fail("API not available");
         return;
     }
-    // The spool's own fields first, then the filament's, which every spool of it shares.
     nlohmann::json spool_patch;
     nlohmann::json filament_patch;
     SpoolmanSlotSaver::build_spool_patches(original, edited, spool_patch, filament_patch);
 
-    const int filament_id = edited.filament_id;
+    const int spool_id = edited.id;
+    const auto saved = [spool_id, ok]() {
+        SpoolmanManager::invalidate_identity(spool_id);
+        ok();
+    };
     const auto on_error = [fail](const MoonrakerError& err) { fail(err.message); };
-    if (!spool_patch.empty()) {
-        a->spoolman().update_spoolman_spool(
-            edited.id, spool_patch,
-            [a, filament_id, filament_patch, ok, on_error]() {
-                if (!filament_patch.empty() && filament_id > 0) {
-                    a->spoolman().update_spoolman_filament(filament_id, filament_patch, ok,
-                                                           on_error);
-                } else {
-                    ok();
-                }
-            },
-            on_error);
-    } else if (!filament_patch.empty() && filament_id > 0) {
-        a->spoolman().update_spoolman_filament(filament_id, filament_patch, ok, on_error);
+    if (!filament_patch.empty()) {
+        spoolman::recolor_spool(a->spoolman(), spool_id, spool_patch, filament_patch, saved,
+                                on_error);
+    } else if (!spool_patch.empty()) {
+        a->spoolman().update_spoolman_spool(spool_id, spool_patch, saved, on_error);
     } else {
         ok();
     }

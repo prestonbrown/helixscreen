@@ -117,17 +117,7 @@ class IdentityCacheFixture : public LVGLTestFixture {
   public:
     IdentityCacheFixture() {
         get_printer_state().init_subjects(false);
-        // AmsState's subjects too: the identity tests assert on
-        // slots_version, and bump_slots_version()'s get+set on a
-        // never-initialized lv_subject_t warns and DROPS both writes — the
-        // counter stays 0 while the cache still fills, and the test fails as
-        // 0 > 0. In-family an earlier case's ams.init_subjects(false) hides
-        // this (shard composition, not scheduling, is the flake); run alone
-        // at case granularity nothing initializes the subject. Production
-        // cannot hit this (subject_initializer brings AmsState up before
-        // SpoolmanManager can poll), so this is test self-sufficiency, not a
-        // product fix — the file asserts on AmsState state, so the file owns
-        // initializing it.
+        // bump_slots_version() drops its writes on a subject nothing initialized.
         AmsState::instance().init_subjects(true);
         IdTA::reset(SpoolmanManager::instance());
         AmsState::instance().clear_external_spool_info();
@@ -379,7 +369,6 @@ TEST_CASE_METHOD(IdentityCacheFixture,
 
     SlotInfo slot = h.backend->get_slot_info(0);
     slot.spoolman_id = 1;
-    // Exactly what mock spool 1 reports: the weights-unchanged early return fires.
     slot.remaining_weight_g = 850.0f;
     slot.total_weight_g = 1000.0f;
     helix::test::apply_edit(*h.backend, 0, slot);
@@ -422,8 +411,6 @@ TEST_CASE_METHOD(IdentityCacheFixture,
     REQUIRE(name != nullptr);
     REQUIRE(std::string(lv_subject_get_string(name)).empty());
 
-    // A lane only Spoolman can name picks the vendor up when the identity
-    // lands, with no slot change to carry it.
     h.poll();
     const auto identity = SpoolmanManager::find_identity(1);
     REQUIRE(identity.has_value());
@@ -433,7 +420,6 @@ TEST_CASE_METHOD(IdentityCacheFixture,
 
     SpoolmanManager::clear_identity_cache();
     AmsState::instance().sync_from_backend();
-    // The slot itself carries no name: only the identity can supply one.
     REQUIRE(std::string(lv_subject_get_string(name)).empty());
 
     h.poll();

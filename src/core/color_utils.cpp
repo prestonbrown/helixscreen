@@ -392,4 +392,31 @@ bool mentions_color(std::string_view text) {
     return false;
 }
 
+std::string without_color_words(std::string_view text) {
+    std::vector<std::string_view> kept;
+    const auto is_shade = [](std::string_view word) {
+        return std::any_of(
+            kLightnessNames.begin(), kLightnessNames.end(),
+            [word](std::string_view shade) { return text_io::equals_ignore_case(word, shade); });
+    };
+    constexpr std::string_view kSpace = " \t";
+    for (size_t i = text.find_first_not_of(kSpace); i != std::string_view::npos;) {
+        const size_t end = std::min(text.find_first_of(kSpace, i), text.size());
+        const std::string_view word = text.substr(i, end - i);
+        if (mentions_color(word)) {
+            while (!kept.empty() && is_shade(kept.back())) {
+                kept.pop_back();
+            }
+        } else {
+            kept.push_back(word);
+        }
+        i = text.find_first_not_of(kSpace, end);
+    }
+    std::string out;
+    for (const std::string_view word : kept) {
+        out.append(out.empty() ? "" : " ").append(word);
+    }
+    return out;
+}
+
 } // namespace helix

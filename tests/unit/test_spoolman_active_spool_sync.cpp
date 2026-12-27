@@ -89,14 +89,14 @@ class RecordingSpoolman : public helix::ISpoolmanAPI {
     }
 
     void get_spoolman_spools(helix::SpoolListCallback, ErrorCallback) override {}
+    void get_spoolman_spool_record(int, std::function<void(const json&)>, ErrorCallback) override {}
+    void count_spoolman_filament_spools(int, std::function<void(int)>, ErrorCallback) override {}
     void set_active_spool(int, SuccessCallback, ErrorCallback) override {}
     void get_spool_usage_history(int, std::function<void(const std::vector<FilamentUsageRecord>&)>,
                                  ErrorCallback) override {}
     void update_spoolman_spool_weight(int, double, SuccessCallback, ErrorCallback) override {}
     void update_spoolman_spool(int, const json&, SuccessCallback, ErrorCallback) override {}
     void update_spoolman_filament(int, const json&, SuccessCallback, ErrorCallback) override {}
-    void update_spoolman_filament_color(int, const std::string&, SuccessCallback,
-                                        ErrorCallback) override {}
     void set_spoolman_filament_extra_number(int, const std::string&, const std::string&, double,
                                             SuccessCallback, ErrorCallback) override {}
     void get_spoolman_currency(std::function<void(const std::string&)>, ErrorCallback) override {}

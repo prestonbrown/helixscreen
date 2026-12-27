@@ -703,6 +703,17 @@ class ISpoolmanAPI {
     virtual void get_spoolman_spool(int spool_id, helix::SpoolCallback on_success,
                                     ErrorCallback on_error, bool silent = false) = 0;
 
+    /// The spool's record as Spoolman sends it, its filament and every extra field included,
+    /// for a write that has to carry fields SpoolInfo does not hold.
+    virtual void get_spoolman_spool_record(int spool_id,
+                                           std::function<void(const nlohmann::json&)> on_success,
+                                           ErrorCallback on_error) = 0;
+
+    /// How many spools are of filament @p filament_id, archived ones included.
+    virtual void count_spoolman_filament_spools(int filament_id,
+                                                std::function<void(int)> on_success,
+                                                ErrorCallback on_error) = 0;
+
     virtual void set_active_spool(int spool_id, SuccessCallback on_success,
                                   ErrorCallback on_error) = 0;
 
@@ -720,10 +731,6 @@ class ISpoolmanAPI {
 
     virtual void update_spoolman_filament(int filament_id, const nlohmann::json& filament_data,
                                           SuccessCallback on_success, ErrorCallback on_error) = 0;
-
-    virtual void update_spoolman_filament_color(int filament_id, const std::string& color_hex,
-                                                SuccessCallback on_success,
-                                                ErrorCallback on_error) = 0;
 
     /// Set a numeric extra field on a filament. Spoolman rejects an extra key
     /// it has no field definition for, so the field is defined first (as a
