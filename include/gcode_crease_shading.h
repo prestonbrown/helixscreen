@@ -13,7 +13,7 @@
 
 /**
  * @file gcode_crease_shading.h
- * @brief Crease darkening for the 2D preview, from neighbouring layers' walls.
+ * @brief Crease darkening for the 2D preview, from neighboring layers' walls.
  *
  * A wall segment's surface normal is estimated from where the outer walls of
  * the layers directly below and above it sit. Walking down to the wall below
@@ -23,14 +23,14 @@
  * surface, a step inward) they bend. The bend angle is how sharply the normal
  * breaks, and that is what darkens the segment.
  *
- * Only outer walls take part, as both queries and neighbours: they are what the
+ * Only outer walls take part, as both queries and neighbors: they are what the
  * preview shows of a model's surface, and an infill or top-skin segment has no
  * wall continuing it, so asking it for a bend would darken every top surface.
  */
 namespace helix::gcode::crease {
 
 /// Walls further than this from a segment do not continue it: the profile
-/// treats the neighbour as absent, which reads as a right-angle edge. Past
+/// treats the neighbor as absent, which reads as a right-angle edge. Past
 /// about 5 layer heights the computed bend is within a few degrees of that
 /// anyway, so a wider search would only cost lookups.
 constexpr float kSearchRadiusMm = 1.0f;
@@ -75,31 +75,31 @@ constexpr float kBendFullRad = 1.5708f; // 90°
 constexpr float kCreaseFloor = 0.55f;
 
 /// A layer further than this from the one being shaded, in Z, is not its
-/// neighbour. Sequential printing puts a later object's first layer straight
+/// neighbor. Sequential printing puts a later object's first layer straight
 /// after an earlier object's top layer in file order, many millimetres away;
 /// reading that as "the layer below" would make every first layer a ledge.
-constexpr float kMaxNeighbourDzMm = 2.0f;
+constexpr float kMaxNeighborDzMm = 2.0f;
 
 /// How many layers each side are searched for a continuing wall. Objects
 /// sliced at different layer heights interleave in file order (0.2mm and
 /// 0.3mm objects give layers at 0.2, 0.3, 0.4, 0.6, ...), so the next layer
 /// down may hold only another object's walls; the one past it finds this
 /// object again.
-constexpr int kNeighbourDepth = 2;
+constexpr int kNeighborDepth = 2;
 
 /// Is a layer `dz` away (positive in the direction being searched) close
-/// enough to count as a neighbour?
-inline bool plausible_neighbour_dz(float dz) {
-    return dz > 0.001f && dz <= kMaxNeighbourDzMm;
+/// enough to count as a neighbor?
+inline bool plausible_neighbor_dz(float dz) {
+    return dz > 0.001f && dz <= kMaxNeighborDzMm;
 }
 
-/// Does this segment take part in crease shading, as a query or a neighbour?
+/// Does this segment take part in crease shading, as a query or a neighbor?
 inline bool is_crease_wall(const ToolpathSegment& seg) {
     return seg.is_extrusion && is_outer_wall(seg.feature_type);
 }
 
 /// What the profile found on one side of a segment.
-struct Neighbour {
+struct Neighbor {
     enum class Kind : uint8_t {
         NoLayer, ///< No plausible layer there (below the first layer, or too far in Z)
         Missing, ///< A layer, but no wall within kSearchRadiusMm
@@ -115,7 +115,7 @@ struct Neighbour {
  * @brief Bend of a wall's vertical profile at one segment, in radians.
  *
  * 0 for a straight profile (vertical, or sloped at a constant angle), pi/2 for
- * a right-angle edge. A neighbour missing on ONE side is a right-angle edge
+ * a right-angle edge. A neighbor missing on ONE side is a right-angle edge
  * when the other side continues straight: the wall stops (a rim) or juts out
  * (an overhang ledge) by more than the search radius. Missing on BOTH sides is
  * a terrace step on a shallow slope, each layer stepping further than the
@@ -126,7 +126,7 @@ struct Neighbour {
  * is the bed, which is not a crease, and an unreadable layer on either side
  * is no crease rather than a guess.
  */
-float profile_bend(const Neighbour& below, const Neighbour& above);
+float profile_bend(const Neighbor& below, const Neighbor& above);
 
 /// Brightness multiplier for a bend: 1 up to kBendStartRad, easing down to
 /// kCreaseFloor at kBendFullRad and beyond.
@@ -164,9 +164,9 @@ class WallGrid {
     ///
     /// `hint`, when given, carries the piece the previous lookup landed on.
     /// Pieces are stored in wall order, so a query further along the same
-    /// wall checks that piece and its neighbours first, and stops there
+    /// wall checks that piece and its neighbors first, and stops there
     /// when one is within `snap`: any nearer answer would snap to the same
-    /// zero offset in find_neighbour().
+    /// zero offset in find_neighbor().
     bool nearest(glm::vec2 p, glm::vec2& out, uint32_t* hint = nullptr, float snap = 0.0f) const;
 
     /// Bytes held by the grid's buffers (capacity, not size).
@@ -215,19 +215,19 @@ class SampleSpacer {
 /**
  * @brief The layers searched on one side of a layer, nearest first.
  *
- * Holds up to kNeighbourDepth grids that passed plausible_neighbour_dz(), with
+ * Holds up to kNeighborDepth grids that passed plausible_neighbor_dz(), with
  * each one's distance in Z and its own lookup hint.
  */
-struct NeighbourSide {
-    std::array<const WallGrid*, kNeighbourDepth> grids{};
-    std::array<float, kNeighbourDepth> dz{};
-    std::array<uint32_t, kNeighbourDepth> hints = make_hints();
+struct NeighborSide {
+    std::array<const WallGrid*, kNeighborDepth> grids{};
+    std::array<float, kNeighborDepth> dz{};
+    std::array<uint32_t, kNeighborDepth> hints = make_hints();
     int count = 0;
     /// A layer on this side could not be read, so the side proves nothing.
     bool unreadable = false;
 
     void add(const WallGrid* grid, float layer_dz) {
-        if (count < kNeighbourDepth) {
+        if (count < kNeighborDepth) {
             grids[count] = grid;
             dz[count] = layer_dz;
             ++count;
@@ -237,19 +237,19 @@ struct NeighbourSide {
     /// The nearest layer with a wall near `p`: Found from the first layer
     /// that has one, Missing when none does, NoLayer when no layer was
     /// plausible, Unknown when one was unreadable.
-    Neighbour lookup(glm::vec2 p);
+    Neighbor lookup(glm::vec2 p);
 
   private:
-    static std::array<uint32_t, kNeighbourDepth> make_hints() {
-        std::array<uint32_t, kNeighbourDepth> h{};
+    static std::array<uint32_t, kNeighborDepth> make_hints() {
+        std::array<uint32_t, kNeighborDepth> h{};
         h.fill(std::numeric_limits<uint32_t>::max());
         return h;
     }
 };
 
-/// Look up a point against one neighbouring layer's grid, `dz` away in Z.
+/// Look up a point against one neighboring layer's grid, `dz` away in Z.
 /// A null grid means there is no layer there. `hint` is passed through to
 /// WallGrid::nearest(); keep one per grid.
-Neighbour find_neighbour(const WallGrid* grid, glm::vec2 p, float dz, uint32_t* hint = nullptr);
+Neighbor find_neighbor(const WallGrid* grid, glm::vec2 p, float dz, uint32_t* hint = nullptr);
 
 } // namespace helix::gcode::crease

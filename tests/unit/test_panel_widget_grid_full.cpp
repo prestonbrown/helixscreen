@@ -335,10 +335,10 @@ TEST_CASE_METHOD(GridFullFixture, "A widget a full grid cannot seat is kept and 
 }
 
 // The anchored pass grows a saved span until the widget's fits_at() accepts it. Growth goes
-// into free tracks or not at all: a saved neighbour keeps its place and span, and a shifted
+// into free tracks or not at all: a saved neighbor keeps its place and span, and a shifted
 // seat is drawn but never written over the saved origin.
 TEST_CASE_METHOD(GridFullFixture, "A saved widget grows only into free tracks",
-                 "[panel_widget][manager][grow_neighbour]") {
+                 "[panel_widget][manager][grow_neighbor]") {
     const int cols = grid_cols();
     const int rows = grid_rows();
     REQUIRE(cols >= 12); // three widgets side by side on one band
