@@ -118,7 +118,8 @@ TEST_CASE("QIDI Box turns the nozzle off after a load or unload that failed, not
 }
 
 TEST_CASE("QIDI Box sends nothing of a load whose homing failed", "[ams][qidi_box][homing_guard]") {
-    get_printer_state().update_from_status(json{{"webhooks", {{"state", "ready"}}}});
+    get_printer_state().update_from_status(
+        json{{"webhooks", {{"state", "ready"}}}, {"toolhead", {{"homed_axes", ""}}}});
     helix::ui::UpdateQueue::instance().drain_until_empty();
     helix::test::StartedBackend<AmsBackendQidi> backend;
     REQUIRE(backend.load_filament(2).success());
