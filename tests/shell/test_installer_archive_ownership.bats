@@ -32,7 +32,7 @@ _gzip_tar_recipe_lines() {
     fi
     # The zip recipe is still there, so an empty result means no tarball rather
     # than a cross.mk this grep no longer understands.
-    grep -qE "^$(printf '\t').*zip -qr \.\./helixscreen-" "$CROSS_MK"
+    grep -qE "^$(printf '\t').*zip -9qr \.\./helixscreen-" "$CROSS_MK"
 }
 
 # Root extracting restores the archive's owner unless told not to. `-o` is the one
