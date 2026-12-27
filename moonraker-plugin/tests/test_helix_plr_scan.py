@@ -411,7 +411,7 @@ def test_the_in_flight_line_is_aligned_with_toolhead_position(blocked):
 # --------------------------------------------------------------------------
 
 from helix_plr_scan import ExcludedObjectOpen, ResumePoint, find_tallest, leave_excluded_object  # noqa: E402
-from helix_plr_scan import skew_in_force, unskewed  # noqa: E402
+from helix_plr_scan import skew_applied, unskewed  # noqa: E402
 
 
 def point_at(data, marker, method="measured"):
@@ -532,11 +532,17 @@ def test_a_cut_under_skew_correction_is_found_in_the_files_frame(skew, method):
     assert resume_point(stream, found, unskewed(snapshot, skew), 0.0, 1.0).method == method
 
 
-@pytest.mark.parametrize("head_x, on", [(99.5, True), (100.0, False)])
-def test_a_cleared_skew_profile_keeps_its_name_but_is_not_in_force(head_x, on):
+@pytest.mark.parametrize("skew, head_x, on", [
+    ((0.005, 0.0, 0.0), 99.5, True),
+    ((0.005, 0.0, 0.0), 100.0, False),     # cleared: the profile's name stays
+    ((0.005, 0.0, 0.0), 60.0, None),       # midway through a move bed_mesh split
+    (None, 100.0, False),
+    (None, 99.5, None),
+])
+def test_where_the_head_was_sent_tells_whether_skew_correction_was_on(skew, head_x, on):
     snapshot = {"gcode_pos": [90.0, 100.0, 1.0, 0.0], "gcode_offset": [10.0, 0.0, 0.0, 0.0],
                 "toolhead_pos": [head_x, 100.0, 1.0, 0.0]}
-    assert skew_in_force(snapshot, (0.005, 0.0, 0.0)) is on
+    assert skew_applied(snapshot, skew) is on
 
 
 def test_no_jog_beside_something_taller_printed_since():

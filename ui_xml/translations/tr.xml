@@ -5315,6 +5315,7 @@
   <translation tag="Size" tr="Boyut"/>
   <translation tag="Skew" tr="Eğiklik"/>
   <translation tag="Skew and shrinkage" tr="Eğiklik ve büzülme"/>
+  <translation tag="Skew correction may be different" tr="Eğiklik düzeltmesi farklı olabilir"/>
   <translation tag="Skinny dip" tr="İnce daldırma (skinny dip)"/>
   <translation tag="Skip" tr="Atla"/>
   <translation tag="Skip Objects..." tr="Nesneleri atla..."/>

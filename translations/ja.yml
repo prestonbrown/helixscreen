@@ -4997,6 +4997,7 @@ translations:
   Resume preparation failed: 再開準備に失敗しました
   Resume reloads the saved bed mesh: 再開時に保存されたベッドメッシュを再読み込み
   Resume without the bed mesh: "ベッドメッシュなしで再開する"
+  Skew correction may be different: "スキュー補正が異なる可能性があります"
   Resumes at the start of the next layer.: "次のレイヤーの最初から再開します。"
   Resuming is not set up for this printer.: このプリンターでは再開が設定されていません。
   Resuming print...: 印刷を再開中...

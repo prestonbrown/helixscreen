@@ -4997,6 +4997,7 @@ translations:
   Resume preparation failed: Vorbereitung zum Fortsetzen fehlgeschlagen
   Resume reloads the saved bed mesh: Fortsetzen lädt das gespeicherte Bettnetz neu
   Resume without the bed mesh: "Ohne Bettnetz fortsetzen"
+  Skew correction may be different: "Schräglagenkorrektur kann abweichen"
   Resumes at the start of the next layer.: "Setzt am Anfang der nächsten Schicht fort."
   Resuming is not set up for this printer.: Fortsetzen ist für diesen Drucker nicht eingerichtet.
   Resuming print...: Druck fortsetzen...

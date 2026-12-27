@@ -5315,6 +5315,7 @@
   <translation tag="Size" ko="크기"/>
   <translation tag="Skew" ko="틀어짐"/>
   <translation tag="Skew and shrinkage" ko="틀어짐 및 수축"/>
+  <translation tag="Skew correction may be different" ko="틀어짐 보정이 다를 수 있음"/>
   <translation tag="Skinny dip" ko="얇게 녹여 빼기"/>
   <translation tag="Skip" ko="건너뛰기"/>
   <translation tag="Skip Objects..." ko="오브젝트 건너뛰기..."/>

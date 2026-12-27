@@ -855,10 +855,11 @@ confirm step, and the plan's `requires` follows (`nozzle_clear` + `z_jogged`, or
 
 | Property | Value |
 |----------|-------|
-| Values | comma list of `mesh_unavailable`, `cold_bed`, `layer_start` |
+| Values | comma list of `mesh_unavailable`, `skew_unknown`, `cold_bed`, `layer_start` |
 | Default | none |
 
-Plan warnings. `mesh_unavailable` adds `accept_no_mesh` to `requires`; `cold_bed`
+Plan warnings. `mesh_unavailable` adds `accept_no_mesh` to `requires`, `skew_unknown`
+adds `accept_skew_unknown`; `cold_bed`
 reports the bed 30°C under its 60°C target, which the app reads as a cold bed and
 asks `accept_cold_bed` for; `layer_start` reports `method: "layer_start"`, the
 wizard's note that the print resumes at the start of the next layer, and adds

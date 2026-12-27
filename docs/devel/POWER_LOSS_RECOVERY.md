@@ -321,7 +321,7 @@ analysis (`helix_analysis.py`) writes for every G-code file on upload, in the fo
 | Step | What happens |
 |------|-------------|
 | Offer | `status`, then `plan`. A long scan answers `pending` and follows with `helix_print:plr_plan_ready` (delivered as `notify_plr_plan_ready`); the wizard asks `plan` again then. A `plan_ready` carrying `error`, or a plan still `pending` after `plan_ready`, fails the wizard with that message instead of starting the scan over |
-| Checks | File (its display name, as Print Status shows it), layer and Z from the plan; the confirmations asked before anything moves: `part_attached`, plus `nozzle_clear` at tier 1, `accept_no_mesh` for a `mesh_unavailable` warning, `accept_next_layer` for a `layer_start` warning, `accept_cold_bed` when the bed has cooled more than `kPlrColdBedDiffC` below target, and anything else in the plan's `requires` |
+| Checks | File (its display name, as Print Status shows it), layer and Z from the plan; the confirmations asked before anything moves: `part_attached`, plus `nozzle_clear` at tier 1, `accept_no_mesh` for a `mesh_unavailable` warning, `accept_skew_unknown` for a `skew_unknown` warning, `accept_next_layer` for a `layer_start` warning, `accept_cold_bed` when the bed has cooled more than `kPlrColdBedDiffC` below target, and anything else in the plan's `requires` |
 | Preparing | `prepare`: steps `bed_wait`, `chamber_wait`, `nozzle_in_place` (bed and nozzle heat together where the nozzle stopped, so the print re-grips and the nozzle lets go of it before anything moves), then on the generic backend `lift`, `nozzle_standby` (the nozzle drops to standby until commit re-heats it), `home_xy`, and at tier 1 `position` (over the resume point); the QIDI backend's prepare runs `nozzle_standby` after the heat and moves nothing, and the Checks button reads Start Heating there instead of Heat and Home (`plr_prepare_moves_head()`). `helix_print:plr_progress` (`notify_plr_progress`, `{plan_id, step, state}` with state `running` / `done` / `failed`) names each; the wizard shows the `running` step and the live bed temperature |
 | ZStep | Tier 2 confirms the height the steppers held (`z_confirmed`); the text follows `plr_z_step_kind()`: lifted and homed on the generic backend, not moved since the outage on QIDI. Tier 1 jogs the nozzle down to touch the part (`z_jogged`), 0.05 / 0.1 / 1 mm steps through the motion panel's coalesced relative move, on the Z adjuster the Z offset calibration uses (its tape with `bed="none"`, step chips and a Raise / Lower pair named for what moves on Z; the tape gives way at the micro breakpoint); Resume stays disabled until a downward jog has landed (the part top is where the user lowered the nozzle to), and waits while a jog is still moving |
 | Committing | `commit` with every confirmation given and `z_reference` `part_top` (tier 1) or `trusted` (tier 2): steps `bed_wait`, `chamber_wait`, `nozzle_in_place` (back to print temperature where the nozzle stands), then on the generic backend `z_reference` (tier 1), `restore`, `heat_nozzle`, `purge`, `move_to_resume`, `start`; the QIDI backend's commit runs its heat steps inside `start`; the print starts at the resume offset |
@@ -602,9 +602,16 @@ publishes both ends in one status frame, `toolhead.position` and
    taken as `SET_PRINT_STATS_INFO` is read, seconds ahead of the nozzle.
    **Skew correction** moves the nozzle off the file's coordinates, so the snapshot holds
    the active profile's name, and `unskewed` takes the profile's factors off the measured
-   positions before anything below. `SET_SKEW CLEAR=1` leaves the name standing, so
-   `skew_in_force` compares `toolhead_pos` with `gcode_pos` first. The resume loads the
-   profile again, or clears the correction, before the nozzle goes to the part.
+   positions before anything below. The name alone does not tell: `SET_SKEW CLEAR=1`
+   leaves it standing. So each save compares `toolhead_pos` with `gcode_pos`
+   (`skew_applied`) and stores `skew_on`; a frame that does not tell keeps the last answer
+   for `SKEW_KEEP_S`. The resume parks and purges uncorrected, then loads the profile, or
+   keeps it cleared, before the nozzle goes to the part.
+   With `[skew_correction]` configured and no answer, the plan carries `skew_unknown` and
+   needs `accept_skew_unknown`. That is a profile loaded but never saved with
+   `SAVE_CONFIG`, `SET_SKEW` with measured lengths, or a vendor Klipper whose
+   skew correction module reports no status (K1, Sovol, Snapmaker U1). Such a printer
+   resumes without a question when the head was seen at uncorrected positions.
 2. **Walk back** (`locate_executed_line`) from the head, subtracting each line's
    toolhead-E change (firmware retracts count `retract_length`) until it reaches
    `live_pos.e`; a line with no E change is matched by XY. A candidate counts only when
@@ -734,7 +741,7 @@ start macro and first layer included, with the part on the bed.
    `bed_mesh` fades it). When the resume cannot load that mesh, no move follows the bed,
    so the mesh at the resume line is taken off again; without known mesh points the plan
    is refused when the two spots differ (`mesh_unknown`). Then it lifts again.
-3. `restore`: skew correction, mesh, `SET_GCODE_OFFSET`, pressure advance, velocity limits,
+3. `restore`: skew correction cleared, mesh, `SET_GCODE_OFFSET`, pressure advance, velocity limits,
    `SET_RETRACTION`, M220/M221, other heater and temperature-fan targets, macro
    variables.
 4. `heat_nozzle`, `purge`: to the purge line (or, without one or before a purge macro,
@@ -822,10 +829,11 @@ for an unlisted printer, the XY homing check's code (`delta_kinematics`,
 - Confirmations (`requires`): `part_attached` and `z_confirmed` at tier 2;
   `part_attached`, `nozzle_clear` and `z_jogged` at tier 1; plus `accept_no_mesh`
   (`mesh_unavailable`), `accept_cold_bed` (bed more than 10 °C under target,
-  `COLD_BED_DIFF_C`) and `accept_next_layer` (`layer_start`). `commit` refuses a missing
+  `COLD_BED_DIFF_C`), `accept_next_layer` (`layer_start`) and `accept_skew_unknown`
+  (`skew_unknown`). `commit` refuses a missing
   one, the wrong `z_reference` for the tier, and a `plan_id` that is not the latest or
   whose snapshot changed.
-- Warnings: `layer_start`, `mesh_unavailable`, `cold_bed`, `no_purge_location`.
+- Warnings: `layer_start`, `mesh_unavailable`, `skew_unknown`, `cold_bed`, `no_purge_location`.
   `restores`: `bed_mesh`, `gcode_offset`, `pressure_advance`, `velocity_limits`,
   `retraction`, `speed_factor`, `extrude_factor`, `objects`, `excluded_objects`, `fans`,
   `macro_vars`.

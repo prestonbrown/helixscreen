@@ -44,7 +44,7 @@ E_TOL_MM = 1e-3
 # is on it this exactly. Parallel walls are further apart.
 ON_PATH_TOL_MM = 0.05
 
-# A head this close to where the G-code sent it went there uncorrected.
+# A head this close to a predicted position is at it.
 SKEW_TOL_MM = 1e-4
 
 # A nozzle this close to a line's Z, mesh compensation taken off, is at that
@@ -151,18 +151,25 @@ def _skewed(p: Sequence[float], skew: Skew) -> Tuple[float, float]:
     return p[0] - p[1] * xy - p[2] * (xz - xy * yz), p[1] - p[2] * yz
 
 
-def skew_in_force(snapshot: dict, skew: Skew) -> bool:
-    """Whether the snapshot's moves went through `skew`. SET_SKEW CLEAR=1 turns
-    the correction off and leaves the profile's name standing, so the head
-    position is compared with the G-code position it came from."""
+def skew_applied(snapshot: dict, skew: Optional[Skew]) -> Optional[bool]:
+    """Whether the snapshot's moves were corrected, by where the head was sent:
+    to the G-code position itself, or to where `skew` puts it. None when it was
+    at neither, as in the middle of a move bed_mesh split or over an excluded
+    object, or when `skew` is unknown. The profile's name does not tell:
+    SET_SKEW CLEAR=1 leaves it standing."""
     head, gcode = snapshot.get("toolhead_pos"), snapshot.get("gcode_pos")
     if not head or not gcode:
-        return True
+        return None
+    if skew is not None and not any(skew):
+        return True  # loading it is the same as clearing
     offset = snapshot.get("gcode_offset") or (0.0, 0.0, 0.0)
     asked = [gcode[i] + offset[i] for i in range(3)]
-    plain = math.hypot(head[0] - asked[0], head[1] - asked[1])
+    plain = math.hypot(head[0] - asked[0], head[1] - asked[1]) <= SKEW_TOL_MM
+    if skew is None:
+        return False if plain else None
     x, y = _skewed(asked, skew)
-    return plain > SKEW_TOL_MM or math.hypot(head[0] - x, head[1] - y) <= plain
+    corrected = math.hypot(head[0] - x, head[1] - y) <= SKEW_TOL_MM
+    return corrected if corrected != plain else None
 
 
 def unskewed(snapshot: dict, skew: Optional[Skew]) -> dict:

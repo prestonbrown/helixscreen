@@ -4997,6 +4997,7 @@ translations:
   Resume preparation failed: La preparación para reanudar falló
   Resume reloads the saved bed mesh: Reanudar vuelve a cargar la malla guardada
   Resume without the bed mesh: "Reanudar sin la malla de cama"
+  Skew correction may be different: "La corrección de descuadre puede ser distinta"
   Resumes at the start of the next layer.: "Se reanuda al inicio de la siguiente capa."
   Resuming is not set up for this printer.: La reanudación no está configurada para esta impresora.
   Resuming print...: Reanudando impresión...

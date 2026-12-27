@@ -5086,6 +5086,7 @@ translations:
   Resume preparation failed: Przygotowanie wznowienia nieudane
   Resume reloads the saved bed mesh: Wznowienie wczytuje zapisaną siatkę stołu
   Resume without the bed mesh: "Wznów bez siatki stołu"
+  Skew correction may be different: "Korekcja przekosu może być inna"
   Resumes at the start of the next layer.: "Wznawia od początku następnej warstwy."
   Resuming is not set up for this printer.: Wznawianie nie jest skonfigurowane dla tej drukarki.
   Resuming print...: Wznawianie druku...

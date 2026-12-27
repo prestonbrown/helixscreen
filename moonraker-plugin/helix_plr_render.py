@@ -66,7 +66,8 @@ EXCLUDE_COUNTER_E_MM = 0.001
 EXCLUDE_COUNTER_STATE = "HELIX_PLR_EXCLUDE"
 
 CONFIRMATIONS = ("part_attached", "nozzle_clear", "z_confirmed", "z_jogged",
-                 "accept_no_mesh", "accept_cold_bed", "accept_next_layer")
+                 "accept_no_mesh", "accept_cold_bed", "accept_next_layer",
+                 "accept_skew_unknown")
 
 # Klipper ends an extended command's arguments at any of these.
 _UNSAFE_PARAM_CHARS = set("#*;\n\r\"")
@@ -135,7 +136,8 @@ class ResumePlan(NamedTuple):
     # there is no purge line.
     park_xy: Optional[Tuple[float, float]] = None
     backend: str = "generic"  # "generic" | "qidi_print_state"
-    # The skew_correction profile to load, "" to clear it, None to leave it.
+    # The skew_correction profile to print with, "" for none, None to leave
+    # whatever the printer has.
     skew: Optional[str] = None
 
 
@@ -386,7 +388,9 @@ def _skew_lines(plan: ResumePlan) -> List[str]:
 
 def _restore_lines(plan: ResumePlan) -> List[str]:
     snap = plan.snapshot
-    out = _skew_lines(plan)
+    # The profile is loaded after the park and purge moves: those go to the
+    # edges of travel, and a correction there can ask for a move past them.
+    out = [] if plan.skew is None else ["SET_SKEW CLEAR=1"]
     if plan.mesh_loadable:
         out.append("BED_MESH_PROFILE LOAD=%s" % gcode_param(plan.mesh_loadable))
     offset = snap.get("gcode_offset")
@@ -524,7 +528,8 @@ def render_commit_script(plan: ResumePlan, profile: Any,
     steps.append(("heat_nozzle", _heat_nozzle_lines(plan, profile)))
     steps.append(("purge", _purge_lines(plan, profile)))
     state = plan.state
-    ret = ["G90",
+    ret = (_skew_lines(plan) if plan.skew else []) + [
+           "G90",
            "G1 Z%s F%d" % (_f(_safe_z(plan)), Z_FEED),
            "G1 X%s Y%s F%d" % (_f(rx), _f(ry), TRAVEL_FEED),
            "G1 Z%s F%d" % (_f(rz), Z_FEED),
@@ -602,6 +607,8 @@ def required_confirmations(tier: int, warnings: Sequence[str], bed_cold: bool) -
     if "layer_start" in warnings:
         # The rest of the current layer is skipped.
         out.append("accept_next_layer")
+    if "skew_unknown" in warnings:
+        out.append("accept_skew_unknown")
     return out
 
 

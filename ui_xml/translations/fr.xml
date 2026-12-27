@@ -5323,6 +5323,7 @@
   <translation tag="Size" fr="Taille"/>
   <translation tag="Skew" fr="Équerrage"/>
   <translation tag="Skew and shrinkage" fr="Équerrage et retrait"/>
+  <translation tag="Skew correction may be different" fr="La correction d&apos;équerrage peut différer"/>
   <translation tag="Skinny dip" fr="Skinny dip"/>
   <translation tag="Skip" fr="Passer"/>
   <translation tag="Skip Objects..." fr="Passer des objets..."/>

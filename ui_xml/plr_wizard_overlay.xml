@@ -58,6 +58,11 @@
                        bind_checked="plr_ack_no_mesh">
             <bind_flag_if_eq subject="plr_need_no_mesh" flag="hidden" ref_value="0"/>
           </lv_checkbox>
+          <lv_checkbox name="plr_ack_skew"
+                       width="100%" style_text_font="#font_heading" text="Skew correction may be different"
+                       bind_checked="plr_ack_skew">
+            <bind_flag_if_eq subject="plr_need_skew" flag="hidden" ref_value="0"/>
+          </lv_checkbox>
           <lv_checkbox name="plr_ack_next_layer"
                        width="100%" style_text_font="#font_heading" text="Skip the rest of this layer"
                        bind_checked="plr_ack_next_layer">
@@ -75,7 +80,7 @@
             <event_cb trigger="clicked" callback="on_plr_wizard_abort"/>
           </ui_button>
           <ui_button name="btn_plr_continue" flex_grow="2" bind_text="plr_wizard_continue_text" moves_machine="true">
-            <bind_state_if cond="plr_need_part gt plr_ack_part or plr_need_nozzle gt plr_ack_nozzle or plr_need_no_mesh gt plr_ack_no_mesh or plr_need_next_layer gt plr_ack_next_layer or plr_need_cold_bed gt plr_ack_cold_bed"
+            <bind_state_if cond="plr_need_part gt plr_ack_part or plr_need_nozzle gt plr_ack_nozzle or plr_need_no_mesh gt plr_ack_no_mesh or plr_need_skew gt plr_ack_skew or plr_need_next_layer gt plr_ack_next_layer or plr_need_cold_bed gt plr_ack_cold_bed"
                            state="disabled"/>
             <event_cb trigger="clicked" callback="on_plr_wizard_continue"/>
           </ui_button>

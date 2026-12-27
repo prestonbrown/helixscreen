@@ -5003,6 +5003,7 @@ translations:
   Resume preparation failed: Échec de la préparation à la reprise
   Resume reloads the saved bed mesh: La reprise recharge le maillage enregistré
   Resume without the bed mesh: "Reprendre sans le maillage"
+  Skew correction may be different: "La correction d'équerrage peut différer"
   Resumes at the start of the next layer.: "Reprend au début de la couche suivante."
   Resuming is not set up for this printer.: La reprise n'est pas configurée pour cette imprimante.
   Resuming print...: Reprise de l'impression...

@@ -5315,6 +5315,7 @@
   <translation tag="Size" zh="大小"/>
   <translation tag="Skew" zh="偏斜"/>
   <translation tag="Skew and shrinkage" zh="偏斜与收缩"/>
+  <translation tag="Skew correction may be different" zh="偏斜校正可能不同"/>
   <translation tag="Skinny dip" zh="浸熔"/>
   <translation tag="Skip" zh="跳过"/>
   <translation tag="Skip Objects..." zh="跳过对象..."/>

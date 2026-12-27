@@ -4997,6 +4997,7 @@ translations:
   Resume preparation failed: Не удалось подготовиться к возобновлению
   Resume reloads the saved bed mesh: При возобновлении снова загружается сохранённая сетка
   Resume without the bed mesh: "Продолжить без сетки стола"
+  Skew correction may be different: "Коррекция перекоса может отличаться"
   Resumes at the start of the next layer.: "Продолжит с начала следующего слоя."
   Resuming is not set up for this printer.: Продолжение не настроено для этого принтера.
   Resuming print...: Возобновление печати...

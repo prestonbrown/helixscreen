@@ -4997,6 +4997,7 @@ translations:
   Resume preparation failed: Falha na preparação para retomar
   Resume reloads the saved bed mesh: Retomar recarrega a malha salva
   Resume without the bed mesh: "Retomar sem a malha da mesa"
+  Skew correction may be different: "A correção de skew pode ser diferente"
   Resumes at the start of the next layer.: "Retoma no início da próxima camada."
   Resuming is not set up for this printer.: A retomada não está configurada para esta impressora.
   Resuming print...: Retomando impressão...

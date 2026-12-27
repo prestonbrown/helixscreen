@@ -4973,6 +4973,7 @@ translations:
   Resume preparation failed: Resume preparation failed
   Resume reloads the saved bed mesh: Resume reloads the saved bed mesh
   Resume without the bed mesh: Resume without the bed mesh
+  Skew correction may be different: "Skew correction may be different"
   Resumes at the start of the next layer.: Resumes at the start of the next layer.
   Resuming is not set up for this printer.: Resuming is not set up for this printer.
   'Resuming print...': 'Resuming print...'

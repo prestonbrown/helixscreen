@@ -286,10 +286,12 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: tier 1 resumes only after joggin
 
 TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: plan warnings ask for their confirmations",
                  "[plr][wizard_overlay]") {
-    helix::ScopedEnv warnings{"HELIX_MOCK_PLR_WARNINGS", "mesh_unavailable,cold_bed,layer_start"};
+    helix::ScopedEnv warnings{"HELIX_MOCK_PLR_WARNINGS",
+                              "mesh_unavailable,skew_unknown,cold_bed,layer_start"};
     open();
     REQUIRE(wizard_step() == PlrWizardStep::Checks);
     CHECK(subject("plr_need_no_mesh") == 1);
+    CHECK(subject("plr_need_skew") == 1);
     CHECK(subject("plr_need_cold_bed") == 1);
     CHECK(subject("plr_warn_layer_start") == 1);
     CHECK(subject("plr_need_next_layer") == 1);
@@ -301,8 +303,11 @@ TEST_CASE_METHOD(PlrWizardFixture, "PLR wizard: plan warnings ask for their conf
     set_subject("plr_ack_cold_bed", 1);
     tap_continue();
     CHECK(wizard_step() == PlrWizardStep::Checks);
-    CHECK(client.count(helix::kPlrPrepareRpc) == 0);
     set_subject("plr_ack_next_layer", 1);
+    tap_continue();
+    CHECK(wizard_step() == PlrWizardStep::Checks);
+    CHECK(client.count(helix::kPlrPrepareRpc) == 0);
+    set_subject("plr_ack_skew", 1);
     tap_continue();
     CHECK(wizard_step() == PlrWizardStep::Preparing);
 }

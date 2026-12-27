@@ -361,6 +361,9 @@ SNAPSHOT_SCHEMA = 1
 # Persist at most this often while file_position moves.
 SAVE_INTERVAL_S = 1.0
 
+# How long an answer about skew correction stands for frames that give none.
+SKEW_KEEP_S = 30.0
+
 # Klipper objects a snapshot reads, besides the per-name families below.
 SNAPSHOT_OBJECTS = (
     "print_stats", "virtual_sdcard", "toolhead", "motion_report", "gcode_move",
@@ -1020,6 +1023,7 @@ class HelixPlr:
         self._writing = False
         # (job id, live_pos) of the last snapshot saved.
         self._saved_live = (None, None)  # type: Tuple[Optional[str], Optional[list]]
+        self._skew_seen = (None, None, 0.0)  # type: Tuple[Any, Optional[bool], float]
         self._macro_vars = {}  # type: Dict[str, Tuple[str, ...]]
         self.follower = None  # type: Optional[LayerFollower]
         self._follow_future = None  # type: Optional[Any]
@@ -1370,6 +1374,7 @@ class HelixPlr:
         # The save before this one, for helix_plr_scan.locate_by_x_share.
         job_id, prev_live = self._saved_live
         record["prev_live"] = prev_live if job_id == record["job_id"] else None
+        self._note_skew(now, record)
         reason = self.policy.decide(now, state, record)
         if reason is None:
             return
@@ -1851,20 +1856,33 @@ class HelixPlr:
         self.park_xy = (px, py) if px is not None and py is not None else None
         return self.gantry_settings
 
-    def _skew_factors(self, snapshot: Dict[str, Any]) -> Optional[Tuple[float, float, float]]:
-        """(xy, xz, yz) of the skew profile in force at the snapshot. None when
-        there was none, or printer.cfg does not hold it."""
-        section = _obj(self.gantry_settings or {}, _skew_section(snapshot))
+    def _skew_factors(self, record: Dict[str, Any]) -> Optional[Tuple[float, float, float]]:
+        """(xy, xz, yz) of the record's skew profile. None without one, or when
+        printer.cfg does not hold it: loaded, never saved, and gone with the power."""
+        section = _obj(self.gantry_settings or {}, _skew_section(record))
         factors = _vec([section.get(k) for k in ("xy_skew", "xz_skew", "yz_skew")], 3)
-        if factors is None or not helix_plr_scan.skew_in_force(snapshot, factors):
-            return None
-        return (factors[0], factors[1], factors[2])
+        return None if factors is None else (factors[0], factors[1], factors[2])
 
-    def _skew_to_restore(self, snapshot: Dict[str, Any]) -> Optional[str]:
-        """The profile to load, "" to clear the correction, None to leave it."""
-        if _skew_section(snapshot) not in (self.gantry_settings or {}):
-            return None
-        return snapshot["skew"] if self._skew_factors(snapshot) is not None else ""
+    def _note_skew(self, now: float, record: Dict[str, Any]) -> None:
+        """Set the record's skew_on. A frame that does not tell takes the last
+        answer for the same job and profile, for SKEW_KEEP_S."""
+        key = (record.get("job_id"), record.get("skew"))
+        on = helix_plr_scan.skew_applied(record, self._skew_factors(record))
+        if on is not None:
+            self._skew_seen = (key, on, now)
+        seen_key, seen, at = self._skew_seen
+        record["skew_on"] = seen if seen_key == key and now - at <= SKEW_KEEP_S else None
+
+    def _skew_to_restore(self, snapshot: Dict[str, Any]) -> Tuple[Optional[str], bool]:
+        """(ResumePlan.skew, whether the correction the print had is unknown)."""
+        if "skew_correction" not in (self.gantry_settings or {}):
+            return None, False
+        on = snapshot.get("skew_on")
+        if on is False:
+            return "", False
+        if on and self._skew_factors(snapshot) is not None:
+            return snapshot["skew"], False
+        return None, True
 
     async def _newest_job_status(self, newest: Optional[Dict[str, Any]]) -> Optional[str]:
         if not newest:
@@ -2047,7 +2065,8 @@ class HelixPlr:
         import asyncio
         future = self._plan_submit(
             _scan_and_locate, path, snapshot["file_position"], index_path,
-            identity, helix_plr_scan.unskewed(snapshot, self._skew_factors(snapshot)),
+            identity, helix_plr_scan.unskewed(
+                snapshot, self._skew_factors(snapshot) if snapshot.get("skew_on") else None),
             profile.resume_skip_fraction, self.print_archive(), mesh_z)
         self._pending = future
         self._pending_id = plan_id
@@ -2106,6 +2125,9 @@ class HelixPlr:
                 mesh_loadable = MESH_SECTION
             else:
                 warnings.append("mesh_unavailable")
+        skew, skew_unknown = (None, False) if qidi else self._skew_to_restore(snapshot)
+        if skew_unknown:
+            warnings.append("skew_unknown")
         heaters = snapshot.get("heaters") or {}
         bed_target = (heaters.get("heater_bed") or {}).get("target") or 0.0
         # The snapshot's target, or the file's at the resume point when higher:
@@ -2189,7 +2211,7 @@ class HelixPlr:
             snapshot=snapshot, object_defines=list(scan.object_defines),
             excluded=excluded, mesh=mesh,
             mesh_loadable=mesh_loadable,
-            skew=None if qidi else self._skew_to_restore(snapshot),
+            skew=skew,
             purge_xy=purge, nozzle_target=nozzle,
             bed_target=bed_target, chamber=chamber, macro_vars=macro_vars or {},
             method=point.method, retrace_estimate_mm=point.retrace_estimate_mm,

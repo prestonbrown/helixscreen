@@ -5092,6 +5092,7 @@ translations:
   Resume preparation failed: Voorbereiding hervatten mislukt
   Resume reloads the saved bed mesh: Hervatten laadt de opgeslagen bed mesh opnieuw
   Resume without the bed mesh: "Hervatten zonder bed mesh"
+  Skew correction may be different: "Scheefstandcorrectie kan afwijken"
   Resumes at the start of the next layer.: "Hervat aan het begin van de volgende laag."
   Resuming is not set up for this printer.: Hervatten is niet ingesteld voor deze printer.
   Resuming print...: Print hervatten...

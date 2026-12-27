@@ -4997,6 +4997,7 @@ translations:
   Resume preparation failed: Preparazione alla ripresa fallita
   Resume reloads the saved bed mesh: La ripresa ricarica la mesh salvata
   Resume without the bed mesh: "Riprendi senza mesh del piano"
+  Skew correction may be different: "La correzione del fuorisquadro può differire"
   Resumes at the start of the next layer.: "Riprende dall'inizio dello strato successivo."
   Resuming is not set up for this printer.: La ripresa non è configurata per questa stampante.
   Resuming print...: Ripresa della stampa...

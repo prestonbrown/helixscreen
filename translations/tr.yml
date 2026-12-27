@@ -4934,6 +4934,7 @@ translations:
   "Resume preparation failed": "Baskıya devam hazırlığı başarısız"
   "Resume reloads the saved bed mesh": "Devam Et, kayıtlı tabla yüzey haritasını yeniden yükler"
   Resume without the bed mesh: "Yüzey haritası olmadan sürdür"
+  Skew correction may be different: "Eğiklik düzeltmesi farklı olabilir"
   Resumes at the start of the next layer.: "Sonraki katmanın başından devam eder."
   "Resuming is not set up for this printer.": "Bu yazıcıda baskıya devam etme özelliği ayarlanmamış."
   "Resuming print...": "Baskıya devam ediliyor..."
