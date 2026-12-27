@@ -101,6 +101,16 @@ class WifiBackendNetworkManager : public WifiBackend {
     std::thread connect_thread_;
     std::atomic<bool> scan_active_{false};
     std::atomic<bool> connect_active_{false};
+    /// True while connect_thread_func() runs nmcli: its exit decides the join,
+    /// so a status poll then reports a link it sees but does not announce it.
+    std::atomic<bool> connect_in_flight_{false};
+    /// How long join_held() waits for the link to settle on the joined network.
+    std::chrono::milliseconds join_settle_time_{5000};
+    /// How far apart the two good readings that confirm a join are.
+    std::chrono::milliseconds join_confirm_span_{1000};
+    /// Cleared when nmcli rejects the status poll's `--rescan no` as a usage
+    /// error: nmcli before 1.12 has no such option.
+    std::atomic<bool> list_rescan_option_{true};
 
     // Cached scan results (protected by mutex)
     std::mutex networks_mutex_;
@@ -321,6 +331,33 @@ class WifiBackendNetworkManager : public WifiBackend {
     /// silently drop, or when a profile cannot be read: no retry then.
     bool replaceable_profiles(const std::vector<std::string>& uuids,
                               std::vector<std::string>& replaced);
+
+    /// What the interface showed after nmcli's exit 0.
+    enum class JoinCheck {
+        HELD,        ///< On the network in two readings join_confirm_span_ apart
+        UNCONFIRMED, ///< Seen there with no time for a second reading, or never readable
+        NOT_HELD,
+    };
+
+    /// join_held()'s decision, fed one reading of the interface at a time.
+    struct JoinWatch {
+        std::chrono::steady_clock::time_point deadline;
+        std::chrono::milliseconds confirm_span;
+        std::chrono::steady_clock::time_point next{}; ///< When to read again
+        std::optional<std::chrono::steady_clock::time_point> good_since{};
+        bool state_read = false;
+
+        /// Takes a reading made at `now`: whether the interface is on the
+        /// network, nullopt when it could not be read. Returns the answer once
+        /// there is one, else nullopt with `next` set.
+        std::optional<JoinCheck> take(std::optional<bool> on_network,
+                                      std::chrono::steady_clock::time_point now);
+    };
+
+    /// Whether the interface stays activated on `ssid`, DHCP answered or not,
+    /// which nmcli's exit 0 alone does not show. Waits for up to
+    /// join_settle_time_ but not past `deadline`.
+    JoinCheck join_held(const std::string& ssid, std::chrono::steady_clock::time_point deadline);
 
     // Delete a saved connection profile, selected by "id" (its name) or "uuid".
     // Best-effort, fork/exec to avoid shell injection with caller-supplied SSIDs.

@@ -786,12 +786,14 @@ WiFiError WifiBackendNetworkManager::start_connect(const std::string& clean_ssid
     // Pass SSID/password by value to avoid shared state race conditions.
     // Wrap — EAGAIN throws ([L083]).
     connect_active_ = true;
+    connect_in_flight_ = true;
     try {
         connect_thread_ = helix::make_thread(&WifiBackendNetworkManager::connect_thread_func, this,
                                              clean_ssid, password, is_hidden, saved_join);
     } catch (const std::system_error& e) {
         spdlog::error("[WifiBackend] Failed to spawn connect thread: {}", e.what());
         connect_active_ = false;
+        connect_in_flight_ = false;
         return WiFiError(WiFiResult::BACKEND_ERROR, "Could not start connect", "system busy");
     }
 
@@ -932,9 +934,82 @@ bool WifiBackendNetworkManager::delete_connection_profile(const char* selector,
     return code == 0;
 }
 
+WifiBackendNetworkManager::JoinCheck
+WifiBackendNetworkManager::join_held(const std::string& ssid,
+                                     std::chrono::steady_clock::time_point deadline) {
+    deadline = std::min(deadline, std::chrono::steady_clock::now() + join_settle_time_);
+    auto on_network = [this, &ssid](const ConnectionStatus& status) {
+        if (!status.connected) {
+            return false;
+        }
+        if (status.ssid == ssid) {
+            return true;
+        }
+        // A hidden network can be listed without its SSID, leaving the
+        // profile's name in the status, so ask whose profile is up.
+        const auto active =
+            parse_terse_fields(exec_nmcli("-t -f UUID,DEVICE connection show --active"));
+        for (const auto& uuid : saved_profile_uuids(ssid)) {
+            const auto it = active.find(uuid);
+            if (it != active.end() && it->second == wifi_interface_) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    JoinWatch watch{deadline, join_confirm_span_};
+    while (connect_active_) {
+        std::optional<bool> reading;
+        if (const auto status = poll_status_now()) {
+            reading = on_network(*status);
+        }
+        if (const auto answer = watch.take(reading, std::chrono::steady_clock::now())) {
+            return *answer;
+        }
+        // In slices, so a cancel or shutdown does not wait out the span.
+        while (connect_active_ && std::chrono::steady_clock::now() < watch.next) {
+            std::this_thread::sleep_for(std::min<std::chrono::steady_clock::duration>(
+                watch.next - std::chrono::steady_clock::now(), std::chrono::milliseconds(100)));
+        }
+    }
+    return JoinCheck::UNCONFIRMED; // Canceled: the caller drops the answer.
+}
+
+std::optional<WifiBackendNetworkManager::JoinCheck>
+WifiBackendNetworkManager::JoinWatch::take(std::optional<bool> on_network,
+                                           std::chrono::steady_clock::time_point now) {
+    if (on_network) {
+        state_read = true;
+        if (!*on_network) {
+            good_since.reset();
+        } else if (!good_since) {
+            good_since = now;
+        } else if (now - *good_since >= confirm_span) {
+            return JoinCheck::HELD;
+        }
+    }
+    next = good_since ? *good_since + confirm_span : now;
+    // A reading that was not good is never followed by another at once.
+    if (!on_network.value_or(false)) {
+        next = std::max(next, now + std::chrono::milliseconds(250));
+    }
+    if (now >= deadline || (good_since && next > deadline)) {
+        return good_since || !state_read ? JoinCheck::UNCONFIRMED : JoinCheck::NOT_HELD;
+    }
+    return std::nullopt;
+}
+
 void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::string password,
                                                     bool is_hidden, bool saved_join) {
     spdlog::debug("[WifiBackend] NM: Connect thread started for '{}'", helix::redact::ssid(ssid));
+    // Cleared on every way out, so polls announce a link again once nmcli has spoken.
+    struct InFlight {
+        std::atomic<bool>& flag;
+        ~InFlight() {
+            flag = false;
+        }
+    } in_flight{connect_in_flight_};
 
     const auto join_start = std::chrono::steady_clock::now();
     // Read before the join: nmcli saves a profile for a network it has never
@@ -991,6 +1066,9 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     // after 45 s, so the retry gets what is left of a 40 s budget, or none.
     constexpr auto kJoinBudget = std::chrono::seconds(40);
     constexpr auto kMinRetryTime = std::chrono::seconds(10);
+    // The last moment to check a join and still answer inside the 45 s.
+    const auto confirm_deadline = join_start + std::chrono::seconds(43);
+    std::optional<JoinCheck> held;
     if (!retried && !old_profiles.empty() && may_retry_on_fresh_profile(attempt)) {
         std::vector<std::string> replaced;
         const bool replaceable = replaceable_profiles(old_profiles, replaced);
@@ -1013,9 +1091,11 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                 try_nmcli_connect(ssid, password, is_hidden, fresh_name, retry_time);
             if (fresh.exit_code == 0) {
                 attempt = fresh;
-                if (!connect_active_) {
-                    return; // canceled: the old profiles stay
-                }
+                held = join_held(ssid, confirm_deadline);
+            }
+            // Only a confirmed join costs the old profiles; an unconfirmed one
+            // keeps both.
+            if (held == JoinCheck::HELD && connect_active_) {
                 size_t deleted = 0;
                 for (const auto& uuid : replaced) {
                     deleted += delete_connection_profile("uuid", uuid) ? 1 : 0;
@@ -1023,12 +1103,13 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                 spdlog::info("[WifiBackend] NM: '{}' joined on a new profile; replaced {} of "
                              "{} old profile(s)",
                              helix::redact::ssid(ssid), deleted, replaced.size());
-            } else {
-                // nmcli keeps a profile it made for a failed join.
+            } else if (fresh.exit_code != 0 || (held == JoinCheck::NOT_HELD && connect_active_)) {
+                // nmcli keeps a profile it made for a join that failed or did
+                // not hold.
                 delete_connection_profile("id", fresh_name);
-                if (!connect_active_) {
-                    return;
-                }
+            }
+            if (!connect_active_) {
+                return; // canceled: the old profiles stay
             }
         }
     }
@@ -1046,8 +1127,22 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     }
 
     if (attempt.exit_code == 0) {
-        spdlog::info("[WifiBackend] NM: Connected to '{}'", helix::redact::ssid(ssid));
-        fire_event("CONNECTED", helix::wifi::wifi_connected_event_data(ssid));
+        if (!held) {
+            held = join_held(ssid, confirm_deadline);
+        }
+        if (!connect_active_) {
+            return;
+        }
+        if (*held != JoinCheck::NOT_HELD) {
+            spdlog::info("[WifiBackend] NM: Connected to '{}'", helix::redact::ssid(ssid));
+            fire_event("CONNECTED", helix::wifi::wifi_connected_event_data(ssid));
+        } else {
+            // No reason was given, so none is claimed: least of all a wrong password.
+            spdlog::warn("[WifiBackend] NM: nmcli joined '{}' but {} is not on it",
+                         helix::redact::ssid(ssid), wifi_interface_);
+            fire_event("CONNECT_FAILED", helix::wifi::wifi_connect_failed_event_data(
+                                             WiFiResult::CONNECTION_FAILED, ""));
+        }
         request_status_refresh();
         return;
     }
@@ -1202,7 +1297,13 @@ WiFiError WifiBackendNetworkManager::disconnect_network() {
 
     spdlog::info("[WifiBackend] NM: Disconnecting from WiFi");
 
-    // nmcli device disconnect <iface>
+    // Ends a join still running, so it neither lands nor reports afterwards.
+    // Its nmcli is gone before the disconnect, or it could activate after it.
+    connect_active_ = false;
+    if (connect_thread_.joinable()) {
+        connect_thread_.join();
+    }
+
     std::string result = exec_nmcli("device disconnect " + wifi_interface_);
 
     // nmcli reports success even if already disconnected
@@ -1379,8 +1480,22 @@ std::optional<WifiBackend::ConnectionStatus> WifiBackendNetworkManager::poll_sta
     // or other non-SSID values. The wifi list gives the real broadcast SSID.
     if (status.connected) {
         // Get actual SSID and signal from the IN-USE network in wifi list
-        std::string wifi_info =
-            exec_nmcli("-t -f IN-USE,SSID,SIGNAL device wifi list ifname " + wifi_interface_);
+        // From NetworkManager's cache: a status read must not wait out a scan.
+        const std::string list =
+            "-t -f IN-USE,SSID,SIGNAL device wifi list ifname " + wifi_interface_;
+        std::string wifi_info;
+        if (list_rescan_option_) {
+            int exit_code = -1;
+            wifi_info = helix::run_capture("nmcli " + list + " --rescan no 2>/dev/null", exit_code);
+            // 2 is nmcli's usage error. Any other failure says nothing about
+            // the option.
+            if (exit_code == 2) {
+                list_rescan_option_ = false;
+            }
+        }
+        if (!list_rescan_option_) {
+            wifi_info = exec_nmcli(list);
+        }
         if (!wifi_info.empty()) {
             std::istringstream wifi_stream(wifi_info);
             std::string wifi_line;
@@ -1504,6 +1619,10 @@ std::string WifiBackendNetworkManager::apply_polled_status(const ConnectionStatu
     bool was_connected = prev_connected_.load();
 
     if (now_connected && !was_connected) {
+        if (connect_in_flight_.load()) {
+            spdlog::debug("[WifiBackend] NM: Poll sees the join in progress; nmcli decides it");
+            return {};
+        }
         spdlog::info("[WifiBackend] NM: Connection detected via status poll");
         fire_event("CONNECTED", fresh_status.ssid.empty()
                                     ? std::string()
