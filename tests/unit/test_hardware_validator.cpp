@@ -605,19 +605,9 @@ TEST_CASE_METHOD(FreshRegisteredPrinterState, "a new hardware verdict repaints b
     CHECK(detail.count == 1);
 }
 
-// TDD tests for registry-driven role validation in HardwareValidator.
-//
-// Production flow: fan and heater roles are resolved+persisted to config (pre-heal)
-// by FanRoleConfig::from_config and the heater heal block in the discovery sequence,
-// BEFORE HardwareValidator::validate() runs. When a pre-heal fires, validate() sees
-// Tier 0 Resolved and stays silent. A role naming hardware the inventory has seen
-// and discovery no longer reports surfaces as expected_missing.
-//
-// Populate pattern: MoonrakerClientMock::set_fans/set_heaters + client.hardware()
-// Config pattern:   local Config with v3 format via setup_printer_data()
-
-// Local test fixture (separate name from helix::HardwareValidatorConfigFixture
-// in test_hardware_validator.cpp to avoid ODR collision)
+// Fan and heater roles are resolved and saved by the discovery sequence before validate()
+// runs, so a role healed there is silent here. One naming hardware the inventory has seen
+// and discovery no longer reports is missing.
 namespace helix {
 class RoleValidatorFixture {
   protected:
