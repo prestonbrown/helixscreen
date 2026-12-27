@@ -11,6 +11,7 @@
 
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
+#include "gcode_wait_line.h"
 #include "preheat_widget.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
@@ -18,6 +19,7 @@
 #include "tool_heaters.h"
 #include "tool_state.h"
 #include "toolchanger_addon.h"
+#include "tuning_test_print.h"
 
 #include <string>
 #include <vector>
@@ -118,7 +120,28 @@ TEST_CASE("Shared extruder: every tool is a head of its own and preheats its own
           Names{"heater_generic Nozzle_3"});
     CHECK(PreheatWidget::collect_preheat_heaters(ts.tools(), -1).size() == 7);
     CHECK(ts.tools()[3].fan_name == "fan_generic fan1");
+
+    // A nozzle no tool holds selects no head: tool 0 would heat and print on the wrong one.
+    CHECK(ts.head_number_for_nozzle("heater_generic Nozzle_3") == 3);
+    CHECK(ts.head_number_for_nozzle("extruder") == 0);
+    CHECK_FALSE(ts.head_number_for_nozzle("").has_value());
+    CHECK_FALSE(ts.head_number_for_nozzle("flexible_extruder").has_value());
+    CHECK(ts.motor_for_nozzle("heater_generic Nozzle_3") == "flexible_extruder");
+    CHECK(ts.motor_for_nozzle("extruder") == "extruder");
     ts.deinit_subjects();
+}
+
+// Klipper finds a heater by the last word of its section and a sensor by the whole of it.
+TEST_CASE("Shared extruder: a test print heats and waits on the nozzle Klipper knows",
+          "[calibration][shared-extruder]") {
+    tuning::MachineSetup m;
+    m.heater = "heater_generic Nozzle_3";
+    m.nozzle_temp = 210;
+    const auto lines = tuning::filament_change_lines(m, 3);
+    REQUIRE(lines.size() >= 2);
+    CHECK(lines[lines.size() - 2] == "SET_HEATER_TEMPERATURE HEATER=Nozzle_3 TARGET=210");
+    CHECK(lines.back() == "TEMPERATURE_WAIT SENSOR=\"heater_generic Nozzle_3\" MINIMUM=208");
+    CHECK(classify_wait_line(lines.back()).sensor == "heater_generic nozzle_3");
 }
 
 TEST_CASE("Shared extruder: the active nozzle is the heater it has borrowed",
@@ -132,6 +155,13 @@ TEST_CASE("Shared extruder: the active nozzle is the heater it has borrowed",
 
     temps.update_from_status(borrowed("Nozzle_3"));
     CHECK(temps.active_extruder_name() == "extruder"); // T0 still prints
+    // The carriage with the shared extruder takes over empty: T0 is not what is mounted.
+    temps.update_from_status(borrowed(""));
+    temps.set_active_extruder("flexible_extruder");
+    CHECK(temps.active_extruder_name().empty());
+    temps.set_active_extruder("extruder");
+    CHECK(temps.active_extruder_name() == "extruder");
+    temps.update_from_status(borrowed("Nozzle_3"));
     temps.set_active_extruder("flexible_extruder");
     CHECK(temps.active_extruder_name() == "heater_generic Nozzle_3");
     // One nozzle put down, the next picked up: toolhead.extruder never changes.

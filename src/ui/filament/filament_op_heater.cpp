@@ -476,6 +476,12 @@ FilamentOpHeater::Outcome FilamentOpHeater::run_after_preheat(PreheatRequest req
         nozzle.extruder.empty() ? temps.active_extruder_name() : nozzle.extruder;
     const std::string extruder = heater == temps.active_extruder_name() ? std::string() : heater;
     const std::optional<int> inherited = take_over(heater);
+    if (heater.empty() && req.skip == PreheatSkip::None) {
+        spdlog::warn("{} {} not run: no nozzle is mounted to heat", req.log_tag,
+                     filament_heat_op_name(req.op));
+        NOTIFY_WARNING(lv_tr("No nozzle is mounted. Pick up a tool, then try again."));
+        return Outcome::Cancelled;
+    }
 
     MaterialOp material_op{ticket, req.op, heater, req.slot, std::nullopt};
     if (req.op == FilamentHeatOp::Load) {

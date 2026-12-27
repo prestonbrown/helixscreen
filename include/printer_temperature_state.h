@@ -564,7 +564,8 @@ class PrinterTemperatureState {
 
     /**
      * @brief Get the name of the currently active extruder
-     * @return Klipper name of active extruder (defaults to "extruder")
+     * @return Klipper name of active extruder (defaults to "extruder"). Empty while an
+     *         extruder shared by several nozzles is active and holds none.
      */
     const std::string& active_extruder_name() const;
 
@@ -602,6 +603,11 @@ class PrinterTemperatureState {
     helix::tool_heaters::Layout tool_heaters_;
     bool shared_extruder_active_ = false;
     std::string borrowed_heater_;
+    /// Whether @p name is the heater of a nozzle the shared extruder picks up.
+    [[nodiscard]] bool is_borrowed_nozzle(const std::string& name) const;
+    /// No nozzle is mounted: active_extruder_name() is empty and the active subjects read
+    /// as cold and off.
+    void clear_active_nozzle();
     /// Mirror @p m into the active-extruder PA subjects.
     void publish_active_pa(const helix::pa::PaModel& m);
     SubjectManager subjects_;

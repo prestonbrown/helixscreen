@@ -185,16 +185,25 @@ bool TemperatureController::preset_visible(HeaterType type, int value_c) const {
 void TemperatureController::set_target(HeaterType type, double celsius, SendOptions opts) {
     const std::string name = resolved_name(type);
     if (name.empty()) {
-        // Only the chamber resolves empty in practice (nozzle -> active extruder,
-        // bed -> "heater_bed" are always present). Surface the not-found condition
+        // The chamber resolves empty without a chamber heater, the nozzle while a shared
+        // extruder holds none (bed is always "heater_bed"). Surface the condition
         // only when the caller wants user-visible feedback; silent sends
         // (toast=false, e.g. AMS slot-preheat / cooldown) stay a clean no-op.
         // Mirrors the gcode-send error path: fire on_error if provided, then toast.
         if (opts.toast) {
             MoonrakerError err;
             err.type = MoonrakerErrorType::VALIDATION_ERROR;
-            err.message =
-                (type == HeaterType::Chamber) ? "Chamber heater not found" : "Heater not found";
+            switch (type) {
+            case HeaterType::Chamber:
+                err.message = "Chamber heater not found";
+                break;
+            case HeaterType::Nozzle:
+                err.message = TR_NOOP("No nozzle is mounted. Pick up a tool, then try again.");
+                break;
+            default:
+                err.message = "Heater not found";
+                break;
+            }
             if (opts.on_error) {
                 opts.on_error(err);
             }
