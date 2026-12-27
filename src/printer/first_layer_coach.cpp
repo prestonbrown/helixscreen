@@ -494,6 +494,8 @@ bool Session::start(const Pass& pass, std::optional<int> current_offset_microns,
     file_restore_ = start_;
     asked_ = start_;
     unreported_.clear();
+    last_reported_ = start_;
+    lowest_asked_ = INT_MAX;
     takeover_strip_.reset();
     rejected_.clear();
     fresh_height_ = true;
@@ -510,6 +512,7 @@ void Session::on_send(float mm) {
     const int target = to_microns(mm);
     const int delta = target - asked_;
     asked_ = target;
+    lowest_asked_ = std::min(lowest_asked_, target);
     // After the print the caller compares the target with the offset shown,
     // which a nudge racing the file's restore can leave apart from asked_.
     if (delta == 0 && core_.state() == State::Printing) {
@@ -576,6 +579,10 @@ void Session::on_offset_reported(int microns) {
     if (ours) {
         unreported_.erase(unreported_.begin(), sent + 1);
     }
+    // Klipper reports only changes: a printer last heard at asked_ can owe a
+    // report for sends it merged away, and never give it.
+    const bool heard_asked = last_reported_ == asked_;
+    last_reported_ = microns;
     if (ours && !core_.plan_done() && microns != asked_ &&
         (microns == start_ || microns == file_restore_)) {
         // A late report of an earlier tap that passed through the start offset:
@@ -601,9 +608,10 @@ void Session::on_offset_reported(int microns) {
             asked_ = microns;
             core_.rebase_original(to_mm(microns));
         }
-    } else if (unreported_.empty() && microns != asked_) {
+    } else if (!ours && (unreported_.empty() || heard_asked) && microns != asked_) {
         // Changed outside the run: later deltas start from it.
         asked_ = microns;
+        unreported_.clear();
     }
     core_.on_value_reported(to_mm(microns));
 }
@@ -625,13 +633,14 @@ int Session::printing_at() const {
     return planned_microns(printing_strip_ - 1);
 }
 
-bool Session::back_off_to(int target_microns, int watching_microns) {
+bool Session::back_off_to(int target_microns, int watching_microns, bool leaving) {
     if (core_.state() != State::Printing || core_.plan_done()) {
         return false;
     }
     // A repeat that moves nothing, such as leaving the screen at the held
     // height, rejects nothing.
-    if (printing_strip_ > 0 && fresh_height_ && (rejected_.empty() || target_microns > asked_)) {
+    if (printing_strip_ > 0 && fresh_height_ &&
+        (rejected_.empty() || (!leaving && target_microns > asked_))) {
         const auto [it, added] = rejected_.try_emplace(printing_strip_ - 1, watching_microns);
         it->second = std::max(it->second, watching_microns);
         fresh_height_ = false;
@@ -655,10 +664,10 @@ bool Session::back_up_one_step() {
     return back_off_to(target, watching);
 }
 
-bool Session::back_to_start() {
+bool Session::back_to_start(bool leaving) {
     const int watching = printing_at();
     const int held = core_.mode() == Mode::Manual ? asked_ : watching;
-    return back_off_to(std::max({start_, watching, held}), watching);
+    return back_off_to(std::max({start_, watching, held}), watching, leaving);
 }
 
 void Session::take_over() {
@@ -784,7 +793,7 @@ Refinement Session::refinement() const {
         return {};
     }
     return refine(pass_, *picked_strip_, layer_height_mm_, refine_floor_microns(),
-                  core_.mode() == Mode::Manual);
+                  core_.mode() == Mode::Manual && result_microns() > lowest_asked_);
 }
 
 void Session::abandon() {

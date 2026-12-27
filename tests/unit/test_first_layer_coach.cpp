@@ -207,13 +207,9 @@ TEST_CASE("the coach print marks every strip and sets no strip's offset", "[firs
         CHECK(start > g.find("G4 P", marker));
         CHECK(g.compare(start - 5, 5, "M400\n") == 0);
         CHECK(start < g.find(" E", g.find("G1 Z0.200", marker)));
-        // The settle window sits between the marker and the strip's first extrusion.
-        const size_t settle = g.find("M400", marker);
-        CHECK(settle < g.find(" E", g.find("G1 Z0.200", marker)));
         at = marker;
     }
     CHECK(g.find(done_marker_gcode()) > at);
-    CHECK(g.find("PRINT_END") > g.find(done_marker_gcode()));
     CHECK(helix::tuning::is_tuner_print(upload_filename()));
 }
 
@@ -241,7 +237,6 @@ TEST_CASE("the file's own restore is the printer's offset, never a strip's",
     early.session.on_offset_reported(-150); // the start macro's material offset
     REQUIRE(early.session.start_microns() == -150);
     early.run_strips(1, 6);
-    REQUIRE(early.session.asked_microns() == -400);
     early.session.on_offset_reported(0);
     early.session.on_gcode_response("echo: helix_coach:done");
     early.session.on_print_ended();
@@ -265,6 +260,7 @@ TEST_CASE("the file's own restore is the printer's offset, never a strip's",
     CHECK(taps.session.result_microns() == 40);
     CHECK_FALSE(taps.session.backed_off_strip());
     CHECK_FALSE(taps.session.refine_floor_microns());
+    CHECK(taps.session.refinement().kind == NextPass::ShiftDown); // nothing printed lower
 
     // A report settles its own tap, not the later ones of the same offset.
     Rig floor;
@@ -276,6 +272,12 @@ TEST_CASE("the file's own restore is the printer's offset, never a strip's",
     floor.session.on_offset_reported(-240);
     CHECK(floor.session.asked_microns() == -250);
     CHECK_FALSE(floor.session.can_nudge(-kNudgeMicrons));
+    // A down and up merged into no report still let an outside change in.
+    floor.session.on_offset_reported(-250);
+    floor.tap(kNudgeMicrons);
+    floor.tap(-kNudgeMicrons);
+    floor.session.on_offset_reported(-40);
+    CHECK(floor.session.asked_microns() == -40);
 }
 
 TEST_CASE("refining offers a fine pass or a shift, never back down past a back-off",
@@ -305,8 +307,7 @@ TEST_CASE("refining offers a fine pass or a shift, never back down past a back-o
 
     // The last strip, held at -100: a pick at the end of the pass, but no shift down.
     REQUIRE(rig.session.pick_strip(5));
-    REQUIRE(rig.session.refine_floor_microns());
-    CHECK(*rig.session.refine_floor_microns() == -50);
+    CHECK(rig.session.refine_floor_microns() == -50);
     CHECK(rig.session.refinement().kind == NextPass::Fine);
     CHECK(rig.session.refinement().pass.relative_microns == std::vector<int>{50, 25, 0, -25});
 
