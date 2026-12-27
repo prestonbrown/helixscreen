@@ -54,7 +54,7 @@ void BarcodeScannerSettingsOverlay::init_subjects() {
                               "scanner_current_device_label", subjects_);
 
     UI_MANAGED_SUBJECT_STRING_N(scan_camera_options_subject_, scan_camera_options_buf_.initial(),
-                                scan_camera_options_buf_.capacity(), "", "scanner_camera_options",
+                                SizedOptions::kInitialCapacity, "", "scanner_camera_options",
                                 subjects_);
     UI_MANAGED_SUBJECT_INT(scan_camera_selected_subject_, 0, "scanner_camera_selected", subjects_);
     publish_scan_camera_choices();
