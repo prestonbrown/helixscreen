@@ -39,6 +39,7 @@
 
 #include <climits>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -131,9 +132,11 @@ struct Refinement {
 /// the chosen strip's (Session::refine_floor_microns()), or nullopt when the
 /// descent ran to its end. With one, the heights below the pick were seen and
 /// rejected: no shift down is offered, and no strip of the next pass is at or
-/// under it.
+/// under it. A @p descent_stopped by a back-off or a nudge did not run to the
+/// planned end, so it offers no shift down either.
 Refinement refine(const Pass& previous, int chosen_strip, float layer_height_mm,
-                  std::optional<int> floor_relative_microns = std::nullopt);
+                  std::optional<int> floor_relative_microns = std::nullopt,
+                  bool descent_stopped = false);
 
 // The test print
 
@@ -334,9 +337,10 @@ class Session {
         int planned_microns = 0;
         /// What the printer held while the strip printed; nullopt when it never did.
         std::optional<int> printed_microns;
-        /// The user backed off while this strip printed: it is the too-low witness.
+        /// The user backed off while this strip printed: it is a too-low witness.
         bool backed_off = false;
-        /// It may be picked: it printed, at one offset.
+        /// It may be picked: it started extruding and was not backed off on. Its
+        /// offset is the last it printed at.
         bool candidate = false;
         /// It printed after the descent stopped, at the height the user set.
         bool held = false;
@@ -371,13 +375,18 @@ class Session {
         return asked_;
     }
     std::optional<int> result_microns() const;
-    /// The offset the user backed off on, relative to the picked one: the
-    /// floor refine() keeps the next pass above. nullopt without a back-off or
-    /// a pick.
+    /// The highest offset the user backed off on, relative to the picked one:
+    /// the floor refine() keeps the next pass above. nullopt without a back-off
+    /// or a pick.
     std::optional<int> refine_floor_microns() const;
-    /// 0-based strip the user backed off on.
+    /// The pass to offer after the pick (refine()); nothing before one.
+    Refinement refinement() const;
+    /// The first 0-based strip the user backed off on.
     std::optional<int> backed_off_strip() const {
-        return backed_off_strip_;
+        if (rejected_.empty()) {
+            return std::nullopt;
+        }
+        return rejected_.begin()->first;
     }
     const Pass& pass() const {
         return pass_;
@@ -401,15 +410,17 @@ class Session {
     OffsetLimits limits_;
     int start_ = 0;
     int asked_ = 0;
-    /// A sent adjustment the printer has not reported back yet.
-    bool pending_ = false;
-    /// Offsets sent since the printer last reported the one asked for.
+    /// Offsets sent that the printer has not reported back yet, oldest first.
     std::vector<int> unreported_;
     float layer_height_mm_ = 0.2f;
     /// 0-based strip extruding when the user stopped the descent.
     std::optional<int> takeover_strip_;
-    std::optional<int> backed_off_strip_;
-    std::optional<int> backed_off_from_;
+    /// The offset rejected on each 0-based strip the user backed off on.
+    std::map<int, int> rejected_;
+    /// A back-off now rejects a height not yet rejected: nothing has been
+    /// backed off since the last nudge or the strip's start.
+    bool fresh_height_ = true;
+    std::optional<int> picked_strip_;
     int printing_strip_ = 0;
     /// The offset the file writes back after its last strip: the one the run
     /// started from before any start macro rebased it.

@@ -68,15 +68,15 @@ bool refuse_empty_toolhead(int tool, LifetimeToken owner) {
 
 void confirm_test_print(const std::string& title, const std::string& bed_message,
                         const helix::tuning::MachineMacros& macros, LifetimeToken owner,
-                        std::function<void()> start) {
+                        std::function<void()> start, std::function<void()> on_declined) {
     helix::settings::apply_test_print_confirm_default();
     if (!SafetySettingsManager::instance().get_test_print_require_confirmation()) {
-        ensure_bed_clear_then(std::move(owner), std::move(start));
+        ensure_bed_clear_then(std::move(owner), std::move(start), std::move(on_declined));
         return;
     }
     // The calibrations' one confirmation: it marks the bed cleared, so nothing asks again.
     confirm_calibration_start(title, test_print_source(macros) + " " + bed_message, lv_tr("Start"),
-                              std::move(owner), std::move(start));
+                              std::move(owner), std::move(start), std::move(on_declined));
 }
 
 void confirm_tower_print(const std::string& bed_message, const helix::tuning::MachineMacros& macros,
