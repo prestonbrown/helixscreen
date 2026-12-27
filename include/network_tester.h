@@ -92,7 +92,7 @@ class NetworkTester {
      *
      * The gateway is looked up, pinged, and the internet is pinged whether or not
      * the gateway answered: routers often drop ICMP, so a silent gateway is a
-     *      * warning when the internet is reachable. Only a missing default route or an
+     * warning when the internet is reachable. Only a missing default route or an
      * unreachable internet fails the test.
      *
      * A host that could not be pinged is tried over TCP instead. A refused
