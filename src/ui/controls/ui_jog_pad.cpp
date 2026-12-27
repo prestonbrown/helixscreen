@@ -88,7 +88,6 @@ typedef struct {
     // Theme-aware colors (loaded from component scope or fallbacks)
     lv_color_t jog_color_outer_ring;
     lv_color_t jog_color_inner_circle;
-    lv_color_t jog_color_ground; ///< The surface behind the pad: the gaps between its rings
     lv_color_t jog_color_home_bg;
     lv_color_t jog_color_home_border;
     lv_color_t jog_color_home_text;
@@ -139,8 +138,6 @@ static void load_colors(jog_pad_state_t* state, const char* /*component_scope_na
     // Not-homed variants: tint the ring + icon amber to signal homing is required.
     state->jog_color_home_border_unhomed = theme_manager_get_color("warning");
     state->jog_color_home_text_unhomed = theme_manager_get_color("warning");
-
-    state->jog_color_ground = theme_manager_get_color("card_bg");
 
     // The ring is an accent fill, so labels start from the palette text
     // colour and shift toward its pole as 4:1 needs
@@ -254,8 +251,19 @@ lv_point_precise_t polar_point(const lv_point_t& center, float angle, float dist
 }
 
 // A full ring from `outer` inward to `inner`; inner 0 fills the disc.
+/// The surface the pad sits on, which shows in the gaps between its rings.
+lv_color_t surface_behind(lv_obj_t* obj) {
+    for (lv_obj_t* p = lv_obj_get_parent(obj); p; p = lv_obj_get_parent(p)) {
+        if (lv_obj_get_style_bg_opa(p, LV_PART_MAIN) >= LV_OPA_MAX)
+            return lv_obj_get_style_bg_color(p, LV_PART_MAIN);
+    }
+    return theme_manager_get_color("card_bg");
+}
+
 void draw_ring(lv_layer_t* layer, const lv_point_t& center, int32_t outer, int32_t inner,
                lv_color_t color) {
+    if (outer <= inner)
+        return;
     lv_draw_arc_dsc_t dsc;
     lv_draw_arc_dsc_init(&dsc);
     dsc.color = color;
@@ -268,20 +276,26 @@ void draw_ring(lv_layer_t* layer, const lv_point_t& center, int32_t outer, int32
 }
 
 // The press shade over one zone, drawn under its marks so they stay readable. A solid
-// fill darkens; an outlined pad's faint fill takes on more of its accent. Stacked faint
-// layers, each inset from the last, fade it out toward the zone's edges. A span of 360
-// shades a full disc.
+// fill darkens; an outlined pad's faint fill takes on more of its accent. Stacked
+// layers, each inset from the last and a step further from @p fill, fade it out toward the
+// zone's edges. They are opaque: RGB565 blending rounds a faint opacity down to nothing. A
+// span of 360 shades a full disc.
 void draw_press_shade(lv_layer_t* layer, const lv_point_t& center, int32_t outer, int32_t inner,
-                      int middle_angle, int span, const jog_pad_state_t& state) {
+                      int middle_angle, int span, lv_color_t fill, const jog_pad_state_t& state) {
+    if (outer <= inner)
+        return;
     constexpr int kLayers = 10;
+    const lv_color_t shade = state.outlined ? state.jog_color_outline : lv_color_black();
+    const float layer_share = state.outlined ? 0.043f : 0.027f; // peaks near a third, or a quarter
+    float fill_share = 1.0f;
     const float feather = (outer - inner) * 0.36f;
     const float degrees_per_px = 360.0f / (static_cast<float>(M_PI) * (outer + inner));
     lv_draw_arc_dsc_t dsc;
     lv_draw_arc_dsc_init(&dsc);
-    dsc.color = state.outlined ? state.jog_color_outline : lv_color_black();
-    dsc.opa = state.outlined ? 11 : 7; // the stack peaks near a third, or a quarter
     dsc.center = center;
     for (int i = 0; i < kLayers; ++i) {
+        fill_share *= 1.0f - layer_share;
+        dsc.color = lv_color_mix(fill, shade, static_cast<uint8_t>(lroundf(255 * fill_share)));
         const float inset = feather * i / kLayers;
         const int32_t layer_outer = outer - static_cast<int32_t>(lroundf(inset));
         const int32_t layer_inner = inner > 0 ? inner + static_cast<int32_t>(lroundf(inset)) : 0;
@@ -421,7 +435,7 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     const int32_t half_gap = std::max<int32_t>(2, radius / 68);
     const int32_t outer_edge = inner_boundary + half_gap;
     const int32_t inner_edge = inner_boundary - half_gap;
-    draw_ring(layer, center, radius, 0, state->jog_color_ground);
+    draw_ring(layer, center, radius, 0, surface_behind(obj));
     draw_ring(layer, center, radius, outer_edge, state->jog_color_outer_ring);
     const int32_t inner_start = state->home_radius_px + 2 * half_gap;
     draw_ring(layer, center, inner_edge, inner_start, state->jog_color_inner_circle);
@@ -431,7 +445,10 @@ static void jog_pad_draw_cb(lv_event_t* e) {
         const int middle = kDirectionAngles[static_cast<int>(state->pressed_direction)];
         draw_press_shade(layer, center, state->pressed_is_inner ? inner_edge : radius,
                          state->pressed_is_inner ? inner_start : outer_edge, middle,
-                         state->zone_options.cardinal_only ? 90 : 45, *state);
+                         state->zone_options.cardinal_only ? 90 : 45,
+                         state->pressed_is_inner ? state->jog_color_inner_circle
+                                                 : state->jog_color_outer_ring,
+                         *state);
     }
     if (state->outlined) {
         for (const int32_t edge : {radius, outer_edge + 2, inner_edge}) {
@@ -459,7 +476,7 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     home_bg_dsc.end_angle = 360;
     lv_draw_arc(layer, &home_bg_dsc);
     if (state->is_pressed && state->pressed_is_home) {
-        draw_press_shade(layer, center, home_radius, 0, 0, 360, *state);
+        draw_press_shade(layer, center, home_radius, 0, 0, 360, state->jog_color_home_bg, *state);
     }
 
     if (state->zone_options.home_zone) {
