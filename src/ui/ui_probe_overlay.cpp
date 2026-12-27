@@ -13,6 +13,7 @@
 #include "ui_update_queue.h"
 
 #include "app_globals.h"
+#include "bed_mesh_probe_parser.h"
 #include "i_moonraker_api.h"
 #include "i_moonraker_client.h"
 #include "moonraker_error.h"
@@ -610,10 +611,9 @@ void ProbeOverlay::handle_probe_accuracy() {
             }
             const std::string& line = msg["params"][0].get_ref<const std::string&>();
 
-            // Check for individual probe sample: "probe at X,Y is z=Z"
-            auto z_pos = line.find(" is z=");
-            if (z_pos != std::string::npos && line.find("probe at ") != std::string::npos) {
-                std::string z_val = line.substr(z_pos + 6); // After " is z="
+            // Individual probe sample
+            if (helix::is_probe_result_line(line)) {
+                std::string z_val = line.substr(line.rfind("z=") + 2);
                 // L081_FREEZE_OK: handler is registered when the user taps Probe
                 // Accuracy (post-startup); samples are a high-frequency stream where
                 // a dropped progress tick is harmless.

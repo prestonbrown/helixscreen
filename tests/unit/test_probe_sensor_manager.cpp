@@ -953,13 +953,13 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - null fields in st
 
     SECTION("Null z_offset does not overwrite the config-seeded value") {
         json null_status;
-        null_status["probe"]["last_z_result"] = 0.1f;
+        null_status["probe"]["last_probe_position"] = {1.0, 2.0, 0.5};
         null_status["probe"]["z_offset"] = nullptr;
         mgr().update_from_status(null_status);
 
         auto state = z_state();
         REQUIRE(state->z_offset == Catch::Approx(-0.25f));
-        REQUIRE(state->last_z_result == Catch::Approx(0.1f));
+        REQUIRE(state->last_z_result == Catch::Approx(0.25f));
         REQUIRE(z_offset_subject() == -250);
     }
 
@@ -1008,8 +1008,10 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - extra_subscriptio
     const auto subs_of = [&](const std::vector<std::string>& objects) {
         return mgr().extra_subscriptions(discovery_of(objects));
     };
-    const json full = json::array({"last_query", "last_z_result", "z_offset", "name"});
-    const json no_query = json::array({"last_z_result", "z_offset", "name"});
+    const json full =
+        json::array({"last_query", "last_probe_position", "last_z_result", "z_offset", "name"});
+    json no_query = full;
+    no_query.erase(0); // last_query
 
     CHECK(subs_of({"bltouch"}) == json{{"bltouch", full}});
     CHECK(subs_of({"beacon"}) == json{{"beacon", no_query}});

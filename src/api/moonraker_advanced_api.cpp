@@ -2667,7 +2667,7 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
             return;
         }
 
-        // Fallback: count "probe at X,Y is z=Z" lines (standard Klipper probe
+        // Fallback: count probe sample lines (standard Klipper probe
         // output).  Some firmware variants don't emit the "Probing point X/Y"
         // progress line but do emit per-probe result lines.
         //
@@ -2740,7 +2740,7 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
     int expected_probes_ = 0; // hint from configfile (0 = unknown)
     // Every command the script calls is meant to exist (a shipped sequence).
     bool unknown_command_fails_ = false;
-    // Dedupes "probe at X,Y is z=Z" samples into mesh points. Seeded with the
+    // Dedupes probe samples into mesh points. Seeded with the
     // configured sample count, which it uses only when a line's coordinates
     // cannot be parsed.
     helix::ProbePointCounter point_counter_;

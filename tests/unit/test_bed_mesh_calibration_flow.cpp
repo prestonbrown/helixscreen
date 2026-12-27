@@ -184,7 +184,7 @@ TEST_CASE_METHOD(CalibrationCollectorFixture,
                  "an unknown command in a shipped sequence fails the calibration",
                  "[bed_mesh_flow][cc1]") {
     start();
-    client.dispatch_gcode_response("// probe at 9.998,9.998 is z=0.265669");
+    client.dispatch_gcode_response("// probe: at 9.998,9.998 bed will contact at z=0.265669");
     REQUIRE(progress.size() == 1); // the collector is listening
 
     // Kalico's spelling: no space after the colon, the name quoted.

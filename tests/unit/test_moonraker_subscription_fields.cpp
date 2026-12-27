@@ -589,7 +589,8 @@ TEST_CASE("Subscription: probe objects narrow to ProbeSensorManager reads",
             CAPTURE(f);
             REQUIRE(has_field(subs, obj, f));
         }
-        REQUIRE(subs[obj].size() == fields.size());
+        REQUIRE(has_field(subs, obj, "last_probe_position"));
+        REQUIRE(subs[obj].size() == fields.size() + 1);
     };
 
     // z_offset is requested everywhere: the Creality and QIDI forks publish it

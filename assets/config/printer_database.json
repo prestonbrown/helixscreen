@@ -77,7 +77,8 @@
     "klipper_verbose_probe": {
       "description": "Per-point probe results during a bed mesh. Stock Klipper, not vendor-specific, and it is what you want to read while debugging a mesh - so no printer references this set by default.",
       "patterns": [
-        "prefix:// probe at "
+        "prefix:// probe at ",
+        "prefix:// probe: at "
       ]
     }
   },

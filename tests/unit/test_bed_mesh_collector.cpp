@@ -945,6 +945,6 @@ TEST_CASE("ProbePointCounter reset forgets an open standalone probe",
     counter.feed(probe_line(20.0, 20.0));
     counter.feed(probe_line(30.0, 30.0));
     // The Result belongs to the run at (30,30) only; nothing from before reset.
-    counter.feed("// Result is z=0.1");
+    counter.feed("// Result: at 30.000,30.000 estimate contact at z=0.1");
     CHECK(counter.points() == 1);
 }
