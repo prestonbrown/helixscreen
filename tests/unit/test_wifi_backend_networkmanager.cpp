@@ -665,7 +665,6 @@ TEST_CASE("NM backend: the status poll drops --rescan no only when nmcli rejects
     const std::string plain = "-t -f IN-USE,SSID,SIGNAL device wifi list ifname wlan0";
     const std::string cached = plain + " --rescan no";
     std::vector<std::string> sent{cached, cached};
-
     SECTION("a passing failure keeps the option") {
         std::ofstream(lists + ".busy");
     }
