@@ -32,9 +32,9 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::JoinCheck;
     using WifiBackendNetworkManager::JoinWatch;
 
-    /// Waits for the connect thread to finish.
-    void join_connect() {
-        connect_thread_.join();
+    /// A connect thread not yet waited for.
+    bool join_pending() const {
+        return connect_thread_.joinable();
     }
 
     TestableNMBackend() {
@@ -660,8 +660,7 @@ TEST_CASE("NM backend: polls while DHCP is pending", "[network][nm][status][wifi
         REQUIRE(backend.connect_network("Home", "", false).success());
         REQUIRE(helix_test::wait_until([&] { return fake.call_count() >= 1; }, 8000));
         REQUIRE(backend.disconnect_network().success());
-        fake.release();
-        backend.join_connect();
+        CHECK_FALSE(backend.join_pending());
         CHECK(connects == 0);
     }
 

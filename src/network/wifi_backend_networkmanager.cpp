@@ -1218,7 +1218,11 @@ WiFiError WifiBackendNetworkManager::disconnect_network() {
     spdlog::info("[WifiBackend] NM: Disconnecting from WiFi");
 
     // Ends a join still running, so it neither lands nor reports afterwards.
+    // Its nmcli is gone before the disconnect, or it could activate after it.
     connect_active_ = false;
+    if (connect_thread_.joinable()) {
+        connect_thread_.join();
+    }
 
     std::string result = exec_nmcli("device disconnect " + wifi_interface_);
 
