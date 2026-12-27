@@ -545,10 +545,9 @@ jobs:
     name: Build (Android native, ${{ matrix.abi }})
     needs: [validate-shell, plan]
     runs-on: ubuntu-22.04
-    # One ABI, cold, is about a third of the three-ABI cold build that ran
-    # 1h20m, so ~30 min including setup; a warm one is minutes. 60 covers a
-    # cold run with margin and still stops a hung NDK fetch.
-    timeout-minutes: 60
+    # One ABI, cold, takes 50 minutes to over an hour; a warm one is minutes.
+    # 120 covers a cold run with margin and still stops a hung NDK fetch.
+    timeout-minutes: 120
     strategy:
       # The release needs every ABI, so one failure ends the others early.
       fail-fast: true

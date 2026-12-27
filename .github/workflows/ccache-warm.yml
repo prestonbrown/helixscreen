@@ -240,8 +240,8 @@ jobs:
       actions: write
       contents: read
     # Sized for a cold ABI, the only kind this job is guaranteed to tolerate:
-    # ~30 min, so 60 is twofold margin.
-    timeout-minutes: 60
+    # 50 minutes to over an hour, so 120 leaves a wide margin.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
