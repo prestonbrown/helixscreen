@@ -600,6 +600,11 @@ publishes both ends in one status frame, `toolhead.position` and
    window (`WINDOW_BYTES`, 256 KiB) behind the head, else byte 0: the line executing at
    the snapshot can lie in the layer before the head's, because a layer-change save is
    taken as `SET_PRINT_STATS_INFO` is read, seconds ahead of the nozzle.
+   **Skew correction** moves the nozzle off the file's coordinates, so the snapshot holds
+   the active profile's name, and `unskewed` takes the profile's factors off the measured
+   positions before anything below. `SET_SKEW CLEAR=1` leaves the name standing, so
+   `skew_in_force` compares `toolhead_pos` with `gcode_pos` first. The resume loads the
+   profile again, or clears the correction, before the nozzle goes to the part.
 2. **Walk back** (`locate_executed_line`) from the head, subtracting each line's
    toolhead-E change (firmware retracts count `retract_length`) until it reaches
    `live_pos.e`; a line with no E change is matched by XY. A candidate counts only when
@@ -729,7 +734,7 @@ start macro and first layer included, with the part on the bed.
    `bed_mesh` fades it). When the resume cannot load that mesh, no move follows the bed,
    so the mesh at the resume line is taken off again; without known mesh points the plan
    is refused when the two spots differ (`mesh_unknown`). Then it lifts again.
-3. `restore`: mesh, `SET_GCODE_OFFSET`, pressure advance, velocity limits,
+3. `restore`: skew correction, mesh, `SET_GCODE_OFFSET`, pressure advance, velocity limits,
    `SET_RETRACTION`, M220/M221, other heater and temperature-fan targets, macro
    variables.
 4. `heat_nozzle`, `purge`: to the purge line (or, without one or before a purge macro,
