@@ -17,7 +17,8 @@
         style_flex_cross_place="center" style_radius="0">
     <style name="checked_style" selector="checked"/>
     <style name="disabled_style" selector="disabled"/>
-    <text_body name="item_label" text="$label_text" clickable="false" event_bubble="true"/>
+    <text_body name="item_label"
+               width="1" flex_grow="1" long_mode="dots" text="$label_text" clickable="false" event_bubble="true"/>
     <event_cb trigger="clicked" callback="$callback"/>
   </view>
 </component>

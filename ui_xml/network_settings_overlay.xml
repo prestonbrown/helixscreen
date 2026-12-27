@@ -121,8 +121,8 @@
                         height="content" style_pad_all="0" scrollable="false" flex_flow="row"
                         style_flex_main_place="start" style_flex_cross_place="center" style_pad_gap="#space_xs">
                   <icon src="check_circle" size="sm" variant="success"/>
-                  <text_body name="ssid_label" bind_text="connected_ssid"/>
-                  <lv_obj height="1" flex_grow="1" scrollable="false"/>
+                  <!-- Takes the free width, so a long name ends in dots and the icons stay in view -->
+                  <text_body name="ssid_label" width="1" bind_text="connected_ssid" flex_grow="1" long_mode="dots"/>
                   <icon src="wifi_strength_4" size="sm" variant="primary"/>
                   <!-- Forget the currently connected network (with confirmation) -->
                   <icon name="forget_network_icon"
@@ -136,7 +136,7 @@
                         height="content" style_pad_all="0" scrollable="false" flex_flow="row"
                         style_flex_cross_place="center" style_pad_gap="#space_sm">
                   <text_small text="IP:"/>
-                  <text_small name="ip_label" bind_text="wifi_ip_display"/>
+                  <text_small name="ip_label" width="1" flex_grow="1" long_mode="dots" bind_text="wifi_ip_display"/>
                 </lv_obj>
                 <!-- MAC Address: the line every screen below LARGE gives up so both status cards fit without a scrollbar -->
                 <lv_obj width="100%"
@@ -144,7 +144,7 @@
                         style_flex_cross_place="center" style_pad_gap="#space_xs">
                   <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="4"/>
                   <text_small text="MAC:"/>
-                  <text_small name="mac_label" bind_text="mac_address"/>
+                  <text_small name="mac_label" width="1" flex_grow="1" long_mode="dots" bind_text="mac_address"/>
                 </lv_obj>
               </lv_obj>
               <!-- Disconnected (shown when wifi_connected == 0 AND hardware available) -->
@@ -170,8 +170,8 @@
                     flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_xs" clickable="true">
               <bind_flag_if_eq subject="wifi_ipv4_row_visible" flag="hidden" ref_value="0"/>
               <text_small text="IPv4" clickable="false" event_bubble="true"/>
-              <lv_obj height="1" flex_grow="1" scrollable="false" clickable="false" event_bubble="true"/>
               <text_small name="wifi_ipv4_summary_label"
+                          width="1" flex_grow="1" long_mode="dots" style_text_align="right"
                           bind_text="wifi_ipv4_summary" clickable="false" event_bubble="true"/>
               <icon src="chevron_right" size="sm" variant="secondary" clickable="false" event_bubble="true"/>
               <event_cb trigger="clicked" callback="on_network_settings_wifi_ipv4"/>
@@ -215,7 +215,7 @@
                         height="content" style_pad_all="0" scrollable="false" flex_flow="row"
                         style_flex_cross_place="center" style_pad_gap="#space_sm">
                   <text_small text="IP:"/>
-                  <text_small name="eth_ip_label" bind_text="eth_ip_address"/>
+                  <text_small name="eth_ip_label" width="1" flex_grow="1" long_mode="dots" bind_text="eth_ip_address"/>
                 </lv_obj>
                 <!-- MAC Address: the line every screen below LARGE gives up so both status cards fit without a scrollbar -->
                 <lv_obj width="100%"
@@ -223,7 +223,7 @@
                         style_flex_cross_place="center" style_pad_gap="#space_xs">
                   <bind_flag_if_lt subject="ui_breakpoint" flag="hidden" ref_value="4"/>
                   <text_small text="MAC:"/>
-                  <text_small name="eth_mac_label" bind_text="eth_mac_address"/>
+                  <text_small name="eth_mac_label" width="1" flex_grow="1" long_mode="dots" bind_text="eth_mac_address"/>
                 </lv_obj>
               </lv_obj>
               <!-- Disconnected State (shown when eth_connected == 0) -->
@@ -241,9 +241,9 @@
                     flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_xs" clickable="true">
               <bind_flag_if_eq subject="eth_ipv4_row_visible" flag="hidden" ref_value="0"/>
               <text_small text="IPv4" clickable="false" event_bubble="true"/>
-              <lv_obj height="1" flex_grow="1" scrollable="false" clickable="false" event_bubble="true"/>
               <text_small name="eth_ipv4_summary_label"
-                          bind_text="eth_ipv4_summary" clickable="false" event_bubble="true"/>
+                          width="1" flex_grow="1" long_mode="dots" style_text_align="right" bind_text="eth_ipv4_summary"
+                          clickable="false" event_bubble="true"/>
               <icon src="chevron_right" size="sm" variant="secondary" clickable="false" event_bubble="true"/>
               <event_cb trigger="clicked" callback="on_network_settings_eth_ipv4"/>
             </lv_obj>
