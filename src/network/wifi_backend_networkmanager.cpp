@@ -877,32 +877,42 @@ WifiBackendNetworkManager::join_held(const std::string& ssid,
         return false;
     };
 
-    bool state_read = false;
-    std::optional<std::chrono::steady_clock::time_point> good_since;
+    JoinWatch watch{deadline, join_confirm_span_};
     while (connect_active_) {
+        std::optional<bool> reading;
         if (const auto status = poll_status_now()) {
-            state_read = true;
-            if (!on_network(*status)) {
-                good_since.reset();
-            } else if (!good_since) {
-                good_since = std::chrono::steady_clock::now();
-            } else if (std::chrono::steady_clock::now() - *good_since >= join_confirm_span_) {
-                return JoinCheck::HELD;
-            }
+            reading = on_network(*status);
         }
-        const auto now = std::chrono::steady_clock::now();
-        const auto next =
-            good_since ? *good_since + join_confirm_span_ : now + std::chrono::milliseconds(250);
-        if (now >= deadline || (good_since && next > deadline)) {
-            break;
+        if (const auto answer = watch.take(reading, std::chrono::steady_clock::now())) {
+            return *answer;
         }
         // In slices, so a cancel or shutdown does not wait out the span.
-        while (connect_active_ && std::chrono::steady_clock::now() < next) {
+        while (connect_active_ && std::chrono::steady_clock::now() < watch.next) {
             std::this_thread::sleep_for(std::min<std::chrono::steady_clock::duration>(
-                next - std::chrono::steady_clock::now(), std::chrono::milliseconds(100)));
+                watch.next - std::chrono::steady_clock::now(), std::chrono::milliseconds(100)));
         }
     }
-    return good_since || !state_read ? JoinCheck::UNCONFIRMED : JoinCheck::NOT_HELD;
+    return JoinCheck::UNCONFIRMED; // cancelled: the caller drops the answer
+}
+
+std::optional<WifiBackendNetworkManager::JoinCheck>
+WifiBackendNetworkManager::JoinWatch::take(std::optional<bool> on_network,
+                                           std::chrono::steady_clock::time_point now) {
+    if (on_network) {
+        state_read = true;
+        if (!*on_network) {
+            good_since.reset();
+        } else if (!good_since) {
+            good_since = now;
+        } else if (now - *good_since >= confirm_span) {
+            return JoinCheck::HELD;
+        }
+    }
+    next = good_since ? *good_since + confirm_span : now + std::chrono::milliseconds(250);
+    if (now >= deadline || (good_since && next > deadline)) {
+        return good_since || !state_read ? JoinCheck::UNCONFIRMED : JoinCheck::NOT_HELD;
+    }
+    return std::nullopt;
 }
 
 void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::string password,

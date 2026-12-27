@@ -358,6 +358,21 @@ class WifiBackendNetworkManager : public WifiBackend {
         NOT_HELD,
     };
 
+    /// join_held()'s decision, fed one reading of the interface at a time.
+    struct JoinWatch {
+        std::chrono::steady_clock::time_point deadline;
+        std::chrono::milliseconds confirm_span;
+        std::chrono::steady_clock::time_point next{}; ///< When to read again
+        std::optional<std::chrono::steady_clock::time_point> good_since{};
+        bool state_read = false;
+
+        /// Takes a reading made at `now`: whether the interface is on the
+        /// network, nullopt when it could not be read. Returns the answer once
+        /// there is one, else nullopt with `next` set.
+        std::optional<JoinCheck> take(std::optional<bool> on_network,
+                                      std::chrono::steady_clock::time_point now);
+    };
+
     /// Whether the interface stays activated on `ssid`, DHCP answered or not,
     /// which nmcli's exit 0 alone does not show. Waits for up to
     /// join_settle_time_ but not past `deadline`.

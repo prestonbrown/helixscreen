@@ -29,6 +29,8 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::ConnectAttempt;
     using WifiBackendNetworkManager::is_polkit_permission_error;
     using WifiBackendNetworkManager::join_settle_time_;
+    using WifiBackendNetworkManager::JoinCheck;
+    using WifiBackendNetworkManager::JoinWatch;
 
     /// Waits for the connect thread to finish.
     void join_connect() {
@@ -107,12 +109,6 @@ struct FakeNmcliDir {
 
         std::string script = R"SH(#!/bin/sh
 # Unless a test sets the device, it is up on the network last joined.
-if [ -n "$NMCLI_DROPS" ] && [ "$3" = "GENERAL" ]; then
-  [ -e "$NMCLI_DROPS" ] && echo "GENERAL.STATE:30 (disconnected)" && exit 0
-  : > "$NMCLI_DROPS"
-  echo "GENERAL.STATE:100 (connected)"
-  exit 0
-fi
 if [ -z "$NMCLI_FAIL_ALL" ] && [ "$4" = "device" ]; then
   [ -n "$NMCLI_OLD" ] && case "$*" in *--rescan*) exit 2 ;; esac
   if [ -n "$NMCLI_DEVICE_DIR" ]; then
@@ -166,7 +162,7 @@ exit 0
         for (const char* var :
              {"NMCLI_ARGV", "NMCLI_COUNT", "NMCLI_FAIL_FIRST", "NMCLI_FAIL_ALL", "NMCLI_HOLD",
               "NMCLI_DEVICE_DIR", "NMCLI_CONN_DIR", "NMCLI_FAIL_FIRST_MSG", "NMCLI_LOG",
-              "NMCLI_CONNECT_ADDS", "NMCLI_DROPS", "NMCLI_OLD"}) {
+              "NMCLI_CONNECT_ADDS", "NMCLI_OLD"}) {
             ::unsetenv(var);
         }
         std::error_code ec;
@@ -209,11 +205,6 @@ exit 0
     /// Every invocation fails with `stderr_line` on stderr and nothing on stdout.
     void fail_all(const char* stderr_line) {
         ::setenv("NMCLI_FAIL_ALL", stderr_line, 1);
-    }
-
-    /// The device reads as connected once, then as gone.
-    void drop_after_first_reading() {
-        ::setenv("NMCLI_DROPS", (dir + "/dropped").c_str(), 1);
     }
 
     /// The interface is up on `ssid`, whatever was joined.
@@ -396,8 +387,8 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
 
     SECTION("a join on the new profile that does not hold keeps the old one") {
         fake.fail_first_with(kActivationFailed);
-        fake.drop_after_first_reading();
-        backend.join_settle_time_ = std::chrono::milliseconds(700);
+        fake.set_network("Cafe");
+        backend.join_settle_time_ = std::chrono::milliseconds(0);
         backend.register_event_callback("CONNECT_FAILED",
                                         [&](const std::string&) { auth_failed = true; });
         const auto log = join();
@@ -447,21 +438,12 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
         CHECK(join() == std::vector<std::string>{first});
     }
 
-    SECTION("a profile up on another radio is left alone") {
-        const char* kOtherRadio = "5f1c2d3e-aaaa-4bbb-8ccc-0123456789ae";
-        fake.set_profiles({{kHomeUuid, "Home"}, {kOtherRadio, "Home"}});
-        fake.set_active(kOtherRadio, "wlan1");
-        fake.fail_first_with(kActivationFailed);
-        const auto log = join();
-        CHECK(connected.load());
-        REQUIRE(log.size() == 3);
-        CHECK(log[2] == std::string("connection delete uuid ") + kHomeUuid);
-    }
-
-    SECTION("another radio's profile for the SSID is left alone") {
-        const char* kOtherRadio = "5f1c2d3e-aaaa-4bbb-8ccc-0123456789ae";
-        fake.set_profiles({{kHomeUuid, "Home"}, {kOtherRadio, "Home"}});
-        fake.add_profile_detail(kOtherRadio,
+    SECTION("another radio's profiles for the SSID are left alone") {
+        const char* kUpThere = "5f1c2d3e-aaaa-4bbb-8ccc-0123456789ae";
+        const char* kBoundThere = "5f1c2d3e-aaaa-4bbb-8ccc-0123456789af";
+        fake.set_profiles({{kHomeUuid, "Home"}, {kUpThere, "Home"}, {kBoundThere, "Home"}});
+        fake.set_active(kUpThere, "wlan1");
+        fake.add_profile_detail(kBoundThere,
                                 "connection.interface-name:wlan1\nipv4.method:manual\n");
         fake.fail_first_with(kActivationFailed);
         const auto log = join();
@@ -600,6 +582,8 @@ TEST_CASE("NM backend: lifecycle basics", "[network][nm][lifecycle]") {
     CHECK(backend.connect_network("Test", "pass", /*is_hidden=*/false).result ==
           WiFiResult::NOT_INITIALIZED);
     CHECK(backend.disconnect_network().result == WiFiResult::NOT_INITIALIZED);
+    CHECK(backend.set_radio_enabled(false).result == WiFiResult::NOT_INITIALIZED);
+    CHECK(backend.is_radio_enabled());
 
     const auto status = backend.get_status();
     CHECK_FALSE(status.connected);
@@ -628,17 +612,6 @@ TEST_CASE("NM backend: status poll fires CONNECTED/DISCONNECTED on transitions",
         CHECK(connect_count == connects);
         CHECK(disconnect_count == disconnects);
     }
-}
-
-TEST_CASE("NM backend implements radio power instead of inheriting the base no-op",
-          "[network][nm][radio]") {
-    TestableNMBackend backend;
-
-    WiFiError err = backend.set_radio_enabled(false);
-    CHECK_FALSE(err.success());
-    CHECK(err.result == WiFiResult::NOT_INITIALIZED);
-
-    CHECK(backend.is_radio_enabled());
 }
 
 // A polkit denial is an answer FROM NetworkManager: the daemon is alive and
@@ -730,6 +703,33 @@ TEST_CASE("NM backend: a link leaving the activated state clears the address at 
     backend.stop();
 }
 
+TEST_CASE("NM backend: a join holds on two good readings a span apart", "[network][nm]") {
+    using Check = TestableNMBackend::JoinCheck;
+    using std::chrono::milliseconds;
+    const std::chrono::steady_clock::time_point t0{};
+    struct Reading {
+        int at_ms;
+        std::optional<bool> on_network;
+        std::optional<Check> answer;
+    };
+    const std::optional<Check> wait;
+    const std::vector<Reading> rows[] = {
+        {{0, true, wait}, {500, true, wait}, {1000, true, Check::HELD}},
+        {{0, true, wait}, {100, false, wait}, {1100, true, wait}, {2100, true, Check::HELD}},
+        {{0, true, wait}, {500, false, wait}, {5000, false, Check::NOT_HELD}},
+        // No time left for the second reading.
+        {{4500, true, Check::UNCONFIRMED}},
+        {{0, std::nullopt, wait}, {5000, std::nullopt, Check::UNCONFIRMED}},
+    };
+    for (const auto& readings : rows) {
+        TestableNMBackend::JoinWatch watch{t0 + milliseconds(5000), milliseconds(1000)};
+        for (const Reading& r : readings) {
+            CAPTURE(r.at_ms);
+            CHECK(watch.take(r.on_network, t0 + milliseconds(r.at_ms)) == r.answer);
+        }
+    }
+}
+
 TEST_CASE("NM backend: a failed saved join asks for a password only when the secret failed",
           "[network][nm][wifi_saved]") {
     const std::pair<const char*, WiFiResult> rows[] = {
@@ -772,21 +772,17 @@ TEST_CASE("NM backend: a saved join activates the stored profile with no passwor
             const char* up_on; ///< SSID the interface is on
             bool active_profile_is_home;
             bool joined;
-            bool drops = false; ///< Connected on the first reading only
         };
         std::atomic<int> failed_result{-1};
         backend.register_event_callback("CONNECT_FAILED", [&](const std::string& d) {
             failed_result = static_cast<int>(helix::wifi::wifi_connect_failed_event_parse(d).first);
         });
-        for (const Row& row : {Row{"Cafe", false, false}, Row{"preconfigured", true, true},
-                               Row{"Home", false, false, true}}) {
+        backend.join_settle_time_ = std::chrono::milliseconds(0);
+        for (const Row& row : {Row{"Cafe", false, false}, Row{"preconfigured", true, true}}) {
             INFO(row.up_on);
             connected = false;
             failed_result = -1;
-            backend.join_settle_time_ = std::chrono::milliseconds(row.drops ? 700 : 0);
             fake.set_network(row.up_on);
-            if (row.drops)
-                fake.drop_after_first_reading();
             if (row.active_profile_is_home)
                 fake.set_active("5f1c2d3e-aaaa-4bbb-8ccc-0123456789ab", "wlan0");
             REQUIRE(backend.connect_saved_network("Home").success());
