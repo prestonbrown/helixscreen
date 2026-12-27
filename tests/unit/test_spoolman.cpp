@@ -54,6 +54,10 @@ TEST_CASE("Spoolman display names read vendor, filament name, material", "[filam
         spool.color_hex = "FFFFFF";
         CHECK(spool.list_name() == listed);
     }
+    SpoolInfo from_lane;
+    from_lane.material = "ASA";
+    from_lane.color_hex = "808080"; // the lane default: no color set
+    CHECK(from_lane.list_name() == "ASA");
 
     CHECK(VendorInfo{}.display_name() == "Unknown Vendor");
     VendorInfo vendor;

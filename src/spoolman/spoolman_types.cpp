@@ -7,6 +7,7 @@
 #include "color_utils.h"
 #include "filament_display_name.h"
 #include "lane_observation.h"
+#include "lane_translation.h"
 
 #include <cctype>
 #include <cstdio>
@@ -60,7 +61,11 @@ std::string SpoolInfo::color_label() const {
         return {};
     }
     const auto rgb = helix::parse_hex_color(color_hex);
-    return rgb ? helix::get_color_name_from_hex(*rgb) : std::string();
+    if (!rgb) {
+        return {};
+    }
+    // A spool without a record holds a lane's color, whose default means none was set.
+    return id > 0 ? helix::get_color_name_from_hex(*rgb) : helix::ams::slot_color_name(*rgb);
 }
 
 namespace helix {

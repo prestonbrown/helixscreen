@@ -2744,7 +2744,8 @@ TEST_CASE_METHOD(CommitViewFixture,
     REQUIRE(list != nullptr);
     REQUIRE(lv_obj_get_child_count(list) == 1);
     lv_obj_t* row = lv_obj_get_child(list, 0);
-    CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "row_name"))) == "ASA");
+    CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "row_name"))) ==
+          "ASA Medium Gray");
 
     // Use describes the lane with it, linked to nothing.
     lv_obj_send_event(lv_obj_find_by_name(row, "row_use"), LV_EVENT_CLICKED, nullptr);
