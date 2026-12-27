@@ -278,6 +278,7 @@
   <translation tag="A height map of the bed that Klipper uses to make up for an uneven surface. View and calibrate it on the Bed Mesh screen." ru="Карта высот стола, по которой Klipper компенсирует неровности поверхности. Просмотр и калибровка на экране «Сетка стола»."/>
   <translation tag="A home-origin calibration point failed or stayed unstable." ru="Точка калибровки начала координат не удалась или оставалась нестабильной."/>
   <translation tag="A hot bed changes shape. Probe at the temperature you print at." ru="Нагретый стол меняет форму. Измеряйте при той температуре, на которой печатаете."/>
+  <translation tag="A large file can take a minute." ru="Большой файл может занять минуту."/>
   <translation tag="A left, B right" ru="A слева, B справа"/>
   <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." ru="Лёгкий стук костяшкой пальца учит систему собственному звону печатающей головки, чтобы его никогда не принимали за ремень. Можно пропустить."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." ru="Запрошена загрузка, хотя в печатающей головке есть филамент, о котором Бокс ничего не знает."/>
@@ -729,7 +730,6 @@
   <translation tag="Bed cooling, spools still on the bed:" ru="Стол остывает, катушки всё ещё на нём:"/>
   <translation tag="Bed heater tuned" ru="Нагреватель стола настроен"/>
   <translation tag="Bed is Level!" ru="Стол выровнен!"/>
-  <translation tag="Bed is at {}, the print needs {}." ru="Стол нагрет до {}, печати нужно {}."/>
   <translation tag="Bed is clear" ru="Стол свободен"/>
   <translation tag="Bed mesh" ru="Сетка стола"/>
   <translation tag="Bed mesh calibration failed: {}" ru="Ошибка калибровки сетки стола: {}"/>
@@ -1130,6 +1130,7 @@
   <translation tag="Check that the cutter mechanism is properly installed" ru="Проверьте правильность установки режущего механизма"/>
   <translation tag="Check that the extruder grips it, the nozzle is not clogged, and it turns the right way." ru="Проверьте, что экструдер захватывает пруток, сопло не забито и вращение идёт в нужную сторону."/>
   <translation tag="Check that the model fits the bed and that the slicer&apos;s bed size matches this printer, and check macros that park or purge." ru="Убедитесь, что модель помещается на столе и что размер стола в слайсере совпадает с этим принтером, и проверьте макросы парковки и прочистки."/>
+  <translation tag="Check that the nozzle sits just above the print." ru="Убедитесь, что сопло чуть выше модели."/>
   <translation tag="Check that the printer is powered on and connected to the network" ru="Проверьте, что принтер включён и подключён к сети"/>
   <translation tag="Check that the spool turns freely and lane {1}&apos;s tube is not kinked, and clear debris from the pinch roller." ru="Убедитесь, что катушка вращается свободно, а трубка канала {1} не пережата, и очистите прижимной ролик от мусора."/>
   <translation tag="Check that the toolhead is really empty, then resume." ru="Убедитесь, что печатающая головка действительно пуста, затем продолжите."/>
@@ -1722,6 +1723,8 @@
   <translation tag="Discard all" ru="Отменить все"/>
   <translation tag="Discard changes?" ru="Отменить изменения?"/>
   <translation tag="Discard failed: {}" ru="Не удалось отменить: {}"/>
+  <translation tag="Discard print" ru="Удалить данные"/>
+  <translation tag="Discard this print?" ru="Удалить данные этой печати?"/>
   <translation tag="Disconnected" ru="Отключено"/>
   <translation tag="Disconnected Time" ru="Время отключения"/>
   <translation tag="Disconnects" ru="Отключения"/>
@@ -2935,6 +2938,7 @@
   <translation tag="Issue description" ru="Описание проблемы"/>
   <translation tag="It applies after the next Klipper restart." ru="Вступит в силу после следующего перезапуска Klipper."/>
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." ru="Это можно восстановить из архива в веб-интерфейсе Spoolman."/>
+  <translation tag="It can&apos;t be resumed later." ru="Продолжить её позже будет нельзя."/>
   <translation tag="It chimes if it needs you, and when it is done." ru="Звучит сигнал, если нужны вы, и по завершении."/>
   <translation tag="It has not reported its slots yet. Try again in a moment." ru="Она ещё не сообщила о своих слотах. Повторите попытку через минуту."/>
   <translation tag="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying" ru="Он зажат между датчиком хаба и его шестернёй. Откройте CFS, освободите хаб и повторите"/>
@@ -3328,7 +3332,7 @@
   <translation tag="Lower fan speed?" ru="Снизить скорость вентилятора?"/>
   <translation tag="Lower nozzle" ru="Опустить сопло"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." ru="Уменьшите микрошаг или максимальную скорость в конфигурации принтера, затем перезапустите прошивку."/>
-  <translation tag="Lower the nozzle until it just touches the top of the print, then resume." ru="Опустите сопло, пока оно едва не коснётся верха печати, затем продолжите."/>
+  <translation tag="Lower the nozzle until it just touches the print." ru="Опускайте сопло, пока оно слегка не коснётся модели."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." ru="Снизьте температуру в профиле филамента в слайсере или увеличьте max_temp, только если хотэнд на неё рассчитан."/>
   <translation tag="Lowest notification level that interrupts with a toast" ru="Минимальный уровень уведомления, прерывающий всплывающим сообщением"/>
   <translation tag="M to toggle" ru="M для переключения"/>
@@ -3946,6 +3950,7 @@
   <translation tag="Nozzle did not reach {} — {} canceled" ru="Сопло не нагрелось до {} — «{}» отменено"/>
   <translation tag="Nozzle heater tuned" ru="Нагреватель сопла настроен"/>
   <translation tag="Nozzle interval" ru="Интервал сопла"/>
+  <translation tag="Nozzle is clear of the print" ru="Сопло не касается модели"/>
   <translation tag="Nozzle min cannot exceed max" ru="Минимум сопла не может превышать максимум"/>
   <translation tag="Nozzle not changed: the printer did not confirm it" ru="Сопло не изменено: принтер не подтвердил замену"/>
   <translation tag="Nozzle not changed: {}" ru="Сопло не изменено: {}"/>
@@ -4268,10 +4273,7 @@
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." ru="Выключите и включите принтер. Убедитесь, что все печатающие головки установлены и их кабели подключены."/>
   <translation tag="Power the printer off, inspect the motor cable and connector for {1}, swap the motor to test it, then restart the firmware." ru="Выключите принтер, осмотрите кабель и разъём мотора {1}, для проверки подключите другой мотор, затем перезапустите прошивку."/>
   <translation tag="Power was lost" ru="Пропало питание"/>
-  <translation tag="Power was lost about {} hours ago." ru="Питание пропало примерно {} ч назад."/>
-  <translation tag="Power was lost about {} minutes ago." ru="Питание пропало примерно {} мин назад."/>
   <translation tag="Power was lost during the print; the printer stopped and saved its progress" ru="Во время печати пропало питание; принтер остановился и сохранил прогресс"/>
-  <translation tag="Power was lost less than a minute ago." ru="Питание пропало меньше минуты назад."/>
   <translation tag="Power-loss recovery" ru="Восстановление после отключения питания"/>
   <translation tag="Power-loss recovery not available" ru="Восстановление после сбоя питания недоступно"/>
   <translation tag="Pre-heat the extruder first" ru="Сначала прогрейте экструдер"/>
@@ -4394,6 +4396,7 @@
   <translation tag="Print hours between nozzle changes. Off hides this meter." ru="Часы печати между заменами сопла. «Выкл» скрывает этот счётчик."/>
   <translation tag="Print hours between rail cleaning and lubrication. Off hides this meter." ru="Часы печати между чисткой и смазкой направляющих. «Выкл» скрывает этот счётчик."/>
   <translation tag="Print hours this week and lifetime totals" ru="Часы печати за неделю и общие итоги"/>
+  <translation tag="Print is still stuck to the bed" ru="Модель держится на столе"/>
   <translation tag="Print issue detected" ru="Обнаружена проблема печати"/>
   <translation tag="Print it again" ru="Напечатать снова"/>
   <translation tag="Print jobs waiting to run" ru="Задания печати в очереди"/>
@@ -4630,6 +4633,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." ru="Поднимите и опустите стол или портал на весь ход."/>
   <translation tag="Raise bed" ru="Поднять стол"/>
   <translation tag="Raise nozzle" ru="Поднять сопло"/>
+  <translation tag="Raise the bed until the print just touches the nozzle." ru="Поднимайте стол, пока модель слегка не коснётся сопла."/>
   <translation tag="Ramming" ru="Рэмминг"/>
   <translation tag="Ramp: band {} of {}" ru="Рампа: полоса {} из {}"/>
   <translation tag="Ramp: base layers" ru="Рампа: базовые слои"/>
@@ -4662,6 +4666,7 @@
   <translation tag="Ready for filament operations" ru="Готово к операциям с филаментом"/>
   <translation tag="Ready to calibrate" ru="Готов к калибровке"/>
   <translation tag="Ready to extrude" ru="Готово к экструзии"/>
+  <translation tag="Ready. The print continues from where it stopped." ru="Готово. Печать продолжится с места остановки."/>
   <translation tag="Rear" ru="Сзади"/>
   <translation tag="Rear Left" ru="Сзади слева"/>
   <translation tag="Rear Right" ru="Сзади справа"/>
@@ -4888,13 +4893,14 @@
   <translation tag="Resume Print" ru="Продолжить печать"/>
   <translation tag="Resume Requires Restart" ru="Для возобновления нужен перезапуск"/>
   <translation tag="Resume canceled" ru="Продолжение отменено"/>
-  <translation tag="Resume even though the bed cooled down" ru="Продолжить, хотя стол остыл"/>
   <translation tag="Resume failed" ru="Не удалось продолжить"/>
   <translation tag="Resume interrupted print?" ru="Продолжить прерванную печать?"/>
   <translation tag="Resume macro not configured" ru="Макрос возобновления не настроен"/>
+  <translation tag="Resume on the cooled bed" ru="Стол остыл, продолжить"/>
   <translation tag="Resume preparation failed" ru="Не удалось подготовиться к возобновлению"/>
   <translation tag="Resume reloads the saved bed mesh" ru="При возобновлении снова загружается сохранённая сетка"/>
-  <translation tag="Resume without the bed mesh this print used" ru="Продолжить без сетки стола этой печати"/>
+  <translation tag="Resume without the bed mesh" ru="Продолжить без сетки стола"/>
+  <translation tag="Resumes at the start of the next layer." ru="Продолжит с начала следующего слоя."/>
   <translation tag="Resuming is not set up for this printer." ru="Продолжение не настроено для этого принтера."/>
   <translation tag="Resuming print..." ru="Возобновление печати..."/>
   <translation tag="Resuming the print" ru="Продолжение печати"/>
@@ -5378,7 +5384,7 @@
   <translation tag="Skip Objects..." ru="Пропустить объекты..."/>
   <translation tag="Skip for now" ru="Пропустить пока"/>
   <translation tag="Skip taps" ru="Пропустить стуки"/>
-  <translation tag="Skip the rest of this layer and resume at the next one" ru="Пропустить остаток этого слоя и продолжить со следующего"/>
+  <translation tag="Skip the rest of this layer" ru="Пропустить остаток слоя"/>
   <translation tag="Skip this step" ru="Пропустить этот шаг"/>
   <translation tag="Skipped" ru="Пропущено"/>
   <translation tag="Sleep While Printing" ru="Спящий режим при печати"/>
@@ -5882,7 +5888,6 @@
   <translation tag="The axis moved its full travel without {1} triggering: an unplugged or broken switch, a wrong pin or inverted signal, a sensorless homing threshold set too low, or a probe that did not deploy." ru="Ось прошла весь ход, а {1} не сработал: переключатель отключён или сломан, неверный пин или инвертированный сигнал, слишком низкий порог бессенсорной парковки или зонд не выдвинулся."/>
   <translation tag="The back leans to the left." ru="Задняя часть наклонена влево."/>
   <translation tag="The back leans to the right." ru="Задняя часть наклонена вправо."/>
-  <translation tag="The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it." ru="Стол и сопло нагреваются вместе до любого движения, чтобы печать снова прилипла, а сопло отделилось от неё."/>
   <translation tag="The bed check found the plate dirty or occupied." ru="Проверка стола обнаружила, что пластина грязная или занята."/>
   <translation tag="The bed did not heat at the expected rate." ru="Стол грелся медленнее ожидаемого."/>
   <translation tag="The bed has cooled. Take the spools off the plate, then confirm." ru="Стол остыл. Снимите катушки со стола, затем подтвердите."/>
@@ -5969,7 +5974,6 @@
   <translation tag="The dryer&apos;s spools could not be saved" ru="Не удалось сохранить катушки сушилки"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." ru="Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился."/>
   <translation tag="The everyday screen" ru="Экран на каждый день"/>
-  <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." ru="Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" ru="Экструдер не может тянуть равномерно. Проверьте катушку на запутывание или узел, а трубку PTFE на резкий изгиб"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." ru="Экструдер тянет, но фидер не вращается: филамент запутался или застрял между катушкой и головкой."/>
   <translation tag="The fan was turned on, but its speed sensor reads 0 RPM." ru="Вентилятор включён, но его датчик скорости показывает 0 RPM."/>
@@ -6092,13 +6096,10 @@
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." ru="Сопло остыло во время паузы, поэтому прошивка отказалась продолжить печать."/>
   <translation tag="The nozzle did not heat up at the expected rate." ru="Сопло грелось медленнее ожидаемого."/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." ru="Сопло делает несколько коротких тестовых перемещений в углу, в стороне от зоны печати, и повторяет их до сходимости."/>
-  <translation tag="The nozzle hasn&apos;t moved since the power went out. Check that it sits just above the top of the print, then resume." ru="Сопло не двигалось с момента отключения питания. Убедитесь, что оно чуть выше верха печати, затем продолжите."/>
   <translation tag="The nozzle heats to {} while the part fan steps through its speeds. For an accurate fit, fit the duct as you print with it. This takes several minutes." ru="Сопло нагреется до {}, пока обдув перебирает скорости. Для точного результата установите воздуховод так же, как при печати. Это займёт несколько минут."/>
   <translation tag="The nozzle hit the print or the bed" ru="Сопло ударилось о модель или стол"/>
   <translation tag="The nozzle is below the lowest temperature allowed for extruding." ru="Температура сопла ниже минимально допустимой для экструзии."/>
-  <translation tag="The nozzle is clear of the print" ru="Сопло не касается печати"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." ru="Сопло горячее. Очистите его металлической щёткой из комплекта, держите место парковки чистым и нажмите «Далее»."/>
-  <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." ru="Сопло поднято над печатью, X и Y запаркованы. При продолжении оно опустится на высоту, где остановилось."/>
   <translation tag="The nozzle moved after it was lifted, so its height is no longer known." ru="Сопло сдвинулось после подъёма, поэтому его высота больше не известна."/>
   <translation tag="The nozzle probe finds Z zero" ru="Датчик сопла находит нуль Z"/>
   <translation tag="The nozzle target never arrived." ru="Заданная температура сопла не поступила."/>
@@ -6143,7 +6144,6 @@
   <translation tag="The print is no longer paused" ru="Печать больше не на паузе"/>
   <translation tag="The print is on its last layer." ru="Печатается последний слой."/>
   <translation tag="The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes." ru="Печать на паузе. Смена инструмента сейчас переместит печатающую головку и заменит филамент в сопле. Возобновите печать после завершения смены."/>
-  <translation tag="The print is still stuck to the bed" ru="Модель всё ещё держится на столе"/>
   <translation tag="The print is uneven, so treat these numbers as rough." ru="Печать неровная, поэтому считайте эти числа приблизительными."/>
   <translation tag="The print is waiting for the chamber to reach {}, but the heater is not heating." ru="Печать ждёт, пока камера нагреется до {}, но нагреватель не греет."/>
   <translation tag="The print is waiting for the chamber, but the heater is not heating." ru="Печать ждёт камеру, но нагреватель не греет."/>
@@ -6235,7 +6235,6 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." ru="Принтер перемещает печатающую головку и измеряет моторы. Сначала освободите стол."/>
   <translation tag="The printer needs homing first" ru="Сначала нужно выполнить парковку принтера"/>
   <translation tag="The printer no longer has a print to resume." ru="У принтера больше нет печати для продолжения."/>
-  <translation tag="The printer reads the file up to the last saved position. A large file can take a minute." ru="Принтер читает файл до последней сохранённой позиции. Большой файл может занять минуту."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" ru="По записи принтера в печатающей головке канал {}, а не этот"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." ru="Принтер отклонил этот порт: проверьте порт (Moonraker обычно использует 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." ru="Принтер отклонил команду, возвращающую его ограничения скорости. Перезапустите Klipper перед печатью."/>

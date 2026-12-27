@@ -123,8 +123,6 @@ struct PlrSnapshotInfo {
     std::optional<int> layer;
     double z = 0.0;
     double saved_at = 0.0;
-    /// Seconds since the snapshot was saved; negative when not reported.
-    double age_s = -1.0;
 };
 
 /// server.helix.plr.status, as read from its `result`.
