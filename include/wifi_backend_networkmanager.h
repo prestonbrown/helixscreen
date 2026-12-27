@@ -117,6 +117,9 @@ class WifiBackendNetworkManager : public WifiBackend {
     std::chrono::milliseconds join_settle_time_{5000};
     /// How far apart the two good readings that confirm a join are.
     std::chrono::milliseconds join_confirm_span_{1000};
+    /// Cleared when the status poll's `--rescan no` gets no list but a plain list
+    /// does: nmcli before 1.12 has no such option.
+    std::atomic<bool> list_rescan_option_{true};
 
     // Cached scan results (protected by mutex)
     std::mutex networks_mutex_;

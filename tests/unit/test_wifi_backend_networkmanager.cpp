@@ -118,6 +118,7 @@ if [ -n "$NMCLI_DROPS" ] && [ "$3" = "GENERAL" ]; then
   exit 0
 fi
 if [ -z "$NMCLI_FAIL_ALL" ] && [ "$4" = "device" ]; then
+  [ -n "$NMCLI_OLD" ] && case "$*" in *--rescan*) exit 2 ;; esac
   if [ -n "$NMCLI_DEVICE_DIR" ]; then
     cat "$NMCLI_DEVICE_DIR/$3" 2>/dev/null
   elif [ "$3" = "GENERAL" ]; then
@@ -169,7 +170,7 @@ exit 0
         for (const char* var :
              {"NMCLI_ARGV", "NMCLI_COUNT", "NMCLI_FAIL_FIRST", "NMCLI_FAIL_ALL", "NMCLI_HOLD",
               "NMCLI_DEVICE_DIR", "NMCLI_CONN_DIR", "NMCLI_FAIL_FIRST_MSG", "NMCLI_LOG",
-              "NMCLI_CONNECT_ADDS", "NMCLI_DROPS"}) {
+              "NMCLI_CONNECT_ADDS", "NMCLI_DROPS", "NMCLI_OLD"}) {
             ::unsetenv(var);
         }
         std::error_code ec;
@@ -720,7 +721,8 @@ TEST_CASE("NM backend: a link leaving the activated state clears the address at 
           "[network][nm][status][link_events]") {
     FakeNmcliDir fake;
     ScopedPathPrepend path_prepend(fake.dir);
-    fake.set_device("100 (connected)", "10.0.0.9");
+    fake.set_network("Home");
+    ::setenv("NMCLI_OLD", "1", 1); // an nmcli with no --rescan
     std::atomic<int> disconnects{0};
     auto link_generation = std::make_shared<std::atomic<unsigned>>(0);
     TestableNMBackend backend;
@@ -729,6 +731,8 @@ TEST_CASE("NM backend: a link leaving the activated state clears the address at 
     backend.run_status_thread(std::make_unique<helix::net::CounterLinkEvents>(link_generation));
     REQUIRE(helix_test::wait_until([&] { return backend.get_status().ip_address == "10.0.0.9"; },
                                    8000));
+
+    CHECK(backend.get_status().ssid == "Home");
 
     // NetworkManager removes the address as it deactivates the link; the
     // kernel announces that, well inside the 5 s between timed polls.

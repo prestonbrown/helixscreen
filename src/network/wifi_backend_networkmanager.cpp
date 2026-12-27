@@ -1380,8 +1380,19 @@ std::optional<WifiBackend::ConnectionStatus> WifiBackendNetworkManager::poll_sta
     // or other non-SSID values. The wifi list gives the real broadcast SSID.
     if (status.connected) {
         // Get actual SSID and signal from the IN-USE network in wifi list
-        std::string wifi_info =
-            exec_nmcli("-t -f IN-USE,SSID,SIGNAL device wifi list ifname " + wifi_interface_);
+        // From NetworkManager's cache: a status read must not wait out a scan.
+        const std::string list =
+            "-t -f IN-USE,SSID,SIGNAL device wifi list ifname " + wifi_interface_;
+        std::string wifi_info;
+        if (list_rescan_option_) {
+            wifi_info = exec_nmcli(list + " --rescan no");
+        }
+        if (wifi_info.empty()) {
+            wifi_info = exec_nmcli(list);
+            if (!wifi_info.empty()) {
+                list_rescan_option_ = false;
+            }
+        }
         if (!wifi_info.empty()) {
             std::istringstream wifi_stream(wifi_info);
             std::string wifi_line;
