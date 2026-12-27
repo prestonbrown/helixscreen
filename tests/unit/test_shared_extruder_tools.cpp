@@ -9,6 +9,8 @@
  * or leaves the old one on the carriage.
  */
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/registered_backend.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
 #include "gcode_wait_line.h"
@@ -92,15 +94,17 @@ TEST_CASE("Shared extruder: a cold changer takes a tool change, a failed one doe
 }
 
 // The channel map is Sovol's to change, so nozzle 2 is fed by channel 5 here.
-TEST_CASE("Shared extruder: the feeder's channels say which nozzles have filament",
-          "[toolchanger][shared-extruder]") {
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "Shared extruder: the feeder's channels say which nozzles have filament",
+                 "[toolchanger][shared-extruder]") {
     const PrinterDiscovery hw = m1d_discovery();
     CHECK(toolchanger_addon::required_status_objects(hw) ==
           std::vector<std::string>{"auxiliary_feed"});
     // The feeder reads no carriage: tool_number still says what is mounted.
     CHECK_FALSE(toolchanger_addon::resolve_tool_sensor(hw).present);
 
-    helix::test::ToolChangerHelper tc(7);
+    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> registered{7};
+    auto& tc = *registered;
     tc.set_tool_commands(toolchanger_addon::resolve_tool_commands(hw));
     tc.set_lane_feed(toolchanger_addon::resolve_lane_feed(hw));
     tc.feed_status("ready", 4);
