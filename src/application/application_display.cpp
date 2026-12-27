@@ -430,7 +430,9 @@ bool Application::init_theme() {
     // On embedded targets, helix-splash provides visual coverage during startup;
     // showing the internal splash too causes a visible double-splash.
     if (!get_runtime_config()->should_skip_splash() && get_runtime_config()->splash_pid <= 0) {
-        helix::show_splash_screen(m_screen_width, m_screen_height);
+        const DisplayBackend* backend = m_display->backend();
+        helix::show_splash_screen(m_screen_width, m_screen_height,
+                                  !backend || helix::splash_should_fade(backend->type()));
     }
 
     spdlog::debug("[Application] Theme initialized (dark={})", dark_mode);

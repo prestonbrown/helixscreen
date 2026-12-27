@@ -427,8 +427,7 @@ int main(int argc, char** argv) {
     }
 
     // Create splash UI
-    // Fade-in animation only on DRM/SDL backends (fbdev doesn't alpha-blend well)
-    bool use_fade = (backend->type() != DisplayBackendType::FBDEV);
+    bool use_fade = helix::splash_should_fade(backend->type());
     lv_obj_t* screen = lv_screen_active();
     lv_obj_t* splash_widget = create_splash_ui(screen, width, height, dark_mode, use_fade);
     (void)splash_widget; // Used by animation, no need to track
