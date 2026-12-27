@@ -953,7 +953,7 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     if (is_mock_zmod_ifs()) {
         for (const char* obj :
              {"zmod", "zmod_ifs", "zmod_color", "save_variables", "gcode_macro SAVE_ZMOD_DATA",
-              "filament_motion_sensor ifs_motion_sensor",
+              "gcode_macro _TEST_POINT", "filament_motion_sensor ifs_motion_sensor",
               "filament_switch_sensor head_switch_sensor"}) {
             if (std::find(mock_objects.begin(), mock_objects.end(), obj) == mock_objects.end()) {
                 mock_objects.push_back(obj);

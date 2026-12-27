@@ -194,7 +194,7 @@ TEST_CASE("z-offset persistence: the stored offset reads as microns, or as no ne
 
 TEST_CASE("z-offset persistence: the firmware's enable flag reads on, off or unknown",
           "[zoffset][persistence][1432]") {
-    const PrinterDiscovery zmod = printer_with_macros({"SAVE_ZMOD_DATA"});
+    const PrinterDiscovery zmod = printer_with_macros({"SAVE_ZMOD_DATA", "_TEST_POINT"});
     const PrinterDiscovery forge = forge_x_printer();
     const PrinterDiscovery helper = printer_with_macros({"SET_GCODE_OFFSET"});
     const PrinterDiscovery plain = printer_with_macros({"START_PRINT", "END_PRINT"});
@@ -397,10 +397,11 @@ TEST_CASE("z-offset persistence: each firmware is known by its macros or objects
     };
     const Row rows[] = {
         {"plain", printer_with_macros({"START_PRINT", "END_PRINT"}), "", "", ""},
-        {"ZMOD", printer_with_macros({"SAVE_ZMOD_DATA"}), "ZMOD", "save_variables",
+        {"ZMOD", printer_with_macros({"SAVE_ZMOD_DATA", "_TEST_POINT"}), "ZMOD", "save_variables",
          "SAVE_ZMOD_DATA LOAD_ZOFFSET=1"},
-        {"ZMOD, lower case", printer_with_macros({"save_zmod_data"}), "ZMOD", "save_variables",
-         "SAVE_ZMOD_DATA LOAD_ZOFFSET=1"},
+        {"ZMOD's save macro alone", printer_with_macros({"SAVE_ZMOD_DATA"}), "", "", ""},
+        {"ZMOD, lower case", printer_with_macros({"save_zmod_data", "_test_point"}), "ZMOD",
+         "save_variables", "SAVE_ZMOD_DATA LOAD_ZOFFSET=1"},
         // Forge-X wraps SET_GCODE_OFFSET too, which must not read as Helper-Script.
         {"Forge-X", forge_x_printer(), "Forge-X", "mod_params",
          "SET_MOD PARAM=\"load_zoffset\" VALUE=1"},

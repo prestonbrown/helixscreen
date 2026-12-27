@@ -126,7 +126,7 @@ class PrintTuneZOffsetFixture : public LVGLUITestFixture {
     /// session does once Moonraker lists the printer's gcode macros.
     void set_zmod() {
         helix::PrinterDiscovery hw;
-        json objects = json::array({"gcode_macro SAVE_ZMOD_DATA"});
+        json objects = json::array({"gcode_macro SAVE_ZMOD_DATA", "gcode_macro _TEST_POINT"});
         hw.parse_objects(objects);
         state().set_hardware(std::move(hw));
     }

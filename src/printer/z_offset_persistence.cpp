@@ -281,8 +281,11 @@ bool refuted_qidi(const nlohmann::json& status) {
     return variables->find("z_offset") == variables->end();
 }
 
+// SAVE_ZMOD_DATA alone is not Z-Mod: a compatibility layer can define it so that
+// Z-Mod G-code runs. Z-Mod's SET_GCODE_OFFSET reads _TEST_POINT, and this row
+// writes to it.
 bool detect_zmod(const PrinterDiscovery& hw) {
-    return hw.has_macro("SAVE_ZMOD_DATA");
+    return hw.has_macro("SAVE_ZMOD_DATA") && hw.has_macro("_TEST_POINT");
 }
 
 // SET_MOD and its siblings are commands the mod_params plugin registers, not

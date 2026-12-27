@@ -61,7 +61,7 @@ TEST_CASE("material zoffset: each setup step stays until it is done or not neede
     CHECK(mz::helper_call_macro(helix_printer()) == "HELIX_MATERIAL_OFFSET");
     CHECK(mz::helper_call_macro(printer_with({"START_PRINT"}, true)) == "HELIX_MATERIAL_OFFSET");
     CHECK(mz::helper_call_macro(vars_printer()).empty());
-    CHECK(mz::helper_call_macro(printer_with({"SAVE_ZMOD_DATA"}, true)).empty());
+    CHECK(mz::helper_call_macro(printer_with({"SAVE_ZMOD_DATA", "_TEST_POINT"}, true)).empty());
 
     struct Row {
         const char* name;

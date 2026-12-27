@@ -229,10 +229,10 @@ TEST_CASE("Subscription: each discovered object is asked for the fields its pars
         {"purifier without the firmware marker", {"purifier"}, {{"purifier", Want::Absent, {}}}},
         // ZMOD keeps the real z-offset in save_variables, not in gcode_move
         {"ZMOD macro",
-         {"gcode_macro SAVE_ZMOD_DATA", "extruder"},
+         {"gcode_macro SAVE_ZMOD_DATA", "gcode_macro _TEST_POINT", "extruder"},
          {{"save_variables", Want::Present, {}}}},
         {"ZMOD macro in lower case",
-         {"gcode_macro save_zmod_data"},
+         {"gcode_macro save_zmod_data", "gcode_macro _test_point"},
          {{"save_variables", Want::Present, {}}}},
         {"no ZMOD macro",
          {"gcode_macro START_PRINT", "extruder"},
