@@ -2861,6 +2861,7 @@ translations:
   : 'Как приводятся в движение оси принтера, согласно конфигурации Klipper. HelixScreen использует это, чтобы определить, как работает хоуминг и какие инструменты для ремней и движения применимы.'
   How the toolhead icon appears: Как отображается значок печатающей головки
   How tools are numbered on badges and labels: 'Как нумеруются инструменты на значках и подписях'
+  HUB: ХАБ
   Hub: Хаб
   Hub & Cutter: 'Хаб и резак'
   Hub Bowden Length: 'Длина боудена хаба'
@@ -5330,6 +5331,7 @@ translations:
   Selected: Выбрано
   Selecting: Выбор
   Selecting slot...: Выбор слота...
+  SELECTOR: СЕЛЕКТОР
   Selector: Селектор
   Selector Speed: 'Скорость селектора'
   Selector not homed: 'Селектор не запаркован'

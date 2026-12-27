@@ -2861,6 +2861,7 @@ translations:
   : '打印机各轴的驱动方式,取自其 Klipper 配置。HelixScreen 据此决定归零方式,以及适用哪些皮带和运动工具。'
   How the toolhead icon appears: 工具头图标的显示方式
   How tools are numbered on badges and labels: '角标和标签上工具的编号方式'
+  HUB: 集线器
   Hub: 集线器
   Hub & Cutter: '集线器与切刀'
   Hub Bowden Length: '集线器波顿管长度'
@@ -5330,6 +5331,7 @@ translations:
   Selected: 已选择
   Selecting: 选择中
   Selecting slot...: 正在选择槽位...
+  SELECTOR: 选择器
   Selector: 选择器
   Selector Speed: '选择器速度'
   Selector not homed: '选择器未归位'

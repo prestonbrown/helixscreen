@@ -2484,6 +2484,7 @@
   <translation tag="HOT" tr="SICAK"/>
   <translation tag="HTTP Code" tr="HTTP Kodu"/>
   <translation tag="HTTP error: {} {}" tr="HTTP hatası: {} {}"/>
+  <translation tag="HUB" tr="DAĞITICI"/>
   <translation tag="HUMIDITY SENSORS" tr="NEM SENSÖRLERİ"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." tr="Kurutmanın yarısında makaraları ters çevirin. Tabla sıcak olduğundan eldiven kullanın."/>
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." tr="Yazıcıya dokunmayın. Her kayış titreşimi bu sessiz ortamla karşılaştırılır; böylece fan uğultusu kayışla karıştırılmaz."/>
@@ -4941,6 +4942,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." tr="SAVE_CONFIG başarısız: {}. Z ofseti uygulandı ancak kaydedilmedi. SAVE_CONFIG komutunu elle çalıştırın; aksi hâlde yeniden başlatıldığında kaybolur."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." tr="SAVE_CONFIG, [{1}] bölümündeki &apos;{2}&apos; ayarını kaydetmek istiyor; ancak bu ayar dahil edilen bir yapılandırma dosyasında zaten tanımlı."/>
   <translation tag="SCREEN" tr="EKRAN"/>
+  <translation tag="SELECTOR" tr="SEÇİCİ"/>
   <translation tag="SENSORS" tr="SENSÖRLER"/>
   <translation tag="SERVICE COUNTERS" tr="BAKIM SAYAÇLARI"/>
   <translation tag="SETTINGS" tr="AYARLAR"/>

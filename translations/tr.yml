@@ -2827,6 +2827,7 @@ translations:
   : "Yazıcının Klipper yapılandırmasında belirtilen eksen tahrik düzenidir. HelixScreen bu bilgiye göre referanslama yöntemini ve uygulanabilir kayış/hareket araçlarını belirler."
   "How the toolhead icon appears": "Baskı kafası simgesinin görünümü"
   "How tools are numbered on badges and labels": "Baskı kafalarının etiketlerde numaralandırılması"
+  "HUB": "DAĞITICI"
   "Hub": "Dağıtıcı"
   "Hub & Cutter": "Dağıtıcı ve Kesici"
   "Hub Bowden Length": "Dağıtıcı Bowden Uzunluğu"
@@ -5265,6 +5266,7 @@ translations:
   "Selected": "Seçildi"
   "Selecting": "Seçiliyor"
   "Selecting slot...": "Yuva seçiliyor..."
+  "SELECTOR": "SEÇİCİ"
   "Selector": "Seçici"
   "Selector Speed": "Seçici hızı"
   Selector not homed: 'Seçici referanslanmadı'

@@ -451,7 +451,7 @@ void render_mixed(lv_obj_t* obj, lv_layer_t* layer, FilamentPathData* data) {
 
     if (f.hub_count > 0) {
         draw_hub_box(ctx, f.hub_cx, f.hub_cy, f.hub_w, f.hub_h, data->theme.color_hub_bg,
-                     data->theme.color_hub_border, "HUB");
+                     data->theme.color_hub_border, lv_tr("HUB"));
     }
     paint_box_bands(layer, plan, pal);
     draw_tools(ToolPass::Badge);
@@ -648,7 +648,7 @@ void draw_hub_section(const RenderCtx& ctx, const LinearHubFrame& f) {
             sel_w = draw_fixed_selector(ctx, f.selector_y, sel_w, f.hub_h, hub_tint);
         } else {
             sel_w = draw_hub_box(ctx, f.center_x, f.selector_y, sel_w, f.hub_h, hub_bg_tinted,
-                                 hub_border_final, "SELECTOR", LV_OPA_60,
+                                 hub_border_final, lv_tr("SELECTOR"), LV_OPA_60,
                                  /*interactive=*/data->hub_callback != nullptr);
         }
         // The unit's own box is the management target; the hub on the head is

@@ -2861,6 +2861,7 @@ translations:
   : 'Come sono azionati gli assi della stampante, secondo la configurazione Klipper. HelixScreen lo usa per decidere come funziona l''homing e quali strumenti per cinghie e movimento si applicano.'
   How the toolhead icon appears: Aspetto dell'icona della testina
   How tools are numbered on badges and labels: 'Come sono numerati gli strumenti su badge ed etichette'
+  HUB: HUB
   Hub: Hub
   Hub & Cutter: 'Hub e taglierina'
   Hub Bowden Length: 'Lunghezza del bowden dell''hub'
@@ -5330,6 +5331,7 @@ translations:
   Selected: Selezionato
   Selecting: Selezione
   Selecting slot...: Selezione slot...
+  SELECTOR: SELETTORE
   Selector: Selettore
   Selector Speed: 'Velocità del selettore'
   Selector not homed: 'Selettore senza homing'

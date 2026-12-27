@@ -2484,6 +2484,7 @@
   <translation tag="HOT" de="HEISS"/>
   <translation tag="HTTP Code" de="HTTP-Code"/>
   <translation tag="HTTP error: {} {}" de="HTTP-Fehler: {} {}"/>
+  <translation tag="HUB" de="HUB"/>
   <translation tag="HUMIDITY SENSORS" de="FEUCHTIGKEITSSENSOREN"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." de="Halbzeit der Trocknung: Wende die Spulen. Trage Handschuhe, das Heizbett ist heiß."/>
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." de="Nicht den Drucker berühren. Jedes Zupfen wird an dieser Ruhe gemessen, damit das gleichmäßige Brummen eines Lüfters nie als Riemen gewertet wird."/>
@@ -4941,6 +4942,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." de="SAVE_CONFIG fehlgeschlagen: {}. Der Z-Offset wurde angewendet, aber nicht gespeichert. Führe SAVE_CONFIG manuell aus, sonst geht der Offset beim Neustart verloren."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." de="SAVE_CONFIG möchte &apos;{2}&apos; im Abschnitt [{1}] speichern, aber eine eingebundene Konfigurationsdatei setzt den Wert bereits."/>
   <translation tag="SCREEN" de="BILDSCHIRM"/>
+  <translation tag="SELECTOR" de="SELEKTOR"/>
   <translation tag="SENSORS" de="SENSOREN"/>
   <translation tag="SERVICE COUNTERS" de="WARTUNGSZÄHLER"/>
   <translation tag="SETTINGS" de="EINSTELLUNGEN"/>

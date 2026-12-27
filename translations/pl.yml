@@ -2879,6 +2879,7 @@ translations:
   : Jak napędzane są osie drukarki według konfiguracji Klippera. HelixScreen na tej podstawie decyduje, jak działa bazowanie i które narzędzia pasków i ruchu mają zastosowanie.
   How the toolhead icon appears: Jak wygląda ikona głowicy
   How tools are numbered on badges and labels: Jak numerowane są narzędzia na znaczkach i etykietach
+  HUB: HUB
   Hub: Hub
   Hub & Cutter: Hub i obcinak
   Hub Bowden Length: Długość Bowdena do huba
@@ -5421,6 +5422,7 @@ translations:
   Selected: Wybrane
   Selecting: Wybieranie
   Selecting slot...: Wybieranie slotu...
+  SELECTOR: SELEKTOR
   Selector: Selektor
   Selector Speed: Prędkość selektora
   Selector not homed: 'Selektor nie zbazowany'

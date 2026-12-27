@@ -2484,6 +2484,7 @@
   <translation tag="HOT" en="HOT"/>
   <translation tag="HTTP Code" en="HTTP Code"/>
   <translation tag="HTTP error: {} {}" en="HTTP error: {} {}"/>
+  <translation tag="HUB" en="HUB"/>
   <translation tag="HUMIDITY SENSORS" en="HUMIDITY SENSORS"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." en="Halfway through drying: flip the spools over. Use gloves, the plate is hot."/>
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." en="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt."/>
@@ -4941,6 +4942,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." en="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." en="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it."/>
   <translation tag="SCREEN" en="SCREEN"/>
+  <translation tag="SELECTOR" en="SELECTOR"/>
   <translation tag="SENSORS" en="SENSORS"/>
   <translation tag="SERVICE COUNTERS" en="SERVICE COUNTERS"/>
   <translation tag="SETTINGS" en="SETTINGS"/>

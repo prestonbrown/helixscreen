@@ -2851,6 +2851,7 @@ translations:
   : How the printer's axes are driven, as its Klipper config declares it. HelixScreen uses it to decide how homing works and which belt and motion tools apply.
   How the toolhead icon appears: How the toolhead icon appears
   How tools are numbered on badges and labels: How tools are numbered on badges and labels
+  HUB: HUB
   Hub: Hub
   Hub & Cutter: Hub & Cutter
   Hub Bowden Length: Hub Bowden Length
@@ -5308,6 +5309,7 @@ translations:
   Selected: Selected
   Selecting: Selecting
   Selecting slot...: Selecting slot...
+  SELECTOR: SELECTOR
   Selector: Selector
   Selector Speed: Selector Speed
   Selector not homed: Selector not homed

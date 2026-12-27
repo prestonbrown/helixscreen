@@ -738,7 +738,7 @@ struct HubBoxShape {
 HubBoxShape hub_box_shape(int32_t cx, int32_t width, int32_t label_w, int32_t gear_w,
                           const HubBoxExtras* extras);
 
-/// The LINEAR/HUB hub box's label: "SELECTOR" for a selector, else "HUB".
+/// The LINEAR/HUB hub box's label, translated: "SELECTOR" for a selector, else "HUB".
 const char* hub_section_label(const FilamentPathData& data);
 
 /// Whether the LINEAR/HUB hub box carries a gear: it has a callback and actions, and is no
