@@ -5,7 +5,8 @@
 Colors are picked (k-means) and dithered (Floyd-Steinberg) in premultiplied RGBA, the
 space the blend happens in: a palette picked on plain RGBA leaves visible blotches in
 half-transparent parts such as an enclosure's glass. A file that already has a palette,
-or that would not get smaller, is left alone. Needs Pillow and numpy (the repo's .venv).
+or that would not get smaller, is left alone, and so is a picture with a live-filament
+mask: printer_filament_mask.py reads its shading, and dithering puts holes in the mask. Needs Pillow and numpy (the repo's .venv).
 
     scripts/palette_png.py assets/images/printers/my-printer.png
 """
@@ -18,8 +19,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from trim_printer_images import ALPHA_FLOOR
+from trim_printer_images import ALPHA_FLOOR, REPO_ROOT
 
+MASKS_DIR = REPO_ROOT / "assets" / "images" / "printer_filament"
 COLORS = 256
 KMEANS_ROUNDS = 24
 DITHER_STRENGTH = 0.9  # below 1, so error does not build up into noise on flat areas
@@ -127,6 +129,8 @@ def limit_colors(image):
 def shrink(path):
     """Rewrite one file if that makes it smaller. Returns (path, old size, new size)."""
     before = path.stat().st_size
+    if (MASKS_DIR / path.name).exists():
+        return path, before, before
     with Image.open(path) as image:
         if image.mode == "P":
             return path, before, before
