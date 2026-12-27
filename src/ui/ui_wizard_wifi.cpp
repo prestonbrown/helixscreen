@@ -718,12 +718,22 @@ void WizardWifiStep::join_without_password(const std::string& ssid, bool saved) 
                 }
                 return;
             }
+            // A failure can come with no reason to put after the colon.
+            const std::string bare =
+                error.empty()
+                    ? helix::connect_failure_message(result, error, lv_tr("Connection failed"))
+                    : std::string();
             char msg[128];
             snprintf(msg, sizeof(msg), lv_tr("Failed to connect: %s"), error.c_str());
-            update_wifi_status(msg);
+            update_wifi_status(bare.empty() ? msg : bare.c_str());
             update_wifi_ip(""); // Clear IP on failure
             // Stalled WiFi control already has the manager's warning.
-            if (result != WiFiResult::UNRESPONSIVE) {
+            if (result == WiFiResult::UNRESPONSIVE) {
+                return;
+            }
+            if (!bare.empty()) {
+                NOTIFY_ERROR("{}", bare);
+            } else {
                 NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
                              helix::redact::ssid(current_ssid_), error);
             }
@@ -851,23 +861,31 @@ void WizardWifiStep::handle_modal_connect_clicked() {
                         lv_obj_t* modal_status =
                             password_modal_ ? lv_obj_find_by_name(password_modal_, "modal_status")
                                             : nullptr;
+                        const std::string bare =
+                            error.empty() ? helix::connect_failure_message(
+                                                result, error, lv_tr("Connection failed"))
+                                          : std::string();
                         if (modal_status) {
                             char error_msg[256];
                             snprintf(error_msg, sizeof(error_msg), lv_tr("Connection failed: %s"),
                                      error.c_str());
-                            lv_label_set_text(
-                                modal_status,
-                                helix::ui::wifi::wifi_with_join_hint(
-                                    error_msg, helix::ui::wifi::wifi_join_failure_hint(
-                                                   result, cached_networks_, current_ssid_,
-                                                   wifi_manager_->radio_known_24ghz_only()))
-                                    .c_str());
+                            lv_label_set_text(modal_status,
+                                              helix::ui::wifi::wifi_with_join_hint(
+                                                  bare.empty() ? std::string(error_msg) : bare,
+                                                  helix::ui::wifi::wifi_join_failure_hint(
+                                                      result, cached_networks_, current_ssid_,
+                                                      wifi_manager_->radio_known_24ghz_only()))
+                                                  .c_str());
                             lv_obj_remove_flag(modal_status, LV_OBJ_FLAG_HIDDEN);
                         }
 
                         update_wifi_status(lv_tr("Connection failed"));
-                        NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
-                                     helix::redact::ssid(current_ssid_), error);
+                        if (!bare.empty()) {
+                            NOTIFY_ERROR("{}", bare);
+                        } else {
+                            NOTIFY_ERROR(lv_tr("Failed to connect to '{}': {}"),
+                                         helix::redact::ssid(current_ssid_), error);
+                        }
                     }
                 });
             });
