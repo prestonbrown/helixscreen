@@ -45,6 +45,10 @@ SpoolInfo helix::spoolman_detail::parse_spool_info(const nlohmann::json& spool_j
     info.last_used = safe_string(spool_json, "last_used");
     info.registered = safe_string(spool_json, "registered");
 
+    if (const json* extra = json_util::find_object(spool_json, "extra")) {
+        info.color_name = helix::spoolman_detail::parse_extra_color_name(*extra);
+    }
+
     // used_weight for fallback initial weight calculation
     double used_weight_g = safe_double(spool_json, "used_weight");
 
@@ -80,6 +84,9 @@ SpoolInfo helix::spoolman_detail::parse_spool_info(const nlohmann::json& spool_j
                 info.pressure_advance = static_cast<float>(*k);
             }
             info.orca_filament_id = helix::spoolman_detail::parse_extra_orca_filament_id(*extra);
+            if (info.color_name.empty()) {
+                info.color_name = helix::spoolman_detail::parse_extra_color_name(*extra);
+            }
         }
 
         // Fallback: use filament definition weight when spool initial_weight is null/0.
@@ -155,6 +162,39 @@ std::string helix::spoolman_detail::parse_extra_orca_filament_id(const nlohmann:
                       kSpoolmanOrcaIdExtraKey, raw);
     }
     return {};
+}
+
+std::string helix::spoolman_detail::parse_extra_color_name(const nlohmann::json& extra) {
+    if (!extra.is_object()) {
+        return {};
+    }
+    constexpr std::string_view kKey = "color_name";
+    constexpr std::string_view kSuffix = "_color_name";
+    std::string prefixed;
+    for (auto it = extra.begin(); it != extra.end(); ++it) {
+        const std::string_view key = it.key();
+        const bool exact = key == kKey;
+        if (!it->is_string() || !(exact || (key.size() > kSuffix.size() &&
+                                            key.substr(key.size() - kSuffix.size()) == kSuffix))) {
+            continue;
+        }
+        const auto decoded =
+            nlohmann::json::parse(it->get_ref<const std::string&>(), nullptr, false);
+        if (!decoded.is_string()) {
+            continue;
+        }
+        std::string name(helix::text_io::trim(decoded.get_ref<const std::string&>()));
+        if (name.empty()) {
+            continue;
+        }
+        if (exact) {
+            return name;
+        }
+        if (prefixed.empty()) {
+            prefixed = std::move(name);
+        }
+    }
+    return prefixed;
 }
 
 std::string helix::spoolman_detail::encode_extra_number(const std::string& field_type,

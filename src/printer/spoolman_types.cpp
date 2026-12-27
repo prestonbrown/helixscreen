@@ -3,6 +3,7 @@
 
 #include "spoolman_types.h"
 
+#include "color_utils.h"
 #include "core/text_io.h"
 #include "filament_variants.h"
 
@@ -95,13 +96,25 @@ bool fuzzy_match_any_word(const std::string& term, const std::string& searchable
 
 } // namespace
 
+std::string SpoolInfo::color_label() const {
+    if (!color_name.empty()) {
+        return color_name;
+    }
+    if (is_multi_color() || helix::mentions_color(filament_name)) {
+        return {};
+    }
+    const auto rgb = helix::parse_hex_color(color_hex);
+    return rgb ? helix::get_color_name_from_hex(*rgb) : std::string();
+}
+
 // Spool Filtering
 
 std::string build_searchable_text(const SpoolInfo& spool) {
-    // "#ID vendor material filament_name location", lowercased. filter_spools
+    // "#ID vendor material filament_name color_label location", lowercased. filter_spools
     // matches its terms against exactly this blob.
     std::string searchable = "#" + std::to_string(spool.id) + " " + spool.vendor + " " +
-                             spool.material + " " + spool.filament_name + " " + spool.location;
+                             spool.material + " " + spool.filament_name + " " +
+                             spool.color_label() + " " + spool.location;
     searchable = helix::text_io::to_lower(searchable);
     return searchable;
 }

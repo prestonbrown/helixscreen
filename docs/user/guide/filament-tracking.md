@@ -106,8 +106,8 @@ HelixScreen writes to Spoolman only when you make a change (linking a spool, edi
 
 With Spoolman connected, **Advanced > Filament Management** opens the spool inventory:
 
-- **The list.** Every spool in your Spoolman database, each with a color-coded spool picture, its weight and the percentage left. A warning icon marks any spool under 100 g. The title shows how many spools there are.
-- **Search and filter.** Type in **Search spools...** to find a spool by vendor, material, filament name, location or ID number. When any spool has a storage location, a location dropdown appears beside the search box.
+- **The list.** Every spool in your Spoolman database, each with a color-coded spool picture, its weight and the percentage left. The name ends with the color: the one saved in a Spoolman extra field called `color_name` (Bambuddy's own field works too), or else one worked out from the swatch. A warning icon marks any spool under 100 g. The title shows how many spools there are.
+- **Search and filter.** Type in **Search spools...** to find a spool by vendor, material, filament name, color, location or ID number. When any spool has a storage location, a location dropdown appears beside the search box.
 - **Header buttons.** **+** creates a spool (below), the refresh button reloads the list, and the gear opens [Spoolman settings](settings/printing.md#spoolman).
 - **The spool menu.** Tap a spool for **Set Active**, **Edit**, **Print Label** (which asks you to set up a label printer first if you have none), **Duplicate**, **Archive** and **Delete**, plus **Use for Next Load** on Happy Hare and AFC (see [Next load](filament-ams-panel.md#sidebar)). Archive asks you to confirm and can be undone from Spoolman's own web page. It is not offered for the active spool.
 - **Set Active** tells Spoolman and HelixScreen that this is the spool feeding the printer. The Home panel's **Active Spool** widget shows it.

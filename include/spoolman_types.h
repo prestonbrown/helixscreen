@@ -128,10 +128,13 @@ struct SpoolInfo {
     std::string vendor;    ///< Filament vendor (e.g., "Hatchbox", "Prusament")
     std::string material;  ///< Material type (e.g., "PLA", "PETG", "ABS", "TPU")
     /// Spoolman's `filament.name` — the filament's own display name
-    /// ("PLA Matte Charcoal", "Ambrosia Pink"). NOT a colour word: a Spoolman
-    /// spool record has no colour-name field, only `color_hex`. This is the
+    /// ("PLA Matte Charcoal", "Ambrosia Pink"). NOT a color word: Spoolman itself
+    /// has no color-name field, only `color_hex`. This is the
     /// field that maps onto SlotInfo::spool_name, never SlotInfo::color_name.
     std::string filament_name;
+    /// The color's name ("Dark Blue") from an extra field on the spool or its filament
+    /// (spoolman_detail::parse_extra_color_name), empty when there is none.
+    std::string color_name;
     std::string color_hex;         ///< Hex color code (e.g., "#1A1A2E")
     std::string multi_color_hexes; ///< Comma-separated hex codes for multi-color filaments
                                    ///< (e.g., "#D4AF37,#C0C0C0,#B87333" for gold/silver/copper)
@@ -234,6 +237,16 @@ struct SpoolInfo {
     [[nodiscard]] std::string display_name() const {
         std::string name = helix::compose_filament_label(vendor, filament_name, material);
         return name.empty() ? "Unknown Spool" : name;
+    }
+
+    /// color_name, else the name of color_hex. Empty when the filament's name already says
+    /// a color, or there is no single color to name.
+    [[nodiscard]] std::string color_label() const;
+
+    /// display_name() and color_label(), for telling spools of one filament apart in a
+    /// list. A color the name already carries is not repeated.
+    [[nodiscard]] std::string list_name() const {
+        return helix::compose_filament_label({}, display_name(), color_label());
     }
 
     /// The surface finish the material or filament name announces (silk, ...).

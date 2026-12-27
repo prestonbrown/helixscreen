@@ -10,6 +10,7 @@
 #include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
+#include <array>
 #include <optional>
 
 #include "../catch_amalgamated.hpp"
@@ -39,6 +40,18 @@ TEST_CASE("Spoolman display names read vendor, filament name, material", "[filam
         filament.material = row.material;
         filament.filament_name = row.name;
         CHECK(filament.display_name() == row.filament);
+    }
+
+    // A list adds the color: the saved name, else the hex's, never beside one in the name.
+    using Listed = std::array<const char*, 3>;
+    for (const auto& [name, saved, listed] :
+         {Listed{"Matte", "", "Matte White"}, Listed{"Matte", "Bone", "Matte Bone"},
+          Listed{"Silk Blue", "", "Silk Blue"}, Listed{"Dark Blue", "Dark Blue", "Dark Blue"}}) {
+        SpoolInfo spool;
+        spool.filament_name = name;
+        spool.color_name = saved;
+        spool.color_hex = "FFFFFF";
+        CHECK(spool.list_name() == listed);
     }
 
     VendorInfo vendor;
@@ -200,18 +213,20 @@ TEST_CASE("parse_spool_info reads temperatures, ids and the initial weight (#108
         int id, filament_id, vendor_id;
         int nozzle, bed;
         double initial_g;
+        std::string color;
     };
     const Row rows[] = {
         {"set", R"({"id": 7, "initial_weight": 800,
+                    "extra": {"tool_color_name": "\"Navy\"", "color_name": "\"Dark Blue\""},
                     "filament": {"id": 3, "weight": 1000, "vendor": {"id": 5},
                                  "settings_extruder_temp": 240, "settings_bed_temp": 80}})",
-         7, 3, 5, 240, 80, 800},
-        {"null", R"({"id": null, "initial_weight": null,
+         7, 3, 5, 240, 80, 800, "Dark Blue"},
+        {"null", R"({"id": null, "initial_weight": null, "extra": {"tool_color_name": "\"Sky\""},
                      "filament": {"id": null, "weight": 750, "vendor": {"id": null},
                                   "settings_extruder_temp": null, "settings_bed_temp": null}})",
-         0, 0, 0, 0, 0, 750},
+         0, 0, 0, 0, 0, 750, "Sky"},
         {"absent", R"({"id": 9, "remaining_weight": 600, "used_weight": 150, "filament": {}})", 9,
-         0, 0, 0, 0, 750},
+         0, 0, 0, 0, 750, ""},
     };
     for (const auto& row : rows) {
         INFO(row.name);
@@ -222,6 +237,7 @@ TEST_CASE("parse_spool_info reads temperatures, ids and the initial weight (#108
         CHECK(info.nozzle_temp_recommended == row.nozzle);
         CHECK(info.bed_temp_recommended == row.bed);
         CHECK(info.initial_weight_g == Catch::Approx(row.initial_g));
+        CHECK(info.color_name == row.color);
 
         SlotInfo slot;
         apply_spool_to_slot(slot, info);
@@ -286,7 +302,8 @@ static std::vector<SpoolInfo> make_filter_test_spools() {
     s4.id = 42;
     s4.vendor = "Hatchbox";
     s4.material = "PLA";
-    s4.filament_name = "White";
+    s4.filament_name = "Matte";
+    s4.color_hex = "FFFFFF";
     spools.push_back(s4);
 
     return spools;
@@ -324,7 +341,7 @@ TEST_CASE("filter_spools matches every term against id, vendor, material, name a
         {"htachbox", {42}},
         {"polmaker pla", {1}},
         {"pls", {1, 42}},
-        {"xya", {}},
+        {"white", {42}}, // named from its hex
         {"xyz", {}},
     };
     for (const auto& row : rows) {

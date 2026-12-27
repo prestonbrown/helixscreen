@@ -50,6 +50,11 @@ std::optional<double> parse_extra_number(const nlohmann::json& extra, const std:
 /// are each refused, with one debug line per distinct refused value.
 std::string parse_extra_orca_filament_id(const nlohmann::json& extra);
 
+/// The color name in @p extra: the text field `color_name`, else one whose key ends in
+/// `_color_name` (tools prefix their own fields). Spoolman has no field of its own for it,
+/// so the key is whatever the user or a tool registered. Empty when there is none.
+std::string parse_extra_color_name(const nlohmann::json& extra);
+
 /// @p value encoded for an extra field of @p field_type, the inverse of
 /// parse_extra_number(): a text field gets a quoted string, every other type
 /// the bare number.

@@ -83,7 +83,7 @@ void SpoolmanListView::configure_row(RowWidgets& rw, const SpoolInfo& spool, int
     // Update spool name (Material - Color)
     if (rw.name_label) {
         // DECLARATIVE_OK: a recycled pool row rebound to the spool it now shows
-        lv_label_set_text(rw.name_label, spool.display_name().c_str());
+        lv_label_set_text(rw.name_label, spool.list_name().c_str());
     }
 
     // Update vendor (with location if available)

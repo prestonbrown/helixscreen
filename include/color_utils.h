@@ -161,4 +161,8 @@ Key nearest_palette_key(const Entries& entries, uint32_t rgb, Key fallback) {
  */
 std::string get_color_name_from_hex(uint32_t rgb);
 
+/// Whether @p text ("PLA Silk Blue") has a color among its words, in any case. A name that
+/// does needs no color added from the hex, which may well call the same color otherwise.
+bool mentions_color(std::string_view text);
+
 } // namespace helix

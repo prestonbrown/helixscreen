@@ -474,7 +474,8 @@ json MockSpoolmanServer::spool_json(const SpoolInfo& s) const {
             {"lot_nr", or_null(s.lot_nr)},
             {"comment", or_null(s.comment)},
             {"archived", archived_spool_ids_.count(s.id) > 0},
-            {"extra", json::object()}};
+            {"extra", s.color_name.empty() ? json::object()
+                                           : json{{"color_name", json(s.color_name).dump()}}}};
 }
 
 json MockSpoolmanServer::filament_extra(int filament_id) const {
@@ -1124,7 +1125,7 @@ void MockSpoolmanServer::init_mock_spools() {
     spool17.id = 17;
     spool17.vendor = "Sunlu";
     spool17.material = "PETG";
-    spool17.filament_name = "Black PETG";
+    spool17.filament_name = "PETG High Speed";
     spool17.color_hex = "000000";
     spool17.remaining_weight_g = 550.0;
     spool17.initial_weight_g = 1000.0;
@@ -1139,7 +1140,8 @@ void MockSpoolmanServer::init_mock_spools() {
     spool18.id = 18;
     spool18.vendor = "eSUN";
     spool18.material = "PLA+";
-    spool18.filament_name = "PLA+ White";
+    spool18.filament_name = "PLA+";
+    spool18.color_name = "Cold White";
     spool18.color_hex = "FFFFFF";
     spool18.remaining_weight_g = 300.0;
     spool18.initial_weight_g = 1000.0;

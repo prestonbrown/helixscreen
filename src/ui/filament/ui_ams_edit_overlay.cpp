@@ -2002,7 +2002,7 @@ void AmsEditOverlay::render_spool_list(const std::string& filter) {
         // DECLARATIVE_OK: per-row payload on a generated collection.
         lv_obj_set_user_data(item, reinterpret_cast<void*>(static_cast<intptr_t>(row)));
 
-        helix::ui::set_row_label_text(item, "row_name", spool.display_name().c_str());
+        helix::ui::set_row_label_text(item, "row_name", spool.list_name().c_str());
         std::string detail;
         if (spool.id > 0) {
             detail = "#" + std::to_string(spool.id);

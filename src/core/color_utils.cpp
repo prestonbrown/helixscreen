@@ -3,6 +3,8 @@
 
 #include "color_utils.h"
 
+#include "core/text_io.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -347,6 +349,35 @@ std::string get_color_name_from_hex(uint32_t rgb) {
         }
     }
     return helix::describe_color(rgb);
+}
+
+bool mentions_color(std::string_view text) {
+    // Colors products are named after that no hex is described as.
+    static constexpr std::array<std::string_view, 11> kProductColors = {
+        "grey",  "brown",  "violet",   "turquoise", "beige",      "ivory",
+        "cream", "copper", "charcoal", "natural",   "transparent"};
+    const auto is_color = [](const std::string& word) {
+        const auto same = [&word](std::string_view name) {
+            return word == helix::text_io::to_lower(std::string(name));
+        };
+        return names_one_of(word, kProductColors) ||
+               std::any_of(kHueNames.begin(), kHueNames.end(), same) || same(kWhite) ||
+               same(kBlack) || same(kGray) ||
+               std::any_of(std::begin(SPECIAL_COLOR_NAMES), std::end(SPECIAL_COLOR_NAMES),
+                           [&same](const auto& entry) { return same(entry.name); });
+    };
+    std::string word;
+    for (const char c : text) {
+        if (std::isalpha(static_cast<unsigned char>(c))) {
+            word += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        } else {
+            if (is_color(word)) {
+                return true;
+            }
+            word.clear();
+        }
+    }
+    return is_color(word);
 }
 
 } // namespace helix
