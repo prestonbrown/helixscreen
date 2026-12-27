@@ -98,6 +98,8 @@ typedef struct {
     lv_color_t jog_color_inner_distance_label;
     lv_color_t jog_color_axis_labels;
     lv_color_t jog_color_highlight;
+    lv_color_t jog_color_outline;
+    bool outlined; ///< Rings drawn as lines over a faint fill
 } jog_pad_state_t;
 
 // Helper: Get widget state from object
@@ -114,11 +116,26 @@ static void jog_pad_recompute_zones(jog_pad_state_t* st, int32_t radius) {
     st->inner_boundary_px = (int32_t)(radius * kInnerZoneBoundaryRatio);
 }
 
+// How much of the outline color fills an outlined pad's rings, of 255.
+constexpr uint8_t kOutlinedOuterMix = 36;
+constexpr uint8_t kOutlinedInnerMix = 90;
+
 // Helper: Load colors from semantic theme tokens
 static void load_colors(jog_pad_state_t* state, const char* /*component_scope_name*/) {
     // Use semantic theme tokens — these adapt to any theme automatically
     state->jog_color_outer_ring = theme_manager_get_color("secondary");
     state->jog_color_inner_circle = theme_manager_get_color("primary");
+    // Outline buttons ask for an outlined pad: large solid rings would outweigh them.
+    state->outlined =
+        ThemeManager::instance().current_palette().button_style == helix::ButtonStyle::Outline;
+    if (state->outlined) {
+        const lv_color_t ground = theme_manager_get_color("card_bg");
+        state->jog_color_outline = theme_manager_get_color("primary");
+        state->jog_color_outer_ring =
+            lv_color_mix(state->jog_color_outline, ground, kOutlinedOuterMix);
+        state->jog_color_inner_circle =
+            lv_color_mix(state->jog_color_outline, ground, kOutlinedInnerMix);
+    }
     state->jog_color_home_bg = theme_manager_get_color("elevated_bg");
     state->jog_color_home_border = theme_manager_get_color("secondary");
     state->jog_color_home_text = theme_manager_get_color("text");
@@ -132,7 +149,8 @@ static void load_colors(jog_pad_state_t* state, const char* /*component_scope_na
     state->jog_color_grid_lines = theme_manager_get_color("card_bg");
 
     // The 8 zone boundaries stay a subtle dark border line
-    state->jog_color_boundary_lines = theme_manager_get_color("border");
+    state->jog_color_boundary_lines =
+        state->outlined ? state->jog_color_outline : theme_manager_get_color("border");
 
     // The ring is an accent fill, so labels and highlight start from the palette text
     // colour and shift toward its pole as 4:1 needs
@@ -322,6 +340,16 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     inner_arc_dsc.start_angle = 0;
     inner_arc_dsc.end_angle = 360;
     lv_draw_arc(layer, &inner_arc_dsc);
+
+    if (state->outlined) {
+        for (const int32_t ring : {radius, inner_boundary}) {
+            lv_draw_arc_dsc_t outline_dsc = bg_arc_dsc;
+            outline_dsc.color = state->jog_color_outline;
+            outline_dsc.width = 2;
+            outline_dsc.radius = static_cast<uint16_t>(ring);
+            lv_draw_arc(layer, &outline_dsc);
+        }
+    }
 
     // Draw 2 diagonal divider lines (NE-SW and NW-SE) like Bambu Lab
     // Creates 4 pie-shaped quadrants for diagonal movements
