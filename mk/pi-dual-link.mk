@@ -256,7 +256,9 @@ $(FBDEV_TARGET): $(APP_C_OBJS) $(FBDEV_APP_OBJS) $(FBDEV_GLES_VARIANT_OBJS) $(FB
                  | $(TARGET)
 	$(Q)mkdir -p $(dir $@)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD/fbdev]$(RESET) $@"
-	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(filter-out %.a,$^) $(FBDEV_WHOLE_DISPLAY_LIB),$(FBDEV_LDFLAGS)) || { \
+	@# A response file, as for $(TARGET) (mk/rules.mk).
+	$(file >$(OBJ_DIR)/$(notdir $@)-fbdev.objs,$(filter-out %.a,$^))
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) @$(OBJ_DIR)/$(notdir $@)-fbdev.objs $(FBDEV_WHOLE_DISPLAY_LIB),$(FBDEV_LDFLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Fbdev linking failed!$(RESET)"; \
 		exit 1; \
 	}
