@@ -89,7 +89,7 @@ mark_target() {
     mkdir -p "$ROOT/gone/obj"
     mark_target "$ROOT/gone" "$(realpath "$MAIN")/.worktrees/gone"
     ln -s "$ROOT/gone" "$MAIN/.worktrees/gone/build"
-    run env HELIX_BUILD_ROOT="$ROOT" "$MAIN/scripts/teardown-worktree.sh" gone --into main
+    run env -u HELIX_BUILD_ROOT "$MAIN/scripts/teardown-worktree.sh" gone --into main
     [ "$status" -eq 0 ]
     [ ! -e "$ROOT/gone" ]
     [ -d "$ROOT" ]
