@@ -892,7 +892,7 @@ WifiBackendNetworkManager::join_held(const std::string& ssid,
                 watch.next - std::chrono::steady_clock::now(), std::chrono::milliseconds(100)));
         }
     }
-    return JoinCheck::UNCONFIRMED; // cancelled: the caller drops the answer
+    return JoinCheck::UNCONFIRMED; // Canceled: the caller drops the answer.
 }
 
 std::optional<WifiBackendNetworkManager::JoinCheck>
