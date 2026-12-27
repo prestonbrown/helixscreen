@@ -32,7 +32,7 @@ void AmsBackendCfs::on_lane_records_read_locked() {
     for (auto& entry : overrides_) {
         entry.second.fingerprint = normalize_legacy_flat_fingerprint(entry.second.fingerprint);
     }
-    helix::ams::bind_fingerprint_persistence(rfid_tracker_, override_store_, overrides_);
+    bind_fingerprints_locked(rfid_tracker_);
 }
 
 void AmsBackendCfs::file_box_readings(const AmsSystemInfo& new_info,
@@ -227,8 +227,8 @@ void AmsBackendCfs::converge_box_lanes_locked(BoxFrame& f) {
             // record leaves unset: an edit writes both, and a material without a code lives only in
             // the record. Not after a clear, whose DELETE this POST would race, and not before the
             // records are first read, when it would post a bare one over the stored one. A runout's
-            // link goes first, so the mirror sees the stripped record.
-            if (!cleared && lane_records_ready()) {
+            // link goes first, so the mirror sees the stripped record. A held record takes neither.
+            if (!cleared && lane_records_ready() && !clear_held_locked(global_idx)) {
                 strip_spoolman_link_on_runout_locked(slot, global_idx);
                 helix::ams::mirror_firmware_to_lane_data(
                     override_store_.get(), overrides_, global_idx, slot.color_rgb, slot.material,
@@ -275,14 +275,6 @@ namespace {
 std::optional<uint32_t> stated_color(uint32_t color_rgb) {
     return helix::ams::is_declarable_color(color_rgb) ? std::optional<uint32_t>{color_rgb}
                                                       : std::nullopt;
-}
-
-/// Whether @p record already describes what the box now reads from @p slot.
-bool record_states_reading(const helix::ams::FilamentSlotOverride& record, const SlotInfo& slot) {
-    return record.color_set && record.color_rgb == slot.color_rgb && !record.material.empty() &&
-           helix::text_io::equals_ignore_case(record.material, slot.material) &&
-           (slot.brand.empty() || record.brand.empty() ||
-            helix::text_io::equals_ignore_case(record.brand, slot.brand));
 }
 
 } // namespace
@@ -348,7 +340,10 @@ bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
     }
 
     const auto record = overrides_.find(slot_index);
-    if (record != overrides_.end() && record_states_reading(record->second, slot)) {
+    if (record != overrides_.end() &&
+        helix::ams::record_states_reading(record->second, slot.material, slot.color_rgb,
+                                          slot.brand)) {
+        keep_held_record_locked(slot_index);
         // Another client's edit: its record was read before the box reported what it wrote.
         spdlog::debug("{} Slot {} RFID fingerprint {} -> {} is what its record already says",
                       backend_log_tag(), slot_index, old_uid, observed_uid);
@@ -361,12 +356,10 @@ bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
         return false;
     }
 
-    spdlog::info("{} Slot {} RFID fingerprint changed {} -> {}, clearing override "
-                 "(physical spool swap detected)",
+    spdlog::info("{} Slot {} RFID fingerprint changed {} -> {}: a spool swap, unless another "
+                 "client's edit follows",
                  backend_log_tag(), slot_index, old_uid, observed_uid);
-
-    clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
-    return true;
+    return clear_after_reread_locked(slot_index, slot);
 }
 
 bool AmsBackendCfs::clear_stale_override_on_removal_locked(SlotInfo& slot, int slot_index) {

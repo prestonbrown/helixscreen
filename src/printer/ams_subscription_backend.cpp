@@ -40,6 +40,7 @@ AmsSubscriptionBackend::~AmsSubscriptionBackend() {
     }
     debounce_cancel_->cv.notify_all();
     lane_record_poll_.reset();
+    held_clear_timer_.reset();
     // Not unsubscribed: the MoonrakerClient may be gone already.
     subscription_.release();
 }
@@ -172,6 +173,11 @@ void AmsSubscriptionBackend::stop() {
         on_stopping();
         subscription_.reset();
         lane_record_poll_.reset();
+        held_clear_timer_.reset();
+        // A read still out settles nothing. The next start gives each its delay again.
+        for (auto& [slot, held] : held_clears_) {
+            held.due = std::chrono::steady_clock::time_point::max();
+        }
         running_ = false;
         spdlog::info("{} Backend stopped", backend_log_tag());
     }
@@ -189,13 +195,14 @@ void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slo
                                                    helix::ams::WriteCause cause) {
     note_local_link_dropped_locked(slot_index);
     edit_awaiting_echo_.erase(slot_index);
+    held_clears_.erase(slot_index);
     // A record saying the lane is unset over the firmware's stand-in stays: deleted, it would bring
     // the stand-in back as the lane's filament.
     std::optional<helix::ams::FilamentSlotOverride::FirmwarePair> unset_over;
     if (const auto held = overrides_.find(slot_index); held != overrides_.end()) {
         unset_over = held->second.cleared_over;
     }
-    overrides_.erase(slot_index);
+    const bool had_record = overrides_.erase(slot_index) != 0;
     // Makes the next read count as a change, so a clear that did not land shows the record it left.
     lane_wire_seen_.erase(slot_index);
     helix::ams::reset_lane_to_machine_readings(lane_id(slot_index));
@@ -211,7 +218,7 @@ void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slo
             helix::ams::save_override_async(override_store_.get(), slot_index, kept,
                                             backend_log_tag(), "Clear", lane_id(slot_index));
         }
-    } else if (override_store_) {
+    } else if (override_store_ && (had_record || cause == helix::ams::WriteCause::User)) {
         // The answer can come after the backend is gone.
         const std::string tag = backend_log_tag();
         override_store_->clear_async(
@@ -226,6 +233,96 @@ void AmsSubscriptionBackend::clear_override_locked(int slot_index, SlotInfo* slo
     if (cause == helix::ams::WriteCause::Reading) {
         on_spool_replaced_locked(slot_index);
     }
+}
+
+bool AmsSubscriptionBackend::clear_after_reread_locked(int slot_index, SlotInfo& slot) {
+    if (!override_store_) {
+        clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
+        after_override_cleared_locked(slot_index, slot);
+        return true;
+    }
+    const auto record = overrides_.find(slot_index);
+    if (record == overrides_.end()) {
+        return false;
+    }
+    HeldClear& held =
+        held_clears_.try_emplace(slot_index, HeldClear{{}, record->second, {}}).first->second;
+    held.due = local_clock_() + kHeldClearDelay;
+    held.read = slot;
+    arm_held_clear_timer_locked();
+    return false;
+}
+
+void AmsSubscriptionBackend::arm_held_clear_timer_locked() {
+    if (!lv_is_initialized()) {
+        return;
+    }
+    // A little over, so the read goes out past the due time. The poll takes any this one misses.
+    held_clear_timer_.reset(lv_timer_create(
+        [](lv_timer_t* timer) {
+            auto* self = static_cast<AmsSubscriptionBackend*>(lv_timer_get_user_data(timer));
+            self->held_clear_timer_.reset();
+            self->refresh_lane_records();
+        },
+        static_cast<uint32_t>(kHeldClearDelay.count()) + 100, this));
+    lv_timer_set_repeat_count(held_clear_timer_.get(), 1);
+}
+
+namespace {
+/// Whether @p now names another filament than @p before did. The spool link and the weights are
+/// left out: a meter or a runout moves them with no edit.
+bool restated(const helix::ams::FilamentSlotOverride& before,
+              const helix::ams::FilamentSlotOverride& now) {
+    return before.color_set != now.color_set || before.color_rgb != now.color_rgb ||
+           before.material != now.material || before.brand != now.brand ||
+           before.product_name != now.product_name || before.catalog_id != now.catalog_id;
+}
+} // namespace
+
+void AmsSubscriptionBackend::settle_held_clears() {
+    std::vector<int> cleared;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        std::vector<int> due;
+        for (const auto& [slot, held] : held_clears_) {
+            // An edit of ours the printer has yet to answer decides first: saved, it ends the hold.
+            if (held.due <= lane_read_sent_ && held_saves_.count(slot) == 0) {
+                due.push_back(slot);
+            }
+        }
+        for (const int slot_index : due) {
+            const auto record = overrides_.find(slot_index);
+            if (record != overrides_.end() &&
+                restated(held_clears_.at(slot_index).before, record->second)) {
+                spdlog::info("{} Slot {} changed by another client's edit, its record stays",
+                             backend_log_tag(), slot_index);
+                held_clears_.erase(slot_index);
+                continue;
+            }
+            // No record: another HelixScreen saw the same swap and cleared it first.
+            spdlog::info("{} Slot {} holds another spool, clearing its record", backend_log_tag(),
+                         slot_index);
+            SlotInfo* slot = identity_slot_locked(slot_index);
+            if (slot) {
+                slot->assign_filament_fields(held_clears_.at(slot_index).read);
+            }
+            clear_override_locked(slot_index, slot, helix::ams::WriteCause::Reading);
+            if (slot) {
+                after_override_cleared_locked(slot_index, *slot);
+            }
+            cleared.push_back(slot_index);
+        }
+    }
+    for (const int slot_index : cleared) {
+        repaint_slot_from_lane(slot_index);
+        emit_event(kEventSlotChanged, std::to_string(slot_index));
+    }
+}
+
+void AmsSubscriptionBackend::bind_fingerprints_locked(helix::ams::SlotFingerprintTracker& tracker) {
+    helix::ams::bind_fingerprint_persistence(
+        tracker, override_store_, overrides_,
+        [this](int slot_index) { return clear_held_locked(slot_index); });
 }
 
 void AmsSubscriptionBackend::release_subscriptions() {
@@ -278,6 +375,12 @@ void AmsSubscriptionBackend::open_lane_record_store(std::string backend_id, std:
         overrides_.clear();
         lane_wire_seen_.clear();
         lane_records_unread_ = true;
+        for (auto& [slot, held] : held_clears_) {
+            held.due = local_clock_() + kHeldClearDelay;
+        }
+        if (!held_clears_.empty()) {
+            arm_held_clear_timer_locked();
+        }
     }
     firmware_copies_due_ = false;
     refresh_lane_records();
@@ -298,6 +401,7 @@ void AmsSubscriptionBackend::refresh_lane_records() {
         return;
     }
     refresh_in_flight_ = true;
+    lane_read_sent_ = local_clock_();
     auto token = lifetime_.token();
     const auto ticket = store->read_ticket();
     store->reload_async(
@@ -419,6 +523,8 @@ void AmsSubscriptionBackend::adopt_lane_records(
             changed ||
             had_pending != helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value();
     }
+
+    settle_held_clears();
 
     if (changed) {
         spdlog::debug("{} lane records read: {} record(s)", backend_log_tag(), records.size());
@@ -641,7 +747,10 @@ void AmsSubscriptionBackend::save_edited_record_locked(
     int slot_index, const helix::ams::FilamentSlotOverride& record) {
     if (const auto held = held_saves_.find(slot_index); held != held_saves_.end()) {
         held->second.due = true;
-    } else if (override_store_) {
+        return;
+    }
+    held_clears_.erase(slot_index);
+    if (override_store_) {
         helix::ams::save_override_async(override_store_.get(), slot_index, record,
                                         backend_log_tag(), "Override", lane_id(slot_index));
     }
@@ -716,6 +825,7 @@ void AmsSubscriptionBackend::persist_record_beside_firmware_locked(int slot_inde
     staged.color_set = color_set;
     staged.translucent = translucent;
     staged.material = material;
+    held_clears_.erase(slot_index);
     // At once: what it states is not the printer's to refuse.
     if (override_store_) {
         helix::ams::save_override_async(override_store_.get(), slot_index, staged,
@@ -731,6 +841,7 @@ void AmsSubscriptionBackend::lane_emptied(int slot_index, bool keep_identity) {
         return;
     }
     if (!keep_identity) {
+        held_clears_.erase(slot_index);
         // An empty lane keeps its record, with nothing known (Lane Status Surface).
         note_local_link_dropped_locked(slot_index);
         helix::ams::FilamentSlotOverride emptied;
@@ -763,7 +874,7 @@ bool AmsSubscriptionBackend::mirror_firmware_identity_locked(int slot_index, uin
                                                              std::optional<bool> translucent) {
     // A save into another writer's record would be refused at every frame. A private store keeps
     // neither color nor material.
-    if (lane_records_unread_ ||
+    if (lane_records_unread_ || clear_held_locked(slot_index) ||
         (override_store_ && (override_store_->written_by_another(slot_index) ||
                              override_store_->holds_extras_only()))) {
         return false;
@@ -884,6 +995,9 @@ void AmsSubscriptionBackend::persist_slot_weight(int slot_index, float remaining
 void AmsSubscriptionBackend::persist_external_identity_impl(
     int slot_index, const helix::ams::Observation& spoolman) {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (clear_held_locked(slot_index)) {
+        return;
+    }
     helix::ams::persist_override_external_identity(override_store_.get(), overrides_, slot_index,
                                                    spoolman, backend_log_tag());
 }

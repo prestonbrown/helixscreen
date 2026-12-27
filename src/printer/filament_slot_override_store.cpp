@@ -1159,7 +1159,8 @@ void SlotFingerprintTracker::clear() {
 
 void bind_fingerprint_persistence(SlotFingerprintTracker& tracker,
                                   std::unique_ptr<FilamentSlotOverrideStore>& store,
-                                  std::unordered_map<int, FilamentSlotOverride>& overrides) {
+                                  std::unordered_map<int, FilamentSlotOverride>& overrides,
+                                  helix::SharedCallback<bool(int)> holds_writes) {
     for (const auto& [slot, ovr] : overrides) {
         if (!ovr.fingerprint.empty())
             tracker.seed_baseline(slot, ovr.fingerprint);
@@ -1167,9 +1168,9 @@ void bind_fingerprint_persistence(SlotFingerprintTracker& tracker,
     // The sink keeps where the owner holds its store, not the store: a restart
     // frees the store this call saw and opens another under the same pointer.
     tracker.set_baseline_sink(
-        [&overrides, holder = &store](int slot, const std::string& fingerprint) {
+        [&overrides, holder = &store, holds_writes](int slot, const std::string& fingerprint) {
             FilamentSlotOverrideStore* store = holder->get();
-            if (!store)
+            if (!store || (holds_writes && holds_writes(slot)))
                 return;
             auto it = overrides.find(slot);
             // No record means nothing for a swap to clear, so a fingerprint under
@@ -1189,6 +1190,14 @@ void bind_fingerprint_persistence(SlotFingerprintTracker& tracker,
                 },
                 WriteCause::Reading);
         });
+}
+
+bool record_states_reading(const FilamentSlotOverride& record, const std::string& material,
+                           std::optional<uint32_t> color, const std::string& brand) {
+    return record.color_set && record.color_rgb == color && !record.material.empty() &&
+           helix::text_io::equals_ignore_case(record.material, material) &&
+           (brand.empty() || record.brand.empty() ||
+            helix::text_io::equals_ignore_case(record.brand, brand));
 }
 
 bool clear_persisted_override(FilamentSlotOverrideStore* store,

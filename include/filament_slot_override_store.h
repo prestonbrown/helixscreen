@@ -437,6 +437,12 @@ inline constexpr const char* kBypassLaneName = "bypass";
 /// material, color, brand and name.
 [[nodiscard]] bool same_bypass_spool(const FilamentSlotOverride& a, const FilamentSlotOverride& b);
 
+/// Whether @p record already describes a machine reading of @p material and @p color. A brand
+/// either side leaves out says nothing.
+[[nodiscard]] bool record_states_reading(const FilamentSlotOverride& record,
+                                         const std::string& material, std::optional<uint32_t> color,
+                                         const std::string& brand = {});
+
 /// The bypass spool's record in one namespace read, with the index it sits at.
 [[nodiscard]] std::optional<std::pair<int, FilamentSlotOverride>>
 find_bypass_record(const std::unordered_map<int, LaneDataRecord>& records);
@@ -537,8 +543,12 @@ class SlotFingerprintTracker {
 /// their lifetime. Call with the same lock discipline the backend uses around
 /// observe(): the seeding is synchronous here, the sink later runs inline
 /// under that lock, which is the one that guards the store pointer.
+///
+/// `holds_writes`, asked under the same lock, keeps the sink off a slot whose
+/// record no reading may write for now.
 void bind_fingerprint_persistence(SlotFingerprintTracker& tracker,
                                   std::unique_ptr<FilamentSlotOverrideStore>& store,
-                                  std::unordered_map<int, FilamentSlotOverride>& overrides);
+                                  std::unordered_map<int, FilamentSlotOverride>& overrides,
+                                  helix::SharedCallback<bool(int)> holds_writes = nullptr);
 
 } // namespace helix::ams
