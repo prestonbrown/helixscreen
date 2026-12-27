@@ -39,7 +39,7 @@ A new install takes the newest stable release, and an update follows the channel
 - **Windows** (`.exe` or `.msi`, not signed): at "Windows protected your PC", click **More info**, then **Run anyway**.
 - **Linux** (`.AppImage`, `.deb` or `.rpm`, for x86-64 and ARM64): install or run it as you would any other package of that kind.
 
-The app updates itself.
+The `.dmg`, `.exe` and `.AppImage` copies update themselves. A copy installed from a `.msi`, `.deb` or `.rpm` tells you when a new version is out, and you install it over the old one from the [download page](https://helixscreen.org/installer/).
 
 **What it can do for each printer:**
 
