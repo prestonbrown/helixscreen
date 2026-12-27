@@ -109,7 +109,7 @@ class CalloutPresenter {
     /// Moves every chip into the row in RowBelow mode, and back into the layer otherwise.
     void home_chips(const Parts& parts, CalloutMode mode);
     void place_line(const CalloutChipOut& c, const Chip& part);
-    void place_glow(const Chip& part, const ImageRegions& r, const CalloutRect& image);
+    void place_glow(const Chip& part, const ImageRegions* regions, const CalloutRect& image);
 
     /// lv_line keeps the pointer it is given, so each kind's points live here.
     std::array<std::array<lv_point_precise_t, 3>, kCalloutKindCount> line_pts_{};
