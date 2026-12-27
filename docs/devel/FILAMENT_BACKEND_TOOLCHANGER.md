@@ -451,6 +451,8 @@ switches on from the Klipper object list, and no other printer matches.
   which channel feeds which nozzle and `switch_states` whether that channel has filament. The
   switches sit at the feeder, so a docked nozzle with an empty channel reads Empty, while the
   mounted one stays Loaded: filament can still be in its tube. T0 has no channel and no reading.
+  The reading is filed as the lane's `present`, beside `tool_docked`. A lane forgets its spool only
+  after 5 s empty (`kLaneFeedEmptySettleMs`), so a switch that blinks costs nothing.
 - **Feeder activity** is `loading` / `unloading` for the lane on `current_channel`, whoever started
   it. It shows as Loading or Unloading and holds off a tool change. The short feed after a spool is
   inserted (`prefeeding`) is not shown. HelixScreen sends the feeder no commands.

@@ -394,9 +394,15 @@ class AmsBackendToolChanger : public AmsEngineBackend,
     /// Z-Mod's Creator 5 IFS reads its slots empty for a few seconds after
     /// Klipper starts; Z-Mod itself waits 30 s before it drops a slot's spool.
     [[nodiscard]] uint32_t lane_empty_settle_ms() const override {
-        return zmod_c5_row_active() ? kZmodLaneEmptySettleMs : 0;
+        if (zmod_c5_row_active()) {
+            return kZmodLaneEmptySettleMs;
+        }
+        return lane_feed_.present ? kLaneFeedEmptySettleMs : 0;
     }
     static constexpr uint32_t kZmodLaneEmptySettleMs = 30'000;
+    /// Long enough to ride out a feeder switch that blinks while filament is pushed in or Klipper
+    /// starts, short of the time a person needs to change the spool.
+    static constexpr uint32_t kLaneFeedEmptySettleMs = 5'000;
     void lane_reads_empty(int slot_index) override {
         forget_edit_awaiting_echo(slot_index);
     }

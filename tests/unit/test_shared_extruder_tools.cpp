@@ -12,6 +12,7 @@
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
 #include "gcode_wait_line.h"
+#include "lane_sources.h"
 #include "preheat_widget.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
@@ -116,6 +117,18 @@ TEST_CASE("Shared extruder: the feeder's channels say which nozzles have filamen
     CHECK(status(2) == SlotStatus::EMPTY);
     CHECK(status(4) == SlotStatus::LOADED); // mounted: filament may still be in the tube
     CHECK(status(5) == SlotStatus::AVAILABLE);
+
+    // The switch senses filament, never whether the nozzle is in its dock, and only a lasting
+    // empty reading makes the lane forget its spool.
+    const auto sensed = [&tc](int slot) {
+        return helix::ams::lane_sources(tc.lane_id(slot)).sensed.value();
+    };
+    CHECK(sensed(2).present == std::optional<bool>(false));
+    CHECK(sensed(2).tool_docked == std::optional<bool>(true));
+    CHECK(sensed(1).present == std::optional<bool>(true));
+    CHECK_FALSE(sensed(0).present.has_value());
+    CHECK_FALSE(sensed(4).present.has_value());
+    CHECK(tc.lane_empty_settle_ms() > 0);
 
     // Two nozzles may share a channel, and both read it.
     tc.feed(json{

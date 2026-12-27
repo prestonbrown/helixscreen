@@ -1986,6 +1986,7 @@ void AmsBackendToolChanger::refresh_slot_statuses_locked() {
         // its slot index (see the tool_number parse). Comparing against the
         // number stamps LOADED on the lane that merely shares an index with it.
         SlotStatus stamped;
+        std::optional<bool> fed;
         if (system_info_.current_slot >= 0 && i == system_info_.current_slot) {
             // The mounted tool's own dock always reads vacant — that is where it
             // came from — so the carriage wins over the dock reading.
@@ -2001,17 +2002,19 @@ void AmsBackendToolChanger::refresh_slot_statuses_locked() {
                                      head_filament_[static_cast<size_t>(i)].has_value() &&
                                      !*head_filament_[static_cast<size_t>(i)];
             // A docked nozzle whose feeder channel is empty reads Empty too.
-            const bool unfed = lane_fed_locked(i) == false;
-            if (no_filament || unfed) {
+            fed = dock_vacant ? std::nullopt : lane_fed_locked(i);
+            if (no_filament || fed == false) {
                 stamped = SlotStatus::EMPTY;
             }
         }
         slots[i].status = stamped;
 
-        // A docked head says nothing about filament, so presence stays unset. What is filed is what
-        // this pass read, never slots[i].status, which a paint rewrites.
+        // A docked head says nothing about filament, so presence is filed only from a feeder that
+        // senses the lane. What is filed is what this pass read, never slots[i].status, which a
+        // paint rewrites.
         helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
-        sensed.tool_docked = stamped != SlotStatus::EMPTY;
+        sensed.present = fed;
+        sensed.tool_docked = fed.has_value() || stamped != SlotStatus::EMPTY;
         helix::ams::ingest(lane_id(i), sensed);
     }
 }
