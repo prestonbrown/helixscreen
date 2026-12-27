@@ -39,13 +39,22 @@ SmallText g_small[] = {
 constexpr int kTechnicalPercent = 90;
 constexpr int kTechnicalMinPx = 12;
 
+/// A build without a mono size may register another face under its name.
+bool is_monospaced(const lv_font_t* face) {
+    return lv_font_get_glyph_width(face, 'i', 0) == lv_font_get_glyph_width(face, 'W', 0);
+}
+
 const lv_font_t* technical_face(const std::string& standard_name) {
     const size_t digits = standard_name.find_last_not_of("0123456789") + 1;
     const int px = std::atoi(standard_name.c_str() + digits);
+    if (px < kTechnicalMinPx) {
+        return nullptr; // never larger than the face it stands in for
+    }
     for (int size = std::max(px * kTechnicalPercent / 100, kTechnicalMinPx);
          size >= kTechnicalMinPx; --size) {
         const std::string name = "source_code_pro_" + std::to_string(size);
-        if (const lv_font_t* face = lv_xml_get_font_silent(nullptr, name.c_str())) {
+        const lv_font_t* face = lv_xml_get_font_silent(nullptr, name.c_str());
+        if (face && is_monospaced(face)) {
             return face;
         }
     }

@@ -72,7 +72,6 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
     auto& nozzle = heaters_[idx(HeaterType::Nozzle)];
     nozzle.config = {.type = HeaterType::Nozzle,
                      .name = "Nozzle",
-                     .color = helix::temp_graph_series_color(0), // nozzle
                      .temp_range_max = 320.0f,
                      .y_axis_increment = 80,
                      .keypad_range = {0.0f, 350.0f}};
@@ -85,7 +84,6 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
     auto& bed = heaters_[idx(HeaterType::Bed)];
     bed.config = {.type = HeaterType::Bed,
                   .name = "Bed",
-                  .color = helix::temp_graph_series_color(1), // bed
                   .temp_range_max = 140.0f,
                   .y_axis_increment = 35,
                   .keypad_range = {0.0f, 150.0f}};
@@ -98,7 +96,6 @@ TemperatureService::TemperatureService(PrinterState& printer_state, IMoonrakerAP
     auto& chamber = heaters_[idx(HeaterType::Chamber)];
     chamber.config = {.type = HeaterType::Chamber,
                       .name = "Chamber",
-                      .color = helix::temp_graph_series_color(2), // chamber
                       .temp_range_max = 80.0f,
                       .y_axis_increment = 20,
                       .keypad_range = {0.0f, 80.0f}};
@@ -550,7 +547,7 @@ void TemperatureService::setup_mini_combined_graph(lv_obj_t* container) {
             mini_graph_extruder_.empty() ? active_extruder_name_ : mini_graph_extruder_;
         helix::TempGraphSeriesSpec nozzle_spec;
         nozzle_spec.klipper_name = charted;
-        nozzle_spec.color = heaters_[idx(HeaterType::Nozzle)].config.color;
+        nozzle_spec.color = helix::temp_graph_series_color(0);
         nozzle_spec.show_target = true;
         // Source the localized "Nozzle [N]" label from PrinterTemperatureState
         // so the mini-graph legend matches the rest of the temp UI instead of
@@ -562,7 +559,7 @@ void TemperatureService::setup_mini_combined_graph(lv_obj_t* container) {
         helix::TempGraphSeriesSpec bed_spec;
         bed_spec.klipper_name = "heater_bed";
         bed_spec.display_name = lv_tr("Bed");
-        bed_spec.color = heaters_[idx(HeaterType::Bed)].config.color;
+        bed_spec.color = helix::temp_graph_series_color(1);
         bed_spec.show_target = true;
         config.series = {std::move(nozzle_spec), std::move(bed_spec)};
     }
@@ -582,7 +579,7 @@ void TemperatureService::setup_mini_combined_graph(lv_obj_t* container) {
             helix::TempGraphSeriesSpec spec;
             spec.klipper_name = klipper;
             spec.display_name = lv_tr("Chamber");
-            spec.color = chamber.config.color;
+            spec.color = helix::temp_graph_series_color(2);
             spec.show_target = has_heater && !temp_state.chamber_heater_name().empty();
             config.series.push_back(std::move(spec));
         }

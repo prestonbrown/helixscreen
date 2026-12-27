@@ -204,29 +204,39 @@ const lv_image_dsc_t* paper_tile(lv_color_t base) {
     return &t.dsc;
 }
 
+/// Whether @p obj has the Paper role: nothing else tiles a background image.
+bool carries_paper(lv_obj_t* obj) {
+    return lv_obj_has_style_prop(obj, LV_PART_MAIN, LV_STYLE_BG_IMAGE_TILED);
+}
+
 } // namespace
 
 void configure_paper(lv_style_t* style, const ThemePalette& palette) {
-    if (palette.background_style != BackgroundStyle::Paper) {
-        return;
-    }
-    lv_style_set_bg_image_src(style, paper_tile(palette.screen_bg));
+    // Set for a plain theme too, where nothing draws it: carries_paper() reads it.
     lv_style_set_bg_image_tiled(style, true);
+    if (palette.background_style == BackgroundStyle::Paper) {
+        lv_style_set_bg_image_src(style, paper_tile(palette.screen_bg));
+    }
 }
 
 void theme_paper_attach(lv_obj_t* obj) {
-    if (obj == nullptr) {
-        return;
+    // Adding a style restyles every descendant, so an overlay pushed again must not.
+    if (obj != nullptr && !carries_paper(obj)) {
+        lv_obj_add_style(obj, ThemeManager::instance().get_style(StyleRole::Paper), LV_PART_MAIN);
     }
-    lv_style_t* paper = ThemeManager::instance().get_style(StyleRole::Paper);
-    lv_obj_remove_style(obj, paper, LV_PART_MAIN);
-    lv_obj_add_style(obj, paper, LV_PART_MAIN);
 }
 
 void theme_paper_attach_if_ground(lv_obj_t* obj) {
-    if (obj != nullptr && lv_color_eq(lv_obj_get_style_bg_color(obj, LV_PART_MAIN),
-                                      ThemeManager::instance().current_palette().screen_bg)) {
+    if (obj == nullptr) {
+        return;
+    }
+    auto& themes = ThemeManager::instance();
+    if (lv_color_eq(lv_obj_get_style_bg_color(obj, LV_PART_MAIN),
+                    themes.current_palette().screen_bg)) {
         theme_paper_attach(obj);
+    } else if (carries_paper(obj)) {
+        // Under an earlier theme its own surface had the ground's color.
+        lv_obj_remove_style(obj, themes.get_style(StyleRole::Paper), LV_PART_MAIN);
     }
 }
 

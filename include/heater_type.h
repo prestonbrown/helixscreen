@@ -46,7 +46,6 @@ struct HeaterPresets {
 typedef struct {
     helix::HeaterType type; ///< Heater type (nozzle or bed)
     const char* name;       ///< Short name (e.g., "nozzle", "bed")
-    lv_color_t color;       ///< Theme color for this heater
     float temp_range_max;   ///< Maximum temperature for graph Y-axis
     int y_axis_increment;   ///< Y-axis label increment (e.g., 50°C, 100°C)
 

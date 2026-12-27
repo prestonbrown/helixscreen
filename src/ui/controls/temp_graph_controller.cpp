@@ -128,6 +128,9 @@ int temp_graph_series_index(lv_color_t color) {
                 return i;
             }
         }
+    }
+    // Every stock slot first: a theme may give its bed a color some sensor was saved with.
+    for (int i = 0; i < kTempGraphPaletteSize; ++i) {
         for (const bool dark : {true, false}) {
             const auto themed = themed_series_color(i, dark);
             if (themed && lv_color_eq(*themed, color)) {

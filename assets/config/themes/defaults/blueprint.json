@@ -20,7 +20,7 @@
     "temp_nozzle": "#FF8F6B",
     "temp_bed": "#6CBBFF",
     "temp_chamber": "#7FE3C4",
-    "temp_cool": "#58A9F2"
+    "temp_cool": "#12305A"
   },
   "light": {
     "screen_bg": "#E6EDF4",
@@ -42,7 +42,7 @@
     "temp_nozzle": "#C8502E",
     "temp_bed": "#1D57A0",
     "temp_chamber": "#1F7A6B",
-    "temp_cool": "#1F6FB5"
+    "temp_cool": "#DCE7F1"
   },
   "border_radius_size": 0,
   "border_width": 1,
