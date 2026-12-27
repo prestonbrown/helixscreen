@@ -1295,6 +1295,17 @@ class MoonrakerClientMock::Impl {
     /// Convenience: mock_medusa_variant() != MedusaVariant::NONE.
     bool is_mock_medusahc() const;
 
+    // Sovol M1D persona (moonraker_client_mock_m1d.cpp). Each is a no-op elsewhere.
+    [[nodiscard]] bool is_mock_m1d() const;
+    void append_m1d_objects(json& objects) const;
+    void append_m1d_heaters(std::vector<std::string>& heaters,
+                            std::vector<std::string>& sensors) const;
+    /// @p as_settings: configfile.settings, whose section names Klipper lowercases.
+    [[nodiscard]] json m1d_config_sections(bool as_settings) const;
+    /// The changer's state for those of @p objects that carry it.
+    void append_m1d_status(json& status, const json& objects) const;
+    [[nodiscard]] static double m1d_tool_offset(int tool, helix::Axis axis);
+
     /// configfile sections a MedusaHC persona adds, as Klipper reports them in
     /// both settings and config: the upstream example RESUME, which runs
     /// MHC_RESUME. Empty for any other persona.
@@ -2387,6 +2398,9 @@ class MoonrakerClientMock::Impl {
     // tool id is atomic and the slot registry sits behind its own mutex.
     /// zmod_color.active_tool_id: 0..3 mounted, -1 nothing on the carriage.
     std::atomic<int> zmod_active_tool_{-1};
+    std::atomic<bool> m1d_initialized_{false}; ///< toolchanger.status "ready" (m1d personas)
+    std::atomic<bool> m1d_on_right_{false};    ///< toolhead.extruder is flexible_extruder
+    std::atomic<int> m1d_bound_{0};            ///< Nozzle on the right head, 0 = none
     /// HELIX_MOCK_ZMOD_AFC: the Z-Mod personas publish the built-in AFC
     /// emulation's objects (Z-Mod's AFC=1) instead of the afclite shim's.
     bool zmod_builtin_afc_ = false;
@@ -2764,6 +2778,8 @@ class MoonrakerClientMock::Impl {
     /// klipper-toolchanger's SELECT_TOOL and UNSELECT_TOOL in the plain toolchanger mode:
     /// a swap reports "changing", then "ready" on the new tool_number.
     GcodeResult gcode_toolchanger(const std::string& gcode);
+    /// Sovol M1D persona: T<n>, and homing initializing the changer.
+    GcodeResult gcode_m1d(const std::string& gcode);
     GcodeResult gcode_u1_feeding(const std::string& gcode);
     /// SET_PURIFIER_MODE, SET_PURIFIER and the mock-only HELIX_MOCK_TOP_COVER
     /// PRESENT=0|1, which lifts the top off or puts it back. U1 only.

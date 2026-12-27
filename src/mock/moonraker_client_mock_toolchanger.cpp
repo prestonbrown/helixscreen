@@ -376,5 +376,5 @@ double MoonrakerClientMock::Impl::tool_offset(int tool, helix::Axis axis) const 
             return axis_it->second;
         }
     }
-    return tool_offset_seed(tool, axis);
+    return is_mock_m1d() ? m1d_tool_offset(tool, axis) : tool_offset_seed(tool, axis);
 }

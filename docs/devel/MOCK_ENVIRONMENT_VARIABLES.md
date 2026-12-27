@@ -1935,7 +1935,7 @@ Select which printer the mock Moonraker client impersonates. Drives the mock's r
 
 | Property | Value |
 |----------|-------|
-| **Values** | see `include/mock_persona.h#find_persona`: currently `voron_24`, `voron_trident`, `k1`, `k1max`, `ad5m`, `creator5`, `creator5_zmod`, `creator5_afc`, `generic_corexy`, `generic_bedslinger`, `multi_extruder`, `delta`, `snapmaker_u1`, `cc1`, `cc2`, `ad5x`, `k2`. Matched exactly (case-sensitive); an unrecognised value falls back to `voron_24` with a warning listing the valid ids |
+| **Values** | see `include/mock_persona.h#find_persona`: currently `voron_24`, `voron_trident`, `k1`, `k1max`, `ad5m`, `creator5`, `creator5_zmod`, `creator5_afc`, `generic_corexy`, `generic_bedslinger`, `multi_extruder`, `delta`, `snapmaker_u1`, `cc1`, `cc2`, `ad5x`, `k2`, `m1d`, `m1d_advanced`. Matched exactly (case-sensitive); an unrecognised value falls back to `voron_24` with a warning listing the valid ids |
 | **Default** | `voron_24` (Voron 2.4); unset and empty both select it silently |
 | **File** | `include/mock_persona.h` |
 
@@ -1972,6 +1972,9 @@ HELIX_MOCK_PRINTER=ad5x ./build/bin/helix-screen --test -vv
 
 # Creality K2 Plus with the CFS box
 HELIX_MOCK_PRINTER=k2 ./build/bin/helix-screen --test -s 800x480 -vv
+
+# Sovol M1D Essential (m1d_advanced adds the enclosure's chamber heater)
+HELIX_MOCK_PRINTER=m1d ./build/bin/helix-screen --test -s 800x480 -vv
 ```
 
 `cc1`: run with `-s micro`, the CC1's 480x272 screen. The persona mirrors the
@@ -2084,6 +2087,19 @@ consults so they cannot disagree about what the mock is presenting.
 Build volume is deliberately left at the generic mock value: the Creator 5 Pro's
 real travel limits are not documented in this repo, and detection keys off
 `ff_toolchange`, not the volume.
+
+#### The `m1d` and `m1d_advanced` personas
+
+Sovol M1D Essential and Advanced: mock HARDWARE, so the production
+`AmsBackendToolChanger` drives them. A fixed head (T0, `extruder`) and six docked
+nozzles (T1-T6, `heater_generic Nozzle_<n>`) sharing `flexible_extruder`, with
+`fan_generic fan0` / `fan1`. The changer is `uninitialized` until `G28`,
+`INITIALIZE_TOOLCHANGER` or a `T<n>` (which homes first). `T<n>` goes through
+`changing` with `bound_heater` empty before the new nozzle is bound, and
+`toolhead.extruder` follows. Advanced adds `heater_generic chamber`.
+
+The values no source gives are listed at the top of
+`src/mock/moonraker_client_mock_m1d.cpp`.
 
 #### The `creator5_afc` persona
 
