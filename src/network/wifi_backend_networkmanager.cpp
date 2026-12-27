@@ -998,12 +998,9 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                 attempt = fresh;
                 held = join_held(ssid, confirm_deadline);
             }
-            if (!connect_active_) {
-                return; // canceled: the old profiles stay
-            }
             // Only a confirmed join costs the old profiles; an unconfirmed one
             // keeps both.
-            if (held == JoinCheck::HELD) {
+            if (held == JoinCheck::HELD && connect_active_) {
                 size_t deleted = 0;
                 for (const auto& uuid : replaced) {
                     deleted += delete_connection_profile("uuid", uuid) ? 1 : 0;
@@ -1011,13 +1008,16 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                 spdlog::info("[WifiBackend] NM: '{}' joined on a new profile; replaced {} of "
                              "{} old profile(s)",
                              helix::redact::ssid(ssid), deleted, replaced.size());
-            } else if (held != JoinCheck::UNCONFIRMED) {
+            } else if (fresh.exit_code != 0 || (held == JoinCheck::NOT_HELD && connect_active_)) {
                 // nmcli keeps a profile it made for a join that failed or did
                 // not hold.
                 delete_connection_profile("id", fresh_name);
                 if (!connect_active_) {
                     return;
                 }
+            }
+            if (!connect_active_) {
+                return; // canceled: the old profiles stay
             }
         }
     }
@@ -1205,6 +1205,9 @@ WiFiError WifiBackendNetworkManager::disconnect_network() {
     }
 
     spdlog::info("[WifiBackend] NM: Disconnecting from WiFi");
+
+    // Ends a join still running, so it neither lands nor reports afterwards.
+    connect_active_ = false;
 
     std::string result = exec_nmcli("device disconnect " + wifi_interface_);
 

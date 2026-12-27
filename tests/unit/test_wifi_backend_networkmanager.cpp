@@ -30,6 +30,11 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::is_polkit_permission_error;
     using WifiBackendNetworkManager::join_settle_time_;
 
+    /// Waits for the connect thread to finish.
+    void join_connect() {
+        connect_thread_.join();
+    }
+
     TestableNMBackend() {
         join_confirm_span_ = std::chrono::milliseconds(10);
     }
@@ -122,6 +127,7 @@ if [ -z "$NMCLI_FAIL_ALL" ] && [ "$4" = "device" ]; then
   fi
   exit 0
 fi
+[ "$2" = "disconnect" ] && exit 0
 if [ "$4" = "connection" ]; then
   if [ "$6" = "--active" ]; then
     [ -n "$NMCLI_CONN_DIR" ] && cat "$NMCLI_CONN_DIR/active" 2>/dev/null
@@ -688,6 +694,16 @@ TEST_CASE("NM backend: polls while DHCP is pending", "[network][nm][status][wifi
         CHECK(connects == 0);
         fake.release();
         REQUIRE(helix_test::wait_until([&] { return connects.load() == 1; }, 8000));
+    }
+
+    SECTION("a disconnect cancels the running join") {
+        fake.hold();
+        REQUIRE(backend.connect_network("Home", "", false).success());
+        REQUIRE(helix_test::wait_until([&] { return fake.call_count() >= 1; }, 8000));
+        REQUIRE(backend.disconnect_network().success());
+        fake.release();
+        backend.join_connect();
+        CHECK(connects == 0);
     }
 
     SECTION("the address arriving fires ADDRESS_CHANGED once") {
