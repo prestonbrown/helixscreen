@@ -2759,7 +2759,7 @@ These are set at compile time to enable/disable features:
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `HELIX_BUILD_ROOT` | Absolute directory (a fast separate drive) that holds each new worktree's build output. Setup makes `build/` a symlink to `$HELIX_BUILD_ROOT/<worktree dir name>`, writing a `.helix-build-owner` marker (the worktree path) into it. Setup refuses an existing target that has no marker or names another worktree, and empties only its own; teardown removes the target only when it is exactly `<root>/<worktree dir name>` and the marker names the worktree | Unset: `build/` is a plain directory in the worktree |
+| `HELIX_BUILD_ROOT` | Absolute directory (a fast separate drive) that holds each new worktree's build output. Setup makes `build/` a symlink to `$HELIX_BUILD_ROOT/<worktree dir name>`, writing a `.helix-build-owner` marker (the worktree path) into it. Setup refuses an existing target that has no marker or names another worktree, and empties only its own; teardown removes the target, with or without this variable set, only when it carries the worktree's name and the marker names the worktree | Unset: `build/` is a plain directory in the worktree |
 
 ### Screenshot Script (`scripts/screenshot.sh`)
 

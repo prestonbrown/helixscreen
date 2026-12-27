@@ -2946,7 +2946,7 @@ define release-package
 	$(call release-clean-assets,$(RELEASE_DIR)/helixscreen,$(1))
 	@xattr -cr $(RELEASE_DIR)/helixscreen 2>/dev/null || true
 	$(call write-release-info,$(1))
-	@cd $(RELEASE_DIR)/helixscreen && zip -qr ../helixscreen-$(1).zip .
+	@cd $(RELEASE_DIR)/helixscreen && zip -9qr ../helixscreen-$(1).zip .
 	@rm -rf $(RELEASE_DIR)/helixscreen
 	@python3 scripts/third_party_notices.py check $(RELEASE_DIR)/helixscreen-$(1).zip
 	$(if $(PACKAGE_FILES_ONLY),,$(release-post-$(1)))

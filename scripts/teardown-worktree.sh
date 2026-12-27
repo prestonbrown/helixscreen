@@ -316,20 +316,21 @@ restore_shared_module_pointers "$MAIN_ABS" "$WT_ABS" "$DRY_RUN"
 
 # --- remove -------------------------------------------------------------------
 
-# A build/ symlinked onto $HELIX_BUILD_ROOT (setup-worktree.sh) leaves its target behind
-# when the tree goes. Only a target strictly inside the root is removed.
+# A build/ symlinked onto a build root (setup-worktree.sh, HELIX_BUILD_ROOT) leaves its
+# target behind when the tree goes. The owner marker setup wrote into the target says
+# whose it is, so this needs no HELIX_BUILD_ROOT here. Only a marked target named after
+# this worktree is removed.
 BUILD_SCRATCH=""
-if [[ -n "${HELIX_BUILD_ROOT:-}" && -d "$HELIX_BUILD_ROOT" && -L "$WT_ABS/build" ]]; then
-    _root_real="$(realpath "$HELIX_BUILD_ROOT" 2>/dev/null || true)"
+if [[ -L "$WT_ABS/build" ]]; then
     _tgt_real="$(realpath "$WT_ABS/build" 2>/dev/null || true)"
     _wt_real="$(realpath "$WT_ABS" 2>/dev/null || true)"
-    _expect="$_root_real/$(basename "$WT_ABS")"
-    if [[ -n "$_root_real" && "$_root_real" != "/" && -n "$_wt_real" && "$_tgt_real" == "$_expect" \
-          && -d "$_tgt_real" && -f "$_tgt_real/.helix-build-owner" \
+    if [[ -n "$_wt_real" && -d "$_tgt_real" && "$(dirname "$_tgt_real")" != "/" \
+          && "$(basename "$_tgt_real")" == "$(basename "$WT_ABS")" \
+          && -f "$_tgt_real/.helix-build-owner" \
           && "$(cat "$_tgt_real/.helix-build-owner")" == "$_wt_real" ]]; then
         BUILD_SCRATCH="$_tgt_real"
     else
-        say "${YELLOW}! build/ target is not this worktree's marked directory directly under HELIX_BUILD_ROOT; leaving it alone.${RESET}"
+        say "${YELLOW}! build/ points at a directory not marked as this worktree's; leaving it alone.${RESET}"
     fi
 fi
 
@@ -373,7 +374,7 @@ else
 fi
 if [[ -n "$BUILD_SCRATCH" ]]; then
     if (( DRY_RUN )); then
-        say "  ${CYAN}would run:${RESET} rm -rf $BUILD_SCRATCH (build output on HELIX_BUILD_ROOT)"
+        say "  ${CYAN}would run:${RESET} rm -rf $BUILD_SCRATCH (this worktree's build output)"
     else
         rm -rf -- "$BUILD_SCRATCH"
         say "  Removed build output $BUILD_SCRATCH"
