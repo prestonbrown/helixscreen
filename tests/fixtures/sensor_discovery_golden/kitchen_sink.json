@@ -242,6 +242,7 @@
       "humidity"
     ],
     "beacon": [
+      "last_probe_position",
       "last_z_result",
       "z_offset",
       "name"
@@ -256,6 +257,7 @@
     ],
     "bltouch": [
       "last_query",
+      "last_probe_position",
       "last_z_result",
       "z_offset",
       "name"
@@ -420,6 +422,7 @@
     ],
     "probe": [
       "last_query",
+      "last_probe_position",
       "last_z_result",
       "z_offset",
       "name"

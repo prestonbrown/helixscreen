@@ -12,6 +12,7 @@
 #include "ui_utils.h"
 
 #include "app_globals.h"
+#include "bed_mesh_probe_parser.h"
 #include "bed_plate_context.h"
 #include "core/static_panel_registry.h"
 #include "core/text_io.h"
@@ -609,10 +610,9 @@ void ProbeOverlay::run_probe_accuracy() {
             }
             const std::string& line = *line_param;
 
-            // Check for individual probe sample: "probe at X,Y is z=Z"
-            auto z_pos = line.find(" is z=");
-            if (z_pos != std::string::npos && line.find("probe at ") != std::string::npos) {
-                std::string z_val = line.substr(z_pos + 6); // After " is z="
+            // Individual probe sample
+            if (helix::is_probe_result_line(line)) {
+                std::string z_val = line.substr(line.rfind("z=") + 2);
                 // L081_FREEZE_OK: handler is registered when the user taps Probe
                 // Accuracy (post-startup); samples are a high-frequency stream where
                 // a dropped progress tick is harmless.

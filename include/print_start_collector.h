@@ -4,6 +4,7 @@
 #pragma once
 
 #include "bed_mesh_probe_parser.h"
+#include "build_volume.h"
 #include "chamber_wait_line.h"
 #include "helix_regex.h"
 #include "i_moonraker_client.h"
@@ -1075,6 +1076,9 @@ class PrintStartCollector : public std::enable_shared_from_this<PrintStartCollec
     /// start() (main thread) because probe lines arrive on the WS thread.
     /// Guarded by state_mutex_.
     std::vector<helix::LevelingProbePoint> leveling_points_;
+    /// Takes a probe-tip XY back to the toolhead XY the points are written in;
+    /// copied and guarded with leveling_points_.
+    std::optional<helix::ProbeXYOffset> probe_xy_offset_;
     /// Toolhead descents at leveling points; guarded by state_mutex_.
     helix::LevelingDescentTracker leveling_descents_;
     /// Stationary-purge stretch fed by check_purge_shape(); guarded by state_mutex_.

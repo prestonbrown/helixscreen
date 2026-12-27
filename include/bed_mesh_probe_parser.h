@@ -30,7 +30,8 @@ struct ProbeProgress {
  *
  * Handles two formats:
  *  1. "Probing point 5/25", "Probe point 5 of 25", "Probing mesh point 5/25"
- *  2. "probe at X,Y is z=Z" (fallback — caller must maintain a running count)
+ *  2. a probe sample line, "probe: at X,Y bed will contact at z=Z" or
+ *     "probe at X,Y is z=Z" (fallback — caller must maintain a running count)
  *
  * For format (1), returns {current, total}.
  * For format (2), returns std::nullopt — use is_probe_result_line() to detect
@@ -58,42 +59,54 @@ inline std::optional<ProbeProgress> parse_probe_progress(const std::string& line
 }
 
 /**
- * @brief Check if a line is a "probe at X,Y is z=Z" result line
+ * @brief Check if a line is one probe sample's result
+ *
+ * Mainline Klipper from 20260109 prints "probe: at X,Y bed will contact at z=Z";
+ * older Klipper and forks print "probe at X,Y is z=Z".
  *
  * These lines appear on firmware that doesn't emit "Probing point X/Y" progress
  * markers. Callers should maintain their own running count when this returns true.
  */
 inline bool is_probe_result_line(const std::string& line) {
+    if (line.find("probe: at ") != std::string::npos) {
+        return line.find(" bed will contact at z=") != std::string::npos;
+    }
     return line.find("probe at ") != std::string::npos && line.find(" is z=") != std::string::npos;
 }
 
 /**
  * @brief Check if a line is the verdict a standalone PROBE prints after its samples
  *
- * "Result is z=Z" closes one PROBE command: a single measurement such as a
+ * "Result: at X,Y estimate contact at z=Z" (older: "Result is z=Z") closes one
+ * PROBE command: a single measurement such as a
  * homing or Z-offset touch, never a mesh point. Mesh probing prints no such line,
  * so its samples look exactly like a mesh point's until this line arrives.
  */
 inline bool is_standalone_probe_result_line(const std::string& line) {
-    return line.find("Result is z=") != std::string::npos;
+    return line.find("Result is z=") != std::string::npos ||
+           (line.find("Result: at ") != std::string::npos &&
+            line.find(" estimate contact at z=") != std::string::npos);
 }
 
 /**
- * @brief (x,y) position parsed from a "probe at X,Y is z=Z" line
+ * @brief (x,y) position parsed from a probe sample line
  */
 struct ProbePosition {
     double x;
     double y;
+    /// The line reports where the probe touched (toolhead XY plus the probe's
+    /// XY offset); otherwise it reports the toolhead XY.
+    bool at_probe = false;
 };
 
 /**
- * @brief Extract (x,y) from a "probe at X,Y is z=Z" line
+ * @brief Extract (x,y) from a probe sample line
  *
  * Klipper's `samples` config causes the same (x,y) to appear multiple times
  * consecutively. Callers can use this to deduplicate samples and count unique
  * probe points rather than raw sample lines.
  *
- * Accepts both comma and whitespace separators after "probe at", and optional
+ * Accepts both comma and whitespace separators between X and Y, and optional
  * "x:"/"y:" prefixes (seen on some firmwares).
  *
  * @return Parsed position or std::nullopt if line doesn't match
@@ -129,9 +142,11 @@ inline std::optional<int> parse_adapted_probe_count(const std::string& line) {
 }
 
 inline std::optional<ProbePosition> parse_probe_position(const std::string& line) {
-    // Matches "probe at x: 181.474, y: 55.048 is z=..." and "probe at 150.0,150.0 is z=..."
+    // Matches "probe at x: 181.474, y: 55.048 is z=...", "probe at 150.0,150.0 is z=..."
+    // and "probe: at 150.0,150.0 bed will contact at z=..."
     static const helix::Regex pos_regex(
-        R"(probe at (?:x:\s*)?(-?\d+(?:\.\d+)?)[,\s]+(?:y:\s*)?(-?\d+(?:\.\d+)?)\s+is z=)");
+        R"(probe:? at (?:x:\s*)?(-?\d+(?:\.\d+)?)[,\s]+(?:y:\s*)?(-?\d+(?:\.\d+)?))"
+        R"(\s+(?:is|bed will contact at) z=)");
     helix::RegexMatch match;
     if (helix::regex_search(line, match, pos_regex) && match.size() == 3) {
         const auto x = helix::text_io::parse_leading<double>(match[1].str());
@@ -139,7 +154,7 @@ inline std::optional<ProbePosition> parse_probe_position(const std::string& line
         if (!x || !y) {
             return std::nullopt;
         }
-        return ProbePosition{*x, *y};
+        return ProbePosition{*x, *y, line.find("probe: at ") != std::string::npos};
     }
     return std::nullopt;
 }
@@ -158,7 +173,7 @@ inline constexpr double kProbePositionToleranceMm = 0.5;
 /**
  * @brief Counts distinct mesh points from Klipper's per-sample probe output
  *
- * Klipper logs one "probe at X,Y is z=Z" line per SAMPLE, not per mesh point.
+ * Klipper logs one result line per SAMPLE, not per mesh point.
  * A printer configured with `samples: 2` therefore emits two lines per point —
  * as does any `samples_tolerance_retries` retry — so counting lines over-reports.
  * The Qidi Q2 touches the bed twice per point and showed a 36-point mesh running
@@ -181,7 +196,7 @@ inline constexpr double kProbePositionToleranceMm = 0.5;
  * section, and that list is open-ended across firmware forks.
  *
  * Samples that turn out to belong to a standalone PROBE are taken back. Such a
- * probe prints its samples at one position, then "Result is z=". Firmware that
+ * probe prints its samples at one position, then its "Result" line. Firmware that
  * homes or measures a Z offset with PROBE inside its mesh macro (COSMOS runs
  * several before the mesh and one after) would otherwise count those touches as
  * mesh points. Samples whose coordinates do not parse are never taken back:
@@ -243,7 +258,7 @@ class ProbePointCounter {
         return points_;
     }
 
-    /// Raw "probe at" lines counted toward mesh points, samples included.
+    /// Raw probe sample lines counted toward mesh points, samples included.
     int sample_lines() const {
         return sample_lines_;
     }
@@ -261,7 +276,7 @@ class ProbePointCounter {
                std::fabs(a.y - b.y) <= kProbePositionToleranceMm;
     }
 
-    /// Take back everything the samples before a "Result is z=" line added.
+    /// Take back everything the samples before a "Result" line added.
     void discard_standalone_probe() {
         if (!run_) {
             return;

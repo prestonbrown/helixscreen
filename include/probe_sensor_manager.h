@@ -23,11 +23,10 @@ namespace helix::sensors {
  * object and fields, the Z offset seeded from the configfile, the Klicky macro
  * upgrade, the single-probe Z_PROBE default and the z_offset subject.
  *
- * Status keys read: last_z_result, last_query (the last QUERY_PROBE result) and
- * z_offset. Which object carries them differs per type. Mainline modules do not
- * publish z_offset, so it is seeded from the configfile; the Creality K1/K2 and
- * QIDI forks publish it on their probe. Per-type table:
- * docs/devel/SENSOR_MANAGEMENT.md.
+ * Status keys read: last_z_result (or, where it is missing, last_probe_position),
+ * last_query (the last QUERY_PROBE result) and z_offset. Which object carries them differs per
+ * type. Mainline modules do not publish z_offset, so it is seeded from the configfile; the Creality
+ * K1/K2 and QIDI forks publish it on their probe. Per-type table: docs/devel/SENSOR_MANAGEMENT.md.
  *
  * @note Switch sensors configured as probes are handled by the filament
  *       manager, not this manager.

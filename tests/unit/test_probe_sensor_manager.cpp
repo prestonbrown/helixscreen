@@ -251,10 +251,10 @@ TEST_CASE_METHOD(ProbeSensorTestFixture,
         {"a published zero is known", {}, {{{"z_offset", 0.0f}}}, 0.0f, true, 0.0f, false},
         {"a null offset keeps the configured one",
          seeded,
-         {{{"last_z_result", 0.1f}, {"z_offset", nullptr}}},
+         {{{"last_probe_position", {1.0, 2.0, 0.5}}, {"z_offset", nullptr}}},
          -0.25f,
          true,
-         0.1f,
+         0.25f,
          false},
         // Creality K1's Z_OFFSET_APPLY_PROBE moves it live, without a restart.
         {"a live offset wins", seeded, {{{"z_offset", -0.5f}}}, -0.5f, true, 0.0f, false},
@@ -554,8 +554,10 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - extra_subscriptio
     const auto subs_of = [&](const std::vector<std::string>& objects) {
         return mgr().extra_subscriptions(discovery_of(objects));
     };
-    const json full = json::array({"last_query", "last_z_result", "z_offset", "name"});
-    const json no_query = json::array({"last_z_result", "z_offset", "name"});
+    const json full =
+        json::array({"last_query", "last_probe_position", "last_z_result", "z_offset", "name"});
+    json no_query = full;
+    no_query.erase(0); // last_query
 
     CHECK(subs_of({"bltouch"}) == json{{"bltouch", full}});
     CHECK(subs_of({"beacon"}) == json{{"beacon", no_query}});

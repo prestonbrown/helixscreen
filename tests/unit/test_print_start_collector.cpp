@@ -4209,6 +4209,7 @@ class LevelingPointsFixture : public PrintStartCollectorHeaterFixture {
     void configure(const char* settings) {
         helix::PrinterDiscovery hw;
         hw.parse_leveling_probe_points(nlohmann::json::parse(settings));
+        hw.parse_probe_xy_offset(nlohmann::json::parse(settings));
         REQUIRE_FALSE(hw.leveling_probe_points().empty());
         state().set_hardware(hw);
         drain_async_updates();
@@ -4295,7 +4296,8 @@ TEST_CASE_METHOD(LevelingPointsFixture,
 
 TEST_CASE_METHOD(LevelingPointsFixture, "Leveling points: a three-point Z tilt shows Z_TILT",
                  "[print][collector][voron][leveling]") {
-    configure(R"({"z_tilt":{"points":[[-50.0,18.0],[150.0,348.0],[350.0,18.0]]}})");
+    configure(R"({"z_tilt":{"points":[[-50.0,18.0],[150.0,348.0],[350.0,18.0]]},
+                  "probe":{"x_offset":0,"y_offset":25}})");
     collector().start();
     drain_async_updates();
 
@@ -4307,8 +4309,8 @@ TEST_CASE_METHOD(LevelingPointsFixture, "Leveling points: a three-point Z tilt s
         for (const auto& [x, y] : {std::pair{-50.0, 18.0}, {150.0, 348.0}, {350.0, 18.0}}) {
             for (int sample = 0; sample < 3; ++sample) {
                 char buf[96];
-                std::snprintf(buf, sizeof(buf), "// probe at %.3f,%.3f is z=%.6f", x, y,
-                              0.1 * sample);
+                std::snprintf(buf, sizeof(buf), "// probe: at %.3f,%.3f bed will contact at z=%.6f",
+                              x, y + 25, 0.1 * sample);
                 lines.push_back({t, buf});
                 t += 1;
             }
