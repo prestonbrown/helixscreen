@@ -65,7 +65,8 @@ The app updates itself.
 | [Creality K2, K2 Plus, K2 Pro](guide/install-k2.md#with-the-easy-installer) | No | Yes | No | No / No |
 | [Flashforge Adventurer 5M, 5M Pro](guide/install-ad5m.md#with-the-easy-installer) on Forge-X | No | Yes | Yes | Yes / No |
 | [Elegoo Centauri Carbon](guide/install-cc1.md#with-the-easy-installer) on OpenCentauri COSMOS | Yes | Yes | Yes | Yes / Yes |
-| [Flashforge Creator 5, 5 Pro](guide/easy-installer-unsupported.md#flashforge-creator-5) on Z-Mod | No | No | Switches back to Z-Mod's screen; HelixScreen stays installed | Yes / Yes |
+| [Flashforge Adventurer 5X](guide/install-ad5x.md#with-the-easy-installer) on ZMOD 1.7.5 or newer | Yes | Yes | Switches back to the printer's own screen; HelixScreen stays installed | Yes / Yes |
+| [Flashforge Creator 5, 5 Pro](guide/easy-installer-unsupported.md#flashforge-creator-5) on Z-Mod 1.7.5 or newer | Yes | Yes | Switches back to Z-Mod's screen; HelixScreen stays installed | Yes / Yes |
 | [BigTreeTech K-Touch](guide/install-esp32.md#with-the-easy-installer), over USB | Yes | Yes | No | No / No |
 
 Before it removes HelixScreen, the app backs up the printer's print history, settings and config. You can choose to continue without that backup.
@@ -85,7 +86,7 @@ The command above works on every supported printer, but each family has its own 
 | Creality K1 / K1C / K1 Max | [K1 Series Install](guide/install-k1.md): root access, then Simple AF or the Guilouz helper script |
 | Creality K2 / K2 Plus / K2 Pro | [K2 Series Install](guide/install-k2.md): works on stock firmware |
 | Flashforge Adventurer 5M / 5M Pro | [Adventurer 5M Install](guide/install-ad5m.md): needs the Forge-X (recommended), ZMOD or Klipper Mod firmware mod first |
-| Flashforge Adventurer 5X | [Adventurer 5X Install](guide/install-ad5x.md): the ZMOD firmware mod installs and updates HelixScreen |
+| Flashforge Adventurer 5X | [Adventurer 5X Install](guide/install-ad5x.md): needs the ZMOD firmware mod, then the easy installer or ZMOD's plugin list |
 | Flashforge Creator 5 / Creator 5 Pro | The [Z-Mod wiki](https://wiki.zmod.link/C5PRO/): Z-Mod installs and updates HelixScreen itself. On [Reforge](https://github.com/Klipper4FlashForge/firmware), HelixScreen ships with the firmware |
 | Elegoo Centauri Carbon | [Centauri Carbon Install](guide/install-cc1.md): needs the OpenCentauri COSMOS firmware, 26.07.0 or newer |
 | Elegoo Centauri Carbon 2 | [Centauri Carbon 2 Install](guide/install-cc2.md): needs OpenCentauri COSMOS with CC2 support |

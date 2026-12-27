@@ -2,14 +2,26 @@
 
 How to run HelixScreen on the built-in 4.3" touchscreen of a FlashForge Adventurer 5X with the ZMOD firmware mod: turn it on, update it and remove it.
 
-> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) does not set up an Adventurer 5X on ZMOD or stock firmware. Use this guide.
+> **Easy installer:** once ZMOD 1.7.5 or newer is on the printer, the [HelixScreen easy installer](https://helixscreen.org/installer/) turns HelixScreen on and updates it for you: see [With the Easy Installer](#with-the-easy-installer). It does not install ZMOD itself.
 
 ## What You Need
 
 - A FlashForge Adventurer 5X on your network.
 - [ZMOD](https://github.com/ghzserg/zmod) **v1.7.0 or newer**. ZMOD gives the printer Klipper, Moonraker, Fluidd or Mainsail, and SSH. If your printer is still on stock firmware, install ZMOD first by following its own instructions. Take the USB stick out once ZMOD is running: left in, it installs ZMOD again on the next start.
 
-## Install
+## With the Easy Installer
+
+You need ZMOD 1.7.5 or newer on the printer and version 0.2.1 or newer of the app.
+
+1. Open the [easy installer](https://helixscreen.org/installer/) on a computer on the same network. It finds the printer and signs in with ZMOD's standard login; if you changed the password, it asks for yours.
+2. Choose **Install**. The app turns HelixScreen on in ZMOD's plugin list, downloads it and restarts the printer. On a slow Wi-Fi connection this takes several minutes.
+3. HelixScreen appears on the touchscreen. Carry on with [Getting Started](#getting-started-on-an-adventurer-5x).
+
+The app can also update HelixScreen, back up the printer, restore a backup, and switch back to the printer's own screen. Switching back keeps HelixScreen installed, so the app can turn it on again later.
+
+Read ZMOD's warning under [Install by Hand](#install-by-hand) first: it applies here too.
+
+## Install by Hand
 
 ZMOD installs and updates HelixScreen itself, through Moonraker's update manager. Open Fluidd or Mainsail in a browser (`http://<printer-ip>`) and use its console:
 
