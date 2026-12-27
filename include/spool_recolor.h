@@ -5,10 +5,9 @@
 // the color's name is an extra field tools put on either. These writes keep both true.
 
 #include "i_moonraker_sub_apis.h"
+#include "json_fwd.h"
 
 #include <string>
-
-#include "hv/json.hpp"
 
 namespace helix::spoolman {
 

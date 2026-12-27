@@ -192,6 +192,17 @@ void MoonrakerSpoolmanAPI::get_spoolman_spool(int, helix::SpoolCallback, ErrorCa
     task10_unimplemented_err("MoonrakerSpoolmanAPI::get_spoolman_spool", err);
 }
 
+void MoonrakerSpoolmanAPI::get_spoolman_spool_record(int,
+                                                     std::function<void(const nlohmann::json&)>,
+                                                     ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::get_spoolman_spool_record", err);
+}
+
+void MoonrakerSpoolmanAPI::count_spoolman_filament_spools(int, std::function<void(int)>,
+                                                          ErrorCallback err) {
+    task10_unimplemented_err("MoonrakerSpoolmanAPI::count_spoolman_filament_spools", err);
+}
+
 void MoonrakerSpoolmanAPI::set_active_spool(int, SuccessCallback, ErrorCallback err) {
     task10_unimplemented_err("MoonrakerSpoolmanAPI::set_active_spool", err);
 }
@@ -214,11 +225,6 @@ void MoonrakerSpoolmanAPI::update_spoolman_spool(int, const nlohmann::json&, Suc
 void MoonrakerSpoolmanAPI::update_spoolman_filament(int, const nlohmann::json&, SuccessCallback,
                                                     ErrorCallback err) {
     task10_unimplemented_err("MoonrakerSpoolmanAPI::update_spoolman_filament", err);
-}
-
-void MoonrakerSpoolmanAPI::update_spoolman_filament_color(int, const std::string&, SuccessCallback,
-                                                          ErrorCallback err) {
-    task10_unimplemented_err("MoonrakerSpoolmanAPI::update_spoolman_filament_color", err);
 }
 
 void MoonrakerSpoolmanAPI::get_spoolman_vendors(helix::VendorListCallback, ErrorCallback err) {
