@@ -322,20 +322,12 @@ TEST_CASE("filter_spools matches every term against id, vendor, material, name a
         std::vector<int> ids;
     };
     const Row rows[] = {
-        {"", {1, 2, 3, 42}},
-        {"   ", {1, 2, 3, 42}},
-        {"PLA", {1, 42}},
-        {"ESUN petg", {2}},
-        {"#42", {42}},
-        {"blue", {2}},
-        {"shelf", {1, 3}},
-        {"poly", {1, 3}},
-        // Typos: a dropped letter, a wrong letter, a transposition.
-        {"polmaker", {1, 3}},
-        {"peyg", {2}},
-        {"htachbox", {42}},
-        {"pls", {1, 42}},
-        {"white", {42}}, // named from its hex, on a spool with no location
+        {"", {1, 2, 3, 42}}, {"   ", {1, 2, 3, 42}}, {"PLA", {1, 42}},
+        {"ESUN petg", {2}},  {"#42", {42}},          {"blue", {2}},
+        {"shelf", {1, 3}},   {"poly", {1, 3}},       {"polmaker", {1, 3}}, // a dropped letter
+        {"peyg", {2}},                                                     // a wrong letter
+        {"htachbox", {42}},                                                // a transposition
+        {"pls", {1, 42}},    {"white", {42}}, // named from its hex, on a spool with no location
         {"xyz", {}},
     };
     std::vector<std::string> prebuilt;
