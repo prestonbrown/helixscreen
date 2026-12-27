@@ -956,7 +956,13 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
             on_calibration_result(false, lv_tr("Bed size unknown"));
             return;
         }
-        std::string gcode = approach.gcode + "G1 Z0.1 F300";
+        // The accepted offset is the jog from Z0.1. A printer whose Z=0 after homing
+        // is not at the bed defines this macro to put it there first.
+        std::string gcode = approach.gcode;
+        if (api_->hardware().has_macro("_ZOFFSET_CAL_PREPARE")) {
+            gcode += "_ZOFFSET_CAL_PREPARE\n";
+        }
+        gcode += "G1 Z0.1 F300";
         // The accept sets the offset absolutely, so the paper test must run
         // with nothing under it where a leftover live offset would be dropped.
         restore_offset_on_abort_mm_.reset();

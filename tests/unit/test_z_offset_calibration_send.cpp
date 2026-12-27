@@ -695,6 +695,11 @@ TEST_CASE_METHOD(CalibrationSendFixture,
         json::array({"save_variables", "gcode_macro SAVE_ZMOD_DATA", "gcode_macro _TEST_POINT"}));
     CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1", std::move(zmod))
               .rfind("SET_GCODE_OFFSET", 0) != 0);
+
+    helix::PrinterDiscovery prep;
+    prep.parse_objects(json::array({"gcode_macro _ZOFFSET_CAL_PREPARE"}));
+    CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1", std::move(prep))
+              .find("_ZOFFSET_CAL_PREPARE\nG1 Z0.1") != std::string::npos);
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
