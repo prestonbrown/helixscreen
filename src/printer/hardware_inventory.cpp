@@ -174,6 +174,12 @@ std::vector<std::string> in_use_names(Config* config, const PrinterDiscovery& hw
         for (const auto& desc : hardware_role_registry()) {
             add(config->get<std::string>(config->df() + desc.config_key, ""));
         }
+        // "auto" and "none" are choices too, and name no hardware.
+        const auto chamber =
+            config->get<std::string>(config->df() + helix::wizard::CHAMBER_SENSOR, "auto");
+        if (kind_of(chamber)) {
+            add(chamber);
+        }
         for (const auto& strip : configured_led_strips(config)) {
             add(strip);
         }
@@ -355,6 +361,11 @@ std::vector<Item> Inventory::classify(const std::vector<Discovered>& present,
         const auto kind = kind_of(name);
         const auto state = state_for(name);
         if (!kind || !state || *state == State::New) {
+            continue;
+        }
+        // With no role, a temperature sensor was only a reading: nothing works less without
+        // it, and firmware updates add and drop them.
+        if (*kind == Kind::TemperatureSensor && *state == State::Acknowledged) {
             continue;
         }
         // Discovery never lists an AMS-owned sensor, so a stored one is not gone.

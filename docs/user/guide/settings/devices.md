@@ -25,7 +25,7 @@ The card at the top sums up the list. New hardware alone is information, shown i
 | Section | Meaning |
 |---------|---------|
 | **CRITICAL** | Hardware the printer needs is missing, such as the nozzle heater |
-| **NOT FOUND** | Hardware that is in use, or that you accepted, is no longer reported |
+| **NOT FOUND** | Hardware that is in use, or that you accepted, is no longer reported. A temperature sensor counts only while it has a role |
 | **NEW** | Hardware HelixScreen hasn't seen before |
 | **ALL HARDWARE** | Everything else, with its state: **In use** (it has a role), **Accepted**, **Ignored** or **Not a tool** |
 
