@@ -1057,6 +1057,12 @@ class AmsBackendToolChanger : public AmsEngineBackend,
 
     /// toolchanger.status last read as a swap under way. Guarded by mutex_.
     bool toolchanger_acts_ = false;
+    /// toolchanger.status as last published; empty before the first frame.
+    std::string changer_status_;
+    /// toolhead.homed_axes holds x, y and z.
+    bool all_axes_homed_ = false;
+    /// What changer_status_ means for the changer, given what is homed.
+    void apply_changer_status_locked();
 
     /// changer_action_ is a swap's. Caller holds mutex_.
     [[nodiscard]] bool swap_reported_locked() const;

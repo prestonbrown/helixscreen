@@ -1,5 +1,7 @@
 locale: ru
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: 'Сопло не установлено. Установите инструмент и повторите попытку.'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Это сопло использует общий с другими соплами мотор экструдера. Настроить Pressure Advance только для одного из них нельзя.'
   Ask if it's the same spool: 'Спрашивать, та же ли это катушка'
   'Uses the start commands this printer''s maker set.': 'Используются стартовые команды производителя принтера.'
   When filament goes into a lane and the printer can't tell which spool it is: 'Когда филамент заправлен в канал, а принтер не может определить, какая это катушка'
@@ -288,6 +290,7 @@ translations:
   A height map of the bed that Klipper uses to make up for an uneven surface. View and calibrate it on the Bed Mesh screen.: 'Карта высот стола, по которой Klipper компенсирует неровности поверхности. Просмотр и калибровка на экране «Сетка стола».'
   A home-origin calibration point failed or stayed unstable.: 'Точка калибровки начала координат не удалась или оставалась нестабильной.'
   A hot bed changes shape. Probe at the temperature you print at.: Нагретый стол меняет форму. Измеряйте при той температуре, на которой печатаете.
+  A large file can take a minute.: "Большой файл может занять минуту."
   A left, B right: "A слева, B справа"
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: 'Лёгкий стук костяшкой пальца учит систему собственному звону печатающей головки, чтобы его никогда не принимали за ремень. Можно пропустить.'
   A load was asked for while the toolhead holds filament the Box has no record of.: Запрошена загрузка, хотя в печатающей головке есть филамент, о котором Бокс ничего не знает.
@@ -741,7 +744,6 @@ translations:
 
   "Bed heater tuned": "Нагреватель стола настроен"
   Bed is Level!: Стол выровнен!
-  Bed is at {}, the print needs {}.: Стол нагрет до {}, печати нужно {}.
   Bed is clear: Стол свободен
   Bed mesh: Сетка стола
   'Bed mesh calibration failed: {}': 'Ошибка калибровки сетки стола: {}'
@@ -1147,6 +1149,7 @@ translations:
   Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: 'Проверьте, что экструдер захватывает пруток, сопло не забито и вращение идёт в нужную сторону.'
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   : Убедитесь, что модель помещается на столе и что размер стола в слайсере совпадает с этим принтером, и проверьте макросы парковки и прочистки.
+  Check that the nozzle sits just above the print.: "Убедитесь, что сопло чуть выше модели."
   Check that the printer is powered on and connected to the network: Проверьте, что принтер включён и подключён к сети
   Check that the spool turns freely and lane {1}'s tube is not kinked, and clear debris from the pinch roller.: Убедитесь, что катушка вращается свободно, а трубка канала {1} не пережата, и очистите прижимной ролик от мусора.
   Check that the toolhead is really empty, then resume.: Убедитесь, что печатающая головка действительно пуста, затем продолжите.
@@ -1793,6 +1796,8 @@ translations:
   Discard all: 'Отменить все'
   Discard changes?: "Отменить изменения?"
   "Discard failed: {}": "Не удалось отменить: {}"
+  Discard print: "Удалить данные"
+  Discard this print?: "Удалить данные этой печати?"
   Disconnected: Отключено
   Disconnected Time: Время отключения
   Disconnects: Отключения
@@ -3019,6 +3024,7 @@ translations:
   Issue description: Описание проблемы
   It applies after the next Klipper restart.: "Вступит в силу после следующего перезапуска Klipper."
   It can be un-archived in Spoolman's web UI.: Это можно восстановить из архива в веб-интерфейсе Spoolman.
+  It can't be resumed later.: "Продолжить её позже будет нельзя."
   It chimes if it needs you, and when it is done.: Звучит сигнал, если нужны вы, и по завершении.
   It has not reported its slots yet. Try again in a moment.: Она ещё не сообщила о своих слотах. Повторите попытку через минуту.
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Он зажат между датчиком хаба и его шестернёй. Откройте CFS, освободите хаб и повторите
@@ -3414,7 +3420,7 @@ translations:
   Lower fan speed?: 'Снизить скорость вентилятора?'
   Lower nozzle: "Опустить сопло"
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Уменьшите микрошаг или максимальную скорость в конфигурации принтера, затем перезапустите прошивку.
-  Lower the nozzle until it just touches the top of the print, then resume.: Опустите сопло, пока оно едва не коснётся верха печати, затем продолжите.
+  Lower the nozzle until it just touches the print.: "Опускайте сопло, пока оно слегка не коснётся модели."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Снизьте температуру в профиле филамента в слайсере или увеличьте max_temp, только если хотэнд на неё рассчитан.
   Lowest notification level that interrupts with a toast: 'Минимальный уровень уведомления, прерывающий всплывающим сообщением'
   M to toggle: M для переключения
@@ -4045,6 +4051,7 @@ translations:
   Nozzle did not reach {} — {} canceled: Сопло не нагрелось до {} — «{}» отменено
   "Nozzle heater tuned": "Нагреватель сопла настроен"
   Nozzle interval: 'Интервал сопла'
+  Nozzle is clear of the print: "Сопло не касается модели"
   Nozzle min cannot exceed max: Минимум сопла не может превышать максимум
   'Nozzle not changed: the printer did not confirm it': 'Сопло не изменено: принтер не подтвердил замену'
   'Nozzle not changed: {}': 'Сопло не изменено: {}'
@@ -4377,10 +4384,7 @@ translations:
   ? Power the printer off, inspect the motor cable and connector for {1}, swap the motor to test it, then restart the firmware.
   : Выключите принтер, осмотрите кабель и разъём мотора {1}, для проверки подключите другой мотор, затем перезапустите прошивку.
   Power was lost: 'Пропало питание'
-  Power was lost about {} hours ago.: Питание пропало примерно {} ч назад.
-  Power was lost about {} minutes ago.: Питание пропало примерно {} мин назад.
   'Power was lost during the print; the printer stopped and saved its progress': 'Во время печати пропало питание; принтер остановился и сохранил прогресс'
-  Power was lost less than a minute ago.: Питание пропало меньше минуты назад.
   Power-loss recovery: Восстановление после отключения питания
   Not set (limited): Не задана (огран.)
   Not set up for this printer model yet.: "Для этой модели принтера пока не настроено."
@@ -4493,6 +4497,7 @@ translations:
   Print file could not be opened: 'Не удалось открыть файл печати'
   Print file could not be read: 'Не удалось прочитать файл печати'
   Print history will show the rewritten name: История печати покажет изменённое имя
+  Print is still stuck to the bed: "Модель держится на столе"
   Print issue detected: Обнаружена проблема печати
   Print it again: Напечатать снова
   Print jobs waiting to run: Задания печати в очереди
@@ -4725,6 +4730,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: "Поднимите и опустите стол или портал на весь ход."
   Raise bed: "Поднять стол"
   Raise nozzle: "Поднять сопло"
+  Raise the bed until the print just touches the nozzle.: "Поднимайте стол, пока модель слегка не коснётся сопла."
   Ramming: 'Рэмминг'
   'Ramp: band {} of {}': 'Рампа: полоса {} из {}'
   'Ramp: base layers': 'Рампа: базовые слои'
@@ -4756,6 +4762,7 @@ translations:
   Ready for filament operations: Готово к операциям с филаментом
   Ready to calibrate: Готов к калибровке
   Ready to extrude: 'Готово к экструзии'
+  Ready. The print continues from where it stopped.: "Готово. Печать продолжится с места остановки."
   Rear: 'Сзади'
   Rear Left: 'Сзади слева'
   Rear Right: 'Сзади справа'
@@ -4982,13 +4989,14 @@ translations:
   Resume Print: Продолжить печать
   Resume Requires Restart: 'Для возобновления нужен перезапуск'
   Resume canceled: Продолжение отменено
-  Resume even though the bed cooled down: Продолжить, хотя стол остыл
   Resume failed: Не удалось продолжить
   Resume interrupted print?: Продолжить прерванную печать?
   Resume macro not configured: Макрос возобновления не настроен
+  Resume on the cooled bed: "Стол остыл, продолжить"
   Resume preparation failed: Не удалось подготовиться к возобновлению
   Resume reloads the saved bed mesh: При возобновлении снова загружается сохранённая сетка
-  Resume without the bed mesh this print used: Продолжить без сетки стола этой печати
+  Resume without the bed mesh: "Продолжить без сетки стола"
+  Resumes at the start of the next layer.: "Продолжит с начала следующего слоя."
   Resuming is not set up for this printer.: Продолжение не настроено для этого принтера.
   Resuming print...: Возобновление печати...
   Resuming the print: Продолжение печати
@@ -5478,7 +5486,7 @@ translations:
   Skip Objects...: 'Пропустить объекты...'
   Skip for now: 'Пропустить пока'
   Skip taps: 'Пропустить стуки'
-  Skip the rest of this layer and resume at the next one: Пропустить остаток этого слоя и продолжить со следующего
+  Skip the rest of this layer: "Пропустить остаток слоя"
   Skip this step: Пропустить этот шаг
   Skipped: 'Пропущено'
   Sleep While Printing: Спящий режим при печати
@@ -5985,7 +5993,6 @@ translations:
   : 'Ось прошла весь ход, а {1} не сработал: переключатель отключён или сломан, неверный пин или инвертированный сигнал, слишком низкий порог бессенсорной парковки или зонд не выдвинулся.'
   The back leans to the left.: Задняя часть наклонена влево.
   The back leans to the right.: Задняя часть наклонена вправо.
-  "The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it.": "Стол и сопло нагреваются вместе до любого движения, чтобы печать снова прилипла, а сопло отделилось от неё."
   The bed check found the plate dirty or occupied.: 'Проверка стола обнаружила, что пластина грязная или занята.'
   The bed did not heat at the expected rate.: 'Стол грелся медленнее ожидаемого.'
   The bed has cooled. Take the spools off the plate, then confirm.: Стол остыл. Снимите катушки со стола, затем подтвердите.
@@ -6076,8 +6083,6 @@ translations:
   'The dryer is not answering. Set up ff-vds: {}': 'Сушилка не отвечает. Настройте ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: Аварийная остановка нажата на экране или в веб-интерфейсе, и принтер выключился.
   The everyday screen: 'Экран на каждый день'
-  ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
-  : Точное место остановки не найдено. Печать продолжится с начала следующего слоя, остаток этого слоя будет пропущен.
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: Экструдер не может тянуть равномерно. Проверьте катушку на запутывание или узел, а трубку PTFE на резкий изгиб
   'The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head.': 'Экструдер тянет, но фидер не вращается: филамент запутался или застрял между катушкой и головкой.'
   The fan was turned on, but its speed sensor reads 0 RPM.: Вентилятор включён, но его датчик скорости показывает 0 RPM.
@@ -6210,15 +6215,12 @@ translations:
   The nozzle cooled during the pause, so the firmware refused to resume.: Сопло остыло во время паузы, поэтому прошивка отказалась продолжить печать.
   The nozzle did not heat up at the expected rate.: 'Сопло грелось медленнее ожидаемого.'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: 'Сопло делает несколько коротких тестовых перемещений в углу, в стороне от зоны печати, и повторяет их до сходимости.'
-  "The nozzle hasn't moved since the power went out. Check that it sits just above the top of the print, then resume.": "Сопло не двигалось с момента отключения питания. Убедитесь, что оно чуть выше верха печати, затем продолжите."
   ? The nozzle heats to {} while the part fan steps through its speeds. For an accurate fit, fit the duct as you print with it. This takes several minutes.
   : Сопло нагреется до {}, пока обдув перебирает скорости. Для точного результата установите воздуховод так же, как при печати. Это займёт несколько минут.
   The nozzle hit the print or the bed: Сопло ударилось о модель или стол
   The nozzle is below the lowest temperature allowed for extruding.: 'Температура сопла ниже минимально допустимой для экструзии.'
-  The nozzle is clear of the print: Сопло не касается печати
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : Сопло горячее. Очистите его металлической щёткой из комплекта, держите место парковки чистым и нажмите «Далее».
-  The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "Сопло поднято над печатью, X и Y запаркованы. При продолжении оно опустится на высоту, где остановилось."
   The nozzle moved after it was lifted, so its height is no longer known.: "Сопло сдвинулось после подъёма, поэтому его высота больше не известна."
   The nozzle probe finds Z zero: "Датчик сопла находит нуль Z"
   The nozzle target never arrived.: "Заданная температура сопла не поступила."
@@ -6267,7 +6269,6 @@ translations:
   The print is on its last layer.: 'Печатается последний слой.'
   ? The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes.
   : Печать на паузе. Смена инструмента сейчас переместит печатающую головку и заменит филамент в сопле. Возобновите печать после завершения смены.
-  The print is still stuck to the bed: Модель всё ещё держится на столе
   The print is uneven, so treat these numbers as rough.: Печать неровная, поэтому считайте эти числа приблизительными.
   The print is waiting for the chamber to reach {}, but the heater is not heating.: Печать ждёт, пока камера нагреется до {}, но нагреватель не греет.
   The print is waiting for the chamber, but the heater is not heating.: 'Печать ждёт камеру, но нагреватель не греет.'
@@ -6360,7 +6361,6 @@ translations:
   "The printer moves the toolhead and measures its motors. Clear the bed first.": "Принтер перемещает печатающую головку и измеряет моторы. Сначала освободите стол."
   The printer needs homing first: Сначала нужно выполнить парковку принтера
   The printer no longer has a print to resume.: У принтера больше нет печати для продолжения.
-  The printer reads the file up to the last saved position. A large file can take a minute.: Принтер читает файл до последней сохранённой позиции. Большой файл может занять минуту.
   The printer records lane {} in the toolhead, not this one: 'По записи принтера в печатающей головке канал {}, а не этот'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "Принтер отклонил этот порт: проверьте порт (Moonraker обычно использует 7125)."
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'Принтер отклонил команду, возвращающую его ограничения скорости. Перезапустите Klipper перед печатью.'

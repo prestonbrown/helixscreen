@@ -185,17 +185,40 @@ bool TemperatureController::preset_visible(HeaterType type, int value_c) const {
 
 void TemperatureController::set_target(HeaterType type, double celsius, SendOptions opts) {
     const std::string name = resolved_name(type);
+    if (name.empty() && type == HeaterType::Nozzle && celsius <= 0) {
+        // Off means off: a docked nozzle keeps its heat while none is mounted.
+        std::vector<std::string> hot;
+        for (const auto& [extruder, info] : state_.temperature_state().extruders()) {
+            if (info.target > 0) {
+                hot.push_back(extruder);
+            }
+        }
+        for (const std::string& extruder : hot) {
+            set_target(extruder, 0, opts);
+            opts.on_success = nullptr; // the caller asked once
+        }
+        return;
+    }
     if (name.empty()) {
-        // Only the chamber resolves empty in practice (nozzle -> active extruder,
-        // bed -> "heater_bed" are always present). Surface the not-found condition
+        // The chamber resolves empty without a chamber heater, the nozzle while a shared
+        // extruder holds none (bed is always "heater_bed"). Surface the condition
         // only when the caller wants user-visible feedback; silent sends
         // (toast=false, e.g. AMS slot-preheat / cooldown) stay a clean no-op.
         // Mirrors the gcode-send error path: fire on_error if provided, then toast.
         if (opts.toast) {
             MoonrakerError err;
             err.type = MoonrakerErrorType::VALIDATION_ERROR;
-            err.message =
-                (type == HeaterType::Chamber) ? "Chamber heater not found" : "Heater not found";
+            switch (type) {
+            case HeaterType::Chamber:
+                err.message = "Chamber heater not found";
+                break;
+            case HeaterType::Nozzle:
+                err.message = TR_NOOP("No nozzle is mounted. Pick up a tool, then try again.");
+                break;
+            default:
+                err.message = "Heater not found";
+                break;
+            }
             if (opts.on_error) {
                 opts.on_error(err);
             }
@@ -225,7 +248,7 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
     // latched last-nonzero target and its current actual temperature. Extruders
     // only; any call without the flag is untouched, so cooldown-to-0 and deliberate
     // manual lowers still work.
-    if (opts.keep_previous_hot && helix::is_extruder_name(klipper_name)) {
+    if (opts.keep_previous_hot && state_.temperature_state().is_nozzle_heater(klipper_name)) {
         auto& temps = state_.temperature_state();
         lv_subject_t* actual = temps.get_extruder_temp_subject(klipper_name);
         const double actual_deg =
@@ -267,7 +290,7 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
                                          "set_target", refused)) {
         return;
     }
-    if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
+    if (celsius > 0 && state_.temperature_state().is_nozzle_heater(klipper_name)) {
         // A direct heater target bypasses any M104 guard the printer's own
         // macros keep, so the backend's refusal is enforced here.
         const std::string blocked = helix::AmsState::instance().nozzle_heat_blocked_reason();
@@ -286,7 +309,7 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
             return;
         }
     }
-    if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
+    if (celsius > 0 && state_.temperature_state().is_nozzle_heater(klipper_name)) {
         // A filament system whose own heat command keeps its heater rules
         // takes the target in place of SET_HEATER_TEMPERATURE. Turning the
         // heater off stays the plain command, which nothing refuses.

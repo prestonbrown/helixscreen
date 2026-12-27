@@ -25,6 +25,8 @@ enum class PrinterType {
     SNAPMAKER_U1,             // Snapmaker U1 (4 independent extruders, SnapSwap mock hardware)
     FLASHFORGE_CREATOR5_AFC,  // FlashForge Creator 5 Pro on Reforge with AFC over its changer
     ELEGOO_CC2,               // Elegoo Centauri Carbon 2 Combo on COSMOS (CANVAS through AFC)
+    SOVOL_M1D,                // Sovol M1D Essential: a fixed head and six docked nozzles
+    SOVOL_M1D_ADVANCED,       // Sovol M1D Advanced: enclosed, chamber heater
 };
 
 } // namespace helix::mock

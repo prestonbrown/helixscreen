@@ -1061,6 +1061,9 @@ json MoonrakerClientMock::Impl::pa_latch_pin_status(const std::string& object) c
 }
 
 std::string MoonrakerClientMock::Impl::toolhead_extruder() const {
+    if (is_mock_m1d()) {
+        return m1d_on_right_.load() ? "flexible_extruder" : "extruder";
+    }
     const int tool =
         printer_type_ == PrinterType::FLASHFORGE_CREATOR5_ZMOD ? zmod_active_tool_.load() : 0;
     return tool <= 0 ? "extruder" : "extruder" + std::to_string(tool);

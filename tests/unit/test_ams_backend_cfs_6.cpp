@@ -3,6 +3,7 @@
 
 #include "ams_backend_cfs_split_common.h"
 #include "moonraker_client_mock.h"
+#include "test_helpers/held_clear_test_access.h"
 using helix::test::GcodeRecordingApi;
 
 TEST_CASE("CFS: an absent box's bays refuse every operation", "[ams][cfs][1464]") {
@@ -388,8 +389,7 @@ TEST_CASE("CFS flat fingerprint upgrade folds stored composites (#1710)", "[ams]
     json swapped = json(same_spool);
     swapped["slots"][0]["color"] = "#0A2989";
     backend.fire_status(make_cfs_notification(swapped));
-    // The write it made re-reads the records through the update queue.
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    helix::HeldClearTestAccess::pass_delay(backend);
     CHECK_FALSE(CfsTestAccess::get_override(backend, 0).has_value());
     // The last session's poll reads (records and the bypass key) answer
     // through the queue after its backend is gone; settle them here.

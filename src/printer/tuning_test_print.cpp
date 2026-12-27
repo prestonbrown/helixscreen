@@ -6,6 +6,7 @@
 #include "core/text_io.h"
 #include "filament_database.h"
 #include "gcode_wait_line.h"
+#include "klipper_extruder_naming.h"
 #include "max_flow.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -304,6 +305,15 @@ std::string start_macro_call(const MachineSetup& m) {
     return call;
 }
 
+namespace {
+
+std::string set_nozzle_line(const MachineSetup& m, int target_c) {
+    return fmt::format("SET_HEATER_TEMPERATURE HEATER={} TARGET={}", heater_short_name(m.heater),
+                       target_c);
+}
+
+} // namespace
+
 std::vector<std::string> filament_change_lines(const MachineSetup& m, int tool) {
     std::vector<std::string> out;
     if (m.macros.commands.filament_change.empty()) {
@@ -313,8 +323,7 @@ std::vector<std::string> filament_change_lines(const MachineSetup& m, int tool) 
     }
     out.emplace_back("G90");
     out.emplace_back("M83");
-    out.push_back(
-        fmt::format("SET_HEATER_TEMPERATURE HEATER={} TARGET={}", m.heater, m.nozzle_temp));
+    out.push_back(set_nozzle_line(m, m.nozzle_temp));
     out.push_back(heat_wait_line(m.heater, m.nozzle_temp));
     return out;
 }
@@ -366,8 +375,7 @@ std::vector<std::string> machine_ready_lines(const MachineSetup& m) {
     // The test's extruder is heated by name: a T parameter on M104/M109 is
     // an error where tools are lanes, and on a changer it targets a tool, not
     // a heater.
-    const std::string heat_nozzle =
-        fmt::format("SET_HEATER_TEMPERATURE HEATER={} TARGET={}", m.heater, m.nozzle_temp);
+    const std::string heat_nozzle = set_nozzle_line(m, m.nozzle_temp);
     out.emplace_back("G90");
     if (start.empty() || !start_heats) {
         // Nothing will heat the machine for us, or the macro takes no
@@ -416,7 +424,7 @@ std::vector<std::string> machine_finish_lines(const MachineSetup& m, JobEnd end)
         }
     }
     // Cool down even after an end macro: not every one turns everything off.
-    out.push_back(fmt::format("SET_HEATER_TEMPERATURE HEATER={} TARGET=0", m.heater));
+    out.push_back(set_nozzle_line(m, 0));
     out.emplace_back("M140 S0");
     if (completed) {
         // The motors stay on, for the end macro or the idle timeout to turn off: without

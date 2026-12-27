@@ -28,6 +28,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "test_helpers/backend_harness.h"
+#include "test_helpers/held_clear_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
 #include "tool_state.h"
@@ -1164,7 +1165,8 @@ TEST_CASE_METHOD(MultiAceFixture, "a bay edit lives until the spool changes or i
 
     for (const bool through_empty : {false, true}) {
         CAPTURE(through_empty);
-        helix::test::RegisteredBackend<CapturingMultiAce> reg;
+        MockPrinter printer;
+        helix::test::RegisteredBackend<CapturingMultiAce> reg(&printer.api);
         CapturingMultiAce& b = *reg;
         b.frame(ace_frame("head_mode_4ace.json"));
         REQUIRE(b.get_slot_info(bay).material == "PLA");
@@ -1196,6 +1198,7 @@ TEST_CASE_METHOD(MultiAceFixture, "a bay edit lives until the spool changes or i
         respooled["ace"]["aces"][1]["slots"][0]["brand"] = "Anycubic";
         respooled["ace"]["aces"][1]["slots"][0]["color"] = json::array({0, 128, 0});
         b.frame(respooled);
+        helix::HeldClearTestAccess::pass_delay(b);
         const SlotInfo after = b.get_slot_info(bay);
         CHECK(after.material == "PLA");
         CHECK(after.color_rgb == 0x008000u);

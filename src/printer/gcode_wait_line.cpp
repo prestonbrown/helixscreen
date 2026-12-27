@@ -193,7 +193,9 @@ std::optional<std::string_view> first_line_at_position(std::string_view bytes, s
 }
 
 std::string heat_wait_line(std::string_view sensor, double target_c) {
-    return fmt::format("TEMPERATURE_WAIT SENSOR={} MINIMUM={:g}", sensor,
+    // Klipper splits parameters on spaces, so "heater_generic chamber" needs quotes.
+    const char* quote = sensor.find(' ') == std::string_view::npos ? "" : "\"";
+    return fmt::format("TEMPERATURE_WAIT SENSOR={}{}{} MINIMUM={:g}", quote, sensor, quote,
                        target_c - kHeatWaitMarginC);
 }
 

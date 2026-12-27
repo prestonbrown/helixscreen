@@ -4,6 +4,7 @@
 
 #include "core/text_io.h"
 #include "json_utils.h"
+#include "klipper_extruder_naming.h"
 
 #include <spdlog/spdlog.h>
 
@@ -307,14 +308,11 @@ namespace {
 /// `heater_generic chamber` and a bare `chamber` are both what HEATER=chamber sets.
 std::string target_key(const std::string& full_name) {
     static constexpr std::string_view kFan = "temperature_fan ";
-    static constexpr std::string_view kGeneric = "heater_generic ";
     std::string key;
     if (full_name.rfind(kFan, 0) == 0) {
         key = "temperature_fan " + full_name.substr(kFan.size());
-    } else if (full_name.rfind(kGeneric, 0) == 0) {
-        key = "heater " + full_name.substr(kGeneric.size());
     } else {
-        key = "heater " + full_name;
+        key = "heater " + std::string(heater_short_name(full_name));
     }
     to_lower_inplace(key);
     return key;

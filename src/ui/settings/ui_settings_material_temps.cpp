@@ -204,7 +204,8 @@ void MaterialTempsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(has_macro_subject_, 0, "material_has_macro", subjects_);
 
     UI_MANAGED_SUBJECT_STRING_N(macro_options_subject_, macro_options_.initial(),
-                                macro_options_.capacity(), "", "material_macro_options", subjects_);
+                                helix::ui::SizedOptions::kInitialCapacity, "",
+                                "material_macro_options", subjects_);
     UI_MANAGED_SUBJECT_INT(macro_selected_subject_, 0, "material_macro_selected", subjects_);
 
     // A material's macro starts as its whole heat-up.

@@ -17574,7 +17574,7 @@
 .text	*(.text._ZZNK5helix7sensors13SensorManager21prune_vanished_lockedISt3mapINSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEfSt4lessIS9_ESaISt4pairIKS9_fEEEEEvRT_ENKUlRKNS0_11SensorEntryEE_clESL_.isra.0)	22
 .text	*(.text._ZZN5helix7sensors18AccelSensorManager13on_discoveredERKNS_16PrinterDiscoveryEENKUlRKNS0_11SensorEntryEE_clES7_.isra.0)	38
 .text	*(.text._ZN5helix6thumbs15with_thumbnailsERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERKSt6vectorINS_5shape3BoxESaISB_EESt8optionalIjE.isra.0)	4124
-.text	*(.text._ZN5helix5gcode6crease13NeighbourSideC2Ev.isra.0)	84
+.text	*(.text._ZN5helix5gcode6crease12NeighborSideC2Ev.isra.0)	84
 .text	*(.text._ZN5helix5gcode18GCodeLayerRenderer13GhostSnapshotD2Ev.isra.0)	26
 .text	*(.text._ZNSt12_Vector_baseISt8optionalI10lv_color_tESaIS2_EE11_M_allocateEj.isra.0)	24
 .text	*(.text._ZN5helix5gcode18GCodeLayerRenderer13GhostSnapshotC2EOS2_.isra.0)	222

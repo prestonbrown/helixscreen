@@ -65,6 +65,7 @@
 #include "standalone_dryer_providers.h"
 #include "stepper_resonance_calibration.h"
 #include "system/platform_tls.h"
+#include "tool_heaters.h"
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
 #include "unit_conversions.h"
@@ -1818,6 +1819,8 @@ const SubscriptionContributor kSubscriptionContributors[] = {
          return helix::chamber::required_status_objects(hw.chamber_diagnostics_object(),
                                                         hw.chamber_filter_fan_pin());
      }},
+    // The extruder several tools share, which says whose heater it holds.
+    {"tool_heaters", &helix::tool_heaters::required_status_objects},
     // Tool-changer add-ons (dock sensors, feeder).
     {"toolchanger_addon", &helix::toolchanger_addon::required_status_objects},
     // Motor compensation's saved switch and whether a calibration backs it.

@@ -42,7 +42,7 @@ std::string find_prerendered(const std::string& relative_path) {
 
 } // namespace
 
-void show_splash_screen(int screen_width, int screen_height) {
+void show_splash_screen(int screen_width, int screen_height, bool use_fade) {
     spdlog::debug("[Splash Screen] Showing splash screen ({}x{})", screen_width, screen_height);
 
     lv_obj_t* screen = lv_screen_active();
@@ -165,21 +165,24 @@ void show_splash_screen(int screen_width, int screen_height) {
     lv_obj_set_style_text_opa(version_label, LV_OPA_40, LV_PART_MAIN);
     lv_obj_align(version_label, LV_ALIGN_TOP_LEFT, 8, 6);
 
-    // Create fade-in animation (0.5 seconds)
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, splash_widget);
-    lv_anim_set_values(&anim, LV_OPA_TRANSP, LV_OPA_COVER);
-    lv_anim_set_duration(&anim, 500); // 500ms = 0.5 seconds
-    lv_anim_set_path_cb(&anim, lv_anim_path_ease_in);
-    lv_anim_set_exec_cb(&anim, [](void* obj, int32_t value) {
-        lv_obj_set_style_opa(static_cast<lv_obj_t*>(obj), static_cast<lv_opa_t>(value),
-                             LV_PART_MAIN);
-    });
-    lv_anim_start(&anim);
+    if (use_fade) {
+        lv_anim_t anim;
+        lv_anim_init(&anim);
+        lv_anim_set_var(&anim, splash_widget);
+        lv_anim_set_values(&anim, LV_OPA_TRANSP, LV_OPA_COVER);
+        lv_anim_set_duration(&anim, 500); // 500ms = 0.5 seconds
+        lv_anim_set_path_cb(&anim, lv_anim_path_ease_in);
+        lv_anim_set_exec_cb(&anim, [](void* obj, int32_t value) {
+            lv_obj_set_style_opa(static_cast<lv_obj_t*>(obj), static_cast<lv_opa_t>(value),
+                                 LV_PART_MAIN);
+        });
+        lv_anim_start(&anim);
+    } else {
+        lv_obj_set_style_opa(splash_widget, LV_OPA_COVER, LV_PART_MAIN);
+    }
 
     // Run LVGL timer to process fade-in animation and keep splash visible
-    // Total display time: 2 seconds (including 0.5s fade-in)
+    // Total display time: 2 seconds (including any 0.5s fade-in)
     uint32_t splash_start = helix::timing::get_ticks();
     uint32_t splash_duration = 2000; // 2 seconds total
 

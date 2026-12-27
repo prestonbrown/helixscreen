@@ -1134,8 +1134,9 @@ void BedMeshPanel::remember_heaters_probing_turns_on(int nozzle_c, int bed_c) {
     const std::string nozzle = temps.active_extruder_name();
     // A target of 0 means the heater is off. Heat an earlier run still owes an off
     // for is this panel's own, whatever target it reports.
-    if (lv_subject_get_int(temps.get_active_extruder_target_subject()) == 0 ||
-        heat_.owes_off(nozzle)) {
+    // With no nozzle mounted there is none to heat.
+    if (!nozzle.empty() && (lv_subject_get_int(temps.get_active_extruder_target_subject()) == 0 ||
+                            heat_.owes_off(nozzle))) {
         heat_.own(nozzle, nozzle_c);
     }
     if (lv_subject_get_int(temps.get_bed_target_subject()) == 0 || heat_.owes_off(kBedHeater)) {

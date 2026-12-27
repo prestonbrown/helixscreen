@@ -28,7 +28,6 @@
 #include "display_numbering.h"
 #include "filament_database.h"
 #include "i_moonraker_api.h"
-#include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "macro_param_cache.h"
 #include "material_settings_manager.h"
@@ -503,19 +502,11 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
         p.bed_x_min = p.bed_x_max = p.bed_y_min = p.bed_y_max = 0.0f;
     }
     const ChosenHead head = chosen_head();
-    p.nozzle_diameter_mm = static_cast<float>(
-        helix::nozzle_size::head_nozzle(helix::nozzle_size::inputs_from_state(state),
-                                        helix::tool_number_for_extruder(head.extruder).value_or(0))
-            .value_or(helix::nozzle_size::kDefaultNozzleMm));
-    p.tool = head.tool;
+    p.nozzle_diameter_mm =
+        static_cast<float>(helix::nozzle_size::nozzle_on_extruder(state, head.extruder)
+                               .value_or(helix::nozzle_size::kDefaultNozzleMm));
     if (head.tool >= 0) {
-        // Mount the head without a filament change: on a rig whose T<n> loads a
-        // lane, the backend knows the head-only command.
-        const AmsBackend* backend = AmsState::instance().get_backend();
-        // HEAD_LABEL_OK: with no AMS backend a tool is a head
-        p.select_head_gcode = backend
-                                  ? backend->head_select_gcode(head.tool)
-                                  : "T" + std::to_string(head.tool); // DISPLAY_NUMBERING_OK: gcode
+        select_test_print_head(p, head.tool);
     }
     const auto branded = MaterialSettingsManager::instance().get_preset_filament(selected_preset_);
     std::string catalog_id = branded ? branded->filament_id : std::string();
@@ -528,7 +519,8 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     p.heater = head.extruder;
     p.restore_k = state.temperature_state().extruder_pressure_advance(head.extruder);
     const auto limit = helix::max_flow::limit_for(
-        p.material, catalog_id, helix::tool_number_for_extruder(head.extruder).value_or(0));
+        p.material, catalog_id,
+        helix::ToolState::instance().head_number_for_nozzle(head.extruder).value_or(-1));
     p.max_flow_mm3_s = limit.mm3_s;
     p.max_flow_is_hotend_cap = limit.source == helix::max_flow::Source::Hotend;
     helix::pa::hold_to_flow_limit(p);
@@ -922,11 +914,17 @@ void PaTuningOverlay::fail_start(const std::string& message) {
 }
 
 std::string PaTuningOverlay::head_mount_refusal(const helix::pa::TestPrintParams& params) {
-    if (params.tool < 0 || !params.select_head_gcode.empty()) {
-        return {};
+    if (auto reason = test_print_head_refusal(params); !reason.empty()) {
+        return reason;
     }
-    return lv_tr("The printer did not say how to pick up this toolhead yet. Try again once "
-                 "its filament system has finished connecting.");
+    // Klipper keeps one pressure advance per motor and reports none for a nozzle that has
+    // no motor of its own: the tuned value could not be read back, and saving it would
+    // change every nozzle on that motor.
+    if (helix::ToolState::instance().motor_for_nozzle(params.heater) != params.heater) {
+        return lv_tr("This nozzle shares its extruder motor with other nozzles. Pressure advance "
+                     "can't be tuned for one of them alone.");
+    }
+    return {};
 }
 
 bool PaTuningOverlay::refuse_unmountable_head(const helix::pa::TestPrintParams& params) {

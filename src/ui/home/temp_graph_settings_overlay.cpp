@@ -227,7 +227,7 @@ void TempGraphSettingsOverlay::populate_sensor_list() {
         auto& arr = config_["sensors"];
         auto entry_is_extruder = [](const nlohmann::json& entry) {
             auto name = helix::json_util::read_field<std::string>(entry, "name");
-            return name && is_extruder_name(*name);
+            return name && get_printer_state().temperature_state().is_nozzle_heater(*name);
         };
         auto split = std::stable_partition(arr.begin(), arr.end(), entry_is_extruder);
         helix::sort_small(arr.begin(), split, [](const nlohmann::json& a, const nlohmann::json& b) {
@@ -266,7 +266,8 @@ void TempGraphSettingsOverlay::populate_sensor_list() {
     s_cfg_on.ensure_size(rows_.size());
     s_cfg_nozzle.ensure_size(rows_.size());
     for (size_t i = 0; i < rows_.size(); ++i) {
-        s_cfg_nozzle.set_int(i, is_extruder_name(rows_[i].name) ? 1 : 0);
+        s_cfg_nozzle.set_int(
+            i, get_printer_state().temperature_state().is_nozzle_heater(rows_[i].name) ? 1 : 0);
         s_cfg_name.set_string(i, rows_[i].display);
         s_cfg_color.set_color(i, series_rgb(rows_[i].color_idx));
         s_cfg_on.set_int(i, enabled[i] ? 1 : 0);

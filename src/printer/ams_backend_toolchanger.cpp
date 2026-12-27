@@ -1101,6 +1101,21 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
 
         watch_head_heat = fw_load_.heating();
 
+        if (const auto* head = json_util::find_object(params, "toolhead")) {
+            if (const auto axes = json_util::read_field<std::string>(*head, "homed_axes")) {
+                const bool homed = axes->find('x') != std::string::npos &&
+                                   axes->find('y') != std::string::npos &&
+                                   axes->find('z') != std::string::npos;
+                if (homed != all_axes_homed_) {
+                    all_axes_homed_ = homed;
+                    if (tool_commands_.homing_initializes && changer_status_ == "uninitialized") {
+                        apply_changer_status_locked();
+                        state_changed = true;
+                    }
+                }
+            }
+        }
+
         if (const auto* tc_data = json_util::find_object(params, "toolchanger")) {
             spdlog::trace("[AMS ToolChanger] Received toolchanger status update");
             parse_toolchanger_state(*tc_data);
@@ -1657,19 +1672,30 @@ std::optional<std::vector<std::string>> AmsBackendToolChanger::get_supported_mat
     return firmware_valid_types_;
 }
 
+void AmsBackendToolChanger::apply_changer_status_locked() {
+    AmsAction status_action = status_to_action(changer_status_);
+    std::string detail = toolchanger_word_detail(changer_status_);
+    // Homed and still uninitialized is a swap that failed: that one waits for Reset.
+    if (changer_status_ == "uninitialized" && tool_commands_.homing_initializes &&
+        !all_axes_homed_) {
+        status_action = AmsAction::IDLE;
+        detail.clear();
+    }
+    // klipper-toolchanger knows nothing of the docks, so its "ready" says
+    // nothing about a dock-sensor fault: only the sensors agreeing ends it.
+    if (!(sensor_error_ && status_action == AmsAction::IDLE)) {
+        report_changer_locked(status_action, std::move(detail));
+    }
+    toolchanger_acts_ = ams_action_is_busy(status_action);
+}
+
 void AmsBackendToolChanger::parse_toolchanger_state(const nlohmann::json& tc_data) {
     // Parse status: toolchanger.status
     // Values: "ready", "changing", "error", "uninitialized"
     if (const auto status = json_util::read_field<std::string>(tc_data, "status")) {
-        const std::string& status_str = *status;
-        const AmsAction status_action = status_to_action(status_str);
-        // klipper-toolchanger knows nothing of the docks, so its "ready" says
-        // nothing about a dock-sensor fault: only the sensors agreeing ends it.
-        if (!(sensor_error_ && status_action == AmsAction::IDLE)) {
-            report_changer_locked(status_action, toolchanger_word_detail(status_str));
-        }
-        toolchanger_acts_ = ams_action_is_busy(status_action);
-        spdlog::trace("[AMS ToolChanger] Status: {} -> {}", status_str,
+        changer_status_ = *status;
+        apply_changer_status_locked();
+        spdlog::trace("[AMS ToolChanger] Status: {} -> {}", changer_status_,
                       ams_action_to_string(changer_action_));
     }
 

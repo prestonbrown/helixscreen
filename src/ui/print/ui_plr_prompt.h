@@ -17,7 +17,8 @@ namespace helix::ui {
 /// Button mapping:
 ///   - primary "Resume"    -> plan.resume_gcode, or the guided resume wizard
 ///                            when the plan carries a plan.resume_rpc
-///   - secondary "Discard" -> plan.discard_gcode, or plan.discard_rpc_method
+///   - secondary "Discard" -> asks once more; confirmed, run_plr_discard(), and
+///                            any other answer goes back to this prompt
 ///   - backdrop / ESC      -> nothing (recovery data left intact, re-offered on
 ///                            the next connect)
 ///

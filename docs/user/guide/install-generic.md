@@ -106,11 +106,7 @@ Every run writes a log you can read from Mainsail or Fluidd, and the installer c
 
 ## With the Easy Installer
 
-> **Coming with HelixScreen 1.2:** the easy installer is not released yet. Until it is, install from the command line as this page describes.
-
-> **Status:** updating a Klipper host that already runs HelixScreen is the tested path today. A first install uses the same steps and is still being tested.
-
-The easy installer is a desktop app for Windows, macOS and Linux. It finds the host on your network, signs in over SSH and installs or updates HelixScreen for you.
+The [easy installer](https://helixscreen.org/installer/) is a desktop app for Windows, macOS and Linux. It finds the host on your network, signs in over SSH and installs or updates HelixScreen for you. It can also remove HelixScreen, back up the host and restore a backup. It handles ARM boards only and does not handle the Sovol SV08, so on an x86 PC or an SV08 use the [command-line install](#from-the-command-line).
 
 ### What it needs
 
@@ -155,6 +151,12 @@ On a host that already has HelixScreen, it updates instead:
 - It follows the update channel you are on. A stable install is offered stable releases. If a prerelease is installed, it is offered the newest of beta and stable, so a beta tester reaches the stable release once it is out.
 - It reads the installed version from the running HelixScreen. If it cannot tell what is installed, it refuses to update and tells you to reinstall following the guide, because it could otherwise put an older release over a newer one.
 - When nothing newer exists, it says HelixScreen is up to date and changes nothing.
+
+### Removing, backing up and restoring
+
+- **Remove HelixScreen** appears on a host that has HelixScreen. It backs up the host first, then removes HelixScreen and puts back the screen the host had before it.
+- **Back up this printer** copies print history, settings and config to your computer and to the `.helix_backups` folder on the host.
+- **Restore from a backup** writes one of those backups back.
 
 ---
 

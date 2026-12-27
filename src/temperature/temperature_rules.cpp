@@ -4,6 +4,7 @@
 #include "temperature_rules.h"
 
 #include "core/temperature_units.h"
+#include "klipper_extruder_naming.h"
 
 #include <cstdio>
 #include <cstring>
@@ -46,14 +47,10 @@ const char* build_heater_gcode(const std::string& heater_full_name, int target_d
         std::snprintf(buffer, buffer_size,
                       "SET_TEMPERATURE_FAN_TARGET TEMPERATURE_FAN=%s TARGET=%d", fan_name.c_str(),
                       deci_to_degrees(target_deci));
-    } else if (heater_full_name.rfind("heater_generic ", 0) == 0) {
-        std::string object_name = heater_full_name.substr(15);
-        std::snprintf(buffer, buffer_size, "SET_HEATER_TEMPERATURE HEATER=%s TARGET=%d",
-                      object_name.c_str(), deci_to_degrees(target_deci));
     } else {
-        // Bare heater names (extruder, heater_bed, etc.)
+        const std::string name(heater_short_name(heater_full_name));
         std::snprintf(buffer, buffer_size, "SET_HEATER_TEMPERATURE HEATER=%s TARGET=%d",
-                      heater_full_name.c_str(), deci_to_degrees(target_deci));
+                      name.c_str(), deci_to_degrees(target_deci));
     }
 
     return buffer;

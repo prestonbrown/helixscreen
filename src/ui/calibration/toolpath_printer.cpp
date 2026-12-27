@@ -18,7 +18,6 @@
 #include "flow_ratio.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
-#include "klipper_extruder_naming.h"
 #include "material_settings_manager.h"
 #include "max_flow.h"
 #include "nozzle_size.h"
@@ -347,15 +346,13 @@ tuning::MachineSetup ToolpathPrinter::machine_setup() const {
     m.heated_bed = state_.get_discovery().has_heater_bed();
     m.material = material();
     m.heater = state_.temperature_state().active_extruder_name();
-    if (m.heater.empty()) {
-        m.heater = "extruder";
-    }
-    if (ToolState::instance().has_multiple_extruders()) {
-        m.tool = tool_number_for_extruder(m.heater).value_or(0);
-        const AmsBackend* backend = AmsState::instance().get_backend();
-        // HEAD_LABEL_OK: with no AMS backend a tool is a head
-        m.select_head_gcode = backend ? backend->head_select_gcode(m.tool)
-                                      : "T" + std::to_string(m.tool); // DISPLAY_NUMBERING_OK: gcode
+    const auto& tools = ToolState::instance();
+    if (!tools.has_multiple_extruders()) {
+        if (m.heater.empty()) {
+            m.heater = "extruder";
+        }
+    } else if (const auto head = tools.head_number_for_nozzle(m.heater)) {
+        select_test_print_head(m, *head);
     }
     add_test_print_commands(m, catalog_id());
     if (const auto from = lane()) {
@@ -382,9 +379,7 @@ bool ToolpathPrinter::job_holds() const {
 float ToolpathPrinter::nozzle_mm() const {
     const std::string& extruder = state_.temperature_state().active_extruder_name();
     return static_cast<float>(
-        nozzle_size::head_nozzle(nozzle_size::inputs_from_state(state_),
-                                 tool_number_for_extruder(extruder).value_or(0))
-            .value_or(nozzle_size::kDefaultNozzleMm));
+        nozzle_size::nozzle_on_extruder(state_, extruder).value_or(nozzle_size::kDefaultNozzleMm));
 }
 
 ToolpathRefusal ToolpathPrinter::refusal(bool fits, bool has_toolpath) const {
@@ -431,14 +426,13 @@ void ToolpathPrinter::begin(const Request& request) {
     }
     toolpath::PrintJob job;
     job.machine = machine_setup();
-    if (job.machine.tool >= 0 && job.machine.select_head_gcode.empty()) {
-        fail(lv_tr("The printer did not say how to pick up this toolhead yet. Try again once "
-                   "its filament system has finished connecting."));
+    if (const auto reason = test_print_head_refusal(job.machine); !reason.empty()) {
+        fail(reason);
         return;
     }
     job.bed = *area;
     job.fan_percent = tuning::fan_percent_for(job.machine.material);
-    const int tool = tool_number_for_extruder(job.machine.heater).value_or(0);
+    const int tool = std::max(job.machine.tool, 0);
     routing_.clear();
     if (const auto from = lane()) {
         const AmsBackend* backend = AmsState::instance().get_backend();

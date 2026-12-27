@@ -8,7 +8,6 @@
 #include "gcode_classify.h"
 #include "gcode_homing.h"
 #include "json_utils.h"
-#include "klipper_extruder_naming.h"
 #include "macro_param_cache.h"
 #include "moonraker_api.h"
 #include "moonraker_api_internal.h"
@@ -734,13 +733,12 @@ void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
                                 updated = true;
                             }
                         }
-                        // Every extruder section carries its own min_extrude_temp;
+                        // Every extruder section carries its own min_extrude_temp, also one
+                        // that several nozzles share (extrusion_floor_c() asks for both);
                         // the primary one's is also the global floor for callers
                         // with no extruder name to hand.
                         const auto min_extrude_field =
-                            helix::is_extruder_name(key)
-                                ? helix::json_util::read_field<double>(value, "min_extrude_temp")
-                                : std::nullopt;
+                            helix::json_util::read_field<double>(value, "min_extrude_temp");
                         if (min_extrude_field) {
                             double min_extrude = *min_extrude_field;
                             safety_limits_.set_min_extrude_temp_for(key, min_extrude);

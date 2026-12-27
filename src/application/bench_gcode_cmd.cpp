@@ -28,7 +28,7 @@ constexpr int kDefaultCanvasHeight = 240;
 /// Single-layer parses timed from the middle of the file, where layers are typical.
 constexpr size_t kSingleLayerSamples = 20;
 /// Layers each side of the drawn one the crease shading reads.
-constexpr int kNeighbourLayers = gcode::crease::kNeighbourDepth;
+constexpr int kNeighborLayers = gcode::crease::kNeighborDepth;
 
 /// A filament orange: with no theme loaded the default color is near black,
 /// which makes a written image unreadable. Cost does not depend on it.
@@ -132,8 +132,8 @@ void bench_layer_steps(gcode::GCodeStreamingController& controller, int width, i
     std::vector<double> step_ms;
     double total_s = 0;
     for (int l = 0; l < layers; ++l) {
-        for (int n = std::max(0, l - kNeighbourLayers);
-             n <= std::min(layers - 1, l + kNeighbourLayers); ++n) {
+        for (int n = std::max(0, l - kNeighborLayers);
+             n <= std::min(layers - 1, l + kNeighborLayers); ++n) {
             controller.load_layer_segments_no_prefetch(static_cast<size_t>(n));
         }
         renderer.set_current_layer(l);

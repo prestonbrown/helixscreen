@@ -1346,7 +1346,7 @@ case "$WHAT" in
     # over one build (mk/tests.mk gate-unit). Trailing args are make overrides,
     # each one argument however many spaces it holds.
     gate-unit)
-            CMD="rm -rf $SHARD_ARTIFACTS && SHARD_ARTIFACT_ROOT=$SHARD_ARTIFACTS make --no-print-directory gate-unit"' $HELIX_JFLAG '"$(printf '%q ' "$@")" ;;
+            CMD="rm -rf $SHARD_ARTIFACTS && SHARD_ARTIFACT_ROOT=$SHARD_ARTIFACTS make --no-print-directory gate-unit"' $HELIX_JFLAG '"$([ $# -eq 0 ] || printf '%q ' "$@")" ;;
     asan-app|tsan-app)
         # RECIPE is the positional argument; --repeat N (default 25 in the
         # make target) widens the drive. Both map onto the make target's

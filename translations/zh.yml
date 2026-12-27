@@ -1,5 +1,7 @@
 locale: zh
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: '未安装喷嘴。请先装上工具，然后重试。'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: '此喷嘴与其他喷嘴共用挤出机电机，无法单独为其中一个调整压力提前。'
   Ask if it's the same spool: '询问是否为同一料盘'
   'Uses the start commands this printer''s maker set.': '使用打印机厂商设置的开始命令。'
   When filament goes into a lane and the printer can't tell which spool it is: '当耗材进入通道而打印机无法判断是哪个料盘时'
@@ -288,6 +290,7 @@ translations:
   A height map of the bed that Klipper uses to make up for an uneven surface. View and calibrate it on the Bed Mesh screen.: 'Klipper 用来补偿热床不平整的高度图。在热床网格界面查看和校准。'
   A home-origin calibration point failed or stayed unstable.: '原点校准点失败或始终不稳定。'
   A hot bed changes shape. Probe at the temperature you print at.: 热床受热会变形。请在打印温度下探测。
+  A large file can take a minute.: "大文件可能需要一分钟。"
   A left, B right: "A 左,B 右"
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: '用指关节轻敲一下，可让系统记住工具头自身的振动，避免被误判为皮带。也可以跳过。'
   A load was asked for while the toolhead holds filament the Box has no record of.: 请求了加载，但工具头内有料盒没有记录的耗材。
@@ -741,7 +744,6 @@ translations:
 
   "Bed heater tuned": "热床加热器已调校"
   Bed is Level!: 热床已水平！
-  Bed is at {}, the print needs {}.: 热床为 {}，打印需要 {}。
   Bed is clear: 热床已清空
   Bed mesh: 热床网格
   'Bed mesh calibration failed: {}': '热床网格校准失败：{}'
@@ -1147,6 +1149,7 @@ translations:
   Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: '请检查挤出机是否夹紧耗材、喷嘴是否堵塞以及转动方向是否正确。'
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   : 请检查模型是否能放在热床上、切片软件的热床尺寸是否与本打印机一致，并检查用于停放或排料的宏。
+  Check that the nozzle sits just above the print.: "确认喷嘴刚好位于打印件上方。"
   Check that the printer is powered on and connected to the network: 请检查打印机是否已开机并连接到网络
   Check that the spool turns freely and lane {1}'s tube is not kinked, and clear debris from the pinch roller.: 请检查料盘转动顺畅、耗材通道 {1} 的料管没有弯折，并清除压轮上的杂物。
   Check that the toolhead is really empty, then resume.: 请确认工具头确实为空，然后恢复。
@@ -1793,6 +1796,8 @@ translations:
   Discard all: '全部丢弃'
   Discard changes?: "放弃更改？"
   "Discard failed: {}": "丢弃失败：{}"
+  Discard print: "丢弃打印"
+  Discard this print?: "丢弃此次打印？"
   Disconnected: 已断开
   Disconnected Time: 已断开时长
   Disconnects: 断开次数
@@ -3019,6 +3024,7 @@ translations:
   Issue description: 问题描述
   It applies after the next Klipper restart.: "将在下次重启 Klipper 后生效。"
   It can be un-archived in Spoolman's web UI.: 可以在 Spoolman 的网页界面中取消归档。
+  It can't be resumed later.: "之后将无法恢复。"
   It chimes if it needs you, and when it is done.: 需要您时以及完成时会发出提示音。
   It has not reported its slots yet. Try again in a moment.: 尚未报告其料槽。请稍后再试。
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: 它卡在集线器传感器与集线器齿轮之间。请打开 CFS 清理集线器后重试
@@ -3414,7 +3420,7 @@ translations:
   Lower fan speed?: '降低风扇速度？'
   Lower nozzle: "降低喷嘴"
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: 请降低打印机配置中的细分或最大速度，然后重启固件。
-  Lower the nozzle until it just touches the top of the print, then resume.: 降低喷嘴，直到刚好接触打印件顶部，然后恢复。
+  Lower the nozzle until it just touches the print.: "降低喷嘴，直到刚好接触打印件。"
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: 请降低切片软件耗材配置中的温度，或仅在热端支持时调高 max_temp。
   Lowest notification level that interrupts with a toast: '以浮层提醒打断的最低通知级别'
   M to toggle: 按 M 切换
@@ -4045,6 +4051,7 @@ translations:
   Nozzle did not reach {} — {} canceled: 喷嘴未达到 {} — {} 已取消
   "Nozzle heater tuned": "喷嘴加热器已调校"
   Nozzle interval: '喷嘴间隔'
+  Nozzle is clear of the print: "喷嘴未接触打印件"
   Nozzle min cannot exceed max: 喷嘴最低温度不能超过最高温度
   'Nozzle not changed: the printer did not confirm it': '喷嘴未更改：打印机未确认'
   'Nozzle not changed: {}': '喷嘴未更改：{}'
@@ -4377,10 +4384,7 @@ translations:
   ? Power the printer off, inspect the motor cable and connector for {1}, swap the motor to test it, then restart the firmware.
   : 请将打印机断电，检查 {1} 的电机线缆和接头，更换电机进行测试，然后重启固件。
   Power was lost: '电源中断'
-  Power was lost about {} hours ago.: 大约 {} 小时前断电。
-  Power was lost about {} minutes ago.: 大约 {} 分钟前断电。
   'Power was lost during the print; the printer stopped and saved its progress': '打印过程中断电，打印机已停止并保存了进度'
-  Power was lost less than a minute ago.: 不到一分钟前断电。
   Power-loss recovery: 断电恢复
   Not set (limited): 未设置（受限）
   Not set up for this printer model yet.: "尚未为此打印机型号配置。"
@@ -4493,6 +4497,7 @@ translations:
   Print file could not be opened: '无法打开打印文件'
   Print file could not be read: '无法读取打印文件'
   Print history will show the rewritten name: 打印历史将显示改写后的名称
+  Print is still stuck to the bed: "打印件仍附着在热床上"
   Print issue detected: 检测到打印问题
   Print it again: '再次打印'
   Print jobs waiting to run: 等待执行的打印任务
@@ -4725,6 +4730,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: "让热床或龙门全行程升降。"
   Raise bed: "升高热床"
   Raise nozzle: "升高喷嘴"
+  Raise the bed until the print just touches the nozzle.: "升高热床，直到打印件刚好接触喷嘴。"
   Ramming: '填充'
   'Ramp: band {} of {}': '自动: 第 {} / {} 段'
   'Ramp: base layers': '自动: 底层'
@@ -4756,6 +4762,7 @@ translations:
   Ready for filament operations: 可进行耗材操作
   Ready to calibrate: 准备校准
   Ready to extrude: '准备挤出'
+  Ready. The print continues from where it stopped.: "准备就绪。打印将从停止处继续。"
   Rear: '后'
   Rear Left: '左后'
   Rear Right: '右后'
@@ -4982,13 +4989,14 @@ translations:
   Resume Print: 恢复打印
   Resume Requires Restart: '恢复打印需要重新开始'
   Resume canceled: 恢复已取消
-  Resume even though the bed cooled down: 即使热床已冷却也恢复
   Resume failed: 恢复失败
   Resume interrupted print?: 恢复中断的打印？
   Resume macro not configured: 恢复宏未配置
+  Resume on the cooled bed: "在已冷却的热床上恢复"
   Resume preparation failed: 恢复准备失败
   Resume reloads the saved bed mesh: 恢复时重新加载已保存的热床网格
-  Resume without the bed mesh this print used: 不使用本次打印的热床网格恢复
+  Resume without the bed mesh: "不使用热床网格恢复"
+  Resumes at the start of the next layer.: "将从下一层开头恢复。"
   Resuming is not set up for this printer.: 此打印机未设置恢复。
   Resuming print...: 恢复打印中...
   Resuming the print: 正在恢复打印
@@ -5478,7 +5486,7 @@ translations:
   Skip Objects...: '跳过对象...'
   Skip for now: '暂时跳过'
   Skip taps: '跳过轻敲'
-  Skip the rest of this layer and resume at the next one: 跳过本层剩余部分并从下一层恢复
+  Skip the rest of this layer: "跳过本层剩余部分"
   Skip this step: 跳过此步骤
   Skipped: '已跳过'
   Sleep While Printing: 打印时休眠
@@ -5985,7 +5993,6 @@ translations:
   : 该轴已走完全部行程但 {1} 未触发：开关未插或损坏、引脚错误或信号反相、无传感器归位阈值设置过低，或探针未展开。
   The back leans to the left.: '后侧向左倾斜。'
   The back leans to the right.: '后侧向右倾斜。'
-  "The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it.": "在任何移动之前，热床和喷嘴同时加热，使打印件重新附着，喷嘴脱离打印件。"
   The bed check found the plate dirty or occupied.: '热床检查发现打印板脏污或有异物。'
   The bed did not heat at the expected rate.: '热床未按预期速度升温。'
   The bed has cooled. Take the spools off the plate, then confirm.: 热床已冷却。请从热床上取下料盘,然后确认。
@@ -6076,8 +6083,6 @@ translations:
   'The dryer is not answering. Set up ff-vds: {}': '干燥器无响应。请设置 ff-vds：{}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 在屏幕或网页界面中按下了紧急停止，打印机已关机。
   The everyday screen: '日常界面'
-  ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
-  : 未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: 挤出机无法顺畅拉动。请检查料盘是否缠绕或打结，以及 PTFE 管是否严重弯折
   'The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head.': '挤出机在拉料但送料器不转：耗材在料盘与工具头之间打结或卡住。'
   The fan was turned on, but its speed sensor reads 0 RPM.: 风扇已开启，但其转速传感器读数为 0 RPM。
@@ -6210,15 +6215,12 @@ translations:
   The nozzle cooled during the pause, so the firmware refused to resume.: 暂停期间喷嘴已冷却，固件拒绝恢复。
   The nozzle did not heat up at the expected rate.: '喷嘴未按预期速度升温。'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: '喷嘴在远离打印区域的角落进行几次短促的测试挤出，并重复直到读数一致。'
-  "The nozzle hasn't moved since the power went out. Check that it sits just above the top of the print, then resume.": "断电后喷嘴没有移动过。确认它刚好位于打印件顶部上方，然后恢复。"
   ? The nozzle heats to {} while the part fan steps through its speeds. For an accurate fit, fit the duct as you print with it. This takes several minutes.
   : 模型风扇依次切换各档转速时，喷嘴会加热到{}。为了测定准确，请按打印时的方式装好风道。这需要几分钟。
   The nozzle hit the print or the bed: 喷嘴撞到了打印件或热床
   The nozzle is below the lowest temperature allowed for extruding.: '喷嘴温度低于允许挤出的最低温度。'
-  The nozzle is clear of the print: 喷嘴未接触打印件
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : 喷嘴很烫。请用随机附带的金属刷清洁，并保持停靠位置干净，然后点击下一步。
-  The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "喷嘴已抬离打印件，X 和 Y 已归零。恢复时会降回停止时的高度。"
   The nozzle moved after it was lifted, so its height is no longer known.: "喷嘴抬起后发生了移动，因此其高度已无法确定。"
   The nozzle probe finds Z zero: "喷嘴探针确定Z零点"
   The nozzle target never arrived.: "喷嘴目标温度未送达。"
@@ -6267,7 +6269,6 @@ translations:
   The print is on its last layer.: '正在打印最后一层。'
   ? The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes.
   : 打印已暂停。现在切换工具会移动工具头并更换喷嘴处的耗材。切换完成后请恢复打印。
-  The print is still stuck to the bed: 打印件仍附着在热床上
   The print is uneven, so treat these numbers as rough.: '打印件不平整，这些数值仅供参考。'
   The print is waiting for the chamber to reach {}, but the heater is not heating.: 打印正在等待腔体达到 {}，但加热器没有加热。
   The print is waiting for the chamber, but the heater is not heating.: '打印正在等待腔体，但加热器没有加热。'
@@ -6360,7 +6361,6 @@ translations:
   "The printer moves the toolhead and measures its motors. Clear the bed first.": "打印机将移动打印头并测量电机。请先清空热床。"
   The printer needs homing first: 打印机需要先归位
   The printer no longer has a print to resume.: 打印机已没有可恢复的打印。
-  The printer reads the file up to the last saved position. A large file can take a minute.: 打印机正在读取文件直到最后保存的位置。大文件可能需要一分钟。
   The printer records lane {} in the toolhead, not this one: '打印机记录的工具头里是耗材通道{}，不是这个'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "打印机拒绝了该端口:请检查端口(Moonraker 通常为 7125)。"
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: '打印机拒绝了恢复其速度限制的命令。打印前请重启 Klipper。'

@@ -21,6 +21,7 @@
 #include "lvgl.h"
 #include "state/subject_macros.h"
 #include "temperature_rules.h"
+#include "tool_heaters.h"
 #include "unit_conversions_json.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -308,6 +309,8 @@ void PrinterTemperatureState::deinit_subjects() {
     extruders_.clear();
 
     active_extruder_name_ = "extruder";
+    shared_extruder_active_ = false;
+    borrowed_heater_.clear();
 
     subjects_.deinit_all();
     subjects_initialized_ = false;
@@ -342,11 +345,23 @@ std::string extruder_display_name(size_t index, bool multi) {
 
 } // namespace
 
-void PrinterTemperatureState::init_extruders(const std::vector<std::string>& heaters) {
+bool PrinterTemperatureState::is_nozzle_heater(const std::string& name) const {
+    return is_extruder_name(name) || extruders_.count(name) != 0;
+}
+
+void PrinterTemperatureState::init_extruders(const std::vector<std::string>& heaters,
+                                             helix::tool_heaters::Layout tool_heaters) {
+    // Which nozzle the shared extruder holds is unknown again until the printer says so.
+    if (is_borrowed_nozzle(active_extruder_name_)) {
+        clear_active_nozzle();
+    }
+    shared_extruder_active_ = false;
+    borrowed_heater_.clear();
+    tool_heaters_ = std::move(tool_heaters);
     // Accept "extruder" and "extruderN" (digit suffix), reject "extruder_stepper" etc.
     std::vector<std::string> extruder_names;
     for (const auto& name : heaters) {
-        if (is_extruder_name(name)) {
+        if (is_extruder_name(name) || is_borrowed_nozzle(name)) {
             extruder_names.push_back(name);
         }
     }
@@ -483,7 +498,22 @@ lv_subject_t* PrinterTemperatureState::get_extruder_power_subject(const std::str
     return nullptr;
 }
 
-void PrinterTemperatureState::set_active_extruder(const std::string& name) {
+void PrinterTemperatureState::set_active_extruder(const std::string& reported) {
+    // A shared extruder is not a nozzle: the active one is the heater it holds. A nozzle
+    // named directly says nothing about which extruder is active.
+    const bool shared = !tool_heaters_.empty() && reported == tool_heaters_.shared_extruder;
+    if (!is_borrowed_nozzle(reported)) {
+        shared_extruder_active_ = shared;
+    }
+    if (shared && borrowed_heater_.empty()) {
+        // Mid-swap, between putting one nozzle down and picking the next up, the last one
+        // stands. A nozzle of another extruder does not: it is not on this carriage.
+        if (!is_borrowed_nozzle(active_extruder_name_)) {
+            clear_active_nozzle();
+        }
+        return;
+    }
+    const std::string name = shared ? borrowed_heater_ : reported;
     auto it = extruders_.find(name);
     if (it == extruders_.end()) {
         spdlog::warn("[PrinterTemperatureState] Unknown extruder '{}', keeping '{}'", name,
@@ -521,6 +551,25 @@ void PrinterTemperatureState::set_active_extruder(const std::string& name) {
         lv_subject_set_int(&active_extruder_power_, new_power);
     }
     publish_active_pa(info.pa_model);
+}
+
+bool PrinterTemperatureState::is_borrowed_nozzle(const std::string& name) const {
+    return std::any_of(
+        tool_heaters_.tools.begin(), tool_heaters_.tools.end(),
+        [&](const auto& tool) { return tool.heater == name && tool.motor != tool.heater; });
+}
+
+void PrinterTemperatureState::clear_active_nozzle() {
+    if (active_extruder_name_.empty()) {
+        return;
+    }
+    spdlog::info("[PrinterTemperatureState] Active extruder: {} -> none mounted",
+                 active_extruder_name_);
+    active_extruder_name_.clear();
+    lv_subject_set_int(&active_extruder_temp_, 0);
+    lv_subject_set_int(&active_extruder_target_, 0);
+    lv_subject_set_int(&active_extruder_power_, -1);
+    publish_active_pa({});
 }
 
 void PrinterTemperatureState::publish_active_pa(const helix::pa::PaModel& m) {
@@ -572,6 +621,13 @@ void PrinterTemperatureState::update_from_status(const nlohmann::json& status) {
         pct = std::clamp(pct, 0, 100);
         lv_subject_set_int(subject, pct);
     };
+
+    if (auto borrowed = tool_heaters::borrowed_heater(tool_heaters_, status)) {
+        borrowed_heater_ = std::move(*borrowed);
+        if (shared_extruder_active_) {
+            set_active_extruder(tool_heaters_.shared_extruder);
+        }
+    }
 
     for (auto& [name, info] : extruders_) {
         if (!status.contains(name)) {

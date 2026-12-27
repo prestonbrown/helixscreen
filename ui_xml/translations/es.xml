@@ -233,6 +233,7 @@
   <translation tag="A height map of the bed that Klipper uses to make up for an uneven surface. View and calibrate it on the Bed Mesh screen." es="Un mapa de alturas de la cama que Klipper usa para compensar una superficie irregular. Consúltalo y calíbralo en la pantalla Malla de Cama."/>
   <translation tag="A home-origin calibration point failed or stayed unstable." es="Un punto de calibración del origen falló o no se estabilizó."/>
   <translation tag="A hot bed changes shape. Probe at the temperature you print at." es="Una cama caliente cambia de forma. Mide a la temperatura a la que imprimes."/>
+  <translation tag="A large file can take a minute." es="Un archivo grande puede tardar un minuto."/>
   <translation tag="A left, B right" es="A izquierda, B derecha"/>
   <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." es="Un golpe suave con un nudillo enseña al sistema la vibración propia del cabezal, para que nunca se tome por una correa. Puede omitirlo."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." es="Se pidió una carga mientras el cabezal tiene un filamento del que la Caja no tiene registro."/>
@@ -679,7 +680,6 @@
   <translation tag="Bed cooling, spools still on the bed:" es="La cama se enfría, las bobinas siguen encima:"/>
   <translation tag="Bed heater tuned" es="Calentador de la cama ajustado"/>
   <translation tag="Bed is Level!" es="¡La Cama está Nivelada!"/>
-  <translation tag="Bed is at {}, the print needs {}." es="La cama está a {}, la impresión necesita {}."/>
   <translation tag="Bed is clear" es="La cama está despejada"/>
   <translation tag="Bed mesh" es="Malla de cama"/>
   <translation tag="Bed mesh calibration failed: {}" es="Falló la calibración de la malla de cama: {}"/>
@@ -1081,6 +1081,7 @@
   <translation tag="Check that the cutter mechanism is properly installed" es="Compruebe que el mecanismo de corte esté correctamente instalado"/>
   <translation tag="Check that the extruder grips it, the nozzle is not clogged, and it turns the right way." es="Comprueba que el extrusor agarra el filamento, que la boquilla no está obstruida y que gira en el sentido correcto."/>
   <translation tag="Check that the model fits the bed and that the slicer&apos;s bed size matches this printer, and check macros that park or purge." es="Comprueba que el modelo quepa en la cama y que el tamaño de cama del laminador coincida con esta impresora, y revisa las macros de aparcado o purga."/>
+  <translation tag="Check that the nozzle sits just above the print." es="Compruebe que la boquilla esté justo encima de la impresión."/>
   <translation tag="Check that the printer is powered on and connected to the network" es="Compruebe que la impresora esté encendida y conectada a la red"/>
   <translation tag="Check that the spool turns freely and lane {1}&apos;s tube is not kinked, and clear debris from the pinch roller." es="Comprueba que la bobina gire libremente y que el tubo del carril {1} no esté doblado, y limpia la suciedad del rodillo de presión."/>
   <translation tag="Check that the toolhead is really empty, then resume." es="Comprueba que el cabezal esté realmente vacío y reanuda."/>
@@ -1668,6 +1669,8 @@
   <translation tag="Discard all" es="Descartar todo"/>
   <translation tag="Discard changes?" es="¿Descartar cambios?"/>
   <translation tag="Discard failed: {}" es="No se pudo descartar: {}"/>
+  <translation tag="Discard print" es="Descartar impresión"/>
+  <translation tag="Discard this print?" es="¿Descartar esta impresión?"/>
   <translation tag="Disconnected" es="Desconectado"/>
   <translation tag="Disconnected Time" es="Tiempo desconectado"/>
   <translation tag="Disconnects" es="Desconexiones"/>
@@ -2879,6 +2882,7 @@
   <translation tag="Issue description" es="Descripción del problema"/>
   <translation tag="It applies after the next Klipper restart." es="Se aplica tras el próximo reinicio de Klipper."/>
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." es="Se puede desarchivar en la interfaz web de Spoolman."/>
+  <translation tag="It can&apos;t be resumed later." es="No se podrá reanudar más tarde."/>
   <translation tag="It chimes if it needs you, and when it is done." es="Suena un aviso si te necesita y cuando termina."/>
   <translation tag="It has not reported its slots yet. Try again in a moment." es="Aún no ha informado de sus ranuras. Inténtelo de nuevo en un momento."/>
   <translation tag="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying" es="Está atascado entre el sensor del concentrador y su engranaje. Abra el CFS y despeje el concentrador antes de reintentar"/>
@@ -3272,7 +3276,7 @@
   <translation tag="Lower fan speed?" es="¿Reducir la velocidad del ventilador?"/>
   <translation tag="Lower nozzle" es="Bajar boquilla"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." es="Baja los micropasos o la velocidad máxima en la configuración de la impresora, y reinicia el firmware."/>
-  <translation tag="Lower the nozzle until it just touches the top of the print, then resume." es="Baje la boquilla hasta que toque justo la parte superior de la impresión y luego reanude."/>
+  <translation tag="Lower the nozzle until it just touches the print." es="Baje la boquilla hasta que apenas toque la impresión."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." es="Baja la temperatura en el perfil de filamento del laminador, o sube max_temp solo si el hotend lo admite."/>
   <translation tag="Lowest notification level that interrupts with a toast" es="Nivel de notificación más bajo que interrumpe con un aviso emergente"/>
   <translation tag="M to toggle" es="M para alternar"/>
@@ -3706,6 +3710,7 @@
   <translation tag="No networks found" es="No se encontraron redes"/>
   <translation tag="No new mesh was stored as &apos;{}&apos;" es="No se guardó ninguna malla nueva como &apos;{}&apos;"/>
   <translation tag="No notifications" es="Sin notificaciones"/>
+  <translation tag="No nozzle is mounted. Pick up a tool, then try again." es="No hay ninguna boquilla montada. Monta una herramienta e inténtalo de nuevo."/>
   <translation tag="No objects" es="Sin objetos"/>
   <translation tag="No objects defined for this print" es="No hay objetos definidos para esta impresión"/>
   <translation tag="No other toolhead can take over this print." es="Ningún otro cabezal puede continuar esta impresión."/>
@@ -3890,6 +3895,7 @@
   <translation tag="Nozzle did not reach {} — {} canceled" es="La boquilla no alcanzó {} — se canceló {}"/>
   <translation tag="Nozzle heater tuned" es="Calentador de la boquilla ajustado"/>
   <translation tag="Nozzle interval" es="Intervalo de la boquilla"/>
+  <translation tag="Nozzle is clear of the print" es="La boquilla no toca la impresión"/>
   <translation tag="Nozzle min cannot exceed max" es="El mínimo de la boquilla no puede superar el máximo"/>
   <translation tag="Nozzle not changed: the printer did not confirm it" es="Boquilla sin cambiar: la impresora no lo confirmó"/>
   <translation tag="Nozzle not changed: {}" es="Boquilla sin cambiar: {}"/>
@@ -4214,10 +4220,7 @@
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." es="Apaga y enciende la impresora. Comprueba que cada cabezal esté asentado y su cable conectado."/>
   <translation tag="Power the printer off, inspect the motor cable and connector for {1}, swap the motor to test it, then restart the firmware." es="Apaga la impresora, revisa el cable y el conector del motor de {1}, cambia el motor para probarlo y reinicia el firmware."/>
   <translation tag="Power was lost" es="Se perdió la alimentación"/>
-  <translation tag="Power was lost about {} hours ago." es="Se cortó la corriente hace unas {} horas."/>
-  <translation tag="Power was lost about {} minutes ago." es="Se cortó la corriente hace unos {} minutos."/>
   <translation tag="Power was lost during the print; the printer stopped and saved its progress" es="Se fue la corriente durante la impresión; la impresora se detuvo y guardó su progreso"/>
-  <translation tag="Power was lost less than a minute ago." es="Se cortó la corriente hace menos de un minuto."/>
   <translation tag="Power-loss recovery" es="Recuperación tras corte de energía"/>
   <translation tag="Power-loss recovery not available" es="Recuperación tras corte de energía no disponible"/>
   <translation tag="Pre-heat the extruder first" es="Precaliente primero el extrusor"/>
@@ -4334,6 +4337,7 @@
   <translation tag="Print hours between nozzle changes. Off hides this meter." es="Horas de impresión entre cambios de boquilla. Desactivado oculta este contador."/>
   <translation tag="Print hours between rail cleaning and lubrication. Off hides this meter." es="Horas de impresión entre limpieza y lubricación de los rieles. Desactivado oculta este contador."/>
   <translation tag="Print hours this week and lifetime totals" es="Horas de impresión de esta semana y totales históricos"/>
+  <translation tag="Print is still stuck to the bed" es="La pieza sigue pegada a la cama"/>
   <translation tag="Print issue detected" es="Problema de impresión detectado"/>
   <translation tag="Print it again" es="Imprimir de nuevo"/>
   <translation tag="Print jobs waiting to run" es="Trabajos en espera de impresión"/>
@@ -4564,6 +4568,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." es="Sube y baja la cama o el pórtico en todo su recorrido."/>
   <translation tag="Raise bed" es="Subir cama"/>
   <translation tag="Raise nozzle" es="Subir boquilla"/>
+  <translation tag="Raise the bed until the print just touches the nozzle." es="Suba la cama hasta que la impresión apenas toque la boquilla."/>
   <translation tag="Ramming" es="Compactación"/>
   <translation tag="Ramp: band {} of {}" es="Rampa: franja {} de {}"/>
   <translation tag="Ramp: base layers" es="Rampa: capas base"/>
@@ -4596,6 +4601,7 @@
   <translation tag="Ready for filament operations" es="Listo para operaciones de filamento"/>
   <translation tag="Ready to calibrate" es="Listo para calibrar"/>
   <translation tag="Ready to extrude" es="Listo para extruir"/>
+  <translation tag="Ready. The print continues from where it stopped." es="Listo. La impresión continúa desde donde se detuvo."/>
   <translation tag="Rear" es="Atrás"/>
   <translation tag="Rear Left" es="Atrás izquierda"/>
   <translation tag="Rear Right" es="Atrás derecha"/>
@@ -4822,13 +4828,14 @@
   <translation tag="Resume Print" es="Reanudar Impresión"/>
   <translation tag="Resume Requires Restart" es="Reanudar requiere reiniciar"/>
   <translation tag="Resume canceled" es="Reanudación cancelada"/>
-  <translation tag="Resume even though the bed cooled down" es="Reanudar aunque la cama se haya enfriado"/>
   <translation tag="Resume failed" es="Error al reanudar"/>
   <translation tag="Resume interrupted print?" es="¿Reanudar impresión interrumpida?"/>
   <translation tag="Resume macro not configured" es="Macro de reanudación no configurado"/>
+  <translation tag="Resume on the cooled bed" es="Reanudar con la cama fría"/>
   <translation tag="Resume preparation failed" es="La preparación para reanudar falló"/>
   <translation tag="Resume reloads the saved bed mesh" es="Reanudar vuelve a cargar la malla guardada"/>
-  <translation tag="Resume without the bed mesh this print used" es="Reanudar sin la malla de cama que usó esta impresión"/>
+  <translation tag="Resume without the bed mesh" es="Reanudar sin la malla de cama"/>
+  <translation tag="Resumes at the start of the next layer." es="Se reanuda al inicio de la siguiente capa."/>
   <translation tag="Resuming is not set up for this printer." es="La reanudación no está configurada para esta impresora."/>
   <translation tag="Resuming print..." es="Reanudando impresión..."/>
   <translation tag="Resuming the print" es="Reanudando la impresión"/>
@@ -5312,7 +5319,7 @@
   <translation tag="Skip Objects..." es="Omitir objetos..."/>
   <translation tag="Skip for now" es="Omitir por ahora"/>
   <translation tag="Skip taps" es="Omitir golpes"/>
-  <translation tag="Skip the rest of this layer and resume at the next one" es="Omitir el resto de esta capa y reanudar en la siguiente"/>
+  <translation tag="Skip the rest of this layer" es="Omitir el resto de esta capa"/>
   <translation tag="Skip this step" es="Omitir este paso"/>
   <translation tag="Skipped" es="Omitido"/>
   <translation tag="Sleep While Printing" es="Apagar pantalla al imprimir"/>
@@ -5818,7 +5825,6 @@
   <translation tag="The axis moved its full travel without {1} triggering: an unplugged or broken switch, a wrong pin or inverted signal, a sensorless homing threshold set too low, or a probe that did not deploy." es="El eje recorrió todo su recorrido sin que {1} se activara: un interruptor desconectado o roto, un pin incorrecto o una señal invertida, un umbral de homing sin sensor demasiado bajo o una sonda que no se desplegó."/>
   <translation tag="The back leans to the left." es="La parte trasera se inclina a la izquierda."/>
   <translation tag="The back leans to the right." es="La parte trasera se inclina a la derecha."/>
-  <translation tag="The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it." es="La cama y la boquilla se calientan juntas antes de que nada se mueva, para que la impresión vuelva a adherirse y la boquilla se suelte de ella."/>
   <translation tag="The bed check found the plate dirty or occupied." es="La comprobación de la cama encontró la placa sucia u ocupada."/>
   <translation tag="The bed did not heat at the expected rate." es="La cama no se calentó al ritmo esperado."/>
   <translation tag="The bed has cooled. Take the spools off the plate, then confirm." es="La cama se ha enfriado. Quita las bobinas de la cama y luego confirma."/>
@@ -5905,7 +5911,6 @@
   <translation tag="The dryer&apos;s spools could not be saved" es="No se pudieron guardar las bobinas del secador"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." es="Se pulsó la parada de emergencia en una pantalla o en una interfaz web, y la impresora se apagó."/>
   <translation tag="The everyday screen" es="La pantalla de cada día"/>
-  <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." es="No se encontró el punto exacto de parada. La impresión se reanuda al inicio de la siguiente capa y omite el resto de esta."/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" es="El extrusor no puede tirar con suavidad. Revise la bobina por si hay enredos o nudos, y el tubo PTFE por si tiene una curva pronunciada"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." es="El extrusor tira pero el alimentador no gira: el filamento está enredado o atascado entre la bobina y el cabezal."/>
   <translation tag="The fan was turned on, but its speed sensor reads 0 RPM." es="El ventilador se encendió, pero su sensor de velocidad lee 0 RPM."/>
@@ -6028,13 +6033,10 @@
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." es="La boquilla se enfrió durante la pausa, así que el firmware se negó a reanudar."/>
   <translation tag="The nozzle did not heat up at the expected rate." es="La boquilla no se calentó al ritmo esperado."/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." es="La boquilla hace unos movimientos de prueba cortos en una esquina, lejos de la zona de impresión, y repite hasta que los valores coinciden."/>
-  <translation tag="The nozzle hasn&apos;t moved since the power went out. Check that it sits just above the top of the print, then resume." es="La boquilla no se ha movido desde el corte de energía. Compruebe que quede justo por encima de la parte superior de la impresión y luego reanude."/>
   <translation tag="The nozzle heats to {} while the part fan steps through its speeds. For an accurate fit, fit the duct as you print with it. This takes several minutes." es="La boquilla se calienta a {} mientras el ventilador de pieza recorre sus velocidades. Para un ajuste preciso, monte el conducto como imprime con él. Esto tarda varios minutos."/>
   <translation tag="The nozzle hit the print or the bed" es="La boquilla golpeó la impresión o la cama"/>
   <translation tag="The nozzle is below the lowest temperature allowed for extruding." es="La boquilla está por debajo de la temperatura mínima permitida para extruir."/>
-  <translation tag="The nozzle is clear of the print" es="La boquilla no toca la impresión"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." es="La boquilla está caliente. Límpiala con el cepillo de alambre incluido, mantén limpia la posición de anclaje y pulsa Siguiente."/>
-  <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." es="La boquilla está separada de la impresión y X e Y están posicionados. Al reanudar, baja de nuevo a la altura en que se detuvo."/>
   <translation tag="The nozzle moved after it was lifted, so its height is no longer known." es="La boquilla se movió después de levantarse, por lo que ya no se conoce su altura."/>
   <translation tag="The nozzle probe finds Z zero" es="La sonda de boquilla encuentra el cero Z"/>
   <translation tag="The nozzle target never arrived." es="La temperatura objetivo de la boquilla no llegó."/>
@@ -6079,7 +6081,6 @@
   <translation tag="The print is no longer paused" es="La impresión ya no está en pausa"/>
   <translation tag="The print is on its last layer." es="La impresión está en su última capa."/>
   <translation tag="The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes." es="La impresión está pausada. Cambiar de herramienta ahora mueve el cabezal y cambia el filamento en la boquilla. Reanude la impresión una vez que el cambio termine."/>
-  <translation tag="The print is still stuck to the bed" es="La impresión sigue pegada a la cama"/>
   <translation tag="The print is uneven, so treat these numbers as rough." es="La impresión es irregular, así que toma estas cifras como aproximadas."/>
   <translation tag="The print is waiting for the chamber to reach {}, but the heater is not heating." es="La impresión espera a que la cámara alcance {}, pero el calentador no calienta."/>
   <translation tag="The print is waiting for the chamber, but the heater is not heating." es="La impresión espera a la cámara, pero el calentador no calienta."/>
@@ -6171,7 +6172,6 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." es="La impresora mueve el cabezal y mide sus motores. Despeja la cama primero."/>
   <translation tag="The printer needs homing first" es="Primero hay que referenciar la impresora"/>
   <translation tag="The printer no longer has a print to resume." es="La impresora ya no tiene una impresión para reanudar."/>
-  <translation tag="The printer reads the file up to the last saved position. A large file can take a minute." es="La impresora lee el archivo hasta la última posición guardada. Un archivo grande puede tardar un minuto."/>
   <translation tag="The printer records lane {} in the toolhead, not this one" es="La impresora registra el carril {} en el cabezal, no este"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." es="La impresora rechazó ese puerto: comprueba el puerto (Moonraker suele usar el 7125)."/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." es="La impresora rechazó el comando que restablece sus límites de velocidad. Reinicie Klipper antes de imprimir."/>
@@ -6398,6 +6398,7 @@
   <translation tag="This looks like a {}, but it is set up as a {}" es="Esta impresora parece una {}, pero está configurada como {}"/>
   <translation tag="This may take up to 30 seconds" es="Esto puede tardar hasta 30 segundos"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." es="Esta red solo admite WPA3, que esta pantalla puede no admitir. Pruebe una red que admita WPA2."/>
+  <translation tag="This nozzle shares its extruder motor with other nozzles. Pressure advance can&apos;t be tuned for one of them alone." es="Esta boquilla comparte el motor del extrusor con otras. Pressure Advance no se puede ajustar para una sola de ellas."/>
   <translation tag="This nozzle size can&apos;t be changed here" es="Aquí no se puede cambiar el tamaño de esta boquilla"/>
   <translation tag="This one is best" es="Esta es la mejor"/>
   <translation tag="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once." es="Esto requiere tu atención. Quédate junto a la impresora y observa cada tira mientras se imprime: si una queda demasiado baja, retrocede enseguida."/>

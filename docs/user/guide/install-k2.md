@@ -2,7 +2,7 @@
 
 How to run HelixScreen on the touchscreen of a Creality K2, K2 Plus or K2 Pro, on Creality's stock firmware: install, update and remove it. No community firmware is needed; the stock firmware already includes Moonraker.
 
-> **Easy installer:** the HelixScreen easy installer, coming with HelixScreen 1.2, will update HelixScreen on a K2 from a desktop app. A first install is done with this guide.
+> **Easy installer:** the [HelixScreen easy installer](https://helixscreen.org/installer/) updates HelixScreen on a K2. Install and remove it with this guide. See [With the Easy Installer](#with-the-easy-installer).
 
 ## What You Need
 
@@ -35,6 +35,19 @@ Recent K2 firmware ships neither `wget` nor `curl`, but every K2 has Python, whi
 - At boot, waits up to two minutes for Moonraker, then starts the screen anyway and keeps reconnecting.
 
 > **Moving from an older install.** Older releases installed to `/opt/helixscreen`, on the small system partition. The first install or update with this release, including one from **Settings > Updates**, moves HelixScreen to `/mnt/UDISK/helixscreen`. Only your settings (`settings.json`) and `helixscreen.env` come along. Anything else you added to the old `config/` folder, such as custom printer images or your own themes, does not, and the old folder is deleted once the new install works, so copy those files out first.
+
+---
+
+## With the Easy Installer
+
+The [easy installer](https://helixscreen.org/installer/) updates a K2 that already has HelixScreen. It does not install HelixScreen, remove it or back up the printer.
+
+1. Open the installer and pick your printer.
+2. When it asks, turn on root access on the printer's screen (**Settings > Root account information**) and leave that screen open, because it shows the password.
+3. The installer signs in as `root`. It tries the usual password and asks for the one on the screen if that fails.
+4. It updates HelixScreen on the channel you are on and never installs an older version over a newer one.
+
+The installer does not handle a K2 running a community firmware image.
 
 ---
 

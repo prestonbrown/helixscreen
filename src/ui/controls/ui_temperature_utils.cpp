@@ -63,13 +63,18 @@ bool active_nozzle_ready_for_extrusion(const SafetyLimits& limits) {
     if (helix::SafetySettingsManager::instance().get_allow_cold_extrude()) {
         return true;
     }
-    auto* subj = get_printer_state().temperature_state().get_active_extruder_temp_subject();
+    auto& temps = get_printer_state().temperature_state();
+    auto* subj = temps.get_active_extruder_temp_subject();
     const int current = subj ? deci_to_degrees(lv_subject_get_int(subj)) : 0;
-    return is_extrusion_safe(current, extrusion_floor_c(limits));
+    return is_extrusion_safe(current, extrusion_floor_c(limits, temps.active_extruder_name()));
 }
 
 int extrusion_floor_c(const SafetyLimits& limits, const std::string& extruder) {
-    return static_cast<int>(std::ceil(limits.min_extrude_temp_for(extruder)));
+    // Klipper checks the heater's own minimum; a nozzle that shares a motor may state it in
+    // either section, and the higher one is safe for both.
+    const std::string motor = ToolState::instance().motor_for_nozzle(extruder);
+    return static_cast<int>(std::ceil(
+        std::max(limits.min_extrude_temp_for(extruder), limits.min_extrude_temp_for(motor))));
 }
 
 int nozzle_max_temp_c(const SafetyLimits& limits, const std::string& extruder) {

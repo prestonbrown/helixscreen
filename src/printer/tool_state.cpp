@@ -31,6 +31,7 @@
 #include "sort_small.h"
 #include "state/subject_macros.h"
 #include "system/helix_paths.h"
+#include "tool_heaters.h"
 #include "tool_offsets.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -245,6 +246,7 @@ void ToolState::init_tools(const helix::PrinterDiscovery& hardware) {
         tool_numbers_ = hardware.tool_numbers();
 
         const std::vector<std::string>& extruder_names = discovered_extruders_;
+        const helix::tool_heaters::Layout own_heaters = helix::tool_heaters::resolve(hardware);
 
         for (int i = 0; i < static_cast<int>(tool_names.size()); ++i) {
             ToolInfo tool;
@@ -264,6 +266,18 @@ void ToolState::init_tools(const helix::PrinterDiscovery& hardware) {
 
             tool.heater_name = std::nullopt;
             tool.fan_name = std::nullopt;
+            // Tools that share an extruder are told apart by their own heaters.
+            if (i < static_cast<int>(own_heaters.tools.size())) {
+                const auto& own = own_heaters.tools[static_cast<size_t>(i)];
+                tool.extruder_name = own.heater;
+                tool.heater_name = own.heater;
+                if (own.motor != own.heater) {
+                    tool.shared_motor = own.motor;
+                }
+                if (!own.fan.empty()) {
+                    tool.fan_name = own.fan;
+                }
+            }
 
             spdlog::debug("[ToolState] Tool {}: name={}, extruder={}", i, tool.name,
                           tool.extruder_name.value_or("none"));
@@ -420,6 +434,7 @@ void ToolState::set_ams_topology(const ToolTopology& topo) {
             if (hardware) {
                 t.extruder_name = hardware->extruder_name;
                 t.heater_name = hardware->heater_name;
+                t.shared_motor = hardware->shared_motor;
                 t.fan_name = hardware->fan_name;
                 t.gcode_offsets = hardware->gcode_offsets;
             }
@@ -683,7 +698,10 @@ void ToolState::update_from_status(const nlohmann::json& status) {
         // MedusaHC the value on this object is not the one the machine prints
         // with. The per-tool offsets are read from the whole frame below.
 
-        if (const auto extruder = json_util::read_field<std::string>(tool_status, "extruder")) {
+        // A tool with a heater of its own reports the motor it shares, which names no nozzle.
+        if (const auto extruder =
+                tool.heater_name ? std::nullopt
+                                 : json_util::read_field<std::string>(tool_status, "extruder")) {
             const std::string& ext = *extruder;
             std::optional<std::string> new_val = ext.empty() ? std::nullopt : std::optional(ext);
             if (new_val != tool.extruder_name) {
@@ -1193,6 +1211,27 @@ std::string ToolState::extruder_name_for_tool(int tool_index) const {
         return {};
     }
     return tools_[static_cast<size_t>(tool_index)].extruder_name.value_or("");
+}
+
+std::optional<int> ToolState::head_number_for_nozzle(const std::string& nozzle) const {
+    if (const auto number = tool_number_for_extruder(nozzle)) {
+        return number;
+    }
+    for (const auto& tool : object_tools()) {
+        if (tool.extruder_name == nozzle) {
+            return tool.index;
+        }
+    }
+    return has_multiple_extruders() ? std::nullopt : std::optional<int>(0);
+}
+
+std::string ToolState::motor_for_nozzle(const std::string& nozzle) const {
+    for (const auto& tool : object_tools()) {
+        if (tool.shared_motor && tool.extruder_name == nozzle) {
+            return *tool.shared_motor;
+        }
+    }
+    return nozzle;
 }
 
 std::string ToolState::display_label_for_extruder(const std::string& extruder_name) const {

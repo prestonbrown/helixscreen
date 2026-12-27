@@ -57,10 +57,6 @@ static helix::Subject s_plr_file;
 static char s_plr_file_buf[128];
 static helix::Subject s_plr_position;
 static char s_plr_position_buf[64];
-static helix::Subject s_plr_outage;
-static char s_plr_outage_buf[96];
-static helix::Subject s_plr_bed;
-static char s_plr_bed_buf[64];
 static helix::Subject s_plr_bed_live;
 static char s_plr_bed_live_buf[48];
 static helix::Subject s_plr_progress;
@@ -117,21 +113,6 @@ template <typename... Args> std::string tr_format(const char* fmt_tr, Args&&... 
         out = fmt::format(fmt::runtime(fmt_tr), std::forward<Args>(args)...);
     });
     return out;
-}
-
-std::string outage_text(double age_s) {
-    if (age_s < 0.0) {
-        return {};
-    }
-    if (age_s < 60.0) {
-        return lv_tr("Power was lost less than a minute ago.");
-    }
-    const int minutes = static_cast<int>(std::lround(age_s / 60.0));
-    if (minutes < 120) {
-        return tr_format(lv_tr("Power was lost about {} minutes ago."), minutes);
-    }
-    return tr_format(lv_tr("Power was lost about {} hours ago."),
-                     static_cast<int>(std::lround(age_s / 3600.0)));
 }
 
 bool needs(const std::vector<PlrConfirmation>& set, PlrConfirmation c) {
@@ -255,9 +236,6 @@ void PlrWizardOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(s_plr_file, s_plr_file_buf, "", "plr_wizard_file", subjects_);
         UI_MANAGED_SUBJECT_STRING(s_plr_position, s_plr_position_buf, "", "plr_wizard_position",
                                   subjects_);
-        UI_MANAGED_SUBJECT_STRING(s_plr_outage, s_plr_outage_buf, "", "plr_wizard_outage",
-                                  subjects_);
-        UI_MANAGED_SUBJECT_STRING(s_plr_bed, s_plr_bed_buf, "", "plr_wizard_bed", subjects_);
         UI_MANAGED_SUBJECT_STRING(s_plr_bed_live, s_plr_bed_live_buf, "", "plr_wizard_bed_live",
                                   subjects_);
         UI_MANAGED_SUBJECT_STRING(s_plr_progress, s_plr_progress_buf, "", "plr_wizard_progress",
@@ -746,14 +724,6 @@ void PlrWizardOverlay::publish_plan() {
         reply.layer ? tr_format(lv_tr("Layer {}, Z {:.2f} mm"), *reply.layer, reply.z_gcode)
                     : tr_format(lv_tr("Z {:.2f} mm"), reply.z_gcode);
     lv_subject_set_string(&s_plr_position, position.c_str());
-    const std::string outage = outage_text(status_.snapshot ? status_.snapshot->age_s : -1.0);
-    lv_subject_set_string(&s_plr_outage, outage.c_str());
-    const std::string bed = reply.bed_target > 0.0f
-                                ? tr_format(lv_tr("Bed is at {}, the print needs {}."),
-                                            helix::units::format_display_temp(reply.bed_current),
-                                            helix::units::format_display_temp(reply.bed_target))
-                                : std::string();
-    lv_subject_set_string(&s_plr_bed, bed.c_str());
     lv_subject_set_int(&s_plr_warn_layer_start,
                        std::find(reply.warnings.begin(), reply.warnings.end(),
                                  kLayerStartWarning) != reply.warnings.end() ||

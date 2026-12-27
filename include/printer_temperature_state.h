@@ -7,6 +7,7 @@
 #include "json_fwd.h"
 #include "pa_model.h"
 #include "subject_managed_panel.h"
+#include "tool_heaters.h"
 
 #include <cmath>
 #include <lvgl.h>
@@ -111,8 +112,15 @@ class PrinterTemperatureState {
      * version subject bumps only when the set changed.
      *
      * @param heaters List of Moonraker heater object names
+     * @param tool_heaters Tools that share an extruder and heat with heaters of
+     *        their own; each of those heaters is a nozzle too, keyed by its name
      */
-    void init_extruders(const std::vector<std::string>& heaters);
+    void init_extruders(const std::vector<std::string>& heaters,
+                        helix::tool_heaters::Layout tool_heaters = {});
+
+    /// Whether @p name heats a nozzle: an extruder, or a heater a shared extruder
+    /// borrows (helix::tool_heaters).
+    [[nodiscard]] bool is_nozzle_heater(const std::string& name) const;
 
     /// Re-render each extruder's translated display name ("Nozzle 2") in the
     /// current language. The extruder set is unchanged, so extruder_version is
@@ -552,11 +560,12 @@ class PrinterTemperatureState {
      *
      * @param name Klipper extruder name (e.g., "extruder", "extruder1")
      */
-    void set_active_extruder(const std::string& name);
+    void set_active_extruder(const std::string& reported);
 
     /**
      * @brief Get the name of the currently active extruder
-     * @return Klipper name of active extruder (defaults to "extruder")
+     * @return Klipper name of active extruder (defaults to "extruder"). Empty while an
+     *         extruder shared by several nozzles is active and holds none.
      */
     const std::string& active_extruder_name() const;
 
@@ -589,6 +598,16 @@ class PrinterTemperatureState {
     }
 
   private:
+    /// The tools that borrow heaters for one shared extruder, and what the printer
+    /// last said about it: whether it is the active extruder and which it holds.
+    helix::tool_heaters::Layout tool_heaters_;
+    bool shared_extruder_active_ = false;
+    std::string borrowed_heater_;
+    /// Whether @p name is the heater of a nozzle the shared extruder picks up.
+    [[nodiscard]] bool is_borrowed_nozzle(const std::string& name) const;
+    /// No nozzle is mounted: active_extruder_name() is empty and the active subjects read
+    /// as cold and off.
+    void clear_active_nozzle();
     /// Mirror @p m into the active-extruder PA subjects.
     void publish_active_pa(const helix::pa::PaModel& m);
     SubjectManager subjects_;

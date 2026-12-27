@@ -15,7 +15,9 @@
 #include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "temperature_controller.h"
+#include "tool_heaters.h"
 
+#include <algorithm>
 #include <limits>
 #include <string>
 #include <vector>
@@ -64,6 +66,30 @@ TEST_CASE("TemperatureController keypad range and presets follow the configured 
     // Slot 2 of the chamber's enclosure ladder is still 60: hiding it above the
     // configured max does not change the value.
     REQUIRE(helix::compute_heater_presets(HeaterType::Chamber).material[2] == 60);
+}
+
+// Between two tools of a Sovol M1D no nozzle is mounted, and a canceled print still has to cool
+// the ones it heated.
+TEST_CASE("TemperatureController turns off every hot nozzle while none is mounted",
+          "[temp_controller][shared-extruder]") {
+    ControllerFixture f;
+    helix::PrinterDiscovery hw;
+    hw.parse_objects({"extruder", "flexible_extruder", "nozzle_changer", "tool T0", "tool T1",
+                      "tool T2", "heater_generic Nozzle_1", "heater_generic Nozzle_2"});
+    auto& temps = f.state.temperature_state();
+    temps.init_extruders(hw.heaters(), helix::tool_heaters::resolve(hw));
+    temps.update_from_status({{"extruder", {{"target", 200.0}}},
+                              {"heater_generic Nozzle_1", {{"target", 0.0}}},
+                              {"heater_generic Nozzle_2", {{"target", 210.0}}},
+                              {"flexible_extruder", {{"bound_heater", ""}}}});
+    temps.set_active_extruder("flexible_extruder");
+    REQUIRE(temps.active_extruder_name().empty());
+
+    f.controller.set_target(HeaterType::Nozzle, 0, {.toast = false});
+    auto sent = f.client.gcode_script_history();
+    std::sort(sent.begin(), sent.end());
+    CHECK(sent == std::vector<std::string>{"SET_HEATER_TEMPERATURE HEATER=Nozzle_2 TARGET=0",
+                                           "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0"});
 }
 
 // The second row is a Voron 2.4 whose heater_generic, chamber sensor and

@@ -179,7 +179,7 @@ MacroChoiceSubjects& macro_choices() {
                 const std::string slot_name =
                     StandardMacros::slot_to_name(static_cast<StandardMacroSlot>(i));
                 UI_MANAGED_SUBJECT_STRING_N(s.slot_options[i], s.slot_options_buf[i].initial(),
-                                            s.slot_options_buf[i].capacity(), "",
+                                            helix::ui::SizedOptions::kInitialCapacity, "",
                                             name("macro_slot_" + slot_name + "_options"),
                                             s_macro_choice_subjects);
                 UI_MANAGED_SUBJECT_INT(s.slot_selected[i], 0,

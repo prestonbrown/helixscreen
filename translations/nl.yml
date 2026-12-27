@@ -1,5 +1,7 @@
 locale: nl
 translations:
+  No nozzle is mounted. Pick up a tool, then try again.: 'Er is geen nozzle gemonteerd. Pak een tool op en probeer het opnieuw.'
+  This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Deze nozzle deelt de extrudermotor met andere nozzles. Pressure advance kan niet voor één ervan apart worden afgesteld.'
   Ask if it's the same spool: 'Vragen of het dezelfde spoel is'
   'Uses the start commands this printer''s maker set.': 'Gebruikt de startcommando''s van de printerfabrikant.'
   When filament goes into a lane and the printer can't tell which spool it is: 'Wanneer er filament in een baan gaat en de printer niet kan zien welke spoel het is'
@@ -282,6 +284,7 @@ translations:
   A height map of the bed that Klipper uses to make up for an uneven surface. View and calibrate it on the Bed Mesh screen.: Een hoogtekaart van het bed die Klipper gebruikt om een oneffen oppervlak te compenseren. Bekijk en kalibreer hem op het scherm Bed mesh.
   A home-origin calibration point failed or stayed unstable.: Een kalibratiepunt voor de home-oorsprong is mislukt of bleef instabiel.
   A hot bed changes shape. Probe at the temperature you print at.: Een heet bed verandert van vorm. Meet op de temperatuur waarop je print.
+  A large file can take a minute.: "Een groot bestand kan een minuut duren."
   A left, B right: A links, B rechts
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: Een lichte tik met een knokkel leert de eigen trilling van de printkop, zodat die nooit als riem wordt gelezen. Je mag dit overslaan.
   A load was asked for while the toolhead holds filament the Box has no record of.: Er werd een laadactie gevraagd terwijl de printkop filament bevat waarvan de Box niets weet.
@@ -740,7 +743,6 @@ translations:
   'Bed cooling, spools still on the bed:': 'Bed koelt af, spoelen liggen nog op het bed:'
   Bed heater tuned: Bedverwarming afgesteld
   Bed is Level!: Bed is waterpas!
-  Bed is at {}, the print needs {}.: Bed is {}, de print heeft {} nodig.
   Bed is clear: Bed is leeg
   Bed mesh: Bed mesh
   'Bed mesh calibration failed: {}': 'Bed mesh-kalibratie mislukt: {}'
@@ -1147,6 +1149,7 @@ translations:
   Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: 'Controleer of de extruder grip heeft, de nozzle niet verstopt is en hij de juiste kant op draait.'
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   : Controleer of het model op het bed past en de bedgrootte in de slicer overeenkomt met deze printer, en controleer macro's die parkeren of purgen.
+  Check that the nozzle sits just above the print.: "Controleer of de nozzle net boven de print staat."
   Check that the printer is powered on and connected to the network: Controleer of de printer aan staat en met het netwerk is verbonden
   Check that the spool turns freely and lane {1}'s tube is not kinked, and clear debris from the pinch roller.: Controleer of de spoel vrij draait en de buis van baan {1} niet geknikt is, en verwijder vuil van de aandrukrol.
   Check that the toolhead is really empty, then resume.: Controleer of de printkop echt leeg is en hervat dan.
@@ -1792,6 +1795,8 @@ translations:
   Discard all: Alles verwerpen
   Discard changes?: "Wijzigingen verwerpen?"
   'Discard failed: {}': 'Verwerpen mislukt: {}'
+  Discard print: "Print verwerpen"
+  Discard this print?: "Deze print verwerpen?"
   Disconnected: Niet verbonden
   Disconnected Time: Tijd niet verbonden
   Disconnects: Verbindingsverliezen
@@ -3035,6 +3040,7 @@ translations:
   Issue description: Beschrijving van het probleem
   It applies after the next Klipper restart.: Het geldt na de volgende herstart van Klipper.
   It can be un-archived in Spoolman's web UI.: Je kunt het terughalen uit het archief in de webinterface van Spoolman.
+  It can't be resumed later.: "Hij kan later niet worden hervat."
   It chimes if it needs you, and when it is done.: Het piept als het je nodig heeft en als het klaar is.
   It has not reported its slots yet. Try again in a moment.: Het heeft zijn slots nog niet gemeld. Probeer het zo opnieuw.
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: Het zit vast tussen de hubsensor en het hubtandwiel. Open de CFS en maak de hub vrij voordat je het opnieuw probeert
@@ -3457,7 +3463,7 @@ translations:
   Lower fan speed?: Ventilatorsnelheid verlagen?
   Lower nozzle: Nozzle omlaag
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Verlaag de microsteps of de maximale snelheid in de printerconfiguratie en herstart de firmware.
-  Lower the nozzle until it just touches the top of the print, then resume.: Laat de nozzle zakken tot hij de bovenkant van de print net raakt en hervat dan.
+  Lower the nozzle until it just touches the print.: "Laat de nozzle zakken tot hij de print net raakt."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Verlaag de temperatuur in het filamentprofiel van de slicer, of verhoog max_temp alleen als de hotend daarvoor geschikt is.
   Lowest notification level that interrupts with a toast: Laagste meldingsniveau dat onderbreekt met een pop-upmelding
   M to toggle: M om te wisselen
@@ -4132,6 +4138,7 @@ translations:
   Nozzle did not reach {} — {} canceled: Nozzle bereikte {} niet — {} geannuleerd
   Nozzle heater tuned: Nozzleverwarming afgesteld
   Nozzle interval: Nozzle-interval
+  Nozzle is clear of the print: "Nozzle raakt de print niet"
   Nozzle min cannot exceed max: Nozzle min mag niet hoger zijn dan max
   'Nozzle not changed: the printer did not confirm it': 'Nozzle niet gewisseld: de printer heeft het niet bevestigd'
   'Nozzle not changed: {}': 'Nozzle niet gewisseld: {}'
@@ -4466,10 +4473,7 @@ translations:
   ? Power the printer off, inspect the motor cable and connector for {1}, swap the motor to test it, then restart the firmware.
   : Zet de printer uit, controleer motorkabel en connector van {1}, wissel de motor om te testen en herstart dan de firmware.
   Power was lost: Stroom is uitgevallen
-  Power was lost about {} hours ago.: De stroom is ongeveer {} uur geleden uitgevallen.
-  Power was lost about {} minutes ago.: De stroom is ongeveer {} minuten geleden uitgevallen.
   Power was lost during the print; the printer stopped and saved its progress: De stroom viel uit tijdens de print; de printer is gestopt en heeft de voortgang opgeslagen
-  Power was lost less than a minute ago.: De stroom is minder dan een minuut geleden uitgevallen.
   Power-loss recovery: Herstel na stroomuitval
   Not set (limited): Niet ingesteld (beperkt)
   Not set up for this printer model yet.: Nog niet ingesteld voor dit printermodel.
@@ -4584,6 +4588,7 @@ translations:
   Print file could not be opened: Printbestand kon niet worden geopend
   Print file could not be read: Printbestand kon niet worden gelezen
   Print history will show the rewritten name: Printgeschiedenis toont de herschreven naam
+  Print is still stuck to the bed: "Print zit nog vast aan het bed"
   Print issue detected: Printprobleem gedetecteerd
   Print it again: Opnieuw printen
   Print jobs waiting to run: Printopdrachten in de wachtrij
@@ -4814,6 +4819,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: Beweeg het bed of de gantry over het volledige bereik omhoog en omlaag.
   Raise bed: Bed omhoog
   Raise nozzle: Nozzle omhoog
+  Raise the bed until the print just touches the nozzle.: "Breng het bed omhoog tot de print de nozzle net raakt."
   Ramming: Ramming
   'Ramp: band {} of {}': 'Ramp: band {} van {}'
   'Ramp: base layers': 'Ramp: basislagen'
@@ -4845,6 +4851,7 @@ translations:
   Ready for filament operations: Gereed voor filamentacties
   Ready to calibrate: Gereed om te kalibreren
   Ready to extrude: 'Klaar om te extruderen'
+  Ready. The print continues from where it stopped.: "Klaar. De print gaat verder waar hij stopte."
   Rear: Achter
   Rear Left: Achter links
   Rear Right: Achter rechts
@@ -5077,13 +5084,14 @@ translations:
   Resume Print: Print hervatten
   Resume Requires Restart: Hervatten vereist herstart
   Resume canceled: Hervatten geannuleerd
-  Resume even though the bed cooled down: Hervatten ook al is het bed afgekoeld
   Resume failed: Hervatten mislukt
   Resume interrupted print?: Onderbroken print hervatten?
   Resume macro not configured: Hervat-macro niet geconfigureerd
+  Resume on the cooled bed: "Hervatten op afgekoeld bed"
   Resume preparation failed: Voorbereiding hervatten mislukt
   Resume reloads the saved bed mesh: Hervatten laadt de opgeslagen bed mesh opnieuw
-  Resume without the bed mesh this print used: Hervatten zonder de bed mesh van deze print
+  Resume without the bed mesh: "Hervatten zonder bed mesh"
+  Resumes at the start of the next layer.: "Hervat aan het begin van de volgende laag."
   Resuming is not set up for this printer.: Hervatten is niet ingesteld voor deze printer.
   Resuming print...: Print hervatten...
   Resuming the print: Print hervatten
@@ -5575,7 +5583,7 @@ translations:
   Skip Objects...: Objecten overslaan...
   Skip for now: Nu overslaan
   Skip taps: Tikken overslaan
-  Skip the rest of this layer and resume at the next one: Rest van deze laag overslaan en verdergaan bij de volgende
+  Skip the rest of this layer: "Rest van deze laag overslaan"
   Skip this step: Deze stap overslaan
   Skipped: Overgeslagen
   Sleep While Printing: Slaapstand tijdens printen
@@ -6083,7 +6091,6 @@ translations:
   : 'De as bewoog over zijn volledige bereik zonder dat {1} activeerde: een losgekoppelde of kapotte schakelaar, een verkeerde pin of omgekeerd signaal, een te lage drempel voor sensorloos homen of een probe die niet uitklapte.'
   The back leans to the left.: De achterkant helt naar links.
   The back leans to the right.: De achterkant helt naar rechts.
-  The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it.: Bed en nozzle warmen samen op voordat er iets beweegt, zodat de print weer hecht en de nozzle loslaat.
   The bed check found the plate dirty or occupied.: De bedcontrole vond de plaat vuil of bezet.
   The bed did not heat at the expected rate.: Het bed warmde niet op in het verwachte tempo.
   The bed has cooled. Take the spools off the plate, then confirm.: Het bed is afgekoeld. Haal de spoelen van de plaat en bevestig dan.
@@ -6173,8 +6180,6 @@ translations:
   The dryer's spools could not be saved: De spoelen van de droger konden niet worden opgeslagen
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: De noodstop is ingedrukt op een scherm of in een webinterface, en de printer is uitgeschakeld.
   The everyday screen: 'Het dagelijkse scherm'
-  ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
-  : Het exacte stoppunt kon niet worden gevonden. De print hervat aan het begin van de volgende laag en slaat de rest van deze laag over.
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: De extruder kan het niet soepel trekken. Controleer de spoel op een knoop of verwarring, en de PTFE-slang op een scherpe bocht
   'The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head.': 'De extruder trekt maar de toevoer draait niet: het filament zit in de knoop of vast tussen de spoel en de kop.'
   The fan was turned on, but its speed sensor reads 0 RPM.: De ventilator is aangezet, maar de toerentalsensor meldt 0 RPM.
@@ -6307,15 +6312,12 @@ translations:
   The nozzle cooled during the pause, so the firmware refused to resume.: De nozzle koelde af tijdens de pauze, dus de firmware weigerde te hervatten.
   The nozzle did not heat up at the expected rate.: De nozzle warmde niet op in het verwachte tempo.
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: De nozzle extrudeert een paar korte testbewegingen in een hoek, buiten het printgebied, en herhaalt tot de metingen overeenkomen.
-  The nozzle hasn't moved since the power went out. Check that it sits just above the top of the print, then resume.: De nozzle is niet bewogen sinds de stroomuitval. Controleer of hij net boven de bovenkant van de print staat en hervat dan.
   ? The nozzle heats to {} while the part fan steps through its speeds. For an accurate fit, fit the duct as you print with it. This takes several minutes.
   : De nozzle warmt op tot {} terwijl de printventilator zijn snelheden doorloopt. Monteer voor een nauwkeurig resultaat het luchtkanaal zoals je ermee print. Dit duurt enkele minuten.
   The nozzle hit the print or the bed: De nozzle raakte de print of het bed
   The nozzle is below the lowest temperature allowed for extruding.: De nozzle is kouder dan de minimumtemperatuur om te extruderen.
-  The nozzle is clear of the print: De nozzle raakt de print niet
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : De nozzle is heet. Borstel hem schoon met de meegeleverde staalborstel, houd de dockpositie schoon en tik dan op Volgende.
-  The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: De nozzle is van de print getild en X en Y zijn gehomed. Bij hervatten zakt hij terug naar de hoogte waarop hij stopte.
   The nozzle moved after it was lifted, so its height is no longer known.: "De nozzle is na het optillen bewogen, dus de hoogte is niet meer bekend."
   The nozzle probe finds Z zero: De nozzleprobe bepaalt Z-nul
   The nozzle target never arrived.: Het nozzledoel kwam nooit aan.
@@ -6361,7 +6363,6 @@ translations:
   The print is on its last layer.: De print is bij de laatste laag.
   ? The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes.
   : De print is gepauzeerd. Nu van tool wisselen beweegt de printkop en wisselt het filament bij de nozzle. Hervat de print zodra de wissel klaar is.
-  The print is still stuck to the bed: De print zit nog vast aan het bed
   The print is uneven, so treat these numbers as rough.: De print is ongelijkmatig, dus zie deze getallen als een schatting.
   The print is waiting for the chamber to reach {}, but the heater is not heating.: De print wacht tot de kamer {} bereikt, maar de verwarming warmt niet op.
   The print is waiting for the chamber, but the heater is not heating.: De print wacht op de kamer, maar de verwarming warmt niet op.
@@ -6454,7 +6455,6 @@ translations:
   The printer moves the toolhead and measures its motors. Clear the bed first.: De printer beweegt de printkop en meet zijn motoren. Maak eerst het bed leeg.
   The printer needs homing first: De printer moet eerst gehomed worden
   The printer no longer has a print to resume.: De printer heeft geen print meer om te hervatten.
-  The printer reads the file up to the last saved position. A large file can take a minute.: De printer leest het bestand tot de laatst opgeslagen positie. Bij een groot bestand kan dat een minuut duren.
   The printer records lane {} in the toolhead, not this one: De printer registreert baan {} in de printkop, niet deze
   'The printer refused that port: check the port (Moonraker is usually 7125).': 'De printer weigerde die poort: controleer de poort (Moonraker is meestal 7125).'
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: De printer weigerde het commando dat zijn snelheidslimieten herstelt. Herstart Klipper voor het printen.

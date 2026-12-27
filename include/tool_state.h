@@ -58,8 +58,13 @@ struct ToolInfo {
     /// Physical label, 1-based ("Tool 1"). What is on the machine. Empty for a
     /// lane where tools are lanes: label its head through head_identity().
     std::string display_label;
+    /// The nozzle this tool prints through, by the name its temperature is kept under:
+    /// its extruder, or its own heater where tools share one (helix::tool_heaters).
     std::optional<std::string> extruder_name = "extruder";
     std::optional<std::string> heater_name;
+    /// The Klipper extruder this tool shares with others (helix::tool_heaters); nullopt
+    /// where the nozzle's own extruder pushes its filament. Read it through motor().
+    std::optional<std::string> shared_motor;
     std::optional<std::string> fan_name;
     /// The tool's own X/Y/Z offsets, indexed by axis_index(). Read and written
     /// only through helix::tool_offsets — which store is authoritative is a
@@ -89,6 +94,12 @@ struct ToolInfo {
         if (extruder_name)
             return *extruder_name;
         return "extruder";
+    }
+
+    /// The Klipper extruder that pushes filament for this tool: what a command that
+    /// takes EXTRUDER= names. Equal to extruder_name unless tools share a motor.
+    [[nodiscard]] const std::optional<std::string>& motor() const {
+        return shared_motor ? shared_motor : extruder_name;
     }
 };
 
@@ -355,6 +366,15 @@ class ToolState {
     /// Returns the extruder name (e.g. "extruder1") tool @p tool_index heats, or
     /// empty when there is no such tool or it names no extruder.
     [[nodiscard]] std::string extruder_name_for_tool(int tool_index) const;
+
+    /// The number of the head that holds @p nozzle (a ToolInfo::extruder_name), which
+    /// selects the head and indexes its nozzle size and flow cap: N for "extruderN", the
+    /// tool's index for a nozzle known by its own heater. 0 for any name on a printer
+    /// with one nozzle. nullopt where no tool holds it: never stand in another head.
+    [[nodiscard]] std::optional<int> head_number_for_nozzle(const std::string& nozzle) const;
+
+    /// ToolInfo::motor() of the tool that holds @p nozzle, else @p nozzle itself.
+    [[nodiscard]] std::string motor_for_nozzle(const std::string& nozzle) const;
 
     /// Returns the tool's physical label (e.g. "Tool 1") for the given extruder
     /// name, or empty if not found. Where the tools share one heater it is the

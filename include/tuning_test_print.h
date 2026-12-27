@@ -145,7 +145,7 @@ struct MachineSetup {
     /// The command that mounts @c tool's head (AmsBackend::head_select_gcode()),
     /// sent once the nozzle is hot. Empty sends none.
     std::string select_head_gcode;
-    /// Klipper heater of the extruder the test prints with.
+    /// Klipper object of the heater of the nozzle the test prints with.
     std::string heater = "extruder";
     MachineMacros macros;
     std::string material;

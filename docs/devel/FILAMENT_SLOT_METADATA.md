@@ -691,8 +691,29 @@ The paths that clear:
   observation after startup and never triggers a clear on its own. Backends on the
   fingerprint tracker seed that baseline from the record (below), so a swap made
   while HelixScreen was off is caught on the first frame after start.
-  Another HelixScreen's edit reaches this one as the same change of reading, so a write or
-  delete decided from a reading passes `WriteCause::Reading`
+  Another HelixScreen's edit reaches this one as the same change of reading, and that
+  screen saves its record only once the printer has taken the edit (one second later on a
+  K2). So a changed reading holds the clear first (`clear_after_reread_locked()`,
+  `src/printer/ams_subscription_backend.cpp#clear_after_reread_locked`): the record stays in
+  memory and in Moonraker, and neither the mirror nor the fingerprint sink writes it. After
+  `kHeldClearDelay` (3 s) the records are read again and `settle_held_clears()` decides:
+  - the record names another color, material, brand or product than when the reading moved:
+    another client edited the lane, and its record stays;
+  - it does not, or it is gone: a real swap, cleared with the backend's usual follow-ups.
+
+  A failed read decides nothing, and the next poll tries again. A further change of reading
+  starts the delay over. A user's edit ends the hold once it is saved, a clear at once.
+
+  | Reading | Held? |
+  |---|---|
+  | CFS fingerprint, QIDI ids | Yes, unless the record already states the reading, which keeps it at once |
+  | Snapmaker tag entry or MultiACE bay with no UID | Yes: another client can write one |
+  | Snapmaker tag or MultiACE bay with a UID | No: only a reader finds one |
+  | An insert (ACE, CFS fork firmware), an emptied CFS bay | No: no edit causes one |
+  | A stock CFS insert waiting for the RFID probe | Yes: an edit before the answer looks like it |
+  | Snapmaker's firmware names the linked spool on another head | No: the spool has left this lane whichever client moved it |
+
+  A write or delete decided from a reading also passes `WriteCause::Reading`
   (`src/printer/filament_slot_override_store.cpp#write_record`): the store reads the record
   first and drops the write when the record is no longer the one it last read or wrote, or
   when a newer write of ours has begun, then reads the records again and adopts what is
@@ -714,15 +735,15 @@ Each observed identity string classifies as a `FingerprintEvent`: `NoSignal`,
 different spools. The echo of our own write is the backend's to recognize: a
 lane with a Pending edit in flight is hearing its own write.
 
-`bind_fingerprint_persistence()` ties the tracker to the records, called from each
-of those backends' `on_lane_records_read_locked()`:
+`bind_fingerprints_locked()` (over `bind_fingerprint_persistence()`) ties the tracker to
+the records, called from each of those backends' `on_lane_records_read_locked()`:
 
 - **Seeding.** Every record with a `helix_fingerprint` seeds the baseline, so the
   first observation after start compares against the last fingerprint seen before
   shutdown.
 - **Recording.** The baseline sink writes the current fingerprint onto the record
   on `Baseline` and `Unchanged`, never `Changed` (the caller may be about to erase
-  the record), and only for a slot that has a record.
+  the record), only for a slot that has a record, and never while its clear is held.
 - **The store.** The sink is handed the backend's own pointer to its lane record
   store and reads that pointer on every call, so a start that replaces the store
   leaves no freed one for it to write through. Until the new store has read, its

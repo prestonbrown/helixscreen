@@ -51,6 +51,7 @@ inline constexpr double kHeatWaitMarginC = 2.0;
 
 /// The TEMPERATURE_WAIT that returns once @p sensor reads within
 /// kHeatWaitMarginC of @p target_c: "TEMPERATURE_WAIT SENSOR=extruder MINIMUM=148".
+/// @p sensor is the whole section name, quoted here when it has a space.
 std::string heat_wait_line(std::string_view sensor, double target_c);
 
 /// Bytes read from virtual_sdcard.file_position to find the line there.

@@ -615,6 +615,9 @@ void TempGraphOverlay::discover_series() {
     const auto sensors = sensor_mgr.get_sensors_sorted();
     for (const auto& entry : helix::temp_graph_sensor_series(sensors)) {
         const auto& sensor = *entry.sensor;
+        if (temp_state.is_nozzle_heater(sensor.klipper_name)) {
+            continue; // listed with the nozzles
+        }
         SeriesInfo s;
         s.display_name = sensor.display_name;
         s.heater_name = sensor.klipper_name; // May not have history
@@ -639,6 +642,11 @@ void TempGraphOverlay::apply_default_visibility() {
     const helix::TempGraphSensorPrefs prefs{settings.get_temp_graph_show_mcu(),
                                             settings.get_temp_graph_show_host(),
                                             settings.get_temp_graph_show_drivers()};
+    const auto is_nozzle = [this](const SeriesInfo& s) {
+        return s.heater_name.find("extruder") == 0 ||
+               (printer_state_ &&
+                printer_state_->temperature_state().is_nozzle_heater(s.heater_name));
+    };
     for (auto& s : series_) {
         if (s.is_sensor) {
             s.visible = helix::temp_graph_sensor_default_visible(s.group, prefs);
@@ -646,12 +654,11 @@ void TempGraphOverlay::apply_default_visibility() {
         }
         switch (mode_) {
         case Mode::GraphOnly:
-            s.visible = (s.heater_name.find("extruder") == 0) || (s.heater_name == "heater_bed") ||
-                        (s.heater_name == "chamber");
+            s.visible =
+                is_nozzle(s) || (s.heater_name == "heater_bed") || (s.heater_name == "chamber");
             break;
         case Mode::Nozzle:
-            // Match any extruder (extruder, extruder1, etc.)
-            s.visible = (s.heater_name.find("extruder") == 0);
+            s.visible = is_nozzle(s);
             break;
         case Mode::Bed:
             s.visible = (s.heater_name == "heater_bed");

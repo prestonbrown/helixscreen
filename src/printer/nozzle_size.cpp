@@ -14,6 +14,7 @@
 #include "printer_temperature_state.h"
 #include "settings_manager.h"
 #include "snapmaker_nozzle_properties.h"
+#include "tool_state.h"
 #include "translation_loader.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -219,7 +220,8 @@ PrinterInputs inputs_from_state(PrinterState& state) {
 }
 
 std::optional<double> nozzle_on_extruder(PrinterState& state, const std::string& extruder) {
-    return head_nozzle(inputs_from_state(state), tool_number_for_extruder(extruder).value_or(0));
+    const auto head = ToolState::instance().head_number_for_nozzle(extruder);
+    return head ? head_nozzle(inputs_from_state(state), *head) : std::nullopt;
 }
 
 namespace {

@@ -1,0 +1,424 @@
+{
+  "buckets": {
+    "fans": [
+      "fan_generic fan0",
+      "fan_generic fan1"
+    ],
+    "filament_sensor_names": [],
+    "has_accelerometer": true,
+    "has_fan_feedback": false,
+    "has_filament_sensors": false,
+    "has_led": true,
+    "has_led_effects": false,
+    "has_probe": false,
+    "has_speaker": true,
+    "has_width_sensors": false,
+    "heaters": [
+      "heater_bed",
+      "extruder",
+      "heater_generic Nozzle_1",
+      "heater_generic Nozzle_2",
+      "heater_generic Nozzle_3",
+      "heater_generic Nozzle_4",
+      "heater_generic Nozzle_5",
+      "heater_generic Nozzle_6"
+    ],
+    "leds": [
+      "neopixel feed_neopixel"
+    ],
+    "load_cells": [],
+    "printer_objects": [
+      "heater_bed",
+      "extruder",
+      "bed_mesh",
+      "output_pin beeper",
+      "firmware_retraction",
+      "toolchanger",
+      "nozzle_changer",
+      "auxiliary_feed",
+      "flexible_extruder",
+      "dual_carriage",
+      "toolhead",
+      "configfile",
+      "quad_gantry_level",
+      "gcode_macro _T_INNER",
+      "gcode_macro START_PRINT",
+      "gcode_macro END_PRINT",
+      "gcode_macro _TOOL_LOCATE",
+      "tool T0",
+      "gcode_macro T0",
+      "tool T1",
+      "gcode_macro T1",
+      "tool T2",
+      "gcode_macro T2",
+      "tool T3",
+      "gcode_macro T3",
+      "tool T4",
+      "gcode_macro T4",
+      "tool T5",
+      "gcode_macro T5",
+      "tool T6",
+      "gcode_macro T6",
+      "heater_generic Nozzle_1",
+      "heater_generic Nozzle_2",
+      "heater_generic Nozzle_3",
+      "heater_generic Nozzle_4",
+      "heater_generic Nozzle_5",
+      "heater_generic Nozzle_6",
+      "fan_generic fan0",
+      "fan_generic fan1",
+      "temperature_sensor Host_temp",
+      "neopixel feed_neopixel",
+      "exclude_object",
+      "gcode_macro PAUSE",
+      "gcode_macro RESUME",
+      "gcode_macro CANCEL_PRINT",
+      "gcode_macro LOAD_FILAMENT",
+      "gcode_macro UNLOAD_FILAMENT",
+      "gcode_macro BED_MESH_CALIBRATE",
+      "gcode_macro G28",
+      "gcode_macro M600",
+      "gcode_macro _SYSTEM_MACRO",
+      "gcode_macro SET_PAUSE_NEXT_LAYER",
+      "gcode_macro SET_PAUSE_AT_LAYER",
+      "gcode_macro SET_PRINT_STATS_INFO",
+      "mcu",
+      "timelapse"
+    ],
+    "sensors": [
+      "temperature_sensor Host_temp"
+    ],
+    "width_sensor_objects": []
+  },
+  "managers": {
+    "accel": {
+      "count": 1,
+      "entries": [
+        {
+          "enabled": true,
+          "klipper_name": "adxl345",
+          "role": "none",
+          "sensor_name": "adxl345",
+          "type": "adxl345"
+        }
+      ]
+    },
+    "filament": {
+      "count": 0,
+      "entries": []
+    },
+    "humidity": {
+      "count": 0,
+      "entries": []
+    },
+    "input": {
+      "count": 0,
+      "entries": []
+    },
+    "load_cell": {
+      "count": 0,
+      "entries": []
+    },
+    "probe": {
+      "count": 0,
+      "entries": []
+    },
+    "temperature": {
+      "count": 7,
+      "entries": [
+        {
+          "enabled": true,
+          "klipper_name": "heater_generic Nozzle_1",
+          "role": "auxiliary",
+          "sensor_name": "Nozzle_1",
+          "type": "heater_generic"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "heater_generic Nozzle_2",
+          "role": "auxiliary",
+          "sensor_name": "Nozzle_2",
+          "type": "heater_generic"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "heater_generic Nozzle_3",
+          "role": "auxiliary",
+          "sensor_name": "Nozzle_3",
+          "type": "heater_generic"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "heater_generic Nozzle_4",
+          "role": "auxiliary",
+          "sensor_name": "Nozzle_4",
+          "type": "heater_generic"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "heater_generic Nozzle_5",
+          "role": "auxiliary",
+          "sensor_name": "Nozzle_5",
+          "type": "heater_generic"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "heater_generic Nozzle_6",
+          "role": "auxiliary",
+          "sensor_name": "Nozzle_6",
+          "type": "heater_generic"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "temperature_sensor Host_temp",
+          "role": "auxiliary",
+          "sensor_name": "Host_temp",
+          "type": "temperature_sensor"
+        }
+      ]
+    },
+    "width": {
+      "count": 0,
+      "entries": []
+    }
+  },
+  "subscriptions": {
+    "bed_mesh": [
+      "profile_name",
+      "probed_matrix",
+      "mesh_min",
+      "mesh_max",
+      "mesh_params",
+      "profiles"
+    ],
+    "display_status": [
+      "message",
+      "progress"
+    ],
+    "exclude_object": [
+      "objects",
+      "excluded_objects",
+      "current_object"
+    ],
+    "extruder": [
+      "temperature",
+      "target",
+      "power",
+      "nozzle_diameter",
+      "nozzle_volume_type",
+      "pressure_advance",
+      "pressure_advance_model",
+      "linear_advance",
+      "nonlinear_offset",
+      "linearization_velocity",
+      "time_offset",
+      "smooth_time"
+    ],
+    "fan_generic fan0": [
+      "speed",
+      "rpm"
+    ],
+    "fan_generic fan1": [
+      "speed",
+      "rpm"
+    ],
+    "firmware_retraction": [
+      "retract_length",
+      "retract_speed",
+      "unretract_extra_length",
+      "unretract_speed"
+    ],
+    "flexible_extruder": null,
+    "gcode_macro SET_PRINT_STATS_INFO": [
+      "pause_next_layer",
+      "pause_at_layer"
+    ],
+    "gcode_macro START_PRINT": [
+      "preparation_done"
+    ],
+    "gcode_macro _HELIX_STATE": [
+      "print_started"
+    ],
+    "gcode_macro _START_PRINT": [
+      "print_started"
+    ],
+    "gcode_move": [
+      "gcode_position",
+      "speed",
+      "speed_factor",
+      "extrude_factor",
+      "homing_origin"
+    ],
+    "heater_bed": [
+      "temperature",
+      "target",
+      "power"
+    ],
+    "heater_generic Nozzle_1": [
+      "temperature",
+      "target",
+      "power"
+    ],
+    "heater_generic Nozzle_2": [
+      "temperature",
+      "target",
+      "power"
+    ],
+    "heater_generic Nozzle_3": [
+      "temperature",
+      "target",
+      "power"
+    ],
+    "heater_generic Nozzle_4": [
+      "temperature",
+      "target",
+      "power"
+    ],
+    "heater_generic Nozzle_5": [
+      "temperature",
+      "target",
+      "power"
+    ],
+    "heater_generic Nozzle_6": [
+      "temperature",
+      "target",
+      "power"
+    ],
+    "idle_timeout": [
+      "state"
+    ],
+    "manual_probe": [
+      "is_active",
+      "z_position"
+    ],
+    "mcu": [
+      "last_stats"
+    ],
+    "motion_report": [
+      "live_position",
+      "live_velocity",
+      "live_extruder_velocity"
+    ],
+    "neopixel feed_neopixel": [
+      "color_data"
+    ],
+    "pause_resume": [
+      "is_paused"
+    ],
+    "print_stats": [
+      "state",
+      "filename",
+      "filament_used",
+      "print_duration",
+      "total_duration",
+      "estimated_time",
+      "info",
+      "message",
+      "power_loss"
+    ],
+    "stepper_enable": [
+      "steppers"
+    ],
+    "temperature_sensor Host_temp": [
+      "temperature",
+      "humidity"
+    ],
+    "tool T0": [
+      "active",
+      "mounted",
+      "detect_state",
+      "gcode_x_offset",
+      "gcode_y_offset",
+      "gcode_z_offset",
+      "extruder",
+      "fan"
+    ],
+    "tool T1": [
+      "active",
+      "mounted",
+      "detect_state",
+      "gcode_x_offset",
+      "gcode_y_offset",
+      "gcode_z_offset",
+      "extruder",
+      "fan"
+    ],
+    "tool T2": [
+      "active",
+      "mounted",
+      "detect_state",
+      "gcode_x_offset",
+      "gcode_y_offset",
+      "gcode_z_offset",
+      "extruder",
+      "fan"
+    ],
+    "tool T3": [
+      "active",
+      "mounted",
+      "detect_state",
+      "gcode_x_offset",
+      "gcode_y_offset",
+      "gcode_z_offset",
+      "extruder",
+      "fan"
+    ],
+    "tool T4": [
+      "active",
+      "mounted",
+      "detect_state",
+      "gcode_x_offset",
+      "gcode_y_offset",
+      "gcode_z_offset",
+      "extruder",
+      "fan"
+    ],
+    "tool T5": [
+      "active",
+      "mounted",
+      "detect_state",
+      "gcode_x_offset",
+      "gcode_y_offset",
+      "gcode_z_offset",
+      "extruder",
+      "fan"
+    ],
+    "tool T6": [
+      "active",
+      "mounted",
+      "detect_state",
+      "gcode_x_offset",
+      "gcode_y_offset",
+      "gcode_z_offset",
+      "extruder",
+      "fan"
+    ],
+    "toolchanger": [
+      "status",
+      "tool_number",
+      "tool_numbers",
+      "tool_names"
+    ],
+    "toolhead": [
+      "position",
+      "homed_axes",
+      "kinematics",
+      "extruder",
+      "max_velocity",
+      "axis_minimum",
+      "axis_maximum"
+    ],
+    "virtual_sdcard": [
+      "progress",
+      "layer",
+      "layer_count",
+      "is_active",
+      "file_position",
+      "file_path"
+    ],
+    "webhooks": [
+      "state",
+      "state_message"
+    ]
+  }
+}

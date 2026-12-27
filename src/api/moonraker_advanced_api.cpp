@@ -19,6 +19,7 @@
 #include "gcode_unknown_command.h"
 #include "helix_regex.h"
 #include "json_utils.h"
+#include "klipper_extruder_naming.h"
 #include "moonraker_api.h"
 #include "moonraker_validation.h"
 #include "pid_calibrate_tolerance.h"
@@ -2916,7 +2917,8 @@ void MoonrakerAdvancedAPI::get_heater_pid_values(
                 return;
             }
 
-            const json* heater_json = json_util::find_member(*settings_json, heater.c_str());
+            const json* heater_json =
+                json_util::find_member(*settings_json, helix::text_io::to_lower(heater).c_str());
             if (!heater_json) {
                 if (on_error) {
                     on_error(MoonrakerError::unknown("Heater '" + heater + "' not in config",
@@ -2987,7 +2989,8 @@ void MoonrakerAdvancedAPI::get_heater_control_type(
                 return;
             }
 
-            const json* heater_json = json_util::find_member(*settings_json, heater.c_str());
+            const json* heater_json =
+                json_util::find_member(*settings_json, helix::text_io::to_lower(heater).c_str());
             if (!heater_json) {
                 if (on_error) {
                     on_error(MoonrakerError::unknown("Heater '" + heater + "' not in config",
@@ -3089,7 +3092,8 @@ void MoonrakerAdvancedAPI::start_mpc_calibrate(
         client_, std::move(on_complete), on_error, std::move(on_progress), fan_breakpoints > 0);
     collector->start();
 
-    std::string cmd = fmt::format("MPC_CALIBRATE HEATER={} TARGET={}", heater, target_temp);
+    std::string cmd = fmt::format("MPC_CALIBRATE HEATER={} TARGET={}",
+                                  helix::heater_short_name(heater), target_temp);
     if (fan_breakpoints > 0) {
         cmd += fmt::format(" FAN_BREAKPOINTS={}", fan_breakpoints);
     }

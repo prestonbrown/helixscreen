@@ -21,6 +21,7 @@
 #include "sensor_manager.h"
 #include "spdlog/spdlog.h"
 #include "standard_macros.h"
+#include "tool_heaters.h"
 #include "tool_state.h"
 #include "wizard_config_paths.h"
 
@@ -62,7 +63,8 @@ void init_subsystems_from_hardware(const PrinterDiscovery& hardware, IMoonrakerA
     }
 
     auto& printer_state = get_printer_state();
-    printer_state.temperature_state().init_extruders(hardware.heaters());
+    printer_state.temperature_state().init_extruders(hardware.heaters(),
+                                                     helix::tool_heaters::resolve(hardware));
 
     helix::ToolState::instance().init_tools(hardware);
     // init_tools() mounts T0 and drops any backend topology. A backend started

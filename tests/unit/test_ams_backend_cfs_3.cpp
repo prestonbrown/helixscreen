@@ -3,6 +3,7 @@
 
 #include "ams_backend_cfs.h"
 #include "ams_backend_cfs_split_common.h"
+#include "test_helpers/held_clear_test_access.h"
 
 TEST_CASE("CFS Clear Spool writes the box's clear once",
           "[ams][cfs][filament_slot_override][firmware_writeback]") {
@@ -413,6 +414,7 @@ TEST_CASE("CFS two edits in one poll window survive their echoes, then a swap cl
     CHECK(CfsTestAccess::last_rfid_uid(*rig.backend, 0) == row.fingerprint);
 
     rig.poll(box(row.swap));
+    helix::HeldClearTestAccess::pass_delay(*rig.backend);
     CHECK_FALSE(kept().has_value());
 }
 
@@ -506,6 +508,7 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
             }
         }
         poll(f);
+        helix::HeldClearTestAccess::pass_delay(*session);
         CHECK(CfsTestAccess::last_rfid_uid(*session, 0) == f.fingerprint);
         const auto record = mock_printer.client.mock_db_get("lane_data", "lane1");
         CHECK(CfsTestAccess::get_override(*session, 0).has_value() == f.kept);
@@ -522,6 +525,70 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
         const auto record = mock_printer.client.mock_db_get("lane_data", "lane1");
         CHECK(record.value("color", "") == "#00FF00");
         CHECK(record.at("spool_id").is_null());
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "CFS a changed reading keeps the record another screen rewrites",
+                 "[ams][cfs][flat][filament_slot_override]") {
+    MockPrinter mock_printer;
+    helix::ams::FilamentSlotOverride saved;
+    saved.brand = "Elegoo";
+    saved.material = "ASA";
+    saved.catalog_id = "elegoo-asa";
+    saved.remaining_weight_g = 745.0f;
+    saved.color_rgb = 0x111111;
+    saved.color_set = true;
+    const auto store = [&](const helix::ams::FilamentSlotOverride& record) {
+        mock_printer.client.mock_db_set("lane_data", "lane1",
+                                        helix::ams::to_lane_data_record(0, record));
+    };
+    const auto stored = [&] { return mock_printer.client.mock_db_get("lane_data", "lane1"); };
+    store(saved);
+    helix::test::RegisteredWired<helix::test::SyncCfs> session(&mock_printer.api);
+    const auto poll = [&](const char* color) {
+        session->fire_status(
+            make_cfs_notification(make_flat_box("ASA", "Elegoo", "Elegoo ASA", color)));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const auto edit_color = [&](uint32_t rgb) {
+        SlotInfo info = session->get_slot_info(0);
+        info.color_rgb = rgb;
+        helix::test::edit_slot_as_user(*session, 0, info);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(stored().value("helix_catalog_id", "") == "elegoo-asa");
+        CHECK(stored().value("remaining_weight_g", 0.0f) == 745.0f);
+        CHECK(stored().value("color", "") == "#00AA00");
+    };
+
+    poll("#111111");
+    const auto before = stored();
+    poll("#2266CC");
+    poll("#2266CC");
+    CHECK(stored() == before);
+    REQUIRE(helix::HeldClearTestAccess::timer(*session) != nullptr);
+
+    SECTION("edited there: an edit here afterwards keeps the product and the weight") {
+        saved.color_rgb = 0x2266CC;
+        store(saved);
+        helix::HeldClearTestAccess::pass_delay(*session);
+        CHECK(session->get_slot_info(0).color_rgb == 0x2266CC);
+        edit_color(0x00AA00);
+    }
+    SECTION("an edit here before the other record is read keeps them too") {
+        edit_color(0x00AA00);
+        poll("#00AA00");
+        helix::HeldClearTestAccess::pass_delay(*session);
+        CHECK(stored().value("helix_catalog_id", "") == "elegoo-asa");
+    }
+    SECTION("no edit there: a read after the delay, not one before it, clears the old spool") {
+        session->request_resync();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(stored() == before);
+        helix::HeldClearTestAccess::pass_delay(*session);
+        CHECK(stored().is_null());
+        CHECK_FALSE(CfsTestAccess::get_override(*session, 0).has_value());
+        CHECK(session->get_slot_info(0).color_rgb == 0x2266CC);
+        CHECK(session->get_slot_info(0).catalog_id.empty());
     }
 }
 

@@ -406,8 +406,8 @@ HeaterControls heater_controls_in_config(const json& settings) {
     return out;
 }
 
-std::set<std::string> pid_locked_heaters(const json& settings) {
-    std::set<std::string> out;
+HeaterNames pid_locked_heaters(const json& settings) {
+    HeaterNames out;
     if (!settings.is_object()) {
         return out;
     }
