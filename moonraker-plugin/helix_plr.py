@@ -485,6 +485,12 @@ def build_record(status: Dict[str, Any], now: float,
     }
 
 
+def _skew_section(snapshot: Dict[str, Any]) -> str:
+    """The snapshot's skew profile in configfile.settings, which holds section
+    names in lower case. Without a profile, a name no section has."""
+    return ("skew_correction %s" % (snapshot.get("skew") or "")).lower()
+
+
 def mesh_record(status: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The active bed mesh: its profile name, whether that names a
     stored profile, and what an unsaved mesh needs to be written back."""
@@ -1848,8 +1854,7 @@ class HelixPlr:
     def _skew_factors(self, snapshot: Dict[str, Any]) -> Optional[Tuple[float, float, float]]:
         """(xy, xz, yz) of the skew profile in force at the snapshot. None when
         there was none, or printer.cfg does not hold it."""
-        name = snapshot.get("skew")
-        section = _obj(self.gantry_settings or {}, "skew_correction %s" % name) if name else {}
+        section = _obj(self.gantry_settings or {}, _skew_section(snapshot))
         factors = _vec([section.get(k) for k in ("xy_skew", "xz_skew", "yz_skew")], 3)
         if factors is None or not helix_plr_scan.skew_in_force(snapshot, factors):
             return None
@@ -1857,10 +1862,9 @@ class HelixPlr:
 
     def _skew_to_restore(self, snapshot: Dict[str, Any]) -> Optional[str]:
         """The profile to load, "" to clear the correction, None to leave it."""
-        name = snapshot.get("skew")
-        if not name or "skew_correction %s" % name not in (self.gantry_settings or {}):
+        if _skew_section(snapshot) not in (self.gantry_settings or {}):
             return None
-        return name if self._skew_factors(snapshot) is not None else ""
+        return snapshot["skew"] if self._skew_factors(snapshot) is not None else ""
 
     async def _newest_job_status(self, newest: Optional[Dict[str, Any]]) -> Optional[str]:
         if not newest:

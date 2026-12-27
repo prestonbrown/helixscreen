@@ -1515,7 +1515,8 @@ class FakePrinter:
                 "bed_mesh": {"mesh_min": [10.0, 10.0], "mesh_max": [210.0, 210.0]},
                 "stepper_x": {"position_endstop": 220.0},
                 "stepper_y": {"position_endstop": 220.0},
-                "skew_correction Lantern": {"xy_skew": 0.005, "xz_skew": 0.0, "yz_skew": 0.0}}}
+                "skew_correction lantern": {  # Klipper lowers section names
+                    "xy_skew": 0.005, "xz_skew": 0.0, "yz_skew": 0.0}}}
         return out
 
 
