@@ -141,9 +141,12 @@ class HotReloadFixture {
     /// Write `content` with a later mtime than the file had.
     void rewrite(const std::string& rel,
                  const std::string& content = "<component><view/></component>") {
+        // Renamed into place with its final time: a poll must never see the write and the
+        // time change as two edits.
         const auto before = fs::last_write_time(temp_dir_ / rel);
-        write(rel, content);
-        fs::last_write_time(temp_dir_ / rel, before + std::chrono::seconds(2));
+        write(rel + ".new", content);
+        fs::last_write_time(temp_dir_ / (rel + ".new"), before + std::chrono::seconds(2));
+        fs::rename(temp_dir_ / (rel + ".new"), temp_dir_ / rel);
     }
 
     /// Start a reloader that only scans when told to, recording what it reloads.
