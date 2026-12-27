@@ -9,6 +9,9 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <cmath>
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -17,6 +20,7 @@ namespace helix::spoolman {
 namespace {
 
 using json_util::find_object;
+using json_util::safe_float;
 using json_util::safe_int;
 using json_util::safe_string;
 using nlohmann::json;
@@ -71,36 +75,47 @@ json recolored_copy(const json& filament, const json& color_patch, const std::st
     const std::string name = safe_string(filament, "name");
     if (mentions_color(name)) {
         // A name filed from a color ends with its words, which no single one marks as color.
-        const bool filed = !old_words.empty() && text_io::ends_with_ignore_case(name, old_words);
+        const std::string filed = " " + old_words;
+        const bool ends = !old_words.empty() && text_io::ends_with_ignore_case(name, filed);
         const std::string product = without_color_words(
-            filed ? std::string_view(name).substr(0, name.size() - old_words.size()) : name);
+            ends ? std::string_view(name).substr(0, name.size() - filed.size()) : name);
         copy["name"] =
             new_filament_name(product.empty() ? safe_string(filament, "material") : product, words);
     }
     return with_color_name(std::move(copy), filament, words);
 }
 
-/// Send @p patch, and without its extra fields when Spoolman refuses those: a name that
+json without_extra(json patch) {
+    patch.erase("extra");
+    return patch;
+}
+
+/// Send @p body, and @p plain when Spoolman refuses the color name in @p body: a name that
 /// cannot be stored is no reason to lose the color.
-void patch_spool(ISpoolmanAPI& api, int spool_id, json patch, RecolorDone on_success,
+void send_named(const json& body, const json& plain,
+                const std::function<void(const json&, RecolorFail)>& send, RecolorFail on_error) {
+    if (body == plain) {
+        send(body, on_error);
+        return;
+    }
+    send(body, [plain, send, on_error](const MoonrakerError& err) {
+        spdlog::warn("[SpoolRecolor] New color name refused ({}); saving the rest", err.message);
+        send(plain, on_error);
+    });
+}
+
+void patch_spool(ISpoolmanAPI& api, int spool_id, const json& patch, RecolorDone on_success,
                  RecolorFail on_error) {
     if (patch.empty()) {
         on_success();
         return;
     }
-    if (!patch.contains("extra")) {
-        api.update_spoolman_spool(spool_id, patch, on_success, on_error);
-        return;
-    }
-    json plain = patch;
-    plain.erase("extra");
-    api.update_spoolman_spool(
-        spool_id, patch, on_success,
-        [&api, spool_id, plain, on_success, on_error](const MoonrakerError& err) {
-            spdlog::warn("[SpoolRecolor] Spool {} refused its new color name ({}); saving the rest",
-                         spool_id, err.message);
-            patch_spool(api, spool_id, plain, on_success, on_error);
-        });
+    send_named(
+        patch, without_extra(patch),
+        [&api, spool_id, on_success](const json& body, RecolorFail fail) {
+            api.update_spoolman_spool(spool_id, body, on_success, fail);
+        },
+        on_error);
 }
 
 /// Point the spool at @p filament_id, with everything else it changes in the same write.
@@ -155,7 +170,12 @@ void recolor_spool(ISpoolmanAPI& api, int spool_id, const json& spool_patch,
             patch_spool(
                 api, spool_id, patch,
                 [&api, filament_id, in_place, on_success, on_error]() {
-                    api.update_spoolman_filament(filament_id, in_place, on_success, on_error);
+                    send_named(
+                        in_place, without_extra(in_place),
+                        [&api, filament_id, on_success](const json& body, RecolorFail fail) {
+                            api.update_spoolman_filament(filament_id, body, on_success, fail);
+                        },
+                        on_error);
                 },
                 on_error);
             return;
@@ -163,33 +183,55 @@ void recolor_spool(ISpoolmanAPI& api, int spool_id, const json& spool_patch,
 
         const json copy = recolored_copy(filament, color_patch, words);
         const int vendor_id = safe_int(copy, "vendor_id", 0);
-        const auto file_copy = [&api, spool_id, patch, copy, on_success, on_error]() {
-            api.create_spoolman_filament(
-                copy,
-                [&api, spool_id, patch, on_success, on_error](const FilamentInfo& created) {
-                    move_spool(api, spool_id, patch, created.id, on_success, on_error);
+        json unnamed = copy;
+        if (const json* was = find_object(filament, "extra")) {
+            for (auto it = was->begin(); it != was->end(); ++it) {
+                if (unnamed["extra"][it.key()] != *it) {
+                    unnamed["extra"].erase(it.key());
+                }
+            }
+        }
+        const auto file_copy = [&api, spool_id, patch, copy, unnamed, on_success, on_error]() {
+            send_named(
+                copy, unnamed,
+                [&api, spool_id, patch, on_success, on_error](const json& body, RecolorFail fail) {
+                    api.create_spoolman_filament(
+                        body,
+                        [&api, spool_id, patch, on_success, on_error](const FilamentInfo& created) {
+                            move_spool(api, spool_id, patch, created.id, on_success, on_error);
+                        },
+                        fail);
                 },
                 on_error);
         };
-        if (vendor_id <= 0) {
-            file_copy();
-            return;
+        const auto pick = [&api, spool_id, patch, copy, vendor_id, file_copy, on_success,
+                           on_error](std::vector<FilamentInfo> filaments) {
+            // The same product in another size is another filament.
+            const auto differs = [&copy](const char* key, float value) {
+                return std::abs(safe_float(copy, key, value) - value) > 0.005f;
+            };
+            filaments.erase(std::remove_if(filaments.begin(), filaments.end(),
+                                           [&](const FilamentInfo& f) {
+                                               return f.vendor_id != vendor_id ||
+                                                      differs("diameter", f.diameter) ||
+                                                      differs("density", f.density);
+                                           }),
+                            filaments.end());
+            const FilamentInfo* same = find_matching_filament(
+                filaments, safe_string(copy, "material"), safe_string(copy, "name"),
+                safe_string(copy, "color_hex"), safe_string(copy, "multi_color_hexes"),
+                safe_string(copy, "multi_color_direction"));
+            if (same) {
+                move_spool(api, spool_id, patch, same->id, on_success, on_error);
+            } else {
+                file_copy();
+            }
+        };
+        if (vendor_id > 0) {
+            api.get_spoolman_filaments(vendor_id, pick, on_error);
+        } else {
+            api.get_spoolman_filaments(pick, on_error);
         }
-        api.get_spoolman_filaments(
-            vendor_id,
-            [&api, spool_id, patch, copy, file_copy, on_success,
-             on_error](const std::vector<FilamentInfo>& filaments) {
-                const FilamentInfo* same = find_matching_filament(
-                    filaments, safe_string(copy, "material"), safe_string(copy, "name"),
-                    safe_string(copy, "color_hex"), safe_string(copy, "multi_color_hexes"),
-                    safe_string(copy, "multi_color_direction"));
-                if (same) {
-                    move_spool(api, spool_id, patch, same->id, on_success, on_error);
-                } else {
-                    file_copy();
-                }
-            },
-            on_error);
     };
 
     api.get_spoolman_spool_record(

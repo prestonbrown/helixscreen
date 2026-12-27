@@ -121,6 +121,11 @@ class MockSpoolmanServer {
     };
     /// PATCH /v1/spool/{id} bodies, except weight-only ones
     std::vector<SpoolUpdateRecord> spool_updates;
+    /// A filament's extra dict, writable past the field checks a PATCH goes through.
+    json& filament_extras(int filament_id) {
+        return filament_extra_[filament_id];
+    }
+
     /// When set, a PATCH /v1/spool/{id} whose body carries this key answers
     /// 500 and changes nothing, for a test of a save that fails part-way.
     std::optional<std::string> refuse_spool_patch_key;

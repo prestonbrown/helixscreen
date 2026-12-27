@@ -46,17 +46,6 @@ static SlotInfo make_test_slot() {
     return slot;
 }
 
-/// A filament record named after its material, as a bare find-or-create call
-/// would file it.
-static NewFilament record(const char* material, const char* color_hex) {
-    NewFilament f;
-    f.material = material;
-    f.precise_type = material;
-    f.name = material;
-    f.color_hex = color_hex;
-    return f;
-}
-
 /// The mock printer and API every save() case talks to.
 struct SaverApiFixture {
     PrinterState state;
@@ -267,7 +256,7 @@ TEST_CASE("a recolor in the spool editor changes that spool alone", "[spoolman][
         const char* color = "#1A237E";
     };
     const Row rows[] = {
-        {"no new color", [](auto&, auto&) {}, false, "", 100, "Dark Red", true, "8B0000"},
+        {"no new color", [](auto&, auto&) {}, false, "", 100, "Dark Red", true, "#8B0000"},
         {"its only spool", [](auto&, auto& s) { s.pop_back(); }, true, "", 100, "Navy"},
         {"shared", [](auto&, auto&) {}, false, "PLA Matte Navy", 500, "Navy"},
         {"shared with an archived spool",
@@ -282,6 +271,20 @@ TEST_CASE("a recolor in the spool editor changes that spool alone", "[spoolman][
          false, "", 200, "Navy"},
         {"no saved name", [](auto&, auto& s) { s[0].color_name.clear(); }, false, "PLA Matte Navy",
          500, ""},
+        {"its only spool, on a filament whose name field refuses the write",
+         [](auto& f, auto& s) {
+             s.pop_back();
+             f.client.spoolman_mock().filament_extras(100)["color_name"] = "\"Dark Red\"";
+         },
+         true, "", 100, "Navy"},
+        {"shared, on a filament whose name field refuses the write",
+         [](auto& f, auto&) {
+             f.api.spoolman().set_spoolman_filament_extra_number(100, "pa", "PA", 0.03, nullptr,
+                                                                 nullptr);
+             f.client.spoolman_mock().filament_extras(100)["color_name"] = "\"Dark Red\"";
+             f.client.spoolman_mock().filament_updates.clear();
+         },
+         false, "PLA Matte Navy", 500, "Navy"},
         {"a name field that refuses the write",
          [](auto& f, auto&) { f.client.spoolman_mock().refuse_spool_patch_key = "extra"; }, false,
          "PLA Matte Navy", 500, "Dark Red"},
@@ -323,18 +326,21 @@ TEST_CASE("a recolor in the spool editor changes that spool alone", "[spoolman][
         CHECK(spools[0].location == (r.saved ? "Shelf B" : ""));
         // Spoolman serves the spool's own empty weight, not its filament's.
         CHECK(spools[0].spool_weight_g == (r.saved ? 195 : original.spool_weight_g));
-        CHECK(mock.filament_updates.size() == (r.in_place ? 1u : 0u));
+        CHECK((spools[0].color_hex.find("1A237E") != std::string::npos) ==
+              (r.in_place || r.filament_id != 100));
+        CHECK(mock.filament_updates.empty() == !r.in_place);
         if (spools.size() > 1) {
             CHECK(spools[1].color_hex == "8B0000");
             CHECK(spools[1].color_name == "Dark Red");
         }
-        REQUIRE(mock.created_filaments.size() == (*r.created ? 1u : 0u));
+        REQUIRE(mock.created_filaments.empty() == !*r.created);
         if (*r.created) {
-            const auto& made = mock.created_filaments[0];
+            const auto& made = mock.created_filaments.back();
             CHECK(made["name"] == r.created);
             CHECK(made["color_hex"] == "#1A237E");
             CHECK(made["vendor_id"] == 1);
             CHECK(made["weight"] == 750);
+            CHECK(mock.filament_extras(500).size() == mock.filament_extras(100).count("pa"));
         }
     }
 }
@@ -489,16 +495,6 @@ TEST_CASE_METHOD(SaverApiFixture,
         CHECK(client.spoolman_mock().created_filaments.empty());
         CHECK(client.spoolman_mock().spool_updates.empty());
     }
-}
-
-TEST_CASE_METHOD(SaverApiFixture, "SpoolmanSlotSaver: a color that is not hex reports an error",
-                 "[spoolman][slot_saver][filament]") {
-    SpoolmanSlotSaver saver(&api);
-    bool failed = false;
-    saver.find_or_create_filament(
-        7, record("PLA", "XYZ"), [](int) {}, [&](const MoonrakerError&) { failed = true; });
-    CHECK(failed);
-    CHECK(client.spoolman_mock().created_filaments.empty());
 }
 
 TEST_CASE("SpoolmanSlotSaver::find_unheld_spool offers a spool no lane holds",

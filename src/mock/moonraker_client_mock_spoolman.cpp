@@ -512,6 +512,24 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
         return filament;
     };
 
+    // Older Spoolman replaces the whole dict, the stricter of the two behaviors a writer has
+    // to survive. A key with no field definition is refused.
+    auto store_extra = [this, &body, &err](int filament_id) {
+        const json* extra = json_util::find_object(body, "extra");
+        if (extra == nullptr) {
+            return true;
+        }
+        for (auto it = extra->begin(); it != extra->end(); ++it) {
+            if (!filament_field_defined(it.key())) {
+                spdlog::debug("[MockSpoolman] 400: unknown extra field {}", it.key());
+                err = spoolman_error(400);
+                return false;
+            }
+        }
+        filament_extra_[filament_id] = *extra;
+        return true;
+    };
+
     auto not_found = [&err](const std::string& kind, int id) {
         spdlog::debug("[MockSpoolman] 404: no {} with ID {}", kind, id);
         err = spoolman_error(404);
@@ -769,6 +787,9 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
                 }
             }
         }
+        if (!store_extra(filament.id)) {
+            return false;
+        }
         filaments_.push_back(filament);
         result = with_extra(filament_json(filament), filament.id);
         return true;
@@ -800,18 +821,8 @@ bool MockSpoolmanServer::proxy(const json& params, json& result, MoonrakerError&
             if (!temps_valid(body, err)) {
                 return false;
             }
-            if (const json* extra = json_util::find_object(body, "extra")) {
-                // Spoolman refuses a key with no field definition.
-                for (auto it = extra->begin(); it != extra->end(); ++it) {
-                    if (!filament_field_defined(it.key())) {
-                        spdlog::debug("[MockSpoolman] 400: unknown extra field {}", it.key());
-                        err = spoolman_error(400);
-                        return false;
-                    }
-                }
-                // Older Spoolman replaces the whole dict, the stricter of the two
-                // behaviours a writer has to survive.
-                filament_extra_[*id] = *extra;
+            if (!store_extra(*id)) {
+                return false;
             }
             // A spool's record carries its filament's color.
             for (auto& spool : spools_) {

@@ -92,8 +92,6 @@ SpoolInfo make_spool(int id, std::string vendor, std::string filament_name, std:
     SpoolInfo spool;
     spool.id = id;
     spool.vendor = std::move(vendor);
-    // parse_spool_info() puts Spoolman's filament.name in color_name — the
-    // conflation the cache reads through. See identity_from_spool().
     spool.filament_name = std::move(filament_name);
     spool.material = std::move(material);
     spool.color_hex = "FFB6C1";
@@ -192,9 +190,7 @@ TEST_CASE_METHOD(IdentityCacheFixture, "SpoolmanManager identity: an id's life i
 TEST_CASE_METHOD(IdentityCacheFixture,
                  "SpoolmanManager identity: cleared when printer_has_spoolman goes 0",
                  "[spoolman][identity]") {
-    // Start from a Spoolman that is available, whatever an earlier case left
-    // behind: the observer fires on attach, and a 0 delivered there would clear
-    // the cache before the transition under test ever happens.
+    // The observer fires on attach: a 0 delivered there would clear the cache too early.
     set_spoolman_available(true);
     IdTA::rewire_subjects(SpoolmanManager::instance());
     REQUIRE(IdTA::observes_availability(SpoolmanManager::instance()));
@@ -205,9 +201,7 @@ TEST_CASE_METHOD(IdentityCacheFixture,
     REQUIRE(SpoolmanManager::find_identity(1).has_value());
     REQUIRE(SpoolmanManager::is_identity_unresolvable(2));
 
-    // Spoolman disappeared — the same force-stop path that kills the poll timer
-    // must drop the cache, or a printer switch would keep serving names from the
-    // previous Spoolman.
+    // Or a printer switch would keep serving names from the previous Spoolman.
     set_spoolman_available(false);
     drain(); // the setter defers the subject write, and observe<int>() defers the handler
 

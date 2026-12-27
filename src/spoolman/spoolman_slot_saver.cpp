@@ -169,7 +169,8 @@ void SpoolmanSlotSaver::build_spool_patches(const SpoolInfo& original, const Spo
         filament_patch["multi_color_hexes"] = nullptr;
         filament_patch["multi_color_direction"] = nullptr;
         filament_patch["color_hex"] = edited.color_hex;
-    } else if (edited.color_hex != original.color_hex) {
+    } else if (spoolman::normalize_color_hex(edited.color_hex) !=
+               spoolman::normalize_color_hex(original.color_hex)) {
         filament_patch["color_hex"] = edited.color_hex;
     }
 }

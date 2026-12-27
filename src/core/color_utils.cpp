@@ -403,7 +403,10 @@ std::string without_color_words(std::string_view text) {
     for (size_t i = text.find_first_not_of(kSpace); i != std::string_view::npos;) {
         const size_t end = std::min(text.find_first_of(kSpace, i), text.size());
         const std::string_view word = text.substr(i, end - i);
-        if (mentions_color(word)) {
+        // Hues too, but in a product's name they say what it is made of.
+        const bool material = text_io::equals_ignore_case(word, "Wood") ||
+                              text_io::equals_ignore_case(word, "Marble");
+        if (!material && mentions_color(word)) {
             while (!kept.empty() && is_shade(kept.back())) {
                 kept.pop_back();
             }
