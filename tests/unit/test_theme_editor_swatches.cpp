@@ -308,10 +308,6 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the 
     REQUIRE(loaded.border_radius_size != 7);
     REQUIRE(loaded.effective_button_radius_size() != 7);
 
-    const auto pick = [](lv_obj_t* dropdown, uint32_t index) {
-        lv_dropdown_set_selected(dropdown, index);
-        lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
-    };
     const auto slide = [](lv_obj_t* slider, int value) {
         lv_slider_set_value(slider, value, LV_ANIM_OFF);
         lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, nullptr);
@@ -324,17 +320,18 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the 
     const auto edited = [&] { return editor.get_editing_theme().properties; };
 
     // Each menu starts on the theme's own value, and its choices are the enum's, in order.
-    const auto choose = [&](const char* row, int shown, int index) {
+    const auto choose = [&](const char* row, auto shown, int index) {
         reload();
         lv_obj_t* menu = row_control(root, row, "dropdown");
         CHECK(lv_dropdown_get_selected(menu) == static_cast<uint32_t>(shown));
-        pick(menu, index);
+        lv_dropdown_set_selected(menu, index);
+        lv_obj_send_event(menu, LV_EVENT_VALUE_CHANGED, nullptr);
         CHECK(editor.is_dirty());
         return edited();
     };
-    CHECK(choose("row_button_style", static_cast<int>(loaded.button_style), 3).button_style ==
+    CHECK(choose("row_button_style", loaded.button_style, 3).button_style ==
           helix::ButtonStyle::Outline);
-    CHECK(choose("row_progress_style", static_cast<int>(loaded.progress_style), 3).progress_style ==
+    CHECK(choose("row_progress_style", loaded.progress_style, 3).progress_style ==
           helix::ProgressStyle::Glass);
     CHECK(choose("row_background_style", 0, 1).background_style == helix::BackgroundStyle::Paper);
     CHECK(choose("row_card_corners", 0, 1).card_corners == helix::CardCorners::Crossed);

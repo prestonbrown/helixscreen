@@ -328,21 +328,19 @@ bool same_theme(const helix::ThemeData& a, const helix::ThemeData& b) {
             return false;
         }
     }
-    if (a.dark.temps != b.dark.temps || a.light.temps != b.light.temps) {
-        return false;
-    }
     const auto& pa = a.properties;
     const auto& pb = b.properties;
     return a.name == b.name && a.filename == b.filename &&
            std::tie(pa.border_radius_size, pa.border_width, pa.border_opacity, pa.shadow_intensity,
                     pa.shadow_opa, pa.shadow_offset_y, pa.handle_style, pa.handle_color,
                     pa.widget_spacing, pa.card_style, pa.button_style, pa.progress_style,
-                    pa.background_style, pa.card_corners, pa.small_text, pa.button_radius_size) ==
+                    pa.background_style, pa.card_corners, pa.small_text, pa.button_radius_size,
+                    a.dark.temps, a.light.temps) ==
                std::tie(pb.border_radius_size, pb.border_width, pb.border_opacity,
                         pb.shadow_intensity, pb.shadow_opa, pb.shadow_offset_y, pb.handle_style,
                         pb.handle_color, pb.widget_spacing, pb.card_style, pb.button_style,
                         pb.progress_style, pb.background_style, pb.card_corners, pb.small_text,
-                        pb.button_radius_size);
+                        pb.button_radius_size, b.dark.temps, b.light.temps);
 }
 
 // Every field a theme sets. glass and dark are the manager's own flags,
