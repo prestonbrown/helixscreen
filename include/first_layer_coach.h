@@ -60,6 +60,8 @@ inline constexpr int kStripCount = 6;
 inline constexpr int kFineStepMicrons = 25;
 /// No strip goes further below the run's starting offset than this.
 inline constexpr int kMaxDropMicrons = 250;
+/// One hand nudge of the offset while the strips print.
+inline constexpr int kNudgeMicrons = 10;
 
 /// One pass: the offsets its strips print at, relative to the offset the run
 /// starts from, highest first, so the riskiest strip prints last.
@@ -271,7 +273,7 @@ class Session {
     /// @p current_offset_microns. Refuses (false, nothing changes) when the
     /// offset is unknown or the pass has no strips.
     bool start(const Pass& pass, std::optional<int> current_offset_microns,
-               const OffsetLimits& limits = {});
+               const OffsetLimits& limits = {}, float layer_height_mm = 0.2f);
     /// The print reached "printing".
     void on_print_started();
     /// A line from the G-code response stream. True when it was a marker.
@@ -305,6 +307,18 @@ class Session {
     /// above), it holds the offset in effect.
     bool back_to_start();
 
+    /// Move the offset by @p delta_microns from what was last asked for, while
+    /// a strip is printing, and stop descending: every later strip prints at
+    /// the offset last set. Not a back-off: the strip stays pickable and is no
+    /// too-low witness. The move stays inside offset_bounds() and no further
+    /// under the start than drop_limit_microns() allows Too high. False
+    /// (nothing sent) outside those strips or at the limit.
+    bool nudge(int delta_microns);
+    /// Whether nudge() would send anything.
+    bool can_nudge(int delta_microns) const {
+        return nudge_target(delta_microns).has_value();
+    }
+
     /// After the print, put the starting offset back while the strips are
     /// judged: the printer keeps the last strip's offset otherwise, and the
     /// next print would start at it. A pick then sends the chosen offset from
@@ -324,7 +338,7 @@ class Session {
         bool backed_off = false;
         /// It may be picked: it printed, at one offset.
         bool candidate = false;
-        /// It printed after a back-off, at the height the descent stopped at.
+        /// It printed after the descent stopped, at the height the user set.
         bool held = false;
     };
     std::vector<StripResult> strips() const;
@@ -374,6 +388,9 @@ class Session {
   private:
     void on_send(float mm);
     bool back_off_to(int target_microns, int watching_microns);
+    std::optional<int> nudge_target(int delta_microns) const;
+    /// Remember the strip extruding when the user first stops the descent.
+    void take_over();
     /// The offset the strip printing now is at: what the user is looking at.
     int printing_at() const;
     float clamp_mm(float mm) const;
@@ -386,6 +403,11 @@ class Session {
     int asked_ = 0;
     /// A sent adjustment the printer has not reported back yet.
     bool pending_ = false;
+    /// Offsets sent since the printer last reported the one asked for.
+    std::vector<int> unreported_;
+    float layer_height_mm_ = 0.2f;
+    /// 0-based strip extruding when the user stopped the descent.
+    std::optional<int> takeover_strip_;
     std::optional<int> backed_off_strip_;
     std::optional<int> backed_off_from_;
     int printing_strip_ = 0;

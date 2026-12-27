@@ -7194,6 +7194,7 @@
   <translation tag="Z offset found" ko="Z 오프셋 감지됨"/>
   <translation tag="Z offset not set" ko="Z 오프셋 설정되지 않음"/>
   <translation tag="Z offset now" ko="현재 Z 오프셋"/>
+  <translation tag="Z offset, 0.01 mm steps" ko="Z 오프셋, 0.01 mm 단위"/>
   <translation tag="Z probes for bed leveling and mesh generation" ko="베드 수평 보정 및 메시 생성을 위한 Z 프로브"/>
   <translation tag="Z tilt" ko="Z-Tilt"/>
   <translation tag="Z {:.2f} mm" ko="Z {:.2f} mm"/>
@@ -7676,6 +7677,7 @@
   <translation tag="{} steps · about {} min" ko="{}단계 · 약 {}분"/>
   <translation tag="{} steps · {} min" ko="{}단계 · {}분"/>
   <translation tag="{} stopped" ko="{} 중지됨"/>
+  <translation tag="{} strips, {} mm apart" ko="스트립 {}개, 간격 {} mm"/>
   <translation tag="{} target set to {}°C" ko="{0} 목표 온도가 {1}°C(으)로 설정됨"/>
   <translation tag="{} temperature reading failed" ko="{} 온도 읽기 실패"/>
   <translation tag="{} things left to confirm" ko="확인할 항목 {}개 남음"/>

@@ -484,16 +484,19 @@ int Session::planned_microns(int strip) const {
 }
 
 bool Session::start(const Pass& pass, std::optional<int> current_offset_microns,
-                    const OffsetLimits& limits) {
+                    const OffsetLimits& limits, float layer_height_mm) {
     if (!current_offset_microns || pass.relative_microns.empty()) {
         return false;
     }
     pass_ = pass;
     limits_ = limits;
+    layer_height_mm_ = layer_height_mm;
     start_ = *current_offset_microns;
     file_restore_ = start_;
     asked_ = start_;
     pending_ = false;
+    unreported_.clear();
+    takeover_strip_.reset();
     backed_off_strip_.reset();
     backed_off_from_.reset();
     printing_strip_ = 0;
@@ -512,6 +515,7 @@ void Session::on_send(float mm) {
         return;
     }
     pending_ = true;
+    unreported_.push_back(target);
     if (send_) {
         send_(Adjustment{delta, target});
     }
@@ -564,6 +568,15 @@ void Session::on_offset_reported(int microns) {
         return;
     }
     const int strips = static_cast<int>(pass_.relative_microns.size());
+    if (pending_ && microns != asked_ && microns == file_restore_ &&
+        std::find(unreported_.begin(), unreported_.end(), microns) != unreported_.end()) {
+        // A late report of an earlier tap that passed through the start offset:
+        // not the file putting it back.
+        return;
+    }
+    if (microns == asked_) {
+        unreported_.clear();
+    }
     if (!core_.plan_done() && printing_strip_ >= strips && microns == file_restore_ &&
         microns != asked_) {
         // The file's restore after the last strip, reported ahead of the done
@@ -599,7 +612,9 @@ void Session::on_print_ended() {
 }
 
 int Session::printing_at() const {
-    if (core_.mode() == Mode::Manual || printing_strip_ < 1) {
+    // Once the next strip's marker is in, what was asked is that strip's.
+    if (printing_strip_ < 1 ||
+        (core_.mode() == Mode::Manual && core_.position() == printing_strip_)) {
         return asked_;
     }
     // What the printer reported while that strip printed, else its plan.
@@ -617,13 +632,16 @@ bool Session::back_off_to(int target_microns, int watching_microns) {
         backed_off_strip_ = printing_strip_ - 1;
         backed_off_from_ = watching_microns;
     }
+    take_over();
     return core_.hold(to_mm(target_microns));
 }
 
 bool Session::back_up_one_step() {
     const int printing = printing_strip_;
     const int watching = printing_at();
-    int target = watching + pass_.step_microns;
+    // A back-off never lowers what is already set.
+    int target =
+        std::max(watching, core_.mode() == Mode::Manual ? asked_ : watching) + pass_.step_microns;
     if (core_.mode() == Mode::Ramp && printing > 1) {
         target = std::max(planned_microns(printing - 2), watching);
         if (target == watching) {
@@ -635,7 +653,39 @@ bool Session::back_up_one_step() {
 
 bool Session::back_to_start() {
     const int watching = printing_at();
-    return back_off_to(std::max(start_, watching), watching);
+    const int held = core_.mode() == Mode::Manual ? asked_ : watching;
+    return back_off_to(std::max({start_, watching, held}), watching);
+}
+
+void Session::take_over() {
+    if (!takeover_strip_ && printing_strip_ > 0) {
+        takeover_strip_ = printing_strip_ - 1;
+    }
+}
+
+std::optional<int> Session::nudge_target(int delta_microns) const {
+    if (core_.state() != State::Printing || core_.plan_done() || printing_strip_ < 1) {
+        return std::nullopt;
+    }
+    const OffsetBounds b = offset_bounds(start_, limits_);
+    const int floor =
+        std::max(b.floor_microns, start_ - drop_limit_microns(Answer::TooHigh, layer_height_mm_));
+    if (delta_microns > 0 && asked_ < b.ceiling_microns) {
+        return std::min(asked_ + delta_microns, b.ceiling_microns);
+    }
+    if (delta_microns < 0 && asked_ > floor) {
+        return std::max(asked_ + delta_microns, floor);
+    }
+    return std::nullopt;
+}
+
+bool Session::nudge(int delta_microns) {
+    const auto target = nudge_target(delta_microns);
+    if (!target) {
+        return false;
+    }
+    take_over();
+    return core_.hold(to_mm(*target));
 }
 
 std::vector<Session::StripResult> Session::strips() const {
@@ -651,7 +701,7 @@ std::vector<Session::StripResult> Session::strips() const {
             // gone out and the print ended before it began.
             r.printed_microns = to_microns(*v);
             r.candidate = true;
-            r.held = backed_off_strip_ && i > *backed_off_strip_;
+            r.held = takeover_strip_ && i > *takeover_strip_;
         }
         out.push_back(r);
     }

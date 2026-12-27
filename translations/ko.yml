@@ -7373,6 +7373,7 @@ translations:
   Z offset found: 'Z 오프셋 감지됨'
   Z offset not set: 'Z 오프셋 설정되지 않음'
   Z offset now: '현재 Z 오프셋'
+  Z offset, 0.01 mm steps: 'Z 오프셋, 0.01 mm 단위'
   Z probes for bed leveling and mesh generation: '베드 수평 보정 및 메시 생성을 위한 Z 프로브'
   Z tilt: 'Z-Tilt'
   Z {:.2f} mm: Z {:.2f} mm
@@ -7854,6 +7855,7 @@ translations:
   '{} steps · {} min': '{}단계 · {}분'
   '{} stopped': '{} 중지됨'
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} 연결이 끊어졌습니다. 이미 실행 중인 주기는 건조기에서 계속 진행됩니다.'
+  '{} strips, {} mm apart': '스트립 {}개, 간격 {} mm'
   '{} target set to {}°C': '{0} 목표 온도가 {1}°C(으)로 설정됨'
   '{} temperature reading failed': '{} 온도 읽기 실패'
   '{} things left to confirm': '확인할 항목 {}개 남음'

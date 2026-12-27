@@ -7375,6 +7375,7 @@ translations:
   Z offset found: ''
   Z offset not set: ''
   Z offset now: ''
+  Z offset, 0.01 mm steps: ''
   Z probes for bed leveling and mesh generation: Z probes for bed levelling and mesh generation
   Z tilt: ''
   Z {:.2f} mm: ''
@@ -7856,6 +7857,7 @@ translations:
   '{} steps · {} min': ''
   '{} stopped': ''
   '{} is no longer connected. A cycle already running continues on the dryer.': ''
+  '{} strips, {} mm apart': ''
   '{} target set to {}°C': ''
   '{} temperature reading failed': ''
   '{} things left to confirm': ''

@@ -7403,6 +7403,7 @@ translations:
   "Z offset found": "Zオフセットを検出しました"
   Z offset not set: 'Zオフセット未設定'
   Z offset now: 現在のZオフセット
+  Z offset, 0.01 mm steps: 'Zオフセット、0.01 mm 刻み'
   Z probes for bed leveling and mesh generation: ベッドレベリングとメッシュ生成用 Z プローブ
   Z tilt: Zチルト
   Z {:.2f} mm: Z {:.2f} mm
@@ -7891,6 +7892,7 @@ translations:
   '{} steps · {} min': '{}ステップ · {}分'
   '{} stopped': "{}を停止しました"
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} は接続されていません。実行中のサイクルはドライヤー側で続行されます。'
+  '{} strips, {} mm apart': 'ストリップ {} 本、間隔 {} mm'
   '{} target set to {}°C': '{} 目標温度を {}°C に設定しました'
   '{} temperature reading failed': '{} の温度を読み取れません'
   '{} things left to confirm': 確認があと{}件

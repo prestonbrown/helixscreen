@@ -7202,6 +7202,7 @@
   <translation tag="Z offset found" fr="Offset Z trouvé"/>
   <translation tag="Z offset not set" fr="Décalage Z non défini"/>
   <translation tag="Z offset now" fr="Offset Z actuel"/>
+  <translation tag="Z offset, 0.01 mm steps" fr="Offset Z, pas de 0,01 mm"/>
   <translation tag="Z probes for bed leveling and mesh generation" fr="Sondes Z pour la mise à niveau du plateau et la génération de maillage"/>
   <translation tag="Z tilt" fr="Inclinaison Z"/>
   <translation tag="Z {:.2f} mm" fr="Z {:.2f} mm"/>
@@ -7685,6 +7686,7 @@
   <translation tag="{} steps · about {} min" fr="{} étapes · environ {} min"/>
   <translation tag="{} steps · {} min" fr="{} étapes · {} min"/>
   <translation tag="{} stopped" fr="{} arrêtée"/>
+  <translation tag="{} strips, {} mm apart" fr="{} bandes, espacées de {} mm"/>
   <translation tag="{} target set to {}°C" fr="Cible {} réglée à {}°C"/>
   <translation tag="{} temperature reading failed" fr="{} : échec de la mesure de température"/>
   <translation tag="{} things left to confirm" fr="{} éléments à confirmer"/>

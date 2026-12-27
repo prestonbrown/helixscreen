@@ -43,6 +43,7 @@
                     bind_text="flc_offset_text" style_text_font="#font_display" style_text_color="#text"/>
           <text_small name="flc_material"
                       width="100%" bind_text="flc_material_text" style_text_color="#text_muted" long_mode="dots"/>
+          <text_small name="flc_steps" width="100%" bind_text="flc_steps_text" long_mode="wrap" style_text_color="#text"/>
           <text_small width="100%"
                       long_mode="wrap"
                       text="This one is hands-on. Stay at the printer and watch each strip as it prints: if one goes too low, back off at once."/>
@@ -108,13 +109,25 @@
           <lv_obj name="flc_live" flex_flow="column" style_pad_gap="#space_xs" scrollable="false" hidden="true">
             <style name="plain_row"/>
             <bind_flag_if_not_eq subject="flc_stage" flag="hidden" ref_value="2"/>
-            <text_small text="Z offset" style_text_color="#text_muted">
-              <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
-            </text_small>
-            <lv_label name="flc_now_offset"
-                      bind_text="flc_now_offset" style_text_font="#font_display" style_text_color="#text">
-              <bind_style_if_eq name="styles.text_tone_changed" subject="flc_held" ref_value="1"/>
-            </lv_label>
+            <!-- The nudges sit beside the offset, or under it where the column is too narrow. -->
+            <lv_obj flex_flow="row_wrap"
+                    style_flex_main_place="space_between" style_flex_cross_place="end" style_pad_gap="#space_sm"
+                    scrollable="false">
+              <style name="plain_row"/>
+              <lv_obj width="content"
+                      height="content" style_pad_all="0" style_pad_gap="0" style_bg_opa="0" style_border_width="0"
+                      flex_flow="column" scrollable="false">
+                <text_small text="Z offset, 0.01 mm steps" style_text_color="#text_muted"/>
+                <lv_label name="flc_now_offset"
+                          bind_text="flc_now_offset" style_text_font="#font_display" style_text_color="#text">
+                  <bind_style_if_eq name="styles.text_tone_changed" subject="flc_held" ref_value="1"/>
+                </lv_label>
+              </lv_obj>
+              <z_adjust_buttons name="flc_nudge"
+                                width="content" flow="row" gap="#space_sm" btn_w="#button_height" btn_h="#button_height"
+                                radius="#border_radius" head_hidden="true" label_hidden_cond="1" callback="on_flc_nudge"
+                                up_disabled_cond="flc_can_raise eq 0" down_disabled_cond="flc_can_lower eq 0"/>
+            </lv_obj>
             <text_small name="flc_next_text"
                         width="100%" bind_text="flc_next_text" long_mode="dots" style_text_color="#text_muted"/>
             <progress_bar name="flc_progress" bind_value="print_progress_display"/>
