@@ -192,10 +192,8 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
                         out.image.h == fit.h;
     image_changed_ = place_image(parts.image, fitted ? nullptr : &out.image);
 
-    if (regions) {
-        for (const Chip& c : parts.chips)
-            place_glow(c, *regions, out.image);
-    }
+    for (const Chip& c : parts.chips)
+        place_glow(c, regions, out.image);
     if (has_row) {
         home_chips(parts, out.mode);
         // The strip stands at its tallest budget chip, whichever chips show, so
@@ -216,13 +214,22 @@ CalloutLayout CalloutPresenter::apply(const Parts& parts, const ImageRegions* re
     return out;
 }
 
-void CalloutPresenter::place_glow(const Chip& part, const ImageRegions& r,
+void CalloutPresenter::place_glow(const Chip& part, const ImageRegions* regions,
                                   const CalloutRect& image) {
     if (!part.glow || !part.glowing)
         return;
     const auto k = static_cast<size_t>(part.kind);
     if (k >= glow_key_.size())
         return;
+    if (!regions || (part.kind != CalloutKind::Bed && !region_anchor(*regions, part.kind))) {
+        // This picture has no place for the glow; the last one's mask would sit on top of it.
+        if (glow_key_[k] != 0) {
+            plate_glow_set_mask(part.glow, {});
+            glow_key_[k] = 0;
+        }
+        return;
+    }
+    const ImageRegions& r = *regions;
     using callout::detail::px;
     const auto to_px = [&](NormPoint p) {
         return CalloutPoint{px(p.x, image.x, image.w), px(p.y, image.y, image.h)};
@@ -257,10 +264,7 @@ void CalloutPresenter::place_glow(const Chip& part, const ImageRegions& r,
         return;
     }
 
-    const auto a = region_anchor(r, part.kind);
-    if (!a)
-        return;
-    const CalloutPoint source = to_px(*a);
+    const CalloutPoint source = to_px(*region_anchor(r, part.kind));
     uint32_t key = hash_int(hash_int(kFnvBasis, source.x), source.y);
 
     const bool washes = part.kind == CalloutKind::Chamber || part.kind == CalloutKind::Light;
