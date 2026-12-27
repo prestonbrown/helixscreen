@@ -41,7 +41,7 @@ constexpr int kNozzles = 6;
 constexpr int kSwapMs = 1500;
 
 std::string nozzle_name(int number) {
-    return "Nozzle_" + std::to_string(number);
+    return "Nozzle_" + std::to_string(number); // i18n: do not translate (Klipper object name)
 }
 } // namespace
 
