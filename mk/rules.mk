@@ -174,7 +174,10 @@ $(TARGET): $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(CONTRIBUTORS_H) $(APP
 	$(call check_abi_unchanged)
 	$(Q)mkdir -p $(BIN_DIR) $(HOTCODE_DIR)
 	$(ECHO) "$(MAGENTA)$(BOLD)[LD]$(RESET) $@"
-	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) $(filter-out %.a %.h %.hh %.hpp %.hxx %.ld $(HOTCODE_LINK_STAMP),$^),$(LDFLAGS) $(HOTCODE_LINK_FLAGS)) || { \
+	@# A response file: inline, the object list exceeds Linux's 128 KB per-argument
+	@# limit where the object paths are long (build/x86-desktop/obj/...).
+	$(file >$(OBJ_DIR)/$(notdir $@).objs,$(filter-out %.a %.h %.hh %.hpp %.hxx %.ld $(HOTCODE_LINK_STAMP),$^))
+	$(Q)$(call atomic-link,$(CXX) $(CXXFLAGS) @$(OBJ_DIR)/$(notdir $@).objs,$(LDFLAGS) $(HOTCODE_LINK_FLAGS)) || { \
 		echo "$(RED)$(BOLD)✗ Linking failed!$(RESET)"; \
 		echo "$(YELLOW)Command:$(RESET) $(CXX) $(CXXFLAGS) [objects] -o $@ $(LDFLAGS) $(HOTCODE_LINK_FLAGS)"; \
 		exit 1; \
