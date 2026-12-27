@@ -83,8 +83,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager default values after i
         REQUIRE(DisplaySettingsManager::instance().get_display_sleep_sec() == 3600);
     }
 
-    SECTION("brightness defaults to 80") {
-        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 80);
+    SECTION("brightness defaults to 100") {
+        REQUIRE(DisplaySettingsManager::instance().get_brightness() == 100);
     }
 
     SECTION("sleep_while_printing defaults to true") {

@@ -169,7 +169,7 @@ const std::vector<Row>& rows() {
         {"settings_sleep_while_printing", Mgr::Display, false, "/display/sleep_while_printing",
          true, 1, 0, 1, "sleep_while_printing", true, SETB(dm().set_sleep_while_printing),
          GET(dm().get_sleep_while_printing), SUBJ(dm().subject_sleep_while_printing)},
-        {"settings_brightness", Mgr::Display, false, "/brightness", false, 80, 10, 100,
+        {"settings_brightness", Mgr::Display, false, "/brightness", false, 100, 10, 100,
          "brightness", true, SETI(dm().set_brightness), GET(dm().get_brightness),
          SUBJ(dm().subject_brightness)},
         {"settings_use_system_keyboard", Mgr::Display, false, "/display/use_system_keyboard", true,
