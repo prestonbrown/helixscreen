@@ -1791,6 +1791,7 @@ translations:
   Discard all: 'Descartar todo'
   Discard changes?: "¿Descartar cambios?"
   "Discard failed: {}": "No se pudo descartar: {}"
+  Discard print: "Descartar impresión"
   Discard this print?: "¿Descartar esta impresión?"
   Disconnected: Desconectado
   Disconnected Time: Tiempo desconectado
@@ -3413,7 +3414,7 @@ translations:
   Lower fan speed?: '¿Reducir la velocidad del ventilador?'
   Lower nozzle: "Bajar boquilla"
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Baja los micropasos o la velocidad máxima en la configuración de la impresora, y reinicia el firmware.
-  Lower the nozzle until it touches the print.: "Baje la boquilla hasta que toque la impresión."
+  Lower the nozzle until it just touches the print.: "Baje la boquilla hasta que apenas toque la impresión."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Baja la temperatura en el perfil de filamento del laminador, o sube max_temp solo si el hotend lo admite.
   Lowest notification level that interrupts with a toast: 'Nivel de notificación más bajo que interrumpe con un aviso emergente'
   M to toggle: M para alternar
@@ -4488,7 +4489,7 @@ translations:
   Print file could not be opened: 'No se pudo abrir el archivo de impresión'
   Print file could not be read: 'No se pudo leer el archivo de impresión'
   Print history will show the rewritten name: El historial de impresión mostrará el nombre reescrito
-  Print is still stuck to the bed: "La impresión sigue pegada"
+  Print is still stuck to the bed: "La pieza sigue pegada a la cama"
   Print issue detected: Problema de impresión detectado
   Print it again: Imprimir de nuevo
   Print jobs waiting to run: Trabajos en espera de impresión
@@ -4721,7 +4722,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: "Sube y baja la cama o el pórtico en todo su recorrido."
   Raise bed: "Subir cama"
   Raise nozzle: "Subir boquilla"
-  Raise the bed until the print touches the nozzle.: "Suba la cama hasta que la impresión toque la boquilla."
+  Raise the bed until the print just touches the nozzle.: "Suba la cama hasta que la impresión apenas toque la boquilla."
   Ramming: 'Compactación'
   'Ramp: band {} of {}': 'Rampa: franja {} de {}'
   'Ramp: base layers': 'Rampa: capas base'
@@ -4753,7 +4754,7 @@ translations:
   Ready for filament operations: Listo para operaciones de filamento
   Ready to calibrate: Listo para calibrar
   Ready to extrude: 'Listo para extruir'
-  Ready. The nozzle goes back down to where the print stopped.: "Listo. La boquilla vuelve a bajar a donde se detuvo la impresión."
+  Ready. The print continues from where it stopped.: "Listo. La impresión continúa desde donde se detuvo."
   Rear: 'Atrás'
   Rear Left: 'Atrás izquierda'
   Rear Right: 'Atrás derecha'

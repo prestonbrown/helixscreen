@@ -321,7 +321,7 @@ analysis (`helix_analysis.py`) writes for every G-code file on upload, in the fo
 | Step | What happens |
 |------|-------------|
 | Offer | `status`, then `plan`. A long scan answers `pending` and follows with `helix_print:plr_plan_ready` (delivered as `notify_plr_plan_ready`); the wizard asks `plan` again then. A `plan_ready` carrying `error`, or a plan still `pending` after `plan_ready`, fails the wizard with that message instead of starting the scan over |
-| Checks | File (its display name, as Print Status shows it), layer, Z, outage age and bed reading from the plan; the confirmations asked before anything moves: `part_attached`, plus `nozzle_clear` at tier 1, `accept_no_mesh` for a `mesh_unavailable` warning, `accept_next_layer` for a `layer_start` warning, `accept_cold_bed` when the bed has cooled more than `kPlrColdBedDiffC` below target, and anything else in the plan's `requires` |
+| Checks | File (its display name, as Print Status shows it), layer and Z from the plan; the confirmations asked before anything moves: `part_attached`, plus `nozzle_clear` at tier 1, `accept_no_mesh` for a `mesh_unavailable` warning, `accept_next_layer` for a `layer_start` warning, `accept_cold_bed` when the bed has cooled more than `kPlrColdBedDiffC` below target, and anything else in the plan's `requires` |
 | Preparing | `prepare`: steps `bed_wait`, `chamber_wait`, `nozzle_in_place` (bed and nozzle heat together where the nozzle stopped, so the print re-grips and the nozzle lets go of it before anything moves), then on the generic backend `lift`, `nozzle_standby` (the nozzle drops to standby until commit re-heats it), `home_xy`, and at tier 1 `position` (over the resume point); the QIDI backend's prepare runs `nozzle_standby` after the heat and moves nothing, and the Checks button reads Start Heating there instead of Heat and Home (`plr_prepare_moves_head()`). `helix_print:plr_progress` (`notify_plr_progress`, `{plan_id, step, state}` with state `running` / `done` / `failed`) names each; the wizard shows the `running` step and the live bed temperature |
 | ZStep | Tier 2 confirms the height the steppers held (`z_confirmed`); the text follows `plr_z_step_kind()`: lifted and homed on the generic backend, not moved since the outage on QIDI. Tier 1 jogs the nozzle down to touch the part (`z_jogged`), 0.05 / 0.1 / 1 mm steps through the motion panel's coalesced relative move, on the Z adjuster the Z offset calibration uses (its tape with `bed="none"`, step chips and a Raise / Lower pair named for what moves on Z; the tape gives way at the micro breakpoint); Resume stays disabled until a downward jog has landed (the part top is where the user lowered the nozzle to), and waits while a jog is still moving |
 | Committing | `commit` with every confirmation given and `z_reference` `part_top` (tier 1) or `trusted` (tier 2): steps `bed_wait`, `chamber_wait`, `nozzle_in_place` (back to print temperature where the nozzle stands), then on the generic backend `z_reference` (tier 1), `restore`, `heat_nozzle`, `purge`, `move_to_resume`, `start`; the QIDI backend's commit runs its heat steps inside `start`; the print starts at the resume offset |
@@ -1100,8 +1100,8 @@ its strings, so the button handlers never re-derive the backend or re-check the
 invariant against live state that may have moved on between the offer and the
 tap. The modal itself stays backend-agnostic: primary button runs
 `plan.resume_gcode`, or opens the wizard when the plan carries a
-`plan.resume_rpc` (GENERIC); secondary runs `plan.discard_gcode` **or**
-`plan.discard_rpc_method`.
+`plan.resume_rpc` (GENERIC); secondary asks once more, then runs
+`plan.discard_gcode` **or** `plan.discard_rpc_method`.
 
 ### Filename safety
 

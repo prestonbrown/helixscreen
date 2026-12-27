@@ -1666,6 +1666,7 @@
   <translation tag="Discard all" pt="Descartar tudo"/>
   <translation tag="Discard changes?" pt="Descartar alterações?"/>
   <translation tag="Discard failed: {}" pt="Falha ao descartar: {}"/>
+  <translation tag="Discard print" pt="Descartar impressão"/>
   <translation tag="Discard this print?" pt="Descartar esta impressão?"/>
   <translation tag="Disconnected" pt="Desconectado"/>
   <translation tag="Disconnected Time" pt="Tempo Desconectado"/>
@@ -3271,7 +3272,7 @@
   <translation tag="Lower fan speed?" pt="Reduzir a velocidade da ventoinha?"/>
   <translation tag="Lower nozzle" pt="Baixar bico"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." pt="Reduza os micropassos ou a velocidade máxima na configuração da impressora e reinicie o firmware."/>
-  <translation tag="Lower the nozzle until it touches the print." pt="Desça o bico até tocar a impressão."/>
+  <translation tag="Lower the nozzle until it just touches the print." pt="Desça o bico até tocar levemente a impressão."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." pt="Reduza a temperatura no perfil de filamento do fatiador, ou aumente max_temp somente se o hotend suportar."/>
   <translation tag="Lowest notification level that interrupts with a toast" pt="Nível de notificação mais baixo que interrompe com um aviso flutuante"/>
   <translation tag="M to toggle" pt="M para alternar"/>
@@ -4560,7 +4561,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." pt="Suba e desça a mesa ou o pórtico em todo o curso."/>
   <translation tag="Raise bed" pt="Subir mesa"/>
   <translation tag="Raise nozzle" pt="Subir bico"/>
-  <translation tag="Raise the bed until the print touches the nozzle." pt="Suba a mesa até a impressão tocar o bico."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." pt="Suba a mesa até a impressão tocar levemente o bico."/>
   <translation tag="Ramming" pt="Compactação"/>
   <translation tag="Ramp: band {} of {}" pt="Rampa: faixa {} de {}"/>
   <translation tag="Ramp: base layers" pt="Rampa: camadas de base"/>
@@ -4593,7 +4594,7 @@
   <translation tag="Ready for filament operations" pt="Pronto para operações de filamento"/>
   <translation tag="Ready to calibrate" pt="Pronto para calibrar"/>
   <translation tag="Ready to extrude" pt="Pronto para extrudar"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." pt="Pronto. O bico desce de volta até onde a impressão parou."/>
+  <translation tag="Ready. The print continues from where it stopped." pt="Pronto. A impressão continua de onde parou."/>
   <translation tag="Rear" pt="Trás"/>
   <translation tag="Rear Left" pt="Trás esquerda"/>
   <translation tag="Rear Right" pt="Trás direita"/>

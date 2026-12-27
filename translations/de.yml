@@ -1791,6 +1791,7 @@ translations:
   Discard all: 'Alle verwerfen'
   Discard changes?: "Änderungen verwerfen?"
   "Discard failed: {}": "Verwerfen fehlgeschlagen: {}"
+  Discard print: "Druck verwerfen"
   Discard this print?: "Diesen Druck verwerfen?"
   Disconnected: Getrennt
   Disconnected Time: Getrennte Zeit
@@ -3413,7 +3414,7 @@ translations:
   Lower fan speed?: 'Lüfterdrehzahl senken?'
   Lower nozzle: "Düse senken"
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Microsteps oder Maximalgeschwindigkeit in der Druckerkonfiguration senken, dann die Firmware neu starten.
-  Lower the nozzle until it touches the print.: "Senken Sie die Düse, bis sie den Druck berührt."
+  Lower the nozzle until it just touches the print.: "Senken Sie die Düse, bis sie den Druck gerade berührt."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Temperatur im Filamentprofil des Slicers senken, oder max_temp nur erhöhen, wenn das Hotend dafür ausgelegt ist.
   Lowest notification level that interrupts with a toast: 'Niedrigste Benachrichtigungsstufe, die mit einer Einblendung unterbricht'
   M to toggle: M zum Umschalten
@@ -4721,7 +4722,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: "Bett oder Portal über den ganzen Weg auf und ab fahren."
   Raise bed: "Heizbett anheben"
   Raise nozzle: "Düse anheben"
-  Raise the bed until the print touches the nozzle.: "Heben Sie das Heizbett an, bis der Druck die Düse berührt."
+  Raise the bed until the print just touches the nozzle.: "Heben Sie das Heizbett an, bis der Druck die Düse gerade berührt."
   Ramming: 'Ramming'
   'Ramp: band {} of {}': 'Rampe: Bereich {} von {}'
   'Ramp: base layers': 'Rampe: Basisschichten'
@@ -4753,7 +4754,7 @@ translations:
   Ready for filament operations: Bereit für Filament-Vorgänge
   Ready to calibrate: Bereit zur Kalibrierung
   Ready to extrude: 'Bereit zum Extrudieren'
-  Ready. The nozzle goes back down to where the print stopped.: "Bereit. Die Düse senkt sich wieder dorthin, wo der Druck stoppte."
+  Ready. The print continues from where it stopped.: "Bereit. Der Druck geht dort weiter, wo er stoppte."
   Rear: 'Hinten'
   Rear Left: 'Hinten links'
   Rear Right: 'Hinten rechts'

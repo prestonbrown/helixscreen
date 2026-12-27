@@ -1666,6 +1666,7 @@
   <translation tag="Discard all" de="Alle verwerfen"/>
   <translation tag="Discard changes?" de="Änderungen verwerfen?"/>
   <translation tag="Discard failed: {}" de="Verwerfen fehlgeschlagen: {}"/>
+  <translation tag="Discard print" de="Druck verwerfen"/>
   <translation tag="Discard this print?" de="Diesen Druck verwerfen?"/>
   <translation tag="Disconnected" de="Getrennt"/>
   <translation tag="Disconnected Time" de="Getrennte Zeit"/>
@@ -3271,7 +3272,7 @@
   <translation tag="Lower fan speed?" de="Lüfterdrehzahl senken?"/>
   <translation tag="Lower nozzle" de="Düse senken"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." de="Microsteps oder Maximalgeschwindigkeit in der Druckerkonfiguration senken, dann die Firmware neu starten."/>
-  <translation tag="Lower the nozzle until it touches the print." de="Senken Sie die Düse, bis sie den Druck berührt."/>
+  <translation tag="Lower the nozzle until it just touches the print." de="Senken Sie die Düse, bis sie den Druck gerade berührt."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." de="Temperatur im Filamentprofil des Slicers senken, oder max_temp nur erhöhen, wenn das Hotend dafür ausgelegt ist."/>
   <translation tag="Lowest notification level that interrupts with a toast" de="Niedrigste Benachrichtigungsstufe, die mit einer Einblendung unterbricht"/>
   <translation tag="M to toggle" de="M zum Umschalten"/>
@@ -4560,7 +4561,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." de="Bett oder Portal über den ganzen Weg auf und ab fahren."/>
   <translation tag="Raise bed" de="Heizbett anheben"/>
   <translation tag="Raise nozzle" de="Düse anheben"/>
-  <translation tag="Raise the bed until the print touches the nozzle." de="Heben Sie das Heizbett an, bis der Druck die Düse berührt."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." de="Heben Sie das Heizbett an, bis der Druck die Düse gerade berührt."/>
   <translation tag="Ramming" de="Ramming"/>
   <translation tag="Ramp: band {} of {}" de="Rampe: Bereich {} von {}"/>
   <translation tag="Ramp: base layers" de="Rampe: Basisschichten"/>
@@ -4593,7 +4594,7 @@
   <translation tag="Ready for filament operations" de="Bereit für Filament-Vorgänge"/>
   <translation tag="Ready to calibrate" de="Bereit zur Kalibrierung"/>
   <translation tag="Ready to extrude" de="Bereit zum Extrudieren"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." de="Bereit. Die Düse senkt sich wieder dorthin, wo der Druck stoppte."/>
+  <translation tag="Ready. The print continues from where it stopped." de="Bereit. Der Druck geht dort weiter, wo er stoppte."/>
   <translation tag="Rear" de="Hinten"/>
   <translation tag="Rear Left" de="Hinten links"/>
   <translation tag="Rear Right" de="Hinten rechts"/>

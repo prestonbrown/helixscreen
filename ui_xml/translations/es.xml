@@ -1666,6 +1666,7 @@
   <translation tag="Discard all" es="Descartar todo"/>
   <translation tag="Discard changes?" es="¿Descartar cambios?"/>
   <translation tag="Discard failed: {}" es="No se pudo descartar: {}"/>
+  <translation tag="Discard print" es="Descartar impresión"/>
   <translation tag="Discard this print?" es="¿Descartar esta impresión?"/>
   <translation tag="Disconnected" es="Desconectado"/>
   <translation tag="Disconnected Time" es="Tiempo desconectado"/>
@@ -3271,7 +3272,7 @@
   <translation tag="Lower fan speed?" es="¿Reducir la velocidad del ventilador?"/>
   <translation tag="Lower nozzle" es="Bajar boquilla"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." es="Baja los micropasos o la velocidad máxima en la configuración de la impresora, y reinicia el firmware."/>
-  <translation tag="Lower the nozzle until it touches the print." es="Baje la boquilla hasta que toque la impresión."/>
+  <translation tag="Lower the nozzle until it just touches the print." es="Baje la boquilla hasta que apenas toque la impresión."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." es="Baja la temperatura en el perfil de filamento del laminador, o sube max_temp solo si el hotend lo admite."/>
   <translation tag="Lowest notification level that interrupts with a toast" es="Nivel de notificación más bajo que interrumpe con un aviso emergente"/>
   <translation tag="M to toggle" es="M para alternar"/>
@@ -4329,7 +4330,7 @@
   <translation tag="Print hours between nozzle changes. Off hides this meter." es="Horas de impresión entre cambios de boquilla. Desactivado oculta este contador."/>
   <translation tag="Print hours between rail cleaning and lubrication. Off hides this meter." es="Horas de impresión entre limpieza y lubricación de los rieles. Desactivado oculta este contador."/>
   <translation tag="Print hours this week and lifetime totals" es="Horas de impresión de esta semana y totales históricos"/>
-  <translation tag="Print is still stuck to the bed" es="La impresión sigue pegada"/>
+  <translation tag="Print is still stuck to the bed" es="La pieza sigue pegada a la cama"/>
   <translation tag="Print issue detected" es="Problema de impresión detectado"/>
   <translation tag="Print it again" es="Imprimir de nuevo"/>
   <translation tag="Print jobs waiting to run" es="Trabajos en espera de impresión"/>
@@ -4560,7 +4561,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." es="Sube y baja la cama o el pórtico en todo su recorrido."/>
   <translation tag="Raise bed" es="Subir cama"/>
   <translation tag="Raise nozzle" es="Subir boquilla"/>
-  <translation tag="Raise the bed until the print touches the nozzle." es="Suba la cama hasta que la impresión toque la boquilla."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." es="Suba la cama hasta que la impresión apenas toque la boquilla."/>
   <translation tag="Ramming" es="Compactación"/>
   <translation tag="Ramp: band {} of {}" es="Rampa: franja {} de {}"/>
   <translation tag="Ramp: base layers" es="Rampa: capas base"/>
@@ -4593,7 +4594,7 @@
   <translation tag="Ready for filament operations" es="Listo para operaciones de filamento"/>
   <translation tag="Ready to calibrate" es="Listo para calibrar"/>
   <translation tag="Ready to extrude" es="Listo para extruir"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." es="Listo. La boquilla vuelve a bajar a donde se detuvo la impresión."/>
+  <translation tag="Ready. The print continues from where it stopped." es="Listo. La impresión continúa desde donde se detuvo."/>
   <translation tag="Rear" es="Atrás"/>
   <translation tag="Rear Left" es="Atrás izquierda"/>
   <translation tag="Rear Right" es="Atrás derecha"/>

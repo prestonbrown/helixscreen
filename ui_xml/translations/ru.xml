@@ -1723,6 +1723,7 @@
   <translation tag="Discard all" ru="Отменить все"/>
   <translation tag="Discard changes?" ru="Отменить изменения?"/>
   <translation tag="Discard failed: {}" ru="Не удалось отменить: {}"/>
+  <translation tag="Discard print" ru="Удалить данные"/>
   <translation tag="Discard this print?" ru="Удалить данные этой печати?"/>
   <translation tag="Disconnected" ru="Отключено"/>
   <translation tag="Disconnected Time" ru="Время отключения"/>
@@ -3331,7 +3332,7 @@
   <translation tag="Lower fan speed?" ru="Снизить скорость вентилятора?"/>
   <translation tag="Lower nozzle" ru="Опустить сопло"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." ru="Уменьшите микрошаг или максимальную скорость в конфигурации принтера, затем перезапустите прошивку."/>
-  <translation tag="Lower the nozzle until it touches the print." ru="Опускайте сопло, пока оно не коснётся модели."/>
+  <translation tag="Lower the nozzle until it just touches the print." ru="Опускайте сопло, пока оно слегка не коснётся модели."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." ru="Снизьте температуру в профиле филамента в слайсере или увеличьте max_temp, только если хотэнд на неё рассчитан."/>
   <translation tag="Lowest notification level that interrupts with a toast" ru="Минимальный уровень уведомления, прерывающий всплывающим сообщением"/>
   <translation tag="M to toggle" ru="M для переключения"/>
@@ -4632,7 +4633,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." ru="Поднимите и опустите стол или портал на весь ход."/>
   <translation tag="Raise bed" ru="Поднять стол"/>
   <translation tag="Raise nozzle" ru="Поднять сопло"/>
-  <translation tag="Raise the bed until the print touches the nozzle." ru="Поднимайте стол, пока модель не коснётся сопла."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." ru="Поднимайте стол, пока модель слегка не коснётся сопла."/>
   <translation tag="Ramming" ru="Рэмминг"/>
   <translation tag="Ramp: band {} of {}" ru="Рампа: полоса {} из {}"/>
   <translation tag="Ramp: base layers" ru="Рампа: базовые слои"/>
@@ -4665,7 +4666,7 @@
   <translation tag="Ready for filament operations" ru="Готово к операциям с филаментом"/>
   <translation tag="Ready to calibrate" ru="Готов к калибровке"/>
   <translation tag="Ready to extrude" ru="Готово к экструзии"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." ru="Готово. Сопло опустится туда, где печать остановилась."/>
+  <translation tag="Ready. The print continues from where it stopped." ru="Готово. Печать продолжится с места остановки."/>
   <translation tag="Rear" ru="Сзади"/>
   <translation tag="Rear Left" ru="Сзади слева"/>
   <translation tag="Rear Right" ru="Сзади справа"/>

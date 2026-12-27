@@ -1674,6 +1674,7 @@
   <translation tag="Discard all" fr="Tout abandonner"/>
   <translation tag="Discard changes?" fr="Annuler les modifications ?"/>
   <translation tag="Discard failed: {}" fr="Échec de l&apos;abandon : {}"/>
+  <translation tag="Discard print" fr="Abandonner l&apos;impression"/>
   <translation tag="Discard this print?" fr="Abandonner cette impression ?"/>
   <translation tag="Disconnected" fr="Déconnecté"/>
   <translation tag="Disconnected Time" fr="Temps de déconnexion"/>
@@ -3279,7 +3280,7 @@
   <translation tag="Lower fan speed?" fr="Réduire la vitesse du ventilateur ?"/>
   <translation tag="Lower nozzle" fr="Abaisser la buse"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." fr="Réduisez les micropas ou la vitesse maximale dans la configuration de l&apos;imprimante, puis redémarrez le firmware."/>
-  <translation tag="Lower the nozzle until it touches the print." fr="Descendez la buse jusqu&apos;à ce qu&apos;elle touche l&apos;impression."/>
+  <translation tag="Lower the nozzle until it just touches the print." fr="Descendez la buse jusqu&apos;à ce qu&apos;elle effleure l&apos;impression."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." fr="Baissez la température dans le profil de filament du trancheur, ou augmentez max_temp seulement si la hotend le supporte."/>
   <translation tag="Lowest notification level that interrupts with a toast" fr="Niveau de notification le plus bas qui interrompt par une notification éphémère"/>
   <translation tag="M to toggle" fr="M pour basculer"/>
@@ -4337,7 +4338,7 @@
   <translation tag="Print hours between nozzle changes. Off hides this meter." fr="Heures d’impression entre deux changements de buse. Désactivé masque ce compteur."/>
   <translation tag="Print hours between rail cleaning and lubrication. Off hides this meter." fr="Heures d’impression entre deux nettoyages et graissages des rails. Désactivé masque ce compteur."/>
   <translation tag="Print hours this week and lifetime totals" fr="Heures d&apos;impression cette semaine et totaux cumulés"/>
-  <translation tag="Print is still stuck to the bed" fr="L&apos;impression est encore collée"/>
+  <translation tag="Print is still stuck to the bed" fr="Pièce encore collée au plateau"/>
   <translation tag="Print issue detected" fr="Problème d&apos;impression détecté"/>
   <translation tag="Print it again" fr="Réimprimer"/>
   <translation tag="Print jobs waiting to run" fr="Impressions en attente"/>
@@ -4568,7 +4569,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." fr="Montez et descendez le plateau ou le portique sur toute sa course."/>
   <translation tag="Raise bed" fr="Monter le plateau"/>
   <translation tag="Raise nozzle" fr="Monter la buse"/>
-  <translation tag="Raise the bed until the print touches the nozzle." fr="Montez le plateau jusqu&apos;à ce que l&apos;impression touche la buse."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." fr="Montez le plateau jusqu&apos;à ce que l&apos;impression effleure la buse."/>
   <translation tag="Ramming" fr="Bourrage"/>
   <translation tag="Ramp: band {} of {}" fr="Rampe : bande {} sur {}"/>
   <translation tag="Ramp: base layers" fr="Rampe : couches de base"/>
@@ -4601,7 +4602,7 @@
   <translation tag="Ready for filament operations" fr="Prêt pour les opérations filament"/>
   <translation tag="Ready to calibrate" fr="Prêt à calibrer"/>
   <translation tag="Ready to extrude" fr="Prêt à extruder"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." fr="Prêt. La buse redescend là où l&apos;impression s&apos;est arrêtée."/>
+  <translation tag="Ready. The print continues from where it stopped." fr="Prêt. L&apos;impression reprend là où elle s&apos;est arrêtée."/>
   <translation tag="Rear" fr="Arrière"/>
   <translation tag="Rear Left" fr="Arrière gauche"/>
   <translation tag="Rear Right" fr="Arrière droit"/>

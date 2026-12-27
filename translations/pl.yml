@@ -1795,6 +1795,7 @@ translations:
   Discard all: Odrzuć wszystko
   Discard changes?: "Odrzucić zmiany?"
   'Discard failed: {}': 'Odrzucenie nie powiodło się: {}'
+  Discard print: "Odrzuć wydruk"
   Discard this print?: "Odrzucić ten wydruk?"
   Disconnected: Rozłączono
   Disconnected Time: Czas rozłączenia
@@ -3451,7 +3452,7 @@ translations:
   Lower fan speed?: Zmniejszyć prędkość wentylatora?
   Lower nozzle: Opuść dyszę
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Zmniejsz mikrokroki albo maksymalną prędkość w konfiguracji drukarki, potem uruchom ponownie firmware.
-  Lower the nozzle until it touches the print.: "Opuszczaj dyszę, aż dotknie wydruku."
+  Lower the nozzle until it just touches the print.: "Opuszczaj dyszę, aż ledwie dotknie wydruku."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Obniż temperaturę w profilu filamentu w slicerze albo zwiększ max_temp tylko wtedy, gdy hotend jest do tego przystosowany.
   Lowest notification level that interrupts with a toast: Najniższy poziom powiadomień, który przerywa dymkiem
   M to toggle: M, aby przełączyć
@@ -4804,7 +4805,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: Podnieś i opuść stół lub bramę na całym zakresie ruchu.
   Raise bed: Podnieś stół
   Raise nozzle: Podnieś dyszę
-  Raise the bed until the print touches the nozzle.: "Podnoś stół, aż wydruk dotknie dyszy."
+  Raise the bed until the print just touches the nozzle.: "Podnoś stół, aż wydruk ledwie dotknie dyszy."
   Ramming: 'Ramowanie'
   'Ramp: band {} of {}': 'Rampa: pasmo {} z {}'
   'Ramp: base layers': 'Rampa: warstwy bazowe'
@@ -4836,7 +4837,7 @@ translations:
   Ready for filament operations: Gotowa do operacji na filamencie
   Ready to calibrate: Gotowa do kalibracji
   Ready to extrude: 'Gotowe do wytłaczania'
-  Ready. The nozzle goes back down to where the print stopped.: "Gotowe. Dysza opuści się tam, gdzie wydruk się zatrzymał."
+  Ready. The print continues from where it stopped.: "Gotowe. Wydruk będzie kontynuowany od miejsca zatrzymania."
   Rear: Tył
   Rear Left: Tył lewy
   Rear Right: Tył prawy

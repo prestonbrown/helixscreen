@@ -1791,6 +1791,7 @@ translations:
   Discard all: '全部丢弃'
   Discard changes?: "放弃更改？"
   "Discard failed: {}": "丢弃失败：{}"
+  Discard print: "丢弃打印"
   Discard this print?: "丢弃此次打印？"
   Disconnected: 已断开
   Disconnected Time: 已断开时长
@@ -3413,7 +3414,7 @@ translations:
   Lower fan speed?: '降低风扇速度？'
   Lower nozzle: "降低喷嘴"
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: 请降低打印机配置中的细分或最大速度，然后重启固件。
-  Lower the nozzle until it touches the print.: "降低喷嘴，直到接触打印件。"
+  Lower the nozzle until it just touches the print.: "降低喷嘴，直到刚好接触打印件。"
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: 请降低切片软件耗材配置中的温度，或仅在热端支持时调高 max_temp。
   Lowest notification level that interrupts with a toast: '以浮层提醒打断的最低通知级别'
   M to toggle: 按 M 切换
@@ -4721,7 +4722,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: "让热床或龙门全行程升降。"
   Raise bed: "升高热床"
   Raise nozzle: "升高喷嘴"
-  Raise the bed until the print touches the nozzle.: "升高热床，直到打印件接触喷嘴。"
+  Raise the bed until the print just touches the nozzle.: "升高热床，直到打印件刚好接触喷嘴。"
   Ramming: '填充'
   'Ramp: band {} of {}': '自动: 第 {} / {} 段'
   'Ramp: base layers': '自动: 底层'
@@ -4753,7 +4754,7 @@ translations:
   Ready for filament operations: 可进行耗材操作
   Ready to calibrate: 准备校准
   Ready to extrude: '准备挤出'
-  Ready. The nozzle goes back down to where the print stopped.: "准备就绪。喷嘴将降回打印停止的位置。"
+  Ready. The print continues from where it stopped.: "准备就绪。打印将从停止处继续。"
   Rear: '后'
   Rear Left: '左后'
   Rear Right: '右后'

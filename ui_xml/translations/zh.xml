@@ -1666,6 +1666,7 @@
   <translation tag="Discard all" zh="全部丢弃"/>
   <translation tag="Discard changes?" zh="放弃更改？"/>
   <translation tag="Discard failed: {}" zh="丢弃失败：{}"/>
+  <translation tag="Discard print" zh="丢弃打印"/>
   <translation tag="Discard this print?" zh="丢弃此次打印？"/>
   <translation tag="Disconnected" zh="已断开"/>
   <translation tag="Disconnected Time" zh="已断开时长"/>
@@ -3271,7 +3272,7 @@
   <translation tag="Lower fan speed?" zh="降低风扇速度？"/>
   <translation tag="Lower nozzle" zh="降低喷嘴"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." zh="请降低打印机配置中的细分或最大速度，然后重启固件。"/>
-  <translation tag="Lower the nozzle until it touches the print." zh="降低喷嘴，直到接触打印件。"/>
+  <translation tag="Lower the nozzle until it just touches the print." zh="降低喷嘴，直到刚好接触打印件。"/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." zh="请降低切片软件耗材配置中的温度，或仅在热端支持时调高 max_temp。"/>
   <translation tag="Lowest notification level that interrupts with a toast" zh="以浮层提醒打断的最低通知级别"/>
   <translation tag="M to toggle" zh="按 M 切换"/>
@@ -4560,7 +4561,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." zh="让热床或龙门全行程升降。"/>
   <translation tag="Raise bed" zh="升高热床"/>
   <translation tag="Raise nozzle" zh="升高喷嘴"/>
-  <translation tag="Raise the bed until the print touches the nozzle." zh="升高热床，直到打印件接触喷嘴。"/>
+  <translation tag="Raise the bed until the print just touches the nozzle." zh="升高热床，直到打印件刚好接触喷嘴。"/>
   <translation tag="Ramming" zh="填充"/>
   <translation tag="Ramp: band {} of {}" zh="自动: 第 {} / {} 段"/>
   <translation tag="Ramp: base layers" zh="自动: 底层"/>
@@ -4593,7 +4594,7 @@
   <translation tag="Ready for filament operations" zh="可进行耗材操作"/>
   <translation tag="Ready to calibrate" zh="准备校准"/>
   <translation tag="Ready to extrude" zh="准备挤出"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." zh="准备就绪。喷嘴将降回打印停止的位置。"/>
+  <translation tag="Ready. The print continues from where it stopped." zh="准备就绪。打印将从停止处继续。"/>
   <translation tag="Rear" zh="后"/>
   <translation tag="Rear Left" zh="左后"/>
   <translation tag="Rear Right" zh="右后"/>

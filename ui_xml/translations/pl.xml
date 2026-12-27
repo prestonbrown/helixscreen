@@ -1723,6 +1723,7 @@
   <translation tag="Discard all" pl="Odrzuć wszystko"/>
   <translation tag="Discard changes?" pl="Odrzucić zmiany?"/>
   <translation tag="Discard failed: {}" pl="Odrzucenie nie powiodło się: {}"/>
+  <translation tag="Discard print" pl="Odrzuć wydruk"/>
   <translation tag="Discard this print?" pl="Odrzucić ten wydruk?"/>
   <translation tag="Disconnected" pl="Rozłączono"/>
   <translation tag="Disconnected Time" pl="Czas rozłączenia"/>
@@ -3331,7 +3332,7 @@
   <translation tag="Lower fan speed?" pl="Zmniejszyć prędkość wentylatora?"/>
   <translation tag="Lower nozzle" pl="Opuść dyszę"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." pl="Zmniejsz mikrokroki albo maksymalną prędkość w konfiguracji drukarki, potem uruchom ponownie firmware."/>
-  <translation tag="Lower the nozzle until it touches the print." pl="Opuszczaj dyszę, aż dotknie wydruku."/>
+  <translation tag="Lower the nozzle until it just touches the print." pl="Opuszczaj dyszę, aż ledwie dotknie wydruku."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." pl="Obniż temperaturę w profilu filamentu w slicerze albo zwiększ max_temp tylko wtedy, gdy hotend jest do tego przystosowany."/>
   <translation tag="Lowest notification level that interrupts with a toast" pl="Najniższy poziom powiadomień, który przerywa dymkiem"/>
   <translation tag="M to toggle" pl="M, aby przełączyć"/>
@@ -4632,7 +4633,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." pl="Podnieś i opuść stół lub bramę na całym zakresie ruchu."/>
   <translation tag="Raise bed" pl="Podnieś stół"/>
   <translation tag="Raise nozzle" pl="Podnieś dyszę"/>
-  <translation tag="Raise the bed until the print touches the nozzle." pl="Podnoś stół, aż wydruk dotknie dyszy."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." pl="Podnoś stół, aż wydruk ledwie dotknie dyszy."/>
   <translation tag="Ramming" pl="Ramowanie"/>
   <translation tag="Ramp: band {} of {}" pl="Rampa: pasmo {} z {}"/>
   <translation tag="Ramp: base layers" pl="Rampa: warstwy bazowe"/>
@@ -4665,7 +4666,7 @@
   <translation tag="Ready for filament operations" pl="Gotowa do operacji na filamencie"/>
   <translation tag="Ready to calibrate" pl="Gotowa do kalibracji"/>
   <translation tag="Ready to extrude" pl="Gotowe do wytłaczania"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." pl="Gotowe. Dysza opuści się tam, gdzie wydruk się zatrzymał."/>
+  <translation tag="Ready. The print continues from where it stopped." pl="Gotowe. Wydruk będzie kontynuowany od miejsca zatrzymania."/>
   <translation tag="Rear" pl="Tył"/>
   <translation tag="Rear Left" pl="Tył lewy"/>
   <translation tag="Rear Right" pl="Tył prawy"/>

@@ -1666,6 +1666,7 @@
   <translation tag="Discard all" nl="Alles verwerpen"/>
   <translation tag="Discard changes?" nl="Wijzigingen verwerpen?"/>
   <translation tag="Discard failed: {}" nl="Verwerpen mislukt: {}"/>
+  <translation tag="Discard print" nl="Print verwerpen"/>
   <translation tag="Discard this print?" nl="Deze print verwerpen?"/>
   <translation tag="Disconnected" nl="Niet verbonden"/>
   <translation tag="Disconnected Time" nl="Tijd niet verbonden"/>
@@ -3271,7 +3272,7 @@
   <translation tag="Lower fan speed?" nl="Ventilatorsnelheid verlagen?"/>
   <translation tag="Lower nozzle" nl="Nozzle omlaag"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." nl="Verlaag de microsteps of de maximale snelheid in de printerconfiguratie en herstart de firmware."/>
-  <translation tag="Lower the nozzle until it touches the print." nl="Laat de nozzle zakken tot hij de print raakt."/>
+  <translation tag="Lower the nozzle until it just touches the print." nl="Laat de nozzle zakken tot hij de print net raakt."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." nl="Verlaag de temperatuur in het filamentprofiel van de slicer, of verhoog max_temp alleen als de hotend daarvoor geschikt is."/>
   <translation tag="Lowest notification level that interrupts with a toast" nl="Laagste meldingsniveau dat onderbreekt met een pop-upmelding"/>
   <translation tag="M to toggle" nl="M om te wisselen"/>
@@ -4560,7 +4561,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." nl="Beweeg het bed of de gantry over het volledige bereik omhoog en omlaag."/>
   <translation tag="Raise bed" nl="Bed omhoog"/>
   <translation tag="Raise nozzle" nl="Nozzle omhoog"/>
-  <translation tag="Raise the bed until the print touches the nozzle." nl="Breng het bed omhoog tot de print de nozzle raakt."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." nl="Breng het bed omhoog tot de print de nozzle net raakt."/>
   <translation tag="Ramming" nl="Ramming"/>
   <translation tag="Ramp: band {} of {}" nl="Ramp: band {} van {}"/>
   <translation tag="Ramp: base layers" nl="Ramp: basislagen"/>
@@ -4593,7 +4594,7 @@
   <translation tag="Ready for filament operations" nl="Gereed voor filamentacties"/>
   <translation tag="Ready to calibrate" nl="Gereed om te kalibreren"/>
   <translation tag="Ready to extrude" nl="Klaar om te extruderen"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." nl="Klaar. De nozzle zakt terug naar waar de print stopte."/>
+  <translation tag="Ready. The print continues from where it stopped." nl="Klaar. De print gaat verder waar hij stopte."/>
   <translation tag="Rear" nl="Achter"/>
   <translation tag="Rear Left" nl="Achter links"/>
   <translation tag="Rear Right" nl="Achter rechts"/>

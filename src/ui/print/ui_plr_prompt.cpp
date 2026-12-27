@@ -6,6 +6,7 @@
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
 #include "ui_plr_wizard_overlay.h"
+#include "ui_widget_ref.h"
 
 #include "app_globals.h"
 #include "core/gcode_filename.h"
@@ -39,6 +40,9 @@ namespace {
 /// and keeps the resume authorization frozen at offer time.
 // DECLARATIVE_OK: modal action payload, not UI state — nothing to bind a subject to.
 PlrRecoveryPlan g_active_plan;
+
+/// The offer or its Discard question, whichever is up, so a new offer replaces it.
+WidgetRef g_dialog;
 
 // Both button callbacks capture the borrowed IMoonrakerAPI* by pointer. The
 // gcode error callback may arrive on the libhv WebSocket thread, so the coded
@@ -210,6 +214,7 @@ void show_offer_dialog(IMoonrakerAPI* api) {
         return;
     }
 
+    g_dialog = dialog;
     spdlog::info("[PLR] Recovery prompt shown (backend={}, recovery_file='{}')",
                  plr_backend_name(g_active_plan.backend), g_active_plan.recovery_file);
 }
@@ -220,9 +225,10 @@ void confirm_plr_discard(IMoonrakerAPI* api) {
     opts.destructive = true;
     opts.cancel_text = lv_tr("Keep");
     opts.on_cancel = [api] { show_offer_dialog(api); };
-    modal_confirm(
+    opts.on_dismiss = opts.on_cancel;
+    g_dialog = modal_confirm(
         lv_tr("Discard this print?"), lv_tr("It can't be resumed later."), ModalSeverity::Warning,
-        lv_tr("Discard"), [api] { run_plr_discard(api, g_active_plan); }, opts);
+        lv_tr("Discard print"), [api] { run_plr_discard(api, g_active_plan); }, opts);
 }
 
 } // namespace
@@ -239,6 +245,9 @@ void show_plr_recovery_prompt(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& 
         return;
     }
 
+    if (g_dialog) {
+        Modal::hide(g_dialog);
+    }
     g_active_plan = plan;
     helix::usage::count(helix::usage::Action::PlrRecoveryOffered);
     show_offer_dialog(api);

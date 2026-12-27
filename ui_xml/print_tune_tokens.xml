@@ -8,27 +8,6 @@
 -->
 <component>
   <consts>
-    <!-- The resume wizard's Z tape. It draws proportionally (tick spacing is w/16, the scale
-         column is measured off the tick labels), so it survives shrinking. -->
-    <px name="z_tune_indicator_w_micro" value="120"/>
-    <px name="z_tune_indicator_w_tiny" value="140"/>
-    <px name="z_tune_indicator_w_small" value="150"/>
-    <px name="z_tune_indicator_w_medium" value="170"/>
-    <px name="z_tune_indicator_w_large" value="190"/>
-    <px name="z_tune_indicator_w_xlarge" value="210"/>
-
-    <!-- Indicator height. Deliberately NOT in VERTICAL_AXIS_TOKENS: the vertical
-         ladder reads the height, and at 272x480 that is 480 -> _medium, so the
-         graphic would keep its full size on the very display that has no room
-         for it. What actually squeezes this panel is the narrow axis forcing
-         every row to stack, so it tracks the cramped ladder like a neutral. -->
-    <px name="z_tune_indicator_h_micro" value="92"/>
-    <px name="z_tune_indicator_h_tiny" value="120"/>
-    <px name="z_tune_indicator_h_small" value="140"/>
-    <px name="z_tune_indicator_h_medium" value="160"/>
-    <px name="z_tune_indicator_h_large" value="176"/>
-    <px name="z_tune_indicator_h_xlarge" value="192"/>
-
     <!-- The pressure advance line under Print Tune's tiles: rarely used, so slim. -->
     <px name="tune_pa_line_h_micro" value="32"/>
     <px name="tune_pa_line_h_tiny" value="38"/>

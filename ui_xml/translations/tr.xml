@@ -1666,7 +1666,8 @@
   <translation tag="Discard all" tr="Tümünden vazgeç"/>
   <translation tag="Discard changes?" tr="Değişiklikler atılsın mı?"/>
   <translation tag="Discard failed: {}" tr="Vazgeçme başarısız: {}"/>
-  <translation tag="Discard this print?" tr="Bu baskıdan vazgeçilsin mi?"/>
+  <translation tag="Discard print" tr="Baskıyı sil"/>
+  <translation tag="Discard this print?" tr="Bu baskı silinsin mi?"/>
   <translation tag="Disconnected" tr="Bağlantı Kesildi"/>
   <translation tag="Disconnected Time" tr="Bağlantısız kalma süresi"/>
   <translation tag="Disconnects" tr="Bağlantıyı keser"/>
@@ -3271,7 +3272,7 @@
   <translation tag="Lower fan speed?" tr="Fan hızı düşürülsün mü?"/>
   <translation tag="Lower nozzle" tr="Nozulu indir"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." tr="Yazıcı yapılandırmasında mikro adım sayısını veya en yüksek hızı düşürün, ardından firmware’i yeniden başlatın."/>
-  <translation tag="Lower the nozzle until it touches the print." tr="Nozulu baskıya değene kadar indirin."/>
+  <translation tag="Lower the nozzle until it just touches the print." tr="Nozulu baskıya hafifçe değene kadar indirin."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." tr="Dilimleyicideki filament profilinin sıcaklığını düşürün. max_temp değerini yalnızca hotend bu sıcaklığı destekliyorsa artırın."/>
   <translation tag="Lowest notification level that interrupts with a toast" tr="Açılır bildirim gösterecek en düşük bildirim seviyesi"/>
   <translation tag="M to toggle" tr="Değiştirmek için M"/>
@@ -4560,7 +4561,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." tr="Tablayı veya gantriyi hareket aralığı boyunca yükseltip alçaltın."/>
   <translation tag="Raise bed" tr="Tablayı yükselt"/>
   <translation tag="Raise nozzle" tr="Nozulu yükselt"/>
-  <translation tag="Raise the bed until the print touches the nozzle." tr="Baskı nozula değene kadar tablayı yükseltin."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." tr="Baskı nozula hafifçe değene kadar tablayı yükseltin."/>
   <translation tag="Ramming" tr="Filament sıkıştırma (ramming)"/>
   <translation tag="Ramp: band {} of {}" tr="Rampa: {} / {} bant"/>
   <translation tag="Ramp: base layers" tr="Rampa: temel katmanlar"/>
@@ -4593,7 +4594,7 @@
   <translation tag="Ready for filament operations" tr="Filament işlemleri için hazır"/>
   <translation tag="Ready to calibrate" tr="Kalibrasyona hazır"/>
   <translation tag="Ready to extrude" tr="Ekstrüzyona hazır"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." tr="Hazır. Nozul baskının durduğu yere geri iner."/>
+  <translation tag="Ready. The print continues from where it stopped." tr="Hazır. Baskı kaldığı yerden devam eder."/>
   <translation tag="Rear" tr="Arka"/>
   <translation tag="Rear Left" tr="Arka sol"/>
   <translation tag="Rear Right" tr="Arka sağ"/>

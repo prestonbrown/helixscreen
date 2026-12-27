@@ -1666,6 +1666,7 @@
   <translation tag="Discard all" ja="すべて破棄"/>
   <translation tag="Discard changes?" ja="変更を破棄しますか？"/>
   <translation tag="Discard failed: {}" ja="破棄に失敗しました: {}"/>
+  <translation tag="Discard print" ja="印刷を破棄"/>
   <translation tag="Discard this print?" ja="この印刷を破棄しますか？"/>
   <translation tag="Disconnected" ja="切断"/>
   <translation tag="Disconnected Time" ja="切断時間"/>
@@ -3271,7 +3272,7 @@
   <translation tag="Lower fan speed?" ja="ファン速度を下げますか？"/>
   <translation tag="Lower nozzle" ja="ノズルを下げる"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." ja="プリンター設定のマイクロステップまたは最高速度を下げてから、ファームウェアを再起動してください。"/>
-  <translation tag="Lower the nozzle until it touches the print." ja="ノズルが印刷物に触れるまで下げてください。"/>
+  <translation tag="Lower the nozzle until it just touches the print." ja="ノズルが印刷物にちょうど触れるまで下げてください。"/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." ja="スライサーのフィラメントプロファイルで温度を下げるか、ホットエンドが対応している場合に限り max_temp を上げてください。"/>
   <translation tag="Lowest notification level that interrupts with a toast" ja="トースト通知で割り込む最も低い通知レベル"/>
   <translation tag="M to toggle" ja="M で切り替え"/>
@@ -4560,7 +4561,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." ja="ベッドまたはガントリーを全行程で上下させます。"/>
   <translation tag="Raise bed" ja="ベッドを上げる"/>
   <translation tag="Raise nozzle" ja="ノズルを上げる"/>
-  <translation tag="Raise the bed until the print touches the nozzle." ja="印刷物がノズルに触れるまでベッドを上げてください。"/>
+  <translation tag="Raise the bed until the print just touches the nozzle." ja="印刷物がノズルにちょうど触れるまでベッドを上げてください。"/>
   <translation tag="Ramming" ja="ラミング"/>
   <translation tag="Ramp: band {} of {}" ja="ランプ: 区間 {} / {}"/>
   <translation tag="Ramp: base layers" ja="ランプ: ベースレイヤー"/>
@@ -4593,7 +4594,7 @@
   <translation tag="Ready for filament operations" ja="フィラメント操作の準備ができています"/>
   <translation tag="Ready to calibrate" ja="キャリブレーション準備完了"/>
   <translation tag="Ready to extrude" ja="押し出しの準備ができました"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." ja="準備完了。ノズルは印刷が止まった位置まで下がります。"/>
+  <translation tag="Ready. The print continues from where it stopped." ja="準備完了。印刷は止まったところから続きます。"/>
   <translation tag="Rear" ja="奥"/>
   <translation tag="Rear Left" ja="左奥"/>
   <translation tag="Rear Right" ja="右奥"/>

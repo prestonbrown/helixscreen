@@ -1786,6 +1786,7 @@ translations:
   Discard all: '모두 버리기'
   Discard changes?: "변경 사항을 버릴까요?"
   'Discard failed: {}': '버리기 실패: {}'
+  Discard print: "출력 버리기"
   Discard this print?: "이 출력을 버리시겠습니까?"
   Disconnected: '연결 끊김'
   Disconnected Time: '연결 끊김 시간'
@@ -3387,7 +3388,7 @@ translations:
   Lower fan speed?: '팬 속도를 낮출까요?'
   Lower nozzle: '노즐 내리기'
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: '프린터 구성에서 마이크로스텝(microsteps) 또는 최대 속도를 낮춘 후 펌웨어를 재시작하세요.'
-  Lower the nozzle until it touches the print.: "노즐이 출력물에 닿을 때까지 내리세요."
+  Lower the nozzle until it just touches the print.: "노즐이 출력물에 살짝 닿을 때까지 내리세요."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: '슬라이서의 필라멘트 프로필에서 온도를 낮추거나, 핫엔드가 해당 온도를 지원하는 경우에만 max_temp 값을 높이세요.'
   Lowest notification level that interrupts with a toast: '토스트 팝업으로 알림을 표시할 최소 중요도 수준'
   M to toggle: 'M 키로 전환'
@@ -4694,7 +4695,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: '이동 범위 내에서 베드 또는 갠트리를 올리고 내립니다.'
   Raise bed: '베드 올리기'
   Raise nozzle: '노즐 올리기'
-  Raise the bed until the print touches the nozzle.: "출력물이 노즐에 닿을 때까지 베드를 올리세요."
+  Raise the bed until the print just touches the nozzle.: "출력물이 노즐에 살짝 닿을 때까지 베드를 올리세요."
   Ramming: '래밍'
   'Ramp: band {} of {}': '램프: 구간 {}/{}'
   'Ramp: base layers': '램프: 바닥 레이어'
@@ -4726,7 +4727,7 @@ translations:
   Ready for filament operations: '필라멘트 작업 준비됨'
   Ready to calibrate: '보정 준비됨'
   Ready to extrude: '압출 준비 완료'
-  Ready. The nozzle goes back down to where the print stopped.: "준비되었습니다. 노즐이 출력이 멈춘 위치로 다시 내려갑니다."
+  Ready. The print continues from where it stopped.: "준비되었습니다. 멈춘 지점부터 출력을 계속합니다."
   Rear: '후면'
   Rear Left: '좌측 후면'
   Rear Right: '우측 후면'

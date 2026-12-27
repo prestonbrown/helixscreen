@@ -1790,6 +1790,7 @@ translations:
   Discard all: Alles verwerpen
   Discard changes?: "Wijzigingen verwerpen?"
   'Discard failed: {}': 'Verwerpen mislukt: {}'
+  Discard print: "Print verwerpen"
   Discard this print?: "Deze print verwerpen?"
   Disconnected: Niet verbonden
   Disconnected Time: Tijd niet verbonden
@@ -3456,7 +3457,7 @@ translations:
   Lower fan speed?: Ventilatorsnelheid verlagen?
   Lower nozzle: Nozzle omlaag
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Verlaag de microsteps of de maximale snelheid in de printerconfiguratie en herstart de firmware.
-  Lower the nozzle until it touches the print.: "Laat de nozzle zakken tot hij de print raakt."
+  Lower the nozzle until it just touches the print.: "Laat de nozzle zakken tot hij de print net raakt."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Verlaag de temperatuur in het filamentprofiel van de slicer, of verhoog max_temp alleen als de hotend daarvoor geschikt is.
   Lowest notification level that interrupts with a toast: Laagste meldingsniveau dat onderbreekt met een pop-upmelding
   M to toggle: M om te wisselen
@@ -4810,7 +4811,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: Beweeg het bed of de gantry over het volledige bereik omhoog en omlaag.
   Raise bed: Bed omhoog
   Raise nozzle: Nozzle omhoog
-  Raise the bed until the print touches the nozzle.: "Breng het bed omhoog tot de print de nozzle raakt."
+  Raise the bed until the print just touches the nozzle.: "Breng het bed omhoog tot de print de nozzle net raakt."
   Ramming: Ramming
   'Ramp: band {} of {}': 'Ramp: band {} van {}'
   'Ramp: base layers': 'Ramp: basislagen'
@@ -4842,7 +4843,7 @@ translations:
   Ready for filament operations: Gereed voor filamentacties
   Ready to calibrate: Gereed om te kalibreren
   Ready to extrude: 'Klaar om te extruderen'
-  Ready. The nozzle goes back down to where the print stopped.: "Klaar. De nozzle zakt terug naar waar de print stopte."
+  Ready. The print continues from where it stopped.: "Klaar. De print gaat verder waar hij stopte."
   Rear: Achter
   Rear Left: Achter links
   Rear Right: Achter rechts

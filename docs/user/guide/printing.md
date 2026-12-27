@@ -548,7 +548,7 @@ After the power comes back and HelixScreen connects, it offers the resume when t
 **Resuming step by step**
 
 1. **Finding where the print stopped.** The printer reads the file up to the last saved position. A large file can take a minute.
-2. Next, the screen shows the file and the layer and height it stopped at. Tick every box shown:
+2. Next, the screen shows the file and, except on the smallest screens, the layer and height it stopped at. Tick every box shown:
    - **Print is still stuck to the bed**
    - **Nozzle is clear of the print** (only when you will lower the nozzle yourself, see below)
    - **Resume without the bed mesh**, when the printer cannot reload the mesh the print started with. See the mesh setting below.
@@ -558,9 +558,9 @@ After the power comes back and HelixScreen connects, it offers the resume when t
    Then tap **Heat and Home** (on QIDI printers, **Start Heating**).
 3. **Preparing the printer.** The bed and the nozzle heat together with the nozzle left where it stopped, so the print grips the bed again and the nozzle lets go of the plastic before anything moves. Then the nozzle lifts clear of the print, cools to a standby temperature while you check the print, and X and Y home. On QIDI printers the nozzle heats and drops to standby but nothing moves yet. The screen names each step and shows the bed temperature. The large red **Cancel** stops everything and turns the heaters off.
 4. Next comes the height check. What you see depends on the printer:
-   - On most printers: *"Lower the nozzle until it touches the print."* On a printer whose bed moves up and down, it asks you to raise the bed instead. Pick a step size (**0.05 mm**, **0.1 mm** or **1 mm**) and tap **Lower** or **Raise** until the nozzle just touches the top of the print. **Resume Print** becomes available once you have lowered the nozzle.
+   - On most printers: *"Lower the nozzle until it just touches the print."* On a printer whose bed moves up and down, it asks you to raise the bed instead. Pick a step size (**0.05 mm**, **0.1 mm** or **1 mm**) and tap **Lower** or **Raise** until the nozzle just touches the top of the print. **Resume Print** becomes available once you have lowered the nozzle.
    - On QIDI printers: *"Check that the nozzle sits just above the print."* It hasn't moved since the power went out.
-   - On a printer known to hold its height while unpowered: *"Ready. The nozzle goes back down to where the print stopped."*
+   - On a printer known to hold its height while unpowered: *"Ready. The print continues from where it stopped."*
 
    Tap **Resume Print**.
 5. **Resuming the print.** The nozzle heats back to printing temperature, primes away from the part, moves back over the print and lowers to the right height, and the print continues. **Cancel** stays available until the print actually starts.

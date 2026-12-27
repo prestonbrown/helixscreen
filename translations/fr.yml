@@ -141,7 +141,7 @@ translations:
   Performance: Performances
   Press Abort to stop: Appuyez sur Abandonner pour arrêter
   Print Anyway: Imprimer quand même
-  Print is still stuck to the bed: "L'impression est encore collée"
+  Print is still stuck to the bed: "Pièce encore collée au plateau"
   Print issue detected: "Problème d'impression détecté"
   Print setup failed: "Échec de la préparation de l'impression"
   PrinterIdentify: "Identifier l'imprimante"
@@ -1822,6 +1822,7 @@ translations:
   Discard all: 'Tout abandonner'
   Discard changes?: "Annuler les modifications ?"
   "Discard failed: {}": "Échec de l'abandon : {}"
+  Discard print: "Abandonner l'impression"
   Discard this print?: "Abandonner cette impression ?"
   Disconnected: Déconnecté
   Disconnected Time: Temps de déconnexion
@@ -3434,7 +3435,7 @@ translations:
   Lower fan speed?: 'Réduire la vitesse du ventilateur ?'
   Lower nozzle: "Abaisser la buse"
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Réduisez les micropas ou la vitesse maximale dans la configuration de l'imprimante, puis redémarrez le firmware.
-  Lower the nozzle until it touches the print.: "Descendez la buse jusqu'à ce qu'elle touche l'impression."
+  Lower the nozzle until it just touches the print.: "Descendez la buse jusqu'à ce qu'elle effleure l'impression."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Baissez la température dans le profil de filament du trancheur, ou augmentez max_temp seulement si la hotend le supporte.
   Lowest notification level that interrupts with a toast: 'Niveau de notification le plus bas qui interrompt par une notification éphémère'
   M to toggle: M pour basculer
@@ -4728,7 +4729,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: "Montez et descendez le plateau ou le portique sur toute sa course."
   Raise bed: "Monter le plateau"
   Raise nozzle: "Monter la buse"
-  Raise the bed until the print touches the nozzle.: "Montez le plateau jusqu'à ce que l'impression touche la buse."
+  Raise the bed until the print just touches the nozzle.: "Montez le plateau jusqu'à ce que l'impression effleure la buse."
   Ramming: 'Bourrage'
   'Ramp: band {} of {}': 'Rampe : bande {} sur {}'
   'Ramp: base layers': 'Rampe : couches de base'
@@ -4760,7 +4761,7 @@ translations:
   Ready for filament operations: Prêt pour les opérations filament
   Ready to calibrate: Prêt à calibrer
   Ready to extrude: 'Prêt à extruder'
-  Ready. The nozzle goes back down to where the print stopped.: "Prêt. La buse redescend là où l'impression s'est arrêtée."
+  Ready. The print continues from where it stopped.: "Prêt. L'impression reprend là où elle s'est arrêtée."
   Rear: 'Arrière'
   Rear Left: 'Arrière gauche'
   Rear Right: 'Arrière droit'

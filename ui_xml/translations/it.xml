@@ -1666,6 +1666,7 @@
   <translation tag="Discard all" it="Scarta tutto"/>
   <translation tag="Discard changes?" it="Scartare le modifiche?"/>
   <translation tag="Discard failed: {}" it="Scarto non riuscito: {}"/>
+  <translation tag="Discard print" it="Scarta la stampa"/>
   <translation tag="Discard this print?" it="Scartare questa stampa?"/>
   <translation tag="Disconnected" it="Disconnesso"/>
   <translation tag="Disconnected Time" it="Tempo disconnesso"/>
@@ -3271,7 +3272,7 @@
   <translation tag="Lower fan speed?" it="Ridurre la velocità della ventola?"/>
   <translation tag="Lower nozzle" it="Abbassa ugello"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." it="Riduci i microstep o la velocità massima nella configurazione della stampante, poi riavvia il firmware."/>
-  <translation tag="Lower the nozzle until it touches the print." it="Abbassa l&apos;ugello finché tocca la stampa."/>
+  <translation tag="Lower the nozzle until it just touches the print." it="Abbassa l&apos;ugello finché sfiora la stampa."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." it="Abbassa la temperatura nel profilo filamento dello slicer, oppure aumenta max_temp solo se l&apos;hotend è certificato per farlo."/>
   <translation tag="Lowest notification level that interrupts with a toast" it="Livello di notifica più basso che interrompe con un messaggio a comparsa"/>
   <translation tag="M to toggle" it="M per alternare"/>
@@ -4329,7 +4330,7 @@
   <translation tag="Print hours between nozzle changes. Off hides this meter." it="Ore di stampa tra un cambio ugello e l’altro. Spento nasconde questo contatore."/>
   <translation tag="Print hours between rail cleaning and lubrication. Off hides this meter." it="Ore di stampa tra una pulizia e lubrificazione delle guide e l’altra. Spento nasconde questo contatore."/>
   <translation tag="Print hours this week and lifetime totals" it="Ore di stampa di questa settimana e totali complessivi"/>
-  <translation tag="Print is still stuck to the bed" it="La stampa è ancora attaccata"/>
+  <translation tag="Print is still stuck to the bed" it="Stampa ancora attaccata al piano"/>
   <translation tag="Print issue detected" it="Problema di stampa rilevato"/>
   <translation tag="Print it again" it="Stampa di nuovo"/>
   <translation tag="Print jobs waiting to run" it="Lavori di stampa in attesa"/>
@@ -4560,7 +4561,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." it="Alza e abbassa il piano o il portale per tutta la corsa."/>
   <translation tag="Raise bed" it="Alza piano"/>
   <translation tag="Raise nozzle" it="Alza ugello"/>
-  <translation tag="Raise the bed until the print touches the nozzle." it="Alza il piano finché la stampa tocca l&apos;ugello."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." it="Alza il piano finché la stampa sfiora l&apos;ugello."/>
   <translation tag="Ramming" it="Compattazione"/>
   <translation tag="Ramp: band {} of {}" it="Rampa: fascia {} di {}"/>
   <translation tag="Ramp: base layers" it="Rampa: strati di base"/>
@@ -4593,7 +4594,7 @@
   <translation tag="Ready for filament operations" it="Pronto per le operazioni filamento"/>
   <translation tag="Ready to calibrate" it="Pronto per la calibrazione"/>
   <translation tag="Ready to extrude" it="Pronto per l&apos;estrusione"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." it="Pronto. L&apos;ugello torna giù dove la stampa si è fermata."/>
+  <translation tag="Ready. The print continues from where it stopped." it="Pronto. La stampa continua da dove si è fermata."/>
   <translation tag="Rear" it="Dietro"/>
   <translation tag="Rear Left" it="Dietro sinistra"/>
   <translation tag="Rear Right" it="Dietro destra"/>

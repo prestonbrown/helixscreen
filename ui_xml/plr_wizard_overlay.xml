@@ -115,7 +115,7 @@
           </icon>
           <text_heading name="plr_z_lifted_text"
                         width="100%" long_mode="wrap" style_text_align="center"
-                        text="Ready. The nozzle goes back down to where the print stopped.">
+                        text="Ready. The print continues from where it stopped.">
             <bind_flag_if_not_eq subject="plr_wizard_z_kind" flag="hidden" ref_value="1"/>
           </text_heading>
           <text_heading name="plr_z_in_place_text"
@@ -125,11 +125,11 @@
           </text_heading>
           <!-- Named for what moves on Z, like the buttons under it. -->
           <text_heading name="plr_z_jog_text"
-                        width="100%" long_mode="wrap" text="Lower the nozzle until it touches the print.">
+                        width="100%" long_mode="wrap" text="Lower the nozzle until it just touches the print.">
             <bind_flag_if cond="plr_wizard_z_kind ne 0 or printer_bed_moves eq 1" flag="hidden"/>
           </text_heading>
           <text_heading name="plr_z_jog_bed_text"
-                        width="100%" long_mode="wrap" text="Raise the bed until the print touches the nozzle.">
+                        width="100%" long_mode="wrap" text="Raise the bed until the print just touches the nozzle.">
             <bind_flag_if cond="plr_wizard_z_kind ne 0 or printer_bed_moves eq 0" flag="hidden"/>
           </text_heading>
           <!-- The Z adjuster: the tape left; the height, steps and the move

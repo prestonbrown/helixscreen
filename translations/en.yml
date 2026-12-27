@@ -1791,6 +1791,7 @@ translations:
   Discard all: Discard all
   Discard changes?: Discard changes?
   'Discard failed: {}': 'Discard failed: {}'
+  Discard print: Discard print
   Discard this print?: Discard this print?
   Disconnected: Disconnected
   Disconnected Time: Disconnected Time
@@ -3390,7 +3391,7 @@ translations:
   Lower fan speed?: Lower fan speed?
   Lower nozzle: Lower nozzle
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.
-  Lower the nozzle until it touches the print.: Lower the nozzle until it touches the print.
+  Lower the nozzle until it just touches the print.: Lower the nozzle until it just touches the print.
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.
   Lowest notification level that interrupts with a toast: Lowest notification level that interrupts with a toast
   M to toggle: M to toggle
@@ -4697,7 +4698,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: Raise and lower the bed or gantry through its travel.
   Raise bed: Raise bed
   Raise nozzle: Raise nozzle
-  Raise the bed until the print touches the nozzle.: Raise the bed until the print touches the nozzle.
+  Raise the bed until the print just touches the nozzle.: Raise the bed until the print just touches the nozzle.
   Ramming: Ramming
   'Ramp: band {} of {}': 'Ramp: band {} of {}'
   'Ramp: base layers': 'Ramp: base layers'
@@ -4729,7 +4730,7 @@ translations:
   Ready for filament operations: Ready for filament operations
   Ready to calibrate: Ready to calibrate
   Ready to extrude: Ready to extrude
-  Ready. The nozzle goes back down to where the print stopped.: Ready. The nozzle goes back down to where the print stopped.
+  Ready. The print continues from where it stopped.: Ready. The print continues from where it stopped.
   Rear: Rear
   Rear Left: Rear Left
   Rear Right: Rear Right

@@ -1791,6 +1791,7 @@ translations:
   Discard all: 'Descartar tudo'
   Discard changes?: "Descartar alterações?"
   "Discard failed: {}": "Falha ao descartar: {}"
+  Discard print: "Descartar impressão"
   Discard this print?: "Descartar esta impressão?"
   Disconnected: Desconectado
   Disconnected Time: Tempo Desconectado
@@ -3413,7 +3414,7 @@ translations:
   Lower fan speed?: 'Reduzir a velocidade da ventoinha?'
   Lower nozzle: "Baixar bico"
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Reduza os micropassos ou a velocidade máxima na configuração da impressora e reinicie o firmware.
-  Lower the nozzle until it touches the print.: "Desça o bico até tocar a impressão."
+  Lower the nozzle until it just touches the print.: "Desça o bico até tocar levemente a impressão."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Reduza a temperatura no perfil de filamento do fatiador, ou aumente max_temp somente se o hotend suportar.
   Lowest notification level that interrupts with a toast: 'Nível de notificação mais baixo que interrompe com um aviso flutuante'
   M to toggle: M para alternar
@@ -4721,7 +4722,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: "Suba e desça a mesa ou o pórtico em todo o curso."
   Raise bed: "Subir mesa"
   Raise nozzle: "Subir bico"
-  Raise the bed until the print touches the nozzle.: "Suba a mesa até a impressão tocar o bico."
+  Raise the bed until the print just touches the nozzle.: "Suba a mesa até a impressão tocar levemente o bico."
   Ramming: 'Compactação'
   'Ramp: band {} of {}': 'Rampa: faixa {} de {}'
   'Ramp: base layers': 'Rampa: camadas de base'
@@ -4753,7 +4754,7 @@ translations:
   Ready for filament operations: Pronto para operações de filamento
   Ready to calibrate: Pronto para calibrar
   Ready to extrude: 'Pronto para extrudar'
-  Ready. The nozzle goes back down to where the print stopped.: "Pronto. O bico desce de volta até onde a impressão parou."
+  Ready. The print continues from where it stopped.: "Pronto. A impressão continua de onde parou."
   Rear: 'Trás'
   Rear Left: 'Trás esquerda'
   Rear Right: 'Trás direita'

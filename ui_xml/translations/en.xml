@@ -1666,6 +1666,7 @@
   <translation tag="Discard all" en="Discard all"/>
   <translation tag="Discard changes?" en="Discard changes?"/>
   <translation tag="Discard failed: {}" en="Discard failed: {}"/>
+  <translation tag="Discard print" en="Discard print"/>
   <translation tag="Discard this print?" en="Discard this print?"/>
   <translation tag="Disconnected" en="Disconnected"/>
   <translation tag="Disconnected Time" en="Disconnected Time"/>
@@ -3271,7 +3272,7 @@
   <translation tag="Lower fan speed?" en="Lower fan speed?"/>
   <translation tag="Lower nozzle" en="Lower nozzle"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." en="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware."/>
-  <translation tag="Lower the nozzle until it touches the print." en="Lower the nozzle until it touches the print."/>
+  <translation tag="Lower the nozzle until it just touches the print." en="Lower the nozzle until it just touches the print."/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." en="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it."/>
   <translation tag="Lowest notification level that interrupts with a toast" en="Lowest notification level that interrupts with a toast"/>
   <translation tag="M to toggle" en="M to toggle"/>
@@ -4560,7 +4561,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." en="Raise and lower the bed or gantry through its travel."/>
   <translation tag="Raise bed" en="Raise bed"/>
   <translation tag="Raise nozzle" en="Raise nozzle"/>
-  <translation tag="Raise the bed until the print touches the nozzle." en="Raise the bed until the print touches the nozzle."/>
+  <translation tag="Raise the bed until the print just touches the nozzle." en="Raise the bed until the print just touches the nozzle."/>
   <translation tag="Ramming" en="Ramming"/>
   <translation tag="Ramp: band {} of {}" en="Ramp: band {} of {}"/>
   <translation tag="Ramp: base layers" en="Ramp: base layers"/>
@@ -4593,7 +4594,7 @@
   <translation tag="Ready for filament operations" en="Ready for filament operations"/>
   <translation tag="Ready to calibrate" en="Ready to calibrate"/>
   <translation tag="Ready to extrude" en="Ready to extrude"/>
-  <translation tag="Ready. The nozzle goes back down to where the print stopped." en="Ready. The nozzle goes back down to where the print stopped."/>
+  <translation tag="Ready. The print continues from where it stopped." en="Ready. The print continues from where it stopped."/>
   <translation tag="Rear" en="Rear"/>
   <translation tag="Rear Left" en="Rear Left"/>
   <translation tag="Rear Right" en="Rear Right"/>
