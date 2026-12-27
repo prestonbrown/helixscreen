@@ -2,6 +2,7 @@
 
 #include "ui_carousel.h"
 
+#include "ui_obj_flags.h"
 #include "ui_utils.h"
 
 #include "helix-xml/src/xml/lv_xml.h"
@@ -11,6 +12,8 @@
 #include "helix-xml/src/xml/lv_xml_widget.h"
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
 #include "lvgl/lvgl.h"
+#include "lvgl/src/indev/lv_indev_private.h" // long_pr_sent has no getter
+#include "panel_widget.h"
 #include "theme_manager.h"
 
 #include <spdlog/spdlog.h>
@@ -185,6 +188,20 @@ bool swiped_by_pointer(lv_obj_t* scroll) {
     return false;
 }
 
+/// Whether @p indev is dragging @p scroll with a press that rested on a home tile
+/// past the long-press time. Such a press is a hold on the tile, not a swipe.
+bool drags_from_held_tile(lv_indev_t* indev, lv_obj_t* scroll) {
+    if (!indev || lv_indev_get_scroll_obj(indev) != scroll || !indev->long_pr_sent) {
+        return false;
+    }
+    for (lv_obj_t* obj = lv_indev_get_active_obj(); obj; obj = lv_obj_get_parent(obj)) {
+        if (helix::ui::obj_has_flags(obj, helix::kPanelWidgetTileFlag)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /**
  * @brief SCROLL_BEGIN event handler: only a swipe or a goto moves the page
  *
@@ -205,6 +222,12 @@ void carousel_scroll_begin_cb(lv_event_t* e) {
     // an offset set outright.
     auto* anim = static_cast<lv_anim_t*>(lv_event_get_param(e));
     if (!anim) {
+        // Resetting the input device here stops the drag before it moves the page.
+        lv_indev_t* indev = lv_indev_active();
+        if (drags_from_held_tile(indev, scroll)) {
+            lv_indev_wait_release(indev);
+            lv_indev_reset(indev, scroll);
+        }
         return;
     }
     CarouselState* state = ui_carousel_get_state(lv_obj_get_parent(scroll));
