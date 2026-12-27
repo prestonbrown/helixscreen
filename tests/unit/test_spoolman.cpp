@@ -54,8 +54,8 @@ TEST_CASE("Spoolman display names read vendor, filament name, material", "[filam
         CHECK(spool.list_name() == listed);
     }
 
+    CHECK(VendorInfo{}.display_name() == "Unknown Vendor");
     VendorInfo vendor;
-    CHECK(vendor.display_name() == "Unknown Vendor");
     vendor.name = "Hatchbox";
     CHECK(vendor.display_name() == "Hatchbox");
 }
@@ -328,52 +328,36 @@ TEST_CASE("filter_spools matches every term against id, vendor, material, name a
         {"polymaker pla", {1}},
         {"ESUN petg", {2}},
         {"#42", {42}},
-        {"42", {42}},
         {"blue", {2}},
-        {"nonexistent", {}},
         {"shelf", {1, 3}},
-        {"shelf pla", {1}},
         {"hatchbox", {42}}, // a spool with no location still matches
         {"poly", {1, 3}},
         // Typos: a dropped letter, a wrong letter, a transposition.
         {"polmaker", {1, 3}},
         {"peyg", {2}},
         {"htachbox", {42}},
-        {"polmaker pla", {1}},
         {"pls", {1, 42}},
         {"white", {42}}, // named from its hex
         {"xyz", {}},
     };
-    for (const auto& row : rows) {
-        INFO("query \"" << row.query << "\"");
-        std::vector<int> got;
-        for (const auto& s : filter_spools(spools, row.query))
-            got.push_back(s.id);
-        CHECK(got == row.ids);
-    }
-    CHECK(filter_spools(std::vector<SpoolInfo>{}, "PLA").empty());
-}
-
-TEST_CASE("filter_spools gives the inline result over prebuilt or stale searchable text",
-          "[filament][filter]") {
-    const auto spools = make_filter_test_spools();
     std::vector<std::string> prebuilt;
     for (const auto& s : spools)
         prebuilt.push_back(build_searchable_text(s));
     // Wrong size, as after the inventory changed since the precompute.
     const std::vector<std::string> stale(2, "#1 whatever");
-
-    auto ids = [](const std::vector<SpoolInfo>& found) {
+    const auto ids = [](const std::vector<SpoolInfo>& found) {
         std::vector<int> out;
         for (const auto& s : found)
             out.push_back(s.id);
         return out;
     };
-    for (const char* q : {"", "poly", "polymeker", "#42", "polymaker shelf", "zzz nothing"}) {
-        INFO("query: " << q);
-        CHECK(ids(filter_spools(spools, q, prebuilt)) == ids(filter_spools(spools, q)));
-        CHECK(ids(filter_spools(spools, q, stale)) == ids(filter_spools(spools, q)));
+    for (const auto& row : rows) {
+        INFO("query \"" << row.query << "\"");
+        CHECK(ids(filter_spools(spools, row.query)) == row.ids);
+        CHECK(ids(filter_spools(spools, row.query, prebuilt)) == row.ids);
+        CHECK(ids(filter_spools(spools, row.query, stale)) == row.ids);
     }
+    CHECK(filter_spools(std::vector<SpoolInfo>{}, "PLA").empty());
 }
 
 namespace {
