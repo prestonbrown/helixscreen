@@ -3,7 +3,6 @@
 
 #include "spoolman_types.h"
 
-#include "color_utils.h"
 #include "core/text_io.h"
 #include "filament_variants.h"
 
@@ -95,17 +94,6 @@ bool fuzzy_match_any_word(const std::string& term, const std::string& searchable
 }
 
 } // namespace
-
-std::string SpoolInfo::color_label() const {
-    if (!color_name.empty()) {
-        return color_name;
-    }
-    if (is_multi_color() || helix::mentions_color(filament_name)) {
-        return {};
-    }
-    const auto rgb = helix::parse_hex_color(color_hex);
-    return rgb ? helix::get_color_name_from_hex(*rgb) : std::string();
-}
 
 // Spool Filtering
 

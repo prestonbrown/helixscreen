@@ -352,32 +352,44 @@ std::string get_color_name_from_hex(uint32_t rgb) {
 }
 
 bool mentions_color(std::string_view text) {
-    // Colors products are named after that no hex is described as.
-    static constexpr std::array<std::string_view, 11> kProductColors = {
-        "grey",  "brown",  "violet",   "turquoise", "beige",      "ivory",
-        "cream", "copper", "charcoal", "natural",   "transparent"};
-    const auto is_color = [](const std::string& word) {
-        const auto same = [&word](std::string_view name) {
-            return word == helix::text_io::to_lower(std::string(name));
+    // Color words in filament names that no hex is described as, in the languages brands
+    // print on their spools.
+    static constexpr std::string_view kProductColors[] = {
+        "grey",     "brown",   "violet", "turquoise",   "beige",   "ivory",  "cream",    "copper",
+        "charcoal", "natural", "olive",  "tan",         "rose",    "khaki",  "lavender", "mint",
+        "maroon",   "peach",   "salmon", "transparent", "schwarz", "weiß",   "weiss",    "rot",
+        "grün",     "blau",    "gelb",   "grau",        "braun",   "silber", "lila",     "rosa",
+        "violett",  "türkis",  "noir",   "blanc",       "rouge",   "bleu",   "vert",     "jaune",
+        "gris",     "negro",   "blanco", "rojo",        "azul",    "verde",  "amarillo", "nero",
+        "bianco",   "rosso"};
+    // A longer color also ends joined words ("Skyblue"); "red" and "tan" end too many others.
+    constexpr size_t kMinJoined = 4;
+    const auto is_color = [](std::string_view word) {
+        const auto same = [word](std::string_view name) {
+            return name.size() >= kMinJoined ? text_io::ends_with_ignore_case(word, name)
+                                             : text_io::equals_ignore_case(word, name);
         };
-        return names_one_of(word, kProductColors) ||
-               std::any_of(kHueNames.begin(), kHueNames.end(), same) || same(kWhite) ||
+        return std::any_of(kHueNames.begin(), kHueNames.end(), same) || same(kWhite) ||
                same(kBlack) || same(kGray) ||
+               std::any_of(std::begin(kProductColors), std::end(kProductColors), same) ||
                std::any_of(std::begin(SPECIAL_COLOR_NAMES), std::end(SPECIAL_COLOR_NAMES),
                            [&same](const auto& entry) { return same(entry.name); });
     };
-    std::string word;
-    for (const char c : text) {
-        if (std::isalpha(static_cast<unsigned char>(c))) {
-            word += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        } else {
-            if (is_color(word)) {
-                return true;
-            }
-            word.clear();
+    const auto in_word = [](char c) {
+        const auto byte = static_cast<unsigned char>(c);
+        return byte >= 0x80 || std::isalpha(byte) != 0;
+    };
+    for (size_t i = 0; i < text.size();) {
+        size_t end = i;
+        while (end < text.size() && in_word(text[end])) {
+            ++end;
         }
+        if (end > i && is_color(text.substr(i, end - i))) {
+            return true;
+        }
+        i = end + 1;
     }
-    return is_color(word);
+    return false;
 }
 
 } // namespace helix

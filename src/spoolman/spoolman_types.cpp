@@ -4,6 +4,8 @@
 #include "spoolman_types.h"
 
 #include "ams_types.h"
+#include "color_utils.h"
+#include "filament_display_name.h"
 #include "lane_observation.h"
 
 #include <cctype>
@@ -48,6 +50,17 @@ void apply_spool_to_slot(helix::SlotInfo& info, const SpoolInfo& spool) {
         info.color_rgb = *stated.color_rgb;
         info.color_name.clear();
     }
+}
+
+std::string SpoolInfo::color_label() const {
+    if (!color_name.empty()) {
+        return helix::label_has_words(filament_name, color_name) ? std::string() : color_name;
+    }
+    if (is_multi_color() || helix::mentions_color(filament_name)) {
+        return {};
+    }
+    const auto rgb = helix::parse_hex_color(color_hex);
+    return rgb ? helix::get_color_name_from_hex(*rgb) : std::string();
 }
 
 namespace helix {

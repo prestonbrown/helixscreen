@@ -46,7 +46,8 @@ TEST_CASE("Spoolman display names read vendor, filament name, material", "[filam
     using Listed = std::array<const char*, 3>;
     for (const auto& [name, saved, listed] :
          {Listed{"Matte", "", "Matte White"}, Listed{"Matte", "Bone", "Matte Bone"},
-          Listed{"Silk Blue", "", "Silk Blue"}, Listed{"Dark Blue", "Dark Blue", "Dark Blue"}}) {
+          Listed{"Skyblue", "", "Skyblue"}, Listed{"Dark Blue", "Dark Blue", "Dark Blue"},
+          Listed{"Standard", "Tan", "Standard Tan"}}) {
         SpoolInfo spool;
         spool.filament_name = name;
         spool.color_name = saved;

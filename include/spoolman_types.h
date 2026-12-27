@@ -240,13 +240,14 @@ struct SpoolInfo {
     }
 
     /// color_name, else the name of color_hex. Empty when the filament's name already says
-    /// a color, or there is no single color to name.
+    /// it (for the hex: says any color), or there is no single color to name.
     [[nodiscard]] std::string color_label() const;
 
     /// display_name() and color_label(), for telling spools of one filament apart in a
-    /// list. A color the name already carries is not repeated.
+    /// list.
     [[nodiscard]] std::string list_name() const {
-        return helix::compose_filament_label({}, display_name(), color_label());
+        const std::string color = color_label();
+        return color.empty() ? display_name() : display_name() + " " + color;
     }
 
     /// The surface finish the material or filament name announces (silk, ...).

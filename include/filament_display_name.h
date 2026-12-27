@@ -60,6 +60,10 @@ struct SpoolIdentity {
     }
 };
 
+/// Case-insensitive search for @p needle in @p haystack delimited by word
+/// boundaries on both sides. An empty needle never matches.
+bool label_has_words(const std::string& haystack, const std::string& needle);
+
 /**
  * @brief Join a brand, a name and a material into one label without repeating
  *

@@ -47,34 +47,6 @@ std::string normalize_ws(std::string_view in) {
     return out;
 }
 
-/// Case-insensitive search for `needle` in `haystack` delimited by word
-/// boundaries on both sides. An empty needle never matches.
-bool contains_word(const std::string& haystack, const std::string& needle) {
-    if (needle.empty() || needle.size() > haystack.size()) {
-        return false;
-    }
-    const size_t last = haystack.size() - needle.size();
-    for (size_t i = 0; i <= last; ++i) {
-        bool equal = true;
-        for (size_t j = 0; j < needle.size(); ++j) {
-            if (ascii_lower(haystack[i + j]) != ascii_lower(needle[j])) {
-                equal = false;
-                break;
-            }
-        }
-        if (!equal) {
-            continue;
-        }
-        const bool left_boundary = (i == 0) || !is_word_char(haystack[i - 1]);
-        const size_t end = i + needle.size();
-        const bool right_boundary = (end == haystack.size()) || !is_word_char(haystack[end]);
-        if (left_boundary && right_boundary) {
-            return true;
-        }
-    }
-    return false;
-}
-
 /// Does `name` already say what `material` says?
 ///
 /// Materials are a small closed vocabulary, so containment really does imply
@@ -127,6 +99,32 @@ std::string first_non_blank(std::initializer_list<std::string_view> candidates) 
 
 } // namespace
 
+bool label_has_words(const std::string& haystack, const std::string& needle) {
+    if (needle.empty() || needle.size() > haystack.size()) {
+        return false;
+    }
+    const size_t last = haystack.size() - needle.size();
+    for (size_t i = 0; i <= last; ++i) {
+        bool equal = true;
+        for (size_t j = 0; j < needle.size(); ++j) {
+            if (ascii_lower(haystack[i + j]) != ascii_lower(needle[j])) {
+                equal = false;
+                break;
+            }
+        }
+        if (!equal) {
+            continue;
+        }
+        const bool left_boundary = (i == 0) || !is_word_char(haystack[i - 1]);
+        const size_t end = i + needle.size();
+        const bool right_boundary = (end == haystack.size()) || !is_word_char(haystack[end]);
+        if (left_boundary && right_boundary) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool name_states_material(std::string_view name, std::string_view material) {
     return material_is_redundant(normalize_ws(name), normalize_ws(material));
 }
@@ -139,7 +137,7 @@ std::string compose_filament_label(std::string_view brand, std::string_view name
 
     // Brand keeps word-boundary matching (arbitrary strings — "Sun" must not
     // match inside "Sunlu"); material uses containment (closed vocabulary).
-    const bool brand_redundant = contains_word(name_part, brand_part);
+    const bool brand_redundant = label_has_words(name_part, brand_part);
     const bool material_redundant = name_states_material(name_part, material_part);
 
     std::string label;

@@ -28,6 +28,7 @@ source "$SCRIPT_DIR/lib/lvgl_image_lib.sh"
 # Configuration
 OUTPUT_DIR="${OUTPUT_DIR:-$LVGL_PROJECT_DIR/build/assets/images/printers/prerendered}"
 SOURCE_DIR="$LVGL_PROJECT_DIR/assets/images/printers"
+MASK_DIR="$LVGL_PROJECT_DIR/assets/images/printer_filament"
 TARGET_SIZES=(300 150)
 
 # Use colors from library
@@ -85,10 +86,14 @@ render_all() {
 
         echo -ne "  $basename: "
 
+        # The app recolors the filament of a masked picture, which needs its full colors.
+        local palette_option=--resize-palette
+        [ -f "$MASK_DIR/$basename.png" ] && palette_option=""
+
         local img_success=true
         for size in "${TARGET_SIZES[@]}"; do
             local output_name="${basename}-${size}"
-            if lvgl_render_image "$png" "$OUTPUT_DIR" "$output_name" "$size" ARGB8888 --resize-palette; then
+            if lvgl_render_image "$png" "$OUTPUT_DIR" "$output_name" "$size" ARGB8888 "$palette_option"; then
                 echo -ne "${GREEN}${size}✓${NC} "
             else
                 echo -ne "${RED}${size}✗${NC} "
@@ -114,6 +119,7 @@ render_all() {
         total_size=$(du -sh "$OUTPUT_DIR" | cut -f1)
         echo -e "  Total size: ${CYAN}$total_size${NC}"
     fi
+    [ "$failed" -eq 0 ]
 }
 
 # Main
@@ -129,6 +135,10 @@ case "${1:-}" in
         ;;
     *)
         lvgl_check_deps
+        if ! $LVGL_PYTHON -c "import numpy" 2>/dev/null; then
+            echo -e "${RED}Error: Python numpy not found (run: make venv-setup)${NC}"
+            exit 1
+        fi
         render_all
         ;;
 esac
