@@ -346,9 +346,9 @@ std::string PrinterFanState::resolve_part_fan(const std::string& configured) con
     // off, so the slot doesn't flick to a running auxiliary fan while the real [fan]
     // is briefly idle at first layer / on a bridge). classify re-runs on fan
     // start/stop via primary_fans_version:
-    //   1. configured part fan has run             -> keep it
-    //   2. else a commandable named fan that ran   -> promote it (stale-"fan" printers)
-    //   3. else keep the configured part fan; if none configured, the front-most
+    //   1. configured part fan is named, or has run -> keep it
+    //   2. else a commandable named fan that ran    -> promote it (stale-"fan" printers)
+    //   3. else keep the bare [fan]; if there is none, the front-most
     //      commandable fan (the real part fan is a named object).
     auto has_run = [this](const std::string& name) -> bool {
         for (const auto& fan : fans_)
@@ -357,8 +357,10 @@ std::string PrinterFanState::resolve_part_fan(const std::string& configured) con
         return false;
     };
 
-    if (!configured.empty() && has_run(configured))
-        return configured; // (1) the configured part fan proved itself
+    // (1) Only the bare [fan] can be a stale stub. A named part fan is the part
+    // fan because a role says so, and keeps the slot while idle.
+    if (!configured.empty() && (configured != "fan" || has_run(configured)))
+        return configured;
 
     std::string first_candidate;
     for (const auto& fan : fans_) {
@@ -371,7 +373,7 @@ std::string PrinterFanState::resolve_part_fan(const std::string& configured) con
     }
 
     if (!configured.empty())
-        return configured;  // (3a) keep canonical part fan (never ran, or no commandable peer)
+        return configured;  // (3a) keep the bare [fan] (no commandable peer has run)
     return first_candidate; // (3b) no configured part fan -> front-most commandable, may be empty
 }
 
