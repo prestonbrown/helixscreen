@@ -406,6 +406,7 @@ switches on from the Klipper object list, and no other printer matches.
 |----------|-------|-------------|
 | Swap commands | the M1D row in `src/printer/toolchanger_addon.cpp#providers` | `toolchanger` + `nozzle_changer` + macro `_T_INNER` |
 | Each tool's heater and fan | the M1D row in `src/printer/tool_heaters.cpp#kProviders` | `nozzle_changer` + `flexible_extruder` + `heater_generic Nozzle_1` |
+| Filament feeder | `lane_feed_object` / `read_lane_feed` of the same row | `auxiliary_feed` |
 | Printer model | `sovol_m1d` in `assets/config/printer_database.json` | `nozzle_changer`, `flexible_extruder` |
 
 - **Mount is `T<n>`.** `SELECT_TOOL` alone only moves klipper-toolchanger's bookkeeping and leaves
@@ -420,6 +421,13 @@ switches on from the Klipper object list, and no other printer matches.
   it is the heater in `flexible_extruder.bound_heater`. The binding is empty while one nozzle is
   put down and the next picked up; the last one stands until then.
 - **Pressure advance** belongs to the shared motor, so the lane applier leaves T1-T6 alone.
+- **The feeder serves T1-T6**, one channel each, through `auxiliary_feed`. `nozzle_to_channel` says
+  which channel feeds which nozzle and `switch_states` whether that channel has filament. The
+  switches sit at the feeder, so a docked nozzle with an empty channel reads Empty, while the
+  mounted one stays Loaded: filament can still be in its tube. T0 has no channel and no reading.
+- **Feeder activity** is `loading` / `unloading` for the lane on `current_channel`, whoever started
+  it. It shows as Loading or Unloading and holds off a tool change. The short feed after a spool is
+  inserted (`prefeeding`) is not shown. HelixScreen sends the feeder no commands.
 
 ## Reforge on the Creator 5 Pro
 

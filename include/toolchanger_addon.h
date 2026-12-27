@@ -30,6 +30,7 @@
 #include "toolhead_style.h"
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -224,6 +225,30 @@ struct ToolFeed {
         return false;
     }
 };
+
+/// What a filament feeder with one channel per lane said in one status frame. Each
+/// field is empty when the frame did not carry it: Moonraker republishes only what
+/// CHANGED.
+struct LaneFeedReading {
+    /// Tool number to the feeder channel serving it. A tool missing here is not fed.
+    std::optional<std::map<int, int>> tool_channels;
+    /// Filament at the feeder, by channel number. It says nothing about the nozzle:
+    /// a lane can hold filament that was never fed that far.
+    std::optional<std::map<int, bool>> channel_filament;
+    std::optional<int> channel; ///< The channel the feeder is working on
+    std::optional<bool> loading;
+    std::optional<bool> unloading;
+};
+
+/// A changer whose firmware runs such a feeder. Default-constructed means none.
+struct LaneFeed {
+    bool present = false;
+    std::string provider_name; ///< Machine it came from, for logs
+    std::optional<LaneFeedReading> (*read)(const nlohmann::json& status) = nullptr;
+};
+
+/// The lane feeder this printer has, or an absent capability.
+LaneFeed resolve_lane_feed(const PrinterDiscovery& hw);
 
 /// The feed this printer offers, or an absent capability.
 ToolFeed resolve_tool_feed(const PrinterDiscovery& hw);

@@ -88,6 +88,56 @@ TEST_CASE("Shared extruder: a cold changer takes a tool change, a failed one doe
     CHECK(tc.sent().back() == "T3");
 }
 
+// The channel map is Sovol's to change, so nozzle 2 is fed by channel 5 here.
+TEST_CASE("Shared extruder: the feeder's channels say which nozzles have filament",
+          "[toolchanger][shared-extruder]") {
+    const PrinterDiscovery hw = m1d_discovery();
+    CHECK(toolchanger_addon::required_status_objects(hw) ==
+          std::vector<std::string>{"auxiliary_feed"});
+    // The feeder reads no carriage: tool_number still says what is mounted.
+    CHECK_FALSE(toolchanger_addon::resolve_tool_sensor(hw).present);
+
+    helix::test::ToolChangerHelper tc(7);
+    tc.set_tool_commands(toolchanger_addon::resolve_tool_commands(hw));
+    tc.set_lane_feed(toolchanger_addon::resolve_lane_feed(hw));
+    tc.feed_status("ready", 4);
+    const auto status = [&tc](int slot) { return tc.get_slot_info(slot).status; };
+    tc.feed(
+        json{{"auxiliary_feed",
+              {{"nozzle_to_channel", {{"1", 1}, {"2", 5}, {"3", 3}, {"4", 4}, {"5", 2}, {"6", 6}}},
+               {"switch_states", {true, true, true, false, false, true}},
+               {"current_channel", 1},
+               {"loading", false},
+               {"unloading", false}}}});
+    CHECK(status(0) == SlotStatus::AVAILABLE); // no channel, no claim
+    CHECK(status(1) == SlotStatus::AVAILABLE);
+    CHECK(status(2) == SlotStatus::EMPTY);
+    CHECK(status(4) == SlotStatus::LOADED); // mounted: filament may still be in the tube
+    CHECK(status(5) == SlotStatus::AVAILABLE);
+
+    // Two nozzles may share a channel, and both read it.
+    tc.feed(json{
+        {"auxiliary_feed",
+         {{"nozzle_to_channel", {{"1", 1}, {"2", 5}, {"3", 5}, {"4", 4}, {"5", 2}, {"6", 6}}}}}});
+    CHECK(status(2) == SlotStatus::EMPTY);
+    CHECK(status(3) == SlotStatus::EMPTY);
+
+    // A later frame carries only what changed.
+    tc.feed(json{{"auxiliary_feed", {{"switch_states", {true, true, true, false, true, true}}}}});
+    CHECK(status(2) == SlotStatus::AVAILABLE);
+
+    tc.feed(json{{"auxiliary_feed", {{"loading", true}, {"current_channel", 5}}}});
+    CHECK(tc.get_system_info().action == AmsAction::LOADING);
+    CHECK(tc.get_system_info().pending_target_slot == 2);
+    CHECK_FALSE(tc.change_tool(3).success());
+    CHECK(tc.sent().empty());
+    tc.feed(json{{"auxiliary_feed", {{"loading", false}, {"unloading", true}}}});
+    CHECK(tc.get_system_info().action == AmsAction::UNLOADING);
+    tc.feed(json{{"auxiliary_feed", {{"unloading", false}}}});
+    CHECK(tc.get_system_info().action == AmsAction::IDLE);
+    CHECK(tc.change_tool(3).success());
+}
+
 TEST_CASE("Shared extruder: every tool is a head of its own and preheats its own heater",
           "[tool][shared-extruder]") {
     lv_init_safe();

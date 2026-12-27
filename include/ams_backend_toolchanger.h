@@ -495,6 +495,13 @@ class AmsBackendToolChanger : public AmsEngineBackend,
         material_source_ = std::move(source);
     }
 
+    /// The firmware's feeder with one channel per lane. Absent means nothing senses
+    /// filament ahead of the heads.
+    void set_lane_feed(helix::toolchanger_addon::LaneFeed feed) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        lane_feed_ = std::move(feed);
+    }
+
     // Device Actions -- the feeder, when the machine has one.
     [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override;
     [[nodiscard]] std::vector<helix::printer::DeviceAction> get_device_actions() const override;
@@ -895,6 +902,9 @@ class AmsBackendToolChanger : public AmsEngineBackend,
     /// it answers a different question: docked says where the HEAD is, this
     /// says whether there is filament in it.
     std::vector<std::optional<bool>> head_filament_;
+    helix::toolchanger_addon::LaneFeed lane_feed_;
+    /// Everything the lane feeder has said, merged across frames.
+    helix::toolchanger_addon::LaneFeedReading lane_feed_state_;
     /// Heads a completed mount-to-feed Load left filament in, by head; an
     /// Unload that completes clears its heads. Guarded by mutex_.
     std::vector<bool> fed_heads_;
@@ -1016,6 +1026,19 @@ class AmsBackendToolChanger : public AmsEngineBackend,
     /// Every slot's status from the carriage tool, so it cannot disagree with current_slot. Caller
     /// holds mutex_.
     void refresh_slot_statuses_locked();
+
+    /// Merge one frame of the lane feeder. Caller holds mutex_.
+    void apply_lane_feed_locked(const helix::toolchanger_addon::LaneFeedReading& reading);
+
+    /// The slot fed by @p channel, or -1. Caller holds mutex_.
+    [[nodiscard]] int slot_for_channel_locked(int channel) const;
+
+    /// Whether the feeder has filament for @p slot_index; nullopt when no channel
+    /// serves it or its switch was never reported. Caller holds mutex_.
+    [[nodiscard]] std::optional<bool> lane_fed_locked(int slot_index) const;
+
+    /// What the lane feeder is doing: LOADING, UNLOADING or IDLE. Caller holds mutex_.
+    [[nodiscard]] AmsAction lane_feed_action_locked() const;
 
     /// toolchanger.status as an action.
     static AmsAction status_to_action(const std::string& status);

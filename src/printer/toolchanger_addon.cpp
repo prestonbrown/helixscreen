@@ -146,6 +146,10 @@ struct Provider {
     bool feed_mounts_head;
     /// Homing initializes [toolchanger], and a swap homes first.
     bool homing_initializes = false;
+    /// Status object of a feeder with one channel per lane, and how to read it out of
+    /// a status frame; nullptr for a machine without one.
+    const char* lane_feed_object = nullptr;
+    std::optional<LaneFeedReading> (*read_lane_feed)(const nlohmann::json& status) = nullptr;
 };
 
 // MedusaHC
@@ -400,6 +404,10 @@ bool m1d_detect(const PrinterDiscovery& hw) {
            hw.has_macro("_T_INNER");
 }
 
+constexpr const char* kM1dFeederObject = "auxiliary_feed";
+
+std::optional<LaneFeedReading> m1d_read_lane_feed(const nlohmann::json& status);
+
 const std::vector<Provider>& providers() {
     static const std::vector<Provider> table = {
         // T<n> and DROP_TOOL swap tools on every MedusaHC, with or without
@@ -428,11 +436,27 @@ const std::vector<Provider>& providers() {
          /*resume_min_nozzle_c=*/0, zr_clean_gcode, /*resume_command=*/nullptr,
          /*toolchanger_is_a_view=*/true, ToolheadStyle::AUTO, zr_unload_gcode,
          /*feed_mounts_head=*/true},
-        {"Sovol M1D", m1d_detect, /*status_objects=*/nullptr, nullptr, nullptr, "T",
-         /*unselect_gcode=*/nullptr, /*owns_swap=*/true, nullptr, nullptr,
-         /*feeds_through_mount=*/false, /*resume_min_nozzle_c=*/0, nullptr,
-         /*resume_command=*/nullptr, /*toolchanger_is_a_view=*/false, ToolheadStyle::AUTO,
-         /*unload_gcode=*/nullptr, /*feed_mounts_head=*/false, /*homing_initializes=*/true},
+        {"Sovol M1D",
+         m1d_detect,
+         /*status_objects=*/nullptr,
+         nullptr,
+         nullptr,
+         "T",
+         /*unselect_gcode=*/nullptr,
+         /*owns_swap=*/true,
+         nullptr,
+         nullptr,
+         /*feeds_through_mount=*/false,
+         /*resume_min_nozzle_c=*/0,
+         nullptr,
+         /*resume_command=*/nullptr,
+         /*toolchanger_is_a_view=*/false,
+         ToolheadStyle::AUTO,
+         /*unload_gcode=*/nullptr,
+         /*feed_mounts_head=*/false,
+         /*homing_initializes=*/true,
+         kM1dFeederObject,
+         m1d_read_lane_feed},
     };
     return table;
 }
@@ -512,6 +536,44 @@ void set_dock(std::vector<std::optional<bool>>& docks, int index, bool seated) {
 }
 
 /// Read the [medusahc] object.
+/// Sovol's feeder serves T1-T6 from channels 1-6; the fixed head T0 has no channel.
+/// `nozzle_to_channel` is keyed by nozzle number, which is the tool number, and
+/// `switch_states` lists the channels in order.
+std::optional<LaneFeedReading> m1d_read_lane_feed(const nlohmann::json& status) {
+    const auto* feed = helix::json_util::find_object(status, kM1dFeederObject);
+    if (feed == nullptr) {
+        return std::nullopt;
+    }
+    LaneFeedReading r;
+    if (const auto* map = helix::json_util::find_object(*feed, "nozzle_to_channel")) {
+        r.tool_channels.emplace();
+        for (const auto& [nozzle, channel] : map->items()) {
+            const auto tool = helix::text_io::parse_leading<int>(nozzle);
+            if (tool && channel.is_number_integer()) {
+                r.tool_channels->emplace(*tool, channel.get<int>());
+            }
+        }
+    }
+    if (const auto* switches = helix::json_util::find_array(*feed, "switch_states")) {
+        r.channel_filament.emplace();
+        int channel = 0;
+        for (const auto& closed : *switches) {
+            ++channel;
+            if (closed.is_boolean()) {
+                r.channel_filament->emplace(channel, closed.get<bool>());
+            }
+        }
+    }
+    r.channel = int_field(*feed, "current_channel");
+    r.loading = bool_field(*feed, "loading");
+    r.unloading = bool_field(*feed, "unloading");
+    // The object also carries pulse counts that change several times a second in a print.
+    if (!r.tool_channels && !r.channel_filament && !r.channel && !r.loading && !r.unloading) {
+        return std::nullopt;
+    }
+    return r;
+}
+
 std::optional<ToolReading> read_medusahc(const nlohmann::json& obj) {
     ToolReading r;
     bool saw_anything = false;
@@ -1084,7 +1146,20 @@ std::vector<std::string> feeder_macro_candidates(const PrinterDiscovery& hw) {
 
 std::vector<std::string> required_status_objects(const PrinterDiscovery& hw) {
     const Provider* p = match(hw);
-    return p && p->status_objects ? p->status_objects(hw) : std::vector<std::string>{};
+    std::vector<std::string> objects =
+        p && p->status_objects ? p->status_objects(hw) : std::vector<std::string>{};
+    if (resolve_lane_feed(hw).present) {
+        objects.emplace_back(p->lane_feed_object);
+    }
+    return objects;
+}
+
+LaneFeed resolve_lane_feed(const PrinterDiscovery& hw) {
+    const Provider* p = match(hw);
+    if (!p || !p->read_lane_feed || !printer_has_object(hw, p->lane_feed_object)) {
+        return {};
+    }
+    return LaneFeed{true, p->name, p->read_lane_feed};
 }
 
 ToolFeed resolve_tool_feed(const PrinterDiscovery& hw) {
