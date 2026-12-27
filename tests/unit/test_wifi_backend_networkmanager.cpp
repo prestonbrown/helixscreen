@@ -26,8 +26,6 @@
 class TestableNMBackend : public WifiBackendNetworkManager {
   public:
     using WifiBackendNetworkManager::connect_argv;
-    using WifiBackendNetworkManager::ConnectAttempt;
-    using WifiBackendNetworkManager::is_polkit_permission_error;
     using WifiBackendNetworkManager::join_settle_time_;
     using WifiBackendNetworkManager::JoinCheck;
     using WifiBackendNetworkManager::JoinWatch;
@@ -40,10 +38,7 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     TestableNMBackend() {
         join_confirm_span_ = std::chrono::milliseconds(10);
     }
-    using WifiBackendNetworkManager::may_retry_on_fresh_profile;
-    using WifiBackendNetworkManager::parse_profile_ssid;
     using WifiBackendNetworkManager::parse_scan_output;
-    using WifiBackendNetworkManager::parse_wifi_profile_uuids;
     using WifiBackendNetworkManager::poll_status_now;
     using WifiBackendNetworkManager::profile_holds_own_settings;
     using WifiBackendNetworkManager::read_scan;
@@ -440,16 +435,6 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
     }
 }
 
-TEST_CASE("NM backend: a 5 GHz network in a scan marks the radio dual-band",
-          "[network][nm][parsing]") {
-    TestableNMBackend backend;
-    REQUIRE_FALSE(backend.supports_5ghz());
-    backend.read_scan(" :Home:80:WPA2:2412 MHz\n");
-    CHECK_FALSE(backend.supports_5ghz());
-    backend.read_scan(" :Home:60:WPA2:5180 MHz\n");
-    CHECK(backend.supports_5ghz());
-}
-
 TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing][band][1189]") {
     TestableNMBackend backend;
     struct Net {
@@ -530,6 +515,13 @@ TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing][band][1189]")
             CHECK(got->wpa3_only == want.wpa3_only);
         }
     }
+
+    // A 5 GHz network in a scan marks the radio dual-band.
+    CHECK_FALSE(backend.supports_5ghz());
+    backend.read_scan(" :Home:80:WPA2:2412 MHz\n");
+    CHECK_FALSE(backend.supports_5ghz());
+    backend.read_scan(" :Home:60:WPA2:5180 MHz\n");
+    CHECK(backend.supports_5ghz());
 }
 
 TEST_CASE("NM backend: validate_input", "[network][nm][security]") {
