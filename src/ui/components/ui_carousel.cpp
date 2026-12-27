@@ -190,11 +190,13 @@ bool swiped_by_pointer(lv_obj_t* scroll) {
 
 /// Whether @p indev is dragging @p scroll with a press that rested on a home tile
 /// past the long-press time. Such a press is a hold on the tile, not a swipe.
+/// The tile must sit inside @p scroll: a carousel within a tile still turns.
 bool drags_from_held_tile(lv_indev_t* indev, lv_obj_t* scroll) {
     if (!indev || lv_indev_get_scroll_obj(indev) != scroll || !indev->long_pr_sent) {
         return false;
     }
-    for (lv_obj_t* obj = lv_indev_get_active_obj(); obj; obj = lv_obj_get_parent(obj)) {
+    for (lv_obj_t* obj = lv_indev_get_active_obj(); obj && obj != scroll;
+         obj = lv_obj_get_parent(obj)) {
         if (helix::ui::obj_has_flags(obj, helix::kPanelWidgetTileFlag)) {
             return true;
         }
