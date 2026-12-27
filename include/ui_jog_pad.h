@@ -118,13 +118,6 @@ helix::JogMode ui_jog_pad_get_mode(lv_obj_t* obj);
 void ui_jog_pad_set_zone_options(lv_obj_t* obj, const helix::JogPadZoneOptions& options);
 
 /**
- * Refresh colors from theme (call when theme changes)
- *
- * @param obj Jog pad object
- */
-void ui_jog_pad_refresh_colors(lv_obj_t* obj);
-
-/**
  * Enable or disable the jog pad.
  *
  * When disabled the pad adds LV_STATE_DISABLED (so LVGL's input handling stops

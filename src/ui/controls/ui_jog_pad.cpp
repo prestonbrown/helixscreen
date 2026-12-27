@@ -116,10 +116,6 @@ static void jog_pad_recompute_zones(jog_pad_state_t* st, int32_t radius) {
     st->inner_boundary_px = (int32_t)(radius * kInnerZoneBoundaryRatio);
 }
 
-// How much of the outline color fills an outlined pad's rings, of 255.
-constexpr uint8_t kOutlinedOuterMix = 36;
-constexpr uint8_t kOutlinedInnerMix = 90;
-
 // Helper: Load colors from semantic theme tokens
 static void load_colors(jog_pad_state_t* state, const char* /*component_scope_name*/) {
     // Use semantic theme tokens — these adapt to any theme automatically
@@ -129,12 +125,13 @@ static void load_colors(jog_pad_state_t* state, const char* /*component_scope_na
     state->outlined =
         ThemeManager::instance().current_palette().button_style == helix::ButtonStyle::Outline;
     if (state->outlined) {
+        // How much of the outline color fills each ring, of 255.
+        constexpr uint8_t kOuterMix = 36;
+        constexpr uint8_t kInnerMix = 90;
         const lv_color_t ground = theme_manager_get_color("card_bg");
         state->jog_color_outline = theme_manager_get_color("primary");
-        state->jog_color_outer_ring =
-            lv_color_mix(state->jog_color_outline, ground, kOutlinedOuterMix);
-        state->jog_color_inner_circle =
-            lv_color_mix(state->jog_color_outline, ground, kOutlinedInnerMix);
+        state->jog_color_outer_ring = lv_color_mix(state->jog_color_outline, ground, kOuterMix);
+        state->jog_color_inner_circle = lv_color_mix(state->jog_color_outline, ground, kInnerMix);
     }
     state->jog_color_home_bg = theme_manager_get_color("elevated_bg");
     state->jog_color_home_border = theme_manager_get_color("secondary");
@@ -825,6 +822,17 @@ lv_obj_t* ui_jog_pad_create(lv_obj_t* parent) {
     lv_obj_add_event_cb(obj, jog_pad_press_lost_cb, LV_EVENT_PRESS_LOST, nullptr);
     lv_obj_add_event_cb(obj, jog_pad_click_cb, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(obj, jog_pad_delete_cb, LV_EVENT_DELETE, nullptr);
+    // A theme switch reports a style change to every widget; the pad draws its own colors.
+    lv_obj_add_event_cb(
+        obj,
+        [](lv_event_t* e) {
+            lv_obj_t* pad = lv_event_get_target_obj(e);
+            if (jog_pad_state_t* pad_state = get_state(pad)) {
+                load_colors(pad_state, "motion_panel");
+                lv_obj_invalidate(pad);
+            }
+        },
+        LV_EVENT_STYLE_CHANGED, nullptr);
 
     spdlog::debug("[JogPad] Widget created");
     return obj;
@@ -872,14 +880,6 @@ void ui_jog_pad_set_zone_options(lv_obj_t* obj, const helix::JogPadZoneOptions& 
     if (state) {
         state->zone_options = options;
         lv_obj_invalidate(obj);
-    }
-}
-
-void ui_jog_pad_refresh_colors(lv_obj_t* obj) {
-    jog_pad_state_t* state = get_state(obj);
-    if (state) {
-        load_colors(state, "motion_panel");
-        lv_obj_invalidate(obj); // Trigger redraw
     }
 }
 
