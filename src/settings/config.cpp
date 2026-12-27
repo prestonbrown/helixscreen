@@ -609,7 +609,7 @@ json get_default_config(const std::string& moonraker_host, bool include_user_pre
         "min_x": 0, "max_x": 0, "min_y": 0, "max_y": 0})");
 
     if (include_user_prefs) {
-        config["brightness"] = 80;
+        config["brightness"] = 100;
         config["sounds_enabled"] = false;
         config["completion_alert"] = static_cast<int>(helix::CompletionAlertMode::ALERT);
         config["wizard_completed"] = false;

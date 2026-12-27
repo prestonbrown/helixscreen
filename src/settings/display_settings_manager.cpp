@@ -257,8 +257,9 @@ using settings::Scope;
 static constexpr settings::PersistedSetting kDisplaySettings[] = {
     {"settings_sleep_while_printing", "/display/sleep_while_printing", Scope::Global, true, 1, 0, 1,
      "sleep_while_printing"},
-    // Minimum 10% prevents a black screen; DisplayManager drives the hardware.
-    {"settings_brightness", "/brightness", Scope::Global, false, 80, 10, 100, "brightness"},
+    // Minimum 10% prevents a black screen; DisplayManager drives the hardware. Starts at full:
+    // a panel with its own brightness buttons can be black at anything less (#2340).
+    {"settings_brightness", "/brightness", Scope::Global, false, 100, 10, 100, "brightness"},
     {"settings_use_system_keyboard", "/display/use_system_keyboard", Scope::Global, true, 0, 0, 1,
      "use_system_keyboard"},
     // Opt-in: an unlisted barcode scanner is a HID keyboard too.
