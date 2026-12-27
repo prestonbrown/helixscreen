@@ -126,7 +126,7 @@
               <z_adjust_buttons name="flc_nudge"
                                 width="content" flow="row" gap="#space_sm" btn_w="#button_height" btn_h="#button_height"
                                 radius="#border_radius" head_hidden="true" label_hidden_cond="1" callback="on_flc_nudge"
-                                up_disabled_cond="flc_can_raise eq 0" down_disabled_cond="flc_can_lower eq 0"/>
+                                away_disabled_cond="flc_can_raise eq 0" closer_disabled_cond="flc_can_lower eq 0"/>
             </lv_obj>
             <text_small name="flc_next_text"
                         width="100%" bind_text="flc_next_text" long_mode="dots" style_text_color="#text_muted"/>

@@ -243,6 +243,7 @@ void FirstLayerCoachOverlay::on_deactivating(DeactivateReason reason) {
 void FirstLayerCoachOverlay::cleanup() {
     cancel_confirm_timer();
     decision_awake_.reset();
+    asking_ = false;
     stop_observing();
     save_wait_observer_.reset();
     OverlayBase::cleanup();
@@ -395,7 +396,7 @@ helix::coach::Pass FirstLayerCoachOverlay::pass_to_print(const helix::coach::Pri
 }
 
 void FirstLayerCoachOverlay::confirm_and_start() {
-    if (stage_ != SETUP && stage_ != RESULT) {
+    if (asking_ || (stage_ != SETUP && stage_ != RESULT)) {
         return;
     }
     if (refuse_empty_toolhead(-1, object_lifetime_.token())) {
@@ -406,10 +407,17 @@ void FirstLayerCoachOverlay::confirm_and_start() {
         fail_start(reason);
         return;
     }
-    confirm_test_print(lv_tr("Print the first-layer test?"),
-                       lv_tr("Clear the bed, then stay and watch each strip."), params.macros,
-                       object_lifetime_.token(),
-                       []() { get_global_first_layer_coach_overlay().begin_upload(); });
+    asking_ = true;
+    confirm_test_print(
+        lv_tr("Print the first-layer test?"),
+        lv_tr("Clear the bed, then stay and watch each strip."), params.macros,
+        object_lifetime_.token(),
+        []() {
+            auto& self = get_global_first_layer_coach_overlay();
+            self.asking_ = false;
+            self.begin_upload();
+        },
+        []() { get_global_first_layer_coach_overlay().asking_ = false; });
 }
 
 void FirstLayerCoachOverlay::fail_start(const std::string& message) {
@@ -424,6 +432,9 @@ void FirstLayerCoachOverlay::fail_start(const std::string& message) {
 }
 
 void FirstLayerCoachOverlay::begin_upload() {
+    if (stage_ != SETUP && stage_ != RESULT) {
+        return;
+    }
     if (!api_) {
         fail_start(lv_tr("No connection to the printer."));
         return;
@@ -932,8 +943,7 @@ void FirstLayerCoachOverlay::pick() {
     if (stage_ != JUDGE || !session_.pick_strip(judged_)) {
         return;
     }
-    refinement_ =
-        helix::coach::refine(run_pass_, judged_, run_layer_mm_, session_.refine_floor_microns());
+    refinement_ = session_.refinement();
     show_result();
 }
 

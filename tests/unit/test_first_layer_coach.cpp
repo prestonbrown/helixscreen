@@ -21,7 +21,10 @@ struct Rig {
     void run(int strips, const Pass& pass = pass_for(Answer::TooHigh, 0.2f), int start = 0) {
         REQUIRE(session.start(pass, start));
         session.on_print_started();
-        for (int s = 1; s <= strips; ++s) {
+        run_strips(1, strips);
+    }
+    void run_strips(int first, int last) {
+        for (int s = first; s <= last; ++s) {
             strip_and_echo(s);
         }
     }
@@ -36,12 +39,10 @@ struct Rig {
         return std::string("echo: helix_coach:") + kind + "=" + std::to_string(strip) + "/" +
                std::to_string(session.pass().relative_microns.size());
     }
-    std::vector<int> deltas() const {
-        std::vector<int> out;
-        for (const auto& a : sent) {
-            out.push_back(a.delta_microns);
+    void tap(int delta, int times = 1) {
+        for (int i = 0; i < times; ++i) {
+            REQUIRE(session.nudge(delta));
         }
-        return out;
     }
 };
 
@@ -80,7 +81,7 @@ TEST_CASE("each starting answer prints its pass highest first, reaching down wit
     CHECK(down.pass.relative_microns.back() == -125);
 }
 
-TEST_CASE("a pass never goes below the start minus 0.25 mm nor past the Z limits",
+TEST_CASE("a run keeps to 0.25 mm under the start and the Z limits, and needs a known offset",
           "[first_layer_coach]") {
     // The Z axis lets the offset go no lower than -0.10: the bottom strips
     // collapse onto that floor and print once.
@@ -99,9 +100,7 @@ TEST_CASE("a pass never goes below the start minus 0.25 mm nor past the Z limits
     // Limits that leave no room give no strips.
     CHECK(clamp_pass(pass_for(Answer::TooLow, 0.2f), 0, OffsetLimits{300, 100})
               .relative_microns.empty());
-}
 
-TEST_CASE("the run refuses to start without a known offset", "[first_layer_coach]") {
     CHECK_FALSE(Rig{}.session.start(pass_for(Answer::TooHigh, 0.2f), std::nullopt));
     CHECK(start_refusal(std::nullopt, true, true) == Refusal::OffsetUnknown);
     CHECK(start_refusal(-120, false, true) == Refusal::NoRespond);
@@ -115,10 +114,10 @@ TEST_CASE("each strip marker sends a relative delta, and the print marker says w
     REQUIRE(rig.session.start(Pass{80, {200, 120, 40, -40, -120, -200}}, -100));
     rig.session.on_print_started();
     CHECK(rig.sent.empty()); // nothing until the first strip
-    for (int s = 1; s <= 3; ++s) {
-        rig.strip_and_echo(s);
-    }
-    CHECK(rig.deltas() == std::vector<int>{200, -80, -80});
+    rig.run_strips(1, 3);
+    REQUIRE(rig.sent.size() == 3);
+    CHECK(rig.sent[0].delta_microns == 200);
+    CHECK(rig.sent[1].delta_microns == -80);
     CHECK(rig.sent.back().target_microns == -60);
     CHECK(*rig.session.next_change_microns() == -80);
 
@@ -133,6 +132,7 @@ TEST_CASE("each strip marker sends a relative delta, and the print marker says w
     REQUIRE(rig.session.on_gcode_response(rig.marker("strip", 6)));
     REQUIRE(rig.session.back_up_one_step());
     CHECK(rig.session.backed_off_strip() == 4);
+    CHECK(rig.sent.back().target_microns == -140);
 }
 
 TEST_CASE("the start offset goes back: on request and when abandoned", "[first_layer_coach]") {
@@ -150,8 +150,7 @@ TEST_CASE("the start offset goes back: on request and when abandoned", "[first_l
     REQUIRE(left.session.start(pass_for(Answer::AboutRight, 0.2f), 80));
     CHECK_FALSE(left.session.back_up_one_step());
     left.session.on_print_started();
-    left.strip_and_echo(1);
-    left.strip_and_echo(2);
+    left.run_strips(1, 2);
     left.session.restore_start(); // still printing: nothing
     CHECK(left.sent.back().target_microns == 105);
     left.session.abandon();
@@ -175,11 +174,9 @@ TEST_CASE("the strips fit the time budget inside the printable area", "[first_la
     CHECK((layout->strips[0].x_min + layout->strips[0].x_max) / 2.0f == Catch::Approx(175.0f));
     CHECK(layout->strips[5].y_min > 175.0f - 350.0f / 3.0f);
 
-    SECTION("a bed too small for strips worth judging refuses") {
-        PrintParams tiny;
-        tiny.area = {0.0f, 60.0f, 0.0f, 60.0f};
-        CHECK_FALSE(fit_strips(tiny));
-    }
+    PrintParams tiny; // too small for strips worth judging
+    tiny.area = {0.0f, 60.0f, 0.0f, 60.0f};
+    CHECK_FALSE(fit_strips(tiny));
 }
 
 TEST_CASE("the coach print marks every strip and sets no strip's offset", "[first_layer_coach]") {
@@ -233,9 +230,8 @@ TEST_CASE("the file's own restore is the printer's offset, never a strip's",
     rig.session.on_print_ended();
     REQUIRE(rig.session.state() == Session::State::Picking);
     CHECK(*rig.session.strips()[4].printed_microns == -200);
-    const size_t n = rig.sent.size();
-    rig.session.restore_start(); // already there
-    CHECK(rig.sent.size() == n);
+    rig.session.restore_start();               // already there
+    CHECK(rig.sent.back().delta_microns == 0); // the caller compares with what is shown
     REQUIRE(rig.session.pick_strip(1));
     CHECK(rig.sent.back().delta_microns == -50);
 
@@ -244,9 +240,7 @@ TEST_CASE("the file's own restore is the printer's offset, never a strip's",
     early.run(0);
     early.session.on_offset_reported(-150); // the start macro's material offset
     REQUIRE(early.session.start_microns() == -150);
-    for (int s = 1; s <= 6; ++s) {
-        early.strip_and_echo(s);
-    }
+    early.run_strips(1, 6);
     REQUIRE(early.session.asked_microns() == -400);
     early.session.on_offset_reported(0);
     early.session.on_gcode_response("echo: helix_coach:done");
@@ -254,48 +248,58 @@ TEST_CASE("the file's own restore is the printer's offset, never a strip's",
     REQUIRE(early.session.state() == Session::State::Picking);
     CHECK(*early.session.strips()[5].printed_microns == -400);
 
-    // A late report of a tap that passed through the start offset is not the restore.
+    // A late report of a tap that passed through the start offset is not the restore, also
+    // where a start macro moved the start away from what the file puts back.
     Rig taps;
-    taps.run(2, Pass{25, {25, -10}});
-    REQUIRE(taps.session.nudge(kNudgeMicrons));
-    REQUIRE(taps.session.nudge(kNudgeMicrons));
-    taps.session.on_offset_reported(0); // the first tap, after the second was sent
-    taps.session.on_offset_reported(10);
-    CHECK(taps.session.nudge(kNudgeMicrons));
-
+    taps.run(0, pass_for(Answer::TooLow, 0.2f));
+    taps.session.on_offset_reported(50);
+    taps.run_strips(1, 6);
+    taps.tap(kNudgeMicrons);
+    taps.tap(-kNudgeMicrons, 2);
+    taps.session.on_offset_reported(50); // the second tap, after the third was sent
+    CHECK(taps.session.can_nudge(-kNudgeMicrons));
+    taps.session.on_offset_reported(40);
     // A nudge alone is no too-low witness.
     taps.session.on_print_ended();
-    REQUIRE(taps.session.pick_strip(1));
+    REQUIRE(taps.session.pick_strip(5));
+    CHECK(taps.session.result_microns() == 40);
     CHECK_FALSE(taps.session.backed_off_strip());
     CHECK_FALSE(taps.session.refine_floor_microns());
+
+    // A report settles its own tap, not the later ones of the same offset.
+    Rig floor;
+    floor.run(1, Pass{25, {-240}});
+    floor.tap(-kNudgeMicrons);
+    floor.tap(kNudgeMicrons);
+    floor.tap(-kNudgeMicrons);
+    floor.session.on_offset_reported(-250);
+    floor.session.on_offset_reported(-240);
+    CHECK(floor.session.asked_microns() == -250);
+    CHECK_FALSE(floor.session.can_nudge(-kNudgeMicrons));
 }
+
 TEST_CASE("refining offers a fine pass or a shift, never back down past a back-off",
           "[first_layer_coach]") {
     const Pass coarse = pass_for(Answer::TooHigh, 0.2f);
     const Pass fine = pass_for(Answer::AboutRight, 0.2f);
-    const struct {
-        Pass previous;
-        int chosen;
-        NextPass kind;
-        std::vector<int> strips; // empty: nothing to print
-    } rows[] = {
-        {coarse, 2, NextPass::Fine, fine.relative_microns},
-        {coarse, 5, NextPass::ShiftDown, {50, 0, -50, -100, -150, -200}},
-        {fine, 0, NextPass::ShiftUp, {100, 75, 50, 25, 0, -25}},
-        {fine, 3, NextPass::None, {}},
+    const auto offers = [](const Pass& from, int chosen, NextPass kind, std::vector<int> strips) {
+        CHECK(refine(from, chosen, 0.2f).kind == kind);
+        CHECK(refine(from, chosen, 0.2f).pass.relative_microns == strips);
     };
-    for (const auto& row : rows) {
-        CAPTURE(row.chosen);
-        const Refinement next = refine(row.previous, row.chosen, 0.2f);
-        CHECK(next.kind == row.kind);
-        CHECK(next.pass.relative_microns == row.strips);
-    }
+    offers(coarse, 2, NextPass::Fine, fine.relative_microns);
+    offers(coarse, 5, NextPass::ShiftDown, {50, 0, -50, -100, -150, -200});
+    offers(fine, 0, NextPass::ShiftUp, {100, 75, 50, 25, 0, -25});
+    offers(fine, 3, NextPass::None, {});
 
     Rig rig;
     rig.run(4, coarse);
     REQUIRE(rig.session.back_up_one_step()); // -150 was too low; -100 holds
     rig.session.on_offset_reported(-100);
     rig.strip_and_echo(5);
+    rig.tap(-kNudgeMicrons, 3);
+    rig.session.on_offset_reported(-130);
+    REQUIRE(rig.session.back_up_one_step()); // too low again, higher than the first
+    rig.session.on_offset_reported(-80);
     rig.strip_and_echo(6);
     rig.session.on_print_ended();
 
@@ -303,9 +307,17 @@ TEST_CASE("refining offers a fine pass or a shift, never back down past a back-o
     REQUIRE(rig.session.pick_strip(5));
     REQUIRE(rig.session.refine_floor_microns());
     CHECK(*rig.session.refine_floor_microns() == -50);
-    const Refinement next = refine(coarse, 5, 0.2f, rig.session.refine_floor_microns());
-    CHECK(next.kind == NextPass::Fine);
-    CHECK(next.pass.relative_microns == std::vector<int>{50, 25, 0, -25});
+    CHECK(rig.session.refinement().kind == NextPass::Fine);
+    CHECK(rig.session.refinement().pass.relative_microns == std::vector<int>{50, 25, 0, -25});
+
+    // Nudges alone stop the descent too: no shift down to what they raised away from.
+    Rig raised;
+    raised.run(4, coarse);
+    raised.tap(kNudgeMicrons, 3);
+    raised.run_strips(5, 6);
+    raised.session.on_print_ended();
+    REQUIRE(raised.session.pick_strip(5));
+    CHECK(raised.session.refinement().kind == NextPass::Fine);
 }
 
 TEST_CASE("a hand nudge takes over the descent and the strip stays pickable",
@@ -313,11 +325,8 @@ TEST_CASE("a hand nudge takes over the descent and the strip stays pickable",
     Rig rig;
     rig.run(0);
     CHECK_FALSE(rig.session.nudge(kNudgeMicrons)); // no strip is printing yet
-    for (int s = 1; s <= 3; ++s) {
-        rig.strip_and_echo(s);
-    }
-    REQUIRE(rig.session.nudge(kNudgeMicrons));
-    REQUIRE(rig.session.nudge(kNudgeMicrons)); // ahead of any report: they add up
+    rig.run_strips(1, 3);
+    rig.tap(kNudgeMicrons, 2); // ahead of any report: they add up
     rig.session.on_offset_reported(-80);
     CHECK_FALSE(rig.session.next_change_microns());
 

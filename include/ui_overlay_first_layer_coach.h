@@ -255,6 +255,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
     std::optional<uint32_t> mismatch_since_ms_;
     lv_timer_t* confirm_timer_ = nullptr;
     bool saw_printing_ = false;
+    /// The start confirmation is open.
+    bool asking_ = false;
     bool raise_on_start_ = true;
     std::string gcode_handler_;
 

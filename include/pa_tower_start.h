@@ -29,10 +29,10 @@ bool refuse_empty_toolhead(int tool, LifetimeToken owner);
 /// (test_print_source()), then @p bed_message, one short sentence asking for a clear bed.
 /// Start marks the bed cleared, as the generic "Is the bed clear?" question would, and then
 /// runs @p start. With "Confirm test prints" off it asks only while a print may still be on
-/// the bed. @p owner gates the dialog's callbacks.
+/// the bed. Cancel or a dismissal runs @p on_declined. @p owner gates the dialog's callbacks.
 void confirm_test_print(const std::string& title, const std::string& bed_message,
                         const helix::tuning::MachineMacros& macros, LifetimeToken owner,
-                        std::function<void()> start);
+                        std::function<void()> start, std::function<void()> on_declined = {});
 
 /// confirm_test_print() as "Print the test tower?".
 void confirm_tower_print(const std::string& bed_message, const helix::tuning::MachineMacros& macros,
