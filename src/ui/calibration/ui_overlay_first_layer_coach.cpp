@@ -848,13 +848,18 @@ void FirstLayerCoachOverlay::refresh_map() {
             look = Printed;
         }
         lv_subject_set_int(&strip_state_[i], look);
-        const int shown = s.printed_microns.value_or(s.planned_microns);
+        // Once the descent stopped, a strip still to print will print at what was last set.
+        const bool coming = stage_ == RUNNING && session_.mode() == Session::Mode::Manual &&
+                            !s.backed_off && i >= session_.printing_strip();
+        const int shown =
+            coming ? session_.asked_microns() : s.printed_microns.value_or(s.planned_microns);
         // A held strip says so: two strips at one offset read as the descent
         // stopping, not as a repeat.
         lv_subject_set_string(
             &strip_offset_[i],
-            s.held ? fmt::format(fmt::runtime(lv_tr("Held at {}")), offset_text(shown)).c_str()
-                   : offset_text(shown).c_str());
+            s.held || coming
+                ? fmt::format(fmt::runtime(lv_tr("Held at {}")), offset_text(shown)).c_str()
+                : offset_text(shown).c_str());
     }
 }
 

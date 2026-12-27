@@ -137,6 +137,7 @@ TEST_CASE_METHOD(CoachFixture,
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=0.010", 0) == 0);
     report_offset(0.010); // the strip's row on the map follows the report
     CHECK(shown("flc_strip_offset_3").find("0.010") != std::string::npos);
+    CHECK(shown("flc_strip_offset_5").find("0.010") != std::string::npos); // still to print
     report_offset(0.0);
     overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 0);
     printing();
@@ -160,7 +161,6 @@ TEST_CASE_METHOD(CoachFixture,
     strip(4);
     CHECK(client.last_send_script() == after_back_off);
 
-    // The print ends: the start goes back on, and the walk opens on strip 1.
     status({{"print_stats", {{"state", "complete"}}}});
     REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=0.050", 0) == 0);
