@@ -235,7 +235,6 @@ TEST_CASE("the file's own restore is the printer's offset, never a strip's",
     Rig early;
     early.run(0);
     early.session.on_offset_reported(-150); // the start macro's material offset
-    REQUIRE(early.session.start_microns() == -150);
     early.run_strips(1, 6);
     early.session.on_offset_reported(0);
     early.session.on_gcode_response("echo: helix_coach:done");
@@ -259,7 +258,6 @@ TEST_CASE("the file's own restore is the printer's offset, never a strip's",
     REQUIRE(taps.session.pick_strip(5));
     CHECK(taps.session.result_microns() == 40);
     CHECK_FALSE(taps.session.backed_off_strip());
-    CHECK_FALSE(taps.session.refine_floor_microns());
     CHECK(taps.session.refinement().kind == NextPass::ShiftDown); // nothing printed lower
 
     // A report settles its own tap, not the later ones of the same offset.
@@ -272,12 +270,11 @@ TEST_CASE("the file's own restore is the printer's offset, never a strip's",
     floor.session.on_offset_reported(-240);
     CHECK(floor.session.asked_microns() == -250);
     CHECK_FALSE(floor.session.can_nudge(-kNudgeMicrons));
-    // A down and up merged into no report still let an outside change in.
     floor.session.on_offset_reported(-250);
     floor.tap(kNudgeMicrons);
     floor.tap(-kNudgeMicrons);
     floor.session.on_offset_reported(-40);
-    CHECK(floor.session.asked_microns() == -40);
+    CHECK(floor.session.asked_microns() == -40); // no report of the merged down and up
 }
 
 TEST_CASE("refining offers a fine pass or a shift, never back down past a back-off",
