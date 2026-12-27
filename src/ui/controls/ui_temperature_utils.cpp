@@ -69,7 +69,8 @@ bool active_nozzle_ready_for_extrusion(const SafetyLimits& limits) {
 }
 
 int extrusion_floor_c(const SafetyLimits& limits, const std::string& extruder) {
-    return static_cast<int>(std::ceil(limits.min_extrude_temp_for(extruder)));
+    const std::string motor = ToolState::instance().motor_for_nozzle(extruder);
+    return static_cast<int>(std::ceil(limits.min_extrude_temp_for(motor)));
 }
 
 int nozzle_max_temp_c(const SafetyLimits& limits, const std::string& extruder) {

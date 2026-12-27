@@ -522,7 +522,9 @@ void TempGraphWidget::build_default_config() {
     auto discovered = sensor_mgr.get_sensors_sorted();
     for (const auto& sensor : discovered) {
         // The chamber's own objects are the "chamber" row above.
-        if (!sensor.enabled || sensor.role == sensors::TemperatureSensorRole::CHAMBER)
+        // A nozzle's own heater is one of the nozzle rows.
+        if (!sensor.enabled || sensor.role == sensors::TemperatureSensorRole::CHAMBER ||
+            get_printer_state().temperature_state().is_nozzle_heater(sensor.klipper_name))
             continue;
         sensors.push_back(
             sensor_row(sensor.klipper_name, false, temp_graph_series_hex(color_idx++)));
