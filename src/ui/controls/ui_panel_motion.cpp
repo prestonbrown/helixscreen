@@ -3,6 +3,7 @@
 
 #include "ui_panel_motion.h"
 
+#include "ui_button.h"
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
 #include "ui_error_reporting.h"
@@ -24,6 +25,7 @@
 #include "core/observer_factory.h"
 #include "core/static_panel_registry.h"
 #include "format_utils.h"
+#include "helix/ui/text_metrics.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "moonraker_error.h"
@@ -788,6 +790,27 @@ void MotionPanel::stop_hold_repeat() {
 
 // Jog Pad Setup
 
+/// The width a Z key like @p key needs for its longest label in any jog mode, so the pad beside
+/// it keeps one size when the mode changes.
+static int32_t widest_z_key(lv_obj_t* key) {
+    lv_obj_t* label = key ? ui_button_get_label(key) : nullptr;
+    if (!label) {
+        return 0;
+    }
+    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    int32_t widest = 0;
+    for (int mode = 0; mode < kJogModeCount; ++mode) {
+        const auto distances = helix::get_jog_mode_distances(static_cast<JogMode>(mode));
+        for (const char* distance : {distances.inner_label, distances.outer_label}) {
+            for (const bool bed_moves : {false, true}) {
+                const std::string text = helix::z_key_label(distance, 1, bed_moves);
+                widest = std::max(widest, helix::ui::text_width(text.c_str(), font));
+            }
+        }
+    }
+    return widest + lv_obj_get_width(key) - lv_obj_get_content_width(key);
+}
+
 void MotionPanel::fit_jog_pad() {
     lv_obj_t* jog_wrapper = lv_obj_get_parent(jog_pad_);
     if (!jog_wrapper)
@@ -809,7 +832,9 @@ void MotionPanel::fit_jog_pad() {
     if (portrait_pad_row) {
         lv_obj_t* z_column = lv_obj_get_child_by_name(pad_row, "z_column");
         if (z_column) {
-            const int32_t z_floor = lv_obj_get_style_min_width(z_column, LV_PART_MAIN);
+            const int32_t z_floor =
+                std::max(lv_obj_get_style_min_width(z_column, LV_PART_MAIN),
+                         widest_z_key(lv_obj_get_child_by_name(z_column, "z_up_large")));
             wrapper_w = lv_obj_get_content_width(pad_row) - z_floor -
                         lv_obj_get_style_pad_column(pad_row, LV_PART_MAIN);
         }
