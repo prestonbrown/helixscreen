@@ -1083,6 +1083,13 @@ class AmsBackend : public AmsCapabilityHost {
         (void)slot_index;
     }
 
+    /// The spool in the lane is another one, and its record is dropped: an edit made for the old
+    /// spool puts nothing back when the printer refuses it. Not for Clear Spool, whose own edit the
+    /// printer can refuse with the spool still there. Takes mutex_.
+    virtual void on_spool_replaced(int slot_index) {
+        (void)slot_index;
+    }
+
     /// An edit can give a lane several colors: a record of ours keeps the list and its mode.
     /// Elsewhere only a linked Spoolman spool can.
     [[nodiscard]] virtual bool stores_multi_color() const {

@@ -74,16 +74,21 @@ struct RunMaterial {
     std::string name;
     int nozzle = 210;
     int bed = 60;
+    std::string catalog_id; ///< its catalog product, "" for none
 };
 RunMaterial run_material() {
     if (const auto active = helix::get_material_for_tool(-1);
         active && !active->material_name.empty() &&
         active->material_info.nozzle_recommended() > 0) {
         return {active->material_name, active->material_info.nozzle_recommended(),
-                active->material_info.bed_temp > 0 ? active->material_info.bed_temp : 60};
+                active->material_info.bed_temp > 0 ? active->material_info.bed_temp : 60,
+                active->catalog_id};
     }
     RunMaterial m;
     m.name = helix::presets::name(0);
+    if (const auto branded = MaterialSettingsManager::instance().get_preset_filament(0)) {
+        m.catalog_id = branded->filament_id;
+    }
     if (const auto temps = helix::presets::slot_temps(0)) {
         m.nozzle = temps->nozzle;
         m.bed = temps->bed;
@@ -302,7 +307,7 @@ helix::coach::PrintParams FirstLayerCoachOverlay::build_params() const {
         select_test_print_head(p, *head);
     }
     p.filament_diameter_mm = state.get_discovery().filament_diameter_mm();
-    add_test_print_commands(p);
+    add_test_print_commands(p, m.catalog_id);
     if (const auto area = test_print_area()) {
         p.area = *area;
     } else {
@@ -312,7 +317,7 @@ helix::coach::PrintParams FirstLayerCoachOverlay::build_params() const {
         static_cast<float>(helix::nozzle_size::nozzle_on_extruder(state, p.heater)
                                .value_or(helix::nozzle_size::kDefaultNozzleMm));
     p.max_flow_mm3_s =
-        helix::max_flow::limit_for(p.material, std::string(), head.value_or(-1)).mm3_s;
+        helix::max_flow::limit_for(p.material, m.catalog_id, head.value_or(-1)).mm3_s;
     helix::coach::hold_to_flow_limit(p);
     return p;
 }

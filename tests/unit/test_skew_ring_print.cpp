@@ -22,6 +22,7 @@ constexpr const char* kRingStart = "; ring starts";
 toolpath::PrintJob job_on(float x_min, float x_max, float y_min, float y_max) {
     toolpath::PrintJob job;
     job.bed = {x_min, x_max, y_min, y_max};
+    job.machine.flow_ratio = toolpath::kSlicedFlowRatio;
     return job;
 }
 
@@ -114,6 +115,13 @@ TEST_CASE("the skew ring slows only the moves over the flow limit", "[calibratio
     CHECK(axis_value(out[6], 'F') == Approx(21000));
     CHECK(out[7] == "G1 E0.80000 F1800");
     CHECK(axis_value(out[8], 'F') == Approx(1200));
+
+    // Half the flow: half the filament, so twice the speed fits, and the retraction stays.
+    job.machine.flow_ratio = toolpath::kSlicedFlowRatio / 2;
+    const auto thin = ring_lines("G1 X0 Y0 F6000\nG1 X10 E0.5\nG1 E-0.8 F1800\n", job);
+    CHECK(axis_value(thin[1], 'E') == Approx(0.25));
+    CHECK(axis_value(thin[1], 'F').value_or(0) == Approx(4989).margin(1));
+    CHECK(thin[2] == "G1 E-0.80000 F1800");
 
     job.max_flow_mm3_s = 0.0f;
     const auto unlimited = ring_lines("G1 X0 Y0 F6000\nG1 X10 E0.5\n", job);
@@ -209,8 +217,9 @@ TEST_CASE("the skew ring changes filament before the ring and at the markings",
         const auto ring_only = printed_lines(moves, job);
         CHECK(line_at(ring_only, "; filament used [mm] = 0.00, 0.00, 0.20") > 0);
         job.marks_tool = 0;
+        job.marks_flow_ratio = toolpath::kSlicedFlowRatio / 2; // its own filament's flow
         const auto both = printed_lines(moves, job);
-        CHECK(line_at(both, "; filament used [mm] = 0.10, 0.00, 0.10") >
+        CHECK(line_at(both, "; filament used [mm] = 0.05, 0.00, 0.10") >
               static_cast<long>(both.size()) - 10);
         CHECK(line_at(both, "; nozzle_temperature = 215,215,215") > 0);
         CHECK(std::count_if(both.begin(), both.end(), [](const std::string& l) {

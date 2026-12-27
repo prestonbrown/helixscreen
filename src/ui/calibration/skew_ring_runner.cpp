@@ -9,6 +9,7 @@
 #include "app_globals.h"
 #include "calibration_history_store.h"
 #include "core/observer_factory.h"
+#include "flow_ratio.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "locale_formats.h"
@@ -259,6 +260,7 @@ void SkewRingRunner::init_subjects() {
     SKEW_RING_TEXT(lane_text_, "skew_ring_lane_text");
     SKEW_RING_TEXT(marks_text_, "skew_ring_marks_text");
     SKEW_RING_TEXT(heat_badge_, "skew_ring_heat");
+    SKEW_RING_TEXT(flow_text_, "skew_ring_flow");
     SKEW_RING_TEXT(last_text_, "skew_ring_last_text");
     SKEW_RING_TEXT(continue_text_, "skew_ring_continue_text");
     SKEW_RING_TEXT(error_, "skew_ring_error");
@@ -403,6 +405,11 @@ void SkewRingRunner::prepare_setup() {
 
 void SkewRingRunner::select_preset(int slot) {
     printer_.select_preset(slot);
+    publish();
+}
+
+void SkewRingRunner::step_flow(int steps) {
+    printer_.step_flow(steps);
     publish();
 }
 
@@ -867,7 +874,9 @@ void SkewRingRunner::publish_setup() {
     ring_text_.set(rings.empty() ? std::string()
                                  : fmt::format(fmt::runtime(lv_tr("{} mm ring")), rings.front()));
     publish_lanes();
-    const int nozzle = printer_.machine_setup().nozzle_temp;
+    const auto machine = printer_.machine_setup();
+    flow_text_.set(flow_ratio::ratio_text(machine.flow_ratio));
+    const int nozzle = machine.nozzle_temp;
     heat_badge_.set(nozzle > 0 ? fmt::format(fmt::runtime(lv_tr("heats to {}")),
                                              units::format_display_temp(nozzle))
                                : std::string());

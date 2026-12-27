@@ -17,9 +17,7 @@
         <bind_flag_if_not_eq subject="plr_wizard_step" flag="hidden" ref_value="0"/>
         <spinner size="lg"/>
         <text_heading width="100%" text="Finding where the print stopped..." style_text_align="center" long_mode="wrap"/>
-        <text_small width="90%"
-                    text="The printer reads the file up to the last saved position. A large file can take a minute."
-                    style_text_align="center" long_mode="wrap"/>
+        <text_body width="90%" text="A large file can take a minute." style_text_align="center" long_mode="wrap"/>
         <ui_button name="btn_plr_cancel_loading" width="40%" text="Cancel" variant="secondary">
           <event_cb trigger="clicked" callback="on_plr_wizard_abort"/>
         </ui_button>
@@ -34,43 +32,40 @@
         <lv_obj name="plr_checks_body"
                 width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
                 scroll_dir="ver">
-          <lv_obj width="100%"
-                  height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"
-                  style_pad_all="#space_sm" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-            <text_body name="plr_file" width="100%" bind_text="plr_wizard_file" long_mode="dots"/>
-            <text_small name="plr_position" width="100%" bind_text="plr_wizard_position" long_mode="wrap"/>
-            <text_small name="plr_outage"
-                        width="100%" bind_text="plr_wizard_outage" long_mode="wrap" style_text_color="#text_muted"/>
-            <text_small name="plr_bed"
-                        width="100%" bind_text="plr_wizard_bed" long_mode="wrap" style_text_color="#text_muted"/>
-            <text_small name="plr_heat_in_place_note"
-                        width="100%" long_mode="wrap" style_text_color="#text_muted"
-                        text="The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it."/>
-            <text_small name="plr_layer_start_note"
-                        width="100%" long_mode="wrap" style_text_color="#warning"
-                        text="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.">
-              <bind_flag_if_eq subject="plr_warn_layer_start" flag="hidden" ref_value="0"/>
-            </text_small>
-          </lv_obj>
+          <text_heading name="plr_file" width="100%" bind_text="plr_wizard_file" long_mode="dots"/>
+          <text_body name="plr_position"
+                     width="100%" bind_text="plr_wizard_position" long_mode="wrap" style_text_color="#text_muted">
+            <!-- The smallest screen needs its height for the checkboxes. -->
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+          </text_body>
+          <text_body name="plr_layer_start_note"
+                     width="100%" long_mode="wrap" style_text_color="#warning"
+                     text="Resumes at the start of the next layer.">
+            <bind_flag_if cond="plr_warn_layer_start eq 0 or plr_need_next_layer eq 1" flag="hidden"/>
+          </text_body>
           <lv_checkbox name="plr_ack_part"
-                       width="100%" text="The print is still stuck to the bed" bind_checked="plr_ack_part">
+                       width="100%" style_text_font="#font_heading" text="Print is still stuck to the bed"
+                       bind_checked="plr_ack_part">
             <bind_flag_if_eq subject="plr_need_part" flag="hidden" ref_value="0"/>
           </lv_checkbox>
           <lv_checkbox name="plr_ack_nozzle"
-                       width="100%" text="The nozzle is clear of the print" bind_checked="plr_ack_nozzle">
+                       width="100%" style_text_font="#font_heading" text="Nozzle is clear of the print"
+                       bind_checked="plr_ack_nozzle">
             <bind_flag_if_eq subject="plr_need_nozzle" flag="hidden" ref_value="0"/>
           </lv_checkbox>
           <lv_checkbox name="plr_ack_no_mesh"
-                       width="100%" text="Resume without the bed mesh this print used" bind_checked="plr_ack_no_mesh">
+                       width="100%" style_text_font="#font_heading" text="Resume without the bed mesh"
+                       bind_checked="plr_ack_no_mesh">
             <bind_flag_if_eq subject="plr_need_no_mesh" flag="hidden" ref_value="0"/>
           </lv_checkbox>
           <lv_checkbox name="plr_ack_next_layer"
-                       width="100%" text="Skip the rest of this layer and resume at the next one"
+                       width="100%" style_text_font="#font_heading" text="Skip the rest of this layer"
                        bind_checked="plr_ack_next_layer">
             <bind_flag_if_eq subject="plr_need_next_layer" flag="hidden" ref_value="0"/>
           </lv_checkbox>
           <lv_checkbox name="plr_ack_cold_bed"
-                       width="100%" text="Resume even though the bed cooled down" bind_checked="plr_ack_cold_bed">
+                       width="100%" style_text_font="#font_heading" text="Resume on the cooled bed"
+                       bind_checked="plr_ack_cold_bed">
             <bind_flag_if_eq subject="plr_need_cold_bed" flag="hidden" ref_value="0"/>
           </lv_checkbox>
         </lv_obj>
@@ -97,8 +92,8 @@
         <text_heading width="100%" text="Preparing the printer" style_text_align="center" long_mode="wrap"/>
         <text_body name="plr_progress"
                    width="90%" bind_text="plr_wizard_progress" style_text_align="center" long_mode="wrap"/>
-        <text_small name="plr_bed_live"
-                    width="90%" bind_text="plr_wizard_bed_live" style_text_align="center" style_text_color="#text_muted"/>
+        <text_body name="plr_bed_live"
+                   width="90%" bind_text="plr_wizard_bed_live" style_text_align="center" style_text_color="#text_muted"/>
         <ui_button name="btn_plr_cancel_preparing"
                    width="100%" height="#button_height_lg" icon="alert_octagon" text="Cancel" variant="danger">
           <event_cb trigger="clicked" callback="on_plr_wizard_abort"/>
@@ -112,37 +107,45 @@
               scrollable="false">
         <bind_flag_if_not_eq subject="plr_wizard_step" flag="hidden" ref_value="3"/>
         <lv_obj name="plr_z_body"
-                width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_flex_cross_place="center"
-                style_pad_gap="#space_sm" scroll_dir="ver">
+                width="100%" flex_grow="1" style_pad_all="0" flex_flow="column" style_flex_main_place="center"
+                style_flex_cross_place="center" style_pad_gap="#space_sm" scroll_dir="ver">
           <!-- plr_wizard_z_kind: 0 jog, 1 lifted and homed by prepare, 2 not moved -->
-          <text_body name="plr_z_lifted_text"
-                     width="100%" long_mode="wrap"
-                     text="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.">
+          <icon src="check_circle" size="lg" variant="success">
             <bind_flag_if_not_eq subject="plr_wizard_z_kind" flag="hidden" ref_value="1"/>
-          </text_body>
-          <text_body name="plr_z_in_place_text"
-                     width="100%" long_mode="wrap"
-                     text="The nozzle hasn't moved since the power went out. Check that it sits just above the top of the print, then resume.">
+          </icon>
+          <text_heading name="plr_z_lifted_text"
+                        width="100%" long_mode="wrap" style_text_align="center"
+                        text="Ready. The print continues from where it stopped.">
+            <bind_flag_if_not_eq subject="plr_wizard_z_kind" flag="hidden" ref_value="1"/>
+          </text_heading>
+          <text_heading name="plr_z_in_place_text"
+                        width="100%" long_mode="wrap" style_text_align="center"
+                        text="Check that the nozzle sits just above the print.">
             <bind_flag_if_not_eq subject="plr_wizard_z_kind" flag="hidden" ref_value="2"/>
-          </text_body>
-          <text_body name="plr_z_jog_text"
-                     width="100%" long_mode="wrap"
-                     text="Lower the nozzle until it just touches the top of the print, then resume.">
-            <bind_flag_if_not_eq subject="plr_wizard_z_kind" flag="hidden" ref_value="0"/>
-          </text_body>
-          <!-- The Z adjuster: the tape left, the height, steps and Raise / Lower
-               right. The tape gives way on the smallest screen. -->
+          </text_heading>
+          <!-- Named for what moves on Z, like the buttons under it. -->
+          <text_heading name="plr_z_jog_text"
+                        width="100%" long_mode="wrap" text="Lower the nozzle until it just touches the print.">
+            <bind_flag_if cond="plr_wizard_z_kind ne 0 or printer_bed_moves eq 1" flag="hidden"/>
+          </text_heading>
+          <text_heading name="plr_z_jog_bed_text"
+                        width="100%" long_mode="wrap" text="Raise the bed until the print just touches the nozzle.">
+            <bind_flag_if cond="plr_wizard_z_kind ne 0 or printer_bed_moves eq 0" flag="hidden"/>
+          </text_heading>
+          <!-- The Z adjuster: the tape left; the height, steps and the move
+               buttons right, in the order they move. The tape gives way on the
+               smallest screen. -->
           <lv_obj name="plr_jog_controls"
-                  width="100%" height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm"
+                  width="100%" height="0" flex_grow="1" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md"
                   scrollable="false">
             <bind_flag_if_not_eq subject="plr_wizard_tier" flag="hidden" ref_value="1"/>
             <z_offset_indicator name="z_offset_indicator"
-                                width="#z_tune_indicator_w" height="#z_tune_indicator_h" mode="tape" bed="none"
-                                bind_microns="plr_wizard_z_microns" bind_step_microns="plr_jog_step_microns"
-                                style_bg_color="#card_bg" style_bg_opa="255" style_radius="#zo_step_radius">
+                                width="38%" height="100%" mode="tape" bed="none" bind_microns="plr_wizard_z_microns"
+                                bind_step_microns="plr_jog_step_microns" style_bg_color="#card_bg" style_bg_opa="255"
+                                style_radius="#zo_step_radius">
               <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
             </z_offset_indicator>
-            <lv_obj height="content"
+            <lv_obj height="100%"
                     flex_grow="1" style_pad_all="0" flex_flow="column" style_flex_cross_place="center"
                     style_pad_gap="#space_sm" scrollable="false">
               <text_heading name="plr_z_display" bind_text="plr_wizard_z"/>
@@ -150,8 +153,8 @@
                               subject="plr_jog_step" callback="on_plr_wizard_step" text0="0.05 mm" text1="0.1 mm"
                               text2="1 mm" chip3_hidden="true" two_rows="false" chip_h="#button_height" gap="#space_xs"/>
               <z_adjust_buttons width="100%"
-                                callback="on_plr_wizard_jog" flow="row" gap="#space_sm" btn_w="0" btn_grow="1"
-                                btn_h="#button_height" head_hidden="true" moves_machine="true"/>
+                                height="0" flex_grow="1" callback="on_plr_wizard_jog" gap="#space_sm" btn_h="0"
+                                btn_grow="1" font="#font_heading" head_hidden="true" moves_machine="true"/>
             </lv_obj>
           </lv_obj>
         </lv_obj>

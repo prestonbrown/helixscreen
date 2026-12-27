@@ -23,7 +23,8 @@ baseline.
 XML references counted: the values of callback=, *_callback= and event_cb=
 attributes, and the value half of a C++ "..._callback", "name" attribute pair
 handed to lv_xml_create/modal_show. A value forwarded from a component
-parameter ($name) is the caller's business and is skipped.
+parameter ($name) is the caller's business and is skipped. A name built around
+one (on_${key}_step) counts as a use of every registration it can spell.
 
 This is a RATCHET keyed on names: --baseline lists today's accepted debt and
 says when an entry can be dropped. A new unregistered or duplicate name fails:
@@ -145,13 +146,22 @@ def collect_xml_refs(root: Path, xml_files=None) -> dict[str, set[str]]:
     return refs
 
 
+def templated_refs(root: Path) -> list[re.Pattern]:
+    """XML callback values built around a component prop (`on_${key}_step`)."""
+    values = {v for f in (root / "ui_xml").rglob("*.xml")
+              for v in XML_REF_RE.findall(f.read_text(errors="replace"))
+              if re.fullmatch(r"(?:\w|\$\{\w+\})+", v) and "${" in v}
+    return [re.compile(re.sub(r"\\\$\\\{\w+\\\}", r"\\w+", re.escape(v))) for v in values]
+
+
 def findings(root: Path) -> dict[str, str]:
     """'kind:name' -> where."""
     regs = collect_registrations(root)
     refs = collect_xml_refs(root)
+    templates = templated_refs(root)
     out = {}
     for name, files in regs.items():
-        if name not in refs:
+        if name not in refs and not any(t.fullmatch(name) for t in templates):
             out[f"unreferenced:{name}"] = ", ".join(sorted(files))
         if len(files) > 1:
             out[f"duplicate:{name}"] = ", ".join(sorted(files))

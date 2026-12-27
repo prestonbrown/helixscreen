@@ -6,6 +6,7 @@
 #include "ams_backend_cfs.h"
 #include "ams_backend_cfs_internal.h"
 #include "cfs_status_parse.h"
+#include "core/text_io.h"
 #include "filament_catalog.h"
 #include "filament_slot_override.h"
 #include "filament_slot_override_store.h"
@@ -31,7 +32,7 @@ void AmsBackendCfs::on_lane_records_read_locked() {
     for (auto& entry : overrides_) {
         entry.second.fingerprint = normalize_legacy_flat_fingerprint(entry.second.fingerprint);
     }
-    helix::ams::bind_fingerprint_persistence(rfid_tracker_, override_store_, overrides_);
+    bind_fingerprints_locked(rfid_tracker_);
 }
 
 void AmsBackendCfs::file_box_readings(const AmsSystemInfo& new_info,
@@ -226,8 +227,8 @@ void AmsBackendCfs::converge_box_lanes_locked(BoxFrame& f) {
             // record leaves unset: an edit writes both, and a material without a code lives only in
             // the record. Not after a clear, whose DELETE this POST would race, and not before the
             // records are first read, when it would post a bare one over the stored one. A runout's
-            // link goes first, so the mirror sees the stripped record.
-            if (!cleared && lane_records_ready()) {
+            // link goes first, so the mirror sees the stripped record. A held record takes neither.
+            if (!cleared && lane_records_ready() && !clear_held_locked(global_idx)) {
                 strip_spoolman_link_on_runout_locked(slot, global_idx);
                 helix::ams::mirror_firmware_to_lane_data(
                     override_store_.get(), overrides_, global_idx, slot.color_rgb, slot.material,
@@ -338,18 +339,27 @@ bool AmsBackendCfs::check_hardware_event_clear(SlotInfo& slot, int slot_index,
         return false;
     }
 
-    if (overrides_.count(slot_index) == 0) {
+    const auto record = overrides_.find(slot_index);
+    if (record != overrides_.end() &&
+        helix::ams::record_states_reading(record->second, slot.material, slot.color_rgb,
+                                          slot.brand)) {
+        keep_held_record_locked(slot_index);
+        // Another client's edit: its record was read before the box reported what it wrote.
+        spdlog::debug("{} Slot {} RFID fingerprint {} -> {} is what its record already says",
+                      backend_log_tag(), slot_index, old_uid, observed_uid);
+        return false;
+    }
+
+    if (record == overrides_.end()) {
         spdlog::debug("{} Slot {} RFID fingerprint changed {} -> {} (no override to clear)",
                       backend_log_tag(), slot_index, old_uid, observed_uid);
         return false;
     }
 
-    spdlog::info("{} Slot {} RFID fingerprint changed {} -> {}, clearing override "
-                 "(physical spool swap detected)",
+    spdlog::info("{} Slot {} RFID fingerprint changed {} -> {}: a spool swap, unless another "
+                 "client's edit follows",
                  backend_log_tag(), slot_index, old_uid, observed_uid);
-
-    clear_override_locked(slot_index, &slot);
-    return true;
+    return clear_after_reread_locked(slot_index, slot);
 }
 
 bool AmsBackendCfs::clear_stale_override_on_removal_locked(SlotInfo& slot, int slot_index) {
@@ -372,7 +382,7 @@ bool AmsBackendCfs::clear_stale_override_on_removal_locked(SlotInfo& slot, int s
     // What is left describes a spool that is gone, and OrcaSlicer would go on reading it.
     spdlog::info("{} Slot {} reads EMPTY — clearing auto-mirrored override for the removed spool",
                  backend_log_tag(), slot_index);
-    clear_override_locked(slot_index, &slot);
+    clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
     return true;
 }
 
@@ -384,7 +394,7 @@ bool AmsBackendCfs::judge_insert_locked(SlotInfo& slot, int slot_index,
         spdlog::info("{} Slot {} insert carries a different spool's reading - dropping what "
                      "described the previous one",
                      backend_log_tag(), slot_index);
-        clear_override_locked(slot_index, &slot);
+        clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
         return true;
     case helix::ams::InsertVerdict::NoEvidence:
         offer_same_spool(slot_index);
@@ -446,6 +456,12 @@ bool AmsBackendCfs::judge_pending_insert_locked(SlotInfo& slot, int slot_index,
         // A statement different from the latched one is the probe's answer.
         pending_inserts_.erase(it);
         bay_evidence_[slot_index] = stated;
+        // An edit on another screen changes the reading the same way, so a clear already held
+        // for this change decides.
+        if (clear_held_locked(slot_index) && helix::ams::classify_insert(pending.before, stated) ==
+                                                 helix::ams::InsertVerdict::DifferentSpool) {
+            return false;
+        }
         return judge_insert_locked(slot, slot_index, pending.before, stated);
     }
     if (insert_probe_deferred_locked(slot_index)) {
@@ -545,11 +561,14 @@ void AmsBackendCfs::strip_spoolman_link_on_runout_locked(SlotInfo& slot, int slo
         // A save, since a clear would delete what must stay. The callback must not touch the
         // backend, which the store may outlive.
         const std::string tag = backend_log_tag();
-        override_store_->save_async(slot_index, o, [tag, slot_index](bool ok, std::string err) {
-            if (!ok) {
-                spdlog::warn("{} save_async failed for slot {}: {}", tag, slot_index, err);
-            }
-        });
+        override_store_->save_async(
+            slot_index, o,
+            [tag, slot_index](bool ok, std::string err) {
+                if (!ok) {
+                    spdlog::warn("{} save_async failed for slot {}: {}", tag, slot_index, err);
+                }
+            },
+            helix::ams::WriteCause::Reading);
     }
 
     // One link per runout: the latch may stay set after the bay has a new spool.
@@ -566,7 +585,7 @@ void AmsBackendCfs::clear_slot_override(int slot_index) {
             return;
         }
         spdlog::info("{} Slot {} override cleared by user request", backend_log_tag(), slot_index);
-        clear_override_locked(slot_index, slot);
+        clear_override_locked(slot_index, slot, helix::ams::WriteCause::User);
     }
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }

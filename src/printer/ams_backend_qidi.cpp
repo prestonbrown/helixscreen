@@ -209,7 +209,7 @@ void AmsBackendQidi::on_lane_records_read_locked() {
     for (auto& entry : overrides_) {
         entry.second.fingerprint = normalize_legacy_fingerprint(entry.second.fingerprint);
     }
-    helix::ams::bind_fingerprint_persistence(rfid_tracker_, override_store_, overrides_);
+    bind_fingerprints_locked(rfid_tracker_);
 }
 
 void AmsBackendQidi::on_started() {
@@ -727,15 +727,21 @@ helix::ams::InsertVerdict AmsBackendQidi::check_hardware_event_clear(SlotInfo& s
         return InsertVerdict::SameSpool;
     }
 
+    const helix::ams::SpoolEvidence read = fingerprint_evidence_locked(now);
     const InsertVerdict verdict = helix::ams::classify_insert(
-        before.empty() ? std::nullopt : std::optional(fingerprint_evidence_locked(before)),
-        fingerprint_evidence_locked(now));
-    const bool clears =
-        verdict == InsertVerdict::DifferentSpool && overrides_.count(slot_index) != 0;
-    spdlog::info("{} Slot {} ids {} -> {}{}", backend_log_tag(), slot_index, before, now,
-                 clears ? ": another spool, its record goes" : "");
-    if (clears) {
-        clear_override_locked(slot_index, &slot);
+        before.empty() ? std::nullopt : std::optional(fingerprint_evidence_locked(before)), read);
+    spdlog::info("{} Slot {} ids {} -> {}", backend_log_tag(), slot_index, before, now);
+    // The ids are rows of the Box's own lists, which an edit writes too, so they never prove
+    // another spool.
+    const auto record = overrides_.find(slot_index);
+    if (record == overrides_.end() ||
+        (verdict != InsertVerdict::DifferentSpool && !clear_held_locked(slot_index))) {
+        return verdict;
+    }
+    if (helix::ams::record_states_reading(record->second, read.material, read.color_rgb)) {
+        keep_held_record_locked(slot_index);
+    } else {
+        (void)clear_after_reread_locked(slot_index, slot);
     }
     return verdict;
 }
@@ -936,6 +942,7 @@ AmsError AmsBackendQidi::plan_load_locked(int slot_index, JobPlan& plan) const {
     if (box_uses_multi_color_) {
         // The controller heats, swaps out a seated slot, feeds and wipes.
         plan.gcode = "MULTI_COLOR_LOAD SLOT=slot" + std::to_string(slot_index);
+        plan.nozzle_done = true;
         return AmsErrorHelper::success();
     }
 
@@ -974,6 +981,7 @@ AmsError AmsBackendQidi::plan_unload_locked(int slot_index, JobPlan& plan) const
     plan.target_slot = slot->global_index;
     if (box_uses_multi_color_) {
         plan.gcode = "MULTI_COLOR_UNLOAD SLOT=slot" + std::to_string(slot->global_index);
+        plan.nozzle_done = true;
         return AmsErrorHelper::success();
     }
     plan.gcode = build_unload_gcode(slot->global_index, load_temp_for_slot(*slot));

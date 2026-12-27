@@ -170,6 +170,7 @@ src/printer/afc_fault_position.cpp
 src/printer/ams_device_action_rows.cpp
 src/printer/calibration_routines.cpp
 src/printer/fault_path_position.cpp
+src/printer/flow_ratio.cpp
 src/printer/happy_hare_fault_position.cpp
 src/printer/fan_heaters.cpp
 src/printer/fan_tachometers.cpp
@@ -615,6 +616,7 @@ src/ui/panel_widgets/clock_widget.cpp
 src/ui/panel_widgets/clog_detection_widget.cpp
 src/ui/panel_widgets/control_buttons_widget.cpp
 src/ui/panel_widgets/display_message_widget.cpp
+src/ui/panel_widgets/estop_widget.cpp
 src/ui/panel_widgets/fan_stack_widget.cpp
 src/ui/panel_widgets/fan_widget.cpp
 src/ui/panel_widgets/filament_ops_widget.cpp

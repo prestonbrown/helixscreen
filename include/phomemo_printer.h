@@ -15,7 +15,8 @@ namespace helix {
  *
  * Implements the Phomemo raster protocol over the kernel usblp driver: the
  * raster is written to the /dev/usb/lpN node whose sysfs VID:PID matches.
- * USB VID:PID 0x0493:0x8760, 203 DPI, 20-50mm print width.
+ * USB VID:PID 0x0493:0x8760, 203 DPI, 20-50mm print width. A printer that
+ * UsbPrinterDetector marks as TSPL gets a TSPL2 job over the same node.
  *
  * Thread safety: print() runs async on a detached thread. Callbacks
  * are dispatched to the UI thread via queue_update().

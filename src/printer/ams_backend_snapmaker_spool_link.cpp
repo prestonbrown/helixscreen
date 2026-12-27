@@ -185,7 +185,7 @@ std::optional<int> AmsBackendSnapmaker::firmware_spool_to_link(int slot_index) c
 void AmsBackendSnapmaker::release_moved_spools_locked(FrameEffects& fx) {
     for (int head = 0; head < kNumTools; ++head) {
         const int linked = record_spool_locked(head);
-        if (linked <= 0 || spool_edit_out_locked(head) ||
+        if (linked <= 0 || spool_edit_out_locked(head) || edit_answer_out_locked(head) ||
             (override_store_ && override_store_->written_by_another(head))) {
             continue;
         }
@@ -196,7 +196,7 @@ void AmsBackendSnapmaker::release_moved_spools_locked(FrameEffects& fx) {
         }
         spdlog::info("{} head {} lets go of spool {}: the firmware names it on head {}",
                      backend_log_tag(), head, linked, holder);
-        clear_override_locked(head, slot);
+        clear_override_locked(head, slot, helix::ams::WriteCause::Reading);
         after_override_cleared_locked(head, *slot);
         fx.changed = true;
     }

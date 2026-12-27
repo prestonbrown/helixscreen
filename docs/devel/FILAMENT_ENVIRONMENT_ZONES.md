@@ -65,14 +65,13 @@ heater is shared or per-lane.
 | `src/ui/filament/ui_zone_presentation.cpp` | Their implementations. LVGL-free and translation-free: callers pass translated words in |
 | `include/ams_backend.h`, `include/ams_dryer.h` | `get_environment_zones()` on the backend; the `IDryer` capability and `dryer_info()` beside it |
 | `src/printer/ams_backend.cpp` | `AmsBackend::get_environment_zones` - the default walk every backend gets for free |
-| `src/printer/ams_backend_happy_hare.cpp` | The one hardware override, plus `heater_suffix_locked()` and the `MMU_HEATER` command shapes |
+| `src/printer/ams_backend_happy_hare_dryer.cpp` | The one hardware override, plus `heater_suffix_locked()` and the `MMU_HEATER` command shapes |
 | `src/printer/ams_backend_mock.cpp` | Zone-shape rigs for the `HELIX_MOCK_AMS_ENV` modes; the only caller of `queue_zones_waiting_for_the_cap()` |
 | `include/ui_ams_environment_overlay.h`, `src/ui/filament/ui_ams_environment_overlay.cpp` | Detail overlay + tab selector, `open_environment_for_unit()`, the dryer control call sites |
 | `include/ui_ams_zone_overview_overlay.h`, `src/ui/filament/ui_ams_zone_overview_overlay.cpp` | The zone list, its status text and unit grouping |
 | `ui_xml/ams_environment_overlay.xml`, `ui_xml/components/zone_tab.xml` | Detail layout and the segmented selector |
 | `ui_xml/ams_zone_overview_overlay.xml`, `ui_xml/components/zone_row.xml` | List layout and one row |
-| `tests/unit/test_ams_environment_zones.cpp` | The pure functions - `[ams][dryer][zones]` |
-| `tests/unit/test_ams_environment_zones.cpp` | The default walk and backend overrides - `[ams][zones][source]` |
+| `tests/unit/test_ams_environment_zones.cpp` | The pure functions - `[ams][dryer][zones]`; the default walk and backend overrides - `[ams][zones][source]` |
 | `tests/unit/test_zone_presentation.cpp` | Verdicts, labels, presentation choice - `[ams][zones][presentation]` |
 | `tests/unit/test_ams_environment_overlay_zones.cpp` | Overlay behavior over a zone set - `[ams][zones][overlay]` |
 | `include/dryer_summary.h`, `src/ui/panel_widgets/dryer_model.{h,cpp}` | `summarize_dryers()`, `ChamberCycle`, the live `dryer_model` behind the Dryer home widget - [The dryer summary](#the-dryer-summary) |
@@ -173,16 +172,17 @@ line. It walks `get_system_info().units`, and for each unit (or only the request
 
 - **Per-slot sensors win.** If any slot in the unit carries `SlotInfo::environment`, each such
   slot becomes its own zone, `gates = { first_slot_global_index + slot_index }`, `id` of the form
-  `<unit name>#<global gate>`. Slots with no sensor of their own are skipped. No backend fills
-  `SlotInfo::environment` today: Happy Hare's per-lane sensors reach the zones through its own
-  override below, and the mock reports climate per unit only.
+  `<unit name>#<global gate>`. Slots with no sensor of their own are skipped. Only Happy Hare
+  fills `SlotInfo::environment`, for a gate with its own sensor, and its zones come from its own
+  override below. The mock reports climate per unit only.
 - **Otherwise the unit is one zone**, if it has `AmsUnit::environment` or a supported dryer.
   Its gates are the unit's whole slot range.
 - **A unit with neither a sensor nor a dryer contributes nothing.**
 - Every zone on the unit carries that unit's `DryerInfo`, so a unit-level dryer is claimed by
   each of its per-slot zones.
-- The state is `dryer.active ? Active : Idle`. Only a running cycle is visible at this level;
-  `Queued` needs a firmware report the base class does not receive.
+- The state is `dryer.active ? Active : Idle`; `Queued` needs a firmware report the base class
+  does not receive. The exception is a per-slot zone whose dryer reports
+  `supports_gate_selection`: it takes the slot's own `SlotInfo::drying_state`.
 
 The unit zone's `id` falls back to `"unit-" + index` when `AmsUnit::name` is empty. `AmsUnit::name`
 carries no non-empty invariant, and two empty names would otherwise both produce `id == ""`,
@@ -233,7 +233,7 @@ put.
 Gates outside `per_gate_state`, negative gates, and states the firmware does not define all read
 as `Idle`.
 
-`state_from_firmware()` accepts **both** `"canceled"` and `"cancelled"`. Happy Hare emits the
+`zone_drying_state_from_firmware()` accepts **both** `"canceled"` and `"cancelled"`. Happy Hare emits the
 one-l spelling while its own header documents the two-l one; taking both keeps an upstream
 correction from silently reading as `Idle`.
 
@@ -443,11 +443,11 @@ the widget subjects, so the next refresh that finds it attaches its observers.
 | Happy Hare | **Override** | Heated per-gate zones from `filament_heaters` / `environment_sensors`; passive zones for gates with a sensor and no heater; falls back to the default walk on the scalar form |
 | Mock | **Override** (default walk, plus a simulated cap in `"capped"` mode) | Whatever `HELIX_MOCK_AMS_ENV` rigs, one reading per unit: passive, dryer, mixed, capped or a heater per lane |
 | QIDI Box | Default walk | One heated zone per box - per-unit `environment` plus per-unit `DryerInfo` |
-| ACE | Default walk | One heated zone. Temperature always; humidity only on firmware variants that publish a top-level `humidity` |
+| ACE | Default walk | One heated zone per ACE unit. Temperature always; humidity only on firmware variants that publish a top-level `humidity` |
 | MultiACE | Default walk | One heated zone per ACE unit, with humidity where the unit reports it |
 | OpenAMS | Default walk | One zone per unit the manager reports climate for: heated when it offers a dryer, passive with only a sensor |
 | CFS | Default walk | Passive zones, one per box. The backend never touches `DryerInfo`, so `dryer.supported` stays false on every zone |
-| AFC | Default walk | Passive zones, one per unit whose `[AFC_OAMS]` controller reports temperature or humidity; none otherwise. No dryer |
+| AFC | Default walk | A heated zone per ACE unit AFC runs (`AFC_ACE_DRY`, `AFC_ACE_DRY_STOP`); a passive zone per unit whose `[AFC_OAMS]` controller reports temperature or humidity; none otherwise |
 | Tool Changer | Default walk | None |
 | AD5X IFS | Default walk | None |
 | Snapmaker U1, INDX, lane-status producers | Default walk | None |
@@ -465,18 +465,19 @@ one with per-gate firmware state to fold. (The mock overrides too, to rig shapes
 here produces.)
 
 **Zones are per-gate; the dryer clock is not.** `target_temp_c`, `duration_min` and
-`remaining_min` stay global on every zone the override produces. Happy Hare tracks one setpoint
-and one end-of-cycle clock, not one per box, so a per-zone value for those would be invented
+`remaining_min` are the unit's on every zone the override produces. Happy Hare tracks one target
+and one clock per cycle, not one per box, so a per-zone value for those would be invented
 rather than reported. Only `current_temp_c` and `active` are resolved per zone - the first from
 that heater's own live reading, the second from the zone's folded state. The temperature
 **ceiling** is likewise one global `heater_max_temp`, so a Happy Hare rig's zones share a
 ceiling even though `env_temp_range` is published per zone.
 
-**`heater_suffix_locked(unit)`** builds the target appended to every `MMU_HEATER` command:
+**`heater_suffix_locked(unit)`** builds the target of an `MMU_HEATER` command that names no
+chosen gates:
 
 - On a Happy Hare 4 install with more than one unit it starts with `" UNIT=<unit>"`: v4
-  refuses `MMU_HEATER` without one there. `unit < 0` there becomes one command per unit with a
-  heater (`heater_targets_for_unit()`), since `UNIT=ALL` stops at the first unit without one.
+  refuses `MMU_HEATER` without one there. Start and stop with `unit < 0` are refused there as not
+  supported, since `UNIT=ALL` stops at the first unit without a heater.
 - `unit < 0`, or a single-unit MMU, adds no `GATES=`, so Happy Hare targets all non-empty
   gates - the whole-MMU behavior.
 - Otherwise it adds `" GATES=g,g,g"` listing **every** gate on that unit, empty gates
@@ -485,31 +486,31 @@ ceiling even though `env_temp_range` is published per zone.
 
 **A chosen set of gates.** On a Happy Hare 4 unit whose `filament_heaters` give each gate its own
 heater, `get_dryer_info(unit)` reports `supports_gate_selection`, and `supports_rotation` as well
-when `printer.mmu.espooler` names an eSpooler on one of the unit's gates (`''` means none).
-`start_drying_request()` with `gates` then sends `GATES=` naming only those gates, one command per
-unit they fall in, gates on no unit dropped; `rotate` adds `ROTATE=1`, and a rotation with no
-selection names every gate on the unit, because Happy Hare refuses `ROTATE` without `GATES`.
+when `printer.mmu.espooler` names an eSpooler on one of the unit's gates (`''` means none). From
+4.2 a gear that turns its spool counts too, and a shared heater can rotate as well.
+`start_drying_request()` with `gates` sends one `MMU_HEATER` with `GATES=` naming those of them on
+the request's unit; none left is refused. `rotate` adds `ROTATE=1`. A rotation with no selection
+names every gate on a unit with a heater per gate, and none on a shared heater, which then turns
+the spool of every empty gate.
 `stop_drying_gates(unit, gates)` sends `MMU_HEATER STOP=1 GATES=...`, which cancels just those
-gates and leaves the rest of the cycle running. A duration restart and a temperature-only
-update drive the gates still in the selection (`dry_gates_`): a partial stop removes its gates
-from it, because a later `MMU_HEATER TEMP= GATES=` is raw heater control in Happy Hare and would
-heat a stopped gate outside any cycle, and the selection is forgotten once a status frame shows
-none of its gates queued or active after one has shown them drying (complete or cancelled at
-the printer). Happy Hare refuses `DRY=1` while a unit is
+gates and leaves the rest of the cycle running. A temperature-only update names the gates that
+are drying or queued now, from their `drying_state`: `MMU_HEATER TEMP=` is raw heater control in
+Happy Hare and would heat a stopped gate outside any cycle. With no gate drying it is refused as
+not running. Happy Hare refuses `DRY=1` while a unit is
 already drying, so one cycle per unit is all there is: the gates are chosen before Start, not
-added to a running cycle. A shared-enclosure unit, and every v3 install, reports neither flag
-and refuses a selection. Each slot also carries its gate's `drying_state` as
+added to a running cycle. A shared-enclosure unit and every v3 install report no gate selection
+and refuse one. Each slot also carries its gate's `drying_state` as
 `SlotInfo::drying_state` (short lists leave later gates Idle), which AmsState publishes as
 `ams_slot_<n>_drying` for the slot's drying badge.
 
-**The commands**, all in `src/printer/ams_backend_happy_hare.cpp`:
+**The commands**, all in `src/printer/ams_backend_happy_hare_dryer.cpp`:
 
 | Operation | Command |
 |-----------|---------|
-| `start_drying` | `MMU_HEATER DRY=1 TEMP=<t> TIMER=<minutes>` + gates suffix |
+| `start_drying` | `MMU_HEATER DRY=1 TEMP=<t> TIMER=<minutes>`, `HUMIDITY=<percent>` when a target is asked for (v4), `ROTATE=1` for rotation, + gates suffix |
 | `stop_drying` | `MMU_HEATER STOP=1` + gates suffix |
 | `update_drying`, temperature only | `MMU_HEATER TEMP=<t>` + gates suffix |
-| `update_drying`, any duration change | `stop_drying()` then `start_drying()` |
+| `update_drying`, any duration change | none: `NOT_SUPPORTED`, and the overlay stops the cycle and starts it again |
 
 `TIMER` is minutes (float, `minval=0`), which is why the overlay's duration field is a minutes
 field and sub-hour cycles are valid. There is no `FAN` parameter, so `fan_pct` is ignored.
@@ -523,20 +524,24 @@ scalar form and the per-gate form alike.
 
 ## Per-backend `update_drying` differences
 
-Three shapes sit behind one screen. `update_drying()` is not currently reached from any UI call
-site, so these are the contract for whoever wires the first one.
+The environment overlay calls `update_drying()` when the user changes a running cycle. Every
+backend with a dryer answers through one function, `AmsEngineBackend::update_dryer()`
+(`src/printer/ams_engine_backend.cpp#update_dryer`), which goes by what `DryerInfo` says can
+change live:
 
-| Backend | Behavior |
-|---------|-----------|
-| Happy Hare | Temperature alone re-sends the setpoint and leaves the cycle and its timer alone. Any duration change is a stop then a start, carrying the running target (the published one, else the unit's own cycle while it is still running) when only the duration moved. A retarget or retime outside the heater's range is refused before anything is sent, and a retime with no known target is refused as not running |
-| ACE, MultiACE, AFC | `NOT_SUPPORTED`: the overlay stops the cycle and starts it again, on `remaining_min` rather than `duration_min` when only the temperature changed, so time already served is not handed back |
-| Every other backend | The `IDryer` default: `NOT_SUPPORTED` |
+| `supports_live_temp` / `supports_live_duration` | Backend | Behavior |
+|---------|---------|-----------|
+| yes / no | Happy Hare | A temperature alone sends the retarget command and leaves the timer alone; outside the heater's range it is refused before anything is sent. A duration change is `NOT_SUPPORTED` |
+| yes / yes | QIDI Box without its own drying timer, with the `HELIX_BOX_DRY` helper macro | The start command again, with the running target or time left filled in for what did not change |
+| no / no | ACE, MultiACE, AFC, OpenAMS, QIDI Box with its own timer | `NOT_SUPPORTED` |
 
-QIDI overrides `get_dryer_info`, `start_drying` and `stop_drying` but **not** `update_drying`, so
-its adjustments fall to that default. Its input validation lives in `start_drying`, which range-
-checks temperature and duration against the box's own reported limits and returns an `AmsError`
-carrying a suggestion naming those limits ("Set temperature between N°C and M°C") rather than a
-bare failure.
+On `NOT_SUPPORTED` the overlay asks "Restart drying?", then stops the cycle and starts it again,
+on `remaining_min` rather than `duration_min` when the duration was not touched, so time already
+served is not handed back.
+
+Temperature and duration are checked once for every backend, in `AmsEngineBackend::start_dryer()`:
+`classify_dryer_request()` (`include/dryer_request.h`) judges them against the unit's own
+`DryerInfo` limits, and a refusal names those limits.
 
 `DryerInfo::supports_live_temp` and `supports_live_duration` both default to **false** so a
 backend that has not been checked against real hardware forces the stop-and-restart path rather
@@ -554,8 +559,10 @@ needs no dryer. It has a working default, so most backends should never override
 only when a real humidity channel exists; leaving it false with `humidity_pct == 0` is what makes
 the verdict `Unknown` instead of a fabricated `Ok`.
 
-**To get a heated zone**, additionally publish `IDryer`, return `DryerInfo{.supported = true, ...}`
-from `get_dryer_info(unit)` and implement `start_drying()` / `stop_drying()`. Fill `min_temp_c`,
+**To get a heated zone**, hold an `EngineDryer` (`include/ams_engine_backend.h#EngineDryer`) and
+publish it as the backend's `IDryer`, return `DryerInfo{.supported = true, ...}` from
+`dryer_locked(unit)` and fill `dryer_start_gcode_locked()` and `dryer_stop_gcode_locked()`; the
+engine checks, sends and tracks the cycle. Fill `min_temp_c`,
 `max_temp_c` and `max_duration_min` from the hardware - the overlay clamps the keypad and the
 Start command to exactly those, so a wrong ceiling shows the user a number the command will
 silently replace. Set `supports_live_temp` / `supports_live_duration` only where the hardware
@@ -607,7 +614,7 @@ which, and a surface asks `zone_host_of(zone)` instead of the backend.
 - **Control is per unit unless the dryer reports `supports_gate_selection`.** `start_drying` /
   `stop_drying` take a unit index, and on Happy Hare that becomes `GATES=` over every gate on that
   unit. Only a per-gate-heater Happy Hare 4 unit takes a chosen subset (see "A chosen set of
-  gates"); per-gate countdowns and the `HUMIDITY=` termination target are open in **#1026**.
+  gates"); there is no per-gate countdown.
 - **Per-gate occupancy filtering is unwritten and unverifiable here.** `heater_suffix_locked()`
   lists empty gates along with loaded ones. The per-gate paths are unit-tested against synthetic
   status frames only.

@@ -70,9 +70,12 @@ struct JobPlan {
     /// With firmware_phases: the firmware ends what it reports by itself. A busy action it still
     /// reports goes on after the script, and an error it reports shows during it.
     bool firmware_ends = false;
-    /// The nozzle may cool once the script is over. After a failed one it stays hot, so a retry
-    /// needs no reheat (AmsErrorBridge cancels a cooldown still pending for the same reason).
+    /// The nozzle may cool a while after the script is over. After a failed one it stays hot, so a
+    /// retry needs no reheat (AmsErrorBridge cancels a cooldown still pending for the same reason).
     bool nozzle_done = false;
+    /// The Klipper extruder nozzle_done speaks of. Empty is the active one, which will do where
+    /// one nozzle serves every slot.
+    std::string heater;
     /// Refused while anything is under way.
     bool needs_idle = false;
     /// The toolhead has to be homed: the engine homes it first when it is not. A homing that
@@ -81,6 +84,9 @@ struct JobPlan {
     /// The last line turns the nozzle off. A script Klipper stops never gets there, so the
     /// engine sends that line itself, unless a print holds the printer.
     bool ends_nozzle_off = false;
+    /// For Cancel: it also frees the screen from a job of ours, though it waits behind that
+    /// job's script. Without it Cancel is not offered while one runs.
+    bool frees_screen = false;
     /// How many operations the script strings together. Its answer may take that much longer.
     int operations = 1;
     /// What the script's last lines put back. Klipper has no try/finally, so when the script may
@@ -153,6 +159,13 @@ class AmsJob {
     void give_up(const std::string& why);
     /// Klipper restarted: nothing it was running still is.
     void forget();
+    /// The user let go of the running job: it no longer shows as busy or keeps another from
+    /// starting. Its answer still ends it, unless a newer job began.
+    void let_go();
+    /// Job @p id is the one running and nobody let go of it, so a script of it still unsent may go.
+    [[nodiscard]] bool wants(uint64_t id) const {
+        return id == 0 || (id == id_ && running());
+    }
     void clear_failure();
 
     /// Our own job first (or the firmware's phase of it), then a failure once the firmware
@@ -160,7 +173,7 @@ class AmsJob {
     [[nodiscard]] AmsAction shown() const;
     /// A script of ours holds Klipper's queue, so anything sent now waits behind it.
     [[nodiscard]] bool running() const {
-        return pending_ != AmsAction::IDLE;
+        return pending_ != AmsAction::IDLE && !let_go_;
     }
     [[nodiscard]] AmsAction reported() const {
         return reported_;
@@ -193,6 +206,7 @@ class AmsJob {
     bool firmware_ends_ = false;
     bool stopped_ = false;
     bool stuck_ = false;
+    bool let_go_ = false;
     std::string failure_;
     std::string word_;
     Clock::time_point since_{}; ///< when the reported action began

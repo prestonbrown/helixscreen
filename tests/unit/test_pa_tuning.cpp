@@ -381,7 +381,7 @@ TEST_CASE("the tower calls the printer's start macro with the parameters it read
              {"gcode_macro PREP", {{"gcode", "{% if 1 %}G28{% endif %}"}}}},
             {"UNREAD"});
         MachineSetup m;
-        helix::ui::add_test_print_commands(m);
+        helix::ui::add_test_print_commands(m, "");
         const auto lines = machine_ready_lines(m);
         const auto call = std::find(lines.begin(), lines.end(), "PRINT_START");
         REQUIRE(call != lines.end());

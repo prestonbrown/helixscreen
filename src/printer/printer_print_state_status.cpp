@@ -480,8 +480,11 @@ void PrinterPrintState::note_display_progress(double progress) {
     if (progress == slicer_progress_) {
         return;
     }
-    if (progress > 0.0 && eta_prep_end_.clock_s > 0 && !eta_prep_end_.on_slicer_scale) {
-        eta_prep_end_ = {lv_subject_get_int(&print_duration_), progress, true};
+    // The first percent of a job joined while it prints may have stood for minutes, so the
+    // next one replaces it as the start of the rate.
+    if (progress > 0.0 && (!eta_prep_end_.on_slicer_scale || eta_prep_end_.mid_percent)) {
+        const bool joined = eta_prep_end_.clock_s == 0 && !slicer_progress_active_;
+        eta_prep_end_ = {lv_subject_get_int(&print_duration_), progress, true, joined};
     }
     slicer_progress_ = progress;
     if (progress > 0.0 && !slicer_progress_active_) {

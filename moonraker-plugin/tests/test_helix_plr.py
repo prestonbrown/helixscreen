@@ -1001,6 +1001,7 @@ def test_snapshots_are_saved_while_printing(plr):
     assert plr.store.load()["file_position"] == 300
     tick(plr, 0.1, **printing_status(310, layer=2))
     assert plr.store.load()["layer"] == 2                    # layer change saves at once
+    assert plr.store.load()["prev_live"] == [9.5, 19.5, 0.8, 498.2]
 
 
 def test_nothing_is_saved_without_a_job_when_idle_or_switched_off(plr, helix):
@@ -1433,6 +1434,7 @@ class FakePrinter:
         self.state = "standby"
         self.seeks = True                 # M26 moves the position of a file not yet started
         self.file_position = 0
+        self.travels = []                 # Z of every XY move and XY homing
         self.idle = []                    # idle_timeout states to answer, one per query
         self.fail_on = None
         self.nozzle_rate = None
@@ -1461,6 +1463,7 @@ class FakePrinter:
                 self.chamber = float(line.split("TARGET=")[1])
             elif words[0] == "G28":
                 self.homed = "".join(sorted(set(self.homed) | {"x", "y"}))
+                self.travels.append(self.z)
             elif words[0] == "SET_KINEMATIC_POSITION":
                 homed = line.split("SET_HOMED=")[1].split()[0].lower() \
                     if "SET_HOMED=" in line and not self.old_klipper else "xyz"
@@ -1472,6 +1475,8 @@ class FakePrinter:
             elif words[0] == "M26" and self.seeks:
                 self.file_position = int(words[1][1:])
             elif words[0] in ("G0", "G1"):
+                if any(w[0] in "XY" for w in words[1:]):
+                    self.travels.append(self.z)
                 for w in words[1:]:
                     if w.startswith("Z"):
                         self.z = self.z + float(w[1:]) if self.relative else float(w[1:])
@@ -2763,13 +2768,19 @@ def test_commit_after_losing_what_prepare_set_needs_a_new_prepare(plr, helix, re
     assert not any(s.endswith("M24") for s in sent(helix))
 
 
-def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume):
+@pytest.mark.parametrize("lost_mesh", [0.0, 0.25])
+def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume, lost_mesh):
+    """Without the job's mesh the frame sits lower by what it added, once."""
+    if lost_mesh:
+        plr.job["mesh"] = {"profile": "adaptive", "saved": False, "min": [0, 0], "max": [1, 1],
+                           "points": [[lost_mesh]]}
     plan_id = run(plr.handle_plan(Req()))["plan_id"]
     plr.printer.fail("G28", "Endstop x still triggered")
     with pytest.raises(Exception):
         run(plr.handle_prepare(Req(plan_id=plan_id)))
     plr.printer.fail_on = None
     before = len(sent(helix))
+    assert plr.printer.z == pytest.approx(5.8 - lost_mesh)
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     retry = sent(helix)[before:]
     assert not any(s.startswith("SET_KINEMATIC_POSITION") for s in retry)   # Z still homed
@@ -2779,8 +2790,14 @@ def test_a_retried_prepare_never_redeclares_the_snapshot_z(plr, helix, resume):
     before = len(sent(helix))
     run(plr.handle_prepare(Req(plan_id=plan_id)))
     retry = sent(helix)[before:]
-    assert "SET_KINEMATIC_POSITION Z=10.8 SET_HOMED=Z" in retry
+    assert "SET_KINEMATIC_POSITION Z=%s SET_HOMED=Z" % (10.8 - lost_mesh) in retry
     assert not any("G1 Z5 F300" in s for s in retry)
+    # Homed by hand after a restart: a true Z, which the lost mesh still lowers.
+    plr.on_klippy_gone()
+    plr.klippy_ready, plr.firmware_prompt = True, False
+    plr.printer.homed, plr.printer.z = "xyz", 50.0
+    run(plr.handle_prepare(Req(plan_id=plan_id)))
+    assert plr.printer.z == pytest.approx(55.0 - lost_mesh)
 
 
 @pytest.mark.parametrize("lift, expected", [(0, 5.0), (-3, 5.0), (0.5, 2.0), (8, 8.0)])
@@ -2848,16 +2865,11 @@ def test_part_top_skips_the_next_layers_z():
     assert helix_plr._part_top_z(scan, point) == pytest.approx(0.4)
 
 
-def test_tier1_without_any_extrusion_before_the_point_is_refused(plr, helix, resume):
-    run(helix.database.insert_item("helix-screen", "plr_profile", {"tier": 1}))
-    import helix_plr as module
-    real = module._part_top_z
-    module._part_top_z = lambda scan, point: None
-    try:
-        with pytest.raises(Exception, match="plr_scan_failed: no_part_top"):
-            run(plr.handle_plan(Req()))
-    finally:
-        module._part_top_z = real
+def test_tier1_without_a_known_top_to_jog_onto_is_refused(plr, helix, resume):
+    tier1(plr, helix)
+    edit_snapshot(plr, live_pos=[150.0, 150.0, 0.8, 990.0])     # on no line of the file
+    with pytest.raises(Exception, match="plr_scan_failed: no_touch_point"):
+        run(plr.handle_plan(Req()))
 
 
 def test_the_purge_line_runs_inside_the_bed_not_the_travel(plr, resume):
@@ -2867,7 +2879,7 @@ def test_the_purge_line_runs_inside_the_bed_not_the_travel(plr, resume):
     assert plr._plan.park_xy == (220.0, 220.0)
 
 
-def test_qidi_refuses_a_landing_below_the_plastic(plr, helix, qidi_resume):
+def test_qidi_refuses_a_landing_below_the_plastic(plr, helix, qidi_resume, monkeypatch):
     record = plr.store.load()
     record["gcode_offset"] = [0.0, 0.0, -0.1, 0.0]
     plr.store.write(fit_record(record)[0])
@@ -2876,6 +2888,12 @@ def test_qidi_refuses_a_landing_below_the_plastic(plr, helix, qidi_resume):
     record["gcode_offset"] = [0.0, 0.0, -0.04, 0.0]
     plr.store.write(fit_record(record)[0])
     assert run(plr.handle_plan(Req()))["method"] == "measured"
+    # Nor beside a finished object QIDI's own travel could hit.
+    monkeypatch.setattr(helix_plr.helix_plr_scan, "find_tallest",
+                        lambda f, point, *a: point._replace(tallest=20.0))
+    plr.store.write(fit_record(record)[0])
+    with pytest.raises(Exception, match="finished_object_taller"):
+        run(plr.handle_plan(Req()))
 
 
 def test_qidi_landing_counts_the_mesh(plr, helix, qidi_resume):
@@ -3082,6 +3100,40 @@ def test_reprepare_after_a_tier1_jog(plr, helix, resume, restarted):
     again = sent(helix)[before:]
     assert not any(s.startswith("SET_KINEMATIC_POSITION") for s in again)
     assert again.index("G91\nG1 Z5 F300\nG90") < again.index("G28 X Y")
+
+
+@pytest.mark.parametrize("tier, purge, tall, refused", [
+    (2, "", 20.0, None), (1, "", 20.0, None), (1, "G1 Z1\nG1 X0 Y0", 20.0, None),
+    (1, "", 248.5, "finished_object_taller"),                 # no room to pass over it
+    # No tower, but the part itself is 10.8 mm high: no purge down beside it either.
+    (2, "", None, None), (1, "G1 Z1\nG1 X0 Y0", None, None),
+])
+def test_the_head_clears_what_is_already_printed(plr, helix, tier, purge, tall, refused):
+    """Objects printed one at a time: a tower stands beside the cut."""
+    if tall is None:
+        z, data = 10.8, straight_layers().replace(b"G1 Z0.", b"G1 Z10.")
+    else:
+        z = 0.8
+        data = b"M83\nG1 X150 Y150 Z%.1f F6000\nG1 X160 E.5\n" % tall + straight_layers()
+    power_cut_in_layer_4(plr, helix, data)
+    record = plr.store.load()
+    edit_snapshot(plr, **{k: record[k][:2] + [z] + record[k][3:] for k in ("live_pos", "toolhead_pos")})
+    if tier == 1:
+        run(helix.database.insert_item("helix-screen", "plr_profile",
+                                       {"tier": 1, "purge_gcode": purge}))
+    if refused:
+        with pytest.raises(Exception, match=refused):
+            run(plr.handle_plan(Req()))
+        return
+    plan_id = run(plr.handle_plan(Req()))["plan_id"]
+    run(plr.handle_prepare(Req(plan_id=plan_id)))
+    if tier == 1:
+        assert plr.printer.z == pytest.approx(z + 5.0)    # the jog starts just above the part
+        plr.printer.z = z
+    run(plr.handle_commit(Req(plan_id=plan_id, z_reference="trusted" if tier == 2 else "part_top",
+                              confirmations=dict.fromkeys(plr._plan.requires, True))))
+    assert min(plr.printer.travels) >= (tall or z) + 5.0 - 1e-6
+    assert plr.printer.z == pytest.approx(z)
 
 
 def test_reprepare_after_a_failed_commit_and_a_restart_is_refused(plr, helix, resume):

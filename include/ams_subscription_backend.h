@@ -167,19 +167,22 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// @param bypass_busy_gate past IMoonrakerAPI's gate, which sends a heater or fan script
     /// without callbacks while a blocking operation runs: only for a sequence that cannot go on
     /// without the answer
+    /// @param still_wanted asked once a G28 is over; false leaves @p gcode unsent and calls
+    /// nothing, so whoever answers false ends the operation
     AmsError ensure_homed_then(
         std::string gcode, helix::SharedCallback<void()> on_complete = nullptr,
         helix::SharedCallback<void(const MoonrakerError&)> on_error = nullptr,
         uint32_t timeout_ms = IMoonrakerAPI::kAmsOperationTimeoutMs, bool skip_homing = false,
         bool silent = true, std::optional<bool> caller_surfaces_errors = std::nullopt,
         helix::SharedCallback<void(const MoonrakerError&)> on_predispatch_error = nullptr,
-        bool bypass_busy_gate = false);
+        bool bypass_busy_gate = false, helix::SharedCallback<bool()> still_wanted = nullptr);
 
     void repaint_slot_from_lane(int slot_index) override;
 
     /// Clears the slot identity_slot_locked() names, then after_override_cleared_locked(). A
     /// backend whose firmware keeps its own copy clears that in an override around this.
     void clear_slot_override(int slot_index) override;
+    void on_spool_replaced(int slot_index) override;
 
   protected:
     /// What the current operation step projects to, for a backend whose action follows a step
@@ -274,8 +277,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Klipper's reactor clock measured from each frame's eventtime, so a deadline Klipper
     /// publishes (a dryer's end, a heater off) counts down between frames. Guarded by mutex_.
     helix::ReactorClock reactor_clock_;
-    /// What reactor_clock_ reads. start() copies it into the WebSocket callback, so a test replaces
-    /// it before that.
+    /// What reactor_clock_ and the held clears read. start() copies it into the WebSocket callback,
+    /// so a test replaces it before that.
     std::function<helix::ReactorClock::LocalClock::time_point()> local_clock_ = [] {
         return helix::ReactorClock::LocalClock::now();
     };
@@ -518,7 +521,30 @@ class AmsSubscriptionBackend : public AmsBackend {
 
     /// Forget the slot's record in memory and in the store, and reset its lane. @p slot, when
     /// given, loses all but kept_on_clear(). Caller holds mutex_.
-    void clear_override_locked(int slot_index, SlotInfo* slot);
+    void clear_override_locked(int slot_index, SlotInfo* slot, helix::ams::WriteCause cause);
+
+    /// The machine's reading of the lane changed to another filament: a spool was swapped, or
+    /// another HelixScreen edited the lane and saves its record only once the printer has taken
+    /// the edit. So the record is kept, and no reading writes it, until it is read again
+    /// kHeldClearDelay later: one another client has restated since stays, any other is cleared.
+    /// A reading that moves again starts the delay over. True when the record was cleared at once,
+    /// which it is without a store: then no other client shares it. @p slot is the machine's
+    /// reading, not yet painted with the record. Caller holds mutex_.
+    bool clear_after_reread_locked(int slot_index, SlotInfo& slot);
+    /// The lane's record waits for that read. Caller holds mutex_.
+    [[nodiscard]] bool clear_held_locked(int slot_index) const {
+        return held_clears_.count(slot_index) != 0;
+    }
+    /// The lane's record describes what is in it after all. Caller holds mutex_.
+    void keep_held_record_locked(int slot_index) {
+        held_clears_.erase(slot_index);
+    }
+    /// bind_fingerprint_persistence() for this backend's records. Caller holds mutex_.
+    void bind_fingerprints_locked(helix::ams::SlotFingerprintTracker& tracker);
+
+    /// on_spool_replaced(), and a record cleared because the machine reports another spool. Caller
+    /// holds mutex_.
+    virtual void on_spool_replaced_locked(int /*slot_index*/) {}
 
     /// Call before taking a link off a record without an edit, so take_dropped_local_links() names
     /// the registry spool that left. Caller holds mutex_.
@@ -572,6 +598,30 @@ class AmsSubscriptionBackend : public AmsBackend {
   private:
     static constexpr std::chrono::seconds kLaneRecordPollPeriod{10};
 
+    /// The other screen saves once Klipper has answered its edit, measured at one second after the
+    /// reading on a K2. Three leaves room for a busy host.
+    static constexpr std::chrono::milliseconds kHeldClearDelay{3000};
+
+    struct HeldClear {
+        /// A read sent before this may miss the other client's save.
+        std::chrono::steady_clock::time_point due;
+        /// The record as last read when the reading moved.
+        helix::ams::FilamentSlotOverride before;
+        /// The slot as the machine reads it, before the record is painted over it: what
+        /// kept_on_clear() keeps.
+        SlotInfo read;
+    };
+    std::unordered_map<int, HeldClear> held_clears_; ///< by slot; guarded by mutex_
+    helix::ui::LvglTimerGuard held_clear_timer_;
+    /// When the read last sent, or the one still out, went. Main thread.
+    std::chrono::steady_clock::time_point lane_read_sent_{};
+
+    /// Reads the records once kHeldClearDelay is over. Caller holds mutex_. Main thread.
+    void arm_held_clear_timer_locked();
+    /// The read sent at lane_read_sent_ is in overrides_: keep or clear each record due by then.
+    /// Takes mutex_, emits. Main thread.
+    void settle_held_clears();
+
     /// A read landed: file each record on its lane, drop it from a lane whose record is gone,
     /// repaint and announce a change. Main thread.
     void adopt_lane_records(helix::ams::FilamentSlotOverrideStore* store,
@@ -621,6 +671,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     };
     std::unordered_map<int, HeldSave> held_saves_; ///< by slot; guarded by mutex_
     friend class Ad5xIfsTestAccess;
+    friend class HeldClearTestAccess;
     /// A read is out, and another was asked for meanwhile. Main thread.
     bool refresh_in_flight_ = false;
     bool refresh_again_ = false;

@@ -12,6 +12,7 @@
 #include "bed_drying_controller.h"
 #include "bed_plate_context.h"
 #include "core/text_io.h"
+#include "flow_ratio.h"
 #include "macro_param_cache.h"
 #include "print_area.h"
 #include "print_start_analyzer.h"
@@ -134,7 +135,8 @@ std::string test_print_head_refusal(const helix::tuning::MachineSetup& machine) 
                  "its filament system has finished connecting.");
 }
 
-void add_test_print_commands(helix::tuning::MachineSetup& machine) {
+void add_test_print_commands(helix::tuning::MachineSetup& machine, const std::string& catalog_id) {
+    machine.flow_ratio = helix::flow_ratio::ratio_for(machine.material, catalog_id);
     const auto& cache = MacroParamCache::instance();
     const std::vector<std::string> starts(std::begin(PrintStartAnalyzer::kMacroNames),
                                           std::end(PrintStartAnalyzer::kMacroNames));

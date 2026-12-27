@@ -12,6 +12,7 @@
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "moonraker_validation.h"
+#include "post_op_cooldown_manager.h"
 #include "preset_materials.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -232,6 +233,14 @@ void TemperatureController::set_target(const std::string& klipper_name, double c
                                        SendOptions opts) {
     if (!api_ || klipper_name.empty()) {
         return;
+    }
+    // Whoever heats this nozzle now has a use for it, so an earlier operation's cooldown is off.
+    if (celsius > 0 && helix::is_extruder_name(klipper_name)) {
+        auto& cooldown = PostOpCooldownManager::instance();
+        cooldown.cancel(klipper_name);
+        if (klipper_name == state_.temperature_state().active_extruder_name()) {
+            cooldown.cancel(std::string());
+        }
     }
     // Swap-preheat guard: when the caller signals "switching material" intent
     // (keep_previous_hot), never drop this nozzle below what's needed to purge the

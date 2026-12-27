@@ -125,6 +125,7 @@ class SkewRingRunner {
     /// Shows Setup unless a print or the cooling after it is under way.
     void prepare_setup();
     void select_preset(int slot);
+    void step_flow(int steps);
 
     void select_lane(int slot);
     /// The lane for the letters and dots; nullopt prints them with the ring's filament.
@@ -289,6 +290,7 @@ class SkewRingRunner {
     Text<96> lane_text_;
     Text<96> marks_text_;
     Text<64> heat_badge_;
+    Text<8> flow_text_;
     Text<96> last_text_;
     Text<64> continue_text_;
     Text<192> error_;

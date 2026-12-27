@@ -221,9 +221,10 @@ float layer_height_mm(const PrintParams& p) {
 bool hold_to_flow_limit(PrintParams& p) {
     const float h = layer_height_mm(p);
     const auto w = static_cast<float>(line_width(p));
-    const bool first = tuning::hold_speed_to_flow(p.first_layer_speed_mm_s, p.max_flow_mm3_s, h, w);
+    const bool first =
+        tuning::hold_speed_to_flow(p.first_layer_speed_mm_s, p.max_flow_mm3_s, h, w, p.flow_ratio);
     const bool second =
-        tuning::hold_speed_to_flow(p.second_layer_speed_mm_s, p.max_flow_mm3_s, h, w);
+        tuning::hold_speed_to_flow(p.second_layer_speed_mm_s, p.max_flow_mm3_s, h, w, p.flow_ratio);
     return first || second;
 }
 
@@ -290,7 +291,7 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout) {
     const double h = layer_height_mm(p);
     const double z1 = h;
     const double z2 = 2.0 * h;
-    const double epm = tuning::e_per_mm(w, h, p.filament_diameter_mm);
+    const double epm = tuning::e_per_mm(w, h, p.filament_diameter_mm, p.flow_ratio);
     const double travel_f = kTravelSpeedMmS * 60.0;
     const int count = static_cast<int>(layout.strips.size());
 
@@ -328,8 +329,9 @@ std::string generate_gcode(const PrintParams& p, const StripLayout& layout) {
 
     bool retracted = false;
     if (!p.skip_prime) {
-        for (const auto& l : tuning::prime_line_lines(p.area, static_cast<float>(h), w,
-                                                      p.filament_diameter_mm, p.max_flow_mm3_s)) {
+        for (const auto& l :
+             tuning::prime_line_lines(p.area, static_cast<float>(h), w, p.filament_diameter_mm,
+                                      p.max_flow_mm3_s, p.flow_ratio)) {
             line(l);
         }
         retracted = true;

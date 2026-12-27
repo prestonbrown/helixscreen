@@ -869,6 +869,24 @@ class SettingsManager {
     }
 
     /**
+     * @brief Ask "Same spool?" on an insert the hardware read nothing about.
+     *
+     * Default true. Per-printer setting. Off keeps the lane's record.
+     */
+    bool get_ams_ask_same_spool() const {
+        return settings_.get_bool(Key::AmsAskSameSpool);
+    }
+
+    void set_ams_ask_same_spool(bool enabled) {
+        settings_.set(Key::AmsAskSameSpool, enabled);
+    }
+
+    /** @brief Ask-same-spool subject (integer: 0=off, 1=on) */
+    lv_subject_t* subject_ams_ask_same_spool() {
+        return settings_.subject(Key::AmsAskSameSpool);
+    }
+
+    /**
      * @brief Open the slot editor when a person newly inserts filament.
      *
      * Default false. Per-printer setting.
@@ -1304,6 +1322,7 @@ class SettingsManager {
         AmsTagLinksSpoolman,
         AmsForceBypassControls,
         FilamentAutoCooldown,
+        AmsAskSameSpool,
         FilamentAutoOpenEditor,
         MaterialPresetsHeatBedAndChamber,
         NumberLanesFromZero,

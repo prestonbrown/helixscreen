@@ -16,6 +16,7 @@
 #include "printer_state.h"
 #include "test_helpers/ad5x_ifs_test_access.h"
 #include "test_helpers/backend_harness.h"
+#include "test_helpers/gcode_recording_api.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
 
@@ -347,6 +348,44 @@ TEST_CASE_METHOD(QuietRunningAd5xIfs, "AD5X IFS load and unload publish the busy
     CHECK(backend.get_current_action() != AmsAction::IDLE);
     CHECK(Ad5xIfsTestAccess::job_running(backend));
     CHECK(state_changed_events >= 1);
+
+    // Cancel waits behind the script, and is the way out of a screen its answer never frees.
+    const auto first_failed = backend.captured_error;
+    REQUIRE(backend.can_cancel_operation());
+    REQUIRE(backend.cancel().success());
+    CHECK(backend.captured_gcodes.back() == "IFS_UNLOCK");
+    CHECK(backend.get_current_action() == AmsAction::IDLE);
+    CHECK(backend.get_system_info().operation_phase == -1);
+
+    const bool another = GENERATE(false, true);
+    if (another) {
+        REQUIRE(backend.load_filament(1).success());
+    }
+    first_failed(helix::test::macro_error(MoonrakerErrorType::JSON_RPC_ERROR, "Cutter jammed"));
+    helix::test::drain_queue();
+    // The canceled script's answer still counts, but never for a newer operation.
+    CHECK(Ad5xIfsTestAccess::job_running(backend) == another);
+    CHECK((backend.get_current_action() == AmsAction::ERROR) == !another);
+}
+
+TEST_CASE("AD5X IFS Cancel while the toolhead homes keeps the load from going out",
+          "[ams][ad5x_ifs][load]") {
+    struct Unhomed : helix::test::LiveAckAd5xIfsBackend {
+        helix::test::GcodeRecordingApi held{printer.client, get_printer_state()};
+        Unhomed() {
+            api_ = &held;
+        }
+        bool toolhead_homed() const override {
+            return false;
+        }
+    } backend;
+    backend.held.hold_acks = true;
+    REQUIRE(backend.load_filament(0).success());
+    REQUIRE(backend.cancel().success());
+    backend.held.ack_held();
+    helix::test::drain_queue();
+    CHECK(backend.held.sent == std::vector<std::string>{"G28", "IFS_UNLOCK"});
+    CHECK(backend.get_current_action() == AmsAction::IDLE);
 }
 
 // Granular step tracker (mirror Snapmaker): the AD5X synthesizes 3 phases for

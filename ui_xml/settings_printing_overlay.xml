@@ -86,6 +86,10 @@
                             label="Edit filament on insert" icon="filament"
                             description="Open the slot editor when you load a new spool"
                             subject="filament_auto_open_editor" callback="on_filament_auto_open_editor_changed"/>
+        <setting_toggle_row name="row_ams_ask_same_spool"
+                            label="Ask if it's the same spool" icon="filament"
+                            description="When filament goes into a lane and the printer can't tell which spool it is"
+                            subject="ams_ask_same_spool" callback="on_ams_ask_same_spool_changed"/>
         <setting_toggle_row name="row_material_presets_heat_bed_and_chamber"
                             label="Material presets heat the bed and chamber" icon="radiator"
                             description="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets"

@@ -1,6 +1,6 @@
 # Label Printer System
 
-HelixScreen supports printing spool labels to thermal label printers via three transports (USB, Network, Bluetooth) and six printer protocol families (Brother QL, Brother PT, Phomemo, Niimbot, MakeID/Wewin, IPP). The IPP backend also supports printing on sheets of Avery-style labels using standard inkjet/laser printers.
+HelixScreen supports printing spool labels to thermal label printers via three transports (USB, Network, Bluetooth) and seven printer protocol families (Brother QL, Brother PT, Phomemo, TSPL2, Niimbot, MakeID/Wewin, IPP). The IPP backend also supports printing on sheets of Avery-style labels using standard inkjet/laser printers.
 
 ## Architecture Overview
 
@@ -41,6 +41,7 @@ HelixScreen supports printing spool labels to thermal label printers via three t
 |------|----------|
 | `include/brother_ql_protocol.h` | Brother QL ESC/P raster building |
 | `include/phomemo_protocol.h` | Phomemo ESC/POS raster building |
+| `include/tspl_protocol.h` | TSPL2 job building (Polono PM240) |
 | `include/niimbot_protocol.h` | Niimbot custom BLE packet building |
 | `src/label_printer/niimbot_protocol.cpp` | Niimbot packet framing, row encoding, print job builder |
 | `include/makeid_protocol.h` | MakeID/Wewin 0x66 protocol: framing, bitmap encode, LZO compress |
@@ -60,6 +61,7 @@ HelixScreen supports printing spool labels to thermal label printers via three t
 | `src/label_printer/phomemo_printer.cpp` | Phomemo over USB (libusb detects, writes go to the `/dev/usb/lpN` node) |
 | `src/label_printer/brother_ql_bt_printer.cpp` | Brother QL over BT Classic (RFCOMM) |
 | `src/label_printer/phomemo_bt_printer.cpp` | Phomemo over BT Classic (RFCOMM) or BLE GATT |
+| `src/label_printer/tspl_bt_printer.cpp` | TSPL2 over BT Classic (RFCOMM); over USB, `phomemo_printer.cpp` sends the job |
 | `src/label_printer/niimbot_bt_printer.cpp` | Niimbot over BLE GATT |
 | `src/label_printer/makeid_bt_printer.cpp` | MakeID over BT Classic (RFCOMM) |
 | `src/label_printer/ipp_printer.cpp` | IPP over HTTP POST (libhv, PWG Raster, sheet labels) |
@@ -98,6 +100,14 @@ HelixScreen supports printing spool labels to thermal label printers via three t
 - **Sequence:** Speed + density + media type commands → GS v 0 raster → finalize + feed-to-gap
 - **DPI:** 203 (native)
 - **Models:** M110, M120, M02, Q199, and other M*/Q* series
+
+### TSPL2 (Polono PM240)
+
+- **Transport:** USB (`usblp` device node, VID:PID `3654:2026`) or BT Classic RFCOMM. The printer also advertises over BLE, but BlueZ on a Raspberry Pi 5 could not hold an LE connection to it.
+- **Protocol:** text commands, then a raw 1bpp bitmap in which a 0 bit is black (the reverse of `LabelBitmap`)
+- **Sequence:** `SIZE`, `GAP`, `DIRECTION`, `DENSITY`, `SET RIBBON OFF`, `CLS`, `BITMAP`, `PRINT 1`
+- **DPI:** 203 (native). It shares Phomemo's label sizes.
+- **Models:** PM240
 
 ### Niimbot (Custom BLE)
 
@@ -160,6 +170,7 @@ struct PrinterBrand {
     bool is_brother;   // Brother QL protocol
     bool is_niimbot;   // Niimbot protocol
     bool is_makeid;    // MakeID/Wewin protocol
+    bool is_tspl;      // TSPL2 protocol
 };
 ```
 
@@ -168,6 +179,7 @@ Key helpers:
 - `is_brother_printer(name)` - Brother QL family
 - `is_niimbot_printer(name)` - Niimbot family (B21, D11, D110)
 - `is_makeid_printer(name)` - MakeID/Wewin family (E1, L1, M1)
+- `is_tspl_printer(name)` - TSPL2 printers (Polono PM240)
 - `name_suggests_ble(name)` - device needs BLE transport
 - `is_label_printer_uuid(uuid)` - matches SPP, Phomemo BLE, Niimbot BLE, or MakeID service UUIDs
 
@@ -181,9 +193,9 @@ Bluetooth support is a runtime-loadable shared library (`libhelix-bluetooth.so`)
 BluetoothLoader (dlopen) → libhelix-bluetooth.so (sd-bus, BlueZ D-Bus)
 ```
 
-### RFCOMM (Brother, Phomemo SPP, MakeID)
+### RFCOMM (Brother, Phomemo SPP, TSPL2, MakeID)
 
-Shared `rfcomm_send()` helper in `bt_print_utils.cpp` (Brother, Phomemo):
+Shared `rfcomm_send()` helper in `bt_print_utils.cpp` (Brother, Phomemo, TSPL2):
 1. Init BT context → connect RFCOMM → write data in chunks → 5s drain sleep → disconnect → deinit
 2. Single shared mutex prevents concurrent RFCOMM connections
 3. Detached thread, callback via `queue_update()`

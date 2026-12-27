@@ -251,3 +251,26 @@ TEST_CASE_METHOD(HelixTestFixture,
         state.update_from_status(nlohmann::json{{"print_stats", {{"state", "complete"}}}});
     }
 }
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "ETA: an app started in the middle of a print leaves the preparation out",
+                 "[print][eta][prep_clock][printer_state]") {
+    lv_init_safe();
+    helix::PrinterState& state = get_printer_state();
+    state.init_subjects(false);
+    state.print_state().set_estimated_print_time(6000);
+    auto* time_left = state.print_state().get_print_time_left_subject();
+    // 600s of preparation, then 60s per M73 percent. The app joins late in percent 30.
+    nlohmann::json joined = clock_frame(2455);
+    joined["print_stats"]["state"] = "printing";
+    joined.update(m73_frame(30, 20));
+    state.update_from_status(joined);
+    state.update_from_status(clock_frame(2455));
+    CHECK(lv_subject_get_int(time_left) == 4200);
+    for (const int percent : {31, 32, 41}) {
+        state.update_from_status(clock_frame(600 + 60 * percent));
+        state.update_from_status(m73_frame(percent, percent - 10));
+        state.update_from_status(clock_frame(600 + 60 * percent));
+        CHECK(std::abs(lv_subject_get_int(time_left) - 60 * (100 - percent)) <= 60);
+    }
+}

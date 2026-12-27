@@ -49,13 +49,14 @@ uint64_t AmsJob::begin(const JobPlan& plan) {
     firmware_phases_ = plan.firmware_phases;
     firmware_ends_ = plan.firmware_ends;
     stopped_ = false;
+    let_go_ = false;
     clear_failure();
     return ++id_;
 }
 
 bool AmsJob::end(uint64_t id, JobOutcome outcome, const std::string& why) {
     if (id != 0) {
-        if (id != id_ || !running()) {
+        if (id != id_ || pending_ == AmsAction::IDLE) {
             return false;
         }
         pending_ = AmsAction::IDLE;
@@ -125,6 +126,13 @@ void AmsJob::forget() {
         reported_ = AmsAction::IDLE;
     }
     clear_failure();
+}
+
+void AmsJob::let_go() {
+    let_go_ = true;
+    if (firmware_phases_ && ams_action_is_busy(reported_)) {
+        report(AmsAction::IDLE);
+    }
 }
 
 AmsAction AmsJob::shown() const {
@@ -217,9 +225,6 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
-        if (want.kind == JobKind::Cancel && job_.running()) {
-            return AmsErrorHelper::busy("an operation this screen started");
-        }
         // An unload may also name a sentinel, which is below every slot.
         const bool external =
             want.target == helix::ui::kExternalSpoolSlot && loads_external_spool_locked();
@@ -238,6 +243,12 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
         if (AmsError refused = plan_job_locked(want, *plan); !refused.success()) {
             return refused;
         }
+        if (want.kind == JobKind::Cancel && job_.running()) {
+            if (!plan->frees_screen) {
+                return AmsErrorHelper::busy("an operation this screen started");
+            }
+            job_.let_go();
+        }
         if (plan->action != AmsAction::IDLE && job_.running()) {
             return AmsErrorHelper::busy(ams_action_to_string(job_.shown()));
         }
@@ -254,9 +265,12 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
             publish_job_locked();
         } else {
             on_unseen_job_locked(want, *plan);
+            if (plan->frees_screen) {
+                publish_job_locked();
+            }
         }
     }
-    if (id != 0) {
+    if (id != 0 || plan->frees_screen) {
         emit_event(EVENT_STATE_CHANGED);
     }
 
@@ -286,9 +300,21 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
                             });
         });
     };
-    AmsError sent = send_job(*plan, ran, failed, [ended](const MoonrakerError& err) {
+    const auto not_sent = [ended](const MoonrakerError& err) {
         ended(JobOutcome::NotSent, err.localized_message());
-    });
+    };
+    // A Cancel while the toolhead homes stops a script that has yet to go out.
+    const auto still_wanted = [this, id, ended]() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (job_.wants(id)) {
+                return true;
+            }
+        }
+        ended(JobOutcome::NotSent, {});
+        return false;
+    };
+    AmsError sent = send_job(*plan, ran, failed, not_sent, still_wanted);
     if (!sent.success()) {
         ended(JobOutcome::NotSent, {}); // the caller reports @p sent
     }
@@ -297,7 +323,8 @@ AmsError AmsEngineBackend::run_job(const JobRequest& want) {
 
 AmsError AmsEngineBackend::send_job(const JobPlan& plan, helix::SharedCallback<void()> ran,
                                     helix::SharedCallback<void(const MoonrakerError&)> failed,
-                                    helix::SharedCallback<void(const MoonrakerError&)> not_sent) {
+                                    helix::SharedCallback<void(const MoonrakerError&)> not_sent,
+                                    helix::SharedCallback<bool()> still_wanted) {
     // A timeout only makes the engine wait on, so no message says the command timed out. A
     // refusal still shows: Klipper's own error line reaches the user.
     constexpr bool kSilent = true;
@@ -309,7 +336,8 @@ AmsError AmsEngineBackend::send_job(const JobPlan& plan, helix::SharedCallback<v
                              static_cast<uint32_t>(plan.operations) *
                                  IMoonrakerAPI::kAmsOperationTimeoutMs,
                              /*skip_homing=*/!plan.home_first, kSilent,
-                             /*caller_surfaces_errors=*/job_reports, std::move(not_sent));
+                             /*caller_surfaces_errors=*/job_reports, std::move(not_sent),
+                             /*bypass_busy_gate=*/false, std::move(still_wanted));
 }
 
 void AmsEngineBackend::wait_out_script(
@@ -334,6 +362,7 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
     const bool refused = outcome == JobOutcome::Refused;
     const bool may_have_run = refused || outcome == JobOutcome::Unanswered;
     JobVerdict verdict;
+    bool shows_error = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!job_.end(id, outcome, why)) {
@@ -350,6 +379,7 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
         } else {
             publish_job_locked();
         }
+        shows_error = job_.shown() == AmsAction::ERROR;
     }
     if (const std::string& said = verdict.why.empty() ? why : verdict.why; !said.empty()) {
         spdlog::warn("{} Operation failed: {}", backend_log_tag(), said);
@@ -364,9 +394,10 @@ void AmsEngineBackend::finish_job(uint64_t id, JobKind kind, const JobPlan& plan
         execute_gcode("M104 S0", nullptr, nullptr, /*silent=*/true);
     }
     const bool done = verdict.kind == JobVerdict::Kind::Done;
-    if (plan.nozzle_done && done &&
+    // Firmware that answers ok to a failure (AFC, Happy Hare) says so in a frame of its own.
+    if (plan.nozzle_done && done && !shows_error &&
         (outcome == JobOutcome::Ran || outcome == JobOutcome::Unanswered)) {
-        PostOpCooldownManager::instance().schedule();
+        PostOpCooldownManager::instance().schedule(plan.heater);
     }
     emit_event(EVENT_STATE_CHANGED);
     if (outcome == JobOutcome::Ran && done && plan.done_event) {
@@ -461,7 +492,8 @@ AmsSystemInfo AmsEngineBackend::get_system_info() const {
 bool AmsEngineBackend::offers(JobKind kind) const {
     std::lock_guard<std::mutex> lock(mutex_);
     JobPlan plan;
-    return !(kind == JobKind::Cancel && job_.running()) && plan_job_locked({kind}, plan).success();
+    return plan_job_locked({kind}, plan).success() &&
+           (kind != JobKind::Cancel || plan.frees_screen || !job_.running());
 }
 
 bool AmsEngineBackend::recover_available() const {
@@ -721,6 +753,13 @@ void AmsEngineBackend::undo_edit(const std::shared_ptr<EditUndo>& undo, const st
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }
 
+void AmsEngineBackend::on_spool_replaced_locked(int slot_index) {
+    const auto left = overrides_.find(slot_index);
+    edit_undos_.spool_replaced(slot_index, kept_on_clear(),
+                               left == overrides_.end() ? std::nullopt
+                                                        : std::optional(left->second));
+}
+
 bool AmsEngineBackend::edit_answer_out_locked(int slot_index) const {
     return edit_undos_.answer_out(slot_index);
 }
@@ -789,11 +828,17 @@ AmsError AmsEngineBackend::apply_user_edit(int slot_index, const SlotInfo& edite
 
 // Dryer
 
+namespace {
+int cycle_key(const DryerInfo& dryer, int unit) {
+    return dryer.cycle_id >= 0 ? dryer.cycle_id : unit;
+}
+} // namespace
+
 DryerInfo AmsEngineBackend::dryer_info_of(int unit) const {
     std::lock_guard<std::mutex> lock(mutex_);
     const std::optional<DryerInfo> dryer = dryer_locked(unit);
     DryerInfo info = dryer.value_or(DryerInfo{.supported = false});
-    const auto cycle = dryer_cycles_.find(unit);
+    const auto cycle = dryer_cycles_.find(cycle_key(info, unit));
     if (info.active && info.duration_min <= 0 && cycle != dryer_cycles_.end()) {
         info.duration_min = std::max({0, cycle->second.asked_min, cycle->second.watched.total_min});
     }
@@ -801,7 +846,7 @@ DryerInfo AmsEngineBackend::dryer_info_of(int unit) const {
 }
 
 void AmsEngineBackend::watch_dryer_locked(int unit, const DryerInfo& reading) {
-    DryerCycle& cycle = dryer_cycles_[unit];
+    DryerCycle& cycle = dryer_cycles_[cycle_key(reading, unit)];
     cycle.watched = next_chamber_cycle(cycle.watched, true, reading.active, reading.remaining_min);
     if (!reading.active) {
         cycle.asked_min = 0;
@@ -831,6 +876,7 @@ AmsError dryer_lacks(const DryerInfo& dryer, DryingRequest& request) {
 AmsError AmsEngineBackend::start_dryer(DryingRequest request) {
     std::string gcode;
     uint64_t place = 0;
+    int key = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
@@ -856,8 +902,9 @@ AmsError AmsEngineBackend::start_dryer(DryingRequest request) {
             return refused;
         }
         place = ++dryer_commands_;
+        key = cycle_key(*dryer, request.unit);
     }
-    return send_dryer(request.unit, request, place, gcode);
+    return send_dryer(key, request, place, gcode);
 }
 
 AmsError AmsEngineBackend::update_dryer(DryingRequest request) {
@@ -895,20 +942,23 @@ AmsError AmsEngineBackend::update_dryer(DryingRequest request) {
 AmsError AmsEngineBackend::stop_dryer(int unit) {
     std::string gcode;
     uint64_t place = 0;
+    int key = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (AmsError refused = ready_for_locked(Need::Started); !refused.success()) {
             return refused;
         }
-        if (!dryer_locked(unit)) {
+        const std::optional<DryerInfo> dryer = dryer_locked(unit);
+        if (!dryer) {
             return AmsErrorHelper::not_supported("Dryer");
         }
         if (AmsError refused = dryer_stop_gcode_locked(unit, gcode); !refused.success()) {
             return refused;
         }
         place = ++dryer_commands_;
+        key = cycle_key(*dryer, unit);
     }
-    return send_dryer(unit, std::nullopt, place, gcode);
+    return send_dryer(key, std::nullopt, place, gcode);
 }
 
 AmsError AmsEngineBackend::stop_dryer_gates(int unit, const std::vector<int>& gates) {
@@ -930,21 +980,21 @@ AmsError AmsEngineBackend::stop_dryer_gates(int unit, const std::vector<int>& ga
     return execute_gcode(gcode);
 }
 
-AmsError AmsEngineBackend::send_dryer(int unit, const std::optional<DryingRequest>& start,
+AmsError AmsEngineBackend::send_dryer(int key, const std::optional<DryingRequest>& start,
                                       uint64_t place, const std::string& gcode) {
     return execute_gcode(
-        gcode, [this, unit, start, place] { settle_dryer(unit, start, place, JobOutcome::Ran); },
-        [this, unit, start, place](const MoonrakerError& err) {
-            settle_dryer(unit, start, place, job_outcome_of(err));
+        gcode, [this, key, start, place] { settle_dryer(key, start, place, JobOutcome::Ran); },
+        [this, key, start, place](const MoonrakerError& err) {
+            settle_dryer(key, start, place, job_outcome_of(err));
         },
         /*silent=*/true);
 }
 
-void AmsEngineBackend::settle_dryer(int unit, const std::optional<DryingRequest>& start,
+void AmsEngineBackend::settle_dryer(int key, const std::optional<DryingRequest>& start,
                                     uint64_t place, std::optional<JobOutcome> outcome) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        const auto cycle = dryer_cycles_.find(unit);
+        const auto cycle = dryer_cycles_.find(key);
         if (cycle != dryer_cycles_.end() && cycle->second.started > place) {
             return; // a newer start has been answered already
         }
@@ -953,14 +1003,14 @@ void AmsEngineBackend::settle_dryer(int unit, const std::optional<DryingRequest>
             if (outcome == JobOutcome::Refused || outcome == JobOutcome::NotSent) {
                 return;
             }
-            dryer_cycles_[unit] = {{}, start->duration_min, place};
+            dryer_cycles_[key] = {{}, start->duration_min, place};
         } else {
             if (outcome != JobOutcome::Ran) {
                 return;
             }
-            dryer_cycles_.erase(unit);
+            dryer_cycles_.erase(key);
         }
-        on_dryer_settled_locked(unit, start);
+        on_dryer_settled_locked(key, start);
     }
     emit_event(EVENT_STATE_CHANGED);
 }

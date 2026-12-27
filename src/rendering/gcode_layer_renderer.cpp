@@ -618,14 +618,14 @@ bool GCodeLayerRenderer::prepare_crease_layer(int layer_idx, CreaseCursor& cur, 
     const int count = get_layer_count();
     const float z = layer_z(layer_idx);
     for (const int dir : {-1, 1}) {
-        crease::NeighbourSide& side = dir < 0 ? cur.below : cur.above;
-        for (int k = 1; k <= crease::kNeighbourDepth; ++k) {
+        crease::NeighborSide& side = dir < 0 ? cur.below : cur.above;
+        for (int k = 1; k <= crease::kNeighborDepth; ++k) {
             const int n = layer_idx + dir * k;
             if (n < 0 || n >= count) {
                 break;
             }
             const float dz = (layer_z(n) - z) * static_cast<float>(dir);
-            if (!crease::plausible_neighbour_dz(dz)) {
+            if (!crease::plausible_neighbor_dz(dz)) {
                 break;
             }
             const crease::WallGrid* grid = nullptr;
@@ -799,8 +799,8 @@ void GCodeLayerRenderer::apply_ssao() {
     // Silhouette outline: 1px dark border on alpha boundary.
     //
     // Runs IN PLACE on the render cache. That is safe for one specific reason:
-    // the pass reads only the ALPHA of its neighbours and writes only RGB, so a
-    // pixel it has already rewritten still answers every later neighbour test
+    // the pass reads only the ALPHA of its neighbors and writes only RGB, so a
+    // pixel it has already rewritten still answers every later neighbor test
     // identically, so no second buffer is needed.
     constexpr float kOutlineDarken = 0.3f; // Outline brightness (0=black, 1=original)
     // A neighbor under half covered counts as outside. An antialiased stroke's
@@ -821,7 +821,7 @@ void GCodeLayerRenderer::apply_ssao() {
                (static_cast<uint32_t>(g) << 8) | b;
     };
 
-    // Only pixels drawn on since the last pass, and their direct neighbours,
+    // Only pixels drawn on since the last pass, and their direct neighbors,
     // can have become or stopped being an edge. A layer covers a fraction of
     // the canvas, so scanning just that part is most of what a layer change
     // saves. The canvas's outermost ring is never an edge.
@@ -1047,7 +1047,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
             continue;
         }
 
-        // A layer waits a frame rather than loading a neighbour synchronously,
+        // A layer waits a frame rather than loading a neighbor synchronously,
         // which the batch budget could not cut short; on its retry it loads.
         CreaseCursor crease_cursor(crease_spacing);
         if (crease_on && std::any_of(segments->begin(), segments->end(), crease::is_crease_wall)) {
@@ -1061,7 +1061,7 @@ int GCodeLayerRenderer::render_layers_to_cache(int from_layer, int to_layer) {
         const bool resuming = partial_layer_.layer == layer_idx;
         const size_t first_segment = resuming ? partial_layer_.next_segment : 0;
         if (resuming) {
-            // Fresh neighbour pointers from prepare_crease_layer(), the walk
+            // Fresh neighbor pointers from prepare_crease_layer(), the walk
             // state from where the last batch stopped.
             crease_cursor.spacer = partial_layer_.crease_spacer;
             crease_cursor.factor = partial_layer_.crease_factor;
@@ -2298,7 +2298,7 @@ void GCodeLayerRenderer::background_ghost_render_thread(GhostSnapshot snap) {
         if (local_streaming) {
             // Streaming mode: get segments from controller (returns shared_ptr).
             // Deliberately the non-prefetching load: this walk strides past its
-            // neighbours, so warming them is a batch of seek-and-parses the
+            // neighbors, so warming them is a batch of seek-and-parses the
             // prefetch worker performs for nothing - and on a two-core board
             // that worker is running on the core the UI thread needs.
             segments_holder =

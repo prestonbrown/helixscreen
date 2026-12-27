@@ -42,8 +42,8 @@ enum class SubScreen { None, List, Filament, Lane, Details };
 /// The question the editor has open.
 enum class EditorQuestion { None, Discard, DifferentFilament, Remove };
 
-/// What the change in flight is: a Save closes the editor once it holds; a list pick (or a scan),
-/// a Remove and a one-tap fix on the summary leave it open.
+/// What the change in flight is: a Save or a list pick (or a scan) closes the editor once it
+/// holds; a Remove and a one-tap fix on the summary leave it open.
 enum class SaveKind { Save, Pick, Remove, Fix };
 
 /// Why Save is disabled: the draft names no filament, no color, or no material; or (LeftLane) it

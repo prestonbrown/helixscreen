@@ -6,3 +6,6 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="5740", MODE="0666", 
 
 # Phomemo M110 (original VID:PID)
 SUBSYSTEM=="usb", ATTR{idVendor}=="0493", ATTR{idProduct}=="8760", MODE="0666", GROUP="lp"
+
+# Polono PM240
+SUBSYSTEM=="usb", ATTR{idVendor}=="3654", ATTR{idProduct}=="2026", MODE="0666", GROUP="lp"

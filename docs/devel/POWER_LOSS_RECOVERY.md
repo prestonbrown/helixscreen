@@ -201,7 +201,7 @@ analysis, are in [HELIXPRINT_PLUGIN.md](HELIXPRINT_PLUGIN.md).
 | Recovery filename | `snapshot.filename` |
 | Resume | the guided wizard (below); nothing is sent at the offer |
 | Discard | JSON-RPC `server.helix.plr.discard` |
-| Errors | Moonraker errors whose message leads with the plugin's code (`plr_stale_plan`, `plr_missing_confirmation`, `plr_klippy_error`, ...); the wizard shows the message |
+| Errors | Moonraker errors whose message leads with the plugin's code (`plr_stale_plan`, `plr_missing_confirmation`, `plr_klippy_error`, ...); the wizard shows one plain sentence per cause (`plr_failure_text`), and the raw message goes to the log |
 
 **Where it sits in the precedence.** The plugin's `qidi_print_state` backend serves
 the QIDI firmware layout the legacy QIDI macros also live on, and its resume
@@ -221,7 +221,10 @@ answer with the other latches. The plugin also pushes its status as
 reply) each time its own Klippy-ready handling finishes; the controller takes it
 in place of its answer, so an offer that turns available after the first ask
 still reaches the screen. The one-prompt-per-connection latch still applies, and
-no offer shows while the resume wizard is open (`plr_wizard_open()`).
+no offer shows while the resume wizard is open (`plr_wizard_open()`). Leaving the
+wizard with the print unresumed clears the latch (`on_resume_wizard_left`): after a
+failure the controller asks the plugin again at once, so the prompt returns; after a
+cancel it waits for the next pushed status or other edge.
 
 **The profile and the switch.** The plugin acts on two Moonraker database records
 in the `helix-screen` namespace, so it has them with the screen off:
@@ -318,7 +321,7 @@ analysis (`helix_analysis.py`) writes for every G-code file on upload, in the fo
 | Step | What happens |
 |------|-------------|
 | Offer | `status`, then `plan`. A long scan answers `pending` and follows with `helix_print:plr_plan_ready` (delivered as `notify_plr_plan_ready`); the wizard asks `plan` again then. A `plan_ready` carrying `error`, or a plan still `pending` after `plan_ready`, fails the wizard with that message instead of starting the scan over |
-| Checks | File (its display name, as Print Status shows it), layer, Z, outage age and bed reading from the plan; the confirmations asked before anything moves: `part_attached`, plus `nozzle_clear` at tier 1, `accept_no_mesh` for a `mesh_unavailable` warning, `accept_next_layer` for a `layer_start` warning, `accept_cold_bed` when the bed has cooled more than `kPlrColdBedDiffC` below target, and anything else in the plan's `requires` |
+| Checks | File (its display name, as Print Status shows it), layer and Z from the plan; the confirmations asked before anything moves: `part_attached`, plus `nozzle_clear` at tier 1, `accept_no_mesh` for a `mesh_unavailable` warning, `accept_next_layer` for a `layer_start` warning, `accept_cold_bed` when the bed has cooled more than `kPlrColdBedDiffC` below target, and anything else in the plan's `requires` |
 | Preparing | `prepare`: steps `bed_wait`, `chamber_wait`, `nozzle_in_place` (bed and nozzle heat together where the nozzle stopped, so the print re-grips and the nozzle lets go of it before anything moves), then on the generic backend `lift`, `nozzle_standby` (the nozzle drops to standby until commit re-heats it), `home_xy`, and at tier 1 `position` (over the resume point); the QIDI backend's prepare runs `nozzle_standby` after the heat and moves nothing, and the Checks button reads Start Heating there instead of Heat and Home (`plr_prepare_moves_head()`). `helix_print:plr_progress` (`notify_plr_progress`, `{plan_id, step, state}` with state `running` / `done` / `failed`) names each; the wizard shows the `running` step and the live bed temperature |
 | ZStep | Tier 2 confirms the height the steppers held (`z_confirmed`); the text follows `plr_z_step_kind()`: lifted and homed on the generic backend, not moved since the outage on QIDI. Tier 1 jogs the nozzle down to touch the part (`z_jogged`), 0.05 / 0.1 / 1 mm steps through the motion panel's coalesced relative move, on the Z adjuster the Z offset calibration uses (its tape with `bed="none"`, step chips and a Raise / Lower pair named for what moves on Z; the tape gives way at the micro breakpoint); Resume stays disabled until a downward jog has landed (the part top is where the user lowered the nozzle to), and waits while a jog is still moving |
 | Committing | `commit` with every confirmation given and `z_reference` `part_top` (tier 1) or `trusted` (tier 2): steps `bed_wait`, `chamber_wait`, `nozzle_in_place` (back to print temperature where the nozzle stands), then on the generic backend `z_reference` (tier 1), `restore`, `heat_nozzle`, `purge`, `move_to_resume`, `start`; the QIDI backend's commit runs its heat steps inside `start`; the print starts at the resume offset |
@@ -380,6 +383,7 @@ subscribes to on Klippy ready (`snapshot_objects`: `print_stats`, `virtual_sdcar
 |--------|------|
 | `file_position` | `virtual_sdcard.file_position`, the dispatch head |
 | `toolhead_pos`, `live_pos`, `gcode_pos` | `toolhead.position` (end of the queue), `motion_report.live_position` (executing), `gcode_move.gcode_position` |
+| `prev_live` | `live_pos` of the save before this one in the same job, for the walk by X share |
 | `layer`, `total_layers`, `print_duration`, `filament_used` | `print_stats` and its `info` |
 | `gcode_offset`, `abs_coord`, `abs_extrude`, `speed`, `speed_factor`, `extrude_factor` | `gcode_move` |
 | `heaters` (`{name: {target, temp}}`), `fans`, `pa`, `retraction`, `limits`, `active_extruder` | the heater, fan, extruder, `firmware_retraction` and `toolhead` objects |
@@ -495,7 +499,7 @@ The block in `assets/config/printer_database.json`, parsed by `plr_parse_db_bloc
 | `z_holds_unpowered` | false | Required for tier 2 |
 | `xy_home_gcode` | `G28 X Y` | The XY-only homing command |
 | `z_lift_mm` | 5.0 | The lift before XY homing (never below 2 mm in the plugin) |
-| `purge_gcode` | none | A purge macro; none means the generic purge line |
+| `purge_gcode` | none | A purge macro; none means the generic purge line. Skipped once the print is over 1 mm high |
 | `resume_skip_fraction` | 0.0 | See "Where it resumes" |
 | `macro_vars` | none | `{macro: [variable, ...]}` saved in the snapshot and restored with `SET_GCODE_VARIABLE` |
 | `reason` | none | Why the model sits at its tier, as the plugin's reason code; reported while the tier is 0 |
@@ -601,6 +605,19 @@ publishes both ends in one status frame, `toolhead.position` and
    `live_pos.e`; a line with no E change is matched by XY. A candidate counts only when
    its XY path passes within 0.5 mm of the nozzle (`MATCH_TOL_MM`, arcs by arc geometry)
    and its Z within 2 mm. The runtime gcode offset is taken off the nozzle first.
+   Klipper drops the moves of an excluded object, so the walk runs over the lines without
+   them (`as_run`), then over every line: an object excluded a moment before the cut still
+   had moves in the queue.
+   - **By X share** (`locate_by_x_share`), when that finds nothing. Kalico's
+     `bleeding-edge-v2` keeps the extruder position as three sums, each move's extrusion
+     split by the squares of its X, Y and Z direction
+     (its extruder kinematics, `process_move`), and `motion_report` publishes only the
+     first as `live_position`'s E. The three add up to `toolhead.position`'s E, but the
+     other two are in no status object, so the lead cannot be measured. The published
+     share still grows by exactly the X shares of the path between two saves. The walk
+     takes the lines through the nozzle's XY (0.05 mm) at its height (the bed mesh taken
+     off, 0.05 mm) and keeps the ones whose path back to `prev_live` explains the growth.
+     Two places that both do are no answer.
 3. **Advance** (`advance_by_time`) by `resume_skip_fraction` x the save interval of
    motion, at each line's feed rate, because the nozzle kept going for up to one interval
    after the snapshot. The resume starts at the beginning of the line that lands in.
@@ -613,13 +630,36 @@ publishes both ends in one status frame, `toolhead.position` and
    collision; skipping it leaves a cosmetic gap. The scan reads on past the head when it
    has not reached that layer. On the last layer, or in a file without layer markers,
    there is no plan. Never a byte rewind.
-5. **Excluded objects** (`leave_excluded_object`). A point inside the block of an object
-   the snapshot lists as excluded moves forward to the first move after it that extrudes
-   outside every excluded object, with the modal state carried across the skipped lines.
-   Those lines printed nothing in the original print, and the landing falls where the
+5. **Excluded objects** (`leave_excluded_object`). `move_to_resume` lowers the nozzle and
+   unretracts at the file's position before the resume line, so that position must not be
+   on an object the snapshot lists as excluded. A point inside such an object's block, or
+   one the file reaches from there (a layer change right after the block), moves forward
+   to the first move that extrudes outside every excluded object and starts outside them
+   too, with the modal state carried across the skipped lines. The landing falls where the
    next printed path starts, never on the excluded (often the failed) object. Both
    estimates are 0. When nothing printed follows, the plan is refused
    (`excluded_object_open`). Names compare upper-cased, as Klipper's do.
+6. **The touch point** (`ResumePoint.touch`, tier 1). The user jogs onto it and commit
+   declares its height, so it must be plastic that was really printed, on something that
+   keeps printing, with nothing on top. It is the start of the last extruding line the
+   nozzle had reached that belongs to no excluded object, which can be a different spot,
+   and a different layer, than the resume line. When the executing line is unknown, it is
+   the last line read if the queue was empty (`toolhead_pos` equals `live_pos`), else the
+   first line through the nozzle's exact position: a later one may not have begun. When
+   neither holds, or something over 1 mm taller was printed after that line, the plan is
+   refused (`no_touch_point`): a line that was only queued would put Z a layer off, and
+   the file says nothing about the head's room beside what came later.
+7. **The tallest finished object** (`find_tallest`). A file that prints its objects one at
+   a time leaves finished ones standing above the resume line. When something printed
+   earlier is over 1 mm (`TALLER_MM`) higher, its top is the plan's `tallest_z`. The layer
+   index says whether an earlier layer was higher; only then, or without an index, is the
+   file read from its start. Excluded objects count at their full height.
+
+   Every lift and travel then stays `lift_mm` above that top. The nozzle comes down only
+   at the touch point and at the resume line, where the file itself went with those
+   objects standing. A tier-1 `position` step ends lowered to `lift_mm` above the touch point. The
+   plan is refused (`finished_object_taller`) when the top of travel leaves less than
+   `MIN_LIFT_MM` over it, and always on QIDI, whose resume travels at its own height.
 
 The plan then checks what it can before anything moves: a single extruder (a snapshot
 on another extruder or a `T<n>` other than 0 at the resume point is refused,
@@ -662,6 +702,11 @@ start macro and first layer included, with the part on the bed.
    recorded lifted Z when nothing has moved the nozzle since, and is refused otherwise
    (`plr_stale_plan: position_unknown`). The lift record is invalidated when a tier-1
    prepare ends and when a commit starts.
+   At tier 2 with no loadable mesh, the Z frame is declared lower by what the job's mesh
+   added at the resume line (`lost_mesh_z`), because no move follows the bed then; a Z
+   that is already homed is declared again for this. The lift record keeps the shift, so a
+   retry does not apply it twice. Without known mesh points the frame stays as it was,
+   under the same `accept_no_mesh` tick.
 3. `nozzle_standby`: retract 1 mm while still at print temperature, then drop to
    standby: the print temperature less `nozzle_standby_drop_c`, no lower than 140 °C and
    never above the print temperature.
@@ -670,7 +715,7 @@ start macro and first layer included, with the part on the bed.
    `SET_KINEMATIC_POSITION` lacks `SET_HOMED` mark X and Y homed too, so before homing
    the plugin checks `homed_axes` and refuses (`set_homed_unsupported`) unless the
    homing is a plain `G28 X Y` with no `[homing_override]`.
-5. `position` (tier 1): to the resume line's XY at the lifted height; the app's jog
+5. `position` (tier 1): to the touch point's XY at the lifted height; the app's jog
    follows, with the nozzle at standby.
 
 **commit**
@@ -680,9 +725,10 @@ start macro and first layer included, with the part on the bed.
    `idle_timeout` while the screen waited. A commit is refused (`plr_stale_plan`) when
    Klipper restarted since prepare or the axes prepare homed are no longer homed.
 2. `z_reference` (tier 1): the nozzle rests on the plastic, so Z is declared as the
-   G-code Z of the last extruding move before the resume point, plus the gcode offset,
-   plus the mesh (faded as `bed_mesh` fades it) when the resume loads one; then it lifts
-   again.
+   touch point's G-code Z, plus the gcode offset, plus the job's mesh there (faded as
+   `bed_mesh` fades it). When the resume cannot load that mesh, no move follows the bed,
+   so the mesh at the resume line is taken off again; without known mesh points the plan
+   is refused when the two spots differ (`mesh_unknown`). Then it lifts again.
 3. `restore`: mesh, `SET_GCODE_OFFSET`, pressure advance, velocity limits,
    `SET_RETRACTION`, M220/M221, other heater and temperature-fan targets, macro
    variables.
@@ -691,8 +737,11 @@ start macro and first layer included, with the part on the bed.
    plugin's wait, then the purge macro, the generic purge line, or a short prime at the XY homing position.
    The generic line runs along a bed edge clear of every object's bounding box
    (`generic_purge_xy`), inside `[bed_mesh] mesh_min/mesh_max` or else the job mesh's
-   bounds, clamped to the axis limits. With no clear edge (no objects known, or every edge
-   covered) the plan carries `no_purge_location`, and at tier 1 with no XY homing
+   bounds, clamped to the axis limits. The purge line and the purge macro both run only
+   while the print is at most 1 mm high (`PURGE_PRINT_HEIGHT_MM`): the head's size is
+   unknown, and fan ducts start about 2 mm above the nozzle tip. Any higher and the nozzle
+   primes, lifted, at the XY homing position. Then, or with no clear edge (no objects
+   known, or every edge covered), the plan carries `no_purge_location`, and at tier 1 with no XY homing
    position either it is refused.
 5. `move_to_resume`: lifted travel to the resume line's XY, down to its Z, a small
    prime, then the coordinate and extrude modes, `G92 E`, F, fans and retract state.
@@ -778,7 +827,8 @@ for an unlisted printer, the XY homing check's code (`delta_kinematics`,
 - Errors are Moonraker errors whose message is `"<code>: <detail>"`: `plr_no_plan`
   (detail = the offer's `blocked_by`), `plr_stale_plan`, `plr_missing_confirmation`,
   `plr_busy`, `plr_scan_failed` (`no_live_position`, `multi_material`,
-  `no_nozzle_target`, `no_purge_location`, `no_part_top`, `excluded_object_open`,
+  `no_nozzle_target`, `no_purge_location`, `no_touch_point`, `mesh_unknown`,
+  `finished_object_taller`, `excluded_object_open`,
   `unsafe_value`, `printed_copy`, `qidi_landing_below_part`, `qidi_cache_mismatch`),
   `plr_klippy_error` (Klipper's text, a heat timeout, `set_homed_unsupported`,
   `seek_ignored`, `aborted`).
@@ -1050,8 +1100,8 @@ its strings, so the button handlers never re-derive the backend or re-check the
 invariant against live state that may have moved on between the offer and the
 tap. The modal itself stays backend-agnostic: primary button runs
 `plan.resume_gcode`, or opens the wizard when the plan carries a
-`plan.resume_rpc` (GENERIC); secondary runs `plan.discard_gcode` **or**
-`plan.discard_rpc_method`.
+`plan.resume_rpc` (GENERIC); secondary asks once more, then runs
+`plan.discard_gcode` **or** `plan.discard_rpc_method`.
 
 ### Filename safety
 

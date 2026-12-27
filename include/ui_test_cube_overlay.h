@@ -29,6 +29,7 @@ class TestCubeOverlay : public OverlayBase {
 
     void select_preset(int slot);
     void pick_lane(lv_obj_t* row);
+    void step_flow(int steps);
     /// "Print the cube": asks first, then starts it.
     void print_cube();
 
@@ -60,12 +61,14 @@ class TestCubeOverlay : public OverlayBase {
     helix::Subject time_{};
     helix::Subject filament_{};
     helix::Subject heat_{};
+    helix::Subject flow_{};
     helix::Subject primary_{};
     char lane_buf_[96]{};
     char message_buf_[256]{};
     char time_buf_[48]{};
     char filament_buf_[48]{};
     char heat_buf_[48]{};
+    char flow_buf_[8]{};
     char primary_buf_[48]{};
 };
 

@@ -31,6 +31,7 @@ COMMON = {
     "resolution": "0.02",
     "ensure_vertical_shell_thickness": "none",
     "wall_loops": "2",
+    "seam_position": "back",               # on the back right edge, never on the front left one
 }
 # The first layer and the layers above it end at exactly 25 mm.
 NOZZLES = {

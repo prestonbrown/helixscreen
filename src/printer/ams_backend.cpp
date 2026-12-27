@@ -980,9 +980,7 @@ static std::unique_ptr<AmsBackend> try_create_mock(IMoonrakerClient* mock_client
         return nullptr;
     }
 
-    // The rest runs AmsBackendMock: the made-up topologies (mixed, multi, torture, stealth, vivid,
-    // htlf_toolchanger) match no firmware, and only this mock serves
-    // helix::mock::kMockBackendKnobs.
+    // The rest runs AmsBackendMock, which alone serves helix::mock::kMockBackendKnobs.
     spdlog::debug("[AMS Backend] Creating mock backend with {} gates (mock mode enabled)",
                   config->mock_ams_gate_count);
     return create_mock_with_features(config->mock_ams_gate_count, mock_client);

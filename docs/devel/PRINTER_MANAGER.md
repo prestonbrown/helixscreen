@@ -379,6 +379,29 @@ never begins cold.
 Any other `{...}`, a brace that never closes, or a value of the wrong type refuses the whole
 object with a warning in the log, and the printer's macros are used.
 
+**One set of rules for every test print.** `add_test_print_commands()`
+(`include/pa_tower_start.h`) fills the `MachineSetup` each of them prints from: the commands
+above, the area, the tool, and the material's flow. A new test print starts there; it never
+picks its own start, end, fan, speed limit or flow.
+
+| Rule | Where |
+|---|---|
+| Start, filament change, end | `machine_ready_lines()`, `filament_change_lines()`, `machine_finish_lines()` |
+| Part fan | `fan_percent_for()` |
+| Most the hotend melts | `max_flow::limit_for()` (`docs/devel/MAX_VOLUMETRIC_FLOW.md`) |
+| Flow | `flow_ratio::ratio_for()` (`include/flow_ratio.h`) |
+| Consent | `confirm_test_print()` |
+
+**Flow** is how much filament goes down for each line, a slicer's `filament_flow_ratio`. The
+first source that states one wins: the user's value for the material on this printer (the
+**Flow** row on the test cube and skew ring screens, saved under
+`<printer>/test_print/flow_ratio/<MATERIAL>`), the picked catalog product's, its type's, its
+family's, then 0.98. The product and type values are `flow_ratio` in `assets/filaments.json`,
+OrcaSlicer's own, written by `make regen-filaments`. Generated prints and the prime line pass
+it to `e_per_mm()`; the shipped toolpaths are sliced at 0.98 (`toolpath::kSlicedFlowRatio`) and
+`assemble()` scales their lines, never their retractions. The one exception is the firmware's
+own `PRINT_PA_TOWER`, which works out its extrusion itself.
+
 **A macro parameter nothing fills.** `parse_macro_params()` marks a parameter `required` only when
 the macro surely fails without it: a line that always runs computes with it, with no default and no
 check anywhere, or the macro raises its own error. A test print whose start or

@@ -247,7 +247,7 @@ void MoonrakerClientMock::Impl::mock_plr_request(
                 {[this, with_error]() {
                     json ready = {{"plan_id", with_error ? "" : "mock-plan-pending"}};
                     if (with_error) {
-                        ready["error"] = "multi_material: the file uses 2 tools";
+                        ready["error"] = "plr_scan_failed: multi_material: the file uses 2 tools";
                     }
                     dispatch_method_callback(helix::kPlrPlanReadyNotify,
                                              json{{"jsonrpc", "2.0"},
@@ -307,7 +307,8 @@ void MoonrakerClientMock::Impl::mock_plr_request(
 
     if (method == helix::kPlrPrepareRpc) {
         if (cfg.fail == "prepare") {
-            fail(plr_error(method, "plr_klippy_error", "Mock Klipper error (prepare)"));
+            fail(plr_error(method, "plr_klippy_error",
+                           "seek_ignored: Mock Klipper error (prepare)"));
             return;
         }
         set_bed_target(kMockPlrBedTarget);

@@ -21,6 +21,7 @@
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "test_helpers/backend_harness.h"
+#include "test_helpers/held_clear_test_access.h"
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
@@ -162,6 +163,7 @@ TEST_CASE("QIDI Box only a changed tag after the first one clears a user edit", 
 
     // A different spool's tag: new ids on all three fields.
     fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", 2}, {"vendor_slot0", 2}});
+    helix::HeldClearTestAccess::pass_delay(backend);
     CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
     CHECK(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
     const auto lane = helix::ams::lane_sources(harness.lane(0));
@@ -449,6 +451,11 @@ TEST_CASE("QIDI Box a restart compares against the fingerprint the record carrie
         // after restart is a comparison, not a first observation.
         REQUIRE(QidiBoxTestAccess::get_override(*session2, 0).has_value());
         fire_vars(*session2, json{{"filament_slot0", 11}, {"color_slot0", 2}, {"vendor_slot0", 2}});
+        // A read that fails says nothing about the record; the next one decides.
+        mock_printer.client.fail_next("server.database.get_item");
+        helix::HeldClearTestAccess::pass_delay(*session2);
+        CHECK(QidiBoxTestAccess::get_override(*session2, 0).has_value());
+        helix::HeldClearTestAccess::pass_delay(*session2);
         CHECK_FALSE(QidiBoxTestAccess::get_override(*session2, 0).has_value());
         CHECK(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
         // The new tag's identity is what the slot shows.
@@ -651,6 +658,7 @@ TEST_CASE("QIDI Box string ids swap-check a slot by id, colour and material",
         fire_vars(backend,
                   json{{"filament_slot0", "QFB10"}, {"color_slot0", json::array({"228332"})}});
         CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFB10|#228332");
+        helix::HeldClearTestAccess::pass_delay(backend);
         CHECK_FALSE(kept(backend));
     }
     { // our own edit's writes landing one at a time are not a swap
@@ -683,6 +691,7 @@ TEST_CASE("QIDI Box string ids swap-check a slot by id, colour and material",
         CHECK(kept(backend));
         controller(backend, 3, "QFB10", "ABS");
         fire_vars(backend, json{{"filament_slot0", "QFB10"}, {"color_slot0", white_list}});
+        helix::HeldClearTestAccess::pass_delay(backend);
         CHECK_FALSE(kept(backend));
     }
     // A product id nothing has described defers the check to its description.
@@ -697,6 +706,7 @@ TEST_CASE("QIDI Box string ids swap-check a slot by id, colour and material",
         CHECK(kept(backend));
         controller(backend, 0, "QFA90", same_material ? "PLA" : "PETG");
         CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#FAFAFA");
+        helix::HeldClearTestAccess::pass_delay(backend);
         CHECK(kept(backend) == same_material);
     }
     // A type-only delta names no id, so it must not re-pair QFA90.

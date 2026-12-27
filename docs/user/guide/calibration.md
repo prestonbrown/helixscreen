@@ -585,7 +585,7 @@ The tile appears when one of the two rings, 112 mm or 92 mm, fits your bed.
 ### Printing the Ring
 
 1. Navigate to **Advanced > Calibration > Skew and shrinkage**.
-2. Pick the filament. With a filament system you can pick a second color for the letters and dots, which makes them easier to read.
+2. Pick the filament. With a filament system you can pick a second color for the letters and dots, which makes them easier to read. **Flow** works as on the [test cube](#test-cube) screen.
 3. Tap **Print the ring**. The screen comes back when the print ends.
 4. Let the ring cool, then take it off. The side with the letter **F** is the front.
 
@@ -609,10 +609,20 @@ Your readings are kept if you leave the screen or the printer restarts. Tap **Co
 | It shows | What it means |
 |----------|---------------|
 | **Skew** | How far the back leans over 100 mm, and to which side. A skew smaller than the measuring error is not offered for saving |
-| **OrcaSlicer filament shrinkage** | The value for your filament's **Shrinkage (XY)** setting in OrcaSlicer. HelixScreen does not change it for you |
+| **OrcaSlicer filament shrinkage** | The value for your filament's **Shrinkage (XY)** setting in OrcaSlicer. HelixScreen does not change it for you. See [Before You Correct for Shrinkage](#before-you-correct-for-shrinkage) |
 | **Wall offset** | Outsides print large and insides small, or the other way round. This comes from flow, not from skew |
 
 Z is not measured.
+
+### Before You Correct for Shrinkage
+
+Check the model you are about to print. **Shrinkage (XY)** scales every part you slice with that filament profile.
+
+- **Models that already allow for shrinkage**: leave the setting at 100%, or the parts come out too large. Voron parts are made this way, for ABS and ASA.
+- **Models drawn at their exact size**: use the measured value when the fit matters.
+- **Not sure?** Read the model's print instructions, or print one small part and test the fit.
+
+If you print both kinds, keep two filament profiles in your slicer, one with the correction and one without.
 
 ### Saving the Skew
 
@@ -647,18 +657,20 @@ Prints a 25 mm cube with your printer's own start macro and temperatures. Use it
 
 1. Open **Calibration** and tap **Test cube**.
 2. Pick the filament. The screen shows the time and how much filament it takes.
-3. Tap **Print the cube**. The question names the start and end macros it uses, or says that HelixScreen homes and heats by itself.
-4. Clear the bed and tap **Start**.
+3. Check **Flow**. It starts at the usual value for the material. If your slicer profile for this filament has its own flow ratio, tap **-** or **+** to match it. HelixScreen remembers it for that material (ABS and ASA share one value) and uses it for every test print.
+4. Tap **Print the cube**. The question names the start and end macros it uses, or says that HelixScreen homes and heats by itself.
+5. Clear the bed and tap **Start**.
 
-To print it with your own profile instead, tap **Slice it yourself** and scan the code for the [cube's STL file](../../images/user/test-cube.stl) (0.9 MB).
+To print it with your own profile instead, tap **Slice it yourself** and scan the code for the [cube's STL file](../../images/user/test-cube.stl) (0.8 MB).
 
 If the screen says a macro needs a value, give that parameter a default in your start or end macro.
 
 ### Reading the Cube
 
-- **X, Y and Z**: let the cube cool, then measure each direction with a caliper. Each should be 25.00 mm.
+- **X, Y and Z**: let the cube cool, then measure each direction with a caliper. The cube is drawn at 25.00 mm. Filament shrinks as it cools, so ABS and ASA usually come out 0.1 to 0.2 mm short.
+- **Sharp edge to the left of the name**: shows [pressure advance](#pressure-advance). A bulge at the edge means the value is too low, and a rounded or thin edge means it is too high. The sharp edge at the back is where each layer starts, so expect a line there.
 - **Marks on the Z side**: they sit 5, 10, 15 and 20 mm above the bed. Use them to tell at what height a flaw starts.
-- **X or Y off by the same amount**: usually shrinkage or too much filament. [Skew and Shrinkage](#skew-and-shrinkage) tells the two apart.
+- **X or Y off by the same amount**: usually shrinkage or too much filament. Lower **Flow** if the top or the first layers look overfilled. [Skew and Shrinkage](#skew-and-shrinkage) tells the two apart. [Check your models](#before-you-correct-for-shrinkage) before you correct for shrinkage in the slicer.
 
 ---
 

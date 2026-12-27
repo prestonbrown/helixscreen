@@ -114,6 +114,7 @@ class ModalState:
         "total_layers",
         "layer_source",
         "current_object",
+        "xy_object",
     )
 
     def __init__(self) -> None:
@@ -150,6 +151,9 @@ class ModalState:
         # "cura"), None before any.
         self.layer_source = None  # type: Optional[str]
         self.current_object = None  # type: Optional[str]
+        # The object whose block held the last X or Y move: whose ground
+        # last_position stands on.
+        self.xy_object = None  # type: Optional[str]
 
     def copy(self) -> "ModalState":
         s = ModalState.__new__(ModalState)
@@ -172,6 +176,7 @@ class ModalState:
         s.total_layers = self.total_layers
         s.layer_source = self.layer_source
         s.current_object = self.current_object
+        s.xy_object = self.xy_object
         return s
 
     def gcode_position(self) -> List[float]:
@@ -232,6 +237,7 @@ class LineRecord(NamedTuple):
     arc_cw: bool  # G2
     speed: float  # requested feedrate in mm/s, before speed_factor
     retract: int  # -1 for a G10 that retracts, +1 for a G11 that unretracts
+    object: Optional[str] = None  # the EXCLUDE_OBJECT block the line is in
 
 
 class ScanResult(NamedTuple):
@@ -419,10 +425,12 @@ def scan_to_offset(
             if observer is not None:
                 start = list(lp)
             _apply_move(state, lp, words)
+            if lp[0] != sx or lp[1] != sy:
+                state.xy_object = state.current_object
             if line_start >= window_begin:
                 window.append(LineRecord(
                     line_start, pos, (sx, sy), (lp[0], lp[1]), lp[2], lp[3] - se,
-                    state.layer, False, None, False, state.speed, 0,
+                    state.layer, False, None, False, state.speed, 0, state.current_object,
                 ))
             if observer is not None:
                 observer.move(state, start, words, line_start)
@@ -434,10 +442,12 @@ def scan_to_offset(
             if observer is not None:
                 start = list(lp)
             center = _apply_arc(state, lp, words, sx, sy)
+            state.xy_object = state.current_object
             if line_start >= window_begin:
                 window.append(LineRecord(
                     line_start, pos, (sx, sy), (lp[0], lp[1]), lp[2], lp[3] - se,
                     state.layer, True, center, cmd == b"G2", state.speed, 0,
+                    state.current_object,
                 ))
             if observer is not None:
                 observer.move(state, start, words, line_start)
@@ -450,7 +460,7 @@ def scan_to_offset(
                     xy = (lp[0], lp[1])
                     window.append(LineRecord(
                         line_start, pos, xy, xy, lp[2], 0.0, state.layer, False, None,
-                        False, state.speed, -1 if retracting else 1,
+                        False, state.speed, -1 if retracting else 1, state.current_object,
                     ))
             if observer is not None:
                 observer.command(state, cmd, words, body, line_start)
@@ -1329,6 +1339,9 @@ class LayerIndexSummary(NamedTuple):
     last: Optional[LayerCheckpoint]  # the checkpoint furthest into the file
     at_or_before: Optional[LayerCheckpoint]  # furthest one at or before max_offset
     complete: bool
+    # The highest Z a layer at or before max_offset starts from. A layer starts
+    # where the print before it ended, so no printed layer but the last is higher.
+    highest: float = 0.0
 
 
 def read_layer_index(path: str, identity: dict,
@@ -1343,6 +1356,7 @@ def read_layer_index(path: str, identity: dict,
     last = None
     best = None
     complete = False
+    highest = 0.0
     with f:
         header = None
         for line in f:
@@ -1368,9 +1382,10 @@ def read_layer_index(path: str, identity: dict,
                 continue
             if last is None or offset >= last[1]:
                 last = (layer, offset, record)
-            if (max_offset is None or offset <= max_offset) \
-                    and (best is None or offset >= best[1]):
-                best = (layer, offset, record)
+            if max_offset is None or offset <= max_offset:
+                highest = max(highest, record.get("z") or 0.0)
+                if best is None or offset >= best[1]:
+                    best = (layer, offset, record)
     if header is None:
         return None
 
@@ -1379,7 +1394,7 @@ def read_layer_index(path: str, identity: dict,
             return None
         return LayerCheckpoint(entry[0], entry[1], ModalState.from_dict(entry[2]["state"]))
 
-    return LayerIndexSummary(checkpoint(last), checkpoint(best), complete)
+    return LayerIndexSummary(checkpoint(last), checkpoint(best), complete, highest)
 
 
 def _header_identity(path: str) -> Optional[dict]:

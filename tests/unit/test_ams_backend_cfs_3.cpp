@@ -3,6 +3,7 @@
 
 #include "ams_backend_cfs.h"
 #include "ams_backend_cfs_split_common.h"
+#include "test_helpers/held_clear_test_access.h"
 
 TEST_CASE("CFS Clear Spool writes the box's clear once",
           "[ams][cfs][filament_slot_override][firmware_writeback]") {
@@ -413,6 +414,7 @@ TEST_CASE("CFS two edits in one poll window survive their echoes, then a swap cl
     CHECK(CfsTestAccess::last_rfid_uid(*rig.backend, 0) == row.fingerprint);
 
     rig.poll(box(row.swap));
+    helix::HeldClearTestAccess::pass_delay(*rig.backend);
     CHECK_FALSE(kept().has_value());
 }
 
@@ -424,6 +426,8 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
         const char* color;
         const char* fingerprint;
         bool kept;
+        // Another screen's edit causes the frame: its record is stored first, and read or not.
+        enum { Here, Elsewhere, ElsewhereRead } edited = Here;
     };
     struct Row {
         const char* name;
@@ -432,12 +436,16 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
     };
     const Frame pla{true, "PLA", "#FF5500", "PLA|FF5500", true};
     const Frame petg_swap{true, "PETG", "#00FF00", "PETG|00FF00", false};
+    const Frame pla_swap{true, "PLA", "#FF5500", "PLA|FF5500", false};
     const Frame stock{false, "101001", "0FF5500", "101001|0FF5500", true};
     const Row row = GENERATE_REF(
         Row{"flat swap", "", {pla, pla, petg_swap}},
         Row{"a bay with no identity is no signal",
             "",
             {pla, {true, "None", "None", "PLA|FF5500", true}, pla}},
+        Row{"a stock bay with no identity is no signal",
+            "",
+            {stock, {false, "-1", "-1", "101001|0FF5500", true}, stock}},
         Row{"stock to flat", "", {stock, pla, petg_swap}},
         Row{"flat to stock",
             "",
@@ -451,6 +459,12 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
         Row{"a reading either schema could spell",
             "",
             {pla, {false, "unknown", "-1", "unknown|", false}}},
+        Row{"edited on another screen",
+            "",
+            {pla, {true, "PETG", "#00FF00", "PETG|00FF00", true, Frame::Elsewhere}, pla_swap}},
+        Row{"edited on another screen, its record read before the box says so",
+            "",
+            {pla, {true, "PETG", "#00FF00", "PETG|00FF00", true, Frame::ElsewhereRead}, pla_swap}},
         Row{"swapped while the app was down", "PLA|FF5500", {petg_swap}},
         Row{"same spool across a restart", "PLA|FF5500", {pla}},
         Row{"no stored fingerprint is a first observation",
@@ -472,21 +486,109 @@ TEST_CASE("CFS a changed spool clears the override, the same spool keeps it",
     helix::test::RegisteredWired<AmsBackendCfs> session(&mock_printer.api);
     REQUIRE(CfsTestAccess::get_override(*session, 0).has_value());
 
-    for (const auto& f : row.frames) {
-        INFO(f.fingerprint);
+    const auto poll = [&](const Frame& f) {
         session->fire_status(make_cfs_notification(
             f.flat ? make_flat_box(f.material, "Polymaker", "PolyLite", f.color)
                    : make_single_unit_box({f.material, "101001", "101001", "101001"},
                                           {f.color, "0FFFFFF", "00A2989", "0C12E1F"})));
         helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    for (const auto& f : row.frames) {
+        INFO(f.fingerprint);
+        if (f.edited != Frame::Here) {
+            auto theirs = saved;
+            theirs.material = f.material;
+            theirs.color_rgb = 0x00FF00;
+            theirs.fingerprint = f.fingerprint;
+            mock_printer.client.mock_db_set("lane_data", "lane1",
+                                            helix::ams::to_lane_data_record(0, theirs));
+            if (f.edited == Frame::ElsewhereRead) {
+                session->request_resync();
+                helix::ui::UpdateQueue::instance().drain_until_empty();
+            }
+        }
+        poll(f);
+        helix::HeldClearTestAccess::pass_delay(*session);
         CHECK(CfsTestAccess::last_rfid_uid(*session, 0) == f.fingerprint);
         const auto record = mock_printer.client.mock_db_get("lane_data", "lane1");
         CHECK(CfsTestAccess::get_override(*session, 0).has_value() == f.kept);
         REQUIRE(record.is_null() != f.kept);
         if (f.kept) {
             CHECK(CfsTestAccess::get_override(*session, 0)->brand == "Polymaker");
+            CHECK(CfsTestAccess::get_override(*session, 0)->spoolman_id == 42);
             CHECK(record.value("helix_fingerprint", "") == f.fingerprint);
         }
+    }
+    if (const Frame& last = row.frames.back(); last.material == std::string("PETG") && !last.kept) {
+        // The next poll publishes the new spool as the box states it, unlinked.
+        poll(last);
+        const auto record = mock_printer.client.mock_db_get("lane_data", "lane1");
+        CHECK(record.value("color", "") == "#00FF00");
+        CHECK(record.at("spool_id").is_null());
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "CFS a changed reading keeps the record another screen rewrites",
+                 "[ams][cfs][flat][filament_slot_override]") {
+    MockPrinter mock_printer;
+    helix::ams::FilamentSlotOverride saved;
+    saved.brand = "Elegoo";
+    saved.material = "ASA";
+    saved.catalog_id = "elegoo-asa";
+    saved.remaining_weight_g = 745.0f;
+    saved.color_rgb = 0x111111;
+    saved.color_set = true;
+    const auto store = [&](const helix::ams::FilamentSlotOverride& record) {
+        mock_printer.client.mock_db_set("lane_data", "lane1",
+                                        helix::ams::to_lane_data_record(0, record));
+    };
+    const auto stored = [&] { return mock_printer.client.mock_db_get("lane_data", "lane1"); };
+    store(saved);
+    helix::test::RegisteredWired<helix::test::SyncCfs> session(&mock_printer.api);
+    const auto poll = [&](const char* color) {
+        session->fire_status(
+            make_cfs_notification(make_flat_box("ASA", "Elegoo", "Elegoo ASA", color)));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    const auto edit_color = [&](uint32_t rgb) {
+        SlotInfo info = session->get_slot_info(0);
+        info.color_rgb = rgb;
+        helix::test::edit_slot_as_user(*session, 0, info);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(stored().value("helix_catalog_id", "") == "elegoo-asa");
+        CHECK(stored().value("remaining_weight_g", 0.0f) == 745.0f);
+        CHECK(stored().value("color", "") == "#00AA00");
+    };
+
+    poll("#111111");
+    const auto before = stored();
+    poll("#2266CC");
+    poll("#2266CC");
+    CHECK(stored() == before);
+    REQUIRE(helix::HeldClearTestAccess::timer(*session) != nullptr);
+
+    SECTION("edited there: an edit here afterwards keeps the product and the weight") {
+        saved.color_rgb = 0x2266CC;
+        store(saved);
+        helix::HeldClearTestAccess::pass_delay(*session);
+        CHECK(session->get_slot_info(0).color_rgb == 0x2266CC);
+        edit_color(0x00AA00);
+    }
+    SECTION("an edit here before the other record is read keeps them too") {
+        edit_color(0x00AA00);
+        poll("#00AA00");
+        helix::HeldClearTestAccess::pass_delay(*session);
+        CHECK(stored().value("helix_catalog_id", "") == "elegoo-asa");
+    }
+    SECTION("no edit there: a read after the delay, not one before it, clears the old spool") {
+        session->request_resync();
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(stored() == before);
+        helix::HeldClearTestAccess::pass_delay(*session);
+        CHECK(stored().is_null());
+        CHECK_FALSE(CfsTestAccess::get_override(*session, 0).has_value());
+        CHECK(session->get_slot_info(0).color_rgb == 0x2266CC);
+        CHECK(session->get_slot_info(0).catalog_id.empty());
     }
 }
 

@@ -10,6 +10,7 @@
 #include "core/update_queue.h"
 #include "dryer_request.h"
 #include "i_moonraker_api.h"
+#include "klipper_extruder_naming.h"
 #include "translation_loader.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -139,6 +140,15 @@ AmsError AmsBackendAfc::lane_load_refusal_locked() const {
                     lv_tr("Bypass mode is on"), lv_tr("Turn off bypass mode to load from a lane"));
 }
 
+void AmsBackendAfc::cool_lane_nozzle_locked(int slot_index, JobPlan& plan) const {
+    plan.nozzle_done = true;
+    const auto* entry = slots_.get(slot_index);
+    // Until configfile answers, a lane may carry AFC's own section name, which heats nothing.
+    if (entry && helix::tool_number_for_extruder(entry->info.extruder_name)) {
+        plan.heater = entry->info.extruder_name;
+    }
+}
+
 AmsError AmsBackendAfc::plan_job_locked(const JobRequest& want, JobPlan& plan) const {
     switch (want.kind) {
     case JobKind::Load:
@@ -152,6 +162,7 @@ AmsError AmsBackendAfc::plan_job_locked(const JobRequest& want, JobPlan& plan) c
         const std::string lane = slots_.name_of(want.target);
         plan.gcode = lane.empty() ? "TOOL_UNLOAD" : "TOOL_UNLOAD LANE=" + lane;
         plan.action = AmsAction::UNLOADING;
+        cool_lane_nozzle_locked(lane.empty() ? system_info_.current_slot : want.target, plan);
         break;
     }
     case JobKind::ChangeTool:
@@ -210,6 +221,7 @@ AmsError AmsBackendAfc::plan_load_locked(int slot_index, JobPlan& plan) const {
     plan.gcode = "CHANGE_TOOL LANE=" + lane;
     plan.action = AmsAction::LOADING;
     plan.target_slot = slot_index;
+    cool_lane_nozzle_locked(slot_index, plan);
     plan.firmware_phases = true;
     plan.home_first = true;
     return AmsErrorHelper::success();
@@ -307,6 +319,9 @@ AmsError AmsBackendAfc::plan_tool_change_locked(int tool_number, JobPlan& plan) 
     if (!toolchanger) {
         // T<n> runs CHANGE_TOOL.
         plan.target_slot = lane;
+        if (!has_toolchanger_unit_locked()) { // there it only mounts a head
+            cool_lane_nozzle_locked(lane, plan);
+        }
         return lane_load_refusal_locked();
     }
     if (lane_extruder.empty()) {

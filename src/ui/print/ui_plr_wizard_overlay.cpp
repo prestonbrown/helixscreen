@@ -37,6 +37,8 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
+#include <utility>
 
 #include "hv/json.hpp"
 
@@ -55,10 +57,6 @@ static helix::Subject s_plr_file;
 static char s_plr_file_buf[128];
 static helix::Subject s_plr_position;
 static char s_plr_position_buf[64];
-static helix::Subject s_plr_outage;
-static char s_plr_outage_buf[96];
-static helix::Subject s_plr_bed;
-static char s_plr_bed_buf[64];
 static helix::Subject s_plr_bed_live;
 static char s_plr_bed_live_buf[48];
 static helix::Subject s_plr_progress;
@@ -91,6 +89,7 @@ static helix::Subject s_plr_ack_cold_bed;
 namespace {
 
 bool s_wizard_open = false;
+std::function<void(bool failed)> s_on_left;
 
 constexpr const char* kNotifyHandler = "plr_wizard";
 constexpr std::array<double, 3> kJogStepsMm = {0.05, 0.1, 1.0};
@@ -116,21 +115,6 @@ template <typename... Args> std::string tr_format(const char* fmt_tr, Args&&... 
     return out;
 }
 
-std::string outage_text(double age_s) {
-    if (age_s < 0.0) {
-        return {};
-    }
-    if (age_s < 60.0) {
-        return lv_tr("Power was lost less than a minute ago.");
-    }
-    const int minutes = static_cast<int>(std::lround(age_s / 60.0));
-    if (minutes < 120) {
-        return tr_format(lv_tr("Power was lost about {} minutes ago."), minutes);
-    }
-    return tr_format(lv_tr("Power was lost about {} hours ago."),
-                     static_cast<int>(std::lround(age_s / 3600.0)));
-}
-
 bool needs(const std::vector<PlrConfirmation>& set, PlrConfirmation c) {
     return std::find(set.begin(), set.end(), c) != set.end();
 }
@@ -144,6 +128,44 @@ bool live_step(PlrWizardStep step) {
 
 bool plr_wizard_open() {
     return s_wizard_open;
+}
+
+void set_plr_wizard_left_handler(std::function<void(bool failed)> handler) {
+    s_on_left = std::move(handler);
+}
+
+std::string plr_failure_text(const std::string& error) {
+    if (error.find("plr_") == std::string::npos) {
+        return error;
+    }
+    // The plugin's errors read "plr_<code>: <detail>", and most details open
+    // with a code of their own. The first row found in the text wins, so the
+    // details come before the codes that carry them.
+    const std::pair<const char*, const char*> kSentences[] = {
+        {"seek_ignored", lv_tr("This printer's Klipper build can't start a file partway through, "
+                               "so the print can't be resumed.")},
+        {"set_homed_unsupported",
+         lv_tr("This printer's Klipper build can't resume a print safely.")},
+        {"excluded_object_open", lv_tr("Only skipped objects are left to print.")},
+        {"no_touch_point", lv_tr("The printer can't tell where the top of the print is, so the "
+                                 "print can't be resumed.")},
+        {"multi_material", lv_tr("Prints that use several tools can't be resumed.")},
+        {"the printed file is gone", lv_tr("The print file is gone or has changed.")},
+        {"printed_copy", lv_tr("The print file is gone or has changed.")},
+        {"qidi_cache_mismatch", lv_tr("The print file is gone or has changed.")},
+        {"position_unknown", lv_tr("The nozzle moved after it was lifted, so its height is no "
+                                   "longer known.")},
+        {"timed out", lv_tr("The printer did not reach its temperature in time.")},
+        {"plr_busy", lv_tr("The printer is busy. Try again when it has stopped.")},
+        {"plr_no_plan", lv_tr("The printer no longer has a print to resume.")},
+        {"plr_scan_failed", lv_tr("The printer could not work out where to resume.")},
+    };
+    for (const auto& [code, sentence] : kSentences) {
+        if (error.find(code) != std::string::npos) {
+            return sentence;
+        }
+    }
+    return lv_tr("The printer reported an error and stopped the resume.");
 }
 
 const char* plr_progress_step_text(const std::string& step) {
@@ -214,9 +236,6 @@ void PlrWizardOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(s_plr_file, s_plr_file_buf, "", "plr_wizard_file", subjects_);
         UI_MANAGED_SUBJECT_STRING(s_plr_position, s_plr_position_buf, "", "plr_wizard_position",
                                   subjects_);
-        UI_MANAGED_SUBJECT_STRING(s_plr_outage, s_plr_outage_buf, "", "plr_wizard_outage",
-                                  subjects_);
-        UI_MANAGED_SUBJECT_STRING(s_plr_bed, s_plr_bed_buf, "", "plr_wizard_bed", subjects_);
         UI_MANAGED_SUBJECT_STRING(s_plr_bed_live, s_plr_bed_live_buf, "", "plr_wizard_bed_live",
                                   subjects_);
         UI_MANAGED_SUBJECT_STRING(s_plr_progress, s_plr_progress_buf, "", "plr_wizard_progress",
@@ -336,6 +355,8 @@ void PlrWizardOverlay::on_deactivating(DeactivateReason reason) {
 }
 
 void PlrWizardOverlay::on_dismissed() {
+    const bool failed = step_ == PlrWizardStep::Failed;
+    const bool resumed = step_ == PlrWizardStep::Done || (print_starting_ && !failed);
     // Leaving mid-sequence is an abort: the plugin stops, turns the heaters
     // off and keeps the snapshot for another try.
     if (step_ != PlrWizardStep::Done && step_ != PlrWizardStep::Failed &&
@@ -348,6 +369,9 @@ void PlrWizardOverlay::on_dismissed() {
     // Replies still in flight belong to this opening, not the next.
     ++session_;
     jog_.reset();
+    if (!resumed && s_on_left) {
+        s_on_left(failed);
+    }
 }
 
 // STEP MACHINE
@@ -526,7 +550,7 @@ void PlrWizardOverlay::on_plan(const PlrPlanReply& plan) {
 
 void PlrWizardOverlay::on_rpc_error(const MoonrakerError& err) {
     spdlog::error("[PLR wizard] {} failed: {}", err.method, err.message);
-    error_text_ = err.localized_message();
+    error_text_ = plr_failure_text(err.localized_message());
     advance(Event{false, true, false});
 }
 
@@ -559,7 +583,7 @@ void PlrWizardOverlay::on_plan_ready(const PlrPlanReady& ready) {
     }
     if (!ready.error.empty()) {
         spdlog::warn("[PLR wizard] plan failed in the background: {}", ready.error);
-        error_text_ = ready.error;
+        error_text_ = plr_failure_text(ready.error);
         advance(Event{false, true, false});
         return;
     }
@@ -700,14 +724,6 @@ void PlrWizardOverlay::publish_plan() {
         reply.layer ? tr_format(lv_tr("Layer {}, Z {:.2f} mm"), *reply.layer, reply.z_gcode)
                     : tr_format(lv_tr("Z {:.2f} mm"), reply.z_gcode);
     lv_subject_set_string(&s_plr_position, position.c_str());
-    const std::string outage = outage_text(status_.snapshot ? status_.snapshot->age_s : -1.0);
-    lv_subject_set_string(&s_plr_outage, outage.c_str());
-    const std::string bed = reply.bed_target > 0.0f
-                                ? tr_format(lv_tr("Bed is at {}, the print needs {}."),
-                                            helix::units::format_display_temp(reply.bed_current),
-                                            helix::units::format_display_temp(reply.bed_target))
-                                : std::string();
-    lv_subject_set_string(&s_plr_bed, bed.c_str());
     lv_subject_set_int(&s_plr_warn_layer_start,
                        std::find(reply.warnings.begin(), reply.warnings.end(),
                                  kLayerStartWarning) != reply.warnings.end() ||

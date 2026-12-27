@@ -2,7 +2,9 @@ locale: ja
 translations:
   No nozzle is mounted. Pick up a tool, then try again.: 'ノズルが装着されていません。ツールを装着してから、もう一度お試しください。'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'このノズルはエクストルーダーモーターを他のノズルと共有しています。1つのノズルだけの Pressure Advance は調整できません。'
+  Ask if it's the same spool: '同じスプールかを確認'
   'Uses the start commands this printer''s maker set.': 'プリンターメーカーの開始コマンドを使用します。'
+  When filament goes into a lane and the printer can't tell which spool it is: 'フィラメントがレーンに入り、プリンターがどのスプールか判別できないとき'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'このプリンターには開始マクロがないため、HelixScreenがホーミングと加熱を行います。'
   'Uses your printer''s {} macro.': 'プリンターの{}マクロを使用します。'
   'Uses your printer''s {} and {} macros.': 'プリンターの{}マクロと{}マクロを使用します。'
@@ -288,6 +290,7 @@ translations:
   A height map of the bed that Klipper uses to make up for an uneven surface. View and calibrate it on the Bed Mesh screen.: 'Klipperが凹凸を補正するために使うベッドの高さマップ。ベッドメッシュ画面で確認とキャリブレーションができます。'
   A home-origin calibration point failed or stayed unstable.: '原点キャリブレーションの測定点が失敗したか、安定しませんでした。'
   A hot bed changes shape. Probe at the temperature you print at.: ベッドは温まると形が変わります。印刷するときの温度で測定してください。
+  A large file can take a minute.: "大きなファイルでは1分かかることがあります。"
   A left, B right: "A左・B右"
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: '指の関節で軽くたたくと、ツールヘッド自身の響きを学習し、ベルトと誤認しなくなります。省略もできます。'
   A load was asked for while the toolhead holds filament the Box has no record of.: ボックスが把握していないフィラメントがツールヘッドにある状態で装填が要求されました。
@@ -740,7 +743,6 @@ translations:
 
   "Bed heater tuned": "ベッドヒーターを調整しました"
   Bed is Level!: ベッドが水平です！
-  Bed is at {}, the print needs {}.: ベッドは{}、印刷には{}が必要です。
   Bed is clear: ベッドに物がない
   Bed mesh: ベッドメッシュ
   'Bed mesh calibration failed: {}': 'ベッドメッシュのキャリブレーションに失敗しました: {}'
@@ -1145,6 +1147,7 @@ translations:
   Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: 'エクストルーダーがフィラメントをつかんでいるか、ノズルが詰まっていないか、正しい方向に回るかを確認してください。'
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   : モデルがベッドに収まること、スライサーのベッドサイズがこのプリンターと一致することを確認し、パークやパージを行うマクロも確認してください。
+  Check that the nozzle sits just above the print.: "ノズルが印刷物のすぐ上にあることを確認してください。"
   Check that the printer is powered on and connected to the network: プリンターの電源が入っていて、ネットワークに接続されているか確認してください
   Check that the spool turns freely and lane {1}'s tube is not kinked, and clear debris from the pinch roller.: スプールがスムーズに回ること、レーン {1} のチューブが折れていないことを確認し、ピンチローラーのゴミを取り除いてください。
   Check that the toolhead is really empty, then resume.: ツールヘッドが本当に空であることを確認してから再開してください。
@@ -1790,6 +1793,8 @@ translations:
   Discard all: 'すべて破棄'
   Discard changes?: "変更を破棄しますか？"
   "Discard failed: {}": "破棄に失敗しました: {}"
+  Discard print: "印刷を破棄"
+  Discard this print?: "この印刷を破棄しますか？"
   Disconnected: 切断
   Disconnected Time: 切断時間
   Disconnects: 切断回数
@@ -1886,6 +1891,7 @@ translations:
   During auto refill, the old filament would not purge out of the toolhead.: 自動補充中に、古いフィラメントがツールヘッドからパージされませんでした。
   Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.: "XYレールやロッドのほこりと古いグリスは騒音、リンギング、劣化の原因です。"
   Dusty board and power supply fans run hot and fail early.: "ほこりの多いボードと電源のファンは高温になり早く故障します。"
+  E-Stop: 緊急停止
   E-Stop (M112): 緊急停止 (M112)
   E-Stop Confirmation: 緊急停止の確認
   EDDY CURRENT: EDDY CURRENT
@@ -3014,6 +3020,7 @@ translations:
   Issue description: 問題の説明
   It applies after the next Klipper restart.: "次回の Klipper 再起動後に適用されます。"
   It can be un-archived in Spoolman's web UI.: Spoolman の Web 画面でアーカイブを解除できます。
+  It can't be resumed later.: "後から再開することはできません。"
   It chimes if it needs you, and when it is done.: 操作が必要なときと完了時にチャイムでお知らせします。
   It has not reported its slots yet. Try again in a moment.: スロットがまだ報告されていません。しばらくしてからもう一度お試しください。
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: ハブセンサーとハブギアの間で詰まっています。CFS を開けてハブを取り除いてから再試行してください
@@ -3409,7 +3416,7 @@ translations:
   Lower fan speed?: 'ファン速度を下げますか？'
   Lower nozzle: "ノズルを下げる"
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: プリンター設定のマイクロステップまたは最高速度を下げてから、ファームウェアを再起動してください。
-  Lower the nozzle until it just touches the top of the print, then resume.: ノズルが印刷物の上面にちょうど触れるまで下げてから、再開してください。
+  Lower the nozzle until it just touches the print.: "ノズルが印刷物にちょうど触れるまで下げてください。"
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: スライサーのフィラメントプロファイルで温度を下げるか、ホットエンドが対応している場合に限り max_temp を上げてください。
   Lowest notification level that interrupts with a toast: 'トースト通知で割り込む最も低い通知レベル'
   M to toggle: M で切り替え
@@ -4040,6 +4047,7 @@ translations:
   Nozzle did not reach {} — {} canceled: ノズルが{}に達しませんでした — {}を中止しました
   "Nozzle heater tuned": "ノズルヒーターを調整しました"
   Nozzle interval: 'ノズルの間隔'
+  Nozzle is clear of the print: "ノズルは印刷物から離れている"
   Nozzle min cannot exceed max: ノズル温度の最小値は最大値を超えられません
   'Nozzle not changed: the printer did not confirm it': 'ノズルは変更されませんでした：プリンターが確認しませんでした'
   'Nozzle not changed: {}': 'ノズルは変更されませんでした：{}'
@@ -4109,6 +4117,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'ギア1回転で動くのは{:.3f} mmで、{:.3f}ではありません。新しい値ではKlipperが回す量が少し増えます。'
   One-time setup: "初回セットアップ"
   'Only on {0}: {1} Hz': "{0}のみ: {1} Hz"
+  Only skipped objects are left to print.: "残っているのはスキップしたオブジェクトだけです。"
   Only what the steps you picked need, asked once: 選んだステップに必要なものだけを一度だけ確認します
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: 'このアプリが接続している間のみ有効です。すべての印刷に適用するにはHelixPrintプラグインをインストールしてください。'
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: 'このアプリが接続している間のみ有効です。すべての印刷に適用するにはHelixPrintプラグインを更新してください。'
@@ -4164,6 +4173,7 @@ translations:
   Output Pin: 出力ピン
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: '通常範囲（{:.2f}-{:.2f}、{} エクストルーダー）外です。信頼する前に再測定をおすすめします。'
   Outsides print large, insides small.: '外寸が大きく、内寸が小さく印刷されています。'
+  'Some models, like Voron parts, already allow for shrinkage. Check yours first.': 'Voron のパーツのように、収縮を見込んで設計されたモデルもあります。設定する前に確認してください。'
   Outsides print small, insides large.: '外寸が小さく、内寸が大きく印刷されています。'
   'Over {}: prints at {}.': "{}超過: {}で印刷します。"
   Over-temperature: '過昇温'
@@ -4368,10 +4378,7 @@ translations:
   ? Power the printer off, inspect the motor cable and connector for {1}, swap the motor to test it, then restart the firmware.
   : プリンターの電源を切り、{1} のモーターケーブルとコネクターを点検し、モーターを入れ替えてテストしてから、ファームウェアを再起動してください。
   Power was lost: '停電が発生しました'
-  Power was lost about {} hours ago.: 約{}時間前に停電しました。
-  Power was lost about {} minutes ago.: 約{}分前に停電しました。
   'Power was lost during the print; the printer stopped and saved its progress': '印刷中に電源が失われました。プリンターは停止し、進行状況を保存しました'
-  Power was lost less than a minute ago.: 1分以内に停電しました。
   Power-loss recovery: 停電からの復帰
   Not set (limited): 未設定（制限あり）
   Not set up for this printer model yet.: "このプリンターモデルにはまだ対応していません。"
@@ -4484,6 +4491,7 @@ translations:
   Print file could not be opened: '印刷ファイルを開けませんでした'
   Print file could not be read: '印刷ファイルを読み取れませんでした'
   Print history will show the rewritten name: 印刷履歴には書き換え後の名前が表示されます
+  Print is still stuck to the bed: "印刷物はまだベッドに付いている"
   Print issue detected: 印刷の問題を検出
   Print it again: 'もう一度印刷'
   Print jobs waiting to run: 実行待ちの印刷ジョブ
@@ -4575,6 +4583,7 @@ translations:
   Prints: 印刷
   Prints Trend: 印刷傾向
   "Prints on its own, about {}": "自動で印刷、約 {}"
+  Prints that use several tools can't be resumed.: "複数のツールを使う印刷は再開できません。"
   'Private:': 'プライベート:'
   Pro: 'Pro'
   Probe: プローブ
@@ -4715,6 +4724,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: "ベッドまたはガントリーを全行程で上下させます。"
   Raise bed: "ベッドを上げる"
   Raise nozzle: "ノズルを上げる"
+  Raise the bed until the print just touches the nozzle.: "印刷物がノズルにちょうど触れるまでベッドを上げてください。"
   Ramming: 'ラミング'
   'Ramp: band {} of {}': 'ランプ: 区間 {} / {}'
   'Ramp: base layers': 'ランプ: ベースレイヤー'
@@ -4746,6 +4756,7 @@ translations:
   Ready for filament operations: フィラメント操作の準備ができています
   Ready to calibrate: キャリブレーション準備完了
   Ready to extrude: '押し出しの準備ができました'
+  Ready. The print continues from where it stopped.: "準備完了。印刷は止まったところから続きます。"
   Rear: '奥'
   Rear Left: '左奥'
   Rear Right: '右奥'
@@ -4972,13 +4983,14 @@ translations:
   Resume Print: 印刷を再開
   Resume Requires Restart: '再開には再起動が必要です'
   Resume canceled: 再開をキャンセルしました
-  Resume even though the bed cooled down: ベッドが冷えていても再開する
   Resume failed: 再開に失敗しました
   Resume interrupted print?: 中断した印刷を再開しますか？
   Resume macro not configured: 再開マクロが未設定です
+  Resume on the cooled bed: "冷えたベッドのまま再開する"
   Resume preparation failed: 再開準備に失敗しました
   Resume reloads the saved bed mesh: 再開時に保存されたベッドメッシュを再読み込み
-  Resume without the bed mesh this print used: この印刷で使ったベッドメッシュなしで再開する
+  Resume without the bed mesh: "ベッドメッシュなしで再開する"
+  Resumes at the start of the next layer.: "次のレイヤーの最初から再開します。"
   Resuming is not set up for this printer.: このプリンターでは再開が設定されていません。
   Resuming print...: 印刷を再開中...
   Resuming the print: 印刷を再開中
@@ -5468,7 +5480,7 @@ translations:
   Skip Objects...: 'オブジェクトをスキップ...'
   Skip for now: '今はスキップ'
   Skip taps: 'タップを省略'
-  Skip the rest of this layer and resume at the next one: このレイヤーの残りをスキップして次のレイヤーから再開する
+  Skip the rest of this layer: "このレイヤーの残りをスキップ"
   Skip this step: このステップをスキップ
   Skipped: 'スキップ'
   Sleep While Printing: 印刷中のスリープ
@@ -5712,6 +5724,7 @@ translations:
   : "\"{}\" の印刷を停止しますか？\n\n5秒後は取り消せません。"
   Stop reloading the saved bed mesh?: 保存されたベッドメッシュの再読み込みを停止しますか？
   Stop the check?: チェックを停止しますか？
+  Stop the printer at once: プリンターを直ちに停止
   Stop the running cycle before starting another: '新しく開始する前に、実行中のサイクルを停止してください'
   Stop the tower?: "タワーを停止しますか？"
   Stop tuning: '調整を終了'
@@ -5972,7 +5985,6 @@ translations:
   : '{1} が反応しないまま軸が可動範囲いっぱいまで移動しました: スイッチの未接続や故障、ピンの誤りや信号の反転、センサーレスホーミングの閾値が低すぎる、またはプローブが展開されていません。'
   The back leans to the left.: '奥側が左に傾いています。'
   The back leans to the right.: '奥側が右に傾いています。'
-  "The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it.": "何かが動く前にベッドとノズルを同時に加熱し、印刷物を再び密着させてノズルを印刷物から離します。"
   The bed check found the plate dirty or occupied.: 'ベッドの確認で、プレートの汚れか物が見つかりました。'
   The bed did not heat at the expected rate.: 'ベッドが想定どおりの速さで加熱しませんでした。'
   The bed has cooled. Take the spools off the plate, then confirm.: ベッドが冷えました。スプールをベッドから取り出してから確認してください。
@@ -6063,8 +6075,6 @@ translations:
   'The dryer is not answering. Set up ff-vds: {}': 'ドライヤーが応答しません。ff-vds を設定してください: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: 画面またはウェブインターフェースで緊急停止が押され、プリンターが停止しました。
   The everyday screen: '普段使いの画面'
-  ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
-  : 正確な停止位置が見つかりませんでした。次のレイヤーの最初から再開し、このレイヤーの残りはスキップします。
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: エクストルーダーがスムーズに引き込めません。スプールの絡まりや結び目、PTFE チューブの急な曲がりを確認してください
   'The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head.': 'エクストルーダーは引き込んでいますが、フィーダーが回っていません: スプールとヘッドの間でフィラメントが絡まっているか詰まっています。'
   The fan was turned on, but its speed sensor reads 0 RPM.: ファンはオンになっていますが、回転センサーの値が 0 RPM です。
@@ -6197,15 +6207,13 @@ translations:
   The nozzle cooled during the pause, so the firmware refused to resume.: 一時停止中にノズルが冷えたため、ファームウェアが再開を拒否しました。
   The nozzle did not heat up at the expected rate.: 'ノズルが想定どおりの速さで加熱しませんでした。'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: 'ノズルは印刷領域から離れた隅で短いテスト移動を数回行い、結果が一致するまで繰り返します。'
-  "The nozzle hasn't moved since the power went out. Check that it sits just above the top of the print, then resume.": "停電以降、ノズルは動いていません。印刷物の上面のすぐ上にあることを確認してから、再開してください。"
   ? The nozzle heats to {} while the part fan steps through its speeds. For an accurate fit, fit the duct as you print with it. This takes several minutes.
   : パーツファンが各速度を順に試す間、ノズルは{}まで加熱されます。正確に測定するには、印刷時と同じようにダクトを取り付けてください。数分かかります。
   The nozzle hit the print or the bed: ノズルが造形物またはベッドに当たりました
   The nozzle is below the lowest temperature allowed for extruding.: 'ノズルが押し出し可能な最低温度を下回っています。'
-  The nozzle is clear of the print: ノズルは印刷物から離れている
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : ノズルは高温です。付属のワイヤーブラシで清掃し、ドッキング位置もきれいに保ってから「次へ」をタップしてください。
-  The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "ノズルは印刷物から持ち上げられ、XとYはホーミング済みです。再開すると、停止した高さまで再び下がります。"
+  The nozzle moved after it was lifted, so its height is no longer known.: "ノズルが持ち上げられた後に動いたため、高さがわからなくなりました。"
   The nozzle probe finds Z zero: "ノズルプローブがZゼロを検出します"
   The nozzle target never arrived.: "ノズルの目標温度が届きませんでした。"
   The nozzle temperature asked for is outside the allowed range.: '指定されたノズル温度が許容範囲外です。'
@@ -6239,6 +6247,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: レイヤーが印刷される前に印刷が終了しました。何も変更されていません。
   The print ended before the first strip. Nothing was changed.: 最初のストリップの前に印刷が終了しました。何も変更していません。
   The print file is damaged: 印刷ファイルが破損しています
+  The print file is gone or has changed.: "印刷ファイルがなくなったか、変更されています。"
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : '印刷ファイルが印刷全体で優先されます。
 
@@ -6252,7 +6261,6 @@ translations:
   The print is on its last layer.: '最後のレイヤーを印刷中です。'
   ? The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes.
   : 印刷は一時停止中です。ここでツールを交換すると、ツールヘッドが移動してノズルのフィラメントが入れ替わります。交換が完了したら印刷を再開してください。
-  The print is still stuck to the bed: 印刷物はまだベッドに付いている
   The print is uneven, so treat these numbers as rough.: '印刷にムラがあるため、この数値は目安と考えてください。'
   The print is waiting for the chamber to reach {}, but the heater is not heating.: 印刷はチャンバーが{}に達するのを待っていますが、ヒーターが加熱していません。
   The print is waiting for the chamber, but the heater is not heating.: '印刷はチャンバーを待っていますが、ヒーターが加熱していません。'
@@ -6267,6 +6275,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: 'プリンターは各ツールのオフセットを自動で測定できます。ツールオフセット校正画面で実行します。'
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'プリンターはプレッシャーアドバンスを自分で測定できます。PAキャリブレーション画面で実行できます。'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'プリンターは、フィラメント交換やインサート挿入のために、選んだレイヤーで一時停止できます。レイヤーは印刷プレビューで設定します。'
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "プリンターが印刷物の上面の位置を判断できないため、印刷を再開できません。"
   The printer changed while you were deciding. Try again.: "確認中にプリンターの状態が変わりました。もう一度お試しください。"
   The printer changed.: "プリンターが変更されました。"
   The printer config has no section for this toolhead: "プリンターの設定にこのツールヘッドのセクションがありません"
@@ -6282,6 +6291,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "プリンターが変更を確認しなかったため、保存されている可能性があります。もう一度保存する前に設定を確認してください。"
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'プリンターが印刷開始を確認しませんでした ({})。まだ開始する可能性があります。もう一度開始する前にプリンターを確認してください。'
   The printer did not finish the calibration.: "プリンターがキャリブレーションを完了しませんでした。"
+  The printer did not reach its temperature in time.: "プリンターは時間内に目標温度に達しませんでした。"
   The printer did not reply. Check that Klipper is running.: 'プリンターが応答しませんでした。Klipperが動作しているか確認してください。'
   The printer did not report its toolhead limits.: 'プリンターがツールヘッドの限界値を報告しませんでした。'
   The printer did not reset the filter: 'プリンターがフィルターをリセットしませんでした'
@@ -6313,6 +6323,7 @@ translations:
   The printer is back: "プリンターが復帰しました"
   The printer is back. Continue with the offset stage.: "プリンターが復帰しました。オフセットのキャリブレーションに進みます。"
   The printer is busy. Run the check when no print or other motion is in progress.: 'プリンターはビジー状態です。印刷やその他の動作が行われていないときにチェックを実行してください。'
+  The printer is busy. Try again when it has stopped.: "プリンターは使用中です。停止してからもう一度お試しください。"
   The printer is finishing a step's command. Save once it is done.: "プリンターがステップのコマンドを終了中です。終わってから保存してください。"
   The printer is not connected.: 'プリンターが接続されていません。'
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: プリンターがホーミングされていません。続行すると全軸がホーミングされ、ツールヘッドが移動します。ベッドに物がないことを確認してください。
@@ -6342,13 +6353,13 @@ translations:
   "The printer moves the toolhead and measures its motors. Clear the bed first.": "プリンターがツールヘッドを動かし、モーターを測定します。先にベッドの上を片付けてください。"
   The printer needs homing first: 先にプリンターのホーミングが必要です
   The printer no longer has a print to resume.: プリンターに再開できる印刷がありません。
-  The printer reads the file up to the last saved position. A large file can take a minute.: プリンターは最後に保存された位置までファイルを読み込みます。大きなファイルでは1分かかることがあります。
   The printer records lane {} in the toolhead, not this one: 'プリンターの記録ではツールヘッドにあるのはレーン{}で、このレーンではありません'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "プリンターがそのポートを拒否しました: ポートを確認してください(Moonrakerは通常7125)。"
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'プリンターが速度制限を元に戻すコマンドを拒否しました。印刷する前に Klipper を再起動してください。'
   The printer refused to extrude.: 'プリンターが押し出しを拒否しました。'
   The printer rejected the filament configuration. The print was not started.: プリンターがフィラメント設定を拒否しました。印刷は開始されていません。
   The printer replied without CFS status. Check that Klipper is running.: 'プリンターの応答にCFSの状態がありません。Klipperが動作しているか確認してください。'
+  The printer reported an error and stopped the resume.: "プリンターがエラーを報告し、再開を中止しました。"
   The printer reported an error.: "プリンターがエラーを報告しました。"
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'プリンターはファンの実測回転数を報告します。HelixScreenはファン画面に表示します。'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'プリンターにレーン記録がないため、取り出すにはエクストルーダーを空にするしかありません。'
@@ -6642,6 +6653,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "このプリンターは非線形のPressure advanceモデルを使用しており、従来のKタワーではその一部が上書きされます。非線形チューナーを使用してください。"
   "This printer's INDX macros are missing: {}": "このプリンターのINDXマクロに不足があります: {}"
+  This printer's Klipper build can't resume a print safely.: "このプリンターのKlipperは印刷を安全に再開できません。"
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "このプリンターのKlipperはファイルを途中から開始できないため、印刷を再開できません。"
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'このプリンターのMoonrakerがAPIキーを拒否しました。設定 > 接続 でキーを確認してください。'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'このプリンターのMoonrakerはログインを要求しています。設定 > 接続 でAPIキーを追加してください。'
   This printer's Z limits leave no room for the test strips.: このプリンターのZ範囲ではテストストリップを印刷する余地がありません。

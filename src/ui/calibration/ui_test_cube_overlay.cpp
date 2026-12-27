@@ -14,6 +14,7 @@
 #include "core/static_panel_registry.h"
 #include "core/static_subject_registry.h"
 #include "filament_database.h"
+#include "flow_ratio.h"
 #include "pa_tower_start.h"
 #include "print_area.h"
 #include "print_job_state.h"
@@ -96,6 +97,7 @@ void TestCubeOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(time_, time_buf_, "", "test_cube_time", subjects_);
     UI_MANAGED_SUBJECT_STRING(filament_, filament_buf_, "", "test_cube_filament", subjects_);
     UI_MANAGED_SUBJECT_STRING(heat_, heat_buf_, "", "test_cube_heat", subjects_);
+    UI_MANAGED_SUBJECT_STRING(flow_, flow_buf_, "", "test_cube_flow", subjects_);
     UI_MANAGED_SUBJECT_STRING(primary_, primary_buf_, "", "test_cube_primary", subjects_);
     subjects_initialized_ = true;
 
@@ -132,6 +134,8 @@ void TestCubeOverlay::register_callbacks() {
          [](lv_event_t* e) {
              get_test_cube_overlay().pick_lane(lv_event_get_current_target_obj(e));
          }},
+        {"on_test_cube_flow",
+         [](lv_event_t* e) { get_test_cube_overlay().step_flow(event_user_int(e).value_or(0)); }},
         {"on_test_cube_slice", [](lv_event_t*) { show_model_link(); }},
         {"on_test_cube_print", [](lv_event_t*) { get_test_cube_overlay().print_cube(); }},
     });
@@ -149,6 +153,11 @@ void TestCubeOverlay::on_activate() {
 
 void TestCubeOverlay::select_preset(int slot) {
     printer_.select_preset(slot);
+    publish();
+}
+
+void TestCubeOverlay::step_flow(int steps) {
+    printer_.step_flow(steps);
     publish();
 }
 
@@ -246,9 +255,10 @@ void TestCubeOverlay::publish() {
         }
         if (info_) {
             time = fmt::format(fmt::runtime(lv_tr("about {} min")), (info_->seconds + 59) / 60);
-            filament = fmt::format("{:.1f} m", info_->filament_mm / 1000.0);
-            const float grams =
-                filament::file_weight_g(0.0, info_->filament_mm, printer_.material());
+            const double filament_mm =
+                info_->filament_mm * machine.flow_ratio / toolpath::kSlicedFlowRatio;
+            filament = fmt::format("{:.1f} m", filament_mm / 1000.0);
+            const float grams = filament::file_weight_g(0.0, filament_mm, printer_.material());
             if (grams > 0.0f) {
                 filament += fmt::format(" · {:.0f} g", grams);
             }
@@ -256,6 +266,7 @@ void TestCubeOverlay::publish() {
     }
     lv_subject_set_string(&time_, time.c_str());
     lv_subject_set_string(&filament_, filament.c_str());
+    lv_subject_set_string(&flow_, flow_ratio::ratio_text(machine.flow_ratio).c_str());
     lv_subject_set_string(&heat_, fmt::format(fmt::runtime(lv_tr("heats to {}")),
                                               units::format_display_temp(machine.nozzle_temp))
                                       .c_str());

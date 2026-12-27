@@ -58,9 +58,7 @@ EndlessSpoolStatus endless_spool_status(const EndlessSpoolCapabilities& caps) {
                 out.text.replace(pos, 2, caps.provider);
             }
         } else {
-            // No backend populates provider in this state today (AD5X cannot
-            // know whether you would install lessWaste or bambufy), so the
-            // restriction text is what actually renders.
+            // Without a package to name, the restriction says why.
             out.text = endless_spool_restriction_text(caps.restriction);
             if (out.text.empty()) {
                 out.text = lv_tr("No Endless Spool package is installed");

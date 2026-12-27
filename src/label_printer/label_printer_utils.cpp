@@ -29,6 +29,7 @@
 #include "safe_resolve.h"
 #include "sheet_label_layout.h"
 #include "system/usage_actions.h"
+#include "tspl_bt_printer.h"
 #include "usb_printer_detector.h"
 
 #include <spdlog/spdlog.h>
@@ -303,6 +304,10 @@ void print_spool_label(const SpoolInfo& spool, PrintCallback done) {
         } else if (helix::bluetooth::is_makeid_printer(bt_name.c_str())) {
             helix::label::MakeIdBluetoothPrinter printer;
             printer.set_device(bt_address, bt_name);
+            printer.print(bitmap, label_size, callback);
+        } else if (helix::bluetooth::is_tspl_printer(bt_name.c_str())) {
+            helix::label::TsplBluetoothPrinter printer;
+            printer.set_device(bt_address);
             printer.print(bitmap, label_size, callback);
         } else {
             helix::label::PhomemoBluetoothPrinter printer;

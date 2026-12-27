@@ -32,7 +32,12 @@ from skimage import measure
 
 LOGO = Path(__file__).resolve().parents[2] / "assets" / "images" / "helixscreen-logo.png"
 SIZE = 25.0
-CORNER = 2.5
+CORNER = 2.5  # radius of the edges that are not sharp
+# Upright edges left square, by the side they end: 0 front, 1 right, 2 back, 3 left. Pressure advance
+# shows at a square edge. The front left one has nothing cut into it, and the back right one, the
+# highest X and Y, holds the seam.
+SHARP = (1, 3)
+SEAM_OUT = 0.004  # mm the back right edge stands out, so the slicer's rearmost point is there
 CHAMFER = 0.6
 
 
@@ -142,22 +147,32 @@ def axis_letter(letter, height, center, width):
 
 def surface_path():
     """Points around the cube's sides, as (point, outward normal, distance), and one full turn's
-    length. The path ends before the Z marks."""
-    flat = SIZE - 2 * CORNER
-    quarter = np.pi * CORNER / 2
+    length. The path starts past the front left edge and ends before the Z marks. At a sharp edge
+    the normal is the miter: its length keeps a groove's depth on both faces."""
     steps = 16
-    path = []
+    path, along = [], 0.0
     for side in range(4):
         c, s = [(1, 0), (0, 1), (-1, 0), (0, -1)][side]
         turn = np.array([[c, -s], [s, c]])
-        points = [((CORNER + flat * i / steps, 0), (0, -1), flat * i / steps) for i in range(steps + 1)]
-        for i in range(1, steps):
-            a = -np.pi / 2 + np.pi / 2 * i / steps
-            points.append(((SIZE - CORNER + CORNER * np.cos(a), CORNER + CORNER * np.sin(a)),
-                           (np.cos(a), np.sin(a)), flat + quarter * i / steps))
-        path += [(turn @ (np.array(p) - SIZE / 2) + SIZE / 2, turn @ np.array(o), side * (flat + quarter) + d)
+        start = 0.0 if side - 1 in SHARP else CORNER
+        flat = SIZE - start - (0.0 if side in SHARP else CORNER)
+        points = [((start + flat * i / steps, 0), (0, -1), flat * i / steps) for i in range(steps + 1)]
+        if side in SHARP:
+            points[-1] = ((SIZE, 0), (1, -1), flat)
+            length = flat
+        else:
+            quarter = np.pi * CORNER / 2
+            for i in range(1, steps):
+                a = -np.pi / 2 + np.pi / 2 * i / steps
+                points.append(((SIZE - CORNER + CORNER * np.cos(a), CORNER + CORNER * np.sin(a)),
+                               (np.cos(a), np.sin(a)), flat + quarter * i / steps))
+            length = flat + quarter
+        if side - 1 in SHARP:
+            points = points[1:]  # the miter stands for both faces
+        path += [(turn @ (np.array(p) - SIZE / 2) + SIZE / 2, turn @ np.array(o), along + d)
                  for p, o, d in points]
-    return [p for p in path if p[2] <= 3 * (flat + quarter) + 14.5], 4 * (flat + quarter)
+        last, along = along, along + length
+    return [p for p in path if p[2] <= last + 14.5], along
 
 
 def groove(start_z, rise=20, depth=0.75, half_top=0.62, half_floor=0.16, fade=16):
@@ -189,8 +204,12 @@ def groove(start_z, rise=20, depth=0.75, half_top=0.62, half_floor=0.16, fade=16
 def blank():
     def square(inset):
         flat = SIZE - 2 * CORNER
-        return CrossSection.square([flat, flat]).translate([CORNER, CORNER]).offset(
+        shape = CrossSection.square([flat, flat]).translate([CORNER, CORNER]).offset(
             CORNER - inset, JoinType.Round, 2, 96)
+        for side in SHARP:
+            low = {1: SIZE - CORNER - inset + SEAM_OUT, 3: inset}[side]
+            shape += CrossSection.square([CORNER, CORNER]).translate([low, low])
+        return shape
 
     return Manifold.batch_hull([
         square(CHAMFER).extrude(0.001),

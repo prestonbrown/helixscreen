@@ -517,20 +517,6 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         return execute_gcode("MMU_LED EXIT_EFFECT=" + mode);
     }
 
-    // MMU_TEST_CONFIG <param>=<value>, the parameter named as this install
-    // spells it.
-    auto test_config = [this](const char* key, const std::string& value) {
-        std::optional<std::string> cmd;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            cmd = test_config_command_locked(key, value);
-        }
-        if (!cmd) {
-            return AmsErrorHelper::not_supported(std::string("Happy Hare parameter ") + key);
-        }
-        return execute_gcode(*cmd);
-    };
-
     // Speed sliders (integer formatting)
     // clang-format off
     static const std::pair<const char*, const char*> speed_params[] = {
@@ -549,11 +535,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
                 return err;
             auto [lo, hi] = get_action_range(id);
             speed = std::clamp(speed, static_cast<double>(lo), static_cast<double>(hi));
-            auto result = test_config(key, fmt::format("{:.0f}", speed));
-            if (result.success()) {
-                save_override(key, static_cast<float>(speed));
-            }
-            return result;
+            return send_override(key, static_cast<float>(speed), fmt::format("{:.0f}", speed));
         }
     }
 
@@ -571,11 +553,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
                 return err;
             auto [lo, hi] = get_action_range(key);
             dist = std::clamp(dist, static_cast<double>(lo), static_cast<double>(hi));
-            auto result = test_config(key, fmt::format("{:.1f}", dist));
-            if (result.success()) {
-                save_override(action_id, static_cast<float>(dist));
-            }
-            return result;
+            return send_override(key, static_cast<float>(dist), fmt::format("{:.1f}", dist));
         }
     }
 
@@ -584,12 +562,7 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         auto [enable, err] = printer::device_action_value<bool>(value, "sync state");
         if (!err)
             return err;
-        int val = enable ? 1 : 0;
-        auto result = test_config("sync_to_extruder", std::to_string(val));
-        if (result.success()) {
-            save_override(action_id, val);
-        }
-        return result;
+        return send_override(action_id, enable ? 1 : 0);
     }
 
     // eSpooler mode dropdown
@@ -612,7 +585,15 @@ AmsError AmsBackendHappyHare::do_execute_device_action(const std::string& action
         else if (mode_str == "Auto")
             mode_int = 2;
         // The mmu status reports the mode back, so nothing is kept here.
-        return test_config("clog_detection", std::to_string(mode_int));
+        std::optional<std::string> cmd;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            cmd = test_config_command_locked("clog_detection", std::to_string(mode_int));
+        }
+        if (!cmd) {
+            return AmsErrorHelper::not_supported("Happy Hare parameter clog_detection");
+        }
+        return execute_gcode(*cmd);
     }
 
     // Runtime gear-motor sync (live action, distinct from config sync_to_extruder)

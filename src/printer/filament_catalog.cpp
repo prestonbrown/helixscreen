@@ -287,9 +287,10 @@ namespace {
 
 /// What a catalog product states about itself, inheriting nothing from its type.
 struct ProductFacts {
-    std::string type;   ///< The product's material type ("PLA")
-    int nozzle = 0;     ///< Recommended print temperature; 0 = the product states none
-    float max_flow = 0; ///< Max volumetric speed, mm³/s; 0 = the product states none
+    std::string type;     ///< The product's material type ("PLA")
+    int nozzle = 0;       ///< Recommended print temperature; 0 = the product states none
+    float max_flow = 0;   ///< Max volumetric speed, mm³/s; 0 = the product states none
+    float flow_ratio = 0; ///< Extrusion multiplier; 0 = the product states none
 };
 
 /// What the resident per-product index keeps about each catalog product.
@@ -304,6 +305,7 @@ ProductFacts stated_facts(const nlohmann::json& p) {
     t.nozzle = get_int(p, "nozzle", 0);
     t.max_flow = std::max(
         0.0f, helix::json_util::read_field<float>(p, "max_volumetric_speed").value_or(0.0f));
+    t.flow_ratio = helix::json_util::read_field<float>(p, "flow_ratio").value_or(0.0f);
     return t;
 }
 
@@ -400,6 +402,12 @@ float FilamentCatalog::product_max_flow(const std::string& catalog_id,
                                         const std::string& material) {
     const auto f = facts_for(catalog_id, material);
     return f ? f->max_flow : 0.0f;
+}
+
+float FilamentCatalog::product_flow_ratio(const std::string& catalog_id,
+                                          const std::string& material) {
+    const auto f = facts_for(catalog_id, material);
+    return f ? f->flow_ratio : 0.0f;
 }
 
 namespace {

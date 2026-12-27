@@ -2,7 +2,9 @@ locale: it
 translations:
   No nozzle is mounted. Pick up a tool, then try again.: 'Nessun ugello montato. Monta un utensile e riprova.'
   This nozzle shares its extruder motor with other nozzles. Pressure advance can't be tuned for one of them alone.: 'Questo ugello condivide il motore dell''estrusore con altri ugelli. Pressure Advance non può essere regolato per uno solo di essi.'
+  Ask if it's the same spool: 'Chiedi se è la stessa bobina'
   'Uses the start commands this printer''s maker set.': 'Usa i comandi di avvio del produttore della stampante.'
+  When filament goes into a lane and the printer can't tell which spool it is: 'Quando il filamento entra in una corsia e la stampante non riesce a capire quale bobina sia'
   'Your printer has no start macro, so HelixScreen homes and heats it.': 'La stampante non ha una macro di avvio, quindi HelixScreen esegue l''homing e la riscalda.'
   'Uses your printer''s {} macro.': 'Usa la macro {} della tua stampante.'
   'Uses your printer''s {} and {} macros.': 'Usa le macro {} e {} della tua stampante.'
@@ -288,6 +290,7 @@ translations:
   A height map of the bed that Klipper uses to make up for an uneven surface. View and calibrate it on the Bed Mesh screen.: 'Una mappa delle altezze del piano che Klipper usa per compensare una superficie irregolare. Visualizzala e calibrala nella schermata Mesh piano.'
   A home-origin calibration point failed or stayed unstable.: 'Un punto della calibrazione dell''origine di homing è fallito o è rimasto instabile.'
   A hot bed changes shape. Probe at the temperature you print at.: Un piano caldo cambia forma. Misura alla temperatura a cui stampi.
+  A large file can take a minute.: "Un file grande può richiedere un minuto."
   A left, B right: "A sinistra, B destra"
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: 'Un leggero colpo con una nocca insegna alla testina la sua risonanza, così non viene mai scambiata per una cinghia. Puoi saltarlo.'
   A load was asked for while the toolhead holds filament the Box has no record of.: È stato richiesto un caricamento mentre la testina contiene un filamento di cui il Box non ha traccia.
@@ -740,7 +743,6 @@ translations:
 
   "Bed heater tuned": "Riscaldatore del piano calibrato"
   Bed is Level!: Piano livellato!
-  Bed is at {}, the print needs {}.: Il piano è a {}, la stampa richiede {}.
   Bed is clear: Il piano è libero
   Bed mesh: Mesh piano
   'Bed mesh calibration failed: {}': 'Calibrazione della mesh del piano non riuscita: {}'
@@ -1145,6 +1147,7 @@ translations:
   Check that the extruder grips it, the nozzle is not clogged, and it turns the right way.: 'Controlla che l''estrusore afferri il filamento, che l''ugello non sia ostruito e che giri nel verso giusto.'
   ? Check that the model fits the bed and that the slicer's bed size matches this printer, and check macros that park or purge.
   : Verifica che il modello entri nel piano e che la dimensione del piano nello slicer corrisponda a questa stampante, e controlla le macro di parcheggio o di spurgo.
+  Check that the nozzle sits just above the print.: "Controlla che l'ugello sia appena sopra la stampa."
   Check that the printer is powered on and connected to the network: Verifica che la stampante sia accesa e connessa alla rete
   Check that the spool turns freely and lane {1}'s tube is not kinked, and clear debris from the pinch roller.: Verifica che la bobina giri liberamente e che il tubo della corsia {1} non sia piegato, e rimuovi i detriti dal rullo pressore.
   Check that the toolhead is really empty, then resume.: Verifica che la testina sia davvero vuota, poi riprendi.
@@ -1790,6 +1793,8 @@ translations:
   Discard all: 'Scarta tutto'
   Discard changes?: "Scartare le modifiche?"
   "Discard failed: {}": "Scarto non riuscito: {}"
+  Discard print: "Scarta la stampa"
+  Discard this print?: "Scartare questa stampa?"
   Disconnected: Disconnesso
   Disconnected Time: Tempo disconnesso
   Disconnects: Disconnessioni
@@ -1886,6 +1891,7 @@ translations:
   During auto refill, the old filament would not purge out of the toolhead.: Durante la ricarica automatica, il vecchio filamento non è stato spurgato dalla testina.
   Dust and old grease on the X and Y rails or rods cause noise, ringing and wear.: "Polvere e grasso vecchio su guide o barre X e Y causano rumore, ringing e usura."
   Dusty board and power supply fans run hot and fail early.: "Le ventole impolverate di scheda e alimentatore scaldano e si guastano presto."
+  E-Stop: Emergenza
   E-Stop (M112): Arresto emergenza (M112)
   E-Stop Confirmation: Conferma arresto emergenza
   EDDY CURRENT: EDDY CURRENT
@@ -3014,6 +3020,7 @@ translations:
   Issue description: Descrizione problema
   It applies after the next Klipper restart.: "Si applica dopo il prossimo riavvio di Klipper."
   It can be un-archived in Spoolman's web UI.: Può essere ripristinata dall'interfaccia web di Spoolman.
+  It can't be resumed later.: "Non potrà essere ripresa in seguito."
   It chimes if it needs you, and when it is done.: Emette un segnale se serve il tuo intervento e quando ha finito.
   It has not reported its slots yet. Try again in a moment.: Non ha ancora segnalato i suoi slot. Riprova tra un momento.
   It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying: È inceppato tra il sensore dell'hub e il relativo ingranaggio. Aprire il CFS e liberare l'hub prima di riprovare
@@ -3409,7 +3416,7 @@ translations:
   Lower fan speed?: 'Ridurre la velocità della ventola?'
   Lower nozzle: "Abbassa ugello"
   Lower the microsteps or the maximum speed in the printer's configuration, then restart the firmware.: Riduci i microstep o la velocità massima nella configurazione della stampante, poi riavvia il firmware.
-  Lower the nozzle until it just touches the top of the print, then resume.: Abbassa l'ugello finché tocca appena la sommità della stampa, poi riprendi.
+  Lower the nozzle until it just touches the print.: "Abbassa l'ugello finché sfiora la stampa."
   Lower the temperature in the slicer's filament profile, or raise max_temp only if the hotend is rated for it.: Abbassa la temperatura nel profilo filamento dello slicer, oppure aumenta max_temp solo se l'hotend è certificato per farlo.
   Lowest notification level that interrupts with a toast: 'Livello di notifica più basso che interrompe con un messaggio a comparsa'
   M to toggle: M per alternare
@@ -4040,6 +4047,7 @@ translations:
   Nozzle did not reach {} — {} canceled: L'ugello non ha raggiunto {} — {} annullato
   "Nozzle heater tuned": "Riscaldatore dell'ugello calibrato"
   Nozzle interval: 'Intervallo ugello'
+  Nozzle is clear of the print: "L'ugello non tocca la stampa"
   Nozzle min cannot exceed max: Il minimo dell’ugello non può superare il massimo
   'Nozzle not changed: the printer did not confirm it': 'Ugello non modificato: la stampante non lo ha confermato'
   'Nozzle not changed: {}': 'Ugello non modificato: {}'
@@ -4109,6 +4117,7 @@ translations:
   One turn of the gear moves {:.3f} mm, not {:.3f}. With the new value Klipper turns it a little more.: 'Un giro dell''ingranaggio muove {:.3f} mm, non {:.3f}. Con il nuovo valore Klipper lo gira un po'' di più.'
   One-time setup: "Configurazione iniziale"
   'Only on {0}: {1} Hz': "Solo su {0}: {1} Hz"
+  Only skipped objects are left to print.: "Restano da stampare solo oggetti saltati."
   Only what the steps you picked need, asked once: Solo ciò che servono ai passi scelti, chiesto una volta
   Only while this app is connected. Install the HelixPrint plugin to cover every print.: 'Solo mentre questa app è connessa. Installa il plugin HelixPrint per coprire ogni stampa.'
   Only while this app is connected. Update the HelixPrint plugin to cover every print.: 'Solo mentre questa app è connessa. Aggiorna il plugin HelixPrint per coprire ogni stampa.'
@@ -4164,6 +4173,7 @@ translations:
   Output Pin: Pin di uscita
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: 'Fuori dal consueto ({:.2f}-{:.2f}) per un estrusore {}. Conviene rimisurare prima di fidarsene.'
   Outsides print large, insides small.: Esterni grandi, interni piccoli.
+  'Some models, like Voron parts, already allow for shrinkage. Check yours first.': 'Alcuni modelli, come le parti Voron, compensano già il ritiro. Verifica prima di impostarlo.'
   Outsides print small, insides large.: Esterni piccoli, interni grandi.
   'Over {}: prints at {}.': "Oltre {}: stampa a {}."
   Over-temperature: 'Sovratemperatura'
@@ -4368,10 +4378,7 @@ translations:
   ? Power the printer off, inspect the motor cable and connector for {1}, swap the motor to test it, then restart the firmware.
   : Spegni la stampante, ispeziona il cavo e il connettore del motore di {1}, scambia il motore per provarlo, poi riavvia il firmware.
   Power was lost: 'Alimentazione interrotta'
-  Power was lost about {} hours ago.: La corrente è mancata circa {} ore fa.
-  Power was lost about {} minutes ago.: La corrente è mancata circa {} minuti fa.
   'Power was lost during the print; the printer stopped and saved its progress': 'È mancata la corrente durante la stampa; la stampante si è fermata e ha salvato l''avanzamento'
-  Power was lost less than a minute ago.: La corrente è mancata meno di un minuto fa.
   Power-loss recovery: Ripresa dopo interruzione di corrente
   Not set (limited): Non impostato (lim.)
   Not set up for this printer model yet.: "Non ancora configurato per questo modello di stampante."
@@ -4484,6 +4491,7 @@ translations:
   Print file could not be opened: 'Impossibile aprire il file di stampa'
   Print file could not be read: 'Impossibile leggere il file di stampa'
   Print history will show the rewritten name: La cronologia di stampa mostrerà il nome riscritto
+  Print is still stuck to the bed: "Stampa ancora attaccata al piano"
   Print issue detected: Problema di stampa rilevato
   Print it again: Stampa di nuovo
   Print jobs waiting to run: Lavori di stampa in attesa
@@ -4575,6 +4583,7 @@ translations:
   Prints: Stampe
   Prints Trend: Tendenza stampe
   "Prints on its own, about {}": "Stampa da sola, circa {}"
+  Prints that use several tools can't be resumed.: "Le stampe che usano più strumenti non possono essere riprese."
   'Private:': 'Privato:'
   Pro: 'Pro'
   Probe: Sonda
@@ -4715,6 +4724,7 @@ translations:
   Raise and lower the bed or gantry through its travel.: "Alza e abbassa il piano o il portale per tutta la corsa."
   Raise bed: "Alza piano"
   Raise nozzle: "Alza ugello"
+  Raise the bed until the print just touches the nozzle.: "Alza il piano finché la stampa sfiora l'ugello."
   Ramming: 'Compattazione'
   'Ramp: band {} of {}': 'Rampa: fascia {} di {}'
   'Ramp: base layers': 'Rampa: strati di base'
@@ -4746,6 +4756,7 @@ translations:
   Ready for filament operations: Pronto per le operazioni filamento
   Ready to calibrate: Pronto per la calibrazione
   Ready to extrude: 'Pronto per l''estrusione'
+  Ready. The print continues from where it stopped.: "Pronto. La stampa continua da dove si è fermata."
   Rear: 'Dietro'
   Rear Left: 'Dietro sinistra'
   Rear Right: 'Dietro destra'
@@ -4972,13 +4983,14 @@ translations:
   Resume Print: Riprendi stampa
   Resume Requires Restart: 'La ripresa richiede un riavvio'
   Resume canceled: Ripresa annullata
-  Resume even though the bed cooled down: Riprendi anche se il piano si è raffreddato
   Resume failed: Ripresa non riuscita
   Resume interrupted print?: Riprendere la stampa interrotta?
   Resume macro not configured: Macro ripresa non configurata
+  Resume on the cooled bed: "Riprendi sul piano raffreddato"
   Resume preparation failed: Preparazione alla ripresa fallita
   Resume reloads the saved bed mesh: La ripresa ricarica la mesh salvata
-  Resume without the bed mesh this print used: Riprendi senza la mesh del piano usata da questa stampa
+  Resume without the bed mesh: "Riprendi senza mesh del piano"
+  Resumes at the start of the next layer.: "Riprende dall'inizio dello strato successivo."
   Resuming is not set up for this printer.: La ripresa non è configurata per questa stampante.
   Resuming print...: Ripresa della stampa...
   Resuming the print: Ripresa della stampa
@@ -5468,7 +5480,7 @@ translations:
   Skip Objects...: 'Salta oggetti...'
   Skip for now: 'Salta per ora'
   Skip taps: 'Salta i colpi'
-  Skip the rest of this layer and resume at the next one: Saltare il resto di questo strato e riprendere dal successivo
+  Skip the rest of this layer: "Salta il resto dello strato"
   Skip this step: Salta questo passo
   Skipped: 'Saltato'
   Sleep While Printing: Sospensione Durante Stampa
@@ -5712,6 +5724,7 @@ translations:
   : "Interrompere la stampa di \"{}\"?\n\nNon sarà possibile annullare dopo 5 secondi."
   Stop reloading the saved bed mesh?: Non ricaricare più la mesh salvata?
   Stop the check?: Fermare il controllo?
+  Stop the printer at once: Arresta subito la stampante
   Stop the running cycle before starting another: 'Interrompi il ciclo in corso prima di avviarne un altro'
   Stop the tower?: "Fermare la torre?"
   Stop tuning: 'Interrompi la regolazione'
@@ -5972,7 +5985,6 @@ translations:
   : "L'asse ha percorso tutta la sua corsa senza che {1} si attivasse: un interruttore scollegato o rotto, un pin errato o un segnale invertito, una soglia di homing sensorless troppo bassa oppure una sonda che non si è estesa."
   The back leans to the left.: Il retro pende a sinistra.
   The back leans to the right.: Il retro pende a destra.
-  "The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it.": "Piano e ugello si riscaldano insieme prima di qualsiasi movimento, così la stampa torna ad aderire e l'ugello si stacca."
   The bed check found the plate dirty or occupied.: 'Il controllo del piano ha trovato il piano sporco o occupato.'
   The bed did not heat at the expected rate.: 'Il piano non si è scaldato alla velocità prevista.'
   The bed has cooled. Take the spools off the plate, then confirm.: Il piano si è raffreddato. Togli le bobine dal piano, poi conferma.
@@ -6063,8 +6075,6 @@ translations:
   'The dryer is not answering. Set up ff-vds: {}': 'L''essiccatore non risponde. Configura ff-vds: {}'
   The emergency stop was pressed on a screen or in a web interface, and the printer shut down.: L'arresto di emergenza è stato premuto su uno schermo o in un'interfaccia web, e la stampante si è spenta.
   The everyday screen: 'La schermata di tutti i giorni'
-  ? The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one.
-  : 'Il punto di arresto esatto non è stato trovato. La stampa riprende dall''inizio dello strato successivo e salta il resto di questo.'
   The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend: L'estrusore non riesce a tirare in modo uniforme. Controllare la bobina per aggrovigliamenti o nodi e il tubo PTFE per curve troppo strette
   'The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head.': 'L''estrusore sta tirando ma l''alimentatore non gira: il filamento è aggrovigliato o bloccato tra la bobina e la testina.'
   The fan was turned on, but its speed sensor reads 0 RPM.: La ventola è stata accesa, ma il suo sensore di velocità legge 0 RPM.
@@ -6197,15 +6207,13 @@ translations:
   The nozzle cooled during the pause, so the firmware refused to resume.: L'ugello si è raffreddato durante la pausa, quindi il firmware si è rifiutato di riprendere.
   The nozzle did not heat up at the expected rate.: 'L''ugello non si è scaldato alla velocità prevista.'
   The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself.: 'L''ugello fa alcuni brevi movimenti di prova in un angolo, lontano dall''area di stampa, e ripete finché i valori convergono.'
-  "The nozzle hasn't moved since the power went out. Check that it sits just above the top of the print, then resume.": "L'ugello non si è mosso dall'interruzione di corrente. Controlla che sia appena sopra la sommità della stampa, poi riprendi."
   ? The nozzle heats to {} while the part fan steps through its speeds. For an accurate fit, fit the duct as you print with it. This takes several minutes.
   : L'ugello si scalda a {} mentre la ventola pezzo passa per le sue velocità. Per una misura precisa, monta il condotto come quando stampi. Richiede diversi minuti.
   The nozzle hit the print or the bed: L'ugello ha colpito la stampa o il piano
   The nozzle is below the lowest temperature allowed for extruding.: 'L''ugello è sotto la temperatura minima consentita per l''estrusione.'
-  The nozzle is clear of the print: L'ugello non tocca la stampa
   ? The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next.
   : L'ugello è caldo. Puliscilo con la spazzola metallica in dotazione, mantieni pulita la posizione di aggancio, poi tocca Avanti.
-  The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at.: "L'ugello è sollevato dalla stampa e X e Y sono azzerati. Riprendendo, scende di nuovo all'altezza in cui si è fermato."
+  The nozzle moved after it was lifted, so its height is no longer known.: "L'ugello si è mosso dopo essere stato sollevato, quindi la sua altezza non è più nota."
   The nozzle probe finds Z zero: "La sonda dell'ugello trova lo zero Z"
   The nozzle target never arrived.: "La temperatura obiettivo dell'ugello non è arrivata."
   The nozzle temperature asked for is outside the allowed range.: 'La temperatura dell''ugello richiesta è fuori dall''intervallo consentito.'
@@ -6239,6 +6247,7 @@ translations:
   The print ended before any layer was printed. Nothing was changed.: La stampa è terminata prima di stampare uno strato. Non è stato cambiato nulla.
   The print ended before the first strip. Nothing was changed.: La stampa è terminata prima della prima striscia. Non è cambiato nulla.
   The print file is damaged: Il file di stampa è danneggiato
+  The print file is gone or has changed.: "Il file di stampa non c'è più o è cambiato."
   ? "The print file wins for the whole print.\nThen the lane, then Spoolman, then the material, then the printer config.\n\"Set by hand\": changed here or from another screen."
   : 'Il file di stampa prevale per tutta la stampa.
 
@@ -6252,7 +6261,6 @@ translations:
   The print is on its last layer.: 'La stampa è all''ultimo strato.'
   ? The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes.
   : La stampa è in pausa. Cambiare utensile ora muove la testina e sostituisce il filamento all'ugello. Riprendi la stampa al termine del cambio.
-  The print is still stuck to the bed: La stampa è ancora attaccata al piano
   The print is uneven, so treat these numbers as rough.: La stampa è irregolare, quindi considera questi numeri indicativi.
   The print is waiting for the chamber to reach {}, but the heater is not heating.: La stampa attende che la camera raggiunga {}, ma il riscaldatore non sta scaldando.
   The print is waiting for the chamber, but the heater is not heating.: 'La stampa attende la camera, ma il riscaldatore non sta scaldando.'
@@ -6267,6 +6275,7 @@ translations:
   The printer can measure each tool's offset automatically. Run it on the tool offset calibration screen.: 'La stampante può misurare automaticamente l''offset di ogni utensile. Avvialo nella schermata di calibrazione offset utensili.'
   The printer can measure pressure advance on its own. Run it on the PA calibration screen.: 'La stampante può misurare il pressure advance da sola. Eseguilo nella schermata Calibrazione PA.'
   The printer can pause at a chosen layer, for a filament swap or an insert. Set the layer from the print preview.: 'La stampante può mettersi in pausa a un layer scelto, per cambiare filamento o inserire un componente. Imposta il layer dall''anteprima di stampa.'
+  The printer can't tell where the top of the print is, so the print can't be resumed.: "La stampante non riesce a capire dove si trova la parte superiore della stampa, quindi la stampa non può essere ripresa."
   The printer changed while you were deciding. Try again.: "La stampante è cambiata mentre decidevi. Riprova."
   The printer changed.: "La stampante è cambiata."
   The printer config has no section for this toolhead: "La configurazione della stampante non ha una sezione per questa testina"
@@ -6282,6 +6291,7 @@ translations:
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "La stampante non ha confermato la modifica, quindi potrebbe essere salvata o no. Controlla l'impostazione prima di salvare di nuovo."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'La stampante non ha confermato l''avvio della stampa ({}). Potrebbe comunque avviarsi: controlla la stampante prima di avviarla di nuovo.'
   The printer did not finish the calibration.: "La stampante non ha completato la calibrazione."
+  The printer did not reach its temperature in time.: "La stampante non ha raggiunto la temperatura in tempo."
   The printer did not reply. Check that Klipper is running.: 'La stampante non ha risposto. Verifica che Klipper sia in esecuzione.'
   The printer did not report its toolhead limits.: 'La stampante non ha comunicato i limiti della testina.'
   The printer did not reset the filter: 'La stampante non ha azzerato il filtro'
@@ -6313,6 +6323,7 @@ translations:
   The printer is back: "La stampante è tornata disponibile"
   The printer is back. Continue with the offset stage.: "La stampante è tornata. Prosegui con la fase dell'offset."
   The printer is busy. Run the check when no print or other motion is in progress.: 'La stampante è occupata. Esegui la verifica quando non sono in corso stampe o altri movimenti.'
+  The printer is busy. Try again when it has stopped.: "La stampante è occupata. Riprova quando si sarà fermata."
   The printer is finishing a step's command. Save once it is done.: "La stampante sta finendo il comando di un passaggio. Salva quando ha finito."
   The printer is not connected.: 'La stampante non è connessa.'
   The printer is not homed. Continuing will home all axes, moving the toolhead. Make sure the bed is clear.: La stampante non ha eseguito l'homing. Continuando verrà eseguito l'homing di tutti gli assi, muovendo la testina. Assicurarsi che il piano sia libero.
@@ -6342,13 +6353,13 @@ translations:
   "The printer moves the toolhead and measures its motors. Clear the bed first.": "La stampante muove la testina e misura i suoi motori. Prima libera il piano."
   The printer needs homing first: La stampante deve prima eseguire l'homing
   The printer no longer has a print to resume.: La stampante non ha più una stampa da riprendere.
-  The printer reads the file up to the last saved position. A large file can take a minute.: La stampante legge il file fino all'ultima posizione salvata. Un file grande può richiedere un minuto.
   The printer records lane {} in the toolhead, not this one: 'La stampante registra la corsia {} nella testina, non questa'
   'The printer refused that port: check the port (Moonraker is usually 7125).': "La stampante ha rifiutato quella porta: controlla la porta (Moonraker di solito usa la 7125)."
   The printer refused the command that puts its speed limits back. Restart Klipper before printing.: 'La stampante ha rifiutato il comando che ripristina i suoi limiti di velocità. Riavvia Klipper prima di stampare.'
   The printer refused to extrude.: 'La stampante ha rifiutato di estrudere.'
   The printer rejected the filament configuration. The print was not started.: La stampante ha rifiutato la configurazione del filamento. La stampa non è stata avviata.
   The printer replied without CFS status. Check that Klipper is running.: 'La stampante ha risposto senza lo stato del CFS. Verifica che Klipper sia in esecuzione.'
+  The printer reported an error and stopped the resume.: "La stampante ha segnalato un errore e ha interrotto la ripresa."
   The printer reported an error.: "La stampante ha segnalato un errore."
   The printer reports measured fan speeds. HelixScreen shows them on the Fans screen.: 'La stampante riporta le velocità misurate delle ventole. HelixScreen le mostra nella schermata Ventole.'
   The printer reports no lane record, so only clearing the extruder can unload it.: 'La stampante non riporta alcun registro delle corsie, quindi solo lo svuotamento dell''estrusore può scaricare.'
@@ -6642,6 +6653,8 @@ translations:
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "Questa stampante usa un modello di pressure advance non lineare, e una torre K classica ne sovrascriverebbe una parte. Usa la taratura non lineare."
   "This printer's INDX macros are missing: {}": "Alle macro INDX di questa stampante manca: {}"
+  This printer's Klipper build can't resume a print safely.: "La versione di Klipper di questa stampante non può riprendere una stampa in sicurezza."
+  This printer's Klipper build can't start a file partway through, so the print can't be resumed.: "La versione di Klipper di questa stampante non può avviare un file a metà, quindi la stampa non può essere ripresa."
   This printer's Moonraker rejected its API key. Check the key in Settings > Connection.: 'Il Moonraker di questa stampante ha rifiutato la sua chiave API. Controlla la chiave in Impostazioni > Connessione.'
   This printer's Moonraker requires a login. Add its API key in Settings > Connection.: 'Il Moonraker di questa stampante richiede l''accesso. Aggiungi la sua chiave API in Impostazioni > Connessione.'
   This printer's Z limits leave no room for the test strips.: I limiti Z di questa stampante non lasciano spazio alle strisce di prova.

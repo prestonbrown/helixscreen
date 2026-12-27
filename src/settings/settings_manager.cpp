@@ -159,6 +159,8 @@ static constexpr settings::PersistedSetting kSettings[] = {
     // Filament systems that run their own cooldown (AFC) want ours off.
     {"filament_auto_cooldown", "filament/auto_cooldown", Scope::PerPrinter, true, 1, 0, 1,
      "filament_auto_cooldown"},
+    {"ams_ask_same_spool", "ams/ask_same_spool", Scope::PerPrinter, true, 1, 0, 1,
+     "ams_ask_same_spool"},
     // #1335. Off: a popup the user did not ask for is opt-in.
     {"filament_auto_open_editor", "filament/auto_open_editor", Scope::PerPrinter, true, 0, 0, 1,
      "filament_auto_open_editor"},

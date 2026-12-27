@@ -130,7 +130,11 @@ class ToolpathPrinter {
     [[nodiscard]] std::optional<helix::AvailableSlot> marks_lane() const;
     /// The lane's material, else the preset's.
     [[nodiscard]] std::string material() const;
+    /// The catalog product of that filament, "" when none is picked.
+    [[nodiscard]] std::string catalog_id() const;
     [[nodiscard]] tuning::MachineSetup machine_setup() const;
+    /// Moves that filament's flow by @p steps hundredths, for every test print of it.
+    void step_flow(int steps);
     /// Nothing is loaded and no lane is picked for the print to load.
     [[nodiscard]] bool needs_filament() const;
 

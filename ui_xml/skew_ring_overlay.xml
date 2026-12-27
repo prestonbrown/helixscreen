@@ -63,14 +63,16 @@
                         dot_subject="skew_ring_has_lanes" callback="on_skew_ring_lane">
             <bind_flag_if_eq subject="skew_ring_has_lanes" flag="hidden" ref_value="0"/>
           </cal_lane_row>
-          <cal_intro_section_label name="skew_ring_marks_label" text="Letters and dots">
+          <!-- The label sits close to its row, so the column fits at 480x272. -->
+          <lv_obj name="skew_ring_marks_group"
+                  width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xxs" style_bg_opa="0"
+                  style_border_width="0" flex_flow="column" scrollable="false">
             <bind_flag_if_eq subject="skew_ring_has_marks_lanes" flag="hidden" ref_value="0"/>
-          </cal_intro_section_label>
-          <cal_lane_row name="skew_ring_marks"
-                        bind_label="skew_ring_marks_text" color_subject="skew_ring_marks_color"
-                        dot_subject="skew_ring_has_marks" callback="on_skew_ring_marks">
-            <bind_flag_if_eq subject="skew_ring_has_marks_lanes" flag="hidden" ref_value="0"/>
-          </cal_lane_row>
+            <cal_intro_section_label name="skew_ring_marks_label" text="Letters and dots"/>
+            <cal_lane_row name="skew_ring_marks"
+                          bind_label="skew_ring_marks_text" color_subject="skew_ring_marks_color"
+                          dot_subject="skew_ring_has_marks" callback="on_skew_ring_marks"/>
+          </lv_obj>
           <lv_obj name="skew_ring_presets_a"
                   width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
                   style_border_width="0" flex_flow="row" scrollable="false">
@@ -93,9 +95,12 @@
                             bind_label="preset_material_3_name" no_detail="true" choice="skew_ring_preset" value="3"
                             index="3" callback="on_skew_ring_preset"/>
           </lv_obj>
+          <test_print_flow_row name="skew_ring_flow_row" bind_value="skew_ring_flow" callback="on_skew_ring_flow"/>
           <text_small name="skew_ring_size_line"
                       width="100%" bind_text="skew_ring_ring_text" style_text_font="#cal_font_detail"
-                      style_text_color="#text_muted"/>
+                      style_text_color="#text_muted">
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+          </text_small>
         </calibration_intro-settings>
         <calibration_intro-badges>
           <text_small name="skew_ring_refused"
@@ -103,7 +108,9 @@
                       bind_text="skew_ring_refusal_text">
             <bind_flag_if_eq subject="skew_ring_refusal" flag="hidden" ref_value="0"/>
           </text_small>
-          <cal_intro_badge name="skew_ring_badge_caliper" text="needs a caliper"/>
+          <cal_intro_badge name="skew_ring_badge_caliper" text="needs a caliper">
+            <bind_flag_if_eq subject="ui_breakpoint" flag="hidden" ref_value="0"/>
+          </cal_intro_badge>
           <cal_intro_badge name="skew_ring_badge_time" text="about 1.5 hours"/>
           <cal_intro_badge name="skew_ring_badge_heat" bind="skew_ring_heat" variant="warm"/>
         </calibration_intro-badges>
@@ -223,6 +230,14 @@
             <text_small name="skew_ring_size_detail_text"
                         width="100%" bind_text="skew_ring_size_detail" long_mode="wrap" style_pad_hor="#space_xs"
                         style_text_color="#text_muted"/>
+            <text_small name="skew_ring_shrink_note_text"
+                        width="100%"
+                        text="Some models, like Voron parts, already allow for shrinkage. Check yours first."
+                        long_mode="wrap" style_pad_hor="#space_xs" style_text_color="#text_muted">
+              <!-- The smallest screens have room for this or for the lines a doubtful print adds. -->
+              <bind_flag_if cond="ui_breakpoint eq 0 and (skew_ring_has_walls eq 1 or skew_ring_has_note eq 1)"
+                            flag="hidden"/>
+            </text_small>
             <lv_obj name="skew_ring_walls_box"
                     width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xxs" style_bg_opa="0"
                     style_border_width="0" flex_flow="column" scrollable="false">

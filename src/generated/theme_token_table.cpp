@@ -1793,18 +1793,6 @@ const char k_token_names[] =
     "ps_strip_lanes_w_large\0"
     "ps_strip_lanes_w_xlarge\0"
     "ps_strip_lanes_w_xxlarge\0"
-    "z_tune_indicator_w_micro\0"
-    "z_tune_indicator_w_tiny\0"
-    "z_tune_indicator_w_small\0"
-    "z_tune_indicator_w_medium\0"
-    "z_tune_indicator_w_large\0"
-    "z_tune_indicator_w_xlarge\0"
-    "z_tune_indicator_h_micro\0"
-    "z_tune_indicator_h_tiny\0"
-    "z_tune_indicator_h_small\0"
-    "z_tune_indicator_h_medium\0"
-    "z_tune_indicator_h_large\0"
-    "z_tune_indicator_h_xlarge\0"
     "tune_pa_line_h_micro\0"
     "tune_pa_line_h_tiny\0"
     "tune_pa_line_h_small\0"
@@ -2230,7 +2218,6 @@ const char k_token_values[] =
     "79\0"
     "97\0"
     "117\0"
-    "92\0"
     "264\0"
     "304\0"
     "188\0"
@@ -4024,148 +4011,136 @@ const TokenEntry k_token_table[] = {
     {40835, 4, 1}, // px ps_strip_lanes_w_large
     {40858, 8, 1}, // px ps_strip_lanes_w_xlarge
     {40882, 16, 1}, // px ps_strip_lanes_w_xxlarge
-    {40907, 4, 1}, // px z_tune_indicator_w_micro
-    {40932, 89, 1}, // px z_tune_indicator_w_tiny
-    {40956, 35, 1}, // px z_tune_indicator_w_small
-    {40981, 112, 1}, // px z_tune_indicator_w_medium
-    {41007, 78, 1}, // px z_tune_indicator_w_large
-    {41032, 439, 1}, // px z_tune_indicator_w_xlarge
-    {41058, 1820, 1}, // px z_tune_indicator_h_micro
-    {41083, 4, 1}, // px z_tune_indicator_h_tiny
-    {41107, 89, 1}, // px z_tune_indicator_h_small
-    {41132, 8, 1}, // px z_tune_indicator_h_medium
-    {41158, 100, 1}, // px z_tune_indicator_h_large
-    {41183, 1300, 1}, // px z_tune_indicator_h_xlarge
-    {41209, 122, 1}, // px tune_pa_line_h_micro
-    {41230, 364, 1}, // px tune_pa_line_h_tiny
-    {41250, 430, 1}, // px tune_pa_line_h_small
-    {41271, 136, 1}, // px tune_pa_line_h_medium
-    {41293, 383, 1}, // px tune_pa_line_h_large
-    {41314, 380, 1}, // px tune_pa_line_h_xlarge
-    {41336, 20, 1}, // px tune_z_key_h_micro
-    {41355, 133, 1}, // px tune_z_key_h_tiny
-    {41373, 136, 1}, // px tune_z_key_h_small
-    {41392, 86, 1}, // px tune_z_key_h_medium
-    {41412, 23, 1}, // px tune_z_key_h_large
-    {41431, 93, 1}, // px tune_z_key_h_xlarge
-    {41451, 0, 1}, // px tune_step_choice_w_micro
-    {41476, 4, 1}, // px tune_step_choice_w_tiny
-    {41500, 108, 1}, // px tune_step_choice_w_small
-    {41525, 112, 1}, // px tune_step_choice_w_medium
-    {41551, 12, 1}, // px tune_step_choice_w_large
-    {41576, 16, 1}, // px tune_step_choice_w_xlarge
-    {41602, 4, 1}, // px pm_image_size_small
-    {41622, 8, 1}, // px pm_image_size_medium
-    {41643, 12, 1}, // px pm_image_size_large
-    {41663, 39, 1}, // px pm_identity_width_tiny
-    {41686, 801, 1}, // px pm_identity_width_small
-    {41710, 1823, 1}, // px pm_identity_width_medium
-    {41735, 1827, 1}, // px pm_identity_width_large
-    {41759, 4, 1}, // px pm_image_size_portrait
-    {41782, 108, 1}, // px bed_diagram_height_small
-    {41807, 8, 1}, // px bed_diagram_height_medium
-    {41833, 12, 1}, // px bed_diagram_height_large
-    {41858, 367, 1}, // px screw_indicator_width_small
-    {41886, 86, 1}, // px screw_indicator_width_medium
-    {41915, 93, 1}, // px screw_indicator_width_large
-    {41943, 133, 1}, // px screw_indicator_height_small
-    {41972, 352, 1}, // px screw_indicator_height_medium
-    {42002, 380, 1}, // px screw_indicator_height_large
-    {42031, 89, 1}, // px panel_button_width
-    {42050, 89, 1}, // px sound_theme_list_width_micro
-    {42079, 89, 1}, // px sound_theme_list_width_tiny
-    {42107, 39, 1}, // px sound_theme_list_width_small
-    {42136, 1831, 1}, // px sound_theme_list_width_medium
-    {42166, 168, 1}, // px sound_theme_list_width_large
-    {42195, 184, 1}, // px sound_theme_list_width_xlarge
-    {42225, 851, 1}, // px sound_theme_list_width_xxlarge
-    {42256, 133, 1}, // px sound_tile_height_micro
-    {42280, 1835, 1}, // px sound_tile_height_tiny
-    {42303, 367, 1}, // px sound_tile_height_small
-    {42327, 367, 1}, // px sound_tile_height_medium
-    {42352, 23, 1}, // px sound_tile_height_large
-    {42376, 26, 1}, // px sound_tile_height_xlarge
-    {42401, 386, 1}, // px sound_tile_height_xxlarge
-    {42427, 119, 1}, // px spool_assign_row_spool_micro
-    {42456, 122, 1}, // px spool_assign_row_spool_tiny
-    {42484, 332, 1}, // px spool_assign_row_spool_small
-    {42513, 130, 1}, // px spool_assign_row_spool_medium
-    {42543, 133, 1}, // px spool_assign_row_spool_large
-    {42572, 122, 1}, // px spool_tag_scanned_spool_micro
-    {42602, 352, 1}, // px spool_tag_scanned_spool_tiny
-    {42631, 352, 1}, // px spool_tag_scanned_spool_small
-    {42661, 86, 1}, // px spool_tag_scanned_spool_medium
-    {42692, 93, 1}, // px spool_tag_scanned_spool_large
-    {42722, 86, 1}, // px spool_tag_choice_spool_micro
-    {42751, 86, 1}, // px spool_tag_choice_spool_tiny
-    {42779, 93, 1}, // px spool_tag_choice_spool_small
-    {42808, 32, 1}, // px spool_tag_choice_spool_medium
-    {42838, 386, 1}, // px spool_tag_choice_spool_large
-    {42867, 4, 1}, // px left_column_width
-    {42885, 16, 1}, // px notes_height_max
-    {42902, 62, 1}, // px step_indicator_small
-    {42923, 65, 1}, // px step_indicator_medium
-    {42945, 142, 1}, // px step_indicator_large
-    {42966, 43, 1}, // px step_connector_small
-    {42987, 43, 1}, // px step_connector_medium
-    {43009, 400, 1}, // px step_connector_large
-    {43030, 68, 1}, // px step_label_gap_small
-    {43051, 53, 1}, // px step_label_gap_medium
-    {43073, 152, 1}, // px step_label_gap_large
-    {43094, 53, 1}, // px step_row_gap_small
-    {43113, 47, 1}, // px step_row_gap_medium
-    {43133, 62, 1}, // px step_row_gap_large
-    {43152, 4, 1}, // px step_label_max_width_small
-    {43179, 4, 1}, // px step_label_max_width_medium
-    {43207, 4, 1}, // px step_label_max_width_large
-    {43234, 390, 1}, // px chamber_readout_h_micro
-    {43258, 390, 1}, // px chamber_readout_h_tiny
-    {43281, 65, 1}, // px chamber_readout_h_small
-    {43305, 346, 1}, // px chamber_readout_h_medium
-    {43330, 119, 1}, // px chamber_readout_h_large
-    {43354, 361, 1}, // px chamber_readout_h_xlarge
-    {43379, 393, 1}, // px chamber_readout_h_xxlarge
-    {43405, 78, 1}, // px theme_roles_w_micro
-    {43425, 112, 1}, // px theme_roles_w_tiny
-    {43444, 39, 1}, // px theme_roles_w_small
-    {43464, 78, 1}, // px theme_roles_w_medium
-    {43485, 1750, 1}, // px theme_roles_w_large
-    {43505, 108, 1}, // px timelapse_card_min_w_tiny
-    {43531, 89, 1}, // px timelapse_card_min_w_small
-    {43558, 35, 1}, // px timelapse_card_min_w_medium
-    {43586, 112, 1}, // px timelapse_card_min_w_large
-    {43613, 12, 1}, // px timelapse_card_min_w_xlarge
-    {43641, 168, 1}, // px timelapse_card_min_w_xxlarge
-    {43670, 1750, 1}, // px timelapse_card_max_w_small
-    {43697, 168, 1}, // px timelapse_card_max_w_medium
-    {43725, 945, 1}, // px timelapse_card_max_w_large
-    {43752, 74, 1}, // px timelapse_card_max_w_xlarge
-    {43780, 1802, 1}, // px timelapse_card_max_w_xxlarge
-    {43809, 4, 1}, // px timelapse_card_height_tiny
-    {43836, 108, 1}, // px timelapse_card_height_small
-    {43864, 1838, 1}, // px timelapse_card_height_medium
-    {43893, 112, 1}, // px timelapse_card_height_large
-    {43921, 439, 1}, // px timelapse_card_height_xlarge
-    {43950, 443, 1}, // px timelapse_card_height_xxlarge
-    {43980, 332, 1}, // px timelapse_badge_size_small
-    {44007, 130, 1}, // px timelapse_badge_size_medium
-    {44035, 20, 1}, // px timelapse_badge_size_large
-    {44062, 133, 1}, // px timelapse_badge_size_xlarge
-    {44090, 136, 1}, // px timelapse_badge_size_xxlarge
-    {44119, 53, 1}, // px btn_radius
-    {44130, 68, 1}, // px bar_h
-    {44136, 20, 1}, // px back_size
-    {44146, 645, 1}, // px back_pull
-    {44156, 122, 1}, // px language_flag_w
-    {44172, 142, 1}, // px language_flag_h
-    {44188, 68, 1}, // px zo_ctrl_gap
-    {44200, 136, 1}, // px zo_ctrl_h
-    {44210, 152, 1}, // px zo_ctrl_radius
-    {44225, 86, 1}, // px zo_head_box
-    {44237, 53, 1}, // px zo_step_gap
-    {44249, 136, 1}, // px zo_step_h
-    {44259, 53, 1}, // px zo_step_radius
-    {44274, 43, 1}, // px zo_step_border
+    {40907, 122, 1}, // px tune_pa_line_h_micro
+    {40928, 364, 1}, // px tune_pa_line_h_tiny
+    {40948, 430, 1}, // px tune_pa_line_h_small
+    {40969, 136, 1}, // px tune_pa_line_h_medium
+    {40991, 383, 1}, // px tune_pa_line_h_large
+    {41012, 380, 1}, // px tune_pa_line_h_xlarge
+    {41034, 20, 1}, // px tune_z_key_h_micro
+    {41053, 133, 1}, // px tune_z_key_h_tiny
+    {41071, 136, 1}, // px tune_z_key_h_small
+    {41090, 86, 1}, // px tune_z_key_h_medium
+    {41110, 23, 1}, // px tune_z_key_h_large
+    {41129, 93, 1}, // px tune_z_key_h_xlarge
+    {41149, 0, 1}, // px tune_step_choice_w_micro
+    {41174, 4, 1}, // px tune_step_choice_w_tiny
+    {41198, 108, 1}, // px tune_step_choice_w_small
+    {41223, 112, 1}, // px tune_step_choice_w_medium
+    {41249, 12, 1}, // px tune_step_choice_w_large
+    {41274, 16, 1}, // px tune_step_choice_w_xlarge
+    {41300, 4, 1}, // px pm_image_size_small
+    {41320, 8, 1}, // px pm_image_size_medium
+    {41341, 12, 1}, // px pm_image_size_large
+    {41361, 39, 1}, // px pm_identity_width_tiny
+    {41384, 801, 1}, // px pm_identity_width_small
+    {41408, 1820, 1}, // px pm_identity_width_medium
+    {41433, 1824, 1}, // px pm_identity_width_large
+    {41457, 4, 1}, // px pm_image_size_portrait
+    {41480, 108, 1}, // px bed_diagram_height_small
+    {41505, 8, 1}, // px bed_diagram_height_medium
+    {41531, 12, 1}, // px bed_diagram_height_large
+    {41556, 367, 1}, // px screw_indicator_width_small
+    {41584, 86, 1}, // px screw_indicator_width_medium
+    {41613, 93, 1}, // px screw_indicator_width_large
+    {41641, 133, 1}, // px screw_indicator_height_small
+    {41670, 352, 1}, // px screw_indicator_height_medium
+    {41700, 380, 1}, // px screw_indicator_height_large
+    {41729, 89, 1}, // px panel_button_width
+    {41748, 89, 1}, // px sound_theme_list_width_micro
+    {41777, 89, 1}, // px sound_theme_list_width_tiny
+    {41805, 39, 1}, // px sound_theme_list_width_small
+    {41834, 1828, 1}, // px sound_theme_list_width_medium
+    {41864, 168, 1}, // px sound_theme_list_width_large
+    {41893, 184, 1}, // px sound_theme_list_width_xlarge
+    {41923, 851, 1}, // px sound_theme_list_width_xxlarge
+    {41954, 133, 1}, // px sound_tile_height_micro
+    {41978, 1832, 1}, // px sound_tile_height_tiny
+    {42001, 367, 1}, // px sound_tile_height_small
+    {42025, 367, 1}, // px sound_tile_height_medium
+    {42050, 23, 1}, // px sound_tile_height_large
+    {42074, 26, 1}, // px sound_tile_height_xlarge
+    {42099, 386, 1}, // px sound_tile_height_xxlarge
+    {42125, 119, 1}, // px spool_assign_row_spool_micro
+    {42154, 122, 1}, // px spool_assign_row_spool_tiny
+    {42182, 332, 1}, // px spool_assign_row_spool_small
+    {42211, 130, 1}, // px spool_assign_row_spool_medium
+    {42241, 133, 1}, // px spool_assign_row_spool_large
+    {42270, 122, 1}, // px spool_tag_scanned_spool_micro
+    {42300, 352, 1}, // px spool_tag_scanned_spool_tiny
+    {42329, 352, 1}, // px spool_tag_scanned_spool_small
+    {42359, 86, 1}, // px spool_tag_scanned_spool_medium
+    {42390, 93, 1}, // px spool_tag_scanned_spool_large
+    {42420, 86, 1}, // px spool_tag_choice_spool_micro
+    {42449, 86, 1}, // px spool_tag_choice_spool_tiny
+    {42477, 93, 1}, // px spool_tag_choice_spool_small
+    {42506, 32, 1}, // px spool_tag_choice_spool_medium
+    {42536, 386, 1}, // px spool_tag_choice_spool_large
+    {42565, 4, 1}, // px left_column_width
+    {42583, 16, 1}, // px notes_height_max
+    {42600, 62, 1}, // px step_indicator_small
+    {42621, 65, 1}, // px step_indicator_medium
+    {42643, 142, 1}, // px step_indicator_large
+    {42664, 43, 1}, // px step_connector_small
+    {42685, 43, 1}, // px step_connector_medium
+    {42707, 400, 1}, // px step_connector_large
+    {42728, 68, 1}, // px step_label_gap_small
+    {42749, 53, 1}, // px step_label_gap_medium
+    {42771, 152, 1}, // px step_label_gap_large
+    {42792, 53, 1}, // px step_row_gap_small
+    {42811, 47, 1}, // px step_row_gap_medium
+    {42831, 62, 1}, // px step_row_gap_large
+    {42850, 4, 1}, // px step_label_max_width_small
+    {42877, 4, 1}, // px step_label_max_width_medium
+    {42905, 4, 1}, // px step_label_max_width_large
+    {42932, 390, 1}, // px chamber_readout_h_micro
+    {42956, 390, 1}, // px chamber_readout_h_tiny
+    {42979, 65, 1}, // px chamber_readout_h_small
+    {43003, 346, 1}, // px chamber_readout_h_medium
+    {43028, 119, 1}, // px chamber_readout_h_large
+    {43052, 361, 1}, // px chamber_readout_h_xlarge
+    {43077, 393, 1}, // px chamber_readout_h_xxlarge
+    {43103, 78, 1}, // px theme_roles_w_micro
+    {43123, 112, 1}, // px theme_roles_w_tiny
+    {43142, 39, 1}, // px theme_roles_w_small
+    {43162, 78, 1}, // px theme_roles_w_medium
+    {43183, 1750, 1}, // px theme_roles_w_large
+    {43203, 108, 1}, // px timelapse_card_min_w_tiny
+    {43229, 89, 1}, // px timelapse_card_min_w_small
+    {43256, 35, 1}, // px timelapse_card_min_w_medium
+    {43284, 112, 1}, // px timelapse_card_min_w_large
+    {43311, 12, 1}, // px timelapse_card_min_w_xlarge
+    {43339, 168, 1}, // px timelapse_card_min_w_xxlarge
+    {43368, 1750, 1}, // px timelapse_card_max_w_small
+    {43395, 168, 1}, // px timelapse_card_max_w_medium
+    {43423, 945, 1}, // px timelapse_card_max_w_large
+    {43450, 74, 1}, // px timelapse_card_max_w_xlarge
+    {43478, 1802, 1}, // px timelapse_card_max_w_xxlarge
+    {43507, 4, 1}, // px timelapse_card_height_tiny
+    {43534, 108, 1}, // px timelapse_card_height_small
+    {43562, 1835, 1}, // px timelapse_card_height_medium
+    {43591, 112, 1}, // px timelapse_card_height_large
+    {43619, 439, 1}, // px timelapse_card_height_xlarge
+    {43648, 443, 1}, // px timelapse_card_height_xxlarge
+    {43678, 332, 1}, // px timelapse_badge_size_small
+    {43705, 130, 1}, // px timelapse_badge_size_medium
+    {43733, 20, 1}, // px timelapse_badge_size_large
+    {43760, 133, 1}, // px timelapse_badge_size_xlarge
+    {43788, 136, 1}, // px timelapse_badge_size_xxlarge
+    {43817, 53, 1}, // px btn_radius
+    {43828, 68, 1}, // px bar_h
+    {43834, 20, 1}, // px back_size
+    {43844, 645, 1}, // px back_pull
+    {43854, 122, 1}, // px language_flag_w
+    {43870, 142, 1}, // px language_flag_h
+    {43886, 68, 1}, // px zo_ctrl_gap
+    {43898, 136, 1}, // px zo_ctrl_h
+    {43908, 152, 1}, // px zo_ctrl_radius
+    {43923, 86, 1}, // px zo_head_box
+    {43935, 53, 1}, // px zo_step_gap
+    {43947, 136, 1}, // px zo_step_h
+    {43957, 53, 1}, // px zo_step_radius
+    {43972, 43, 1}, // px zo_step_border
 };
 
 const size_t k_token_table_count = sizeof(k_token_table) / sizeof(k_token_table[0]);

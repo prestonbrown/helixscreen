@@ -482,8 +482,7 @@ class AmsBackendToolChanger : public AmsEngineBackend,
         resume_rule_ = std::move(rule);
     }
 
-    /// Filament feed through the firmware's own shim. Absent leaves Load as a
-    /// tool mount.
+    /// Filament feed through the firmware's own shim. Absent, Load is refused.
     void set_tool_feed(helix::toolchanger_addon::ToolFeed feed) {
         tool_feed_ = std::move(feed);
     }

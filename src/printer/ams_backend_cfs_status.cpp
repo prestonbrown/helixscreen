@@ -565,8 +565,8 @@ void AmsBackendCfs::apply_unit_registration(UnitRegistration registration) {
         std::lock_guard<std::mutex> lock(mutex_);
         unit_registration_ = registration;
     }
-    spdlog::info("[AMS CFS] printer.cfg {} a CFS unit",
-                 registration == UnitRegistration::Registered ? "registers" : "registers no");
+    spdlog::info("[AMS CFS] printer.cfg registers {} CFS unit",
+                 registration == UnitRegistration::Registered ? "a" : "no");
     refresh_external_spool_only();
 }
 

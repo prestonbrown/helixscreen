@@ -54,9 +54,10 @@ void select_test_print_head(helix::tuning::MachineSetup& machine, int tool);
 /// when it can.
 [[nodiscard]] std::string test_print_head_refusal(const helix::tuning::MachineSetup& machine);
 
-/// Give @p machine this printer's commands, the area a print may cover, and the tool its
-/// filament comes from. Its tool must be set first.
-void add_test_print_commands(helix::tuning::MachineSetup& machine);
+/// Give @p machine what every test print shares: this printer's commands, the area a print
+/// may cover, the tool its filament comes from, and its material's flow. Its tool and
+/// material must be set first. @p catalog_id is the filament's catalog product, "" for none.
+void add_test_print_commands(helix::tuning::MachineSetup& machine, const std::string& catalog_id);
 
 /// The bed area a test print may use, from the printer's axes, plate and kinematics.
 /// nullopt when the axes are unknown.

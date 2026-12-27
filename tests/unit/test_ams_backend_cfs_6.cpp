@@ -3,6 +3,7 @@
 
 #include "ams_backend_cfs_split_common.h"
 #include "moonraker_client_mock.h"
+#include "test_helpers/held_clear_test_access.h"
 using helix::test::GcodeRecordingApi;
 
 TEST_CASE("CFS: an absent box's bays refuse every operation", "[ams][cfs][1464]") {
@@ -388,8 +389,7 @@ TEST_CASE("CFS flat fingerprint upgrade folds stored composites (#1710)", "[ams]
     json swapped = json(same_spool);
     swapped["slots"][0]["color"] = "#0A2989";
     backend.fire_status(make_cfs_notification(swapped));
-    // The write it made re-reads the records through the update queue.
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    helix::HeldClearTestAccess::pass_delay(backend);
     CHECK_FALSE(CfsTestAccess::get_override(backend, 0).has_value());
     // The last session's poll reads (records and the bypass key) answer
     // through the queue after its backend is gone; settle them here.
@@ -513,82 +513,6 @@ TEST_CASE("CFS stamps LOADED on the lane the toolhead is fed from", "[ams][cfs][
     if (row.loaded >= 0) {
         CHECK(cfs.get_slot_filament_segment(row.loaded) == PathSegment::NOZZLE);
     }
-}
-
-// Un-stamping restores what firmware said, not a guess
-
-TEST_CASE("CFS RFID fingerprint change clears override (hardware swap detected)",
-          "[ams][cfs][filament_slot_override]") {
-    CfsTmpCacheDir tmp("task14_uid_swap_clears");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredWired<AmsBackendCfs> backend_reg(&api);
-    auto& backend = *backend_reg;
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "cfs");
-    CfsTestAccess::inject_override_store(backend, std::move(store));
-
-    // Seed override AND the corresponding DB entry so we can verify
-    // clear_async deletes it on swap.
-    mock_printer.client.mock_db_set(
-        "lane_data", "lane1",
-        json{{"vendor", "Polymaker"}, {"spool_id", 42}, {"material", "PLA"}, {"color", "#FF5500"}});
-
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spool_name = "PolyLite Orange";
-    ovr.spoolman_id = 42;
-    ovr.material = "PLA";
-    ovr.color_rgb = 0xFF5500;
-    CfsTestAccess::seed_override(backend, 0, ovr);
-
-    // First parse: material=101001, color=0FF5500 establishes the baseline.
-    // No clear.
-    json box1 = make_single_unit_box({"101001", "101001", "101001", "101001"},
-                                     {"0FF5500", "0FFFFFF", "00A2989", "0C12E1F"});
-    backend.fire_status(make_cfs_notification(box1));
-
-    REQUIRE(CfsTestAccess::get_override(backend, 0).has_value());
-    REQUIRE(CfsTestAccess::last_rfid_uid(backend, 0) == "101001|0FF5500");
-    REQUIRE(!mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
-
-    // Second parse: DIFFERENT fingerprint on slot 0 (material=102001, new
-    // color) — physical swap detected.
-    //
-    // Sequence inside handle_status for this slot:
-    //   1. check_hardware_event_clear fires clear_override_locked, which
-    //      erases the user-set override (brand, spool_name, spoolman_id,
-    //      material, color) AND deletes the lane_data record.
-    //   2. mirror_firmware_to_lane_data is SKIPPED on this parse. A clear_async
-    //      DELETE and a save_async POST against the same lane_data key are
-    //      independently ordered, so firing both in one pass races — a DELETE
-    //      landing second would drop the record we just published. The
-    //      republish happens on the next parse instead.
-    json box2 = make_single_unit_box({"102001", "101001", "101001", "101001"},
-                                     {"000FF00", "0FFFFFF", "00A2989", "0C12E1F"});
-    backend.fire_status(make_cfs_notification(box2));
-
-    CHECK(CfsTestAccess::last_rfid_uid(backend, 0) == "102001|000FF00");
-
-    // The swap parse leaves nothing behind: override erased, record deleted.
-    CHECK_FALSE(CfsTestAccess::get_override(backend, 0).has_value());
-    CHECK(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
-
-    // Next parse (same new spool, unchanged fingerprint) republishes firmware
-    // truth for the NEW spool.
-    backend.fire_status(make_cfs_notification(box2));
-
-    // Override now holds the auto-mirrored firmware values (no user metadata):
-    // new color, no spool_name / spoolman_id / brand from the wiped override.
-    auto post_swap = CfsTestAccess::get_override(backend, 0);
-    REQUIRE(post_swap.has_value());
-    CHECK(post_swap->color_rgb == 0x00FF00u);
-    CHECK(post_swap->spoolman_id == 0);
-
-    auto stored = mock_printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(!stored.is_null());
-    CHECK(stored["color"] == "#00FF00");
-    CHECK(stored["spool_id"].is_null());
 }
 
 TEST_CASE("CFS runout invalidates the exhausted lane's remembered spool link",

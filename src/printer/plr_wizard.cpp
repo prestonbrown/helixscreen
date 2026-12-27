@@ -265,7 +265,6 @@ PlrPluginStatus plr_parse_plugin_status(const nlohmann::json& result) {
         info.layer = optional_int(*snap, "layer");
         info.z = json_util::safe_double(*snap, "z", 0.0);
         info.saved_at = json_util::safe_double(*snap, "saved_at", 0.0);
-        info.age_s = json_util::safe_double(*snap, "age_s", -1.0);
         status.snapshot = std::move(info);
     }
     const nlohmann::json* offer = json_util::find_member(result, "offer");

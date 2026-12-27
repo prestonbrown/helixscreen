@@ -1152,7 +1152,7 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
 
     const auto verdict =
         helix::ams::classify_insert(evidence_from_fingerprint(old_fingerprint), observed);
-    if (verdict != helix::ams::InsertVerdict::DifferentSpool) {
+    if (verdict != helix::ams::InsertVerdict::DifferentSpool && !clear_held_locked(slot_index)) {
         spdlog::debug(
             "{} Slot {} RFID fingerprint changed {} -> {} ({}); record stands", backend_log_tag(),
             slot_index, old_fingerprint, fingerprint_from_evidence(observed),
@@ -1160,21 +1160,23 @@ void AmsBackendSnapmaker::check_hardware_event_clear(SlotInfo& slot, int slot_in
         return;
     }
 
-    auto ovr_it = overrides_.find(slot_index);
-    if (ovr_it == overrides_.end()) {
+    if (overrides_.count(slot_index) == 0) {
         spdlog::debug("{} Slot {} RFID fingerprint changed {} -> {} (no override to clear)",
                       backend_log_tag(), slot_index, old_fingerprint,
                       fingerprint_from_evidence(observed));
         return;
     }
 
-    spdlog::info("{} Slot {} RFID fingerprint changed {} -> {}, clearing override "
-                 "(different spool detected)",
-                 backend_log_tag(), slot_index, old_fingerprint,
-                 fingerprint_from_evidence(observed));
+    spdlog::info("{} Slot {} RFID fingerprint changed {} -> {}: different spool", backend_log_tag(),
+                 slot_index, old_fingerprint, fingerprint_from_evidence(observed));
 
-    (void)ovr_it; // erased inside clear_override_locked
-    clear_override_locked(slot_index, &slot);
+    // Only a reader finds a UID. Without one the entry may be another client's write. The record
+    // stating the reading would prove nothing: the mirror copies it there.
+    if (observed.tag_uid.empty()) {
+        (void)clear_after_reread_locked(slot_index, slot);
+        return;
+    }
+    clear_override_locked(slot_index, &slot, helix::ams::WriteCause::Reading);
     AmsBackendSnapmaker::after_override_cleared_locked(slot_index, slot);
 }
 

@@ -297,8 +297,7 @@ class AmsBackendCfs : public helix::AmsEngineBackend,
     AmsError apply_endless_spool_enabled(bool enabled) override;
 
   public:
-    /// True except on K1, where BOX_MODIFY_TN no-ops (#968) so no confirming
-    /// box frame ever arrives. See the definition for the full rationale.
+    /// True except on K1, whose status carries no `map` to confirm a change.
     [[nodiscard]] bool reports_firmware_tool_mapping() const override;
 
     [[nodiscard]] uint64_t firmware_tool_mapping_generation() const override;

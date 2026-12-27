@@ -540,6 +540,16 @@ TEST_CASE_METHOD(HelixTestFixture, "Engine: a refused edit goes back whole, a ti
         CHECK(backend->edits_under_way == 0);
         CHECK_FALSE(ams::lane_sources(backend->lane_id(0)).pending.has_value());
     }
+    SECTION("another spool put in before the answer: the old record stays gone") {
+        edit_to("PETG");
+        backend->clear_slot_override(0);
+        backend->on_spool_replaced(0);
+        backend->failed(1, error(Error::JSON_RPC_ERROR, "no"));
+        CHECK(backend->get_slot_info(0).material == "PLA"); // the printer's own
+        CHECK(backend->recorded_material() == "none");
+        ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
+    }
     SECTION("timed out") {
         edit_to("PETG");
         // The record refresh reads the old record back meanwhile.

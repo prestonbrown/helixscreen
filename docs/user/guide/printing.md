@@ -514,9 +514,9 @@ If the power dies mid-print, the print can often be picked back up. There are tw
 Either way, when HelixScreen connects to the printer and finds a recovery waiting, a dialog asks **Resume interrupted print?** and names the file when it knows it:
 
 - **Resume** continues the interrupted print from where the power failed.
-- **Discard** clears the recovery data so the printer starts fresh next time.
+- **Discard** clears the recovery data so the printer starts fresh next time. It asks once more first; **Keep** goes back to the offer.
 
-The offer appears once per connection while the printer is idle; if it went unanswered, it comes back the next time HelixScreen connects.
+The offer appears once per connection while the printer is idle; if it went unanswered, it comes back the next time HelixScreen connects. If a guided resume fails, the offer comes back as soon as you close the message.
 
 ### Printers with their own recovery
 
@@ -538,6 +538,7 @@ With the plugin installed, the printer saves the print's position about once a s
 
 - The [HelixPrint plugin](helixprint-plugin.md) installed on the printer, and recent enough: if **Power-loss recovery** shows "Requires a newer HelixPrint plugin", update the plugin.
 - A printer the plugin can resume safely. Every Klipper printer qualifies unless it is one of the following, where the **Power-loss recovery** switch does not appear and the plugin's overview page says why: a printer with its own firmware recovery (above); a delta printer, which cannot home X and Y without moving the nozzle down; a printer whose bed or gantry can tilt when the power is cut (a Voron 2.4, Micron, Sovol SV08 or SV08 Max, any other printer with a `[quad_gantry_level]` section, or one with two or more separate Z motors on belts or on screws with a lead over 4 mm, such as a Voron Trident); and a printer whose homing override moves or sets Z while homing X and Y.
+- For a print that makes its objects one at a time: room to lift the nozzle over the tallest finished one. On QIDI printers such a print can't be resumed once a taller object is finished.
 - Saving switched on. It is on by default only when the printer stores its data on eMMC or similar storage that tolerates constant small writes. On a printer that runs from an SD card it starts off, because saving once a second adds wear to the card. To change it, open **Settings > Printing** and use **Power-loss recovery** in the **Extras** group.
 
 **When the offer appears**
@@ -547,22 +548,22 @@ After the power comes back and HelixScreen connects, it offers the resume when t
 **Resuming step by step**
 
 1. **Finding where the print stopped.** The printer reads the file up to the last saved position. A large file can take a minute.
-2. Next, the screen shows the file, the layer and height it stopped at, how long ago the power was lost, and the bed's temperature against what the print needs. Tick every box shown:
-   - **The print is still stuck to the bed**
-   - **The nozzle is clear of the print** (only when you will lower the nozzle yourself, see below)
-   - **Resume without the bed mesh this print used**, when the printer cannot reload the mesh the print started with. See the mesh setting below.
-   - **Skip the rest of this layer and resume at the next one**, when the exact stopping point could not be found. The rest of the interrupted layer is left out rather than printed twice.
-   - **Resume even though the bed cooled down**, when the bed has cooled more than 10 °C below the print's temperature.
+2. Next, the screen shows the file and, except on the smallest screens, the layer and height it stopped at. Tick every box shown:
+   - **Print is still stuck to the bed**
+   - **Nozzle is clear of the print** (only when you will lower the nozzle yourself, see below)
+   - **Resume without the bed mesh**, when the printer cannot reload the mesh the print started with. See the mesh setting below.
+   - **Skip the rest of this layer**, when the exact stopping point could not be found. The print resumes at the start of the next layer, so nothing is printed twice.
+   - **Resume on the cooled bed**, when the bed has cooled more than 10 °C below the print's temperature.
 
    Then tap **Heat and Home** (on QIDI printers, **Start Heating**).
 3. **Preparing the printer.** The bed and the nozzle heat together with the nozzle left where it stopped, so the print grips the bed again and the nozzle lets go of the plastic before anything moves. Then the nozzle lifts clear of the print, cools to a standby temperature while you check the print, and X and Y home. On QIDI printers the nozzle heats and drops to standby but nothing moves yet. The screen names each step and shows the bed temperature. The large red **Cancel** stops everything and turns the heaters off.
 4. Next comes the height check. What you see depends on the printer:
-   - On most printers: *"Lower the nozzle until it just touches the top of the print, then resume."* Pick a step size (**0.05 mm**, **0.1 mm** or **1 mm**) and tap **Lower** or **Raise** until the nozzle just touches the top of the print. **Resume Print** becomes available once you have lowered the nozzle.
-   - On QIDI printers: *"The nozzle hasn't moved since the power went out. Check that it sits just above the top of the print, then resume."*
-   - On a printer known to hold its height while unpowered: *"The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at."*
+   - On most printers: *"Lower the nozzle until it just touches the print."* On a printer whose bed moves up and down, it asks you to raise the bed instead. Pick a step size (**0.05 mm**, **0.1 mm** or **1 mm**) and tap **Lower** or **Raise** until the nozzle just touches the top of the print. **Resume Print** becomes available once you have lowered the nozzle.
+   - On QIDI printers: *"Check that the nozzle sits just above the print."* It hasn't moved since the power went out.
+   - On a printer known to hold its height while unpowered: *"Ready. The print continues from where it stopped."*
 
    Tap **Resume Print**.
-5. **Resuming the print.** The nozzle heats back to printing temperature, purges away from the part, moves back over the print and lowers to the right height, and the print continues. **Cancel** stays available until the print actually starts.
+5. **Resuming the print.** The nozzle heats back to printing temperature, primes away from the part, moves back over the print and lowers to the right height, and the print continues. **Cancel** stays available until the print actually starts.
 6. **Print resumed.** Tap **Done**. The print carries on like any other.
 
 The resume deliberately reprints a short stretch before the stopping point, so the new plastic bonds to the old. A faint line at the resume point is normal.

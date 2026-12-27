@@ -40,6 +40,11 @@ RETRACT_FEED = 2100
 PURGE_MARGIN_MM = 5.0
 PURGE_LINE_MM = 60.0
 PURGE_Z_MM = 0.3
+# The nozzle goes down to the bed only while the print is no higher than this.
+# The head's size is unknown, and part fan ducts and heater block socks of
+# common heads start about 2 mm above the nozzle tip. A finished object can
+# stand helix_plr_scan.TALLER_MM above this unnoticed, which still fits.
+PURGE_PRINT_HEIGHT_MM = 1.0
 PURGE_E_MM = 12.0
 PURGE_RETRACT_MM = 0.8
 # Primes the nozzle at the resume point after the purge's retract.
@@ -113,9 +118,17 @@ class ResumePlan(NamedTuple):
     skip_estimate_mm: float
     warnings: List[str]
     requires: List[str]
-    # G-code Z of the last extruding move before the resume point: the top of
-    # the plastic a tier-1 nozzle is jogged onto.
+    # G-code Z of the top of the plastic: at `touch_xy` for tier 1, else of the
+    # last extruding move before the resume point.
     part_top_z: Optional[float] = None
+    # G-code XY where a tier-1 nozzle is jogged onto the plastic
+    # (helix_plr_scan.ResumePoint.touch). The resume line can start elsewhere.
+    touch_xy: Optional[Tuple[float, float]] = None
+    # G-code Z of the tallest finished object, when it stands above the resume
+    # line (helix_plr_scan.ResumePoint.tallest). lift_mm is then kept above it.
+    tallest_z: Optional[float] = None
+    # The print is low enough (purge_clears) for a purge down at the bed.
+    purge_at_bed: bool = True
     # bed_mesh fade_start, fade_end, fade_target (None = the mesh's average).
     mesh_fade: Optional[Dict[str, Any]] = None
     # A part-free XY (the XY homing position) to heat the nozzle over when
@@ -134,6 +147,20 @@ def lift_height(z_lift_mm: float, z_physical: float, position_max_z: Optional[fl
     if position_max_z is None:
         return max(0.0, z_lift_mm)
     return max(0.0, min(z_lift_mm, position_max_z - z_physical - SAG_ALLOWANCE_MM))
+
+
+def lift_from(plan: ResumePlan, z: float) -> float:
+    """How far up from kinematic `z` before any travel: lift_mm, or as much as
+    puts the nozzle lift_mm above the tallest finished object."""
+    if plan.tallest_z is None:
+        return plan.lift_mm
+    offset = plan.snapshot.get("gcode_offset") or [0.0, 0.0, 0.0]
+    return max(plan.lift_mm, plan.tallest_z + offset[2] + plan.lift_mm - z)
+
+
+def purge_clears(*heights: Optional[float]) -> bool:
+    """Whether the head clears a print this high while the nozzle is at the bed."""
+    return max(z for z in heights if z is not None) <= PURGE_PRINT_HEIGHT_MM + 1e-6
 
 
 def _object_boxes(objects: Sequence[Any]) -> List[Tuple[float, float, float, float]]:
@@ -241,6 +268,22 @@ def mesh_z_at(mesh: Optional[Dict[str, Any]], x: float, y: float) -> Optional[fl
 # --------------------------------------------------------------------------
 
 
+def _touch_xy(plan: ResumePlan) -> Tuple[float, float]:
+    return plan.touch_xy if plan.touch_xy is not None else _resume_xyz(plan.state)[:2]
+
+
+def lost_mesh_z(plan: ResumePlan) -> float:
+    """What the job's mesh added at the resume line, when the resume cannot
+    load that mesh. No move follows the bed then, so the Z frame has to sit
+    this much lower for the resume line to meet the plastic."""
+    if plan.mesh_loadable:
+        return 0.0
+    offset = plan.snapshot.get("gcode_offset") or [0.0, 0.0, 0.0]
+    x, y, z = _resume_xyz(plan.state)
+    return mesh_adjustment(plan.mesh, x + offset[0], y + offset[1], z + offset[2],
+                           plan.mesh_fade) or 0.0
+
+
 def _resume_xyz(state: ModalState) -> Tuple[float, float, float]:
     gx, gy, gz, _ = state.gcode_position()
     return gx, gy, gz
@@ -304,8 +347,8 @@ def render_prepare_script(plan: ResumePlan, profile: Any, declare_z: Optional[fl
                           lift_mm: float) -> List[Tuple[str, List[str]]]:
     """The generic prepare's motion after the heat wait (bed and nozzle hot):
     declare Z when Klipper has none (`declare_z`), lift by `lift_mm`, drop
-    the nozzle to standby, home XY, and at tier 1 stop above the resume
-    point. helix_plr.py decides both inputs
+    the nozzle to standby, home XY, and at tier 1 stop above the spot the
+    nozzle is jogged onto. helix_plr.py decides both inputs
     from Klipper's homed axes and the lift record.
 
     SET_HOMED=Z leaves X and Y unhomed, so an XY homing macro that homes only
@@ -322,8 +365,14 @@ def render_prepare_script(plan: ResumePlan, profile: Any, declare_z: Optional[fl
     steps.append(("nozzle_standby", nozzle_standby_lines(plan, profile)))
     steps.append(("home_xy", [line for line in profile.xy_home_gcode.splitlines() if line.strip()]))
     if plan.tier == 1:
-        x, y, _ = _resume_xyz(plan.state)
-        steps.append(("position", ["G90", "G1 X%s Y%s F%d" % (_f(x), _f(y), TRAVEL_FEED)]))
+        x, y = _touch_xy(plan)
+        lines = ["G90", "G1 X%s Y%s F%d" % (_f(x), _f(y), TRAVEL_FEED)]
+        if plan.tallest_z is not None and plan.part_top_z is not None \
+                and plan.part_top_z < plan.tallest_z:
+            # Down between the finished objects, to where the jog starts.
+            offset = plan.snapshot.get("gcode_offset") or [0.0, 0.0, 0.0]
+            lines.append("G1 Z%s F%d" % (_f(plan.part_top_z + offset[2] + plan.lift_mm), Z_FEED))
+        steps.append(("position", lines))
     return steps
 
 
@@ -390,11 +439,16 @@ def _macro_value(value: Any) -> str:
 
 
 def _safe_z(plan: ResumePlan) -> float:
-    """The lifted height in the restored G-code frame, above both the resume
-    line's Z and the top of the plastic."""
+    """The lifted height in the restored G-code frame, above the resume line's
+    Z, the top of the plastic and every finished object."""
     rz = _resume_xyz(plan.state)[2]
-    top = plan.part_top_z if plan.part_top_z is not None else rz
-    return max(rz, top) + plan.lift_mm
+    return max(z for z in (rz, plan.part_top_z, plan.tallest_z) if z is not None) + plan.lift_mm
+
+
+def _purge_macro(plan: ResumePlan, profile: Any) -> str:
+    """The profile's purge macro, under the purge line's rule: where the macro
+    goes, and how low, is not known."""
+    return profile.purge_gcode if plan.purge_at_bed else ""
 
 
 def _park_lines(plan: ResumePlan) -> List[str]:
@@ -411,7 +465,7 @@ def _heat_nozzle_lines(plan: ResumePlan, profile: Any) -> List[str]:
     """Go where the nozzle may heat, then set its target. The wait is the
     plugin's poll, not M109, so an abort lands before the purge."""
     target = "M104 S%s" % _f(plan.nozzle_target)
-    if plan.purge_xy is None or profile.purge_gcode:
+    if plan.purge_xy is None or _purge_macro(plan, profile):
         # Lifted, at the XY homing position: never over the resume point a
         # tier-1 jog left the nozzle at.
         return _park_lines(plan) + [target]
@@ -421,8 +475,9 @@ def _heat_nozzle_lines(plan: ResumePlan, profile: Any) -> List[str]:
 
 
 def _purge_lines(plan: ResumePlan, profile: Any) -> List[str]:
-    if profile.purge_gcode:
-        return [l for l in profile.purge_gcode.splitlines() if l.strip()]
+    macro = _purge_macro(plan, profile)
+    if macro:
+        return [l for l in macro.splitlines() if l.strip()]
     if plan.purge_xy is None:
         return ["M83", "G1 E%s F%d" % (_f(HOME_PRIME_E_MM), PURGE_FEED // 4),
                 "G1 E-%s F%d" % (_f(PURGE_RETRACT_MM), RETRACT_FEED)]
@@ -449,11 +504,12 @@ def render_commit_script(plan: ResumePlan, profile: Any,
         offset = plan.snapshot.get("gcode_offset") or [0.0, 0.0, 0.0]
         top = plan.part_top_z if plan.part_top_z is not None else rz
         z = top + offset[2]
-        if plan.mesh_loadable:
-            z += mesh_adjustment(plan.mesh, rx + offset[0], ry + offset[1], z,
-                                 plan.mesh_fade) or 0.0
+        tx, ty = _touch_xy(plan)
+        z += mesh_adjustment(plan.mesh, tx + offset[0], ty + offset[1], z,
+                             plan.mesh_fade) or 0.0
+        z -= lost_mesh_z(plan)
         lines = ["SET_KINEMATIC_POSITION Z=%s SET_HOMED=Z" % _f(z)]
-        lines += ["G91", "G1 Z%s F%d" % (_f(plan.lift_mm), Z_FEED), "G90"]
+        lines += ["G91", "G1 Z%s F%d" % (_f(lift_from(plan, z)), Z_FEED), "G90"]
         steps.append(("z_reference", lines))
     steps.append(("restore", _restore_lines(plan)))
     # helix_plr.py polls the extruder to temperature after this step.

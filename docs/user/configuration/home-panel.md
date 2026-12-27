@@ -138,6 +138,7 @@ For what each widget does and how large it can get, see the [Home Screen guide](
 | `tips` | Tips | Yes | |
 | `shutdown` | Shutdown/Reboot | No | A host that can shut down (not Android) |
 | `firmware_restart` | Firmware Restart | No | |
+| `estop` | Emergency Stop | No | |
 | `lock` | Lock Screen | No | |
 
 A widget whose hardware is missing stays hidden even when it is enabled. Every built-in widget can appear more than once (plugin widgets go on once), and an extra copy gets an id such as `favorite_macro:2`. A new widget in a later release is added to your layout with its default state. An id HelixScreen does not recognise is ignored.

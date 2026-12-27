@@ -256,9 +256,10 @@ class HeldScriptCfs : public helix::printer::AmsBackendCfs {
   protected:
     AmsError send_job(const JobPlan& plan, SharedCallback<void()> ran,
                       SharedCallback<void(const MoonrakerError&)> failed,
-                      SharedCallback<void(const MoonrakerError&)> not_sent) override {
+                      SharedCallback<void(const MoonrakerError&)> not_sent,
+                      SharedCallback<bool()> still_wanted) override {
         if (plan.action == AmsAction::IDLE) {
-            return AmsBackendCfs::send_job(plan, ran, failed, not_sent);
+            return AmsBackendCfs::send_job(plan, ran, failed, not_sent, still_wanted);
         }
         dispatched.push_back(plan.gcode);
         script_ran_ = std::move(ran);

@@ -888,7 +888,7 @@ HELIX_MOCK_PID_BUSY_FAIL=30 ./build/bin/helix-screen --test
 | Values | `plan`, `prepare`, `commit`, `plan_background`, `plan_loop`, `no_lift_room` |
 | Default | none |
 
-`plan`, `prepare`, `commit`: that request fails with `plr_klippy_error`, which
+`plan`, `prepare`, `commit`: that request fails with `plr_klippy_error` (`prepare` as `seek_ignored`), which
 drives the wizard to its Failed step. A failed `prepare` or `commit` makes the
 wizard send `abort`. `plan_background`: `plan` answers `pending`, then
 `notify_plr_plan_ready` carries an `error` (a background scan that failed).

@@ -2886,6 +2886,7 @@ AmsError AmsState::drop_slot_record(int slot_index) {
         SpoolmanManager::invalidate_identity(spool);
     }
     backend->clear_slot_override(slot_index);
+    backend->on_spool_replaced(slot_index);
     sync_from_backend();
     return AmsErrorHelper::success();
 }

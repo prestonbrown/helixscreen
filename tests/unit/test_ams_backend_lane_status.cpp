@@ -300,7 +300,10 @@ TEST_CASE_METHOD(HelixTestFixture, "a controller's listed commands are sent; not
         CHECK(b.commands.empty());
     }
     SECTION("a controller that does not list a command does not get it") {
+        CHECK(b.head_filament_ops(0).load == helix::FilamentOpSupport::Automatic);
         b.feed({{"capabilities", {"unload"}}});
+        CHECK(b.head_filament_ops(0).load == helix::FilamentOpSupport::Unavailable);
+        CHECK(b.head_filament_ops(0).unload == helix::FilamentOpSupport::Automatic);
         CHECK(b.load_filament(2).result == AmsResult::NOT_SUPPORTED);
         CHECK(b.commands.empty());
     }

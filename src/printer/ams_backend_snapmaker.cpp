@@ -202,7 +202,7 @@ void AmsBackendSnapmaker::on_started() {
 }
 
 void AmsBackendSnapmaker::on_lane_records_read_locked() {
-    helix::ams::bind_fingerprint_persistence(rfid_tracker_, override_store_, overrides_);
+    bind_fingerprints_locked(rfid_tracker_);
 }
 
 // Path Visualization

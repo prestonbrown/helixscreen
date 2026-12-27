@@ -676,6 +676,8 @@ class AmsBackendAfc : public AmsEngineBackend,
 
     [[nodiscard]] AmsError plan_load_locked(int slot_index, helix::JobPlan& plan) const;
     [[nodiscard]] AmsError plan_tool_change_locked(int tool_number, helix::JobPlan& plan) const;
+    /// @p plan is done with the nozzle of the head @p slot_index feeds.
+    void cool_lane_nozzle_locked(int slot_index, helix::JobPlan& plan) const;
     [[nodiscard]] AmsError plan_bypass_locked(bool on, helix::JobPlan& plan) const;
     /// The edit makes AFC read the spool from Spoolman.
     [[nodiscard]] static bool edit_fetches_spool(const SlotInfo& before, const SlotInfo& edited);

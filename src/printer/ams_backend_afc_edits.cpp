@@ -85,7 +85,8 @@ void AmsBackendAfc::clear_slot_override(int slot_index) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         helix::printer::SlotEntry* entry = slots_.get_mut(slot_index);
-        clear_override_locked(slot_index, entry ? &entry->info : nullptr);
+        clear_override_locked(slot_index, entry ? &entry->info : nullptr,
+                              helix::ams::WriteCause::User);
     }
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }

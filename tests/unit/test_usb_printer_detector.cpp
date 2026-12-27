@@ -15,10 +15,13 @@
 
 using namespace helix;
 
-TEST_CASE("USB printer detector knows the M110 and no unrelated id",
+TEST_CASE("USB printer detector knows the M110, the PM240 and no unrelated id",
           "[label-printer][usb-detect]") {
     CHECK(UsbPrinterDetector::is_known_printer(0x0493, 0x8760));
     CHECK(UsbPrinterDetector::get_printer_name(0x0493, 0x8760) == "Phomemo M110");
+    CHECK_FALSE(UsbPrinterDetector::is_tspl_printer(0x0493, 0x8760));
+    CHECK(UsbPrinterDetector::get_printer_name(0x3654, 0x2026) == "Polono PM240");
+    CHECK(UsbPrinterDetector::is_tspl_printer(0x3654, 0x2026));
     CHECK_FALSE(UsbPrinterDetector::is_known_printer(0x1234, 0x5678));
     CHECK(UsbPrinterDetector::get_printer_name(0x1234, 0x5678).empty());
     // 0483:5740 is ST's stock virtual COM port id, shared by unrelated boards. A

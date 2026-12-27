@@ -31,6 +31,7 @@
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/happy_hare_test_access.h"
+#include "test_helpers/held_clear_test_access.h"
 #include "test_helpers/mock_printer.h"
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
@@ -1457,6 +1458,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "only a changed spool id clears a Qidi overrid
 
         fire_vars(*harness, row.after);
         helix::ui::UpdateQueue::instance().drain();
+        // Only a swap starts the wait for a second reading.
+        const bool clear_held = helix::HeldClearTestAccess::timer(*harness) != nullptr;
+        CHECK(clear_held != row.override_kept);
+        if (clear_held) {
+            helix::HeldClearTestAccess::pass_delay(*harness);
+        }
 
         const auto kept = QidiBoxTestAccess::get_override(*harness, 0);
         CHECK(kept.has_value() == row.override_kept);

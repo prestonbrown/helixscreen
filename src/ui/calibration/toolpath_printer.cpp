@@ -15,6 +15,7 @@
 #include "core/text_io.h"
 #include "filament_database.h"
 #include "filament_op_heater.h"
+#include "flow_ratio.h"
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "material_settings_manager.h"
@@ -324,6 +325,14 @@ std::string ToolpathPrinter::material() const {
     return from ? from->material : presets::name(preset_);
 }
 
+std::string ToolpathPrinter::catalog_id() const {
+    if (const auto from = lane()) {
+        return AmsState::instance().get_backend()->get_slot_info(from->slot_index).catalog_id;
+    }
+    const auto branded = MaterialSettingsManager::instance().get_preset_filament(preset_);
+    return branded ? branded->filament_id : std::string();
+}
+
 tuning::MachineSetup ToolpathPrinter::machine_setup() const {
     tuning::MachineSetup m;
     auto temps = presets::slot_temps(preset_);
@@ -345,11 +354,15 @@ tuning::MachineSetup ToolpathPrinter::machine_setup() const {
     } else if (const auto head = tools.head_number_for_nozzle(m.heater)) {
         select_test_print_head(m, *head);
     }
-    add_test_print_commands(m);
+    add_test_print_commands(m, catalog_id());
     if (const auto from = lane()) {
         m.start_tool = from->current_tool_mapping;
     }
     return m;
+}
+
+void ToolpathPrinter::step_flow(int steps) {
+    flow_ratio::step(material(), catalog_id(), steps);
 }
 
 bool ToolpathPrinter::needs_filament() const {
@@ -438,15 +451,13 @@ void ToolpathPrinter::begin(const Request& request) {
         use(*from, job.filament_tool);
         if (const auto marks = marks_lane()) {
             use(*marks, job.marks_tool);
+            job.marks_flow_ratio = flow_ratio::ratio_for(
+                marks->material, backend->get_slot_info(marks->slot_index).catalog_id);
         }
     } else {
         const int head = std::max(0, job.machine.tool);
         routing_[head] = head;
-        const auto branded = MaterialSettingsManager::instance().get_preset_filament(preset_);
-        job.max_flow_mm3_s =
-            max_flow::limit_for(job.machine.material,
-                                branded ? branded->filament_id : std::string(), tool)
-                .mm3_s;
+        job.max_flow_mm3_s = max_flow::limit_for(job.machine.material, catalog_id(), tool).mm3_s;
     }
     job.clear_skew = request.clear_skew;
     job.define_object = state_.get_discovery().has_exclude_object();

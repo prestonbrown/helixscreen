@@ -69,6 +69,10 @@ using ToolpathLines = std::function<bool(const LineSink&)>;
 /// The lines of toolpath text, which must outlive the result.
 [[nodiscard]] ToolpathLines lines_of_text(std::string_view text);
 
+/// The flow the shipped toolpaths are sliced at; assemble() scales it to the print's
+/// (MachineSetup::flow_ratio). scripts/toolpath_assets.py refuses any other.
+inline constexpr double kSlicedFlowRatio = 0.98;
+
 struct PrintJob {
     tuning::MachineSetup machine;
     tuning::PrintArea bed;
@@ -86,6 +90,8 @@ struct PrintJob {
     std::optional<int> filament_tool;
     /// The tool for the part's markings; nullopt keeps the part's filament.
     std::optional<int> marks_tool;
+    /// The flow of that tool's filament; the machine's is the part's.
+    double marks_flow_ratio = kSlicedFlowRatio;
 };
 
 /// Whether @p accel is a limit the print file sets for its own moves, so a printer that

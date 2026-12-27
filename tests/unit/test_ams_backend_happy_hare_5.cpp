@@ -165,6 +165,13 @@ TEST_CASE("a Happy Hare tuning change before the document is read keeps what Moo
     const auto& o = HappyHareTestAccess::user_overrides(*rig.reg);
     REQUIRE(o.gear_from_spool_speed);
     CHECK(*o.gear_from_spool_speed == Catch::Approx(70.0f));
+
+    // A value Happy Hare refuses is not stored: it would be refused again at every connect.
+    rig.printer.client.fail_next("printer.gcode.script");
+    REQUIRE(rig.reg->execute_device_action("gear_from_spool_speed", std::any(75.0)).success());
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(rig.stored()["gear_from_spool_speed"]["value"] == Catch::Approx(70.0));
+    CHECK(*o.gear_from_spool_speed == Catch::Approx(70.0f));
 }
 
 TEST_CASE("a local Happy Hare tuning record moves to Moonraker once",
@@ -196,6 +203,7 @@ TEST_CASE("Happy Hare selector speed override survives a restart under either ke
         TuningRig first;
         first.connect(v3_linear_fixture());
         REQUIRE(first.reg->execute_device_action("selector_speed", std::any(180.0)).success());
+        helix::ui::UpdateQueue::instance().drain();
         return first.stored();
     }();
     CHECK(saved.contains("selector_move_speed"));

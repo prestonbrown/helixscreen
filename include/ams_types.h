@@ -2403,7 +2403,7 @@ struct EndlessSpoolCapabilities {
  */
 struct EndlessSpoolGroup {
     /// The backend's own group id when it has one (a Happy Hare group number),
-    /// otherwise -1 for a group we synthesised from directed edges.
+    /// otherwise -1 for a group we synthesized from directed edges.
     int id = -1;
 
     /// Global slot indices. For an `ordered` group this IS the succession
@@ -2411,8 +2411,8 @@ struct EndlessSpoolGroup {
     std::vector<int> members;
 
     /// true  - members[i] hands off to members[i+1]; the last member has no
-    ///         successor. AFC's `SET_RUNOUT` edge and the AD5X firmware match
-    ///         are directed, and become two-member ordered groups.
+    ///         successor. AFC's `SET_RUNOUT` edge is directed, and
+    ///         becomes a two-member ordered group.
     /// false - any member substitutes for any other. Happy Hare's gate group is
     ///         an undirected clique of arbitrary size.
     bool ordered = false;

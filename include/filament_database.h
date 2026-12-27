@@ -120,6 +120,10 @@ struct MaterialInfo {
     /// the overlay sets one. 0 = unknown. helix::max_flow resolves the limit.
     float max_flow_mm3_s = 0.0f;
 
+    /// The extrusion multiplier of OrcaSlicer's generic profile (`filament_flow_ratio`).
+    /// 0 = unknown. helix::flow_ratio resolves the one a test print uses.
+    float flow_ratio = 0.0f;
+
     /**
      * @brief Recommended nozzle temperature: print_temp when one is known,
      *        else the midpoint of the range
