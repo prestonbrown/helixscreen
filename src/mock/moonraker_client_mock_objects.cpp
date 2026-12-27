@@ -630,6 +630,10 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 const json toolchanger_sections = toolchanger_configfile_sections(self);
                 status_obj["configfile"]["settings"].merge_patch(toolchanger_sections);
                 status_obj["configfile"]["config"].merge_patch(toolchanger_sections);
+                status_obj["configfile"]["settings"].merge_patch(
+                    self->impl().m1d_config_sections(/*as_settings=*/true));
+                status_obj["configfile"]["config"].merge_patch(
+                    self->impl().m1d_config_sections(/*as_settings=*/false));
                 status_obj["configfile"]["config"].merge_patch(
                     input_button_configfile_sections(self));
                 status_obj["configfile"]["config"].merge_patch(
@@ -683,6 +687,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                     {"homed_axes", self->impl().get_homed_axes()},
                     {"extruder", self->impl().toolhead_extruder()}};
             }
+
+            self->impl().append_m1d_status(status_obj, objects);
 
             // stepper_enable (for motors_enabled state - immediate response to M84)
             if (objects.contains("stepper_enable")) {
@@ -1347,6 +1353,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 }
             }
 
+            self->impl().append_m1d_status(status_obj, objects);
+
             // gcode_move
             if (objects.contains("gcode_move")) {
                 status_obj["gcode_move"] = {{"speed", 100.0},
@@ -1510,6 +1518,10 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 const json toolchanger_sections = toolchanger_configfile_sections(self);
                 status_obj["configfile"]["settings"].merge_patch(toolchanger_sections);
                 status_obj["configfile"]["config"].merge_patch(toolchanger_sections);
+                status_obj["configfile"]["settings"].merge_patch(
+                    self->impl().m1d_config_sections(/*as_settings=*/true));
+                status_obj["configfile"]["config"].merge_patch(
+                    self->impl().m1d_config_sections(/*as_settings=*/false));
                 status_obj["configfile"]["config"].merge_patch(
                     input_button_configfile_sections(self));
                 status_obj["configfile"]["config"].merge_patch(
