@@ -19,9 +19,10 @@
 //   - min_extrude_temp 170 and min_temp 0 on every nozzle
 //   - [dual_carriage] travel X 60..360, and the offsets' sign
 //   - each [tool] reports fan: null
-//   - no probe, filament sensor or status fields for [nozzle_changer] and
-//     [auxiliary_feed]: the printer has an eddy probe and feeder switches whose
-//     Klipper names no source gives
+//   - no probe, filament sensor or status fields for [nozzle_changer]: the printer
+//     has an eddy probe whose Klipper name no source gives
+//   - the feeder ([auxiliary_feed], fields from Sovol's Klipper) rests, with
+//     channel n on nozzle n and channel 5 empty
 
 #include "core/text_io.h"
 #include "mock/moonraker_client_mock_impl.h"
@@ -143,6 +144,16 @@ void MoonrakerClientMock::Impl::append_m1d_status(json& status, const json& obje
     if (objects.contains("flexible_extruder")) {
         const int bound = m1d_bound_.load();
         status["flexible_extruder"] = {{"bound_heater", bound > 0 ? nozzle_name(bound) : ""}};
+    }
+    if (objects.contains("auxiliary_feed")) {
+        json& feed = status["auxiliary_feed"];
+        for (int n = 1; n <= kNozzles; ++n) {
+            feed["nozzle_to_channel"][std::to_string(n)] = n;
+            feed["switch_states"].push_back(n != 5);
+        }
+        feed["current_channel"] = 0;
+        feed["loading"] = false;
+        feed["unloading"] = false;
     }
     for (const char* fan : {"fan_generic fan0", "fan_generic fan1"}) {
         if (objects.contains(fan)) {

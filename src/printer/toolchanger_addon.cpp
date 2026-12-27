@@ -151,6 +151,8 @@ struct Provider {
     /// a status frame; nullptr for a machine without one.
     const char* lane_feed_object = nullptr;
     std::optional<LaneFeedReading> (*read_lane_feed)(const nlohmann::json& status) = nullptr;
+    /// Its maker and its slicer profile call the tools by their G-code names.
+    bool labeled_by_gcode = false;
 };
 
 // MedusaHC
@@ -456,7 +458,8 @@ const std::vector<Provider>& providers() {
          /*feed_mounts_head=*/false,
          /*homing_initializes=*/true,
          kM1dFeederObject,
-         m1d_read_lane_feed},
+         m1d_read_lane_feed,
+         /*labeled_by_gcode=*/true},
     };
     return table;
 }
@@ -535,7 +538,6 @@ void set_dock(std::vector<std::optional<bool>>& docks, int index, bool seated) {
     docks[static_cast<size_t>(index)] = seated;
 }
 
-/// Read the [medusahc] object.
 /// Sovol's feeder serves T1-T6 from channels 1-6; the fixed head T0 has no channel.
 /// `nozzle_to_channel` is keyed by nozzle number, which is the tool number, and
 /// `switch_states` lists the channels in order.
@@ -574,6 +576,7 @@ std::optional<LaneFeedReading> m1d_read_lane_feed(const nlohmann::json& status) 
     return r;
 }
 
+/// Read the [medusahc] object.
 std::optional<ToolReading> read_medusahc(const nlohmann::json& obj) {
     ToolReading r;
     bool saw_anything = false;
@@ -682,7 +685,9 @@ bool tools_named_by_gcode(const std::vector<std::string>& tool_names) {
 }
 
 helix::ui::ToolNumberStyle tool_number_style(const PrinterDiscovery& hw) {
-    if (hw.has_tool_changer() && !present(hw) && tools_named_by_gcode(hw.tool_names())) {
+    const Provider* p = match(hw);
+    if (hw.has_tool_changer() && (!p || p->labeled_by_gcode) &&
+        tools_named_by_gcode(hw.tool_names())) {
         return helix::ui::ToolNumberStyle::Gcode;
     }
     return helix::ui::ToolNumberStyle::Physical;

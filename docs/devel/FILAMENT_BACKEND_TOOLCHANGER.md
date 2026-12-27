@@ -420,6 +420,8 @@ switches on from the Klipper object list, and no other printer matches.
 | Filament feeder | `lane_feed_object` / `read_lane_feed` of the same row | `auxiliary_feed` |
 | Printer model | `sovol_m1d` in `assets/config/printer_database.json` | `nozzle_changer`, `flexible_extruder` |
 
+- **Tools show as T0 to T6**, the names Sovol and its slicer profile use
+  (`labeled_by_gcode` in the same row).
 - **Mount is `T<n>`.** `SELECT_TOOL` alone only moves klipper-toolchanger's bookkeeping and leaves
   the old nozzle on the carriage; Sovol's macro homes, parks and picks up, then calls it. There is
   no unmount and no `ASSIGN_TOOL` remap.

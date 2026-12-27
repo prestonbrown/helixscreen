@@ -159,6 +159,10 @@ TEST_CASE("only a T<n> klipper-toolchanger numbers its heads by G-code",
                                                   "pin_watch io", "extruder", "extruder1"}));
     REQUIRE(medusa.has_tool_changer());
     const auto numbered = changer_named({"T0", "T1", "T2", "T3"});
+    const auto m1d = discovery_of(
+        json::array({"toolchanger", "tool T0", "tool T1", "nozzle_changer", "flexible_extruder",
+                     "extruder", "heater_generic Nozzle_1", "gcode_macro _T_INNER"}));
+    REQUIRE(addon::present(m1d));
     struct Row {
         const char* name;
         PrinterDiscovery hw;
@@ -170,6 +174,7 @@ TEST_CASE("only a T<n> klipper-toolchanger numbers its heads by G-code",
         {"a configured tool name", changer_named({"T0", "Left"}), ToolNumberStyle::Physical},
         {"Creator 5", zmod_c5(), ToolNumberStyle::Physical},
         {"MedusaHC", medusa, ToolNumberStyle::Physical},
+        {"Sovol M1D", m1d, ToolNumberStyle::Gcode},
     };
     for (const Row& row : rows) {
         INFO(row.name);

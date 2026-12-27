@@ -272,8 +272,9 @@ bool present(const PrinterDiscovery& hw);
 /// True only for a non-empty list where every name has the generated shape ("T0".."T5").
 bool tools_named_by_gcode(const std::vector<std::string>& tool_names);
 
-/// Gcode when the printer is plain klipper-toolchanger (`has_tool_changer()`, no
-/// provider here claiming it) and every `[tool]` section is named T<n>; Physical
+/// Gcode when the printer runs klipper-toolchanger (`has_tool_changer()`), every
+/// `[tool]` section is named T<n>, and no provider here claims it but one whose
+/// machine is labeled that way (Sovol M1D); Physical
 /// otherwise. Discovery invents T<n> names for a multi-extruder printer with no
 /// `[tool]` sections, and those say nothing about how the machine is labeled.
 helix::ui::ToolNumberStyle tool_number_style(const PrinterDiscovery& hw);
