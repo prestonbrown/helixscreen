@@ -113,6 +113,8 @@ class WifiBackendNetworkManager : public WifiBackend {
     /// True while connect_thread_func() runs nmcli: its exit decides the join,
     /// so a status poll then reports a link it sees but does not announce it.
     std::atomic<bool> connect_in_flight_{false};
+    /// How long join_held() waits for the link to settle on the joined network.
+    std::chrono::milliseconds join_settle_time_{5000};
 
     // Cached scan results (protected by mutex)
     std::mutex networks_mutex_;
@@ -343,6 +345,12 @@ class WifiBackendNetworkManager : public WifiBackend {
     /// silently drop, or when a profile cannot be read: no retry then.
     bool replaceable_profiles(const std::vector<std::string>& uuids,
                               std::vector<std::string>& replaced);
+
+    /// Whether the interface is activated on `ssid`, DHCP answered or not, as
+    /// nmcli's exit 0 alone does not show. Polls until it is, for up to
+    /// join_settle_time_ but not past `deadline`. True too when the state
+    /// cannot be read at all, which leaves nmcli's answer standing.
+    bool join_held(const std::string& ssid, std::chrono::steady_clock::time_point deadline);
 
     // Delete a saved connection profile, selected by "id" (its name) or "uuid".
     // Best-effort, fork/exec to avoid shell injection with caller-supplied SSIDs.

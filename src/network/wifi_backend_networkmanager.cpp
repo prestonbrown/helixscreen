@@ -853,6 +853,37 @@ bool WifiBackendNetworkManager::delete_connection_profile(const char* selector,
     return nmcli.exit_code() == 0;
 }
 
+bool WifiBackendNetworkManager::join_held(const std::string& ssid,
+                                          std::chrono::steady_clock::time_point deadline) {
+    deadline = std::min(deadline, std::chrono::steady_clock::now() + join_settle_time_);
+    bool state_read = false;
+    while (connect_active_) {
+        if (const auto status = poll_status_now()) {
+            state_read = true;
+            if (status->connected) {
+                if (status->ssid == ssid) {
+                    return true;
+                }
+                // A hidden network can be listed without its SSID, leaving the
+                // profile's name in the status, so ask whose profile is up.
+                const auto active =
+                    parse_terse_fields(exec_nmcli("-t -f UUID,DEVICE connection show --active"));
+                for (const auto& uuid : saved_profile_uuids(ssid)) {
+                    const auto it = active.find(uuid);
+                    if (it != active.end() && it->second == wifi_interface_) {
+                        return true;
+                    }
+                }
+            }
+        }
+        if (std::chrono::steady_clock::now() >= deadline) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    }
+    return !state_read;
+}
+
 void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::string password,
                                                     bool is_hidden, bool saved_join) {
     spdlog::debug("[WifiBackend] NM: Connect thread started for '{}'", helix::redact::ssid(ssid));
@@ -919,6 +950,9 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     // after 45 s, so the retry gets what is left of a 40 s budget, or none.
     constexpr auto kJoinBudget = std::chrono::seconds(40);
     constexpr auto kMinRetryTime = std::chrono::seconds(10);
+    // The last moment to check a join and still answer inside the 45 s.
+    const auto confirm_deadline = join_start + std::chrono::seconds(43);
+    std::optional<bool> held;
     if (!retried && !old_profiles.empty() && may_retry_on_fresh_profile(attempt)) {
         std::vector<std::string> replaced;
         const bool replaceable = replaceable_profiles(old_profiles, replaced);
@@ -941,9 +975,12 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                 try_nmcli_connect(ssid, password, is_hidden, fresh_name, retry_time);
             if (fresh.exit_code == 0) {
                 attempt = fresh;
-                if (!connect_active_) {
-                    return; // canceled: the old profiles stay
-                }
+                held = join_held(ssid, confirm_deadline);
+            }
+            if (!connect_active_) {
+                return; // canceled: the old profiles stay
+            }
+            if (held.value_or(false)) {
                 size_t deleted = 0;
                 for (const auto& uuid : replaced) {
                     deleted += delete_connection_profile("uuid", uuid) ? 1 : 0;
@@ -952,7 +989,8 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                              "{} old profile(s)",
                              helix::redact::ssid(ssid), deleted, replaced.size());
             } else {
-                // nmcli keeps a profile it made for a failed join.
+                // nmcli keeps a profile it made for a join that failed or did
+                // not hold.
                 delete_connection_profile("id", fresh_name);
                 if (!connect_active_) {
                     return;
@@ -974,8 +1012,22 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
     }
 
     if (attempt.exit_code == 0) {
-        spdlog::info("[WifiBackend] NM: Connected to '{}'", helix::redact::ssid(ssid));
-        fire_event("CONNECTED", helix::wifi::wifi_connected_event_data(ssid));
+        if (!held) {
+            held = join_held(ssid, confirm_deadline);
+        }
+        if (!connect_active_) {
+            return;
+        }
+        if (*held) {
+            spdlog::info("[WifiBackend] NM: Connected to '{}'", helix::redact::ssid(ssid));
+            fire_event("CONNECTED", helix::wifi::wifi_connected_event_data(ssid));
+        } else {
+            // No reason was given, so none is claimed: least of all a wrong password.
+            spdlog::warn("[WifiBackend] NM: nmcli joined '{}' but {} is not on it",
+                         helix::redact::ssid(ssid), wifi_interface_);
+            fire_event("CONNECT_FAILED", helix::wifi::wifi_connect_failed_event_data(
+                                             WiFiResult::CONNECTION_FAILED, ""));
+        }
         request_status_refresh();
         return;
     }
