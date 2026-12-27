@@ -633,6 +633,7 @@
   <translation tag="Back" tr="Geri"/>
   <translation tag="Back to start height" tr="Başlangıç yüksekliğine dön"/>
   <translation tag="Back up one step" tr="Bir adım geri dön"/>
+  <translation tag="Background" tr="Arka plan"/>
   <translation tag="Backtrace: {} frames" tr="Hata çağrı izi: {} kare"/>
   <translation tag="Backup Feeder" tr="Yedek Besleyici"/>
   <translation tag="Backup Gate" tr="Yedek Geçit"/>
@@ -993,6 +994,7 @@
   <translation tag="Cannot tell from these readings." tr="Bu ölçümlerden anlaşılamıyor."/>
   <translation tag="Cannot unload while a print is active" tr="Baskı devam ederken filament boşaltılamaz"/>
   <translation tag="Capabilities: " tr="Özellikler: "/>
+  <translation tag="Card Corners" tr="Kart köşeleri"/>
   <translation tag="Carriage empty" tr="Taşıyıcı boş"/>
   <translation tag="Carriage empty · tap a head" tr="Taşıyıcı boş · bir kafaya dokunun"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" tr="Cartographer tarama kalibrasyonu başlatıldı — Z ofsetini ilgili panelden ayarlayın"/>
@@ -1527,6 +1529,7 @@
   <translation tag="Creating bed mesh..." tr="Tabla yüzey haritası oluşturuluyor..."/>
   <translation tag="Creating spool..." tr="Makara oluşturuluyor..."/>
   <translation tag="Critical hardware missing: {}" tr="Kritik donanım eksik: {}"/>
+  <translation tag="Crossed" tr="Kesişen"/>
   <translation tag="Ctrl" tr="Ctrl"/>
   <translation tag="Currency" tr="Para birimi"/>
   <translation tag="Current" tr="Geçerli"/>
@@ -2702,6 +2705,7 @@
   <translation tag="Hours left" tr="Kalan saat"/>
   <translation tag="How Z-axis movement is displayed" tr="Z ekseni hareketinin gösterim biçimi"/>
   <translation tag="How action buttons are drawn" tr="Eylem düğmelerinin görünümü"/>
+  <translation tag="How card outlines meet" tr="Kart çizgilerinin birleşme şekli"/>
   <translation tag="How far and how fast a lane ejects" tr="Kanalın ne kadar uzağa ve ne hızda filament çıkardığı"/>
   <translation tag="How far filament is pushed back into the box on eject" tr="Çıkarma sırasında filamentin kutuya ne kadar geri itileceği"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" tr="Çıkarma sırasında filamentin kutuya geri itilme mesafesi (mm)"/>
@@ -4057,6 +4061,7 @@
   <translation tag="Panels and Clips" tr="Paneller ve Klipsler"/>
   <translation tag="Panels and Corners" tr="Paneller ve Köşeler"/>
   <translation tag="Panels, clips and covers" tr="Paneller, klipsler ve kapaklar"/>
+  <translation tag="Paper" tr="Kâğıt"/>
   <translation tag="Paper Test Calibration" tr="Kâğıt Testi Kalibrasyonu"/>
   <translation tag="Paper drags: done" tr="Kâğıt sürtünüyor: tamam"/>
   <translation tag="Parameters" tr="Parametreler"/>
@@ -4150,6 +4155,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." tr="PEI plakayı yeniden ısıtmalı tablaya yerleştirin."/>
   <translation tag="Place the spools" tr="Makaraları yerleştirin"/>
   <translation tag="Placed" tr="Yerleştirildi"/>
+  <translation tag="Plain" tr="Düz"/>
   <translation tag="Plate moves and presets lift to this height first" tr="Tabla hareketlerinde ve ön ayarlarda önce bu yüksekliğe çıkılır"/>
   <translation tag="Plate {}" tr="Tabla {}"/>
   <translation tag="Platform" tr="Platform"/>
@@ -5346,6 +5352,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." tr="{} yuvası için filament türü belirlenmediğinden baskı sürdürülemiyor. Filament panelinde malzemeyi ayarlayıp baskıyı sürdürün."/>
   <translation tag="Slots" tr="Yuvalar"/>
   <translation tag="Slow pull" tr="Yavaş çekiş"/>
+  <translation tag="Small Text" tr="Küçük metin"/>
   <translation tag="Small labels help keep controls calm and focused." tr="Küçük etiketler, kontrol ekranının sade ve anlaşılır kalmasına yardımcı olur."/>
   <translation tag="Smooth Cool" tr="Pürüzsüz Cool"/>
   <translation tag="Smooth Cool Plate" tr="Pürüzsüz Cool plaka"/>
@@ -5692,6 +5699,7 @@
   <translation tag="Target Temperature" tr="Hedef sıcaklık"/>
   <translation tag="Target Version" tr="Hedef sürüm"/>
   <translation tag="Target humidity" tr="Hedef nem"/>
+  <translation tag="Technical" tr="Teknik"/>
   <translation tag="Telemetry" tr="Telemetri"/>
   <translation tag="Telemetry Data" tr="Telemetri verileri"/>
   <translation tag="Telemetry Disabled" tr="Telemetri Devre Dışı"/>
@@ -6716,6 +6724,7 @@
   <translation tag="Type" tr="Tür"/>
   <translation tag="Type to preview input field..." tr="Giriş alanını önizlemek için yazın..."/>
   <translation tag="Type:" tr="Tür:"/>
+  <translation tag="Typeface of labels and details" tr="Etiket ve ayrıntıların yazı tipi"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." tr="{} ekstrüder için tipik aralık ({:.2f}-{:.2f})."/>
   <translation tag="UI Scale" tr="Arayüz Ölçeği"/>
   <translation tag="UI Sounds" tr="Arayüz Sesleri"/>
@@ -7007,6 +7016,7 @@
   <translation tag="What happens next" tr="Sonra ne olacak"/>
   <translation tag="What happens when a print ends" tr="Baskı bittiğinde ne olur"/>
   <translation tag="What it does" tr="Ne işe yarar"/>
+  <translation tag="What shows behind the cards" tr="Kartların arkasında görünen"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." tr="Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan, bulunmayan bir kafa kullanan ya da başka bir nozul boyutu için dilimlenmiş dosya gönderirse dosyayı sakla fakat baskıyı başlatma."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." tr="Etkinse yalnızca makro çalışır. Devre dışıysa önce sıcaklıklar ayarlanır, sonra makro çalıştırılır."/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" tr="Bir hatta filament girdiğinde ve yazıcı hangi makara olduğunu anlayamadığında"/>

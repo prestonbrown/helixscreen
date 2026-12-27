@@ -19,9 +19,8 @@
     <!-- Info card -->
     <!-- At 480x272 the spacers drop out so the card fits above the footer unscrolled. -->
     <ui_card width="100%"
-             flex_grow="1" style_radius="#border_radius" style_pad_all="#space_xl" style_pad_gap="#space_sm"
-             flex_flow="column" style_flex_main_place="center" style_flex_cross_place="center"
-             style_flex_track_place="center">
+             flex_grow="1" style_pad_all="#space_xl" style_pad_gap="#space_sm" flex_flow="column"
+             style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center">
 
       <!-- Logo image - 64x64 icons, use min_width/min_height to prevent clipping -->
       <lv_image name="ams_logo" width="64" height="64" style_min_width="64" style_min_height="64" inner_align="center">

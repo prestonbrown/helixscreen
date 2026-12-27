@@ -37,6 +37,7 @@
 #include "splash_screen.h"
 #include "system/child_process.h"
 #include "theme_manager.h"
+#include "theme_paper.h"
 #include "xml_registration.h"
 
 #include <spdlog/spdlog.h>
@@ -425,6 +426,7 @@ bool Application::init_theme() {
     theme_manager_init(m_display->display(), dark_mode);
 
     theme_manager_apply_bg_color(m_screen, "screen_bg", LV_PART_MAIN);
+    helix::theme_paper_attach(m_screen);
 
     // Show LVGL splash screen only when no external splash process is running.
     // On embedded targets, helix-splash provides visual coverage during startup;

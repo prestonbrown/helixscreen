@@ -693,6 +693,7 @@ translations:
   "BLUETOOTH PRINTERS": "BLUETOOTH YAZICILAR"
   "BLUETOOTH SCANNERS": "BLUETOOTH TARAYICILAR"
   "Back": "Geri"
+  Background: 'Arka plan'
   "Backtrace: {} frames": "Hata çağrı izi: {} kare"
   "Backup Feeder": "Yedek Besleyici"
   "Backup Gate": "Yedek Geçit"
@@ -1053,6 +1054,7 @@ translations:
   Cannot tell from these readings.: "Bu ölçümlerden anlaşılamıyor."
   "Cannot unload while a print is active": "Baskı devam ederken filament boşaltılamaz"
   "Capabilities: ": "Özellikler: "
+  Card Corners: 'Kart köşeleri'
   "Carriage empty": "Taşıyıcı boş"
   "Carriage empty · tap a head": "Taşıyıcı boş · bir kafaya dokunun"
   "Cartographer scan calibrate sent — use Z-Offset panel to adjust": "Cartographer tarama kalibrasyonu başlatıldı — Z ofsetini ilgili panelden ayarlayın"
@@ -1644,6 +1646,7 @@ translations:
   "Creating bed mesh...": "Tabla yüzey haritası oluşturuluyor..."
   "Creating spool...": "Makara oluşturuluyor..."
   "Critical hardware missing: {}": "Kritik donanım eksik: {}"
+  Crossed: 'Kesişen'
   "Ctrl": "Ctrl"
   "Currency": "Para birimi"
   "Current": "Geçerli"
@@ -2802,6 +2805,7 @@ translations:
   "Hours left": "Kalan saat"
   "How Z-axis movement is displayed": "Z ekseni hareketinin gösterim biçimi"
   How action buttons are drawn: 'Eylem düğmelerinin görünümü'
+  How card outlines meet: 'Kart çizgilerinin birleşme şekli'
   "How far and how fast a lane ejects": "Kanalın ne kadar uzağa ve ne hızda filament çıkardığı"
   "How far filament is pushed back into the box on eject": "Çıkarma sırasında filamentin kutuya ne kadar geri itileceği"
   "How far filament is pushed back into the box on eject (mm)": "Çıkarma sırasında filamentin kutuya geri itilme mesafesi (mm)"
@@ -4158,6 +4162,7 @@ translations:
   "Panels and Clips": "Paneller ve Klipsler"
   "Panels and Corners": "Paneller ve Köşeler"
   "Panels, clips and covers": "Paneller, klipsler ve kapaklar"
+  Paper: 'Kâğıt'
   "Paper Test Calibration": "Kâğıt Testi Kalibrasyonu"
   "Paper drags: done": "Kâğıt sürtünüyor: tamam"
   "Parameters": "Parametreler"
@@ -4250,6 +4255,7 @@ translations:
   "Place the PEI sheet back onto the heated bed.": "PEI plakayı yeniden ısıtmalı tablaya yerleştirin."
   "Place the spools": "Makaraları yerleştirin"
   "Placed": "Yerleştirildi"
+  Plain: 'Düz'
   "Plate moves and presets lift to this height first": "Tabla hareketlerinde ve ön ayarlarda önce bu yüksekliğe çıkılır"
   "Plate {}": "Tabla {}"
   "Platform": "Platform"
@@ -5444,6 +5450,7 @@ translations:
   : "{} yuvası için filament türü belirlenmediğinden baskı sürdürülemiyor. Filament panelinde malzemeyi ayarlayıp baskıyı sürdürün."
   "Slots": "Yuvalar"
   "Slow pull": "Yavaş çekiş"
+  Small Text: 'Küçük metin'
   "Small labels help keep controls calm and focused.": "Küçük etiketler, kontrol ekranının sade ve anlaşılır kalmasına yardımcı olur."
   "Snapmaker SnapSwap": "Snapmaker SnapSwap"
   "Snapmaker U1": "Snapmaker U1"
@@ -5782,6 +5789,7 @@ translations:
   "Target Temperature": "Hedef sıcaklık"
   "Target Version": "Hedef sürüm"
   "Target humidity": "Hedef nem"
+  Technical: 'Teknik'
   "Telemetry": "Telemetri"
   "Telemetry Data": "Telemetri verileri"
   "Telemetry Disabled": "Telemetri Devre Dışı"
@@ -6828,6 +6836,7 @@ translations:
   "Type": "Tür"
   "Type to preview input field...": "Giriş alanını önizlemek için yazın..."
   "Type:": "Tür:"
+  Typeface of labels and details: 'Etiket ve ayrıntıların yazı tipi'
   "Typical for a {} extruder ({:.2f}-{:.2f}).": "{} ekstrüder için tipik aralık ({:.2f}-{:.2f})."
   "UI Scale": "Arayüz Ölçeği"
   "UI Sounds": "Arayüz Sesleri"
@@ -7108,6 +7117,7 @@ translations:
   "What happens next": "Sonra ne olacak"
   "What happens when a print ends": "Baskı bittiğinde ne olur"
   "What it does": "Ne işe yarar"
+  What shows behind the cards: 'Kartların arkasında görünen'
   ? "When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it."
   : "Dilimleyici, yazıcının hareket veya sıcaklık sınırlarını aşan, bulunmayan bir kafa kullanan ya da başka bir nozul boyutu için dilimlenmiş dosya gönderirse dosyayı sakla fakat baskıyı başlatma."
   "When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.": "Etkinse yalnızca makro çalışır. Devre dışıysa önce sıcaklıklar ayarlanır, sonra makro çalıştırılır."

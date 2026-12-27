@@ -68,8 +68,9 @@ void temp_graph_config_init_subjects() {
         });
 }
 
+/// The swatch as the graph draws it; a row is saved as temp_graph_series_hex().
 uint32_t series_rgb(int color_idx) {
-    return temp_graph_series_hex(color_idx);
+    return lv_color_to_u32(temp_graph_series_color(color_idx)) & 0xFFFFFF;
 }
 
 } // namespace
@@ -180,8 +181,9 @@ nlohmann::json TempGraphSettingsOverlay::build_config() const {
     nlohmann::json sensors = nlohmann::json::array();
     for (size_t i = 0; i < rows_.size(); ++i) {
         const auto& row = rows_[i];
-        sensors.push_back(TempGraphWidget::sensor_row(
-            row.name, lv_subject_get_int(s_cfg_on.at(i)) != 0, series_rgb(row.color_idx)));
+        sensors.push_back(TempGraphWidget::sensor_row(row.name,
+                                                      lv_subject_get_int(s_cfg_on.at(i)) != 0,
+                                                      temp_graph_series_hex(row.color_idx)));
     }
 
     nlohmann::json config = config_;

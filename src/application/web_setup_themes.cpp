@@ -129,6 +129,17 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
             }
             palette[token] = *c;
         }
+        for (const char* token : ModePalette::temp_color_names()) {
+            const auto c = p->find(token);
+            if (c == p->end()) {
+                continue; // the stock color
+            }
+            if (!is_hex_color(*c)) {
+                why = std::string(mode) + "." + token + " needs a #RRGGBB color";
+                return std::nullopt;
+            }
+            palette[token] = *c;
+        }
         out[mode] = std::move(palette);
         any_mode = true;
     }
@@ -162,8 +173,8 @@ std::optional<nlohmann::json> rebuild_theme(const nlohmann::json& t,
         !int_in("button_radius_size", 0, BorderRadiusSizes::count() - 1)) {
         return std::nullopt;
     }
-    for (const char* key :
-         {"handle_style", "handle_color", "card_style", "button_style", "progress_style"}) {
+    for (const char* key : {"handle_style", "handle_color", "card_style", "button_style",
+                            "progress_style", "background_style", "card_corners", "small_text"}) {
         const auto v = t.find(key);
         if (v == t.end()) {
             continue;

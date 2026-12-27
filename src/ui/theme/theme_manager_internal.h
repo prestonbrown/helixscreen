@@ -8,6 +8,7 @@
 // through include/theme_manager.h.
 
 #include "active_theme.h"
+#include "core/breakpoint.h"
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "lvgl/lvgl.h"
@@ -41,6 +42,21 @@ inline constexpr int kSizeSuffixCount = sizeof(kSizeSuffixes) / sizeof(kSizeSuff
 /// Drop the live recolor's memo of the faces the muted text tokens name, so the
 /// next recolor reads them again; called whenever those tokens are re-pointed.
 void invalidate_muted_text_fonts();
+
+/// The temp_cool color constant: the active theme's, or temp_gradient_cold, which has
+/// to be registered first.
+void register_temp_cool(lv_xml_component_scope_t* scope, bool dark_mode);
+
+/// Give a small text token (font_small, font_xs) the face the theme asks for: returns
+/// the registered name of the one font object that token always points at, holding
+/// @p standard_face or its technical counterpart. Any other token, or a face that is
+/// not registered, returns @p standard_face. @p tier is the cramped-axis breakpoint.
+const char* bind_small_text_face(const std::string& token, const char* standard_face,
+                                 UiBreakpoint tier);
+
+/// Refill both small text fonts for the active theme. Text already on screen
+/// follows at the next style report, since its styles hold the same objects.
+void refresh_small_text_faces();
 
 /// Tier number of a size suffix, or -1 when `suffix` is not on the ladder.
 int tier_for_suffix(const char* suffix);

@@ -28,7 +28,7 @@
   <view name="card_root"
         extends="ui_card" height="#card_height" style_flex_basis="#card_base_width" flex_grow="1"
         style_min_width="#card_min_width" style_max_width="#card_max_width" style_pad_all="0" style_border_width="0"
-        style_radius="#border_radius" style_bg_opa="0" clickable="true">
+        style_bg_opa="0" clickable="true">
     <!-- Pre-rendered gradient background (LVGL native .bin for instant blitting)
          Source updated at runtime by C++ based on theme mode (dark/light) and card size.
          Rendered at the card's exact size, so it draws 1:1: a stretched image lays the

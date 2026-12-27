@@ -695,6 +695,7 @@ translations:
   Back: 返回
   Back to start height: 回到起始高度
   Back up one step: 后退一步
+  Background: '背景'
   'Backtrace: {} frames': '回溯: {} 帧'
   Backup Feeder: 备用送料器
   Backup Gate: 备用通道
@@ -1056,6 +1057,7 @@ translations:
   Cannot tell from these readings.: '无法根据这些读数判断。'
   Cannot unload while a print is active: 打印时无法卸载
   'Capabilities: ': '功能: '
+  Card Corners: '卡片边角'
   Carriage empty: 未装载打印头
   Carriage empty · tap a head: '未装载打印头 · 点击一个打印头'
   Cartographer scan calibrate sent — use Z-Offset panel to adjust: Cartographer扫描校准已发送 — 使用Z偏移面板进行调整
@@ -1655,6 +1657,7 @@ translations:
   Creating bed mesh...: 正在创建热床网格...
   Creating spool...: 正在创建料盘…
   'Critical hardware missing: {}': '缺少关键硬件: {}'
+  Crossed: '相交'
   Ctrl: 'Ctrl'
   Currency: "货币"
   Current: 当前
@@ -2836,6 +2839,7 @@ translations:
   Hours left: '剩余小时'
   How Z-axis movement is displayed: Z 轴移动的显示方式
   How action buttons are drawn: '操作按钮的显示方式'
+  How card outlines meet: '卡片边框的相交方式'
   How far and how fast a lane ejects: "料道弹出的距离和速度"
   How far filament is pushed back into the box on eject: "弹出时耗材被推回料盒的距离"
   How far filament is pushed back into the box on eject (mm): 将耗材在弹出时推回料盒的距离 (mm)
@@ -4218,6 +4222,7 @@ translations:
   Panels and Clips: '面板和夹子'
   Panels and Corners: '面板和角块'
   Panels, clips and covers: '面板、夹子和盖板'
+  Paper: '纸张'
   Paper Test Calibration: 纸张测试校准
   'Paper drags: done': "纸有阻力：完成"
   Parameters: 参数
@@ -4311,6 +4316,7 @@ translations:
   Place the spools: 放置料盘
 
   Placed: 已放置
+  Plain: '纯色'
   Plate moves and presets lift to this height first: 热床上的移动和预设会先抬升到此高度
   Plate {}: '第 {} 号板'
   Platform: 平台
@@ -5511,6 +5517,7 @@ translations:
   : '槽位 {} 未设置耗材类型，打印机不会恢复。请在耗材面板中设置其材料，然后恢复打印。'
   Slots: 槽位
   Slow pull: '慢速回抽'
+  Small Text: '小号文字'
   Small labels help keep controls calm and focused.: 小标签有助于保持控件简洁专注。
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
@@ -5857,6 +5864,7 @@ translations:
   Target Temperature: 目标温度
   Target Version: 目标版本
   Target humidity: 目标湿度
+  Technical: '等宽'
   Telemetry: 遥测
   Telemetry Data: 遥测数据
   Telemetry Disabled: 遥测已禁用
@@ -6953,6 +6961,7 @@ translations:
   Type: 类型
   Type to preview input field...: 输入以预览输入框...
   'Type:': '类型:'
+  Typeface of labels and details: '标签和详情的字体'
   Typical for a {} extruder ({:.2f}-{:.2f}).: '属于 {} 挤出机的典型范围（{:.2f}-{:.2f}）。'
   UI Scale: 界面缩放
   UI Sounds: 界面声音
@@ -7227,6 +7236,7 @@ translations:
   What happens next: '接下来会发生什么'
   What happens when a print ends: '打印结束时的操作'
   What it does: 作用
+  What shows behind the cards: '卡片后面显示的内容'
   ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   : '当切片软件上传并启动的文件超出此打印机的行程、加热超过其上限、使用不存在的工具或是为其他喷嘴尺寸切片时，保留文件但不开始打印。'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: 启用时仅运行宏。禁用时先设置温度，然后运行宏。

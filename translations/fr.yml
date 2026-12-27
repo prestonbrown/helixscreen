@@ -150,6 +150,7 @@ translations:
   'Save LED macros from a browser?': 'Enregistrer des macros LED depuis un navigateur ?'
   'Spool {}': 'Bobine {}'
   Summary: Résumé
+  Technical: 'Technique'
   Telemetry: Télémétrie
   That job is no longer in the queue.: 'Ce travail n''est plus dans la file d''attente.'
   'The dryer''s spools could not be saved': 'Les bobines du séchoir n''ont pas pu être enregistrées'
@@ -734,6 +735,7 @@ translations:
   Back: Retour
   Back to start height: Revenir à la hauteur de départ
   Back up one step: Remonter d'un cran
+  Background: 'Arrière-plan'
   'Backtrace: {} frames': 'Trace : {} frames'
   Backup Feeder: Alimentateur de secours
   Backup Gate: Gate de secours
@@ -1091,6 +1093,7 @@ translations:
   Cannot tell from these readings.: Impossible à dire avec ces mesures.
   Cannot unload while a print is active: 'Impossible de décharger : une impression est en cours'
   'Capabilities: ': 'Capacités : '
+  Card Corners: 'Coins des cartes'
   Carriage empty: Chariot vide
   Carriage empty · tap a head: 'Chariot vide · touchez une tête'
   Cartographer scan calibrate sent — use Z-Offset panel to adjust: Cartographer calibrage scan envoyé — utilisez le panneau Z-Offset pour ajuster
@@ -1685,6 +1688,7 @@ translations:
   Creating bed mesh...: Création du maillage du plateau...
   Creating spool...: Création de la bobine...
   'Critical hardware missing: {}': 'Matériel critique manquant : {}'
+  Crossed: 'Croisés'
   Ctrl: 'Ctrl'
   Currency: "Devise"
   Current: Actuelle
@@ -2858,6 +2862,7 @@ translations:
   Hours left: 'Heures restantes'
   How Z-axis movement is displayed: Mode d'affichage du mouvement de l'axe Z
   How action buttons are drawn: 'Apparence des boutons d''action'
+  How card outlines meet: 'Jonction des contours des cartes'
   How far and how fast a lane ejects: "Distance et vitesse d'éjection d'une voie"
   How far filament is pushed back into the box on eject: "Distance de recul du filament dans la boîte à l'éjection"
   How far filament is pushed back into the box on eject (mm): À quelle distance le filament est repoussé dans la boîte lors de l'éjection (mm)
@@ -4231,6 +4236,7 @@ translations:
   Panels and Clips: 'Panneaux et clips'
   Panels and Corners: 'Panneaux et coins'
   Panels, clips and covers: 'Panneaux, clips et caches'
+  Paper: 'Papier'
   Paper Test Calibration: Calibration par test papier
   'Paper drags: done': "Le papier frotte : terminé"
   Parameters: Paramètres
@@ -4323,6 +4329,7 @@ translations:
   Place the spools: Posez les bobines
 
   Placed: Placé
+  Plain: 'Uni'
   Plate moves and presets lift to this height first: 'Les déplacements sur le plateau et les préréglages montent d''abord à cette hauteur'
   Plate {}: 'Plateau {}'
   Platform: Plateforme
@@ -5516,6 +5523,7 @@ translations:
   : 'Le slot {} n''a aucun type de filament défini, l''imprimante ne reprendra donc pas. Définissez son matériau dans le panneau filament, puis reprenez l''impression.'
   Slots: Slots
   Slow pull: 'Retrait lent'
+  Small Text: 'Petit texte'
   Small labels help keep controls calm and focused.: Les petites étiquettes aident à garder les contrôles calmes et concentrés.
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
@@ -6955,6 +6963,7 @@ translations:
   Type: Type
   Type to preview input field...: Tapez pour prévisualiser le champ de saisie...
   'Type:': 'Type :'
+  Typeface of labels and details: 'Police des libellés et des détails'
   Typical for a {} extruder ({:.2f}-{:.2f}).: 'Typique d''un extrudeur {} ({:.2f}-{:.2f}).'
   UI Scale: Échelle de l'interface
   UI Sounds: Sons de l'interface
@@ -7229,6 +7238,7 @@ translations:
   What happens next: 'Ce qui se passe ensuite'
   What happens when a print ends: 'Ce qui se passe à la fin d''une impression'
   What it does: Ce que ça fait
+  What shows behind the cards: 'Ce qui apparaît derrière les cartes'
   ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   : 'Quand un trancheur envoie et lance un fichier qui dépasse la course de cette imprimante, chauffe au-delà de ses limites, utilise un outil absent ou a été tranché pour une autre taille de buse, garder le fichier sans le lancer.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Quand activé, seule la macro s'exécute. Quand désactivé, les températures sont définies d'abord, puis la macro s'exécute.

@@ -206,6 +206,10 @@ lv_color_t helix::field_outline_color(lv_color_t text_subtle, lv_color_t screen_
     return c;
 }
 
+lv_color_t helix::slider_track_color(lv_color_t border, lv_color_t elevated_bg) {
+    return lv_color_mix(border, elevated_bg, LV_OPA_40);
+}
+
 lv_color_t helix::readable_accent_text(lv_color_t accent, lv_color_t fill, bool dark) {
     return contrast_adjusted_text_for_ratio(accent, fill, kAccentTextContrastThreshold, dark);
 }

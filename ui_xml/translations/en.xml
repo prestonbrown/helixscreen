@@ -633,6 +633,7 @@
   <translation tag="Back" en="Back"/>
   <translation tag="Back to start height" en="Back to start height"/>
   <translation tag="Back up one step" en="Back up one step"/>
+  <translation tag="Background" en="Background"/>
   <translation tag="Backtrace: {} frames" en="Backtrace: {} frames"/>
   <translation tag="Backup Feeder" en="Backup Feeder"/>
   <translation tag="Backup Gate" en="Backup Gate"/>
@@ -993,6 +994,7 @@
   <translation tag="Cannot tell from these readings." en="Cannot tell from these readings."/>
   <translation tag="Cannot unload while a print is active" en="Cannot unload while a print is active"/>
   <translation tag="Capabilities: " en="Capabilities: "/>
+  <translation tag="Card Corners" en="Card Corners"/>
   <translation tag="Carriage empty" en="Carriage empty"/>
   <translation tag="Carriage empty · tap a head" en="Carriage empty · tap a head"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" en="Cartographer scan calibrate sent — use Z-Offset panel to adjust"/>
@@ -1527,6 +1529,7 @@
   <translation tag="Creating bed mesh..." en="Creating bed mesh..."/>
   <translation tag="Creating spool..." en="Creating spool..."/>
   <translation tag="Critical hardware missing: {}" en="Critical hardware missing: {}"/>
+  <translation tag="Crossed" en="Crossed"/>
   <translation tag="Ctrl" en="Ctrl"/>
   <translation tag="Currency" en="Currency"/>
   <translation tag="Current" en="Current"/>
@@ -2702,6 +2705,7 @@
   <translation tag="Hours left" en="Hours left"/>
   <translation tag="How Z-axis movement is displayed" en="How Z-axis movement is displayed"/>
   <translation tag="How action buttons are drawn" en="How action buttons are drawn"/>
+  <translation tag="How card outlines meet" en="How card outlines meet"/>
   <translation tag="How far and how fast a lane ejects" en="How far and how fast a lane ejects"/>
   <translation tag="How far filament is pushed back into the box on eject" en="How far filament is pushed back into the box on eject"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" en="How far filament is pushed back into the box on eject (mm)"/>
@@ -4057,6 +4061,7 @@
   <translation tag="Panels and Clips" en="Panels and Clips"/>
   <translation tag="Panels and Corners" en="Panels and Corners"/>
   <translation tag="Panels, clips and covers" en="Panels, clips and covers"/>
+  <translation tag="Paper" en="Paper"/>
   <translation tag="Paper Test Calibration" en="Paper Test Calibration"/>
   <translation tag="Paper drags: done" en="Paper drags: done"/>
   <translation tag="Parameters" en="Parameters"/>
@@ -4150,6 +4155,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." en="Place the PEI sheet back onto the heated bed."/>
   <translation tag="Place the spools" en="Place the spools"/>
   <translation tag="Placed" en="Placed"/>
+  <translation tag="Plain" en="Plain"/>
   <translation tag="Plate moves and presets lift to this height first" en="Plate moves and presets lift to this height first"/>
   <translation tag="Plate {}" en="Plate {}"/>
   <translation tag="Platform" en="Platform"/>
@@ -5346,6 +5352,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." en="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print."/>
   <translation tag="Slots" en="Slots"/>
   <translation tag="Slow pull" en="Slow pull"/>
+  <translation tag="Small Text" en="Small Text"/>
   <translation tag="Small labels help keep controls calm and focused." en="Small labels help keep controls calm and focused."/>
   <translation tag="Smooth Cool" en="Smooth Cool"/>
   <translation tag="Smooth Cool Plate" en="Smooth Cool Plate"/>
@@ -5692,6 +5699,7 @@
   <translation tag="Target Temperature" en="Target Temperature"/>
   <translation tag="Target Version" en="Target Version"/>
   <translation tag="Target humidity" en="Target humidity"/>
+  <translation tag="Technical" en="Technical"/>
   <translation tag="Telemetry" en="Telemetry"/>
   <translation tag="Telemetry Data" en="Telemetry Data"/>
   <translation tag="Telemetry Disabled" en="Telemetry Disabled"/>
@@ -6716,6 +6724,7 @@
   <translation tag="Type" en="Type"/>
   <translation tag="Type to preview input field..." en="Type to preview input field..."/>
   <translation tag="Type:" en="Type:"/>
+  <translation tag="Typeface of labels and details" en="Typeface of labels and details"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." en="Typical for a {} extruder ({:.2f}-{:.2f})."/>
   <translation tag="UI Scale" en="UI Scale"/>
   <translation tag="UI Sounds" en="UI Sounds"/>
@@ -7007,6 +7016,7 @@
   <translation tag="What happens next" en="What happens next"/>
   <translation tag="What happens when a print ends" en="What happens when a print ends"/>
   <translation tag="What it does" en="What it does"/>
+  <translation tag="What shows behind the cards" en="What shows behind the cards"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." en="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." en="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs."/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" en="When filament goes into a lane and the printer can&apos;t tell which spool it is"/>

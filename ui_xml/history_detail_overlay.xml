@@ -38,8 +38,7 @@
               height="100%" flex_grow="4" style_pad_all="0" scrollable="false" flex_flow="column">
         <!-- Thumbnail card with clip corner for overlay effect -->
         <ui_card name="thumbnail_card"
-                 width="100%" flex_grow="1" style_radius="#border_radius" style_pad_all="0" style_clip_corner="true"
-                 scrollable="false">
+                 width="100%" flex_grow="1" style_pad_all="0" style_clip_corner="true" scrollable="false">
           <!-- Pre-rendered gradient background (source updated by C++ on theme switch) -->
           <ui_gradient_canvas name="gradient_bg" width="100%" height="100%"/>
           <!-- Fallback shown when no thumbnail (centered) -->

@@ -633,6 +633,7 @@
   <translation tag="Back" nl="Terug"/>
   <translation tag="Back to start height" nl="Terug naar starthoogte"/>
   <translation tag="Back up one step" nl="Eén stap terug"/>
+  <translation tag="Background" nl="Achtergrond"/>
   <translation tag="Backtrace: {} frames" nl="Backtrace: {} frames"/>
   <translation tag="Backup Feeder" nl="Reservetoevoer"/>
   <translation tag="Backup Gate" nl="Reservegate"/>
@@ -993,6 +994,7 @@
   <translation tag="Cannot tell from these readings." nl="Niet vast te stellen met deze metingen."/>
   <translation tag="Cannot unload while a print is active" nl="Kan niet ontladen tijdens een print"/>
   <translation tag="Capabilities: " nl="Mogelijkheden: "/>
+  <translation tag="Card Corners" nl="Kaarthoeken"/>
   <translation tag="Carriage empty" nl="Wagen leeg"/>
   <translation tag="Carriage empty · tap a head" nl="Wagen leeg · tik op een kop"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" nl="Cartographer-scankalibratie verzonden — gebruik het Z-offset-paneel om bij te stellen"/>
@@ -1527,6 +1529,7 @@
   <translation tag="Creating bed mesh..." nl="Bed mesh maken..."/>
   <translation tag="Creating spool..." nl="Spoel maken..."/>
   <translation tag="Critical hardware missing: {}" nl="Kritieke hardware ontbreekt: {}"/>
+  <translation tag="Crossed" nl="Gekruist"/>
   <translation tag="Ctrl" nl="Ctrl"/>
   <translation tag="Currency" nl="Valuta"/>
   <translation tag="Current" nl="Huidig"/>
@@ -2702,6 +2705,7 @@
   <translation tag="Hours left" nl="Uren resterend"/>
   <translation tag="How Z-axis movement is displayed" nl="Hoe Z-asbeweging wordt weergegeven"/>
   <translation tag="How action buttons are drawn" nl="Hoe actieknoppen worden getekend"/>
+  <translation tag="How card outlines meet" nl="Hoe de kaartlijnen samenkomen"/>
   <translation tag="How far and how fast a lane ejects" nl="Hoe ver en hoe snel een baan uitwerpt"/>
   <translation tag="How far filament is pushed back into the box on eject" nl="Hoe ver filament bij uitwerpen terug in de box wordt geduwd"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" nl="Hoe ver filament bij uitwerpen terug in de box wordt geduwd (mm)"/>
@@ -4057,6 +4061,7 @@
   <translation tag="Panels and Clips" nl="Panelen en clips"/>
   <translation tag="Panels and Corners" nl="Panelen en hoeken"/>
   <translation tag="Panels, clips and covers" nl="Panelen, clips en afdekkingen"/>
+  <translation tag="Paper" nl="Papier"/>
   <translation tag="Paper Test Calibration" nl="Kalibratie met papiertest"/>
   <translation tag="Paper drags: done" nl="Papier sleept: klaar"/>
   <translation tag="Parameters" nl="Parameters"/>
@@ -4150,6 +4155,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." nl="Leg de PEI-plaat terug op het verwarmde bed."/>
   <translation tag="Place the spools" nl="Plaats de spoelen"/>
   <translation tag="Placed" nl="Geplaatst"/>
+  <translation tag="Plain" nl="Effen"/>
   <translation tag="Plate moves and presets lift to this height first" nl="Plaatbewegingen en presets tillen eerst naar deze hoogte"/>
   <translation tag="Plate {}" nl="Plaat {}"/>
   <translation tag="Platform" nl="Platform"/>
@@ -5346,6 +5352,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." nl="Voor slot {} is geen filamenttype ingesteld, dus de printer hervat niet. Stel het materiaal in via het filamentpaneel en hervat de print."/>
   <translation tag="Slots" nl="Slots"/>
   <translation tag="Slow pull" nl="Langzaam trekken"/>
+  <translation tag="Small Text" nl="Kleine tekst"/>
   <translation tag="Small labels help keep controls calm and focused." nl="Kleine labels houden de bediening rustig en overzichtelijk."/>
   <translation tag="Smooth Cool" nl="Cool glad"/>
   <translation tag="Smooth Cool Plate" nl="Cool Plate glad"/>
@@ -5692,6 +5699,7 @@
   <translation tag="Target Temperature" nl="Doeltemperatuur"/>
   <translation tag="Target Version" nl="Doelversie"/>
   <translation tag="Target humidity" nl="Doelluchtvochtigheid"/>
+  <translation tag="Technical" nl="Technisch"/>
   <translation tag="Telemetry" nl="Telemetrie"/>
   <translation tag="Telemetry Data" nl="Telemetriegegevens"/>
   <translation tag="Telemetry Disabled" nl="Telemetrie uitgeschakeld"/>
@@ -6716,6 +6724,7 @@
   <translation tag="Type" nl="Type"/>
   <translation tag="Type to preview input field..." nl="Typ om het invoerveld te bekijken..."/>
   <translation tag="Type:" nl="Type:"/>
+  <translation tag="Typeface of labels and details" nl="Lettertype van labels en details"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." nl="Typisch voor een {}-extruder ({:.2f}-{:.2f})."/>
   <translation tag="UI Scale" nl="UI-schaal"/>
   <translation tag="UI Sounds" nl="UI-geluiden"/>
@@ -7007,6 +7016,7 @@
   <translation tag="What happens next" nl="Wat er nu gebeurt"/>
   <translation tag="What happens when a print ends" nl="Wat er gebeurt als een print eindigt"/>
   <translation tag="What it does" nl="Wat het doet"/>
+  <translation tag="What shows behind the cards" nl="Wat er achter de kaarten te zien is"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." nl="Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt, een ontbrekende tool gebruikt of voor een andere nozzlemaat is geslicet, bewaar het bestand dan maar start het niet."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." nl="Indien ingeschakeld draait alleen de macro. Indien uitgeschakeld worden eerst de temperaturen ingesteld en daarna draait de macro."/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" nl="Wanneer er filament in een baan gaat en de printer niet kan zien welke spoel het is"/>

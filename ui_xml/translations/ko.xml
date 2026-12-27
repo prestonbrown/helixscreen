@@ -633,6 +633,7 @@
   <translation tag="Back" ko="뒤로"/>
   <translation tag="Back to start height" ko="시작 높이로 돌아가기"/>
   <translation tag="Back up one step" ko="한 단계 뒤로"/>
+  <translation tag="Background" ko="배경"/>
   <translation tag="Backtrace: {} frames" ko="백트레이스: {} 프레임"/>
   <translation tag="Backup Feeder" ko="백업 피더"/>
   <translation tag="Backup Gate" ko="백업 게이트"/>
@@ -993,6 +994,7 @@
   <translation tag="Cannot tell from these readings." ko="이 측정값으로는 알 수 없습니다."/>
   <translation tag="Cannot unload while a print is active" ko="출력 중에는 언로드할 수 없습니다"/>
   <translation tag="Capabilities: " ko="지원 기능: "/>
+  <translation tag="Card Corners" ko="카드 모서리"/>
   <translation tag="Carriage empty" ko="캐리지 비어 있음"/>
   <translation tag="Carriage empty · tap a head" ko="캐리지 비어 있음 · 헤드를 탭하세요"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" ko="Cartographer 스캔 보정 전송됨 — Z 오프셋 패널에서 조정하세요"/>
@@ -1527,6 +1529,7 @@
   <translation tag="Creating bed mesh..." ko="베드 메시 생성 중..."/>
   <translation tag="Creating spool..." ko="스풀 생성 중..."/>
   <translation tag="Critical hardware missing: {}" ko="필수 하드웨어 누락: {}"/>
+  <translation tag="Crossed" ko="교차"/>
   <translation tag="Ctrl" ko="Ctrl"/>
   <translation tag="Currency" ko="통화"/>
   <translation tag="Current" ko="현재"/>
@@ -2702,6 +2705,7 @@
   <translation tag="Hours left" ko="시간 남음"/>
   <translation tag="How Z-axis movement is displayed" ko="Z축 이동 표시 방식"/>
   <translation tag="How action buttons are drawn" ko="작업 버튼 표시 스타일"/>
+  <translation tag="How card outlines meet" ko="카드 윤곽선이 만나는 방식"/>
   <translation tag="How far and how fast a lane ejects" ko="레인 배출 거리 및 속도"/>
   <translation tag="How far filament is pushed back into the box on eject" ko="배출 시 필라멘트를 박스 안으로 되감는 거리"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" ko="배출 시 필라멘트를 박스 안으로 되감는 거리 (mm)"/>
@@ -4057,6 +4061,7 @@
   <translation tag="Panels and Clips" ko="패널 및 클립"/>
   <translation tag="Panels and Corners" ko="패널 및 모서리"/>
   <translation tag="Panels, clips and covers" ko="패널, 클립 및 커버"/>
+  <translation tag="Paper" ko="종이"/>
   <translation tag="Paper Test Calibration" ko="종이 테스트 보정"/>
   <translation tag="Paper drags: done" ko="종이 마찰 확인: 완료"/>
   <translation tag="Parameters" ko="매개변수"/>
@@ -4150,6 +4155,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." ko="히팅 베드 위에 PEI 시트를 다시 올려놓으세요."/>
   <translation tag="Place the spools" ko="스풀 배치"/>
   <translation tag="Placed" ko="배치됨"/>
+  <translation tag="Plain" ko="기본"/>
   <translation tag="Plate moves and presets lift to this height first" ko="플레이트 이동 및 프리셋 실행 시 먼저 이 높이까지 들어 올립니다"/>
   <translation tag="Plate {}" ko="플레이트 {}"/>
   <translation tag="Platform" ko="플랫폼"/>
@@ -5346,6 +5352,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." ko="슬롯 {}에 필라멘트 종류가 설정되지 않아 프린터가 재개되지 않습니다. 필라멘트 패널에서 재질을 설정한 후 출력을 재개하세요."/>
   <translation tag="Slots" ko="슬롯"/>
   <translation tag="Slow pull" ko="천천히 당기기"/>
+  <translation tag="Small Text" ko="작은 글자"/>
   <translation tag="Small labels help keep controls calm and focused." ko="간결한 레이블을 사용하면 화면 구성이 깔끔하고 집중하기 쉬워집니다."/>
   <translation tag="Smooth Cool" ko="매끄러운 쿨"/>
   <translation tag="Smooth Cool Plate" ko="매끄러운 쿨 플레이트"/>
@@ -5692,6 +5699,7 @@
   <translation tag="Target Temperature" ko="목표 온도"/>
   <translation tag="Target Version" ko="대상 버전"/>
   <translation tag="Target humidity" ko="목표 습도"/>
+  <translation tag="Technical" ko="테크니컬"/>
   <translation tag="Telemetry" ko="원격 분석"/>
   <translation tag="Telemetry Data" ko="원격 분석 데이터"/>
   <translation tag="Telemetry Disabled" ko="원격 분석 비활성화됨"/>
@@ -6716,6 +6724,7 @@
   <translation tag="Type" ko="유형"/>
   <translation tag="Type to preview input field..." ko="입력 필드를 미리 보려면 텍스트를 입력하세요..."/>
   <translation tag="Type:" ko="유형:"/>
+  <translation tag="Typeface of labels and details" ko="라벨과 세부 정보의 폰트"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." ko="Typical for a {} extruder ({:.2f}-{:.2f})."/>
   <translation tag="UI Scale" ko="UI 배율"/>
   <translation tag="UI Sounds" ko="UI 사운드"/>
@@ -7007,6 +7016,7 @@
   <translation tag="What happens next" ko="다음 진행 단계"/>
   <translation tag="What happens when a print ends" ko="출력이 끝날 때 실행할 동작"/>
   <translation tag="What it does" ko="기능 설명"/>
+  <translation tag="What shows behind the cards" ko="카드 뒤에 표시되는 내용"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." ko="슬라이서에서 업로드하고 시작한 파일이 이 프린터의 이동 범위를 벗어나거나, 온도 한계를 초과하거나, 존재하지 않는 툴을 사용하거나, 다른 노즐 크기용으로 슬라이스된 경우 파일을 보관하되 출력을 시작하지 않습니다."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." ko="활성화하면 매크로만 실행됩니다. 비활성화하면 먼저 목표 온도를 설정한 후 매크로가 실행됩니다."/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" ko="필라멘트가 레인에 들어갔는데 프린터가 어떤 스풀인지 알 수 없을 때"/>

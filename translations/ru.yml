@@ -695,6 +695,7 @@ translations:
   Back: Назад
   Back to start height: Вернуть стартовую высоту
   Back up one step: На шаг выше
+  Background: 'Фон'
   'Backtrace: {} frames': 'Трассировка: {} кадра'
   Backup Feeder: Резервный фидер
   Backup Gate: Резервный шлюз
@@ -1056,6 +1057,7 @@ translations:
   Cannot tell from these readings.: По этим замерам определить нельзя.
   Cannot unload while a print is active: Нельзя выгрузить во время печати
   'Capabilities: ': 'Возможности: '
+  Card Corners: 'Углы карточек'
   Carriage empty: Каретка пуста
   Carriage empty · tap a head: 'Каретка пуста · выберите головку'
   Cartographer scan calibrate sent — use Z-Offset panel to adjust: Cartographer сканирующая калибровка отправлена — используйте панель Z-Offset для настройки
@@ -1655,6 +1657,7 @@ translations:
   Creating bed mesh...: Создание сетки стола...
   Creating spool...: Создание катушки...
   'Critical hardware missing: {}': 'Отсутствует критическое оборудование: {}'
+  Crossed: 'Перекрёстные'
   Ctrl: 'Ctrl'
   Currency: "Валюта"
   Current: Текущая
@@ -2836,6 +2839,7 @@ translations:
   Hours left: 'Осталось часов'
   How Z-axis movement is displayed: Как отображается движение по оси Z
   How action buttons are drawn: 'Как отображаются кнопки действий'
+  How card outlines meet: 'Как сходятся контуры карточек'
   How far and how fast a lane ejects: "Насколько далеко и быстро извлекает канал"
   How far filament is pushed back into the box on eject: "Насколько далеко филамент задвигается обратно в бокс при извлечении"
   How far filament is pushed back into the box on eject (mm): Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)
@@ -4218,6 +4222,7 @@ translations:
   Panels and Clips: 'Панели и клипсы'
   Panels and Corners: 'Панели и углы'
   Panels, clips and covers: 'Панели, клипсы и крышки'
+  Paper: 'Бумага'
   Paper Test Calibration: Калибровка бумажным тестом
   'Paper drags: done': "Бумага цепляется: готово"
   Parameters: Параметры
@@ -4311,6 +4316,7 @@ translations:
   Place the spools: Положите катушки
 
   Placed: Добавлено
+  Plain: 'Простой'
   Plate moves and presets lift to this height first: Перемещения над столом и пресеты сначала поднимают до этой высоты
   Plate {}: 'Пластина {}'
   Platform: Платформа
@@ -5511,6 +5517,7 @@ translations:
   : 'Для слота {} не задан тип филамента, поэтому принтер не продолжит печать. Задайте его материал на панели филамента, затем продолжите печать.'
   Slots: Слоты
   Slow pull: 'Медленный отвод'
+  Small Text: 'Мелкий текст'
   Small labels help keep controls calm and focused.: Мелкие надписи помогают сохранять элементы управления аккуратными.
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
@@ -5857,6 +5864,7 @@ translations:
   Target Temperature: Целевая температура
   Target Version: Целевая версия
   Target humidity: Целевая влажность
+  Technical: 'Технический'
   Telemetry: Телеметрия
   Telemetry Data: Данные телеметрии
   Telemetry Disabled: Телеметрия отключена
@@ -6953,6 +6961,7 @@ translations:
   Type: Тип
   Type to preview input field...: Введите для предпросмотра поля ввода...
   'Type:': 'Тип:'
+  Typeface of labels and details: 'Шрифт подписей и деталей'
   Typical for a {} extruder ({:.2f}-{:.2f}).: 'Типично для экструдера {} ({:.2f}-{:.2f}).'
   UI Scale: Масштаб интерфейса
   UI Sounds: Звуки интерфейса
@@ -7227,6 +7236,7 @@ translations:
   What happens next: 'Что будет дальше'
   What happens when a print ends: 'Что происходит по окончании печати'
   What it does: Что делает
+  What shows behind the cards: 'Что видно за карточками'
   ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   : 'Если слайсер загружает и запускает файл, который выходит за ход этого принтера, нагревает выше его пределов, использует отсутствующий инструмент или нарезан под другой размер сопла, сохранить файл, но не запускать печать.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Когда включено, запускается только макрос. Когда выключено, сначала задаются температуры, затем запускается макрос.

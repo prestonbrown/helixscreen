@@ -54,6 +54,15 @@ void register_color_pairs(lv_xml_component_scope_t* scope, bool dark_mode) {
                   dark_mode);
 }
 
+void register_temp_cool(lv_xml_component_scope_t* scope, bool dark_mode) {
+    const std::string& themed = helix::theme_temp_color(helix::TempColor::Cool, dark_mode);
+    const char* value =
+        themed.empty() ? lv_xml_get_const(nullptr, "temp_gradient_cold") : themed.c_str();
+    if (value) {
+        lv_xml_set_const(scope, "temp_cool", value);
+    }
+}
+
 /**
  * Register static constants from all XML files
  *
@@ -328,3 +337,9 @@ void register_object_colors(lv_xml_component_scope_t* scope) {
 }
 
 } // namespace helix::theme::detail
+
+const std::string& helix::theme_temp_color(TempColor which, bool dark_mode) {
+    const ThemeData& theme = active_theme();
+    const bool dark = dark_mode ? theme.supports_dark() : !theme.supports_light();
+    return (dark ? theme.dark : theme.light).temps[static_cast<size_t>(which)];
+}

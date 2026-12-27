@@ -84,8 +84,7 @@
         <!-- NOTE: Can't reuse print_file_card here because it uses props ($) -->
         <!-- for static data, but detail view needs bindings (bind_*) for     -->
         <!-- reactive updates when user selects different files.              -->
-        <ui_card name="detail_card"
-                 width="100%" style_radius="#border_radius" style_pad_all="0" style_clip_corner="true">
+        <ui_card name="detail_card" width="100%" style_pad_all="0" style_clip_corner="true">
           <!-- Portrait height is measured in C++ (fit_portrait_preview): it
                depends on runtime pixel sizes of the scroll content below. -->
           <bind_style_if_eq name="card_landscape" subject="ui_is_portrait" ref_value="0"/>

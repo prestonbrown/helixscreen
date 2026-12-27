@@ -87,8 +87,9 @@
         <!-- ================================================================== -->
         <!-- A 320x480 screen has no height to spare: the cards sit #space_xs apart. -->
         <lv_obj name="portrait_column"
-                width="100%" height="100%" style_pad_all="0" scrollable="false" flex_flow="column"
-                style_flex_main_place="start" style_flex_cross_place="center" style_pad_gap="#space_xs">
+                width="100%" height="100%" style_pad_all="0" scrollable="false" overflow_visible="true"
+                flex_flow="column" style_flex_main_place="start" style_flex_cross_place="center"
+                style_pad_gap="#space_xs">
           <filament_head_strip/>
           <filament_temp_card/>
           <filament_material_group/>
@@ -129,14 +130,14 @@
         <!-- ================================================================== -->
         <lv_obj name="landscape_column"
                 width="100%" height="100%" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
-                flex_flow="column" style_pad_gap="#space_sm">
+                overflow_visible="true" flex_flow="column" style_pad_gap="#space_sm">
           <filament_head_strip/>
           <lv_obj name="content_row"
-                  width="100%" height="0" flex_grow="1" style_pad_all="0" scrollable="false" flex_flow="row"
-                  style_flex_cross_place="start" style_pad_gap="#space_md">
+                  width="100%" height="0" flex_grow="1" style_pad_all="0" scrollable="false" overflow_visible="true"
+                  flex_flow="row" style_flex_cross_place="start" style_pad_gap="#space_md">
             <lv_obj name="left_column"
-                    width="40%" height="100%" style_pad_all="0" scrollable="false" flex_flow="column"
-                    style_flex_main_place="start" style_pad_gap="#space_md">
+                    width="40%" height="100%" style_pad_all="0" scrollable="false" overflow_visible="true"
+                    flex_flow="column" style_flex_main_place="start" style_pad_gap="#space_md">
               <filament_temp_card/>
 
               <!-- Temperature Graph (combined nozzle + bed). Height and flex_grow
@@ -160,8 +161,8 @@
               <filament_spool_card/>
             </lv_obj>
             <lv_obj name="right_column"
-                    width="0" height="100%" flex_grow="1" style_pad_all="0" scrollable="false" flex_flow="column"
-                    style_pad_gap="#space_md">
+                    width="0" height="100%" flex_grow="1" style_pad_all="0" scrollable="false" overflow_visible="true"
+                    flex_flow="column" style_pad_gap="#space_md">
               <filament_material_group/>
               <!-- Operations takes the column's slack, so it sits level with the
                    left column's bottom and its rows grow into bigger targets. -->

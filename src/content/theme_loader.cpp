@@ -4,6 +4,7 @@
 #include "theme_loader.h"
 
 #include "border_radius_sizes.h"
+#include "color_utils.h"
 #include "core/data_root_resolver.h"
 #include "core/file_io.h"
 #include "exception_policy.h"
@@ -39,6 +40,12 @@ const std::array<const char*, 16>& ModePalette::color_names() {
         "screen_bg",  "overlay_bg",  "card_bg", "elevated_bg", "border",   "text",
         "text_muted", "text_subtle", "primary", "secondary",   "tertiary", "info",
         "success",    "warning",     "danger",  "focus"};
+    return names;
+}
+
+const std::array<const char*, 4>& ModePalette::temp_color_names() {
+    static const std::array<const char*, 4> names = {"temp_nozzle", "temp_bed", "temp_chamber",
+                                                     "temp_cool"};
     return names;
 }
 
@@ -201,6 +208,17 @@ static void parse_mode_palette(const nlohmann::json& palette_json, ModePalette& 
         return;
     }
 
+    for (size_t i = 0; i < palette.temps.size(); ++i) {
+        const char* name = ModePalette::temp_color_names()[i];
+        const std::string value = helix::json_util::safe_string(palette_json, name);
+        if (helix::parse_hex_color(value)) {
+            palette.temps[i] = value;
+        } else if (!value.empty()) {
+            spdlog::warn("[ThemeLoader] '{}' in {}.{} is not a color, using the stock one", name,
+                         filename, mode_name);
+        }
+    }
+
     for (size_t i = 0; i < 16; ++i) {
         const char* name = names[i];
         std::string value =
@@ -231,6 +249,21 @@ constexpr KeywordTable<ProgressStyle, 4> kProgressStyleKeywords = {{
     {ProgressStyle::Flat, "flat"},
     {ProgressStyle::Glow, "glow"},
     {ProgressStyle::Glass, "glass"},
+}};
+
+constexpr KeywordTable<BackgroundStyle, 2> kBackgroundStyleKeywords = {{
+    {BackgroundStyle::Plain, "plain"},
+    {BackgroundStyle::Paper, "paper"},
+}};
+
+constexpr KeywordTable<CardCorners, 2> kCardCornersKeywords = {{
+    {CardCorners::Plain, "plain"},
+    {CardCorners::Crossed, "crossed"},
+}};
+
+constexpr KeywordTable<SmallTextFace, 2> kSmallTextKeywords = {{
+    {SmallTextFace::Standard, "standard"},
+    {SmallTextFace::Technical, "technical"},
 }};
 
 template <typename Style, size_t N>
@@ -268,6 +301,30 @@ const char* progress_style_keyword(ProgressStyle style) {
 
 ProgressStyle progress_style_from_keyword(const std::string& keyword) {
     return style_of(kProgressStyleKeywords, keyword);
+}
+
+const char* background_style_keyword(BackgroundStyle style) {
+    return keyword_of(kBackgroundStyleKeywords, style);
+}
+
+BackgroundStyle background_style_from_keyword(const std::string& keyword) {
+    return style_of(kBackgroundStyleKeywords, keyword);
+}
+
+const char* card_corners_keyword(CardCorners corners) {
+    return keyword_of(kCardCornersKeywords, corners);
+}
+
+CardCorners card_corners_from_keyword(const std::string& keyword) {
+    return style_of(kCardCornersKeywords, keyword);
+}
+
+const char* small_text_keyword(SmallTextFace face) {
+    return keyword_of(kSmallTextKeywords, face);
+}
+
+SmallTextFace small_text_from_keyword(const std::string& keyword) {
+    return style_of(kSmallTextKeywords, keyword);
 }
 
 ThemeData parse_theme_json(const std::string& json_str, const std::string& filename) {
@@ -357,6 +414,12 @@ ThemeData parse_theme_json(const std::string& json_str, const std::string& filen
         helix::json_util::safe_string(json, "button_style", "solid"));
     theme.properties.progress_style = helix::progress_style_from_keyword(
         helix::json_util::safe_string(json, "progress_style", "sweep"));
+    theme.properties.background_style = helix::background_style_from_keyword(
+        helix::json_util::safe_string(json, "background_style", "plain"));
+    theme.properties.card_corners = helix::card_corners_from_keyword(
+        helix::json_util::safe_string(json, "card_corners", "plain"));
+    theme.properties.small_text = helix::small_text_from_keyword(
+        helix::json_util::safe_string(json, "small_text", "standard"));
     if (json.contains("button_radius_size")) {
         theme.properties.button_radius_size =
             std::clamp(helix::json_util::safe_int(json, "button_radius_size",
@@ -423,6 +486,11 @@ static nlohmann::json serialize_mode_palette(const ModePalette& palette) {
     for (size_t i = 0; i < 16; ++i) {
         result[names[i]] = palette.at(i);
     }
+    for (size_t i = 0; i < palette.temps.size(); ++i) {
+        if (!palette.temps[i].empty()) {
+            result[ModePalette::temp_color_names()[i]] = palette.temps[i];
+        }
+    }
     return result;
 }
 
@@ -451,6 +519,9 @@ nlohmann::json theme_to_json(const ThemeData& theme) {
         theme.properties.card_style == helix::CardStyle::Separate ? "separate" : "fused";
     json["button_style"] = helix::button_style_keyword(theme.properties.button_style);
     json["progress_style"] = helix::progress_style_keyword(theme.properties.progress_style);
+    json["background_style"] = helix::background_style_keyword(theme.properties.background_style);
+    json["card_corners"] = helix::card_corners_keyword(theme.properties.card_corners);
+    json["small_text"] = helix::small_text_keyword(theme.properties.small_text);
     if (theme.properties.button_radius_size) {
         json["button_radius_size"] = *theme.properties.button_radius_size;
     }

@@ -27,6 +27,7 @@
 
 #include <array>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -265,16 +266,17 @@ TEST_CASE("Theme JSON reads border_radius_size, migrating an old border_radius t
           row.size_index);
 }
 
-TEST_CASE("Theme JSON save: writes border_radius_size, not raw border_radius", "[theme]") {
-    auto theme = helix::get_builtin_fallback_theme();
-    theme.properties.border_radius_size = 4;
-
+TEST_CASE("Theme JSON save: every key of a shipped theme survives a load and a save", "[theme]") {
     helix::test::ScopedTempDir dir("test_theme_save");
-    const std::string tmp = dir.file("theme.json");
-    REQUIRE(helix::save_theme_to_file(theme, tmp));
-
-    auto reloaded = helix::load_theme_from_file(tmp);
-    REQUIRE(reloaded.properties.border_radius_size == 4);
+    const std::string themes = helix::get_default_themes_directory();
+    for (const char* name : {"/blueprint.json", "/hazard.json"}) {
+        const auto file = nlohmann::json::parse(std::ifstream(themes + name));
+        const std::string tmp = dir.file("theme.json");
+        REQUIRE(helix::save_theme_to_file(helix::load_theme_from_file(themes + name), tmp));
+        auto saved = nlohmann::json::parse(std::ifstream(tmp));
+        saved.merge_patch(file); // changes nothing where every key was kept
+        CHECK(saved == nlohmann::json::parse(std::ifstream(tmp)));
+    }
 }
 
 using namespace helix::ui;

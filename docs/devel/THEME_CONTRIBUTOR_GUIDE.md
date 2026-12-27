@@ -142,6 +142,15 @@ Often the same as `primary`. Must contrast clearly against `card_bg` and `screen
 
 ## Style properties
 
+Each palette can also set four temperature colors. Leave one out and it keeps the stock color:
+
+| Key | What it colors |
+|---|---|
+| `temp_nozzle`, `temp_bed`, `temp_chamber` | The heater's line, legend and chip on temperature graphs. Keep them apart from each other and readable on `screen_bg` |
+| `temp_cool` | The Cool Down and heater-off buttons |
+
+The readings themselves follow the heater's state: `danger` while heating, `success` at temperature, `info` while cooling.
+
 Below the two palettes, a theme can also set:
 
 | Property | Range | Default | What it does |
@@ -159,13 +168,16 @@ Below the two palettes, a theme can also set:
 | `button_style` | `solid`, `tonal`, `tinted`, `outline` | `solid` | How colored buttons (primary, danger, success, ...) are drawn. `solid` fills with the color. `tonal` uses the `elevated_bg` fill with colored text. `tinted` mixes the color into `card_bg` with colored text. `outline` has no fill, a colored border and colored text. Colored text is lightened (dark) or darkened (light) until it reaches 4.5:1. Secondary buttons use the plain text color. A dialog's confirm button is always solid. |
 | `button_radius_size` | 0–7 (index) | `border_radius_size` | Button corner roundness, same scale as `border_radius_size`. Leave it out and buttons follow the cards' corners. |
 | `progress_style` | `sweep`, `flat`, `glow`, `glass` | `sweep` | How progress bars are drawn (the editor calls `sweep` Gradient). Every style has an `elevated_bg` track with round ends. `sweep` runs the fill from `primary` mixed 55% into `card_bg` to full `primary` at the leading edge. `flat` is solid `primary`. `glow` is a thin bar (`#progress_bar_height_glow`) with a glowing fill and a bright cap. `glass` (`#progress_bar_height_glass`) has a translucent track with an inner shadow and a fill lit from above. A bar with `sheen="true"` (print and update bars) moves while part-way done: a light band on `sweep`, a breathing cap on `glow`. Write the key in every shipped theme. |
+| `background_style` | `plain`, `paper` | `plain` | What shows behind the cards. `paper` gives `screen_bg` the uneven wash and fiber of drafting paper, computed from the color, so there is no image to supply. It averages out to `screen_bg`. Cards and the navigation bar stay flat. |
+| `card_corners` | `plain`, `crossed` | `plain` | How card outlines meet. `crossed` brightens both lines at each corner and runs them past each other. Pair it with square corners, `border_width` of 1 or more, `card_style: separate` and a `widget_spacing` step, which leave room for the overrun. |
+| `small_text` | `standard`, `technical` | `standard` | Typeface of small text (`font_small` and `font_xs`). `technical` is the monospaced Source Code Pro, about a tenth smaller because its letters are wider. Screens below the Medium breakpoint keep the standard face. |
 
 These are global to the theme - they apply to both dark and light palettes.
 
 **`shadow_intensity` and the on-screen keyboard.** Keyboard keys are drawn with a
 keycap edge whose depth this property scales, mapped onto single-digit pixels
 (roughly `intensity / 10`, clamped to 1–3 px). Zero is read as "default depth"
-rather than "flat", because 16 of the 18 shipped themes leave it at 0 and reading
+rather than "flat", because most shipped themes leave it at 0 and reading
 it literally would flatten the keyboard for nearly everyone. There is no way for a
 theme to ask for flat keys; that decision belongs to the hardware, which drops to a
 cheaper treatment on constrained devices (`docs/devel/ENVIRONMENT_VARIABLES.md`

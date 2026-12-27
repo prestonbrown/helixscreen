@@ -24,15 +24,18 @@ static constexpr int kTempGraphPaletteSize = 8;
 /// series in one color. Each set is distinct within itself, and the light set
 /// is darker so it reads on the light theme's pale cards.
 ///
-/// The tokens are the only definition. Anything needing a series color asks
+/// A theme may set the first three itself (temp_nozzle, temp_bed, temp_chamber in its
+/// palette); the tokens are the stock colors. Anything needing a series color asks
 /// here rather than repeating a literal.
 lv_color_t temp_graph_series_color(int index);
 
-/// The palette index of @p color in either theme's set, or -1. A series color
+/// The palette index of @p color in either stock set or the active theme's, or -1. A series color
 /// persisted under one theme maps back to its slot under the other.
 int temp_graph_series_index(lv_color_t color);
 
-/// Series color at @p index as 0xRRGGBB, wrapping the palette.
+/// The STOCK series color at @p index as 0xRRGGBB, wrapping the palette: the form to
+/// save, since it maps back to its slot under every theme. Draw with
+/// temp_graph_series_color().
 ///
 /// Sensor config is persisted as JSON ints, so the lv_color_t -> hex
 /// conversion lives here instead of being re-inlined at each call site.

@@ -53,35 +53,35 @@
                 style_pad_gap="#space_xs" scrollable="false">
           <!-- Row 1: Total Prints, Success Rate -->
           <ui_card name="card_total_prints"
-                   width="48%" height="content" style_radius="#border_radius" style_pad_all="#space_xs"
-                   flex_flow="column" style_flex_cross_place="start">
+                   width="48%" height="content" style_pad_all="#space_xs" flex_flow="column"
+                   style_flex_cross_place="start">
             <text_small text="Total Prints"/>
             <text_heading name="stat_total_prints" text="0" bind_text="stat_total_prints"/>
           </ui_card>
           <ui_card name="card_success_rate"
-                   width="48%" height="content" style_radius="#border_radius" style_pad_all="#space_xs"
-                   flex_flow="column" style_flex_cross_place="start">
+                   width="48%" height="content" style_pad_all="#space_xs" flex_flow="column"
+                   style_flex_cross_place="start">
             <text_small text="Success Rate"/>
             <text_heading name="stat_success_rate" text="0%" style_text_color="#success" bind_text="stat_success_rate"/>
           </ui_card>
           <!-- Row 2: Print Time, Filament Used -->
           <ui_card name="card_print_time"
-                   width="48%" height="content" style_radius="#border_radius" style_pad_all="#space_xs"
-                   flex_flow="column" style_flex_cross_place="start">
+                   width="48%" height="content" style_pad_all="#space_xs" flex_flow="column"
+                   style_flex_cross_place="start">
             <text_small width="100%" text="Print Time" long_mode="dots"/>
             <text_heading name="stat_print_time" text="0h" bind_text="stat_print_time"/>
           </ui_card>
           <ui_card name="card_filament"
-                   width="48%" height="content" style_radius="#border_radius" style_pad_all="#space_xs"
-                   flex_flow="column" style_flex_cross_place="start">
+                   width="48%" height="content" style_pad_all="#space_xs" flex_flow="column"
+                   style_flex_cross_place="start">
             <text_small width="100%" text="Filament Used" long_mode="dots"/>
             <text_heading name="stat_filament" text="0m" bind_text="stat_filament"/>
           </ui_card>
         </lv_obj>
         <!-- Right: Filament by Type Chart with Labels -->
         <ui_card name="card_filament_chart"
-                 width="#chart_section_width" height="content" style_radius="#border_radius" style_pad_all="#space_sm"
-                 flex_flow="column" style_pad_gap="#space_xs">
+                 width="#chart_section_width" height="content" style_pad_all="#space_sm" flex_flow="column"
+                 style_pad_gap="#space_xs">
           <text_xs text="Filament by Type"/>
           <!-- Chart container for horizontal bars -->
           <lv_obj name="filament_chart_container"
@@ -100,8 +100,8 @@
       </text_small>
       <!-- Prints Trend Sparkline (full width, below stats and chart) - hidden when no jobs -->
       <ui_card name="card_prints_trend"
-               width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_sm"
-               style_margin_top="#space_sm" flex_flow="column" style_pad_gap="#space_xs">
+               width="100%" height="content" style_pad_all="#space_sm" style_margin_top="#space_sm" flex_flow="column"
+               style_pad_gap="#space_xs">
         <bind_flag_if_eq subject="history_has_jobs" flag="hidden" ref_value="0"/>
         <lv_obj width="100%"
                 height="content" style_pad_all="0" flex_flow="row" style_flex_main_place="space_between"

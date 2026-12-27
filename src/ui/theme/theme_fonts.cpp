@@ -200,6 +200,11 @@ void theme_manager_register_responsive_fonts(lv_display_t* display) {
                 selected_suffix = "_large";
             }
 
+            if (is_font_constant) {
+                value = helix::theme::detail::bind_small_text_face(base_name, value,
+                                                                   breakpoint_for(resp_res));
+            }
+
             spdlog::trace("[Theme] Registering font {}: selected={} ({})", base_name, value,
                           selected_suffix);
             // set, not register: lv_xml_register_const() is first-write-wins,

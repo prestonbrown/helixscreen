@@ -38,6 +38,7 @@
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
 #include "theme_manager.h"
+#include "theme_paper.h"
 #include "xml_registration.h"
 
 #include <spdlog/spdlog.h>
@@ -1604,6 +1605,9 @@ void NavigationManager::push_overlay(lv_obj_t* overlay_panel, bool hide_previous
             lv_obj_t* current_top = mgr.panel_stack_.back();
             lv_obj_set_hidden(current_top, true);
         }
+
+        // An overlay on the screen's own ground shows the same paper as the screen.
+        helix::theme_paper_attach_if_ground(overlay_panel);
 
         // Show overlay
         lv_obj_set_hidden(overlay_panel, false);
