@@ -137,46 +137,48 @@ ThemeData get_builtin_fallback_theme() {
 
     // Mirrors assets/config/themes/defaults/helixscreen.json. Kept in sync by
     // hand: this copy is what runs when that file cannot be read at all.
-    theme.dark.screen_bg = "#19191C";
-    theme.dark.overlay_bg = "#333338";
-    theme.dark.card_bg = "#202023";
-    theme.dark.elevated_bg = "#4A4A52";
-    theme.dark.border = "#36363C";
-    theme.dark.text = "#E8E8EC";
+    theme.dark.screen_bg = "#111113";
+    theme.dark.overlay_bg = "#2A2A2E";
+    theme.dark.card_bg = "#1F1F22";
+    theme.dark.elevated_bg = "#38383D";
+    theme.dark.border = "#55555D";
+    theme.dark.text = "#F0F0F2";
     theme.dark.text_muted = "#B8B8C0";
     theme.dark.text_subtle = "#787882";
-    theme.dark.primary = "#3A7CC8";
-    theme.dark.secondary = "#6A9CC8";
+    theme.dark.primary = "#2F7BE4";
+    theme.dark.secondary = "#78ACE4";
     theme.dark.tertiary = "#7C6CC8";
-    theme.dark.info = "#3A7CC8";
+    theme.dark.info = "#2F7BE4";
     theme.dark.success = "#5CB85C";
     theme.dark.warning = "#E8A83A";
-    theme.dark.danger = "#D94848";
-    theme.dark.focus = "#3A7CC8";
+    theme.dark.danger = "#DC4640";
+    theme.dark.focus = "#2F7BE4";
 
-    theme.light.screen_bg = "#F0F0F4";
-    theme.light.overlay_bg = "#E6E6EC";
+    theme.light.screen_bg = "#EDF0F5";
+    theme.light.overlay_bg = "#E1E6EE";
     theme.light.card_bg = "#FFFFFF";
-    theme.light.elevated_bg = "#D8D8E0";
-    theme.light.border = "#C0C0CA";
-    theme.light.text = "#2A2A2E";
-    theme.light.text_muted = "#4A4A52";
-    theme.light.text_subtle = "#6A6A74";
-    theme.light.primary = "#1B3A5C";
-    theme.light.secondary = "#4578A8";
-    theme.light.tertiary = "#5C48A8";
-    theme.light.info = "#1B3A5C";
-    theme.light.success = "#38874A";
-    theme.light.warning = "#C87A12";
+    theme.light.elevated_bg = "#DCE3EC";
+    theme.light.border = "#B4BFCD";
+    theme.light.text = "#1B222C";
+    theme.light.text_muted = "#465262";
+    theme.light.text_subtle = "#6A7787";
+    theme.light.primary = "#1A66C9";
+    theme.light.secondary = "#336AA8";
+    theme.light.tertiary = "#5B49C2";
+    theme.light.info = "#1A66C9";
+    theme.light.success = "#1D7043";
+    theme.light.warning = "#B96A00";
     theme.light.danger = "#C43030";
-    theme.light.focus = "#1B3A5C";
+    theme.light.focus = "#1A66C9";
 
-    theme.properties.border_radius_size = 3; // "Soft"
+    theme.properties.border_radius_size = 4;
     theme.properties.border_width = 1;
-    theme.properties.border_opacity = 40;
+    theme.properties.border_opacity = 45;
     theme.properties.shadow_intensity = 0;
     theme.properties.shadow_opa = 0;
     theme.properties.shadow_offset_y = 2;
+    theme.properties.button_style = ButtonStyle::Tinted;
+    theme.properties.progress_style = ProgressStyle::Sweep;
 
     return theme;
 }
