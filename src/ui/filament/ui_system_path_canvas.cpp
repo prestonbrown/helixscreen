@@ -169,12 +169,12 @@ static void draw_path_box(lv_layer_t* layer, const SystemPathData* data, int32_t
     lv_draw_label(layer, &label_dsc, &text_area);
 }
 
-// A junction's hub box: kHubLabel ("H" when the box is narrow), with the buffer's meter when the
+// A junction's hub box: hub_label() ("H" when the box is narrow), with the buffer's meter when the
 // hub carries the buffer.
 static void draw_junction_box(lv_layer_t* layer, const SystemPathData* data, int32_t cx, int32_t cy,
                               int32_t w, int32_t h, lv_color_t bg, bool short_label, bool labeled,
                               const BoxMeter* meter) {
-    draw_path_box(layer, data, cx, cy, w, h, bg, short_label ? "H" : kHubLabel, labeled, meter);
+    draw_path_box(layer, data, cx, cy, w, h, bg, short_label ? "H" : hub_label(), labeled, meter);
 }
 
 // A buffer on a route with no hub to carry it: a box holding only its meter.

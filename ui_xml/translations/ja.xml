@@ -2484,6 +2484,7 @@
   <translation tag="HOT" ja="高温"/>
   <translation tag="HTTP Code" ja="HTTP コード"/>
   <translation tag="HTTP error: {} {}" ja="HTTP エラー: {} {}"/>
+  <translation tag="HUB" ja="ハブ"/>
   <translation tag="HUMIDITY SENSORS" ja="湿度センサー"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." ja="乾燥の折り返し地点です: スプールを裏返してください。ベッドが熱いので手袋を使ってください。"/>
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." ja="プリンターに触れないでください。弾くたびにこの静けさと比べて判定するので、ファンの一定のうなりがベルトと誤認されることはありません。"/>
@@ -4941,6 +4942,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." ja="SAVE_CONFIG に失敗しました: {}。Zオフセットは適用されましたが保存されていません。SAVE_CONFIG を手動で実行しないと、再起動時にオフセットが失われます。"/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." ja="SAVE_CONFIG がセクション [{1}] に &apos;{2}&apos; を保存しようとしましたが、インクルードされた設定ファイルですでに設定されています。"/>
   <translation tag="SCREEN" ja="画面"/>
+  <translation tag="SELECTOR" ja="セレクター"/>
   <translation tag="SENSORS" ja="センサー"/>
   <translation tag="SERVICE COUNTERS" ja="メンテナンスカウンター"/>
   <translation tag="SETTINGS" ja="設定"/>

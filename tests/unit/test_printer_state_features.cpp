@@ -227,7 +227,7 @@ TEST_CASE("PrinterState: a frame that does not prove the store absent keeps the 
         INFO(row.name);
         helix::PrinterState state;
         state.init_subjects(false);
-        state.set_hardware(discovery_with_macros({row.macro}));
+        state.set_hardware(discovery_with_macros({row.macro, "_TEST_POINT"}));
         state.set_printer_type_sync("Unknown Printer");
         state.set_z_offset_external_persistence_internal(row.provider);
         REQUIRE(state.profile_state().z_offset_calibration_strategy() ==

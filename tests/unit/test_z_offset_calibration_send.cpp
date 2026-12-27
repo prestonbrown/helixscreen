@@ -180,7 +180,7 @@ class CalibrationSendFixture : public LVGLUITestFixture {
     /// ZMOD-shaped discovery snapshot, as Moonraker's macro listing produces.
     void set_zmod() {
         helix::PrinterDiscovery hw;
-        hw.parse_objects(json::array({"gcode_macro SAVE_ZMOD_DATA"}));
+        hw.parse_objects(json::array({"gcode_macro SAVE_ZMOD_DATA", "gcode_macro _TEST_POINT"}));
         state().set_hardware(std::move(hw));
     }
 
@@ -691,9 +691,15 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     // ZMOD stores every SET_GCODE_OFFSET: a zero there would overwrite the
     // stored offset before anything is calibrated.
     helix::PrinterDiscovery zmod;
-    zmod.parse_objects(json::array({"save_variables", "gcode_macro SAVE_ZMOD_DATA"}));
+    zmod.parse_objects(
+        json::array({"save_variables", "gcode_macro SAVE_ZMOD_DATA", "gcode_macro _TEST_POINT"}));
     CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1", std::move(zmod))
               .rfind("SET_GCODE_OFFSET", 0) != 0);
+
+    helix::PrinterDiscovery prep;
+    prep.parse_objects(json::array({"gcode_macro _ZOFFSET_CAL_PREPARE"}));
+    CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1", std::move(prep))
+              .find("_ZOFFSET_CAL_PREPARE\nG1 Z0.1") != std::string::npos);
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,

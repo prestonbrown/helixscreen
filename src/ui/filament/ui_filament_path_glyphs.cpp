@@ -122,7 +122,7 @@ int32_t hub_gear_width(const lv_font_t* icon_font) {
 } // namespace
 
 const char* hub_section_label(const FilamentPathData& data) {
-    return data.topology == 0 ? "SELECTOR" : "HUB";
+    return data.topology == 0 ? lv_tr("SELECTOR") : lv_tr("HUB");
 }
 
 bool hub_section_interactive(const FilamentPathData& data) {

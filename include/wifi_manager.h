@@ -408,6 +408,13 @@ class WiFiManager {
     bool is_enabled();
 
     /**
+     * @brief Whether the backend is up, whatever the radio's state
+     *
+     * A backend that is down takes no radio commands.
+     */
+    bool is_backend_running() const;
+
+    /**
      * @brief Enable or disable WiFi radio (BLOCKING — not for UI callbacks)
      *
      * Runs the backend radio change on the calling thread. On wpa_supplicant

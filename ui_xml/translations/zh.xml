@@ -2484,6 +2484,7 @@
   <translation tag="HOT" zh="高温"/>
   <translation tag="HTTP Code" zh="HTTP 代码"/>
   <translation tag="HTTP error: {} {}" zh="HTTP 错误: {} {}"/>
+  <translation tag="HUB" zh="集线器"/>
   <translation tag="HUMIDITY SENSORS" zh="湿度传感器"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." zh="烘干已过半:请翻转料盘。热床很烫,请戴手套。"/>
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." zh="请勿触碰打印机。每次拨弦都会与这段安静做对比，因此风扇的持续嗡鸣不会被误判为皮带。"/>
@@ -4941,6 +4942,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." zh="SAVE_CONFIG 失败：{}。Z 偏移已应用但未保存。请手动执行 SAVE_CONFIG，否则重启后偏移将丢失。"/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." zh="SAVE_CONFIG 要在段 [{1}] 中保存 &apos;{2}&apos;，但某个被包含的配置文件已经设置了它。"/>
   <translation tag="SCREEN" zh="屏幕"/>
+  <translation tag="SELECTOR" zh="选择器"/>
   <translation tag="SENSORS" zh="传感器"/>
   <translation tag="SERVICE COUNTERS" zh="维护计数器"/>
   <translation tag="SETTINGS" zh="设置"/>

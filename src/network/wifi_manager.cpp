@@ -1190,6 +1190,10 @@ bool WiFiManager::has_hardware() {
     return (backend_ != nullptr);
 }
 
+bool WiFiManager::is_backend_running() const {
+    return backend_ && backend_->is_running();
+}
+
 bool WiFiManager::is_enabled() {
     if (!backend_)
         return false;
@@ -1338,14 +1342,19 @@ void WiFiManager::set_enabled_async(bool enabled, helix::LifetimeToken token,
         [this, enabled, answer]() -> helix::Callback<void()> {
             WiFiError result = apply_radio_enabled(enabled);
             const bool success = result.success();
-            const bool actual = backend_->is_running() && backend_->is_radio_enabled();
+            const bool running = backend_->is_running();
+            const bool actual = running && backend_->is_radio_enabled();
             const bool wired_fallback = has_non_wifi_fallback();
-            return [enabled, result, wired_fallback, success, actual, answer]() {
+            // A switch-on whose backend did not start reached no radio.
+            const bool unstarted = enabled && !success && !running;
+            return [enabled, result, wired_fallback, success, actual, unstarted, answer]() {
                 report_radio_result(enabled, result, wired_fallback);
                 // Ahead of the caller's callback, so a caller that saves in
                 // that callback flushes this write with it rather than
                 // costing a second save.
-                persist_radio_expectation(enabled, success, actual);
+                if (!unstarted) {
+                    persist_radio_expectation(enabled, success, actual);
+                }
                 answer(success, actual);
             };
         },

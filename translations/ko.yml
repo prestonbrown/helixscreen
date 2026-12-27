@@ -2846,6 +2846,7 @@ translations:
   : 'Klipper 구성에 선언된 프린터 축 구동 방식입니다. HelixScreen이 원점 복귀 작동 방식과 적용할 벨트 및 모션 도구를 결정하는 데 사용됩니다.'
   How the toolhead icon appears: '툴헤드 아이콘 표시 스타일'
   How tools are numbered on badges and labels: '배지 및 라벨의 툴 번호 매기기 방식'
+  HUB: 허브
   Hub: '허브'
   Hub & Cutter: '허브 및 커터'
   Hub Bowden Length: '허브 보우덴 길이'
@@ -5306,6 +5307,7 @@ translations:
   Selected: '선택됨'
   Selecting: '선택 중'
   Selecting slot...: '슬롯 선택 중...'
+  SELECTOR: 셀렉터
   Selector: '셀렉터'
   Selector Speed: '셀렉터 속도'
   Selector not homed: '셀렉터 원점 복귀 안 됨'

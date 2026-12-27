@@ -1155,7 +1155,13 @@ void NetworkSettingsOverlay::finish_wlan_toggle(bool requested, bool success, bo
     // switch. This save also flushes the expectation WiFiManager stages for the
     // same toggle: it queues that write ahead of this callback, so the pair
     // still costs one write.
-    SystemSettingsManager::instance().set_wifi_enabled(outcome.enabled);
+    // A switch-on whose backend never started reached no radio, so the stored
+    // setting stands: saving "off" would block the radio at the next start.
+    const bool unstarted =
+        requested && !success && !(wifi_manager_ && wifi_manager_->is_backend_running());
+    if (!unstarted) {
+        SystemSettingsManager::instance().set_wifi_enabled(outcome.enabled);
+    }
 
     update_any_network_connected();
 }

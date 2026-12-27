@@ -2874,6 +2874,7 @@ translations:
   : Hoe de assen van de printer worden aangedreven, zoals de Klipper-config het opgeeft. HelixScreen bepaalt daarmee hoe homen werkt en welke riem- en bewegingstools van toepassing zijn.
   How the toolhead icon appears: Hoe het printkoppictogram eruitziet
   How tools are numbered on badges and labels: Hoe tools worden genummerd op badges en labels
+  HUB: HUB
   Hub: Hub
   Hub & Cutter: Hub & snijder
   Hub Bowden Length: Bowdenlengte hub
@@ -5428,6 +5429,7 @@ translations:
   Selected: Geselecteerd
   Selecting: Selecteren
   Selecting slot...: Slot selecteren...
+  SELECTOR: SELECTOR
   Selector: Selector
   Selector Speed: Selectorsnelheid
   Selector not homed: 'Selector niet gehomed'

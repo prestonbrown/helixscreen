@@ -1380,8 +1380,8 @@ int32_t junction_label_w(const SystemPathData& data, int32_t box_h, bool with_bu
     const int32_t meter = with_buffer ? helix::ui::buffer_meter_slot_width(box_h) : 0;
     if (!data.label_font)
         return LV_MAX(data.hub_width * 2 / 3, meter);
-    return LV_MAX(data.hub_width * 2 / 3,
-                  helix::ui::text_width(kHubLabel, data.label_font, 0) + 2 * data.space_xs + meter);
+    return LV_MAX(data.hub_width * 2 / 3, helix::ui::text_width(hub_label(), data.label_font, 0) +
+                                              2 * data.space_xs + meter);
 }
 
 int32_t labeled_box_h(const SystemPathData& data, int32_t base_h, int32_t room, bool* labeled) {

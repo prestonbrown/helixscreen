@@ -2544,6 +2544,7 @@
   <translation tag="HOT" ru="ГОРЯЧО"/>
   <translation tag="HTTP Code" ru="Код HTTP"/>
   <translation tag="HTTP error: {} {}" ru="Ошибка HTTP: {} {}"/>
+  <translation tag="HUB" ru="ХАБ"/>
   <translation tag="HUMIDITY SENSORS" ru="ДАТЧИКИ ВЛАЖНОСТИ"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." ru="Половина сушки: переверните катушки. Используйте перчатки, стол горячий."/>
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." ru="Не трогайте принтер. Каждый щипок оценивается на фоне этой тишины, поэтому ровный гул вентилятора никогда не примут за ремень."/>
@@ -5013,6 +5014,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." ru="Ошибка SAVE_CONFIG: {}. Z-смещение применено, но не сохранено. Выполните SAVE_CONFIG вручную, иначе смещение будет потеряно при перезапуске."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." ru="SAVE_CONFIG пытается сохранить &apos;{2}&apos; в секции [{1}], но этот параметр уже задан во включённом файле конфигурации."/>
   <translation tag="SCREEN" ru="ЭКРАН"/>
+  <translation tag="SELECTOR" ru="СЕЛЕКТОР"/>
   <translation tag="SENSORS" ru="ДАТЧИКИ"/>
   <translation tag="SERVICE COUNTERS" ru="СЧЁТЧИКИ ОБСЛУЖИВАНИЯ"/>
   <translation tag="SETTINGS" ru="НАСТРОЙКИ"/>

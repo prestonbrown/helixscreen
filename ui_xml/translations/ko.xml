@@ -2484,6 +2484,7 @@
   <translation tag="HOT" ko="고온"/>
   <translation tag="HTTP Code" ko="HTTP 코드"/>
   <translation tag="HTTP error: {} {}" ko="HTTP 오류: {} {}"/>
+  <translation tag="HUB" ko="허브"/>
   <translation tag="HUMIDITY SENSORS" ko="습도 센서"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." ko="건조 중간 시점: 스풀을 뒤집어 주세요. 플레이트가 뜨거우니 장갑을 착용하세요."/>
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." ko="프린터에서 손을 떼세요. 배경 소음을 기준으로 튕김 신호를 판별하므로 팬의 일정한 소음이 벨트 진동으로 오인되지 않도록 합니다."/>
@@ -4941,6 +4942,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." ko="SAVE_CONFIG 실패: {}. Z 오프셋이 적용되었으나 저장되지 않았습니다. 수동으로 SAVE_CONFIG를 실행하지 않으면 재시작 시 초기화됩니다."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." ko="SAVE_CONFIG가 [{1}] 섹션에 &apos;{2}&apos; 값을 저장하려 하지만 포함된 구성 파일에 이미 해당 값이 설정되어 있습니다."/>
   <translation tag="SCREEN" ko="화면"/>
+  <translation tag="SELECTOR" ko="셀렉터"/>
   <translation tag="SENSORS" ko="센서"/>
   <translation tag="SERVICE COUNTERS" ko="정비 카운터"/>
   <translation tag="SETTINGS" ko="설정"/>

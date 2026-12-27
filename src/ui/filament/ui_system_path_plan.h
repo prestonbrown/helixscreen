@@ -183,8 +183,10 @@ SysLayout compute_sys_layout(const SystemPathData& data, const lv_area_t& obj_co
 /// the box keeps @p base_h and @p labeled says to draw it without text.
 int32_t labeled_box_h(const SystemPathData& data, int32_t base_h, int32_t room, bool* labeled);
 
-/// What a hub box says.
-inline constexpr const char* kHubLabel = "HUB";
+/// What a hub box says, in the current language.
+inline const char* hub_label() {
+    return lv_tr("HUB");
+}
 
 /// The width a hub box needs for its label, and for the buffer's meter beside it when
 /// @p with_buffer, in a box @p box_h tall; never less than two thirds of hub_width.

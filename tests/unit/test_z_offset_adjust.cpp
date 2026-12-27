@@ -129,7 +129,8 @@ TEST_CASE_METHOD(ZOffsetFixture,
     REQUIRE(hint() == ZOffsetTuneHint::AUTO_SAVED);
     PrinterDiscovery hw;
     hw.parse_objects(nlohmann::json{"gcode_move", "toolhead", "save_variables", "zmod_color",
-                                    "gcode_button extruder_grab1", "gcode_macro SAVE_ZMOD_DATA"});
+                                    "gcode_button extruder_grab1", "gcode_macro SAVE_ZMOD_DATA",
+                                    "gcode_macro _TEST_POINT"});
     state.set_hardware(hw);
     // Discovering the per-head storage republishes the tune hint.
     CHECK(hint() == ZOffsetTuneHint::AUTO_SAVED_PER_HEAD);

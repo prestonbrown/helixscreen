@@ -2484,6 +2484,7 @@
   <translation tag="HOT" nl="HEET"/>
   <translation tag="HTTP Code" nl="HTTP-code"/>
   <translation tag="HTTP error: {} {}" nl="HTTP-fout: {} {}"/>
+  <translation tag="HUB" nl="HUB"/>
   <translation tag="HUMIDITY SENSORS" nl="VOCHTIGHEIDSSENSOREN"/>
   <translation tag="Halfway through drying: flip the spools over. Use gloves, the plate is hot." nl="Halverwege het drogen: draai de spoelen om. Gebruik handschoenen, de plaat is heet."/>
   <translation tag="Hands off the printer. Every pluck is judged against this quiet, so a fan&apos;s steady hum is never read as a belt." nl="Handen van de printer. Elke tokkel wordt afgezet tegen deze stilte, zodat het constante gezoem van een ventilator nooit als riem wordt gezien."/>
@@ -4941,6 +4942,7 @@
   <translation tag="SAVE_CONFIG failed: {}. Z-offset was applied but not saved. Run SAVE_CONFIG manually or the offset will be lost on restart." nl="SAVE_CONFIG mislukt: {}. Z-offset is toegepast maar niet opgeslagen. Voer SAVE_CONFIG handmatig uit, anders gaat de offset verloren bij herstart."/>
   <translation tag="SAVE_CONFIG wants to save &apos;{2}&apos; in section [{1}], but an included configuration file already sets it." nl="SAVE_CONFIG wil &apos;{2}&apos; opslaan in sectie [{1}], maar een ingesloten configuratiebestand stelt het al in."/>
   <translation tag="SCREEN" nl="SCHERM"/>
+  <translation tag="SELECTOR" nl="SELECTOR"/>
   <translation tag="SENSORS" nl="SENSOREN"/>
   <translation tag="SERVICE COUNTERS" nl="ONDERHOUDSTELLERS"/>
   <translation tag="SETTINGS" nl="INSTELLINGEN"/>

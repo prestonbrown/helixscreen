@@ -439,7 +439,8 @@ TEST_CASE("a firmware-managed Z offset is set, and restored, by one command",
           "SET_GCODE_OFFSET Z=-1.245");
 
     helix::PrinterDiscovery persisting;
-    persisting.parse_objects(nlohmann::json::array({"gcode_macro SAVE_ZMOD_DATA"}));
+    persisting.parse_objects(
+        nlohmann::json::array({"gcode_macro SAVE_ZMOD_DATA", "gcode_macro _TEST_POINT"}));
     const std::string clear = helix::zoffset::stale_probe_delta_clear_gcode(persisting);
     REQUIRE_FALSE(clear.empty());
     CHECK(helix::zoffset::firmware_managed_offset_gcode(0.05, persisting, false, true) ==

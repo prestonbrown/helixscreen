@@ -422,7 +422,7 @@ ifeq ($(ENABLE_OPENGLES),yes)
   endif
 endif
 # Exclude XML and expat sources from LVGL — those are now in lib/helix-xml
-LVGL_SRCS := $(filter-out $(wildcard $(LVGL_DIR)/src/xml/*.c $(LVGL_DIR)/src/xml/parsers/*.c $(LVGL_DIR)/src/libs/expat/*.c),$(shell find $(LVGL_DIR)/src -name "*.c" 2>/dev/null))
+LVGL_SRCS := $(filter-out $(wildcard $(LVGL_DIR)/src/xml/*.c $(LVGL_DIR)/src/xml/parsers/*.c $(LVGL_DIR)/src/libs/expat/*.c),$(sort $(shell find $(LVGL_DIR)/src -name "*.c" 2>/dev/null)))
 LVGL_OBJS := $(patsubst $(LVGL_DIR)/%.c,$(OBJ_DIR)/lvgl/%.o,$(LVGL_SRCS))
 
 # When OpenGL ES is enabled, the shader asset file uses C++11 raw string literals
@@ -479,7 +479,7 @@ LIBYUV_OBJS := $(patsubst $(LIBYUV_DIR)/%.cc,$(OBJ_DIR)/libyuv/%.o,$(LIBYUV_SRCS
 LIBYUV_COMPILE = $(CXX) $(SUBMODULE_CXXFLAGS) -DLIBYUV_DISABLE_ASM $(1) $(LIBYUV_INC)
 
 # ThorVG sources (.cpp files for SVG support)
-THORVG_SRCS := $(shell find $(LVGL_DIR)/src/libs/thorvg -name "*.cpp" 2>/dev/null)
+THORVG_SRCS := $(sort $(shell find $(LVGL_DIR)/src/libs/thorvg -name "*.cpp" 2>/dev/null))
 THORVG_OBJS := $(patsubst $(LVGL_DIR)/%.cpp,$(OBJ_DIR)/lvgl/%.o,$(THORVG_SRCS))
 
 # cpp-terminal (modern TUI library)

@@ -332,8 +332,12 @@ void HomePanel::apply_edit_swipe_policy() {
     // The next-page slot carries the + that adds a page and stays a drag's drop
     // target, so its tile is within reach whenever the slot exists. A drop that
     // creates a page leaves the session scoped to it, and the carousel resting
-    // on it, until the page-set rebuild on the next tick.
-    helix::ui::carousel_set_trailing_tiles_reachable(carousel_, next_page_container_ != nullptr);
+    // on it, until the page-set rebuild on the next tick. With home editing not
+    // allowed no page can be added, so the slot is out of reach.
+    const bool can_add_page = grid_edit_mode_.is_active() ||
+                              helix::InputSettingsManager::instance().get_home_edit_mode_enabled();
+    helix::ui::carousel_set_trailing_tiles_reachable(carousel_, next_page_container_ != nullptr &&
+                                                                    can_add_page);
 }
 
 void HomePanel::build_carousel(int initial_page) {
@@ -1172,6 +1176,17 @@ void HomePanel::on_activate() {
             }
         }
         helix::ui::run_next_tick(lifetime_.token(), [this, id]() { recreate_tile(id); });
+    }
+
+    // The home editing setting changes while Home is hidden. A carousel resting
+    // on the + slot leaves it before the slot goes out of reach.
+    if (carousel_ && !pages_.empty()) {
+        const int last = static_cast<int>(pages_.size()) - 1;
+        if (!grid_edit_mode_.is_active() && ui_carousel_get_current_page(carousel_) > last &&
+            !helix::InputSettingsManager::instance().get_home_edit_mode_enabled()) {
+            ui_carousel_goto_page(carousel_, last, false);
+        }
+        apply_edit_swipe_policy();
     }
 
     // Notify only the active page's widgets that the panel is visible

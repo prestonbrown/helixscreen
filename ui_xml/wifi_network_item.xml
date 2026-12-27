@@ -62,11 +62,11 @@
             hidden_if_prop_not_eq="$signal_state|8"/>
     </lv_obj>
     <!-- SSID and security type column (center) -->
-    <lv_obj flex_grow="1"
-            style_pad_all="0" style_radius="0" style_pad_gap="#space_xs" scrollable="false" clickable="false"
-            flex_flow="row" style_flex_main_place="space_between" style_flex_cross_place="center">
+    <lv_obj width="1"
+            flex_grow="1" style_pad_all="0" style_radius="0" style_pad_gap="#space_xs" scrollable="false"
+            clickable="false" flex_flow="row" style_flex_main_place="space_between" style_flex_cross_place="center">
       <!-- Network SSID - uses responsive font_body from theme -->
-      <text_body name="ssid_label" clickable="false"/>
+      <text_body name="ssid_label" width="1" flex_grow="1" long_mode="dots" clickable="false"/>
       <!-- Right-justified metadata: band badge then security type -->
       <lv_obj width="content"
               height="content" style_pad_all="0" style_radius="0" style_pad_gap="#space_xs" scrollable="false"

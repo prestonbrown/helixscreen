@@ -2861,6 +2861,7 @@ translations:
   : 'Klipper設定で宣言されている、プリンターの軸の駆動方式。HelixScreenはこれを使って、ホーミングの動作と、適用するベルトや動作のツールを決めます。'
   How the toolhead icon appears: ツールヘッドアイコンの表示スタイル
   How tools are numbered on badges and labels: 'バッジとラベルでのツールの番号の付け方'
+  HUB: ハブ
   Hub: ハブ
   Hub & Cutter: 'ハブとカッター'
   Hub Bowden Length: 'ハブのボーデン長'
@@ -5331,6 +5332,7 @@ translations:
   Selected: 選択済み
   Selecting: 選択中
   Selecting slot...: スロットを選択中...
+  SELECTOR: セレクター
   Selector: セレクター
   Selector Speed: 'セレクター速度'
   Selector not homed: 'セレクター未ホーミング'
