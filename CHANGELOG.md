@@ -5,6 +5,96 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-beta.4] - 2026-12-27
+
+The fourth beta of the 1.2 line. You can now measure and correct a printer's skew from the screen, print a test cube, and see why a grayed-out button is grayed out. Most dialogs that asked for more than one answer are now full pages, the spool editor and Print Tuning are redesigned, and there is a new default look. It also has early support for the Sovol M1D and many fixes to filament systems, cameras and power-loss recovery.
+
+### Added
+
+**Calibration**
+
+- **Skew and shrinkage** - print a ring, measure it with a caliper, and the screen shows how far the printer is out of square, how much the material shrinks and whether walls print too thick. It can save the skew to Klipper and lists every config change first. The print takes about an hour and a half. Some models, such as Voron parts, already allow for shrinkage, so check before you correct for it.
+- **Test cube** - prints a 25 mm cube with your printer's own start macro and temperatures, for 0.2, 0.4, 0.6 and 0.8 mm nozzles. Two edges are sharp, to show pressure advance and the seam.
+- **Test prints say how they will start** - before one begins, the screen says whose start commands and settings it uses and asks you to agree. Turn the question off with **Confirm test prints** in **Settings > Safety & Alerts**. They print at the material's own flow, which you can change on a **Flow** row.
+- **Z offset by material** - the page can add its line to your start macro for you. It shows the change first, keeps a backup and restarts Klipper. Macros your firmware manages are left alone.
+
+**Printers**
+
+- **Sovol M1D** - recognized with its own picture, its fixed head and its six swappable nozzles, T0 to T6, and it shows what the filament feeder reports. Built with DIEHARDave. It has only been tested in simulation, so reports are welcome.
+- **Elegoo Centauri Carbon 2** (#2463) - gets its own setup and layout on COSMOS, instead of being treated as a Centauri Carbon.
+- **More drawn toolheads** (#1873) - the Neptune 4 line, Sovol SV06 and SV07.
+- **Polono PM240** label printer, over Bluetooth and USB.
+
+**Screens**
+
+- **Why is this locked?** - tap a grayed-out button and it tells you: a print is running, an axis is not homed, the nozzle is cold.
+- **Emergency Stop tile** (#2456) for the Home screen.
+- **Two new themes** - Blueprint and Ember.
+- **Fullscreen camera** - tap the picture beside a print to fill the screen, pinch to zoom, and switch cameras from there. The camera shows beside a print on a Raspberry Pi that runs the printer, the 3B included.
+- **Original sounds** - Midnight Toolpath, Glass, Deep Sea and Precision, with a new Preview Sounds page.
+
+**Filament**
+
+- **Find a spool faster** - the Filament panel searches, filters by material and picks in one tap.
+- **Colors for every spool** - gradient, coaxial and translucent work whatever tracks the spool, and Spoolman's colors for that product are offered as chips.
+- **Ask if it's the same spool** (#2372) - a switch in **Settings > Printing** turns off the question when a spool goes back in.
+- **Print anyway?** - a print asks first when the filament system is reporting an error.
+- **OrcaSlicer sync** - sees ACE slots nobody edited and materials its library does not have.
+- **Scan camera** - choose which camera reads spool labels.
+
+### Changed
+
+- **New default colors** - brighter blue, tinted buttons and clearer card edges. The jog wheel is two smooth rings with arrows. Any other theme you picked stays.
+- **Pages instead of crowded dialogs** (#2448) - forms, pickers and tile settings now slide in as full pages, with their buttons at the foot. A dialog is left for a yes, a no or one short answer.
+- **Spool editor** - everything is on one page, and nothing is written until you tap Save. Saving a new spool offers a matching one Spoolman already has.
+- **Print Tuning** - Z, speed and flow each have minus, plus and a step size. Reset goes back to the print's own values, not to 100%.
+- **Camera rotation belongs to the camera** - turn it once and every view follows. Rotation set on a camera tile moves over by itself.
+- **Three old songs are gone** - we had no license to ship them. If your sound theme used one, you get its replacement.
+- **Nozzle cools after a load** (#2422) - on every filament system, not only some.
+- **A spool list closes when you pick** from it.
+- **Lighter on small boards** - less memory for temperature history and pictures, less work per printer update, and faster file lists.
+
+### Fixed
+
+**Printing**
+
+- **Wrong time left** (#2470) - an app started in the middle of a print no longer counts the preparation time.
+- **Power-loss recovery** (#1863) - a resume clears finished objects, never lands on a skipped one, purges only where the head has room, and starts at the right height without a bed mesh. It is refused where separate Z motors could have tilted the bed or gantry. A failed resume says why, and Discard asks first.
+- **Jogging during a print** is refused, typed coordinates included.
+- **Bed plate question** (#2459) - it names what keeps the bed temperature from changing, and works with a quoted value in the start line.
+- **Files** - the list keeps its place when it refreshes, a tap during a refresh opens the row under your finger, and missing thumbnails are fetched again.
+
+**Filament systems**
+
+- **Replaced spools stay gone** - a refused or late edit no longer brings the old spool back, and two screens on one printer no longer undo each other's edits.
+- **Edits the printer refuses** go back to what it really has instead of showing as saved, on AFC, Happy Hare and ACE.
+- **Stuck busy or error states** (#2422) - a rejected load, unload or tool change ends at once on AFC, AD5X, ACE and tool changers, and a new operation clears an old error. Cancel on an AD5X frees the screen.
+- **ACE** (#2458) - a record follows its slot, a material changed at the hub is asked about, and Clear keeps the hub's new values. MultiACE dryer times stay with their unit.
+- **QIDI Box** - drying is not cut short, box heat turns off on time even if the clock changes, and a failed load no longer leaves the nozzle hot.
+- **Feed or load on a paused print** (#2454) - guided load opens during a pause and leaves the nozzle's temperature to Resume.
+- **INDX** (#2461) - a material it cannot take says so instead of asking again.
+
+**Calibration**
+
+- **Snapmaker U1** (#2451, #2462) - it homes once before probing the bed screws, the drawing puts the screws where they are, and the input shaper table fills.
+- **Test prints** no longer wait for a too-hot bed to cool, and put the acceleration limit back when cut short.
+- **A dropped connection** no longer reads as a failed pressure advance run.
+
+**Screens and system**
+
+- **Empty dropdowns** - short lists in Settings could come up blank. Reported by DIEHARDave.
+- **Portrait screens** - the Z buttons are wide enough for their labels.
+- **Old chamber glow** no longer stays behind after you change the printer picture.
+- **Clocks in western Canada** (#2467) are right again.
+- **Frozen touchscreen** - a hung Wi-Fi driver no longer stops the screen from responding.
+- **Cameras** - a dead camera shows as dead everywhere, an old picture never passes as live, and a changed camera list is noticed without a restart.
+- **Remote screen login** (#2453) works again behind nginx.
+- **K-Touch** - an update that stalls on weak Wi-Fi continues where it stopped.
+
+**Debug bundles and crash reports**
+
+- **Safer reports** - a crash report is scrubbed of network, host and account names before it can become a public issue.
+
 ## [1.2.0-beta.3] - 2026-12-24
 
 The third beta of the 1.2 line. Its main work is pressure advance per lane, a tuned K that follows the spool into whichever lane holds it, and a guided rotation distance calibration. It adds a bed plate check, faster camera pictures, a choice about Creality's services on the K1, and drawn heads for more printers. Every update is now signed three ways, two of them built to resist quantum computers. Scrolling and touch are smoother on the boards that can draw faster, and printer recognition, the K1, the Snapmaker U1 and the K2 get a round of fixes.
@@ -11929,6 +12019,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-beta.4]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.3...v1.2.0-beta.4
 [1.2.0-beta.3]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.2...v1.2.0-beta.3
 [1.2.0-beta.2]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.1...v1.2.0-beta.2
 [1.2.0-beta.1]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.12...v1.2.0-beta.1
