@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <netinet/in.h>
+#include <sys/socket.h> // sockaddr_in on ESP-IDF
 
 /**
  * @file tcp_connect.h
