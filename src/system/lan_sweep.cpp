@@ -9,6 +9,7 @@
 #include "platform_info.h"
 #include "printer_discovery_list.h"
 #include "safe_resolve.h"
+#include "tcp_connect.h"
 #include "utils/network_validation.h"
 
 #include <spdlog/spdlog.h>
@@ -19,10 +20,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
-#include <fcntl.h>
 #include <netinet/in.h>
-#include <sys/poll.h>
-#include <sys/select.h>
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
@@ -128,23 +126,6 @@ size_t json_object_member(const std::string& s, size_t open, const char* key) {
     return (v < s.size() && s[v] == '{') ? v : std::string::npos;
 }
 
-/// Waits up to @p timeout_ms for @p fd to become readable (or writable), true when it is.
-/// The firmware has select() linked already and poll() only as a wrapper around it; the
-/// desktop keeps poll(), which has no FD_SETSIZE ceiling.
-bool wait_fd(int fd, bool for_write, int timeout_ms) {
-#if defined(ESP_PLATFORM)
-    fd_set set;
-    FD_ZERO(&set);
-    FD_SET(fd, &set);
-    timeval tv{timeout_ms / 1000, (timeout_ms % 1000) * 1000};
-    return ::select(fd + 1, for_write ? nullptr : &set, for_write ? &set : nullptr, nullptr, &tv) ==
-           1;
-#else
-    pollfd pfd{fd, static_cast<short>(for_write ? POLLOUT : POLLIN), 0};
-    return ::poll(&pfd, 1, timeout_ms) == 1;
-#endif
-}
-
 } // namespace
 
 MoonrakerProbe read_server_info_response(const std::string& http_response) {
@@ -237,8 +218,11 @@ MoonrakerProbe probe_moonraker_http(const std::string& host, uint16_t port,
             return failed;
         }
     }
-    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    const TcpConnect connected =
+        tcp_connect(addr, std::min(connect_timeout, std::chrono::milliseconds(remaining_ms())));
+    const int fd = connected.fd;
     if (fd < 0) {
+        failed.failure = connected.failure;
         return failed;
     }
     struct Closer {
@@ -247,28 +231,6 @@ MoonrakerProbe probe_moonraker_http(const std::string& host, uint16_t port,
             ::close(fd);
         }
     } closer{fd};
-
-    const int flags = ::fcntl(fd, F_GETFL, 0);
-    if (flags < 0 || ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) != 0) {
-        return failed;
-    }
-    if (::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
-        if (errno != EINPROGRESS) {
-            failed.failure = classify_connect_failure(errno, 0);
-            return failed;
-        }
-        const int wait = std::min(static_cast<int>(connect_timeout.count()), remaining_ms());
-        if (!wait_fd(fd, true, wait)) {
-            failed.failure = ConnectFailureKind::Timeout;
-            return failed;
-        }
-        int err = 0;
-        socklen_t len = sizeof(err);
-        if (::getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) != 0 || err != 0) {
-            failed.failure = classify_connect_failure(err, 0);
-            return failed;
-        }
-    }
 
     const std::string request = server_info_request(host, port, api_key);
     size_t sent = 0;

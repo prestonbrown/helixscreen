@@ -5,15 +5,19 @@
  * @file network_tester.h
  * @brief Async network connectivity testing
  *
- * Tests network connectivity by pinging gateway and internet hosts.
+ * Tests network connectivity by pinging gateway and internet hosts, or by TCP
+ * connects where ping cannot run (no raw-socket privilege, no ping binary).
  * Uses background thread to avoid blocking the UI during network operations.
  */
 
 #pragma once
 
+#include "utils/network_validation.h"
+
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -21,8 +25,8 @@
  * @brief Network connectivity tester
  *
  * Performs async network connectivity tests:
- * 1. Gateway reachability (ping default gateway)
- * 2. Internet connectivity (ping 8.8.8.8 and 1.1.1.1)
+ * 1. Gateway reachability (the default gateway)
+ * 2. Internet connectivity (8.8.8.8 and 1.1.1.1)
  *
  * Usage:
  * @code
@@ -52,8 +56,10 @@ class NetworkTester {
      * @brief Test results
      */
     struct TestResult {
-        bool gateway_ok = false;     ///< Gateway is reachable
-        bool internet_ok = false;    ///< Internet is reachable
+        bool gateway_ok = false;  ///< Gateway is reachable
+        bool internet_ok = false; ///< Internet is reachable
+        /// Ping could not run and nothing else showed whether the gateway is there
+        bool gateway_unknown = false;
         std::string gateway_ip;      ///< Default gateway IP address
         std::string error_message;   ///< Error message if test failed
         std::string warning_message; ///< Set when the test passed with a caveat
@@ -66,10 +72,19 @@ class NetworkTester {
      */
     using Callback = std::function<void(TestState, const TestResult&)>;
 
-    /// The two network probes a test runs; tests substitute fakes.
+    /// What one ping came to.
+    enum class PingReply {
+        ANSWERED,
+        NO_ANSWER,
+        COULD_NOT_PING, ///< ping did not run, or failed for a reason other than silence
+    };
+
+    /// The network probes a test runs; tests substitute fakes.
     struct Probes {
-        std::function<std::string()> default_gateway;      ///< "" when there is none
-        std::function<bool(const std::string&, int)> ping; ///< host, timeout seconds
+        std::function<std::string()> default_gateway;           ///< "" when there is none
+        std::function<PingReply(const std::string&, int)> ping; ///< host, timeout seconds
+        /// TCP connect to host:port; nullopt when it connected
+        std::function<std::optional<helix::ConnectFailureKind>(const std::string&, uint16_t)> tcp;
     };
 
     /**
@@ -79,6 +94,11 @@ class NetworkTester {
      * the gateway answered: routers often drop ICMP, so a silent gateway is a
      * warning when the internet is reachable. Only a missing default route or an
      * unreachable internet fails the test.
+     *
+     * A host that could not be pinged is tried over TCP instead. A refused
+     * connection proves the gateway is there; the internet needs a completed
+     * one. A gateway silent over TCP is unknown, not failed, and a working
+     * internet proves it.
      *
      * @param on_state Called for each state change with the result so far
      * @param cancelled Checked between steps; the sequence stops silently when set
@@ -164,7 +184,7 @@ class NetworkTester {
      * @brief Ping a host
      * @param host IP address or hostname to ping
      * @param timeout_sec Timeout in seconds
-     * @return true if host responded
+     * @return Whether it answered, stayed silent, or could not be pinged
      */
-    bool ping_host(const std::string& host, int timeout_sec = 2);
+    PingReply ping_host(const std::string& host, int timeout_sec = 2);
 };

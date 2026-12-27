@@ -365,6 +365,7 @@ src/system/memory_monitor.cpp
 src/system/memory_utils.cpp
 src/system/moonraker_config_manager.cpp
 src/system/network_tester.cpp
+src/system/tcp_connect.cpp
 src/system/panel_widget_config.cpp
 src/system/pending_startup_warnings.cpp
 src/system/performance_state.cpp

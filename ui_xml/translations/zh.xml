@@ -2509,6 +2509,7 @@
   <translation tag="No prints yet" zh="暂无打印记录"/>
   <translation tag="No profiles available" zh="无可用配置"/>
   <translation tag="No reply from the gateway or the internet" zh="网关和互联网均无响应"/>
+  <translation tag="No reply from the internet" zh="互联网无响应"/>
   <translation tag="No sensor fitted for this distance" zh="未安装此距离的传感器"/>
   <translation tag="No sensors detected" zh="未检测到传感器"/>
   <translation tag="No shared peaks" zh="无共同峰值"/>
