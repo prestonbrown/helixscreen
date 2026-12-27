@@ -12,6 +12,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -87,13 +88,12 @@ typedef struct {
     // Theme-aware colors (loaded from component scope or fallbacks)
     lv_color_t jog_color_outer_ring;
     lv_color_t jog_color_inner_circle;
-    lv_color_t jog_color_grid_lines;
+    lv_color_t jog_color_ground; ///< The surface behind the pad: the gaps between its rings
     lv_color_t jog_color_home_bg;
     lv_color_t jog_color_home_border;
     lv_color_t jog_color_home_text;
     lv_color_t jog_color_home_border_unhomed;
     lv_color_t jog_color_home_text_unhomed;
-    lv_color_t jog_color_boundary_lines;
     lv_color_t jog_color_distance_labels;
     lv_color_t jog_color_inner_distance_label;
     lv_color_t jog_color_axis_labels;
@@ -141,13 +141,7 @@ static void load_colors(jog_pad_state_t* state, const char* /*component_scope_na
     state->jog_color_home_border_unhomed = theme_manager_get_color("warning");
     state->jog_color_home_text_unhomed = theme_manager_get_color("warning");
 
-    // The two main quadrant dividers are drawn in the surrounding card background color
-    // so they read as gaps cut through the pad rather than lines painted on top of it.
-    state->jog_color_grid_lines = theme_manager_get_color("card_bg");
-
-    // The 8 zone boundaries stay a subtle dark border line
-    state->jog_color_boundary_lines =
-        state->outlined ? state->jog_color_outline : theme_manager_get_color("border");
+    state->jog_color_ground = theme_manager_get_color("card_bg");
 
     // The ring is an accent fill, so labels and highlight start from the palette text
     // colour and shift toward its pole as 4:1 needs
@@ -251,7 +245,93 @@ static JogPadZone jog_pad_zone_at(lv_obj_t* obj, jog_pad_state_t* st, const lv_p
                                    st->zone_options);
 }
 
-// Custom draw event: Draw two-zone circular jog pad (Bambu Lab style)
+namespace helix {
+namespace {
+
+// Drawing helpers for the pad's marks. Angles are 0° = North, clockwise.
+
+/// Where the outer ring's distance label and dots sit, and its axis labels, of the radius.
+constexpr float kOuterLabelRatio = 0.80f;
+constexpr float kAxisLabelRatio = 0.755f;
+
+lv_point_precise_t polar_point(const lv_point_t& center, float angle, float distance) {
+    const float rad = (angle - 90.0f) * static_cast<float>(M_PI) / 180.0f;
+    lv_point_precise_t p;
+    p.x = static_cast<lv_value_precise_t>(lroundf(center.x + distance * cosf(rad)));
+    p.y = static_cast<lv_value_precise_t>(lroundf(center.y + distance * sinf(rad)));
+    return p;
+}
+
+// A full ring from `outer` inward to `inner`; inner 0 fills the disc.
+void draw_ring(lv_layer_t* layer, const lv_point_t& center, int32_t outer, int32_t inner,
+               lv_color_t color) {
+    lv_draw_arc_dsc_t dsc;
+    lv_draw_arc_dsc_init(&dsc);
+    dsc.color = color;
+    dsc.width = static_cast<uint16_t>(outer - inner);
+    dsc.center = center;
+    dsc.radius = static_cast<uint16_t>(outer);
+    dsc.start_angle = 0;
+    dsc.end_angle = 360;
+    lv_draw_arc(layer, &dsc);
+}
+
+// An arrowhead pointing outward, its tip at `distance` from the center.
+void draw_chevron(lv_layer_t* layer, const lv_point_t& center, float angle, float distance,
+                  float half_width, lv_color_t color) {
+    const float base = distance - half_width * 0.55f;
+    const float spread = atan2f(half_width, base) * 180.0f / static_cast<float>(M_PI);
+    const float arm = sqrtf(base * base + half_width * half_width);
+    lv_draw_line_dsc_t dsc;
+    lv_draw_line_dsc_init(&dsc);
+    dsc.color = color;
+    dsc.width = std::max(2, static_cast<int>(lroundf(half_width * 0.2f)));
+    dsc.round_start = 1;
+    dsc.round_end = 1;
+    dsc.p2 = polar_point(center, angle, distance);
+    for (const float side : {-spread, spread}) {
+        dsc.p1 = polar_point(center, angle + side, arm);
+        lv_draw_line(layer, &dsc);
+    }
+}
+
+// One ring's direction marks: an arrow on each axis and a dot on each diagonal. The NE
+// dot's place belongs to the ring's distance label.
+void draw_direction_marks(lv_layer_t* layer, const lv_point_t& center, float arrow_tip,
+                          float half_width, float dot_distance, bool diagonals, lv_color_t mark,
+                          lv_color_t fill) {
+    for (const float angle : {0.0f, 90.0f, 180.0f, 270.0f}) {
+        draw_chevron(layer, center, angle, arrow_tip, half_width, mark);
+    }
+    if (!diagonals) {
+        return;
+    }
+    const int32_t dot_radius = std::max(2, static_cast<int>(lroundf(half_width * 0.25f)));
+    for (const float angle : {135.0f, 225.0f, 315.0f}) {
+        const lv_point_precise_t p = polar_point(center, angle, dot_distance);
+        draw_ring(layer, {static_cast<int32_t>(p.x), static_cast<int32_t>(p.y)}, dot_radius, 0,
+                  lv_color_mix(mark, fill, 170));
+    }
+}
+
+// The distance label, centered on the NE diagonal at `distance` from the center.
+lv_area_t distance_label_area(const lv_point_t& center, float distance, int32_t width,
+                              const lv_font_t* font) {
+    const lv_point_precise_t p = polar_point(center, 45.0f, distance);
+    const int32_t line_height = lv_font_get_line_height(font);
+    lv_area_t area;
+    area.x1 = static_cast<int32_t>(p.x) - width / 2;
+    area.x2 = area.x1 + width - 1;
+    area.y1 = static_cast<int32_t>(p.y) - line_height / 2;
+    area.y2 = area.y1 + line_height - 1;
+    return area;
+}
+
+} // namespace
+} // namespace helix
+
+// Custom draw event: two smooth rings around the home button, small steps inside and
+// large ones outside
 //
 // LVGL ARC DRAWING SYSTEM
 //
@@ -293,6 +373,7 @@ static JogPadZone jog_pad_zone_at(lv_obj_t* obj, jog_pad_state_t* st, const lv_p
 // DO NOT confuse this with other drawing APIs that use centerline+stroke!
 //
 static void jog_pad_draw_cb(lv_event_t* e) {
+    using namespace helix;
     lv_obj_t* obj = (lv_obj_t*)lv_event_get_target(e);
     lv_layer_t* layer = lv_event_get_layer(e);
     jog_pad_state_t* state = get_state(obj);
@@ -310,65 +391,28 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     jog_pad_recompute_zones(state, radius);
     int32_t inner_boundary = state->inner_boundary_px;
 
-    // Drawn from back to front: a background circle over the whole pad (0% to
-    // 100% of the radius), then the inner circle over it (0% to 60%). The
-    // background shows as the outer ring, from 60% out to the edge.
-
-    // Layer 1: the full background circle
-    lv_draw_arc_dsc_t bg_arc_dsc;
-    lv_draw_arc_dsc_init(&bg_arc_dsc);
-    bg_arc_dsc.color = state->jog_color_outer_ring;
-    bg_arc_dsc.width = static_cast<uint16_t>(radius * 2); // Width = diameter, fills entire circle
-    bg_arc_dsc.center.x = center_x;
-    bg_arc_dsc.center.y = center_y;
-    bg_arc_dsc.radius = static_cast<uint16_t>(radius); // Centerline at outer edge
-    bg_arc_dsc.start_angle = 0;
-    bg_arc_dsc.end_angle = 360;
-    lv_draw_arc(layer, &bg_arc_dsc);
-
-    // Layer 2: the inner circle over it
-    lv_draw_arc_dsc_t inner_arc_dsc;
-    lv_draw_arc_dsc_init(&inner_arc_dsc);
-    inner_arc_dsc.color = state->jog_color_inner_circle;
-    inner_arc_dsc.width = static_cast<uint16_t>(inner_boundary * 2); // Width = inner diameter
-    inner_arc_dsc.center.x = center_x;
-    inner_arc_dsc.center.y = center_y;
-    inner_arc_dsc.radius = static_cast<uint16_t>(inner_boundary);
-    inner_arc_dsc.start_angle = 0;
-    inner_arc_dsc.end_angle = 360;
-    lv_draw_arc(layer, &inner_arc_dsc);
-
+    // Two rings, with the surface showing between them and around the home button. The
+    // gaps straddle the zone edges, so a ring is drawn where its presses land.
+    const lv_point_t center = {center_x, center_y};
+    const int32_t half_gap = std::max<int32_t>(2, radius / 68);
+    const int32_t outer_edge = inner_boundary + half_gap;
+    const int32_t inner_edge = inner_boundary - half_gap;
+    draw_ring(layer, center, radius, 0, state->jog_color_ground);
+    draw_ring(layer, center, radius, outer_edge, state->jog_color_outer_ring);
+    draw_ring(layer, center, inner_edge, state->home_radius_px + 2 * half_gap,
+              state->jog_color_inner_circle);
     if (state->outlined) {
-        for (const int32_t ring : {radius, inner_boundary}) {
-            lv_draw_arc_dsc_t outline_dsc = bg_arc_dsc;
-            outline_dsc.color = state->jog_color_outline;
-            outline_dsc.width = 2;
-            outline_dsc.radius = static_cast<uint16_t>(ring);
-            lv_draw_arc(layer, &outline_dsc);
+        for (const int32_t edge : {radius, outer_edge + 2, inner_edge}) {
+            draw_ring(layer, center, edge, edge - 2, state->jog_color_outline);
         }
     }
-
-    // Draw 2 diagonal divider lines (NE-SW and NW-SE) like Bambu Lab
-    // Creates 4 pie-shaped quadrants for diagonal movements
-    lv_draw_line_dsc_t line_dsc;
-    lv_draw_line_dsc_init(&line_dsc);
-    line_dsc.color = state->jog_color_grid_lines;
-    line_dsc.width = 6;
-    line_dsc.opa = LV_OPA_COVER;
-
-    // NE-SW diagonal (45°-225°)
-    line_dsc.p1.x = center_x + radius * 0.707f;
-    line_dsc.p1.y = center_y - radius * 0.707f;
-    line_dsc.p2.x = center_x - radius * 0.707f;
-    line_dsc.p2.y = center_y + radius * 0.707f;
-    lv_draw_line(layer, &line_dsc);
-
-    // NW-SE diagonal (315°-135°)
-    line_dsc.p1.x = center_x - radius * 0.707f;
-    line_dsc.p1.y = center_y - radius * 0.707f;
-    line_dsc.p2.x = center_x + radius * 0.707f;
-    line_dsc.p2.y = center_y + radius * 0.707f;
-    lv_draw_line(layer, &line_dsc);
+    draw_direction_marks(layer, center, radius * 0.945f, radius * 0.085f, radius * kOuterLabelRatio,
+                         !state->zone_options.cardinal_only, state->jog_color_axis_labels,
+                         state->jog_color_outer_ring);
+    const float inner_middle = (state->home_radius_px + inner_boundary) * 0.5f;
+    draw_direction_marks(layer, center, radius * 0.465f, radius * 0.06f, inner_middle,
+                         !state->zone_options.cardinal_only, state->jog_color_inner_distance_label,
+                         state->jog_color_inner_circle);
 
     int32_t home_radius = state->home_radius_px;
 
@@ -410,30 +454,6 @@ static void jog_pad_draw_cb(lv_event_t* e) {
         lv_draw_label(layer, &home_label_dsc, &home_label_area);
     }
 
-    // Draw zone boundary lines to show the edges of each directional click zone
-    // 8 zones means 8 boundaries - at 22.5° intervals starting from 22.5°
-    if (!state->zone_options.cardinal_only) {
-        for (float angle_deg : {22.5f, 67.5f, 112.5f, 157.5f, 202.5f, 247.5f, 292.5f, 337.5f}) {
-            float angle_rad = angle_deg * static_cast<float>(M_PI) / 180.0f;
-
-            lv_draw_line_dsc_t boundary_line_dsc;
-            lv_draw_line_dsc_init(&boundary_line_dsc);
-            boundary_line_dsc.color = state->jog_color_boundary_lines;
-            boundary_line_dsc.width = 1;
-            boundary_line_dsc.opa = LV_OPA_50;
-
-            // Start point: just outside home button (27% of radius)
-            boundary_line_dsc.p1.x = center_x + (radius * 0.27f) * cosf(angle_rad);
-            boundary_line_dsc.p1.y = center_y + (radius * 0.27f) * sinf(angle_rad);
-
-            // End point: at outer edge (98% to avoid clipping)
-            boundary_line_dsc.p2.x = center_x + (radius * 0.98f) * cosf(angle_rad);
-            boundary_line_dsc.p2.y = center_y + (radius * 0.98f) * sinf(angle_rad);
-
-            lv_draw_line(layer, &boundary_line_dsc);
-        }
-    }
-
     lv_draw_label_dsc_t label_dsc;
     lv_draw_label_dsc_init(&label_dsc);
     // Name the object on the descriptor, as lv_obj_init_draw_label_dsc() does
@@ -448,10 +468,7 @@ static void jog_pad_draw_cb(lv_event_t* e) {
 
     lv_area_t label_area;
 
-    // Scale label box sizes proportionally (approx 0.25 * radius for width)
-    int32_t dist_label_w = (int32_t)(radius * 0.30f);
-    int32_t dist_label_h = (int32_t)(radius * 0.12f);
-    int32_t dist_offset_y = (int32_t)(radius * 0.05f);
+    const int32_t dist_label_w = static_cast<int32_t>(radius * 0.30f);
 
     // Distance labels from current mode (Fine: 0.1/1, Coarse: 1/10, Turbo: 10/50)
     const auto& mode_dist = get_jog_mode_distances(state->current_mode);
@@ -460,20 +477,13 @@ static void jog_pad_draw_cb(lv_event_t* e) {
 
     label_dsc.text = inner_label;
     label_dsc.color = state->jog_color_inner_distance_label;
-    int32_t inner_label_radius = (int32_t)((home_radius + inner_boundary) * 0.5f);
-    label_area.x1 = center_x + (int32_t)(inner_label_radius * 0.707f);
-    label_area.y1 = center_y - (int32_t)(inner_label_radius * 0.707f) + dist_offset_y;
-    label_area.x2 = label_area.x1 + dist_label_w;
-    label_area.y2 = label_area.y1 + dist_label_h;
+    label_area = distance_label_area(center, inner_middle, dist_label_w, label_dsc.font);
     lv_draw_label(layer, &label_dsc, &label_area);
 
     label_dsc.text = outer_label;
     label_dsc.color = state->jog_color_distance_labels;
-    int32_t outer_label_radius = (int32_t)((radius + inner_boundary) * 0.5f);
-    label_area.x1 = center_x + (int32_t)(outer_label_radius * 0.707f);
-    label_area.y1 = center_y - (int32_t)(outer_label_radius * 0.707f) + dist_offset_y;
-    label_area.x2 = label_area.x1 + dist_label_w + 10; // Slightly wider for longer labels
-    label_area.y2 = label_area.y1 + dist_label_h;
+    label_area =
+        distance_label_area(center, radius * kOuterLabelRatio, dist_label_w, label_dsc.font);
     lv_draw_label(layer, &label_dsc, &label_area);
 
     // Draw axis labels (cardinal directions) with scaled font
@@ -491,14 +501,14 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     // Y+ (North)
     label_dsc.text = "Y+";
     label_area.x1 = center_x - axis_label_w / 2;
-    label_area.y1 = (int32_t)(center_y - radius * 0.80f) - axis_offset;
+    label_area.y1 = (int32_t)(center_y - radius * kAxisLabelRatio) - axis_offset;
     label_area.x2 = label_area.x1 + axis_label_w;
     label_area.y2 = label_area.y1 + axis_label_h;
     lv_draw_label(layer, &label_dsc, &label_area);
 
     // X+ (East)
     label_dsc.text = "X+";
-    label_area.x1 = (int32_t)(center_x + radius * 0.80f) - axis_label_w / 2;
+    label_area.x1 = (int32_t)(center_x + radius * kAxisLabelRatio) - axis_label_w / 2;
     label_area.y1 = center_y - axis_offset;
     label_area.x2 = label_area.x1 + axis_label_w;
     label_area.y2 = label_area.y1 + axis_label_h;
@@ -507,14 +517,14 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     // Y- (South)
     label_dsc.text = "Y-";
     label_area.x1 = center_x - axis_label_w / 2;
-    label_area.y1 = (int32_t)(center_y + radius * 0.80f) - axis_offset;
+    label_area.y1 = (int32_t)(center_y + radius * kAxisLabelRatio) - axis_offset;
     label_area.x2 = label_area.x1 + axis_label_w;
     label_area.y2 = label_area.y1 + axis_label_h;
     lv_draw_label(layer, &label_dsc, &label_area);
 
     // X- (West)
     label_dsc.text = "X-";
-    label_area.x1 = (int32_t)(center_x - radius * 0.80f) - axis_label_w / 2;
+    label_area.x1 = (int32_t)(center_x - radius * kAxisLabelRatio) - axis_label_w / 2;
     label_area.y1 = center_y - axis_offset;
     label_area.x2 = label_area.x1 + axis_label_w;
     label_area.y2 = label_area.y1 + axis_label_h;

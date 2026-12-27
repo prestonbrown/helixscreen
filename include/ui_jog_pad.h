@@ -42,7 +42,7 @@ typedef bool (*jog_pad_jog_cb_t)(helix::JogDirection direction, float distance_m
 typedef void (*jog_pad_home_cb_t)(void* user_data);
 
 /**
- * Create a circular jog pad widget (Bambu Lab style)
+ * Create a circular jog pad widget
  *
  * Features:
  * - Two-zone design: inner ring (small jogs), outer ring (large jogs)
