@@ -323,6 +323,23 @@ const usagePrinterModel = nested("printer", "detected_model", "printer_model");
 const appPlatform = nested("app", "platform", "app_platform", "platform");
 const appBoard = nested("app", "board", "app_board", "board");
 
+const klipperVersion = nested("printer", "klipper_version");
+const sentHostMod = allowlisted(nested("app", "host_mod"), HOST_MODS);
+/**
+ * The host's firmware mod. A Snapmaker U1 is named from its Klipper version ("2.1.2-paxx12-25"),
+ * since most of them run an app that sends no host_mod; one without that tag has none.
+ */
+const hostMod: Reader = reads(
+  [...sentHostMod.paths, ...klipperVersion.paths],
+  (e, item) => {
+    const sent = sentHostMod(e, item);
+    const version = klipperVersion(e, item);
+    if (appPlatform(e, item) !== "snapmaker-u1" || !version) return sent;
+    return String(version).includes("-paxx") ? "paxx" : (sent ?? "none");
+  },
+  true,
+);
+
 // Update events carry two versions, so neither reads the envelope's app_version.
 const targetVersion = flat("version");
 const fromVersion = flat("from_version");
@@ -583,7 +600,7 @@ const KINDS: PointKind[] = [
     // Resolved printer board; splits the unified "mips" platform key.
     blob(11, "app_board", appBoard),
     blob(13, "install_source", allowlisted(nested("app", "install_source"), INSTALL_SOURCES)),
-    blob(14, "host_mod", allowlisted(nested("app", "host_mod"), HOST_MODS)),
+    blob(14, "host_mod", hostMod),
     // The 3D G-code preview's inputs, so a software-GL draw stall can be told
     // from other hangs. gl_renderer is this launch's (absent until a GL context has existed), or
     // the previous launch's when app.gl_identity_prior_run is set.

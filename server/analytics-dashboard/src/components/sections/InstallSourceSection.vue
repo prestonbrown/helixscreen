@@ -10,7 +10,7 @@
       v-if="data"
       :rows="ungrouped(data.host_mods)"
       title="Host Firmware Mod"
-      :caption="`Distinct devices with a session, ${span}`"
+      :caption="`Distinct devices with a session, ${span}. None: stock firmware or a plain Klipper host`"
     />
   </DashSection>
 </template>

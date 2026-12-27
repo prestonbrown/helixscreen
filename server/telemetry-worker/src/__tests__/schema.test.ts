@@ -201,8 +201,8 @@ describe("table-driven writer", () => {
   });
 
   it("keeps install provenance to its allowlists and leaves older clients empty", () => {
-    const blobFor = (field: string, app: Record<string, unknown>) => {
-      const [dp] = mapEventToDataPoints({ event: "session", device_id: "d", app });
+    const blobFor = (field: string, app: Record<string, unknown>, printer = {}) => {
+      const [dp] = mapEventToDataPoints({ event: "session", device_id: "d", app, printer });
       return dp.blobs![Number(col("session", field).slice(4)) - 1];
     };
     expect(blobFor("install_source", { install_source: "kiauh" })).toBe("kiauh");
@@ -212,6 +212,8 @@ describe("table-driven writer", () => {
     expect(blobFor("host_mod", { host_mod: "forge_x" })).toBe("forge_x");
     expect(blobFor("host_mod", { host_mod: "my printer" })).toBe("unknown");
     expect(blobFor("host_mod", {})).toBe("");
+    const u1 = (klipper_version: string, host_mod?: string) => blobFor("host_mod", { platform: "snapmaker-u1", host_mod }, { klipper_version });
+    expect([u1("2.1.2-paxx12-25"), u1("2.1.2-paxx12-25", "none"), u1("2.2.0-233"), u1("")]).toEqual(["paxx", "paxx", "none", ""]);
   });
 
   it("writes the settings adoption flags as 1, 0, or empty for a client that sends none", () => {
