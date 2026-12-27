@@ -770,15 +770,15 @@ TEST_CASE("NM backend: a saved join activates the stored profile with no passwor
             bool joined;
             bool drops = false; ///< Connected on the first reading only
         };
+        std::atomic<int> failed_result{-1};
+        backend.register_event_callback("CONNECT_FAILED", [&](const std::string& d) {
+            failed_result = static_cast<int>(helix::wifi::wifi_connect_failed_event_parse(d).first);
+        });
         for (const Row& row : {Row{"Cafe", false, false}, Row{"preconfigured", true, true},
                                Row{"Home", false, false, true}}) {
             INFO(row.up_on);
             connected = false;
-            std::atomic<int> failed_result{-1};
-            backend.register_event_callback("CONNECT_FAILED", [&](const std::string& d) {
-                failed_result =
-                    static_cast<int>(helix::wifi::wifi_connect_failed_event_parse(d).first);
-            });
+            failed_result = -1;
             backend.join_settle_time_ = std::chrono::milliseconds(row.drops ? 700 : 0);
             fake.set_network(row.up_on);
             if (row.drops)
