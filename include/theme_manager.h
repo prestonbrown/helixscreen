@@ -1041,6 +1041,10 @@ ProgressLook progress_look(const ThemePalette& palette);
 /// The ProgressTrack and ProgressIndicator roles: progress_look() written into @p style.
 void configure_progress_track(lv_style_t* style, const ThemePalette& palette);
 void configure_progress_indicator(lv_style_t* style, const ThemePalette& palette);
+
+/// The Paper role (theme_paper.h): the tile as a repeated background image, or nothing for
+/// a plain theme.
+void configure_paper(lv_style_t* style, const ThemePalette& palette);
 } // namespace helix
 
 /// Contrast a text colour must reach on its fill: 4:1, between WCAG AA

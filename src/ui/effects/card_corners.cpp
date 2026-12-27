@@ -3,7 +3,6 @@
 
 #include "card_corners.h"
 
-#include "display_metrics.h"
 #include "theme_manager.h"
 
 #include <cstdint>
@@ -16,10 +15,6 @@ namespace {
 constexpr int32_t kOverrunPx = 4;
 constexpr int32_t kBrightPx = 8;
 
-int32_t scaled(int32_t px) {
-    return DisplayMetrics::scaled_px(px, DisplayMetrics::active_scale());
-}
-
 /// The line width to cross with, or 0 where the card has no crossed corners: the theme
 /// asks for none, or this card's own border was removed.
 int32_t crossed_width(lv_obj_t* card) {
@@ -31,7 +26,7 @@ int32_t crossed_width(lv_obj_t* card) {
 
 void on_ext_draw_size(lv_event_t* e) {
     if (crossed_width(lv_event_get_current_target_obj(e)) > 0) {
-        lv_event_set_ext_draw_size(e, scaled(kOverrunPx));
+        lv_event_set_ext_draw_size(e, ui_px(kOverrunPx));
     }
 }
 
@@ -39,7 +34,7 @@ void on_ext_draw_size(lv_event_t* e) {
 /// even with overflow_visible, so it needs the same room as the cards.
 void on_container_ext_draw_size(lv_event_t* e) {
     if (ThemeManager::instance().current_palette().card_corners == CardCorners::Crossed) {
-        lv_event_set_ext_draw_size(e, scaled(kOverrunPx));
+        lv_event_set_ext_draw_size(e, ui_px(kOverrunPx));
     }
 }
 
@@ -51,7 +46,7 @@ void on_draw(lv_event_t* e) {
     }
     lv_area_t box;
     lv_obj_get_coords(card, &box);
-    const int32_t bright = scaled(kBrightPx);
+    const int32_t bright = ui_px(kBrightPx);
     if (lv_area_get_width(&box) < 3 * bright || lv_area_get_height(&box) < 3 * bright) {
         return;
     }
@@ -62,7 +57,7 @@ void on_draw(lv_event_t* e) {
     line.color = ThemeManager::instance().current_palette().border;
     line.opa = lv_obj_get_style_opa_recursive(card, LV_PART_MAIN);
 
-    const int32_t over = scaled(kOverrunPx);
+    const int32_t over = ui_px(kOverrunPx);
     for (const bool right : {false, true}) {
         const int32_t x1 = right ? box.x2 - bright + 1 : box.x1 - over;
         const lv_area_t across{x1, 0, x1 + bright + over - 1, 0};

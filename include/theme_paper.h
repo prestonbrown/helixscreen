@@ -5,8 +5,6 @@
 
 #include "lvgl/lvgl.h"
 
-struct ThemePalette;
-
 /**
  * @file theme_paper.h
  * @brief The `background_style: "paper"` surface: screen_bg with the look of drafting paper
@@ -18,9 +16,6 @@ struct ThemePalette;
  */
 
 namespace helix {
-
-/// The Paper role: the tile as a repeated background image, or nothing for a plain theme.
-void configure_paper(lv_style_t* style, const ThemePalette& palette);
 
 /// Put the Paper role on @p obj, once however often it is called.
 void theme_paper_attach(lv_obj_t* obj);
