@@ -156,7 +156,8 @@ class Inventory {
 
     /// Every present object and every stored one, for display and warnings. A New
     /// entry that is absent has no row; nor has a Seen one no longer in use, nor a
-    /// stored filament sensor that @p hw's filament system owns.
+    /// temperature sensor with no role, nor a stored filament sensor that @p hw's
+    /// filament system owns.
     [[nodiscard]] std::vector<Item> classify(const std::vector<Discovered>& present,
                                              const std::vector<std::string>& in_use,
                                              const PrinterDiscovery& hw) const;
