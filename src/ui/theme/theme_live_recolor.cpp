@@ -87,6 +87,25 @@ static bool is_walker_replaced_style(const lv_style_t* style) {
     return false;
 }
 
+/// True for a button drawn by an accent variant's shared style, which follows a theme
+/// switch by itself. Its fill can be as pale as a neutral one: a tint on a light card.
+static bool has_accent_variant(const lv_obj_t* btn) {
+    static constexpr StyleRole kAccentRoles[] = {
+        StyleRole::ButtonPrimary,       StyleRole::ButtonTertiary,    StyleRole::ButtonDanger,
+        StyleRole::ButtonSuccess,       StyleRole::ButtonWarning,     StyleRole::ButtonPrimarySolid,
+        StyleRole::ButtonTertiarySolid, StyleRole::ButtonDangerSolid, StyleRole::ButtonSuccessSolid,
+        StyleRole::ButtonWarningSolid,
+    };
+    auto& tm = ThemeManager::instance();
+    for (uint32_t i = 0; i < btn->style_cnt; i++) {
+        for (StyleRole r : kAccentRoles) {
+            if (btn->styles[i].style == tm.get_style(r))
+                return true;
+        }
+    }
+    return false;
+}
+
 /// True when `prop` at `selector` comes from a style someone chose for `obj`:
 /// a bound style, a component <style> or one added from C++. Checked for a
 /// label's or text field's text color and a button's bg and border colors. A local value, an
@@ -382,7 +401,7 @@ void theme_apply_palette_to_widget(lv_obj_t* obj, const helix::ModePalette& pale
         int min_rgb = std::min({(int)r, (int)g, (int)b});
         int saturation = (max_rgb > 0) ? ((max_rgb - min_rgb) * 255 / max_rgb) : 0;
 
-        if (saturation < 30) {
+        if (saturation < 30 && !has_accent_variant(obj)) {
             set_palette_color(obj, LV_STYLE_BG_COLOR, elevated_bg, LV_PART_MAIN);
         }
 
