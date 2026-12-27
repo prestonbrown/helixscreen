@@ -6447,7 +6447,15 @@
       "id": "sovol_m1d",
       "name": "Sovol M1D",
       "manufacturer": "Sovol",
-      "image": "generic-corexy.png",
+      "image": "sovol-m1d.png",
+      "image_variants": [
+        {
+          "when": {
+            "chamber_heater": true
+          },
+          "image": "sovol-m1d-enclosed.png"
+        }
+      ],
       "heuristics": [
         {
           "type": "object_required",
