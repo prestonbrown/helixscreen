@@ -5,7 +5,7 @@
 # ///
 """Draws shipped toolpaths as they print, every line at its real width: top, front, left, right, back.
 
-uv run tools/test_cube/preview.py out.png assets/test_cube/cube_n04.gcode.gz ...
+uv run tools/test_cube/preview.py out.png assets/test_cube/cube_n04.toolpath ...
 
 Also prints how far any extrusion reaches past the 25 mm cube, which a caliper would feel.
 """

@@ -305,7 +305,7 @@ TEST_CASE("the skew ring refuses a toolpath it cannot place", "[calibration][ske
     CHECK_FALSE(toolpath::assemble(skew_ring::kModel, toolpath::lines_of_text(kHeader),
                                    job_on(0, 100, 0, 250), sink));
     CHECK_FALSE(toolpath::assemble(skew_ring::kModel,
-                                   toolpath::lines_of_file("assets/skew_ring/none.gcode.gz"),
+                                   toolpath::lines_of_file("assets/skew_ring/none.toolpath"),
                                    job_on(0, 250, 0, 250), sink));
     CHECK(out.empty());
 }

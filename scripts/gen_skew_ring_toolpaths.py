@@ -50,7 +50,7 @@ def main():
                 part = Part("skew-ring", size, size + TABS_MM, nozzle, marks_above=BODY_MM,
                             settings={"wall_generator": args.wall_generator})
                 write_toolpath(args.orca, stl, part, Path(tmp) / f"{size}_{nozzle}",
-                               args.out / f"ring_{size}_n{nozzle.replace('.', '')}.gcode.gz")
+                               args.out / f"ring_{size}_n{nozzle.replace('.', '')}.toolpath")
 
 
 if __name__ == "__main__":

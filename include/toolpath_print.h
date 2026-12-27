@@ -65,6 +65,7 @@ using LineSink = std::function<void(std::string_view)>;
 using ToolpathLines = std::function<bool(const LineSink&)>;
 
 /// The lines of a gzipped (or plain) toolpath file.
+/// Shipped toolpaths are gzipped but named .toolpath: Android's packager unpacks and renames *.gz.
 [[nodiscard]] ToolpathLines lines_of_file(std::string path);
 /// The lines of toolpath text, which must outlive the result.
 [[nodiscard]] ToolpathLines lines_of_text(std::string_view text);

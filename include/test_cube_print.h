@@ -21,7 +21,7 @@ inline constexpr toolpath::Model kModel{"test-cube",
                                         {{{0.2f, "02"}, {0.4f, "04"}, {0.6f, "06"}, {0.8f, "08"}}}};
 
 /// The thumbnail comment block that heads the print file.
-inline constexpr const char* kThumbnailAsset = "assets/test_cube/thumbnail.gcode.gz";
+inline constexpr const char* kThumbnailAsset = "assets/test_cube/thumbnail.toolpath";
 
 /// The name the file is uploaded and printed under. An ordinary print: is_tuner_print()
 /// does not count it, so its end shows the usual completion message.
@@ -37,7 +37,7 @@ inline constexpr const char* kModelLink =
 [[nodiscard]] inline std::optional<std::string> toolpath_asset(float nozzle_mm) {
     const auto* nozzle = toolpath::nozzle_for(kModel, nozzle_mm);
     return nozzle
-               ? std::optional("assets/test_cube/cube_n" + std::string(nozzle->tag) + ".gcode.gz")
+               ? std::optional("assets/test_cube/cube_n" + std::string(nozzle->tag) + ".toolpath")
                : std::nullopt;
 }
 

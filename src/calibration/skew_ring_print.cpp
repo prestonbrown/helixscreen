@@ -14,7 +14,7 @@ std::optional<std::string> toolpath_asset(float nozzle_mm, int ring_mm) {
         std::find(kRingSizesMm.begin(), kRingSizesMm.end(), ring_mm) == kRingSizesMm.end()) {
         return std::nullopt;
     }
-    return fmt::format("assets/skew_ring/ring_{}_n{}.gcode.gz", ring_mm, nozzle->tag);
+    return fmt::format("assets/skew_ring/ring_{}_n{}.toolpath", ring_mm, nozzle->tag);
 }
 
 std::string upload_filename() {

@@ -5,7 +5,7 @@
 # ///
 """Draws the cube as the G-code thumbnail block the app puts into the print file.
 
-uv run tools/test_cube/thumbnail.py cube.stl out.gcode.gz
+uv run tools/test_cube/thumbnail.py cube.stl out.toolpath
 """
 
 import base64

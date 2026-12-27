@@ -54,7 +54,7 @@ def main():
             stl = Path(tmp) / f"test_cube_{nozzle}.stl"
             subprocess.run(["uv", "run", "-q", str(MODEL), "--nozzle", nozzle, "--out", str(stl)], check=True)
             if nozzle == "0.4":
-                thumbnail = args.out / "thumbnail.gcode.gz"
+                thumbnail = args.out / "thumbnail.toolpath"
                 args.out.mkdir(parents=True, exist_ok=True)
                 # No display: the drawing must never open a window.
                 env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
@@ -63,7 +63,7 @@ def main():
             part = Part("test-cube", SIZE_MM, SIZE_MM, nozzle, height=SIZE_MM, e_digits=4,
                         settings={**COMMON, **settings})
             write_toolpath(args.orca, stl, part, Path(tmp) / nozzle,
-                           args.out / f"cube_n{nozzle.replace('.', '')}.gcode.gz")
+                           args.out / f"cube_n{nozzle.replace('.', '')}.toolpath")
 
 
 if __name__ == "__main__":
