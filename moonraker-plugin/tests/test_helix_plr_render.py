@@ -168,6 +168,19 @@ def test_no_purge_location_primes_at_the_home_position():
     assert not any(l.startswith("G1 X") for l in steps["purge"])
 
 
+@pytest.mark.parametrize("skew, line", [("My Lantern", "SKEW_PROFILE LOAD=\"My Lantern\""),
+                                        ("", "SET_SKEW CLEAR=1")])
+def test_skew_correction_is_on_at_the_part_and_off_at_the_edges_of_travel(skew, line):
+    p = plan(tier=1, skew=skew, purge_xy=None, park_xy=(120.0, 120.0))
+    assert dict(render_prepare_script(p, PlrProfile(tier=1), 12.45, 5.0))["position"][0] == line
+    lines = flat(render_commit_script(p, PROFILE, "trusted"))
+    set_at = [i for i, l in enumerate(lines) if "SKEW" in l]
+    moves = [i for i, l in enumerate(lines) if l.startswith("G1 X")]
+    assert lines[set_at[0]] == "SET_SKEW CLEAR=1" and set_at[0] < moves[0]
+    assert lines[set_at[-1]] == line and set_at[-1] < moves[-1]
+    assert (moves[0] < set_at[-1]) is bool(skew)
+
+
 def test_restore_without_a_mesh_or_layers():
     restore = dict(render_commit_script(
         plan(mesh_loadable=None, layer=None, total_layers=None, macro_vars={}, excluded=[]),

@@ -44,6 +44,9 @@ E_TOL_MM = 1e-3
 # is on it this exactly. Parallel walls are further apart.
 ON_PATH_TOL_MM = 0.05
 
+# A head this close to a predicted position is at it.
+SKEW_TOL_MM = 1e-4
+
 # A nozzle this close to a line's Z, mesh compensation taken off, is at that
 # height and not a layer away.
 SAME_Z_TOL_MM = 0.05
@@ -133,6 +136,53 @@ def state_before(stream: BinaryIO, scan: ScanResult, offset: int) -> ModalState:
         o, st = max(starts, key=lambda e: e[0])
         return scan_to_offset(stream, offset, o, st).state_at_head
     return scan_to_offset(stream, offset).state_at_head
+
+
+# --------------------------------------------------------------------------
+# Skew correction
+# --------------------------------------------------------------------------
+
+Skew = Tuple[float, float, float]  # skew_correction's xy, xz and yz factors
+
+
+def _skewed(p: Sequence[float], skew: Skew) -> Tuple[float, float]:
+    """The XY skew_correction sends a move to `p` to (skew_correction.py calc_skew)."""
+    xy, xz, yz = skew
+    return p[0] - p[1] * xy - p[2] * (xz - xy * yz), p[1] - p[2] * yz
+
+
+def skew_applied(snapshot: dict, skew: Optional[Skew]) -> Optional[bool]:
+    """Whether the snapshot's moves were corrected, by where the head was sent:
+    to the G-code position itself, or to where `skew` puts it. None when it was
+    at neither, as in the middle of a move bed_mesh split or over an excluded
+    object, or when `skew` is unknown. The profile's name does not tell:
+    SET_SKEW CLEAR=1 leaves it standing."""
+    head, gcode = snapshot.get("toolhead_pos"), snapshot.get("gcode_pos")
+    if not head or not gcode:
+        return None
+    if skew is not None and not any(skew):
+        return True  # loading it is the same as clearing
+    offset = snapshot.get("gcode_offset") or (0.0, 0.0, 0.0)
+    asked = [gcode[i] + offset[i] for i in range(3)]
+    plain = math.hypot(head[0] - asked[0], head[1] - asked[1]) <= SKEW_TOL_MM
+    if skew is None:
+        return False if plain else None
+    x, y = _skewed(asked, skew)
+    corrected = math.hypot(head[0] - x, head[1] - y) <= SKEW_TOL_MM
+    return corrected if corrected != plain else None
+
+
+def unskewed(snapshot: dict, skew: Optional[Skew]) -> dict:
+    """The snapshot with its measured positions in the file's frame."""
+    if skew is None:
+        return snapshot
+    xy, xz, yz = skew
+    out = dict(snapshot)
+    for key in ("toolhead_pos", "live_pos", "prev_live"):
+        p = snapshot.get(key)
+        if p:
+            out[key] = [p[0] + p[1] * xy + p[2] * xz, p[1] + p[2] * yz] + list(p[2:])
+    return out
 
 
 # --------------------------------------------------------------------------

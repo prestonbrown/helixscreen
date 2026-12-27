@@ -411,6 +411,7 @@ def test_the_in_flight_line_is_aligned_with_toolhead_position(blocked):
 # --------------------------------------------------------------------------
 
 from helix_plr_scan import ExcludedObjectOpen, ResumePoint, find_tallest, leave_excluded_object  # noqa: E402
+from helix_plr_scan import skew_applied, unskewed  # noqa: E402
 
 
 def point_at(data, marker, method="measured"):
@@ -513,6 +514,35 @@ def test_a_cut_beside_an_excluded_object_resumes_on_the_one_still_printing(
     assert point.offset == data.index(text, data.index(b"CURRENT_LAYER=%d" % layer))
     assert point.state.last_position[0] <= 52          # lowered over OBJ_A
     assert point.touch == pytest.approx(touch + (16.6,))
+
+
+SKEW = (0.005, 0.0, 0.0007)
+
+
+@pytest.mark.parametrize("skew, method", [(SKEW, "measured"), (None, "layer_start")])
+def test_a_cut_under_skew_correction_is_found_in_the_files_frame(skew, method):
+    data = V0_TWO_OBJECTS.read_bytes()
+    stream = io.BytesIO(data)
+    snapshot = dict(V0_CUT)
+    for key in ("toolhead_pos", "live_pos", "prev_live"):
+        x, y, z, e = V0_CUT[key]
+        # calc_skew of Klipper's skew_correction.py, with no XZ skew.
+        snapshot[key] = [x - 0.005 * y + z * 0.005 * 0.0007, y - 0.0007 * z, z, e]
+    found = scan_for_resume(stream, snapshot["file_position"], None, None)
+    assert resume_point(stream, found, unskewed(snapshot, skew), 0.0, 1.0).method == method
+
+
+@pytest.mark.parametrize("skew, head_x, on", [
+    ((0.005, 0.0, 0.0), 99.5, True),
+    ((0.005, 0.0, 0.0), 100.0, False),     # cleared: the profile's name stays
+    ((0.005, 0.0, 0.0), 60.0, None),       # midway through a move bed_mesh split
+    (None, 100.0, False),
+    (None, 99.5, None),
+])
+def test_where_the_head_was_sent_tells_whether_skew_correction_was_on(skew, head_x, on):
+    snapshot = {"gcode_pos": [90.0, 100.0, 1.0, 0.0], "gcode_offset": [10.0, 0.0, 0.0, 0.0],
+                "toolhead_pos": [head_x, 100.0, 1.0, 0.0]}
+    assert skew_applied(snapshot, skew) is on
 
 
 def test_no_jog_beside_something_taller_printed_since():

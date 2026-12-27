@@ -4970,6 +4970,7 @@ translations:
   Resume preparation failed: '재개 준비 실패'
   Resume reloads the saved bed mesh: '재개 시 저장된 베드 메시를 다시 불러옵니다'
   Resume without the bed mesh: "베드 메시 없이 재개"
+  Skew correction may be different: "틀어짐 보정이 다를 수 있음"
   Resumes at the start of the next layer.: "다음 레이어 시작 지점에서 재개합니다."
   Resuming is not set up for this printer.: '이 프린터에는 재개 기능이 설정되어 있지 않습니다.'
   'Resuming print...': '출력 재개 중...'

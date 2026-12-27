@@ -361,10 +361,17 @@ SNAPSHOT_SCHEMA = 1
 # Persist at most this often while file_position moves.
 SAVE_INTERVAL_S = 1.0
 
+# How long an answer about skew correction stands for frames that give none.
+SKEW_KEEP_S = 30.0
+
+# How far inside the axis range to park when the correction is unknown.
+SKEW_PARK_MARGIN_MM = 5.0
+
 # Klipper objects a snapshot reads, besides the per-name families below.
 SNAPSHOT_OBJECTS = (
     "print_stats", "virtual_sdcard", "toolhead", "motion_report", "gcode_move",
     "heater_bed", "fan", "firmware_retraction", "exclude_object", "bed_mesh",
+    "skew_correction",
 )
 _HEATER_PREFIXES = ("heater_generic ", "temperature_fan ")
 _FAN_PREFIXES = ("fan_generic ",)
@@ -465,6 +472,7 @@ def build_record(status: Dict[str, Any], now: float,
         "print_duration": _num(ps.get("print_duration")),
         "filament_used": _num(ps.get("filament_used")),
         "gcode_offset": _vec(gm.get("homing_origin")),
+        "skew": _obj(status, "skew_correction").get("current_profile_name") or None,
         "abs_coord": gm.get("absolute_coordinates"),
         "abs_extrude": gm.get("absolute_extrude"),
         "speed": _num(gm.get("speed")),
@@ -1012,6 +1020,7 @@ class HelixPlr:
         self._writing = False
         # (job id, live_pos) of the last snapshot saved.
         self._saved_live = (None, None)  # type: Tuple[Optional[str], Optional[list]]
+        self._skew_seen = (None, None, 0.0)  # type: Tuple[Any, Optional[bool], float]
         self._macro_vars = {}  # type: Dict[str, Tuple[str, ...]]
         self.follower = None  # type: Optional[LayerFollower]
         self._follow_future = None  # type: Optional[Any]
@@ -1032,6 +1041,8 @@ class HelixPlr:
         self.bed_max = None  # type: Optional[list]
         self.mesh_fade = None  # type: Optional[Dict[str, Any]]
         self.park_xy = None  # type: Optional[Tuple[float, float]]
+        # printer.cfg's [skew_correction] and its saved profiles, values as text.
+        self.skew_sections = {}  # type: Dict[str, Dict[str, Any]]
         self._plan = None  # type: Optional[Any]
         self._plan_seq = None  # type: Optional[int]
         self._plan_executor = None  # type: Optional[Any]
@@ -1362,6 +1373,7 @@ class HelixPlr:
         # The save before this one, for helix_plr_scan.locate_by_x_share.
         job_id, prev_live = self._saved_live
         record["prev_live"] = prev_live if job_id == record["job_id"] else None
+        self._note_skew(now, record)
         reason = self.policy.decide(now, state, record)
         if reason is None:
             return
@@ -1820,9 +1832,14 @@ class HelixPlr:
     async def _refresh_homing(self) -> Optional[Dict[str, Any]]:
         """Read the homing, axis and mesh config; returns configfile's
         settings, or None when Klipper gave none."""
-        status = await self._query({"configfile": ["settings"],
+        status = await self._query({"configfile": ["settings", "config"],
                                     "toolhead": ["axis_minimum", "axis_maximum"]})
         settings = _obj(status, "configfile").get("settings")
+        # `settings` leaves out a section with no options, as [skew_correction] is.
+        # It also lowers names, so two profiles can share one entry there.
+        config = _obj(_obj(status, "configfile"), "config")
+        self.skew_sections = {n: _obj(config, n) for n in config
+                              if str(n).lower().split(" ", 1)[0] == "skew_correction"}
         kinematics = ""
         if isinstance(settings, dict) and isinstance(settings.get("printer"), dict):
             kinematics = str(settings["printer"].get("kinematics", ""))
@@ -1842,6 +1859,46 @@ class HelixPlr:
         px, py = _num(sx.get("position_endstop")), _num(sy.get("position_endstop"))
         self.park_xy = (px, py) if px is not None and py is not None else None
         return self.gantry_settings
+
+    def _skew_factors(self, record: Dict[str, Any]) -> Optional[Tuple[float, float, float]]:
+        """(xy, xz, yz) of the record's skew profile. None without one, or when
+        printer.cfg does not hold it: loaded, never saved, and gone with the power."""
+        section = self.skew_sections.get("skew_correction %s" % record.get("skew"), {})
+        try:
+            return (float(section["xy_skew"]), float(section["xz_skew"]),
+                    float(section["yz_skew"]))
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def _note_skew(self, now: float, record: Dict[str, Any]) -> None:
+        """Set the record's skew_on. A frame that does not tell takes the last
+        answer for the same job and profile, for SKEW_KEEP_S."""
+        key = (record.get("job_id"), record.get("skew"))
+        on = helix_plr_scan.skew_applied(record, self._skew_factors(record))
+        if on is not None:
+            self._skew_seen = (key, on, now)
+        seen_key, seen, at = self._skew_seen
+        record["skew_on"] = seen if seen_key == key and now - at <= SKEW_KEEP_S else None
+
+    def _park_inside(self, park: Optional[Tuple[float, float]]) -> Optional[Tuple[float, float]]:
+        """`park` a little off the ends of travel, where a correction loaded at
+        startup would ask for a move past them."""
+        if park is None or self.axis_min is None or self.axis_max is None:
+            return park
+        x, y = (min(max(p, lo + SKEW_PARK_MARGIN_MM), hi - SKEW_PARK_MARGIN_MM)
+                for p, lo, hi in zip(park, self.axis_min, self.axis_max))
+        return x, y
+
+    def _skew_to_restore(self, snapshot: Dict[str, Any]) -> Tuple[Optional[str], bool]:
+        """(ResumePlan.skew, whether the correction the print had is unknown)."""
+        if not self.skew_sections:
+            return None, False
+        on = snapshot.get("skew_on")
+        if on is False:
+            return "", False
+        if on and self._skew_factors(snapshot) is not None:
+            return snapshot["skew"], False
+        return None, True
 
     async def _newest_job_status(self, newest: Optional[Dict[str, Any]]) -> Optional[str]:
         if not newest:
@@ -2024,7 +2081,9 @@ class HelixPlr:
         import asyncio
         future = self._plan_submit(
             _scan_and_locate, path, snapshot["file_position"], index_path,
-            identity, snapshot, profile.resume_skip_fraction, self.print_archive(), mesh_z)
+            identity, helix_plr_scan.unskewed(
+                snapshot, self._skew_factors(snapshot) if snapshot.get("skew_on") else None),
+            profile.resume_skip_fraction, self.print_archive(), mesh_z)
         self._pending = future
         self._pending_id = plan_id
         try:
@@ -2082,6 +2141,11 @@ class HelixPlr:
                 mesh_loadable = MESH_SECTION
             else:
                 warnings.append("mesh_unavailable")
+        park_xy = self.park_xy
+        skew, skew_unknown = (None, False) if qidi else self._skew_to_restore(snapshot)
+        if skew_unknown:
+            warnings.append("skew_unknown")
+            park_xy = self._park_inside(park_xy)
         heaters = snapshot.get("heaters") or {}
         bed_target = (heaters.get("heater_bed") or {}).get("target") or 0.0
         # The snapshot's target, or the file's at the resume point when higher:
@@ -2164,14 +2228,16 @@ class HelixPlr:
             lift_mm=lift_mm,
             snapshot=snapshot, object_defines=list(scan.object_defines),
             excluded=excluded, mesh=mesh,
-            mesh_loadable=mesh_loadable, purge_xy=purge, nozzle_target=nozzle,
+            mesh_loadable=mesh_loadable,
+            skew=skew,
+            purge_xy=purge, nozzle_target=nozzle,
             bed_target=bed_target, chamber=chamber, macro_vars=macro_vars or {},
             method=point.method, retrace_estimate_mm=point.retrace_estimate_mm,
             skip_estimate_mm=point.skip_estimate_mm, warnings=warnings,
             requires=helix_plr_render.required_confirmations(tier, warnings, bed_cold),
             part_top_z=part_top, touch_xy=touch_xy, tallest_z=point.tallest,
             purge_at_bed=purge_at_bed,
-            mesh_fade=self.mesh_fade, park_xy=self.park_xy,
+            mesh_fade=self.mesh_fade, park_xy=park_xy,
             backend=backend,
         )
         self._check_renders(plan, profile)

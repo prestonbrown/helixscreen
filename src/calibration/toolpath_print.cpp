@@ -148,6 +148,11 @@ class Placer {
                     out("SET_SKEW CLEAR=1");
                 }
                 layer_z_ = z_;
+                // Power-loss resume falls back to the start of a layer.
+                out(";LAYER_CHANGE");
+                out(fmt::format(";Z:{:.3f}", z_));
+                // A layer is the moves after its marker, so its height is named again.
+                out(fmt::format("G1 Z{:.3f}", z_));
             }
             // By an extrusion, since travel lifts over the first layer too.
             if (on_first_layer_ && z_ > first_layer_mm_ + kLayerToleranceMm) {

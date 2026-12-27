@@ -4997,6 +4997,7 @@ translations:
   Resume preparation failed: 恢复准备失败
   Resume reloads the saved bed mesh: 恢复时重新加载已保存的热床网格
   Resume without the bed mesh: "不使用热床网格恢复"
+  Skew correction may be different: "偏斜校正可能不同"
   Resumes at the start of the next layer.: "将从下一层开头恢复。"
   Resuming is not set up for this printer.: 此打印机未设置恢复。
   Resuming print...: 恢复打印中...

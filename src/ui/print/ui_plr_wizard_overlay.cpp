@@ -81,6 +81,8 @@ static helix::Subject s_plr_need_nozzle;
 static helix::Subject s_plr_ack_nozzle;
 static helix::Subject s_plr_need_no_mesh;
 static helix::Subject s_plr_ack_no_mesh;
+static helix::Subject s_plr_need_skew;
+static helix::Subject s_plr_ack_skew;
 static helix::Subject s_plr_need_next_layer;
 static helix::Subject s_plr_ack_next_layer;
 static helix::Subject s_plr_need_cold_bed;
@@ -255,6 +257,8 @@ void PlrWizardOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(s_plr_ack_nozzle, 0, "plr_ack_nozzle", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_need_no_mesh, 0, "plr_need_no_mesh", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_ack_no_mesh, 0, "plr_ack_no_mesh", subjects_);
+        UI_MANAGED_SUBJECT_INT(s_plr_need_skew, 0, "plr_need_skew", subjects_);
+        UI_MANAGED_SUBJECT_INT(s_plr_ack_skew, 0, "plr_ack_skew", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_need_next_layer, 0, "plr_need_next_layer", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_ack_next_layer, 0, "plr_ack_next_layer", subjects_);
         UI_MANAGED_SUBJECT_INT(s_plr_need_cold_bed, 0, "plr_need_cold_bed", subjects_);
@@ -334,10 +338,11 @@ void PlrWizardOverlay::open(IMoonrakerAPI* api) {
     }
     awake_.acquire();
     s_wizard_open = true;
-    for (lv_subject_t* s : {&s_plr_ack_part, &s_plr_ack_nozzle, &s_plr_ack_no_mesh,
-                            &s_plr_ack_next_layer, &s_plr_ack_cold_bed, &s_plr_need_part,
-                            &s_plr_need_nozzle, &s_plr_need_no_mesh, &s_plr_need_next_layer,
-                            &s_plr_need_cold_bed, &s_plr_warn_layer_start, &s_plr_print_starting}) {
+    for (lv_subject_t* s :
+         {&s_plr_need_skew, &s_plr_ack_skew, &s_plr_ack_part, &s_plr_ack_nozzle, &s_plr_ack_no_mesh,
+          &s_plr_ack_next_layer, &s_plr_ack_cold_bed, &s_plr_need_part, &s_plr_need_nozzle,
+          &s_plr_need_no_mesh, &s_plr_need_next_layer, &s_plr_need_cold_bed,
+          &s_plr_warn_layer_start, &s_plr_print_starting}) {
         lv_subject_set_int(s, 0);
     }
     select_jog_step(kDefaultJogStep);
@@ -387,6 +392,7 @@ std::vector<PlrConfirmation> PlrWizardOverlay::given() const {
         {&s_plr_ack_part, PlrConfirmation::PartAttached},
         {&s_plr_ack_nozzle, PlrConfirmation::NozzleClear},
         {&s_plr_ack_no_mesh, PlrConfirmation::AcceptNoMesh},
+        {&s_plr_ack_skew, PlrConfirmation::AcceptSkewUnknown},
         {&s_plr_ack_next_layer, PlrConfirmation::AcceptNextLayer},
         {&s_plr_ack_cold_bed, PlrConfirmation::AcceptColdBed},
     };
@@ -736,6 +742,7 @@ void PlrWizardOverlay::publish_plan() {
     lv_subject_set_int(&s_plr_need_part, needs(need, PlrConfirmation::PartAttached) ? 1 : 0);
     lv_subject_set_int(&s_plr_need_nozzle, needs(need, PlrConfirmation::NozzleClear) ? 1 : 0);
     lv_subject_set_int(&s_plr_need_no_mesh, needs(need, PlrConfirmation::AcceptNoMesh) ? 1 : 0);
+    lv_subject_set_int(&s_plr_need_skew, needs(need, PlrConfirmation::AcceptSkewUnknown) ? 1 : 0);
     lv_subject_set_int(&s_plr_need_next_layer,
                        needs(need, PlrConfirmation::AcceptNextLayer) ? 1 : 0);
     lv_subject_set_int(&s_plr_need_cold_bed, needs(need, PlrConfirmation::AcceptColdBed) ? 1 : 0);

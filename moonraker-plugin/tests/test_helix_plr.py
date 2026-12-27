@@ -829,6 +829,7 @@ def test_build_record_reads_every_section_4_1_field():
         "toolhead_pos": [10.0, 20.0, 0.8, 500.0], "live_pos": [9.5, 19.5, 0.8, 498.2],
         "gcode_pos": [10.0, 20.0, 0.6, 12.0], "layer": 4, "total_layers": 90,
         "print_duration": 120.5, "filament_used": 33.0,
+        "skew": None,
         "gcode_offset": [0.0, 0.0, 0.2, 0.0], "abs_coord": True, "abs_extrude": False,
         "speed": 100.0, "speed_factor": 1.0, "extrude_factor": 0.95,
         "heaters": {"extruder": {"target": 220.0, "temp": 219.6},
@@ -1423,6 +1424,8 @@ class FakePrinter:
     the nozzle and bed temperatures it was sent at."""
 
     def __init__(self):
+        self.settings = {}
+        self.config = {}
         self.bed = 55.0
         self.chamber = 25.0
         self.nozzle = 25.0
@@ -1513,7 +1516,8 @@ class FakePrinter:
                 "printer": {"kinematics": "corexy"},
                 "bed_mesh": {"mesh_min": [10.0, 10.0], "mesh_max": [210.0, 210.0]},
                 "stepper_x": {"position_endstop": 220.0},
-                "stepper_y": {"position_endstop": 220.0}}}
+                "stepper_y": {"position_endstop": 220.0},
+                **self.settings}, "config": self.config}
         return out
 
 
@@ -1522,6 +1526,50 @@ HEATERS_OFF = "M104 S0\nM140 S0\nSET_HEATER_TEMPERATURE HEATER=chamber TARGET=0\
 
 def sent(helix):
     return [c.args[0] for c in helix.klippy_apis.run_gcode.call_args_list]
+
+
+@pytest.mark.parametrize("name, on, skew", [
+    ("Lantern", True, "Lantern"), ("Lantern", False, ""), ("Lantern", None, None),
+    ("Unsaved", True, None)])
+def test_the_plan_brings_back_the_skew_correction_the_print_had(plr, resume, name, on, skew):
+    record = plr.store.load()
+    record.update(skew=name, skew_on=on)
+    # Klipper's settings lower the names, so the last of two profiles stays, and
+    # leave out a section with no options.
+    plr.printer.settings = {"skew_correction lantern": {
+        "xy_skew": 0.1, "xz_skew": 0.0, "yz_skew": 0.0}}
+    plr.printer.config = {"skew_correction": {}}
+    for profile, xy in (("Lantern", "0.005"), ("LANTERN", "0.1")):
+        plr.printer.config["skew_correction " + profile] = {
+            "xy_skew": xy, "xz_skew": "0.0", "yz_skew": "0.0"}
+    plr.store.write(fit_record(record)[0])
+    plan = run(plr.handle_plan(Req()))
+    assert plr._plan.skew == skew
+    assert ("accept_skew_unknown" in plan["requires"]) is (skew is None)
+    assert plr._plan.park_xy == ((215.0, 215.0) if skew is None else (220.0, 220.0))
+    if skew:
+        assert plr._skew_factors(record) == (0.005, 0.0, 0.0)
+
+
+def test_a_save_that_does_not_tell_about_skew_keeps_the_last_answer_for_a_while(plr):
+    added(plr)
+    plr.skew_sections = {"skew_correction Lantern": {
+        "xy_skew": "0.005", "xz_skew": "0.0", "yz_skew": "0.0"}}
+
+    def saved(position, dt, head_x):
+        status = printing_status(position)
+        status["skew_correction"] = {"current_profile_name": "Lantern"}
+        status["gcode_move"] = dict(status.get("gcode_move") or {},
+                                    gcode_position=[100.0, 100.0, 0.8, 0.0], homing_origin=[0, 0, 0, 0])
+        status["toolhead"] = dict(status["toolhead"], position=[head_x, 100.0, 0.8, 500.0])
+        tick(plr, dt, **status)
+        return plr.store.load()["skew_on"]
+
+    assert saved(100, 0, 60.0) is None
+    assert saved(200, 2, 99.5) is True
+    assert saved(300, 2, 60.0) is True
+    assert saved(400, 2, 100.0) is False
+    assert saved(500, 40, 60.0) is None
 
 
 def test_status_offers_the_interrupted_job(plr, resume):
