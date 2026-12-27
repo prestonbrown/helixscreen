@@ -7,12 +7,12 @@ flow limit. The slicer is OrcaSlicer with the flattened profiles in tools/print_
 """
 
 import gzip
-import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -213,10 +213,20 @@ def build(gcode, part):
 
 
 def deterministic_gzip(text):
-    buffer = io.BytesIO()
-    with gzip.GzipFile(filename="", mode="wb", fileobj=buffer, compresslevel=9, mtime=0) as out:
-        out.write(text.encode("ascii"))
-    return buffer.getvalue()
+    """@p text gzipped by 7-Zip, about a tenth smaller than gzip -9, with a fixed header."""
+    data = text.encode("ascii")
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "out.gz"
+        subprocess.run(["7z", "a", "-tgzip", "-mx=9", "-mfb=258", "-mpass=15", "-bso0", "-bsp0",
+                        "-si", str(out)], input=data, check=True)
+        packed = out.read_bytes()
+    body = 10
+    if packed[3] & 0x08:  # a stored file name
+        body = packed.index(b"\0", body) + 1
+    result = b"\x1f\x8b\x08\0\0\0\0\0\x02\xff" + packed[body:]
+    if gzip.decompress(result) != data:
+        raise SystemExit("7z wrote a gzip file that does not read back")
+    return result
 
 
 def write_toolpath(orca, stl, part, work, path):
