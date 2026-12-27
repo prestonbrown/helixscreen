@@ -184,6 +184,20 @@ bool TemperatureController::preset_visible(HeaterType type, int value_c) const {
 
 void TemperatureController::set_target(HeaterType type, double celsius, SendOptions opts) {
     const std::string name = resolved_name(type);
+    if (name.empty() && type == HeaterType::Nozzle && celsius <= 0) {
+        // Off means off: a docked nozzle keeps its heat while none is mounted.
+        std::vector<std::string> hot;
+        for (const auto& [extruder, info] : state_.temperature_state().extruders()) {
+            if (info.target > 0) {
+                hot.push_back(extruder);
+            }
+        }
+        for (const std::string& extruder : hot) {
+            set_target(extruder, 0, opts);
+            opts.on_success = nullptr; // the caller asked once
+        }
+        return;
+    }
     if (name.empty()) {
         // The chamber resolves empty without a chamber heater, the nozzle while a shared
         // extruder holds none (bed is always "heater_bed"). Surface the condition

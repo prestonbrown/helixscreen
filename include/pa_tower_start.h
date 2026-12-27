@@ -45,9 +45,14 @@ void confirm_tower_print(const std::string& bed_message, const helix::tuning::Ma
 /// can fill. Empty when it can.
 [[nodiscard]] std::string test_print_start_refusal(const helix::tuning::MachineMacros& macros);
 
-/// Why a test print cannot use @p nozzle (a ToolInfo::extruder_name, empty while none is
-/// mounted): no tool holds it, so nothing says which head to select or heat. Empty when it can.
-[[nodiscard]] std::string test_print_nozzle_refusal(const std::string& nozzle);
+/// Have @p machine print with head @p tool: the tool, and the command that mounts it without a
+/// filament change.
+void select_test_print_head(helix::tuning::MachineSetup& machine, int tool);
+
+/// Why a test print cannot use @p machine's head: no tool holds its nozzle (none is mounted),
+/// so nothing says which head to select or heat, or nothing says how to pick it up yet. Empty
+/// when it can.
+[[nodiscard]] std::string test_print_head_refusal(const helix::tuning::MachineSetup& machine);
 
 /// Give @p machine this printer's commands, the area a print may cover, and the tool its
 /// filament comes from. Its tool must be set first.

@@ -1045,6 +1045,14 @@ void PrintStartCollector::check_fallback_completion() {
                     settled && chamber_target <= 0 && !chamber_heater.empty() && heater_refused;
                 if (wait_line_read_) {
                     named = heater_waited_on(wait_line_, chamber_heater);
+                    if (!named && wait_line_.kind == helix::WaitKind::TemperatureWait &&
+                        std::any_of(temps.extruders().begin(), temps.extruders().end(),
+                                    [this](const auto& nozzle) {
+                                        return helix::text_io::to_lower(nozzle.first) ==
+                                               wait_line_.sensor;
+                                    })) {
+                        named = PrintStartPhase::HEATING_NOZZLE;
+                    }
                 }
             }
             // The command at the print position names the heater when it is

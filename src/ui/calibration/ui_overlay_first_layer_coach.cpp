@@ -297,6 +297,10 @@ helix::coach::PrintParams FirstLayerCoachOverlay::build_params() const {
     if (p.heater.empty() && !tools.has_multiple_extruders()) {
         p.heater = "extruder";
     }
+    const auto head = tools.head_number_for_nozzle(p.heater);
+    if (head && tools.has_multiple_extruders()) {
+        select_test_print_head(p, *head);
+    }
     p.filament_diameter_mm = state.get_discovery().filament_diameter_mm();
     add_test_print_commands(p);
     if (const auto area = test_print_area()) {
@@ -308,9 +312,7 @@ helix::coach::PrintParams FirstLayerCoachOverlay::build_params() const {
         static_cast<float>(helix::nozzle_size::nozzle_on_extruder(state, p.heater)
                                .value_or(helix::nozzle_size::kDefaultNozzleMm));
     p.max_flow_mm3_s =
-        helix::max_flow::limit_for(p.material, std::string(),
-                                   tools.head_number_for_nozzle(p.heater).value_or(-1))
-            .mm3_s;
+        helix::max_flow::limit_for(p.material, std::string(), head.value_or(-1)).mm3_s;
     helix::coach::hold_to_flow_limit(p);
     return p;
 }
@@ -404,7 +406,7 @@ void FirstLayerCoachOverlay::begin_upload() {
         return;
     }
     auto params = build_params();
-    if (const auto reason = test_print_nozzle_refusal(params.heater); !reason.empty()) {
+    if (const auto reason = test_print_head_refusal(params); !reason.empty()) {
         fail_start(reason);
         return;
     }

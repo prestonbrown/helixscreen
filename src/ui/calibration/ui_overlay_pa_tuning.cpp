@@ -503,15 +503,8 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     p.nozzle_diameter_mm =
         static_cast<float>(helix::nozzle_size::nozzle_on_extruder(state, head.extruder)
                                .value_or(helix::nozzle_size::kDefaultNozzleMm));
-    p.tool = head.tool;
     if (head.tool >= 0) {
-        // Mount the head without a filament change: on a rig whose T<n> loads a
-        // lane, the backend knows the head-only command.
-        const AmsBackend* backend = AmsState::instance().get_backend();
-        // HEAD_LABEL_OK: with no AMS backend a tool is a head
-        p.select_head_gcode = backend
-                                  ? backend->head_select_gcode(head.tool)
-                                  : "T" + std::to_string(head.tool); // DISPLAY_NUMBERING_OK: gcode
+        select_test_print_head(p, head.tool);
     }
     add_test_print_commands(p);
     p.heater = head.extruder;
@@ -913,7 +906,7 @@ void PaTuningOverlay::fail_start(const std::string& message) {
 }
 
 std::string PaTuningOverlay::head_mount_refusal(const helix::pa::TestPrintParams& params) {
-    if (auto reason = test_print_nozzle_refusal(params.heater); !reason.empty()) {
+    if (auto reason = test_print_head_refusal(params); !reason.empty()) {
         return reason;
     }
     // Klipper keeps one pressure advance per motor and reports none for a nozzle that has
@@ -923,11 +916,7 @@ std::string PaTuningOverlay::head_mount_refusal(const helix::pa::TestPrintParams
         return lv_tr("This nozzle shares its extruder motor with other nozzles. Pressure advance "
                      "can't be tuned for one of them alone.");
     }
-    if (params.tool < 0 || !params.select_head_gcode.empty()) {
-        return {};
-    }
-    return lv_tr("The printer did not say how to pick up this toolhead yet. Try again once "
-                 "its filament system has finished connecting.");
+    return {};
 }
 
 bool PaTuningOverlay::refuse_unmountable_head(const helix::pa::TestPrintParams& params) {

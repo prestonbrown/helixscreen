@@ -627,7 +627,8 @@ bool RecoveryModalPresenter::nozzle_ready_for_extrusion() const {
 }
 
 int RecoveryModalPresenter::resolve_preheat_target() const {
-    const int floor_c = helix::ui::temperature::extrusion_floor_c(api_->get_safety_limits());
+    const int floor_c = helix::ui::temperature::extrusion_floor_c(
+        api_->get_safety_limits(), get_printer_state().temperature_state().active_extruder_name());
 
     // 1. What this printer was last told to hold. A filament fault interrupts an
     //    operation that had already chosen a material temperature, and the latch

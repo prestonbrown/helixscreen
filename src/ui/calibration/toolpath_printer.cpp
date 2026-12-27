@@ -343,11 +343,7 @@ tuning::MachineSetup ToolpathPrinter::machine_setup() const {
             m.heater = "extruder";
         }
     } else if (const auto head = tools.head_number_for_nozzle(m.heater)) {
-        m.tool = *head;
-        const AmsBackend* backend = AmsState::instance().get_backend();
-        // HEAD_LABEL_OK: with no AMS backend a tool is a head
-        m.select_head_gcode = backend ? backend->head_select_gcode(m.tool)
-                                      : "T" + std::to_string(m.tool); // DISPLAY_NUMBERING_OK: gcode
+        select_test_print_head(m, *head);
     }
     add_test_print_commands(m);
     if (const auto from = lane()) {
@@ -417,19 +413,13 @@ void ToolpathPrinter::begin(const Request& request) {
     }
     toolpath::PrintJob job;
     job.machine = machine_setup();
-    const auto head = ToolState::instance().head_number_for_nozzle(job.machine.heater);
-    if (!head) {
-        fail(test_print_nozzle_refusal(job.machine.heater));
-        return;
-    }
-    if (job.machine.tool >= 0 && job.machine.select_head_gcode.empty()) {
-        fail(lv_tr("The printer did not say how to pick up this toolhead yet. Try again once "
-                   "its filament system has finished connecting."));
+    if (const auto reason = test_print_head_refusal(job.machine); !reason.empty()) {
+        fail(reason);
         return;
     }
     job.bed = *area;
     job.fan_percent = tuning::fan_percent_for(job.machine.material);
-    const int tool = *head;
+    const int tool = std::max(job.machine.tool, 0);
     routing_.clear();
     if (const auto from = lane()) {
         const AmsBackend* backend = AmsState::instance().get_backend();

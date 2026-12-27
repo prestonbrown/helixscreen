@@ -431,8 +431,8 @@ switches on from the Klipper object list, and no other printer matches.
 - **Pressure advance** belongs to the shared motor, so the lane applier leaves T1-T6 alone and the
   tuner refuses them: a nozzle's status reports no value to read back, and a saved value would
   change all six.
-- **Extrusion minimum** is `[flexible_extruder] min_extrude_temp`, asked for by motor
-  (`extrusion_floor_c()`).
+- **Extrusion minimum** is the higher `min_extrude_temp` of the nozzle's own section and
+  `[flexible_extruder]` (`extrusion_floor_c()`).
 
 ## Reforge on the Creator 5 Pro
 

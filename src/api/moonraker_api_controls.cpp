@@ -734,7 +734,7 @@ void MoonrakerAPI::update_safety_limits_from_printer(SuccessCallback on_success,
                             }
                         }
                         // Every extruder section carries its own min_extrude_temp, also one
-                        // that several nozzles share (extrusion_floor_c() asks by motor);
+                        // that several nozzles share (extrusion_floor_c() asks for both);
                         // the primary one's is also the global floor for callers
                         // with no extruder name to hand.
                         const auto min_extrude_field =

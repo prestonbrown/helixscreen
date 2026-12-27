@@ -113,12 +113,25 @@ std::string test_print_start_refusal(const helix::tuning::MachineMacros& macros)
     return std::string(text_io::utf8_prefix(text, 255));
 }
 
-std::string test_print_nozzle_refusal(const std::string& nozzle) {
-    if (ToolState::instance().head_number_for_nozzle(nozzle)) {
+void select_test_print_head(helix::tuning::MachineSetup& machine, int tool) {
+    machine.tool = tool;
+    // On a rig whose T<n> loads a lane, the backend knows the head-only command.
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    // HEAD_LABEL_OK: with no AMS backend a tool is a head
+    machine.select_head_gcode = backend ? backend->head_select_gcode(tool)
+                                        : "T" + std::to_string(tool); // DISPLAY_NUMBERING_OK: gcode
+}
+
+std::string test_print_head_refusal(const helix::tuning::MachineSetup& machine) {
+    if (!ToolState::instance().head_number_for_nozzle(machine.heater)) {
+        spdlog::warn("[PaTower] Refusing a test print: no tool holds nozzle '{}'", machine.heater);
+        return lv_tr("No nozzle is mounted. Pick up a tool, then try again.");
+    }
+    if (machine.tool < 0 || !machine.select_head_gcode.empty()) {
         return {};
     }
-    spdlog::warn("[PaTower] Refusing a test print: no tool holds nozzle '{}'", nozzle);
-    return lv_tr("No nozzle is mounted. Pick up a tool, then try again.");
+    return lv_tr("The printer did not say how to pick up this toolhead yet. Try again once "
+                 "its filament system has finished connecting.");
 }
 
 void add_test_print_commands(helix::tuning::MachineSetup& machine) {

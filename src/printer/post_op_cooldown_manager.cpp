@@ -136,7 +136,9 @@ void PostOpCooldownManager::fire() {
         // Check extruder target (decidegrees, > 0 means heater is on)
         auto* target_subj = heater.empty() ? temps.get_active_extruder_target_subject()
                                            : temps.get_extruder_target_subject(heater);
-        if (!target_subj || lv_subject_get_int(target_subj) == 0) {
+        // With no nozzle mounted the active target reads 0 whatever the docked ones hold.
+        const bool none_mounted = heater.empty() && temps.active_extruder_name().empty();
+        if (!none_mounted && (!target_subj || lv_subject_get_int(target_subj) == 0)) {
             spdlog::debug("[PostOpCooldown] Skipping {} — already off",
                           heater.empty() ? temps.active_extruder_name() : heater);
             continue;
