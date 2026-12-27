@@ -29,8 +29,7 @@
       <!-- Card 1: Quick Actions & Behavior                                    -->
       <!-- ================================================================== -->
       <ui_card name="quick_actions_card"
-               width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_md" flex_flow="column"
-               style_pad_gap="#space_md">
+               width="100%" height="content" style_pad_all="#space_md" flex_flow="column" style_pad_gap="#space_md">
         <!-- Quick Actions Header -->
         <lv_obj width="100%"
                 height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
@@ -213,8 +212,7 @@
       <!-- when no unit has a drawing to pick (builds without unit art).       -->
       <!-- ================================================================== -->
       <ui_card name="unit_type_card"
-               width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_sm" flex_flow="column"
-               style_pad_gap="0">
+               width="100%" height="content" style_pad_all="#space_sm" flex_flow="column" style_pad_gap="0">
         <bind_flag_if_eq subject="ams_unit_type_available" flag="hidden" ref_value="0"/>
         <setting_row name="row_unit_type_unit" label="Unit" icon="view_grid" description="The unit whose drawing to set">
           <bind_flag_if_eq subject="ams_unit_type_many_units" flag="hidden" ref_value="0"/>
@@ -269,8 +267,7 @@
       <!-- Section List (progressive disclosure — rows push detail overlays) -->
       <!-- ================================================================== -->
       <ui_card name="sections_card"
-               width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_sm" flex_flow="column"
-               style_pad_gap="0">
+               width="100%" height="content" style_pad_all="#space_sm" flex_flow="column" style_pad_gap="0">
         <bind_flag_if_eq subject="ams_device_ops_has_backend" flag="hidden" ref_value="0"/>
         <!-- Dynamic section rows container (populated in C++) -->
         <lv_obj name="section_list_container"
@@ -289,7 +286,7 @@
       <!-- No Backend Message (shown when no AMS connected)                   -->
       <!-- ================================================================== -->
       <ui_card name="no_backend_card"
-               width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_lg" flex_flow="column"
+               width="100%" height="content" style_pad_all="#space_lg" flex_flow="column"
                style_flex_cross_place="center" style_pad_gap="#space_sm">
         <bind_flag_if_eq subject="ams_device_ops_has_backend" flag="hidden" ref_value="1"/>
         <icon src="info" size="lg" variant="secondary"/>

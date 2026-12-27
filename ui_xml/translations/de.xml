@@ -634,6 +634,7 @@
   <translation tag="Back" de="Zurück"/>
   <translation tag="Back to start height" de="Zurück auf Starthöhe"/>
   <translation tag="Back up one step" de="Eine Stufe zurück"/>
+  <translation tag="Background" de="Hintergrund"/>
   <translation tag="Backtrace: {} frames" de="Backtrace: {} Frames"/>
   <translation tag="Backup Feeder" de="Ersatz-Zuführung"/>
   <translation tag="Backup Gate" de="Ersatz-Gate"/>
@@ -993,6 +994,7 @@
   <translation tag="Cannot tell from these readings." de="Aus diesen Messwerten nicht erkennbar."/>
   <translation tag="Cannot unload while a print is active" de="Entladen während eines aktiven Drucks nicht möglich"/>
   <translation tag="Capabilities: " de="Fähigkeiten: "/>
+  <translation tag="Card Corners" de="Kartenecken"/>
   <translation tag="Carriage empty" de="Wagen leer"/>
   <translation tag="Carriage empty · tap a head" de="Wagen leer · Kopf antippen"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" de="Cartographer Scan-Kalibrierung gesendet — Z-Offset-Panel zum Anpassen verwenden"/>
@@ -1528,6 +1530,7 @@
   <translation tag="Creating bed mesh..." de="Bettnetz erstellen..."/>
   <translation tag="Creating spool..." de="Spule wird erstellt..."/>
   <translation tag="Critical hardware missing: {}" de="Kritische Hardware fehlt: {}"/>
+  <translation tag="Crossed" de="Gekreuzt"/>
   <translation tag="Ctrl" de="Strg"/>
   <translation tag="Currency" de="Währung"/>
   <translation tag="Current" de="Aktuell"/>
@@ -2705,6 +2708,7 @@
   <translation tag="Hours left" de="Stunden übrig"/>
   <translation tag="How Z-axis movement is displayed" de="Wie Z-Achsen-Bewegung angezeigt wird"/>
   <translation tag="How action buttons are drawn" de="Wie Aktionstasten dargestellt werden"/>
+  <translation tag="How card outlines meet" de="Wie die Kartenlinien zusammentreffen"/>
   <translation tag="How far and how fast a lane ejects" de="Wie weit und wie schnell eine Spur auswirft"/>
   <translation tag="How far filament is pushed back into the box on eject" de="Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" de="Wie weit das Filament beim Auswerfen in die Box zurückgeschoben wird (mm)"/>
@@ -4063,6 +4067,7 @@
   <translation tag="Panels and Clips" de="Paneele und Clips"/>
   <translation tag="Panels and Corners" de="Paneele und Ecken"/>
   <translation tag="Panels, clips and covers" de="Paneele, Clips und Abdeckungen"/>
+  <translation tag="Paper" de="Papier"/>
   <translation tag="Paper Test Calibration" de="Papiertest-Kalibrierung"/>
   <translation tag="Paper drags: done" de="Papier schleift: fertig"/>
   <translation tag="Parameters" de="Parameter"/>
@@ -4156,6 +4161,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." de="Lege die PEI-Platte wieder auf das Heizbett."/>
   <translation tag="Place the spools" de="Spulen einlegen"/>
   <translation tag="Placed" de="Platziert"/>
+  <translation tag="Plain" de="Schlicht"/>
   <translation tag="Plate moves and presets lift to this height first" de="Bewegungen über das Heizbett und Voreinstellungen heben zuerst auf diese Höhe an"/>
   <translation tag="Plate {}" de="Platte {}"/>
   <translation tag="Platform" de="Plattform"/>
@@ -5353,6 +5359,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." de="Für Slot {} ist kein Filamenttyp gesetzt, daher setzt der Drucker nicht fort. Setzen Sie sein Material im Filament-Panel und setzen Sie den Druck dann fort."/>
   <translation tag="Slots" de="Slots"/>
   <translation tag="Slow pull" de="Langsamer Zug"/>
+  <translation tag="Small Text" de="Kleiner Text"/>
   <translation tag="Small labels help keep controls calm and focused." de="Kleine Beschriftungen helfen, Steuerelemente ruhig und fokussiert zu halten."/>
   <translation tag="Smooth Cool" de="Cool glatt"/>
   <translation tag="Smooth Cool Plate" de="Cool Plate glatt"/>
@@ -5699,6 +5706,7 @@
   <translation tag="Target Temperature" de="Zieltemperatur"/>
   <translation tag="Target Version" de="Zielversion"/>
   <translation tag="Target humidity" de="Zielfeuchtigkeit"/>
+  <translation tag="Technical" de="Technisch"/>
   <translation tag="Telemetry" de="Telemetrie"/>
   <translation tag="Telemetry Data" de="Telemetriedaten"/>
   <translation tag="Telemetry Disabled" de="Telemetrie deaktiviert"/>
@@ -6717,6 +6725,7 @@
   <translation tag="Type" de="Typ"/>
   <translation tag="Type to preview input field..." de="Tippen Sie zur Vorschau des Eingabefeldes..."/>
   <translation tag="Type:" de="Typ:"/>
+  <translation tag="Typeface of labels and details" de="Schriftart für Beschriftungen und Details"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." de="Üblich für einen {}-Extruder ({:.2f}-{:.2f})."/>
   <translation tag="UI Scale" de="UI-Skalierung"/>
   <translation tag="UI Sounds" de="UI-Töne"/>
@@ -7008,6 +7017,7 @@
   <translation tag="What happens next" de="Wie es weitergeht"/>
   <translation tag="What happens when a print ends" de="Was am Druckende passiert"/>
   <translation tag="What it does" de="Was es tut"/>
+  <translation tag="What shows behind the cards" de="Was hinter den Karten zu sehen ist"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." de="Wenn ein Slicer eine Datei hochlädt und startet, die über den Verfahrweg dieses Druckers hinausfährt, über seine Grenzen heizt, ein fehlendes Werkzeug nutzt oder für eine andere Düsengröße gesliced wurde, die Datei behalten, aber nicht starten."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." de="Wenn aktiviert, wird nur das Makro ausgeführt. Wenn deaktiviert, werden zuerst die Temperaturen gesetzt, dann das Makro."/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" de="Wenn Filament in eine Spur eingelegt wird und der Drucker nicht erkennen kann, welche Spule es ist"/>

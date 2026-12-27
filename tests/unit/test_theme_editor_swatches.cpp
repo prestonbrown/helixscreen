@@ -308,10 +308,6 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the 
     REQUIRE(loaded.border_radius_size != 7);
     REQUIRE(loaded.effective_button_radius_size() != 7);
 
-    const auto pick = [](lv_obj_t* dropdown, uint32_t index) {
-        lv_dropdown_set_selected(dropdown, index);
-        lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
-    };
     const auto slide = [](lv_obj_t* slider, int value) {
         lv_slider_set_value(slider, value, LV_ANIM_OFF);
         lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, nullptr);
@@ -323,20 +319,23 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the 
     };
     const auto edited = [&] { return editor.get_editing_theme().properties; };
 
-    lv_obj_t* button_style = row_control(root, "row_button_style", "dropdown");
-    CHECK(lv_dropdown_get_selected(button_style) == static_cast<uint32_t>(loaded.button_style));
-    REQUIRE(loaded.button_style != helix::ButtonStyle::Outline);
-    pick(button_style, 3);
-    CHECK(edited().button_style == helix::ButtonStyle::Outline);
-    CHECK(editor.is_dirty());
-
-    reload();
-    lv_obj_t* progress = row_control(root, "row_progress_style", "dropdown");
-    CHECK(lv_dropdown_get_selected(progress) == static_cast<uint32_t>(loaded.progress_style));
-    REQUIRE(loaded.progress_style != helix::ProgressStyle::Glass);
-    pick(progress, 3);
-    CHECK(edited().progress_style == helix::ProgressStyle::Glass);
-    CHECK(editor.is_dirty());
+    // Each menu starts on the theme's own value, and its choices are the enum's, in order.
+    const auto choose = [&](const char* row, auto shown, int index) {
+        reload();
+        lv_obj_t* menu = row_control(root, row, "dropdown");
+        CHECK(lv_dropdown_get_selected(menu) == static_cast<uint32_t>(shown));
+        lv_dropdown_set_selected(menu, index);
+        lv_obj_send_event(menu, LV_EVENT_VALUE_CHANGED, nullptr);
+        CHECK(editor.is_dirty());
+        return edited();
+    };
+    CHECK(choose("row_button_style", loaded.button_style, 3).button_style ==
+          helix::ButtonStyle::Outline);
+    CHECK(choose("row_progress_style", loaded.progress_style, 3).progress_style ==
+          helix::ProgressStyle::Glass);
+    CHECK(choose("row_background_style", 0, 1).background_style == helix::BackgroundStyle::Paper);
+    CHECK(choose("row_card_corners", 0, 1).card_corners == helix::CardCorners::Crossed);
+    CHECK(choose("row_small_text", 0, 1).small_text == helix::SmallTextFace::Technical);
 
     reload();
     lv_obj_t* toggle = row_control(root, "row_separate_cards", "toggle");

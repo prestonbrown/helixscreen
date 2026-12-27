@@ -200,7 +200,8 @@ static void update_handle_styles(const theme_palette_t* palette, int border_radi
     lv_style_set_bg_color(&switch_knob_checked_style, knob_color);
     lv_style_set_border_width(&switch_knob_checked_style, 0);
 
-    lv_style_set_bg_color(&slider_track_style, palette->border);
+    lv_style_set_bg_color(&slider_track_style,
+                          helix::slider_track_color(palette->border, palette->elevated_bg));
     lv_style_set_radius(&slider_track_style, border_radius);
     lv_style_set_bg_color(&slider_indicator_style, palette->primary);
 
@@ -489,6 +490,8 @@ static ThemePalette convert_to_theme_palette(const theme_palette_t* p,
         helix::theme_button_radius_px(runtime().display, props.effective_button_radius_size());
     palette.button_style = props.button_style;
     palette.progress_style = props.progress_style;
+    palette.background_style = props.background_style;
+    palette.card_corners = props.card_corners;
     palette.border_width = props.border_width;
     palette.border_opacity = props.border_opacity;
     palette.shadow_width = props.shadow_intensity;

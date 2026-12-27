@@ -18,8 +18,6 @@
     <style name="motion_inline" flex_flow="row" layout="flex" pad_column="#space_xxs"/>
     <style name="motion_label_inline" text_font="#font_small"/>
     <!-- Homing button styles -->
-    <style name="home_btn_homed" bg_color="#success"/>
-    <style name="home_btn_unhomed" bg_color="#text" bg_opa="50"/>
     <!-- Note: home_label styles removed - ui_button auto-contrast handles text color -->
     <!-- Motor icon styles: warning when enabled, dimmed when disabled -->
     <style name="icon_motors_enabled" text_color="#warning"/>
@@ -104,18 +102,18 @@
       <style name="root_micro" selector="user_3"/>
       <!-- Row 1: Position card | Temps + Cooling (styles above pick the axis per orientation) -->
       <!-- An explicit height instead of flex-grow avoids the LVGL hidden-object bug -->
-      <lv_obj width="100%" style_pad_all="0" style_pad_gap="#space_md" scrollable="false">
+      <lv_obj width="100%" style_pad_all="0" style_pad_gap="#space_md" scrollable="false" overflow_visible="true">
         <bind_style_if_eq name="top_row_landscape" subject="ui_is_portrait" ref_value="0"/>
         <bind_style_if_eq name="top_row_portrait" subject="ui_is_portrait" ref_value="1"/>
         <bind_state_if cond="controls_micro eq 1" state="user_3"/>
         <style name="top_row_micro" selector="user_3"/>
         <!-- Card 1: Position (Toolhead Position + Motion) -->
-        <lv_obj width="40%" style_pad_all="0" scrollable="false">
+        <lv_obj width="40%" style_pad_all="0" scrollable="false" overflow_visible="true">
           <bind_style_if_eq name="top_card_landscape" subject="ui_is_portrait" ref_value="0"/>
           <bind_style_if_eq name="top_card_half" subject="ui_is_portrait" ref_value="1"/>
           <ui_card name="card_position"
                    width="100%" height="100%" flex_flow="column" style_flex_main_place="space_between"
-                   style_radius="#border_radius" style_pad_all="#space_sm" scrollable="false" clickable="true">
+                   style_pad_all="#space_sm" scrollable="false" clickable="true">
             <bind_state_if cond="controls_micro eq 1" state="user_3"/>
             <style name="card_micro" selector="user_3"/>
             <event_cb trigger="clicked" callback="on_controls_quick_actions"/>
@@ -283,13 +281,13 @@
           </ui_card>
         </lv_obj>
         <!-- Card 2: Temperatures (Combined Nozzle + Bed) -->
-        <lv_obj width="40%" style_pad_all="0" scrollable="false">
+        <lv_obj width="40%" style_pad_all="0" scrollable="false" overflow_visible="true">
           <bind_style_if_eq name="top_card_landscape" subject="ui_is_portrait" ref_value="0"/>
           <bind_style_if_eq name="top_card_half" subject="ui_is_portrait" ref_value="1"/>
           <ui_card name="card_temperatures"
                    width="100%" height="100%" flex_flow="column" style_flex_main_place="space_between"
-                   style_pad_gap="#space_xxs" style_flex_cross_place="center" style_radius="#border_radius"
-                   style_pad_all="#space_sm" scrollable="false" clickable="true">
+                   style_pad_gap="#space_xxs" style_flex_cross_place="center" style_pad_all="#space_sm"
+                   scrollable="false" clickable="true">
             <bind_state_if cond="controls_micro eq 1" state="user_3"/>
             <style name="temps_card_micro" selector="user_3"/>
             <event_cb trigger="clicked" callback="on_heater_row_nozzle"/>
@@ -377,13 +375,12 @@
           </ui_card>
         </lv_obj>
         <!-- Card 3: Cooling (Multi-Fan) -->
-        <lv_obj width="100%" style_pad_all="0" scrollable="false">
+        <lv_obj width="100%" style_pad_all="0" scrollable="false" overflow_visible="true">
           <bind_style_if_eq name="top_card_landscape" subject="ui_is_portrait" ref_value="0"/>
           <bind_style_if_eq name="top_card_full" subject="ui_is_portrait" ref_value="1"/>
           <ui_card name="card_cooling"
                    width="100%" height="100%" flex_flow="column" style_flex_main_place="start"
-                   style_flex_cross_place="center" style_radius="#border_radius" style_pad_all="#space_sm"
-                   scrollable="false" clickable="true">
+                   style_flex_cross_place="center" style_pad_all="#space_sm" scrollable="false" clickable="true">
             <bind_state_if cond="controls_micro eq 1" state="user_3"/>
             <style name="cooling_card_micro" selector="user_3"/>
             <event_cb trigger="clicked" callback="on_controls_cooling"/>
@@ -453,13 +450,15 @@
       </lv_obj>
       <!-- Row 2: Calibration & Tools (50%) | Quick Actions (50%) -->
       <!-- Using flex_grow here since Row 1 has explicit 55% height -->
-      <lv_obj width="100%" flex_grow="1" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md" scrollable="false">
+      <lv_obj width="100%"
+              flex_grow="1" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md" scrollable="false"
+              overflow_visible="true">
         <bind_state_if cond="controls_micro eq 1" state="user_3"/>
         <style name="gap_micro" selector="user_3"/>
         <!-- Card 4: Calibration & Tools (50% width, 3x2 grid) -->
         <ui_card name="card_calibration"
                  width="0" height="100%" flex_grow="3" flex_flow="column" style_flex_main_place="start"
-                 style_radius="#border_radius" style_pad_all="#space_sm" style_pad_gap="#space_xs" scrollable="false">
+                 style_pad_all="#space_sm" style_pad_gap="#space_xs" scrollable="false">
           <bind_state_if cond="controls_micro eq 1" state="user_3"/>
           <style name="calib_card_micro" selector="user_3"/>
           <!-- Header Row -->
@@ -534,7 +533,7 @@
         <!-- Card 5: Quick Actions (50% width) -->
         <ui_card name="card_quick_actions"
                  width="0" height="100%" flex_grow="3" flex_flow="column" style_flex_main_place="space_between"
-                 style_radius="#border_radius" style_pad_all="#space_sm" scrollable="false">
+                 style_pad_all="#space_sm" scrollable="false">
           <bind_state_if cond="controls_micro eq 1" state="user_3"/>
           <style name="card_micro" selector="user_3"/>
           <!-- Header (hidden when 2 rows of macro buttons visible to save space,
@@ -563,8 +562,8 @@
               <button_group_item name="btn_home_all"
                                  width="0" style_min_width="content" style_pad_hor="#space_xs" text="All" flex_grow="1"
                                  style_border_width="0" moves_machine="true">
-                <bind_style name="home_btn_homed" subject="all_homed" ref_value="1"/>
-                <bind_style_if name="home_btn_unhomed" cond="all_homed eq 0 and controls_micro eq 0"/>
+                <bind_style name="styles.home_btn_homed" subject="all_homed" ref_value="1"/>
+                <bind_style_if name="styles.home_btn_unhomed" cond="all_homed eq 0 and controls_micro eq 0"/>
                 <bind_style_if name="home_btn_unhomed_micro" cond="all_homed eq 0 and controls_micro eq 1"/>
                 <bind_state_if_eq subject="controls_operation_in_progress" state="disabled" ref_value="1"/>
                 <event_cb trigger="clicked" callback="on_controls_home_all"/>
@@ -572,8 +571,8 @@
               <button_group_item name="btn_home_x"
                                  width="0" style_min_width="content" style_pad_hor="#space_xs" text="X" flex_grow="1"
                                  moves_machine="true">
-                <bind_style name="home_btn_homed" subject="x_homed" ref_value="1"/>
-                <bind_style_if name="home_btn_unhomed" cond="x_homed eq 0 and controls_micro eq 0"/>
+                <bind_style name="styles.home_btn_homed" subject="x_homed" ref_value="1"/>
+                <bind_style_if name="styles.home_btn_unhomed" cond="x_homed eq 0 and controls_micro eq 0"/>
                 <bind_style_if name="home_btn_unhomed_micro" cond="x_homed eq 0 and controls_micro eq 1"/>
                 <bind_flag_if_eq subject="printer_has_individual_xyz_homing" flag="hidden" ref_value="0"/>
                 <bind_state_if_eq subject="controls_operation_in_progress" state="disabled" ref_value="1"/>
@@ -582,8 +581,8 @@
               <button_group_item name="btn_home_y"
                                  width="0" style_min_width="content" style_pad_hor="#space_xs" text="Y" flex_grow="1"
                                  moves_machine="true">
-                <bind_style name="home_btn_homed" subject="y_homed" ref_value="1"/>
-                <bind_style_if name="home_btn_unhomed" cond="y_homed eq 0 and controls_micro eq 0"/>
+                <bind_style name="styles.home_btn_homed" subject="y_homed" ref_value="1"/>
+                <bind_style_if name="styles.home_btn_unhomed" cond="y_homed eq 0 and controls_micro eq 0"/>
                 <bind_style_if name="home_btn_unhomed_micro" cond="y_homed eq 0 and controls_micro eq 1"/>
                 <bind_flag_if_eq subject="printer_has_individual_xyz_homing" flag="hidden" ref_value="0"/>
                 <bind_state_if_eq subject="controls_operation_in_progress" state="disabled" ref_value="1"/>
@@ -592,8 +591,8 @@
               <button_group_item name="btn_home_xy"
                                  width="0" style_min_width="content" style_pad_hor="#space_xs" text="XY" flex_grow="1"
                                  moves_machine="true">
-                <bind_style name="home_btn_homed" subject="xy_homed" ref_value="1"/>
-                <bind_style_if name="home_btn_unhomed" cond="xy_homed eq 0 and controls_micro eq 0"/>
+                <bind_style name="styles.home_btn_homed" subject="xy_homed" ref_value="1"/>
+                <bind_style_if name="styles.home_btn_unhomed" cond="xy_homed eq 0 and controls_micro eq 0"/>
                 <bind_style_if name="home_btn_unhomed_micro" cond="xy_homed eq 0 and controls_micro eq 1"/>
                 <bind_flag_if_eq subject="printer_has_individual_xyz_homing" flag="hidden" ref_value="0"/>
                 <bind_state_if_eq subject="controls_operation_in_progress" state="disabled" ref_value="1"/>
@@ -602,8 +601,8 @@
               <button_group_item name="btn_home_z"
                                  width="0" style_min_width="content" style_pad_hor="#space_xs" text="Z" flex_grow="1"
                                  moves_machine="true">
-                <bind_style name="home_btn_homed" subject="z_homed" ref_value="1"/>
-                <bind_style_if name="home_btn_unhomed" cond="z_homed eq 0 and controls_micro eq 0"/>
+                <bind_style name="styles.home_btn_homed" subject="z_homed" ref_value="1"/>
+                <bind_style_if name="styles.home_btn_unhomed" cond="z_homed eq 0 and controls_micro eq 0"/>
                 <bind_style_if name="home_btn_unhomed_micro" cond="z_homed eq 0 and controls_micro eq 1"/>
                 <bind_flag_if_eq subject="printer_has_individual_xyz_homing" flag="hidden" ref_value="0"/>
                 <bind_state_if_eq subject="controls_operation_in_progress" state="disabled" ref_value="1"/>

@@ -1771,7 +1771,9 @@ static void theme_change_cb(lv_observer_t* observer, lv_subject_t* subject) {
         ui_temp_series_meta_t* meta = &graph->series_meta[i];
         if (!meta->chart_series)
             continue;
-        meta->color = helix::temp_graph_series_color_for_theme(meta->color);
+        if (meta->palette_slot >= 0) {
+            meta->color = helix::temp_graph_series_color(meta->palette_slot);
+        }
         lv_chart_set_series_color(graph->chart, meta->chart_series, meta->color);
     }
 
@@ -2046,6 +2048,7 @@ SeriesId ui_temp_graph_add_series(ui_temp_graph_t* graph, const char* name, lv_c
 
     // A palette color draws in the active theme's set, whichever set the
     // caller resolved it from.
+    const int palette_slot = helix::temp_graph_series_index(color);
     color = helix::temp_graph_series_color_for_theme(color);
     lv_chart_series_t* ser = lv_chart_add_series(graph->chart, color, LV_CHART_AXIS_PRIMARY_Y);
     if (!ser) {
@@ -2064,6 +2067,7 @@ SeriesId ui_temp_graph_add_series(ui_temp_graph_t* graph, const char* name, lv_c
     meta->id = static_cast<SeriesId>(graph->next_series_id++);
     meta->chart_series = ser;
     meta->color = color;
+    meta->palette_slot = palette_slot;
     strncpy(meta->name, name, sizeof(meta->name) - 1);
     meta->name[sizeof(meta->name) - 1] = '\0';
     meta->visible = true;

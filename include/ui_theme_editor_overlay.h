@@ -154,6 +154,8 @@ class ThemeEditorOverlay : public OverlayBase {
     void handle_separate_cards_changed(bool separate);
     void handle_button_style_changed(int index);
     void handle_progress_style_changed(int index);
+    /// @p property is the theme file's key: background_style, card_corners or small_text.
+    void handle_look_changed(const char* property, int index);
     void handle_button_radius_changed(int value);
     /// Puts the button radius slider at the corner size buttons are drawn with.
     void sync_button_radius_slider();
@@ -235,6 +237,9 @@ class ThemeEditorOverlay : public OverlayBase {
     helix::Subject spacing_name_subject_{};         ///< widget spacing step, by name
     helix::Subject separate_cards_subject_{};       ///< 1 when each widget has its own card
     helix::Subject button_style_subject_{};         ///< ButtonStyle, as the dropdown's index
+    helix::Subject background_style_subject_{};     ///< BackgroundStyle, as the dropdown's index
+    helix::Subject card_corners_subject_{};         ///< CardCorners, as the dropdown's index
+    helix::Subject small_text_subject_{};           ///< SmallTextFace, as the dropdown's index
     helix::Subject progress_style_subject_{};       ///< ProgressStyle, as the dropdown's index
     helix::Subject button_radius_name_subject_{};   ///< button corner size, by name
     helix::Subject save_as_status_subject_{};       ///< Save As dialog's error line

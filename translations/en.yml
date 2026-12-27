@@ -703,6 +703,7 @@ translations:
   Back: Back
   Back to start height: Back to start height
   Back up one step: Back up one step
+  Background: Background
   'Backtrace: {} frames': 'Backtrace: {} frames'
   Backup Feeder: Backup Feeder
   Backup Gate: Backup Gate
@@ -1063,6 +1064,7 @@ translations:
   Cannot tell from these readings.: Cannot tell from these readings.
   Cannot unload while a print is active: Cannot unload while a print is active
   'Capabilities: ': 'Capabilities: '
+  Card Corners: Card Corners
   Carriage empty: Carriage empty
   Carriage empty · tap a head: Carriage empty · tap a head
   Cartographer scan calibrate sent — use Z-Offset panel to adjust: Cartographer scan calibrate sent — use Z-Offset panel to adjust
@@ -1658,6 +1660,7 @@ translations:
   'Creating bed mesh...': 'Creating bed mesh...'
   Creating spool...: Creating spool...
   'Critical hardware missing: {}': 'Critical hardware missing: {}'
+  Crossed: Crossed
   Ctrl: Ctrl
   Currency: Currency
   Current: Current
@@ -2831,6 +2834,7 @@ translations:
   Hours left: Hours left
   How Z-axis movement is displayed: How Z-axis movement is displayed
   How action buttons are drawn: How action buttons are drawn
+  How card outlines meet: How card outlines meet
   How far and how fast a lane ejects: How far and how fast a lane ejects
   How far filament is pushed back into the box on eject: How far filament is pushed back into the box on eject
   How far filament is pushed back into the box on eject (mm): How far filament is pushed back into the box on eject (mm)
@@ -4201,6 +4205,7 @@ translations:
   Panels and Clips: Panels and Clips
   Panels and Corners: Panels and Corners
   Panels, clips and covers: Panels, clips and covers
+  Paper: Paper
   Paper Test Calibration: Paper Test Calibration
   'Paper drags: done': 'Paper drags: done'
   Parameters: Parameters
@@ -4293,6 +4298,7 @@ translations:
   Place the PEI sheet back onto the heated bed.: Place the PEI sheet back onto the heated bed.
   Place the spools: Place the spools
   Placed: Placed
+  Plain: Plain
   Plate moves and presets lift to this height first: Plate moves and presets lift to this height first
   Plate {}: Plate {}
   Platform: Platform
@@ -5497,6 +5503,7 @@ translations:
   : Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print.
   Slots: Slots
   Slow pull: Slow pull
+  Small Text: Small Text
   Small labels help keep controls calm and focused.: Small labels help keep controls calm and focused.
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
@@ -5838,6 +5845,7 @@ translations:
   Target Temperature: Target Temperature
   Target Version: Target Version
   Target humidity: Target humidity
+  Technical: Technical
   Telemetry: Telemetry
   Telemetry Data: Telemetry Data
   Telemetry Disabled: Telemetry Disabled
@@ -6916,6 +6924,7 @@ translations:
   Type: Type
   Type to preview input field...: Type to preview input field...
   'Type:': 'Type:'
+  Typeface of labels and details: Typeface of labels and details
   Typical for a {} extruder ({:.2f}-{:.2f}).: Typical for a {} extruder ({:.2f}-{:.2f}).
   UI Scale: UI Scale
   UI Sounds: UI Sounds
@@ -7196,6 +7205,7 @@ translations:
   What happens next: What happens next
   What happens when a print ends: What happens when a print ends
   What it does: What it does
+  What shows behind the cards: What shows behind the cards
   ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   : When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.

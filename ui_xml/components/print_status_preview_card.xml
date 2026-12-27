@@ -41,8 +41,7 @@
     <style name="badge_without_strip" pad_bottom="#space_lg"/>
   </styles>
   <view name="thumbnail_section"
-        extends="ui_card" style_pad_all="0" style_radius="#border_radius" style_clip_corner="true" flex_flow="column"
-        style_pad_gap="0">
+        extends="ui_card" style_pad_all="0" style_clip_corner="true" flex_flow="column" style_pad_gap="0">
 
     <!-- The art band: whatever the column leaves above the strip. It holds
          the preview and, over it in exactly the same box, the live camera. -->

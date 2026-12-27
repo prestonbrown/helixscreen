@@ -698,6 +698,7 @@ translations:
   Back: 戻る
   Back to start height: 開始の高さに戻す
   Back up one step: 1段戻す
+  Background: '背景'
   'Backtrace: {} frames': 'バックトレース: {} フレーム'
   Backup Feeder: 予備フィーダー
   Backup Gate: 予備ゲート
@@ -1058,6 +1059,7 @@ translations:
   Cannot tell from these readings.: 'この読み値では判定できません。'
   Cannot unload while a print is active: 印刷中は排出できません
   'Capabilities: ': '機能: '
+  Card Corners: 'カードの角'
   Carriage empty: キャリッジが空
   Carriage empty · tap a head: 'キャリッジが空 · ヘッドをタップ'
   Cartographer scan calibrate sent — use Z-Offset panel to adjust: Cartographerスキャンキャリブレーション送信済み — Z-Offsetパネルで調整してください
@@ -1658,6 +1660,7 @@ translations:
   Creating bed mesh...: ベッドメッシュを作成中...
   Creating spool...: スプールを作成中...
   'Critical hardware missing: {}': '重要なハードウェアがありません: {}'
+  Crossed: '交差'
   Ctrl: 'Ctrl'
   Currency: "通貨"
   Current: 現在
@@ -2841,6 +2844,7 @@ translations:
   Hours left: '残り時間'
   How Z-axis movement is displayed: Z軸の移動表示方法
   How action buttons are drawn: '操作ボタンの表示方法'
+  How card outlines meet: 'カードの線の交わり方'
   How far and how fast a lane ejects: "レーンの取り出し距離と速度"
   How far filament is pushed back into the box on eject: "取り出し時にフィラメントをボックスへ押し戻す距離"
   How far filament is pushed back into the box on eject (mm): 取り出し時にフィラメントをボックスへ押し戻す距離 (mm)
@@ -4225,6 +4229,7 @@ translations:
   Panels and Clips: 'パネルとクリップ'
   Panels and Corners: 'パネルとコーナー'
   Panels, clips and covers: 'パネル、クリップ、カバー'
+  Paper: '紙'
   Paper Test Calibration: 紙テストキャリブレーション
   'Paper drags: done': "紙が引っかかる：完了"
   Parameters: パラメータ
@@ -4318,6 +4323,7 @@ translations:
   Place the spools: スプールを置く
 
   Placed: 配置済み
+  Plain: '標準'
   Plate moves and presets lift to this height first: ベッド上の移動とプリセットはまずこの高さまで上昇します
   Plate {}: 'プレート {}'
   Platform: プラットフォーム
@@ -5519,6 +5525,7 @@ translations:
   : 'スロット {} にフィラメントの種類が設定されていないため、プリンターは再開しません。フィラメントパネルで材料を設定してから印刷を再開してください。'
   Slots: スロット
   Slow pull: '低速引き抜き'
+  Small Text: '小さい文字'
   Small labels help keep controls calm and focused.: 小さなラベルはコントロールを落ち着いた集中した状態に保ちます。
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
@@ -5865,6 +5872,7 @@ translations:
   Target Temperature: 目標温度
   Target Version: 目標バージョン
   Target humidity: 目標湿度
+  Technical: 'テクニカル'
   Telemetry: テレメトリー
   Telemetry Data: テレメトリデータ
   Telemetry Disabled: テレメトリー無効
@@ -6953,6 +6961,7 @@ translations:
   Type: タイプ
   Type to preview input field...: 入力フィールドをプレビューするには入力してください...
   'Type:': 'タイプ:'
+  Typeface of labels and details: 'ラベルと詳細の書体'
   Typical for a {} extruder ({:.2f}-{:.2f}).: '{} エクストルーダーの典型値です（{:.2f}-{:.2f}）。'
   UI Scale: UI スケール
   UI Sounds: UIサウンド
@@ -7227,6 +7236,7 @@ translations:
   What happens next: 'この後の流れ'
   What happens when a print ends: '印刷終了時の動作'
   What it does: 内容
+  What shows behind the cards: 'カードの後ろの表示'
   ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   : 'スライサーがこのプリンターの移動範囲を超える、加熱上限を超える、存在しないツールを使う、または別のノズルサイズ用にスライスされたファイルをアップロードして開始したとき、ファイルは残して印刷は開始しません。'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: 有効時はマクロのみ実行されます。無効時は先に温度を設定してからマクロが実行されます。

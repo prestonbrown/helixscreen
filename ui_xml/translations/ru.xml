@@ -682,6 +682,7 @@
   <translation tag="Back" ru="Назад"/>
   <translation tag="Back to start height" ru="Вернуть стартовую высоту"/>
   <translation tag="Back up one step" ru="На шаг выше"/>
+  <translation tag="Background" ru="Фон"/>
   <translation tag="Backtrace: {} frames" ru="Трассировка: {} кадра"/>
   <translation tag="Backtrace: {} frames_few" ru="Трассировка: {} кадра"/>
   <translation tag="Backtrace: {} frames_many" ru="Трассировка: {} кадров"/>
@@ -1044,6 +1045,7 @@
   <translation tag="Cannot tell from these readings." ru="По этим замерам определить нельзя."/>
   <translation tag="Cannot unload while a print is active" ru="Нельзя выгрузить во время печати"/>
   <translation tag="Capabilities: " ru="Возможности: "/>
+  <translation tag="Card Corners" ru="Углы карточек"/>
   <translation tag="Carriage empty" ru="Каретка пуста"/>
   <translation tag="Carriage empty · tap a head" ru="Каретка пуста · выберите головку"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" ru="Cartographer сканирующая калибровка отправлена — используйте панель Z-Offset для настройки"/>
@@ -1585,6 +1587,7 @@
   <translation tag="Creating bed mesh..." ru="Создание сетки стола..."/>
   <translation tag="Creating spool..." ru="Создание катушки..."/>
   <translation tag="Critical hardware missing: {}" ru="Отсутствует критическое оборудование: {}"/>
+  <translation tag="Crossed" ru="Перекрёстные"/>
   <translation tag="Ctrl" ru="Ctrl"/>
   <translation tag="Currency" ru="Валюта"/>
   <translation tag="Current" ru="Текущая"/>
@@ -2765,6 +2768,7 @@
   <translation tag="Hours left" ru="Осталось часов"/>
   <translation tag="How Z-axis movement is displayed" ru="Как отображается движение по оси Z"/>
   <translation tag="How action buttons are drawn" ru="Как отображаются кнопки действий"/>
+  <translation tag="How card outlines meet" ru="Как сходятся контуры карточек"/>
   <translation tag="How far and how fast a lane ejects" ru="Насколько далеко и быстро извлекает канал"/>
   <translation tag="How far filament is pushed back into the box on eject" ru="Насколько далеко филамент задвигается обратно в бокс при извлечении"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" ru="Насколько глубоко филамент задвигается обратно в коробку при извлечении (мм)"/>
@@ -4123,6 +4127,7 @@
   <translation tag="Panels and Clips" ru="Панели и клипсы"/>
   <translation tag="Panels and Corners" ru="Панели и углы"/>
   <translation tag="Panels, clips and covers" ru="Панели, клипсы и крышки"/>
+  <translation tag="Paper" ru="Бумага"/>
   <translation tag="Paper Test Calibration" ru="Калибровка бумажным тестом"/>
   <translation tag="Paper drags: done" ru="Бумага цепляется: готово"/>
   <translation tag="Parameters" ru="Параметры"/>
@@ -4216,6 +4221,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." ru="Верните лист PEI на подогреваемый стол."/>
   <translation tag="Place the spools" ru="Положите катушки"/>
   <translation tag="Placed" ru="Добавлено"/>
+  <translation tag="Plain" ru="Простой"/>
   <translation tag="Plate moves and presets lift to this height first" ru="Перемещения над столом и пресеты сначала поднимают до этой высоты"/>
   <translation tag="Plate {}" ru="Пластина {}"/>
   <translation tag="Platform" ru="Платформа"/>
@@ -5425,6 +5431,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." ru="Для слота {} не задан тип филамента, поэтому принтер не продолжит печать. Задайте его материал на панели филамента, затем продолжите печать."/>
   <translation tag="Slots" ru="Слоты"/>
   <translation tag="Slow pull" ru="Медленный отвод"/>
+  <translation tag="Small Text" ru="Мелкий текст"/>
   <translation tag="Small labels help keep controls calm and focused." ru="Мелкие надписи помогают сохранять элементы управления аккуратными."/>
   <translation tag="Smooth Cool" ru="Cool гладкая"/>
   <translation tag="Smooth Cool Plate" ru="Гладкая Cool Plate"/>
@@ -5771,6 +5778,7 @@
   <translation tag="Target Temperature" ru="Целевая температура"/>
   <translation tag="Target Version" ru="Целевая версия"/>
   <translation tag="Target humidity" ru="Целевая влажность"/>
+  <translation tag="Technical" ru="Технический"/>
   <translation tag="Telemetry" ru="Телеметрия"/>
   <translation tag="Telemetry Data" ru="Данные телеметрии"/>
   <translation tag="Telemetry Disabled" ru="Телеметрия отключена"/>
@@ -6789,6 +6797,7 @@
   <translation tag="Type" ru="Тип"/>
   <translation tag="Type to preview input field..." ru="Введите для предпросмотра поля ввода..."/>
   <translation tag="Type:" ru="Тип:"/>
+  <translation tag="Typeface of labels and details" ru="Шрифт подписей и деталей"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." ru="Типично для экструдера {} ({:.2f}-{:.2f})."/>
   <translation tag="UI Scale" ru="Масштаб интерфейса"/>
   <translation tag="UI Sounds" ru="Звуки интерфейса"/>
@@ -7080,6 +7089,7 @@
   <translation tag="What happens next" ru="Что будет дальше"/>
   <translation tag="What happens when a print ends" ru="Что происходит по окончании печати"/>
   <translation tag="What it does" ru="Что делает"/>
+  <translation tag="What shows behind the cards" ru="Что видно за карточками"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." ru="Если слайсер загружает и запускает файл, который выходит за ход этого принтера, нагревает выше его пределов, использует отсутствующий инструмент или нарезан под другой размер сопла, сохранить файл, но не запускать печать."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." ru="Когда включено, запускается только макрос. Когда выключено, сначала задаются температуры, затем запускается макрос."/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" ru="Когда филамент заправлен в канал, а принтер не может определить, какая это катушка"/>

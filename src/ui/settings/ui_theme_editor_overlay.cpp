@@ -206,6 +206,10 @@ void ThemeEditorOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(button_style_subject_, 0, "theme_editor_button_style", subjects_);
         UI_MANAGED_SUBJECT_INT(progress_style_subject_, 0, "theme_editor_progress_style",
                                subjects_);
+        UI_MANAGED_SUBJECT_INT(background_style_subject_, 0, "theme_editor_background_style",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(card_corners_subject_, 0, "theme_editor_card_corners", subjects_);
+        UI_MANAGED_SUBJECT_INT(small_text_subject_, 0, "theme_editor_small_text", subjects_);
         UI_MANAGED_SUBJECT_STRING(button_radius_name_subject_, button_radius_name_buf_, "",
                                   "theme_editor_button_radius_name", subjects_);
         UI_MANAGED_SUBJECT_STRING(save_as_status_subject_, save_as_status_buf_, "",
@@ -303,6 +307,24 @@ void ThemeEditorOverlay::register_callbacks() {
         {"on_theme_progress_style_changed",
          [](lv_event_t* e) {
              get_theme_editor_overlay().handle_progress_style_changed(
+                 static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
+         }},
+        {"on_theme_background_style_changed",
+         [](lv_event_t* e) {
+             get_theme_editor_overlay().handle_look_changed(
+                 "background_style",
+                 static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
+         }},
+        {"on_theme_card_corners_changed",
+         [](lv_event_t* e) {
+             get_theme_editor_overlay().handle_look_changed(
+                 "card_corners",
+                 static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
+         }},
+        {"on_theme_small_text_changed",
+         [](lv_event_t* e) {
+             get_theme_editor_overlay().handle_look_changed(
+                 "small_text",
                  static_cast<int>(lv_dropdown_get_selected(lv_event_get_current_target_obj(e))));
          }},
         {"on_theme_separate_cards_changed",
@@ -500,6 +522,9 @@ void ThemeEditorOverlay::publish_property_values() {
                        props.card_style == helix::CardStyle::Separate ? 1 : 0);
     lv_subject_set_int(&button_style_subject_, static_cast<int>(props.button_style));
     lv_subject_set_int(&progress_style_subject_, static_cast<int>(props.progress_style));
+    lv_subject_set_int(&background_style_subject_, static_cast<int>(props.background_style));
+    lv_subject_set_int(&card_corners_subject_, static_cast<int>(props.card_corners));
+    lv_subject_set_int(&small_text_subject_, static_cast<int>(props.small_text));
     lv_subject_set_string(&button_radius_name_subject_, lv_tr(helix::BorderRadiusSizes::name(
                                                             props.effective_button_radius_size())));
 }
@@ -616,6 +641,27 @@ void ThemeEditorOverlay::handle_progress_style_changed(int index) {
     publish_property_values();
     spdlog::debug("[{}] Progress style changed to {}", get_name(),
                   helix::progress_style_keyword(editing_theme_.properties.progress_style));
+}
+
+void ThemeEditorOverlay::handle_look_changed(const char* property, int index) {
+    if (!property) {
+        return;
+    }
+    auto& props = editing_theme_.properties;
+    const bool second = index == 1; // each of these has two choices
+    if (strcmp(property, "background_style") == 0) {
+        props.background_style =
+            second ? helix::BackgroundStyle::Paper : helix::BackgroundStyle::Plain;
+    } else if (strcmp(property, "card_corners") == 0) {
+        props.card_corners = second ? helix::CardCorners::Crossed : helix::CardCorners::Plain;
+    } else if (strcmp(property, "small_text") == 0) {
+        props.small_text =
+            second ? helix::SmallTextFace::Technical : helix::SmallTextFace::Standard;
+    }
+    mark_dirty();
+    theme_manager_preview(editing_theme_);
+    publish_property_values();
+    spdlog::debug("[{}] {} changed to {}", get_name(), property, index);
 }
 
 void ThemeEditorOverlay::handle_button_radius_changed(int value) {

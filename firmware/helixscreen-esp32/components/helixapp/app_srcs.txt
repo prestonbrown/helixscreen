@@ -677,6 +677,7 @@ src/printer/setting_apply.cpp
 src/printer/setting_rules.cpp
 src/calibration/rotation_distance.cpp
 src/ui/screen_secrets.cpp
+src/ui/effects/card_corners.cpp
 src/ui/effects/scroll_blit.cpp
 src/ui/settings/setting_group.cpp
 src/ui/settings/settings_root_status.cpp
@@ -698,6 +699,7 @@ src/content/active_theme.cpp
 src/ui/theme/theme_manager_new.cpp
 src/ui/theme/theme_palette_publisher.cpp
 src/ui/theme/theme_button_look.cpp
+src/ui/theme/theme_paper.cpp
 src/ui/theme/theme_progress_look.cpp
 src/ui/filament/tool_change_request.cpp
 src/ui/filament/tool_heads_model.cpp
@@ -1028,6 +1030,7 @@ src/xml_registration.cpp
 
 # ===== override->real swaps + Moonraker command surface + generated =====
 src/ui/theme/theme_manager.cpp
+src/ui/theme/theme_small_text.cpp
 src/ui/theme/theme_token_scan.cpp
 src/ui/theme/theme_color_math.cpp
 src/ui/overlay_geometry.cpp

@@ -35,16 +35,18 @@ To back out, leave the explorer without tapping **Apply**. Your previous theme c
 
 ### Built-in Themes
 
-Eighteen themes come with HelixScreen, listed alphabetically in the Theme Preset menu. Every theme has a dark version. All but the four marked **Dark only** also have a light version.
+Twenty-two themes come with HelixScreen, listed alphabetically in the Theme Preset menu. Every theme has a dark version. All but the four marked **Dark only** also have a light version.
 
 | Theme | Look | Modes |
 |-------|------|-------|
 | **Ayu** | Warm gold accent with coral errors on slate | Light + dark |
 | **Bamboo** | Lime green on near-black grays, after the Bambu Lab printer screen | Light + dark |
+| **Blueprint** | A technical drawing: navy drafting paper, light-blue outlines that cross at the corners, yellow accents | Light + dark |
 | **Catppuccin** | Soft pastels on gentle lavender | Light + dark |
 | **ChatGPT** | Understated grays with green and red status colors | Light + dark |
 | **Cupertino** | Apple-style system colors on near-black | Light + dark |
 | **Dracula** | Violet on deep slate with bright green highlights | Dark only |
+| **Ember** | Burnt orange on neutral charcoal | Light + dark |
 | **Everforest** | Muted forest green and clay | Light + dark |
 | **Gruvbox** | Warm retro earth tones: amber, olive, brick | Light + dark |
 | **Hazard** | Safety-vest yellow, warning orange and danger red on powder-black, with sharp corners and brass seams | Dark only |
@@ -72,7 +74,7 @@ Tap **Edit** in the theme explorer to open the theme editor. You can recolor a t
 The editor has two sections:
 
 - **Theme Colors**: 16 color bars, each labeled with what it colors (background, text, primary, success, warning and so on), beside a color picker (above it on the smallest screens). Tap a bar, then pick its color: **Grid** in the header shows a block of ready-made colors, **Sliders** shows Hue, Saturation and Brightness with a **Hex** button to type a code. The row of small chips under the picker holds the theme's own colors, so you can reuse one. The selected bar shows the color's name and hex code.
-- **Style Properties**: six sliders, two menus and a switch.
+- **Style Properties**: six sliders, five menus and a switch.
 
 | Setting | What it does |
 |--------|--------------|
@@ -80,17 +82,20 @@ The editor has two sections:
 | **Button Style** | How colored buttons look: Solid (filled with the color), Tonal (a raised gray fill with colored text), Tinted (a light wash of the color) or Outline (a colored border, no fill). A dialog's confirm button stays solid |
 | **Button Radius** | How rounded buttons are, separately from cards. It follows Border Radius until you move it |
 | **Progress Style** | How progress bars look: Gradient (one color deepening toward the leading edge), Flat (one solid color), Glow (a thin glowing line with a bright tip) or Glass (a see-through track with a lit fill). On a print or update bar, Gradient adds a moving sheen and Glow a breathing tip |
+| **Background** | What shows behind the cards: Plain (one color) or Paper (that color with the texture of drafting paper) |
+| **Card Corners** | How card outlines meet: Plain, or Crossed (the lines run past each other, as on a drawing). Crossed shows best with square corners and Separate Cards on |
+| **Small Text** | Typeface of labels and details: Standard, or Technical (evenly spaced letters). Screens smaller than 800x480 always use Standard |
 | **Border Width** | How thick borders are |
 | **Border Opacity** | How visible borders are (0 is invisible, 255 is solid) |
 | **Shadow Intensity** | How strong drop shadows are (0 turns them off) |
 | **Widget Spacing** | The gap between home screen widgets: Standard, Roomy or Spacious |
 | **Separate Cards** | On, every home screen widget sits on its own card. Off, widgets that touch share one card |
 
-The Bamboo theme comes with Separate Cards on and Roomy spacing. Every other built-in theme uses Standard spacing with shared cards.
+Bamboo and Blueprint come with Separate Cards on and Roomy spacing. Every other built-in theme uses Standard spacing with shared cards.
 
-Most built-in themes use Tonal or Tinted buttons. Gruvbox and Solarized keep Solid buttons, and Hazard uses Outline.
+Most built-in themes use Tonal or Tinted buttons. Gruvbox and Solarized keep Solid buttons, and Hazard and Blueprint use Outline.
 
-Progress bars: Bamboo, ChatGPT, Gruvbox, Hazard, Material Design and Solarized use Flat. Dracula, Midnight, Tokyo Night and Yami use Glow, and Cupertino uses Glass. The rest use Gradient.
+Progress bars: Bamboo, Blueprint, ChatGPT, Gruvbox, Hazard, Material Design and Solarized use Flat. Dracula, Midnight, Tokyo Night and Yami use Glow, and Cupertino uses Glass. The rest use Gradient.
 
 ### Light and Dark Palettes
 

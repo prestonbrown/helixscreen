@@ -84,6 +84,7 @@ enum class StyleRole {
     Arc,
     ProgressTrack,     ///< a progress_bar's track (LV_PART_MAIN), per the theme's progress_style
     ProgressIndicator, ///< a progress_bar's fill (LV_PART_INDICATOR)
+    Paper,             ///< the screen_bg surface behind the cards, per the theme's background_style
     COUNT
 };
 
@@ -117,6 +118,10 @@ struct ThemePalette {
     helix::ButtonStyle button_style = helix::ButtonStyle::Solid;
     /// How progress bars are drawn (theme `progress_style`).
     helix::ProgressStyle progress_style = helix::ProgressStyle::Sweep;
+    /// What the screen shows behind the cards (theme `background_style`).
+    helix::BackgroundStyle background_style = helix::BackgroundStyle::Plain;
+    /// How a card's outline meets at its corners (theme `card_corners`).
+    helix::CardCorners card_corners = helix::CardCorners::Plain;
     /// Glass appearance: the shared styles carry glass shadows and rims. Set by ThemeManager
     /// from set_glass(), never by a theme file.
     bool glass = false;
@@ -766,6 +771,15 @@ void theme_end_preview();
  */
 const lv_font_t* theme_scaled_face(const char* face, const lv_font_t* fallback = nullptr);
 
+/// The active theme's own @p which color in the given mode as #RRGGBB, or empty where it
+/// leaves the stock one. A theme with one palette answers from that one in both modes.
+const std::string& theme_temp_color(TempColor which, bool dark_mode);
+
+/// The compiled face behind @p font: for the fonts font_small and font_xs name, which
+/// wrap one so the theme's `small_text` can change under built widgets, the UI typeface
+/// they stand for; any other font unchanged.
+const lv_font_t* theme_compiled_face(const lv_font_t* font);
+
 } // namespace helix
 
 /**
@@ -943,6 +957,10 @@ inline constexpr double kChartCurveContrastThreshold = 3.0;
 lv_color_t field_outline_color(lv_color_t text_subtle, lv_color_t screen_bg, lv_color_t overlay_bg,
                                lv_color_t card_bg, lv_color_t elevated_bg);
 
+/// A slider's track: the elevated surface leaning toward the border color, so it reads on
+/// a card and in a dialog, yet never as bright as the filled part under a vivid border.
+lv_color_t slider_track_color(lv_color_t border, lv_color_t elevated_bg);
+
 /// Contrast an accent-coloured label must reach on a button fill (WCAG AA body text).
 inline constexpr double kAccentTextContrastThreshold = 4.5;
 
@@ -1023,6 +1041,10 @@ ProgressLook progress_look(const ThemePalette& palette);
 /// The ProgressTrack and ProgressIndicator roles: progress_look() written into @p style.
 void configure_progress_track(lv_style_t* style, const ThemePalette& palette);
 void configure_progress_indicator(lv_style_t* style, const ThemePalette& palette);
+
+/// The Paper role (theme_paper.h): the tile as a repeated background image, or nothing for
+/// a plain theme.
+void configure_paper(lv_style_t* style, const ThemePalette& palette);
 } // namespace helix
 
 /// Contrast a text colour must reach on its fill: 4:1, between WCAG AA

@@ -698,6 +698,7 @@ translations:
   Back: Terug
   Back to start height: Terug naar starthoogte
   Back up one step: Eén stap terug
+  Background: 'Achtergrond'
   'Backtrace: {} frames': 'Backtrace: {} frames'
   Backup Feeder: Reservetoevoer
   Backup Gate: Reservegate
@@ -1058,6 +1059,7 @@ translations:
   Cannot tell from these readings.: Niet vast te stellen met deze metingen.
   Cannot unload while a print is active: Kan niet ontladen tijdens een print
   'Capabilities: ': 'Mogelijkheden: '
+  Card Corners: 'Kaarthoeken'
   Carriage empty: Wagen leeg
   Carriage empty · tap a head: Wagen leeg · tik op een kop
   Cartographer scan calibrate sent — use Z-Offset panel to adjust: Cartographer-scankalibratie verzonden — gebruik het Z-offset-paneel om bij te stellen
@@ -1657,6 +1659,7 @@ translations:
   Creating bed mesh...: Bed mesh maken...
   Creating spool...: Spoel maken...
   'Critical hardware missing: {}': 'Kritieke hardware ontbreekt: {}'
+  Crossed: 'Gekruist'
   Ctrl: Ctrl
   Currency: Valuta
   Current: Huidig
@@ -2854,6 +2857,7 @@ translations:
   Hours left: Uren resterend
   How Z-axis movement is displayed: Hoe Z-asbeweging wordt weergegeven
   How action buttons are drawn: Hoe actieknoppen worden getekend
+  How card outlines meet: 'Hoe de kaartlijnen samenkomen'
   How far and how fast a lane ejects: Hoe ver en hoe snel een baan uitwerpt
   How far filament is pushed back into the box on eject: Hoe ver filament bij uitwerpen terug in de box wordt geduwd
   How far filament is pushed back into the box on eject (mm): Hoe ver filament bij uitwerpen terug in de box wordt geduwd (mm)
@@ -4311,6 +4315,7 @@ translations:
   Panels and Clips: Panelen en clips
   Panels and Corners: Panelen en hoeken
   Panels, clips and covers: Panelen, clips en afdekkingen
+  Paper: 'Papier'
   Paper Test Calibration: Kalibratie met papiertest
   'Paper drags: done': 'Papier sleept: klaar'
   Parameters: Parameters
@@ -4403,6 +4408,7 @@ translations:
   Place the PEI sheet back onto the heated bed.: Leg de PEI-plaat terug op het verwarmde bed.
   Place the spools: Plaats de spoelen
   Placed: Geplaatst
+  Plain: 'Effen'
   Plate moves and presets lift to this height first: Plaatbewegingen en presets tillen eerst naar deze hoogte
   Plate {}: Plaat {}
   Platform: Platform
@@ -5616,6 +5622,7 @@ translations:
   : Voor slot {} is geen filamenttype ingesteld, dus de printer hervat niet. Stel het materiaal in via het filamentpaneel en hervat de print.
   Slots: Slots
   Slow pull: Langzaam trekken
+  Small Text: 'Kleine tekst'
   Small labels help keep controls calm and focused.: Kleine labels houden de bediening rustig en overzichtelijk.
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
@@ -5964,6 +5971,7 @@ translations:
   Target Temperature: Doeltemperatuur
   Target Version: Doelversie
   Target humidity: Doelluchtvochtigheid
+  Technical: 'Technisch'
   Telemetry: Telemetrie
   Telemetry Data: Telemetriegegevens
   Telemetry Disabled: Telemetrie uitgeschakeld
@@ -7068,6 +7076,7 @@ translations:
   Type: Type
   Type to preview input field...: Typ om het invoerveld te bekijken...
   'Type:': 'Type:'
+  Typeface of labels and details: 'Lettertype van labels en details'
   Typical for a {} extruder ({:.2f}-{:.2f}).: Typisch voor een {}-extruder ({:.2f}-{:.2f}).
   UI Scale: UI-schaal
   UI Sounds: UI-geluiden
@@ -7348,6 +7357,7 @@ translations:
   What happens next: Wat er nu gebeurt
   What happens when a print ends: Wat er gebeurt als een print eindigt
   What it does: Wat het doet
+  What shows behind the cards: 'Wat er achter de kaarten te zien is'
   ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   : 'Als een slicer een bestand uploadt en start dat buiten het bereik van deze printer beweegt, boven de limieten verwarmt, een ontbrekende tool gebruikt of voor een andere nozzlemaat is geslicet, bewaar het bestand dan maar start het niet.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Indien ingeschakeld draait alleen de macro. Indien uitgeschakeld worden eerst de temperaturen ingesteld en daarna draait de macro.

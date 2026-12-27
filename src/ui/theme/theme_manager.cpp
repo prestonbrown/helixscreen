@@ -341,6 +341,7 @@ void theme_manager_init(lv_display_t* display, bool use_dark_mode_param) {
 
     // Register static constants (colors, px, strings without dynamic suffixes)
     register_static_constants(scope);
+    theme::detail::register_temp_cool(scope, runtime().dark);
 
     // Register fixed object color palette tokens (theme-invariant, hard-coded)
     register_object_colors(scope);
@@ -470,10 +471,12 @@ void apply_theme_as(const helix::ThemeData& theme, bool dark_mode, bool preview)
 
     theme::detail::set_swap_maps(have_old ? &old_mp : nullptr, mode_palette);
 
+    theme::detail::refresh_small_text_faces();
     theme_update_colors(effective_dark);
 
     register_semantic_colors(nullptr, helix::active_theme(), effective_dark);
     register_theme_properties(nullptr, helix::active_theme(), effective_dark);
+    theme::detail::register_temp_cool(nullptr, effective_dark);
 
     // Update border_radius constant for live preview (register_const is first-wins,
     // so we need update_const for subsequent changes)

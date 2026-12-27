@@ -107,6 +107,7 @@ struct ui_temp_series_meta_t {
     SeriesId id;                     // Series handle (NOT its series_meta slot)
     lv_chart_series_t* chart_series; // LVGL chart series
     lv_color_t color;                // Series color
+    int palette_slot;                // Temp graph palette slot the color follows, -1 for none
     char name[32];                   // Series name (e.g., "Nozzle", "Bed")
     bool visible;                    // Show/hide series
     bool show_target;                // Show/hide target temperature line

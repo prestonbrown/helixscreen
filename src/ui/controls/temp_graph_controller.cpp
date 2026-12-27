@@ -99,9 +99,25 @@ std::string series_token(int index, const char* variant) {
     return "temp_series_" + std::to_string(slot) + variant;
 }
 
+/// The theme's own color for slot @p index (nozzle, bed, chamber), or nothing.
+std::optional<lv_color_t> themed_series_color(int index, bool dark) {
+    const int slot = index % kTempGraphPaletteSize;
+    if (slot < 0 || slot > static_cast<int>(TempColor::Chamber)) {
+        return std::nullopt;
+    }
+    const std::string& hex = theme_temp_color(static_cast<TempColor>(slot), dark);
+    if (hex.empty()) {
+        return std::nullopt;
+    }
+    return theme_manager_parse_hex_color(hex.c_str());
+}
+
 } // namespace
 
 lv_color_t temp_graph_series_color(int index) {
+    if (const auto themed = themed_series_color(index, theme_manager_is_dark_mode())) {
+        return *themed;
+    }
     return theme_manager_get_color(series_token(index, "").c_str());
 }
 
@@ -109,6 +125,15 @@ int temp_graph_series_index(lv_color_t color) {
     for (int i = 0; i < kTempGraphPaletteSize; ++i) {
         for (const char* variant : {"_dark", "_light"}) {
             if (lv_color_eq(theme_manager_get_color(series_token(i, variant).c_str()), color)) {
+                return i;
+            }
+        }
+    }
+    // Every stock slot first: a theme may give its bed a color some sensor was saved with.
+    for (int i = 0; i < kTempGraphPaletteSize; ++i) {
+        for (const bool dark : {true, false}) {
+            const auto themed = themed_series_color(i, dark);
+            if (themed && lv_color_eq(*themed, color)) {
                 return i;
             }
         }
@@ -122,7 +147,7 @@ lv_color_t temp_graph_series_color_for_theme(lv_color_t color) {
 }
 
 uint32_t temp_graph_series_hex(int index) {
-    return lv_color_to_u32(temp_graph_series_color(index)) & 0xFFFFFF;
+    return lv_color_to_u32(theme_manager_get_color(series_token(index, "").c_str())) & 0xFFFFFF;
 }
 
 // Construction / Destruction

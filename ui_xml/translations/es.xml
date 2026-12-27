@@ -634,6 +634,7 @@
   <translation tag="Back" es="Volver"/>
   <translation tag="Back to start height" es="Volver a la altura inicial"/>
   <translation tag="Back up one step" es="Subir un paso"/>
+  <translation tag="Background" es="Fondo"/>
   <translation tag="Backtrace: {} frames" es="Traza inversa: {} marcos"/>
   <translation tag="Backup Feeder" es="Alimentador de reserva"/>
   <translation tag="Backup Gate" es="Gate de reserva"/>
@@ -993,6 +994,7 @@
   <translation tag="Cannot tell from these readings." es="No se puede saber con estas lecturas."/>
   <translation tag="Cannot unload while a print is active" es="No se puede descargar mientras hay una impresión activa"/>
   <translation tag="Capabilities: " es="Capacidades: "/>
+  <translation tag="Card Corners" es="Esquinas de tarjetas"/>
   <translation tag="Carriage empty" es="Carro vacío"/>
   <translation tag="Carriage empty · tap a head" es="Carro vacío · toca un cabezal"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" es="Cartographer calibración de escaneo enviada — use el panel de Z-Offset para ajustar"/>
@@ -1528,6 +1530,7 @@
   <translation tag="Creating bed mesh..." es="Creando malla de cama..."/>
   <translation tag="Creating spool..." es="Creando bobina..."/>
   <translation tag="Critical hardware missing: {}" es="Falta hardware crítico: {}"/>
+  <translation tag="Crossed" es="Cruzadas"/>
   <translation tag="Ctrl" es="Ctrl"/>
   <translation tag="Currency" es="Moneda"/>
   <translation tag="Current" es="Actual"/>
@@ -2705,6 +2708,7 @@
   <translation tag="Hours left" es="Horas restantes"/>
   <translation tag="How Z-axis movement is displayed" es="Cómo se muestra el movimiento del eje Z"/>
   <translation tag="How action buttons are drawn" es="Cómo se dibujan los botones de acción"/>
+  <translation tag="How card outlines meet" es="Cómo se unen los contornos de las tarjetas"/>
   <translation tag="How far and how fast a lane ejects" es="Cuánto y qué tan rápido expulsa un carril"/>
   <translation tag="How far filament is pushed back into the box on eject" es="Cuánto se empuja el filamento de vuelta a la caja al expulsar"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" es="Cuánto se empuja el filamento de vuelta a la caja al expulsar (mm)"/>
@@ -4063,6 +4067,7 @@
   <translation tag="Panels and Clips" es="Paneles y clips"/>
   <translation tag="Panels and Corners" es="Paneles y esquinas"/>
   <translation tag="Panels, clips and covers" es="Paneles, clips y cubiertas"/>
+  <translation tag="Paper" es="Papel"/>
   <translation tag="Paper Test Calibration" es="Calibración con Prueba de Papel"/>
   <translation tag="Paper drags: done" es="El papel roza: listo"/>
   <translation tag="Parameters" es="Parámetros"/>
@@ -4156,6 +4161,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." es="Vuelve a colocar la lámina PEI sobre la cama caliente."/>
   <translation tag="Place the spools" es="Coloca las bobinas"/>
   <translation tag="Placed" es="En cola"/>
+  <translation tag="Plain" es="Liso"/>
   <translation tag="Plate moves and presets lift to this height first" es="Los movimientos sobre la cama y los preajustes suben primero a esta altura"/>
   <translation tag="Plate {}" es="Placa {}"/>
   <translation tag="Platform" es="Plataforma"/>
@@ -5353,6 +5359,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." es="La ranura {} no tiene tipo de filamento asignado, así que la impresora no reanudará. Asigna su material en el panel de filamento y luego reanuda la impresión."/>
   <translation tag="Slots" es="Ranuras"/>
   <translation tag="Slow pull" es="Tirón lento"/>
+  <translation tag="Small Text" es="Texto pequeño"/>
   <translation tag="Small labels help keep controls calm and focused." es="Las etiquetas pequeñas ayudan a mantener los controles calmados y enfocados."/>
   <translation tag="Smooth Cool" es="Fría lisa"/>
   <translation tag="Smooth Cool Plate" es="Placa fría lisa"/>
@@ -5699,6 +5706,7 @@
   <translation tag="Target Temperature" es="Temperatura Objetivo"/>
   <translation tag="Target Version" es="Versión objetivo"/>
   <translation tag="Target humidity" es="Humedad objetivo"/>
+  <translation tag="Technical" es="Técnico"/>
   <translation tag="Telemetry" es="Telemetría"/>
   <translation tag="Telemetry Data" es="Datos de telemetría"/>
   <translation tag="Telemetry Disabled" es="Telemetría desactivada"/>
@@ -6717,6 +6725,7 @@
   <translation tag="Type" es="Tipo"/>
   <translation tag="Type to preview input field..." es="Escriba para previsualizar campo de entrada..."/>
   <translation tag="Type:" es="Tipo:"/>
+  <translation tag="Typeface of labels and details" es="Tipo de letra de etiquetas y detalles"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." es="Típico de un extrusor {} ({:.2f}-{:.2f})."/>
   <translation tag="UI Scale" es="Escala de interfaz"/>
   <translation tag="UI Sounds" es="Sonidos de interfaz"/>
@@ -7008,6 +7017,7 @@
   <translation tag="What happens next" es="Qué pasa a continuación"/>
   <translation tag="What happens when a print ends" es="Qué ocurre al terminar una impresión"/>
   <translation tag="What it does" es="Qué hace"/>
+  <translation tag="What shows behind the cards" es="Lo que se ve detrás de las tarjetas"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." es="Cuando un laminador sube e inicia un archivo que se mueve más allá del recorrido de esta impresora, calienta por encima de sus límites, usa una herramienta que no existe o fue laminado para otro tamaño de boquilla, conservar el archivo pero no iniciarlo."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." es="Cuando está activado, solo se ejecuta el macro. Cuando está desactivado, primero se establecen las temperaturas y luego se ejecuta el macro."/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" es="Cuando entra filamento en un carril y la impresora no puede saber qué bobina es"/>

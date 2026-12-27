@@ -12,6 +12,7 @@
 #include "active_theme.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "card_corners.h"
 #include "config.h"
 #include "core/observer_factory.h"
 #include "filament_sensor_manager.h"
@@ -536,6 +537,7 @@ lv_obj_t* create_card_background(lv_obj_t* container, const CardRect& card,
     lv_obj_t* card_bg = lv_obj_create(container);
     lv_obj_remove_style(card_bg, nullptr, LV_PART_MAIN);
     lv_obj_add_style(card_bg, ThemeManager::instance().get_style(StyleRole::Card), LV_PART_MAIN);
+    helix::ui::card_corners_attach(card_bg);
     lv_obj_set_style_pad_all(card_bg, 0, 0);
     lv_obj_set_clickable(card_bg, false);
     lv_obj_set_scrollable(card_bg, false);

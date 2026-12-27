@@ -102,6 +102,21 @@
                             options_tag="Gradient&#10;Flat&#10;Glow&#10;Glass"
                             bind_selected="theme_editor_progress_style" callback="on_theme_progress_style_changed"/>
 
+      <setting_dropdown_row name="row_background_style"
+                            label="Background" icon="layers" description="What shows behind the cards"
+                            options="Plain&#10;Paper" options_tag="Plain&#10;Paper"
+                            bind_selected="theme_editor_background_style" callback="on_theme_background_style_changed"/>
+
+      <setting_dropdown_row name="row_card_corners"
+                            label="Card Corners" icon="cube_outline" description="How card outlines meet"
+                            options="Plain&#10;Crossed" options_tag="Plain&#10;Crossed"
+                            bind_selected="theme_editor_card_corners" callback="on_theme_card_corners_changed"/>
+
+      <setting_dropdown_row name="row_small_text"
+                            label="Small Text" icon="tune_variant" description="Typeface of labels and details"
+                            options="Standard&#10;Technical" options_tag="Standard&#10;Technical"
+                            bind_selected="theme_editor_small_text" callback="on_theme_small_text_changed"/>
+
       <setting_slider_row name="row_border_width"
                           label="Border Width" icon="ruler" description="Default border thickness" min="0" max="6"
                           value="1" value_subject="theme_editor_border_width" min_icon="minus" max_icon="plus"

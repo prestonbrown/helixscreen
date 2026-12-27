@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "theme_manager.h"
+#include "theme_paper.h"
 
 // Forward declarations for style configure functions
 namespace style_configs {
@@ -189,6 +190,7 @@ void ThemeManager::register_style_configs() {
         helix::configure_progress_track;
     styles_[static_cast<size_t>(StyleRole::ProgressIndicator)].configure =
         helix::configure_progress_indicator;
+    styles_[static_cast<size_t>(StyleRole::Paper)].configure = helix::configure_paper;
 }
 
 void ThemeManager::apply_palette(const ThemePalette& palette) {

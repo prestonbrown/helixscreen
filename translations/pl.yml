@@ -702,6 +702,7 @@ translations:
   Back: Wstecz
   Back to start height: Wróć do wysokości startowej
   Back up one step: Cofnij o jeden krok
+  Background: 'Tło'
   'Backtrace: {} frames': 'Ślad stosu: {} ramki'
   Backup Feeder: Podajnik zapasowy
   Backup Gate: Gate zapasowy
@@ -1062,6 +1063,7 @@ translations:
   Cannot tell from these readings.: Z tych odczytów nie da się ustalić.
   Cannot unload while a print is active: Nie można rozładować w trakcie druku
   'Capabilities: ': 'Możliwości: '
+  Card Corners: 'Rogi kart'
   Carriage empty: Karetka pusta
   Carriage empty · tap a head: Karetka pusta · dotknij głowicy
   Cartographer scan calibrate sent — use Z-Offset panel to adjust: Wysłano kalibrację skanu Cartographer — dostrój w panelu Offset Z
@@ -1662,6 +1664,7 @@ translations:
   Creating bed mesh...: Tworzenie siatki stołu...
   Creating spool...: Tworzenie szpuli...
   'Critical hardware missing: {}': 'Brak krytycznego sprzętu: {}'
+  Crossed: 'Skrzyżowane'
   Ctrl: Ctrl
   Currency: Waluta
   Current: Bieżąca
@@ -2859,6 +2862,7 @@ translations:
   Hours left: 'Pozostałe godziny'
   How Z-axis movement is displayed: Jak wyświetlany jest ruch osi Z
   How action buttons are drawn: 'Wygląd przycisków akcji'
+  How card outlines meet: 'Jak łączą się obrysy kart'
   How far and how fast a lane ejects: Jak daleko i jak szybko tor wysuwa filament
   How far filament is pushed back into the box on eject: Jak daleko filament jest cofany do boxa przy wysuwaniu
   How far filament is pushed back into the box on eject (mm): Jak daleko filament jest cofany do boxa przy wysuwaniu (mm)
@@ -4305,6 +4309,7 @@ translations:
   Panels and Clips: Panele i klipsy
   Panels and Corners: Panele i narożniki
   Panels, clips and covers: Panele, klipsy i osłony
+  Paper: 'Papier'
   Paper Test Calibration: Kalibracja testem papieru
   'Paper drags: done': 'Papier zahacza: gotowe'
   Parameters: Parametry
@@ -4397,6 +4402,7 @@ translations:
   Place the PEI sheet back onto the heated bed.: Połóż płytę PEI z powrotem na podgrzewany stół.
   Place the spools: Połóż szpule
   Placed: Położone
+  Plain: 'Gładkie'
   Plate moves and presets lift to this height first: Ruchy płyty i presety najpierw unoszą się na tę wysokość
   Plate {}: Płyta {}
   Platform: Platforma
@@ -5610,6 +5616,7 @@ translations:
   : Slot {} nie ma ustawionego typu filamentu, więc drukarka nie wznowi. Ustaw jego materiał w panelu filamentu, potem wznów wydruk.
   Slots: Sloty
   Slow pull: 'Wolne wycofanie'
+  Small Text: 'Mały tekst'
   Small labels help keep controls calm and focused.: Małe etykiety pomagają zachować spokojny i czytelny wygląd sterowania.
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
@@ -5957,6 +5964,7 @@ translations:
   Target Temperature: Temperatura docelowa
   Target Version: Wersja docelowa
   Target humidity: Docelowa wilgotność
+  Technical: 'Techniczny'
   Telemetry: Telemetria
   Telemetry Data: Dane telemetrii
   Telemetry Disabled: Telemetria wyłączona
@@ -7056,6 +7064,7 @@ translations:
   Type: Typ
   Type to preview input field...: Pisz, aby podejrzeć pole wprowadzania...
   'Type:': 'Typ:'
+  Typeface of labels and details: 'Krój pisma etykiet i szczegółów'
   Typical for a {} extruder ({:.2f}-{:.2f}).: Typowe dla ekstrudera {} ({:.2f}-{:.2f}).
   UI Scale: Skala interfejsu
   UI Sounds: Dźwięki interfejsu
@@ -7336,6 +7345,7 @@ translations:
   What happens next: Co dalej
   What happens when a print ends: Co się dzieje po zakończeniu druku
   What it does: Co to robi
+  What shows behind the cards: 'Co widać za kartami'
   ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   : 'Gdy slicer prześle i uruchomi plik, który wyjeżdża poza zakres ruchu tej drukarki, grzeje ponad jej limity, używa nieistniejącego narzędzia albo został pocięty dla innego rozmiaru dyszy, zachowaj plik, ale go nie uruchamiaj.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Gdy włączone, uruchamia się tylko makro. Gdy wyłączone, najpierw ustawiane są temperatury, potem uruchamia się makro.

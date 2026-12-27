@@ -17,8 +17,8 @@
         flex_flow="column" style_flex_main_place="start" style_flex_cross_place="center">
 
     <ui_card width="100%"
-             flex_grow="1" style_radius="#border_radius" style_pad_all="#space_lg" style_pad_gap="#space_lg"
-             flex_flow="row" style_flex_main_place="center" style_flex_cross_place="center">
+             flex_grow="1" style_pad_all="#space_lg" style_pad_gap="#space_lg" flex_flow="row"
+             style_flex_main_place="center" style_flex_cross_place="center">
 
       <!-- Animated Welcome Header - cycles through all supported languages.
            Sits to the left of the picker so the list can use the full card height. -->

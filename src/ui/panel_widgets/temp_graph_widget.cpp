@@ -8,6 +8,7 @@
 #include "ui_temperature_utils.h"
 
 #include "app_globals.h"
+#include "card_corners.h"
 #include "core/observer_factory.h"
 #include "core/subject.h"
 #include "display_numbering.h"
@@ -208,6 +209,7 @@ void TempGraphWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     // the rounded cards around it.
     lv_obj_add_style(widget_obj_, ThemeManager::instance().get_style(StyleRole::Card),
                      LV_PART_MAIN);
+    helix::ui::card_corners_attach(widget_obj_);
 
     spdlog::debug("[TempGraphWidget] Attached '{}' (seed {}x{}px)", id(), kSeedWidthPx,
                   kSeedHeightPx);

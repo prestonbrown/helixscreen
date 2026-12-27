@@ -29,8 +29,7 @@
     <style name="progress_stacked" width="100%" height="content"/>
   </styles>
   <view extends="ui_card"
-        width="100%" height="content" style_pad_all="#space_sm" style_pad_gap="#space_md" style_radius="#border_radius"
-        scrollable="false">
+        width="100%" height="content" style_pad_all="#space_sm" style_pad_gap="#space_md" scrollable="false">
     <bind_style_if_eq name="strip_row" subject="ps_strip_stacked" ref_value="0"/>
     <bind_style_if_eq name="strip_stacked" subject="ps_strip_stacked" ref_value="1"/>
 

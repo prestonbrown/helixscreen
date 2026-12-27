@@ -41,7 +41,7 @@ bool same_palette(const helix::ModePalette& a, const helix::ModePalette& b) {
             return false;
         }
     }
-    return true;
+    return a.temps == b.temps;
 }
 
 bool same_properties(const helix::ThemeProperties& a, const helix::ThemeProperties& b) {
@@ -51,7 +51,8 @@ bool same_properties(const helix::ThemeProperties& a, const helix::ThemeProperti
            a.handle_style == b.handle_style && a.handle_color == b.handle_color &&
            a.widget_spacing == b.widget_spacing && a.card_style == b.card_style &&
            a.button_style == b.button_style && a.progress_style == b.progress_style &&
-           a.button_radius_size == b.button_radius_size;
+           a.background_style == b.background_style && a.card_corners == b.card_corners &&
+           a.small_text == b.small_text && a.button_radius_size == b.button_radius_size;
 }
 
 /// Whether the screen already shows @p theme in @p dark mode, colours included:

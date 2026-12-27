@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "setting_group.h"
 
+#include "card_corners.h"
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_widget.h"
 #include "helix-xml/src/xml/parsers/lv_xml_obj_parser.h"
@@ -206,6 +207,7 @@ static void* setting_group_xml_create(lv_xml_parser_state_t* state, const char**
     // Strip the LVGL theme's LV_PART_MAIN styles first so the shared style wins.
     lv_obj_remove_style(obj, nullptr, LV_PART_MAIN);
     lv_obj_add_style(obj, ThemeManager::instance().get_style(StyleRole::Card), LV_PART_MAIN);
+    helix::ui::card_corners_attach(obj);
 
     // Clip children to the rounded rect only while a focus ring reaches a corner
     // (LV_STATE_USER_2, see setting_group_sync_focus_clip): rows draw nothing else

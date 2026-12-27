@@ -3,6 +3,7 @@
 
 #include "ui_card.h"
 
+#include "card_corners.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix-xml/src/xml/lv_xml_parser.h"
 #include "helix-xml/src/xml/lv_xml_widget.h"
@@ -33,6 +34,8 @@ static void* ui_card_xml_create(lv_xml_parser_state_t* state, const char** attrs
     // Remove any existing LV_PART_MAIN styles (from LVGL theme) so our shared style takes effect
     lv_obj_remove_style(obj, nullptr, LV_PART_MAIN);
     lv_obj_add_style(obj, ThemeManager::instance().get_style(StyleRole::Card), LV_PART_MAIN);
+
+    helix::ui::card_corners_attach(obj);
 
     // Restore content sizing that was lost when we removed theme styles above
     // (theme applies ObjBase with LV_SIZE_CONTENT, but remove_style strips it)

@@ -682,6 +682,7 @@
   <translation tag="Back" pl="Wstecz"/>
   <translation tag="Back to start height" pl="Wróć do wysokości startowej"/>
   <translation tag="Back up one step" pl="Cofnij o jeden krok"/>
+  <translation tag="Background" pl="Tło"/>
   <translation tag="Backtrace: {} frames" pl="Ślad stosu: {} ramki"/>
   <translation tag="Backtrace: {} frames_few" pl="Ślad stosu: {} ramki"/>
   <translation tag="Backtrace: {} frames_many" pl="Ślad stosu: {} ramek"/>
@@ -1044,6 +1045,7 @@
   <translation tag="Cannot tell from these readings." pl="Z tych odczytów nie da się ustalić."/>
   <translation tag="Cannot unload while a print is active" pl="Nie można rozładować w trakcie druku"/>
   <translation tag="Capabilities: " pl="Możliwości: "/>
+  <translation tag="Card Corners" pl="Rogi kart"/>
   <translation tag="Carriage empty" pl="Karetka pusta"/>
   <translation tag="Carriage empty · tap a head" pl="Karetka pusta · dotknij głowicy"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" pl="Wysłano kalibrację skanu Cartographer — dostrój w panelu Offset Z"/>
@@ -1585,6 +1587,7 @@
   <translation tag="Creating bed mesh..." pl="Tworzenie siatki stołu..."/>
   <translation tag="Creating spool..." pl="Tworzenie szpuli..."/>
   <translation tag="Critical hardware missing: {}" pl="Brak krytycznego sprzętu: {}"/>
+  <translation tag="Crossed" pl="Skrzyżowane"/>
   <translation tag="Ctrl" pl="Ctrl"/>
   <translation tag="Currency" pl="Waluta"/>
   <translation tag="Current" pl="Bieżąca"/>
@@ -2765,6 +2768,7 @@
   <translation tag="Hours left" pl="Pozostałe godziny"/>
   <translation tag="How Z-axis movement is displayed" pl="Jak wyświetlany jest ruch osi Z"/>
   <translation tag="How action buttons are drawn" pl="Wygląd przycisków akcji"/>
+  <translation tag="How card outlines meet" pl="Jak łączą się obrysy kart"/>
   <translation tag="How far and how fast a lane ejects" pl="Jak daleko i jak szybko tor wysuwa filament"/>
   <translation tag="How far filament is pushed back into the box on eject" pl="Jak daleko filament jest cofany do boxa przy wysuwaniu"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" pl="Jak daleko filament jest cofany do boxa przy wysuwaniu (mm)"/>
@@ -4123,6 +4127,7 @@
   <translation tag="Panels and Clips" pl="Panele i klipsy"/>
   <translation tag="Panels and Corners" pl="Panele i narożniki"/>
   <translation tag="Panels, clips and covers" pl="Panele, klipsy i osłony"/>
+  <translation tag="Paper" pl="Papier"/>
   <translation tag="Paper Test Calibration" pl="Kalibracja testem papieru"/>
   <translation tag="Paper drags: done" pl="Papier zahacza: gotowe"/>
   <translation tag="Parameters" pl="Parametry"/>
@@ -4216,6 +4221,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." pl="Połóż płytę PEI z powrotem na podgrzewany stół."/>
   <translation tag="Place the spools" pl="Połóż szpule"/>
   <translation tag="Placed" pl="Położone"/>
+  <translation tag="Plain" pl="Gładkie"/>
   <translation tag="Plate moves and presets lift to this height first" pl="Ruchy płyty i presety najpierw unoszą się na tę wysokość"/>
   <translation tag="Plate {}" pl="Płyta {}"/>
   <translation tag="Platform" pl="Platforma"/>
@@ -5425,6 +5431,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." pl="Slot {} nie ma ustawionego typu filamentu, więc drukarka nie wznowi. Ustaw jego materiał w panelu filamentu, potem wznów wydruk."/>
   <translation tag="Slots" pl="Sloty"/>
   <translation tag="Slow pull" pl="Wolne wycofanie"/>
+  <translation tag="Small Text" pl="Mały tekst"/>
   <translation tag="Small labels help keep controls calm and focused." pl="Małe etykiety pomagają zachować spokojny i czytelny wygląd sterowania."/>
   <translation tag="Smooth Cool" pl="Cool gładka"/>
   <translation tag="Smooth Cool Plate" pl="Gładka płyta Cool"/>
@@ -5771,6 +5778,7 @@
   <translation tag="Target Temperature" pl="Temperatura docelowa"/>
   <translation tag="Target Version" pl="Wersja docelowa"/>
   <translation tag="Target humidity" pl="Docelowa wilgotność"/>
+  <translation tag="Technical" pl="Techniczny"/>
   <translation tag="Telemetry" pl="Telemetria"/>
   <translation tag="Telemetry Data" pl="Dane telemetrii"/>
   <translation tag="Telemetry Disabled" pl="Telemetria wyłączona"/>
@@ -6789,6 +6797,7 @@
   <translation tag="Type" pl="Typ"/>
   <translation tag="Type to preview input field..." pl="Pisz, aby podejrzeć pole wprowadzania..."/>
   <translation tag="Type:" pl="Typ:"/>
+  <translation tag="Typeface of labels and details" pl="Krój pisma etykiet i szczegółów"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." pl="Typowe dla ekstrudera {} ({:.2f}-{:.2f})."/>
   <translation tag="UI Scale" pl="Skala interfejsu"/>
   <translation tag="UI Sounds" pl="Dźwięki interfejsu"/>
@@ -7080,6 +7089,7 @@
   <translation tag="What happens next" pl="Co dalej"/>
   <translation tag="What happens when a print ends" pl="Co się dzieje po zakończeniu druku"/>
   <translation tag="What it does" pl="Co to robi"/>
+  <translation tag="What shows behind the cards" pl="Co widać za kartami"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." pl="Gdy slicer prześle i uruchomi plik, który wyjeżdża poza zakres ruchu tej drukarki, grzeje ponad jej limity, używa nieistniejącego narzędzia albo został pocięty dla innego rozmiaru dyszy, zachowaj plik, ale go nie uruchamiaj."/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." pl="Gdy włączone, uruchamia się tylko makro. Gdy wyłączone, najpierw ustawiane są temperatury, potem uruchamia się makro."/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" pl="Gdy filament trafia na tor, a drukarka nie potrafi określić, która to szpula"/>

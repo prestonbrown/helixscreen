@@ -362,7 +362,7 @@ void configure_switch(lv_style_t* s, const ThemePalette& p) {
 }
 
 void configure_slider(lv_style_t* s, const ThemePalette& p) {
-    lv_style_set_bg_color(s, p.border);
+    lv_style_set_bg_color(s, helix::slider_track_color(p.border, p.elevated_bg));
     lv_style_set_bg_opa(s, LV_OPA_COVER);
     lv_style_set_radius(s, 4);
 }

@@ -634,6 +634,7 @@
   <translation tag="Back" ja="戻る"/>
   <translation tag="Back to start height" ja="開始の高さに戻す"/>
   <translation tag="Back up one step" ja="1段戻す"/>
+  <translation tag="Background" ja="背景"/>
   <translation tag="Backtrace: {} frames" ja="バックトレース: {} フレーム"/>
   <translation tag="Backup Feeder" ja="予備フィーダー"/>
   <translation tag="Backup Gate" ja="予備ゲート"/>
@@ -993,6 +994,7 @@
   <translation tag="Cannot tell from these readings." ja="この読み値では判定できません。"/>
   <translation tag="Cannot unload while a print is active" ja="印刷中は排出できません"/>
   <translation tag="Capabilities: " ja="機能: "/>
+  <translation tag="Card Corners" ja="カードの角"/>
   <translation tag="Carriage empty" ja="キャリッジが空"/>
   <translation tag="Carriage empty · tap a head" ja="キャリッジが空 · ヘッドをタップ"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" ja="Cartographerスキャンキャリブレーション送信済み — Z-Offsetパネルで調整してください"/>
@@ -1528,6 +1530,7 @@
   <translation tag="Creating bed mesh..." ja="ベッドメッシュを作成中..."/>
   <translation tag="Creating spool..." ja="スプールを作成中..."/>
   <translation tag="Critical hardware missing: {}" ja="重要なハードウェアがありません: {}"/>
+  <translation tag="Crossed" ja="交差"/>
   <translation tag="Ctrl" ja="Ctrl"/>
   <translation tag="Currency" ja="通貨"/>
   <translation tag="Current" ja="現在"/>
@@ -2705,6 +2708,7 @@
   <translation tag="Hours left" ja="残り時間"/>
   <translation tag="How Z-axis movement is displayed" ja="Z軸の移動表示方法"/>
   <translation tag="How action buttons are drawn" ja="操作ボタンの表示方法"/>
+  <translation tag="How card outlines meet" ja="カードの線の交わり方"/>
   <translation tag="How far and how fast a lane ejects" ja="レーンの取り出し距離と速度"/>
   <translation tag="How far filament is pushed back into the box on eject" ja="取り出し時にフィラメントをボックスへ押し戻す距離"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" ja="取り出し時にフィラメントをボックスへ押し戻す距離 (mm)"/>
@@ -4063,6 +4067,7 @@
   <translation tag="Panels and Clips" ja="パネルとクリップ"/>
   <translation tag="Panels and Corners" ja="パネルとコーナー"/>
   <translation tag="Panels, clips and covers" ja="パネル、クリップ、カバー"/>
+  <translation tag="Paper" ja="紙"/>
   <translation tag="Paper Test Calibration" ja="紙テストキャリブレーション"/>
   <translation tag="Paper drags: done" ja="紙が引っかかる：完了"/>
   <translation tag="Parameters" ja="パラメータ"/>
@@ -4156,6 +4161,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." ja="PEIシートを加熱ベッドに戻してください。"/>
   <translation tag="Place the spools" ja="スプールを置く"/>
   <translation tag="Placed" ja="配置済み"/>
+  <translation tag="Plain" ja="標準"/>
   <translation tag="Plate moves and presets lift to this height first" ja="ベッド上の移動とプリセットはまずこの高さまで上昇します"/>
   <translation tag="Plate {}" ja="プレート {}"/>
   <translation tag="Platform" ja="プラットフォーム"/>
@@ -5353,6 +5359,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." ja="スロット {} にフィラメントの種類が設定されていないため、プリンターは再開しません。フィラメントパネルで材料を設定してから印刷を再開してください。"/>
   <translation tag="Slots" ja="スロット"/>
   <translation tag="Slow pull" ja="低速引き抜き"/>
+  <translation tag="Small Text" ja="小さい文字"/>
   <translation tag="Small labels help keep controls calm and focused." ja="小さなラベルはコントロールを落ち着いた集中した状態に保ちます。"/>
   <translation tag="Smooth Cool" ja="スムースクール"/>
   <translation tag="Smooth Cool Plate" ja="スムースクールプレート"/>
@@ -5699,6 +5706,7 @@
   <translation tag="Target Temperature" ja="目標温度"/>
   <translation tag="Target Version" ja="目標バージョン"/>
   <translation tag="Target humidity" ja="目標湿度"/>
+  <translation tag="Technical" ja="テクニカル"/>
   <translation tag="Telemetry" ja="テレメトリー"/>
   <translation tag="Telemetry Data" ja="テレメトリデータ"/>
   <translation tag="Telemetry Disabled" ja="テレメトリー無効"/>
@@ -6717,6 +6725,7 @@
   <translation tag="Type" ja="タイプ"/>
   <translation tag="Type to preview input field..." ja="入力フィールドをプレビューするには入力してください..."/>
   <translation tag="Type:" ja="タイプ:"/>
+  <translation tag="Typeface of labels and details" ja="ラベルと詳細の書体"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." ja="{} エクストルーダーの典型値です（{:.2f}-{:.2f}）。"/>
   <translation tag="UI Scale" ja="UI スケール"/>
   <translation tag="UI Sounds" ja="UIサウンド"/>
@@ -7008,6 +7017,7 @@
   <translation tag="What happens next" ja="この後の流れ"/>
   <translation tag="What happens when a print ends" ja="印刷終了時の動作"/>
   <translation tag="What it does" ja="内容"/>
+  <translation tag="What shows behind the cards" ja="カードの後ろの表示"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." ja="スライサーがこのプリンターの移動範囲を超える、加熱上限を超える、存在しないツールを使う、または別のノズルサイズ用にスライスされたファイルをアップロードして開始したとき、ファイルは残して印刷は開始しません。"/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." ja="有効時はマクロのみ実行されます。無効時は先に温度を設定してからマクロが実行されます。"/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" ja="フィラメントがレーンに入り、プリンターがどのスプールか判別できないとき"/>

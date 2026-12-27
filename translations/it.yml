@@ -698,6 +698,7 @@ translations:
   Back: Indietro
   Back to start height: Torna all'altezza iniziale
   Back up one step: Risali di un passo
+  Background: 'Sfondo'
   'Backtrace: {} frames': 'Backtrace: {} frame'
   Backup Feeder: Alimentatore di riserva
   Backup Gate: Gate di riserva
@@ -1058,6 +1059,7 @@ translations:
   Cannot tell from these readings.: Non si può stabilire da queste letture.
   Cannot unload while a print is active: Impossibile scaricare durante una stampa in corso
   'Capabilities: ': 'Funzionalità: '
+  Card Corners: 'Angoli delle schede'
   Carriage empty: Carrello vuoto
   Carriage empty · tap a head: 'Carrello vuoto · tocca una testina'
   Cartographer scan calibrate sent — use Z-Offset panel to adjust: Cartographer calibrazione scansione inviata — usa il pannello Z-Offset per regolare
@@ -1658,6 +1660,7 @@ translations:
   Creating bed mesh...: Creazione mesh piano...
   Creating spool...: Creazione bobina...
   'Critical hardware missing: {}': 'Hardware critico mancante: {}'
+  Crossed: 'Incrociati'
   Ctrl: 'Ctrl'
   Currency: "Valuta"
   Current: Attuale
@@ -2841,6 +2844,7 @@ translations:
   Hours left: 'Ore rimanenti'
   How Z-axis movement is displayed: Come viene visualizzato il movimento dell'asse Z
   How action buttons are drawn: 'Come vengono disegnati i pulsanti d''azione'
+  How card outlines meet: 'Come si incontrano i contorni delle schede'
   How far and how fast a lane ejects: "Quanto e quanto velocemente espelle una corsia"
   How far filament is pushed back into the box on eject: "Quanto il filamento viene spinto nella scatola all'espulsione"
   How far filament is pushed back into the box on eject (mm): Quanto il filamento viene spinto indietro nella scatola durante l'espulsione (mm)
@@ -4225,6 +4229,7 @@ translations:
   Panels and Clips: 'Pannelli e clip'
   Panels and Corners: 'Pannelli e angoli'
   Panels, clips and covers: 'Pannelli, clip e coperture'
+  Paper: 'Carta'
   Paper Test Calibration: Calibrazione test carta
   'Paper drags: done': "La carta striscia: fatto"
   Parameters: Parametri
@@ -4318,6 +4323,7 @@ translations:
   Place the spools: Appoggia le bobine
 
   Placed: Inserito
+  Plain: 'Semplice'
   Plate moves and presets lift to this height first: I movimenti sul piano e i preset salgono prima a questa altezza
   Plate {}: 'Piatto {}'
   Platform: Piattaforma
@@ -5519,6 +5525,7 @@ translations:
   : 'Lo slot {} non ha un tipo di filamento impostato, quindi la stampante non riprenderà. Imposta il suo materiale nel pannello filamento, poi riprendi la stampa.'
   Slots: Slot
   Slow pull: 'Ritiro lento'
+  Small Text: 'Testo piccolo'
   Small labels help keep controls calm and focused.: Le etichette piccole aiutano a mantenere i controlli ordinati e mirati.
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
@@ -5865,6 +5872,7 @@ translations:
   Target Temperature: Temperatura target
   Target Version: Versione obiettivo
   Target humidity: Umidità target
+  Technical: 'Tecnico'
   Telemetry: Telemetria
   Telemetry Data: Dati di telemetria
   Telemetry Disabled: Telemetria disabilitata
@@ -6953,6 +6961,7 @@ translations:
   Type: Tipo
   Type to preview input field...: Digita per visualizzare anteprima campo input...
   'Type:': 'Tipo:'
+  Typeface of labels and details: 'Carattere di etichette e dettagli'
   Typical for a {} extruder ({:.2f}-{:.2f}).: 'Tipico di un estrusore {} ({:.2f}-{:.2f}).'
   UI Scale: Scala dell'interfaccia
   UI Sounds: Suoni interfaccia
@@ -7227,6 +7236,7 @@ translations:
   What happens next: 'Cosa succede dopo'
   What happens when a print ends: 'Cosa succede al termine di una stampa'
   What it does: Cosa fa
+  What shows behind the cards: 'Cosa appare dietro le schede'
   ? When a slicer uploads and starts a file that moves past this printer's travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it.
   : 'Quando uno slicer carica e avvia un file che va oltre la corsa di questa stampante, scalda oltre i suoi limiti, usa uno strumento mancante o è stato elaborato per un''altra dimensione ugello, mantieni il file ma non avviarlo.'
   When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs.: Se abilitato, viene eseguita solo la macro. Se disabilitato, le temperature vengono impostate prima, poi la macro viene eseguita.

@@ -634,6 +634,7 @@
   <translation tag="Back" zh="返回"/>
   <translation tag="Back to start height" zh="回到起始高度"/>
   <translation tag="Back up one step" zh="后退一步"/>
+  <translation tag="Background" zh="背景"/>
   <translation tag="Backtrace: {} frames" zh="回溯: {} 帧"/>
   <translation tag="Backup Feeder" zh="备用送料器"/>
   <translation tag="Backup Gate" zh="备用通道"/>
@@ -993,6 +994,7 @@
   <translation tag="Cannot tell from these readings." zh="无法根据这些读数判断。"/>
   <translation tag="Cannot unload while a print is active" zh="打印时无法卸载"/>
   <translation tag="Capabilities: " zh="功能: "/>
+  <translation tag="Card Corners" zh="卡片边角"/>
   <translation tag="Carriage empty" zh="未装载打印头"/>
   <translation tag="Carriage empty · tap a head" zh="未装载打印头 · 点击一个打印头"/>
   <translation tag="Cartographer scan calibrate sent — use Z-Offset panel to adjust" zh="Cartographer扫描校准已发送 — 使用Z偏移面板进行调整"/>
@@ -1528,6 +1530,7 @@
   <translation tag="Creating bed mesh..." zh="正在创建热床网格..."/>
   <translation tag="Creating spool..." zh="正在创建料盘…"/>
   <translation tag="Critical hardware missing: {}" zh="缺少关键硬件: {}"/>
+  <translation tag="Crossed" zh="相交"/>
   <translation tag="Ctrl" zh="Ctrl"/>
   <translation tag="Currency" zh="货币"/>
   <translation tag="Current" zh="当前"/>
@@ -2705,6 +2708,7 @@
   <translation tag="Hours left" zh="剩余小时"/>
   <translation tag="How Z-axis movement is displayed" zh="Z 轴移动的显示方式"/>
   <translation tag="How action buttons are drawn" zh="操作按钮的显示方式"/>
+  <translation tag="How card outlines meet" zh="卡片边框的相交方式"/>
   <translation tag="How far and how fast a lane ejects" zh="料道弹出的距离和速度"/>
   <translation tag="How far filament is pushed back into the box on eject" zh="弹出时耗材被推回料盒的距离"/>
   <translation tag="How far filament is pushed back into the box on eject (mm)" zh="将耗材在弹出时推回料盒的距离 (mm)"/>
@@ -4063,6 +4067,7 @@
   <translation tag="Panels and Clips" zh="面板和夹子"/>
   <translation tag="Panels and Corners" zh="面板和角块"/>
   <translation tag="Panels, clips and covers" zh="面板、夹子和盖板"/>
+  <translation tag="Paper" zh="纸张"/>
   <translation tag="Paper Test Calibration" zh="纸张测试校准"/>
   <translation tag="Paper drags: done" zh="纸有阻力：完成"/>
   <translation tag="Parameters" zh="参数"/>
@@ -4156,6 +4161,7 @@
   <translation tag="Place the PEI sheet back onto the heated bed." zh="请将 PEI 板放回加热床。"/>
   <translation tag="Place the spools" zh="放置料盘"/>
   <translation tag="Placed" zh="已放置"/>
+  <translation tag="Plain" zh="纯色"/>
   <translation tag="Plate moves and presets lift to this height first" zh="热床上的移动和预设会先抬升到此高度"/>
   <translation tag="Plate {}" zh="第 {} 号板"/>
   <translation tag="Platform" zh="平台"/>
@@ -5353,6 +5359,7 @@
   <translation tag="Slot {} has no filament type set, so the printer will not resume. Set its material in the filament panel, then resume the print." zh="槽位 {} 未设置耗材类型，打印机不会恢复。请在耗材面板中设置其材料，然后恢复打印。"/>
   <translation tag="Slots" zh="槽位"/>
   <translation tag="Slow pull" zh="慢速回抽"/>
+  <translation tag="Small Text" zh="小号文字"/>
   <translation tag="Small labels help keep controls calm and focused." zh="小标签有助于保持控件简洁专注。"/>
   <translation tag="Smooth Cool" zh="光滑低温"/>
   <translation tag="Smooth Cool Plate" zh="光滑低温板"/>
@@ -5699,6 +5706,7 @@
   <translation tag="Target Temperature" zh="目标温度"/>
   <translation tag="Target Version" zh="目标版本"/>
   <translation tag="Target humidity" zh="目标湿度"/>
+  <translation tag="Technical" zh="等宽"/>
   <translation tag="Telemetry" zh="遥测"/>
   <translation tag="Telemetry Data" zh="遥测数据"/>
   <translation tag="Telemetry Disabled" zh="遥测已禁用"/>
@@ -6717,6 +6725,7 @@
   <translation tag="Type" zh="类型"/>
   <translation tag="Type to preview input field..." zh="输入以预览输入框..."/>
   <translation tag="Type:" zh="类型:"/>
+  <translation tag="Typeface of labels and details" zh="标签和详情的字体"/>
   <translation tag="Typical for a {} extruder ({:.2f}-{:.2f})." zh="属于 {} 挤出机的典型范围（{:.2f}-{:.2f}）。"/>
   <translation tag="UI Scale" zh="界面缩放"/>
   <translation tag="UI Sounds" zh="界面声音"/>
@@ -7008,6 +7017,7 @@
   <translation tag="What happens next" zh="接下来会发生什么"/>
   <translation tag="What happens when a print ends" zh="打印结束时的操作"/>
   <translation tag="What it does" zh="作用"/>
+  <translation tag="What shows behind the cards" zh="卡片后面显示的内容"/>
   <translation tag="When a slicer uploads and starts a file that moves past this printer&apos;s travel, heats past its limits, uses a missing tool or was sliced for another nozzle size, keep the file but do not start it." zh="当切片软件上传并启动的文件超出此打印机的行程、加热超过其上限、使用不存在的工具或是为其他喷嘴尺寸切片时，保留文件但不开始打印。"/>
   <translation tag="When enabled, only the macro runs. When disabled, temperatures are set first, then the macro runs." zh="启用时仅运行宏。禁用时先设置温度，然后运行宏。"/>
   <translation tag="When filament goes into a lane and the printer can&apos;t tell which spool it is" zh="当耗材进入通道而打印机无法判断是哪个料盘时"/>

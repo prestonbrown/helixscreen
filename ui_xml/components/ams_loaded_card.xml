@@ -94,8 +94,8 @@
     <style name="material_full" width="100%" flex_grow="0"/>
   </styles>
   <view name="ams_loaded_card"
-        extends="ui_card" width="100%" height="content" style_radius="#border_radius" style_pad_all="#space_xs"
-        flex_flow="row" style_flex_main_place="start" style_flex_cross_place="center" style_pad_gap="#space_sm">
+        extends="ui_card" width="100%" height="content" style_pad_all="#space_xs" flex_flow="row"
+        style_flex_main_place="start" style_flex_cross_place="center" style_pad_gap="#space_sm">
     <!-- Colour bar below medium (left side, stretches to the strip's height). It floats, so
          the card's height comes from its lines alone and never from the bar's own. -->
     <swatch_paint name="loaded_swatch"
