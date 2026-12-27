@@ -829,6 +829,7 @@ def test_build_record_reads_every_section_4_1_field():
         "toolhead_pos": [10.0, 20.0, 0.8, 500.0], "live_pos": [9.5, 19.5, 0.8, 498.2],
         "gcode_pos": [10.0, 20.0, 0.6, 12.0], "layer": 4, "total_layers": 90,
         "print_duration": 120.5, "filament_used": 33.0,
+        "skew": None,
         "gcode_offset": [0.0, 0.0, 0.2, 0.0], "abs_coord": True, "abs_extrude": False,
         "speed": 100.0, "speed_factor": 1.0, "extrude_factor": 0.95,
         "heaters": {"extruder": {"target": 220.0, "temp": 219.6},
@@ -1513,7 +1514,8 @@ class FakePrinter:
                 "printer": {"kinematics": "corexy"},
                 "bed_mesh": {"mesh_min": [10.0, 10.0], "mesh_max": [210.0, 210.0]},
                 "stepper_x": {"position_endstop": 220.0},
-                "stepper_y": {"position_endstop": 220.0}}}
+                "stepper_y": {"position_endstop": 220.0},
+                "skew_correction Lantern": {"xy_skew": 0.005, "xz_skew": 0.0, "yz_skew": 0.0}}}
         return out
 
 
@@ -1522,6 +1524,17 @@ HEATERS_OFF = "M104 S0\nM140 S0\nSET_HEATER_TEMPERATURE HEATER=chamber TARGET=0\
 
 def sent(helix):
     return [c.args[0] for c in helix.klippy_apis.run_gcode.call_args_list]
+
+
+@pytest.mark.parametrize("name, head_x, skew", [
+    ("Lantern", 68.95, "Lantern"), ("Lantern", 69.0, ""), ("Gone", 69.0, None), (None, 69.0, None)])
+def test_the_plan_brings_back_the_skew_correction_the_print_had(plr, resume, name, head_x, skew):
+    record = plr.store.load()
+    record.update(skew=name, toolhead_pos=[head_x, 10.0, 0.8, 1000.0],
+                  gcode_pos=[69.0, 10.0, 0.8, 0.0])
+    plr.store.write(fit_record(record)[0])
+    run(plr.handle_plan(Req()))
+    assert plr._plan.skew == skew
 
 
 def test_status_offers_the_interrupted_job(plr, resume):

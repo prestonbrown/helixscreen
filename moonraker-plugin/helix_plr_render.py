@@ -135,6 +135,8 @@ class ResumePlan(NamedTuple):
     # there is no purge line.
     park_xy: Optional[Tuple[float, float]] = None
     backend: str = "generic"  # "generic" | "qidi_print_state"
+    # The skew_correction profile to load, "" to clear it, None to leave it.
+    skew: Optional[str] = None
 
 
 # --------------------------------------------------------------------------
@@ -366,7 +368,7 @@ def render_prepare_script(plan: ResumePlan, profile: Any, declare_z: Optional[fl
     steps.append(("home_xy", [line for line in profile.xy_home_gcode.splitlines() if line.strip()]))
     if plan.tier == 1:
         x, y = _touch_xy(plan)
-        lines = ["G90", "G1 X%s Y%s F%d" % (_f(x), _f(y), TRAVEL_FEED)]
+        lines = _skew_lines(plan) + ["G90", "G1 X%s Y%s F%d" % (_f(x), _f(y), TRAVEL_FEED)]
         if plan.tallest_z is not None and plan.part_top_z is not None \
                 and plan.part_top_z < plan.tallest_z:
             # Down between the finished objects, to where the jog starts.
@@ -376,9 +378,15 @@ def render_prepare_script(plan: ResumePlan, profile: Any, declare_z: Optional[fl
     return steps
 
 
+def _skew_lines(plan: ResumePlan) -> List[str]:
+    if plan.skew is None:
+        return []
+    return ["SKEW_PROFILE LOAD=%s" % gcode_param(plan.skew)] if plan.skew else ["SET_SKEW CLEAR=1"]
+
+
 def _restore_lines(plan: ResumePlan) -> List[str]:
     snap = plan.snapshot
-    out = []
+    out = _skew_lines(plan)
     if plan.mesh_loadable:
         out.append("BED_MESH_PROFILE LOAD=%s" % gcode_param(plan.mesh_loadable))
     offset = snap.get("gcode_offset")

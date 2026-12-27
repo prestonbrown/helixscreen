@@ -365,6 +365,7 @@ SAVE_INTERVAL_S = 1.0
 SNAPSHOT_OBJECTS = (
     "print_stats", "virtual_sdcard", "toolhead", "motion_report", "gcode_move",
     "heater_bed", "fan", "firmware_retraction", "exclude_object", "bed_mesh",
+    "skew_correction",
 )
 _HEATER_PREFIXES = ("heater_generic ", "temperature_fan ")
 _FAN_PREFIXES = ("fan_generic ",)
@@ -465,6 +466,7 @@ def build_record(status: Dict[str, Any], now: float,
         "print_duration": _num(ps.get("print_duration")),
         "filament_used": _num(ps.get("filament_used")),
         "gcode_offset": _vec(gm.get("homing_origin")),
+        "skew": _obj(status, "skew_correction").get("current_profile_name") or None,
         "abs_coord": gm.get("absolute_coordinates"),
         "abs_extrude": gm.get("absolute_extrude"),
         "speed": _num(gm.get("speed")),
@@ -1843,6 +1845,23 @@ class HelixPlr:
         self.park_xy = (px, py) if px is not None and py is not None else None
         return self.gantry_settings
 
+    def _skew_factors(self, snapshot: Dict[str, Any]) -> Optional[Tuple[float, float, float]]:
+        """(xy, xz, yz) of the skew profile in force at the snapshot. None when
+        there was none, or printer.cfg does not hold it."""
+        name = snapshot.get("skew")
+        section = _obj(self.gantry_settings or {}, "skew_correction %s" % name) if name else {}
+        factors = _vec([section.get(k) for k in ("xy_skew", "xz_skew", "yz_skew")], 3)
+        if factors is None or not helix_plr_scan.skew_in_force(snapshot, factors):
+            return None
+        return (factors[0], factors[1], factors[2])
+
+    def _skew_to_restore(self, snapshot: Dict[str, Any]) -> Optional[str]:
+        """The profile to load, "" to clear the correction, None to leave it."""
+        name = snapshot.get("skew")
+        if not name or "skew_correction %s" % name not in (self.gantry_settings or {}):
+            return None
+        return name if self._skew_factors(snapshot) is not None else ""
+
     async def _newest_job_status(self, newest: Optional[Dict[str, Any]]) -> Optional[str]:
         if not newest:
             return None
@@ -2024,7 +2043,8 @@ class HelixPlr:
         import asyncio
         future = self._plan_submit(
             _scan_and_locate, path, snapshot["file_position"], index_path,
-            identity, snapshot, profile.resume_skip_fraction, self.print_archive(), mesh_z)
+            identity, helix_plr_scan.unskewed(snapshot, self._skew_factors(snapshot)),
+            profile.resume_skip_fraction, self.print_archive(), mesh_z)
         self._pending = future
         self._pending_id = plan_id
         try:
@@ -2164,7 +2184,9 @@ class HelixPlr:
             lift_mm=lift_mm,
             snapshot=snapshot, object_defines=list(scan.object_defines),
             excluded=excluded, mesh=mesh,
-            mesh_loadable=mesh_loadable, purge_xy=purge, nozzle_target=nozzle,
+            mesh_loadable=mesh_loadable,
+            skew=None if qidi else self._skew_to_restore(snapshot),
+            purge_xy=purge, nozzle_target=nozzle,
             bed_target=bed_target, chamber=chamber, macro_vars=macro_vars or {},
             method=point.method, retrace_estimate_mm=point.retrace_estimate_mm,
             skip_estimate_mm=point.skip_estimate_mm, warnings=warnings,
