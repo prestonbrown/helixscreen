@@ -115,6 +115,8 @@ class WifiBackendNetworkManager : public WifiBackend {
     std::atomic<bool> connect_in_flight_{false};
     /// How long join_held() waits for the link to settle on the joined network.
     std::chrono::milliseconds join_settle_time_{5000};
+    /// How far apart the two good readings that confirm a join are.
+    std::chrono::milliseconds join_confirm_span_{1000};
 
     // Cached scan results (protected by mutex)
     std::mutex networks_mutex_;
@@ -346,11 +348,17 @@ class WifiBackendNetworkManager : public WifiBackend {
     bool replaceable_profiles(const std::vector<std::string>& uuids,
                               std::vector<std::string>& replaced);
 
-    /// Whether the interface is activated on `ssid`, DHCP answered or not, as
-    /// nmcli's exit 0 alone does not show. Polls until it is, for up to
-    /// join_settle_time_ but not past `deadline`. True too when the state
-    /// cannot be read at all, which leaves nmcli's answer standing.
-    bool join_held(const std::string& ssid, std::chrono::steady_clock::time_point deadline);
+    /// What the interface showed after nmcli's exit 0.
+    enum class JoinCheck {
+        HELD,        ///< On the network in two readings join_confirm_span_ apart
+        UNCONFIRMED, ///< Seen there with no time for a second reading, or never readable
+        NOT_HELD,
+    };
+
+    /// Whether the interface stays activated on `ssid`, DHCP answered or not,
+    /// which nmcli's exit 0 alone does not show. Waits for up to
+    /// join_settle_time_ but not past `deadline`.
+    JoinCheck join_held(const std::string& ssid, std::chrono::steady_clock::time_point deadline);
 
     // Delete a saved connection profile, selected by "id" (its name) or "uuid".
     // Best-effort, fork/exec to avoid shell injection with caller-supplied SSIDs.
