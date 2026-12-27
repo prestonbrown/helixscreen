@@ -24,7 +24,8 @@
  * The screen asks how today's first layer looks, prints a row of strips from
  * the highest offset down (helix::coach), and replaces Print Status for that
  * print: a map of the strips with the one printing lit, what the next strip
- * changes, and two back-off controls that act at once. When the print ends it
+ * changes, two small nudges beside the offset, and two back-off controls that
+ * act at once. When the print ends it
  * walks the strips one at a time beside drawings of too high, right and too
  * low; the user picks the best, and the result offers a refining pass and the
  * save every Z-offset surface uses.
@@ -41,12 +42,14 @@
  *
  * - flc_stage (int) - Stage below
  * - flc_answer (int) - coach::Answer
- * - flc_offset_text / flc_material_text / flc_time_line / flc_time_sub (string): setup
+ * - flc_offset_text / flc_material_text / flc_steps_text / flc_time_line /
+ *   flc_time_sub (string): setup
  * - flc_can_start (int), flc_error (string)
  * - flc_strip_count (int); flc_strip_state_N (int, StripLook), flc_strip_offset_N
  *   (string) for N below kMaxStrips: the strip map
  * - flc_now_offset / flc_strip_text / flc_next_text (string), flc_coarse (int),
- *   flc_held (int), flc_unconfirmed (int): the printing screen
+ *   flc_held, flc_unconfirmed, flc_can_raise, flc_can_lower (int): the printing
+ *   screen
  * - flc_judge_title / flc_judge_offset / flc_judge_note (string), flc_judge_candidate,
  *   flc_judge_first, flc_judge_last (int): the judging walk
  * - flc_result_offset / flc_before_offset / flc_result_note / flc_refine_text /
@@ -128,7 +131,7 @@ class FirstLayerCoachOverlay : public OverlayBase {
     /// and the print was requested.
     void start_run_for_test(const helix::coach::Pass& pass, int start_microns) {
         run_pass_ = pass;
-        session_.start(pass, start_microns);
+        session_.start(pass, start_microns, {}, run_layer_mm_);
         saw_printing_ = false;
         set_stage(STARTING);
         begin_observing();
@@ -138,6 +141,9 @@ class FirstLayerCoachOverlay : public OverlayBase {
     }
     void back_off_for_test(bool to_start) {
         back_off(to_start);
+    }
+    void nudge_for_test(int direction) {
+        nudge(direction);
     }
     void judge_step_for_test(int direction) {
         judge_step(direction);
@@ -177,6 +183,10 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::coach::Refusal current_refusal() const;
     helix::coach::PrintParams build_params() const;
     helix::coach::OffsetLimits current_limits(const helix::coach::PrintParams& p) const;
+    /// The pass the next Start prints at @p start microns, held inside the
+    /// printer's limits; unclamped while the offset is unknown.
+    helix::coach::Pass pass_to_print(const helix::coach::PrintParams& p,
+                                     std::optional<int> start) const;
     void confirm_and_start();
     void begin_upload();
     /// Uploads the finished test file (strips from @p start microns) and starts it.
@@ -193,6 +203,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
     void on_offset_reported(int microns);
     void back_off(bool to_start);
     void end_test();
+    /// +1 raises the nozzle one hand step, -1 lowers it.
+    void nudge(int direction);
     /// Take the test's Print Status page off the stack once the print is over.
     void leave_print_status();
     /// The coach left the stack by the user's hand, not to be raised again.
@@ -254,6 +266,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
     char offset_text_buf_[64] = {};
     helix::Subject material_text_{};
     char material_text_buf_[64] = {};
+    helix::Subject steps_text_{};
+    char steps_text_buf_[64] = {};
     helix::Subject time_line_{};
     char time_line_buf_[64] = {};
     helix::Subject time_sub_{};
@@ -275,6 +289,8 @@ class FirstLayerCoachOverlay : public OverlayBase {
     helix::Subject coarse_{};
     helix::Subject held_{};
     helix::Subject unconfirmed_{};
+    helix::Subject can_raise_{};
+    helix::Subject can_lower_{};
 
     helix::Subject judge_title_{};
     char judge_title_buf_[48] = {};

@@ -7404,6 +7404,7 @@ translations:
   "Z offset found": "已找到 Z 偏移"
   Z offset not set: 'Z 偏移未设置'
   Z offset now: 当前 Z 偏移
+  Z offset, 0.01 mm steps: 'Z 偏移，步进 0.01 mm'
   Z probes for bed leveling and mesh generation: 用于热床调平和网格生成的 Z 探针
   Z tilt: Z倾斜
   Z {:.2f} mm: Z {:.2f} mm
@@ -7892,6 +7893,7 @@ translations:
   '{} steps · {} min': '{} 个步骤 · {} 分钟'
   '{} stopped': "{}已停止"
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} 已断开连接。正在运行的周期会在干燥器上继续。'
+  '{} strips, {} mm apart': '{} 条，间隔 {} mm'
   '{} target set to {}°C': '{} 目标已设为 {}°C'
   '{} temperature reading failed': '{} 温度读取失败'
   '{} things left to confirm': 还有 {} 项待确认

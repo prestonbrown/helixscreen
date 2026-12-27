@@ -7195,6 +7195,7 @@
   <translation tag="Z offset found" zh="已找到 Z 偏移"/>
   <translation tag="Z offset not set" zh="Z 偏移未设置"/>
   <translation tag="Z offset now" zh="当前 Z 偏移"/>
+  <translation tag="Z offset, 0.01 mm steps" zh="Z 偏移，步进 0.01 mm"/>
   <translation tag="Z probes for bed leveling and mesh generation" zh="用于热床调平和网格生成的 Z 探针"/>
   <translation tag="Z tilt" zh="Z倾斜"/>
   <translation tag="Z {:.2f} mm" zh="Z {:.2f} mm"/>
@@ -7677,6 +7678,7 @@
   <translation tag="{} steps · about {} min" zh="{} 个步骤 · 约 {} 分钟"/>
   <translation tag="{} steps · {} min" zh="{} 个步骤 · {} 分钟"/>
   <translation tag="{} stopped" zh="{}已停止"/>
+  <translation tag="{} strips, {} mm apart" zh="{} 条，间隔 {} mm"/>
   <translation tag="{} target set to {}°C" zh="{} 目标已设为 {}°C"/>
   <translation tag="{} temperature reading failed" zh="{} 温度读取失败"/>
   <translation tag="{} things left to confirm" zh="还有 {} 项待确认"/>

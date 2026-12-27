@@ -7195,6 +7195,7 @@
   <translation tag="Z offset found" tr="Z ofseti bulundu"/>
   <translation tag="Z offset not set" tr="Z ofseti ayarlanmadı"/>
   <translation tag="Z offset now" tr="Mevcut Z ofseti"/>
+  <translation tag="Z offset, 0.01 mm steps" tr="Z ofseti, 0,01 mm adımlar"/>
   <translation tag="Z probes for bed leveling and mesh generation" tr="Tabla seviyeleme ve yüzey haritası oluşturma için Z prob ölçümleri"/>
   <translation tag="Z tilt" tr="Z eğimi"/>
   <translation tag="Z {:.2f} mm" tr="Z {:.2f} mm"/>
@@ -7677,6 +7678,7 @@
   <translation tag="{} steps · about {} min" tr="{} adım · yaklaşık {} dakika"/>
   <translation tag="{} steps · {} min" tr="{} adım · {} dakika"/>
   <translation tag="{} stopped" tr="{} durdu"/>
+  <translation tag="{} strips, {} mm apart" tr="{} şerit, aralık {} mm"/>
   <translation tag="{} target set to {}°C" tr="{} hedefi {}°C olarak ayarlandı"/>
   <translation tag="{} temperature reading failed" tr="{} sıcaklığı okunamadı"/>
   <translation tag="{} things left to confirm" tr="Onaylanacak {} öğe kaldı"/>

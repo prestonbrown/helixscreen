@@ -7521,6 +7521,7 @@ translations:
   Z offset found: Znaleziono offset Z
   Z offset not set: Offset Z nie ustawiony
   Z offset now: Offset Z teraz
+  Z offset, 0.01 mm steps: 'Offset Z, kroki 0,01 mm'
   Z probes for bed leveling and mesh generation: Sondy Z do poziomowania stołu i generowania siatki
   Z tilt: Z tilt
   Z {:.2f} mm: Z {:.2f} mm
@@ -8002,6 +8003,7 @@ translations:
   '{} steps · {} min': 'Kroki: {} · {} min'
   '{} stopped': "{} zatrzymano"
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} nie jest już połączone. Trwający cykl jest kontynuowany na suszarce.'
+  '{} strips, {} mm apart': 'Paski: {}, co {} mm'
   '{} target set to {}°C': Temperatura docelowa {} ustawiona na {}°C
   '{} temperature reading failed': Odczyt temperatury {} nieudany
   '{} things left to confirm': 'Do potwierdzenia: {}'

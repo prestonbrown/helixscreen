@@ -7282,6 +7282,7 @@ translations:
   "Z offset by material": "Malzemeye göre Z ofseti"
   "Z offset found": "Z ofseti bulundu"
   "Z offset not set": "Z ofseti ayarlanmadı"
+  Z offset, 0.01 mm steps: 'Z ofseti, 0,01 mm adımlar'
   "Z probes for bed leveling and mesh generation": "Tabla seviyeleme ve yüzey haritası oluşturma için Z prob ölçümleri"
   "Z tilt": "Z eğimi"
   "Z {:.2f} mm": "Z {:.2f} mm"
@@ -7761,6 +7762,7 @@ translations:
   "{} steps · about {} min": "{} adım · yaklaşık {} dakika"
   "{} steps · {} min": "{} adım · {} dakika"
   "{} stopped": "{} durdu"
+  '{} strips, {} mm apart': '{} şerit, aralık {} mm'
   "{} target set to {}°C": "{} hedefi {}°C olarak ayarlandı"
   "{} temperature reading failed": "{} sıcaklığı okunamadı"
   "{} things left to confirm": "Onaylanacak {} öğe kaldı"

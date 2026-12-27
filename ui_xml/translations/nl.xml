@@ -7195,6 +7195,7 @@
   <translation tag="Z offset found" nl="Z-offset gevonden"/>
   <translation tag="Z offset not set" nl="Z-offset niet ingesteld"/>
   <translation tag="Z offset now" nl="Z-offset nu"/>
+  <translation tag="Z offset, 0.01 mm steps" nl="Z-offset, stappen van 0,01 mm"/>
   <translation tag="Z probes for bed leveling and mesh generation" nl="Z-probes voor bed levelen en meshgeneratie"/>
   <translation tag="Z tilt" nl="Z tilt"/>
   <translation tag="Z {:.2f} mm" nl="Z {:.2f} mm"/>
@@ -7677,6 +7678,7 @@
   <translation tag="{} steps · about {} min" nl="{} stappen · ca. {} min"/>
   <translation tag="{} steps · {} min" nl="{} stappen · {} min"/>
   <translation tag="{} stopped" nl="{} gestopt"/>
+  <translation tag="{} strips, {} mm apart" nl="{} stroken, {} mm uit elkaar"/>
   <translation tag="{} target set to {}°C" nl="{}-doel ingesteld op {}°C"/>
   <translation tag="{} temperature reading failed" nl="{}: temperatuurmeting mislukt"/>
   <translation tag="{} things left to confirm" nl="Nog {} punten te bevestigen"/>

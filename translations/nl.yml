@@ -7533,6 +7533,7 @@ translations:
   Z offset found: Z-offset gevonden
   Z offset not set: Z-offset niet ingesteld
   Z offset now: Z-offset nu
+  Z offset, 0.01 mm steps: 'Z-offset, stappen van 0,01 mm'
   Z probes for bed leveling and mesh generation: Z-probes voor bed levelen en meshgeneratie
   Z tilt: Z tilt
   Z {:.2f} mm: Z {:.2f} mm
@@ -8014,6 +8015,7 @@ translations:
   '{} steps · {} min': '{} stappen · {} min'
   '{} stopped': '{} gestopt'
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} is niet meer verbonden. Een lopende cyclus gaat door op de droger.'
+  '{} strips, {} mm apart': '{} stroken, {} mm uit elkaar'
   '{} target set to {}°C': '{}-doel ingesteld op {}°C'
   '{} temperature reading failed': '{}: temperatuurmeting mislukt'
   '{} things left to confirm': Nog {} punten te bevestigen

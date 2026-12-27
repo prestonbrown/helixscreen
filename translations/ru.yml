@@ -7404,6 +7404,7 @@ translations:
   "Z offset found": "Смещение Z найдено"
   Z offset not set: 'Смещение Z не задано'
   Z offset now: Смещение Z сейчас
+  Z offset, 0.01 mm steps: 'Смещение Z, шаг 0,01 мм'
   Z probes for bed leveling and mesh generation: Z-зонды для выравнивания стола и создания сетки
   Z tilt: Наклон Z
   Z {:.2f} mm: Z {:.2f} мм
@@ -7892,6 +7893,7 @@ translations:
   '{} steps · {} min': 'Шагов: {} · {} мин'
   '{} stopped': "{}: остановлено"
   '{} is no longer connected. A cycle already running continues on the dryer.': '{} больше не подключен. Уже идущий цикл продолжается на сушилке.'
+  '{} strips, {} mm apart': 'Полосок: {}, шаг {} мм'
   '{} target set to {}°C': Целевая температура {} — {}°C
   '{} temperature reading failed': '{}: ошибка датчика температуры'
   '{} things left to confirm': 'Осталось подтвердить пунктов: {}'

@@ -7267,6 +7267,7 @@
   <translation tag="Z offset found" ru="Смещение Z найдено"/>
   <translation tag="Z offset not set" ru="Смещение Z не задано"/>
   <translation tag="Z offset now" ru="Смещение Z сейчас"/>
+  <translation tag="Z offset, 0.01 mm steps" ru="Смещение Z, шаг 0,01 мм"/>
   <translation tag="Z probes for bed leveling and mesh generation" ru="Z-зонды для выравнивания стола и создания сетки"/>
   <translation tag="Z tilt" ru="Наклон Z"/>
   <translation tag="Z {:.2f} mm" ru="Z {:.2f} мм"/>
@@ -7779,6 +7780,7 @@
   <translation tag="{} steps · about {} min" ru="Шагов: {} · около {} мин"/>
   <translation tag="{} steps · {} min" ru="Шагов: {} · {} мин"/>
   <translation tag="{} stopped" ru="{}: остановлено"/>
+  <translation tag="{} strips, {} mm apart" ru="Полосок: {}, шаг {} мм"/>
   <translation tag="{} target set to {}°C" ru="Целевая температура {} — {}°C"/>
   <translation tag="{} temperature reading failed" ru="{}: ошибка датчика температуры"/>
   <translation tag="{} things left to confirm" ru="Осталось подтвердить пунктов: {}"/>

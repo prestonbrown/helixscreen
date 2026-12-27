@@ -956,11 +956,12 @@ Load the filament you print with most, and clear the bed.
    - **Too low: scraped, see-through**: six strips stepping down from 0.25 mm higher to your current offset.
    - **Not sure**: six strips from 0.15 mm higher to 0.15 mm lower.
 
-   Those are the steps for a 0.4 mm nozzle. With a smaller nozzle the strips are thinner, so the passes that go lower than your current offset go less far, in smaller steps (with a 0.2 mm nozzle, **Too high** reaches 0.125 mm lower). No strip ever goes more than 0.25 mm below where you started, or past what your printer's Z axis allows.
+   Under your current offset, the screen says how many strips that answer prints and how far apart. Those are the steps for a 0.4 mm nozzle. With a smaller nozzle the strips are thinner, so the passes that go lower than your current offset go less far, in smaller steps (with a 0.2 mm nozzle, **Too high** reaches 0.125 mm lower). No strip ever goes more than 0.25 mm below where you started, or past what your printer's Z axis allows.
 3. Tap **Start** and confirm **Print the first-layer test?**. The printer heats, homes and runs your start macro on its own (a few minutes).
 4. While the strips print, the screen shows a map of the strips with the one printing lit, the Z offset in effect, and what the next strip does (**Next strip: 0.05 lower**). The first strip is the highest, so the lowest prints last, nearest you.
 
    ![First-Layer Coach printing: the strip map, the offset, Back up one step and Back to start height](../../images/user/calibration-first-layer-coach-printing.png)
+   The two arrow buttons beside the offset move the nozzle 0.01 mm up or down while the strips print. After the first tap the rest of the strips stay at your height instead of stepping down on their own. The strip you adjusted can still be picked, and the buttons stop at the lowest offset the coach allows.
 5. Watch each strip go down. If one looks too low (the nozzle scraping, the plastic thin or see-through), tap:
    - **Back up one step**: back to the previous strip's height, and the descent stops there.
    - **Back to start height**: back to where you started, and the descent stops there.
