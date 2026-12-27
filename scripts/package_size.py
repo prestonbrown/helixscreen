@@ -99,7 +99,7 @@ IMAGE_INPUTS = ("assets/images", "assets/config/platforms.json", "mk/images.mk",
                 "scripts/regen_images.sh", "scripts/regen_printer_images.sh",
                 "scripts/regen_placeholder_images.sh", "scripts/gen_splash_3d.py",
                 "scripts/platform_manifest.py", "scripts/LVGLImage.py",
-                "scripts/lib/lvgl_image_lib.sh")
+                "scripts/lib/lvgl_image_lib.sh", "scripts/palette_png.py")
 
 
 def mb(n: float) -> str:
