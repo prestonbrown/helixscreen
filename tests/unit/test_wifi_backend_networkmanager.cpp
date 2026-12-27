@@ -715,6 +715,8 @@ TEST_CASE("NM backend: a join holds on two good readings a span apart", "[networ
     const std::optional<Check> wait;
     const std::vector<Reading> rows[] = {
         {{0, true, wait}, {500, true, wait}, {1000, true, Check::HELD}},
+        // A failed reading once the span has passed.
+        {{0, true, wait}, {1500, std::nullopt, wait}, {1750, true, Check::HELD}},
         {{0, true, wait}, {100, false, wait}, {1100, true, wait}, {2100, true, Check::HELD}},
         {{0, true, wait}, {500, false, wait}, {5000, false, Check::NOT_HELD}},
         // No time left for the second reading.
@@ -725,7 +727,9 @@ TEST_CASE("NM backend: a join holds on two good readings a span apart", "[networ
         TestableNMBackend::JoinWatch watch{t0 + milliseconds(5000), milliseconds(1000)};
         for (const Reading& r : readings) {
             CAPTURE(r.at_ms);
-            CHECK(watch.take(r.on_network, t0 + milliseconds(r.at_ms)) == r.answer);
+            const auto now = t0 + milliseconds(r.at_ms);
+            CHECK(watch.take(r.on_network, now) == r.answer);
+            CHECK((r.answer || watch.next > now));
         }
     }
 }

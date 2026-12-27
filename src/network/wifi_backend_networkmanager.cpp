@@ -908,7 +908,11 @@ WifiBackendNetworkManager::JoinWatch::take(std::optional<bool> on_network,
             return JoinCheck::HELD;
         }
     }
-    next = good_since ? *good_since + confirm_span : now + std::chrono::milliseconds(250);
+    next = good_since ? *good_since + confirm_span : now;
+    // A reading that was not good is never followed by another at once.
+    if (!on_network.value_or(false)) {
+        next = std::max(next, now + std::chrono::milliseconds(250));
+    }
     if (now >= deadline || (good_since && next > deadline)) {
         return good_since || !state_read ? JoinCheck::UNCONFIRMED : JoinCheck::NOT_HELD;
     }
