@@ -183,6 +183,7 @@
     }
   },
   "subscriptions": {
+    "auxiliary_feed": null,
     "bed_mesh": [
       "profile_name",
       "probed_matrix",

@@ -20,7 +20,7 @@
 
 namespace {
 
-constexpr uint16_t kBg = 0x10A2;
+constexpr uint16_t kBg = 0x1082;
 constexpr const char* kSplashPath =
     "firmware/helixscreen-esp32/components/helixapp/boot_splash.png";
 

@@ -12,7 +12,7 @@ namespace {
 const char* const kTag = "boot_splash";
 
 // The dark theme's screen_bg, for a splash that does not decode.
-constexpr uint16_t kFallbackBackground = 0x10A2;
+constexpr uint16_t kFallbackBackground = 0x1082;
 
 } // namespace
 
