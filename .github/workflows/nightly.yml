@@ -482,6 +482,8 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
 
+    env:
+      CC: cc # builds the memory probe; this job installs no ccache
     steps:
     - name: Checkout repository
       uses: actions/checkout@v6
