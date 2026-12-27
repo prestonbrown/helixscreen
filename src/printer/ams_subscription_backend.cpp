@@ -245,10 +245,10 @@ bool AmsSubscriptionBackend::clear_after_reread_locked(int slot_index, SlotInfo&
     if (record == overrides_.end()) {
         return false;
     }
-    HeldClear& held =
-        held_clears_.try_emplace(slot_index, HeldClear{{}, record->second, {}}).first->second;
-    held.due = local_clock_() + kHeldClearDelay;
-    held.read = slot;
+    // A second change starts over from the record as last read: that is what a client still
+    // to save this change would rewrite.
+    held_clears_.insert_or_assign(
+        slot_index, HeldClear{local_clock_() + kHeldClearDelay, record->second, slot});
     arm_held_clear_timer_locked();
     return false;
 }

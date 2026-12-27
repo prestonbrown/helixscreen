@@ -456,6 +456,12 @@ bool AmsBackendCfs::judge_pending_insert_locked(SlotInfo& slot, int slot_index,
         // A statement different from the latched one is the probe's answer.
         pending_inserts_.erase(it);
         bay_evidence_[slot_index] = stated;
+        // An edit on another screen changes the reading the same way, so a clear already held
+        // for this change decides.
+        if (clear_held_locked(slot_index) && helix::ams::classify_insert(pending.before, stated) ==
+                                                 helix::ams::InsertVerdict::DifferentSpool) {
+            return false;
+        }
         return judge_insert_locked(slot, slot_index, pending.before, stated);
     }
     if (insert_probe_deferred_locked(slot_index)) {

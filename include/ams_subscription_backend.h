@@ -605,7 +605,7 @@ class AmsSubscriptionBackend : public AmsBackend {
     struct HeldClear {
         /// A read sent before this may miss the other client's save.
         std::chrono::steady_clock::time_point due;
-        /// The record when the reading first moved.
+        /// The record as last read when the reading moved.
         helix::ams::FilamentSlotOverride before;
         /// The slot as the machine reads it, before the record is painted over it: what
         /// kept_on_clear() keeps.

@@ -709,7 +709,8 @@ The paths that clear:
   | CFS fingerprint, QIDI ids | Yes, unless the record already states the reading, which keeps it at once |
   | Snapmaker tag entry or MultiACE bay with no UID | Yes: another client can write one |
   | Snapmaker tag or MultiACE bay with a UID | No: only a reader finds one |
-  | An insert (CFS, ACE), an emptied CFS bay | No: no edit causes one |
+  | An insert (ACE, CFS fork firmware), an emptied CFS bay | No: no edit causes one |
+  | A stock CFS insert waiting for the RFID probe | Yes: an edit before the answer looks like it |
   | Snapmaker's firmware names the linked spool on another head | No: the spool has left this lane whichever client moved it |
 
   A write or delete decided from a reading also passes `WriteCause::Reading`
