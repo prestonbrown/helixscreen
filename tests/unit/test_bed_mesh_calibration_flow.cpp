@@ -254,7 +254,8 @@ TEST_CASE_METHOD(CalibrationCollectorFixture,
 TEST_CASE_METHOD(CalibrationCollectorFixture, "a probed point is reported to the caller",
                  "[bed_mesh_flow]") {
     start();
-    client.dispatch_gcode_response("// probe at 9.998,9.998 is z=0.265669");
+    client.dispatch_gcode_response("// probe: open");
+    client.dispatch_gcode_response("// probe: at 9.998,9.998 bed will contact at z=0.265669");
     REQUIRE(progress.size() == 1);
     CHECK(progress[0].first == 1);
 }

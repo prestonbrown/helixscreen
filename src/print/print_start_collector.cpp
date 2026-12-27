@@ -180,6 +180,7 @@ void PrintStartCollector::start() {
         run_generation_.fetch_add(1);
         reset_run_locked();
         leveling_points_ = state_.get_discovery().leveling_probe_points();
+        probe_xy_offset_ = state_.get_discovery().probe_xy_offset();
         start_macro_capable_ = state_.get_discovery().firmware_runs_start_macro_before_file();
         // Snapshot stale subject values so fallbacks only trigger on real changes
         baseline_layer_ =
@@ -1499,7 +1500,7 @@ bool PrintStartCollector::handle_probe_line(const std::string& line) {
     {
         std::lock_guard<std::mutex> lock(state_mutex_);
         in_mesh = (current_phase_ == PrintStartPhase::BED_MESH);
-        // QGL and Z_TILT also fire "probe at X,Y is z=Z" lines via Klipper's
+        // QGL and Z_TILT also fire probe sample lines via Klipper's
         // shared probe routine; a Voron 2.4 QGL touches 4 corner pads with
         // `samples: 3`. Those must neither enter BED_MESH nor count
         // against its probe total. With the configured leveling points
@@ -1511,6 +1512,10 @@ bool PrintStartCollector::handle_probe_line(const std::string& line) {
                            current_phase_ == PrintStartPhase::Z_TILT);
         } else if (is_before_mesh(current_phase_)) {
             if (auto pos = helix::parse_probe_position(line)) {
+                if (pos->at_probe && probe_xy_offset_) {
+                    pos->x -= probe_xy_offset_->x;
+                    pos->y -= probe_xy_offset_->y;
+                }
                 leveling = helix::leveling_phase_at(leveling_points_, pos->x, pos->y);
             }
         }
@@ -1596,7 +1601,7 @@ bool PrintStartCollector::handle_probe_line(const std::string& line) {
         return true; // Handled — skip check_phase_patterns
     }
 
-    // "probe at X,Y is z=Z" fallback — no total from firmware.
+    // Probe sample line fallback — no total from firmware.
     // Dedupe by (x,y): Klipper's `samples: N` config emits N consecutive
     // probes at the same position; we count unique points, not samples.
     int count;

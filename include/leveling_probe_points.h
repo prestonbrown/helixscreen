@@ -8,8 +8,8 @@
  *
  * Quad gantry leveling and Z tilt adjust probe the XY points listed in the
  * printer's `[quad_gantry_level] points` / `[z_tilt] points`, with the toolhead
- * itself at each point (no probe offset applied). Klipper prints the same
- * "probe at X,Y is z=Z" line for these as for a bed mesh and echoes nothing a
+ * itself at each point (no probe offset applied). Klipper prints the same probe
+ * sample line for these as for a bed mesh and echoes nothing a
  * macro runs, so matching the probe XY against the configured points is the
  * one leveling signal every such printer emits.
  *

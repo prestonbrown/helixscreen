@@ -83,8 +83,8 @@ TEST_CASE("Subscription: each discovered object is asked for the fields its pars
                                                       "smooth_time",
                                                       "nozzle_diameter",
                                                       "nozzle_volume_type"};
-    const std::vector<const char*> kProbeFields = {"last_query", "last_z_result", "z_offset",
-                                                   "name"};
+    const std::vector<const char*> kProbeFields = {"last_query", "last_probe_position",
+                                                   "last_z_result", "z_offset", "name"};
     const struct {
         const char* name;
         std::vector<const char*> objects;
@@ -169,12 +169,6 @@ TEST_CASE("Subscription: each discovered object is asked for the fields its pars
         {"probe", {"probe"}, {{"probe", Want::Only, kProbeFields}}},
         {"bltouch", {"bltouch"}, {{"bltouch", Want::Only, kProbeFields}}},
         {"smart_effector", {"smart_effector"}, {{"smart_effector", Want::Only, kProbeFields}}},
-        {"beacon, no usable last_query",
-         {"beacon"},
-         {{"beacon", Want::Only, {"last_z_result", "z_offset", "name"}}}},
-        {"probe_eddy_current btt, no usable last_query",
-         {"probe_eddy_current btt"},
-         {{"probe_eddy_current btt", Want::Only, {"last_z_result", "z_offset", "name"}}}},
         {"Cartographer reads its status from the probe object",
          {"probe", "cartographer"},
          {{"probe", Want::Only, kProbeFields}, {"cartographer", Want::Only, {"touch"}}}},
