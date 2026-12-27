@@ -97,7 +97,6 @@ typedef struct {
     lv_color_t jog_color_distance_labels;
     lv_color_t jog_color_inner_distance_label;
     lv_color_t jog_color_axis_labels;
-    lv_color_t jog_color_highlight;
     lv_color_t jog_color_outline;
     bool outlined; ///< Rings drawn as lines over a faint fill
 } jog_pad_state_t;
@@ -143,13 +142,12 @@ static void load_colors(jog_pad_state_t* state, const char* /*component_scope_na
 
     state->jog_color_ground = theme_manager_get_color("card_bg");
 
-    // The ring is an accent fill, so labels and highlight start from the palette text
+    // The ring is an accent fill, so labels start from the palette text
     // colour and shift toward its pole as 4:1 needs
     lv_color_t ring_contrast = theme_manager_get_contrast_adjusted_text(
         theme_manager_get_color("text"), state->jog_color_outer_ring);
     state->jog_color_axis_labels = ring_contrast;
     state->jog_color_distance_labels = ring_contrast;
-    state->jog_color_highlight = ring_contrast;
     // The inner distance label sits on the inner circle, a different fill
     state->jog_color_inner_distance_label = theme_manager_get_contrast_adjusted_text(
         theme_manager_get_color("text"), state->jog_color_inner_circle);
@@ -167,13 +165,6 @@ static float calculate_angle(int32_t dx, int32_t dy) {
     if (angle < 0)
         angle += 360.0f;
     return angle;
-}
-
-// Helper: Convert our angle system (0°=North, CW) to LVGL's (0°=East, CW)
-static int convert_angle_to_lvgl(int our_angle) {
-    // Our system: 0°=North (top), LVGL: 0°=East (right)
-    // Rotate by -90° (subtract 90, or equivalently add 270)
-    return (our_angle + 270) % 360;
 }
 
 // Helper: Determine jog direction from angle (8 wedges of 45° each)
@@ -274,6 +265,39 @@ void draw_ring(lv_layer_t* layer, const lv_point_t& center, int32_t outer, int32
     dsc.start_angle = 0;
     dsc.end_angle = 360;
     lv_draw_arc(layer, &dsc);
+}
+
+// The press shade over one zone, drawn under its marks so they stay readable. A solid
+// fill darkens; an outlined pad's faint fill takes on more of its accent. Stacked faint
+// layers, each inset from the last, fade it out toward the zone's edges. A span of 360
+// shades a full disc.
+void draw_press_shade(lv_layer_t* layer, const lv_point_t& center, int32_t outer, int32_t inner,
+                      int middle_angle, int span, const jog_pad_state_t& state) {
+    constexpr int kLayers = 10;
+    const float feather = (outer - inner) * 0.36f;
+    const float degrees_per_px = 360.0f / (static_cast<float>(M_PI) * (outer + inner));
+    lv_draw_arc_dsc_t dsc;
+    lv_draw_arc_dsc_init(&dsc);
+    dsc.color = state.outlined ? state.jog_color_outline : lv_color_black();
+    dsc.opa = state.outlined ? 11 : 7; // the stack peaks near a third, or a quarter
+    dsc.center = center;
+    for (int i = 0; i < kLayers; ++i) {
+        const float inset = feather * i / kLayers;
+        const int32_t layer_outer = outer - static_cast<int32_t>(lroundf(inset));
+        const int32_t layer_inner = inner > 0 ? inner + static_cast<int32_t>(lroundf(inset)) : 0;
+        dsc.radius = static_cast<uint16_t>(layer_outer);
+        dsc.width = static_cast<uint16_t>(layer_outer - layer_inner);
+        if (span < 360) {
+            const float half = span * 0.5f - inset * degrees_per_px;
+            const float start = middle_angle - half + 270.0f; // LVGL counts from East
+            dsc.start_angle = static_cast<lv_value_precise_t>(fmodf(start, 360.0f));
+            dsc.end_angle = static_cast<lv_value_precise_t>(fmodf(start + 2 * half, 360.0f));
+        } else {
+            dsc.start_angle = 0;
+            dsc.end_angle = 360;
+        }
+        lv_draw_arc(layer, &dsc);
+    }
 }
 
 // An arrowhead pointing outward, its tip at `distance` from the center.
@@ -399,8 +423,16 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     const int32_t inner_edge = inner_boundary - half_gap;
     draw_ring(layer, center, radius, 0, state->jog_color_ground);
     draw_ring(layer, center, radius, outer_edge, state->jog_color_outer_ring);
-    draw_ring(layer, center, inner_edge, state->home_radius_px + 2 * half_gap,
-              state->jog_color_inner_circle);
+    const int32_t inner_start = state->home_radius_px + 2 * half_gap;
+    draw_ring(layer, center, inner_edge, inner_start, state->jog_color_inner_circle);
+    if (state->is_pressed && !state->pressed_is_home) {
+        // Indexed by JogDirection: N, S, E, W, NE, NW, SE, SW (0° = North, clockwise)
+        constexpr int kDirectionAngles[] = {0, 180, 90, 270, 45, 315, 135, 225};
+        const int middle = kDirectionAngles[static_cast<int>(state->pressed_direction)];
+        draw_press_shade(layer, center, state->pressed_is_inner ? inner_edge : radius,
+                         state->pressed_is_inner ? inner_start : outer_edge, middle,
+                         state->zone_options.cardinal_only ? 90 : 45, *state);
+    }
     if (state->outlined) {
         for (const int32_t edge : {radius, outer_edge + 2, inner_edge}) {
             draw_ring(layer, center, edge, edge - 2, state->jog_color_outline);
@@ -426,6 +458,9 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     home_bg_dsc.start_angle = 0;
     home_bg_dsc.end_angle = 360;
     lv_draw_arc(layer, &home_bg_dsc);
+    if (state->is_pressed && state->pressed_is_home) {
+        draw_press_shade(layer, center, home_radius, 0, 0, 360, *state);
+    }
 
     if (state->zone_options.home_zone) {
         // Draw visual ring border around home area (warning-tinted when not homed)
@@ -529,70 +564,6 @@ static void jog_pad_draw_cb(lv_event_t* e) {
     label_area.x2 = label_area.x1 + axis_label_w;
     label_area.y2 = label_area.y1 + axis_label_h;
     lv_draw_label(layer, &label_dsc, &label_area);
-
-    if (state->is_pressed) {
-        if (state->pressed_is_home) {
-            lv_draw_arc_dsc_t highlight_dsc;
-            lv_draw_arc_dsc_init(&highlight_dsc);
-            highlight_dsc.color = state->jog_color_highlight;
-            highlight_dsc.opa = LV_OPA_60;
-            int32_t highlight_home_radius = state->home_radius_px;
-            highlight_dsc.width = static_cast<uint16_t>(highlight_home_radius * 2);
-            highlight_dsc.center.x = center_x;
-            highlight_dsc.center.y = center_y;
-            highlight_dsc.radius = static_cast<uint16_t>(highlight_home_radius);
-            highlight_dsc.start_angle = 0;
-            highlight_dsc.end_angle = 360;
-            lv_draw_arc(layer, &highlight_dsc);
-        } else {
-            // Highlight directional wedge (45° segment, 90° on a cardinal-only pad)
-            // Map direction enum to angle in our coordinate system (0°=North, CW)
-            // Enum order: N=0, S=1, E=2, W=3, NE=4, NW=5, SE=6, SW=7
-            // Angle mapping: N=0°, NE=45°, E=90°, SE=135°, S=180°, SW=225°, W=270°, NW=315°
-            int direction_angles[] = {0, 180, 90, 270, 45, 315, 135, 225};
-            int our_wedge_center = direction_angles[static_cast<int>(state->pressed_direction)];
-            const bool cardinal = state->zone_options.cardinal_only;
-            int our_wedge_start = our_wedge_center - (cardinal ? 45 : 22); // half wedge per side
-            int our_wedge_end = our_wedge_center + (cardinal ? 45 : 23);
-
-            // Convert to LVGL's coordinate system (0°=East, CW)
-            int lvgl_start = convert_angle_to_lvgl(our_wedge_start);
-            int lvgl_end = convert_angle_to_lvgl(our_wedge_end);
-
-            lv_draw_arc_dsc_t highlight_dsc;
-            lv_draw_arc_dsc_init(&highlight_dsc);
-            highlight_dsc.color = state->jog_color_highlight;
-            highlight_dsc.opa = LV_OPA_60;
-
-            if (state->pressed_is_inner) {
-                // Inner zone: Draw arc ring from 25% to 60%
-                int32_t highlight_inner_boundary = state->inner_boundary_px;
-                int32_t home_edge = state->home_radius_px;
-
-                highlight_dsc.width =
-                    static_cast<uint16_t>(highlight_inner_boundary - home_edge); // 35% thickness
-                highlight_dsc.center.x = center_x;
-                highlight_dsc.center.y = center_y;
-                highlight_dsc.radius =
-                    static_cast<uint16_t>(highlight_inner_boundary); // 60% outer edge
-                highlight_dsc.start_angle = lvgl_start;
-                highlight_dsc.end_angle = lvgl_end;
-                lv_draw_arc(layer, &highlight_dsc);
-            } else {
-                // Outer zone: Draw arc ring from 60% to 100%
-                int32_t highlight_outer_inner_boundary = state->inner_boundary_px;
-
-                highlight_dsc.width =
-                    static_cast<uint16_t>(radius - highlight_outer_inner_boundary); // 40% thickness
-                highlight_dsc.center.x = center_x;
-                highlight_dsc.center.y = center_y;
-                highlight_dsc.radius = static_cast<uint16_t>(radius); // 100% outer edge
-                highlight_dsc.start_angle = lvgl_start;
-                highlight_dsc.end_angle = lvgl_end;
-                lv_draw_arc(layer, &highlight_dsc);
-            }
-        }
-    }
 
     // Disabled state: overlay a translucent scrim so the pad visibly reads as
     // unavailable. Presses are already blocked upstream (LVGL's input handling
