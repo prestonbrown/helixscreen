@@ -44,6 +44,7 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::parse_profile_ssid;
     using WifiBackendNetworkManager::parse_scan_output;
     using WifiBackendNetworkManager::parse_wifi_profile_uuids;
+    using WifiBackendNetworkManager::poll_status_now;
     using WifiBackendNetworkManager::profile_holds_own_settings;
     using WifiBackendNetworkManager::read_scan;
     using WifiBackendNetworkManager::saved_join_failure;
@@ -110,6 +111,10 @@ struct FakeNmcliDir {
         std::string script = R"SH(#!/bin/sh
 # Unless a test sets the device, it is up on the network last joined.
 if [ -z "$NMCLI_FAIL_ALL" ] && [ "$4" = "device" ]; then
+  if [ "$3" = "IN-USE,SSID,SIGNAL" ] && [ -n "$NMCLI_LISTS" ]; then
+    echo "$*" >> "$NMCLI_LISTS"
+    [ -e "$NMCLI_LISTS.busy" ] && rm "$NMCLI_LISTS.busy" && exit 8
+  fi
   [ -n "$NMCLI_OLD" ] && case "$*" in *--rescan*) exit 2 ;; esac
   if [ -n "$NMCLI_DEVICE_DIR" ]; then
     cat "$NMCLI_DEVICE_DIR/$3" 2>/dev/null
@@ -162,7 +167,7 @@ exit 0
         for (const char* var :
              {"NMCLI_ARGV", "NMCLI_COUNT", "NMCLI_FAIL_FIRST", "NMCLI_FAIL_ALL", "NMCLI_HOLD",
               "NMCLI_DEVICE_DIR", "NMCLI_CONN_DIR", "NMCLI_FAIL_FIRST_MSG", "NMCLI_LOG",
-              "NMCLI_CONNECT_ADDS", "NMCLI_OLD"}) {
+              "NMCLI_CONNECT_ADDS", "NMCLI_OLD", "NMCLI_LISTS"}) {
             ::unsetenv(var);
         }
         std::error_code ec;
@@ -674,12 +679,44 @@ TEST_CASE("NM backend: polls while DHCP is pending", "[network][nm][status][wifi
     }
 }
 
+TEST_CASE("NM backend: the status poll drops --rescan no only when nmcli rejects it",
+          "[network][nm][status]") {
+    FakeNmcliDir fake;
+    ScopedPathPrepend path_prepend(fake.dir);
+    fake.set_network("Home");
+    const std::string lists = fake.dir + "/lists";
+    ::setenv("NMCLI_LISTS", lists.c_str(), 1);
+    TestableNMBackend backend;
+    backend.force_running("wlan0");
+    const std::string plain = "-t -f IN-USE,SSID,SIGNAL device wifi list ifname wlan0";
+    const std::string cached = plain + " --rescan no";
+    std::vector<std::string> sent{cached, cached};
+
+    SECTION("a passing failure keeps the option") {
+        std::ofstream(lists + ".busy");
+    }
+    SECTION("an nmcli without the option is asked plainly from then on") {
+        ::setenv("NMCLI_OLD", "1", 1);
+        sent = {cached, plain, plain};
+    }
+
+    backend.poll_status_now();
+    const auto status = backend.poll_status_now();
+    REQUIRE(status);
+    CHECK(status->ssid == "Home");
+    std::ifstream f(lists);
+    std::vector<std::string> got;
+    for (std::string line; std::getline(f, line);) {
+        got.push_back(line);
+    }
+    CHECK(got == sent);
+}
+
 TEST_CASE("NM backend: a link leaving the activated state clears the address at once",
           "[network][nm][status][link_events]") {
     FakeNmcliDir fake;
     ScopedPathPrepend path_prepend(fake.dir);
     fake.set_network("Home");
-    ::setenv("NMCLI_OLD", "1", 1); // an nmcli with no --rescan
     std::atomic<int> disconnects{0};
     auto link_generation = std::make_shared<std::atomic<unsigned>>(0);
     TestableNMBackend backend;
