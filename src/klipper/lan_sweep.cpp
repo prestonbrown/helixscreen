@@ -141,7 +141,6 @@ size_t http_json_body(const std::string& r) {
     return (top < r.size() && r[top] == '{') ? top : std::string::npos;
 }
 
-/// Waits up to @p timeout_ms for @p fd to become readable (or writable), true when it is.
 } // namespace
 
 MoonrakerProbe read_server_info_response(const std::string& http_response) {

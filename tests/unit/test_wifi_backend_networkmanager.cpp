@@ -78,7 +78,7 @@ TEST_CASE("NM backend: split_nmcli_fields", "[network][nm][parsing]") {
         {"onlyfield", {"onlyfield"}},
         {"", {""}},
         {"a:b:", {"a", "b", ""}},
-        // Only \: is special; other backslashes stay.
+        // A doubled backslash is one; any other backslash stays.
         {R"(back\\slash:50:WPA2)", {R"(back\slash)", "50", "WPA2"}},
     };
     TestableNMBackend backend;
