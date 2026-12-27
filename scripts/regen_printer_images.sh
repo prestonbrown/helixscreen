@@ -88,7 +88,7 @@ render_all() {
         local img_success=true
         for size in "${TARGET_SIZES[@]}"; do
             local output_name="${basename}-${size}"
-            if lvgl_render_image "$png" "$OUTPUT_DIR" "$output_name" "$size"; then
+            if lvgl_render_image "$png" "$OUTPUT_DIR" "$output_name" "$size" ARGB8888 --resize-palette; then
                 echo -ne "${GREEN}${size}✓${NC} "
             else
                 echo -ne "${RED}${size}✗${NC} "

@@ -531,9 +531,10 @@ The `[printer_manager]` tests fail if a chip has no spec or a spec no chip.
 ### Adding a Shipped Printer Image
 
 1. Place a PNG file in `assets/images/printers/` (e.g., `my-printer.png`)
-2. Run `make gen-printer-images` to create pre-rendered `.bin` variants
-3. Add a printer entry in `assets/config/printer_database.json` with `"image": "my-printer.png"`
-4. The image will appear in both the auto-detect lookup and the shipped images list
+2. Run `.venv/bin/python scripts/palette_png.py assets/images/printers/my-printer.png` to shrink it to 256 colors
+3. Run `make gen-printer-images` to create pre-rendered `.bin` variants
+4. Add a printer entry in `assets/config/printer_database.json` with `"image": "my-printer.png"`
+5. The image will appear in both the auto-detect lookup and the shipped images list
 
 An image for optional hardware (a printer with its filament unit attached) is a variant, not a new entry:
 

@@ -71,6 +71,7 @@ lvgl_check_deps() {
 #   $3 - output_name: Filename without extension (e.g., "splash-logo-small")
 #   $4 - target_size: Target size in pixels (e.g., 300)
 #   $5 - color_format: LVGL color format (default: ARGB8888)
+#   $6 - extra LVGLImage.py option, e.g. --resize-palette (default: none)
 #
 # Returns: 0 on success, 1 on failure
 lvgl_render_image() {
@@ -79,6 +80,7 @@ lvgl_render_image() {
     local output_name="$3"
     local target_size="$4"
     local color_format="${5:-ARGB8888}"
+    local extra_option="${6:-}"
 
     local error_file="/tmp/lvgl_image_error_$$.txt"
 
@@ -92,6 +94,7 @@ lvgl_render_image() {
         --compress LZ4 \
         --resize "${target_size}x${target_size}" \
         --resize-fit \
+        ${extra_option:+"$extra_option"} \
         -o "$output_dir" \
         --name "$output_name" \
         "$source_path" >/dev/null 2>"$error_file"; then

@@ -74,6 +74,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `regen_placeholder_images.sh` | Generate placeholder/fallback images |
 | `regen_printer_images.sh` | Process printer model images for the printer database |
 | `trim_printer_images.py` | Crop printer images to visible content, remap `regions.json` and rebuild any filament mask from its moved spec; `--check` in quality-checks |
+| `palette_png.py` | Shrink PNG art to 256 colors in place, picked and dithered in premultiplied RGBA; `regen_printer_images.sh` applies the same limit to its renders (venv python). Not for the 3D logos: `gen_splash_3d.py` reads the color of their clear pixels |
 | `printer_filament_mask.py` | A printer picture's live-filament mask from its spec in `printer_filament_specs/` (the spec is also its sidecar) (venv python); the output still needs a check against a photo. Format: `assets/images/printer_filament/README.md`; tests `tests/python/test_printer_filament_mask.py` |
 | `gen_layout_templates.py` | Writes the Glance and Pro home layout templates (`assets/config/layout_templates/`) from per-grid layouts; checks each covers its grid. Freshness: `tests/python/test_gen_layout_templates.py` |
 | `gen_skew_ring_toolpaths.py` | Slices `tools/skew_ring/` with OpenSCAD and OrcaSlicer into the skew ring toolpaths (`assets/skew_ring/`); run by hand |

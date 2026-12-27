@@ -62,7 +62,7 @@ def color_pre_multiply(r, g, b, a, background):
 
 
 def resize_png(input_path: str, width: int = None, height: int = None,
-               fit: bool = False) -> str:
+               fit: bool = False, palette: bool = False) -> str:
     """
     Resize a PNG image using Pillow.
 
@@ -72,6 +72,7 @@ def resize_png(input_path: str, width: int = None, height: int = None,
         height: Target height (None to auto-calculate from width)
         fit: If True, fit within bounds preserving aspect ratio.
              If False, resize to exact dimensions (may distort).
+        palette: If True, limit the resized image to 256 colors, which LZ4 packs far better.
 
     Returns:
         Path to temporary resized PNG file
@@ -88,6 +89,9 @@ def resize_png(input_path: str, width: int = None, height: int = None,
         raise ValueError("Must specify at least width or height for resize")
 
     img = PILImage.open(input_path)
+    if img.mode == "P":
+        # Pillow resizes palette images by nearest neighbor, whatever filter is asked for.
+        img = img.convert("RGBA")
     orig_w, orig_h = img.size
 
     if fit:
@@ -113,6 +117,9 @@ def resize_png(input_path: str, width: int = None, height: int = None,
 
     # Use LANCZOS for high-quality downscaling
     resized = img.resize((new_w, new_h), PILImage.Resampling.LANCZOS)
+    if palette:
+        from palette_png import limit_colors
+        resized = limit_colors(resized)
 
     # Write to temp file with unique name based on dimensions
     import tempfile
@@ -1409,7 +1416,8 @@ class PNGConverter:
                  nema_gfx=False,
                  resize_width: int = None,
                  resize_height: int = None,
-                 resize_fit: bool = False) -> None:
+                 resize_fit: bool = False,
+                 resize_palette: bool = False) -> None:
         self.files = files
         self.cf = cf
         self.ofmt = ofmt
@@ -1425,6 +1433,7 @@ class PNGConverter:
         self.resize_width = resize_width
         self.resize_height = resize_height
         self.resize_fit = resize_fit
+        self.resize_palette = resize_palette
 
     def _replace_ext(self, input, ext, outputname: str = None):
         if self.keep_folder:
@@ -1454,7 +1463,8 @@ class PNGConverter:
                     str(f),
                     width=self.resize_width,
                     height=self.resize_height,
-                    fit=self.resize_fit
+                    fit=self.resize_fit,
+                    palette=self.resize_palette
                 )
                 temp_files.append(actual_input)
 
@@ -1555,6 +1565,11 @@ def main():
                         type=int,
                         metavar='H',
                         default=None)
+    parser.add_argument('--resize-palette',
+                        action='store_true',
+                        default=False,
+                        help="Limit the resized image to 256 colors, for a smaller compressed file")
+
     parser.add_argument('--resize-fit',
                         action='store_true',
                         help="When using --resize WxH, fit within bounds instead of exact resize",
@@ -1617,7 +1632,8 @@ def main():
                              nema_gfx=args.nemagfx,
                              resize_width=resize_width,
                              resize_height=resize_height,
-                             resize_fit=args.resize_fit)
+                             resize_fit=args.resize_fit,
+                             resize_palette=args.resize_palette)
     output = converter.convert(args.name)
     for f, img in output:
         logging.info(f"len: {img.data_len} for {path.basename(f)} ")
