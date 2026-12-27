@@ -233,6 +233,7 @@
   <translation tag="A height map of the bed that Klipper uses to make up for an uneven surface. View and calibrate it on the Bed Mesh screen." zh="Klipper 用来补偿热床不平整的高度图。在热床网格界面查看和校准。"/>
   <translation tag="A home-origin calibration point failed or stayed unstable." zh="原点校准点失败或始终不稳定。"/>
   <translation tag="A hot bed changes shape. Probe at the temperature you print at." zh="热床受热会变形。请在打印温度下探测。"/>
+  <translation tag="A large file can take a minute." zh="大文件可能需要一分钟。"/>
   <translation tag="A left, B right" zh="A 左,B 右"/>
   <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." zh="用指关节轻敲一下，可让系统记住工具头自身的振动，避免被误判为皮带。也可以跳过。"/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." zh="请求了加载，但工具头内有料盒没有记录的耗材。"/>
@@ -678,7 +679,6 @@
   <translation tag="Bed cooling, spools still on the bed:" zh="热床正在冷却,料盘仍在上面:"/>
   <translation tag="Bed heater tuned" zh="热床加热器已调校"/>
   <translation tag="Bed is Level!" zh="热床已水平！"/>
-  <translation tag="Bed is at {}, the print needs {}." zh="热床为 {}，打印需要 {}。"/>
   <translation tag="Bed is clear" zh="热床已清空"/>
   <translation tag="Bed mesh" zh="热床网格"/>
   <translation tag="Bed mesh calibration failed: {}" zh="热床网格校准失败：{}"/>
@@ -1079,6 +1079,7 @@
   <translation tag="Check that the cutter mechanism is properly installed" zh="请检查切刀机构是否正确安装"/>
   <translation tag="Check that the extruder grips it, the nozzle is not clogged, and it turns the right way." zh="请检查挤出机是否夹紧耗材、喷嘴是否堵塞以及转动方向是否正确。"/>
   <translation tag="Check that the model fits the bed and that the slicer&apos;s bed size matches this printer, and check macros that park or purge." zh="请检查模型是否能放在热床上、切片软件的热床尺寸是否与本打印机一致，并检查用于停放或排料的宏。"/>
+  <translation tag="Check that the nozzle sits just above the print." zh="确认喷嘴刚好位于打印件上方。"/>
   <translation tag="Check that the printer is powered on and connected to the network" zh="请检查打印机是否已开机并连接到网络"/>
   <translation tag="Check that the spool turns freely and lane {1}&apos;s tube is not kinked, and clear debris from the pinch roller." zh="请检查料盘转动顺畅、耗材通道 {1} 的料管没有弯折，并清除压轮上的杂物。"/>
   <translation tag="Check that the toolhead is really empty, then resume." zh="请确认工具头确实为空，然后恢复。"/>
@@ -1665,6 +1666,7 @@
   <translation tag="Discard all" zh="全部丢弃"/>
   <translation tag="Discard changes?" zh="放弃更改？"/>
   <translation tag="Discard failed: {}" zh="丢弃失败：{}"/>
+  <translation tag="Discard this print?" zh="丢弃此次打印？"/>
   <translation tag="Disconnected" zh="已断开"/>
   <translation tag="Disconnected Time" zh="已断开时长"/>
   <translation tag="Disconnects" zh="断开次数"/>
@@ -2875,6 +2877,7 @@
   <translation tag="Issue description" zh="问题描述"/>
   <translation tag="It applies after the next Klipper restart." zh="将在下次重启 Klipper 后生效。"/>
   <translation tag="It can be un-archived in Spoolman&apos;s web UI." zh="可以在 Spoolman 的网页界面中取消归档。"/>
+  <translation tag="It can&apos;t be resumed later." zh="之后将无法恢复。"/>
   <translation tag="It chimes if it needs you, and when it is done." zh="需要您时以及完成时会发出提示音。"/>
   <translation tag="It has not reported its slots yet. Try again in a moment." zh="尚未报告其料槽。请稍后再试。"/>
   <translation tag="It is jammed between the hub sensor and the hub gear. Open the CFS and clear the hub before retrying" zh="它卡在集线器传感器与集线器齿轮之间。请打开 CFS 清理集线器后重试"/>
@@ -3268,7 +3271,7 @@
   <translation tag="Lower fan speed?" zh="降低风扇速度？"/>
   <translation tag="Lower nozzle" zh="降低喷嘴"/>
   <translation tag="Lower the microsteps or the maximum speed in the printer&apos;s configuration, then restart the firmware." zh="请降低打印机配置中的细分或最大速度，然后重启固件。"/>
-  <translation tag="Lower the nozzle until it just touches the top of the print, then resume." zh="降低喷嘴，直到刚好接触打印件顶部，然后恢复。"/>
+  <translation tag="Lower the nozzle until it touches the print." zh="降低喷嘴，直到接触打印件。"/>
   <translation tag="Lower the temperature in the slicer&apos;s filament profile, or raise max_temp only if the hotend is rated for it." zh="请降低切片软件耗材配置中的温度，或仅在热端支持时调高 max_temp。"/>
   <translation tag="Lowest notification level that interrupts with a toast" zh="以浮层提醒打断的最低通知级别"/>
   <translation tag="M to toggle" zh="按 M 切换"/>
@@ -3886,6 +3889,7 @@
   <translation tag="Nozzle did not reach {} — {} canceled" zh="喷嘴未达到 {} — {} 已取消"/>
   <translation tag="Nozzle heater tuned" zh="喷嘴加热器已调校"/>
   <translation tag="Nozzle interval" zh="喷嘴间隔"/>
+  <translation tag="Nozzle is clear of the print" zh="喷嘴未接触打印件"/>
   <translation tag="Nozzle min cannot exceed max" zh="喷嘴最低温度不能超过最高温度"/>
   <translation tag="Nozzle not changed: the printer did not confirm it" zh="喷嘴未更改：打印机未确认"/>
   <translation tag="Nozzle not changed: {}" zh="喷嘴未更改：{}"/>
@@ -4208,10 +4212,7 @@
   <translation tag="Power the printer off and on. Check that every toolhead is seated and its cable is connected." zh="请重新为打印机上电。检查每个工具头都已安装到位且线缆已连接。"/>
   <translation tag="Power the printer off, inspect the motor cable and connector for {1}, swap the motor to test it, then restart the firmware." zh="请将打印机断电，检查 {1} 的电机线缆和接头，更换电机进行测试，然后重启固件。"/>
   <translation tag="Power was lost" zh="电源中断"/>
-  <translation tag="Power was lost about {} hours ago." zh="大约 {} 小时前断电。"/>
-  <translation tag="Power was lost about {} minutes ago." zh="大约 {} 分钟前断电。"/>
   <translation tag="Power was lost during the print; the printer stopped and saved its progress" zh="打印过程中断电，打印机已停止并保存了进度"/>
-  <translation tag="Power was lost less than a minute ago." zh="不到一分钟前断电。"/>
   <translation tag="Power-loss recovery" zh="断电恢复"/>
   <translation tag="Power-loss recovery not available" zh="断电恢复不可用"/>
   <translation tag="Pre-heat the extruder first" zh="请先预热挤出机"/>
@@ -4328,6 +4329,7 @@
   <translation tag="Print hours between nozzle changes. Off hides this meter." zh="两次更换喷嘴之间的打印小时数。关闭则隐藏此计数器。"/>
   <translation tag="Print hours between rail cleaning and lubrication. Off hides this meter." zh="两次清洁和润滑导轨之间的打印小时数。关闭则隐藏此计数器。"/>
   <translation tag="Print hours this week and lifetime totals" zh="本周打印时长和累计总数"/>
+  <translation tag="Print is still stuck to the bed" zh="打印件仍附着在热床上"/>
   <translation tag="Print issue detected" zh="检测到打印问题"/>
   <translation tag="Print it again" zh="再次打印"/>
   <translation tag="Print jobs waiting to run" zh="等待执行的打印任务"/>
@@ -4558,6 +4560,7 @@
   <translation tag="Raise and lower the bed or gantry through its travel." zh="让热床或龙门全行程升降。"/>
   <translation tag="Raise bed" zh="升高热床"/>
   <translation tag="Raise nozzle" zh="升高喷嘴"/>
+  <translation tag="Raise the bed until the print touches the nozzle." zh="升高热床，直到打印件接触喷嘴。"/>
   <translation tag="Ramming" zh="填充"/>
   <translation tag="Ramp: band {} of {}" zh="自动: 第 {} / {} 段"/>
   <translation tag="Ramp: base layers" zh="自动: 底层"/>
@@ -4590,6 +4593,7 @@
   <translation tag="Ready for filament operations" zh="可进行耗材操作"/>
   <translation tag="Ready to calibrate" zh="准备校准"/>
   <translation tag="Ready to extrude" zh="准备挤出"/>
+  <translation tag="Ready. The nozzle goes back down to where the print stopped." zh="准备就绪。喷嘴将降回打印停止的位置。"/>
   <translation tag="Rear" zh="后"/>
   <translation tag="Rear Left" zh="左后"/>
   <translation tag="Rear Right" zh="右后"/>
@@ -4816,13 +4820,14 @@
   <translation tag="Resume Print" zh="恢复打印"/>
   <translation tag="Resume Requires Restart" zh="恢复打印需要重新开始"/>
   <translation tag="Resume canceled" zh="恢复已取消"/>
-  <translation tag="Resume even though the bed cooled down" zh="即使热床已冷却也恢复"/>
   <translation tag="Resume failed" zh="恢复失败"/>
   <translation tag="Resume interrupted print?" zh="恢复中断的打印？"/>
   <translation tag="Resume macro not configured" zh="恢复宏未配置"/>
+  <translation tag="Resume on the cooled bed" zh="在已冷却的热床上恢复"/>
   <translation tag="Resume preparation failed" zh="恢复准备失败"/>
   <translation tag="Resume reloads the saved bed mesh" zh="恢复时重新加载已保存的热床网格"/>
-  <translation tag="Resume without the bed mesh this print used" zh="不使用本次打印的热床网格恢复"/>
+  <translation tag="Resume without the bed mesh" zh="不使用热床网格恢复"/>
+  <translation tag="Resumes at the start of the next layer." zh="将从下一层开头恢复。"/>
   <translation tag="Resuming is not set up for this printer." zh="此打印机未设置恢复。"/>
   <translation tag="Resuming print..." zh="恢复打印中..."/>
   <translation tag="Resuming the print" zh="正在恢复打印"/>
@@ -5306,7 +5311,7 @@
   <translation tag="Skip Objects..." zh="跳过对象..."/>
   <translation tag="Skip for now" zh="暂时跳过"/>
   <translation tag="Skip taps" zh="跳过轻敲"/>
-  <translation tag="Skip the rest of this layer and resume at the next one" zh="跳过本层剩余部分并从下一层恢复"/>
+  <translation tag="Skip the rest of this layer" zh="跳过本层剩余部分"/>
   <translation tag="Skip this step" zh="跳过此步骤"/>
   <translation tag="Skipped" zh="已跳过"/>
   <translation tag="Sleep While Printing" zh="打印时休眠"/>
@@ -5810,7 +5815,6 @@
   <translation tag="The axis moved its full travel without {1} triggering: an unplugged or broken switch, a wrong pin or inverted signal, a sensorless homing threshold set too low, or a probe that did not deploy." zh="该轴已走完全部行程但 {1} 未触发：开关未插或损坏、引脚错误或信号反相、无传感器归位阈值设置过低，或探针未展开。"/>
   <translation tag="The back leans to the left." zh="后侧向左倾斜。"/>
   <translation tag="The back leans to the right." zh="后侧向右倾斜。"/>
-  <translation tag="The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it." zh="在任何移动之前，热床和喷嘴同时加热，使打印件重新附着，喷嘴脱离打印件。"/>
   <translation tag="The bed check found the plate dirty or occupied." zh="热床检查发现打印板脏污或有异物。"/>
   <translation tag="The bed did not heat at the expected rate." zh="热床未按预期速度升温。"/>
   <translation tag="The bed has cooled. Take the spools off the plate, then confirm." zh="热床已冷却。请从热床上取下料盘,然后确认。"/>
@@ -5897,7 +5901,6 @@
   <translation tag="The dryer&apos;s spools could not be saved" zh="无法保存烘干机的料盘"/>
   <translation tag="The emergency stop was pressed on a screen or in a web interface, and the printer shut down." zh="在屏幕或网页界面中按下了紧急停止，打印机已关机。"/>
   <translation tag="The everyday screen" zh="日常界面"/>
-  <translation tag="The exact stopping point could not be found. The print resumes at the start of the next layer and skips the rest of this one." zh="未找到确切的停止点。打印将从下一层开头恢复，并跳过本层剩余部分。"/>
   <translation tag="The extruder cannot pull it smoothly. Check the spool for a tangle or knot, and the PTFE tube for a severe bend" zh="挤出机无法顺畅拉动。请检查料盘是否缠绕或打结，以及 PTFE 管是否严重弯折"/>
   <translation tag="The extruder is pulling but the feeder is not turning: the filament is tangled or stuck between the spool and the head." zh="挤出机在拉料但送料器不转：耗材在料盘与工具头之间打结或卡住。"/>
   <translation tag="The fan was turned on, but its speed sensor reads 0 RPM." zh="风扇已开启，但其转速传感器读数为 0 RPM。"/>
@@ -6020,13 +6023,10 @@
   <translation tag="The nozzle cooled during the pause, so the firmware refused to resume." zh="暂停期间喷嘴已冷却，固件拒绝恢复。"/>
   <translation tag="The nozzle did not heat up at the expected rate." zh="喷嘴未按预期速度升温。"/>
   <translation tag="The nozzle extrudes a few short test moves in a corner, away from the print area, and repeats until it agrees with itself." zh="喷嘴在远离打印区域的角落进行几次短促的测试挤出，并重复直到读数一致。"/>
-  <translation tag="The nozzle hasn&apos;t moved since the power went out. Check that it sits just above the top of the print, then resume." zh="断电后喷嘴没有移动过。确认它刚好位于打印件顶部上方，然后恢复。"/>
   <translation tag="The nozzle heats to {} while the part fan steps through its speeds. For an accurate fit, fit the duct as you print with it. This takes several minutes." zh="模型风扇依次切换各档转速时，喷嘴会加热到{}。为了测定准确，请按打印时的方式装好风道。这需要几分钟。"/>
   <translation tag="The nozzle hit the print or the bed" zh="喷嘴撞到了打印件或热床"/>
   <translation tag="The nozzle is below the lowest temperature allowed for extruding." zh="喷嘴温度低于允许挤出的最低温度。"/>
-  <translation tag="The nozzle is clear of the print" zh="喷嘴未接触打印件"/>
   <translation tag="The nozzle is hot. Brush it clean with the wire brush that came with the printer and keep the docking position clean, then tap Next." zh="喷嘴很烫。请用随机附带的金属刷清洁，并保持停靠位置干净，然后点击下一步。"/>
-  <translation tag="The nozzle is lifted clear of the print and X and Y are homed. Resuming lowers it back to the height it stopped at." zh="喷嘴已抬离打印件，X 和 Y 已归零。恢复时会降回停止时的高度。"/>
   <translation tag="The nozzle moved after it was lifted, so its height is no longer known." zh="喷嘴抬起后发生了移动，因此其高度已无法确定。"/>
   <translation tag="The nozzle probe finds Z zero" zh="喷嘴探针确定Z零点"/>
   <translation tag="The nozzle target never arrived." zh="喷嘴目标温度未送达。"/>
@@ -6071,7 +6071,6 @@
   <translation tag="The print is no longer paused" zh="打印已不再暂停"/>
   <translation tag="The print is on its last layer." zh="正在打印最后一层。"/>
   <translation tag="The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes." zh="打印已暂停。现在切换工具会移动工具头并更换喷嘴处的耗材。切换完成后请恢复打印。"/>
-  <translation tag="The print is still stuck to the bed" zh="打印件仍附着在热床上"/>
   <translation tag="The print is uneven, so treat these numbers as rough." zh="打印件不平整，这些数值仅供参考。"/>
   <translation tag="The print is waiting for the chamber to reach {}, but the heater is not heating." zh="打印正在等待腔体达到 {}，但加热器没有加热。"/>
   <translation tag="The print is waiting for the chamber, but the heater is not heating." zh="打印正在等待腔体，但加热器没有加热。"/>
@@ -6163,7 +6162,6 @@
   <translation tag="The printer moves the toolhead and measures its motors. Clear the bed first." zh="打印机将移动打印头并测量电机。请先清空热床。"/>
   <translation tag="The printer needs homing first" zh="打印机需要先归位"/>
   <translation tag="The printer no longer has a print to resume." zh="打印机已没有可恢复的打印。"/>
-  <translation tag="The printer reads the file up to the last saved position. A large file can take a minute." zh="打印机正在读取文件直到最后保存的位置。大文件可能需要一分钟。"/>
   <translation tag="The printer records lane {} in the toolhead, not this one" zh="打印机记录的工具头里是耗材通道{}，不是这个"/>
   <translation tag="The printer refused that port: check the port (Moonraker is usually 7125)." zh="打印机拒绝了该端口:请检查端口(Moonraker 通常为 7125)。"/>
   <translation tag="The printer refused the command that puts its speed limits back. Restart Klipper before printing." zh="打印机拒绝了恢复其速度限制的命令。打印前请重启 Klipper。"/>

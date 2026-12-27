@@ -754,3 +754,27 @@ TEST_CASE_METHOD(PlrWizardFixture,
     settle();
     CHECK(PlrOfferControllerTestAccess::prompted(controller));
 }
+
+TEST_CASE_METHOD(PlrWizardFixture,
+                 "PLR prompt: Discard forgets the print only after it is confirmed",
+                 "[plr][prompt][generic]") {
+    const helix::PlrRecoveryPlan plan =
+        helix::plr_build_plan(helix::PlrBackendType::GENERIC, "part.gcode", {});
+    helix::ui::show_plr_recovery_prompt(&api, plan);
+    const auto tap = [this](const char* button) {
+        lv_obj_t* dialog = ModalStack::instance().top_dialog();
+        REQUIRE(dialog != nullptr);
+        lv_obj_t* btn = lv_obj_find_by_name(dialog, button);
+        REQUIRE(btn != nullptr);
+        lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
+        settle();
+    };
+
+    tap("btn_secondary"); // Discard
+    tap("btn_secondary"); // Keep: back to the offer
+    CHECK(client.count(helix::kPlrDiscardRpc) == 0);
+
+    tap("btn_secondary");
+    tap("btn_primary");
+    CHECK(client.count(helix::kPlrDiscardRpc) == 1);
+}

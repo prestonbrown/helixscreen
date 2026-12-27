@@ -171,21 +171,12 @@ PlrPromptStrings plr_prompt_strings(const helix::PlrRecoveryPlan& plan,
     return plan.resume_layer_approximate ? approximate : standard;
 }
 
-void show_plr_recovery_prompt(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& plan) {
-    if (!api) {
-        spdlog::warn("[PLR] show_plr_recovery_prompt: api is null — skipping");
-        return;
-    }
-    if (!plan.resume_allowed()) {
-        // Showing a Resume button that must refuse is worse than showing
-        // nothing. evaluate_offer already filters this; belt and braces.
-        spdlog::warn("[PLR] show_plr_recovery_prompt: plan has no authorized resume — skipping");
-        return;
-    }
+namespace {
 
-    g_active_plan = plan;
-    helix::usage::count(helix::usage::Action::PlrRecoveryOffered);
+void confirm_plr_discard(IMoonrakerAPI* api);
 
+/// The offer for g_active_plan.
+void show_offer_dialog(IMoonrakerAPI* api) {
     // Literals stay here (the translation extractor needs them lexically next to
     // lv_tr); only the choice between them is factored out, so it can be tested
     // without the XML engine. Rationale for the split copy: plr_prompt_strings().
@@ -198,11 +189,12 @@ void show_plr_recovery_prompt(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& 
         lv_tr("The printer lost power while printing {}. Resume where it left off?"),
         lv_tr("The printer lost power during a print. It can resume where it left off.")};
 
-    const PlrPromptStrings chosen = plr_prompt_strings(plan, approximate, standard);
-    std::string body = plr_prompt_body(plan.recovery_file, chosen.with_file, chosen.generic);
+    const PlrPromptStrings chosen = plr_prompt_strings(g_active_plan, approximate, standard);
+    std::string body =
+        plr_prompt_body(g_active_plan.recovery_file, chosen.with_file, chosen.generic);
 
     ConfirmOptions opts;
-    opts.on_cancel = [api] { run_plr_discard(api, g_active_plan); };
+    opts.on_cancel = [api] { confirm_plr_discard(api); };
     opts.cancel_text = lv_tr("Discard");
 
     // Resume = primary/confirm, Discard = secondary/cancel. modal_confirm closes
@@ -219,7 +211,37 @@ void show_plr_recovery_prompt(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& 
     }
 
     spdlog::info("[PLR] Recovery prompt shown (backend={}, recovery_file='{}')",
-                 plr_backend_name(plan.backend), plan.recovery_file);
+                 plr_backend_name(g_active_plan.backend), g_active_plan.recovery_file);
+}
+
+/// A discarded print can never be resumed, so it asks once more; keeping it goes back to the offer.
+void confirm_plr_discard(IMoonrakerAPI* api) {
+    ConfirmOptions opts;
+    opts.destructive = true;
+    opts.cancel_text = lv_tr("Keep");
+    opts.on_cancel = [api] { show_offer_dialog(api); };
+    modal_confirm(
+        lv_tr("Discard this print?"), lv_tr("It can't be resumed later."), ModalSeverity::Warning,
+        lv_tr("Discard"), [api] { run_plr_discard(api, g_active_plan); }, opts);
+}
+
+} // namespace
+
+void show_plr_recovery_prompt(IMoonrakerAPI* api, const helix::PlrRecoveryPlan& plan) {
+    if (!api) {
+        spdlog::warn("[PLR] show_plr_recovery_prompt: api is null — skipping");
+        return;
+    }
+    if (!plan.resume_allowed()) {
+        // Showing a Resume button that must refuse is worse than showing
+        // nothing. evaluate_offer already filters this; belt and braces.
+        spdlog::warn("[PLR] show_plr_recovery_prompt: plan has no authorized resume — skipping");
+        return;
+    }
+
+    g_active_plan = plan;
+    helix::usage::count(helix::usage::Action::PlrRecoveryOffered);
+    show_offer_dialog(api);
 }
 
 } // namespace helix::ui
