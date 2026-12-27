@@ -4,7 +4,10 @@
 
 #include "core/text_io.h"
 #include "json_utils.h"
+#include "klipper_extruder_naming.h"
 #include "printer_discovery.h"
+
+#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <array>
@@ -34,20 +37,15 @@ bool has_object(const PrinterDiscovery& hw, std::string_view name) {
 // heats with its own [heater_generic Nozzle_<n>], also while docked.
 constexpr const char* kM1dExtruder = "flexible_extruder";
 
-bool m1d_detect(const PrinterDiscovery& hw) {
-    return has_object(hw, "nozzle_changer") && has_object(hw, kM1dExtruder) &&
-           has_object(hw, "heater_generic Nozzle_1");
-}
-
 ToolHeater m1d_tool(int number) {
     if (number == 0) {
-        return {"extruder", "fan_generic fan0"};
+        return {"extruder", "fan_generic fan0", "extruder"};
     }
-    return {"heater_generic Nozzle_" + std::to_string(number), "fan_generic fan1"};
+    return {"heater_generic Nozzle_" + std::to_string(number), "fan_generic fan1", kM1dExtruder};
 }
 
 const std::array<Provider, 1> kProviders = {{
-    {"Sovol M1D", m1d_detect, kM1dExtruder, m1d_tool},
+    {"Sovol M1D", is_sovol_m1d, kM1dExtruder, m1d_tool},
 }};
 
 const Provider* match(const PrinterDiscovery& hw) {
@@ -59,14 +57,12 @@ const Provider* match(const PrinterDiscovery& hw) {
     return nullptr;
 }
 
-/// The name Klipper's heater commands and bound_heater use: the last word of the
-/// section name.
-std::string_view short_name(std::string_view object) {
-    const auto space = object.rfind(' ');
-    return space == std::string_view::npos ? object : object.substr(space + 1);
-}
-
 } // namespace
+
+bool is_sovol_m1d(const PrinterDiscovery& hw) {
+    return has_object(hw, "nozzle_changer") && has_object(hw, kM1dExtruder) &&
+           has_object(hw, "heater_generic Nozzle_1");
+}
 
 Layout resolve(const PrinterDiscovery& hw) {
     const Provider* provider = match(hw);
@@ -82,6 +78,9 @@ Layout resolve(const PrinterDiscovery& hw) {
         ToolHeater tool = number ? provider->tool(*number) : ToolHeater{};
         if (tool.heater.empty() || !has_object(hw, tool.heater)) {
             // A tool this table cannot place would heat some other tool's nozzle.
+            spdlog::warn("[ToolHeaters] {}: tool '{}' has no known heater ('{}' not found), so "
+                         "no tool gets one of its own",
+                         provider->name, name, tool.heater);
             return {};
         }
         layout.tools.push_back(std::move(tool));
@@ -108,7 +107,7 @@ std::optional<std::string> borrowed_heater(const Layout& layout, const nlohmann:
         return std::nullopt;
     }
     for (const ToolHeater& tool : layout.tools) {
-        if (short_name(tool.heater) == short_name(*bound)) {
+        if (heater_short_name(tool.heater) == heater_short_name(*bound)) {
             return tool.heater;
         }
     }

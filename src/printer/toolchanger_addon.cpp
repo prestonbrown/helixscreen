@@ -7,6 +7,7 @@
 #include "json_utils.h"
 #include "macro_param_cache.h"
 #include "printer_discovery.h"
+#include "tool_heaters.h"
 #include "zmod_color_status.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -396,8 +397,7 @@ std::string zr_clean_gcode(const PrinterDiscovery& hw) {
 // moves the bookkeeping and leaves the old nozzle on the carriage. Nothing unmounts to
 // an empty carriage. Its homing_override ends in INITIALIZE_TOOLCHANGER.
 bool m1d_detect(const PrinterDiscovery& hw) {
-    return hw.has_tool_changer() && printer_has_object(hw, "nozzle_changer") &&
-           hw.has_macro("_T_INNER");
+    return tool_heaters::is_sovol_m1d(hw) && hw.has_tool_changer() && hw.has_macro("_T_INNER");
 }
 
 const std::vector<Provider>& providers() {

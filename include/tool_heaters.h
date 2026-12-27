@@ -31,6 +31,7 @@ namespace helix::tool_heaters {
 struct ToolHeater {
     std::string heater; ///< Whole object name, which is also the nozzle's key everywhere
     std::string fan;    ///< Part fan that cools for this tool, or empty
+    std::string motor;  ///< The Klipper extruder that pushes filament for this tool
 };
 
 /// How the connected printer heats its tools. Empty on every printer whose tools
@@ -46,6 +47,10 @@ struct Layout {
         return tools.empty();
     }
 };
+
+/// Sovol M1D: a fixed head plus a dock of nozzles that one extruder motor feeds. The one
+/// test for the machine's hardware; helix::toolchanger_addon asks it too.
+[[nodiscard]] bool is_sovol_m1d(const PrinterDiscovery& hw);
 
 /// The layout of the printer @p hw describes.
 [[nodiscard]] Layout resolve(const PrinterDiscovery& hw);

@@ -404,8 +404,8 @@ switches on from the Klipper object list, and no other printer matches.
 
 | Question | Where | Detected by |
 |----------|-------|-------------|
-| Swap commands | the M1D row in `src/printer/toolchanger_addon.cpp#providers` | `toolchanger` + `nozzle_changer` + macro `_T_INNER` |
-| Each tool's heater and fan | the M1D row in `src/printer/tool_heaters.cpp#kProviders` | `nozzle_changer` + `flexible_extruder` + `heater_generic Nozzle_1` |
+| Swap commands | the M1D row in `src/printer/toolchanger_addon.cpp#providers` | `is_sovol_m1d()` + `toolchanger` + macro `_T_INNER` |
+| Each tool's heater and fan | the M1D row in `src/printer/tool_heaters.cpp#m1d_tool` | `is_sovol_m1d()`: `nozzle_changer` + `flexible_extruder` + `heater_generic Nozzle_1` |
 | Printer model | `sovol_m1d` in `assets/config/printer_database.json` | `nozzle_changer`, `flexible_extruder` |
 
 - **Mount is `T<n>`.** `SELECT_TOOL` alone only moves klipper-toolchanger's bookkeeping and leaves
@@ -416,10 +416,23 @@ switches on from the Klipper object list, and no other printer matches.
 - **A nozzle is known by its heater.** `helix::tool_heaters` gives T1-T6 the key
   `heater_generic Nozzle_<n>` in `ToolState` and `PrinterTemperatureState`, so each is a head with
   its own label, reading and target.
+- **Key, heater and motor are three questions.** `ToolInfo::extruder_name` is the nozzle's key,
+  `ToolInfo::effective_heater()` its heater, `ToolInfo::motor()` the Klipper extruder that pushes
+  its filament (`flexible_extruder` for T1-T6, the key itself on every other printer).
+  `ToolState::head_number_for_nozzle()` turns a key into a tool number and answers nothing when no
+  tool holds it: a caller refuses then, and never stands in T0.
+- **`HEATER=` takes the short name** (`heater_short_name()`: `Nozzle_3`), `TEMPERATURE_WAIT SENSOR=`
+  the whole section name in quotes (`heat_wait_line()`).
 - **The active nozzle** is `toolhead.extruder`, except where that names the shared extruder: then
   it is the heater in `flexible_extruder.bound_heater`. The binding is empty while one nozzle is
-  put down and the next picked up; the last one stands until then.
-- **Pressure advance** belongs to the shared motor, so the lane applier leaves T1-T6 alone.
+  put down and the next picked up; the last one stands until then. When none was known, on
+  connecting with an empty carriage or coming from T0, `active_extruder_name()` is empty: "no
+  nozzle is mounted", and nothing that heats the active nozzle runs.
+- **Pressure advance** belongs to the shared motor, so the lane applier leaves T1-T6 alone and the
+  tuner refuses them: a nozzle's status reports no value to read back, and a saved value would
+  change all six.
+- **Extrusion minimum** is `[flexible_extruder] min_extrude_temp`, asked for by motor
+  (`extrusion_floor_c()`).
 
 ## Reforge on the Creator 5 Pro
 

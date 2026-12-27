@@ -271,6 +271,9 @@ void ToolState::init_tools(const helix::PrinterDiscovery& hardware) {
                 const auto& own = own_heaters.tools[static_cast<size_t>(i)];
                 tool.extruder_name = own.heater;
                 tool.heater_name = own.heater;
+                if (own.motor != own.heater) {
+                    tool.shared_motor = own.motor;
+                }
                 if (!own.fan.empty()) {
                     tool.fan_name = own.fan;
                 }
@@ -431,6 +434,7 @@ void ToolState::set_ams_topology(const ToolTopology& topo) {
             if (hardware) {
                 t.extruder_name = hardware->extruder_name;
                 t.heater_name = hardware->heater_name;
+                t.shared_motor = hardware->shared_motor;
                 t.fan_name = hardware->fan_name;
                 t.gcode_offsets = hardware->gcode_offsets;
             }
@@ -1207,6 +1211,27 @@ std::string ToolState::extruder_name_for_tool(int tool_index) const {
         return {};
     }
     return tools_[static_cast<size_t>(tool_index)].extruder_name.value_or("");
+}
+
+std::optional<int> ToolState::head_number_for_nozzle(const std::string& nozzle) const {
+    if (const auto number = tool_number_for_extruder(nozzle)) {
+        return number;
+    }
+    for (const auto& tool : object_tools()) {
+        if (tool.extruder_name == nozzle) {
+            return tool.index;
+        }
+    }
+    return has_multiple_extruders() ? std::nullopt : std::optional<int>(0);
+}
+
+std::string ToolState::motor_for_nozzle(const std::string& nozzle) const {
+    for (const auto& tool : object_tools()) {
+        if (tool.shared_motor && tool.extruder_name == nozzle) {
+            return *tool.shared_motor;
+        }
+    }
+    return nozzle;
 }
 
 std::string ToolState::display_label_for_extruder(const std::string& extruder_name) const {
