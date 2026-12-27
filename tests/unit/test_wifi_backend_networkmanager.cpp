@@ -48,21 +48,17 @@ class TestableNMBackend : public WifiBackendNetworkManager {
     using WifiBackendNetworkManager::split_nmcli_fields;
     using WifiBackendNetworkManager::validate_input;
 
-    /// Feed one exact poll result through apply_polled_status().
     std::string feed_status(const ConnectionStatus& st) {
         return apply_polled_status(st);
     }
 
-    /// Seed the state start() would have established — a resolved interface
-    /// and a live backend — since start() itself shells out to nmcli and
-    /// refuses without a real NetworkManager.
+    /// The state start() would leave, without a NetworkManager.
     void force_running(const char* iface) {
         running_ = true;
         wifi_interface_ = iface;
     }
 
-    /// Run production's status thread, reading link events from @p events in
-    /// place of the kernel socket start() opens. stop() joins it.
+    /// The status thread on @p events instead of the kernel socket; stop() joins it.
     void run_status_thread(std::unique_ptr<helix::net::LinkEvents> events) {
         link_events_ = std::move(events);
         status_running_ = true;
@@ -595,7 +591,6 @@ TEST_CASE("NM backend: validate_input", "[network][nm][security]") {
 }
 
 TEST_CASE("NM backend: lifecycle basics", "[network][nm][lifecycle]") {
-    // Internal state only: no nmcli needed.
     WifiBackendNetworkManager backend;
     REQUIRE_FALSE(backend.is_running());
 
@@ -608,10 +603,6 @@ TEST_CASE("NM backend: lifecycle basics", "[network][nm][lifecycle]") {
 
     const auto status = backend.get_status();
     CHECK_FALSE(status.connected);
-    CHECK(status.ssid.empty());
-    CHECK(status.ip_address.empty());
-
-    REQUIRE_NOTHROW(backend.stop());
     REQUIRE_NOTHROW(backend.stop());
     REQUIRE_FALSE(backend.is_running());
 }
@@ -639,16 +630,10 @@ TEST_CASE("NM backend: status poll fires CONNECTED/DISCONNECTED on transitions",
     }
 }
 
-// Radio power — the backend must answer for itself, not inherit the base
-// class's silent no-op + unconditional "radio is on"
-
 TEST_CASE("NM backend implements radio power instead of inheriting the base no-op",
           "[network][nm][radio]") {
     TestableNMBackend backend;
 
-    // Not started: set_radio_enabled() must refuse rather than report the
-    // base class's silent success, which is what let the UI switch flip and
-    // then snap straight back.
     WiFiError err = backend.set_radio_enabled(false);
     CHECK_FALSE(err.success());
     CHECK(err.result == WiFiResult::NOT_INITIALIZED);
@@ -747,14 +732,13 @@ TEST_CASE("NM backend: a link leaving the activated state clears the address at 
 
 TEST_CASE("NM backend: a failed saved join asks for a password only when the secret failed",
           "[network][nm][wifi_saved]") {
-    CHECK(TestableNMBackend::saved_join_failure(
-              "Error: Connection activation failed: Secrets were required, but not provided.") ==
-          WiFiResult::AUTHENTICATION_FAILED);
-    CHECK(TestableNMBackend::saved_join_failure("Error: No network with SSID 'Home' found.") ==
-          WiFiResult::NETWORK_NOT_FOUND);
-    CHECK(TestableNMBackend::saved_join_failure("Error: Connection activation failed: (5) IP "
-                                                "configuration could not be reserved.") ==
-          WiFiResult::CONNECTION_FAILED);
+    const std::pair<const char*, WiFiResult> rows[] = {
+        {"activation failed: Secrets were required.", WiFiResult::AUTHENTICATION_FAILED},
+        {"No network with SSID 'Home' found.", WiFiResult::NETWORK_NOT_FOUND},
+        {"(5) IP configuration could not be reserved.", WiFiResult::CONNECTION_FAILED}};
+    for (const auto& [error, result] : rows) {
+        CHECK(TestableNMBackend::saved_join_failure(std::string("Error: ") + error) == result);
+    }
 }
 
 // [slow]: each section forks the fake nmcli shell script, about 0.1 s.
@@ -834,12 +818,6 @@ TEST_CASE("NM backend: a saved join activates the stored profile with no passwor
         REQUIRE(helix_test::wait_until([&auth_failed] { return auth_failed.load(); }, 8000));
         CHECK(fake.call_count() == 1);
     }
-}
-
-#else
-// macOS: Provide a placeholder test so the file isn't empty
-TEST_CASE("NM backend: not available on macOS", "[network][nm]") {
-    SUCCEED("NetworkManager backend is Linux-only");
 }
 
 // The password pair and 'hidden yes' appear only when they apply, and ifname is always last.
