@@ -911,9 +911,10 @@ class PrinterDiscovery {
         return heater_controls_in_config_;
     }
 
-    /// Whether the firmware lets @p heater be calibrated; true before discovery.
+    /// Whether the firmware lets @p heater be calibrated; true before discovery. An empty
+    /// name (no nozzle mounted) is nothing to calibrate.
     [[nodiscard]] bool pid_calibrate_allowed(const std::string& heater) const {
-        return pid_locked_heaters_.count(heater) == 0;
+        return !heater.empty() && pid_locked_heaters_.count(heater) == 0;
     }
 
     /// Read whether the firmware runs its print-start macro before streaming
@@ -1394,7 +1395,7 @@ class PrinterDiscovery {
     std::optional<ProbeXYOffset> probe_xy_offset_;          ///< Z probe x_offset/y_offset
     calibration::ConfigResults calibration_in_config_;      ///< From configfile.settings
     calibration::HeaterControls heater_controls_in_config_; ///< From configfile.settings
-    std::set<std::string> pid_locked_heaters_;              ///< From configfile.settings
+    calibration::HeaterNames pid_locked_heaters_;           ///< From configfile.settings
     std::optional<double> z_position_endstop_;              ///< stepper_z position_endstop (mm)
     bool firmware_runs_start_macro_before_file_ = false;    ///< start_macro_injection.h
     int chamber_fan_resting_deci_ = 0; ///< Cooling fan's configured resting/off target

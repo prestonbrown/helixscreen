@@ -3,6 +3,8 @@
 
 #include "pid_calibrate_tolerance.h"
 
+#include "klipper_extruder_naming.h"
+
 #include <spdlog/fmt/fmt.h>
 
 namespace helix::pid {
@@ -24,10 +26,8 @@ std::optional<double> calibrate_tolerance(bool takes_tolerance, std::string_view
 }
 
 std::string calibrate_command(bool takes_tolerance, std::string_view heater, int target_c) {
-    // Klipper looks a heater up by the last word of its section name.
-    const auto space = heater.rfind(' ');
-    const auto name = space == std::string_view::npos ? heater : heater.substr(space + 1);
-    std::string cmd = fmt::format("PID_CALIBRATE HEATER={} TARGET={}", name, target_c);
+    std::string cmd =
+        fmt::format("PID_CALIBRATE HEATER={} TARGET={}", heater_short_name(heater), target_c);
     if (const auto tolerance = calibrate_tolerance(takes_tolerance, heater)) {
         cmd += fmt::format(" TOLERANCE={:.2f}", *tolerance);
     }

@@ -92,6 +92,19 @@ namespace helix {
 }
 
 /**
+ * @brief The name Klipper's heater commands take in `HEATER=`, and that its status
+ *        fields give a heater: the last word of the section name.
+ *
+ * "heater_generic Nozzle_3" is "Nozzle_3"; a name without a section type, such as
+ * "extruder" or "heater_bed", is itself. `TEMPERATURE_WAIT SENSOR=` takes the whole
+ * section name instead (heat_wait_line()).
+ */
+[[nodiscard]] inline std::string_view heater_short_name(std::string_view object) {
+    const auto space = object.rfind(' ');
+    return space == std::string_view::npos ? object : object.substr(space + 1);
+}
+
+/**
  * @brief The Klipper extruder object name for a tool number: "extruder" for 0,
  *        "extruderN" for N.
  *
