@@ -354,7 +354,7 @@ class WifiBackendNetworkManager : public WifiBackend {
                                       std::chrono::steady_clock::time_point now);
     };
 
-    /// Whether the interface stays activated on `ssid`, DHCP answered or not,
+    /// Whether the interface stays connected to `ssid`, address and all,
     /// which nmcli's exit 0 alone does not show. Waits for up to
     /// join_settle_time_ but not past `deadline`.
     JoinCheck join_held(const std::string& ssid, std::chrono::steady_clock::time_point deadline);
