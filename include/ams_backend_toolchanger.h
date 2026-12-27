@@ -910,6 +910,9 @@ class AmsBackendToolChanger : public AmsEngineBackend,
     helix::toolchanger_addon::LaneFeed lane_feed_;
     /// Everything the lane feeder has said, merged across frames.
     helix::toolchanger_addon::LaneFeedReading lane_feed_state_;
+    /// The feeder's activity never ended and was shown as an error. Once a new operation clears
+    /// that error, the same activity no longer shows, until the feeder reports a change.
+    bool lane_feed_gave_up_ = false;
     /// Heads a completed mount-to-feed Load left filament in, by head; an
     /// Unload that completes clears its heads. Guarded by mutex_.
     std::vector<bool> fed_heads_;
@@ -1041,6 +1044,10 @@ class AmsBackendToolChanger : public AmsEngineBackend,
     /// Whether the feeder has filament for @p slot_index; nullopt when no channel
     /// serves it or its switch was never reported. Caller holds mutex_.
     [[nodiscard]] std::optional<bool> lane_fed_locked(int slot_index) const;
+
+    /// Drop what the lane feeder was doing, after a restart or a lost connection; the next full
+    /// status states it again. Caller holds mutex_.
+    void forget_lane_feed_activity_locked();
 
     /// What the lane feeder is doing: LOADING, UNLOADING or IDLE. Caller holds mutex_.
     [[nodiscard]] AmsAction lane_feed_action_locked() const;

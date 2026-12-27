@@ -1298,6 +1298,10 @@ void AmsBackendToolChanger::expire_action_locked() {
     // where klipper-toolchanger rests until the first tool is picked.
     if (!feed_active_ && changer_action_ != AmsAction::RESETTING) {
         AmsEngineBackend::expire_action_locked();
+        if (job_.stuck() && changer_action_ == AmsAction::IDLE &&
+            lane_feed_action_locked() != AmsAction::IDLE) {
+            lane_feed_gave_up_ = true;
+        }
     }
 }
 
@@ -1314,7 +1318,8 @@ void AmsBackendToolChanger::show_operation_locked() {
     // The feeder shows only when nothing else does: a tool change of ours or the
     // changer's own says more than the feed inside it.
     if (const AmsAction feeding = lane_feed_action_locked();
-        feeding != AmsAction::IDLE && changer_action_ == AmsAction::IDLE && !job_.running()) {
+        feeding != AmsAction::IDLE && changer_action_ == AmsAction::IDLE && !job_.running() &&
+        (!lane_feed_gave_up_ || job_.stuck())) {
         report_action_locked(feeding,
                              slot_for_channel_locked(lane_feed_state_.channel.value_or(-1)));
         if (system_info_.action != AmsAction::ERROR) {
@@ -1917,6 +1922,9 @@ void AmsBackendToolChanger::parse_tool_state(const std::string& tool_name,
 void AmsBackendToolChanger::apply_lane_feed_locked(
     const helix::toolchanger_addon::LaneFeedReading& reading) {
     auto& state = lane_feed_state_;
+    if (reading.channel || reading.loading || reading.unloading) {
+        lane_feed_gave_up_ = false;
+    }
     if (reading.tool_channels) {
         state.tool_channels = reading.tool_channels;
     }
@@ -1961,6 +1969,13 @@ std::optional<bool> AmsBackendToolChanger::lane_fed_locked(int slot_index) const
         }
     }
     return std::nullopt;
+}
+
+void AmsBackendToolChanger::forget_lane_feed_activity_locked() {
+    lane_feed_state_.channel.reset();
+    lane_feed_state_.loading.reset();
+    lane_feed_state_.unloading.reset();
+    lane_feed_gave_up_ = false;
 }
 
 AmsAction AmsBackendToolChanger::lane_feed_action_locked() const {
@@ -3154,6 +3169,7 @@ void AmsBackendToolChanger::on_klipper_restarted() {
         // Whatever the changer was doing died with it.
         last_operation_word_.clear();
         toolchanger_acts_ = false;
+        forget_lane_feed_activity_locked();
         if (ams_action_is_busy(changer_action_)) {
             report_changer_locked(AmsAction::IDLE);
         }
@@ -3176,6 +3192,7 @@ void AmsBackendToolChanger::on_connection_lost() {
         std::lock_guard<std::mutex> lock(mutex_);
         last_operation_word_.clear();
         toolchanger_acts_ = false;
+        forget_lane_feed_activity_locked();
         klipper_printing_.reset();
         // A swap still showing may still be running: the frames after the
         // reconnect decide, and the grace starts again from the drop.

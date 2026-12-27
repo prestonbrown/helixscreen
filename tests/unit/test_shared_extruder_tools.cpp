@@ -11,6 +11,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/registered_backend.h"
+#include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "../ui_test_utils.h"
 #include "gcode_wait_line.h"
@@ -24,6 +25,7 @@
 #include "toolchanger_addon.h"
 #include "tuning_test_print.h"
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -154,7 +156,18 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(tc.get_system_info().action == AmsAction::UNLOADING);
     tc.feed(json{{"auxiliary_feed", {{"unloading", false}}}});
     CHECK(tc.get_system_info().action == AmsAction::IDLE);
-    CHECK(tc.change_tool(3).success());
+
+    // A feeder that never says it finished turns into an error once, and stops holding off tool
+    // changes.
+    tc.feed(json{{"auxiliary_feed", {{"loading", true}}}});
+    ToolChangerTestAccess::age_action(tc, std::chrono::minutes(60));
+    tc.feed(json{{"auxiliary_feed", {{"switch_states", {true, true, true, true, true, true}}}}});
+    CHECK(tc.get_system_info().action == AmsAction::ERROR);
+    REQUIRE(tc.change_tool(3).success());
+    tc.ack(0);
+    tc.feed_status("ready", 3);
+    CHECK(tc.get_system_info().action == AmsAction::IDLE);
+    CHECK(tc.change_tool(4).success());
 }
 
 TEST_CASE("Shared extruder: every tool is a head of its own and preheats its own heater",
