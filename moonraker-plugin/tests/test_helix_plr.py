@@ -1425,6 +1425,7 @@ class FakePrinter:
 
     def __init__(self):
         self.settings = {}
+        self.config = {}
         self.bed = 55.0
         self.chamber = 25.0
         self.nozzle = 25.0
@@ -1516,7 +1517,7 @@ class FakePrinter:
                 "bed_mesh": {"mesh_min": [10.0, 10.0], "mesh_max": [210.0, 210.0]},
                 "stepper_x": {"position_endstop": 220.0},
                 "stepper_y": {"position_endstop": 220.0},
-                **self.settings}}
+                **self.settings}, "config": self.config}
         return out
 
 
@@ -1533,17 +1534,27 @@ def sent(helix):
 def test_the_plan_brings_back_the_skew_correction_the_print_had(plr, resume, name, on, skew):
     record = plr.store.load()
     record.update(skew=name, skew_on=on)
-    plr.printer.settings = {"skew_correction": {}, "skew_correction lantern": {  # Klipper's lower case
-        "xy_skew": 0.005, "xz_skew": 0.0, "yz_skew": 0.0}}
+    # Klipper's settings lower the names, so the last of two profiles stays, and
+    # leave out a section with no options.
+    plr.printer.settings = {"skew_correction lantern": {
+        "xy_skew": 0.1, "xz_skew": 0.0, "yz_skew": 0.0}}
+    plr.printer.config = {"skew_correction": {}}
+    for profile, xy in (("Lantern", "0.005"), ("LANTERN", "0.1")):
+        plr.printer.config["skew_correction " + profile] = {
+            "xy_skew": xy, "xz_skew": "0.0", "yz_skew": "0.0"}
     plr.store.write(fit_record(record)[0])
     plan = run(plr.handle_plan(Req()))
     assert plr._plan.skew == skew
     assert ("accept_skew_unknown" in plan["requires"]) is (skew is None)
+    assert plr._plan.park_xy == ((215.0, 215.0) if skew is None else (220.0, 220.0))
+    if skew:
+        assert plr._skew_factors(record) == (0.005, 0.0, 0.0)
 
 
 def test_a_save_that_does_not_tell_about_skew_keeps_the_last_answer_for_a_while(plr):
     added(plr)
-    plr.gantry_settings = {"skew_correction lantern": {"xy_skew": 0.005, "xz_skew": 0, "yz_skew": 0}}
+    plr.skew_sections = {"skew_correction Lantern": {
+        "xy_skew": "0.005", "xz_skew": "0.0", "yz_skew": "0.0"}}
 
     def saved(position, dt, head_x):
         status = printing_status(position)

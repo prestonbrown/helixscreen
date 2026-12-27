@@ -607,6 +607,8 @@ publishes both ends in one status frame, `toolhead.position` and
    (`skew_applied`) and stores `skew_on`; a frame that does not tell keeps the last answer
    for `SKEW_KEEP_S`. The resume parks and purges uncorrected, then loads the profile, or
    keeps it cleared, before the nozzle goes to the part.
+   The sections are read from `configfile.config`: `settings` leaves out one without
+   options and lowers names, which merges profiles that differ only in case.
    With `[skew_correction]` configured and no answer, the plan carries `skew_unknown` and
    needs `accept_skew_unknown`. That is a profile loaded but never saved with
    `SAVE_CONFIG`, `SET_SKEW` with measured lengths, or a vendor Klipper whose
