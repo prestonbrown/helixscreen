@@ -316,7 +316,7 @@ On printers whose firmware keeps the Z-offset itself (FlashForge with ZMOD, for 
 
 HelixScreen picks the right calibration command for your setup (`PROBE_CALIBRATE`, `Z_ENDSTOP_CALIBRATE`, or `SET_GCODE_OFFSET`) based on your printer's detected probe configuration.
 
-> **Optional macro `_ZOFFSET_CAL_PREPARE`:** on printers that keep the offset with `SET_GCODE_OFFSET`, HelixScreen runs this macro, if you define it, after moving over the plate center and before lowering to Z0.1. Use it if Z=0 after homing is not at the bed, for example to load a bed mesh.
+> **Optional macro `_ZOFFSET_CAL_PREPARE`:** on printers that keep the offset with `SET_GCODE_OFFSET`, HelixScreen runs this macro, if you define it, after moving over the plate center and before lowering to Z0.1. Use it if Z=0 after homing is not at the bed, for example to load a bed mesh. The macro must not move X or Y or set the G-code offset itself.
 
 > **Quick access:** A **Z Calibration** button is also available on the Controls panel for one-tap access.
 

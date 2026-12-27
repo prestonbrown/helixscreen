@@ -960,7 +960,8 @@ void ZOffsetCalibrationPanel::begin_probe_sequence() {
         // is not at the bed defines this macro to put it there first.
         std::string gcode = approach.gcode;
         if (api_->hardware().has_macro("_ZOFFSET_CAL_PREPARE")) {
-            gcode += "_ZOFFSET_CAL_PREPARE\n";
+            // G90 again: a macro that ends in G91 would make the lowering relative.
+            gcode += "_ZOFFSET_CAL_PREPARE\nG90\n";
         }
         gcode += "G1 Z0.1 F300";
         // The accept sets the offset absolutely, so the paper test must run

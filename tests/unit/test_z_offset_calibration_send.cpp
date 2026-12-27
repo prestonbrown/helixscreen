@@ -699,7 +699,7 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     helix::PrinterDiscovery prep;
     prep.parse_objects(json::array({"gcode_macro _ZOFFSET_CAL_PREPARE"}));
     CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1", std::move(prep))
-              .find("_ZOFFSET_CAL_PREPARE\nG1 Z0.1") != std::string::npos);
+              .find("_ZOFFSET_CAL_PREPARE\nG90\nG1 Z0.1") != std::string::npos);
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
