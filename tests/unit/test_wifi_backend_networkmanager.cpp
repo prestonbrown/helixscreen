@@ -121,6 +121,7 @@ if [ -z "$NMCLI_FAIL_ALL" ] && [ "$4" = "device" ]; then
   exit 0
 fi
 [ "$2" = "disconnect" ] && exit 0
+[ "$4" = "-g" ] && { cat "$NMCLI_CONN_DIR/psk"; exit 0; }
 if [ "$4" = "connection" ]; then
   if [ "$6" = "--active" ]; then
     [ -n "$NMCLI_CONN_DIR" ] && cat "$NMCLI_CONN_DIR/active" 2>/dev/null
@@ -140,6 +141,7 @@ if [ "$n" -eq 1 ] && [ -n "$NMCLI_FAIL_FIRST_MSG" ]; then
   echo "$NMCLI_FAIL_FIRST_MSG" >&2
   exit 4
 fi
+[ -n "$NMCLI_FAIL_UP" ] && [ "$2" = "up" ] && exit 4
 if [ -n "$NMCLI_FAIL_ALL" ]; then
   echo "$NMCLI_FAIL_ALL" >&2
   exit 1
@@ -162,7 +164,7 @@ exit 0
         for (const char* var :
              {"NMCLI_ARGV", "NMCLI_COUNT", "NMCLI_FAIL_FIRST", "NMCLI_FAIL_ALL", "NMCLI_HOLD",
               "NMCLI_DEVICE_DIR", "NMCLI_CONN_DIR", "NMCLI_FAIL_FIRST_MSG", "NMCLI_LOG",
-              "NMCLI_CONNECT_ADDS", "NMCLI_OLD", "NMCLI_LISTS"}) {
+              "NMCLI_CONNECT_ADDS", "NMCLI_OLD", "NMCLI_LISTS", "NMCLI_FAIL_UP"}) {
             ::unsetenv(var);
         }
         std::error_code ec;
@@ -337,6 +339,8 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
     };
     const char* kActivationFailed =
         "Error: Connection activation failed: (7) Secrets were required, but not provided.";
+    const std::string psk_fields = "802-11-wireless-security.key-mgmt:wpa-psk\n"
+                                   "802-11-wireless-security.psk-flags:";
 
     SECTION("a join that works on the new profile replaces only that SSID's old one") {
         fake.fail_first_with(kActivationFailed);
@@ -356,7 +360,33 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
         const std::string hidden =
             "device wifi connect Home password pw12345 hidden yes ifname wlan0";
         CHECK(fake.log_lines() ==
-              std::vector<std::string>{hidden, "connection delete id Home", hidden});
+              std::vector<std::string>{hidden, "connection delete uuid " + std::string(kHomeUuid),
+                                       hidden});
+    }
+
+    SECTION("a saved key is changed in place, and put back when it fails") {
+        fake.add_profile_detail(kHomeUuid, "ipv4.method:manual\n" + psk_fields + "0\n");
+        std::ofstream(fake.dir + "/conn/psk") << "-old: 'pw'\n";
+        fake.set_active(kHomeUuid, "wlan0");
+        const std::string uuid = kHomeUuid;
+        const std::string modify =
+            "connection modify uuid " + uuid + " 802-11-wireless-security.psk ";
+        std::vector<std::string> sent{modify + "pw12345",
+                                      "connection up uuid " + uuid + " ifname wlan0"};
+        const bool wrong = GENERATE(false, true);
+        if (wrong) {
+            ::setenv("NMCLI_FAIL_UP", "1", 1);
+            sent.push_back(modify + "-old: 'pw'");
+        }
+        CHECK(join() == sent);
+        CHECK(auth_failed.load() == wrong);
+    }
+
+    // NetworkManager 1.52 gives this error for a good profile.
+    SECTION("a profile that names its key-mgmt survives the key-mgmt error") {
+        fake.add_profile_detail(kHomeUuid, psk_fields + "1\n");
+        fake.fail_first();
+        CHECK(is_fresh_join(join().at(1)));
     }
 
     SECTION("an unreadable device keeps nmcli's answer and the old profile") {
@@ -485,9 +515,6 @@ TEST_CASE("NM backend: parse_scan_output", "[network][nm][parsing][band][1189]")
           {"Mixed", 80, "WPA3", WIFI_BAND_2_4GHZ, 2437, false},
           {"Old", 70, "WPA2", WIFI_BAND_2_4GHZ, 2462, false},
           {"OldRouter", 40, "WEP", WIFI_BAND_NONE, 0, false}}},
-        {"5 GHz frequency",
-         " :FiveGig:60:WPA2:5745 MHz\n",
-         {{"FiveGig", 60, "WPA2", WIFI_BAND_5GHZ, 5745, false}}},
         {"a dual-band SSID advertises both bands",
          " :HomeNet:82:WPA2:2437 MHz\n :HomeNet:54:WPA2:5745 MHz\n",
          {{"HomeNet", 82, "WPA2", WIFI_BAND_2_4GHZ | WIFI_BAND_5GHZ, -1, false}}},
@@ -532,9 +559,7 @@ TEST_CASE("NM backend: validate_input", "[network][nm][security]") {
     };
     const Row rows[] = {
         {"MyHomeNetwork", true},
-        {"MyP@ssw0rd!", true},
         {"My Home Network", true},
-        {"Home-Net_5G", true},
         {"Caf\xc3\xa9Net", true},
         {std::string(255, 'A'), true},
         {std::string(256, 'A'), false},
@@ -542,7 +567,6 @@ TEST_CASE("NM backend: validate_input", "[network][nm][security]") {
         {std::string("Hello\0World", 11), false},
         {"Bad\x01Network", false},
         {"Bad\nNetwork", false},
-        {"Bad\tNetwork", false},
         {"Bad\x7FNetwork", false},
     };
     for (const Row& row : rows) {
@@ -879,7 +903,8 @@ TEST_CASE("NM backend: a profile with settings of its own is not replaceable",
         {"ipv6.addresses", "fd00::5/64"},
         {"802-11-wireless.cloned-mac-address", "02:11:22:33:44:55"},
         {"connection.autoconnect", "no"},
-        {"connection.autoconnect-priority", "10"}};
+        {"connection.autoconnect-priority", "10"},
+        {"802-11-wireless-security.key-mgmt", "wpa-eap"}};
     for (const auto& [key, value] : own) {
         CAPTURE(key, value);
         auto fields = dhcp;

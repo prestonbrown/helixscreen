@@ -325,31 +325,51 @@ class WifiBackendNetworkManager : public WifiBackend {
                                      bool is_hidden, const std::string& profile_name = "",
                                      std::chrono::milliseconds timeout = std::chrono::seconds(30));
 
+    /// `nmcli <args>` without a shell, stderr captured. A `cancellable` run is
+    /// killed once connect_active_ drops.
+    ConnectAttempt run_nmcli(const std::vector<std::string>& args,
+                             std::chrono::milliseconds timeout, bool cancellable = true);
+
+    struct SavedKey {
+        std::string uuid;
+        std::string psk;
+    };
+
+    /// The first of `uuids` whose personal WPA/WPA3 key can be rewritten and
+    /// put back, with the key it holds.
+    std::optional<SavedKey> updatable_profile(const std::vector<std::string>& uuids);
+
+    ConnectAttempt set_profile_key(const std::string& uuid, const std::string& psk,
+                                   bool cancellable);
+
     /// Whether a failed typed join may be retried on a fresh profile: nmcli
     /// tried the network and the activation failed. A network out of range,
     /// a refused permission, bad input or a failed fork is not retried.
     static bool may_retry_on_fresh_profile(const ConnectAttempt& attempt);
 
-    /// The fields a fresh-profile retry reads from each old profile.
+    /// The fields read from each old profile.
     static constexpr const char* kProfileSettingFields =
         "connection.interface-name,connection.autoconnect,connection.autoconnect-priority,"
         "ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.routes,ipv6.method,"
-        "ipv6.addresses,802-11-wireless.cloned-mac-address";
+        "ipv6.addresses,802-11-wireless.cloned-mac-address,802-11-wireless.mode,"
+        "802-11-wireless-security.key-mgmt,802-11-wireless-security.psk-flags";
 
     /// `key:value` lines of terse nmcli output, by key.
     std::map<std::string, std::string> parse_terse_fields(const std::string& output);
 
     /// Whether a profile's kProfileSettingFields hold anything a new profile
     /// made by `nmcli device wifi connect` would not: an address, gateway, DNS
-    /// or route, a non-DHCP method, a cloned MAC, autoconnect off or a priority.
+    /// or route, a non-DHCP method, a cloned MAC, autoconnect off, a priority or
+    /// enterprise security.
     static bool profile_holds_own_settings(const std::map<std::string, std::string>& fields);
 
     /// Sorts the SSID's old profiles for a fresh-profile retry: `replaced` gets
     /// those on this radio or unbound and not active on another device. False
     /// when one of those holds settings of its own, which a new profile would
-    /// silently drop, or when a profile cannot be read: no retry then.
+    /// silently drop, or when a profile cannot be read: nothing is replaced then.
+    /// `malformed_only` also refuses a profile that names its key-mgmt.
     bool replaceable_profiles(const std::vector<std::string>& uuids,
-                              std::vector<std::string>& replaced);
+                              std::vector<std::string>& replaced, bool malformed_only = false);
 
     /// What the interface showed after nmcli's exit 0.
     enum class JoinCheck {
