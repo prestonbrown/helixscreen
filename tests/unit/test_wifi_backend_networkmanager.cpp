@@ -186,8 +186,8 @@ exit 0
     }
 
     /// Every counted invocation's arguments, one invocation per line.
-    std::vector<std::string> log_lines() {
-        std::ifstream f(dir + "/log");
+    std::vector<std::string> log_lines(const char* file = "log") {
+        std::ifstream f(dir + "/" + file);
         std::vector<std::string> lines;
         for (std::string line; std::getline(f, line);) {
             lines.push_back(line);
@@ -310,35 +310,6 @@ struct ScopedPathPrepend {
 
 } // namespace
 
-// Drives the whole fork/exec path, so what NetworkManager would receive is on
-// the wire. nmcli finds a hidden network only with `hidden yes`.
-TEST_CASE("NM backend: hidden connect execs nmcli with 'hidden yes'",
-          "[network][nm][hidden][slow]") {
-    FakeNmcliDir fake;
-    ScopedPathPrepend path_prepend(fake.dir);
-
-    // Declared before the backend so it outlives the connect thread's
-    // callback: a failed wait unwinds locals in reverse order, and the
-    // backend destructor joins a thread that can still fire CONNECTED.
-    std::atomic<bool> connected{false};
-    TestableNMBackend backend;
-    backend.force_running("wlan0");
-    backend.register_event_callback("CONNECTED", [&](const std::string&) { connected = true; });
-
-    // Call 1 fails with the key-mgmt error, call 2 deletes the stale profile and
-    // call 3 retries.
-    fake.start_log();
-    fake.fail_first();
-    REQUIRE(backend.connect_network("StealthNet", "pw12345", /*is_hidden=*/true).success());
-    REQUIRE(helix_test::wait_until([&connected] { return connected.load(); }, 8000));
-    const std::string join =
-        "device wifi connect StealthNet password pw12345 hidden yes ifname wlan0";
-    const auto log = fake.log_lines();
-    REQUIRE(log.size() == 3);
-    CHECK(log[0] == join);
-    CHECK(log[2] == join);
-}
-
 // [slow]: each section forks the fake nmcli shell script several times.
 TEST_CASE("NM backend: a typed password that fails on a saved profile retries on a new one",
           "[network][nm][wifi_saved][slow]") {
@@ -380,6 +351,17 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
         CHECK(log[0] == first);
         CHECK(is_fresh_join(log[1]));
         CHECK(log[2] == std::string("connection delete uuid ") + kHomeUuid);
+    }
+
+    // nmcli finds a hidden network only with `hidden yes`.
+    SECTION("a stale profile is deleted and the hidden join sent again") {
+        fake.fail_first();
+        REQUIRE(backend.connect_network("Home", "pw12345", /*is_hidden=*/true).success());
+        REQUIRE(helix_test::wait_until([&] { return connected.load(); }, 8000));
+        const std::string hidden =
+            "device wifi connect Home password pw12345 hidden yes ifname wlan0";
+        CHECK(fake.log_lines() ==
+              std::vector<std::string>{hidden, "connection delete id Home", hidden});
     }
 
     SECTION("an unreadable device keeps nmcli's answer and the old profile") {
@@ -704,12 +686,7 @@ TEST_CASE("NM backend: the status poll drops --rescan no only when nmcli rejects
     const auto status = backend.poll_status_now();
     REQUIRE(status);
     CHECK(status->ssid == "Home");
-    std::ifstream f(lists);
-    std::vector<std::string> got;
-    for (std::string line; std::getline(f, line);) {
-        got.push_back(line);
-    }
-    CHECK(got == sent);
+    CHECK(fake.log_lines("lists") == sent);
 }
 
 TEST_CASE("NM backend: a link leaving the activated state clears the address at once",
