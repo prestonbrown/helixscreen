@@ -42,7 +42,7 @@ typedef bool (*jog_pad_jog_cb_t)(helix::JogDirection direction, float distance_m
 typedef void (*jog_pad_home_cb_t)(void* user_data);
 
 /**
- * Create a circular jog pad widget (Bambu Lab style)
+ * Create a circular jog pad widget
  *
  * Features:
  * - Two-zone design: inner ring (small jogs), outer ring (large jogs)
@@ -116,13 +116,6 @@ helix::JogMode ui_jog_pad_get_mode(lv_obj_t* obj);
  */
 // NAMESPACE_OK: joins this header's global ui_jog_pad_* free-function API
 void ui_jog_pad_set_zone_options(lv_obj_t* obj, const helix::JogPadZoneOptions& options);
-
-/**
- * Refresh colors from theme (call when theme changes)
- *
- * @param obj Jog pad object
- */
-void ui_jog_pad_refresh_colors(lv_obj_t* obj);
 
 /**
  * Enable or disable the jog pad.

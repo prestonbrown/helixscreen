@@ -22,9 +22,9 @@ constexpr int kTileFull = 256;
 constexpr int kTileSmall = 128;
 
 /// How far each layer moves a color channel, in 8-bit steps per standard deviation.
-constexpr float kWashAmount = 3.6F;  // uneven exposure, broad and soft
-constexpr float kFiberAmount = 2.0F; // short threads along both axes
-constexpr float kGrainAmount = 1.3F; // per-pixel tooth
+constexpr float kWashAmount = 6.1F;  // uneven exposure, broad and soft
+constexpr float kFiberAmount = 3.4F; // short threads along both axes
+constexpr float kGrainAmount = 2.2F; // per-pixel tooth
 
 using Field = std::vector<float>;
 

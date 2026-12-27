@@ -437,6 +437,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Jog pad label draw tasks own their text", "[j
 // primary circle, the outer one on the secondary ring.
 TEST_CASE_METHOD(LVGLUITestFixture, "Jog pad distance labels read on their own ring",
                  "[jog_pad][ui]") {
+    theme_manager_toggle_dark_mode(); // dark, where the two fills want different letters
     lv_obj_t* pad = ui_jog_pad_create(lv_screen_active());
     REQUIRE(pad != nullptr);
     lv_obj_set_size(pad, 200, 200);
@@ -454,8 +455,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Jog pad distance labels read on their own r
         lv_color_to_u32(theme_manager_get_contrast_adjusted_text(text, inner_fill));
     const uint32_t want_outer =
         lv_color_to_u32(theme_manager_get_contrast_adjusted_text(text, outer_fill));
-    // Precondition: the two fills want different colors, so a label painted
-    // for the wrong ring shows up below.
+    // Or a label painted for the wrong ring would not show up below.
     REQUIRE(want_inner != want_outer);
     int inner = 0;
     int outer = 0;
