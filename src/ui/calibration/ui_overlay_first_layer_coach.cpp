@@ -780,7 +780,7 @@ void FirstLayerCoachOverlay::on_left() {
     case RUNNING:
         // The back-off controls leave the screen with it, so the rest of the
         // strips print at the start height.
-        if (session_.back_to_start()) {
+        if (session_.back_to_start(/*leaving=*/true)) {
             ToastManager::instance().show(
                 ToastSeverity::INFO, lv_tr("The rest of the strips print at the start height."));
         }

@@ -139,6 +139,8 @@ TEST_CASE_METHOD(CoachFixture,
     const std::string after_back_off = client.last_send_script();
     strip(4);
     CHECK(client.last_send_script() == after_back_off);
+    overlay.left_for_test(); // strip 4 is not rejected for that
+    CHECK_FALSE(overlay.session_for_test().strips()[3].backed_off);
 
     status({{"print_stats", {{"state", "complete"}}}});
     REQUIRE(overlay.stage() == FirstLayerCoachOverlay::JUDGE);

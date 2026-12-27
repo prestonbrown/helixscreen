@@ -307,8 +307,9 @@ class Session {
     bool back_up_one_step();
     /// Return to the run's starting offset and stop descending. Never lowers
     /// the nozzle: where the start is below what is printing (a pass from
-    /// above), it holds the offset in effect.
-    bool back_to_start();
+    /// above), it holds the offset in effect. With @p leaving (the screen is
+    /// going away) it rejects a height only if none is rejected yet.
+    bool back_to_start(bool leaving = false);
 
     /// Move the offset by @p delta_microns from what was last asked for, while
     /// a strip is printing, and stop descending: every later strip prints at
@@ -396,7 +397,7 @@ class Session {
 
   private:
     void on_send(float mm);
-    bool back_off_to(int target_microns, int watching_microns);
+    bool back_off_to(int target_microns, int watching_microns, bool leaving = false);
     std::optional<int> nudge_target(int delta_microns) const;
     /// Remember the strip extruding when the user first stops the descent.
     void take_over();
@@ -412,6 +413,11 @@ class Session {
     int asked_ = 0;
     /// Offsets sent that the printer has not reported back yet, oldest first.
     std::vector<int> unreported_;
+    /// The offset the printer last reported, the start before any report.
+    int last_reported_ = 0;
+    /// The lowest offset the run sent for; a pick above it has a stopped descent
+    /// to respect.
+    int lowest_asked_ = INT_MAX;
     float layer_height_mm_ = 0.2f;
     /// 0-based strip extruding when the user stopped the descent.
     std::optional<int> takeover_strip_;
