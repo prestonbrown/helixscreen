@@ -332,16 +332,18 @@ TEST_CASE("NM backend: hidden connect execs nmcli with 'hidden yes'",
     backend.force_running("wlan0");
     backend.register_event_callback("CONNECTED", [&](const std::string&) { connected = true; });
 
-    std::vector<std::string> expected{"device",  "wifi",   "connect", "StealthNet", "password",
-                                      "pw12345", "hidden", "yes",     "ifname",     "wlan0"};
-
     // Call 1 fails with the key-mgmt error, call 2 deletes the stale profile and
-    // call 3 retries; the fake's argv file holds that last one.
+    // call 3 retries.
+    fake.start_log();
     fake.fail_first();
     REQUIRE(backend.connect_network("StealthNet", "pw12345", /*is_hidden=*/true).success());
     REQUIRE(helix_test::wait_until([&connected] { return connected.load(); }, 8000));
-    REQUIRE(fake.call_count() == 3);
-    CHECK(fake.argv_lines() == expected);
+    const std::string join =
+        "device wifi connect StealthNet password pw12345 hidden yes ifname wlan0";
+    const auto log = fake.log_lines();
+    REQUIRE(log.size() == 3);
+    CHECK(log[0] == join);
+    CHECK(log[2] == join);
 }
 
 // [slow]: each section forks the fake nmcli shell script several times.
