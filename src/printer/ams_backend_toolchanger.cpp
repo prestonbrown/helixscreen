@@ -137,6 +137,7 @@ void AmsBackendToolChanger::set_discovery(const helix::PrinterDiscovery& discove
         purge_mm_ = helix::SettingsManager::instance().get_mount_feed_purge_mm();
     }
     set_material_source(addon::resolve_material_source(discovery));
+    set_lane_feed(addon::resolve_lane_feed(discovery));
     tinfo_macro_present_ = discovery.has_macro("T_INFO");
     // Z-Mod hands `tools` to SET_ZCOLOR whatever its AFC setting, so the map
     // goes wherever its Moonraker reads it. The afclite plugin opens its own
@@ -1160,6 +1161,13 @@ void AmsBackendToolChanger::handle_status(const nlohmann::json& params) {
             }
         }
 
+        if (lane_feed_.present) {
+            if (auto reading = lane_feed_.read(params)) {
+                apply_lane_feed_locked(*reading);
+                state_changed = true;
+            }
+        }
+
         // Z-Mod's afclite shim: the firmware's own fault flag (a boolean, not a
         // vocabulary to guess at) and its activity word, which is logged for
         // field visibility and acted on for nothing but the fault.
@@ -1301,6 +1309,17 @@ void AmsBackendToolChanger::show_operation_locked() {
         system_info_.operation_detail.clear();
         system_info_.operation_phase = feed_phase_;
         step_action_ = feed_step_action_;
+        return;
+    }
+    // The feeder shows only when nothing else does: a tool change of ours or the
+    // changer's own says more than the feed inside it.
+    if (const AmsAction feeding = lane_feed_action_locked();
+        feeding != AmsAction::IDLE && changer_action_ == AmsAction::IDLE && !job_.running()) {
+        report_action_locked(feeding,
+                             slot_for_channel_locked(lane_feed_state_.channel.value_or(-1)));
+        if (system_info_.action != AmsAction::ERROR) {
+            system_info_.operation_detail.clear();
+        }
         return;
     }
     report_action_locked(changer_action_);
@@ -1895,6 +1914,62 @@ void AmsBackendToolChanger::parse_tool_state(const std::string& tool_name,
     }
 }
 
+void AmsBackendToolChanger::apply_lane_feed_locked(
+    const helix::toolchanger_addon::LaneFeedReading& reading) {
+    auto& state = lane_feed_state_;
+    if (reading.tool_channels) {
+        state.tool_channels = reading.tool_channels;
+    }
+    if (reading.channel_filament) {
+        state.channel_filament = reading.channel_filament;
+    }
+    if (reading.channel) {
+        state.channel = reading.channel;
+    }
+    if (reading.loading) {
+        state.loading = reading.loading;
+    }
+    if (reading.unloading) {
+        state.unloading = reading.unloading;
+    }
+    if (reading.tool_channels || reading.channel_filament) {
+        refresh_slot_statuses_locked();
+    }
+}
+
+int AmsBackendToolChanger::slot_for_channel_locked(int channel) const {
+    if (lane_feed_state_.tool_channels) {
+        for (const auto& [tool, served_by] : *lane_feed_state_.tool_channels) {
+            if (served_by == channel) {
+                return find_slot_for_tool("T" + std::to_string(tool));
+            }
+        }
+    }
+    return -1;
+}
+
+std::optional<bool> AmsBackendToolChanger::lane_fed_locked(int slot_index) const {
+    if (!lane_feed_state_.tool_channels || !lane_feed_state_.channel_filament) {
+        return std::nullopt;
+    }
+    // By tool, not by channel: the map may send two tools to one channel.
+    const auto& filament = *lane_feed_state_.channel_filament;
+    for (const auto& [tool, channel] : *lane_feed_state_.tool_channels) {
+        if (find_slot_for_tool("T" + std::to_string(tool)) == slot_index) {
+            const auto it = filament.find(channel);
+            return it == filament.end() ? std::nullopt : std::make_optional(it->second);
+        }
+    }
+    return std::nullopt;
+}
+
+AmsAction AmsBackendToolChanger::lane_feed_action_locked() const {
+    if (lane_feed_state_.loading.value_or(false)) {
+        return AmsAction::LOADING;
+    }
+    return lane_feed_state_.unloading.value_or(false) ? AmsAction::UNLOADING : AmsAction::IDLE;
+}
+
 void AmsBackendToolChanger::refresh_slot_statuses_locked() {
     if (system_info_.units.empty()) {
         return;
@@ -1925,7 +2000,9 @@ void AmsBackendToolChanger::refresh_slot_statuses_locked() {
             const bool no_filament = !dock_vacant && i < static_cast<int>(head_filament_.size()) &&
                                      head_filament_[static_cast<size_t>(i)].has_value() &&
                                      !*head_filament_[static_cast<size_t>(i)];
-            if (no_filament) {
+            // A docked nozzle whose feeder channel is empty reads Empty too.
+            const bool unfed = lane_fed_locked(i) == false;
+            if (no_filament || unfed) {
                 stamped = SlotStatus::EMPTY;
             }
         }
