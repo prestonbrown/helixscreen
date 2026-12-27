@@ -155,6 +155,7 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 | Snapmaker U1 (SnapSwap toolchanger) | aarch64 | Tested³ |
 | WonderMaker ZR Ultra-S (four-head tool changer, [guide](docs/user/guide/install-zr-ultra-s.md)) | aarch64 | Community, from 1.2 |
 | Sovol SV06 / SV08 | Pi build | Tested |
+| Sovol M1D (fixed head plus six swappable nozzles) | Pi build | Preliminary, tested in simulation only |
 | Elegoo Centauri Carbon | armv7-a | Tested² |
 | x86 Mini PC (Debian) | x86_64 | Tested |
 | Linux desktop or laptop, in a window ([guide](docs/user/guide/install-linux-desktop.md)) | x86_64 | Beta, from the next 1.1 release |
