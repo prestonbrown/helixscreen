@@ -1012,9 +1012,6 @@ void WifiBackendNetworkManager::connect_thread_func(std::string ssid, std::strin
                 // nmcli keeps a profile it made for a join that failed or did
                 // not hold.
                 delete_connection_profile("id", fresh_name);
-                if (!connect_active_) {
-                    return;
-                }
             }
             if (!connect_active_) {
                 return; // canceled: the old profiles stay
