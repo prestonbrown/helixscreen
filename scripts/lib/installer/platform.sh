@@ -181,6 +181,8 @@ _file_owner_name() {
     local _o
     _o=$(stat -c '%U' "$_p" 2>/dev/null) || _o=""
     [ -n "$_o" ] || _o=$(stat -f '%Su' "$_p" 2>/dev/null) || _o=""
+    # What stat prints for a uid the passwd file does not list.
+    [ "$_o" != "UNKNOWN" ] || _o=""
     echo "$_o"
 }
 
