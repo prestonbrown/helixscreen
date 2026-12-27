@@ -18,6 +18,11 @@
            flex_track_place="center"/>
     <style name="names_beside" width="100%" flex_cross_place="center" flex_track_place="center"/>
     <style name="names_stacked" width="content"/>
+    <!-- A long color name wraps inside the column. -->
+    <style name="color_beside" width="100%"/>
+    <style name="color_stacked" width="content"/>
+    <style name="color_name_beside" width="0" flex_grow="1" text_align="center"/>
+    <style name="color_name_stacked" width="content"/>
     <style name="fields_beside" width="0" height="100%" min_height="content" flex_grow="1"/>
     <style name="fields_stacked" width="100%" height="0" min_height="content" flex_grow="1"/>
   </styles>
@@ -59,12 +64,17 @@
           <text_small name="vendor_label" bind_text="$vendor_subject" style_text_color="#text_muted"/>
           <text_body name="material_label" bind_text="$material_subject"/>
         </lv_obj>
-        <lv_obj width="content"
+        <lv_obj name="color_row"
                 height="content" style_pad_ver="#space_xxs" style_pad_hor="#space_sm" flex_flow="row"
                 style_flex_cross_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true"
                 style_radius="#border_radius" style_border_width="1" style_border_color="#text_subtle">
+          <bind_style_if_eq name="color_beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="color_stacked" subject="ui_is_portrait" ref_value="1"/>
           <style name="styles.press_wash" selector="pressed"/>
-          <text_small name="color_label" bind_text="$color_subject" style_text_color="#text" clickable="false"/>
+          <text_small name="color_label" bind_text="$color_subject" style_text_color="#text" clickable="false">
+            <bind_style_if_eq name="color_name_beside" subject="ui_is_portrait" ref_value="0"/>
+            <bind_style_if_eq name="color_name_stacked" subject="ui_is_portrait" ref_value="1"/>
+          </text_small>
           <icon src="palette" size="xs" variant="secondary" clickable="false"/>
           <event_cb trigger="clicked" callback="spoolman_edit_color_clicked_cb"/>
         </lv_obj>
