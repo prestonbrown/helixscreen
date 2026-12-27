@@ -1382,13 +1382,16 @@ std::optional<WifiBackend::ConnectionStatus> WifiBackendNetworkManager::poll_sta
             "-t -f IN-USE,SSID,SIGNAL device wifi list ifname " + wifi_interface_;
         std::string wifi_info;
         if (list_rescan_option_) {
-            wifi_info = exec_nmcli(list + " --rescan no");
-        }
-        if (wifi_info.empty()) {
-            wifi_info = exec_nmcli(list);
-            if (!wifi_info.empty()) {
+            int exit_code = -1;
+            wifi_info = helix::run_capture("nmcli " + list + " --rescan no 2>/dev/null", exit_code);
+            // 2 is nmcli's usage error. Any other failure says nothing about
+            // the option.
+            if (exit_code == 2) {
                 list_rescan_option_ = false;
             }
+        }
+        if (!list_rescan_option_) {
+            wifi_info = exec_nmcli(list);
         }
         if (!wifi_info.empty()) {
             std::istringstream wifi_stream(wifi_info);
