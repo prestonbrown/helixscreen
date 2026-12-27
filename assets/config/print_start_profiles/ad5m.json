@@ -37,7 +37,7 @@
       "weight": 15
     },
     {
-      "pattern": "flashforge_loadcell.*[Tt]are|Result is z=",
+      "pattern": "flashforge_loadcell.*[Tt]are|Result is z=|Result: at ",
       "phase": "HOMING",
       "message": "Calibrating Probe...",
       "weight": 10
