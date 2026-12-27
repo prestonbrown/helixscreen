@@ -578,7 +578,7 @@ json get_default_config(const std::string& moonraker_host, bool include_user_pre
                    {"printers", {{"show_printer_switcher", false}, {printer_id, printer_data}}}};
 
     if (include_user_prefs) {
-        config["brightness"] = 80;
+        config["brightness"] = 100;
         config["sounds_enabled"] = false;
         config["completion_alert"] = static_cast<int>(helix::CompletionAlertMode::ALERT);
         config["wizard_completed"] = false;

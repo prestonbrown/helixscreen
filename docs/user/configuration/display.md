@@ -12,7 +12,7 @@ Display keys live in the `display` section unless the table says otherwise.
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
-| `brightness` (top level) | `80` | `10` to `100` | Screen brightness in percent. Set it with the slider at **Settings > Display > Brightness**, which is shown only on screens whose backlight HelixScreen can control. |
+| `brightness` (top level) | `100` | `10` to `100` | Screen brightness in percent. Set it with the slider at **Settings > Display > Brightness**, which is shown only on screens whose backlight HelixScreen can control. |
 | `dim_sec` | `600` | `0`, `30`, `60`, `120`, `300`, `600` | Seconds of inactivity before the screen dims. `0` never dims. Set it at **Settings > Display > Screen Dim**. A value that is not on this list snaps to the nearest one. |
 | `dim_brightness` | `30` | `1` to `100` | Brightness percentage while dimmed. |
 | `sleep_sec` | `3600` | `0`, `60`, `300`, `600`, `1200`, `1800`, `3600` | Seconds of inactivity before the screen turns off. `0` never sleeps. Set it at **Settings > Display > Display Sleep**. A value that is not on this list snaps to the nearest one. |

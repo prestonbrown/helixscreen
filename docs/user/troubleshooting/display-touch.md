@@ -80,6 +80,8 @@ Back to the [troubleshooting index](../TROUBLESHOOTING.md).
 
 **Solutions:**
 
+**The splash shows, then the screen goes black, on a panel with its own brightness buttons (BTT TFT50 and similar):** press the panel's brightness-up button a few times. These panels multiply their button level with the brightness HelixScreen sends, so at the lowest level anything below 100% is black. Touch still works while the screen is black. Set the buttons high and use the slider in HelixScreen for the rest.
+
 **Check service is running:**
 ```bash
 sudo systemctl status helixscreen
