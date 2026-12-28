@@ -1412,21 +1412,29 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
 }
 
 namespace {
-/// Shows the lanes' remaining lines where they all fit side by side under their spools, and none
-/// where they would run together. @p bottom gets where a tube may start below each shown line,
-/// INT32_MIN for a lane with none.
+/// Shows the lanes' remaining lines where the lanes stand in one row and the lines all fit side by
+/// side under their spools, and none otherwise. @p bottom gets where a tube may start below each
+/// shown line, INT32_MIN for a lane with none.
 void place_remaining_lines(lv_obj_t* slot_grid, int n, int32_t* bottom) {
     lv_obj_t* line[kAmsDetailMaxSlots] = {};
     std::fill_n(bottom, n, INT32_MIN);
+    lv_obj_update_layout(slot_grid);
+    // A front row of spools stands right below the back row's slots: a line there has no room.
+    bool one_row = true;
+    for (int i = 1; i < n; ++i)
+        one_row = one_row && lv_obj_get_y(lv_obj_get_child(slot_grid, i)) ==
+                                 lv_obj_get_y(lv_obj_get_child(slot_grid, 0));
     for (int i = 0; i < n; ++i) {
         lv_obj_t* l = lv_obj_find_by_name(lv_obj_get_child(slot_grid, i), "lane_remaining");
         if (!l || lv_label_get_text(l)[0] == '\0')
             continue;
         line[i] = l;
         // DECLARATIVE_OK: measured layout; a line left out before may fit now.
-        lv_obj_set_hidden(l, false);
+        lv_obj_set_hidden(l, !one_row);
     }
     lv_obj_update_layout(slot_grid);
+    if (!one_row)
+        return;
     const int32_t gap = theme_manager_get_spacing("space_xxs");
     bool fit = true;
     int32_t last_x2 = INT32_MIN / 2;

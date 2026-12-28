@@ -337,6 +337,9 @@ void stagger_spool_rows(helix::ui::WidgetRef slot_widgets[], int count, const Am
             // DECLARATIVE_OK: measured layout; the staggered rows come from the lane count
             lv_obj_set_style_pad_left(slot, inset, LV_PART_MAIN);
             lv_obj_set_style_pad_right(slot, inset, LV_PART_MAIN); // DECLARATIVE_OK: as above
+            // Two rows show no remaining line (ams_detail_sync_lane_entry()).
+            if (lv_obj_t* line = lv_obj_find_by_name(slot, "lane_remaining"))
+                lv_obj_set_hidden(line, true); // DECLARATIVE_OK: as above
         }
     }
     // Measured once, as the slots are made: a back slot that grew afterwards would overlap the
