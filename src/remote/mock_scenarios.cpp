@@ -416,21 +416,21 @@ static std::vector<MockScenario> build_scenarios() {
     }
 
     // error
-    scenarios.push_back(
-        {"error", "Klippy error state", []() {
-             set_int("printer_connection_state", 2);
-             get_printer_state().apply_klippy_status(
-                 {{"state", "error"}, {"state_message", "mcu 'mcu': Unable to connect"}}, 0.0,
-                 false);
-             set_int("print_state_enum", 5); // error
-             set_string("print_state", "error");
-             set_int("print_active", 0);
-             set_int("print_progress", 0);
-             set_int("extruder_temp", 0);
-             set_int("extruder_target", 0);
-             set_int("bed_temp", 0);
-             set_int("bed_target", 0);
-         }});
+    scenarios.push_back({"error", "Klippy error state", []() {
+                             set_int("printer_connection_state", 2);
+                             get_printer_state().apply_klippy_status(
+                                 {{"state", "error"},
+                                  {"state_message", "Section 'fan' is not a valid config section"}},
+                                 0.0, false);
+                             set_int("print_state_enum", 5); // error
+                             set_string("print_state", "error");
+                             set_int("print_active", 0);
+                             set_int("print_progress", 0);
+                             set_int("extruder_temp", 0);
+                             set_int("extruder_target", 0);
+                             set_int("bed_temp", 0);
+                             set_int("bed_target", 0);
+                         }});
 
     // disconnected
     scenarios.push_back({"disconnected", "No printer connection", []() {
