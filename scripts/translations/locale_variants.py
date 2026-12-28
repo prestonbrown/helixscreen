@@ -18,6 +18,12 @@ The C++ twin of ``base_locale`` is ``helix::locale_base_language()`` in
 
 from typing import Any, Optional
 
+# Languages the app offers ahead of their translation: an empty value shows the
+# English source text. The coverage gates require their keys but not their
+# values, and the glossary does not wait for their terms. Remove a code once its
+# file is complete, so the gates hold it like any other language.
+AWAITING_TRANSLATION = frozenset({"uk"})
+
 
 def base_locale(locale: str) -> Optional[str]:
     """The language a variant inherits from (``en`` for ``en-GB``), or None for a

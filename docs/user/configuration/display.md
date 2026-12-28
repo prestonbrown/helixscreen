@@ -90,7 +90,7 @@ For a panel whose colors look wrong. All four keys apply after a restart, have n
 
 | Key | Default | Values | What it does |
 |-----|---------|--------|--------------|
-| `language` (top level) | `"en"` | `"en"`, `"en-GB"`, `"de"`, `"fr"`, `"es"`, `"ru"`, `"pt"`, `"it"`, `"pl"`, `"tr"`, `"nl"`, `"zh"`, `"ja"`, `"ko"` | The language: English, British English, German, French, Spanish, Russian, Portuguese, Italian, Polish, Turkish, Dutch, Chinese, Japanese and Korean. ESP32 screens such as the BTT K-Touch offer every language except Chinese, Japanese and Korean. **Settings > Language & Time > Language**. |
+| `language` (top level) | `"en"` | `"en"`, `"en-GB"`, `"de"`, `"fr"`, `"es"`, `"ru"`, `"pt"`, `"it"`, `"pl"`, `"tr"`, `"nl"`, `"uk"`, `"zh"`, `"ja"`, `"ko"` | The language: English, British English, German, French, Spanish, Russian, Portuguese, Italian, Polish, Turkish, Dutch, Ukrainian, Chinese, Japanese and Korean. ESP32 screens such as the BTT K-Touch offer every language except Chinese, Japanese and Korean. **Settings > Language & Time > Language**. |
 | `time_format` | `0` | `0` 12-hour, `1` 24-hour | Whether the time reads "2:30 PM" or "14:30". **Settings > Language & Time > Time Format**. |
 | `date_format` | `1` until you pick one, then the saved choice (the first run follows the language's usual order) | `0` day month year, `1` month day year, `2` year month day | The order of day, month and year wherever HelixScreen shows a date. **Settings > Language & Time > Date Format**. |
 | `temp_unit` | `0` | `0` Celsius, `1` Fahrenheit | Whether temperatures read in degrees Celsius or Fahrenheit. **Settings > Appearance > Temperature Unit**. |

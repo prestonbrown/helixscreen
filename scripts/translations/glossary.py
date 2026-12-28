@@ -15,8 +15,10 @@ from pathlib import Path
 
 import yaml
 
+from .locale_variants import AWAITING_TRANSLATION
+
 # Locales in column order (en is the key, so it is not a column).
-LOCALES = ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"]
+LOCALES = ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "uk", "zh"]
 
 # Curated anchor terms grouped by theme. Each entry is an English key that
 # exists in the YAML; its committed translations define the canonical rendering.
@@ -143,15 +145,16 @@ def _load(yaml_dir: Path) -> dict[str, dict[str, str]]:
 def glossary_rows(data: dict[str, dict[str, str]]):
     """(group, [(term, [rendering per LOCALES])], [terms skipped]) per group.
 
-    A term enters the glossary only when every locale translates it; the
-    Markdown table and the TBX export both read this one selection.
+    A term enters the glossary only when every locale translates it, those
+    awaiting translation aside; the Markdown table and the TBX export both read
+    this one selection.
     """
     for group, terms in GLOSSARY_GROUPS.items():
         rows, missing = [], []
         for term in terms:
             vals = [data[loc].get(term) for loc in LOCALES]
-            if all(vals):
-                rows.append((term, [str(v) for v in vals]))
+            if all(v or loc in AWAITING_TRANSLATION for loc, v in zip(LOCALES, vals)):
+                rows.append((term, [str(v or "") for v in vals]))
             else:
                 missing.append(term)
         yield group, rows, missing
@@ -212,6 +215,8 @@ def generate_glossary_tbx(yaml_dir: Path) -> str:
             out.append(f'    <termEntry id="term-{entry}">')
             out.append(f"      <note>{escape(group)}</note>")
             for loc, text in [("en", term), *zip(LOCALES, vals)]:
+                if not text:
+                    continue
                 loc = WEBLATE_LANGUAGE.get(loc, loc)
                 out.append(f'      <langSet xml:lang="{loc}"><tig><term>'
                            f"{escape(text)}</term></tig></langSet>")

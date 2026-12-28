@@ -20,7 +20,11 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from translations.extractor import extract_strings_from_cpp_directory  # noqa: E402
 from shipped_locales import shipped_locale_codes  # noqa: E402
-from translations.locale_variants import effective_value, has_value  # noqa: E402
+from translations.locale_variants import (  # noqa: E402
+    AWAITING_TRANSLATION,
+    effective_value,
+    has_value,
+)
 from translations.yaml_manager import load_yaml_file_readonly  # noqa: E402
 
 # The trees `make translation-sync` passes as its C++ sources.
@@ -54,7 +58,10 @@ def test_every_cpp_string_translated_in_every_locale():
     missing = []
     for locale, entries in sorted(catalogs.items()):
         for text in sorted(found):
-            if text not in entries or not has_value(effective_value(locale, text, catalogs)):
+            if text not in entries or (
+                locale not in AWAITING_TRANSLATION
+                and not has_value(effective_value(locale, text, catalogs))
+            ):
                 missing.append(f"{locale}.yml: {text!r}")
 
     assert not missing, (

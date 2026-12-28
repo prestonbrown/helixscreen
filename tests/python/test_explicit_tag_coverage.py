@@ -31,7 +31,11 @@ from translations.extractor import (  # noqa: E402
     should_skip_text,
 )
 from shipped_locales import shipped_locale_codes  # noqa: E402
-from translations.locale_variants import effective_value, has_value  # noqa: E402
+from translations.locale_variants import (  # noqa: E402
+    AWAITING_TRANSLATION,
+    effective_value,
+    has_value,
+)
 from translations.yaml_manager import load_yaml_file_readonly  # noqa: E402
 
 # Floor per attribute, only to guard the scan against silently matching
@@ -127,6 +131,7 @@ def test_every_explicit_tag_translated_in_every_locale():
             for tag in sorted(tags):
                 # A regional variant's empty value inherits its base language's.
                 value = effective_value(locale, tag, catalogs) if tag in entries else None
-                if not has_value(value):
+                waiting = tag in entries and locale in AWAITING_TRANSLATION
+                if not (waiting or has_value(value)):
                     missing.append(f"{locale}.yml: {attr}={tag!r}")
     assert not missing, "explicit tag keys missing or empty:\n  " + "\n  ".join(missing)

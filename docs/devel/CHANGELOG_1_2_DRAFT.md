@@ -44,7 +44,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Faster on small boards** - screens open faster, covered screens stop drawing, and images are decoded once.
 - **New printers and firmware** - the Elegoo Centauri Carbon 2, WonderMaker ZR Ultra and ZR Ultra S, QIDI Plus 5, Creator 5 Reforge and the community K2 image.
 - **Android and iPhone** - Android TV, kiosk mode, printer power from Android, and the iPhone and iPad app through TestFlight.
-- **Five new languages** - Polish, Turkish, Dutch, Korean and English (UK). **New themes** - Petrol and Bamboo.
+- **Five new languages** - Polish, Turkish, Dutch, Korean and English (UK). Ukrainian can be chosen too, and reads in English until its translation arrives. **New themes** - Petrol and Bamboo.
 - **K-Touch** - Wi-Fi setup from your phone, a boot splash, and a recovery program that installs updates and brings the screen back when one fails.
 - **Light and safety** - hold-to-fire E-Stop on the lock screen, Z jogs that never go below Z 0, a light that follows the screen's sleep or stays on after a failed print, and a Service Mode for working inside the printer.
 

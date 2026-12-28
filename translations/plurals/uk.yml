@@ -1,0 +1,140 @@
+# Ukrainian count forms; 'other' is the value in ../uk.yml, which must be filled first.
+# one: 1, 21, 31  few: 2-4, 22-24  many: 0, 5-20, 25-30
+locale: uk
+translations:
+  '%d additional fans':
+    one: ''
+    few: ''
+    many: ''
+  '%d feeders':
+    one: ''
+    few: ''
+    many: ''
+  '%d gates':
+    one: ''
+    few: ''
+    many: ''
+  '%d lanes':
+    one: ''
+    few: ''
+    many: ''
+  '%d more sensors':
+    one: ''
+    few: ''
+    many: ''
+  '%d slots':
+    one: ''
+    few: ''
+    many: ''
+  '%d toolheads':
+    one: ''
+    few: ''
+    many: ''
+  '%d tools':
+    one: ''
+    few: ''
+    many: ''
+  '%lu days ago':
+    one: ''
+    few: ''
+    many: ''
+  '%lu sensors':
+    one: ''
+    few: ''
+    many: ''
+  '%u layers':
+    one: ''
+    few: ''
+    many: ''
+  '%zu events queued':
+    one: ''
+    few: ''
+    many: ''
+  +{} tools:
+    one: ''
+    few: ''
+    many: ''
+  At {}, about {} minutes.:
+    one: ''
+    few: ''
+    many: ''
+  'Backtrace: {} frames':
+    one: ''
+    few: ''
+    many: ''
+  'Completed in %d probes':
+    one: ''
+    few: ''
+    many: ''
+  'Found %zu printers':
+    one: ''
+    few: ''
+    many: ''
+  'Preheat: all {} tools + bed set':
+    one: ''
+    few: ''
+    many: ''
+  'Preheat: all {} tools set':
+    one: ''
+    few: ''
+    many: ''
+  'Printed %d times':
+    one: ''
+    few: ''
+    many: ''
+  'Probing... ({} points)':
+    one: ''
+    few: ''
+    many: ''
+  '%zu Spools':
+    one: ''
+    few: ''
+    many: ''
+  '%zu/%zu Spools':
+    one: ''
+    few: ''
+    many: ''
+  'extruders':
+    one: ''
+    few: ''
+    many: ''
+  '{} configured items not found':
+    one: ''
+    few: ''
+    many: ''
+  '{} critical hardware issues':
+    one: ''
+    few: ''
+    many: ''
+  '{} more taps to {} beta features':
+    one: ''
+    few: ''
+    many: ''
+  '{} new items':
+    one: ''
+    few: ''
+    many: ''
+  '{} new items found':
+    one: ''
+    few: ''
+    many: ''
+  '{} presets':
+    one: ''
+    few: ''
+    many: ''
+  '{} prints':
+    one: ''
+    few: ''
+    many: ''
+  '{} slots':
+    one: ''
+    few: ''
+    many: ''
+  '{} local spools are not in Spoolman yet':
+    one: ''
+    few: ''
+    many: ''
+  'Copied {} spools to Spoolman':
+    one: ''
+    few: ''
+    many: ''

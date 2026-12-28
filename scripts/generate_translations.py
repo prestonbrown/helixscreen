@@ -20,7 +20,7 @@ from typing import Any
 
 import yaml
 
-from translations.locale_variants import resolve_variants
+from translations.locale_variants import has_value, resolve_variants
 from translations.plural_forms import PLURAL_CATEGORIES, load_plural_forms, with_plural_forms
 
 
@@ -85,6 +85,9 @@ def expand_plural_entries(
     for key, value in translations.items():
         if not is_plural_entry(value):
             flat[key] = value
+            continue
+        if not has_value(value):
+            flat[key] = ""
             continue
         unknown = sorted(set(value) - set(PLURAL_CATEGORIES))
         if unknown:

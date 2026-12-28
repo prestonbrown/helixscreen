@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<translations languages="de en en-GB es fr it ja ko nl pl pt ru tr zh">
+<translations languages="de en en-GB es fr it ja ko nl pl pt ru tr uk zh">
   <translation tag=" (again, {} of {})" de=" (erneut, {} von {})" en=" (again, {} of {})" es=" (otra vez, {} de {})" fr=" (encore, {} sur {})" it=" (di nuovo, {} di {})" ja=" (再度、{}/{})" ko=" (재시도, {}/{})" nl=" (opnieuw, {} van {})" pl=" (ponownie, {} z {})" pt=" (de novo, {} de {})" ru=" (снова, {} из {})" tr=" (yeniden, {} / {})" zh=" （重复，{}/{}）"/>
   <translation tag=" (timed out)" de=" (Zeitüberschreitung)" en=" (timed out)" es=" (tiempo agotado)" fr=" (délai dépassé)" it=" (tempo scaduto)" ja="（タイムアウト）" ko=" (시간 초과)" nl=" (time-out)" pl=" (przekroczono czas)" pt=" (tempo esgotado)" ru=" (время ожидания истекло)" tr=" (zaman aşımına uğradı)" zh="（超时）"/>
   <translation tag=" frames" de=" Bilder" en=" frames" es=" fotogramas" fr=" images" it=" fotogrammi" ja=" フレーム" ko=" 프레임" nl=" frames" pl=" klatek" pt=" quadros" ru=" кадров" tr=" kare" zh=" 帧"/>
