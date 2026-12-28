@@ -1481,6 +1481,18 @@ struct SlotInfo {
     }
 
     /**
+     * @brief The line under a lane's spool: the measured length, else the grams
+     *        left on a Spoolman-linked spool, "" when neither is known.
+     */
+    [[nodiscard]] std::string remaining_lane_text() const {
+        const std::string length = remaining_length_display();
+        if (!length.empty() || spoolman_id <= 0) {
+            return length;
+        }
+        return helix::format_spool_grams(remaining_weight_g);
+    }
+
+    /**
      * @brief Everything known about what is left on the spool, in the narrow
      *        form: the percent when a total is known, then measured length
      *        ("75% · 212m"), "" when neither.

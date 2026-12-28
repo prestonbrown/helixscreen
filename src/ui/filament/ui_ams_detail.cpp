@@ -692,7 +692,7 @@ void show_unit_view_art_spools(lv_obj_t* container, const helix::ui::WidgetRef s
         lv_obj_t* slot = slot_widgets[i];
         if (!slot)
             continue;
-        // The measured remaining length stands on a tray's front, which the art has not got:
+        // The remaining line stands on a tray's front, which the art has not got:
         // over the drawing it would fall on the lane numbers.
         if (lv_obj_t* remaining = lv_obj_find_by_name(slot, "lane_remaining")) {
             // DECLARATIVE_OK: as the spool below, per drawn lane
