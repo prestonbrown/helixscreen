@@ -48,6 +48,9 @@ TEST_CASE("plural_category follows CLDR integer rules", "[i18n][plural]") {
         {"ru", C::One, {1, 21, 101}},
         {"ru", C::Few, {2, 3, 4, 22, 24, 122}},
         {"ru", C::Many, {0, 5, 11, 12, 13, 14, 20, 25, 111, 112}},
+        {"uk", C::One, {1, 21}},
+        {"uk", C::Few, {2, 22}},
+        {"uk", C::Many, {5, 11, 25, 111}},
         // Unlike Russian, Polish `one` is exactly 1.
         {"pl", C::One, {1}},
         {"pl", C::Few, {2, 4, 22, 24, 122}},

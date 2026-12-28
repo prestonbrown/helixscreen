@@ -152,6 +152,9 @@ bool register_pack(const std::string& lang, const std::string& keys_path,
         pack->translations.push_back(values.strings[i]);
     }
     pack->tags.push_back(nullptr);
+    // LVGL refuses a null array, which an empty vector gives for a language with
+    // no translations yet.
+    pack->translations.push_back(nullptr);
     // The pack's own arrays now point into the bytes; the index is not needed.
     std::vector<const char*>().swap(pack->values->table.strings);
     pack->lang = lang;
@@ -163,7 +166,7 @@ bool register_pack(const std::string& lang, const std::string& keys_path,
         return false;
     }
     spdlog::debug("[CompactPack] Registered '{}': {} of {} keys translated", lang,
-                  pack->translations.size(), keys.strings.size());
+                  pack->translations.size() - 1, keys.strings.size());
     reg.packs.push_back(std::move(pack));
     return true;
 }

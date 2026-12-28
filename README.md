@@ -52,7 +52,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 | Multi-Material | 11 filament systems | Limited | Basic |
 | Printer Database | 100+ models | — | Manual config |
 | Display Layouts | Auto-detecting (480x320 to 1024x600, plus ultrawide and portrait) | Fixed | Configurable |
-| Internationalization | 13 languages | — | 40+ languages |
+| Internationalization | 14 languages | — | 40+ languages |
 | Status | Stable, actively developed | Inactive | Mature (maintenance) |
 | Language | C++17 | C | Python 3 |
 

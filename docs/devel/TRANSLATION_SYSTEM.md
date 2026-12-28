@@ -18,6 +18,7 @@ HelixScreen's translation system is built on LVGL's native XML translations. Sou
 | pt   | Portuguese |
 | ru   | Russian    |
 | tr   | Turkish    |
+| uk   | Ukrainian (awaiting translation) |
 | zh   | Chinese    |
 
 ## Architecture
@@ -200,7 +201,7 @@ over every locale file with every template unit set, gives each file back byte f
 
 ### How our Weblate component is set up
 
-The project has two components: `helixscreen` (the 12 locale files) and `glossary` (a local
+The project has two components: `helixscreen` (the locale files) and `glossary` (a local
 TBX component, no repository). `translations/weblate/component.json` records two things for
 the `helixscreen` component, in the field names of Weblate's component REST API:
 
@@ -323,6 +324,13 @@ coverage (`check_font_tier_coverage.py`); right-to-left and complex-shaping scri
 out of scope for now. The steps are in
 [TRANSLATION_CONTRIBUTOR_GUIDE.md](TRANSLATION_CONTRIBUTOR_GUIDE.md#adding-a-new-language).
 Once the file exists on `main`, Weblate finds it through the file mask.
+
+A language may be added before anyone has translated it. Its locale file holds every key
+with an empty value, its plural file every count string with empty forms, and its code goes
+in `AWAITING_TRANSLATION` (`scripts/translations/locale_variants.py`). An empty value is left
+out of the pack, so the UI shows English, and Weblate lists it as untranslated. The coverage
+gates require such a language's keys but not its values, and the glossary does not wait for
+its terms. Remove the code once the file is complete.
 
 ### Glossary
 
@@ -716,7 +724,7 @@ generation. Locales with flat strings get no variant tags and keep their one/oth
 The category comes from `helix::ui::plural_category(lang, n)`, CLDR's integer rules for
 every shipped language: `ja`/`ko`/`zh` are always `other`; `en`/`de` are `one` for 1; `es`/`it`
 are `one` for 1 and `many` for exact millions; `fr`/`pt` are `one` for 0 and 1 and `many` for
-exact millions; `ru` is `one` for 1, 21, 101..., `few` for 2-4, 22-24..., `many` otherwise; `pl` is `one` for exactly 1, `few` for 2-4, 22-24... (not 12-14), `many` otherwise. A
+exact millions; `ru` and `uk` are `one` for 1, 21, 101..., `few` for 2-4, 22-24..., `many` otherwise; `pl` is `one` for exactly 1, `few` for 2-4, 22-24... (not 12-14), `many` otherwise. A
 new language needs its rule there.
 
 Both keys must be string literals: `make translation-sync` extracts them from the

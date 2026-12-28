@@ -43,9 +43,10 @@
         <language_row name="lang_item_pl" flag="flag_pl" label="Polski" index="8"/>
         <language_row name="lang_item_tr" flag="flag_tr" label="Türkçe" index="9"/>
         <language_row name="lang_item_nl" flag="flag_nl" label="Nederlands" index="10"/>
-        <language_row name="lang_item_zh" flag="flag_zh" label="中文" index="11"/>
-        <language_row name="lang_item_ja" flag="flag_ja" label="日本語" index="12"/>
-        <language_row name="lang_item_ko" flag="flag_ko" label="한국어" index="13"/>
+        <language_row name="lang_item_uk" flag="flag_uk" label="Українська" index="11"/>
+        <language_row name="lang_item_zh" flag="flag_zh" label="中文" index="12"/>
+        <language_row name="lang_item_ja" flag="flag_ja" label="日本語" index="13"/>
+        <language_row name="lang_item_ko" flag="flag_ko" label="한국어" index="14"/>
 
       </lv_obj>
     </ui_card>
