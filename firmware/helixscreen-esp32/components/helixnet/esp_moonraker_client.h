@@ -114,6 +114,9 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     void parse_objects(const json& objects) override;
     void clear_discovery_cache() override;
     void set_non_tool_extruders(std::vector<std::string> names) override;
+    [[nodiscard]] bool discovery_completed() const override {
+        return discovery_completed_.load();
+    }
     void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) override;
     void set_on_discovery_complete(helix::DiscoveryCompleteCallback cb) override;
