@@ -794,9 +794,11 @@ void UpdateChecker::on_channel_changed() {}
 // No Moonraker update_manager stanza names this firmware, so there is nothing to sync.
 void UpdateChecker::sync_moonraker_channel() {}
 // The notification history panel's "show update" action. Nothing posts an
-// update notification in this slice, so the action is never dispatched.
+// update notification in this slice, so the action is never dispatched. The
+// resume prompt closes the notification, which is never up here.
 namespace helix::ui {
 void show_update_notification() {}
+void hide_update_notification() {}
 } // namespace helix::ui
 void UpdateChecker::report_download_status(DownloadStatus, int, const std::string&,
                                            const std::string&) {}

@@ -74,9 +74,12 @@ void register_notify_callbacks() {
 
 const UiRequestRegistration s_show_request{UiRequestKind::ShowUpdateNotification,
                                            [](const UiRequest&) {
-                                               if (!plr_resume_on_screen()) {
-                                                   show_update_notification();
+                                               if (plr_resume_on_screen()) {
+                                                   spdlog::info("[UpdateChecker] Not notifying "
+                                                                "over a print's resume");
+                                                   return;
                                                }
+                                               show_update_notification();
                                            }};
 
 } // namespace
