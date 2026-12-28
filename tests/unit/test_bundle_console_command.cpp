@@ -29,6 +29,20 @@ TEST_CASE("bundle console: only Klipper's whole answer counts as a request",
           "ECHO HELIXSCREEN=\"AM112G28\"");
 }
 
+TEST_CASE("bundle console: a line of a print file is not a request",
+          "[debug-bundle][bundle_console]") {
+    using nlohmann::json;
+    const json typed = {{"type", "command"}, {"message", "helix_debug_bundle\n"}};
+    const json answer = {{"type", "response"},
+                         {"message", "// Unknown command:\"HELIX_DEBUG_BUNDLE\""}};
+    const auto was_typed = [](json entries) {
+        return bundle_console::was_typed({{"gcode_store", std::move(entries)}});
+    };
+    CHECK(was_typed({typed, answer}));
+    CHECK_FALSE(was_typed(json::array({answer})));
+    CHECK_FALSE(was_typed({typed, answer, answer}));
+}
+
 TEST_CASE_METHOD(HelixTestFixture, "bundle console: a frozen UI thread still gets a share code",
                  "[debug-bundle][bundle_console][slow]") {
     // This thread is the UI thread, and it never drains its queue.

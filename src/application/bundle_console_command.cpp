@@ -4,6 +4,7 @@
 #include "bundle_console_command.h"
 
 #include "core/http_executor.h"
+#include "core/text_io.h"
 #include "gcode_response_lines.h"
 #include "i_moonraker_client.h"
 #include "json_utils.h"
@@ -36,6 +37,25 @@ bool is_request(std::string_view line) {
     return line == kUnknown || line == kMacroLine || line == kEchoed || line == kUnknownK1;
 }
 
+bool was_typed(const json& store) {
+    const json* entries = json_util::find_member(store, "gcode_store");
+    bool waiting = false;     // a command no answer has followed yet
+    bool answers_one = false; // whether the newest answer followed a command
+    if (entries) {
+        json_util::for_each_element(*entries, [&](const json& entry) {
+            const std::string message = json_util::safe_string(entry, "message");
+            if (json_util::safe_string(entry, "type") == "command") {
+                const std::string sent = text_io::to_upper(text_io::trim(message));
+                waiting = waiting || sent == kCommand || sent == kEchoCommand;
+            } else if (is_request(message)) {
+                answers_one = waiting;
+                waiting = false;
+            }
+        });
+    }
+    return waiting || answers_one;
+}
+
 std::string plain_text(std::string_view text) {
     std::string out;
     out.reserve(text.size());
@@ -65,6 +85,9 @@ struct BundleConsoleCommand::Link {
     /// When the last refusal was answered, so a flood of requests is not answered by
     /// a flood of replies. Seconds on the steady clock.
     std::atomic<int64_t> refused_at_s{0};
+
+    /// A request is being looked up: a print file full of them asks Moonraker once at a time.
+    std::atomic<bool> checking{false};
 };
 
 namespace {
@@ -164,8 +187,18 @@ void run_on_worker(std::function<void()> work) {
     lane.submit(std::move(work));
 }
 
-/// WebSocket thread.
-void on_request(const std::shared_ptr<Link>& link) {
+/// On a worker.
+void answer_request(const std::shared_ptr<Link>& link) {
+    json store;
+    // All of it: verbose output can stand between a command and its answer.
+    ask(*link, "server.gcode_store", {{"count", 1000}}, &store);
+    link->checking.store(false);
+    const json* result = json_util::find_object(store, "result");
+    if (!result || !bundle_console::was_typed(*result)) {
+        spdlog::info("[BundleConsole] Request ignored: nobody typed it, it came from a file or "
+                     "a macro");
+        return;
+    }
     uint64_t ticket = 0;
     if (const auto refused = DebugBundleCollector::refuse_send(ticket)) {
         const int64_t now = steady_s();
@@ -174,18 +207,23 @@ void on_request(const std::shared_ptr<Link>& link) {
             return;
         }
         link->refused_at_s.store(now);
-        run_on_worker([link, text = bundle_outcome_text(*refused)] { say(*link, text); });
+        say(*link, bundle_outcome_text(*refused));
         return;
     }
     spdlog::info("[BundleConsole] Debug bundle asked for in the printer's console");
-    run_on_worker([link, ticket] {
-        say(*link, "Making a debug bundle. This can take a minute or two.");
-        BundleOptions options;
-        options.include_klipper_logs = true;
-        options.include_moonraker_logs = true;
-        say_for_sure(
-            *link, bundle_outcome_text(DebugBundleCollector::upload_from_worker(options, ticket)));
-    });
+    say(*link, "Making a debug bundle. This can take a minute or two.");
+    BundleOptions options;
+    options.include_klipper_logs = true;
+    options.include_moonraker_logs = true;
+    say_for_sure(*link,
+                 bundle_outcome_text(DebugBundleCollector::upload_from_worker(options, ticket)));
+}
+
+/// WebSocket thread.
+void on_request(const std::shared_ptr<Link>& link) {
+    if (!link->checking.exchange(true)) {
+        run_on_worker([link] { answer_request(link); });
+    }
 }
 
 } // namespace

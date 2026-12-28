@@ -8,6 +8,7 @@
 #include "ams_backend.h"
 #include "ams_narration_matcher.h"
 #include "ams_state.h"
+#include "bundle_console_command.h"
 #include "gcode_response_lines.h"
 #include "i_moonraker_client.h"
 
@@ -86,6 +87,9 @@ void GcodeNarrationRouter::process_line(const std::string& line) {
     // any matcher does — the command name carries whatever verb the macro was
     // named after, and `Unknown command:"STATUS_PURGING"` otherwise reads as a
     // real purge phase and drives the step bar forwards on an error.
+    if (bundle_console::is_request(line)) {
+        return; // typed by a person, not a step of the running operation
+    }
     if (auto missing = parse_unknown_command(body)) {
         filament_panel_report_unknown_command(*missing);
         return;

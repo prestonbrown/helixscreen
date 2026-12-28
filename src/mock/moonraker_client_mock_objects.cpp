@@ -373,6 +373,21 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
         return true;
     };
 
+    // server.gcode_store - Only what clients sent; no answers
+    registry["server.gcode_store"] =
+        [](MoonrakerClientMock* self, const json& /*params*/,
+           helix::SharedCallback<void(const json&)> success_cb,
+           helix::SharedCallback<void(const MoonrakerError&)> /*error_cb*/) -> bool {
+        json entries = json::array();
+        for (const auto& script : self->gcode_script_history()) {
+            entries.push_back({{"message", script}, {"time", 0.0}, {"type", "command"}});
+        }
+        if (success_cb) {
+            success_cb({{"result", {{"gcode_store", entries}}}});
+        }
+        return true;
+    };
+
     // printer.gcode.help - The registered commands that carry a description
     registry["printer.gcode.help"] =
         [](MoonrakerClientMock* self, const json& /*params*/,

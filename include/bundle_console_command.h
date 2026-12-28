@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "json_fwd.h"
+
 #include <memory>
 #include <string>
 #include <string_view>
@@ -27,6 +29,11 @@ inline constexpr std::string_view kEchoCommand = "ECHO HELIX_DEBUG_BUNDLE=1";
 /// kEchoCommand.
 bool is_request(std::string_view line);
 
+/// Whether the newest request in Moonraker's console history (server.gcode_store's result)
+/// was sent to the printer by a client: its command stands before the answer. A line of a
+/// print file is answered the same way and never listed as a command.
+bool was_typed(const nlohmann::json& store);
+
 /// @p text with only what a quoted G-code parameter can carry: letters, digits, spaces
 /// and plain punctuation. Everything else, line breaks above all, is dropped.
 std::string plain_text(std::string_view text);
@@ -45,8 +52,9 @@ std::string reply_gcode(std::string_view text, bool has_respond);
  * bundle is made and sent on an HttpExecutor worker, and the answers go back to the
  * console as G-code. Nothing waits for the UI thread without a bound.
  *
- * Only live console lines count. The console history Moonraker keeps
- * (server.gcode_store) is a reply to a request and never comes through here.
+ * Only live console lines start one. The console history Moonraker keeps
+ * (server.gcode_store) is then asked whether somebody typed it: a print file that holds
+ * the line sends nothing.
  *
  * Construct and destroy on the main thread.
  */

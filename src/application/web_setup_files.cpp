@@ -307,7 +307,9 @@ SetupReply FilesEndpoint::send_bundle() {
         return {503, {}};
     }
     if (send_->state == SendState::Sending) {
-        return json_reply(409, {{"reason", "sending"}});
+        BundleResult busy;
+        busy.busy = true;
+        return json_reply(409, {{"reason", "sending"}, {"text", bundle_outcome_text(busy)}});
     }
     auto send = std::make_shared<Send>();
     send->state = SendState::Sending;

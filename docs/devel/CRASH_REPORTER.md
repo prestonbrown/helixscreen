@@ -243,7 +243,11 @@ thread is stuck (`include/bundle_console_command.h`).
 - **What it matches**: one live `notify_gcode_response` line, whole and exact: Klipper's
   `// Unknown command:"HELIX_DEBUG_BUNDLE"` (Creality's K1 wording too), the line of the optional
   `HELIX_DEBUG_BUNDLE` helper macro, or `// ECHO HELIX_DEBUG_BUNDLE=1`. Klipper upper-cases what
-  was typed. The history in `gcode_store` is never read.
+  was typed.
+- **Only when typed**: Klipper answers a line of a print file the same way, so the worker then reads
+  `server.gcode_store`, which lists what clients sent and never what a file ran
+  (`src/application/bundle_console_command.cpp#was_typed`). No matching command before the answer:
+  nothing is sent.
 - **Klipper shut down or in error**: it answers every command it does not know with its own state
   message, so the name never arrives. `ECHO` still works there, hence `ECHO HELIX_DEBUG_BUNDLE=1`.
   With the Klipper process gone, Moonraker runs no command at all.
