@@ -565,10 +565,17 @@ void ScreensaverManager::on_idle_check_tick() {
         active_->request_level(requested_level_);
         return;
     case GateDecision::TOO_HEAVY: {
+        // The default saver's last rung redraws only the cards whose digit changes, so what is
+        // over budget is other work, and a black screen would cost the same.
+        if (active_->type() == helix::ui::kDefaultScreensaverType) {
+            over_windows_ = 0;
+            spdlog::debug("[ScreensaverManager] {} is over budget at its lowest level; keeping it",
+                          active_info_->name);
+            return;
+        }
         if (printing) {
             spdlog::warn("[ScreensaverManager] {} used {:.1f}% of a core at its lowest level "
-                         "against a {:.1f}% budget while printing; blanking the screen for this "
-                         "run",
+                         "against a {:.1f}% budget while printing; giving way for this run",
                          active_info_->name, *share * 100.0, budget * 100.0);
         } else {
             spdlog::warn("[ScreensaverManager] {} used {:.1f}% of a core at its lowest level "
@@ -584,11 +591,11 @@ void ScreensaverManager::on_idle_check_tick() {
         active_info_ = nullptr;
         gate_enabled_ = false;
         // Unmarked, the saver would resolve to itself again. During a print the flip clock
-        // takes over, since it shows the print and costs least; black only when it is the one
-        // that was too heavy.
+        // takes over, since it shows the print and costs least; black only when it is stored
+        // as too heavy.
         if (printing) {
             const ScreensaverType fallback = helix::ui::kDefaultScreensaverType;
-            if (type != fallback && !too_heavy_for_identity(fallback)) {
+            if (!too_heavy_for_identity(fallback)) {
                 launch(fallback);
             } else {
                 run_black_screen(type);

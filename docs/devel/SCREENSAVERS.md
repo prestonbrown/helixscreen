@@ -274,8 +274,9 @@ Each step down and each too-heavy mark is stored at `/display/screensaver_levels
 `{"level", "too_heavy", "version", "board"}`, except one taken while printing: the halved
 budget says nothing about the idle board, so that step down lasts for the run only, and a saver
 too heavy at its bottom level while printing gives way, unmarked, to the flip clock
-(`kDefaultScreensaverType`), which shows the print and costs least; the black screen only when
-the flip clock itself is the one too heavy. The next run of that saver starts there, unless
+(`kDefaultScreensaverType`), which shows the print and costs least. The flip clock itself is
+never judged too heavy: its bottom rung redraws only the cards whose digit changes, so what is
+over budget there is other work, and a black screen would cost no less. The next run of that saver starts there, unless
 `helix_version_full()` or the board fingerprint (display path, cores, bogomips to the nearest
 100, resolution, color depth) differs, which starts again at level 0.
 

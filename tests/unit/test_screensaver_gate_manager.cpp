@@ -482,10 +482,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(gate.running()->level() == 0);
 }
 
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "too heavy during a print goes to the flip clock, then to black, and marks nothing",
-    "[screensaver][screensaver_gate]") {
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "too heavy during a print goes to the flip clock, which stays, and marks nothing",
+                 "[screensaver][screensaver_gate]") {
     GateHarness gate;
     setenv("HELIX_SCREENSAVER_BUDGET_PCT", "10", 1);
     gate.run(10.0, 0.0);
@@ -505,16 +504,12 @@ TEST_CASE_METHOD(
     CHECK_FALSE(gate.stored("maze").has_value());
     CHECK_FALSE(gate.mgr.too_heavy_here(ScreensaverType::MAZE_3D));
 
-    // The flip clock too heavy in turn leaves the black screen, which shows no print: the end
-    // of one must still wake the display.
+    // The flip clock is never judged: a black screen would cost no less than its last rung.
     helix::ui::SaverBase* flip = gate.running();
     run_past_bottom(gate, *flip);
-    CHECK(gate.running() == nullptr);
-    CHECK(gate.mgr.is_active());
-    CHECK(ScreensaverManagerTestAccess::showing_black_screen(gate.mgr));
-    CHECK_FALSE(helix::active_refresh_period_hold().is_held());
+    CHECK(gate.running() == flip);
+    CHECK_FALSE(ScreensaverManagerTestAccess::showing_black_screen(gate.mgr));
     CHECK_FALSE(gate.mgr.too_heavy_here(ScreensaverType::FLIP_CLOCK));
-    CHECK_FALSE(gate.mgr.shows_print_end());
 
     gate.mgr.stop();
     CHECK_FALSE(helix::active_screen_hide_hold().is_held());
