@@ -15,12 +15,22 @@ holds the machine itself and what differs between firmware versions.
 | Panel | 480x854 portrait framebuffer, mounted sideways: `HELIX_DISPLAY_ROTATION=90` |
 | Graphics | fbdev only; `/dev/disp` refuses an unprivileged user |
 | Touch | `gt9xx_ts`, listed as two input devices with raw range 480x854. `HELIX_TOUCH_DEVICE` picks one |
-| Backlight | None under `/sys/class/backlight`, and no Klipper object for it: no brightness control |
+| Backlight | GPIO PH3, switched by `/usr/bin/lcd_bl_ctrl 0\|1` (needs root). On or off, no known dimming. Nothing under `/sys/class/backlight`, no Klipper object |
 | Sound | No ALSA `default` device and no beeper object in the Klipper config |
 | Lights | `output_pin main_led` (chamber), `neopixel feed_neopixel` (feeder) |
 | Stock screen | service `sovol_ui` |
 
 The presets carry neither the rotation nor a touch device: both are known from one printer.
+
+## Backlight
+
+The panel keeps whatever state Sovol's screen program left it in, so it can be dark when
+HelixScreen starts. `config/helixscreen.service` runs `lcd_bl_ctrl 1` as root before every start,
+wherever that tool exists.
+
+The app itself cannot switch the light: it runs as the Klipper user under `NoNewPrivileges`, which
+also rules out `sudo`. Screen sleep therefore draws black with the light on. Whether `/dev/disp`
+can drive the light from a root process is not known.
 
 ## Detection
 
