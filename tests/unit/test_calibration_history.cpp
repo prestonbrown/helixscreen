@@ -292,6 +292,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     // An input shaper's two axes fill the tile without the label.
     StepInfo shaper;
     shaper.kind = StepKind::InputShaper;
+    shaper.id = "input_shaper";
     const std::string axes = "X: MZV 50.0 · Y: MZV 50.0";
     CHECK(helix::ui::tile_status(shaper, nullptr, &axes).text == axes);
     CHECK(s.tone == helix::ui::TileTone::Done);

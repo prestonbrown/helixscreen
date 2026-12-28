@@ -2,12 +2,36 @@
   "buckets": {
     "fans": [
       "fan_generic fan0",
-      "fan_generic fan1"
+      "fan_generic fan1",
+      "fan_generic fan2",
+      "fan_generic fan3",
+      "heater_fan extruder_fan",
+      "heater_fan Nozzle_fan_1",
+      "heater_fan Nozzle_fan_2",
+      "heater_fan Nozzle_fan_3",
+      "heater_fan Nozzle_fan_4",
+      "heater_fan Nozzle_fan_5",
+      "heater_fan Nozzle_fan_6"
     ],
-    "filament_sensor_names": [],
+    "filament_sensor_names": [
+      "filament_switch_sensor nozzle_filament_0",
+      "filament_switch_sensor nozzle_filament_1",
+      "filament_switch_sensor fil_t1",
+      "filament_motion_sensor fil_motion_t1",
+      "filament_switch_sensor fil_t2",
+      "filament_motion_sensor fil_motion_t2",
+      "filament_switch_sensor fil_t3",
+      "filament_motion_sensor fil_motion_t3",
+      "filament_switch_sensor fil_t4",
+      "filament_motion_sensor fil_motion_t4",
+      "filament_switch_sensor fil_t5",
+      "filament_motion_sensor fil_motion_t5",
+      "filament_switch_sensor fil_t6",
+      "filament_motion_sensor fil_motion_t6"
+    ],
     "has_accelerometer": true,
     "has_fan_feedback": false,
-    "has_filament_sensors": false,
+    "has_filament_sensors": true,
     "has_led": true,
     "has_led_effects": false,
     "has_probe": false,
@@ -24,6 +48,7 @@
       "heater_generic Nozzle_6"
     ],
     "leds": [
+      "output_pin main_led",
       "neopixel feed_neopixel"
     ],
     "load_cells": [],
@@ -41,10 +66,33 @@
       "toolhead",
       "configfile",
       "quad_gantry_level",
+      "filament_switch_sensor nozzle_filament_0",
+      "filament_switch_sensor nozzle_filament_1",
       "gcode_macro _T_INNER",
+      "gcode_macro _INPUT_SHAPER",
+      "gcode_macro INPUT_SHAPER",
       "gcode_macro START_PRINT",
       "gcode_macro END_PRINT",
       "gcode_macro _TOOL_LOCATE",
+      "gcode_macro PRIMARY_PRINT",
+      "gcode_macro COPY_PRINT",
+      "gcode_macro MIRROR_PRINT",
+      "gcode_macro M104",
+      "gcode_macro M109",
+      "gcode_macro M106",
+      "gcode_macro M107",
+      "filament_switch_sensor fil_t1",
+      "filament_motion_sensor fil_motion_t1",
+      "filament_switch_sensor fil_t2",
+      "filament_motion_sensor fil_motion_t2",
+      "filament_switch_sensor fil_t3",
+      "filament_motion_sensor fil_motion_t3",
+      "filament_switch_sensor fil_t4",
+      "filament_motion_sensor fil_motion_t4",
+      "filament_switch_sensor fil_t5",
+      "filament_motion_sensor fil_motion_t5",
+      "filament_switch_sensor fil_t6",
+      "filament_motion_sensor fil_motion_t6",
       "tool T0",
       "gcode_macro T0",
       "tool T1",
@@ -67,7 +115,17 @@
       "heater_generic Nozzle_6",
       "fan_generic fan0",
       "fan_generic fan1",
+      "fan_generic fan2",
+      "fan_generic fan3",
+      "heater_fan extruder_fan",
+      "heater_fan Nozzle_fan_1",
+      "heater_fan Nozzle_fan_2",
+      "heater_fan Nozzle_fan_3",
+      "heater_fan Nozzle_fan_4",
+      "heater_fan Nozzle_fan_5",
+      "heater_fan Nozzle_fan_6",
       "temperature_sensor Host_temp",
+      "output_pin main_led",
       "neopixel feed_neopixel",
       "exclude_object",
       "gcode_macro PAUSE",
@@ -104,8 +162,107 @@
       ]
     },
     "filament": {
-      "count": 0,
-      "entries": []
+      "count": 14,
+      "entries": [
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor nozzle_filament_0",
+          "role": "none",
+          "sensor_name": "nozzle_filament_0",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor nozzle_filament_1",
+          "role": "none",
+          "sensor_name": "nozzle_filament_1",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t1",
+          "role": "none",
+          "sensor_name": "fil_t1",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t1",
+          "role": "none",
+          "sensor_name": "fil_motion_t1",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t2",
+          "role": "none",
+          "sensor_name": "fil_t2",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t2",
+          "role": "none",
+          "sensor_name": "fil_motion_t2",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t3",
+          "role": "none",
+          "sensor_name": "fil_t3",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t3",
+          "role": "none",
+          "sensor_name": "fil_motion_t3",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t4",
+          "role": "none",
+          "sensor_name": "fil_t4",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t4",
+          "role": "none",
+          "sensor_name": "fil_motion_t4",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t5",
+          "role": "none",
+          "sensor_name": "fil_t5",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t5",
+          "role": "none",
+          "sensor_name": "fil_motion_t5",
+          "type": "motion"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_switch_sensor fil_t6",
+          "role": "none",
+          "sensor_name": "fil_t6",
+          "type": "switch"
+        },
+        {
+          "enabled": true,
+          "klipper_name": "filament_motion_sensor fil_motion_t6",
+          "role": "none",
+          "sensor_name": "fil_motion_t6",
+          "type": "motion"
+        }
+      ]
     },
     "humidity": {
       "count": 0,
@@ -223,6 +380,84 @@
       "speed",
       "rpm"
     ],
+    "fan_generic fan2": [
+      "speed",
+      "rpm"
+    ],
+    "fan_generic fan3": [
+      "speed",
+      "rpm"
+    ],
+    "filament_motion_sensor fil_motion_t1": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_motion_sensor fil_motion_t2": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_motion_sensor fil_motion_t3": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_motion_sensor fil_motion_t4": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_motion_sensor fil_motion_t5": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_motion_sensor fil_motion_t6": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor fil_t1": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor fil_t2": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor fil_t3": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor fil_t4": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor fil_t5": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor fil_t6": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor nozzle_filament_0": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
+    "filament_switch_sensor nozzle_filament_1": [
+      "filament_detected",
+      "enabled",
+      "detection_count"
+    ],
     "firmware_retraction": [
       "retract_length",
       "retract_speed",
@@ -254,6 +489,34 @@
       "temperature",
       "target",
       "power"
+    ],
+    "heater_fan Nozzle_fan_1": [
+      "speed",
+      "rpm"
+    ],
+    "heater_fan Nozzle_fan_2": [
+      "speed",
+      "rpm"
+    ],
+    "heater_fan Nozzle_fan_3": [
+      "speed",
+      "rpm"
+    ],
+    "heater_fan Nozzle_fan_4": [
+      "speed",
+      "rpm"
+    ],
+    "heater_fan Nozzle_fan_5": [
+      "speed",
+      "rpm"
+    ],
+    "heater_fan Nozzle_fan_6": [
+      "speed",
+      "rpm"
+    ],
+    "heater_fan extruder_fan": [
+      "speed",
+      "rpm"
     ],
     "heater_generic Nozzle_1": [
       "temperature",
@@ -302,6 +565,9 @@
     ],
     "neopixel feed_neopixel": [
       "color_data"
+    ],
+    "output_pin main_led": [
+      "value"
     ],
     "pause_resume": [
       "is_paused"

@@ -514,19 +514,32 @@ TEST_CASE_METHOD(RoutineFixture, "scripted: an overdue command fails on an error
     CHECK(api.listeners.empty());
 }
 
-TEST_CASE_METHOD(RoutineFixture, "scripted: a failed shaper test saves nothing",
+TEST_CASE_METHOD(RoutineFixture, "scripted: a shaper test is saved only after it was seen to end",
                  "[calibration_routines][input_shaper]") {
-    const bool fails = GENERATE(true, false);
+    const std::string way = GENERATE("clean", "error line", "lost with the link", "a print began");
+    CAPTURE(way);
     api.hold = true;
     run(*find_routine(m1d(), "input_shaper"), 0);
     REQUIRE(api.held_gcodes() == std::vector<std::string>{"_INPUT_SHAPER"});
-    if (fails) {
+    host.print_holds = way == "a print began";
+    if (way == "error line") {
         console(client, "!! No active tool");
+    } else if (way == "lost with the link") {
+        MoonrakerError lost;
+        lost.type = MoonrakerErrorType::CONNECTION_LOST;
+        api.held[0].err(lost);
+        settle();
+        REQUIRE(host.reconnected);
+        host.reconnected();
+        settle();
+        REQUIRE(api.held.back().gcode == "M400");
     }
-    api.held[0].ok();
+    api.held.back().ok();
     settle();
-    CHECK(outcome.has_value() == fails);
-    CHECK(api.held.back().gcode == (fails ? "_INPUT_SHAPER" : "SAVE_CONFIG"));
+    const auto sent = api.held_gcodes();
+    const bool saved = std::find(sent.begin(), sent.end(), "SAVE_CONFIG") != sent.end();
+    CHECK(saved == (way == "clean"));
+    CHECK(outcome.has_value() == !saved);
 }
 
 TEST_CASE("history: a malformed resume point is dropped, not half-read", "[calibration_routines]") {
