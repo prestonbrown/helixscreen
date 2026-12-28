@@ -304,7 +304,7 @@ static std::vector<std::string> wpa_socket_dirs() {
 /// A per-interface control socket: a socket that is not a p2p-dev endpoint.
 static bool is_interface_ctrl_socket(const fs::path& path) {
     std::error_code ec;
-    return fs::is_socket(path, ec) && path.string().find("p2p") == std::string::npos;
+    return fs::is_socket(path, ec) && path.filename().string().find("p2p") == std::string::npos;
 }
 
 std::string WifiBackendWpaSupplicant::control_directory() {
@@ -610,7 +610,7 @@ WiFiError WifiBackendWpaSupplicant::check_system_prerequisites() {
                 if (fs::is_socket(entry.path())) {
                     std::string socket_path = entry.path().string();
 
-                    if (socket_path.find("p2p") == std::string::npos) {
+                    if (is_interface_ctrl_socket(entry.path())) {
                         socket_found = true;
                         spdlog::debug("[WifiBackend] Found wpa_supplicant socket: {}", socket_path);
 
@@ -823,7 +823,7 @@ void WifiBackendWpaSupplicant::init_wpa() {
                 std::string socket_path = entry.path().string();
 
                 // Filter out P2P sockets (e.g., p2p-dev-wlan0)
-                if (socket_path.find("p2p") == std::string::npos) {
+                if (is_interface_ctrl_socket(entry.path())) {
                     wpa_socket = socket_path;
                     socket_found = true;
                     spdlog::debug("[WifiBackend] Found wpa_supplicant socket: {}", wpa_socket);
