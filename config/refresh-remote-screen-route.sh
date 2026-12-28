@@ -11,7 +11,9 @@
 # service start, so it calls this. The edit mirrors _remote_screen_filter in
 # scripts/lib/installer/remote_screen.sh: one `proxy_set_header Host
 # $http_host;` line after the X-Real-IP line of each tagged auth block that
-# lacks one. nginx -t gates it; a rejected file is put back as it was.
+# lacks one, and no other Host line beside it: Moonraker answers a request with
+# two Host headers 400, which auth_request turns into a 500 for every browser.
+# nginx -t gates it; a rejected file is put back as it was.
 # HELIX_NGINX_CONF and HELIX_NGINX_SITES_DIR point at other configs (tests).
 #
 # Usage: refresh-remote-screen-route.sh      Always exits 0.
@@ -27,17 +29,21 @@ add_host() {
     awk -v tag="$TAG" '
         function flush(   i) {
             for (i = 1; i <= n; i++) {
+                if (hand[i] && (has_host || xr)) continue
                 print buf[i]
                 if (!has_host && i == xr) {
                     print ind "proxy_set_header Host $http_host; # " tag
                 }
             }
-            n = 0; xr = 0; has_host = 0; in_auth = 0
+            split("", hand); n = 0; xr = 0; has_host = 0; in_auth = 0
         }
         index($0, "location = /helixscreen/screen-auth {") { in_auth = 1 }
         in_auth {
             buf[++n] = $0
-            if (index($0, tag) && $0 ~ /proxy_set_header[ \t]+Host[ \t]/) has_host = 1
+            if ($0 ~ /^[ \t]*proxy_set_header[ \t]+Host[ \t]/) {
+                if (index($0, tag)) has_host = 1
+                else hand[n] = 1
+            }
             if (index($0, tag) && $0 ~ /proxy_set_header[ \t]+X-Real-IP[ \t]/) {
                 xr = n; ind = $0; sub(/[^ \t].*$/, "", ind)
             }

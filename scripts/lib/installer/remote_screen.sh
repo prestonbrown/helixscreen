@@ -72,7 +72,10 @@ _remote_screen_firmware_serves() {
 #
 # The auth subrequest forwards the browser's Host: Moonraker's trusted-client
 # check refuses a Host that is not one of its own names or addresses, and
-# nginx would otherwise send the upstream's name.
+# nginx would otherwise send the upstream's name. Our line is the only Host line
+# the block may hold, so one added by hand gives way to it: nginx can send both,
+# Moonraker answers a request with two Host headers 400, and auth_request turns
+# that into a 500 for every browser.
 #
 # The redirect is relative ("screen/"): nginx's own redirect for the mount
 # without its slash names this server's scheme, host and root path, which sends
@@ -85,6 +88,7 @@ _remote_screen_filter() {
     fi
     awk -v tag="$NGINX_REMOTE_SCREEN_TAG" -v mount="$REMOTE_SCREEN_MOUNT" -v only_tagged="$only_tagged" '
         BEGIN {
+            depth = 0  # busybox awk compares a copy of an unset variable as a string
             bare = mount; sub(/\/$/, "", bare)
             leaf = bare; sub(/.*\//, "", leaf)
         }
@@ -117,6 +121,7 @@ _remote_screen_filter() {
                 if (index($0, "location = " bare " {")) redirected[n] = 1
                 if (index($0, "location = /helixscreen/screen-auth {")) in_auth = 1
                 else if (in_auth && l ~ /^[[:space:]]*}/) in_auth = 0
+                if (in_auth && !index($0, tag) && l ~ /^[[:space:]]*proxy_set_header[[:space:]]+Host[[:space:]]/) hand_host[FNR] = n
                 if (in_auth && index($0, tag)) {
                     if (l ~ /proxy_set_header[[:space:]]+Host[[:space:]]/) auth_has_host[n] = 1
                     if (l ~ /proxy_set_header[[:space:]]+X-Real-IP[[:space:]]/) { xr_line[n] = FNR; xr_indent[n] = $0; match(xr_indent[n], /^[[:space:]]*/); xr_indent[n] = substr(xr_indent[n], 1, RLENGTH) }
@@ -134,6 +139,7 @@ _remote_screen_filter() {
             next
         }
         FNR == 1 {
+            for (f in hand_host) if (!auth_has_host[hand_host[f]] && !xr_line[hand_host[f]]) delete hand_host[f]
             for (i = 1; i <= n; i++) {
                 if (!close_line[i]) continue
                 if (tagged[i]) {
@@ -156,6 +162,7 @@ _remote_screen_filter() {
                 ins_up[i] = target
             }
         }
+        FNR in hand_host { next }
         FNR in host_at { print; print xr_indent[host_at[FNR]] "proxy_set_header Host $http_host;" " # " tag; next }
         FNR in ins_at {
             i = ins_at[FNR]; p = indent[i]; q = p "    "; c = " # " tag
