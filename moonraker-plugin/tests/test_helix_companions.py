@@ -49,6 +49,8 @@ PLANS = {
     "sensor_gone": (GAUGE, {"objects": ["extruder"], "installed": CURRENT},
                     [("remove", "helix_pa_gauge"), ("restart_pending", "helix_pa_gauge")]
                     + _unavailable("helix_pa_gauge", "no_force_sensor")),
+    "switched_off": (GAUGE, {"enabled": set(), "installed": CURRENT},
+                     [("remove", "helix_pa_gauge"), ("restart_pending", "helix_pa_gauge")]),
     "load_cell": (GAUGE, {"objects": ["load_cell", "extruder"]}, INSTALL),
     "load_cell_probe": (GAUGE, {"objects": ["load_cell_probe", "extruder"]}, INSTALL),
     "prtouch": (GAUGE, {"objects": ["prtouch_v3", "extruder"]}, INSTALL),
@@ -105,19 +107,13 @@ class FakeFs:
         self.ops.append(("remove", Path(path).name))
 
 
-def test_install_puts_the_module_in_place_before_its_section():
+def test_a_section_goes_in_after_its_modules_and_comes_out_before_them():
     fs = FakeFs()
     hc.install(GAUGE, fs, plugin_dir="/p", klipper_path=KLIPPER, config_dir="/c")
-    names = [name for _, name in fs.ops]
-    assert names.index("helix_pa_gauge.cfg") > names.index("helix_pa_gauge.py")
-    assert names.index("helix_pa_gauge.cfg") > names.index("helix_pa_fit.py")
-
-
-def test_removal_takes_the_section_away_before_the_module():
-    fs = FakeFs()
     hc.remove(GAUGE, fs, klipper_path=KLIPPER, config_dir="/c")
-    names = [name for _, name in fs.ops]
-    assert names[0] == "helix_pa_gauge.cfg"
+    section = "helix_pa_gauge.cfg"
+    assert [op for op in fs.ops if op[0] != "copy"][:2] == [("write", section), ("remove", section)]
+    assert {op[0] for op in fs.ops[:fs.ops.index(("write", section))]} == {"copy"}
 
 
 # --- the manager, against a fake Moonraker -----------------------------------
@@ -297,16 +293,6 @@ async def test_sync_repairs_and_restarts_klipper_stopped_on_our_section(tmp_path
     await manager.sync()
     assert (klipper / "klippy" / "extras" / "helix_pa_gauge.py").exists()
     assert manager.helix.klippy_apis.gcode == ["RESTART"]
-
-
-@pytest.mark.asyncio
-async def test_sync_removes_when_the_feature_is_switched_off(tmp_path):
-    manager, _, config, klipper = _manager(tmp_path)
-    await manager.sync()
-    manager.helix._enabled = set()
-    await manager.sync()
-    assert not (config / "helix_companions" / "helix_pa_gauge.cfg").exists()
-    assert not os.path.lexists(klipper / "klippy" / "extras" / "helix_pa_gauge.py")
 
 
 @pytest.mark.asyncio
