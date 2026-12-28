@@ -667,16 +667,28 @@ def report(root: Path) -> int:
 
 
 def shared_settings(root: Path) -> int:
-    """Setting rows on the shared pages that no flag ever hides."""
+    """Setting rows on the shared pages that no flag ever hides, those in a component of
+    their own included."""
+    xml = root / "ui_xml"
+    if not xml.is_dir():
+        return 0
+
     def count(element) -> int:
         if any(child.tag.startswith("bind_flag_if") and child.get("flag") == "hidden"
                for child in element):
             return 0
-        own = element.tag in SETTING_TAGS and element.get("name") not in UNIT_ROWS
+        kind = element.get("extends") if element.tag == "view" else element.tag
+        if element.tag.endswith("_row") and element.tag not in SETTING_TAGS:
+            for file in (xml / f"{element.tag}.xml", xml / "components" / f"{element.tag}.xml"):
+                if file.is_file() and not element.tag.startswith("setting_"):
+                    return count(ET.parse(file).getroot().find("view"))
+        own = kind in SETTING_TAGS and element.get("name") not in UNIT_ROWS
         return own + sum(count(child) for child in element)
 
-    pages = [root / page for page in SHARED_SETTINGS_PAGES]
-    return sum(count(ET.parse(page).getroot()) for page in pages if page.is_file())
+    missing = [page for page in SHARED_SETTINGS_PAGES if not (root / page).is_file()]
+    if missing:
+        sys.exit(f"❌ no {', '.join(missing)}: name the page's new file in SHARED_SETTINGS_PAGES")
+    return sum(count(ET.parse(root / page).getroot()) for page in SHARED_SETTINGS_PAGES)
 
 
 def settings_cap(text: str) -> int | None:
