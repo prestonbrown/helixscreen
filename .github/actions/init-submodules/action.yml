@@ -31,8 +31,13 @@ runs:
         JOBS: ${{ inputs.jobs }}
       run: |
         set -u
+        force=()
+        # A clone that hangs without a slow transfer never trips a transfer speed
+        # limit. macOS runners have no timeout(1).
+        limit=()
+        if command -v timeout >/dev/null; then limit=(timeout -k 30 300); fi
         for ((i=1; i<=ATTEMPTS; i++)); do
-          if git submodule update --init --recursive --jobs "$JOBS"; then
+          if ${limit[@]+"${limit[@]}"} git submodule update --init --recursive ${force[@]+"${force[@]}"} --jobs "$JOBS"; then
             echo "Submodules initialized on attempt $i"
             exit 0
           fi
@@ -40,6 +45,11 @@ runs:
             echo "::error::Submodule init failed after $ATTEMPTS attempts"
             exit 1
           fi
+          # A failed run leaves submodules cloned but not checked out, and a plain
+          # update skips one whose clone already points at the pinned commit.
+          force=(--force)
+          # A killed git leaves its lock files behind, and the retry stops on them.
+          find .git/modules -name '*.lock' -delete 2>/dev/null || true
           sleep_secs=$(( i * 5 ))
           echo "::warning::Submodule init attempt $i failed; retrying in ${sleep_secs}s"
           sleep "$sleep_secs"
