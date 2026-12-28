@@ -1583,6 +1583,9 @@
         "bind_icon": {
           "type": "string"
         },
+        "style_flex_main_place": {
+          "type": "string"
+        },
         "bind_op_state": {
           "type": "string"
         },
