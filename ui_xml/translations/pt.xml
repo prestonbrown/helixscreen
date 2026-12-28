@@ -559,6 +559,7 @@
   <translation tag="Calibrate Anyway" pt="Calibrar mesmo assim"/>
   <translation tag="Calibrate Bowden" pt="Calibrar o bowden"/>
   <translation tag="Calibrate Cutter" pt="Calibrar cortador"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." pt="Calibre o Eddy NG pelo console: execute PROBE_EDDY_NG_SETUP e depois SAVE_CONFIG."/>
   <translation tag="Calibrate Encoder" pt="Calibrar o encoder"/>
   <translation tag="Calibrate Gates" pt="Calibrar gates"/>
   <translation tag="Calibrate Gear" pt="Calibrar a engrenagem"/>
@@ -567,6 +568,7 @@
   <translation tag="Calibrate Toolhead Offsets" pt="Calibrar offsets dos cabeçotes"/>
   <translation tag="Calibrate X" pt="Calibrar X"/>
   <translation tag="Calibrate Y" pt="Calibrar Y"/>
+  <translation tag="Calibrate from the console" pt="Calibre pelo console"/>
   <translation tag="Calibrate heater" pt="Calibrar aquecedor"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" pt="Calibrar input shaping para reduzir artefatos de ringing nas impressões"/>
   <translation tag="Calibrate now" pt="Calibrar agora"/>
@@ -1167,6 +1169,7 @@
   <translation tag="E-Stop (M112)" pt="Parada de Emergência (M112)"/>
   <translation tag="E-Stop Confirmation" pt="Confirmação de Parada de Emergência"/>
   <translation tag="EDDY CURRENT" pt="EDDY CURRENT"/>
+  <translation tag="EDDY NG" pt="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" pt="Erro de EEPROM na unidade CFS"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" pt="ELETRÔNICA E ACESSÓRIOS"/>
   <translation tag="EMERGENCY STOP" pt="PARADA DE EMERGÊNCIA"/>
@@ -4618,6 +4621,7 @@
   <translation tag="Z Offset" pt="Z Offset"/>
   <translation tag="Z Range" pt="Alcance Z"/>
   <translation tag="Z Tilt Adjust..." pt="Ajuste de inclinação Z..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." pt="Os ajustes de Z salvos durante uma impressão são aplicados quando o Eddy NG toca a mesa."/>
   <translation tag="Z can&apos;t jog below 0mm" pt="Z não pode se mover abaixo de 0mm"/>
   <translation tag="Z is at its limit ({}mm)" pt="Z está no seu limite ({}mm)"/>
   <translation tag="Z jog feedrate" pt="Velocidade de movimento do eixo Z"/>

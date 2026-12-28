@@ -57,6 +57,11 @@ bool is_scanning_probe(sensors::ProbeSensorType probe_type);
 ZOffsetCalibrationStrategy run_strategy(ZOffsetCalibrationStrategy strategy,
                                         sensors::ProbeSensorType probe_type);
 
+/// Whether the screen has no Z offset routine to run for this pairing, so the
+/// owner calibrates from the console and calibration_command() is empty.
+bool console_calibration_only(ZOffsetCalibrationStrategy strategy,
+                              sensors::ProbeSensorType probe_type);
+
 /// @param chip the probe's sensor name (ProbeSensorConfig::sensor_name), which
 ///             names the chip for a probe whose calibrate command takes one
 CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,

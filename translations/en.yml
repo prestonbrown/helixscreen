@@ -598,6 +598,7 @@ translations:
   Calibrate Anyway: Calibrate Anyway
   Calibrate Bowden: Calibrate Bowden
   Calibrate Cutter: Calibrate Cutter
+  'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.': 'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.'
   Calibrate Encoder: Calibrate Encoder
   Calibrate Gates: Calibrate Gates
   Calibrate Gear: Calibrate Gear
@@ -607,6 +608,7 @@ translations:
   Calibrate X: Calibrate X
   Calibrate Y: Calibrate Y
   Calibrate All Tools: Calibrate All Tools
+  Calibrate from the console: Calibrate from the console
   Calibrate heater: Calibrate heater
   Calibrate input shaping to reduce ringing artifacts in prints: Calibrate input shaping
     to reduce ringing artifacts in prints
@@ -1267,6 +1269,7 @@ translations:
   E-Stop (M112): E-Stop (M112)
   E-Stop Confirmation: E-Stop Confirmation
   EDDY CURRENT: EDDY CURRENT
+  EDDY NG: EDDY NG
   EEPROM error on CFS unit: EEPROM error on CFS unit
   ELECTRONICS & ACCESSORIES: ELECTRONICS & ACCESSORIES
   EMERGENCY STOP: EMERGENCY STOP
@@ -4952,6 +4955,7 @@ translations:
   Z Offset: Z Offset
   Z Range: Z Range
   Z Tilt Adjust...: Z Tilt Adjust...
+  Z adjustments saved during a print are applied when Eddy NG taps.: Z adjustments saved during a print are applied when Eddy NG taps.
   Z can't jog below 0mm: Z can't jog below 0mm
   Z is at its limit ({}mm): Z is at its limit ({}mm)
   Z jog feedrate: Z jog feedrate

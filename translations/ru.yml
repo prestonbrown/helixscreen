@@ -653,6 +653,7 @@ translations:
   Calibrate Anyway: "Всё равно откалибровать"
   Calibrate Bowden: 'Калибровать боуден'
   Calibrate Cutter: Калибровать резак
+  'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.': 'Откалибруйте Eddy NG из консоли: выполните PROBE_EDDY_NG_SETUP, затем SAVE_CONFIG.'
   Calibrate Encoder: 'Калибровать энкодер'
   Calibrate Gates: 'Калибровать шлюзы'
   Calibrate Gear: 'Калибровать шестерню'
@@ -662,6 +663,7 @@ translations:
   Calibrate X: Калибровать X
   Calibrate Y: Калибровать Y
   Calibrate All Tools: Калибровать все инструменты
+  Calibrate from the console: 'Калибровка из консоли'
   Calibrate heater: Калибровать нагреватель
   Calibrate input shaping to reduce ringing artifacts in prints: Калибровка компенсации
     вибраций для уменьшения артефактов звона
@@ -1344,6 +1346,7 @@ translations:
   E-Stop (M112): Авар. стоп (M112)
   E-Stop Confirmation: Подтверждение аварийной остановки
   EDDY CURRENT: EDDY CURRENT
+  EDDY NG: EDDY NG
   EEPROM error on CFS unit: Ошибка EEPROM в блоке CFS
   ELECTRONICS & ACCESSORIES: 'ЭЛЕКТРОНИКА И АКСЕССУАРЫ'
   EMERGENCY STOP: АВАРИЙНАЯ ОСТАНОВКА
@@ -5089,6 +5092,7 @@ translations:
   Z Offset: Z Offset
   Z Range: Диапазон Z
   Z Tilt Adjust...: Регулировка наклона Z...
+  Z adjustments saved during a print are applied when Eddy NG taps.: 'Поправки Z, сохранённые во время печати, применяются, когда Eddy NG касается стола.'
   Z can't jog below 0mm: Z нельзя опустить ниже 0mm
   Z is at its limit ({}mm): Z на пределе ({}mm)
   Z jog feedrate: Скорость перемещения по оси Z

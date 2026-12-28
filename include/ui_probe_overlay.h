@@ -114,6 +114,9 @@ class ProbeOverlay : public OverlayBase {
     // Display subjects
     char probe_display_name_buf_[48] = {};
     lv_subject_t probe_display_name_{};
+    lv_subject_t probe_accuracy_missing_{};
+    lv_subject_t probe_zoffset_console_only_{};
+
     char probe_type_label_buf_[64] = {};
     lv_subject_t probe_type_label_{};
     char probe_z_offset_display_buf_[32] = {};

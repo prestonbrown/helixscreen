@@ -26,6 +26,13 @@ class ProbeOverlayZOffsetFixture : public XMLTestFixture {
         REQUIRE(register_component("header_bar"));
         REQUIRE(register_component("setting_section_header"));
         REQUIRE(register_component("setting_action_row"));
+        // ProbeOverlay registers this one, and the button's condition needs it to
+        // bind. The XML registry keeps it past the test.
+        if (lv_xml_get_subject(nullptr, "probe_zoffset_console_only") == nullptr) {
+            static lv_subject_t console_only;
+            lv_subject_init_int(&console_only, 0);
+            lv_xml_register_subject(nullptr, "probe_zoffset_console_only", &console_only);
+        }
         REQUIRE(register_component("probe_overlay"));
 
         overlay_ = create_component("probe_overlay");

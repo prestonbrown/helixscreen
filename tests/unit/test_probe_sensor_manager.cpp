@@ -252,6 +252,17 @@ TEST_CASE_METHOD(ProbeSensorTestFixture, "ProbeSensorManager - discovery", "[pro
         REQUIRE(configs[0].type == ProbeSensorType::SMART_EFFECTOR);
     }
 
+    SECTION("Discovers Eddy NG as one sensor, over the probe object it registers") {
+        discover({"probe_eddy_ng btt", "probe"});
+
+        auto configs = mgr().get_sensors();
+        REQUIRE(configs.size() == 1);
+        REQUIRE(configs[0].klipper_name == "probe_eddy_ng btt");
+        REQUIRE(configs[0].sensor_name == "btt");
+        REQUIRE(configs[0].type == ProbeSensorType::EDDY_NG);
+        REQUIRE(configs[0].role == ProbeSensorRole::Z_PROBE);
+    }
+
     SECTION("Discovers Eddy Current probe with name parameter") {
         discover({"probe_eddy_current btt"});
 

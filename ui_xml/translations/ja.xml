@@ -559,6 +559,7 @@
   <translation tag="Calibrate Anyway" ja="それでもキャリブレート"/>
   <translation tag="Calibrate Bowden" ja="ボーデンをキャリブレート"/>
   <translation tag="Calibrate Cutter" ja="カッターをキャリブレート"/>
+  <translation tag="Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG." ja="Eddy NGはコンソールでキャリブレーションします: PROBE_EDDY_NG_SETUPを実行してからSAVE_CONFIGを実行してください。"/>
   <translation tag="Calibrate Encoder" ja="エンコーダーをキャリブレート"/>
   <translation tag="Calibrate Gates" ja="ゲートをキャリブレート"/>
   <translation tag="Calibrate Gear" ja="ギアをキャリブレート"/>
@@ -567,6 +568,7 @@
   <translation tag="Calibrate Toolhead Offsets" ja="ツールヘッドオフセットをキャリブレート"/>
   <translation tag="Calibrate X" ja="X軸をキャリブレート"/>
   <translation tag="Calibrate Y" ja="Y軸をキャリブレート"/>
+  <translation tag="Calibrate from the console" ja="コンソールでキャリブレーション"/>
   <translation tag="Calibrate heater" ja="ヒーターを校正"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" ja="入力シェーピングをキャリブレートして印刷のリンギングを軽減します"/>
   <translation tag="Calibrate now" ja="今すぐキャリブレーション"/>
@@ -1167,6 +1169,7 @@
   <translation tag="E-Stop (M112)" ja="緊急停止 (M112)"/>
   <translation tag="E-Stop Confirmation" ja="緊急停止の確認"/>
   <translation tag="EDDY CURRENT" ja="EDDY CURRENT"/>
+  <translation tag="EDDY NG" ja="EDDY NG"/>
   <translation tag="EEPROM error on CFS unit" ja="CFS ユニットの EEPROM エラー"/>
   <translation tag="ELECTRONICS &amp; ACCESSORIES" ja="電子機器とアクセサリー"/>
   <translation tag="EMERGENCY STOP" ja="緊急停止"/>
@@ -4618,6 +4621,7 @@
   <translation tag="Z Offset" ja="Zオフセット"/>
   <translation tag="Z Range" ja="Z 範囲"/>
   <translation tag="Z Tilt Adjust..." ja="Zチルト調整中..."/>
+  <translation tag="Z adjustments saved during a print are applied when Eddy NG taps." ja="印刷中に保存したZ調整は、Eddy NGがタップするときに適用されます。"/>
   <translation tag="Z can&apos;t jog below 0mm" ja="Z軸は0mmより下にジョグできません"/>
   <translation tag="Z is at its limit ({}mm)" ja="Z軸は限界に達しています ({}mm)"/>
   <translation tag="Z jog feedrate" ja="Z軸のジョグ移動速度"/>

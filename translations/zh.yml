@@ -578,6 +578,7 @@ translations:
   Calibrate Anyway: "仍然校准"
   Calibrate Bowden: '校准波顿管'
   Calibrate Cutter: 校准切刀
+  'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.': '请在控制台校准 Eddy NG：运行 PROBE_EDDY_NG_SETUP，然后运行 SAVE_CONFIG。'
   Calibrate Encoder: '校准编码器'
   Calibrate Gates: '校准通道'
   Calibrate Gear: '校准齿轮'
@@ -587,6 +588,7 @@ translations:
   Calibrate X: 校准 X 轴
   Calibrate Y: 校准 Y 轴
   Calibrate All Tools: 校准所有工具
+  Calibrate from the console: '在控制台中校准'
   Calibrate heater: 校准加热器
   Calibrate input shaping to reduce ringing artifacts in prints: 校准输入整形以减少打印中的振纹
   Calibrate now: '立即校准'
@@ -1230,6 +1232,7 @@ translations:
   E-Stop (M112): 急停 (M112)
   E-Stop Confirmation: 急停确认
   EDDY CURRENT: EDDY CURRENT
+  EDDY NG: EDDY NG
   EEPROM error on CFS unit: CFS 单元 EEPROM 错误
   ELECTRONICS & ACCESSORIES: '电子设备与配件'
   EMERGENCY STOP: 紧急停止
@@ -4787,6 +4790,7 @@ translations:
   Z Offset: Z 偏移
   Z Range: Z 范围
   Z Tilt Adjust...: 正在调整Z倾斜...
+  Z adjustments saved during a print are applied when Eddy NG taps.: '打印过程中保存的 Z 调整会在 Eddy NG 触碰热床时生效。'
   Z can't jog below 0mm: Z 轴无法点动到 0mm 以下
   Z is at its limit ({}mm): Z 轴已到达限位 ({}mm)
   Z jog feedrate: Z 轴移动速度

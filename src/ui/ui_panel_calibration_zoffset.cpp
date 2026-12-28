@@ -8,6 +8,7 @@
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
+#include "ui_panel_console.h"
 #include "ui_temperature_utils.h"
 #include "ui_z_offset_indicator.h"
 
@@ -109,6 +110,8 @@ void ZOffsetCalibrationPanel::init_subjects() {
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_accept_clicked(); }},
             {"on_zoffset_done_clicked",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_done_clicked(); }},
+            {"on_zoffset_console_clicked",
+             [](lv_event_t*) { get_global_console_panel().show(lv_screen_active()); }},
             {"on_zoffset_retry_clicked",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_retry_clicked(); }},
             {"on_zoffset_z_adjust",
@@ -276,6 +279,9 @@ void ZOffsetCalibrationPanel::on_activate() {
             ui_z_offset_indicator_set_value(indicator, 0);
         }
     }
+
+    // The paper test intro would promise a calibration this panel cannot run.
+    show_console_only_notice();
 }
 
 void ZOffsetCalibrationPanel::on_deactivating(DeactivateReason reason) {
@@ -357,7 +363,8 @@ void ZOffsetCalibrationPanel::set_state(State new_state) {
     spdlog::debug("[ZOffsetCal] State change: {} -> {}", static_cast<int>(state_),
                   static_cast<int>(new_state));
     state_ = new_state;
-    if (new_state == State::IDLE || new_state == State::COMPLETE || new_state == State::ERROR) {
+    if (new_state == State::IDLE || new_state == State::COMPLETE || new_state == State::ERROR ||
+        new_state == State::CONSOLE_ONLY) {
         latched_strategy_.reset();
     }
 
@@ -386,6 +393,7 @@ void ZOffsetCalibrationPanel::set_state(State new_state) {
     case State::COMPLETE:
     case State::ERROR:
     case State::IDLE:
+    case State::CONSOLE_ONLY:
         operation_guard_.end();
         end_saving_restart_watch();
         save_restart_latch_.reset(); // Leaving SAVING — a later save starts clean
@@ -493,7 +501,20 @@ static std::string per_head_refusal() {
                  "calibration instead.");
 }
 
+bool ZOffsetCalibrationPanel::show_console_only_notice() {
+    const auto probe = helix::sensors::ProbeSensorManager::instance().active_probe();
+    if (!probe || !zoffset_cal::console_calibration_only(run_strategy(), probe->type)) {
+        return false;
+    }
+    set_state(State::CONSOLE_ONLY);
+    return true;
+}
+
 void ZOffsetCalibrationPanel::start_calibration() {
+    if (show_console_only_notice()) {
+        return;
+    }
+
     if (!api_) {
         spdlog::error("[ZOffsetCal] No IMoonrakerAPI");
         on_calibration_result(false, lv_tr("No printer connection"));

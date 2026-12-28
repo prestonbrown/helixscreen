@@ -27,6 +27,7 @@ enum class ProbeSensorType {
     KLICKY = 8,         ///< Klicky magnetic probe (macro-based)
     PRTOUCH_V2 = 9,     ///< Creality prtouch_v2 pressure-based probe (K1/K1C/K1 Max)
     LOADCELL = 10,      ///< Load cell probe (e.g., FlashForge AD5M/AD5X)
+    EDDY_NG = 12,       ///< Eddy NG add-on ([probe_eddy_ng <name>])
 };
 
 /// @brief Configuration for a probe sensor
@@ -70,6 +71,7 @@ inline constexpr EnumName<ProbeSensorType> kProbeSensorTypes[] = {
     {ProbeSensorType::KLICKY, "klicky", "Klicky"},
     {ProbeSensorType::PRTOUCH_V2, "prtouch_v2", "Creality ProTouch"},
     {ProbeSensorType::LOADCELL, "loadcell", "Load Cell"},
+    {ProbeSensorType::EDDY_NG, "eddy_ng", "Eddy NG"},
 };
 
 [[nodiscard]] inline std::string probe_role_to_string(ProbeSensorRole role) {

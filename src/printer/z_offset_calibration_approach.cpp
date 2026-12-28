@@ -30,6 +30,7 @@ bool is_scanning_probe(sensors::ProbeSensorType probe_type) {
     case sensors::ProbeSensorType::CARTOGRAPHER:
     case sensors::ProbeSensorType::BEACON:
     case sensors::ProbeSensorType::EDDY_CURRENT:
+    case sensors::ProbeSensorType::EDDY_NG:
         return true;
     default:
         return false;
@@ -44,6 +45,15 @@ ZOffsetCalibrationStrategy run_strategy(ZOffsetCalibrationStrategy strategy,
     return strategy;
 }
 
+bool console_calibration_only(ZOffsetCalibrationStrategy strategy,
+                              sensors::ProbeSensorType probe_type) {
+    // Eddy NG ignores the z_offset PROBE_CALIBRATE saves, and Klipper refuses to
+    // start with that option in its section. Its own setup commands can fail
+    // without raising an error, so no run here can tell whether they worked.
+    return strategy == ZOffsetCalibrationStrategy::PROBE_CALIBRATE &&
+           probe_type == sensors::ProbeSensorType::EDDY_NG;
+}
+
 CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
                                        sensors::ProbeSensorType probe_type, std::string_view chip) {
     switch (strategy) {
@@ -53,6 +63,9 @@ CalibrationCommand calibration_command(ZOffsetCalibrationStrategy strategy,
         return {"Z_ENDSTOP_CALIBRATE", ReadingPoint::Nozzle};
     case ZOffsetCalibrationStrategy::PROBE_CALIBRATE:
         break;
+    }
+    if (console_calibration_only(strategy, probe_type)) {
+        return {"", ReadingPoint::Nozzle};
     }
     // Scan-probe calibrations start with a paper test at the nozzle, then
     // move the sensor over that point themselves.

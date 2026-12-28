@@ -215,6 +215,7 @@ callback:on_wizard_wifi_password_cancel
 callback:on_wizard_wifi_password_connect
 callback:on_zoffset_abort_clicked
 callback:on_zoffset_accept_clicked
+callback:on_zoffset_console_clicked
 callback:on_zoffset_done_clicked
 callback:on_zoffset_retry_clicked
 callback:on_zoffset_start_clicked

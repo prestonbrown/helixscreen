@@ -608,6 +608,7 @@ translations:
   Calibrate Anyway: "Calibra comunque"
   Calibrate Bowden: 'Calibra il bowden'
   Calibrate Cutter: Calibra taglierina
+  'Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, then SAVE_CONFIG.': 'Calibra Eddy NG dalla console: esegui PROBE_EDDY_NG_SETUP, poi SAVE_CONFIG.'
   Calibrate Encoder: 'Calibra l''encoder'
   Calibrate Gates: 'Calibra le gate'
   Calibrate Gear: 'Calibra l''ingranaggio'
@@ -617,6 +618,7 @@ translations:
   Calibrate X: Calibra X
   Calibrate Y: Calibra Y
   Calibrate All Tools: Calibra tutti gli strumenti
+  Calibrate from the console: 'Calibra dalla console'
   Calibrate heater: Calibra riscaldatore
   Calibrate input shaping to reduce ringing artifacts in prints: Calibra input shaping
     per ridurre artefatti di ringing nelle stampe
@@ -1298,6 +1300,7 @@ translations:
   E-Stop (M112): Arresto emergenza (M112)
   E-Stop Confirmation: Conferma arresto emergenza
   EDDY CURRENT: EDDY CURRENT
+  EDDY NG: EDDY NG
   EEPROM error on CFS unit: Errore EEPROM sull'unità CFS
   ELECTRONICS & ACCESSORIES: 'ELETTRONICA E ACCESSORI'
   EMERGENCY STOP: ARRESTO EMERGENZA
@@ -5048,6 +5051,7 @@ translations:
   Z Offset: Z Offset
   Z Range: Intervallo Z
   Z Tilt Adjust...: Regolazione inclinazione Z...
+  Z adjustments saved during a print are applied when Eddy NG taps.: 'Le regolazioni Z salvate durante una stampa si applicano quando Eddy NG tocca il piano.'
   Z can't jog below 0mm: Z non può scendere sotto 0mm
   Z is at its limit ({}mm): Z è al suo limite ({}mm)
   Z jog feedrate: Velocità di avanzamento del movimento Z
