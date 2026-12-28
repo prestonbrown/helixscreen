@@ -8,6 +8,11 @@
 #include "ui_nav.h"
 
 #include "abort_manager.h"
+#include "action_prompt_manager.h"
+#include "app_globals.h"
+#include "print_lifecycle_state.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 
 namespace helix::ui {
 
@@ -26,6 +31,12 @@ AppCovers current_app_covers() {
         abort_state != AbortManager::State::IDLE && abort_state != AbortManager::State::COMPLETE;
     c.busy = BusyOverlay::is_visible();
     return c;
+}
+
+bool dialogs_hold_off_touch_calibration() {
+    return ActionPromptManager::is_showing() ||
+           (!ModalStack::instance().empty() &&
+            job_holds_machine(get_printer_state().print_state().get_print_lifecycle()));
 }
 
 } // namespace helix::ui

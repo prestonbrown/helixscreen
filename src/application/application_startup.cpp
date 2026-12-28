@@ -329,6 +329,10 @@ HoldTarget touch_hold_target(bool has_screen) {
     if (covers.lock_screen || covers.external_cover || covers.busy || covers.aborting) {
         return HoldTarget::Nothing;
     }
+    // Opening closes every dialog.
+    if (helix::ui::dialogs_hold_off_touch_calibration()) {
+        return HoldTarget::Nothing;
+    }
     if (!is_wizard_active()) {
         return HoldTarget::Overlay;
     }
