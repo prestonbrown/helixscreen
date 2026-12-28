@@ -2650,7 +2650,8 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
     last_synced_filament_loaded_ = filament_loaded;
     // Each load re-asserts its spool: the server's active spool may have been
     // cleared since this lane last loaded (a print's end, another client).
-    if (loaded_identity_changed) {
+    // Whatever else switches the spool moves it, so the load is asserted again once it stops.
+    if (loaded_identity_changed || helix::printer_switches_active_spool_now()) {
         last_synced_spoolman_id_ = 0;
     }
 
@@ -2799,7 +2800,8 @@ void AmsState::sync_current_loaded_from_backend(const AmsSystemInfo& primary_inf
 // Slot edit commit (single authority for spool assignment changes)
 
 void AmsState::clear_active_spool_if(int spool_id) {
-    if (api_ == nullptr || spool_id <= 0) {
+    // A component that reports it switches the active spool clears it itself (SPEC.md §6.3).
+    if (api_ == nullptr || spool_id <= 0 || helix::component_switches_active_spool_now()) {
         return;
     }
     api_->spoolman().get_spoolman_status(

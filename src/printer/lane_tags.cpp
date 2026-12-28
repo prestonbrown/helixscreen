@@ -143,19 +143,33 @@ bool Board::fold(const std::string& source, const json& fields) {
     return true;
 }
 
+void Board::fold_switcher(const std::string& source, const json& fields) {
+    if (!fields.is_object() || !fields.contains(kSwitchesActiveSpoolKey)) {
+        return;
+    }
+    if (strict_bool(fields, kSwitchesActiveSpoolKey)) {
+        switchers_.insert(source);
+    } else {
+        switchers_.erase(source);
+    }
+}
+
 bool Board::apply(const json& status) {
     if (!status.is_object()) {
         return false;
     }
+    const bool switched = switches_active_spool();
     bool changed = false;
     for (auto it = status.begin(); it != status.end(); ++it) {
         if (is_reader_object(it.key())) {
+            fold_switcher(it.key(), it.value());
             changed = fold(it.key(), it.value()) || changed;
             continue;
         }
         if (it.key() != lane_status::kObject || !it.value().is_object()) {
             continue;
         }
+        fold_switcher(it.key(), it.value());
         const auto* tags = json_util::find_member(it.value(), kLaneStatusKey);
         if (tags == nullptr) {
             continue;
@@ -175,7 +189,7 @@ bool Board::apply(const json& status) {
             changed = true;
         }
     }
-    return changed;
+    return changed || switched != switches_active_spool();
 }
 
 std::optional<LaneTag> Board::lane(std::string_view lane) const {
@@ -220,6 +234,7 @@ std::map<std::string, PendingTag> Board::pending() const {
 
 void Board::clear() {
     parsed_.clear();
+    switchers_.clear();
 }
 
 } // namespace helix::lane_tags

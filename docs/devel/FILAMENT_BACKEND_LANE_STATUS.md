@@ -31,7 +31,7 @@ on the object list, before any status exists.
 
 | Source | Read | Gives |
 |---|---|---|
-| `lane_status` object | subscribed by name, the 12 keys of SPEC.md §2.1 and `tags` (§2.4) | lanes and their order, current lane, state, error, producer name and version, kind, capabilities |
+| `lane_status` object | subscribed by name, the 12 keys of SPEC.md §2.1, `tags` (§2.4) and `switches_active_spool` (§6.3) | lanes and their order, current lane, state, error, producer name and version, kind, capabilities |
 | `lane_data` namespace | `database_get_namespace`, at start and every 10 s | per-lane identity and presence |
 
 Status updates carry only the keys that changed, so they are merged over the
@@ -76,6 +76,7 @@ not used: nothing on screen shows them.
 |---|---|---|
 | Load | `CHANGE_TOOL LANE=<lane>` | `kind` is `controller` and `capabilities` lists `load` |
 | Unload | `TOOL_UNLOAD LANE=<lane>` | `kind` is `controller` and `capabilities` lists `unload` |
+| Link or unlink a Spoolman spool | `SET_SPOOL_ID LANE=<lane> SPOOL_ID=<id>` (empty unlinks) | `kind` is `controller`, `capabilities` lists `set_spool_id`, and the edit changes the lane's spool |
 
 Where one is not listed, its button is grayed out with "Feature not available"
 (`head_filament_ops()`, `can_load_lane()`).
@@ -88,8 +89,13 @@ shows while it runs is the producer's own `state`, not the command's answer, and
 error stands until the producer clears it.
 
 **The producer owns its records** ("one writer per machine", SPEC.md §5), so
-this backend writes nothing to `lane_data`: edits and Clear are refused, and a
-weight or Spoolman update is not persisted.
+this backend writes nothing to `lane_data`: the spool link goes through
+`SET_SPOOL_ID`, any other edit and Clear are refused, and a weight or Spoolman
+update is not persisted.
+
+Who sets Moonraker's active spool is `HELIXPRINT_PLUGIN.md`, filament accounting.
+A producer of another backend's printer is subscribed for
+`switches_active_spool` alone.
 
 ## Mock
 

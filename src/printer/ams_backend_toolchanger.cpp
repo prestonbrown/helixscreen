@@ -3186,6 +3186,7 @@ void AmsBackendToolChanger::on_klipper_restarted() {
 }
 
 void AmsBackendToolChanger::on_connection_lost() {
+    AmsSubscriptionBackend::on_connection_lost();
     {
         // A phase word from before the drop says nothing about the printer
         // the reconnect finds.

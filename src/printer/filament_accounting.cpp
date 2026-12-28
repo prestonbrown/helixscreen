@@ -26,11 +26,11 @@ ActiveSpoolOwner active_spool_owner(bool spoolman, bool manages_active_spool,
     if (!spoolman) {
         return ActiveSpoolOwner::NoSpoolman;
     }
-    if (manages_active_spool) {
-        return ActiveSpoolOwner::Backend;
-    }
     if (printer_switches_active_spool) {
         return ActiveSpoolOwner::Printer;
+    }
+    if (manages_active_spool) {
+        return ActiveSpoolOwner::Backend;
     }
     if (macros_set_active_spool) {
         return ActiveSpoolOwner::Macros;
@@ -103,8 +103,8 @@ json feed_json(const FeedEntry& feed) {
 
 } // namespace
 
-bool printer_switches_active_spool(const PrinterDiscovery& hw) {
-    return hw.has_spoollink();
+bool printer_switches_active_spool(const PrinterDiscovery& hw, bool component_switches) {
+    return hw.has_spoollink() || component_switches;
 }
 
 json filament_spools_record(bool manages_active_spool, bool printer_switches_active_spool,

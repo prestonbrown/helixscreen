@@ -5,7 +5,9 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/filament_accounting_cases.h"
+#include "../test_helpers/registered_backend.h"
 #include "../ui_test_utils.h"
+#include "ams_backend_lane_status.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -58,7 +60,41 @@ FeedEntry feed(int tool, int lane, int spool, float gpm = 0.0f) {
     return f;
 }
 
+/// The lane_status backend, fed status frames as the subscription delivers them.
+struct LaneStatusFeed : AmsBackendLaneStatus {
+    LaneStatusFeed() : AmsBackendLaneStatus(nullptr, nullptr) {}
+    void feed(const json& status) {
+        handle_status_update(json{{"params", json::array({status, 0.0})}});
+    }
+};
+
 } // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "filament accounting: a component that switches the active spool is left to it",
+                 "[plugin_filament][lane_status]") {
+    helix::test::RegisteredBackend<LaneStatusFeed> backend;
+    backend->feed({{"lane_status",
+                    {{"spec_version", "0.1"},
+                     {"producer", {{"name", "acme"}}},
+                     {"lanes", {"E1"}},
+                     {"current_lane", "E1"}}}});
+    backend->adopt_records({{"lane0",
+                             {{"lss_version", "0.1"},
+                              {"writer", "acme"},
+                              {"lane", "0"},
+                              {"lane_name", "E1"},
+                              {"spool_id", 7}}}});
+    REQUIRE(spool_to_activate(&*backend, 0) == 7);
+    for (const char* source : {"lane_status", "lane_tags reader"}) {
+        CAPTURE(source);
+        backend->feed({{source, {{"switches_active_spool", true}}}});
+        backend->feed({{source, json::object()}});
+        CHECK(spool_to_activate(&*backend, 0) == 0);
+        backend->feed({{source, {{"switches_active_spool", false}}}});
+        CHECK(spool_to_activate(&*backend, 0) == 7);
+    }
+}
 
 TEST_CASE("filament accounting: ownership follows the shared case table", "[plugin_filament]") {
     const json table = cases()["ownership"];

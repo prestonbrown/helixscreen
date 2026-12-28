@@ -13,6 +13,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,6 +25,10 @@ inline constexpr std::string_view kObjectPrefix = "lane_tags ";
 
 /// The key of `lane_status` a producer's own readers publish under.
 inline constexpr const char* kLaneStatusKey = "tags";
+
+/// The key of `lane_status` and of a reader object that says its publisher switches
+/// Moonraker's active spool (SPEC.md §6.3).
+inline constexpr const char* kSwitchesActiveSpoolKey = "switches_active_spool";
 
 /// One reader, `tags.readers.<name>`.
 struct Reader {
@@ -108,7 +113,7 @@ reader_objects(const std::vector<std::string>& printer_objects);
 class Board {
   public:
     /// Fold one status frame (object name to changed fields). Returns true when
-    /// any source's parsed tags changed.
+    /// any source's parsed tags or switches_active_spool() changed.
     bool apply(const nlohmann::json& status);
 
     /// What the readers say of @p lane: the first source by name that has a tag
@@ -125,6 +130,16 @@ class Board {
         return parsed_;
     }
 
+    /// Whether any source last reported that it switches the active spool.
+    [[nodiscard]] bool switches_active_spool() const {
+        return !switchers_.empty();
+    }
+
+    /// Drop what sources said about switching the active spool; tags are kept.
+    void forget_switchers() {
+        switchers_.clear();
+    }
+
     void clear();
 
   private:
@@ -132,7 +147,12 @@ class Board {
     /// `pending` present replaces its part, and an absent one keeps it.
     bool fold(const std::string& source, const nlohmann::json& fields);
 
+    /// Take @p source's switches_active_spool from @p fields. A frame without the key
+    /// keeps the last value; anything but a JSON true reads false.
+    void fold_switcher(const std::string& source, const nlohmann::json& fields);
+
     std::map<std::string, Tags> parsed_;
+    std::set<std::string> switchers_;
 };
 
 } // namespace helix::lane_tags

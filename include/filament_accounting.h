@@ -60,7 +60,7 @@ ActiveSpoolOwner active_spool_owner(bool spoolman, bool manages_active_spool,
 /// extruder change by itself: the Snapmaker U1 extended firmware's SpoolLink
 /// (a `spoollink` Klipper object or `[spoollink]` section, installed only
 /// with Spoolman configured).
-bool printer_switches_active_spool(const PrinterDiscovery& hw);
+bool printer_switches_active_spool(const PrinterDiscovery& hw, bool component_switches);
 
 /// Whether this app sets the active spool for the user's explicit link of the
 /// loaded lane (or the external spool). The automatic switches stand down for

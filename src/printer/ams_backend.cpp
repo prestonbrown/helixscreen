@@ -32,6 +32,7 @@
 #include "filament_variants.h"
 #include "i_moonraker_api.h"
 #include "lane_apply.h"
+#include "lane_status_parse.h"
 #include "lane_translation.h"
 #include "lvgl.h"
 #include "printer_discovery.h"
@@ -1130,6 +1131,12 @@ nlohmann::json AmsBackend::required_status_objects(const helix::PrinterDiscovery
         for (auto it = from.begin(); it != from.end(); ++it) {
             objects[it.key()] = it.value();
         }
+    }
+    // A producer read by a backend of its own still says whether it switches the active
+    // spool (SPEC.md §6.3).
+    if (hw.has_lane_status() && hw.mmu_type() != AmsType::LANE_STATUS) {
+        objects[helix::lane_status::kObject] =
+            nlohmann::json::array({helix::lane_tags::kSwitchesActiveSpoolKey});
     }
     // A tag reader that is not the producer has an object of its own (SPEC.md §2.4).
     if (hw.mmu_type() != AmsType::NONE) {

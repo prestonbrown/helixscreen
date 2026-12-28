@@ -35,7 +35,7 @@ json AmsBackendLaneStatus::required_status_objects(const PrinterDiscovery& hw) {
         objects[lane_status::kObject] =
             json::array({"spec_version", "producer", "kind", "wraps", "capabilities", "automap",
                          "compat_profiles", "units", "lanes", "current_lane", "state", "error",
-                         lane_tags::kLaneStatusKey});
+                         lane_tags::kLaneStatusKey, lane_tags::kSwitchesActiveSpoolKey});
     }
     return objects;
 }
@@ -365,13 +365,25 @@ AmsError AmsBackendLaneStatus::do_cancel() {
     return AmsErrorHelper::not_supported("Cancel through lane_status");
 }
 
-// Identity: the producer's records, read only
+// Identity: the producer's records, written only through its commands
 
-AmsError AmsBackendLaneStatus::apply_user_edit(int slot_index, const SlotInfo& /*info*/) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    return AmsErrorHelper::not_supported(
-        fmt::format("Editing lane {} on {}: its producer owns the lane records", slot_index,
-                    system_info_.type_name));
+AmsError AmsBackendLaneStatus::apply_user_edit(int slot_index, const SlotInfo& info) {
+    std::string gcode;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const SlotInfo* slot = system_info_.get_slot_global(slot_index);
+        // The Spoolman link is all a command can change (SPEC.md §6.3).
+        if (!slot || !status_.offers(lane_status::kCapabilitySetSpoolId) ||
+            info.local_spool_id > 0 || info.spoolman_id == slot->spoolman_id) {
+            return AmsErrorHelper::not_supported(
+                fmt::format("Editing lane {} on {}: its producer owns the lane records", slot_index,
+                            system_info_.type_name));
+        }
+        gcode = "SET_SPOOL_ID LANE=" + status_.lanes[static_cast<std::size_t>(slot_index)] +
+                " SPOOL_ID=" +
+                (info.spoolman_id > 0 ? std::to_string(info.spoolman_id) : std::string());
+    }
+    return execute_gcode(gcode);
 }
 
 void AmsBackendLaneStatus::clear_slot_override(int slot_index) {

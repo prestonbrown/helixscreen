@@ -81,10 +81,10 @@ def active_spool_owner(
     extruder change), or T<n> macros."""
     if not spoolman:
         return OWNER_NO_SPOOLMAN
-    if manages_active_spool:
-        return OWNER_BACKEND
     if printer_switches_active_spool:
         return OWNER_PRINTER
+    if manages_active_spool:
+        return OWNER_BACKEND
     if macros_set_active_spool:
         return OWNER_MACROS
     return OWNER_HELIX

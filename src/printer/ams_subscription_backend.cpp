@@ -155,6 +155,16 @@ void AmsSubscriptionBackend::handle_status_update(
     }
 }
 
+bool AmsSubscriptionBackend::component_switches_active_spool() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return lane_tags_.switches_active_spool();
+}
+
+void AmsSubscriptionBackend::on_connection_lost() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    lane_tags_.forget_switchers();
+}
+
 std::optional<helix::lane_tags::LaneTag> AmsSubscriptionBackend::lane_tag(int slot_index) const {
     const std::string lane = tag_lane_name(slot_index);
     if (lane.empty()) {
