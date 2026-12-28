@@ -1034,8 +1034,18 @@ void PaTuningOverlay::publish_to_moonraker(float k) {
                 spdlog::warn("[PA Tuning] Could not publish to Moonraker: {}", err.message);
             });
     };
-    api_->database_get_item(helix::pa::kMoonrakerNamespace, helix::pa::kMoonrakerKey, post,
-                            [post](const MoonrakerError&) { post(nullptr); });
+    api_->database_get_item(
+        helix::pa::kMoonrakerNamespace, helix::pa::kMoonrakerKey, post,
+        [post](const MoonrakerError& err) {
+            // Only "no such key" starts an empty record. Any other failure says
+            // nothing about what is stored, so writing would replace it.
+            if (err.is_not_found()) {
+                post(nullptr);
+                return;
+            }
+            spdlog::warn("[PA Tuning] Not published, the stored record is unreadable: {}",
+                         err.message);
+        });
 }
 
 void PaTuningOverlay::close_session() {

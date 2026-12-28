@@ -192,12 +192,15 @@ TEST_CASE_METHOD(TunerFixture, "with beta features off a result saves to the act
     status({{"print_stats", {{"state", "complete"}}}});
     REQUIRE(overlay.stage() == PaTuningOverlay::PICK);
     overlay.select_band_for_test(1);
+    // A read that fails for any reason but "no such key" publishes nothing.
+    client.fail_next("server.database.get_item");
     overlay.apply_pick_for_test();
     // Spoolman status, then the spool itself: one queued reply each.
     helix::ui::UpdateQueue::instance().drain();
     helix::ui::UpdateQueue::instance().drain();
     REQUIRE(overlay.stage() == PaTuningOverlay::RESULT);
     INFO(lv_subject_get_string(lv_xml_get_subject(nullptr, "pa_tune_spoolman_text")));
+    CHECK(client.mock_db_get(pa::kMoonrakerNamespace, pa::kMoonrakerKey).is_null());
 
     lv_subject_t* can_save = lv_xml_get_subject(nullptr, "pa_tune_can_save_spool");
     REQUIRE(can_save != nullptr);
