@@ -747,14 +747,16 @@ start macro and first layer included, with the part on the bed.
    `SET_RETRACTION`, M220/M221, other heater and temperature-fan targets, macro
    variables.
 4. `heat_nozzle`, `purge`: to the purge line (or, without one or before a purge macro,
-   lifted to the XY homing position, `stepper_x/y position_endstop`), `M104`, the
-   plugin's wait, then the purge macro, the generic purge line, or a short prime at the XY homing position.
+   lifted to the park position), `M104`, the plugin's wait, then the purge macro, the
+   generic purge line, or a short prime at the park position. That is `PARK_MARGIN_MM`
+   inside `stepper_x/y position_endstop`: with sensorless homing the endstop is the frame,
+   and a Voron 0.2 (CoreXY) sent to both at once skipped 0.3 to 0.9 mm in 8 of 9 tries.
    The generic line runs along a bed edge clear of every object's bounding box
    (`generic_purge_xy`), inside `[bed_mesh] mesh_min/mesh_max` or else the job mesh's
    bounds, clamped to the axis limits. The purge line and the purge macro both run only
    while the print is at most 1 mm high (`PURGE_PRINT_HEIGHT_MM`): the head's size is
    unknown, and fan ducts start about 2 mm above the nozzle tip. Any higher and the nozzle
-   primes, lifted, at the XY homing position. Then, or with no clear edge (no objects
+   primes, lifted, at the park position. Then, or with no clear edge (no objects
    known, or every edge covered), the plan carries `no_purge_location`, and at tier 1 with no XY homing
    position either it is refused.
 5. `move_to_resume`: lifted travel to the resume line's XY, down to its Z, a small
