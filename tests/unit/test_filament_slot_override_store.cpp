@@ -227,7 +227,7 @@ TEST_CASE("a save or clear goes to the key the slot's record was read under",
           "[filament_slot_override][writer_rule]") {
     MockPrinter printer;
     // The reader's tag id stays with its spool.
-    const int was = GENERATE(42, 7);
+    const int was = GENERATE(42, 7, 0);
     printer.client.mock_db_set("lane_data", "lane4",
                                {{"lane", "3"}, {"spool_id", was}, {"reader_uid", "04A1"}});
     FilamentSlotOverrideStore store(&printer.api, "tc", LaneKeyStyle::Tool);

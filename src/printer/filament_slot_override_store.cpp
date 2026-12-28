@@ -733,12 +733,13 @@ void FilamentSlotOverrideStore::clear_async(int slot_index, SaveCallback cb, Wri
 namespace {
 
 /// Keep the keys another tool put in @p was, such as a tag reader's tag id, in the record that
-/// replaces it. They describe the spool, so another spool drops them. Keys our own reader takes
-/// stay out: an old one would bring back a value the new record left blank.
+/// replaces it. They describe the spool, so another spool drops them, and so does one without a
+/// Spoolman id, where nothing says that it is still the same. Keys our own reader takes stay out:
+/// an old one would bring back a value the new record left blank.
 void carry_foreign_keys(const nlohmann::json& was, nlohmann::json& record) {
-    if (!was.is_object() || !record.is_object() ||
-        helix::json_util::safe_int(was, "spool_id", 0) !=
-            helix::json_util::safe_int(record, "spool_id", 0)) {
+    const int spool = helix::json_util::safe_int(was, "spool_id", 0);
+    if (!record.is_object() || spool <= 0 ||
+        spool != helix::json_util::safe_int(record, "spool_id", 0)) {
         return;
     }
     static constexpr std::array<std::string_view, 5> kReadOnly = {
