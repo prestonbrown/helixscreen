@@ -352,6 +352,8 @@ class ScreensaverManager {
     helix::ui::WallClockFn wall_clock_;
     helix::ui::IdleBaseline baseline_;
     helix::ui::SaverGateSession session_;
+    /// Over-budget windows in a row at this level.
+    int over_windows_ = 0;
     helix::ui::SaverComfortStreak comfort_;
     bool gate_enabled_ = false;
     std::optional<double> budget_override_;

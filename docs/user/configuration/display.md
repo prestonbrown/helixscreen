@@ -49,7 +49,7 @@ The names correspond to the menu entries Flying Toasters, Starfield, 3D Pipes, B
 
 The screensaver starts at the `dim_sec` mark and stops when `sleep_sec` turns the display off.
 
-Each screensaver measures how much processor time it uses on your hardware. If it would slow the printer it lowers its frame rate or detail, and steps back up once it has run comfortably for a while. A screensaver that is still too heavy at its lowest setting is skipped and another plays in its place, or, during a print, the Flip Clock, or a plain black screen if none fits. Your choice stays saved either way. The measurements are kept in `screensaver_levels` and are redone after an update or on different hardware. Delete that entry to have every screensaver measured again.
+Each screensaver measures how much processor time it uses on your hardware. If it would slow the printer it lowers its frame rate or detail, and steps back up once it has run comfortably for a while. A screensaver that is still too heavy at its lowest setting is skipped and another plays in its place, or, during a print, the Flip Clock, or a plain black screen if none fits. The Flip Clock itself is never skipped. Your choice stays saved either way. The measurements are kept in `screensaver_levels` and are redone after an update or on different hardware. Delete that entry to have every screensaver measured again.
 
 ---
 

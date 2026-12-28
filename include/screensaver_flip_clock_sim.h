@@ -7,6 +7,7 @@
 #include "screensaver_stroke_digits.h"
 
 #include <array>
+#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -368,7 +369,11 @@ class FlipClockSim {
     void relayout(FrameTarget& frame, const FlipFace& face, std::vector<DirtyRect>& dirty);
     /// Sizes the glyph sets for the layout and builds every character `face` shows.
     void build_glyphs(const FlipFace& face);
-    void draw_card(FrameTarget& frame, size_t i) const;
+    /// Draws card `i`'s rows `first` to `last` (card-local, inclusive; clipped to the card).
+    void draw_card(FrameTarget& frame, size_t i, int32_t first = 0, int32_t last = INT32_MAX) const;
+    /// The part of card `i` that differs from how `before` left it: one half while a flip stays
+    /// on its own side of the middle, the whole card otherwise.
+    DirtyRect changed_part(size_t i, const CardAnim& before) const;
     void draw_colons(FrameTarget& frame) const;
     /// Card face pixel at card-local (x, y) for `card`, before the corner mask.
     Rgb face_pixel(size_t i, const FlipCard& card, int32_t x, int32_t y) const;

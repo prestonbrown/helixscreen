@@ -259,9 +259,13 @@ samples `CLOCK_PROCESS_CPUTIME_ID` (every thread, LVGL's draw thread included) a
   takes the saver back to one thread from its next frame. A change of threads restarts the
   window, so a window measured on two threads is never judged against one thread's budget.
   A stored level keeps the threads it was earned with; a run with fewer starts a rung lower.
-- `decide_saver_level`: over budget the saver steps down one level at its next natural break;
-  over budget at the bottom level the saver is too heavy for the board, and its fallback takes
-  over at once. Within budget the level stays, and a window at or under `kStepUpComfort` (60%)
+- `decide_saver_level`: over budget for `kStepDownWindows` (2) windows in a row the saver steps
+  down one level at its next natural break; over budget at the bottom level for
+  `kTooHeavyWindows` (3) in a row the saver is too heavy for the board, and its fallback takes
+  over at once. The samples are the whole process's CPU, so a single window can hold a burst of
+  other work (a thumbnail decode, an update check) that is not the saver's. While a print runs
+  a step down still takes one window: it is never stored, and klippy is relieved at the first
+  (`saver_windows_to_act`). Within budget the level stays, and a window at or under `kStepUpComfort` (60%)
   of the budget counts toward a raise: after `kStepUpWindows` (3) such windows in a row
   (`SaverComfortStreak`), `decide_saver_level_up` raises one level, never into a rung that
   stepped down earlier in the same run. Only an idle raise is stored.
@@ -270,8 +274,9 @@ Each step down and each too-heavy mark is stored at `/display/screensaver_levels
 `{"level", "too_heavy", "version", "board"}`, except one taken while printing: the halved
 budget says nothing about the idle board, so that step down lasts for the run only, and a saver
 too heavy at its bottom level while printing gives way, unmarked, to the flip clock
-(`kDefaultScreensaverType`), which shows the print and costs least; the black screen only when
-the flip clock itself is the one too heavy. The next run of that saver starts there, unless
+(`kDefaultScreensaverType`), which shows the print and costs least. The flip clock itself is
+never judged too heavy: its bottom rung redraws only the cards whose digit changes, so what is
+over budget there is other work, and a black screen would cost no less. The next run of that saver starts there, unless
 `helix_version_full()` or the board fingerprint (display path, cores, bogomips to the nearest
 100, resolution, color depth) differs, which starts again at level 0.
 
@@ -537,7 +542,9 @@ gives larger cards (portrait), one group per row. `FlipClockSim` draws the digit
 strokes (lines and arcs, `build_stroke_digits` at a stroke of 0.2) into a coverage cache
 sized to the layout, so they scale to any screen and draw at both depths. Only the cards (small ones too) whose character changes flip, each with its own
 fold and dirty box, all at once when several change (09:59 to 10:00 flips four, 10:59 to
-11:00 three); nothing is written between changes. A card more than one step from its new value runs
+11:00 three); nothing is written between changes. While a flip stays on one side of the split
+line only that half of the card is drawn and dirtied (`changed_part`), and a row's flat colour is
+filled once, outside the glyph and the rounded corners. A card more than one step from its new value runs
 forward through its drum, a station board's run: digits turn through 0 to 9 and wrap
 (`flip_drum_next`), each value between in a quick flip of at most `kFlipRunStepMs` and the
 last in a full `kFlipDurationMs`, the whole run within `kFlipRunMaxMs`; one step back (a

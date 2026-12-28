@@ -62,8 +62,19 @@ enum class GateDecision {
     STEP_UP,   ///< comfortably under budget for long enough: run one level higher
 };
 
+/// Consecutive over-budget windows before a saver steps down while idle: the step is stored,
+/// and one window can hold a burst of other work (a thumbnail decode, an update check).
+inline constexpr int kStepDownWindows = 2;
+
+/// Consecutive over-budget windows before a saver is judged too heavy.
+inline constexpr int kTooHeavyWindows = 3;
+
+/// How many over-budget windows in a row `decision` waits for. A step down while printing
+/// waits for one, so klippy is relieved at the first; it is never stored.
+int saver_windows_to_act(GateDecision decision, bool printing);
+
 /// What a window measuring `share` of one core against `budget` means for a saver running at
-/// `level` of `level_count` levels.
+/// `level` of `level_count` levels, once saver_windows_to_act() windows in a row say so.
 GateDecision decide_saver_level(double share, double budget, size_t level, size_t level_count);
 
 /// Consecutive windows a raise asks for, comfortably under budget, so a stored

@@ -456,6 +456,7 @@ void ScreensaverManager::begin_gate(const StartPlan& plan) {
     gated_level_ = active_->level();
     requested_level_ = gated_level_;
     level_ceiling_ = 0;
+    over_windows_ = 0;
     comfort_.reset();
     const CpuSample now = cpu_clock_();
     session_.begin(now, baseline_.rate());
@@ -489,6 +490,7 @@ void ScreensaverManager::on_idle_check_tick() {
         planned_threads_ = cpu.threads;
         active_->set_threads(cpu.threads);
         session_.restart_window(now);
+        over_windows_ = 0;
         comfort_.reset();
         return;
     }
@@ -499,6 +501,7 @@ void ScreensaverManager::on_idle_check_tick() {
         // The saver applied a different level: measure that level on its own.
         gated_level_ = active_->level();
         session_.restart_window(now);
+        over_windows_ = 0;
         comfort_.reset();
         return;
     }
@@ -510,7 +513,19 @@ void ScreensaverManager::on_idle_check_tick() {
     }
 
     const double budget = budget_override_.value_or(cpu.budget_share);
-    switch (helix::ui::decide_saver_level(*share, budget, gated_level_, active_->level_count())) {
+    const GateDecision decision =
+        helix::ui::decide_saver_level(*share, budget, gated_level_, active_->level_count());
+    if (decision == GateDecision::KEEP) {
+        over_windows_ = 0;
+    } else if (++over_windows_ < helix::ui::saver_windows_to_act(decision, printing)) {
+        comfort_.reset();
+        spdlog::debug("[ScreensaverManager] {} used {:.1f}% of a core against a {:.1f}% budget "
+                      "({} of {} windows)",
+                      active_info_->name, *share * 100.0, budget * 100.0, over_windows_,
+                      helix::ui::saver_windows_to_act(decision, printing));
+        return;
+    }
+    switch (decision) {
     case GateDecision::KEEP:
         // Comfort at this rung accumulates toward raising the level again: a
         // stored low level was earned under whatever load ran then, and a
@@ -537,6 +552,7 @@ void ScreensaverManager::on_idle_check_tick() {
     case GateDecision::STEP_DOWN:
         requested_level_ = gated_level_ + 1;
         level_ceiling_ = std::max(level_ceiling_, requested_level_);
+        over_windows_ = 0;
         comfort_.reset();
         spdlog::info("[ScreensaverManager] {} used {:.1f}% of a core against a {:.1f}% budget{}; "
                      "stepping down to level {}",
@@ -549,10 +565,17 @@ void ScreensaverManager::on_idle_check_tick() {
         active_->request_level(requested_level_);
         return;
     case GateDecision::TOO_HEAVY: {
+        // The default saver's last rung redraws only the cards whose digit changes, so what is
+        // over budget is other work, and a black screen would cost the same.
+        if (active_->type() == helix::ui::kDefaultScreensaverType) {
+            over_windows_ = 0;
+            spdlog::debug("[ScreensaverManager] {} is over budget at its lowest level; keeping it",
+                          active_info_->name);
+            return;
+        }
         if (printing) {
             spdlog::warn("[ScreensaverManager] {} used {:.1f}% of a core at its lowest level "
-                         "against a {:.1f}% budget while printing; blanking the screen for this "
-                         "run",
+                         "against a {:.1f}% budget while printing; giving way for this run",
                          active_info_->name, *share * 100.0, budget * 100.0);
         } else {
             spdlog::warn("[ScreensaverManager] {} used {:.1f}% of a core at its lowest level "
@@ -568,11 +591,11 @@ void ScreensaverManager::on_idle_check_tick() {
         active_info_ = nullptr;
         gate_enabled_ = false;
         // Unmarked, the saver would resolve to itself again. During a print the flip clock
-        // takes over, since it shows the print and costs least; black only when it is the one
-        // that was too heavy.
+        // takes over, since it shows the print and costs least; black only when it is stored
+        // as too heavy.
         if (printing) {
             const ScreensaverType fallback = helix::ui::kDefaultScreensaverType;
-            if (type != fallback && !too_heavy_for_identity(fallback)) {
+            if (!too_heavy_for_identity(fallback)) {
                 launch(fallback);
             } else {
                 run_black_screen(type);
