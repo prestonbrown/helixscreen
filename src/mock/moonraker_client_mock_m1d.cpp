@@ -243,10 +243,20 @@ MoonrakerClientMock::Impl::gcode_m1d(const std::string& gcode) {
                        : helix::text_io::parse_leading<int>(params.substr(at + 2)));
         return 0;
     }
-    if (cmd.size() != 2 || cmd[0] != 'T' || !std::isdigit(static_cast<unsigned char>(cmd[1]))) {
+    std::optional<int> requested;
+    if (cmd == "_T_INNER") {
+        const size_t at = params.find(" T=");
+        requested = at == std::string::npos
+                        ? std::nullopt
+                        : helix::text_io::parse_leading<int>(params.substr(at + 3));
+    } else if (cmd.size() == 2 && cmd[0] == 'T' &&
+               std::isdigit(static_cast<unsigned char>(cmd[1]))) {
+        requested = cmd[1] - '0';
+    }
+    if (!requested) {
         return std::nullopt;
     }
-    const int tool = cmd[1] - '0';
+    const int tool = *requested;
     if (tool > kNozzles) {
         dispatch_gcode_response("!! Unknown command:\"" + cmd + "\"");
         return 1;

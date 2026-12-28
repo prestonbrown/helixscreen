@@ -3,6 +3,7 @@
 #include "tool_heaters.h"
 
 #include "core/text_io.h"
+#include "fan_gcode.h"
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
 #include "printer_discovery.h"
@@ -27,6 +28,9 @@ struct Provider {
     ToolHeater (*tool)(int number);
     /// Layout::min_extrude_c.
     int min_extrude_c;
+    /// Added to SET_FAN_SPEED where the printer wraps that command in a macro that can send it
+    /// to another tool's fan, so it reaches the fan it names.
+    const char* exact_fan_param;
 };
 
 bool has_object(const PrinterDiscovery& hw, std::string_view name) {
@@ -51,7 +55,7 @@ ToolHeater m1d_tool(int number) {
 constexpr int kM1dMinExtrudeC = 170;
 
 const std::array<Provider, 1> kProviders = {{
-    {"Sovol M1D", is_sovol_m1d, kM1dExtruder, m1d_tool, kM1dMinExtrudeC},
+    {"Sovol M1D", is_sovol_m1d, kM1dExtruder, m1d_tool, kM1dMinExtrudeC, " MAP=0"},
 }};
 
 const Provider* match(const PrinterDiscovery& hw) {
@@ -99,6 +103,15 @@ std::vector<std::string> required_status_objects(const PrinterDiscovery& hw) {
     const Provider* provider = match(hw);
     return provider ? std::vector<std::string>{provider->shared_extruder}
                     : std::vector<std::string>{};
+}
+
+std::string fan_command(const PrinterDiscovery& hw, const std::string& fan, double speed_percent) {
+    std::string gcode = fan_gcode(fan, speed_percent);
+    const Provider* provider = match(hw);
+    if (provider && hw.has_macro("SET_FAN_SPEED") && gcode.rfind("SET_FAN_SPEED ", 0) == 0) {
+        gcode += provider->exact_fan_param;
+    }
+    return gcode;
 }
 
 std::optional<std::string> borrowed_heater(const Layout& layout, const nlohmann::json& status) {

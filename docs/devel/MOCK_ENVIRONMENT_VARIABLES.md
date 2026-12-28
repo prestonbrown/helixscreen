@@ -2110,7 +2110,7 @@ Sovol M1D Essential and Advanced: mock HARDWARE, so the production
 nozzles (T1-T6, `heater_generic Nozzle_<n>`) sharing `flexible_extruder`, with
 `fan_generic fan0` to `fan3`. The changer is `uninitialized` until `G28`,
 `INITIALIZE_TOOLCHANGER` or a `T<n>` (which homes first); homing selects T0 unless it homes Y
-alone. A `T<n>` moves `toolhead.extruder` first, then reports the tool and `bound_heater`; its
+alone. A `T<n>`, or the `_T_INNER MAP=0 T=<n>` the app sends, moves `toolhead.extruder` first, then reports the tool and `bound_heater`; its
 status never reads `changing`. Advanced adds `heater_generic chamber_temp`.
 
 #### The `creator5_afc` persona

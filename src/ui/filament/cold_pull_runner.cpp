@@ -28,6 +28,7 @@
 #include "printer_state.h"
 #include "standard_macros.h"
 #include "temperature_controller.h"
+#include "tool_heaters.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
 
@@ -391,7 +392,8 @@ void ColdPullRunner::send_heater_and_fan(const std::string& heater, const std::s
         }
     }
     if (a.fan_percent && !part_fan.empty()) {
-        const std::string g = fan_gcode(part_fan, *a.fan_percent);
+        const std::string g =
+            tool_heaters::fan_command(state_.get_discovery(), part_fan, *a.fan_percent);
         spdlog::info("{} Part fan {} -> {}%", kLogTag, part_fan, *a.fan_percent);
         send_gcode(g, /*command_id=*/0);
     }

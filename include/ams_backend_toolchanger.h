@@ -307,6 +307,7 @@ class AmsBackendToolChanger : public AmsEngineBackend,
     [[nodiscard]] bool supports_tool_park() const override {
         return !tool_commands_.present || !tool_commands_.unselect.empty();
     }
+    [[nodiscard]] std::string head_select_gcode(int tool) const override;
     AmsError park_active_tool() override final {
         return run_park_active_tool(supports_tool_park());
     }

@@ -422,9 +422,18 @@ switches on from the Klipper object list, and no other printer matches.
 
 - **Tools show as T0 to T6**, the names Sovol and its slicer profile use
   (`labeled_by_gcode` in the same row).
-- **Mount is `T<n>`.** `SELECT_TOOL` alone only moves klipper-toolchanger's bookkeeping and leaves
-  the old nozzle on the carriage; Sovol's macro homes, parks and picks up, then calls it. There is
-  no unmount and no `ASSIGN_TOOL` remap.
+- **Mount is `_T_INNER MAP=0 T=<n>`.** `T<n>` calls `_T_INNER` too, but goes through Sovol's nozzle
+  map (`map_nozzles`, set per print) and its runout redirect, so `T3` can pick up nozzle 5.
+  `MAP=0` names the nozzle itself; firmware without a map ignores it. Our own test prints select
+  their nozzle the same way (`remaps_tool_gcode`), since they heat it by name. `SELECT_TOOL` alone
+  only moves klipper-toolchanger's bookkeeping and leaves the old nozzle on the carriage; Sovol's
+  macro homes, parks and picks up, then calls it. There is no unmount and no `ASSIGN_TOOL` remap.
+- **What the printer reports is the physical nozzle:** `toolchanger.tool_number`,
+  `nozzle_changer.current_nozzle_id` and `flexible_extruder.bound_heater` all name the one on the
+  carriage, whatever number the print asked for.
+- **Part fans take `MAP=0` too.** Newer firmware wraps `SET_FAN_SPEED` in a macro that swaps
+  `fan0` and `fan1` while the map crosses the two heads
+  (`src/printer/tool_heaters.cpp#fan_command`).
 - **A cold start takes a tool change.** `[toolchanger]` is `initialize_on: manual`, and Sovol's
   `[homing_override]` initializes it, so an unhomed printer is ready for one.
 - **A nozzle is known by its heater.** `helix::tool_heaters` gives T1-T6 the key
