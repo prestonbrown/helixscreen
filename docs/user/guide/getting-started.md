@@ -152,6 +152,7 @@ A network that hides its name never appears in the list. Tap **Add Hidden Networ
 This step tells HelixScreen where your printer's Moonraker is.
 
 - **Screen on the printer itself**: HelixScreen finds Moonraker on the same machine and connects without any typing.
+- **Printer still starting**: setup waits on the screen before this step for up to 30 seconds, and shows this step only if Moonraker does not answer.
 - **Separate screen**: pick your printer under **Discovered Printers**, or type its address under **Or Enter Manually**, then tap **Test Connection**.
 
 The fields:

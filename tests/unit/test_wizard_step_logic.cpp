@@ -209,3 +209,28 @@ TEST_CASE("Total settles after a discovered connection, or at once with a preset
     CHECK_FALSE(helix::wizard_total_is_settled(StepId::Calibration, v, false, true));
     CHECK(helix::wizard_total_is_settled(StepId::Calibration, v, true, false));
 }
+
+TEST_CASE("A Next onto Connection waits only for a local Moonraker that may still come up",
+          "[wizard][step_logic][connection_wait]") {
+    using M = helix::ConnectionMove;
+    using C = helix::ConnectionState;
+    const uint32_t limit = helix::kWizardConnectionWaitMs;
+    struct Row {
+        bool nothing_to_ask;
+        bool local;
+        C state;
+        uint32_t waited;
+        M move;
+    };
+    for (const Row& r :
+         {Row{true, true, C::DISCONNECTED, 0, M::Wait},
+          Row{true, true, C::CONNECTING, limit - 1, M::Wait},
+          Row{true, true, C::CONNECTED, limit, M::Skip},
+          Row{true, true, C::DISCONNECTED, limit, M::Show}, Row{true, true, C::FAILED, 0, M::Show},
+          Row{true, false, C::DISCONNECTED, 0, M::Show}, Row{true, false, C::CONNECTED, 0, M::Skip},
+          Row{false, true, C::DISCONNECTED, 0, M::Show}}) {
+        CAPTURE(r.nothing_to_ask, r.local, static_cast<int>(r.state), r.waited);
+        CHECK(helix::wizard_connection_move(r.nothing_to_ask, r.local, r.state, r.waited) ==
+              r.move);
+    }
+}

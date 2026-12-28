@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "connection_state.h"
+
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -186,6 +189,23 @@ std::optional<wizard::StepId> wizard_next(wizard::StepId, const std::vector<Step
 
 /// First non-skipped entry before `current`, or nullopt if none.
 std::optional<wizard::StepId> wizard_prev(wizard::StepId, const std::vector<StepSkip>&);
+
+/// How long a move across the Connection step waits for a local Moonraker.
+inline constexpr uint32_t kWizardConnectionWaitMs = 30000;
+
+/// What a Next that lands on the Connection step does.
+enum class ConnectionMove {
+    Show, ///< show the host and port form
+    Skip, ///< go past it
+    Wait, ///< stay on the current screen and ask again
+};
+
+/// @param nothing_to_ask Preset first run or printer-embedded build: a live
+///        connection answers everything the form would ask
+/// @param local The Moonraker being dialed runs on this machine
+/// @param waited_ms How long the move has been waiting
+ConnectionMove wizard_connection_move(bool nothing_to_ask, bool local, ConnectionState state,
+                                      uint32_t waited_ms);
 
 /// True if there is no visible entry after `current`.
 bool wizard_is_last(wizard::StepId, const std::vector<StepSkip>&);
