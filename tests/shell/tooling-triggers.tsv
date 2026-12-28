@@ -5,12 +5,16 @@
 # also narrows the unlisted files to those the change reaches (bats_select.py
 # --gate). The nightly runs them all (BATS_ALL=1).
 #
-# A file left out of this table runs on every change, so a new test is
-# product until it is listed. A tooling test lists itself here, naming the
-# scripts, makefiles, workflows and data it reads; its own .bats file always
-# triggers it and needs no entry.
+# This table also sorts every file under tests/shell and tests/python (fixtures
+# aside) into product or tooling: scripts/check_test_growth.sh refuses a file
+# with no row, and counts the tooling ones against tooling_lines in
+# tests/ceiling.tsv.
 #
-# Format: <bats file> TAB <path> [<path> ...]
+# A product file's value is `product`; it runs on every change. A tooling bats
+# file names the scripts, makefiles, workflows and data it reads (its own .bats
+# file always triggers it and needs no entry). Tooling outside bats is `tooling`.
+#
+# Format: <file> TAB <path> [<path> ...] | product | tooling
 #   path/     everything under that directory
 #   a*b       * matches within one path segment, ** across segments
 #   other     that exact path (a submodule path matches its pointer)
@@ -39,7 +43,7 @@ tests/shell/test_clang_format_pin.bats	requirements.txt scripts/qc/*.sh scripts/
 tests/shell/test_code_lint.bats	.github/workflows/nightly.yml include/ams_backend_afc.h include/lane_source_store.h include/subject_managed_panel.h mk/tests.mk scripts/check_source_rules.py scripts/check_tool_labels.sh scripts/check_vacuous_tests.py scripts/check_vendor_branches.py scripts/code_lint.sh scripts/qc/code_lint.sh scripts/qc/test_lint.sh scripts/qc/translation_coverage.sh scripts/qc/ui_lint.sh scripts/quality-checks.sh scripts/ratchet.py scripts/source_strip.py src/application/printer_switch_flow.cpp src/core/observer_guard.cpp src/printer/ams_backend_mock.cpp src/printer/spoolman_manager.cpp .github/workflows/quality.yml scripts/gate_select.py
 tests/shell/test_comment_archaeology_gate.bats	scripts/check_comment_archaeology.py scripts/check_constant_naming.py scripts/mutate_diff.py scripts/qc/comment_archaeology.sh scripts/quality-checks.sh scripts/ratchet.py
 tests/shell/test_commit_hook_staged_content.bats	scripts/quality-checks.sh scripts/qc/ scripts/format-xml.py scripts/audit_codebase.sh tests/shell/fixtures/staged-content/
-tests/shell/test_competing_ui_state_gate.bats	scripts/lib/installer/common.sh scripts/lib/installer/competing_uis.sh scripts/lib/installer/uninstall.sh
+tests/shell/test_competing_ui_state_gate.bats	product
 tests/shell/test_completion_gate.bats	scripts/full-test-run.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh
 tests/shell/test_copyright_gate.bats	scripts/qc/copyright.sh scripts/qc/_lib.sh scripts/quality-checks.sh
 tests/shell/test_cov_diff_gate.bats	scripts/cov_diff.py scripts/diff_base.py scripts/untestable_paths.txt
@@ -227,3 +231,189 @@ tests/shell/test_lab_farm.bats	scripts/lab-farm.sh scripts/lab-smoke.sh scripts/
 tests/shell/test_lab_farm_nightly.bats	scripts/lab-farm-nightly.sh scripts/lab-farm/ scripts/helix-claim config/perf_budgets.json
 tests/shell/test_lab_smoke.bats	scripts/lab-smoke.sh
 tests/shell/test_ci_docs_only.bats	scripts/gate_select.py .github/workflows/build.yml .github/workflows/apple.yml scripts/ci-docs-only.sh scripts/catch2_shard_tests.py
+
+# Product tests, the files both groups share, and tooling outside bats.
+tests/python/conftest.py	product
+tests/python/shipped_locales.py	product
+tests/python/test_android_tv_manifest.py	product
+tests/python/test_bats_select.py	tooling
+tests/python/test_box_dry_macro.py	product
+tests/python/test_catch2_shard_tests.py	tooling
+tests/python/test_check_doc_images.py	tooling
+tests/python/test_check_esp32_size.py	tooling
+tests/python/test_check_translation_files.py	tooling
+tests/python/test_check_weblate_component.py	tooling
+tests/python/test_ci_watch.py	tooling
+tests/python/test_compact_translation_pack.py	tooling
+tests/python/test_cpp_escape_decoding.py	tooling
+tests/python/test_cpp_tables.py	tooling
+tests/python/test_cpp_translation_coverage.py	tooling
+tests/python/test_detokenize_log.py	tooling
+tests/python/test_doc_anchors.py	tooling
+tests/python/test_doc_screenshots.py	tooling
+tests/python/test_entry_argv.py	tooling
+tests/python/test_esp32_json_shim.py	tooling
+tests/python/test_esp32_pack_assets.py	tooling
+tests/python/test_esp32_splash_image.py	tooling
+tests/python/test_esp32_stage_assets.py	tooling
+tests/python/test_esp32_syntax_check.py	tooling
+tests/python/test_explicit_tag_coverage.py	tooling
+tests/python/test_flake_hunt.py	tooling
+tests/python/test_gen_layout_templates.py	tooling
+tests/python/test_generate_translations.py	tooling
+tests/python/test_gpu_lib_return_kinds.py	tooling
+tests/python/test_implied_tags.py	tooling
+tests/python/test_import_orca_filaments.py	tooling
+tests/python/test_inline_text_extraction.py	tooling
+tests/python/test_locale_variants.py	tooling
+tests/python/test_lvgl_event_name.py	tooling
+tests/python/test_material_pa_macro.py	product
+tests/python/test_mdi_icon_codepoints.py	tooling
+tests/python/test_minify_xml_tree.py	tooling
+tests/python/test_mutate_diff.py	tooling
+tests/python/test_nested_make_env.py	tooling
+tests/python/test_new_test_value.py	tooling
+tests/python/test_package_size.py	tooling
+tests/python/test_platform_manifest_portrait.py	product
+tests/python/test_printer_filament_mask.py	tooling
+tests/python/test_qidi_3mf_thumbs.py	product
+tests/python/test_rename_constants.py	tooling
+tests/python/test_runtime_cost.py	tooling
+tests/python/test_shard_plan.py	tooling
+tests/python/test_shipped_macros_klipper_reader.py	product
+tests/python/test_source_strip.py	tooling
+tests/python/test_staged_content.py	tooling
+tests/python/test_telemetry_crashes.py	tooling
+tests/python/test_telemetry_printer_issues.py	tooling
+tests/python/test_toolhead_art.py	tooling
+tests/python/test_translation_packs.py	tooling
+tests/python/test_translation_sync.py	tooling
+tests/python/test_trim_printer_images.py	tooling
+tests/python/test_unit_art_kit.py	tooling
+tests/python/test_unwrap_markdown.py	tooling
+tests/shell/helpers.bash	product
+tests/shell/setup_suite.bash	product
+tests/shell/test_ad5m_br_install.bats	product
+tests/shell/test_ad5m_klipper_fixup.bats	product
+tests/shell/test_alsa_detection.bats	product
+tests/shell/test_arch_validation.bats	product
+tests/shell/test_archive_staging.bats	product
+tests/shell/test_atomic_swap.bats	product
+tests/shell/test_camera_k2.bats	product
+tests/shell/test_cc1_competing_uis.bats	product
+tests/shell/test_cc1_self_heal.bats	product
+tests/shell/test_cc1_uninstall_overlay.bats	product
+tests/shell/test_competing_ui_detection.bats	product
+tests/shell/test_config_dir_symlinks.bats	product
+tests/shell/test_config_symlink.bats	product
+tests/shell/test_destructive_path_guards.bats	product
+tests/shell/test_detect_tmp_dir.bats	product
+tests/shell/test_disabled_services.bats	product
+tests/shell/test_download_validation.bats	product
+tests/shell/test_enable_flags.bats	product
+tests/shell/test_esp32_bench_guard.bats	product
+tests/shell/test_existing_install_wins.bats	product
+tests/shell/test_extract_release.bats	product
+tests/shell/test_file_sudo.bats	product
+tests/shell/test_firmware_managed_guard.bats	product
+tests/shell/test_forgex_boot.bats	product
+tests/shell/test_forgex_display_modes.bats	product
+tests/shell/test_helix_launcher_e2e.bats	product
+tests/shell/test_helix_launcher_env.bats	product
+tests/shell/test_helix_launcher_exit_codes.bats	product
+tests/shell/test_helix_launcher_nice.bats	product
+tests/shell/test_helix_launcher_restart_race.bats	product
+tests/shell/test_helix_launcher_rollback.bats	product
+tests/shell/test_helix_moonraker_service.bats	product
+tests/shell/test_helix_udhcpc_script.bats	product
+tests/shell/test_host_profile_guard.bats	product
+tests/shell/test_host_run_drop.bash	tooling
+tests/shell/test_image_install.bats	product
+tests/shell/test_image_module.bats	product
+tests/shell/test_init_script.bats	product
+tests/shell/test_install_bootstrap.bats	product
+tests/shell/test_install_copies_cleanup.bats	product
+tests/shell/test_install_e2e.bats	product
+tests/shell/test_install_file_sudo.bats	product
+tests/shell/test_install_service_dest_space.bats	product
+tests/shell/test_install_source.bats	product
+tests/shell/test_install_swap_space.bats	product
+tests/shell/test_install_time_detection.bats	product
+tests/shell/test_installer_given_package.bats	product
+tests/shell/test_installer_oom_reset.bats	product
+tests/shell/test_installer_output.bats	product
+tests/shell/test_installer_plan.bats	product
+tests/shell/test_installer_platform_banner.bats	product
+tests/shell/test_installer_progress.bats	product
+tests/shell/test_installer_signature.bats	product
+tests/shell/test_installer_tmpdir_cleanup.bats	product
+tests/shell/test_k1_creality_backend.bats	product
+tests/shell/test_k1_firmware_detection.bats	product
+tests/shell/test_k1_ssh_state_log.bats	product
+tests/shell/test_k2_image_units.bats	product
+tests/shell/test_k2_restore.bats	product
+tests/shell/test_k2_root_migration.bats	product
+tests/shell/test_k2_storage_paths.bats	product
+tests/shell/test_k2_webserver_backend.bats	product
+tests/shell/test_kiauh_extension.bats	product
+tests/shell/test_kiauh_installer.bats	product
+tests/shell/test_klipper_check.bats	product
+tests/shell/test_klipper_include.bats	product
+tests/shell/test_launcher_select.bats	product
+tests/shell/test_legacy_config_backup_retire.bats	product
+tests/shell/test_local_archive_staging.bats	product
+tests/shell/test_mod_owned_competing_uis.bats	product
+tests/shell/test_mod_payload_mode.bats	product
+tests/shell/test_monolithic_installer.bats	product
+tests/shell/test_moonraker_config.bats	product
+tests/shell/test_moonraker_paths.bats	product
+tests/shell/test_moonraker_plugin_install.bats	product
+tests/shell/test_path_sudo.bats	product
+tests/shell/test_permission_rules.bats	product
+tests/shell/test_pi_install_path.bats	product
+tests/shell/test_platform_cache_dirs.bats	product
+tests/shell/test_platform_detection.bats	product
+tests/shell/test_platform_hook_env_precedence.bats	product
+tests/shell/test_platform_hooks.bats	product
+tests/shell/test_plugin_remote_install.bats	product
+tests/shell/test_plugin_version_gate.bats	product
+tests/shell/test_printer_seed.bats	product
+tests/shell/test_printer_seed_wiring.bats	product
+tests/shell/test_python_downloader.bats	product
+tests/shell/test_qidi_3mf_thumbs.bats	product
+tests/shell/test_qidi_competing_uis.bats	product
+tests/shell/test_r2_installer.bats	product
+tests/shell/test_recovery_script.bats	product
+tests/shell/test_release_manifest_signing.bats	product
+tests/shell/test_remote_screen_installer.bats	product
+tests/shell/test_requirements.bats	product
+tests/shell/test_service_fbcon_unbind.bats	product
+tests/shell/test_service_install.bats	product
+tests/shell/test_service_template.bats	product
+tests/shell/test_service_vt_access.bats	product
+tests/shell/test_snapmaker_u1_autostart.bats	product
+tests/shell/test_snapmaker_u1_cgroup.bats	product
+tests/shell/test_snapmaker_u1_lmd.bats	product
+tests/shell/test_snapmaker_u1_restore_stock.bats	product
+tests/shell/test_snapmaker_u1_root_ssh.bats	product
+tests/shell/test_snapmaker_u1_wifi.bats	product
+tests/shell/test_sovol_competing_uis.bats	product
+tests/shell/test_state_ledger_survival.bats	product
+tests/shell/test_superseded_payload_cleanup.bats	product
+tests/shell/test_tight_space_swap.bats	product
+tests/shell/test_uninstall.bats	product
+tests/shell/test_uninstall_exit_report.bats	product
+tests/shell/test_uninstall_hardening.bats	product
+tests/shell/test_uninstall_k1_stock_reenable.bats	product
+tests/shell/test_uninstall_ledger_lookup.bats	product
+tests/shell/test_uninstall_migrated_k2.bats	product
+tests/shell/test_uninstall_platform_restore_wiring.bats	product
+tests/shell/test_uninstall_ui_restore_scope.bats	product
+tests/shell/test_uninstaller_mod_payload_arm.bats	product
+tests/shell/test_update_service_guards.bats	product
+tests/shell/test_user_detection.bats	product
+tests/shell/test_wayland_compositors.bats	product
+tests/shell/test_worktree_build_root.bats	product
+tests/shell/test_x86_desktop_flavour.bats	product
+tests/shell/test_zmod_user_config.bats	product
+tests/shell/test_check_test_growth.bats	scripts/check_test_growth.sh tests/ceiling.tsv

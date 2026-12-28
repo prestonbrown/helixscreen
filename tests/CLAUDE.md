@@ -7,7 +7,7 @@
 | `tests/unit/` | Catch2 unit tests. **Auto-globbed** (`Makefile#TEST_UNIT_DIR`) — drop a `.cpp` in and it builds |
 | `tests/unit/application/` | App-lifecycle tests (separate glob, own include path) |
 | `tests/mocks/` | Mock implementations |
-| `tests/shell/` | `bats` tests — installer, lint gates, packaging. Product unless listed in `tooling-triggers.tsv` (§ "Which shell tests run") |
+| `tests/shell/` | `bats` tests — installer, lint gates, packaging. Sorted into product or tooling by `tooling-triggers.tsv` (§ "Which shell tests run") |
 | `tests/ui/` | Out-of-process pytest driving the real binary via `helix-screen ctl` |
 | `tests/test_helpers/` | `*TestAccess` friend classes for reaching private members |
 
@@ -242,8 +242,9 @@ folding or cutting weaker ones anywhere in the suite. Support for new hardware m
 commit of the batch carries a `Test-growth: <reason>` line.
 
 **The suite has a ceiling only Preston raises.** `tests/ceiling.tsv` holds the most lines of test
-code and the most seconds of measured C++ case time (`tests/shard_weights.tsv`); the same check
-refuses a batch over either, whatever its `Test-growth` reason. Over it: cut weaker tests, or ask
+code, the most lines of it that test our own tooling (`tooling_lines`) and the most seconds of
+measured C++ case time (`tests/shard_weights.tsv`); the same check
+refuses a batch over any of them, whatever its `Test-growth` reason. Over it: cut weaker tests, or ask
 Preston. Never write `Test-ceiling: approved by Preston, <reason>` unless he said yes to that raise.
 A batch that shrinks the suite well below the ceiling lowers it.
 
@@ -521,11 +522,12 @@ their fixture tests in `test_code_lint.bats`.
 
 ## Which shell tests run
 
-`tests/shell/tooling-triggers.tsv` lists the files that test build tooling (gates,
-quality-checks, land-gate, helix-claim, worktrees, patches, release and CI scripts, the
-makefiles), each with the paths it exercises. `scripts/bats_select.py` picks what a run needs:
-every file NOT listed (product: installer, uninstaller, launcher, platform hooks, plugin
-install, device scripts), plus each listed file whose own path or trigger paths differ from
+`tests/shell/tooling-triggers.tsv` has a row for every file under `tests/shell` and
+`tests/python` (fixtures aside). A tooling bats file (gates, quality-checks, land-gate,
+helix-claim, worktrees, patches, release and CI scripts, the makefiles) lists the paths it
+exercises; product files (installer, uninstaller, launcher, platform hooks, plugin install,
+device scripts) say `product`; tooling outside bats says `tooling`. `scripts/bats_select.py`
+picks what a run needs: every product file, plus each tooling file whose own path or trigger paths differ from
 the fork point (`scripts/diff_base.py`), uncommitted and untracked files included. A change to
 `helpers.bash`, `setup_suite.bash`, `fixtures/` or the selector runs every file; a table edit runs the files whose rows changed.
 
@@ -537,8 +539,8 @@ the fork point (`scripts/diff_base.py`), uncommitted and untracked files include
 | release.yml | product files only (`BATS_BASE=HEAD`) |
 | nightly.yml, `BATS_ALL=1` | every file, so a trigger the table is missing is caught within a day |
 
-So a new test file runs on every change until it is listed. A tooling test adds its row,
-naming the scripts, makefiles, workflows and data it reads (its own `.bats` is implied). The
+A new test file needs a row, or `scripts/check_test_growth.sh` refuses the batch; a tooling
+bats row names the scripts, makefiles, workflows and data it reads (its own `.bats` is implied). The
 selector fails the run on a listed file that does not exist and on a path that matches
 nothing tracked, so a rename cannot silently retire a trigger. `python3 scripts/bats_select.py
 --check` validates the table; tests: `tests/python/test_bats_select.py`.

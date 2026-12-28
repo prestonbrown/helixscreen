@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Which tests/shell files a change has to run.
 
-Every shell test file is product unless tests/shell/tooling-triggers.tsv lists
-it. Product files always run. A listed (tooling) file runs only when the change
+Every shell test file is product unless tests/shell/tooling-triggers.tsv gives
+it trigger paths. Product files always run. A listed (tooling) file runs only when the change
 touches one of its trigger paths or the file itself, because a test of the
 build tooling cannot fail on a change the tooling never sees. The change is
 everything that differs from the base: committed since it, staged, unstaged and
@@ -124,7 +124,8 @@ def read_table(root, text=None):
         if name in rows:
             raise TableError(f'{TABLE}:{n}: {name} is listed twice')
         rows[name] = rest.split()
-    return rows
+    # Only a tooling bats file has triggers; the other rows are the growth gate's.
+    return {n: p for n, p in rows.items() if n.endswith('.bats') and p != ['product']}
 
 
 def changed_rows(root, base, rows):

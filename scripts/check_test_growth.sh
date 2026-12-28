@@ -11,7 +11,8 @@
 # new hardware may grow the suite: any commit of the batch says so on a
 # `Test-growth: <reason>` line, and the reason is printed.
 #
-# The ceilings: all lines of test code at HEAD, and the measured seconds of the
+# The ceilings: all lines of test code at HEAD, the lines of them that test our
+# own tooling, and the measured seconds of the
 # fast C++ cases that take over 0.05 s (tests/shard_weights.tsv). No reason passes them. Only Preston raises one:
 # the commit that does carries `Test-ceiling: approved by Preston, <reason>`. A suite
 # that falls more than SLACK lines below its ceiling has to lower it, so freed room
@@ -22,6 +23,7 @@ set -euo pipefail
 
 SLACK=5000
 CEILING=tests/ceiling.tsv
+GROUPS_TABLE=tests/shell/tooling-triggers.tsv
 PATHS=(tests moonraker-plugin/tests server ':!tests/fixtures' ':!tests/catch_amalgamated.*')
 # Lines of `<path><tab><value>...` that are test code.
 # shellcheck disable=SC2016 # awk's fields, not the shell's
@@ -33,11 +35,27 @@ bad=0
 ceiling() { # <rev> <name>: the ceiling's value there, empty when that rev has none
     { git show "$1:$CEILING" 2>/dev/null || true; } | awk -F'\t' -v k="$2" '$1 == k { print $2 }'
 }
-total=$(git grep -Ic '' HEAD -- "${PATHS[@]}" | sed 's/^HEAD://' |
-    awk -F: '{ print $2 "\t" $1 }' | awk -F'\t' "$is_test { n += \$1 } END { print n + 0 }")
+counts=$(git grep -Ic '' HEAD -- "${PATHS[@]}" | sed 's/^HEAD://' | awk -F: '{ print $2 "\t" $1 }')
+total=$(awk -F'\t' "$is_test { n += \$1 } END { print n + 0 }" <<<"$counts")
+
+# Every file under tests/shell and tests/python has a row in the table.
+table=$(git show "HEAD:$GROUPS_TABLE" | awk -F'\t' '!/^#/ && NF > 1') || exit 2
+present=$(git ls-tree -r --name-only HEAD -- tests/shell tests/python |
+    awk -v t="$GROUPS_TABLE" '$0 != t && !/\/fixtures\//')
+while IFS= read -r f; do
+    echo "✗ $f is in neither test group: give it a row in $GROUPS_TABLE:" >&2
+    echo "  'product' for what ships, else its trigger paths (bats) or 'tooling'." >&2
+    bad=1
+done < <(awk -F'\t' 'NR == FNR { listed[$1]; next } NF && !($0 in listed)' <(echo "$table") <(echo "$present"))
+while IFS= read -r f; do
+    echo "✗ $GROUPS_TABLE lists $f, which does not exist." >&2
+    bad=1
+done < <(awk -F'\t' 'NR == FNR { have[$0]; next } NF && !($1 in have) { print $1 }' <(echo "$present") <(echo "$table"))
+tooling=$(awk -F'\t' 'NR == FNR { if ($2 != "product") tool[$1]; next } $2 in tool { n += $1 } END { print n + 0 }' \
+    <(echo "$table") <(echo "$counts"))
 seconds=$(git show HEAD:tests/shard_weights.tsv | awk -F'\t' '!/^#/ { s += $1 } END { printf "%d", s }')
 approved=$(git log --format=%B "$base..HEAD" | sed -n 's/^Test-ceiling: *\(approved by Preston, *..*\)$/\1/p')
-for row in "lines $total" "fast_seconds $seconds"; do
+for row in "lines $total" "tooling_lines $tooling" "fast_seconds $seconds"; do
     name=${row% *} now=${row#* }
     max=$(ceiling HEAD "$name") was=$(ceiling "$base" "$name")
     [ -n "$max" ] || { echo "✗ $CEILING has no $name row" >&2; exit 2; }
