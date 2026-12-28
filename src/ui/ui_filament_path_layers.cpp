@@ -162,6 +162,9 @@ void layered_refresh(lv_obj_t* obj) {
     }
     data->layers.refresh_deferred = false;
 
+    // A layout still pending would settle inside lv_obj_update_layout() below, after the buffer
+    // was sized, and the topology would be drawn past the buffer's end.
+    lv_obj_update_layout(obj);
     int32_t w = lv_obj_get_width(obj);
     int32_t h = lv_obj_get_height(obj);
     if (w <= 0 || h <= 0)
