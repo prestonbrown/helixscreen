@@ -6497,6 +6497,7 @@ translations:
   The requested position is outside the printer's bounds: Żądana pozycja jest poza zakresem drukarki
   The rest of the strips print at the start height.: Pozostałe paski drukują się na wysokości startowej.
   'The result is gone: Klipper restarted before it was saved. Run the calibration again.': 'Wynik zniknął: Klipper zrestartował się przed zapisem. Uruchom kalibrację ponownie.'
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': 'Nie zapisano: Eddy NG nie odczyta tego wyniku, a Klipper by się z nim nie uruchomił. Zrestartuj Klippera, aby go odrzucić.'
   The results say why.: Wyniki podają przyczynę.
   The right RFID reader in this CFS unit may need service: Prawy czytnik RFID w tej jednostce CFS może wymagać serwisu
   The ring is made for 1.75 mm filament.: Pierścień jest przeznaczony dla filamentu 1.75 mm.

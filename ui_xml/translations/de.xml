@@ -3830,6 +3830,7 @@
   <translation tag="Not run: the print is no longer paused" de="Nicht ausgeführt: Der Druck ist nicht mehr pausiert"/>
   <translation tag="Not saved" de="Nicht gespeichert"/>
   <translation tag="Not saved until you tap Save" de="Erst gespeichert, wenn du auf Speichern tippst"/>
+  <translation tag="Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it." de="Nicht gespeichert: Eddy NG kann dieses Ergebnis nicht lesen, und Klipper würde damit nicht starten. Starte Klipper neu, um es zu verwerfen."/>
   <translation tag="Not saved: a different spool is here now." de="Nicht gespeichert: Hier ist jetzt eine andere Spule."/>
   <translation tag="Not saved: no material was chosen." de="Nicht gespeichert: Es wurde kein Material gewählt."/>
   <translation tag="Not saved: the printer changed." de="Nicht gespeichert: Der Drucker wurde gewechselt."/>

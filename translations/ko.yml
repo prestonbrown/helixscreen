@@ -6378,6 +6378,7 @@ translations:
   The requested position is outside the printer's bounds: '요청한 위치가 프린터 이동 범위를 벗어납니다'
   The rest of the strips print at the start height.: '나머지 스트립은 시작 높이에서 출력됩니다.'
   'The result is gone: Klipper restarted before it was saved. Run the calibration again.': '결과가 사라졌습니다: 저장되기 전에 Klipper가 재시작되었습니다. 보정을 다시 실행하세요.'
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': '저장하지 않음: Eddy NG는 이 결과를 읽을 수 없으며, 저장하면 Klipper가 시작되지 않습니다. 버리려면 Klipper를 재시작하세요.'
   The results say why.: '결과 화면에 사유가 표시됩니다.'
   The right RFID reader in this CFS unit may need service: '이 CFS 유닛의 오른쪽 RFID 리더기 점검이 필요할 수 있습니다'
   The ring is made for 1.75 mm filament.: '이 링은 1.75 mm 필라멘트용입니다.'

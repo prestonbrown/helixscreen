@@ -3830,6 +3830,7 @@
   <translation tag="Not run: the print is no longer paused" en="Not run: the print is no longer paused"/>
   <translation tag="Not saved" en="Not saved"/>
   <translation tag="Not saved until you tap Save" en="Not saved until you tap Save"/>
+  <translation tag="Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it." en="Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it."/>
   <translation tag="Not saved: a different spool is here now." en="Not saved: a different spool is here now."/>
   <translation tag="Not saved: no material was chosen." en="Not saved: no material was chosen."/>
   <translation tag="Not saved: the printer changed." en="Not saved: the printer changed."/>

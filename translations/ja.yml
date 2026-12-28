@@ -6411,6 +6411,7 @@ translations:
   The requested position is outside the printer's bounds: '指定された位置はプリンターの可動範囲外です'
   The rest of the strips print at the start height.: 残りのストリップは開始の高さで印刷します。
   "The result is gone: Klipper restarted before it was saved. Run the calibration again.": "結果は失われました。保存前に Klipper が再起動しました。もう一度キャリブレーションを実行してください。"
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': '保存しませんでした: Eddy NGはこの結果を読み取れず、保存するとKlipperが起動しなくなります。破棄するにはKlipperを再起動してください。'
   The results say why.: "理由は結果に表示されます。"
   The right RFID reader in this CFS unit may need service: この CFS ユニットの右側 RFID リーダーは修理が必要な可能性があります
   The ring is made for 1.75 mm filament.: 'このリングは 1.75 mm フィラメント用です。'

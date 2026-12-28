@@ -3830,6 +3830,7 @@
   <translation tag="Not run: the print is no longer paused" zh="未执行：打印已不再暂停"/>
   <translation tag="Not saved" zh="未保存"/>
   <translation tag="Not saved until you tap Save" zh="点击保存后才会保存"/>
+  <translation tag="Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it." zh="未保存：Eddy NG 无法读取此结果，且 Klipper 会因此无法启动。请重启 Klipper 以丢弃它。"/>
   <translation tag="Not saved: a different spool is here now." zh="未保存：此处现在是另一个料盘。"/>
   <translation tag="Not saved: no material was chosen." zh="未保存：未选择材料。"/>
   <translation tag="Not saved: the printer changed." zh="未保存：打印机已更改。"/>

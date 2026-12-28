@@ -250,6 +250,9 @@ class ZOffsetCalibrationPanel : public OverlayBase {
     /// own calibrate command even on a FIRMWARE_MANAGED printer
     /// (zoffset_cal::run_strategy()). Read live from the profile and the probe list.
     helix::ZOffsetCalibrationStrategy resolve_run_strategy() const;
+    /// The active probe's type. With none active, an Eddy NG on the printer still
+    /// counts: PROBE_CALIBRATE must never reach it.
+    helix::sensors::ProbeSensorType run_probe_type() const;
     /// The strategy of the run in progress, latched when it starts, so a probe
     /// rediscovery mid-session cannot switch its jogs, Accept or Abort to another
     /// strategy's commands; resolve_run_strategy() while no run is latched.

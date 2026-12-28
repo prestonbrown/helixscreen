@@ -261,17 +261,19 @@ std::string probe_object_owner(const std::vector<SensorEntry>& entries,
 
 // Eddy NG's nozzle alignment sensor is a probe_eddy_ng section too, but never
 // registers Klipper's probe object.
+bool is_nozzle_sensor(ProbeSensorType type, const std::string& name, const PrinterDiscovery& hw) {
+    const nlohmann::json* section = hw.section(name);
+    if (type != ProbeSensorType::EDDY_NG || section == nullptr || !section->is_object()) {
+        return false;
+    }
+    const auto it = section->find("bigfoot");
+    return it != section->end() && helix::json_util::as_bool(*it, false);
+}
+
 void drop_nozzle_sensors(std::vector<SensorEntry>& entries, const PrinterDiscovery& hw) {
     entries.erase(std::remove_if(entries.begin(), entries.end(),
                                  [&hw](const SensorEntry& e) {
-                                     const nlohmann::json* section = hw.section(e.klipper_name);
-                                     if (type_of(e) != ProbeSensorType::EDDY_NG ||
-                                         section == nullptr || !section->is_object()) {
-                                         return false;
-                                     }
-                                     const auto it = section->find("bigfoot");
-                                     return it != section->end() &&
-                                            helix::json_util::as_bool(*it, false);
+                                     return is_nozzle_sensor(type_of(e), e.klipper_name, hw);
                                  }),
                   entries.end());
 }
@@ -373,7 +375,14 @@ void ProbeSensorManager::on_discovered(const PrinterDiscovery& hw) {
 }
 
 nlohmann::json ProbeSensorManager::extra_subscriptions(const PrinterDiscovery& hw) const {
-    const auto names = hw.objects_of({hw::ObjectKind::Probe});
+    auto names = hw.objects_of({hw::ObjectKind::Probe});
+    names.erase(std::remove_if(names.begin(), names.end(),
+                               [&hw](const std::string& name) {
+                                   return is_nozzle_sensor(
+                                       static_cast<ProbeSensorType>(hw::classify_object(name).chip),
+                                       name, hw);
+                               }),
+                names.end());
     std::vector<ProbeSensorType> types;
     types.reserve(names.size());
     AliasRule rule;

@@ -13,10 +13,10 @@
 #include "border_radius_sizes.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "glass_gate.h"
-#include "helix/ui/text_metrics.h"
 #endif
 #include "active_theme.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "helix/ui/text_metrics.h"
 #include "lvgl/lvgl.h"
 #include "lvgl/src/draw/lv_draw_private.h" // task areas: no public setter
 #include "lvgl/src/themes/lv_theme_private.h"

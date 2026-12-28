@@ -3830,6 +3830,7 @@
   <translation tag="Not run: the print is no longer paused" ko="실행하지 않음: 출력이 더 이상 일시정지 상태가 아닙니다"/>
   <translation tag="Not saved" ko="저장되지 않음"/>
   <translation tag="Not saved until you tap Save" ko="저장을 누를 때까지 저장되지 않음"/>
+  <translation tag="Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it." ko="저장하지 않음: Eddy NG는 이 결과를 읽을 수 없으며, 저장하면 Klipper가 시작되지 않습니다. 버리려면 Klipper를 재시작하세요."/>
   <translation tag="Not saved: a different spool is here now." ko="저장되지 않음: 지금은 다른 스풀이 있습니다."/>
   <translation tag="Not saved: no material was chosen." ko="저장되지 않음: 소재를 선택하지 않았습니다."/>
   <translation tag="Not saved: the printer changed." ko="저장되지 않음: 프린터가 변경되었습니다."/>

@@ -6505,6 +6505,7 @@ translations:
   The requested position is outside the printer's bounds: De gevraagde positie ligt buiten het bereik van de printer
   The rest of the strips print at the start height.: De overige stroken printen op de starthoogte.
   'The result is gone: Klipper restarted before it was saved. Run the calibration again.': 'Het resultaat is weg: Klipper herstartte voordat het werd opgeslagen. Voer de kalibratie opnieuw uit.'
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': 'Niet opgeslagen: Eddy NG kan dit resultaat niet lezen en Klipper zou er niet mee starten. Herstart Klipper om het te verwerpen.'
   The results say why.: De resultaten vertellen waarom.
   The right RFID reader in this CFS unit may need service: De rechter RFID-lezer in deze CFS-unit heeft mogelijk onderhoud nodig
   The ring is made for 1.75 mm filament.: De ring is gemaakt voor filament van 1.75 mm.

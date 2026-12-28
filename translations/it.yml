@@ -6411,6 +6411,7 @@ translations:
   The requested position is outside the printer's bounds: 'La posizione richiesta è fuori dai limiti della stampante'
   The rest of the strips print at the start height.: Le strisce rimanenti vengono stampate all'altezza iniziale.
   "The result is gone: Klipper restarted before it was saved. Run the calibration again.": "Il risultato è andato perso: Klipper si è riavviato prima del salvataggio. Esegui di nuovo la calibrazione."
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': 'Non salvato: Eddy NG non può leggere questo risultato e Klipper non si avvierebbe. Riavvia Klipper per scartarlo.'
   The results say why.: "I risultati spiegano perché."
   The right RFID reader in this CFS unit may need service: Il lettore RFID destro di questa unità CFS potrebbe richiedere assistenza
   The ring is made for 1.75 mm filament.: L'anello è pensato per filamento da 1.75 mm.

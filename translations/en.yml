@@ -6377,6 +6377,7 @@ translations:
   The requested position is outside the printer's bounds: The requested position is outside the printer's bounds
   The rest of the strips print at the start height.: The rest of the strips print at the start height.
   'The result is gone: Klipper restarted before it was saved. Run the calibration again.': 'The result is gone: Klipper restarted before it was saved. Run the calibration again.'
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': 'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.'
   The results say why.: The results say why.
   The right RFID reader in this CFS unit may need service: The right RFID reader in this CFS unit may need service
   The ring is made for 1.75 mm filament.: The ring is made for 1.75 mm filament.

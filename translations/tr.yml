@@ -6306,6 +6306,7 @@ translations:
   : "Kalan adımlar çalıştırılmayacak. Yazıcı önce o sırada yürüttüğü komutu tamamlar ve o zamana kadar ısıtıcılar açık kalır."
   "The requested position is outside the printer's bounds": "İstenen konum yazıcının hareket sınırlarının dışında"
   "The result is gone: Klipper restarted before it was saved. Run the calibration again.": "Sonuç kayboldu: Kaydedilmeden önce Klipper yeniden başladı. Kalibrasyonu yeniden çalıştırın."
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': 'Kaydedilmedi: Eddy NG bu sonucu okuyamaz ve Klipper bununla başlamaz. Sonucu silmek için Klipper''ı yeniden başlatın.'
   "The results say why.": "Nedeni sonuçlarda görebilirsiniz."
   "The right RFID reader in this CFS unit may need service": "Bu CFS ünitesindeki sağ RFID okuyucusunun servise ihtiyacı olabilir"
   The ring is made for 1.75 mm filament.: "Halka 1.75 mm filament için tasarlandı."

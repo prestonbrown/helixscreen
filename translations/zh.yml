@@ -6411,6 +6411,7 @@ translations:
   The requested position is outside the printer's bounds: '请求的位置超出打印机范围'
   The rest of the strips print at the start height.: 其余测试条将以起始高度打印。
   "The result is gone: Klipper restarted before it was saved. Run the calibration again.": "结果已丢失：保存前 Klipper 已重启。请重新运行校准。"
+  'Not saved: Eddy NG cannot read this result, and Klipper would not start with it. Restart Klipper to drop it.': '未保存：Eddy NG 无法读取此结果，且 Klipper 会因此无法启动。请重启 Klipper 以丢弃它。'
   The results say why.: "结果会说明原因。"
   The right RFID reader in this CFS unit may need service: 此 CFS 单元的右侧 RFID 读取器可能需要维修
   The ring is made for 1.75 mm filament.: '该圆环适用于 1.75 mm 耗材。'
