@@ -988,7 +988,7 @@ Only after nginx accepts the block does it write `config/.remote_screen_route` (
 
 `remove_remote_screen_route` (uninstall) strips the tagged lines from the same set of files when the marker exists and reloads nginx, deletes the route file and the marker, and sends `DELETE /server/webcams/item?name=HelixScreen%20Screen` to Moonraker (best effort) in case the app never ran to remove its webcam.
 
-A rerun of the installer adds the `Host` line and the mount's redirect to a route an older installer wrote (`_remote_screen_upgrade_route`). An in-app update on a systemd host runs under `NoNewPrivileges` and cannot write `/etc/nginx`, so `config/refresh-service-units.sh` (root, on every update and service start) calls `config/refresh-remote-screen-route.sh`, which adds the `Host` line to each tagged auth block that lacks one, runs `nginx -t`, reloads, and puts a rejected file back as it was.
+A rerun of the installer adds the `Host` line and the mount's redirect to a route an older installer wrote (`_remote_screen_upgrade_route`). An in-app update on a systemd host runs under `NoNewPrivileges` and cannot write `/etc/nginx`, so `config/refresh-service-units.sh` (root, on every update and service start) calls `config/refresh-remote-screen-route.sh`, which adds the `Host` line to each tagged auth block that lacks one, runs `nginx -t`, reloads, and puts a rejected file back as it was. Both drop an untagged `Host` line from that block: most nginx versions send both, Moonraker answers two `Host` headers with 400, and `auth_request` turns that into a 500.
 
 ## Uninstaller
 

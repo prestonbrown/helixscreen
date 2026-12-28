@@ -209,6 +209,20 @@ server_block() {
     sh "$WORKTREE_ROOT/config/refresh-remote-screen-route.sh"
     sh "$WORKTREE_ROOT/config/refresh-remote-screen-route.sh"
     cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/current"
+
+    # A Host line added by hand, without our line or beside it, leaves only
+    # ours: with two, Moonraker answers 400 and every browser gets a 500.
+    local from
+    for from in old current; do
+        sed '/location = \/helixscreen\/screen-auth {/,/}/{/X-Real-IP/a\
+        proxy_set_header Host $http_host;
+}' "$BATS_TEST_TMPDIR/$from" > "$BATS_TEST_TMPDIR/hand"
+        refute_sh "cmp -s '$BATS_TEST_TMPDIR/hand' '$BATS_TEST_TMPDIR/$from'"
+        cp "$BATS_TEST_TMPDIR/hand" "$HELIX_NGINX_CONF"
+        sh "$WORKTREE_ROOT/config/refresh-remote-screen-route.sh"
+        cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/current"
+        _remote_screen_filter upgrade "$BATS_TEST_TMPDIR/hand" | cmp - "$BATS_TEST_TMPDIR/current"
+    done
 }
 
 @test "failing nginx -t restores the original byte for byte and writes no route marker" {

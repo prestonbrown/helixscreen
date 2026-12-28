@@ -152,6 +152,9 @@ Your computer isn't on Moonraker's trusted list and Moonraker requires logins. A
 **"401 Authorization Required" at `http://<printer address>/helixscreen/screen/` after a Moonraker update.**
 Newer Moonraker checks the host name a request arrives under. Restart HelixScreen once, or run the installer again, to refresh the route. A name Moonraker does not know (your own domain) also gets 401 until it is added to `cors_domains` in `moonraker.conf`, as for Mainsail.
 
+**"500 Internal Server Error" at `http://<printer address>/helixscreen/screen/` after an update.**
+This happens in 1.2.0-beta.5 if you had added the line `proxy_set_header Host $http_host;` to the nginx config by hand: the update added its own next to it, and Moonraker refuses a request with two. Updating HelixScreen to a newer version removes the extra line. To fix it now, find the file with `grep -rl screen-auth /etc/nginx/sites-available`, open it with `sudo nano <that file>`, and in the block that starts with `location = /helixscreen/screen-auth {` delete the `Host` line that does **not** end in `# helix-managed-remote-screen`. Then run `sudo nginx -t && sudo systemctl reload nginx`. If there is only one `Host` line there, check that Moonraker is running: the page also answers 500 while it is not.
+
 **Nothing at `http://<printer address>:7130/` (port 7130 printers).**
 Check **Share Screen** is on, and that nothing on your network blocks port 7130.
 
