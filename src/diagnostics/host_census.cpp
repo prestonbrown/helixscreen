@@ -68,9 +68,9 @@ std::vector<std::string> held_display_devices(const std::string& proc_root, long
 
 const std::vector<std::string>& competing_ui_names() {
     static const std::vector<std::string> names = {
-        "guppyscreen",   "GuppyScreen",   "grumpyscreen",  "Grumpyscreen",
-        "KlipperScreen", "klipperscreen", "featherscreen", "FeatherScreen",
-        "mksclient",     "qidi-client",   "qidiclient",    "makerbase-client"};
+        "guppyscreen",   "GuppyScreen",   "grumpyscreen",    "Grumpyscreen", "KlipperScreen",
+        "klipperscreen", "featherscreen", "FeatherScreen",   "mksclient",    "sovol_ui",
+        "qidi-client",   "qidiclient",    "makerbase-client"};
     return names;
 }
 
