@@ -51,7 +51,7 @@ struct AxisMax {
 struct PersonaHardware {
     std::array<std::string_view, 6> heaters;
     std::array<std::string_view, 8> sensors;
-    std::array<std::string_view, 10> fans;
+    std::array<std::string_view, 12> fans;
     std::array<std::string_view, 4> leds;
 };
 
@@ -174,14 +174,21 @@ inline constexpr PersonaHardware kMultiExtruderHardware = {
 inline constexpr PersonaHardware kSovolM1dHardware = {
     {"heater_bed", "extruder"},
     {"heater_bed", "extruder", "temperature_sensor Host_temp"},
-    {"fan_generic fan0", "fan_generic fan1"},
-    {"neopixel feed_neopixel"}};
+    {"fan_generic fan0", "fan_generic fan1", "fan_generic fan2", "fan_generic fan3",
+     "heater_fan extruder_fan", "heater_fan Nozzle_fan_1", "heater_fan Nozzle_fan_2",
+     "heater_fan Nozzle_fan_3", "heater_fan Nozzle_fan_4", "heater_fan Nozzle_fan_5",
+     "heater_fan Nozzle_fan_6"},
+    {"output_pin main_led", "neopixel feed_neopixel"}};
 
 inline constexpr PersonaHardware kSovolM1dAdvancedHardware = {
-    {"heater_bed", "extruder", "heater_generic chamber"},
-    {"heater_bed", "extruder", "heater_generic chamber", "temperature_sensor Host_temp"},
-    {"fan_generic fan0", "fan_generic fan1"},
-    {"neopixel feed_neopixel"}};
+    {"heater_bed", "extruder", "heater_generic chamber_temp"},
+    {"heater_bed", "extruder", "heater_generic chamber_temp",
+     "temperature_sensor chamber_outlet_temp", "temperature_sensor Host_temp"},
+    {"fan_generic fan0", "fan_generic fan1", "fan_generic fan2", "fan_generic fan3",
+     "heater_fan extruder_fan", "heater_fan Nozzle_fan_1", "heater_fan Nozzle_fan_2",
+     "heater_fan Nozzle_fan_3", "heater_fan Nozzle_fan_4", "heater_fan Nozzle_fan_5",
+     "heater_fan Nozzle_fan_6"},
+    {"output_pin main_led", "neopixel feed_neopixel"}};
 
 /// What a PrinterType presents to HelixScreen.
 struct PersonaDescriptor {
@@ -290,16 +297,17 @@ struct PersonaDescriptor {
                 {-5.0, -5.0, -10.0}};
     case PrinterType::SOVOL_M1D:
     case PrinterType::SOVOL_M1D_ADVANCED:
-        // The production tool changer backend drives it. 300x300x350 is what one
-        // head reaches.
+        // The production tool changer backend drives it. The travel is T0's carriage.
         return {"mock-printer",
-                {300.0, 300.0, 350.0},
+                {304.0, 305.0, 355.0},
                 "cartesian",
                 kHappyHareMmu | CARTOGRAPHER | kBme280Chamber | kHtu21dDryer | kEbbCanMcu |
                     CHAMBER_SENSOR | kWidthSensor | kRunoutSensor | kLedEffects,
                 "",
                 true,
-                type == PrinterType::SOVOL_M1D ? &kSovolM1dHardware : &kSovolM1dAdvancedHardware};
+                type == PrinterType::SOVOL_M1D ? &kSovolM1dHardware : &kSovolM1dAdvancedHardware,
+                {},
+                {-13.0, -1.0, -5.0}};
     case PrinterType::VORON_24:
         return {"mock-printer",
                 {175.0, 175.0, 300.0},
