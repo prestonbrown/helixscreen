@@ -846,7 +846,8 @@ jobs:
     needs: [compile-ubuntu, build-macos, build-android, link-aux-binaries]
     if: >-
       ${{ always() && github.event_name == 'push'
-      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) }}
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
+      || github.ref == 'refs/heads/claude/train-1.1') }}
     uses: ./.github/workflows/cache-prune.yml
     permissions:
       actions: write
