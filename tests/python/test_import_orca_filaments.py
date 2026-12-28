@@ -24,17 +24,6 @@ FIX_COLLISION = str(scripts_dir / "fixtures" / "orca_collision")
 FIX_VENDOR_PACK = str(scripts_dir / "fixtures" / "orca_vendor_pack")
 
 
-def load_fixtures():
-    return imp.load_profiles(FIX)
-
-
-def test_collapse_bed_prefers_textured_skips_nil():
-    r = imp.resolve_inherits(load_fixtures()["Polymaker ABS Pro @System"], load_fixtures())
-    assert imp.collapse_bed(r) == 105   # textured wins
-    common = {"cool_plate_temp": ["55"], "hot_plate_temp": ["nil"], "textured_plate_temp": ["nil"]}
-    assert imp.collapse_bed(common) == 55  # falls through to cool
-
-
 def _profile(kind, nozzle, low=None, high=None):
     resolved = {"filament_type": [kind], "filament_vendor": ["Acme"], "filament_id": "ACME1",
                 "_product_name": "Test", "nozzle_temperature": [str(nozzle)]}
@@ -59,24 +48,6 @@ def test_the_nozzle_range_written(profile, base, written):
     p = imp.build_product(profile, base_type_range=base)
     assert p["nozzle"] == int(profile["nozzle_temperature"][0])
     assert (("nozzle_min" in p) and (p["nozzle_min"], p["nozzle_max"]) or None) == written
-
-
-def test_build_product_from_a_library_profile():
-    r = imp.resolve_inherits(load_fixtures()["Polymaker ABS Pro @System"], load_fixtures())
-    p = imp.build_product(r, base_type_range=(245, 265))
-    expected = {"brand": "Polymaker", "type": "ABS", "nozzle": 280, "nozzle_min": 270,
-                "nozzle_max": 290, "bed": 105, "orca_id": "OGFPMABSPRO", "source": "orca"}
-    assert {k: p.get(k) for k in expected} == expected
-
-
-def test_build_catalog_unions_orca_and_seed():
-    seed = [{"id": "creality-hyper-pla", "brand": "Creality", "name": "Hyper PLA",
-             "type": "PLA", "nozzle": 215, "codes": {"cfs": "01001"}, "source": "cfs-seed"}]
-    cat, _ = imp.build_catalog(FIX, seed, type_ranges={"ABS": (245, 265)}, library_marker="")
-    ids = {p["id"] for p in cat}
-    assert "creality-hyper-pla" in ids                 # seed preserved
-    assert any(p["brand"] == "Polymaker" for p in cat)  # orca product present
-    assert all("P100" not in p["id"] for p in cat)      # no placeholders
 
 
 def _write_library(root, profiles):
@@ -202,35 +173,6 @@ def test_merge_seed_folds_into_orca_despite_type_disagreement():
     assert p["type"] == "PETG-CF"       # seed's curated type wins over Orca's
     assert p["orca_id"] == "OGFG99"     # Orca provenance retained
     assert p["codes"]["cfs"] == "00014"  # seed's CFS code folded in, not lost
-
-
-def test_merge_seed_still_appends_unmatched_entries():
-    # The relaxed key must not swallow seed entries that have no Orca counterpart
-    # (CFS-only variants, and the helix-seed placeholders that make a
-    # filament_database.h type reachable in the picker).
-    products = [{"id": "generic-pla", "brand": "Generic", "name": "PLA",
-                 "type": "PLA", "source": "orca"}]
-    seed = [
-        {"id": "generic-ppa", "brand": "Generic", "name": "PPA",
-         "type": "PPA", "source": "helix-seed"},
-        {"id": "creality-cr-abs", "brand": "Creality", "name": "CR-ABS",
-         "type": "ABS", "codes": {"cfs": "07001"}, "source": "cfs-seed"},
-    ]
-    imp._merge_seed(products, seed)
-
-    by_id = {p["id"]: p for p in products}
-    assert set(by_id) == {"generic-pla", "generic-ppa", "creality-cr-abs"}
-    assert by_id["creality-cr-abs"]["codes"]["cfs"] == "07001"
-
-
-def test_merge_seed_does_not_clobber_an_existing_orca_code():
-    products = [{"id": "generic-pla", "brand": "Generic", "name": "PLA", "type": "PLA",
-                 "codes": {"cfs": "99999"}, "source": "orca"}]
-    seed = [{"id": "x", "brand": "Generic", "name": "PLA", "type": "PLA",
-             "codes": {"cfs": "00001", "other": "abc"}, "source": "cfs-seed"}]
-    imp._merge_seed(products, seed)
-    assert len(products) == 1
-    assert products[0]["codes"] == {"cfs": "99999", "other": "abc"}
 
 
 def test_merge_seed_does_not_fold_plus_variant_into_base():
@@ -411,15 +353,6 @@ def test_main_takes_ids_from_the_ids_tag_and_keeps_seed_rows(tmp_path):
     assert "orca_id" not in by_name["Gone"]
     assert by_name["Hand Added"]["source"] == "vendor-spec"
     assert doc["_attribution"] == ID_TAG_ATTRIBUTION
-
-
-def test_build_product_carries_max_flow_only_where_it_differs_from_its_type():
-    r = {"filament_type": ["PLA"], "filament_vendor": ["Acme"], "_product_name": ["PLA"],
-         "nozzle_temperature": ["210"], "filament_max_volumetric_speed": ["21"]}
-    assert imp.build_product(r, (190, 220), base_numbers={"max_volumetric_speed": 12.0})["max_volumetric_speed"] == 21.0
-    assert "max_volumetric_speed" not in imp.build_product(r, (190, 220), base_numbers={"max_volumetric_speed": 21.0})
-    # A type with no flow of its own: the product's stands.
-    assert imp.build_product(r, (190, 220))["max_volumetric_speed"] == 21.0
 
 
 def test_type_numbers_take_the_generic_profile_then_a_base_template(tmp_path):

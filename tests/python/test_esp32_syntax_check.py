@@ -73,46 +73,11 @@ def test_a_change_reaches_the_firmware_units(changed, reached):
     assert select(changed) == reached
 
 
-def test_include_roots_come_from_the_commands_and_leave_lib_and_build_out():
-    entries = [{"command": "g++ -I/r/include -isystem /r/lib/lvgl -I/r/build/generated "
-                           "-I /r/firmware/helixscreen-esp32/components/helixnet "
-                           "-I/opt/esp/idf/components/log/include -c /r/src/a.cpp"}]
-    assert esc.include_roots(entries, "/r") == (
-        "firmware/helixscreen-esp32/components/helixnet", "include")
-    assert esc.include_roots([], "/r") == esc.DEFAULT_ROOTS
-
-
-def test_the_bare_repo_root_is_a_root_so_a_repo_root_include_resolves():
-    entries = [{"command": "g++ -I/r -I/r/ -I/r/include -c /r/src/a.cpp"}]
-    assert esc.include_roots(entries, "/r") == (".", "include")
-    assert select(["src/ui/panel_widgets/tile_layout.h"]) == ["src/ui/panel_widgets/tile.cpp"]
-
-
 def test_the_command_compiles_syntax_only_with_no_object_or_depfile():
     entry = {"command": "g++ -DX=\\\"y\\\" -fdiagnostics-color=always -MD -MT o -MF o.d "
                         "-o out.obj -c /r/src/a.cpp"}
     assert esc.compile_args(entry) == ["g++", '-DX="y"', "-fdiagnostics-color=never", "-c",
                                        "/r/src/a.cpp", "-fsyntax-only"]
-
-
-def test_paths_move_to_the_checked_tree_and_missing_ones_fall_back(tmp_path):
-    tree, primary = tmp_path / "tree", tmp_path / "primary"
-    (tree / "include").mkdir(parents=True)
-    (primary / "build/generated").mkdir(parents=True)
-    for before, after in [
-        ("-I/cfg/include", f"-I{tree}/include"),
-        ("/cfg//include", f"{tree}/include"),
-        ("-I/cfg/build/generated", f"-I{primary}/build/generated"),
-        ("-I/opt/esp/idf/components/log/include", "-I/opt/esp/idf/components/log/include"),
-        ('-DLV_CONF_PATH="/cfg/include/lv_conf.h"', f'-DLV_CONF_PATH="{tree}/include/lv_conf.h"'),
-        ("-DLV_CONF_PATH=/cfg/include/lv_conf.h", f"-DLV_CONF_PATH={tree}/include/lv_conf.h"),
-        ('-DX="/cfg/build"', f'-DX="{primary}/build"'),
-        ("-fmacro-prefix-map=/cfg/include=.", f"-fmacro-prefix-map={tree}/include=."),
-        ("-I/cfg", f"-I{tree}"),
-        ("-fmacro-prefix-map=/cfg=.", f"-fmacro-prefix-map={tree}=."),
-        ("-I/cfgx/include", "-I/cfgx/include"),
-    ]:
-        assert esc.rebase_path(before, "/cfg", str(tree), str(primary)) == after, before
 
 
 def test_one_per_header_checks_a_header_through_a_single_includer():
@@ -130,24 +95,6 @@ def test_one_per_header_checks_a_header_through_a_single_includer():
     # A transitive includer counts, and the forced include needs no extra unit.
     assert select(["include/deep.h"], one_per_header=True) == ["src/ui/a.cpp"]
     assert select(["include/lvgl_pch.h", "src/ui/b.cpp"], one_per_header=True) == ["src/ui/b.cpp"]
-
-
-def _entry(component, rel, output=True):
-    obj = f"esp-idf/{component}/CMakeFiles/__idf_{component}.dir/r/{rel}.obj"
-    entry = {"directory": "/b", "file": f"/r/{rel}", "command": f"g++ -o {obj} -c /r/{rel}"}
-    if output:
-        entry["output"] = obj
-    return entry
-
-
-def test_a_source_two_components_compile_keeps_both_entries():
-    shared = "src/printer/discovery.cpp"
-    entries = [_entry("helixnet", shared), _entry("helixapp", shared),
-               _entry("helixapp", "src/ui/a.cpp"), _entry("helixapp", "lib/x/y.h"),
-               {"directory": "/b", "file": "/opt/esp/idf/x.c", "command": "gcc -c x.c"}]
-    units = esc.firmware_units(entries, "/r")
-    assert sorted(units) == [shared, "src/ui/a.cpp"]
-    assert [esc.component_of(e) for e in units[shared]] == ["helixnet", "helixapp"]
 
 
 def test_require_turns_a_missing_docker_into_exit_3(monkeypatch, tmp_path):

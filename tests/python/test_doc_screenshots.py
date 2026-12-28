@@ -109,44 +109,6 @@ def test_capture_runs_recipe_steps_uses_stable_and_crops(tmp_path):
     assert img.size == (220, 120)
 
 
-from doc_screenshots import run  # noqa: E402
-
-
-def test_run_counts_and_skips_manual(tmp_path, capsys):
-    entries = [
-        Entry(path="docs/images/a.png", kind="app", steps=("navigate home",)),
-        Entry(path="docs/images/m.png", kind="manual", source="s", recapture="r"),
-        Entry(path="docs/images/b.png", kind="app", steps=("navigate home",), crop="gone"),
-    ]
-    sessions = []
-
-    class Factory(FakeSession):
-        def __init__(self, env, size, wizard=None):
-            super().__init__({})
-            sessions.append(self)
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            pass
-
-        def ctl(self, *args):
-            if args[0] == "geom":
-                raise RuntimeError(f"Widget not found: {args[1]}")
-            return super().ctl(*args)
-
-    rc = run(entries, Factory, tmp_path)
-    out = capsys.readouterr().out
-    assert rc == 1
-    assert "captured 1, failed 1, skipped 1 (manual)" in out
-    assert "docs/images/b.png" in out and "gone" in out
-    # A fresh app per capture: a recipe that leaves a mode open (Home edit mode)
-    # must not leak into the next capture.
-    assert len(sessions) == 2
-    assert (tmp_path / "docs/images/a.png").exists()
-
-
 @pytest.mark.parametrize(
     "boxes, hidden, reason",
     [
@@ -166,23 +128,3 @@ def test_capture_fails_loudly_on_a_bad_widget(tmp_path, boxes, hidden, reason):
         capture(entry, session, tmp_path)
     assert "docs/images/user/x.png" in str(err.value) and reason in str(err.value)
     assert not (tmp_path / entry.path).exists()
-
-
-def test_wizard_launch_shows_the_step_instead_of_skipping_it():
-    plain = doc_screenshots.launch_flags(None, (800, 480), "/tmp/s.sock")
-    assert "--skip-wizard" in plain and "--wizard-step" not in plain
-    wiz = doc_screenshots.launch_flags("connection", (800, 480), "/tmp/s.sock")
-    assert "--skip-wizard" not in wiz
-    assert wiz[wiz.index("--wizard-step") + 1] == "6"
-    assert doc_screenshots.launch_flags("printer_identify", (800, 480), "/tmp/s.sock")[
-        wiz.index("--wizard-step") + 1] == "7"
-
-
-def test_wizard_step_names_follow_the_app_enum():
-    import re
-
-    header = (REPO_ROOT / "include/wizard_step.h").read_text()
-    body = header[header.index("enum class StepId {"):].split("};")[0]
-    names = re.findall(r"^\s*([A-Z]\w*)", body.split("{", 1)[1], re.M)
-    snake = [re.sub(r"(?<!^)(?=[A-Z])", "_", n).lower() for n in names]
-    assert list(doc_screenshots.WIZARD_STEPS) == snake

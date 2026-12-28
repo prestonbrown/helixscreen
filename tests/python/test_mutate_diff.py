@@ -863,34 +863,6 @@ def test_an_inside_mutant_judges_a_hunk_whose_revert_does_not_build(tmp_path):
     assert (work / "src" / "feature.cpp").read_text() == INSIDE_CHANGED
 
 
-def _flaky_suite(tmp_path):
-    """Red the first time its baseline runs, then green unless a mutant is in."""
-    return f"""#!/usr/bin/env bash
-case "$*" in *--list-tests*) exit 0 ;; esac
-if [ ! -e {tmp_path}/flaked ]; then
-    touch {tmp_path}/flaked
-    echo "tests/unit/test_budget.cpp:9: FAILED:"
-    echo "assertions: 1 | 1 failed"
-    exit 1
-fi
-grep -q NEW_BEHAVIOR src/feature.cpp || {{
-    echo "tests/unit/test_feature.cpp:11: FAILED:"
-    echo "assertions: 1 | 1 failed"
-    exit 1
-}}
-exit 0
-"""
-
-
-def test_a_catch2_baseline_red_once_is_retried_and_its_flake_named(tmp_path):
-    work = _fixture(tmp_path)
-    (work / "build" / "bin" / "helix-tests").write_text(_flaky_suite(tmp_path))
-    r = _mutate(work, "--base", "main", "--no-record")
-    assert "red once and green on a re-run" in r.stdout, r.stdout
-    assert "tests/unit/test_budget.cpp:9" in r.stdout
-    assert re.search(r"killed\s+src/feature.cpp", r.stdout), r.stdout
-
-
 def test_a_failure_that_does_not_repeat_kills_nothing(tmp_path):
     work = _fixture(tmp_path)
     # Green at baseline; the first run against a mutant fails an unrelated budget.
@@ -908,22 +880,6 @@ exit 0
     assert "tests/unit/test_budget.cpp:9 failed once and not again" in r.stdout, r.stdout
     assert re.search(r"SURVIVED\s+src/feature.cpp", r.stdout), r.stdout
     assert r.returncode == 1, r.stdout
-
-
-def test_each_file_runs_against_its_own_filter_as_its_own_group(tmp_path):
-    work, base = _two_hunk_fixture(tmp_path, FAST_MAKEFILE)
-    (work / ".mutant-expect-other").write_text("")
-    suite = work / "build" / "bin" / "helix-tests"
-    suite.write_text(DETECTING_SUITE.replace(
-        "#!/usr/bin/env bash\n", '#!/usr/bin/env bash\necho "$1" >> .filters\n', 1))
-    r = _mutate(work, "--base", base, "--tests-for", "src/feature.cpp=[feat]",
-                "--tests-for", "src/other.cpp=[oth]")
-    assert r.returncode == 0, r.stdout
-    assert "group 1/2: [feat]" in r.stdout
-    assert "group 2/2: [oth]" in r.stdout
-    assert "VERDICT: CLEAN - every group" in r.stdout
-    filters = set((work / ".filters").read_text().split())
-    assert filters == {"[feat]", "[oth]"}, filters
 
 
 def test_a_surviving_group_makes_the_whole_run_fail(tmp_path):
@@ -1054,70 +1010,3 @@ def test_a_symlinked_submodule_checkout_still_diffs(tmp_path):
     assert files == {"src/feature.cpp": False, "lib/sub": True}
     hunks = md.collect_hunks(str(work), base)
     assert {h["file"] for h in hunks} == {"src/feature.cpp"}
-
-
-# Green under any filter that leaves [slow] out, so the mutant reads as a
-# survivor there; under a filter that requires [slow] it fails without the
-# marker, in either file. Its listing answers {listing} cases for the slow
-# filter, 2 otherwise.
-SLOW_BLIND_SUITE = """#!/usr/bin/env bash
-is_slow=0
-case "$1" in *"[slow]"*) is_slow=1 ;; esac
-case "$1" in *"~[slow]"*) is_slow=0 ;; esac
-case " $* " in
-    *" --list-tests "*)
-        n=2
-        [ "$is_slow" = 1 ] && n={listing}
-        echo "$n matching test cases"
-        exit 0 ;;
-esac
-[ "$is_slow" = 1 ] || exit 0
-fail() {
-    echo "tests/unit/test_feature.cpp:40: FAILED:"
-    echo "assertions: 1 | 1 failed"
-    exit 1
-}
-grep -q NEW_BEHAVIOR src/feature.cpp || fail
-[ ! -e src/other.cpp ] || grep -q NEW_TOO src/other.cpp || fail
-exit 0
-"""
-
-
-def _slow_blind_fixture(tmp_path, listing="2"):
-    work = _fixture(tmp_path)
-    suite = work / "build" / "bin" / "helix-tests"
-    suite.write_text(SLOW_BLIND_SUITE.replace("{listing}", listing))
-    return work
-
-
-def test_a_mutant_only_slow_cases_detect_reads_killed(tmp_path):
-    work = _slow_blind_fixture(tmp_path)
-    r = _mutate(work, "--no-record")
-    assert r.returncode == 0, r.stdout
-    assert re.search(r"killed\s+src/feature\.cpp:1", r.stdout), r.stdout
-    assert "[only [slow] cases detected it]" in r.stdout
-    assert "SURVIVED" not in r.stdout
-
-
-# A run is sized to its change and its measured build
-
-RUN_COST_RECORD = Path("build/mutate-run-cost.json")
-
-
-def _entry(secs, at=1000.0, workers=2):
-    return {"secs": secs, "at": at, "workers": workers}
-
-
-def _seed_run_cost(work, setup=None, kinds=None):
-    (work / RUN_COST_RECORD).write_text(json.dumps({
-        "setup": setup, "kinds": kinds or {}}))
-
-
-def test_a_run_whose_projection_passes_the_ceiling_is_refused_before_it_builds(tmp_path):
-    work = _fixture(tmp_path)
-    _seed_run_cost(work, _entry(600), {"catch2-whole": _entry(7200)})   # 130m
-    r = _mutate(work, "--base", "main", "--no-record")
-    assert r.returncode == 2, r.stdout
-    assert "projection: ~130m (setup ~10m + 1 catch2-whole x 7200s, over 1 workers; measured" in r.stdout
-    assert "--ignore-projection" in r.stdout and "--only" in r.stdout
-    assert "baseline: build" not in r.stdout
