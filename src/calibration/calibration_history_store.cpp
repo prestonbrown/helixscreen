@@ -135,14 +135,19 @@ CalibrationHistory& CalibrationHistory::instance() {
     return history;
 }
 
-void CalibrationHistory::load(IMoonrakerAPI& api) {
+void CalibrationHistory::load(IMoonrakerAPI& api, const std::string& printer_id) {
+    if (printer_id_ && *printer_id_ != printer_id) {
+        clear();
+    }
+    printer_id_ = printer_id;
     const uint64_t gen = ++generation_;
     IMoonrakerAPI* apip = &api;
+    const LifetimeToken alive = api.lifetime_token();
     api.database_get_item(
         kHistoryDbNamespace, kHistoryDbKey,
         lifetime_.bg_cb("CalibrationHistory::load",
-                        [this, gen, apip](const json& value) {
-                            if (gen != generation_) {
+                        [this, gen, apip, alive](const json& value) {
+                            if (gen != generation_ || alive.expired()) {
                                 return;
                             }
                             auto loaded = history_from_json(value);
@@ -154,8 +159,8 @@ void CalibrationHistory::load(IMoonrakerAPI& api) {
                             merge_loaded(*apip, std::move(*loaded), resume_from_json(value));
                         }),
         lifetime_.bg_cb("CalibrationHistory::load_none",
-                        [this, gen, apip](const MoonrakerError& err) {
-                            if (gen != generation_) {
+                        [this, gen, apip, alive](const MoonrakerError& err) {
+                            if (gen != generation_ || alive.expired()) {
                                 return;
                             }
                             if (!err.is_not_found()) {
@@ -214,12 +219,13 @@ void CalibrationHistory::save(IMoonrakerAPI& api) {
     IMoonrakerAPI* apip = &api;
     read_item_for_update(
         api, kHistoryDbNamespace, kHistoryDbKey,
-        lifetime_.bg_cb("CalibrationHistory::save",
-                        [this, gen = generation_, apip](const json& stored) {
-                            if (gen == generation_) {
-                                write_pending(*apip, stored);
-                            }
-                        }),
+        lifetime_.bg_cb(
+            "CalibrationHistory::save",
+            [this, epoch = epoch_, apip, alive = api.lifetime_token()](const json& stored) {
+                if (epoch == epoch_ && !alive.expired()) {
+                    write_pending(*apip, stored);
+                }
+            }),
         [](const MoonrakerError& err) {
             spdlog::warn("[CalibrationHistory] Not saved yet, the history is unreadable: {}",
                          err.message);
@@ -228,52 +234,66 @@ void CalibrationHistory::save(IMoonrakerAPI& api) {
 
 void CalibrationHistory::write_pending(IMoonrakerAPI& api, const json& stored) {
     if (pending_.empty() && !resume_pending_) {
-        return; // an earlier save's read took them
+        return; // an earlier save wrote them
     }
     if (!stored.is_null() && !history_from_json(stored)) {
         spdlog::warn("[CalibrationHistory] The stored history is not one this version reads; "
                      "leaving it as it is");
         return;
     }
-    const History writing = std::exchange(pending_, {});
-    const bool writing_resume = std::exchange(resume_pending_, false);
-    // What a failed write carried waits for the next save; a newer result of a step wins.
-    const auto retry = [this](History steps, bool resume) {
+    // A step or the resume point stays pending until its write is answered, so a reload or a
+    // failure in between has it written again.
+    const auto written = [this](History steps, bool resume, std::optional<ResumePoint> point) {
         return lifetime_.bg_cb(
-            "CalibrationHistory::save_failed",
-            [this, steps = std::move(steps), resume, gen = generation_](const MoonrakerError& err) {
-                spdlog::warn("[CalibrationHistory] Could not save: {}", err.message);
-                if (gen == generation_) {
-                    pending_.insert(steps.begin(), steps.end());
-                    resume_pending_ = resume_pending_ || resume;
+            "CalibrationHistory::saved",
+            [this, steps = std::move(steps), resume, point = std::move(point), epoch = epoch_]() {
+                if (epoch != epoch_) {
+                    return;
+                }
+                for (const auto& [id, e] : steps) {
+                    const auto it = pending_.find(id);
+                    if (it != pending_.end() && entry_to_json(it->second) == entry_to_json(e)) {
+                        pending_.erase(it);
+                    }
+                }
+                if (resume && resume_ == point) {
+                    resume_pending_ = false;
                 }
             });
     };
+    const auto failed = [](const MoonrakerError& err) {
+        spdlog::warn("[CalibrationHistory] Could not save: {}", err.message);
+    };
     if (stored.is_null()) {
         api.database_post_item(kHistoryDbNamespace, kHistoryDbKey,
-                               history_to_json(history_, resume_), nullptr,
-                               retry(writing, writing_resume));
+                               history_to_json(history_, resume_),
+                               written(pending_, resume_pending_, resume_), failed);
         return;
     }
     // A dotted key sets one field of the record and leaves what other screens wrote.
     const std::string key = kHistoryDbKey;
+    const History writing = pending_;
     for (const auto& [id, e] : writing) {
-        api.database_post_item(kHistoryDbNamespace, key + ".steps." + id, entry_to_json(e), nullptr,
-                               retry({{id, e}}, false));
+        api.database_post_item(kHistoryDbNamespace, key + ".steps." + id, entry_to_json(e),
+                               written({{id, e}}, false, std::nullopt), failed);
     }
-    if (!writing_resume) {
+    if (!resume_pending_) {
         return;
     }
     if (resume_) {
         api.database_post_item(kHistoryDbNamespace, key + ".resume", resume_point_to_json(*resume_),
-                               nullptr, retry({}, true));
+                               written({}, true, resume_), failed);
     } else if (json_util::find_member(stored, "resume")) {
-        api.database_delete_item(kHistoryDbNamespace, key + ".resume", nullptr, retry({}, true));
+        api.database_delete_item(kHistoryDbNamespace, key + ".resume",
+                                 written({}, true, std::nullopt), failed);
+    } else {
+        resume_pending_ = false;
     }
 }
 
 void CalibrationHistory::clear() {
     ++generation_;
+    ++epoch_;
     loaded_ = false;
     history_.clear();
     pending_.clear();

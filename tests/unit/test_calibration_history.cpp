@@ -49,7 +49,14 @@ class DatabaseAPI : public MoonrakerAPI {
         }
     }
     void database_post_item(const std::string& ns, const std::string& key, const json& value,
-                            helix::SharedCallback<void()> on_success, ErrorCallback) override {
+                            helix::SharedCallback<void()> on_success,
+                            ErrorCallback on_error) override {
+        if (failing_writes) {
+            MoonrakerError err;
+            err.message = "write refused";
+            on_error(err);
+            return;
+        }
         posted = ns + "/" + key;
         ++posts;
         write(key, value);
@@ -88,6 +95,7 @@ class DatabaseAPI : public MoonrakerAPI {
     json stored;
     bool missing = false;
     bool failing = false;
+    bool failing_writes = false;
     bool answer_at_once = true;
     std::string asked;
     std::string posted;
@@ -171,6 +179,20 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(saved->size() == 3);
     CHECK(saved->at("bed_mesh").date == iso_date(std::time(nullptr)));
     CHECK(saved->at("bed_mesh").values["range"].get<double>() == Catch::Approx(0.18));
+
+    // A restart between a result and its write: the save's read is never answered, the
+    // reload's write is refused, and the next reload of the same printer writes it.
+    api.answer_at_once = false;
+    history.record(api, "z_offset", "-1.300 mm", json::object());
+    history.load(api);
+    api.failing_writes = true;
+    api.answer_at_once = true;
+    api.answer();
+    drain();
+    api.failing_writes = false;
+    history.load(api);
+    drain();
+    CHECK(history_from_json(api.stored)->at("z_offset").summary == "-1.300 mm");
 
     api.missing = true;
     history.clear();
