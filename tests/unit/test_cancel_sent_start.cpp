@@ -26,6 +26,7 @@
 #include "moonraker_error.h"
 #include "print_control_buttons.h"
 #include "print_job_ref.h"
+#include "print_start_watch.h"
 #include "printer_state.h"
 
 #include <functional>
@@ -199,6 +200,9 @@ TEST_CASE_METHOD(SentStartFixture,
                  "[print_control][preparing_cancel]") {
     // A timeout means Klipper is busy running the start, so the cancel queues
     // behind it. Failing the job instead would drop the cancel and print.
+    int unstarted = 0; // the screen that sent the start gets no error
+    const auto watch =
+        helix::ui::watch_print_start(get_printer_state(), this, [&unstarted]() { ++unstarted; });
     const int epoch = arm_in_flight();
     stop();
     // What every start site does with a lost answer.
@@ -210,8 +214,11 @@ TEST_CASE_METHOD(SentStartFixture,
     CHECK(ps().preparing_start() == helix::PreparingStart::Unanswered);
     CHECK(PrintControlButtonsTestAccess::cancel_requested());
 
+    CHECK(unstarted == 0);
+
     report("cancelled", "part.gcode");
     CHECK(ps().last_preparing_exit() == helix::PreparingExit::EndedByPrinter);
+    CHECK(unstarted == 1);
 }
 
 TEST_CASE_METHOD(SentStartFixture, "Only a lost answer holds the preparing job's start",

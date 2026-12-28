@@ -23,6 +23,7 @@
 #include "observer_factory.h"
 #include "preset_materials.h"
 #include "print_start_analyzer.h"
+#include "print_start_watch.h"
 #include "printer_state.h"
 #include "spoolman_types.h"
 #include "text_io.h"
@@ -618,6 +619,9 @@ void PaTuningOverlay::start_uploaded_print() {
     // The controller's failure path already shows its own error, so the setup
     // screen only returns; the raw fallback has no other message and says one.
     auto on_failed = [this](const std::string& message) {
+        if (stage_ != STARTING) {
+            return; // the other report of one failed start
+        }
         stop_observing();
         session_.abandon();
         delete_tower_file();
@@ -630,6 +634,8 @@ void PaTuningOverlay::start_uploaded_print() {
     if (auto* controller = select_panel ? select_panel->get_print_start_controller() : nullptr) {
         const int tool = std::max(0, tuned_tool_);
         auto tok = object_lifetime_.token();
+        start_observer_ = helix::ui::watch_print_start(get_printer_state(), this,
+                                                       [on_failed]() { on_failed({}); });
         controller->initiate_reprint_with_routing(
             TEST_FILENAME, std::set<int>{tool}, tower_routing(tuned_tool_), []() {},
             [tok, on_failed]() {
@@ -680,6 +686,7 @@ void PaTuningOverlay::begin_observing() {
 }
 
 void PaTuningOverlay::stop_observing() {
+    start_observer_.reset();
     print_state_observer_.reset();
     layer_observer_.reset();
     pa_observer_.reset();
