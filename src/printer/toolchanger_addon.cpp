@@ -153,6 +153,8 @@ struct Provider {
     std::optional<LaneFeedReading> (*read_lane_feed)(const nlohmann::json& status) = nullptr;
     /// Its maker and its slicer profile call the tools by their G-code names.
     bool labeled_by_gcode = false;
+    /// ToolCommands::remaps_tool_gcode.
+    bool remaps_tool_gcode = false;
 };
 
 // MedusaHC
@@ -398,10 +400,12 @@ std::string zr_clean_gcode(const PrinterDiscovery& hw) {
     return hw.has_macro("WIPE_NOZZLE") ? "WIPE_NOZZLE" : "";
 }
 
-// Sovol M1D: a fixed head plus a dock of nozzles, on klipper-toolchanger. Its T<n>
-// macros home, park the other carriage and pick the nozzle up; SELECT_TOOL alone only
-// moves the bookkeeping and leaves the old nozzle on the carriage. Nothing unmounts to
-// an empty carriage. Its homing_override ends in INITIALIZE_TOOLCHANGER.
+// Sovol M1D: a fixed head plus a dock of nozzles, on klipper-toolchanger. _T_INNER, the
+// macro under its T<n>, homes, parks the other carriage and picks the nozzle up;
+// SELECT_TOOL alone only moves the bookkeeping and leaves the old nozzle on the carriage.
+// T<n> goes through the print's nozzle map first, so T3 can pick up nozzle 5. MAP=0 names
+// the nozzle itself, and stock firmware without a map ignores it. Nothing unmounts to an
+// empty carriage. Its homing_override ends in INITIALIZE_TOOLCHANGER.
 bool m1d_detect(const PrinterDiscovery& hw) {
     return tool_heaters::is_sovol_m1d(hw) && hw.has_tool_changer() && hw.has_macro("_T_INNER");
 }
@@ -443,7 +447,7 @@ const std::vector<Provider>& providers() {
          /*status_objects=*/nullptr,
          nullptr,
          nullptr,
-         "T",
+         "_T_INNER MAP=0 T=",
          /*unselect_gcode=*/nullptr,
          /*owns_swap=*/true,
          nullptr,
@@ -459,7 +463,8 @@ const std::vector<Provider>& providers() {
          /*homing_initializes=*/true,
          kM1dFeederObject,
          m1d_read_lane_feed,
-         /*labeled_by_gcode=*/true},
+         /*labeled_by_gcode=*/true,
+         /*remaps_tool_gcode=*/true},
     };
     return table;
 }
@@ -1047,6 +1052,7 @@ ToolCommands resolve_tool_commands(const PrinterDiscovery& hw) {
     c.unselect = (p && p->unselect_gcode) ? p->unselect_gcode(hw) : "";
     c.initialize_available = hw.has_tool_changer() && !(p && p->toolchanger_is_a_view);
     c.homing_initializes = p && p->homing_initializes;
+    c.remaps_tool_gcode = p && p->remaps_tool_gcode;
     return c;
 }
 

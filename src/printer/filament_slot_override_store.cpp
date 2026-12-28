@@ -20,6 +20,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -28,6 +30,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 namespace helix::ams {
@@ -499,7 +502,7 @@ parse_namespace_document(const nlohmann::json& namespace_doc, LaneKeyStyle key_s
                                  "the one under {}",
                                  log_tag, idx, key);
                 }
-                records[idx] = LaneDataRecord{parsed->second, value};
+                records[idx] = LaneDataRecord{parsed->second, value, key};
                 canonical_seen[idx] = canonical;
             }
         });
@@ -666,8 +669,12 @@ void FilamentSlotOverrideStore::adopt_read(const std::unordered_map<int, LaneDat
     read_adopted_ = true;
     std::lock_guard<std::mutex> held(clock_->mutex);
     clock_->held.clear();
+    clock_->keys.clear();
     for (const auto& [slot, entry] : records) {
         clock_->held[slot] = entry.wire;
+        if (!entry.key.empty()) {
+            clock_->keys[slot] = entry.key;
+        }
     }
 }
 
@@ -723,6 +730,30 @@ void FilamentSlotOverrideStore::clear_async(int slot_index, SaveCallback cb, Wri
     write_record(slot_index, nullptr, cause, std::move(cb));
 }
 
+namespace {
+
+/// Keep the keys another tool put in @p was, such as a tag reader's tag id, in the record that
+/// replaces it. They describe the spool, so another spool drops them. Keys our own reader takes
+/// stay out: an old one would bring back a value the new record left blank.
+void carry_foreign_keys(const nlohmann::json& was, nlohmann::json& record) {
+    if (!was.is_object() || !record.is_object() ||
+        helix::json_util::safe_int(was, "spool_id", 0) !=
+            helix::json_util::safe_int(record, "spool_id", 0)) {
+        return;
+    }
+    static constexpr std::array<std::string_view, 5> kReadOnly = {
+        "spool", "vendor", "spool_name", "color_name", "spoolman_vendor_id"};
+    for (const auto& [name, value] : was.items()) {
+        const bool ours = name.rfind("helix_", 0) == 0 ||
+                          std::find(kReadOnly.begin(), kReadOnly.end(), name) != kReadOnly.end();
+        if (!ours && !record.contains(name)) {
+            record[name] = value;
+        }
+    }
+}
+
+} // namespace
+
 void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json record,
                                              WriteCause cause, SaveCallback cb) {
     if (!api_) {
@@ -746,12 +777,18 @@ void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json reco
     }
     // One key per slot: no read-modify-write, so edits on different slots
     // cannot race. Callbacks carry copies only; the store may be gone first.
-    const std::string key = format_lane_key(slot_index, key_style_);
+    std::string key = format_lane_key(slot_index, key_style_);
     ++clock_->in_flight;
     std::uint64_t turn = 0;
     {
         std::lock_guard<std::mutex> held(clock_->mutex);
         turn = ++clock_->turns[slot_index];
+        if (const auto read = clock_->keys.find(slot_index); read != clock_->keys.end()) {
+            key = read->second;
+        }
+        if (const auto was = clock_->held.find(slot_index); was != clock_->held.end()) {
+            carry_foreign_keys(was->second, record);
+        }
     }
     // The write is over, landed or not needed: the owner reads what is there now.
     auto settled = [cb, on_written = on_written_, clock = clock_]() {
@@ -780,6 +817,7 @@ void FilamentSlotOverrideStore::write_record(int slot_index, nlohmann::json reco
                 std::lock_guard<std::mutex> held(clock->mutex);
                 if (record.is_null()) {
                     clock->held.erase(slot_index);
+                    clock->keys.erase(slot_index);
                 } else {
                     clock->held[slot_index] = record;
                 }

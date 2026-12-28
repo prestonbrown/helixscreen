@@ -4,7 +4,6 @@
 #include "app_globals.h"
 #include "core/error_reporting.h"
 #include "core/temperature_units.h"
-#include "fan_gcode.h"
 #include "gcode_classify.h"
 #include "gcode_homing.h"
 #include "json_utils.h"
@@ -100,7 +99,7 @@ void MoonrakerAPI::set_fan_speed(const std::string& fan, double speed, SuccessCa
         return;
     }
 
-    std::string gcode = helix::fan_gcode(fan, speed);
+    std::string gcode = state_.fan_command(fan, speed);
     if (gcode.empty()) {
         report_validation_error(
             on_error, "set_fan_speed", "This fan is driven by the firmware",

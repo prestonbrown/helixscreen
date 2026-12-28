@@ -2030,7 +2030,11 @@ void AmsBackendToolChanger::refresh_slot_statuses_locked() {
         helix::ams::Observation sensed(helix::ams::ObservationSource::Sensed);
         sensed.present = fed;
         sensed.tool_docked = fed.has_value() || stamped != SlotStatus::EMPTY;
-        helix::ams::ingest(lane_id(i), sensed);
+        // The tools are listed before AmsState numbers this backend, when its lanes have no id
+        // yet. The next status frame files them.
+        if (const helix::ams::LaneId lane = lane_id(i); helix::ams::is_lane_id(lane)) {
+            helix::ams::ingest(lane, sensed);
+        }
     }
 }
 
@@ -3111,6 +3115,12 @@ AmsError AmsBackendToolChanger::plan_job_locked(const JobRequest& want, JobPlan&
         return not_offered(want);
     }
     return AmsErrorHelper::success();
+}
+
+std::string AmsBackendToolChanger::head_select_gcode(int tool) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return tool >= 0 && tool_commands_.remaps_tool_gcode ? mount_gcode(tool)
+                                                         : AmsBackend::head_select_gcode(tool);
 }
 
 std::string AmsBackendToolChanger::mount_gcode(int slot_index) const {

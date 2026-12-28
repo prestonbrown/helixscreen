@@ -150,6 +150,9 @@ struct ToolCommands {
     /// Homing initializes the changer, so one that is uninitialized only because nothing
     /// is homed yet takes a tool change: the change homes first.
     bool homing_initializes = false;
+    /// The firmware can point T<n> at another head, so only select_prefix is sure of the head
+    /// it names.
+    bool remaps_tool_gcode = false;
 };
 
 /// Presence of an add-on dock sensor. When set, read_tool() is worth calling on

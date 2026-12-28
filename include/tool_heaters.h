@@ -61,6 +61,11 @@ struct Layout {
 /// Klipper objects the borrowed heater is read from.
 [[nodiscard]] std::vector<std::string> required_status_objects(const PrinterDiscovery& hw);
 
+/// fan_gcode() for this printer: the command that sets @p fan itself, also where the firmware
+/// swaps the part fans to follow its tool map. Empty where fan_gcode() is.
+[[nodiscard]] std::string fan_command(const PrinterDiscovery& hw, const std::string& fan,
+                                      double speed_percent);
+
 /// The heater the shared extruder holds in @p status: empty when it says none is
 /// picked up, nullopt when the frame says nothing about it.
 [[nodiscard]] std::optional<std::string> borrowed_heater(const Layout& layout,

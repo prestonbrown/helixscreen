@@ -115,6 +115,7 @@ inline constexpr const char* kHelixKeysNamespace = "helix-screen";
 struct LaneDataRecord {
     FilamentSlotOverride record;
     nlohmann::json wire;
+    std::string key{}; ///< The database key it was read under; empty for the style's own
 };
 
 /// Why a lane record is written.
@@ -301,6 +302,9 @@ class FilamentSlotOverrideStore {
         std::mutex mutex; ///< Guards what follows
         /// Each slot's record as last read, or as our last write left it.
         std::unordered_map<int, nlohmann::json> held;
+        /// The key each held record was read under. A write goes there: under another key it would
+        /// be a second record for the slot, and a clear would leave the first one standing.
+        std::unordered_map<int, std::string> keys;
         std::unordered_map<int, std::uint64_t> turns; ///< Writes begun per slot
         /// Orders the sends themselves. No callback of a write takes it; recursive for one that
         /// answers at once and starts another.

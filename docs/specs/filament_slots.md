@@ -641,8 +641,9 @@ stale data with no sign of the other record.
 
 The fix is not on the reader side (readers cannot know two keys mean one slot):
 **writers must converge on one key style per slot.** HelixScreen does this by
-writing `T<n>` on tool changers (matching Mainsail). A third party that keeps rewriting a
-different key for the same slot will produce a permanent duplicate that no
+writing `T<n>` on tool changers (matching Mainsail), and by writing a slot whose
+record it read under another key back under that key. Two third parties that keep
+rewriting different keys for the same slot will produce a permanent duplicate that no
 reader can resolve. The RFC's writer rules remove the second writer instead: a
 tag reader or tracker sync hands its data to the producer rather than writing
 its own record (§1).

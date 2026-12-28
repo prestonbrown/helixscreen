@@ -391,7 +391,7 @@ void ColdPullRunner::send_heater_and_fan(const std::string& heater, const std::s
         }
     }
     if (a.fan_percent && !part_fan.empty()) {
-        const std::string g = fan_gcode(part_fan, *a.fan_percent);
+        const std::string g = state_.fan_command(part_fan, *a.fan_percent);
         spdlog::info("{} Part fan {} -> {}%", kLogTag, part_fan, *a.fan_percent);
         send_gcode(g, /*command_id=*/0);
     }

@@ -68,14 +68,16 @@ json borrowed(const char* heater) {
 
 } // namespace
 
-TEST_CASE("Shared extruder: a mount runs the machine's own T<n>",
+// The firmware's nozzle map can send T3 to nozzle 5, which nobody heated.
+TEST_CASE("Shared extruder: a mount names the nozzle itself, past the firmware's map",
           "[toolchanger][shared-extruder]") {
     const PrinterDiscovery hw = m1d_discovery();
     helix::test::ToolChangerHelper tc(7);
     tc.set_tool_commands(toolchanger_addon::resolve_tool_commands(hw));
     tc.feed_status("ready", 0);
     REQUIRE(tc.change_tool(3).success());
-    CHECK(tc.sent().back() == "T3");
+    CHECK(tc.sent().back() == "_T_INNER MAP=0 T=3");
+    CHECK(tc.head_select_gcode(3) == "_T_INNER MAP=0 T=3");
     // UNSELECT_TOOL would clear the bookkeeping with the nozzle still on the carriage.
     CHECK_FALSE(tc.supports_tool_park());
 }
@@ -94,7 +96,7 @@ TEST_CASE("Shared extruder: a cold changer takes a tool change, a failed one doe
     CHECK(tc.sent().empty());
     tc.feed(json{{"toolhead", {{"homed_axes", ""}}}});
     REQUIRE(tc.change_tool(3).success());
-    CHECK(tc.sent().back() == "T3");
+    CHECK(tc.sent().back() == "_T_INNER MAP=0 T=3");
 }
 
 // The channel map is Sovol's to change, so nozzle 2 is fed by channel 5 here.

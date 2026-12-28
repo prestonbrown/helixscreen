@@ -542,6 +542,10 @@ class PrinterState {
         return *discovery_;
     }
 
+    /// The gcode that sets @p fan on this printer (tool_heaters::fan_command()). Main thread, as
+    /// get_discovery().
+    [[nodiscard]] std::string fan_command(const std::string& fan, double speed_percent) const;
+
     /**
      * @brief Check if Spoolman is available
      *

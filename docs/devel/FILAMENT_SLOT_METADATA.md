@@ -119,7 +119,9 @@ and the inner field is deliberate for `laneN` and absent for `T<n>`. Records are
 matched to slots by the inner `lane` field, never the key (the RFC's Part B S3):
 `parse_namespace_document()` (`src/printer/filament_slot_override_store.cpp#parse_namespace_document`)
 parses a whole namespace, and when two records name one slot the one under the
-store's canonical key wins. Non-object siblings (an AD5X `seated` scalar an older build wrote) are
+store's canonical key wins. A save or clear goes to the key the slot's record was read under, and
+to the canonical key only for a slot without one: a tag reader that writes `lane4` on a tool changer
+keeps one record per slot, where a second one under `T3` would outrank its later scans. Non-object siblings (an AD5X `seated` scalar an older build wrote) are
 skipped.
 
 ---
