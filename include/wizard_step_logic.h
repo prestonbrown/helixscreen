@@ -202,10 +202,12 @@ enum class ConnectionMove {
 
 /// @param nothing_to_ask Preset first run or printer-embedded build: a live
 ///        connection answers everything the form would ask
+/// @param hardware_known What the steps after this one read is there: a preset answers
+///        for it, or discovery has finished on this connection
 /// @param local The Moonraker being dialed runs on this machine
 /// @param waited_ms How long the move has been waiting
-ConnectionMove wizard_connection_move(bool nothing_to_ask, bool local, ConnectionState state,
-                                      uint32_t waited_ms);
+ConnectionMove wizard_connection_move(bool nothing_to_ask, bool hardware_known, bool local,
+                                      ConnectionState state, uint32_t waited_ms);
 
 /// True if there is no visible entry after `current`.
 bool wizard_is_last(wizard::StepId, const std::vector<StepSkip>&);

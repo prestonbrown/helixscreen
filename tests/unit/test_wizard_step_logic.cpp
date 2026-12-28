@@ -217,20 +217,23 @@ TEST_CASE("A Next onto Connection waits only for a local Moonraker that may stil
     const uint32_t limit = helix::kWizardConnectionWaitMs;
     struct Row {
         bool nothing_to_ask;
+        bool known;
         bool local;
         C state;
         uint32_t waited;
         M move;
     };
-    for (const Row& r :
-         {Row{true, true, C::DISCONNECTED, 0, M::Wait},
-          Row{true, true, C::CONNECTING, limit - 1, M::Wait},
-          Row{true, true, C::CONNECTED, limit, M::Skip},
-          Row{true, true, C::DISCONNECTED, limit, M::Show}, Row{true, true, C::FAILED, 0, M::Show},
-          Row{true, false, C::DISCONNECTED, 0, M::Show}, Row{true, false, C::CONNECTED, 0, M::Skip},
-          Row{false, true, C::DISCONNECTED, 0, M::Show}}) {
-        CAPTURE(r.nothing_to_ask, r.local, static_cast<int>(r.state), r.waited);
-        CHECK(helix::wizard_connection_move(r.nothing_to_ask, r.local, r.state, r.waited) ==
-              r.move);
+    for (const Row& r : {Row{true, true, true, C::DISCONNECTED, 0, M::Wait},
+                         Row{true, false, true, C::CONNECTING, limit - 1, M::Wait},
+                         Row{true, false, false, C::CONNECTED, 0, M::Wait},
+                         Row{true, false, true, C::CONNECTED, limit, M::Show},
+                         Row{true, true, false, C::CONNECTED, limit, M::Skip},
+                         Row{true, true, true, C::DISCONNECTED, limit, M::Show},
+                         Row{true, true, true, C::FAILED, 0, M::Show},
+                         Row{true, true, false, C::DISCONNECTED, 0, M::Show},
+                         Row{false, true, true, C::CONNECTED, 0, M::Show}}) {
+        CAPTURE(r.nothing_to_ask, r.known, r.local, static_cast<int>(r.state), r.waited);
+        CHECK(helix::wizard_connection_move(r.nothing_to_ask, r.known, r.local, r.state,
+                                            r.waited) == r.move);
     }
 }

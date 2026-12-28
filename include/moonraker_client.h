@@ -149,6 +149,10 @@ class MoonrakerClient : public hv::WebSocketClient, public IMoonrakerClient {
         discovery_.clear_cache();
     }
 
+    [[nodiscard]] bool discovery_completed() const override {
+        return discovery_.is_completed();
+    }
+
     void set_non_tool_extruders(std::vector<std::string> names) override {
         discovery_.set_non_tool_extruders(std::move(names));
     }

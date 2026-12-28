@@ -5,6 +5,7 @@
 
 #include "ui_error_reporting.h"
 #include "ui_keyboard_manager.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_next_tick.h"
 #include "ui_panel_home.h"
@@ -252,6 +253,7 @@ namespace {
 struct ConnectionWait {
     helix::ui::LvglTimerGuard timer;
     uint32_t started = 0;
+    bool discovered = false; ///< discovery had finished at the last tick
 };
 } // namespace
 static ConnectionWait g_connection_wait;
@@ -1227,7 +1229,7 @@ static void ui_wizard_maybe_auto_configure_single_sensor(const helix::wizard::St
 
 /// The verdict on a Next that lands on the Connection step, from the connection
 /// as it is now.
-static helix::ConnectionMove connection_move(const helix::wizard::StepContext& ctx,
+static helix::ConnectionMove connection_move(const helix::wizard::StepContext& ctx, bool discovered,
                                              uint32_t waited_ms) {
     IMoonrakerClient* client = get_moonraker_client();
     if (!client) {
@@ -1237,7 +1239,8 @@ static helix::ConnectionMove connection_move(const helix::wizard::StepContext& c
     const std::string host = helix::extract_host_from_websocket_url(client->get_last_url());
     const bool local = !host.empty() && helix::is_moonraker_on_same_host(host);
     return helix::wizard_connection_move(ctx.preset.first_run || helix::is_printer_embedded(),
-                                         local, client->get_connection_state(), waited_ms);
+                                         ctx.preset.first_run || discovered, local,
+                                         client->get_connection_state(), waited_ms);
 }
 
 static void advance_past_connection(const helix::wizard::StepContext& ctx,
@@ -1274,10 +1277,19 @@ static void on_connection_wait_tick(lv_timer_t* /*timer*/) {
         g_connection_wait.timer.reset();
         return;
     }
+    // Moving on would strand a dialog the user opened on this screen, a WiFi password say.
+    if (Modal::any_visible()) {
+        return;
+    }
+    // Discovery hands its results to this thread just before it reports itself finished, so
+    // they are in place one tick later.
+    const bool discovered = g_connection_wait.discovered;
+    IMoonrakerClient* client = get_moonraker_client();
+    g_connection_wait.discovered = client && client->discovery_completed();
     const uint32_t waited = lv_tick_elaps(g_connection_wait.started);
     // Context and skips are read now: connecting can change which steps apply.
     auto ctx = helix::wizard::build_context();
-    const helix::ConnectionMove move = connection_move(ctx, waited);
+    const helix::ConnectionMove move = connection_move(ctx, discovered, waited);
     if (move == helix::ConnectionMove::Wait) {
         return;
     }
@@ -1297,6 +1309,7 @@ static void start_connection_wait() {
     lv_subject_set_string(&wizard_subtitle, lv_tr("Waiting for the printer"));
     lv_subject_set_int(&connection_test_passed, 0);
     g_connection_wait.started = lv_tick_get();
+    g_connection_wait.discovered = false;
     g_connection_wait.timer.reset(lv_timer_create(on_connection_wait_tick, 250, nullptr));
 }
 
@@ -1366,7 +1379,8 @@ static void on_next_clicked(lv_event_t* e) {
     // The connection step asks nothing on a preset first run or a printer-embedded
     // build, once Moonraker answers.
     if (*next == StepId::Connection) {
-        switch (connection_move(ctx, 0)) {
+        IMoonrakerClient* client = get_moonraker_client();
+        switch (connection_move(ctx, client && client->discovery_completed(), 0)) {
         case helix::ConnectionMove::Skip:
             advance_past_connection(ctx, skips);
             return;

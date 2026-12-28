@@ -99,16 +99,18 @@ bool wizard_clear_hardware_setup_deferred(Config* config) {
     return true;
 }
 
-ConnectionMove wizard_connection_move(bool nothing_to_ask, bool local, ConnectionState state,
-                                      uint32_t waited_ms) {
+ConnectionMove wizard_connection_move(bool nothing_to_ask, bool hardware_known, bool local,
+                                      ConnectionState state, uint32_t waited_ms) {
     if (!nothing_to_ask) {
         return ConnectionMove::Show;
     }
-    if (state == ConnectionState::CONNECTED) {
+    const bool connected = state == ConnectionState::CONNECTED;
+    if (connected && hardware_known) {
         return ConnectionMove::Skip;
     }
     // A remote address may be the thing that is wrong, and FAILED means the client gave up.
-    if (!local || state == ConnectionState::FAILED || waited_ms >= kWizardConnectionWaitMs) {
+    if (!(local || connected) || state == ConnectionState::FAILED ||
+        waited_ms >= kWizardConnectionWaitMs) {
         return ConnectionMove::Show;
     }
     return ConnectionMove::Wait;

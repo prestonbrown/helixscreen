@@ -188,6 +188,10 @@ class IMoonrakerClient {
     ///        clear_discovery_cache(), so a reconnect honors it.
     virtual void set_non_tool_extruders(std::vector<std::string> names) = 0;
 
+    /// @brief A discovery has finished on the current connection: hardware, names and the
+    ///        first status are known. Any thread.
+    [[nodiscard]] virtual bool discovery_completed() const = 0;
+
     /// @brief Set callback for hardware discovery (early phase, before full subscription)
     virtual void
     set_on_hardware_discovered(std::function<void(const helix::PrinterDiscovery&)> cb) = 0;
