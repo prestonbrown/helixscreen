@@ -46,7 +46,7 @@ an Essential. An Advanced whose chamber board is unplugged reads as an Essential
 - **A `gcode_button` says pressed or released, not filament.** It appears under the input sensors,
   not as a filament sensor. The feeder's switches still answer for each lane.
 - **Input shaper:** with no nozzle picked up, `_INPUT_SHAPER` prints an error without raising, then
-  reaches `SHAPER_CALIBRATE TOOL=TNone`, which stock 1.8.4's `resonance_tester.py` refuses. The
+  reaches `SHAPER_CALIBRATE TOOL=TNone`, which stock 1.8.4's resonance tester refuses. The
   routine fails there and nothing is saved.
 - **Z offset:** `START_PRINT` measures it and rebuilds the mesh on every print in both.
 
