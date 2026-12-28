@@ -257,6 +257,13 @@ bool PrinterPrintState::apply_print_job_state(const nlohmann::json& status,
         if (printer_has_job(new_state) && !printer_has_job(current_state) &&
             preparing_job_.empty()) {
             confirmed_start_.reset();
+            // This frame's display_status is not applied yet. A start already
+            // showing a phase has had its own messages since it began.
+            if (lv_subject_get_int(&print_start_phase_) ==
+                static_cast<int>(PrintStartPhase::IDLE)) {
+                message_before_start_ = lv_subject_get_string(&display_message_);
+                update_display_message_visible();
+            }
         }
         // RAW_PRINT_STATE_OK: M300 waits in Klipper's G-code queue, so the
         // question is whether the printer's own job is printing, not the
@@ -529,6 +536,7 @@ void PrinterPrintState::apply_display_status(const nlohmann::json& status, bool 
         if (strcmp(lv_subject_get_string(&display_message_), msg) != 0) {
             // Set before the subject so its observers read this frame's provenance.
             display_message_from_snapshot_ = whole_objects;
+            message_before_start_.clear();
             lv_subject_set_string(&display_message_, msg);
         }
         update_display_message_visible();

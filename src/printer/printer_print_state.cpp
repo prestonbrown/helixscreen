@@ -131,6 +131,8 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     // Klipper display message (M117 / display_status.message)
     INIT_SUBJECT_STRING(display_message, "", subjects_, register_xml);
     INIT_SUBJECT_INT(display_message_visible, 0, subjects_, register_xml);
+    INIT_SUBJECT_INT(preparing_message_visible, 0, subjects_, register_xml);
+    message_before_start_.clear();
 
     // Klipper print_stats.message — pause/error reason from firmware
     INIT_SUBJECT_STRING(print_message, "", subjects_, register_xml);
@@ -533,6 +535,12 @@ void PrinterPrintState::update_display_message_visible() {
         (!paused_with_reason && strcmp(lv_subject_get_string(&display_message_), "") != 0) ? 1 : 0;
     if (lv_subject_get_int(&display_message_visible_) != new_value) {
         lv_subject_set_int(&display_message_visible_, new_value);
+    }
+    const int current =
+        (new_value != 0 && message_before_start_ != lv_subject_get_string(&display_message_)) ? 1
+                                                                                              : 0;
+    if (lv_subject_get_int(&preparing_message_visible_) != current) {
+        lv_subject_set_int(&preparing_message_visible_, current);
     }
 }
 
@@ -1062,6 +1070,7 @@ void PrinterPrintState::begin_preparing(const PrintJobRef& job) {
     lv_subject_set_int(&print_start_phase_, static_cast<int>(PrintStartPhase::INITIALIZING));
     lv_subject_set_int(&print_start_progress_, 0);
     publish_lifecycle_state();
+    message_before_start_ = lv_subject_get_string(&display_message_);
     update_display_message_visible();
 
     // The preparing window IS what print_in_progress documents itself as - true

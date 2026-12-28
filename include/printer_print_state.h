@@ -839,6 +839,12 @@ class PrinterPrintState {
         return display_message_from_snapshot_;
     }
 
+    /// 1 when display_message is visible and is not the text already up when the
+    /// current print start began (for the print start step list).
+    lv_subject_t* get_preparing_message_visible_subject() {
+        return &preparing_message_visible_;
+    }
+
     /// 1 when display_message is non-empty, 0 when empty (for XML visibility binding)
     lv_subject_t* get_display_message_visible_subject() {
         return &display_message_visible_;
@@ -1726,6 +1732,11 @@ class PrinterPrintState {
     helix::Subject display_message_visible_{}; // Integer: 1 when non-empty, 0 when empty
     char display_message_buf_[128]{};          // Buffer for message storage
     bool display_message_from_snapshot_ = false;
+    /// display_message as it stood when the current print start began; empty
+    /// once the message changes. Klipper sends changes only, so an unchanged
+    /// text was set before this print.
+    std::string message_before_start_;
+    helix::Subject preparing_message_visible_{};
 
     // print_stats.message from Klipper (set by firmware on pause/error to describe reason)
     helix::Subject print_message_{}; // String: e.g. "Filament Sensor: Runout Detected"

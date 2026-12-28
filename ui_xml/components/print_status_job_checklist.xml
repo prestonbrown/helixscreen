@@ -98,6 +98,15 @@
           </text_small>
         </lv_obj>
       </repeat>
+      <!-- The printer's own status line (M117), which this tile covers on the
+           card underneath. Last, so nothing moves when it comes and goes.
+           Ultrawide shows it in the info column. -->
+      <text_small name="ps_checklist_message"
+                  style_max_width="100%" bind_text="display_message" style_text_color="#text" long_mode="dots"
+                  hidden="true">
+        <bind_flag_if cond="preparing_message_visible eq 0 or ui_is_ultrawide eq 1" flag="hidden"/>
+        <bind_style_if_eq name="text_pill" subject="print_has_thumbnail" ref_value="0"/>
+      </text_small>
     </lv_obj>
 
     <!-- The compact form: file and step N of M, the current step, its countdown, a dot per step. -->
@@ -136,6 +145,12 @@
           </lv_obj>
         </repeat>
       </lv_obj>
+      <text_small name="ps_checklist_compact_message"
+                  style_max_width="100%" bind_text="display_message" style_text_color="#text" long_mode="dots"
+                  hidden="true">
+        <bind_flag_if cond="preparing_message_visible eq 0 or ui_is_ultrawide eq 1" flag="hidden"/>
+        <bind_style_if_eq name="text_pill" subject="print_has_thumbnail" ref_value="0"/>
+      </text_small>
     </lv_obj>
   </view>
 </component>

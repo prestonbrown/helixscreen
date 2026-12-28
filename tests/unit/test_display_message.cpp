@@ -48,6 +48,16 @@ TEST_CASE_METHOD(FreshPrinterState, "Display message: cleared when a job ends",
 
     CHECK(shown_message(state).empty());
     CHECK(message_visible(state) == 0);
+
+    // A message already up when the next job starts is not that start's progress.
+    const auto preparing_message = [&] {
+        return lv_subject_get_int(state.print_state().get_preparing_message_visible_subject());
+    };
+    state.update_from_status({{"display_status", {{"message", "Done!"}}}});
+    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
+    CHECK(preparing_message() == 0);
+    state.update_from_status({{"display_status", {{"message", "Heat soak 1:53"}}}});
+    CHECK(preparing_message() == 1);
 }
 
 TEST_CASE_METHOD(FreshPrinterState, "print_active tracks PrintJobState across a full job lifecycle",

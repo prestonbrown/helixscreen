@@ -14,7 +14,9 @@
                bind_text="print_display_filename" style_text_font="#font_body_bold" long_mode="scroll_circular"/>
     <text_small width="100%"
                 bind_text="display_message" long_mode="scroll_circular" style_text_color="#text_muted" hidden="true">
-      <bind_flag_if_eq subject="display_message_visible" flag="hidden" ref_value="0"/>
+      <!-- During a print start, only a message set since it began. -->
+      <bind_flag_if cond="display_message_visible eq 0 or (preparing_visible eq 1 and preparing_message_visible eq 0)"
+                    flag="hidden"/>
     </text_small>
     <!-- Printing: the percent, time left beside it. -->
     <lv_obj name="ps_uw_print_line"
