@@ -16,7 +16,13 @@ constexpr int kDefaultScreenH = 480;
 } // namespace
 
 TouchCalibrationController::TouchCalibrationController()
-    : panel_(std::make_unique<TouchCalibrationPanel>()) {}
+    : panel_(std::make_unique<TouchCalibrationPanel>()) {
+    panel_->set_unsolvable_callback([this]() {
+        if (ICalibrationSink* s = sink()) {
+            session_.leave_stored_range(*s);
+        }
+    });
+}
 
 ICalibrationSink* TouchCalibrationController::sink() const {
     if (sink_override_) {
@@ -110,7 +116,8 @@ void TouchCalibrationController::on_press() {
         // state really is that far off, so it shows at the raw point.
         Point landed{point.x, point.y};
         const TouchCalibration& pre_session = session_.backup();
-        if (pre_session.valid) {
+        // The pre-session affine sits on the stored range and means nothing off it.
+        if (pre_session.valid && !session_.left_stored_range()) {
             lv_display_t* disp = lv_display_get_default();
             const int max_x = disp ? lv_display_get_horizontal_resolution(disp) - 1 : 0;
             const int max_y = disp ? lv_display_get_vertical_resolution(disp) - 1 : 0;

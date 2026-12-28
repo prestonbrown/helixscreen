@@ -498,6 +498,11 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
     const bool env_range_override = env_min_x && env_max_x && env_min_y && env_max_y;
     const bool env_swap_override = swap_axes != nullptr;
     const helix::TouchRangeSettings stored_range = helix::load_touch_range();
+    // Unknown under an environment range, so the stored one is not judged.
+    const helix::TouchRangeSettings uncalibrated = helix::uncalibrated_touch_range(
+        got_range && !env_range_override, abs_x.minimum, abs_x.maximum, abs_y.minimum,
+        abs_y.maximum, helix::env_truthy(swap_axes), transposed_guess, screen_width_,
+        screen_height_);
     // Asked of the display, not of `/display/rotate`, and via the same helper the
     // calibration solver gates on - the key is only the request, and it differs
     // from the applied rotation both ways (CLI/env rotation with no key; a failed
@@ -505,8 +510,8 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
     // This runs from create_input_pointer(), which DisplayManager calls after it
     // applies rotation, so the display is already at its final rotation.
     const int applied_rotation = display_rotation_degrees();
-    const helix::TouchRangeSource range_source =
-        helix::resolve_touch_range_source(env_range_override, stored_range, applied_rotation);
+    const helix::TouchRangeSource range_source = helix::resolve_touch_range_source(
+        env_range_override, stored_range, applied_rotation, uncalibrated);
     if (env_range_override) {
         spdlog::info("[Fbdev Backend] Touch range source: environment override{}",
                      stored_range.valid ? " (stored calibration range ignored)" : "");
@@ -521,7 +526,7 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
                      stored_range.min_x, stored_range.max_x, stored_range.min_y, stored_range.max_y,
                      stored_range.swap_axes,
                      env_swap_override ? " (swap held by environment override)" : "");
-    } else if (stored_range.valid) {
+    } else if (stored_range.valid && applied_rotation != 0) {
         spdlog::warn("[Fbdev Backend] Ignoring stored touch range on a {}°-rotated display"
                      " - not stamped as solved unrotated (rotation={}), affine-only path applies",
                      applied_rotation, stored_range.capture_rotation);
@@ -536,7 +541,7 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
     // replaced or cleared; a panel first seen on a reopen has none live yet.
     const bool first_device = !reopening || !calibration_context_.installed;
     if (first_device) {
-        calibration_ = helix::load_touch_calibration();
+        calibration_ = helix::load_touch_calibration(uncalibrated);
     }
 
     // An affine solved while MT-only digitizers got no evdev linear scaling (#943)
@@ -626,6 +631,7 @@ bool DisplayBackendFbdev::open_touch_device(const std::string& touch_path, bool 
         pipeline.declared_min_y = abs_y.minimum;
         pipeline.declared_max_y = abs_y.maximum;
         pipeline.stored = stored_range;
+        pipeline.uncalibrated = uncalibrated;
         // Mirrors the swap decision above: an environment variable that is present
         // at all holds the swap, even when it says 0.
         pipeline.swap_axes = env_swap_override ? helix::env_truthy(swap_axes)

@@ -44,7 +44,7 @@ HelixScreen stores what the calibration wizard solved. Do not edit these by hand
 |-----|---------|--------------|
 | `force_calibration` | `false` | Runs the calibration wizard at the next start, then clears itself after a successful calibration. Useful when touch is too far off to reach Settings. The Settings entry is offered for any touchscreen, so you rarely need this. The `--calibrate-touch` flag and `HELIX_TOUCH_CALIBRATE=1` do the same. |
 | `calibration` | `{"valid": false}` | The six coefficients `a` to `f` of the correction, written when valid. If the wizard finds the touch X and Y axes swapped against the display it folds that into these numbers, so there is no separate swap setting. |
-| `touch_range` | `{"valid": false}` | The raw touch range and axis swap the wizard solved for panels that declare the wrong range. `valid: false` uses the range the kernel declared. Written instead of a full `calibration`, never together. |
+| `touch_range` | `{"valid": false}` | The raw touch range and axis swap the wizard solved for panels that declare the wrong range. `valid: false` uses the range the kernel declared. Written instead of a full `calibration`, never together. A range that the device's own readings barely reach is ignored, and the calibration runs at the next start. |
 
 The older `display.calibration` location is moved to `input.calibration` on load.
 
