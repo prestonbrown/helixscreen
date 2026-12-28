@@ -154,6 +154,7 @@ if [ -z "$NMCLI_FAIL_ALL" ] && [ "$4" = "device" ]; then
   exit 0
 fi
 [ "$2" = "disconnect" ] && exit 0
+[ "$4" = "-g" ] && { cat "$NMCLI_CONN_DIR/psk"; exit 0; }
 if [ "$4" = "connection" ]; then
   if [ "$6" = "--active" ]; then
     [ -n "$NMCLI_CONN_DIR" ] && cat "$NMCLI_CONN_DIR/active" 2>/dev/null
@@ -173,6 +174,7 @@ if [ "$n" -eq 1 ] && [ -n "$NMCLI_FAIL_FIRST_MSG" ]; then
   echo "$NMCLI_FAIL_FIRST_MSG" >&2
   exit 4
 fi
+[ -n "$NMCLI_FAIL_UP" ] && [ "$2" = "up" ] && exit 4
 if [ -n "$NMCLI_FAIL_ALL" ]; then
   echo "$NMCLI_FAIL_ALL" >&2
   exit 1
@@ -181,7 +183,7 @@ if [ "$n" -eq 1 ] && [ "$NMCLI_FAIL_FIRST" = "1" ]; then
   echo "Error: 802-11-wireless-security.key-mgmt: property is missing." >&2
   exit 1
 fi
-while [ -n "$NMCLI_HOLD" ] && [ -e "$NMCLI_HOLD" ]; do sleep 0.05; done
+while [ -n "$NMCLI_HOLD" ] && [ -e "$NMCLI_HOLD" ] && [ "$2" != "modify" ]; do sleep 0.05; done
 printf '%s\n' "$@" > "$NMCLI_ARGV"
 exit 0
 )SH";
@@ -195,7 +197,7 @@ exit 0
         for (const char* var :
              {"NMCLI_ARGV", "NMCLI_COUNT", "NMCLI_FAIL_FIRST", "NMCLI_FAIL_ALL", "NMCLI_CONN_DIR",
               "NMCLI_FAIL_FIRST_MSG", "NMCLI_LOG", "NMCLI_CONNECT_ADDS", "NMCLI_HOLD",
-              "NMCLI_DEVICE_DIR", "NMCLI_OLD", "NMCLI_LISTS"}) {
+              "NMCLI_DEVICE_DIR", "NMCLI_OLD", "NMCLI_LISTS", "NMCLI_FAIL_UP"}) {
             ::unsetenv(var);
         }
         std::error_code ec;
@@ -257,6 +259,7 @@ exit 0
                 << "802-11-wireless.ssid:" << ssid << "\nipv4.method:auto\n";
         }
         std::ofstream(conn_dir + "/list") << list;
+        std::ofstream(conn_dir + "/psk") << "-old: 'pw'\n";
     }
 
     /// More `key:value` lines a profile read answers with (set_profiles first).
@@ -386,6 +389,8 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
     };
     const char* kActivationFailed =
         "Error: Connection activation failed: (7) Secrets were required, but not provided.";
+    const std::string psk_fields = "802-11-wireless-security.key-mgmt:wpa-psk\n"
+                                   "802-11-wireless-security.psk-flags:";
 
     SECTION("a join that works on the new profile replaces only that SSID's old one") {
         fake.fail_first_with(kActivationFailed);
@@ -405,7 +410,44 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
         const std::string hidden =
             "device wifi connect Home password pw12345 hidden yes ifname wlan0";
         CHECK(fake.log_lines() ==
-              std::vector<std::string>{hidden, "connection delete id Home", hidden});
+              std::vector<std::string>{hidden, "connection delete uuid " + std::string(kHomeUuid),
+                                       hidden});
+    }
+
+    SECTION("a saved key is changed in place, and put back when it fails") {
+        fake.set_profiles({{kHomeUuid, "Home"}, {kCafeUuid, "Home"}});
+        for (const char* id : {kHomeUuid, kCafeUuid})
+            fake.add_profile_detail(id, "ipv4.method:manual\n" + psk_fields + "0\n");
+        fake.set_active(kHomeUuid, "wlan0");
+        const std::string uuid = std::string("uuid ") + kHomeUuid,
+                          set = uuid + " 802-11-wireless-security.psk ";
+        std::vector<std::string> sent{"connection modify --temporary " + set + "pw12345",
+                                      "connection up " + uuid + " ifname wlan0",
+                                      "connection modify " + set + "pw12345"};
+        const int end = GENERATE(0, 1, 2); // joins, refused, canceled while getting an address
+        if (end == 1) {
+            ::setenv("NMCLI_FAIL_UP", "1", 1);
+            sent.back() = "connection modify " + set + "-old: 'pw'";
+        }
+        if (end < 2) {
+            CHECK(join() == sent);
+            CHECK(auth_failed.load() == (end == 1));
+        } else {
+            fake.hold();
+            ::setenv("NMCLI_DEVICE_DIR", fake.dir.c_str(), 1);
+            std::ofstream(fake.dir + "/GENERAL") << "GENERAL.STATE:70 (connecting)\n";
+            REQUIRE(backend.connect_network("Home", "pw12345", false).success());
+            REQUIRE(helix_test::wait_until([&] { return fake.log_lines().size() == 2; }, 8000));
+            backend.disconnect_network();
+            CHECK(fake.log_lines() == sent);
+        }
+    }
+
+    // NetworkManager 1.52 gives this error for a good profile.
+    SECTION("a profile that names its key-mgmt survives the key-mgmt error") {
+        fake.add_profile_detail(kHomeUuid, psk_fields + "1\n");
+        fake.fail_first();
+        CHECK(is_fresh_join(join().at(1)));
     }
 
     SECTION("a join that fails on the new profile too keeps the old one") {
@@ -454,6 +496,7 @@ TEST_CASE("NM backend: a typed password that fails on a saved profile retries on
         const char* kBoundThere = "5f1c2d3e-aaaa-4bbb-8ccc-0123456789af";
         fake.set_profiles({{kHomeUuid, "Home"}, {kUpThere, "Home"}, {kBoundThere, "Home"}});
         fake.set_active(kUpThere, "wlan1");
+        fake.add_profile_detail(kUpThere, psk_fields + "0\n"); // up elsewhere: not rekeyed
         fake.add_profile_detail(kBoundThere,
                                 "connection.interface-name:wlan1\nipv4.method:manual\n");
         fake.fail_first_with(kActivationFailed);
@@ -508,7 +551,8 @@ TEST_CASE("NM backend: a profile with settings of its own is not replaceable",
         {"ipv6.addresses", "fd00::5/64"},
         {"802-11-wireless.cloned-mac-address", "02:11:22:33:44:55"},
         {"connection.autoconnect", "no"},
-        {"connection.autoconnect-priority", "10"}};
+        {"connection.autoconnect-priority", "10"},
+        {"802-11-wireless-security.key-mgmt", "wpa-eap"}};
     for (const auto& [key, value] : own) {
         CAPTURE(key, value);
         auto fields = dhcp;
