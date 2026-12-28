@@ -379,6 +379,20 @@ static bool init_gpu_blur(EGLDisplay current_display) {
         break;
     }
 
+    // ARM's fbdev driver has no DRM node: the GPU is /dev/mali0 and only the
+    // default display reaches it. Asked for only when that node is there, since
+    // elsewhere the default display can be a software renderer, slower than ours.
+    if (s_gpu.context == EGL_NO_CONTEXT && access("/dev/mali0", R_OK | W_OK) == 0) {
+        auto display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+        if (display != EGL_NO_DISPLAY && eglInitialize(display, nullptr, nullptr)) {
+            if (create_blur_context(display)) {
+                spdlog::info("[Backdrop Blur] EGL context ready via /dev/mali0");
+            } else {
+                eglTerminate(display);
+            }
+        }
+    }
+
     if (s_gpu.context == EGL_NO_CONTEXT) {
         spdlog::warn("[Backdrop Blur] Could not initialize EGL — falling back to CPU blur");
         return false;
