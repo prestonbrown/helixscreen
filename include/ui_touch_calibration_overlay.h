@@ -129,6 +129,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
      */
     void on_deactivating(DeactivateReason reason) override;
     void on_fault_raised() override;
+    void on_dialog_opened() override;
 
     /**
      * @brief Clean up resources for async-safe destruction
@@ -152,7 +153,7 @@ class TouchCalibrationOverlay : public OverlayBase, public helix::ui::ITouchCali
      * @param callback Invoked once on completion/cancel/skip
      * @param close_when_idle For a session nobody may have asked for: close it,
      *        keeping the old calibration, once kIdleCloseMs pass with no point
-     *        captured
+     *        captured, or at once if a dialog is already up as it opens
      */
     using OverlayBase::show;
     bool show(lv_obj_t* parent_screen, CompletionCallback callback, bool close_when_idle = false);

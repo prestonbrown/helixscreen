@@ -254,6 +254,10 @@ class IPanelLifecycle {
      */
     virtual void on_fault_raised() {}
 
+    /// A dialog was pushed while this view is on the stack. NavigationManager calls
+    /// it on every view there.
+    virtual void on_dialog_opened() {}
+
     /// The title of the printer fault this view shows, nullptr (the default) for a view
     /// that shows none. While it is on top, an alert with that title would repeat it.
     virtual const char* fault_title() const {
