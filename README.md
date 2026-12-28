@@ -38,7 +38,7 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 - **Exclude objects** — Tap-to-exclude overhead map view with object outlines during prints
 - **Looks great** — Light/dark theme presets, responsive layouts, GPU-accelerated blur
 - **First-run wizard** — Guided setup discovers your printer's capabilities
-- **Translated** — English (US and UK), German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese, and Korean
+- **Translated** — English (US and UK), German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese, and Korean. Ukrainian can be chosen and is waiting for its translation
 
 <details>
 <summary><strong>Technical comparison</strong></summary>
@@ -142,7 +142,7 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 | Snapmaker U1 (SnapSwap toolchanger) | aarch64 | Tested³ |
 | WonderMaker ZR Ultra-S (four-head tool changer, [guide](docs/user/guide/install-zr-ultra-s.md)) | aarch64 | Community, from 1.2 |
 | Sovol SV06 / SV08 | Pi build | Tested |
-| Sovol M1D (fixed head plus six swappable nozzles) | Pi build | Preliminary, tested in simulation only |
+| Sovol M1D Essential and Advanced (fixed head plus six swappable nozzles) | Pi build | Preliminary: screen, touch and tool changes work on a real one, the rest is tested in simulation |
 | Elegoo Centauri Carbon | armv7-a | Tested² |
 | x86 Mini PC (Debian) | x86_64 | Tested |
 | Linux desktop or laptop, in a window ([guide](docs/user/guide/install-linux-desktop.md)) | x86_64 | Beta, from the next 1.1 release |
