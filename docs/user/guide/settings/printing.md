@@ -456,7 +456,7 @@ On a printer with two or more tools, this row picks the Klipper macro that measu
 
 ## Timelapse
 
-> Only shown when the [Moonraker-Timelapse](https://github.com/mainsail-crew/moonraker-timelapse) plugin is installed.
+> Only shown when the [Moonraker-Timelapse](https://github.com/mainsail-crew/moonraker-timelapse) plugin is installed, or on a Snapmaker U1, which records by itself. The U1 has only the **Enable Timelapse** switch, and its slicer needs three lines: see [Timelapse: Snapmaker U1](../timelapse.md#snapmaker-u1).
 
 Sets up how HelixScreen records timelapse videos of your prints.
 

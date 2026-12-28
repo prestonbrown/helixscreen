@@ -203,6 +203,34 @@ The timelapse is in Layer mode, which takes a picture only when the print file r
 
 **Fix:** add `TIMELAPSE_TAKE_FRAME` to your slicer's layer change G-code and re-slice, or switch **Settings > Printing > Timelapse > Recording Mode** to **Hyperlapse**. The menu path for each slicer is in [Timelapse](../guide/timelapse.md#set-up-your-slicer-for-layer-mode).
 
+### Snapmaker U1: no timelapse video
+
+**Symptoms:**
+- **Enable Timelapse** is on, but no video appears after a print
+
+**Cause:**
+The U1 takes a picture only when the print file asks for one. If the file never does, there is nothing to make a video from, and no error is shown.
+
+**Fix:**
+1. Check that your slicer's machine G-code has `TIMELAPSE_START`, `TIMELAPSE_TAKE_FRAME` and `TIMELAPSE_STOP`, then slice the file again. Where each one goes is in [Timelapse: Snapmaker U1](../guide/timelapse.md#snapmaker-u1).
+2. Check that the built-in camera works by opening its live view. On PAXX firmware, setting the internal camera to **none** turns timelapses off too.
+3. If both are fine, the fault is in the printer's firmware. PAXX firmware has an [open report about missing timelapses](https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware/issues/553).
+
+### Homing lost contact between boards
+
+**Symptoms:**
+- Homing or probing stops with **Homing lost contact between boards**
+- The console shows `Communication timeout during homing`
+
+**Cause:**
+This error comes from Klipper, not HelixScreen. While homing, one of the printer's control boards did not answer in time. Usual reasons are a loose toolhead cable or a printer computer that is too busy.
+
+**Fix:**
+1. Restart the printer.
+2. Close every open camera view (phone, browser, slicer) and unplug or turn off extra USB cameras. Camera video can take a large share of a small printer computer, the Snapmaker U1's included.
+3. Check the cable to the toolhead at both ends. On a CAN toolhead, check the wiring and bitrate too.
+4. If it began right after a firmware update, report it to whoever makes that firmware, with your `klippy.log`.
+
 ### Time remaining is inaccurate or slow to settle
 
 **Symptoms:**
