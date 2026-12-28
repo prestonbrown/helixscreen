@@ -3,17 +3,23 @@
 
 Some features need code in Klipper's own process, which only a klippy extras
 module can provide (an MCU's commands, the motion queue). The plugin ships
-those modules under klippy/ and links them into <klipper_path>/klippy/extras/,
+those modules under klippy/ and copies them into <klipper_path>/klippy/extras/,
 with each one's config section in <config>/helix_companions/<name>.cfg. The
 installer adds a single [include helix_companions/*.cfg] to printer.cfg; an
 empty glob is legal in Klipper, so with no companions the printer boots as
 before.
 
+A copy, never a link into the install folder: an older HelixScreen installed
+over this one, or a folder that is moved or deleted, would leave the link
+dangling and Klipper refusing to start. A copy keeps loading, and does nothing
+until the app sends it a command. A link found in its place is replaced.
+
 A section naming a module that is missing stops Klipper from booting, so a
 module goes in before its section and its section comes out before it. When
 Klipper did stop on one of our sections (a firmware update can replace the
-extras directory), the module is put back and Klipper restarted: the one
-restart the plugin sends unasked, and never during a job.
+extras directory), the module is put back, or its section taken out when this
+plugin folder does not ship the module, and Klipper restarted: the one restart
+the plugin sends unasked, and never during a job.
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import shutil
 import time
 from dataclasses import dataclass
@@ -38,7 +45,8 @@ INCLUDE_DIR = "helix_companions"
 INCLUDE_MARKER = "# Added by HelixScreen: loads the Klipper modules HelixPrint features install"
 INCLUDE_LINE = "[include helix_companions/*.cfg]"
 # The module files this plugin put into Klipper's extras, so an uninstall can
-# take them away without knowing where Klipper lives.
+# take them away without knowing where Klipper lives. An older HelixScreen
+# reads it too, so its name and shape stay.
 LINKS_FILE = ".links.json"
 
 Action = Tuple[str, ...]
@@ -76,8 +84,14 @@ COMPANIONS: Tuple[Companion, ...] = (
 )
 
 
-def _ours_stopped_klipper(error: str, name: str) -> bool:
-    return ("'%s'" % name) in error and "not a valid config section" in error
+def _ours_stopped_klipper(error: str, c: Companion) -> bool:
+    """Whether Klipper stopped on this companion's section: the module is
+    absent, or is there and cannot be imported (Kalico finds a dangling link by
+    its name; any Klipper stops on a companion file missing beside another)."""
+    if ("'%s'" % c.name) in error and "not a valid config section" in error:
+        return True
+    modules = "|".join(re.escape(os.path.splitext(f)[0]) for f in c.files)
+    return re.search(r"No module named '(?:[\w.]+\.)?(?:%s)'" % modules, error) is not None
 
 
 def plan_actions(
@@ -91,8 +105,7 @@ def plan_actions(
     job_active: bool,
 ) -> List[Action]:
     """What to do now. `objects` is Klipper's object list, None while Klippy
-    is not ready. `installed[name]` holds `files`, `cfg` and `current` (the
-    linked files match the bundled ones)."""
+    is not ready. `installed[name]` is installed_state's answer."""
     actions: List[Action] = []
     repaired = False
     for c in companions:
@@ -102,16 +115,31 @@ def plan_actions(
             if c.feature in enabled:
                 actions.append(("unavailable", c.name, "klipper_path_unknown"))
             continue
-        if klippy_error and _ours_stopped_klipper(klippy_error, c.name):
-            actions.append(("install", c.name))
+        bundled = state.get("bundled", True)
+        if klippy_error and _ours_stopped_klipper(klippy_error, c):
+            actions.append(("install" if bundled else "remove", c.name))
             repaired = True
             continue
+        if not bundled and state.get("cfg") and not state.get("files"):
+            # Klipper's next start would stop on this section.
+            actions.append(("remove", c.name))
+            continue
+        # The same bytes in another form, so there is nothing for a restart to load.
+        convert = bundled and state.get("linked") and state.get("cfg") and state.get("current")
         if objects is None:
+            if convert:
+                actions.append(("install", c.name))
             continue
         has_hardware = any(o in objects for o in c.needs_any)
         wanted = c.feature in enabled and has_hardware
-        if wanted and not (state.get("files") and state.get("cfg") and state.get("current")):
+        if wanted and not bundled:
+            # A Moonraker still running this plugin after its folder was replaced
+            # by a version without the module: what is installed keeps working.
+            actions.append(("unavailable", c.name, "module_missing"))
+        elif wanted and not (state.get("files") and state.get("cfg") and state.get("current")):
             actions += [("install", c.name), ("restart_pending", c.name)]
+        elif wanted and convert:
+            actions.append(("install", c.name))
         elif not wanted and present:
             actions += [("remove", c.name), ("restart_pending", c.name)]
         if not has_hardware:
@@ -124,15 +152,10 @@ def plan_actions(
 # --- the files --------------------------------------------------------------
 
 class RealFs:
-    def link(self, src: str, dst: str) -> None:
-        if os.path.lexists(dst):
-            os.remove(dst)
-        os.symlink(src, dst)
-
     def copy(self, src: str, dst: str) -> None:
-        tmp = dst + ".helix-tmp"
-        shutil.copyfile(src, tmp)
-        os.replace(tmp, dst)
+        """Whole or not at all, readable to a Klipper running as another user.
+        A link at `dst` is replaced, never written through."""
+        helix_gcode_reader.atomic_write_bytes(dst, Path(src).read_bytes(), mode=0o644)
 
     def write(self, path: str, text: str) -> None:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -162,12 +185,8 @@ def section_text(c: Companion) -> str:
 def install(c: Companion, fs: Any, *, plugin_dir: str, klipper_path: str, config_dir: str) -> None:
     """Module files first, then the section that loads them."""
     for name in c.files:
-        src = os.path.join(plugin_dir, "klippy", name)
-        dst = os.path.join(extras_dir(klipper_path), name)
-        try:
-            fs.link(src, dst)
-        except OSError:
-            fs.copy(src, dst)
+        fs.copy(os.path.join(plugin_dir, "klippy", name),
+                os.path.join(extras_dir(klipper_path), name))
     fs.write(section_path(c, config_dir), section_text(c))
 
 
@@ -327,13 +346,19 @@ def uninstall_companions(config_dir: Path) -> Optional[str]:
 
 def installed_state(c: Companion, *, plugin_dir: str, klipper_path: str,
                     config_dir: str) -> Dict[str, bool]:
-    """What is on disk now: files present, section present, and whether each
-    linked or copied file matches the bundled one."""
+    """What is on disk now: `files` present (a dangling link is not), the
+    section (`cfg`) present, every file `current` (matching the bundled one),
+    any of them a link (`linked`), and every one `bundled` in this plugin
+    folder."""
     current = True
     files = True
+    linked = False
+    bundled = True
     for name in c.files:
         dst = os.path.join(extras_dir(klipper_path), name)
         src = os.path.join(plugin_dir, "klippy", name)
+        linked = linked or os.path.islink(dst)
+        bundled = bundled and os.path.exists(src)
         if not os.path.exists(dst):
             files = current = False
             continue
@@ -343,7 +368,7 @@ def installed_state(c: Companion, *, plugin_dir: str, klipper_path: str,
         except OSError:
             current = False
     return {"files": files, "cfg": os.path.exists(section_path(c, config_dir)),
-            "current": current}
+            "current": current, "linked": linked, "bundled": bundled}
 
 
 # --- Moonraker side ---------------------------------------------------------
@@ -499,7 +524,7 @@ class CompanionManager:
                     done[c.name] = kind
                 elif kind == "restart_pending":
                     # Only a change that landed has anything for a restart to load, and
-                    # a linked module loads only through the include in printer.cfg.
+                    # a module loads only through the include in printer.cfg.
                     if done.get(c.name) == "remove" or (
                             done.get(c.name) == "install" and include_present(config_dir)):
                         self.state[c.name]["restart_pending"] = True

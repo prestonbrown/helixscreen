@@ -24,8 +24,9 @@ install button, version pinning, updater and uninstall it already has.
 2. **The Moonraker component installs them, not `install.sh`.** At Klippy ready (and on each
    reconnect) a `CompanionManager` in a new `helix_companions.py` sibling:
    - reads `klipper_path` from `printer.info` (Klipper reports it, so no `/proc` scan);
-   - for each companion whose feature is enabled AND whose capability probe passes, links (or
-     copies, where the extras dir rejects links) the module into `<klipper_path>/klippy/extras/`
+   - for each companion whose feature is enabled AND whose capability probe passes, copies
+     the module into `<klipper_path>/klippy/extras/` (never a link: `docs/devel/HELIXPRINT_PLUGIN.md`
+     § Klipper Companions)
      and writes `<config>/helix_companions/<name>.cfg` holding its section;
    - for each companion that is disabled or no longer applies, removes the `.cfg` first, then
      the module.
@@ -37,10 +38,10 @@ install button, version pinning, updater and uninstall it already has.
    always boots. The one failure left: a firmware update that rewrites `/usr/share/klipper`
    while keeping printer.cfg leaves a `.cfg` naming a module that is gone, and Klipper stops
    with "Section 'helix_x' is not a valid config section". The manager detects exactly that
-   state (Klippy `error`, message naming a `helix_` section) at Moonraker start, re-links the
-   module, and issues `RESTART`. That recovery needs no user action, and it is the only
+   state (Klippy `error`, message naming a `helix_` section) at Moonraker start, puts the
+   module back, and issues `RESTART`. That recovery needs no user action, and it is the only
    restart the plugin ever sends on its own.
-4. **Restarts only at idle and only by consent.** Linking a new or upgraded module takes
+4. **Restarts only at idle and only by consent.** A new or upgraded module takes
    effect at the next Klipper restart. The manager never restarts during a job. The status
    map reports `restart_pending`, and the app shows "Restart Klipper to finish" on the
    feature row, with the restart behind the user's tap (ground rule: nothing interrupts the
@@ -172,7 +173,7 @@ start screen, plus a printer default:
 
 ## Tests
 
-- `moonraker-plugin/tests/test_helix_companions.py`: link/write order (module before `.cfg`
+- `moonraker-plugin/tests/test_helix_companions.py`: copy/write order (module before `.cfg`
   on install, `.cfg` before module on removal); disabled feature removes both; a failing
   capability probe installs nothing; `klipper_path` missing reports, never guesses; the
   decision-3 recovery fires only for a `helix_` section error, never another Klippy error;

@@ -59,6 +59,15 @@ PLANS = {
     "someone_elses_error": (GAUGE, {
         "objects": None,
         "klippy_error": "Section 'cartographer' is not a valid config section"}, []),
+    # Kalico lists a dangling link, then fails to import it.
+    "dangling_link_stopped_klipper": (LANE_PA, {
+        "objects": None, "klippy_error": "Internal error during connect: "
+        "No module named 'klippy.extras.helix_lane_pa'"},
+        [("install", "helix_lane_pa"), ("restart",)]),
+    "stopped_and_not_shipped_here": (GAUGE, {
+        "objects": None, "klippy_error": STOPPED,
+        "installed": {"helix_pa_gauge": {"cfg": True, "bundled": False}}},
+        [("remove", "helix_pa_gauge"), ("restart",)]),
     "no_restart_during_a_job": (GAUGE, {
         "objects": None, "klippy_error": STOPPED, "job_active": True,
         "installed": {"helix_pa_gauge": {"files": False, "cfg": True, "current": False}}},
@@ -80,21 +89,11 @@ def test_plan_actions(row):
         assert actions == expected
 
 
-def test_lane_pa_links_both_its_files():
-    assert LANE_PA.files == ("helix_lane_pa.py", "helix_lane_pa_providers.py")
-
-
 # --- the executor's file order ----------------------------------------------
 
 class FakeFs:
-    def __init__(self, refuse_links=False):
+    def __init__(self):
         self.ops = []
-        self.refuse_links = refuse_links
-
-    def link(self, src, dst):
-        if self.refuse_links:
-            raise OSError("links not allowed here")
-        self.ops.append(("link", Path(dst).name))
 
     def copy(self, src, dst):
         self.ops.append(("copy", Path(dst).name))
@@ -119,12 +118,6 @@ def test_removal_takes_the_section_away_before_the_module():
     hc.remove(GAUGE, fs, klipper_path=KLIPPER, config_dir="/c")
     names = [name for _, name in fs.ops]
     assert names[0] == "helix_pa_gauge.cfg"
-
-
-def test_a_refused_link_falls_back_to_a_copy():
-    fs = FakeFs(refuse_links=True)
-    hc.install(GAUGE, fs, plugin_dir="/p", klipper_path=KLIPPER, config_dir="/c")
-    assert ("copy", "helix_pa_gauge.py") in fs.ops
 
 
 # --- the manager, against a fake Moonraker -----------------------------------
@@ -225,6 +218,28 @@ async def test_sync_installs_on_a_printer_with_a_force_sensor(tmp_path):
     assert not (config / "helix_companions").exists()
     assert not os.path.lexists(klipper / "klippy" / "extras" / "helix_pa_gauge.py")
     assert not os.path.lexists(klipper / "klippy" / "extras" / "helix_pa_fit.py")
+
+
+@pytest.mark.parametrize("found", ["nothing", "links"])
+@pytest.mark.asyncio
+async def test_klipper_still_loads_the_modules_after_a_version_without_them_replaces_the_plugin(
+        tmp_path, found):
+    manager, _, config, klipper = _manager(tmp_path)
+    plugin, extras = Path(manager.plugin_dir), klipper / "klippy" / "extras"
+    if found == "links":
+        (config / "helix_companions").mkdir()
+        (config / "helix_companions" / "helix_pa_gauge.cfg").write_text("[helix_pa_gauge]\n")
+        for name in GAUGE.files:
+            (extras / name).symlink_to(plugin / "klippy" / name)
+    await manager.sync()
+    # A link's replacement holds the same code, so it asks for no restart.
+    assert manager.status()["helix_pa_gauge"]["restart_pending"] is (found == "nothing")
+    shutil.rmtree(plugin / "klippy")
+    # Moonraker still runs the old plugin code until it restarts.
+    await manager.sync()
+    assert [(extras / name).read_text() for name in GAUGE.files] == [
+        "# %s v1\n" % name for name in GAUGE.files]
+    assert (config / "helix_companions" / "helix_pa_gauge.cfg").exists()
 
 
 @pytest.mark.asyncio
