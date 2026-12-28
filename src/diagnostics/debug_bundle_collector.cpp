@@ -1258,17 +1258,27 @@ BundleResult DebugBundleCollector::upload_from_worker(const BundleOptions& optio
         prepared = std::move(share->prepared);
     }
     if (!prepared) {
-        prepared = PreparedBundle{options, collect_override()};
         const auto stalled_s = std::max<int64_t>(
             std::chrono::duration_cast<std::chrono::seconds>(kUiAnswerWait).count(),
             helix::MemoryMonitor::instance().main_loop_stalled_ms() / 1000);
-        prepared->options.ui_unavailable = fmt::format("screen frozen for {} s", stalled_s);
-        // Unknown, so the steps that are held back during a print are held back.
-        prepared->options.printer.print_active = true;
+        prepared = prepare_without_ui(options, fmt::format("screen frozen for {} s", stalled_s));
         spdlog::warn("[DebugBundle] The UI thread did not answer: {}",
                      prepared->options.ui_unavailable);
     }
     return build_and_upload(*prepared, worker_url(), ticket, nullptr);
+}
+
+DebugBundleCollector::PreparedBundle
+DebugBundleCollector::prepare_without_ui(const BundleOptions& options, const std::string& why) {
+    PreparedBundle prepared{options, collect_override()};
+    prepared.options.ui_unavailable = why;
+    prepared.options.printer.print_active = true;
+    return prepared;
+}
+
+BundleResult DebugBundleCollector::upload_without_ui(const BundleOptions& options, uint64_t ticket,
+                                                     const std::string& why) {
+    return build_and_upload(prepare_without_ui(options, why), worker_url(), ticket, nullptr);
 }
 
 } // namespace helix

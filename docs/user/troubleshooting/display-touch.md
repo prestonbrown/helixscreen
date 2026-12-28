@@ -84,8 +84,8 @@ The console command does not move or heat anything, and is fine during a print. 
 |---|---|
 | A Klipper error such as `Shutdown due to...` instead of `Unknown command` | Type `ECHO HELIX_DEBUG_BUNDLE=1` instead |
 | "A debug bundle was sent moments ago" | Use the share code it shows, or wait as long as it says |
-| Only `Unknown command`, and no other line within a minute | HelixScreen is not running or not connected, or is older than 1.2. [Collect the logs](diagnostics.md#collecting-logs) over SSH |
-| Nothing at all | Klipper itself is not running. [Collect the logs](diagnostics.md#collecting-logs) over SSH |
+| Only `Unknown command`, and no other line within a minute | HelixScreen is not running or not connected, or is older than 1.2. [Send the bundle over SSH](diagnostics.md#sending-a-debug-bundle-over-ssh) |
+| Nothing at all | Klipper itself is not running. [Send the bundle over SSH](diagnostics.md#sending-a-debug-bundle-over-ssh) |
 
 ---
 

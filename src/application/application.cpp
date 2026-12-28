@@ -77,6 +77,7 @@
 #include "rotation_probe.h"
 #include "rpc_error_correlation.h"
 #include "screenshot.h"
+#include "send_bundle_cmd.h"
 #include "sensor_state.h"
 #include "sound_manager.h"
 #include "spoolman_active_spool_sync.h"
@@ -496,6 +497,11 @@ int Application::run(int argc, char** argv) {
     // Phase 1: Parse command line args
     if (!parse_args(argc, argv)) {
         return 0; // Help shown or parse error
+    }
+
+    // Beside a live instance and with nothing of its own started: it only reads.
+    if (m_args.send_debug_bundle) {
+        return helix::run_send_debug_bundle();
     }
 
     // Prevent multiple instances from running simultaneously.

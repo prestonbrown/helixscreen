@@ -96,7 +96,7 @@ The whole ladder, one line per phase comment (all in `run()` unless noted):
 | Phase | Call | Where | Why it sits here |
 |-------|------|-------|------------------|
 | - | `logging::init_early()`, `ensure_project_root_cwd()` | `src/diagnostics/logging_init.cpp#init_early`, `src/application/application_bootstrap.cpp#ensure_project_root_cwd` | Logs work before anything else; `ui_xml/` resolution needs the chdir |
-| 1 | `parse_args()` | `src/application/application_bootstrap.cpp#parse_args` | Env overrides applied inside (`HELIX_SCREEN_SIZE`, ...) |
+| 1 | `parse_args()` | `src/application/application_bootstrap.cpp#parse_args` | Env overrides applied inside (`HELIX_SCREEN_SIZE`, ...); `--send-debug-bundle` one-shot exits after it |
 | - | `acquire_instance_lock()`, `crash_handler::install()`, signals | `src/application/application.cpp#run` | Lock after args so `-V` works; handler before anything that can crash |
 | 2 | `init_config()` | `src/application/application_bootstrap.cpp#init_config` | Crash-loop check + GPU-guard promotion ride along |
 | 3 | `init_logging()` | `src/application/application_bootstrap.cpp#init_logging` | Timezone applied before the first timestamped line; `--detect-printer` one-shot exits here |

@@ -161,6 +161,15 @@ class DebugBundleCollector {
     /// from refuse_send(). Blocking and slow: an HttpExecutor worker only.
     static BundleResult upload_from_worker(const BundleOptions& options, uint64_t ticket);
 
+    /// upload_from_worker() where there is no UI thread to ask: the sections it fills
+    /// carry @p why instead. Blocking.
+    static BundleResult upload_without_ui(const BundleOptions& options, uint64_t ticket,
+                                          const std::string& why);
+
+    /// The Moonraker to read from in a process that has no connection of its own. Before
+    /// any bundle is made.
+    static void use_moonraker_url(const std::string& url);
+
     /// What a bundle is built from once the main thread has read its share.
     struct PreparedBundle;
 
@@ -751,6 +760,10 @@ class DebugBundleCollector {
     static std::vector<uint8_t> gzip_compress(const std::string& data);
 
   private:
+    /// @p options with why the UI thread's share is missing. A print is assumed to run:
+    /// the steps that are held back during one are held back.
+    static PreparedBundle prepare_without_ui(const BundleOptions& options, const std::string& why);
+
     /// Build and POST @p prepared, and give @p ticket back. Worker thread.
     static BundleResult build_and_upload(const PreparedBundle& prepared, const std::string& url,
                                          uint64_t ticket,
@@ -773,7 +786,8 @@ class DebugBundleCollector {
     static nlohmann::json query_objects_bounded(const std::string& base_url,
                                                 const nlohmann::json& names);
 
-    /// Get the Moonraker HTTP base URL (from IMoonrakerAPI if connected)
+    /// Get the Moonraker HTTP base URL (from IMoonrakerAPI if connected, else what
+    /// use_moonraker_url() was given)
     static std::string get_moonraker_url();
     /// Whether the configured Moonraker runs on this machine, so that our own
     /// /proc, disk and clock describe the printer's host too.

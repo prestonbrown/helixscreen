@@ -71,6 +71,9 @@ struct CliArgs {
     std::string detect_host = "127.0.0.1";
     int detect_port = helix::kDefaultMoonrakerPort;
 
+    /// --send-debug-bundle: send a debug bundle without starting the app, then exit.
+    bool send_debug_bundle = false;
+
     bool remote_control = false;                // --remote: enable remote control server
     std::string remote_socket;                  // --remote-socket: override socket path
     std::string remote_transport = "socket";    // --remote-transport: socket|http
