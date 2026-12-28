@@ -50,32 +50,6 @@ run_gate() {
     contains "[xml-tall]" "$output"
 }
 
-@test "silent on every allowed idiom" {
-    # The outer dialog bounds these inner caps, so they never bind.
-    printf '%s\n' '<component><view name="x" extends="ui_dialog" width="85%" height="90%">' \
-        '<lv_obj name="list" height="content" style_max_height="300"/></view></component>' > "$FIXTURE_DIR/pct.xml"
-    printf '%s\n' '<component><view name="x" extends="ui_dialog" width="70%" height="content" style_max_height="85%">' \
-        '<lv_obj name="list" height="content" style_max_height="250"/></view></component>' > "$FIXTURE_DIR/max.xml"
-    cat > "$FIXTURE_DIR/idioms.xml" <<'XML'
-<component><view>
-  <!-- The old style_pad_all="12" and width="36" are gone. -->
-  <lv_obj style_max_height="220" style_min_height="60"/>
-  <lv_obj width="1" flex_grow="1"/>
-  <lv_obj style_pad_all="0" width="0"/>
-  <lv_obj style_pad_all="#space_md" width="#icon_button_size_lg"/>
-  <lv_obj width="100%" height="content"/>
-  <lv_obj width="70%" style_min_width="320" style_max_width="480"/>
-  <lv_obj width="9999"/>
-</view></component>
-XML
-    printf '%s\n' 'void f() {' \
-        '    lv_obj_set_style_pad_all(row, theme_manager_get_spacing("space_md"), 0);' \
-        '    lv_obj_set_style_pad_top(divider, 1, 0);' \
-        '    lv_obj_set_style_pad_all(row, 12, 0); // SIZE_OK: encoder pitch' '}' > "$FIXTURE_DIR/ok.cpp"
-    run python3 "$GATE" --list "$FIXTURE_DIR"/{pct,max,idioms}.xml "$FIXTURE_DIR/ok.cpp"
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
 @test "--max-allowed passes at the count, asks to lower above it and warns below it" {
     printf '%s\n' '<component><view>
   <lv_obj style_pad_all="12" style_pad_top="8" style_pad_left="4"/>

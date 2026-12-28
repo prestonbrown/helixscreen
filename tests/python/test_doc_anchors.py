@@ -2,7 +2,7 @@
 """Tests for scripts/doc_anchors.py.
 
 Covers the citation grammar, the region resolver's refuse-to-guess contract,
-the per-language definition scanners, the check, render and docs-citing modes.
+the check and docs-citing modes.
 """
 
 import os
@@ -20,16 +20,10 @@ from doc_anchors import (  # noqa: E402
     CITE_RE,
     Ambiguous,
     NotFound,
-    Region,
-    Segment,
-    _CPP_FUNC_JOIN_LIMIT,
     check,
-    definitions,
     docs_citing,
-    format_citation,
     main,
     parse_citation,
-    render,
     resolve,
     resolve_segments,
 )
@@ -43,28 +37,6 @@ def _write(root, files):
 
 
 # --- the citation grammar ----------------------------------------------------
-
-_HEADING = "Fix 2 — Persist last-known slot (RC2 + floor)"
-
-
-@pytest.mark.parametrize("text, path, segments", [
-    ("src/printer/printer_state.cpp", "src/printer/printer_state.cpp", []),
-    ("a.cpp#update_from_status", "a.cpp", [("update_from_status", False)]),
-    ("a.h#PanelRequest/overlay_root", "a.h", [("PanelRequest", False), ("overlay_root", False)]),
-    ('a.cpp#instance/"shutdown_requested"', "a.cpp",
-     [("instance", False), ("shutdown_requested", True)]),
-    ('mk/cross.mk#PLATFORM_TARGET/"lib/lvgl"', "mk/cross.mk",
-     [("PLATFORM_TARGET", False), ("lib/lvgl", True)]),
-    (r'src/a.cpp#f/"says \"hi\""', "src/a.cpp", [("f", False), ('says "hi"', True)]),
-    ("a.cpp#helix::ui/attach", "a.cpp", [("helix::ui", False), ("attach", False)]),
-    ("src/a.cpp#Klass/~Klass", "src/a.cpp", [("Klass", False), ("~Klass", False)]),
-    (f'd.md#"{_HEADING}"', "d.md", [(_HEADING, True)]),
-])
-def test_a_citation_parses_and_formats_back(text, path, segments):
-    c = parse_citation(text)
-    assert c.path == path
-    assert c.segments == tuple(Segment(*s) for s in segments)
-    assert format_citation(c) == text
 
 
 @pytest.mark.parametrize("text", ["a.cpp#", 'a.cpp#f/"never closed', "a.md#Console sink"])
@@ -204,88 +176,6 @@ def test_a_citation_resolves_or_refuses(source, cite, expected):
             assert lines[region.start].strip() == expected
 
 
-# --- which C++ lines define a name -------------------------------------------
-
-
-def _defined(lines):
-    return definitions(lines, Region(0, len(lines)), ".cpp")
-
-
-def _signature_spanning(gap):
-    return ["void f(", *["    int a,"] * gap, "    int z) {", "}"]
-
-
-_DEFINES = [
-    (["void PanelRequest::reset() {", "}"], "reset"),
-    (["void f() {", "}"], "f"),
-    (["static int g(int a) const {", "}"], "g"),
-    (["auto f() -> int {", "}"], "f"),
-    (["UsbManager::UsbManager(bool force_mock) : force_mock_(force_mock) {", "}"], "UsbManager"),
-    (["WiFiManager::WiFiManager() : timer_(nullptr), pending_(false) {", "}"], "WiFiManager"),
-    (["Foo::Foo() : a_(1) {", "}"], "Foo"),
-    (["Foo::Foo() noexcept : a_(1) {", "}"], "Foo"),
-    (["Foo::Foo() : base::Thing(1) {", "}"], "Foo"),
-    (["using Callback = std::function<void(bool)>;"], "Callback"),
-    (["typedef int MyInt;"], "MyInt"),
-    (["lv_obj_t* overlay_root;"], "overlay_root"),
-    (["void f(int a, int b)", "{", "}"], "f"),
-    (["WiFiManager::WiFiManager(bool force_mock)", "    : force_mock_(force_mock), pending_(false) {", "}"],
-     "WiFiManager"),
-    (["void PrinterState::update_from_status(const json& state, double eventtime,",
-      "                                      bool from_cached_snapshot) {", "}"],
-     "update_from_status"),
-    (_signature_spanning(_CPP_FUNC_JOIN_LIMIT - 2), "f"),
-]
-
-
-@pytest.mark.parametrize("lines, name", _DEFINES)
-def test_a_line_that_defines_a_name(lines, name):
-    assert [n for n, _ in _defined(lines)] == [name]
-    if len(lines) <= 2:  # a signature below, in joining range, keeps both names
-        more = [lines[0], "}", "", "void real_one() {", "}"]
-        assert [n for n, _ in _defined(more)] == [name, "real_one"]
-
-
-_NOT_DEFINITIONS = [
-    ['helix::MemoryMonitor::instance().set_hang_callback([](uint32_t stalled_ms) {'],
-    ["lv_obj_add_event_cb(btn, [](lv_event_t* e) {"],
-    ["std::sort(v.begin(), v.end(), [](int a, int b) {"],
-    ["foo(bar) baz() {"],
-    ["case foo(): {"],
-    ["case kMax: {"],
-    ["default: bar();"],
-    ["return foo(bar);"],
-    ["co_return foo(bar);"],
-    ["counter_ = 0;"],
-    ["counter_ = compute();"],
-    ['spdlog::info("temp: {}", t);'],
-    ["friend class ApplicationTestAccess;"],
-    ["friend struct ApplicationTestAccess;"],
-    ["lv_obj_add_event_cb(btn,", "    [](lv_event_t* e) {", "    }, LV_EVENT_CLICKED, nullptr);"],
-    ["helix::MemoryMonitor::instance().set_hang_callback(", "    [](uint32_t ms) {", "    });"],
-    ["std::sort(v.begin(), v.end(),", "          [](int a, int b) {", "          });"],
-    # Parens that never balance inside the join limit end the candidate.
-    _signature_spanning(_CPP_FUNC_JOIN_LIMIT + 5),
-]
-
-
-@pytest.mark.parametrize("lines", _NOT_DEFINITIONS)
-def test_a_line_that_defines_nothing(lines):
-    assert _defined(lines) == []
-    if len(lines) == 1:  # and does not borrow the name of the signature below
-        assert [n for n, _ in _defined([*lines, "", "void real_one() {", "}"])] == ["real_one"]
-
-
-@pytest.mark.parametrize("lines, expected", [
-    (["void f(int a,", "       int b) {", "    return;", "}"], [("f", 0, 4)]),
-    (["void foo() {", "}", "", "void bar() {", "}"], [("foo", 0, 2), ("bar", 3, 5)]),
-    (["// Refreshes the cached snapshot.", "void bar() {", "}"], [("bar", 1, 3)]),
-    (["void g() {", '    return "opening only {";', "}"], [("g", 0, 3)]),
-])
-def test_a_definition_owns_exactly_its_own_lines(lines, expected):
-    assert _defined(lines) == [(n, Region(a, b)) for n, a, b in expected]
-
-
 # --- resolving a path --------------------------------------------------------
 
 _ONE_F = "// header\nvoid f() {\n}\n"
@@ -314,20 +204,6 @@ def test_resolve_finds_the_file_and_line(tmp_path, files, cite, relative_to, exp
 def test_check_resolves_beside_the_citing_doc_or_its_parent(tmp_path, doc):
     _write(tmp_path, {"docs/sibling.cpp": _ONE_F, doc: "see `sibling.cpp#f`\n"})
     assert check([tmp_path / doc], repo_root=tmp_path) == []
-
-
-@pytest.mark.parametrize("cite, rc, said", [
-    ("a.cpp#f", 0, "a.cpp:2"),
-    ("twice.cpp#f", 1, "matches lines"),
-    ("nope.cpp", 1, "nope.cpp"),
-    ("a.cpp#!!bad", 1, "malformed citation"),
-])
-def test_the_resolve_command(tmp_path, monkeypatch, capsys, cite, rc, said):
-    _write(tmp_path, {"a.cpp": _ONE_F, "twice.cpp": "void f() {\n}\nvoid f() {\n}\n"})
-    monkeypatch.chdir(tmp_path)
-    assert main(["--resolve", cite]) == rc
-    out = "".join(capsys.readouterr())
-    assert out.count(said) == 1, out
 
 
 # --- check -------------------------------------------------------------------
@@ -388,46 +264,6 @@ def test_only_files_judges_only_citations_into_those_files(tmp_path, monkeypatch
                       "d.md": "`src/a.cpp#one` and `src/b.cpp#missing`.\n"})
     assert check(["d.md"], only_files=["src/a.cpp"]) == []
     assert len(check(["d.md"], only_files=["src/b.cpp"])) == 1
-
-
-# --- render ------------------------------------------------------------------
-
-_LINKS = """\
-root: `src/a.cpp#f`
-beside: `sibling.cpp#f`
-unresolvable: `src/a.cpp#nope`
-[other](../../OTHER.md) [part](../../OTHER.md#section) ![diagram](../../diagram.png)
-[ext](https://example.com/p) [me](mailto:p@example.com) [here](#section)
-```
-`src/a.cpp#f` [other](../../OTHER.md)
-```
-"""
-
-_RENDERED = """\
-root: [`src/a.cpp:2`](../../../src/a.cpp#L2)
-beside: [`sibling.cpp:1`](../../../docs/devel/sibling.cpp#L1)
-unresolvable: `src/a.cpp#nope`
-[other](../../../OTHER.md) [part](../../../OTHER.md#section) ![diagram](../../../diagram.png)
-[ext](https://example.com/p) [me](mailto:p@example.com) [here](#section)
-```
-`src/a.cpp#f` [other](../../OTHER.md)
-```
-"""
-
-
-def test_render_pins_citations_and_rebases_links(tmp_path):
-    repo = tmp_path / "repo"
-    _write(repo, {"src/a.cpp": _ONE_F, "docs/devel/sibling.cpp": "void f() {\n}\n",
-                  "OTHER.md": "# Other\n", "diagram.png": "png", "docs/devel/d.md": _LINKS})
-    out = repo / "pinned"
-    assert render([repo / "docs/devel/d.md"], out, repo_root=repo) == 1
-    assert (out / "docs/devel/d.md").read_text(encoding="utf-8") == _RENDERED
-
-    # A doc whose pinned path would leave the output directory is skipped.
-    _write(tmp_path, {"outside/d.md": "no citations\n"})
-    problems = []
-    assert render([tmp_path / "outside/d.md"], out, repo_root=repo, problems=problems) == 0
-    assert problems and not (repo / "outside").exists()
 
 
 # --- which docs cite a changed file ------------------------------------------

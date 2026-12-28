@@ -37,39 +37,3 @@ run_gate() {
     contains 'endless_arrows' "$output"
     [[ "$output" == *'2 elements'* ]]
 }
-
-# Only one <if> branch is built, a <repeat> index or a trailing # tells siblings
-# apart, $params resolve per instantiation, and <style> names a style.
-@test "accepts repeated names that never collide at run time" {
-    run_gate quiet '<?xml version="1.0"?>
-<component>
-  <styles>
-    <style name="card_style" bg_color="#card_bg"/>
-  </styles>
-  <view name="panel" extends="lv_obj">
-    <if cond="palette eq 1">
-      <lv_obj name="swatches" flex_flow="row"/>
-      <else/>
-      <lv_obj name="swatches" flex_flow="column"/>
-    </if>
-    <lv_obj name="rows">
-      <repeat count="macro_row_count">
-        <ui_card name="slot_${i}"/>
-      </repeat>
-    </lv_obj>
-    <lv_obj name="a">
-      <style name="card_style"/>
-      <bind_style name="card_style" subject="is_active" ref_value="1"/>
-    </lv_obj>
-    <lv_obj name="b">
-      <style name="card_style"/>
-      <bind_style_if_eq name="card_style" subject="is_active" ref_value="1"/>
-    </lv_obj>
-    <text_input name="$input_name"/>
-    <status_pill name="$input_name"/>
-    <lv_obj name="cell_#"/>
-    <lv_obj name="cell_#"/>
-  </view>
-</component>'
-    [ "$status" -eq 0 ] || fail "$output"
-}

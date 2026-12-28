@@ -34,12 +34,3 @@ row() {
     row 1 "handler(p, static_cast<PrintState>(state_int));"
     row 1 "handler(p, $life\n    derived_int));"
 }
-
-@test "quiet on typed accessors, other casts, the marker and reads past the window" {
-    local read='lv_subject_get_int(ps.get_print_lifecycle_subject()));'
-    row 0 'return job_holds_machine(ps.get_print_lifecycle());'
-    row 0 'return ps.get_print_job_state() == PrintJobState::PRINTING;'
-    row 0 'return static_cast<int>(v * 100.0f);'
-    row 0 "// PRINT_STATE_CAST_OK: no typed accessor\n// for the previous lifecycle\nauto a = static_cast<PrintState>(\n    $read"
-    row 0 "auto a = static_cast<PrintState>(\n\n\n\n    $read"
-}

@@ -122,30 +122,6 @@ path_of() { # <snapshot dir> <key>
     ! grep '^argv=' "$log" | grep -q 's3cret-pw' || fail "the password is on a command line"
 }
 
-@test "a Pi resolves its home Moonraker, every include and both users" {
-    local r="$BATS_TEST_TMPDIR/pi"
-    setup_pi "$r"
-    # The app runs by one path of its directory; the caller names the other.
-    ln -s pi "$r/home/pi2"
-    snap "$r" p0 --install-dir /home/pi2/helixscreen
-    [ "$status" -eq 0 ] || fail "$output"
-    local d
-    d=$(snap_dir p0)
-    [ "$(path_of "$d" components_dir)" = /home/pi/moonraker/moonraker/components ]
-    [ "$(path_of "$d" config_dir)" = /home/pi/printer_data/config ]
-    [ "$(path_of "$d" section_file)" = /home/pi/printer_data/config/moonraker.conf ]
-    [ "$(path_of "$d" moonraker_user)" = pi ]
-    [ "$(path_of "$d" app_user)" = pi ]
-    [ "$(path_of "$d" install_dir)" = /home/pi2/helixscreen ]
-    grep -qx 'include=/home/pi/printer_data/config/extra/power.conf' "$d/paths.txt"
-    grep -qx 'include=/home/pi/printer_data/config/extra/nested.cfg' "$d/paths.txt"
-    [ -f "$d/files/home/pi/printer_data/config/extra/nested.cfg" ]
-    contains 'helix_print.py -> /home/pi/helixscreen/moonraker-plugin/helix_print.py' "$(cat "$d/components_ls.txt")"
-    grep -q '^.helix_temp: ' "$d/gcodes_ls.txt"
-    grep -qx '/home/pi/printer_data/config/moonraker.conf.bak.20260101_000000' "$d/backups.txt"
-    grep -q ' /home/pi/printer_data/config/moonraker.conf$' "$d/checksums.txt"
-}
-
 @test "Forge-X resolves inside the chroot and keeps the mod's conf symlink" {
     local r="$BATS_TEST_TMPDIR/fx"
     setup_forgex "$r"

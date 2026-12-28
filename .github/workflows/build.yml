@@ -51,7 +51,7 @@ jobs:
   # Decides whether the push touched only documentation, by the same rule as
   # the land gate (scripts/gate_select.py docs-only), and only over a base whose
   # own Build run succeeded (scripts/ci-docs-only.sh). A docs-only push skips the
-  # compile, test, macOS, Android and link jobs; the shell, plugin and telemetry
+  # compile, test, Android and link jobs; the shell, plugin and telemetry
   # suites still run, and Code Quality runs the doc gates in its own workflow.
   # Only pushes qualify: a pull request always builds. The range is the whole
   # push (event.before to the new tip), so a docs commit stacked on a code
@@ -73,16 +73,9 @@ jobs:
         submodules: false
     - name: Classify the push
       id: detect
-      env:
-        BEFORE: ${{ github.event.before }}
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        docs_only=false
-        if [ "${{ github.event_name }}" = push ] && git fetch --no-tags --depth=1 origin "$BEFORE"; then
-          docs_only=$(scripts/ci-docs-only.sh "$BEFORE") || docs_only=false
-        fi
-        echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
-        echo "docs_only=$docs_only"
+      uses: ./.github/actions/detect-docs-only
+      with:
+        workflow: Build
 
   compile-ubuntu:
     name: Compile (Ubuntu 22.04)
@@ -504,218 +497,6 @@ jobs:
         GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       run: python3 scripts/package_size.py record rows.txt
 
-  build-macos:
-    name: Build (macOS 15)
-    runs-on: macos-15
-    # Gated on the two jobs that need no build. A shell, gate or lint failure is
-    # knowable in minutes; this job runs for well over an hour, so starting it
-    # anyway spends a runner to re-learn what the fast suite already said. The
-    # cost is that a green run's long pole starts after the shell suite, and the
-    # benefit is that a red one reports in minutes instead of two hours.
-    needs: [changes, test-shell, test-telemetry-worker]
-    if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
-    timeout-minutes: 65
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-      with:
-        submodules: false
-
-    - name: Initialize submodules
-      uses: ./.github/actions/init-submodules
-
-    - name: Install dependencies
-      run: |
-        brew install sdl2 libusb ccache make
-        # The Makefile needs GNU make >= 4.2; the runner's /usr/bin/make is Apple's 3.81.
-        # gnubin puts GNU make first as plain `make` for every later step and script.
-        echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-        # node/npm usually pre-installed on GitHub Actions macOS runners
-
-    - name: Cache compiled dependencies
-      uses: actions/cache@v5
-      id: cache-deps
-      with:
-        path: |
-          build/lib/
-          lib/libhv/lib/
-          lib/libhv/include/hv/
-
-        key: deps-macos-15-${{ hashFiles('lib/libhv/**/*.c', 'lib/libhv/**/*.cpp', 'lib/libhv/**/*.h') }}
-        restore-keys: |
-          deps-macos-15-
-
-    # Restore and save are split so the save can be limited to the refs that
-    # restore it: main and release/**, as in compile-ubuntu. A release line's
-    # tree differs from main's, so main's generation hits only the handful of
-    # objects the two still share; each line has to keep its own. Trimmed to
-    # this run's entries, a generation is about 0.1 GB.
-    - name: Restore ccache
-      uses: actions/cache/restore@v5
-      with:
-        path: ~/Library/Caches/ccache
-        key: ccache-macos-15-${{ github.sha }}
-        restore-keys: |
-          ccache-macos-15-
-
-    - name: Verify submodules
-      run: |
-        echo "Checking submodule status..."
-        git submodule status
-        echo "Submodules initialized"
-
-    - name: Configure ccache
-      run: |
-        echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
-        ccache --set-config=max_size=2G
-        ccache --set-config=compression=true
-        ccache -z  # Reset stats for this run
-
-    - name: Setup Python venv for translations
-      run: make venv-setup
-
-    - name: Build HelixScreen
-      # 45 min covers a fully cold build (both deps-cache and ccache missing).
-      # Warm-cache builds finish in a few minutes; this only bites on a cache miss.
-      timeout-minutes: 45
-      env:
-        CC: ccache clang
-        CXX: ccache clang++
-      run: |
-        make -j$(sysctl -n hw.ncpu)
-        echo "HelixScreen built successfully"
-        ccache -s
-
-    # Trimmed after a passing build only, saved either way (see compile-ubuntu).
-    - name: Trim ccache
-      if: success()
-      run: |
-        ccache --evict-older-than "$(( $(date +%s) - CCACHE_RUN_START + 60 ))s"
-        ccache -s | grep -i 'cache size'
-
-    - name: Save ccache
-      if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
-      uses: actions/cache/save@v5
-      with:
-        path: ~/Library/Caches/ccache
-        key: ccache-macos-15-${{ github.sha }}
-
-    - name: Verify binary
-      run: |
-        ./build/bin/helix-screen --help || true
-        echo "Binary verified"
-
-    - name: Upload binary
-      uses: actions/upload-artifact@v7
-      with:
-        name: helix-screen-macos-15
-        path: build/bin/helix-screen
-        retention-days: 7
-
-  # The iOS app for the simulator: the one place CI proves ios/ and the shared
-  # cmake/helix_app.cmake still configure and link for an Apple SDK. Nothing runs
-  # on the runner: the app is built, not booted. Like build-macos it is not in
-  # build-status's needs: a runner or Xcode image change shows as this job's own
-  # red mark and never turns the Build verdict red.
-  build-ios:
-    name: Build (iOS simulator)
-    runs-on: xcode-27
-    needs: [changes, test-shell, test-telemetry-worker]
-    if: ${{ success() && needs.changes.outputs.docs_only != 'true' }}
-    # About 25 minutes cold; the ceiling is for a hung submodule fetch.
-    timeout-minutes: 60
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v6
-      with:
-        submodules: false
-
-    - name: Initialize submodules
-      uses: ./.github/actions/init-submodules
-
-    # The xcode-27 image carries several Xcodes and its default moves between
-    # images, so one is named. App Store Connect takes only builds made with
-    # the iOS 27 SDK or later from April 2027; release.yml builds the IPA
-    # with the same Xcode.
-    - name: Select Xcode
-      run: |
-        sudo xcode-select -s /Applications/Xcode_27.2.app
-        xcodebuild -version
-        xcrun --sdk iphonesimulator --show-sdk-path
-
-    - name: Install dependencies
-      run: |
-        brew install ninja ccache make
-        # The patch step needs GNU make >= 4.2; /usr/bin/make is Apple's 3.81.
-        echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-
-    # Restored from the newest generation and saved from main only, as in
-    # build-macos. The key family is not build-macos's: a simulator build shares
-    # no objects with a macOS one.
-    - name: Restore ccache
-      uses: actions/cache/restore@v5
-      with:
-        path: ~/Library/Caches/ccache
-        key: ccache-ios-sim-xcode-27-${{ github.sha }}
-        restore-keys: |
-          ccache-ios-sim-xcode-27-
-
-    # ccache refuses every source that uses the precompiled header unless this
-    # sloppiness allows it, and those are the whole app. With it, and the header
-    # built without timestamps (cmake/helix_app.cmake), a fresh checkout hits.
-    - name: Configure ccache
-      run: |
-        echo "CCACHE_RUN_START=$(date +%s)" >> "$GITHUB_ENV"
-        ccache --set-config=max_size=2G
-        ccache --set-config=compression=true
-        ccache --set-config=sloppiness=pch_defines,time_macros,include_file_mtime,include_file_ctime
-        ccache -z
-
-    - name: Apply submodule patches
-      run: make apply-patches
-
-    - name: Configure
-      run: |
-        cmake -S ios -B build/ios-sim -G Ninja \
-          -DCMAKE_SYSTEM_NAME=iOS \
-          -DCMAKE_OSX_SYSROOT=iphonesimulator \
-          -DCMAKE_OSX_ARCHITECTURES=arm64 \
-          -DCMAKE_BUILD_TYPE=Debug \
-          -DHELIX_NO_DEBUG_INFO=ON \
-          -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-          -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache \
-          -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
-
-    - name: Build HelixScreen.app (simulator)
-      timeout-minutes: 45
-      run: |
-        ninja -C build/ios-sim
-        test -x build/ios-sim/HelixScreen.app/HelixScreen
-        # App Store Connect wants a purpose string for Bluetooth, which the app never uses.
-        otool -L build/ios-sim/HelixScreen.app/HelixScreen > build/ios-sim/linked.txt
-        grep -q UIKit build/ios-sim/linked.txt
-        if grep CoreBluetooth build/ios-sim/linked.txt; then
-          echo "::error::HelixScreen.app links CoreBluetooth"
-          exit 1
-        fi
-        ccache -s
-
-    - name: Trim ccache
-      if: success() && github.ref == 'refs/heads/main'
-      run: |
-        ccache --evict-older-than "$(( $(date +%s) - CCACHE_RUN_START + 60 ))s"
-        ccache -s | grep -i 'cache size'
-
-    - name: Save ccache
-      if: always() && github.ref == 'refs/heads/main'
-      uses: actions/cache/save@v5
-      with:
-        path: ~/Library/Caches/ccache
-        key: ccache-ios-sim-xcode-27-${{ github.sha }}
-
   build-android:
     name: Build (Android)
     runs-on: ubuntu-22.04
@@ -1097,7 +878,7 @@ jobs:
   # deletes a family's newest entry.
   prune-ccache:
     name: Prune superseded ccaches
-    needs: [changes, compile-ubuntu, build-macos, build-ios, build-android, link-aux-binaries]
+    needs: [changes, compile-ubuntu, build-android, link-aux-binaries]
     if: >-
       ${{ always() && needs.changes.outputs.docs_only != 'true' && github.event_name == 'push'
       && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) }}
@@ -1105,9 +886,6 @@ jobs:
     permissions:
       actions: write
 
-  # build-macos is deliberately not in needs: macOS is a development platform,
-  # so a Mac compile break shows as its own red job and a runner shortage there
-  # never turns the Build verdict red.
   build-status:
     name: Build Status
     runs-on: ubuntu-latest

@@ -32,7 +32,7 @@ Button taps, switch clicks, menu opening and the sounds for opening and closing 
 
 ## Sound Theme
 
-Picks the style of every sound. A test sound plays when you switch. The menu lists each theme by a title made from its file name, such as *Default*, *Glass* or *Midnight Toolpath*. The seven built-in themes:
+Picks the style of every sound. A test sound plays when you switch. The menu lists each theme by a title made from its file name, such as *Default*, *Glass* or *Midnight Toolpath*. The built-in themes:
 
 | Theme | Sound |
 |-------|-------|

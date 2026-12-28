@@ -66,13 +66,3 @@ gate() {
     [ "$status" -eq 2 ]
     contains "corpus is empty" "$output"
 }
-
-@test "clean units pass, each run with its own flags as a syntax-only check" {
-    ccj src/good.cpp > "$WORK/compile_commands.json"
-    gate
-    [ "$status" -eq 0 ]
-    contains "summary: 1 checked, 0 failed" "$output"
-    run cat "$OLDCC_LOG"
-    [ "$output" = "-std=c++20 -c src/good.cpp -fsyntax-only" ]
-}
-

@@ -61,7 +61,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `runtime_cost.py` | land-gate's `runtime-cost`: memory, instructions and drawing of the app driven through a fixed script on the mock printer, against main's last numbers and `tests/perf/runtime_cost_limits.tsv` (only Preston raises a ceiling); `why PHASE` names the functions behind a number |
 | `screensaver-perf/` | Screensaver cost on real boards (CPU, presented frames, load gate); see its README |
 | `esp32_json_cost.py` | What nlohmann/json costs in a firmware ELF: out-of-line, inlined by construct, per translation unit (#1918) |
-| `hotcode.py` | Hot-code ordering for the armv7 and mips links: device trace to hot list, list to linker script, link coverage (warns, never fails). Tests: `tests/python/test_hotcode.py` |
+| `hotcode.py` | Hot-code ordering for the armv7 and mips links: device trace to hot list, list to linker script, link coverage (warns, never fails). |
 | `hotcode-device.sh` | On-printer half of hot-code ordering (piped to `sh -s`): the idle text trace, the steady-state refault check, major-fault samples |
 
 ### Asset Generation (`make regen-*`)
@@ -138,7 +138,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `source_strip.py` | The one comment and literal blanker every pattern-matching gate imports |
 | `path_scope.py` | Whether a gate skips a file by directory name, judged on its repo-relative path so a worktree is scanned |
 | `ratchet.py` | The shared ratchet verdicts: under the baseline passes at every stage; `WARN_EXIT` for a warning |
-| `check_test_growth.sh` | Refuses a batch bound for main that adds net test lines without a `Test-growth: <reason>`, or that puts the suite over `tests/ceiling.tsv`; `land-gate` runs it first |
+| `check_test_growth.sh` | Refuses a batch bound for main that adds net test lines without a `Test-growth: <reason>`, that puts the suite or its tooling tests over `tests/ceiling.tsv`, or that leaves a test file unsorted in `tests/shell/tooling-triggers.tsv`; `land-gate` runs it first |
 | `growth_gate.py` | Imported, not run: what the growth gates share. Kept numbers in git notes, the baseline where the branch left main, the limits file and its unapproved-raise check, the `<Key>: <reason>` lines |
 | `package_size.py` | Each platform's package by part, its growth since main's last kept numbers and its ceiling (`package_size_limits.tsv`, only Preston raises a row); land-gate's `package-size`, `package-size.yml`, `build.yml` and `release.yml` run it; `trend` prints the history. `BUILD_SYSTEM.md` § "Package size" |
 | `new_test_value.sh` + `new_test_value.py` | `make new-test-value`, weekly by hand: each test case added since a week ago, and the code breaks only it catches (switchable breaks of `mutant_switches.py`, run by `mutant_run.py` on the test host); reports, never blocks. Tests: `tests/python/test_new_test_value.py` |

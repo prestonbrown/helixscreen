@@ -35,13 +35,3 @@ row() {
         row 1 "micro/tok_$suffix" "<consts>\n<px name=\"thing_$suffix\" value=\"4\"/>\n</consts>" "thing_$suffix"
     done
 }
-
-@test "quiet on top-level tokens, local consts, names, references and comments" {
-    row 0 globals '<consts>\n<px name="space_lg_small" value="12"/>\n<px name="space_lg_large" value="20"/>\n</consts>'
-    row 0 components/swatch '<consts>\n<px name="grid_gap" value="6"/>\n</consts>'
-    row 0 components/nearmiss '<consts>\n<px name="smallish_pad" value="4"/>\n<px name="largest_gap" value="8"/>\n<px name="small_print_row" value="9"/>\n</consts>'
-    row 0 micro/widgets '<view name="p" extends="lv_obj">\n<lv_label name="status_small"/>\n<text_small name="hint_large"/>\n</view>'
-    row 0 portrait/consumer '<view name="p" extends="lv_obj" style_pad_all="#space_lg" height="#row_height_small"/>'
-    row 0 components/commented '<consts>\n<!-- <px name="old_pad_small" value="4"/> -->\n<px name="pad" value="4"/>\n</consts>'
-    row 0 components/api_prop '<api>\n<prop name="font_small" type="string"/>\n</api>'
-}

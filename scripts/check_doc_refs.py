@@ -21,8 +21,8 @@
 #            Makefile or mk/*.mk defines (README.md and CONTRIBUTING.md too)
 #   index  — every doc in docs/devel/ is listed in docs/devel/CLAUDE.md
 #   counts — README.md, docs/user/ and the Play Store listing state the
-#            shipped filament systems, theme presets and printer database
-#            size truthfully
+#            shipped filament systems, theme presets, languages and printer
+#            database size truthfully
 #   stale  — report-only: cites whose file changed after the doc last did
 #
 # A citation names a place — `src/printer/printer_state.cpp#update_from_status` —
@@ -589,6 +589,7 @@ COUNTS_STORE_GLOB = 'android/fastlane/metadata/android/*/full_description.txt'
 AMS_TYPES_HEADER = 'include/ams_types.h'
 PRINTER_DATABASE = 'assets/config/printer_database.json'
 THEME_PRESET_DIR = 'assets/config/themes/defaults'
+LANGUAGE_SOURCE = 'src/settings/system_settings_manager.cpp'
 
 _AMS_TRAITS_RE = re.compile(r'kAmsTypeTraits\[\]\s*=\s*\{(.*?)\n\};', re.S)
 _AMS_ROW_RE = re.compile(r'\{AmsType::(\w+),\s*"([^"]+)"')
@@ -598,8 +599,18 @@ _AMS_ROW_RE = re.compile(r'\{AmsType::(\w+),\s*"([^"]+)"')
 _BACKEND_COUNT_RE = re.compile(
     r'\b(\d+)\s+(?:filament systems|filament system backends|'
     r'multi-material (?:backends|systems))\b(\s*[:(])?', re.I)
-# "18 presets" / "18 theme presets" / "18 themes", on a line about themes.
-_THEME_COUNT_RE = re.compile(r'\b(\d+)\s+(?:(?:theme\s+)?presets|themes)\b', re.I)
+_LANGUAGE_CODES_RE = re.compile(r'kLanguageCodes\[\]\s*=\s*\{(.*?)\};', re.S)
+# A count in digits or words, up to thirty: "22", "nine", "Twenty-two".
+_UNITS = ('one two three four five six seven eight nine ten eleven twelve thirteen '
+          'fourteen fifteen sixteen seventeen eighteen nineteen').split()
+_NUMBER_WORDS = {w: i for i, w in enumerate(_UNITS, 1)}
+_NUMBER_WORDS.update({'twenty': 20, 'thirty': 30})
+_NUMBER_WORDS.update({'twenty-' + w: 20 + i for i, w in enumerate(_UNITS[:9], 1)})
+_NUMBER = r'\b(?<![-.])(\d+|%s)\s+' % '|'.join(sorted(_NUMBER_WORDS, key=len, reverse=True))
+# "22 presets" / "22 built-in themes" / "22 color themes", on a line about themes.
+_THEME_COUNT_RE = re.compile(
+    _NUMBER + r'(?:(?:built-in|color|theme)\s+)*(?:presets|themes)\b', re.I)
+_LANGUAGE_COUNT_RE = re.compile(_NUMBER + r'languages\b', re.I)
 # A floor claim: "over 100 printers", "100+ models".
 _PRINTER_FLOOR_RE = re.compile(
     r'\b(?:(over)\s+(\d+)|(\d+)\+)\s+(?:printer models|printers|models)\b', re.I)
@@ -630,6 +641,19 @@ def theme_preset_count():
     return sum(1 for f in os.listdir(THEME_PRESET_DIR) if f.endswith('.json'))
 
 
+def language_count():
+    """Languages the picker offers. A regional variant (en-GB) is not another one."""
+    text = open(LANGUAGE_SOURCE, encoding='utf-8').read()
+    m = _LANGUAGE_CODES_RE.search(text)
+    if not m:
+        return 0
+    return sum(1 for code in re.findall(r'"([^"]+)"', m.group(1)) if '-' not in code)
+
+
+def number_value(text):
+    return int(text) if text.isdigit() else _NUMBER_WORDS[text.lower()]
+
+
 def names_backend(line, name):
     """True when @p line names the system, singular or plural, in any case."""
     return re.search(r'\b%ss?\b' % re.escape(name), line, re.I) is not None
@@ -651,7 +675,8 @@ def check_counts():
     repo (a meta-test fixture) and has nothing to check. Any other missing
     source of truth is a failure, so moving one cannot switch the check off.
     """
-    sources = (COUNTS_README, AMS_TYPES_HEADER, PRINTER_DATABASE, THEME_PRESET_DIR)
+    sources = (COUNTS_README, AMS_TYPES_HEADER, PRINTER_DATABASE, THEME_PRESET_DIR,
+               LANGUAGE_SOURCE)
     if not os.path.exists(COUNTS_README) and not os.path.exists(AMS_TYPES_HEADER):
         return [], 0
     missing = [(src, 0, 'missing') for src in sources if not os.path.exists(src)]
@@ -660,12 +685,15 @@ def check_counts():
     backends = shipped_backends()
     printers = listed_printer_count()
     themes = theme_preset_count()
+    languages = language_count()
     printer_floor = printers - printers % PRINTER_FLOOR_STEP
     problems = []
     readme_backend_lists = 0
     checked = 0
     if not backends:
         problems.append((AMS_TYPES_HEADER, 0, 'no kAmsTypeTraits rows found'))
+    if not languages:
+        problems.append((LANGUAGE_SOURCE, 0, 'no kLanguageCodes list found'))
     for doc in count_targets():
         with open(doc, encoding='utf-8', errors='ignore') as fh:
             lines = fh.read().splitlines()
@@ -686,9 +714,14 @@ def check_counts():
             if 'theme' in line.lower():
                 for m in _THEME_COUNT_RE.finditer(line):
                     checked += 1
-                    if int(m.group(1)) != themes:
+                    if number_value(m.group(1)) != themes:
                         problems.append((doc, n, 'says %s theme presets; %s holds %d'
                                          % (m.group(1), THEME_PRESET_DIR, themes)))
+            for m in _LANGUAGE_COUNT_RE.finditer(line):
+                checked += 1
+                if number_value(m.group(1)) != languages:
+                    problems.append((doc, n, 'says %s languages; %s offers %d'
+                                     % (m.group(1), LANGUAGE_SOURCE, languages)))
             for m in _PRINTER_FLOOR_RE.finditer(line):
                 checked += 1
                 over = m.group(1) is not None
@@ -937,8 +970,8 @@ def main():
             print('❌ Shipped counts the docs get wrong:')
             for doc, line, msg in count_problems:
                 print('   %s:%d: %s' % (doc, line, msg))
-            print('   The registry, %s and %s are the truth; fix the doc.'
-                  % (PRINTER_DATABASE, THEME_PRESET_DIR))
+            print('   The registry, %s, %s and %s are the truth; fix the doc.'
+                  % (PRINTER_DATABASE, THEME_PRESET_DIR, LANGUAGE_SOURCE))
             exit_code = 1
         else:
             print('✅ Doc counts: %d claims match what ships' % checked)

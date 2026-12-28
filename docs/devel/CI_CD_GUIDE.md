@@ -20,7 +20,8 @@ HelixScreen uses GitHub Actions for continuous integration across multiple platf
 
 | Workflow | Runs on | Does |
 |----------|---------|------|
-| `build.yml` | push to `main`, `claude/**` (not `claude/report-*`), `release/**`; PRs to `main`, `release/**` | Multi-platform builds (Ubuntu 22.04, macOS 15, Android), sharded unit tests, shell tests, plugin and telemetry-worker tests |
+| `build.yml` | push to `main`, `claude/**` (not `claude/report-*`), `release/**`; PRs to `main`, `release/**` | Linux and Android builds, sharded unit tests, shell tests, plugin and telemetry-worker tests |
+| `apple.yml` | as `build.yml` | macOS 15 and iOS simulator builds. Required by nothing |
 | `quality.yml` | pushes and PRs | Code quality checks via the shared script |
 | `server-tests.yml` | `server/**` changes | Cloudflare Worker suites and the analytics dashboard build |
 | `lint-xml.yml` | changes under `ui_xml/`, `src/ui/` | XML lint |
@@ -42,13 +43,12 @@ A push to a `claude/**` branch or a PR cancels the older run of the same ref; `m
 
 **File:** `.github/workflows/build.yml`
 
-The build workflow runs parallel compile/test/build jobs on Ubuntu, macOS, and Android, then aggregates results. Its jobs:
+The build workflow runs parallel compile/test/build jobs on Ubuntu and Android, then aggregates results. Its jobs:
 
 | Job | Name |
 |-----|------|
 | `compile-ubuntu` | Compile (Ubuntu 22.04) |
 | `test-ubuntu` | Test (Ubuntu 22.04), a matrix of legs |
-| `build-macos` | Build (macOS 15) |
 | `build-android` | Build (Android) |
 | `link-aux-binaries` | Link splash + watchdog (non-LTO) |
 | `test-shell` | Shell Tests (BATS) |
@@ -69,7 +69,15 @@ The build workflow runs parallel compile/test/build jobs on Ubuntu, macOS, and A
 
 **Artifacts:**
 - `helix-screen-ubuntu-22.04` - Ubuntu binary
-- `helix-screen-macos-15` - macOS binary
+
+### Apple Builds Workflow
+
+**File:** `.github/workflows/apple.yml`
+
+`build-macos` (Build (macOS 15), artifact `helix-screen-macos-15`) and `build-ios` (Build (iOS
+simulator)). GitHub often has no Apple runner free and cancels the job, which fails the run, so
+nothing requires this workflow: not Build Status, CI Watch, the red-main check or
+`latest-green-sha.sh`. A compile failure shows as a red run of this workflow only.
 
 ### Server Tests Workflow
 
@@ -440,7 +448,7 @@ git submodule update --init --recursive
 
 ## Workflow Best Practices
 
-✅ **Parallel platform builds** - Ubuntu and macOS build simultaneously
+✅ **Parallel platform builds** - Ubuntu and Android build simultaneously
 ✅ **Platform-conditional scripts** - Different font generation per platform
 ✅ **Shared quality script** - Same checks locally and in CI
 ✅ **Explicit dependency order** - Build libhv → wpa_supplicant → HelixScreen

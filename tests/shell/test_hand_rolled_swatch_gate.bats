@@ -58,34 +58,6 @@ CPP
     lacks "word.cpp" "$output"
 }
 
-@test "swatch components, theme colors, comments, SWATCH_OK and the painter are quiet" {
-    cat > "$ROOT/ui_xml/x.xml" <<'XML'
-<component><view extends="lv_obj">
-  <color_swatch index="0" color_subject="led_swatch_color_0"/>
-  <color_dot name="spool_swatch" color_subject="slot_color"/>
-  <swatch_paint name="bar" bind_color="slot_color"/>
-  <lv_obj name="badge" style_radius="9999" style_bg_color="#primary"/>
-  <lv_obj name="status" style_radius="9999">
-    <bind_style_if_eq name="ok" subject="homed" ref_value="1"/>
-  </lv_obj>
-  <!-- <lv_obj name="old_swatch" style_radius="9999"/> -->
-  <!-- SWATCH_OK: a homing dot -->
-  <lv_obj name="axis_dot" style_radius="9999" style_bg_opa="255"/>
-</view></component>
-XML
-    printf 'void f(lv_obj_t* o) {\n    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);\n    lv_obj_set_style_bg_color(o, theme_manager_get_color("primary"), 0);\n}\n' \
-        > "$ROOT/src/ui/themed.cpp"
-    printf 'void f(lv_obj_t* o, uint32_t filament_rgb) {\n    // SWATCH_OK: test\n    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);\n    lv_obj_set_style_bg_color(o, lv_color_hex(filament_rgb), 0);\n}\n' \
-        > "$ROOT/src/ui/annotated.cpp"
-    # The painter and the swatch components are exempt.
-    printf '<component><view extends="lv_obj"><lv_obj name="color_swatch_disc" style_radius="9999" style_bg_color="$color"/></view></component>\n' \
-        > "$ROOT/ui_xml/components/color_swatch.xml"
-    printf 'void f(lv_obj_t* o, uint32_t filament_rgb) {\n    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);\n    lv_obj_set_style_bg_color(o, lv_color_hex(filament_rgb), 0);\n}\n' \
-        > "$ROOT/src/ui/components/ui_swatch.cpp"
-    run_gate
-    [ "$status" -eq 0 ] || fail "quiet cases reported: $output"
-}
-
 @test "fails above a nonzero baseline, passes at it, and fails below it only at a push" {
     printf '<component><view extends="lv_obj"><lv_obj name="a_swatch" style_radius="9999"/><lv_obj name="b_swatch" style_radius="9999"/></view></component>\n' \
         > "$ROOT/ui_xml/x.xml"

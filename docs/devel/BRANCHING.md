@@ -59,7 +59,7 @@ always a deliberate tag. See `RELEASE_PROCESS.md`.
 
 ## What CI covers
 
-`build.yml`, `quality.yml` and `lint-xml.yml` run on pushes to `main` and
+`build.yml`, `apple.yml`, `quality.yml` and `lint-xml.yml` run on pushes to `main` and
 `release/**`, and on pull requests against either. `esp32-build.yml` runs on the
 same branches except `release/1.0`, which predates the ESP32 port.
 

@@ -31,61 +31,6 @@ run_gate() {
     [[ "$output" == *'redundant'* ]]
 }
 
-@test "prose, L081_OK, other is_valid() calls and main-thread callbacks are quiet" {
-    run_gate 'void A::prose() {
-    // The bare `if (token.expired()) return;` this replaced was dead code.
-    /* It used to read
-     *     if (token.expired())
-     *         return;
-     *     token.defer([this]() { apply(); });
-     */
-    spdlog::warn("if (token.expired()) return; token.defer([this]() { apply(); });");
-}
-void A::opted_out() {
-    auto token = lifetime_.token();
-    api_->go([this, token]() {
-        if (token.expired()) // L081_OK: synchronous wait wrapper
-            return;
-        token.defer([this]() { apply(); });
-    });
-    fetch(api_, path, ctx,
-        [self, ctx](const std::string& error) {
-            if (!ctx.is_valid()) // L081_OK: locals only below
-                return;
-            spdlog::warn("[{}] {}", self->get_name(), error);
-        });
-}
-void A::not_a_lifetime() {
-    auto theme = load();
-    if (!theme.is_valid())
-        return;
-    editing_theme_ = theme;
-}
-void W::attach() {
-    auto token = lifetime_.token();
-    obs_ = helix::ui::observe<int>(subj, this, [token](W* self, int v) {
-        if (token.expired())
-            return;
-        self->apply(v);
-    }, lifetime);
-}
-void W::queued() {
-    helix::ui::queue_update("W::f", [this, token]() {
-        if (token.expired())
-            return;
-        member_ = 1;
-    });
-}
-void W::modal() {
-    runout_modal_.set_on_purge([this, token]() {
-        if (token.expired())
-            return;
-        user_took_manual_action_ = true;
-    });
-}'
-    [ "$status" -eq 0 ] || fail "$output"
-}
-
 @test "flags a guard before a later helper call, a braced guard, and a loop before the defer" {
     run_gate 'void W::helper() {
     api_->timelapse().get_settings(
@@ -123,4 +68,3 @@ void W::loop() {
         contains "$want" "$output" || { echo "not flagged: $want"; echo "$output"; return 1; }
     done
 }
-

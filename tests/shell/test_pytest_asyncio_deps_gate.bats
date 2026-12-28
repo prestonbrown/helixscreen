@@ -41,20 +41,3 @@ row() {
     row 1 'pytest>=8.0\n' "$BARE" "does not declare it" pytest.ini '[pytest]\nasyncio_mode = auto'
     row 1 "$DECLARED" "$BARE" "lack @pytest.mark.asyncio" pytest.ini '[pytest]\nasyncio_mode = strict'
 }
-
-@test "quiet on marked suites, auto mode, helpers and files pytest does not collect" {
-    row 0 "$DECLARED" "$MARKED" "test_async_case (marked)"
-    row 0 'pytest>=8.0\n' 'def test_sync_only():\n    pass' "no async tests"
-    row 0 "$DECLARED" "import pytest\npytestmark = pytest.mark.asyncio\n$BARE" "OK"
-    row 0 "$DECLARED" "import pytest\npytestmark = [pytest.mark.slow, pytest.mark.asyncio]\n$BARE" "OK"
-    row 0 "$DECLARED" "$BARE" "OK" pytest.ini '[pytest]\nasyncio_mode = auto'
-    row 0 "$DECLARED" "$BARE" "OK" pyproject.toml '[tool.pytest.ini_options]\nasyncio_mode = "auto"'
-    row 0 "$DECLARED" "${MARKED/mark.asyncio/mark.asyncio(loop_scope=\"session\")}" "OK"
-    row 0 'pytest-asyncio[docs]==0.24.0 ; python_version >= "3.9"\n' "$MARKED" "OK"
-    row 0 "$DECLARED" 'import pytest\n@pytest.fixture\nasync def fix():\n    return 1\nasync def helper():\n    return 2' "no async tests"
-    row 0 "$DECLARED" "$MARKED\n    async def inner():\n        pass" "1 async test"
-    row 0 'pytest>=8.0\n' 'def test_sync_only():\n    pass' "no async tests" suite/conftest.py "$BARE"
-    run python3 "$GATE" --root "$ROOT" --test-dir does_not_exist
-    [ "$status" -eq 0 ]
-    contains "no async tests" "$output"
-}

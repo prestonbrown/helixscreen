@@ -27,6 +27,7 @@ green() { printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\n'
 
 @test "the newest push whose runs all succeeded is the answer" {
     green "$C3"; green "$C2"
+    printf 'Apple Builds\tcompleted\tcancelled\n' >>"$RUNS/$C3"
     run "$SCRIPT"
     [ "$status" -eq 0 ]
     [ "$output" = "$C3" ]

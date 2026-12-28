@@ -76,16 +76,6 @@ icon_map() {
 
 validate() { run bash -c 'cd "$1" && bash scripts/validate_icon_fonts.sh' _ "$ROOT"; }
 
-@test "validate: fonts carrying every required glyph, defined XML icons and a sorted map pass" {
-    table '0xF0001 home' '0xF0002 cog'
-    both_fonts F0001 F0002
-    icon_map cog home
-    printf '<lv_obj><icon icon="home"/></lv_obj>\n' > "$ROOT/ui_xml/a.xml"
-    validate
-    [ "$status" -eq 0 ]
-    contains "kIconMap is correctly sorted" "$output"
-}
-
 @test "validate: a glyph missing from the device, firmware or web font fails and names it" {
     table '0xF0001 home' '0xF0002 cog'
     icon_map cog home

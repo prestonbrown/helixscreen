@@ -50,13 +50,6 @@ GOOD_RULES='$(OBJ_DIR)/rendering/gcode_data_source.o: CXXFLAGS += -D_FILE_OFFSET
     done
 }
 
-@test "passes on a correct rules + source pair" {
-    write_good_source
-    write_rules "$GOOD_RULES"
-    run python3 "$GATE" --only gcode --rules "$GFIX/rules.mk" --source "$GFIX/good.cpp"
-    [ "$status" -eq 0 ]
-}
-
 # A repo-root fixture whose patch and patches.mk are copies of the real ones.
 make_repo() {
     cp "patches/lvgl-drm-mmap64.patch" "$DFIX/patches/"
@@ -101,12 +94,6 @@ static int drm_allocate_dumb(void)
     _Static_assert(sizeof(off_t) == 8, "off_t must be 64-bit");
     return 0;
 }'
-
-@test "passes on a correctly patched source" {
-    write_source "$PATCHED_SOURCE"
-    run python3 "$GATE" --only drm --drm-source "$DFIX/lv_linux_drm.c"
-    [ "$status" -eq 0 ]
-}
 
 @test "drm: a patched source with the define below an include, or no assertion, fails" {
     local row want

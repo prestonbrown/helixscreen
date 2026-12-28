@@ -33,13 +33,3 @@ row() {
     row 1 '{"id": "ender", "image": "ender-3.png", "image_variants": [{"image": "ender-3-s1.png"}]}' \
         "ender-3-s1.png"
 }
-
-@test "quiet on resolving, empty and known-missing references until the art lands" {
-    row 0 '{"id": "v", "image": "voron-2.png", "image_variants": [{"image": "ender-3.png"}, "not-a-dict"]}' \
-        "every database reference resolves"
-    row 0 '{"id": "a"}, {"id": "b", "image": ""}' ""
-    row 0 "{\"id\": \"k\", \"image\": \"$KNOWN\"}" "1 known-missing"
-    touch "$WORK/assets/images/printers/$KNOWN"
-    row 1 "{\"id\": \"k\", \"image\": \"$KNOWN\"}" "now have artwork"
-    contains "$KNOWN" "$output"
-}

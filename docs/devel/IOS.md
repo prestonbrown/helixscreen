@@ -20,7 +20,7 @@ ninja -C build/ios-sim                # produces build/ios-sim/HelixScreen.app
 ```
 
 The simulator build needs no signing. CI runs exactly this on every push (`build-ios` in
-`.github/workflows/build.yml`) and runs no tests on the runner.
+`.github/workflows/apple.yml`) and runs no tests on the runner.
 
 `ios/CMakeLists.txt` takes the bundle id from `HELIX_IOS_BUNDLE_ID` (`org.helixscreen.app`) and the
 oldest supported iOS from `CMAKE_OSX_DEPLOYMENT_TARGET` (16.0).

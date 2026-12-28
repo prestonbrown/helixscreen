@@ -22,19 +22,6 @@ Fast, beautiful, and frugal enough to run on hardware you already own — your p
 
 Run it right on your printer, or on a separate device — a spare Pi, a mini PC, even your desktop — as a remote screen pointed at your printer's Moonraker over the network. Great for a floor-standing printer with a screen up on your desk.
 
-<!-- 1.0-ANNOUNCEMENT: remove this block when 1.1 ships -->
-> [!IMPORTANT]
-> ### HelixScreen 1.0 is out
->
-> The first stable release, eleven months and 203 builds after the first commit.
-> Nine printer platforms, nine languages, and the stable update channel now points
-> at it.
->
-> Running a 0.99 build? The in-app updater will offer 1.0, or just re-run the
-> installer. Everything that changed is in the [changelog](CHANGELOG.md), and the
-> people who made it happen are in [THANKS](THANKS.md).
-<!-- /1.0-ANNOUNCEMENT -->
-
 ---
 
 **Quick Links:** [Website](https://helixscreen.org) · [Features](#features) · [Screenshots](#screenshots) · [Installation](#installation) · [User Guide](docs/user/USER_GUIDE.md) · [FAQ](#faq) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Discord](https://discord.gg/RZCT2StKhr)
@@ -49,9 +36,9 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 - **Over 100 printers in the database** — Auto-detects your hardware and configures itself
 - **Multi-material ready** — 11 filament systems: AFC, Happy Hare, ACE, AD5X IFS, CFS, Snapmaker U1, QIDI Box, OpenAMS, Bondtech INDX (early support), any system publishing the Lane Status Surface (Lane Status), and tool changers including MedusaHC hotend changers, all with Spoolman
 - **Exclude objects** — Tap-to-exclude overhead map view with object outlines during prints
-- **Looks great** — Light/dark themes with 22 presets, responsive layouts, GPU-accelerated blur
+- **Looks great** — Light/dark theme presets, responsive layouts, GPU-accelerated blur
 - **First-run wizard** — Guided setup discovers your printer's capabilities
-- **9 languages** — English, German, Spanish, French, Italian, Japanese, Portuguese, Russian, and Chinese
+- **Translated** — English (US and UK), German, Spanish, French, Italian, Portuguese, Russian, Polish, Turkish, Dutch, Chinese, Japanese, and Korean
 
 <details>
 <summary><strong>Technical comparison</strong></summary>
@@ -65,8 +52,8 @@ Run it right on your printer, or on a separate device — a spare Pi, a mini PC,
 | Multi-Material | 11 filament systems | Limited | Basic |
 | Printer Database | 100+ models | — | Manual config |
 | Display Layouts | Auto-detecting (480x320 to 1024x600, plus ultrawide and portrait) | Fixed | Configurable |
-| Internationalization | 9 languages | — | 40+ languages |
-| Status | Pre-1.0, actively developed | Inactive | Mature (maintenance) |
+| Internationalization | 13 languages | — | 40+ languages |
+| Status | Stable, actively developed | Inactive | Mature (maintenance) |
 | Language | C++17 | C | Python 3 |
 
 RAM is resident memory measured on an Elegoo Centauri Carbon in December 2026, plus the median our telemetry reports across the AD5M, CC1 and K1. KlipperScreen's figure includes its X server and was measured on a FlashForge Adventurer 5M Pro in February 2026. GuppyScreen's was measured on GrumpyScreen, the actively developed fork of the same code. The method and raw numbers are in [docs/devel/PERFORMANCE.md](docs/devel/PERFORMANCE.md#memory-measured-on-the-cc1-2026-12-17).
@@ -77,7 +64,7 @@ RAM is resident memory measured on an Elegoo Centauri Carbon in December 2026, p
 
 <img src="docs/images/readme-themes.png" alt="The home screen mid-print in the Bamboo, Tokyo Night, Catppuccin light and Gruvbox themes" width="800"/>
 
-The home screen mid-print in four of the 19 built-in themes: Bamboo, Tokyo Night, Catppuccin light and Gruvbox.
+The home screen mid-print in four of the built-in themes: Bamboo, Tokyo Night, Catppuccin light and Gruvbox.
 
 ### Print Status
 <img src="docs/images/readme-print-status.png" alt="Print Status with a live 3D render of the model" width="800"/>
@@ -135,9 +122,9 @@ See [docs/devel/GALLERY.md](docs/devel/GALLERY.md) for the full gallery.
 
 **Integrations** — HelixPrint plugin, power devices with quick-toggle, print history, timelapse (Moonraker plugin), exclude objects with tap-to-exclude map view, LED control (5 backends), sound alerts (SDL/PWM/M300), Bluetooth label printing (Brother QL/PT, Niimbot, MakeID).
 
-**Display** — Auto-detecting layout system (480x320 through 1024x600, plus ultrawide and portrait — see below), display rotation (0/90/180/270) with auto-detection, light/dark themes with 22 presets and live theme editor, GPU-accelerated backdrop blur, screensavers.
+**Display** — Auto-detecting layout system (480x320 through 1024x600, plus ultrawide and portrait — see below), display rotation (0/90/180/270) with auto-detection, light/dark theme presets and live theme editor, GPU-accelerated backdrop blur, screensavers.
 
-**System** — First-run wizard with guided hardware discovery, over 100 printer models with auto-detection, 9 languages, opt-in crash reporting with debug bundles, KIAUH installer, versioned config migration.
+**System** — First-run wizard with guided hardware discovery, over 100 printer models with auto-detection, translated interface, opt-in crash reporting with debug bundles, KIAUH installer, versioned config migration.
 
 ## Supported Platforms
 

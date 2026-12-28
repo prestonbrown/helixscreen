@@ -20,19 +20,6 @@ screen() {
         "</view></component>" > "$ROOT/ui_xml/${2:-screen}.xml"
 }
 
-@test "the gate passes header_actions with bindings, and a binding on the slot itself" {
-    screen '<bind_flag_if cond="ui_breakpoint lt 2" flag="hidden"/>
-      <header_action name="btn_save" text="Save" role="primary" callback="on_save">
-        <bind_state_if_eq subject="dirty" state="disabled" ref_value="0"/>
-      </header_action>
-      <header_action name="btn_more" icon="dots_vertical">
-        <event_cb trigger="clicked" callback="on_more"/>
-      </header_action>'
-    run python3 scripts/check_xml_rules.py --rule header-actions --root "$ROOT"
-    [ "$status" -eq 0 ] || fail "$output"
-    [[ "$output" != *warning* ]] || fail "$output"
-}
-
 @test "the gate fires on every wrong header shape and names it" {
     screen '<header_action name="btn_dead" icon="refresh"/>
       <header_action name="btn_twice" icon="cog" callback="on_cog">

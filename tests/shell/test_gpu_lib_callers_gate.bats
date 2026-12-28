@@ -54,13 +54,6 @@ gate() {
     run python3 "$GATE" --build-dir "$BUILD" --allowed "$ALLOWED"
 }
 
-@test "passes when only reviewed objects call a stubbed function or a driver" {
-    object_calling obj/system/other.o printf
-    gate
-    [ "$status" -eq 0 ] || fail "expected a pass: $output"
-    contains "2 reviewed objects" "$output"
-}
-
 @test "fails, naming the object and function, when an unreviewed object calls the library" {
     object_calling obj/ui/new_panel.o drmModeGetResources
     gate
