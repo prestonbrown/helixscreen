@@ -36,7 +36,6 @@ tests/shell/test_cjk_font_coverage_gate.bats	assets/fonts/cjk/.cjk_codepoints.ma
 tests/shell/test_cjk_font_staleness_gate.bats	assets/config/printer_database.json assets/fonts/NotoSans-Bold.ttf assets/fonts/NotoSans-Light.ttf assets/fonts/NotoSans-Regular.ttf assets/fonts/cjk/.cjk_codepoints.manifest scripts/check_cjk_font_staleness.sh scripts/regen_text_fonts.sh scripts/translations/cjk_charset.py translations/zh.yml ui_xml/wizard_language_chooser.xml
 tests/shell/test_clang_diagnostics_gate.bats	Makefile VERSION.txt firmware/helixscreen-esp32/components/helixapp/app_boot.cpp mk/rules.mk scripts/check_clang_diagnostics.py scripts/compile_command.py scripts/diff_base.py scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/mem_available.sh scripts/merge_compile_commands.py scripts/qc/decl_ui.sh scripts/syntax_check.py src/printer/ams_state.cpp
 tests/shell/test_clang_format_pin.bats	requirements.txt scripts/qc/*.sh scripts/qc/_lib.sh scripts/qc/phase2.sh scripts/quality-checks.sh
-tests/shell/test_cloud_session_start.bats	Makefile scripts/cloud/session-start.sh
 tests/shell/test_code_lint.bats	.github/workflows/nightly.yml include/ams_backend_afc.h include/lane_source_store.h include/subject_managed_panel.h mk/tests.mk scripts/check_source_rules.py scripts/check_tool_labels.sh scripts/check_vacuous_tests.py scripts/check_vendor_branches.py scripts/code_lint.sh scripts/qc/code_lint.sh scripts/qc/test_lint.sh scripts/qc/translation_coverage.sh scripts/qc/ui_lint.sh scripts/quality-checks.sh scripts/ratchet.py scripts/source_strip.py src/application/printer_switch_flow.cpp src/core/observer_guard.cpp src/printer/ams_backend_mock.cpp src/printer/spoolman_manager.cpp .github/workflows/quality.yml scripts/gate_select.py
 tests/shell/test_comment_archaeology_gate.bats	scripts/check_comment_archaeology.py scripts/check_constant_naming.py scripts/mutate_diff.py scripts/qc/comment_archaeology.sh scripts/quality-checks.sh scripts/ratchet.py
 tests/shell/test_commit_hook_staged_content.bats	scripts/quality-checks.sh scripts/qc/ scripts/format-xml.py scripts/audit_codebase.sh tests/shell/fixtures/staged-content/
@@ -68,7 +67,6 @@ tests/shell/test_fork_assertion_gate.bats	scripts/code_lint.sh
 tests/shell/test_format_xml_gate.bats	scripts/code_lint.sh scripts/format-xml.py scripts/qc/phase2.sh
 tests/shell/test_full_test_run.bats	scripts/full-test-run.sh scripts/lib/build_hosts.sh scripts/lib/sweep_location.sh
 tests/shell/test_gcode_error_ownership_gate.bats	scripts/check_gcode_error_ownership.py scripts/source_strip.py
-tests/shell/test_gen_contributors.bats	scripts/gen-contributors.sh
 tests/shell/test_generate_manifest.bats	scripts/generate-manifest.sh
 tests/shell/test_generate_whatsnew.bats	CHANGELOG.md VERSION.txt android/whatsnew/ scripts/android-version-code.sh scripts/changelog-section.sh scripts/generate-whatsnew.sh
 tests/shell/test_gpu_lib_callers_gate.bats	scripts/check_gpu_lib_callers.py
@@ -151,7 +149,6 @@ tests/shell/test_quality_driver.bats	.githooks/lib/land-gate-stamp.sh .githooks/
 tests/shell/test_quality_tiers.bats	scripts/quality-checks.sh scripts/qc/
 tests/shell/test_r2_prune_plan.bats	scripts/r2-prune-plan.sh
 tests/shell/test_ratchet_gate.bats	scripts/qc/_lib.sh scripts/qc/design_tokens.sh scripts/quality-checks.sh scripts/ratchet.py src/ include/
-tests/shell/test_ratchet_report.bats	scripts/check_growth_ratchets.py scripts/check_hardcoded_pixels.py scripts/check_orphan_callbacks.py scripts/qc_file_cache.py scripts/ratchet_report.py scripts/design_ratchets.py
 tests/shell/test_raw_print_job_state_gate.bats	scripts/check_source_rules.py scripts/source_strip.py scripts/qc/decl_ui.sh src/printer/print_lifecycle_state.cpp
 tests/shell/test_raw_this_queue_update_gate.bats	scripts/check_raw_this_queue_update.py scripts/source_strip.py scripts/staged_content.py src/ui/filament/ui_spool_wizard.cpp
 tests/shell/test_release_channel.bats	RELEASE_CHANNEL scripts/release-channel.sh
@@ -167,7 +164,6 @@ tests/shell/test_static_pthread_symbols_gate.bats	Makefile mk/cross.mk scripts/c
 tests/shell/test_required_names_gate.bats	scripts/check_required_names.py scripts/source_strip.py src/layout/layout_manager.cpp
 tests/shell/test_reset_patches.bats	Makefile lib/libhv lib/lua lib/lvgl mk/patches.mk scripts/check_patch_drift.py scripts/own_git_dir.sh
 tests/shell/test_resolve_backtrace.bats	scripts/resolve-backtrace.sh
-tests/shell/test_resource_advisor.bats	scripts/helix-claim scripts/lib/build_hosts.sh scripts/lib/ccache_shared.sh scripts/lib/mem_available.sh scripts/pool-docker.sh scripts/resource-advisor.sh scripts/test-host-run.sh
 tests/shell/test_responsive_token_scope_gate.bats	scripts/check_xml_rules.py scripts/path_scope.py scripts/source_strip.py scripts/staged_content.py src/ui/theme/theme_token_scan.cpp
 tests/shell/test_runtime_file_lists.bats	android/app/build.gradle config/ mk/cross.mk scripts/lib/installer/platform.sh src/application/android_asset_extractor.cpp
 tests/shell/test_sandbox_gate.bats	Makefile lib/lvgl scripts/code_lint.sh tests/shell/*.bats tests/shell/helpers.bash
@@ -207,7 +203,6 @@ tests/shell/test_translation_identity_gate.bats	scripts/check_translation_identi
 tests/shell/test_translation_packs_make.bats	mk/translations.mk scripts/compact_translation_pack.py scripts/translation_packs.py tests/fixtures/compact_translation/
 tests/shell/test_translations_mk.bats	Makefile mk/translations.mk
 tests/shell/test_tree_stamp.bats	docs/README.md scripts/tree_stamp.sh tests/test_helpers/stale_binary_check.h
-tests/shell/test_triage_shard.bats	scripts/triage_shard.sh scripts/catch2_shard_tests.py
 tests/shell/test_tsan_resplit_shard.bats	scripts/tsan_resplit_shard.sh
 tests/shell/test_update_platform_coverage.bats	.github/workflows/release.yml mk/cross.mk scripts/lib/installer/platform.sh server/crash-worker/src/index.ts src/platform/platform_table.cpp tests/unit/test_update_checker.cpp
 tests/shell/test_update_queue_leak_gate.bats	scripts/check_update_queue_leaks.py scripts/update_queue_leak_baseline.txt

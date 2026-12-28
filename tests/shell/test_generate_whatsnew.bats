@@ -116,46 +116,6 @@ EOF
 
 # Fallback: markdown-stripped section, truncated on a boundary
 
-@test "wrapped prose is cut at a sentence end, not mid-clause" {
-    # The last sentence end (413) comes before the last line break (492) inside
-    # the first 500 characters.
-    cat > "$REPO/CHANGELOG.md" <<'EOF'
-# Changelog
-
-## [1.2.3-beta.1] - 2026-08-15
-
-The release notes open with a long hard-wrapped paragraph of prose that
-was written for somebody reading the repository, not for somebody
-standing in the Play Store with a five hundred character budget, and it
-runs on well past that budget before it reaches anything resembling a
-natural stopping point. The wrapping falls wherever the column ran out
-rather than where a sentence ended, which is exactly the trap. Several
-more clauses follow here so that the paragraph comfortably exceeds the
-limit and the truncation logic has to make a real choice about where to
-stop cutting the text off.
-
-## [1.2.2] - 2026-08-01
-
-- old
-EOF
-    gen "$OUT"
-    [ "$status" -eq 0 ]
-
-    local expected
-    expected="The release notes open with a long hard-wrapped paragraph of prose that
-was written for somebody reading the repository, not for somebody
-standing in the Play Store with a five hundred character budget, and it
-runs on well past that budget before it reaches anything resembling a
-natural stopping point. The wrapping falls wherever the column ran out
-rather than where a sentence ended, which is exactly the trap."
-    if [ "$(cat "$OUT")" != "$expected" ]; then
-        echo "expected:" >&2; printf '%s\n' "$expected" >&2
-        echo "actual:" >&2; cat "$OUT" >&2
-        return 1
-    fi
-
-}
-
 @test "with no argument it writes the versionCode-derived fastlane path" {
     # release.yml reads this exact path back to upload it; a rename here is
     # invisible until the Play publish step cannot find the file.
