@@ -299,7 +299,7 @@ namespace {
 
 /// The values card `i` shows while `sim` steps toward `face` in `dt`-ms frames until it rests,
 /// each once in order, and how long that took. A run with no drift step in it redraws only
-/// the moving cards' own boxes.
+/// inside the moving cards' own boxes.
 struct FlipRun {
     std::string values;
     uint32_t ms = 0;
@@ -322,7 +322,10 @@ FlipRun run_card(FlipClockSim& sim, TestFrame& frame, const FlipFace& face, size
         run.last_flip_ms += dt;
         const auto& cards = sim.layout().cards;
         for (const DirtyRect& box : dirty) {
-            CHECK((!drift_free || std::find(cards.begin(), cards.end(), box) != cards.end()));
+            CHECK(
+                (!drift_free || std::any_of(cards.begin(), cards.end(), [&box](const DirtyRect& c) {
+                    return helix::test::contains(c, box);
+                })));
         }
     } while (sim.flipping() && run.ms < 5000);
     return run;
