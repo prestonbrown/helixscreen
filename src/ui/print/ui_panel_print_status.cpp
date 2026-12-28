@@ -18,6 +18,7 @@
 #include "ui_next_tick.h"
 #include "ui_overlay_temp_graph.h"
 #include "ui_panel_common.h"
+#include "ui_panel_filament.h"
 #include "ui_panel_print_select.h"
 #include "ui_pause_markers.h"
 #include "ui_print_start_controller.h"
@@ -46,7 +47,6 @@
 #include "display_numbering.h"
 #include "display_settings_manager.h"
 #include "filament_mapper.h"
-#include "filament_op_execute.h"
 #include "filament_sensor_manager.h"
 #include "format_utils.h"
 #include "gcode_parser.h"
@@ -2442,28 +2442,37 @@ void PrintStatusPanel::handle_more_action(int action) {
 void PrintStatusPanel::run_paused_action(int action) {
     using Menu = helix::ui::PrintStatusMoreMenu;
     const helix::PausedMoreRows rows = Menu::current_paused_rows();
+    // Asked again when the macro is about to go out: a dialog or a preheat can
+    // outlast the pause.
+    const auto still_offered = [](std::function<bool(const helix::PausedMoreRows&)> row) {
+        return [row = std::move(row)]() {
+            const bool ok = row(Menu::current_paused_rows());
+            if (!ok) {
+                NOTIFY_WARNING(lv_tr("Not run: the print is no longer paused"));
+            }
+            return ok;
+        };
+    };
     if (action >= Menu::kActionMacro1) {
-        const std::string& macro = rows.macros[static_cast<size_t>(action - Menu::kActionMacro1)];
+        const auto i = static_cast<size_t>(action - Menu::kActionMacro1);
+        const std::string macro = rows.macros[i];
         if (!macro.empty()) {
-            helix::run_home_macro(api_,
-                                  {macro, true, lv_obj_get_screen(overlay_root_), "PausedMore"});
+            helix::run_home_macro(api_, {macro, true, lv_obj_get_screen(overlay_root_),
+                                         "PausedMore", still_offered([i, macro](const auto& now) {
+                                             return now.macros[i] == macro;
+                                         })});
         }
         return;
     }
-    if (!rows.filament[static_cast<size_t>(action - Menu::kActionLoad)]) {
+    const auto i = static_cast<size_t>(action - Menu::kActionLoad);
+    if (!rows.filament[i]) {
         return;
     }
-    // The Filament panel's own path: it preheats a cold nozzle before anything moves.
-    helix::ui::FilamentOpSurface surface;
-    surface.log_tag = "[PausedMore]";
-    surface.param_policy = helix::ui::ParamPolicy::Prompt;
-    if (action == Menu::kActionLoad) {
-        helix::ui::execute_filament_load(nullptr, -1, surface);
-    } else if (action == Menu::kActionUnload) {
-        helix::ui::execute_filament_unload(nullptr, -1, false, surface);
-    } else {
-        helix::ui::execute_filament_purge("[PausedMore]");
-    }
+    constexpr StandardMacroSlot kSlots[] = {StandardMacroSlot::LoadFilament,
+                                            StandardMacroSlot::UnloadFilament,
+                                            StandardMacroSlot::Purge};
+    get_global_filament_panel().run_for_host(
+        kSlots[i], overlay_root_, [i]() { return Menu::current_paused_rows().filament[i]; });
 }
 
 void PrintStatusPanel::recompute_paused_overlay_visibility() {

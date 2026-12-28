@@ -36,10 +36,14 @@ struct MacroExecCtx {
     lv_obj_t* parent_screen;
     MacroParamDefaultRecord defaults;
     std::string log_tag;
+    std::function<bool()> still_allowed;
 };
 
 void execute(IMoonrakerAPI* api, const std::string& name, const MacroParamResult& params,
-             const std::string& log_tag) {
+             const std::string& log_tag, const std::function<bool()>& still_allowed) {
+    if (still_allowed && !still_allowed()) {
+        return;
+    }
     helix::usage::count(helix::usage::Action::MacroRunHome);
     execute_macro_gcode(api, name, params, log_tag.c_str(), get_printer_state().get_discovery());
 }
@@ -58,15 +62,18 @@ void run_macro_after_confirm(MacroExecCtx ctx) {
 
     if (decision.action == MacroRunAction::Run) {
         execute(ctx.api, ctx.macro_name,
-                macro_param_result_from_values(cached.params, decision.params), ctx.log_tag);
+                macro_param_result_from_values(cached.params, decision.params), ctx.log_tag,
+                ctx.still_allowed);
         return;
     }
     if (!ctx.parent_screen) {
         return;
     }
 
-    auto on_result = [api = ctx.api, name = ctx.macro_name, log_tag = ctx.log_tag](
-                         const MacroParamResult& result) { execute(api, name, result, log_tag); };
+    auto on_result = [api = ctx.api, name = ctx.macro_name, log_tag = ctx.log_tag,
+                      still_allowed = ctx.still_allowed](const MacroParamResult& result) {
+        execute(api, name, result, log_tag, still_allowed);
+    };
     if (decision.action == MacroRunAction::Prompt) {
         get_macro_param_overlay().show_for_macro(ctx.parent_screen, ctx.macro_name, cached.params,
                                                  std::move(on_result), decision.params);
@@ -141,8 +148,10 @@ void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_
         };
         ui::modal_confirm(
             lv_tr("Run Dangerous Macro?"), msg.c_str(), ::ModalSeverity::Warning, lv_tr("Run"),
-            [macro_name, api, parent = run.parent_screen, defaults, log_tag] {
-                run_macro_after_confirm({macro_name, api, parent, defaults, log_tag});
+            [macro_name, api, parent = run.parent_screen, defaults, log_tag,
+             still_allowed = run.still_allowed] {
+                run_macro_after_confirm(
+                    {macro_name, api, parent, defaults, log_tag, still_allowed});
             },
             opts);
         return;
@@ -155,7 +164,7 @@ void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_
     if (action == MacroRunAction::Run ||
         (action == MacroRunAction::ConfirmRun && !run.parent_screen)) {
         execute(api, macro_name, macro_param_result_from_values(cached.params, decision.params),
-                log_tag);
+                log_tag, run.still_allowed);
         return;
     }
 
@@ -165,14 +174,16 @@ void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_
             macro_param_result_from_values(cached.params, decision.params);
         const std::string display = get_display_name(macro_name, DeviceType::MACRO);
         const std::string msg = fmt::format(lv_tr("Run {}?"), display);
-        ui::modal_confirm(
-            lv_tr("Run Macro?"), msg.c_str(), ::ModalSeverity::Info, lv_tr("Run"),
-            [macro_name, api, params, log_tag] { execute(api, macro_name, params, log_tag); });
+        ui::modal_confirm(lv_tr("Run Macro?"), msg.c_str(), ::ModalSeverity::Info, lv_tr("Run"),
+                          [macro_name, api, params, log_tag, still_allowed = run.still_allowed] {
+                              execute(api, macro_name, params, log_tag, still_allowed);
+                          });
         return;
     }
 
     // Parameters known or unknown: the parameter panel is itself the confirmation step.
-    run_macro_after_confirm({macro_name, api, run.parent_screen, defaults, log_tag});
+    run_macro_after_confirm(
+        {macro_name, api, run.parent_screen, defaults, log_tag, run.still_allowed});
 }
 
 } // namespace

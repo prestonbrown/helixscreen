@@ -4068,6 +4068,7 @@ translations:
   '{} now holds {}; your changes to {} were not saved.': '{} bevat nu {}; je wijzigingen aan {} zijn niet opgeslagen.'
   Not saved until you tap Save: 'Pas opgeslagen als je op Opslaan tikt'
   'Not saved: no material was chosen.': 'Niet opgeslagen: er is geen materiaal gekozen.'
+  'Not run: the print is no longer paused': 'Niet uitgevoerd: de print is niet meer gepauzeerd'
   Not saved: Niet opgeslagen
   'Not saved: a different spool is here now.': 'Niet opgeslagen: er zit hier nu een andere spoel.'
   'Not saved: the printer changed.': 'Niet opgeslagen: de printer is gewijzigd.'

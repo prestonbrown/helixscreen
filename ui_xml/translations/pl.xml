@@ -3887,6 +3887,7 @@
   <translation tag="Not now" pl="Nie teraz"/>
   <translation tag="Not removed" pl="Nie usunięto"/>
   <translation tag="Not run" pl="Nie uruchomiono"/>
+  <translation tag="Not run: the print is no longer paused" pl="Nie wykonano: wydruk nie jest już wstrzymany"/>
   <translation tag="Not saved" pl="Nie zapisano"/>
   <translation tag="Not saved until you tap Save" pl="Nie zostanie zapisane, dopóki nie dotkniesz Zapisz"/>
   <translation tag="Not saved: a different spool is here now." pl="Nie zapisano: jest tu teraz inna szpula."/>

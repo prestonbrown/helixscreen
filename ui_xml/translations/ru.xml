@@ -3887,6 +3887,7 @@
   <translation tag="Not now" ru="Не сейчас"/>
   <translation tag="Not removed" ru="Не удалено"/>
   <translation tag="Not run" ru="Не выполнено"/>
+  <translation tag="Not run: the print is no longer paused" ru="Не выполнено: печать больше не на паузе"/>
   <translation tag="Not saved" ru="Не сохранено"/>
   <translation tag="Not saved until you tap Save" ru="Не сохранится, пока вы не нажмёте «Сохранить»"/>
   <translation tag="Not saved: a different spool is here now." ru="Не сохранено: сейчас здесь другая катушка."/>

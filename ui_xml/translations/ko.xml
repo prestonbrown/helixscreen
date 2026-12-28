@@ -3827,6 +3827,7 @@
   <translation tag="Not now" ko="나중에"/>
   <translation tag="Not removed" ko="제거되지 않음"/>
   <translation tag="Not run" ko="실행되지 않음"/>
+  <translation tag="Not run: the print is no longer paused" ko="실행하지 않음: 출력이 더 이상 일시정지 상태가 아닙니다"/>
   <translation tag="Not saved" ko="저장되지 않음"/>
   <translation tag="Not saved until you tap Save" ko="저장을 누를 때까지 저장되지 않음"/>
   <translation tag="Not saved: a different spool is here now." ko="저장되지 않음: 지금은 다른 스풀이 있습니다."/>

@@ -9,6 +9,7 @@
 #include "../test_helpers/armed_timers.h"
 #include "../test_helpers/filament_runout_handler_test_access.h"
 #include "../test_helpers/filament_sensor_widget_test_access.h"
+#include "../test_helpers/print_control_buttons_test_access.h"
 #include "../test_helpers/scoped_shared_resource.h"
 #include "ams_backend_cfs.h"
 #include "ams_backend_mock.h"
@@ -20,6 +21,7 @@
 #include "core/update_queue.h"
 #include "filament_op_heater.h"
 #include "filament_op_router.h"
+#include "home_macro_run.h"
 #include "macro_executor.h"
 #include "macro_param_cache.h"
 #include "moonraker_api.h"
@@ -615,8 +617,10 @@ TEST_CASE_METHOD(HeaterFixture, "A print starting, resuming or ending drops the 
         {"paused", Ask::RunoutUnload, "printing", false},
         {"paused", Ask::RunoutPurge, "printing", false},
         {"paused", Ask::RunoutLoad, "cancelled", true},
+        {"paused", Ask::RunoutLoad, "paused", false}, // a Resume sent
     }));
     CAPTURE(row.before, static_cast<int>(row.ask), row.after);
+    helix::ui::PrintControlButtons::instance().init_subjects();
     set_print_state(row.before);
     feed_nozzle(25, 0);
     ask(row.ask);
@@ -624,6 +628,9 @@ TEST_CASE_METHOD(HeaterFixture, "A print starting, resuming or ending drops the 
     client.clear_gcode_script_history();
 
     set_print_state(row.after);
+    if (std::string(row.after) == "paused")
+        helix::ui::PrintControlButtonsTestAccess::set_pending(helix::ui::PendingAction::Resuming);
+    drain_all();
     CHECK_FALSE(heater->get().pending());
     CHECK(sent(std::string(kHeatGcode) + "0") == row.heater_off);
 
@@ -989,4 +996,9 @@ TEST_CASE_METHOD(HeaterFixture,
     drain_all();
     CHECK(pending(Action::FilamentUnloadUi) == unloads + 1);
     helix::AmsState::instance().clear_backends();
+}
+
+TEST_CASE_METHOD(HeaterFixture, "A macro no longer allowed is not sent", "[filament][macro]") {
+    helix::run_home_macro(api.get(), {"WIPE", false, nullptr, "Test", [] { return false; }});
+    CHECK_FALSE(sent("WIPE"));
 }

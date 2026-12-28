@@ -3958,6 +3958,7 @@ translations:
   '{} now holds {}; your changes to {} were not saved.': '{} now holds {}; your changes to {} were not saved.'
   Not saved until you tap Save: 'Not saved until you tap Save'
   'Not saved: no material was chosen.': 'Not saved: no material was chosen.'
+  'Not run: the print is no longer paused': 'Not run: the print is no longer paused'
   Not saved: Not saved
   'Not saved: a different spool is here now.': 'Not saved: a different spool is here now.'
   'Not saved: the printer changed.': 'Not saved: the printer changed.'

@@ -3923,6 +3923,7 @@ translations:
   '{} now holds {}; your changes to {} were not saved.': '{} artık {} içeriyor; {} üzerindeki değişiklikleriniz kaydedilmedi.'
   Not saved until you tap Save: 'Kaydet''e dokunana kadar kaydedilmez'
   'Not saved: no material was chosen.': 'Kaydedilemedi: malzeme seçilmedi.'
+  'Not run: the print is no longer paused': 'Çalıştırılmadı: baskı artık duraklatılmış değil'
   Not saved: "Kaydedilmedi"
   'Not saved: a different spool is here now.': 'Kaydedilemedi: burada artık başka bir makara var.'
   'Not saved: the printer changed.': 'Kaydedilemedi: yazıcı değişti.'
