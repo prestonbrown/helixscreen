@@ -22,6 +22,7 @@
 #include "config.h"
 #include "lvgl_test_fixture.h"
 #include "touch_calibration.h"
+#include "touch_calibration_controller.h"
 #include "touch_calibration_panel.h"
 #include "touch_calibration_session.h"
 #include "touch_calibration_wrapper.h"
@@ -747,6 +748,7 @@ struct RangeFakeSink : ICalibrationSink {
         live.range.max_y = 799;
         live.range.capture_rotation = live_capture_rotation;
         live.source = live_source;
+        live.uncalibrated = {true, false, 0, 4095, 0, 4095};
         return live;
     }
     bool apply_touch_range(bool swap, int min_x, int min_y, int max_x, int max_y,
@@ -1093,6 +1095,19 @@ TEST_CASE("commit_calibration_result: no fit keeps a live stored range and its s
     CHECK(cfg->get<int>("/input/calibration/rotation", -1) == 90);
     const TouchRangeSettings reloaded = load_touch_range();
     CHECK(resolve_touch_range_source(false, reloaded, 90) == TouchRangeSource::Stored);
+
+    SECTION("an unsolvable capture leaves the stored range, which boot also refuses") {
+        helix::ui::TouchCalibrationController c;
+        c.set_sink_override(&sink);
+        c.begin();
+        c.panel()->start();
+        c.panel()->capture_point({});
+        c.panel()->capture_point({});
+        c.panel()->capture_point({});
+        CHECK(sink.last_max_x == 4095);
+        const TouchRangeSettings bad{true, false, 707, 19420, -947, -26692};
+        CHECK_FALSE(stored_touch_range_usable(bad, {true, false, 0, 4095, 0, 4095}));
+    }
 
     SECTION("a declared live range is still cleared") {
         sink.live_source = TouchRangeSource::Declared;

@@ -138,6 +138,12 @@ class TouchCalibrationPanel {
      */
     void set_timeout_callback(TimeoutCallback cb);
 
+    /// Called before the failure callback when three captured points give no
+    /// usable matrix. The controller's hook, apart from the view's.
+    void set_unsolvable_callback(std::function<void()> cb) {
+        unsolvable_callback_ = std::move(cb);
+    }
+
     /**
      * @brief Set callback for fast-revert (broken matrix during verify)
      */
@@ -325,6 +331,7 @@ class TouchCalibrationPanel {
     int screen_height_ = 480;
     CompletionCallback callback_;
     FailureCallback failure_callback_;
+    std::function<void()> unsolvable_callback_;
     CountdownCallback countdown_callback_;
     TimeoutCallback timeout_callback_;
     FastRevertCallback fast_revert_callback_;

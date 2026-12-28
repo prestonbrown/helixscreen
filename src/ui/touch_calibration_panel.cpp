@@ -158,6 +158,9 @@ void TouchCalibrationPanel::capture_point(Point raw, const Point* device_raw) {
             // The retry starts a fresh set of three captures, so a point that
             // arrived without a digitizer reading must not veto the next attempt.
             raw_points_valid_ = true;
+            if (unsolvable_callback_) {
+                unsolvable_callback_();
+            }
             if (failure_callback_) {
                 failure_callback_("Touch points too close together. Please try again.");
             }
@@ -240,6 +243,9 @@ void TouchCalibrationPanel::capture_point(Point raw, const Point* device_raw) {
             state_ = State::POINT_1;
             calibration_.valid = false;
             raw_points_valid_ = true;
+            if (unsolvable_callback_) {
+                unsolvable_callback_();
+            }
             if (failure_callback_) {
                 failure_callback_("Calibration produced unusual results. Please try again.");
             }
