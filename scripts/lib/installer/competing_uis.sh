@@ -25,14 +25,14 @@ _HELIX_COMPETING_UIS_SOURCED=1
 
 # Known competing screen UIs to stop
 # Includes: GuppyScreen (AD5M/K1), Grumpyscreen (K1/Simple AF), KlipperScreen, FeatherScreen,
-# mksclient (Sovol SV06 Ace stock touchscreen UI), QIDI stock screen (Q2/Plus 4/Max 4
+# mksclient (Sovol SV06 Ace stock touchscreen UI), sovol_ui (Sovol M1D stock screen unit), QIDI stock screen (Q2/Plus 4/Max 4
 # firmware 01.01.02+: systemd unit `qidi-client` runs the `qidiclient` binary with
 # Restart=always, so the systemd stop+disable in the loop below is what actually keeps it
 # down; the bare `qidiclient` entry is the process-kill backstop) (#1047).
 # `makerbase-client` is the stock screen unit on QIDI firmware 1.1.x;
 # the loop acts only on a unit that is running or enabled (_unit_is_competing),
 # so it is a no-op on a host that has no such unit.
-COMPETING_UIS="guppyscreen GuppyScreen grumpyscreen Grumpyscreen KlipperScreen klipperscreen featherscreen FeatherScreen mksclient qidi-client qidiclient makerbase-client"
+COMPETING_UIS="guppyscreen GuppyScreen grumpyscreen Grumpyscreen KlipperScreen klipperscreen featherscreen FeatherScreen mksclient sovol_ui qidi-client qidiclient makerbase-client"
 
 # The stock screen unit is `makerbase-client` on firmware 1.1.x and
 # `qidi-client` on 01.01.02+, and both are in COMPETING_UIS above. Two shapes
