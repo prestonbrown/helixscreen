@@ -240,6 +240,13 @@ class PrintStatusTiles {
 
     std::array<StepSubjects, kPreprintChecklistMaxRows> steps_{};
     std::array<std::string, 3 * kPreprintChecklistMaxRows> step_names_{};
+    /// 1 while the printer's status line shows under the step list: it was set
+    /// during this start and says more than the running step.
+    void update_step_message();
+    helix::Subject step_message_{};
+    PrintStartPhase current_step_ = PrintStartPhase::IDLE;
+    ObserverGuard message_observer_;
+    ObserverGuard message_current_observer_;
     helix::Subject step_count_{};
     helix::Subject step_position_text_{};
     helix::Subject step_current_name_{};

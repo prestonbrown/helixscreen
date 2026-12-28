@@ -227,6 +227,8 @@ void PrintStatusTiles::init_subjects(SubjectManager& subjects) {
     step_current_time_.init_string(step_current_time_buf_, nullptr, sizeof(step_current_time_buf_),
                                    "");
     subjects.publish("ps_step_current_time", &step_current_time_);
+    step_message_.init_int(0);
+    subjects.publish("ps_step_message", &step_message_);
     subjects_ready_ = true;
 
     const auto update = [](PrintStatusTiles* self, int) { self->request_update(); };
@@ -245,6 +247,12 @@ void PrintStatusTiles::init_subjects(SubjectManager& subjects) {
     const SubjectLifetime ps = printer_state_.get_subjects_lifetime();
     print_active_observer_ =
         observe<int>(printer_state_.print_state().get_print_active_subject(), this, update, ps);
+    message_observer_ = observe<const char*>(
+        printer_state_.print_state().get_display_message_subject(), this,
+        [](PrintStatusTiles* self, const char*) { self->update_step_message(); }, ps);
+    message_current_observer_ = observe<int>(
+        printer_state_.print_state().get_preparing_message_visible_subject(), this,
+        [](PrintStatusTiles* self, int) { self->update_step_message(); }, ps);
     const auto heaters = [](PrintStatusTiles* self, int) { self->request_heater_update(); };
     nozzle_power_observer_ = observe<int>(
         printer_state_.get_heater_power_subject(HeaterType::Nozzle), this, heaters, ps);
@@ -309,6 +317,8 @@ void PrintStatusTiles::deinit() {
     chamber_power_observer_.reset();
     temp_unit_observer_.reset();
     print_active_observer_.reset();
+    message_observer_.reset();
+    message_current_observer_.reset();
     extruder_version_observer_.reset();
     tools_version_observer_.reset();
     extruder_watches_.clear();
@@ -1184,15 +1194,27 @@ void PrintStatusTiles::refresh_checklist() {
 
     const PreprintStepPosition pos = preprint_step_position(rows);
     std::string position, name, time;
+    current_step_ = PrintStartPhase::IDLE;
     if (pos.index > 0) {
         position = fmt::format(lv_tr("Step {} of {}"), pos.index, pos.count);
         const PreprintStepRow& current = rows[static_cast<size_t>(pos.index - 1)];
+        current_step_ = current.phase;
         name = print_start_phase_step_label(current.phase);
         time = step_time(current);
     }
     set_string(&step_position_text_, step_position_buf_, sizeof(step_position_buf_), position);
     set_string(&step_current_name_, step_current_name_buf_, sizeof(step_current_name_buf_), name);
     set_string(&step_current_time_, step_current_time_buf_, sizeof(step_current_time_buf_), time);
+    update_step_message();
+}
+
+void PrintStatusTiles::update_step_message() {
+    auto& print = printer_state_.print_state();
+    const bool shown =
+        lv_subject_get_int(print.get_preparing_message_visible_subject()) != 0 &&
+        !print_start_message_repeats_step(
+            lv_subject_get_string(print.get_display_message_subject()), current_step_);
+    set_int(&step_message_, shown ? 1 : 0);
 }
 
 } // namespace helix::ui
