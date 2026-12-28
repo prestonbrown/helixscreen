@@ -35,7 +35,7 @@ To back out, leave the explorer without tapping **Apply**. Your previous theme c
 
 ### Built-in Themes
 
-Twenty-two themes come with HelixScreen, listed alphabetically in the Theme Preset menu. Every theme has a dark version. All but the four marked **Dark only** also have a light version.
+These themes come with HelixScreen, listed alphabetically in the Theme Preset menu. Every theme has a dark version. All but those marked **Dark only** also have a light version.
 
 | Theme | Look | Modes |
 |-------|------|-------|
