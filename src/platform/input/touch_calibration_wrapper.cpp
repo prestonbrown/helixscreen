@@ -5,7 +5,9 @@
 #include "config.h"
 #include "display_backend.h"
 #include "helix_display_telemetry.h"
+#include "lvgl/src/indev/lv_indev_private.h" // pointer.act_obj has no getter outside dispatch
 #include "pointer_frame_hook.h"
+#include "touch_hold_gesture.h"
 
 #include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
@@ -149,7 +151,32 @@ Point calibrate_panel_point(const CalibrationContext& ctx, Point panel_point) {
                                             ctx.screen_width, ctx.screen_height);
 }
 
+// The hold-to-recalibrate gesture (set_calibration_hold_handler). LVGL thread only.
+std::function<bool(lv_obj_t*)> s_hold_handler;
+TouchHoldGesture s_hold_gesture;
+
+/// Time this reading for the hold gesture. Runs ahead of LVGL's processing of it,
+/// so ending the press here keeps the release from reaching a widget as a click.
+void track_calibration_hold(lv_indev_t* indev, const lv_indev_data_t* data,
+                            const CalibrationContext& ctx) {
+    if (!s_hold_handler) {
+        return;
+    }
+    s_hold_gesture.set_screen(ctx.screen_width, ctx.screen_height);
+    // capture_active is written on this thread too, so it is read without the lock.
+    if (s_hold_gesture.feed(data->state == LV_INDEV_STATE_PRESSED, data->point.x, data->point.y,
+                            lv_tick_get(), ctx.capture_active) &&
+        s_hold_handler(indev->pointer.act_obj)) {
+        lv_indev_wait_release(indev);
+    }
+}
+
 } // namespace
+
+void set_calibration_hold_handler(std::function<bool(lv_obj_t* pressed)> handler) {
+    s_hold_handler = std::move(handler);
+    s_hold_gesture = TouchHoldGesture{};
+}
 
 void calibrated_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
     CalibrationContext* ctx = s_active_ctx;
@@ -196,6 +223,9 @@ void calibrated_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
             }
         }
     }
+
+    // The driver's point, ahead of the affine below.
+    track_calibration_hold(indev, data, *ctx);
 
     // Apply affine calibration if valid (for both PRESSED and RELEASED states)
     if (ctx->calibration.valid) {

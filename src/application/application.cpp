@@ -873,6 +873,9 @@ int Application::run(int argc, char** argv) {
             }
         }
 
+        // Before the wizard: a touch screen that is off needs the way out there too.
+        install_touch_hold_recalibrate();
+
         // Phase 12: Run wizard if needed
         if (run_wizard()) {
             // Wizard is active - it handles its own flow

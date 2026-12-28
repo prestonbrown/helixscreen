@@ -11,12 +11,15 @@
 #include "ui_guided_device_flow.h"
 #include "ui_ipv4_revert_retry.h"
 #include "ui_keyboard_manager.h"
+#include "ui_modal.h"
 #include "ui_nav_manager.h"
+#include "ui_next_tick.h"
 #include "ui_overlay_temp_graph.h"
 #include "ui_panel_ams.h"
 #include "ui_panel_ams_overview.h"
 #include "ui_panel_motion.h"
 #include "ui_panel_print_select.h"
+#include "ui_presentation_gate.h"
 #include "ui_touch_calibration_overlay.h"
 #include "ui_update_notify_modal.h"
 #include "ui_volume_hud.h"
@@ -37,7 +40,9 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "display_manager.h"
+#include "first_run_tour.h"
 #include "freeze_report.h"
+#include "hold_repeat_timer.h"
 #include "input_device_scanner.h"
 #include "logging_init.h"
 #include "lvgl_log_handler.h"
@@ -59,6 +64,7 @@
 #include "system/crash_history.h"
 #include "system/telemetry_manager.h"
 #include "system/update_checker.h"
+#include "touch_calibration_wrapper.h"
 #include "translation_loader.h"
 #include "volume_key_reader.h"
 #include "wifi_link_monitor.h"
@@ -73,6 +79,7 @@
 
 #include "helix-xml/src/xml/lv_xml_translation.h"
 #include "lvgl.h"
+#include "lvgl/src/misc/lv_event_private.h" // an event descriptor's filter has no getter
 
 #ifdef __ANDROID__
 #include "system/android_jni.h"
@@ -275,6 +282,119 @@ bool Application::run_wizard() {
     return true;
 }
 
+namespace {
+
+/// Whether holding still on @p pressed means something of its own, so the hold to
+/// recalibrate leaves the press alone: a repeating jog, a keyboard or stepper that
+/// repeats, or a slider or arc (ending its press would send the value).
+bool widget_owns_hold(lv_obj_t* pressed) {
+    if (helix::HoldRepeatTimer::any_ticking()) {
+        return true;
+    }
+    if (!pressed) {
+        return false;
+    }
+    if (lv_obj_has_class(pressed, &lv_slider_class) || lv_obj_has_class(pressed, &lv_arc_class) ||
+        lv_obj_has_class(pressed, &lv_buttonmatrix_class)) {
+        return true;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_event_count(pressed); ++i) {
+        const uint32_t filter = lv_obj_get_event_dsc(pressed, i)->filter;
+        if ((filter & ~static_cast<uint32_t>(LV_EVENT_PREPROCESS)) ==
+            LV_EVENT_LONG_PRESSED_REPEAT) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// What the hold to recalibrate opens on the screen as it is now.
+enum class HoldTarget {
+    Nothing,
+    Overlay,       ///< The Settings touch calibration overlay
+    WizardStep,    ///< The setup wizard's own touch calibration step
+    CancelSession, ///< End a targeted wizard session (no touch step), then the overlay
+};
+
+HoldTarget touch_hold_target(bool has_screen) {
+    DisplayManager* dm = DisplayManager::instance();
+    // The same condition that shows the entry in Settings.
+    if (!has_screen || !dm || !dm->supports_touch_calibration() ||
+        dm->is_touch_calibration_active() ||
+        helix::ui::get_touch_calibration_overlay().is_visible()) {
+        return HoldTarget::Nothing;
+    }
+    // Calibration would open past a PIN, or underneath the busy or abort cover.
+    const helix::ui::AppCovers covers = helix::ui::current_app_covers();
+    if (covers.lock_screen || covers.external_cover || covers.busy || covers.aborting) {
+        return HoldTarget::Nothing;
+    }
+    if (!is_wizard_active()) {
+        return HoldTarget::Overlay;
+    }
+    // The overlay never opens over the wizard: closing it would hide the wizard.
+    if (ui_wizard_is_navigating()) {
+        return HoldTarget::Nothing;
+    }
+    if (ui_wizard_active_step_subset().empty()) {
+        return HoldTarget::WizardStep;
+    }
+    return get_wizard_cancel_callback() ? HoldTarget::CancelSession : HoldTarget::Nothing;
+}
+
+/// Clear what would cover the calibration: the first-run tour's dim layer, open
+/// dialogs (they sit above every overlay) and the on-screen keyboard.
+void uncover_for_touch_calibration() {
+    helix::tour::FirstRunTour::instance().abandon();
+    Modal::hide_all();
+    KeyboardManager::instance().hide();
+}
+
+} // namespace
+
+void Application::show_touch_calibration() {
+    helix::ui::get_touch_calibration_overlay().show(m_screen, [this](bool success) {
+        if (success && m_config && m_config->get<bool>("/input/force_calibration", false)) {
+            m_config->set<bool>("/input/force_calibration", false);
+            m_config->save();
+            spdlog::info("[Application] Cleared force_calibration config flag after success");
+        }
+    });
+}
+
+void Application::install_touch_hold_recalibrate() {
+    helix::set_calibration_hold_handler([this](lv_obj_t* pressed) {
+        const HoldTarget target = touch_hold_target(m_screen != nullptr);
+        if (target == HoldTarget::Nothing || widget_owns_hold(pressed)) {
+            return false;
+        }
+        spdlog::info("[Application] Screen held: opening touch calibration");
+        // This runs inside the input read; the screen changes on the next tick.
+        helix::ui::run_next_tick([this, target]() {
+            if (touch_hold_target(m_screen != nullptr) != target) {
+                return;
+            }
+            uncover_for_touch_calibration();
+            if (target == HoldTarget::Overlay) {
+                show_touch_calibration();
+            } else if (target == HoldTarget::WizardStep) {
+                // Shown even with a calibration saved; commits as at a first start.
+                if (ui_wizard_request_step(helix::wizard::StepId::TouchCalibration)) {
+                    force_touch_calibration_step(true);
+                }
+            } else if (ui_wizard_cancel_session()) {
+                helix::ui::run_next_tick([this]() {
+                    if (touch_hold_target(m_screen != nullptr) == HoldTarget::Overlay) {
+                        uncover_for_touch_calibration();
+                        show_touch_calibration();
+                    }
+                });
+            }
+        });
+        return true;
+    });
+}
+
 // Applies one-shot startup actions requested on the command line: force touch
 // calibration (--calibrate-touch / env / config), the --release-notes update
 // modal, and --select-file navigation. (Historically also launched panels/overlays
@@ -290,16 +410,7 @@ void Application::apply_startup_cli_actions() {
     }
 
     if (force_touch_cal) {
-        auto& overlay = helix::ui::get_touch_calibration_overlay();
-        // Completion callback: clear config flag on success if it was set
-        bool clear_config = m_config && m_config->get<bool>("/input/force_calibration", false);
-        overlay.show(m_screen, [this, clear_config](bool success) {
-            if (success && clear_config && m_config) {
-                m_config->set<bool>("/input/force_calibration", false);
-                m_config->save();
-                spdlog::info("[Application] Cleared force_calibration config flag after success");
-            }
-        });
+        show_touch_calibration();
         spdlog::info("[Application] Opened touch calibration overlay (force={})", force_touch_cal);
     }
 

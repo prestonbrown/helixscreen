@@ -113,6 +113,10 @@ class Application {
     bool register_xml_components();
     bool init_translations();
     void apply_startup_cli_actions();
+    /// Open the touch calibration overlay; accepting it clears force_calibration.
+    void show_touch_calibration();
+    /// A finger held still anywhere opens touch calibration (TouchHoldGesture).
+    void install_touch_hold_recalibrate();
     bool run_wizard();
 
     int main_loop();

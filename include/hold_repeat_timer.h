@@ -39,6 +39,7 @@ class HoldRepeatTimer {
         press_tick_ = lv_tick_get();
         stop_timer();
         timer_ = lv_timer_create(&HoldRepeatTimer::on_timer, kPollMs, this);
+        ++ticking_count_;
     }
 
     /// Finger up: ticks stop; a fired repeat still swallows the click.
@@ -72,6 +73,12 @@ class HoldRepeatTimer {
             stop_timer();
         }
         return true;
+    }
+
+    /// Whether any owner's hold is being repeated right now (its action may be
+    /// moving the machine, so nothing else should take the press).
+    static bool any_ticking() {
+        return ticking_count_ > 0;
     }
 
     bool ticking() const {
@@ -111,11 +118,14 @@ class HoldRepeatTimer {
         if (timer_) {
             ui::lv_timer_cancel_safe(timer_);
             timer_ = nullptr;
+            --ticking_count_;
         }
     }
 
     /// 50 ms divides both 400 and 150, so repeats land exactly on a poll.
     static constexpr uint32_t kPollMs = 50;
+
+    static inline int ticking_count_ = 0; ///< LVGL thread only
 
     HoldRepeat hold_;
     FireFn fire_ = nullptr;
