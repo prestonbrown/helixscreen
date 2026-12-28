@@ -18,6 +18,13 @@ MoonrakerEventDecision decide_moonraker_event(MoonrakerEventType type, bool is_e
         return {MoonrakerEventRoute::RecoveryShutdown, nullptr, MoonrakerEventSuppression::None};
     }
 
+    // Standing configuration advice, repeated by every discovery and rarely
+    // fixable from the screen: kept for reading, never raised.
+    if (type == MoonrakerEventType::SERVER_WARNING) {
+        return {MoonrakerEventRoute::HistoryWarning, TR_NOOP("Moonraker warning"),
+                MoonrakerEventSuppression::None};
+    }
+
     if (type == MoonrakerEventType::LOGIN_REFUSED) {
         // The wizard's own connection test reports a refused login beside the key field.
         if (wizard_active) {

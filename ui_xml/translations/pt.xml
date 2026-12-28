@@ -3484,6 +3484,7 @@
   <translation tag="Moonraker restarted but Spoolman not connected. Check server." pt="Moonraker reiniciou, mas Spoolman não conectou. Verifique o servidor."/>
   <translation tag="Moonraker restarted. Reconnecting..." pt="Moonraker reiniciado. Reconectando..."/>
   <translation tag="Moonraker restarting...&#10;Waiting for reconnection..." pt="Moonraker reiniciando...&#10;Aguardando reconexão..."/>
+  <translation tag="Moonraker warning" pt="Aviso do Moonraker"/>
   <translation tag="Moonraker&apos;s Python is too old for this feature." pt="O Python do Moonraker é antigo demais para este recurso."/>
   <translation tag="Moonraker: " pt="Moonraker: "/>
   <translation tag="More" pt="Mais"/>

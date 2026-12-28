@@ -973,6 +973,20 @@ HELIX_MOCK_MOONRAKER_VERSION=v0.8.0 ./build/bin/helix-screen --test -vv
 
 Confirm via the log: `Moonraker v0.8.0 is older than 0.9.0`.
 
+### `HELIX_MOCK_MOONRAKER_WARNING`
+
+Put one entry in the `warnings` array of the mock's `server.info`.
+
+| Property | Value |
+|----------|-------|
+| Values | any text |
+| Default | unset (empty array) |
+| Affects | A "Moonraker warning" row in notification history, with no toast |
+
+```bash
+HELIX_MOCK_MOONRAKER_WARNING="Unparsed config section [foo] detected." ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_KLIPPER_VERSION`
 
 Override the Klipper version the mock reports in `printer.info`.

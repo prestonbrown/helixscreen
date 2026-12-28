@@ -433,6 +433,11 @@ void helix::ui::notification_history_only(ToastSeverity severity, const char* me
     add_history_only_entry(severity, nullptr, message, nullptr);
 }
 
+void helix::ui::notification_history_only(ToastSeverity severity, const char* title,
+                                          const char* message) {
+    add_history_only_entry(severity, title, message, nullptr);
+}
+
 void ui_notification_info_with_action(const char* title, const char* message, const char* action) {
     add_history_only_entry(ToastSeverity::INFO, title, message, action);
 }

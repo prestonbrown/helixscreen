@@ -3484,6 +3484,7 @@
   <translation tag="Moonraker restarted but Spoolman not connected. Check server." zh="Moonraker 已重启但 Spoolman 未连接。请检查服务器。"/>
   <translation tag="Moonraker restarted. Reconnecting..." zh="Moonraker 已重启。正在重新连接..."/>
   <translation tag="Moonraker restarting...&#10;Waiting for reconnection..." zh="Moonraker 重启中...&#10;等待重新连接..."/>
+  <translation tag="Moonraker warning" zh="Moonraker 警告"/>
   <translation tag="Moonraker&apos;s Python is too old for this feature." zh="Moonraker 的 Python 版本太旧，无法使用此功能。"/>
   <translation tag="Moonraker: " zh="Moonraker: "/>
   <translation tag="More" zh="更多"/>

@@ -19,6 +19,11 @@ namespace helix {
 /// "" for IDLE, INITIALIZING and COMPLETE.
 [[nodiscard]] const char* print_start_phase_step_label(PrintStartPhase phase);
 
+/// Whether a printer's status line says no more than @p phase's step name, in
+/// English or translated: case, surrounding space and trailing dots aside.
+[[nodiscard]] bool print_start_message_repeats_step(std::string_view message,
+                                                    PrintStartPhase phase);
+
 /// Long translated banner text while a phase runs, with its ellipsis
 /// ("Z Tilt Adjust..."). "" for IDLE.
 [[nodiscard]] const char* print_start_phase_signal_message(PrintStartPhase phase);

@@ -10,6 +10,7 @@
 #include "core/update_queue.h"
 #include "i_moonraker_client.h"
 #include "panel_widget_manager.h"
+#include "print_start_phase_label.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "src/ui/panel_widgets/display_message_widget.h"
@@ -48,6 +49,14 @@ TEST_CASE_METHOD(FreshPrinterState, "Display message: cleared when a job ends",
 
     CHECK(shown_message(state).empty());
     CHECK(message_visible(state) == 0);
+    // Neither a message already up nor the step's own name is a start's progress.
+    auto* current = state.print_state().get_preparing_message_visible_subject();
+    state.update_from_status({{"display_status", {{"message", "Done!"}}}});
+    state.update_from_status({{"print_stats", {{"state", "printing"}}}});
+    CHECK(lv_subject_get_int(current) == 0);
+    state.update_from_status({{"display_status", {{"message", "Heat soak 1:53"}}}});
+    CHECK(lv_subject_get_int(current) == 1);
+    CHECK(print_start_message_repeats_step(" heat SOAK... ", PrintStartPhase::SOAKING));
 }
 
 TEST_CASE_METHOD(FreshPrinterState, "print_active tracks PrintJobState across a full job lifecycle",

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "core/text_io.h"
 #include "translation_loader.h"
 
 #include <cstdint>
@@ -30,7 +31,8 @@ enum class MoonrakerEventType {
     DISCOVERY_FAILED,    ///< Printer discovery failed (RPC/server error); shown once, then retried
     DISCOVERY_DEFERRED,  ///< Discovery deferred waiting on Klippy (auto-retries on state change)
     REQUEST_TIMEOUT,     ///< JSON-RPC request timed out
-    LOGIN_REFUSED        ///< Moonraker requires a login this client's credential does not satisfy
+    LOGIN_REFUSED,       ///< Moonraker requires a login this client's credential does not satisfy
+    SERVER_WARNING       ///< One of server.info's `warnings`, mostly moonraker.conf problems
 };
 
 namespace helix {
@@ -132,6 +134,24 @@ inline MoonrakerEvent request_timed_out(const std::string& method, uint32_t time
     return MoonrakerEvent::translatable(MoonrakerEventType::REQUEST_TIMEOUT,
                                         TR_NOOP("Printer command '{}' timed out after {}ms"),
                                         {method, std::to_string(timeout_ms)}, false, method);
+}
+
+/// One of server.info's `warnings`, in Moonraker's words: plain text from the
+/// network, so control characters become spaces and the length is capped to what
+/// a notification history row holds.
+inline MoonrakerEvent server_warning(std::string text) {
+    constexpr size_t kMaxBytes = 255;
+    constexpr std::string_view kEllipsis = "...";
+    for (char& c : text) {
+        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7F) {
+            c = ' ';
+        }
+    }
+    if (text.size() > kMaxBytes) {
+        text = std::string(helix::text_io::utf8_prefix(text, kMaxBytes - kEllipsis.size()));
+        text += kEllipsis;
+    }
+    return {MoonrakerEventType::SERVER_WARNING, std::move(text), {}, false, nullptr, {}};
 }
 
 /// A warning, not an error: discovery still completes without the subscription.

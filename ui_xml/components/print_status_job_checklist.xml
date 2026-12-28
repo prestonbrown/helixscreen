@@ -98,6 +98,25 @@
           </text_small>
         </lv_obj>
       </repeat>
+      <!-- The printer's own status line (M117), which this tile covers on the
+           card underneath: a note under the steps, on their text's left edge.
+           Last, so nothing moves when it comes and goes. Ultrawide shows it in
+           the info column. -->
+      <lv_obj name="ps_checklist_message_row"
+              width="100%" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+              style_pad_gap="#space_xs" scrollable="false">
+        <bind_flag_if cond="ps_step_message eq 0 or ui_is_ultrawide eq 1" flag="hidden"/>
+        <lv_obj width="#spinner_xs"
+                height="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"/>
+        <lv_obj width="0"
+                height="content" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                scrollable="false" clickable="false">
+          <text_small name="ps_checklist_message"
+                      style_max_width="100%" bind_text="display_message" style_text_color="#text_muted" long_mode="dots">
+            <bind_style_if_eq name="text_pill" subject="print_has_thumbnail" ref_value="0"/>
+          </text_small>
+        </lv_obj>
+      </lv_obj>
     </lv_obj>
 
     <!-- The compact form: file and step N of M, the current step, its countdown, a dot per step. -->
@@ -136,6 +155,12 @@
           </lv_obj>
         </repeat>
       </lv_obj>
+      <text_small name="ps_checklist_compact_message"
+                  style_max_width="100%" bind_text="display_message" style_text_color="#text_muted" long_mode="dots"
+                  hidden="true">
+        <bind_flag_if cond="ps_step_message eq 0 or ui_is_ultrawide eq 1" flag="hidden"/>
+        <bind_style_if_eq name="text_pill" subject="print_has_thumbnail" ref_value="0"/>
+      </text_small>
     </lv_obj>
   </view>
 </component>

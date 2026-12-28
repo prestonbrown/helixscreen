@@ -2,6 +2,7 @@
 
 #include "print_start_phase_label.h"
 
+#include "core/text_io.h"
 #include "lvgl.h"
 #include "pre_print_option.h"
 #include "translation_loader.h"
@@ -43,6 +44,27 @@ const char* print_start_phase_step_key(PrintStartPhase phase) {
 const char* print_start_phase_step_label(PrintStartPhase phase) {
     const char* key = print_start_phase_step_key(phase);
     return *key ? lv_tr(key) : key;
+}
+
+bool print_start_message_repeats_step(std::string_view message, PrintStartPhase phase) {
+    const auto bare = [](std::string_view s) {
+        constexpr std::string_view kEllipsis = "\u2026";
+        for (s = text_io::trim(s); !s.empty(); s = text_io::trim(s)) {
+            if (s.back() == '.') {
+                s.remove_suffix(1);
+            } else if (s.size() >= kEllipsis.size() &&
+                       s.substr(s.size() - kEllipsis.size()) == kEllipsis) {
+                s.remove_suffix(kEllipsis.size());
+            } else {
+                break;
+            }
+        }
+        return s;
+    };
+    const std::string_view said = bare(message);
+    return !said.empty() &&
+           (text_io::equals_ignore_case(said, bare(print_start_phase_step_key(phase))) ||
+            text_io::equals_ignore_case(said, bare(print_start_phase_step_label(phase))));
 }
 
 const char* print_start_phase_signal_message(PrintStartPhase phase) {

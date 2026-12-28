@@ -21,7 +21,8 @@ enum class MoonrakerEventRoute {
     WarningToast,          ///< NOTIFY_WARNING
     SuccessToast,          ///< Toast only, no notification-history row
     LoginRefusedPrompt,    ///< Says the printer needs an API key, with a way to enter it
-    LoginRefusedToast      ///< The same message as an error toast, when a modal is open
+    LoginRefusedToast,     ///< The same message as an error toast, when a modal is open
+    HistoryWarning         ///< Warning row in notification history only, once per text
 };
 
 /// Why an event was suppressed. Only meaningful when route == Ignore; lets the

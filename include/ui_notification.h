@@ -255,6 +255,9 @@ namespace ui {
  */
 void notification_history_only(ToastSeverity severity, const char* message);
 
+/// The same row with a title over it.
+void notification_history_only(ToastSeverity severity, const char* title, const char* message);
+
 /**
  * @brief Present a notice whose delivery is not a plain Toast, through the
  *        ui_notification_* paths: the toast threshold, history and startup queue.

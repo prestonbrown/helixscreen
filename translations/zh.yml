@@ -3627,6 +3627,7 @@ translations:
   Moonraker isn't running on {}. Restart it on that machine, or turn the printer off and on again.: '{} 上的 Moonraker 未运行。请在该机器上重启它，或关闭打印机电源后重新开启。'
   Moonraker keeps a queue of prints to run one after another. View it in the job queue.: 'Moonraker 维护一个依次执行的打印队列。在任务队列中查看。'
   Moonraker refused the login: 'Moonraker 拒绝了登录'
+  Moonraker warning: 'Moonraker 警告'
   Moonraker restarted but Spoolman not connected. Check server.: Moonraker 已重启但 Spoolman 未连接。请检查服务器。
   Moonraker restarted. Reconnecting...: 'Moonraker 已重启。正在重新连接...'
   ? "Moonraker restarting...\nWaiting for reconnection..."

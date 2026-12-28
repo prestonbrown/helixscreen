@@ -1118,6 +1118,11 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
         const char* version_env = std::getenv("HELIX_MOCK_MOONRAKER_VERSION");
         const std::string moonraker_version = version_env != nullptr ? version_env : "v0.9.3-mock";
 
+        json warnings = json::array();
+        if (const char* warning_env = std::getenv("HELIX_MOCK_MOONRAKER_WARNING")) {
+            warnings.push_back(warning_env);
+        }
+
         json response = {
             {"jsonrpc", "2.0"},
             {"result",
@@ -1133,7 +1138,7 @@ void register_server_handlers(std::unordered_map<std::string, MethodHandler>& re
               {"components", mock_server_components(self->impl().is_mock_spoolman_enabled())},
               {"failed_components", json::array()},
               {"registered_directories", json::array({"gcodes", "config", "logs"})},
-              {"warnings", json::array()},
+              {"warnings", warnings},
               {"websocket_count", 1}}}};
         for (const auto& [key, value] : self->impl().mock_server_info_extra().items()) {
             response["result"][key] = value;

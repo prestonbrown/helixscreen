@@ -934,6 +934,25 @@ void MoonrakerDiscoverySequence::on_klippy_gate(uint64_t seq, const json& server
         hardware_->set_server_takes_print_start_tools(takes_tools);
     }
 
+    // Read at the gate, so they arrive with Klippy down too. A repeat from a
+    // later pass is the presenter's to drop.
+    if (const json* result = helix::json_util::find_member(server_info_response, "result")) {
+        if (const json* warnings = helix::json_util::find_array(*result, "warnings")) {
+            constexpr size_t kMaxWarnings = 10;
+            size_t count = 0;
+            for (const auto& item : *warnings) {
+                std::string text = helix::json_util::as_string(item);
+                if (text.empty()) {
+                    continue;
+                }
+                client_.emit_event(helix::moonraker_event::server_warning(std::move(text)));
+                if (++count == kMaxWarnings) {
+                    break;
+                }
+            }
+        }
+    }
+
     // Allow "ready" and "shutdown" — both have valid Klipper objects.
     // Abort on "startup", "error", or unknown states.
     if (klippy_state != "ready" && klippy_state != "shutdown") {
