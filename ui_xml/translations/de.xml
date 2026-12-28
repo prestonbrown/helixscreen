@@ -866,6 +866,7 @@
   <translation tag="Calibrate again" de="Erneut kalibrieren"/>
   <translation tag="Calibrate at" de="Kalibrieren bei"/>
   <translation tag="Calibrate bed" de="Heizbett kalibrieren"/>
+  <translation tag="Calibrate from the console" de="Über die Konsole kalibrieren"/>
   <translation tag="Calibrate heater" de="Heizung kalibrieren"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" de="Input Shaping kalibrieren, um Ringing-Artefakte im Druck zu reduzieren"/>
   <translation tag="Calibrate now" de="Jetzt kalibrieren"/>

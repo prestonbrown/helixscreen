@@ -931,6 +931,7 @@ translations:
   Calibrate again: '重新校准'
   Calibrate at: 校准温度
   Calibrate bed: 校准热床
+  Calibrate from the console: '在控制台中校准'
   Calibrate heater: 校准加热器
   Calibrate input shaping to reduce ringing artifacts in prints: 校准输入整形以减少打印中的振纹
   Calibrate now: '立即校准'

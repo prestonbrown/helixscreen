@@ -866,6 +866,7 @@
   <translation tag="Calibrate again" ko="다시 보정"/>
   <translation tag="Calibrate at" ko="보정 온도"/>
   <translation tag="Calibrate bed" ko="베드 보정"/>
+  <translation tag="Calibrate from the console" ko="콘솔에서 보정"/>
   <translation tag="Calibrate heater" ko="히터 보정"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" ko="출력물의 링잉 현상을 줄이기 위해 입력 성형을 보정합니다"/>
   <translation tag="Calibrate now" ko="지금 보정"/>

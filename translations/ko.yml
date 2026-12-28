@@ -931,6 +931,7 @@ translations:
   Calibrate again: '다시 보정'
   Calibrate at: 보정 온도
   Calibrate bed: 베드 보정
+  Calibrate from the console: '콘솔에서 보정'
   Calibrate heater: 히터 보정
   Calibrate input shaping to reduce ringing artifacts in prints: 출력물의 링잉 현상을 줄이기 위해 입력 성형을 보정합니다
   Calibrate now: 지금 보정

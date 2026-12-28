@@ -917,6 +917,7 @@
   <translation tag="Calibrate again" ru="Откалибровать снова"/>
   <translation tag="Calibrate at" ru="Калибровать при"/>
   <translation tag="Calibrate bed" ru="Калибровать стол"/>
+  <translation tag="Calibrate from the console" ru="Калибровка из консоли"/>
   <translation tag="Calibrate heater" ru="Калибровать нагреватель"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" ru="Калибровка компенсации вибраций для уменьшения артефактов звона"/>
   <translation tag="Calibrate now" ru="Откалибровать"/>

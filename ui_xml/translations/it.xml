@@ -866,6 +866,7 @@
   <translation tag="Calibrate again" it="Ricalibra"/>
   <translation tag="Calibrate at" it="Calibra a"/>
   <translation tag="Calibrate bed" it="Calibra piano"/>
+  <translation tag="Calibrate from the console" it="Calibra dalla console"/>
   <translation tag="Calibrate heater" it="Calibra riscaldatore"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" it="Calibra input shaping per ridurre artefatti di ringing nelle stampe"/>
   <translation tag="Calibrate now" it="Calibra ora"/>

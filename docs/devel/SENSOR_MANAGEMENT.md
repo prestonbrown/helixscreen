@@ -499,6 +499,8 @@ The last column omits `z_offset`, which HelixScreen requests on every probe obje
 
 **Eddy NG** registers `PROBE_CALIBRATE`, `QUERY_PROBE` and `PROBE_ACCURACY` through Klipper's probe helper, and none of them on Kalico, so the Probe overlay shows Accuracy only when `printer.gcode.help` lists it. `PROBE_CALIBRATE` must never be sent to it: it stages `z_offset` in the `probe_eddy_ng` section, an option the module does not read, and Klipper refuses to start on an unread option. `PROBE_EDDY_NG_SETUP` calibrates the sensor behind a paper test but only logs a failure, so no screen runs it (`zoffset_cal::console_calibration_only()`). `Z_OFFSET_APPLY_PROBE` is replaced by the module's own, which saves to `tap_adjust_z`.
 
+A `probe_eddy_ng` section with `bigfoot: true` is Eddy NG's nozzle alignment sensor, not a probe, and `on_discovered()` drops it.
+
 A nozzle-contact `[probe]` (Voron Tap) reads as STANDARD. Zero `x_offset` and `y_offset` fit a load cell or strain gauge as well, and klipper-toolchanger's `[tool_probe T<n>]` is any per-tool switch, so neither identifies a Tap. `ProbeSensorType::TAP` comes only from a printer database `probe_type`.
 
 Klicky has no module: it is a plain `[probe]` with dock macros, and `on_discovered()` retypes it from the macros.

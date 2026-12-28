@@ -62,14 +62,15 @@ class ZOffsetCalibrationPanel : public OverlayBase {
      * @brief Calibration state machine states
      */
     enum class State {
-        IDLE,      ///< Ready to start, showing instructions
-        PROBING,   ///< PROBE_CALIBRATE running
-        ADJUSTING, ///< Interactive Z adjustment phase
-        SAVING,    ///< ACCEPT sent, waiting for SAVE_CONFIG
-        COMPLETE,  ///< Calibration finished successfully
-        ERROR,     ///< Error occurred
-        WARMING,   ///< Bed warming before calibration (6)
-        REVIEW     ///< The accepted result, with Save to Config / Keep for Now / Discard (7)
+        IDLE,        ///< Ready to start, showing instructions
+        PROBING,     ///< PROBE_CALIBRATE running
+        ADJUSTING,   ///< Interactive Z adjustment phase
+        SAVING,      ///< ACCEPT sent, waiting for SAVE_CONFIG
+        COMPLETE,    ///< Calibration finished successfully
+        ERROR,       ///< Error occurred
+        WARMING,     ///< Bed warming before calibration (6)
+        REVIEW,      ///< The accepted result, with Save to Config / Keep for Now / Discard (7)
+        CONSOLE_ONLY ///< No routine to run here: says what to run from the console (8)
     };
 
     ~ZOffsetCalibrationPanel() override;

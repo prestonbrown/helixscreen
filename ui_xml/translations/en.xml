@@ -866,6 +866,7 @@
   <translation tag="Calibrate again" en="Calibrate again"/>
   <translation tag="Calibrate at" en="Calibrate at"/>
   <translation tag="Calibrate bed" en="Calibrate bed"/>
+  <translation tag="Calibrate from the console" en="Calibrate from the console"/>
   <translation tag="Calibrate heater" en="Calibrate heater"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" en="Calibrate input shaping to reduce ringing artifacts in prints"/>
   <translation tag="Calibrate now" en="Calibrate now"/>

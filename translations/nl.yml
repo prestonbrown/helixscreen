@@ -931,6 +931,7 @@ translations:
   Calibrate again: 'Opnieuw kalibreren'
   Calibrate at: Kalibreren bij
   Calibrate bed: Bed kalibreren
+  Calibrate from the console: 'Kalibreren via de console'
   Calibrate heater: Verwarming kalibreren
   Calibrate input shaping to reduce ringing artifacts in prints: Kalibreer input shaping om ringing in prints te verminderen
   Calibrate now: Nu kalibreren

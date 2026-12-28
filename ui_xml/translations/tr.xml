@@ -866,6 +866,7 @@
   <translation tag="Calibrate again" tr="Yeniden kalibre et"/>
   <translation tag="Calibrate at" tr="Kalibrasyon sıcaklığı"/>
   <translation tag="Calibrate bed" tr="Tablayı kalibre et"/>
+  <translation tag="Calibrate from the console" tr="Konsoldan kalibre edin"/>
   <translation tag="Calibrate heater" tr="Isıtıcıyı kalibre et"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" tr="Baskıdaki titreşim izlerini azaltmak için Input Shaping kalibrasyonu yapın"/>
   <translation tag="Calibrate now" tr="Şimdi kalibre et"/>

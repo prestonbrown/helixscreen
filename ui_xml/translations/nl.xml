@@ -866,6 +866,7 @@
   <translation tag="Calibrate again" nl="Opnieuw kalibreren"/>
   <translation tag="Calibrate at" nl="Kalibreren bij"/>
   <translation tag="Calibrate bed" nl="Bed kalibreren"/>
+  <translation tag="Calibrate from the console" nl="Kalibreren via de console"/>
   <translation tag="Calibrate heater" nl="Verwarming kalibreren"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" nl="Kalibreer input shaping om ringing in prints te verminderen"/>
   <translation tag="Calibrate now" nl="Nu kalibreren"/>

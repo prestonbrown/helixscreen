@@ -124,6 +124,7 @@ class ProbeOverlay : public OverlayBase {
     char probe_display_name_buf_[48] = {};
     helix::Subject probe_display_name_{};
     helix::Subject probe_accuracy_missing_{};
+    helix::Subject probe_zoffset_console_only_{};
 
     char probe_type_label_buf_[64] = {};
     helix::Subject probe_type_label_{};

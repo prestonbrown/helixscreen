@@ -866,6 +866,7 @@
   <translation tag="Calibrate again" zh="重新校准"/>
   <translation tag="Calibrate at" zh="校准温度"/>
   <translation tag="Calibrate bed" zh="校准热床"/>
+  <translation tag="Calibrate from the console" zh="在控制台中校准"/>
   <translation tag="Calibrate heater" zh="校准加热器"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" zh="校准输入整形以减少打印中的振纹"/>
   <translation tag="Calibrate now" zh="立即校准"/>

@@ -8,6 +8,7 @@
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
+#include "ui_panel_console.h"
 #include "ui_temperature_utils.h"
 
 #include "ams_error.h"
@@ -144,6 +145,12 @@ void ZOffsetCalibrationPanel::init_subjects() {
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_result_discard(); }},
             {"on_zoffset_done_clicked",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_done_clicked(); }},
+            {"on_zoffset_console_clicked",
+             [](lv_event_t*) {
+#if HELIX_HAS_CONSOLE
+                 get_global_console_panel().show(lv_screen_active());
+#endif
+             }},
             {"on_zoffset_retry_clicked",
              [](lv_event_t*) { get_global_zoffset_cal_panel().handle_retry_clicked(); }},
             {"on_zoffset_continue_clicked",
@@ -434,7 +441,8 @@ void ZOffsetCalibrationPanel::set_state(State new_state) {
     if (new_state == State::ADJUSTING && old_state != State::ADJUSTING) {
         begin_adjust_session(old_state == State::PROBING);
     }
-    if (new_state == State::IDLE || new_state == State::COMPLETE || new_state == State::ERROR) {
+    if (new_state == State::IDLE || new_state == State::COMPLETE || new_state == State::ERROR ||
+        new_state == State::CONSOLE_ONLY) {
         latched_strategy_.reset();
         // Every way a run ends lands here, and the panel can stay open afterwards.
         turn_off_bed_if_needed();
@@ -469,6 +477,7 @@ void ZOffsetCalibrationPanel::set_state(State new_state) {
     case State::ERROR:
     case State::IDLE:
     case State::REVIEW:
+    case State::CONSOLE_ONLY:
         operation_guard_.end();
         end_saving_restart_watch();
         save_restart_latch_.reset(); // Leaving SAVING — a later save starts clean
@@ -580,9 +589,7 @@ bool ZOffsetCalibrationPanel::show_console_only_notice() {
     if (!probe || !zoffset_cal::console_calibration_only(run_strategy(), probe->type)) {
         return false;
     }
-    on_calibration_result(false,
-                          lv_tr("Calibrate Eddy NG from the console: run PROBE_EDDY_NG_SETUP, "
-                                "then SAVE_CONFIG."));
+    set_state(State::CONSOLE_ONLY);
     return true;
 }
 

@@ -968,6 +968,7 @@ translations:
   Calibrate again: 'Recalibrer'
   Calibrate at: Calibrer à
   Calibrate bed: Calibrer le plateau
+  Calibrate from the console: 'Calibrer depuis la console'
   Calibrate heater: Calibrer le chauffage
   Calibrate input shaping to reduce ringing artifacts in prints: Calibrer l'input shaping pour réduire les artefacts d'ondulation
   Calibrate now: 'Calibrer maintenant'

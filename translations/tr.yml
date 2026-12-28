@@ -928,6 +928,7 @@ translations:
   Calibrate again: 'Yeniden kalibre et'
   "Calibrate at": "Kalibrasyon sıcaklığı"
   "Calibrate bed": "Tablayı kalibre et"
+  Calibrate from the console: 'Konsoldan kalibre edin'
   "Calibrate heater": "Isıtıcıyı kalibre et"
   "Calibrate input shaping to reduce ringing artifacts in prints": "Baskıdaki titreşim izlerini azaltmak için Input Shaping kalibrasyonu yapın"
   "Calibrate now": "Şimdi kalibre et"

@@ -866,6 +866,7 @@
   <translation tag="Calibrate again" ja="再キャリブレーション"/>
   <translation tag="Calibrate at" ja="キャリブレーション温度"/>
   <translation tag="Calibrate bed" ja="ベッドをキャリブレート"/>
+  <translation tag="Calibrate from the console" ja="コンソールでキャリブレーション"/>
   <translation tag="Calibrate heater" ja="ヒーターを校正"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" ja="入力シェーピングをキャリブレートして印刷のリンギングを軽減します"/>
   <translation tag="Calibrate now" ja="今すぐキャリブレーション"/>

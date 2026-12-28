@@ -931,6 +931,7 @@ translations:
   Calibrate again: 'Ricalibra'
   Calibrate at: Calibra a
   Calibrate bed: Calibra piano
+  Calibrate from the console: 'Calibra dalla console'
   Calibrate heater: Calibra riscaldatore
   Calibrate input shaping to reduce ringing artifacts in prints: Calibra input shaping per ridurre artefatti di ringing nelle stampe
   Calibrate now: 'Calibra ora'

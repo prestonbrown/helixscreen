@@ -259,6 +259,23 @@ std::string probe_object_owner(const std::vector<SensorEntry>& entries,
     return candidates.size() == 1 ? candidates.front() : std::string();
 }
 
+// Eddy NG's nozzle alignment sensor is a probe_eddy_ng section too, but never
+// registers Klipper's probe object.
+void drop_nozzle_sensors(std::vector<SensorEntry>& entries, const PrinterDiscovery& hw) {
+    entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                 [&hw](const SensorEntry& e) {
+                                     const nlohmann::json* section = hw.section(e.klipper_name);
+                                     if (type_of(e) != ProbeSensorType::EDDY_NG ||
+                                         section == nullptr || !section->is_object()) {
+                                         return false;
+                                     }
+                                     const auto it = section->find("bigfoot");
+                                     return it != section->end() &&
+                                            helix::json_util::as_bool(*it, false);
+                                 }),
+                  entries.end());
+}
+
 void drop_alias_objects(std::vector<SensorEntry>& entries) {
     AliasRule rule;
     for (const auto& entry : entries) {
@@ -312,6 +329,7 @@ std::optional<float> seeded_z_offset(const std::string& name, const FoldedSectio
 
 void ProbeSensorManager::on_discovered(const PrinterDiscovery& hw) {
     auto& entries = entries_locked();
+    drop_nozzle_sensors(entries, hw);
     const FoldedSections folded = fold_config_sections(entries, hw);
     folded_probe_ = folded.probe;
     folded_z_offsets_.clear();

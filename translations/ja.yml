@@ -931,6 +931,7 @@ translations:
   Calibrate again: '再キャリブレーション'
   Calibrate at: キャリブレーション温度
   Calibrate bed: ベッドをキャリブレート
+  Calibrate from the console: 'コンソールでキャリブレーション'
   Calibrate heater: ヒーターを校正
   Calibrate input shaping to reduce ringing artifacts in prints: 入力シェーピングをキャリブレートして印刷のリンギングを軽減します
   Calibrate now: '今すぐキャリブレーション'

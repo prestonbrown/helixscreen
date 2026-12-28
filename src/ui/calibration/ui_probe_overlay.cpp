@@ -32,6 +32,7 @@
 #include "setting_rules.h"
 #include "toolhead_homing.h"
 #include "ui/ui_widget_helpers.h"
+#include "z_offset_calibration_approach.h"
 
 #include <spdlog/spdlog.h>
 
@@ -281,6 +282,7 @@ void ProbeOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(probe_is_klicky_, 0, "probe_is_klicky", subjects_);
 
     UI_MANAGED_SUBJECT_INT(probe_accuracy_missing_, 0, "probe_accuracy_missing", subjects_);
+    UI_MANAGED_SUBJECT_INT(probe_zoffset_console_only_, 0, "probe_zoffset_console_only", subjects_);
 
     // Config display subjects
     UI_MANAGED_SUBJECT_INT(probe_config_loaded_, 0, "probe_config_loaded", subjects_);
@@ -438,6 +440,15 @@ void ProbeOverlay::update_display_subjects() {
 
     // Set Klicky detection flag for generic panel visibility binding
     lv_subject_set_int(&probe_is_klicky_, sensor.type == ProbeSensorType::KLICKY ? 1 : 0);
+
+    lv_subject_set_int(
+        &probe_zoffset_console_only_,
+        helix::zoffset_cal::console_calibration_only(
+            helix::zoffset_cal::run_strategy(
+                get_printer_state().profile_state().z_offset_calibration_strategy(), sensor.type),
+            sensor.type)
+            ? 1
+            : 0);
 
     // Eddy NG has PROBE_ACCURACY only where the host ships Klipper's probe
     // helper, so the command list decides whether the button shows.
