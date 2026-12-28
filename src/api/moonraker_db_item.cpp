@@ -34,4 +34,18 @@ void post_item_if_changed(IMoonrakerAPI& api, const std::string& namespace_name,
         [post](const MoonrakerError&) { post(); });
 }
 
+void read_item_for_update(IMoonrakerAPI& api, const std::string& namespace_name,
+                          const std::string& key,
+                          helix::SharedCallback<void(const nlohmann::json&)> on_record,
+                          helix::SharedCallback<void(const MoonrakerError&)> on_unreadable) {
+    api.database_get_item(namespace_name, key, on_record,
+                          [on_record, on_unreadable](const MoonrakerError& err) {
+                              if (err.is_not_found()) {
+                                  on_record(nlohmann::json());
+                              } else {
+                                  on_unreadable(err);
+                              }
+                          });
+}
+
 } // namespace helix

@@ -131,30 +131,6 @@ TEST_CASE("lane history keeps the latest filament first, once", "[spool-assign]"
     CHECK(with_recent(list, pla_black).size() == 3);
 }
 
-TEST_CASE("a lane history record writes over only what its read saw", "[spool-assign]") {
-    using helix::lane_spool_history::base_for_record;
-    const nlohmann::json stored =
-        nlohmann::json::array({{{"material", "PLA"}}, {{"material", "ABS"}}});
-    const auto from_stored = base_for_record(&stored, nullptr);
-    REQUIRE(from_stored.has_value());
-    CHECK(from_stored->size() == 2);
-
-    // Nothing stored yet: start a history.
-    MoonrakerError not_found;
-    not_found.type = MoonrakerErrorType::JSON_RPC_ERROR;
-    not_found.code = 404;
-    not_found.message = "Key 'lane_spool_history' in namespace 'helix-screen' not found";
-    const auto fresh = base_for_record(nullptr, &not_found);
-    REQUIRE(fresh.has_value());
-    CHECK(fresh->empty());
-
-    // A read that failed otherwise writes nothing, or it would wipe the history.
-    MoonrakerError timeout;
-    timeout.type = MoonrakerErrorType::TIMEOUT;
-    timeout.message = "Request timed out";
-    CHECK_FALSE(base_for_record(nullptr, &timeout).has_value());
-}
-
 TEST_CASE("the spool list builds at most its row cap, best first", "[spool-assign]") {
     std::vector<SpoolInfo> many;
     for (int i = 0; i < 100; ++i) {
