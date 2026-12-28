@@ -74,6 +74,13 @@ TEST_CASE("PrinterProfileState publishes each database printer's Z-offset strate
     CHECK(profile.z_offset_cal_refused());
     CHECK(lv_subject_get_int(profile.get_z_offset_cal_refused_subject()) == 1);
 
+    // Every M1D print start measures Z again: nothing to calibrate or save by hand.
+    REQUIRE(profile.set_printer_type("Sovol M1D Advanced", true, false));
+    CHECK(profile.z_offset_cal_refused());
+    CHECK(can_save() == 0);
+    CHECK(hint() == H::TEMPORARY);
+    REQUIRE(profile.set_printer_type("Snapmaker U1", true, false));
+
     // A provider latching later already saves: no Save step of ours on top.
     REQUIRE(profile.set_external_persistence(true));
     REQUIRE(profile.set_printer_type("Snapmaker U1", true, false));

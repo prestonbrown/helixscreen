@@ -581,7 +581,10 @@ static zoffset_cal::ApproachInputs approach_inputs(IMoonrakerAPI& api, PrinterSt
 
 /// Why this flow refuses on a printer that applies each head's own Z offset at
 /// pickup: its result is an absolute offset, which would land on the mounted head.
-static std::string per_head_refusal() {
+static std::string refusal_text() {
+    if (!get_printer_state().profile_state().z_offset_reapplied_per_head()) {
+        return lv_tr("This calibration cannot run on this printer.");
+    }
     return lv_tr("Each head keeps its own Z offset on this printer. Use its tool offset "
                  "calibration instead.");
 }
@@ -779,9 +782,9 @@ void ZOffsetCalibrationPanel::start_once_bed_clear() {
     }
 
     if (get_printer_state().profile_state().z_offset_cal_refused()) {
-        spdlog::warn("[ZOffsetCal] Refusing to start: each head's own Z offset is applied at "
-                     "pickup");
-        on_calibration_result(false, per_head_refusal());
+        spdlog::warn("[ZOffsetCal] Refusing to start: a calibrated offset would not hold on this "
+                     "printer");
+        on_calibration_result(false, refusal_text());
         return;
     }
 
@@ -1168,9 +1171,9 @@ void ZOffsetCalibrationPanel::send_accept() {
     // Reachable without Start: a manual probe already running at connect opens
     // this panel in ADJUSTING. Its result would land on the mounted head.
     if (get_printer_state().profile_state().z_offset_cal_refused()) {
-        spdlog::warn("[ZOffsetCal] Refusing to accept: each head's own Z offset is applied at "
-                     "pickup");
-        on_calibration_result(false, per_head_refusal());
+        spdlog::warn("[ZOffsetCal] Refusing to accept: a calibrated offset would not hold on this "
+                     "printer");
+        on_calibration_result(false, refusal_text());
         return;
     }
 

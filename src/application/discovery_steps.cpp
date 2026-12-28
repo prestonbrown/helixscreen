@@ -151,9 +151,10 @@ void manual_probe_autoopen_step(DiscoveryContext& ctx) {
             lv_subject_get_int(ps.calibration_state().get_manual_probe_active_subject());
         spdlog::info("[Application] Checking manual_probe at startup: is_active={}", probe_active);
         if (probe_active == 1 && ps.profile_state().z_offset_cal_refused()) {
-            // Accepting there ends in an absolute offset on the mounted head.
+            // Accepting there ends in an offset the printer drops or mixes up between
+            // heads; the firmware's own calibration can be what is probing.
             spdlog::info("[Application] Manual probe active at startup, not opening Z-Offset "
-                         "Calibration: this printer applies each head's own Z offset at pickup");
+                         "Calibration: a calibrated offset would not hold on this printer");
             return;
         }
         if (probe_active == 1) {

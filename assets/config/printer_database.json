@@ -6458,6 +6458,9 @@
       "calibration": {
         "bed_mesh_gcode": "BED_MESH_CALIBRATE PROFILE=default"
       },
+      "_z_offset_comment": "START_PRINT touches the bed with the nozzle, sets the Z offset to 0 and rebuilds the probe's height map, so neither a paper test nor an adjustment outlives the next print start. Saving one would move the probe's trigger height instead.",
+      "z_offset_calibration_strategy": "firmware_managed",
+      "z_offset_persists": false,
       "heuristics": [
         {
           "type": "object_required",
@@ -6514,6 +6517,9 @@
       "calibration": {
         "bed_mesh_gcode": "BED_MESH_CALIBRATE PROFILE=default"
       },
+      "_z_offset_comment": "START_PRINT touches the bed with the nozzle, sets the Z offset to 0 and rebuilds the probe's height map, so neither a paper test nor an adjustment outlives the next print start. Saving one would move the probe's trigger height instead.",
+      "z_offset_calibration_strategy": "firmware_managed",
+      "z_offset_persists": false,
       "heuristics": [
         {
           "type": "object_required",

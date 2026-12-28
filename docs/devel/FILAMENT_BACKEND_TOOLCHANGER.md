@@ -447,6 +447,11 @@ switches on from the Klipper object list, and no other printer matches.
 - **Pressure advance** belongs to the shared motor, so the lane applier leaves T1-T6 alone and the
   tuner refuses them: a nozzle's status reports no value to read back, and a saved value would
   change all six.
+- **Z offset** is not calibrated or saved by hand: `START_PRINT` touches the bed with the nozzle,
+  zeroes the offset and rebuilds the probe's height map. The database says so
+  (`firmware_managed`, `z_offset_persists: false`), so Tune calls an adjustment temporary.
+- **`G28` on a printer whose eddy probe was never calibrated** runs Sovol's probe calibration and
+  `SAVE_CONFIG`, so Klipper restarts after that first home.
 - **Extrusion minimum** is never under 170 C: the stock config sets `min_extrude_temp: 0`, so the
   row in `src/printer/tool_heaters.cpp` supplies the floor `extrusion_floor_c()` applies.
 - **The heated chamber** is `heater_generic chamber_temp`, on an optional board: the Essential has

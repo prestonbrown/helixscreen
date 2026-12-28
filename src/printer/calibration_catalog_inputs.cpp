@@ -78,7 +78,7 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
     in.has_extruder_drive = state.get_discovery().extruder_drive(
                                 state.temperature_state().active_extruder_name()) != nullptr;
 #endif
-    in.z_offset_reapplied_per_head = profile.z_offset_reapplied_per_head();
+    in.z_offset_cal_refused = profile.z_offset_cal_refused();
     in.z_strategy = profile.z_offset_calibration_strategy();
     in.scanning_probe = z_probe_scans();
     if (IMoonrakerAPI* api = get_moonraker_api(); api && api->advanced().has_bed_mesh()) {

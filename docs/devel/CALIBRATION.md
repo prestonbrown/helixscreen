@@ -108,7 +108,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `belt_tension` | Belt tension | Recommended | the same |
 | `cutter` | Cutter position | Recommended | the same |
 | `probe_scan_calibration` | Probe scan calibration | Recommended | the same |
-| `z_offset` | Z offset | Recommended | a probe, the printer does not re-apply a Z offset per head, and the tool offset calibration does not already set the reference tool's Z |
+| `z_offset` | Z offset | Recommended | a probe, the offset would hold (`z_offset_cal_refused()`: not re-applied per head, not dropped by the firmware at the next print), and the tool offset calibration does not already set the reference tool's Z |
 | `heaters` | Heaters | Recommended | always |
 | `bed_mesh` | Bed mesh | Recommended | `HasBedMesh` |
 | `input_shaper` | Input shaper | Recommended | `HasAccelerometer` |
