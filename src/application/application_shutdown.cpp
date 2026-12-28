@@ -42,8 +42,12 @@ void Application::shutdown() {
     m_async_lifetime.invalidate();
     helix::WifiLinkMonitor::instance().stop();
 
-    // Clean shutdown means no crash loop -- remove the marker file
-    helix::clear_crash_marker(crash_marker_path());
+    // Clean shutdown means no crash loop -- remove the marker file. A one-shot command
+    // (--version, --send-debug-bundle) never took the lock, and the count of a crash-looping
+    // app beside it is not its to clear.
+    if (m_lock_fd >= 0) {
+        helix::clear_crash_marker(crash_marker_path());
+    }
 
     // Crash handler stays installed through teardown so any SIGBUS/SIGSEGV
     // during widget deletion, observer cleanup, or lv_deinit still produces
