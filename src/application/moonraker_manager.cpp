@@ -833,10 +833,16 @@ void MoonrakerManager::present_event(const MoonrakerEvent& evt) {
     }
 
     case helix::MoonrakerEventRoute::HistoryWarning: {
-        // Once per text per app run, across reconnects and Klipper restarts; the
-        // cap bounds a server whose warnings carry changing text. Main thread only.
+        // Once per text while one printer stays active, across reconnects and Klipper
+        // restarts; the cap bounds a server whose warnings carry changing text. Main
+        // thread only.
         constexpr size_t kMaxShownWarnings = 20;
         static std::unordered_set<std::string> shown;
+        static std::string shown_for;
+        if (auto printer = Config::get_instance()->get_active_printer_id(); printer != shown_for) {
+            shown.clear();
+            shown_for = std::move(printer);
+        }
         if (shown.size() < kMaxShownWarnings && shown.insert(evt.message).second) {
             helix::ui::notification_history_only(ToastSeverity::WARNING, lv_tr(decision.title_tag),
                                                  evt.message.c_str());
