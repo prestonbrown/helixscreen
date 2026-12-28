@@ -5,6 +5,18 @@ K stepper in the print Tune overlay. Issue: prestonbrown/helixscreen#982. The au
 firmware-measured calibration is a separate screen (`include/ui_panel_calibration_pa.h`,
 `helix::pacal`); HelixScreen applies nothing from it, the printer does or you copy the value to the slicer.
 
+## Closed lists: ask Preston first
+
+No new measuring method, and no new place a value is stored or read from, without Preston's yes.
+
+- **Methods:** the printed tower judged by eye (linear; guided nonlinear on Kalico
+  `bleeding-edge-v2`), the firmware's own measurement (`include/pa_calibration.h`, the
+  FlashForge sweep included), the HelixPrint nozzle force gauge (`pa_gauge`).
+- **Read from** ([order](#which-value-applies)): print file, lane record, Spoolman filament
+  extra, material default in `[save_variables]`, printer.cfg.
+- **Also written to:** Moonraker `helix-screen/pressure_advance` (for other clients) and
+  calibration history.
+
 ## Key files
 
 | File | Role |
