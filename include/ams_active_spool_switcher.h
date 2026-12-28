@@ -11,6 +11,9 @@
 
 #pragma once
 
+#include <string>
+#include <vector>
+
 namespace helix {
 
 class IActiveSpoolSwitcherReport {
@@ -18,6 +21,11 @@ class IActiveSpoolSwitcherReport {
     /// Whether a `lane_status` or `lane_tags <name>` object reports that its publisher
     /// switches the active spool (Lane Status Spec §6.3). False until one says so.
     [[nodiscard]] virtual bool component_switches_active_spool() const = 0;
+
+    /// A discovery listed @p printer_objects: what an object no longer there said is
+    /// forgotten. A lost connection forgets nothing, so nothing is sent on a reconnect
+    /// before the first status arrives. Main thread.
+    virtual void retain_switchers(const std::vector<std::string>& printer_objects) = 0;
 
   protected:
     ~IActiveSpoolSwitcherReport() = default;

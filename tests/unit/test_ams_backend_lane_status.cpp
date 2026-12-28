@@ -11,6 +11,7 @@
 #include "ams_error.h"
 #include "ams_types.h"
 #include "core/update_queue.h"
+#include "lane_source_store.h"
 #include "lane_status_parse.h"
 #include "printer_discovery.h"
 #include "test_helpers/registered_backend.h"
@@ -197,6 +198,22 @@ TEST_CASE_METHOD(HelixTestFixture, "every lane_data field lands on its lane",
     CHECK(slot.mapped_tool == 3);                          // tool
     CHECK(slot.status == SlotStatus::AVAILABLE);           // loaded: true
     CHECK(b.get_slot_info(2).status == SlotStatus::EMPTY); // loaded: false
+
+    // An unlink is confirmed by the record naming no spool. Another field typed beside it
+    // is not sent, and the edit says so.
+    b.feed({{"capabilities", {"set_spool_id"}}});
+    const auto before = b.get_slot_info(0);
+    auto unlinked = before;
+    unlinked.clear_spoolman_link();
+    unlinked.material = "ABS";
+    const auto result = b.commit_user_edit(0, before, unlinked);
+    CHECK(result.partially_applied);
+    CHECK(b.commands == std::vector<std::string>{"SET_SPOOL_ID LANE=E1 SPOOL_ID="});
+    full["spool_id"] = nullptr;
+    b.adopt_records({{"T3", full}});
+    CHECK_FALSE(helix::ams::lane_sources(reg.lane(0)).pending.has_value());
+    CHECK(b.get_slot_info(0).spoolman_id == 0);
+    CHECK(b.get_slot_info(0).material == "PETG");
 }
 
 // Absent, extra and foreign data

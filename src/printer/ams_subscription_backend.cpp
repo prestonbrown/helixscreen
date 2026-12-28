@@ -160,9 +160,15 @@ bool AmsSubscriptionBackend::component_switches_active_spool() const {
     return lane_tags_.switches_active_spool();
 }
 
-void AmsSubscriptionBackend::on_connection_lost() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    lane_tags_.forget_switchers();
+void AmsSubscriptionBackend::retain_switchers(const std::vector<std::string>& printer_objects) {
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        changed = lane_tags_.retain_switchers(printer_objects);
+    }
+    if (changed) {
+        emit_event(EVENT_STATE_CHANGED);
+    }
 }
 
 std::optional<helix::lane_tags::LaneTag> AmsSubscriptionBackend::lane_tag(int slot_index) const {

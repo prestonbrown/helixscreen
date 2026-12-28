@@ -91,7 +91,9 @@ error stands until the producer clears it.
 **The producer owns its records** ("one writer per machine", SPEC.md §5), so
 this backend writes nothing to `lane_data`: the spool link goes through
 `SET_SPOOL_ID`, any other edit and Clear are refused, and a weight or Spoolman
-update is not persisted.
+update is not persisted. Only the link waits for an echo: the record naming the
+spool, or none, confirms it. A user's edit of another field in the same save is
+not sent and the save reports itself partly applied.
 
 Who sets Moonraker's active spool is `HELIXPRINT_PLUGIN.md`, filament accounting.
 A producer of another backend's printer is subscribed for

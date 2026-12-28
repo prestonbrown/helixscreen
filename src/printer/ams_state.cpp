@@ -13,6 +13,7 @@
 
 #include "ams_state.h"
 
+#include "ams_active_spool_switcher.h"
 #include "ams_backend_registry.h"
 #include "ams_bypass_policy.h"
 #include "ams_dryer.h"
@@ -311,6 +312,14 @@ AmsState::~AmsState() {
 
 void AmsState::init_backend_from_hardware(const helix::PrinterDiscovery& hardware,
                                           IMoonrakerAPI* api, IMoonrakerClient* client) {
+    // A backend outlives a Klipper restart, which can remove the object that said it
+    // switches the active spool.
+    for (const auto& backend : registry_.backends()) {
+        if (auto* report = backend ? backend->as<IActiveSpoolSwitcherReport>() : nullptr) {
+            report->retain_switchers(hardware.printer_objects());
+        }
+    }
+
     const auto& systems = hardware.detected_ams_systems();
     if (systems.empty()) {
         spdlog::debug("[AMS State] No AMS systems detected, skipping");

@@ -135,10 +135,9 @@ class Board {
         return !switchers_.empty();
     }
 
-    /// Drop what sources said about switching the active spool; tags are kept.
-    void forget_switchers() {
-        switchers_.clear();
-    }
+    /// Forget what a source said about switching the active spool when its object is
+    /// not among @p printer_objects. Returns true when switches_active_spool() changed.
+    bool retain_switchers(const std::vector<std::string>& printer_objects);
 
     void clear();
 

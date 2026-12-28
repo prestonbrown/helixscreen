@@ -18,7 +18,7 @@
     {"name": "SpoolLink and T<n> macros that set the spool", "backend": "Snapmaker U1", "spoolman_mode": null, "spoolman": true,
      "manages_active_spool": false, "printer_switches_active_spool": true, "macros_set_active_spool": true, "owner": "printer"},
     {"name": "Happy Hare, a lane_status object says it switches", "backend": "Happy Hare", "spoolman_mode": "push", "spoolman": true,
-     "manages_active_spool": true, "printer_switches_active_spool": true, "macros_set_active_spool": false, "owner": "printer"},
+     "manages_active_spool": true, "printer_switches_active_spool": true, "macros_set_active_spool": false, "component_switches_active_spool": true, "owner": "printer"},
     {"name": "CFS", "backend": "CFS", "spoolman_mode": null, "spoolman": true,
      "manages_active_spool": false, "printer_switches_active_spool": false, "macros_set_active_spool": false, "owner": "helix"},
     {"name": "ACE", "backend": "ACE", "spoolman_mode": null, "spoolman": true,

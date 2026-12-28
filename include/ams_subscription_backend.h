@@ -128,9 +128,7 @@ class AmsSubscriptionBackend : public AmsBackend, public helix::IActiveSpoolSwit
         }
         return AmsBackend::capability(tag);
     }
-    /// Forgets who switches the active spool: the reconnect's first status says it again.
-    /// An override calls this.
-    void on_connection_lost() override;
+    void retain_switchers(const std::vector<std::string>& printer_objects) override;
 
     /// For a backend that implements IEditFollowUp: refuses while a print holds the printer, paused
     /// included, then do_run_edit_follow_up().

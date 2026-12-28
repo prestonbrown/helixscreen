@@ -154,6 +154,16 @@ void Board::fold_switcher(const std::string& source, const json& fields) {
     }
 }
 
+bool Board::retain_switchers(const std::vector<std::string>& printer_objects) {
+    const bool switched = switches_active_spool();
+    for (auto it = switchers_.begin(); it != switchers_.end();) {
+        const bool listed =
+            std::find(printer_objects.begin(), printer_objects.end(), *it) != printer_objects.end();
+        it = listed ? std::next(it) : switchers_.erase(it);
+    }
+    return switched != switches_active_spool();
+}
+
 bool Board::apply(const json& status) {
     if (!status.is_object()) {
         return false;

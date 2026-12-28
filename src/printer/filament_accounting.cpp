@@ -22,15 +22,18 @@ using nlohmann::json;
 
 ActiveSpoolOwner active_spool_owner(bool spoolman, bool manages_active_spool,
                                     bool printer_switches_active_spool,
-                                    bool macros_set_active_spool) {
+                                    bool macros_set_active_spool, bool component_switches) {
     if (!spoolman) {
         return ActiveSpoolOwner::NoSpoolman;
     }
-    if (printer_switches_active_spool) {
+    if (component_switches) {
         return ActiveSpoolOwner::Printer;
     }
     if (manages_active_spool) {
         return ActiveSpoolOwner::Backend;
+    }
+    if (printer_switches_active_spool) {
+        return ActiveSpoolOwner::Printer;
     }
     if (macros_set_active_spool) {
         return ActiveSpoolOwner::Macros;
@@ -108,7 +111,8 @@ bool printer_switches_active_spool(const PrinterDiscovery& hw, bool component_sw
 }
 
 json filament_spools_record(bool manages_active_spool, bool printer_switches_active_spool,
-                            bool macros_set_active_spool, const std::vector<FeedSignal>& signals) {
+                            bool macros_set_active_spool, const std::vector<FeedSignal>& signals,
+                            bool component_switches) {
     json list = json::array();
     for (const FeedSignal& sig : signals) {
         json_util::ObjectBuilder values;
@@ -124,6 +128,7 @@ json filament_spools_record(bool manages_active_spool, bool printer_switches_act
         .add("manages_active_spool", manages_active_spool)
         .add("printer_switches_active_spool", printer_switches_active_spool)
         .add("macros_set_active_spool", macros_set_active_spool)
+        .add("component_switches_active_spool", component_switches)
         .add("signals", std::move(list));
     return record.build();
 }

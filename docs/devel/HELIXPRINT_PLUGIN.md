@@ -843,7 +843,8 @@ Who already switches the active spool (source survey, 2026-10-20):
 | `src/ui/print/ui_panel_history_list.cpp#fetch_spool_usage` | History detail's Spools lines |
 
 **Records.** The app writes `helix-screen` / `filament_spools` = `{"version": 1,
-"manages_active_spool", "printer_switches_active_spool", "macros_set_active_spool", "signals":
+"manages_active_spool", "printer_switches_active_spool", "macros_set_active_spool",
+"component_switches_active_spool", "signals":
 [{"object", "path", "values": {"<key>": {"tool", "lane", "spool_id" (null = unlinked),
 "grams_per_mm"?}}}]}`, so the plugin learns no backend. Signals come from each backend's
 `feed_slot_signals()` (slot -> `get_slot_info()` spool, `mapped_tool`, density from the
@@ -894,13 +895,15 @@ stored record, the live ledger (`status: "in_progress"`) of the job printing, or
   after an uncounted job starts fresh.
 
 **Decisions.**
-- `active_spool_owner(spoolman, manages, printer_switches, macros)`: NoSpoolman, Printer,
-  Backend, Macros or Helix, first match. `printer_switches_active_spool(hw, component_switches)`
+- `active_spool_owner(spoolman, manages, printer_switches, macros, component_switches)`:
+  NoSpoolman, Printer (a component reports it), Backend, Printer (SpoolLink), Macros or Helix,
+  first match. `printer_switches_active_spool(hw, component_switches)`
   is the one place that knows what switches: SpoolLink (`PrinterDiscovery::has_spoollink()`: a
   `spoollink` object or `[spoollink]` section), or a `lane_status` or `lane_tags <name>` object
   reporting `switches_active_spool: true` (Lane Status Spec §6.3). The live value is
   `IActiveSpoolSwitcherReport::component_switches_active_spool()`: false until reported, kept over a frame
-  without the key, forgotten on a lost connection, and a change republishes `filament_spools`.
+  without the key and across a lost connection, forgotten when a discovery no longer lists the
+  object, and a change republishes `filament_spools`.
   `printer_switches_active_spool_now()` gathers both inputs. Pinned by `cases.json` `ownership`.
 - **Automatic switches** (the plugin, the app fallback, `AmsState::sync_current_loaded_from_backend`
   on a lane load, both AmsPanel posts) act only for Helix (`helix_sets_active_spool`).
