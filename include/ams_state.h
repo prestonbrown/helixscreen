@@ -2379,6 +2379,8 @@ class AmsState {
     read_unclaimed_toolhead(AmsBackend* backend, const AmsSystemInfo& info);
     /// A new primary backend: no prompt until its startup grace is over.
     void restart_unclaimed_toolhead_grace();
+    /// No prompt until the startup grace is over; one already answered stays so.
+    void start_unclaimed_toolhead_grace();
     /// Write what start_legacy_spool_import() read, each half once its lanes
     /// are read. Runs after every sync and bypass read. Main thread.
     void run_legacy_spool_import();

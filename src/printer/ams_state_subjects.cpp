@@ -734,6 +734,7 @@ void AmsState::install_klippy_state_observer() {
             if (!backend) {
                 return;
             }
+            self->start_unclaimed_toolhead_grace();
             if (restarted) {
                 backend->on_klipper_restarted();
             }
