@@ -313,17 +313,13 @@ static void notify_label_spread(AmsSlotData* data) {
         helix::ui::ams_lane_spool_notify(data->lane_spool);
 }
 
-/// What is left on the spool ("212m" or "412 g"), hidden while the lane has neither.
+/// What is left on the spool ("212m" or "412 g"), "" while the lane has neither. Whether the line
+/// shows at all is the row's layout's to say (ams_slot_show_remaining()).
 static void apply_lane_remaining(AmsSlotData* data, const char* text) {
     if (!data || !data->lane_remaining)
         return;
-    const bool has = text && text[0] != '\0';
-    const bool had = lv_label_get_text(data->lane_remaining)[0] != '\0';
     // DECLARATIVE_OK: per-slot subject whose index arrives after view creation
-    lv_label_set_text(data->lane_remaining, has ? text : "");
-    // A new number alone leaves the line as the layout put it: it hides lines with no room.
-    if (has != had)
-        lv_obj_set_hidden(data->lane_remaining, !has);
+    lv_label_set_text(data->lane_remaining, text ? text : "");
 }
 
 /// The lane's own climate: humidity, or "--" while its sensor has none, and
@@ -1374,6 +1370,29 @@ void helix::ui::ams_slot_set_hit_band(lv_obj_t* obj, const AmsSlotHitBand& band)
     lv_obj_set_ext_click_area(obj, data->hit_band.tube_drop);
 }
 
+int32_t helix::ui::ams_slot_remaining_width(lv_obj_t* obj, const char* text) {
+    const auto* data = get_slot_data(obj);
+    if (!data || !data->lane_remaining)
+        return 0;
+    return helix::ui::text_width(
+        text, lv_obj_get_style_text_font(data->lane_remaining, LV_PART_MAIN),
+        lv_obj_get_style_text_letter_space(data->lane_remaining, LV_PART_MAIN));
+}
+
+void helix::ui::ams_slot_show_remaining(lv_obj_t* obj, bool show) {
+    const auto* data = get_slot_data(obj);
+    if (!data || !data->material_label || !data->lane_remaining ||
+        lv_obj_is_hidden(data->lane_remaining) == !show)
+        return;
+    lv_obj_set_hidden(data->lane_remaining, !show); // DECLARATIVE_OK: measured layout
+    // DECLARATIVE_OK: measured layout; the line stands in the padding
+    lv_obj_set_style_pad_bottom(data->material_label,
+                                show ? lv_font_get_line_height(lv_obj_get_style_text_font(
+                                           data->lane_remaining, LV_PART_MAIN))
+                                     : 0,
+                                LV_PART_MAIN);
+}
+
 // NAMESPACE_OK: the widget's C API, beside its siblings
 void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count, int label_rows,
                                  int spool_rows) {
@@ -1408,8 +1427,12 @@ void ui_ams_slot_set_layout_info(lv_obj_t* obj, int slot_index, int total_count,
             ? lv_obj_get_style_text_font(data->material_label, LV_PART_MAIN)
         : font_name ? lv_xml_get_font(NULL, font_name)
                     : &noto_sans_16;
-    int32_t line_height = lv_font_get_line_height(label_font);
-    const int32_t row_height = helix::ui::ams_stagger_row_height(line_height, bp);
+    // The remaining line stands in the label's own bottom padding.
+    const int32_t remaining_height =
+        data->material_label ? lv_obj_get_style_pad_bottom(data->material_label, LV_PART_MAIN) : 0;
+    const int32_t line_height = lv_font_get_line_height(label_font) + remaining_height;
+    const int32_t row_height =
+        helix::ui::ams_stagger_row_height(line_height - remaining_height, bp) + remaining_height;
     if (data->material_label && (stagger_rows > 1 || spool_rows > 1) && !data->label_spread) {
         // DECLARATIVE_OK: computed font; the stagger rows are sized from it. The
         // label is held to one line, so its height follows the font. Over staggered spools
@@ -1598,6 +1621,7 @@ void ui_ams_slot_detach_layers(lv_obj_t* obj) {
     data->status_badge_bg = nullptr;
     data->slot_badge = nullptr;
     data->material_label = nullptr;
+    data->lane_remaining = nullptr; // inside material_label
     // A leader on the labels layer outlives this slot, but its points live in this slot's
     // data: it must stop reading them before the slot is freed.
     if (data->leader_line && lv_obj_get_parent(data->leader_line) != obj)

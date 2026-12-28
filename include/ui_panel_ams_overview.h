@@ -294,8 +294,8 @@ class AmsOverviewPanel : public PanelBase {
     /// The picks that took effect (helix::ui::unit_art_effective_picks) when the unit view was
     /// laid out.
     std::map<std::string, std::string> laid_out_drawings_;
-    /// helix::ui::lane_tools_layout_key() when the unit view was laid out.
-    std::string laid_out_lane_tools_;
+    /// helix::ui::lane_labels_layout_key() when the unit view was laid out.
+    std::string laid_out_lane_labels_;
 
     // Pages
     std::vector<helix::ui::UnitPage> pages_;

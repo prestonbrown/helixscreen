@@ -94,7 +94,7 @@ struct AmsSlotData {
     lv_obj_t* lane_humidity_drop = nullptr; // The row's drop, filled to the value
     lv_obj_t* lane_temp_row = nullptr;      // Thermometer + value, above the humidity
     lv_obj_t* lane_temp_text = nullptr;
-    lv_obj_t* lane_remaining = nullptr; // Remaining length or grams, under the material
+    lv_obj_t* lane_remaining = nullptr; // Remaining length or grams, inside material_label
     bool show_lane_humidity = false;
     lv_obj_t* drying_badge = nullptr;       // Top-right drying-state badge
     lv_obj_t* drying_icons[4] = {};         // Queued, active, complete, cancelled

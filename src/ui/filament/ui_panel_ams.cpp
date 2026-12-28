@@ -794,7 +794,7 @@ void AmsPanel::setup_slots() {
 
 bool AmsPanel::drawings_changed(const AmsSystemInfo& info) const {
     return helix::ui::unit_art_effective_picks(info) != laid_out_drawings_ ||
-           helix::ui::lane_tools_layout_key(info) != laid_out_lane_tools_;
+           helix::ui::lane_labels_layout_key(info) != laid_out_lane_labels_;
 }
 
 void AmsPanel::create_slots(int count) {
@@ -807,12 +807,12 @@ void AmsPanel::create_slots(int count) {
 
     if (const auto info = AmsState::instance().system_info()) {
         laid_out_drawings_ = helix::ui::unit_art_effective_picks(*info);
-        // A lane's badge changing width changes how many rows the labels take, which sizes
-        // the drawing: sized from nothing, as a fresh open is.
-        if (const std::string tools = helix::ui::lane_tools_layout_key(*info);
-            tools != laid_out_lane_tools_) {
+        // What the labels carry changes how many rows they take and how tall, which sizes the
+        // drawing: sized from nothing, as a fresh open is.
+        if (const std::string labels = helix::ui::lane_labels_layout_key(*info);
+            labels != laid_out_lane_labels_) {
             helix::ui::ams_detail_layout::forget_layout_memory();
-            laid_out_lane_tools_ = tools;
+            laid_out_lane_labels_ = labels;
         }
     }
     auto result = ams_detail_create_slots(detail_widgets_, slot_widgets_, kMaxVisibleSlots,

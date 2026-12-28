@@ -15,7 +15,8 @@
     - lane_humidity: per-lane climate under a per-lane lid: thermometer +
       lane_temp_text when the lane reports a temperature, lane_humidity_icon (a
       humidity_drop the C++ fills to the reading) + lane_humidity_text
-    - lane_remaining: measured remaining length, or a Spoolman spool's grams, under the spool
+    - lane_remaining: measured remaining length, or a Spoolman spool's grams, on a second
+      line inside material_label, so it moves with it
     - spool_container: holds the lane spool widget and the badges
     - lane_spool: ams_lane_spool widget (spool graphic, empty placeholder,
       error glow or dot; renders itself from AmsState's per-slot subjects - C++ only
@@ -82,6 +83,12 @@
                 long_mode="dots" scrollable="false" clickable="true" event_bubble="true">
       <!-- A spool with no material set asks for one, dimmer than a material reads. -->
       <style name="styles.text_tone_muted" selector="user_2"/>
+      <!-- Measured remaining length, or a Spoolman spool's grams. It stands in the label's bottom
+           padding, which C++ makes a line tall where the lanes' lines all fit side by side
+           (ams_slot_show_remaining()), so whatever places the label places both. -->
+      <text_xs name="lane_remaining"
+               text="" translation_tag="" style_text_color="#text_muted" style_text_letter_space="0" align="bottom_mid"
+               style_translate_y="100%" floating="true" hidden="true" clickable="false" event_bubble="true"/>
     </text_small>
 
     <!-- Spool container - holds the lane spool widget and the badges -->
@@ -152,10 +159,5 @@
       </lv_obj>
 
     </lv_obj>
-    <!-- Measured remaining length, or a Spoolman spool's grams, on the tray front under
-         its spool; hidden while the lane has neither -->
-    <text_small name="lane_remaining"
-                text="" translation_tag="" style_text_color="#text_muted" hidden="true" clickable="false"
-                event_bubble="true"/>
   </view>
 </component>

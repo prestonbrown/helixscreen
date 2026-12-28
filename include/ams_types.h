@@ -1481,7 +1481,7 @@ struct SlotInfo {
     }
 
     /**
-     * @brief The line under a lane's spool: the measured length, else the grams
+     * @brief The line under a lane's material: the measured length, else the grams
      *        left on a Spoolman-linked spool, "" when neither is known.
      */
     [[nodiscard]] std::string remaining_lane_text() const {

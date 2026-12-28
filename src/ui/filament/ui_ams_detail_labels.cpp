@@ -488,16 +488,27 @@ int over_lane_label_rows(const helix::ui::WidgetRef slot_widgets[], int count,
     }
     const float row_w = (float)lv_obj_get_content_width(slot_area);
     const float start = (float)(layout.centering_offset + layout.slot_width / 2);
+    const float lo = -start, hi = row_w - start;
     const OverLaneLabelForm form =
-        over_lane_label_form(x, whole, base, one_word, shown, gap, -start, row_w - start);
+        over_lane_label_form(x, whole, base, one_word, shown, gap, lo, hi);
     for (int k = 0; k < shown; ++k) {
         lv_obj_t* slot = slot_widgets[lane_of[k]];
         if (form.short_form)
             whole[k] = base[k];
         need[k] = label_need(slot, form.short_form);
     }
-    return helix::ui::ams_over_lane_label_rows(x, whole, need, shown, gap, -start, row_w - start,
-                                               over_lane_label_max_rows(), form.pack);
+    const int rows = helix::ui::ams_over_lane_label_rows(x, whole, need, shown, gap, lo, hi,
+                                                         over_lane_label_max_rows(), form.pack);
+    // The remaining lines take only room the names leave them: no row more, no name shortened.
+    if (s_tray.remaining_w > 0) {
+        int32_t both[kAmsDetailMaxSlots];
+        for (int k = 0; k < shown; ++k)
+            both[k] = std::max(whole[k], s_tray.remaining_w);
+        if (form.short_form ||
+            !helix::ui::ams_over_lane_labels_fit(x, both, shown, gap, lo, hi, rows, form.pack))
+            s_tray.remaining_w = 0;
+    }
+    return rows;
 }
 
 /// How far below where a lane's tube leaves a drawn unit's bottom edge its sensor band stands:
@@ -852,8 +863,11 @@ int32_t place_unit_labels_pass(bool& dropped_any) {
             continue;
         shown_x[shown] = s_tray.label_x[i];
         s_tray.label_whole_w[i] = label_whole(slot, false);
-        text_w[shown] = s_tray.label_whole_w[i] + label_tag_room(slot);
-        base_w[shown] = label_whole(slot, true) + label_tag_room(slot);
+        // The remaining line under a name takes its room too.
+        text_w[shown] =
+            std::max(s_tray.label_whole_w[i] + label_tag_room(slot), s_tray.remaining_w);
+        base_w[shown] =
+            std::max(label_whole(slot, true) + label_tag_room(slot), s_tray.remaining_w);
         one_word = one_word && label_base_one_word(slot);
         lane_of[shown++] = i;
     }
@@ -892,7 +906,9 @@ int32_t place_unit_labels_pass(bool& dropped_any) {
         lv_obj_t* label = s_tray.slot[i] ? ui_ams_slot_get_material_label(s_tray.slot[i]) : nullptr;
         if (label && lv_obj_get_parent(label) == layer) {
             const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-            label_row_h = std::max(label_row_h, font ? lv_font_get_line_height(font) : 0);
+            label_row_h =
+                std::max(label_row_h, (font ? lv_font_get_line_height(font) : 0) +
+                                          lv_obj_get_style_pad_bottom(label, LV_PART_MAIN));
         }
     }
     for (int k = 0; k < shown && rows > 1 && !s_tray.art; ++k) {
@@ -1135,7 +1151,7 @@ void place_tool_badges() {
         clear_translate(tool);
         lv_obj_update_layout(tool);
         lv_area_t la, layer_area;
-        lv_obj_get_coords(label, &la);
+        lv_obj_get_content_coords(label, &la); // the name's line, not the remaining line under it
         lv_obj_get_coords(layer, &layer_area);
         const int32_t text_right = (la.x1 + la.x2) / 2 + shown_text_width(label) / 2;
         const int32_t x = std::min(text_right, la.x2) + 3;
@@ -1411,55 +1427,6 @@ void helix::ui::ams_detail_place_bypass_spool(lv_obj_t* canvas, BypassSpoolWidge
     keep_env_pill_clear_of_bypass(canvas);
 }
 
-namespace {
-/// Shows the lanes' remaining lines where the lanes stand in one row and the lines all fit side by
-/// side under their spools, and none otherwise. @p bottom gets where a tube may start below each
-/// shown line, INT32_MIN for a lane with none.
-void place_remaining_lines(lv_obj_t* slot_grid, int n, int32_t* bottom) {
-    lv_obj_t* line[kAmsDetailMaxSlots] = {};
-    std::fill_n(bottom, n, INT32_MIN);
-    lv_obj_update_layout(slot_grid);
-    // A front row of spools stands right below the back row's slots: a line there has no room.
-    bool one_row = true;
-    for (int i = 1; i < n; ++i)
-        one_row = one_row && lv_obj_get_y(lv_obj_get_child(slot_grid, i)) ==
-                                 lv_obj_get_y(lv_obj_get_child(slot_grid, 0));
-    for (int i = 0; i < n; ++i) {
-        lv_obj_t* l = lv_obj_find_by_name(lv_obj_get_child(slot_grid, i), "lane_remaining");
-        if (!l || lv_label_get_text(l)[0] == '\0')
-            continue;
-        line[i] = l;
-        // DECLARATIVE_OK: measured layout; a line left out before may fit now.
-        lv_obj_set_hidden(l, !one_row);
-    }
-    lv_obj_update_layout(slot_grid);
-    if (!one_row)
-        return;
-    const int32_t gap = theme_manager_get_spacing("space_xxs");
-    bool fit = true;
-    int32_t last_x2 = INT32_MIN / 2;
-    for (int i = 0; i < n; ++i) {
-        if (!line[i])
-            continue;
-        lv_area_t a;
-        lv_obj_get_coords(line[i], &a);
-        fit = fit && a.x1 >= last_x2 + gap;
-        last_x2 = a.x2;
-        bottom[i] = a.y2 + gap; // the tube's end cap reaches above its start
-    }
-    if (fit)
-        return;
-    std::fill_n(bottom, n, INT32_MIN);
-    for (int i = 0; i < n; ++i) {
-        if (line[i]) {
-            // DECLARATIVE_OK: measured layout, as above.
-            lv_obj_set_hidden(line[i], true);
-        }
-    }
-    lv_obj_update_layout(slot_grid);
-}
-} // namespace
-
 bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid) {
     if (!canvas)
         return false;
@@ -1468,22 +1435,11 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
     int32_t offset = INT32_MIN;
     // How far above the lowest spool's flanges each loose lane leaves its own: a back row's.
     int32_t loose_rise[kAmsDetailMaxSlots] = {};
-    // Each lane's tube starts below its remaining line, where it shows one.
-    int32_t line_bottom[kAmsDetailMaxSlots];
-    std::fill(std::begin(line_bottom), std::end(line_bottom), INT32_MIN);
-    // A unit's drawing hides them.
-    if (slot_grid && !(s_tray.valid && s_tray.art)) {
-        place_remaining_lines(
-            slot_grid, std::min<int>((int)lv_obj_get_child_count(slot_grid), kAmsDetailMaxSlots),
-            line_bottom);
-    }
     if (slot_grid && s_tray.valid && s_tray.container == lv_obj_get_parent(slot_grid)) {
         lv_area_t c, g;
         lv_obj_get_coords(s_tray.container, &c);
         lv_obj_get_coords(slot_grid, &g);
         offset = c.y1 + (int32_t)std::lround(s_tray.box.fb) - g.y1;
-        for (int32_t bottom : line_bottom)
-            offset = std::max(offset, bottom != INT32_MIN ? bottom - g.y1 : bottom);
     } else if (slot_grid && !draws_tray()) {
         // With no housing each lane leaves from under its own spool's flanges, read where the
         // slot grid stands it: a staggered back row's higher than the front's.
@@ -1503,8 +1459,6 @@ bool helix::ui::ams_detail_sync_lane_entry(lv_obj_t* canvas, lv_obj_t* slot_grid
                 !spool_centre(slot, {g.x1, g.y1}, x, y, size))
                 continue;
             bottom[i] = (int32_t)std::lround(y + tray::kSpoolFlangeRadius * size);
-            if (line_bottom[i] != INT32_MIN)
-                bottom[i] = std::max(bottom[i], line_bottom[i] - g.y1);
             offset = std::max(offset, bottom[i]);
         }
         for (int i = 0; i < n; ++i)

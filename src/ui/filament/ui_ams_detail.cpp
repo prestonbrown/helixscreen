@@ -337,9 +337,6 @@ void stagger_spool_rows(helix::ui::WidgetRef slot_widgets[], int count, const Am
             // DECLARATIVE_OK: measured layout; the staggered rows come from the lane count
             lv_obj_set_style_pad_left(slot, inset, LV_PART_MAIN);
             lv_obj_set_style_pad_right(slot, inset, LV_PART_MAIN); // DECLARATIVE_OK: as above
-            // Two rows show no remaining line (ams_detail_sync_lane_entry()).
-            if (lv_obj_t* line = lv_obj_find_by_name(slot, "lane_remaining"))
-                lv_obj_set_hidden(line, true); // DECLARATIVE_OK: as above
         }
     }
     // Measured once, as the slots are made: a back slot that grew afterwards would overlap the
@@ -417,11 +414,43 @@ AmsSlotLayout plan_slot_row(const AmsDetailWidgets& w, const helix::AmsSystemInf
     return helix::ui::ams_detail_slot_layout(available_width, count);
 }
 
-/// Sizes the row's @p count slots, each already told its place in a row of @p layout's spool
-/// rows, to @p layout: spools, label rows, widths, tap bands and the row's place in its
-/// container. Fills in @p layout's label rows.
+/// The room each label of @p unit_index's row keeps for its remaining line, 0 where the row shows
+/// none: no lane has one, the unit is drawn as itself, the spools stand in two rows, or lines all
+/// that wide would not stand side by side at the lanes' pitch. Taken for the longest reading a
+/// spool gives, so a number that changes changes no layout.
+int32_t remaining_line_room(const helix::AmsSystemInfo& info, int unit_index, int slot_offset,
+                            lv_obj_t* any_slot, int count, const AmsSlotLayout& layout) {
+    if (layout.spool_rows > 1 || !any_slot)
+        return 0;
+    int32_t room = 0;
+    for (int i = 0; i < count; ++i) {
+        const helix::SlotInfo* slot = info.get_slot_global(slot_offset + i);
+        const std::string text = slot ? slot->remaining_lane_text() : std::string();
+        if (text.empty())
+            continue;
+        const char* longest = text.back() == 'm' ? "000m" : "0000 g";
+        room = std::max({room, helix::ui::ams_slot_remaining_width(any_slot, text.c_str()),
+                         helix::ui::ams_slot_remaining_width(any_slot, longest)});
+    }
+    const int32_t pitch = layout.slot_width - layout.overlap;
+    if (room == 0 || room > pitch - theme_manager_get_spacing("space_xs") ||
+        unit_view_draws_art(info, unit_index, count))
+        return 0;
+    return room;
+}
+
+/// Lays the row's @p count slots out to @p layout: each one's place in the row, spools, label
+/// rows, widths, tap bands and the row's place in its container. @p remaining_w is the room its
+/// labels keep for their remaining lines (remaining_line_room()). Fills in @p layout's label rows.
 void size_slot_row(AmsDetailWidgets& w, helix::ui::WidgetRef slot_widgets[], int count,
-                   int32_t available_width, AmsSlotLayout& layout) {
+                   int32_t available_width, int32_t remaining_w, AmsSlotLayout& layout) {
+    s_tray.remaining_w = remaining_w;
+    for (int i = 0; i < count; ++i) {
+        if (!slot_widgets[i])
+            continue;
+        helix::ui::ams_slot_show_remaining(slot_widgets[i], remaining_w > 0);
+        ui_ams_slot_set_layout_info(slot_widgets[i], i, count, 0, layout.spool_rows);
+    }
     helix::ui::ams_detail_sync_slot_states(slot_widgets, count);
 
     lv_obj_set_style_pad_column(w.slot_grid, layout.overlap > 0 ? -layout.overlap : 0,
@@ -449,8 +478,11 @@ void size_slot_row(AmsDetailWidgets& w, helix::ui::WidgetRef slot_widgets[], int
             std::max(count > 0 ? 1 : 0, over_lane_label_rows(slot_widgets, count, layout,
                                                              lv_obj_get_parent(w.slot_grid)));
         for (int i = 0; i < count; ++i) {
-            if (slot_widgets[i])
-                ui_ams_slot_set_layout_info(slot_widgets[i], i, count, layout.label_rows);
+            if (!slot_widgets[i])
+                continue;
+            // Counting the label rows gives the remaining lines up where they would cost one.
+            helix::ui::ams_slot_show_remaining(slot_widgets[i], s_tray.remaining_w > 0);
+            ui_ams_slot_set_layout_info(slot_widgets[i], i, count, layout.label_rows);
         }
     }
 
@@ -502,15 +534,16 @@ AmsDetailSlotResult ams_detail_create_slots(AmsDetailWidgets& w,
 
         int global_index = i + slot_offset;
         ui_ams_slot_set_index(slot, global_index);
-        ui_ams_slot_set_layout_info(slot, i, count, 0, result.layout.spool_rows);
-
         slot_widgets[i] = slot;
         lv_obj_set_user_data(slot, reinterpret_cast<void*>(static_cast<intptr_t>(global_index)));
         lv_obj_add_event_cb(slot, click_cb, LV_EVENT_CLICKED, user_data);
     }
 
     result.slot_count = count;
-    size_slot_row(w, slot_widgets, count, available_width, result.layout);
+    size_slot_row(
+        w, slot_widgets, count, available_width,
+        remaining_line_room(info, unit_index, slot_offset, slot_widgets[0], count, result.layout),
+        result.layout);
 
     spdlog::debug("[AmsDetail] Created {} slots (offset={}, width={}, overlap={}, center_pad={}, "
                   "scrolling width={})",
@@ -539,11 +572,12 @@ AmsDetailSlotResult helix::ui::ams_detail_resize_slots(AmsDetailWidgets& w,
     // Two spool rows stagger slots made for them (stagger_spool_rows()): such a row is made new.
     if (result.layout.spool_rows > 1)
         return {};
-    for (int i = 0; i < slot_count; ++i)
-        ui_ams_slot_set_layout_info(slot_widgets[i], i, slot_count, 0, result.layout.spool_rows);
 
     result.slot_count = slot_count;
-    size_slot_row(w, slot_widgets, slot_count, available_width, result.layout);
+    size_slot_row(w, slot_widgets, slot_count, available_width,
+                  remaining_line_room(info, unit_index, slot_offset, slot_widgets[0], slot_count,
+                                      result.layout),
+                  result.layout);
 
     spdlog::debug("[AmsDetail] Resized {} slots (width={}, overlap={}, center_pad={})", slot_count,
                   result.layout.slot_width, result.layout.overlap, result.layout.centering_offset);
@@ -695,13 +729,6 @@ void show_unit_view_art_spools(lv_obj_t* container, const helix::ui::WidgetRef s
         lv_obj_t* slot = slot_widgets[i];
         if (!slot)
             continue;
-        // The remaining line stands on a tray's front, which the art has not got:
-        // over the drawing it would fall on the lane numbers.
-        if (lv_obj_t* remaining = lv_obj_find_by_name(slot, "lane_remaining")) {
-            // DECLARATIVE_OK: as the spool below, per drawn lane
-            lv_obj_set_style_opa(remaining, art_draws_spools ? LV_OPA_TRANSP : LV_OPA_COVER,
-                                 LV_PART_MAIN);
-        }
         if (lv_obj_t* spool = lv_obj_find_by_name(slot, "lane_spool")) {
             // DECLARATIVE_OK: the art draws this lane's spool; the slot stays its tap target
             lv_obj_set_style_opa(spool, art_draws_spools ? LV_OPA_TRANSP : LV_OPA_COVER,

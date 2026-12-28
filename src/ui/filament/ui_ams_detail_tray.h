@@ -81,6 +81,7 @@ struct TrayState {
     float label_x[kAmsDetailMaxSlots] = {};
     float tick_end_y[kAmsDetailMaxSlots] = {};
     int32_t label_bottom = 0;
+    int32_t remaining_w = 0; // the room every label keeps for its remaining line, 0 with none shown
     bool label_shown[kAmsDetailMaxSlots] = {};
     int32_t label_whole_w[kAmsDetailMaxSlots] = {};
     // Leaders from the labels above the unit to their spools: label, knee, spool top.

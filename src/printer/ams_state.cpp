@@ -1780,7 +1780,7 @@ bool AmsState::write_slot_subjects(AmsBackend& backend, int slot_index, const Sl
     // What is left on the spool, for the line under the slot's material.
     const std::string remaining = slot.remaining_lane_text();
     if (strcmp(lv_subject_get_string(&slot_remaining_[slot_index]), remaining.c_str()) != 0) {
-        // A line that appears or goes moves where the lane's tube starts.
+        // The first line in a unit, or its last gone, lays the unit's labels out again.
         if (remaining.empty() || lv_subject_get_string(&slot_remaining_[slot_index])[0] == '\0') {
             changed = true;
         }

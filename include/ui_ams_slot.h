@@ -102,6 +102,14 @@ struct AmsSlotHitBand;
 /// Narrow the slot's tap area to the band it owns in an overlapping row (ui_ams_slot_layout.h).
 void ams_slot_set_hit_band(lv_obj_t* obj, const AmsSlotHitBand& band);
 
+/// The width @p text takes on the slot's remaining line (what is left on its spool).
+int32_t ams_slot_remaining_width(lv_obj_t* obj, const char* text);
+
+/// Shows the slot's remaining line under its material, or takes it and its height away. The
+/// row's layout decides, for every slot alike, so the spools of a row stay level; a new number
+/// on a shown line moves nothing.
+void ams_slot_show_remaining(lv_obj_t* obj, bool show);
+
 /// Whether a lane's tool badge tells the user anything on this rig: false when
 /// the backend draws the tool elsewhere (a tool changer's toolhead labels) or
 /// every tool feeds the lane of its own number (tool_badges_add_information()).

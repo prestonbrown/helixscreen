@@ -82,7 +82,7 @@ int label_keep_outs(lv_area_t* keep) {
             continue;
         lv_area_t la;
         lv_obj_get_coords(label, &la);
-        const int32_t half = shown_text_width(label) / 2;
+        const int32_t half = std::max(shown_text_width(label), s_tray.remaining_w) / 2;
         const int32_t mid = (la.x1 + la.x2) / 2;
         keep[kept++] = {std::max(la.x1, mid - half), la.y1, std::min(la.x2, mid + half), la.y2};
         // Its tool tag stands right of the text, on the layer with it.
